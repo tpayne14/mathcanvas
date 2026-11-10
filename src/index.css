@@ -1,0 +1,126 @@
+@import "tailwindcss";
+
+/*
+ * Colour tokens. Every theme is checked for WCAG contrast: body text at least
+ * 4.5:1 (light, dark) and 7:1 (high contrast); borders and focus rings at least 3:1.
+ */
+@theme inline {
+  --color-bg: var(--mc-bg);
+  --color-surface: var(--mc-surface);
+  --color-surface-2: var(--mc-surface-2);
+  --color-fg: var(--mc-fg);
+  --color-muted: var(--mc-muted);
+  --color-border: var(--mc-border);
+  --color-accent: var(--mc-accent);
+  --color-accent-fg: var(--mc-accent-fg);
+  --color-selected: var(--mc-selected);
+  --color-focus: var(--mc-focus);
+  --color-danger: var(--mc-danger);
+  --font-sans: var(--mc-font);
+}
+
+:root {
+  --mc-bg: #ffffff;
+  --mc-surface: #f6f7f9;
+  --mc-surface-2: #e7eaef;
+  --mc-fg: #16181d;
+  --mc-muted: #474d5c;
+  --mc-border: #5f6675;
+  --mc-accent: #1d4ed8;
+  --mc-accent-fg: #ffffff;
+  --mc-selected: #dbe7ff;
+  --mc-focus: #1d4ed8;
+  --mc-danger: #b42318;
+  --mc-font: "Atkinson Hyperlegible", system-ui, sans-serif;
+  --mc-text-scale: 1;
+  font-size: calc(100% * var(--mc-text-scale));
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --mc-bg: #111317;
+  --mc-surface: #1a1d23;
+  --mc-surface-2: #272b35;
+  --mc-fg: #f2f4f7;
+  --mc-muted: #b9bfcb;
+  --mc-border: #8f97a8;
+  --mc-accent: #8ab4ff;
+  --mc-accent-fg: #0b1220;
+  --mc-selected: #213a63;
+  --mc-focus: #8ab4ff;
+  --mc-danger: #ff9b8f;
+}
+
+:root[data-theme="high-contrast"] {
+  --mc-bg: #000000;
+  --mc-surface: #000000;
+  --mc-surface-2: #1a1a1a;
+  --mc-fg: #ffffff;
+  --mc-muted: #ffffff;
+  --mc-border: #ffffff;
+  --mc-accent: #ffff00;
+  --mc-accent-fg: #000000;
+  --mc-selected: #00307a;
+  --mc-focus: #ffff00;
+  --mc-danger: #ff8080;
+}
+
+:root[data-font="opendyslexic"] {
+  --mc-font: "OpenDyslexic", "Atkinson Hyperlegible", system-ui, sans-serif;
+}
+
+:root[data-font="system"] {
+  --mc-font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+body {
+  margin: 0;
+  background: var(--mc-bg);
+  color: var(--mc-fg);
+  font-family: var(--mc-font);
+  line-height: 1.5;
+}
+
+/* A thick focus ring that is visible on every background, including the canvas. */
+:focus-visible {
+  outline: 3px solid var(--mc-focus);
+  outline-offset: 2px;
+}
+
+:root[data-theme="high-contrast"] :focus-visible {
+  outline-width: 4px;
+}
+
+.skip-link {
+  position: absolute;
+  left: 0.5rem;
+  top: -10rem;
+  z-index: 100;
+  padding: 0.75rem 1rem;
+  border: 3px solid var(--mc-fg);
+  border-radius: 0.375rem;
+  background: var(--mc-bg);
+  color: var(--mc-fg);
+  font-weight: 700;
+}
+
+.skip-link:focus {
+  top: 0.5rem;
+}
+
+:root[data-motion="reduce"] *,
+:root[data-motion="reduce"] *::before,
+:root[data-motion="reduce"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+/* Windows High Contrast / forced colours: keep borders and focus visible. */
+@media (forced-colors: active) {
+  button[aria-pressed="true"],
+  [aria-selected="true"] {
+    outline: 3px solid Highlight;
+  }
+}

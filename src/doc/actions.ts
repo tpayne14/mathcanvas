@@ -1,0 +1,281 @@
+import type { Command } from "./commands";
+import { createShape, createText } from "./factories";
+import { formatPoint, roundForDisplay, scalePoints } from "./geometry";
+import { displayName, nextAutoLabel } from "./naming";
+import type { WorkspaceStore } from "./store";
+import {
+  isLineKind,
+  type DocObject,
+  type ObjectId,
+  type ObjectPatch,
+  type ObjectStyle,
+  type Point,
+  type ShapeKind,
+  type Size,
+  type WorkspaceDocument,
+} from "./types";
+
+/**
+ * A change reported by a view (the canvas) in document terms. The view does not
+ * know about commands or history; `applyChanges` turns these into one undoable step.
+ */
+export type ObjectChange =
+  | { readonly kind: "add"; readonly object: DocObject }
+  | { readonly kind: "update"; readonly id: ObjectId; readonly patch: ObjectPatch }
+  | { readonly kind: "delete"; readonly id: ObjectId }
+  | { readonly kind: "reorder"; readonly order: readonly ObjectId[] };
+
+function plural(n: number, word: string): string {
+  return `${n} ${word}${n === 1 ? "" : "s"}`;
+}
+
+function verbForPatch(patch: ObjectPatch): string {
+  const keys = Object.keys(patch).filter((k) => k !== "label");
+  if (keys.length === 0) return "Renamed";
+  if (keys.every((k) => k === "position")) return "Moved";
+  if (keys.every((k) => k === "rotation")) return "Rotated";
+  if (keys.every((k) => k === "style")) return "Restyled";
+  if (keys.every((k) => k === "text")) return "Edited";
+  if (keys.every((k) => k === "kind")) return "Changed shape of";
+  if (keys.some((k) => k === "size" || k === "points" || k === "fontSize")) {
+    return keys.includes("text") ? "Edited" : "Resized";
+  }
+  return "Changed";
+}
+
+/** Assigns automatic labels ("Rectangle 2") to new objects that have none. */
+function withAutoLabels(doc: WorkspaceDocument, objects: readonly DocObject[]): DocObject[] {
+  let scratch = doc;
+  return objects.map((obj) => {
+    const labeled = obj.label ? obj : { ...obj, label: nextAutoLabel(scratch, obj) };
+    scratch = {
+      ...scratch,
+      objects: { ...scratch.objects, [labeled.id]: labeled },
+      order: [...scratch.order, labeled.id],
+    };
+    return labeled;
+  });
+}
+
+export interface WorkspaceActions {
+  addText(input: { text: string; position: Point; fontSize?: number; label?: string }): DocObject;
+  addShape(input: { kind: ShapeKind; position: Point; size?: Size; text?: string; label?: string }): DocObject;
+  addObjects(objects: readonly DocObject[], label?: string): DocObject[];
+  update(id: ObjectId, patch: ObjectPatch, label?: string): boolean;
+  setText(id: ObjectId, text: string): boolean;
+  rename(id: ObjectId, label: string): boolean;
+  moveTo(id: ObjectId, position: Point): boolean;
+  moveBy(ids: readonly ObjectId[], dx: number, dy: number): boolean;
+  resize(id: ObjectId, size: Size): boolean;
+  rotate(id: ObjectId, degrees: number): boolean;
+  setStyle(id: ObjectId, style: Partial<ObjectStyle>): boolean;
+  setFontSize(id: ObjectId, fontSize: number): boolean;
+  remove(ids: readonly ObjectId[]): boolean;
+  applyChanges(changes: readonly ObjectChange[]): boolean;
+  replaceDocument(doc: WorkspaceDocument, label: string): boolean;
+  clear(): boolean;
+  undo(): boolean;
+  redo(): boolean;
+  select(ids: readonly ObjectId[]): void;
+}
+
+export function createActions(store: WorkspaceStore): WorkspaceActions {
+  const doc = () => store.getState().doc;
+  const get = (id: ObjectId) => doc().objects[id];
+  const execute = (command: Command, label: string, select?: readonly ObjectId[]) =>
+    store.getState().execute(command, label, select ? { select } : undefined);
+
+  const actions: WorkspaceActions = {
+    addText(input) {
+      const obj = createText(input);
+      actions.addObjects([obj], `Added text ${obj.text.trim() ? `“${displayName(obj)}”` : ""}`.trim());
+      return get(obj.id) ?? obj;
+    },
+
+    addShape(input) {
+      const obj = createShape(input);
+      const [added] = actions.addObjects([obj]);
+      return added ?? obj;
+    },
+
+    addObjects(objects, label) {
+      if (objects.length === 0) return [];
+      const labeled = withAutoLabels(doc(), objects);
+      const only = labeled[0]!;
+      const text =
+        label ??
+        (labeled.length === 1
+          ? `Added ${only.type === "text" ? "text" : ""} ${displayName(only)}`.replace(/\s+/g, " ")
+          : `Added ${plural(labeled.length, "object")}`);
+      execute(
+        { type: "add", entries: labeled.map((object) => ({ object })) },
+        text,
+        labeled.map((o) => o.id),
+      );
+      return labeled;
+    },
+
+    update(id, patch, label) {
+      const obj = get(id);
+      if (!obj) return false;
+      return execute({ type: "update", id, patch }, label ?? `${verbForPatch(patch)} ${displayName(obj)}`);
+    },
+
+    setText(id, text) {
+      const obj = get(id);
+      if (!obj || obj.type === "freehand") return false;
+      return execute({ type: "update", id, patch: { text } }, `Changed text of ${displayName(obj)}`);
+    },
+
+    rename(id, label) {
+      const obj = get(id);
+      if (!obj) return false;
+      const clean = label.trim();
+      const said = clean ? `Renamed to ${clean}` : `Removed the name of ${displayName(obj)}`;
+      return execute({ type: "update", id, patch: { label: clean } }, said);
+    },
+
+    moveTo(id, position) {
+      const obj = get(id);
+      if (!obj) return false;
+      return execute(
+        { type: "update", id, patch: { position } },
+        `Moved ${displayName(obj)} to ${formatPoint(position)}`,
+      );
+    },
+
+    moveBy(ids, dx, dy) {
+      const targets = ids.map(get).filter((o): o is DocObject => Boolean(o));
+      if (targets.length === 0) return false;
+      const commands: Command[] = targets.map((o) => ({
+        type: "update",
+        id: o.id,
+        patch: { position: { x: o.position.x + dx, y: o.position.y + dy } },
+      }));
+      const only = targets[0]!;
+      const label =
+        targets.length === 1
+          ? `Moved ${displayName(only)} to ${formatPoint({ x: only.position.x + dx, y: only.position.y + dy })}`
+          : `Moved ${plural(targets.length, "object")}`;
+      return execute({ type: "batch", commands }, label);
+    },
+
+    resize(id, size) {
+      const obj = get(id);
+      if (!obj || obj.type === "text") return false;
+      const clean = { width: Math.max(0, size.width), height: Math.max(0, size.height) };
+      const usesPoints = obj.type === "freehand" || (obj.type === "shape" && isLineKind(obj.kind));
+      const patch: ObjectPatch = usesPoints ? { size: clean, points: scalePoints(obj.points, clean) } : { size: clean };
+      return execute(
+        { type: "update", id, patch },
+        `Resized ${displayName(obj)} to ${roundForDisplay(clean.width)} by ${roundForDisplay(clean.height)}`,
+      );
+    },
+
+    rotate(id, degrees) {
+      const obj = get(id);
+      if (!obj) return false;
+      const rotation = ((degrees % 360) + 360) % 360;
+      return execute(
+        { type: "update", id, patch: { rotation } },
+        `Rotated ${displayName(obj)} to ${Math.round(rotation)} degrees`,
+      );
+    },
+
+    setStyle(id, style) {
+      const obj = get(id);
+      if (!obj) return false;
+      return execute(
+        { type: "update", id, patch: { style: { ...obj.style, ...style } } },
+        `Restyled ${displayName(obj)}`,
+      );
+    },
+
+    setFontSize(id, fontSize) {
+      const obj = get(id);
+      if (!obj || obj.type !== "text") return false;
+      return execute(
+        { type: "update", id, patch: { fontSize } },
+        `Set text size of ${displayName(obj)} to ${fontSize}`,
+      );
+    },
+
+    remove(ids) {
+      const targets = ids.map(get).filter((o): o is DocObject => Boolean(o));
+      if (targets.length === 0) return false;
+      const label =
+        targets.length === 1 ? `Deleted ${displayName(targets[0]!)}` : `Deleted ${plural(targets.length, "object")}`;
+      return execute({ type: "delete", ids: targets.map((o) => o.id) }, label);
+    },
+
+    applyChanges(changes) {
+      const current = doc();
+      // Views may report against a slightly older document; drop what no longer applies.
+      const adds = withAutoLabels(
+        current,
+        changes.flatMap((c) => (c.kind === "add" && !current.objects[c.object.id] ? [c.object] : [])),
+      );
+      const updates = changes.filter(
+        (c): c is Extract<ObjectChange, { kind: "update" }> => c.kind === "update" && Boolean(current.objects[c.id]),
+      );
+      const deletes = changes.filter(
+        (c): c is Extract<ObjectChange, { kind: "delete" }> => c.kind === "delete" && Boolean(current.objects[c.id]),
+      );
+      const reorder = [...changes].reverse().find((c) => c.kind === "reorder");
+
+      const commands: Command[] = [];
+      if (adds.length) commands.push({ type: "add", entries: adds.map((object) => ({ object })) });
+      for (const u of updates) commands.push({ type: "update", id: u.id, patch: u.patch });
+      if (deletes.length) commands.push({ type: "delete", ids: deletes.map((d) => d.id) });
+      if (reorder) {
+        const deleted = new Set(deletes.map((d) => d.id));
+        const finalIds = [...current.order.filter((id) => !deleted.has(id)), ...adds.map((a) => a.id)];
+        const finalSet = new Set(finalIds);
+        const wanted = reorder.order.filter((id) => finalSet.has(id));
+        const wantedSet = new Set(wanted);
+        const order = [...wanted, ...finalIds.filter((id) => !wantedSet.has(id))];
+        commands.push({ type: "setOrder", order });
+      }
+      if (commands.length === 0) return false;
+
+      let label: string;
+      const total = adds.length + updates.length + deletes.length;
+      if (total === 0) {
+        label = "Changed the stacking order";
+      } else if (adds.length === 1 && total === 1) {
+        const added = adds[0]!;
+        label = added.type === "text" ? `Added text ${displayName(added)}` : `Drew ${displayName(added)}`;
+      } else if (deletes.length === 1 && total === 1) {
+        label = `Deleted ${displayName(current.objects[deletes[0]!.id]!)}`;
+      } else if (updates.length === 1 && total === 1) {
+        const u = updates[0]!;
+        label = `${verbForPatch(u.patch)} ${displayName(current.objects[u.id]!)}`;
+      } else if (updates.length === total && updates.every((u) => verbForPatch(u.patch) === "Moved")) {
+        label = `Moved ${plural(total, "object")}`;
+      } else if (adds.length === total) {
+        label = `Added ${plural(total, "object")}`;
+      } else if (deletes.length === total) {
+        label = `Deleted ${plural(total, "object")}`;
+      } else {
+        label = `Changed ${plural(total, "object")}`;
+      }
+      return execute({ type: "batch", commands }, label);
+    },
+
+    replaceDocument(next, label) {
+      return execute({ type: "replace", doc: next }, label, []);
+    },
+
+    clear() {
+      const current = doc();
+      if (current.order.length === 0) return false;
+      return execute({ type: "replace", doc: { ...current, objects: {}, order: [] } }, "Cleared the board", []);
+    },
+
+    undo: () => store.getState().undo(),
+    redo: () => store.getState().redo(),
+    select: (ids) => store.getState().select(ids),
+  };
+
+  return actions;
+}

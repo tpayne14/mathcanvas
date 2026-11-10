@@ -1,0 +1,54 @@
+import type { DocObject, ShapeKind, WorkspaceDocument } from "./types";
+
+const KIND_NAMES: Record<ShapeKind, string> = {
+  rectangle: "Rectangle",
+  ellipse: "Ellipse",
+  diamond: "Diamond",
+  line: "Line",
+  arrow: "Arrow",
+};
+
+/** The kind of thing an object is, e.g. "Text", "Rectangle", "Freehand drawing". */
+export function typeName(obj: Pick<DocObject, "type"> & { kind?: ShapeKind }): string {
+  switch (obj.type) {
+    case "text":
+      return "Text";
+    case "freehand":
+      return "Freehand drawing";
+    case "shape":
+      return obj.kind ? KIND_NAMES[obj.kind] : "Shape";
+  }
+}
+
+export function preview(text: string, max = 40): string {
+  const oneLine = text.replace(/\s+/g, " ").trim();
+  return oneLine.length > max ? `${oneLine.slice(0, max - 1).trimEnd()}…` : oneLine;
+}
+
+/**
+ * The object's accessible name. A label the student typed wins; otherwise
+ * text blocks are named by what they say, and other objects by their kind.
+ */
+export function displayName(obj: DocObject): string {
+  const label = obj.label.trim();
+  if (label) return label;
+  if (obj.type === "text") return preview(obj.text) || "Empty text";
+  return typeName(obj);
+}
+
+/**
+ * Picks the next free automatic label like "Rectangle 3" so each object has a
+ * stable, distinct name that does not shift when others are deleted.
+ * Text blocks get no automatic label: their content names them.
+ */
+export function nextAutoLabel(doc: WorkspaceDocument, obj: DocObject): string {
+  if (obj.type === "text") return "";
+  const base = typeName(obj);
+  const pattern = new RegExp(`^${base} (\\d+)$`);
+  let highest = 0;
+  for (const id of doc.order) {
+    const match = doc.objects[id]?.label.match(pattern);
+    if (match) highest = Math.max(highest, Number(match[1]));
+  }
+  return `${base} ${highest + 1}`;
+}

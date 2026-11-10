@@ -1,0 +1,234 @@
+/**
+ * Pure translation between Excalidraw elements and document objects.
+ * Type-only imports from Excalidraw, so this runs (and is tested) without it.
+ */
+import type { ExcalidrawElement, ExcalidrawTextElement } from "@excalidraw/excalidraw/element/types";
+import type { ObjectChange } from "../../doc/actions";
+import { deepEqual } from "../../doc/equality";
+import { sizeOfPoints } from "../../doc/geometry";
+import type { DocObject, ObjectId, ObjectPatch, ObjectStyle, Point, WorkspaceDocument } from "../../doc/types";
+
+export type Element = ExcalidrawElement;
+
+const SUPPORTED = new Set(["text", "rectangle", "ellipse", "diamond", "line", "arrow", "freedraw"]);
+
+export function isSupportedElement(el: Element): boolean {
+  return SUPPORTED.has(el.type);
+}
+
+/** Text that lives inside a shape or on an arrow. It belongs to its container, not the outline. */
+export function isBoundText(el: Element): el is ExcalidrawTextElement {
+  return el.type === "text" && Boolean(el.containerId);
+}
+
+export function radiansToDegrees(rad: number): number {
+  const deg = (rad * 180) / Math.PI;
+  return ((deg % 360) + 360) % 360;
+}
+
+export function degreesToRadians(deg: number): number {
+  return (deg * Math.PI) / 180;
+}
+
+export function boundTextOf(el: Element, byId: ReadonlyMap<string, Element>): ExcalidrawTextElement | undefined {
+  const ref = el.boundElements?.find((b) => b.type === "text");
+  const text = ref ? byId.get(ref.id) : undefined;
+  return text && !text.isDeleted && text.type === "text" ? text : undefined;
+}
+
+function styleOf(el: Element): ObjectStyle {
+  return {
+    stroke: el.strokeColor,
+    fill: el.backgroundColor === "transparent" ? null : el.backgroundColor,
+    strokeWidth: el.strokeWidth,
+  };
+}
+
+function pointsOf(el: Element & { points: readonly (readonly [number, number])[] }): Point[] {
+  return el.points.map(([x, y]) => ({ x, y }));
+}
+
+/** What a canvas element means in document terms. Null for things the document can't hold. */
+export function elementToObject(el: Element, byId: ReadonlyMap<string, Element>): DocObject | null {
+  const base = {
+    id: el.id,
+    position: { x: el.x, y: el.y },
+    rotation: radiansToDegrees(el.angle),
+    label: "",
+    style: styleOf(el),
+  };
+  switch (el.type) {
+    case "text":
+      if (el.containerId) return null;
+      return {
+        ...base,
+        type: "text",
+        text: el.originalText ?? el.text,
+        fontSize: el.fontSize,
+        style: { ...base.style, fill: null },
+      };
+    case "rectangle":
+    case "ellipse":
+    case "diamond":
+      return {
+        ...base,
+        type: "shape",
+        kind: el.type,
+        size: { width: el.width, height: el.height },
+        points: [],
+        text: boundTextOf(el, byId)?.originalText ?? "",
+      };
+    case "line":
+    case "arrow": {
+      const points = pointsOf(el);
+      return {
+        ...base,
+        type: "shape",
+        kind: el.type,
+        size: sizeOfPoints(points),
+        points,
+        text: boundTextOf(el, byId)?.originalText ?? "",
+      };
+    }
+    case "freedraw": {
+      const points = pointsOf(el);
+      return { ...base, type: "freehand", size: sizeOfPoints(points), points };
+    }
+    default:
+      return null;
+  }
+}
+
+/** Canvas coordinates are floats; compare at 1/100 of a unit so rounding noise is not a "change". */
+function rounded(value: unknown): unknown {
+  if (typeof value === "number") return Math.round(value * 100) / 100;
+  if (Array.isArray(value)) return value.map(rounded);
+  if (value && typeof value === "object") {
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, rounded(v)]));
+  }
+  return value;
+}
+
+function rotationsMatch(a: number, b: number): boolean {
+  const diff = Math.abs(a - b) % 360;
+  return Math.min(diff, 360 - diff) < 0.01;
+}
+
+const CANVAS_FIELDS: Record<DocObject["type"], readonly (keyof ObjectPatch)[]> = {
+  text: ["position", "rotation", "style", "text", "fontSize"],
+  shape: ["position", "rotation", "style", "kind", "size", "points", "text"],
+  freehand: ["position", "rotation", "style", "size", "points"],
+};
+
+/**
+ * The fields the canvas changed, or null if it changed nothing the document
+ * stores. The label is never touched: the canvas doesn't know it.
+ */
+export function diffObject(current: DocObject, fromCanvas: DocObject): ObjectPatch | null {
+  if (current.type !== fromCanvas.type) return null;
+  const patch: Record<string, unknown> = {};
+  const a = current as unknown as Record<string, unknown>;
+  const b = fromCanvas as unknown as Record<string, unknown>;
+  for (const key of CANVAS_FIELDS[current.type]) {
+    if (key === "rotation") {
+      if (!rotationsMatch(current.rotation, fromCanvas.rotation)) patch.rotation = fromCanvas.rotation;
+      continue;
+    }
+    if (!deepEqual(rounded(a[key]), rounded(b[key]))) patch[key] = b[key];
+  }
+  return Object.keys(patch).length ? (patch as ObjectPatch) : null;
+}
+
+export function objectsMatch(current: DocObject, fromCanvas: DocObject): boolean {
+  return current.type === fromCanvas.type && diffObject(current, fromCanvas) === null;
+}
+
+export interface SceneDiff {
+  readonly changes: ObjectChange[];
+  /** Element types the user made that the document can't store (e.g. "image"). */
+  readonly unsupported: string[];
+  /** Document objects the canvas never showed: the canvas needs redrawing from the document. */
+  readonly missing: ObjectId[];
+}
+
+/** Versions of the elements visible at the last sync. Deleted elements are left out. */
+export function baselineOf(elements: readonly Element[]): Map<string, number> {
+  return new Map(elements.filter((e) => !e.isDeleted).map((e) => [e.id, e.version]));
+}
+
+/**
+ * Compares the canvas against the document it was last given and reports the
+ * user's edits. `baseline` holds the version of each element that was visible
+ * at the last sync, so only elements the user actually touched are examined.
+ */
+export function diffScene(
+  elements: readonly Element[],
+  doc: WorkspaceDocument,
+  baseline: ReadonlyMap<string, number>,
+): SceneDiff {
+  const byId = new Map(elements.map((el) => [el.id, el]));
+  const touchedContainers = new Set<string>();
+  for (const el of elements) {
+    if (el.type === "text" && el.containerId && baseline.get(el.id) !== el.version)
+      touchedContainers.add(el.containerId);
+  }
+
+  const changes: ObjectChange[] = [];
+  const unsupported = new Set<string>();
+  const liveIds: ObjectId[] = [];
+
+  for (const el of elements) {
+    if (el.isDeleted || isBoundText(el)) continue;
+    if (!isSupportedElement(el)) {
+      unsupported.add(el.type);
+      continue;
+    }
+    liveIds.push(el.id);
+    const existing = doc.objects[el.id];
+    const touched = baseline.get(el.id) !== el.version || touchedContainers.has(el.id);
+    if (existing && !touched) continue;
+    const derived = elementToObject(el, byId);
+    if (!derived) continue;
+    if (!existing) {
+      changes.push({ kind: "add", object: derived });
+      continue;
+    }
+    const patch = diffObject(existing, derived);
+    if (patch) changes.push({ kind: "update", id: el.id, patch });
+  }
+
+  const live = new Set(liveIds);
+  const missing: ObjectId[] = [];
+  for (const id of doc.order) {
+    if (live.has(id)) continue;
+    // Only something the canvas was showing can have been deleted on it. An object
+    // the canvas never had means the canvas is out of date, not that the student erased it.
+    if (baseline.has(id)) changes.push({ kind: "delete", id });
+    else missing.push(id);
+  }
+
+  const expectedOrder = [...doc.order.filter((id) => live.has(id)), ...liveIds.filter((id) => !doc.objects[id])];
+  if (!deepEqual(expectedOrder, liveIds)) changes.push({ kind: "reorder", order: liveIds });
+
+  return { changes, unsupported: [...unsupported], missing };
+}
+
+/** Maps Excalidraw's selection (which may include a shape's inner text) to document object ids. */
+export function selectedObjectIds(
+  selectedElementIds: Readonly<Record<string, boolean>>,
+  elements: readonly Element[],
+): ObjectId[] {
+  const selected = new Set<ObjectId>();
+  for (const el of elements) {
+    if (!selectedElementIds[el.id] || el.isDeleted) continue;
+    if (isBoundText(el) && el.containerId) selected.add(el.containerId);
+    else if (isSupportedElement(el)) selected.add(el.id);
+  }
+  return [...selected];
+}
+
+export function sameIds(a: readonly string[], b: readonly string[]): boolean {
+  if (a.length !== b.length) return false;
+  const set = new Set(a);
+  return b.every((id) => set.has(id));
+}

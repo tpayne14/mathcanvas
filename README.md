@@ -1,0 +1,73 @@
+# MathCanvas
+
+An accessible math whiteboard for students who find it hard to write, draw or read math. See [SPEC.md](SPEC.md) for the full plan. This repository holds **Phase 1: Foundation**.
+
+## Run it
+
+Requires Node 22 or newer.
+
+```bash
+npm install
+npm run dev
+```
+
+Then open http://localhost:5173.
+
+| Script                   | What it does                                                                           |
+| ------------------------ | -------------------------------------------------------------------------------------- |
+| `npm run dev`            | Dev server (also copies Excalidraw's fonts into `public/` so nothing loads from a CDN) |
+| `npm run build`          | Typecheck and production build into `dist/`                                            |
+| `npm test`               | Unit and component tests (Vitest, jsdom, axe-core)                                     |
+| `npm run test:e2e`       | Playwright end-to-end tests with axe scans, against a production build                 |
+| `npm run lint`           | ESLint with `jsx-a11y` (strict), React hooks rules and typescript-eslint               |
+| `npm run check`          | Everything CI runs: lint, format check, typecheck, unit and e2e                        |
+| `npx playwright install` | One-time browser download for `test:e2e` (`chromium` is enough)                        |
+
+## How it fits together
+
+```
+Input (canvas, outline, details, keyboard)
+   │
+   ▼
+Actions  src/doc/actions.ts        one function per action: addText, moveTo, remove, applyChanges…
+   │
+   ▼
+Commands src/doc/commands.ts       plain data; applyCommand returns the new document and its inverse
+   │
+   ▼
+Store    src/doc/store.ts          Zustand: document, selection, undo/redo history, command log
+   │
+   ├──► Canvas view   src/canvas/                     behind the CanvasViewProps / CanvasController adapter
+   ├──► Outline view  src/ui/OutlinePanel.tsx          the accessible view: a listbox of every object
+   ├──► Details       src/ui/Inspector.tsx             typed alternatives to every drag
+   └──► Announcer     src/a11y/                        aria-live messages for every change, undo and redo
+```
+
+- **The document is the source of truth, not the canvas.** Objects (`TextBlock`, `Shape`, `Freehand`) are plain serializable data in `src/doc/types.ts`. `describe(obj)` in `src/doc/describe.ts` gives each one a plain-language description.
+- **The canvas is swappable.** Only `src/canvas/excalidraw/` imports Excalidraw. It reports edits as `ObjectChange`s once each gesture finishes, and redraws from the document whenever the document changes. `mapping.ts` is the pure, unit-tested translation; `ExcalidrawCanvas.tsx` does the syncing.
+- **Undo is the app's, not Excalidraw's.** Ctrl+Z is intercepted before Excalidraw sees it, so canvas edits, outline edits and imports all share one history.
+- **Storage is local.** IndexedDB (Dexie) autosaves the board. A synchronous localStorage backup covers edits made just before the tab closes. Settings live in localStorage. Export and import use `.mathcanvas.json` files.
+
+## Accessibility in Phase 1
+
+- Every action works from the keyboard: **Add object** places text and shapes by typed coordinates; the outline supports arrow keys, Shift+arrows, Space, Enter (edit), F2 (rename), Delete, and Alt+arrows (move); F6 cycles toolbar → canvas → outline → details. There are skip links, and dialogs are native modal `<dialog>`s.
+- Changes, undo and redo are announced through an `aria-live` region ("Moved Rectangle 1 to (310, 200)").
+- Themes: light, dark and high contrast (7:1 or better), following the device by default (`prefers-color-scheme`, `prefers-contrast`). Text size from 100% to 200%. Fonts: Atkinson Hyperlegible (default), OpenDyslexic or the system font. Reduced motion follows the device or can be forced.
+- Colours always have spoken names, and selection is shown by a border, bold text and a check mark, not colour alone.
+- Every button and option is at least 44×44 px (checked in e2e).
+- axe-core runs in unit tests (components) and in Playwright (whole page, every theme, dialogs, phone size). Any serious or critical violation fails CI.
+
+## Decisions and why
+
+- **Excalidraw (MIT) instead of tldraw**, for licensing. Its built-in toolbar and menus are hidden; MathCanvas has its own larger, labelled toolbar that drives the canvas through the adapter.
+- **Vite 7 with Rollup's WASM build** (`overrides.rollup` in `package.json`). The development PC's Windows Application Control blocks the native binaries of rolldown (Vite 8) and Rollup. esbuild is allowed. The WASM build behaves the same everywhere, just a little slower to build.
+- **TypeScript 6.0 and ESLint 9**: typescript-eslint doesn't support TypeScript 7 yet, and eslint-plugin-jsx-a11y doesn't support ESLint 10.
+- **Fonts are self-hosted** (`scripts/copy-excalidraw-assets.mjs`, `@fontsource`). Excalidraw would otherwise fetch fonts from esm.sh. An e2e test asserts the app makes no requests to other hosts.
+
+## Known limitations
+
+- Excalidraw-only details that the document doesn't model (groups, locks, arrow bindings, sketchiness) persist while the page is open but are not saved or exported.
+- An arrow bound to a shape doesn't follow the shape when it's moved from the outline or details panel, only when it's moved on the canvas.
+- Canvas text always uses Nunito; the font setting changes the rest of the interface.
+- There is no keyboard panning yet. Use **Fit all**, zoom, or **Show on canvas** in the details panel.
+- End-to-end tests run in Chromium only. The manual NVDA / VoiceOver pass that SPEC.md section 7 requires before release has not been done yet.

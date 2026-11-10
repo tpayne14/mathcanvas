@@ -1,0 +1,144 @@
+import { DEFAULT_FONT_SIZE, DEFAULT_STYLE } from "./factories";
+import { sizeOfPoints } from "./geometry";
+import {
+  BOX_KINDS,
+  LINE_KINDS,
+  type DocObject,
+  type ObjectStyle,
+  type Point,
+  type ShapeKind,
+  type Size,
+  type WorkspaceDocument,
+} from "./types";
+
+export class DocumentFormatError extends Error {
+  override name = "DocumentFormatError";
+}
+
+type Json = Record<string, unknown>;
+
+function fail(path: string, problem: string): never {
+  throw new DocumentFormatError(`${path} ${problem}`);
+}
+
+function isRecord(value: unknown): value is Json {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function record(value: unknown, path: string): Json {
+  if (!isRecord(value)) fail(path, "should be an object.");
+  return value;
+}
+
+function finite(value: unknown, path: string): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) fail(path, "should be a number.");
+  return value;
+}
+
+function string(value: unknown, path: string): string {
+  if (typeof value !== "string") fail(path, "should be text.");
+  return value;
+}
+
+function point(value: unknown, path: string): Point {
+  const p = record(value, path);
+  return { x: finite(p.x, `${path}.x`), y: finite(p.y, `${path}.y`) };
+}
+
+function size(value: unknown, path: string): Size {
+  const s = record(value, path);
+  const width = finite(s.width, `${path}.width`);
+  const height = finite(s.height, `${path}.height`);
+  if (width < 0 || height < 0) fail(path, "can't be negative.");
+  return { width, height };
+}
+
+function points(value: unknown, path: string): Point[] {
+  if (!Array.isArray(value)) fail(path, "should be a list of points.");
+  return value.map((p, i) => point(p, `${path}[${i}]`));
+}
+
+function color(value: unknown, path: string): string {
+  const c = string(value, path);
+  if (!/^#[0-9a-f]{3,8}$/i.test(c)) fail(path, "should be a colour like #1e1e1e.");
+  return c;
+}
+
+/** Missing style fields fall back to defaults, so hand-edited files still open. */
+function style(value: unknown, path: string): ObjectStyle {
+  if (value === undefined) return DEFAULT_STYLE;
+  const s = record(value, path);
+  return {
+    stroke: s.stroke === undefined ? DEFAULT_STYLE.stroke : color(s.stroke, `${path}.stroke`),
+    fill: s.fill === undefined || s.fill === null ? null : color(s.fill, `${path}.fill`),
+    strokeWidth: s.strokeWidth === undefined ? DEFAULT_STYLE.strokeWidth : finite(s.strokeWidth, `${path}.strokeWidth`),
+  };
+}
+
+function object(value: unknown, path: string, expectedId: string): DocObject {
+  const o = record(value, path);
+  const id = string(o.id, `${path}.id`);
+  if (id !== expectedId) fail(`${path}.id`, `should be "${expectedId}" to match its key.`);
+  const base = {
+    id,
+    position: point(o.position, `${path}.position`),
+    rotation: o.rotation === undefined ? 0 : finite(o.rotation, `${path}.rotation`),
+    label: o.label === undefined ? "" : string(o.label, `${path}.label`),
+    style: style(o.style, `${path}.style`),
+  };
+  switch (o.type) {
+    case "text":
+      return {
+        ...base,
+        type: "text",
+        text: string(o.text, `${path}.text`),
+        fontSize: o.fontSize === undefined ? DEFAULT_FONT_SIZE : finite(o.fontSize, `${path}.fontSize`),
+      };
+    case "shape": {
+      const kind = string(o.kind, `${path}.kind`) as ShapeKind;
+      if (![...BOX_KINDS, ...LINE_KINDS].includes(kind)) fail(`${path}.kind`, `"${kind}" is not a shape we know.`);
+      const isLine = (LINE_KINDS as readonly string[]).includes(kind);
+      const pts = isLine ? points(o.points, `${path}.points`) : [];
+      if (isLine && pts.length < 2) fail(`${path}.points`, "needs at least two points.");
+      return {
+        ...base,
+        type: "shape",
+        kind,
+        size: isLine ? sizeOfPoints(pts) : size(o.size, `${path}.size`),
+        points: pts,
+        text: o.text === undefined ? "" : string(o.text, `${path}.text`),
+      };
+    }
+    case "freehand": {
+      const pts = points(o.points, `${path}.points`);
+      if (pts.length === 0) fail(`${path}.points`, "needs at least one point.");
+      return { ...base, type: "freehand", points: pts, size: sizeOfPoints(pts) };
+    }
+    default:
+      fail(`${path}.type`, `"${String(o.type)}" is not an object type we know.`);
+  }
+}
+
+/**
+ * Checks untrusted data (an imported file, or what was in storage) and returns
+ * a clean document. Throws DocumentFormatError with a readable message.
+ */
+export function validateDocument(value: unknown): WorkspaceDocument {
+  const doc = record(value, "The document");
+  if (doc.schemaVersion !== 1) {
+    fail("The document", `uses format version ${String(doc.schemaVersion)}, but this app reads version 1.`);
+  }
+  const rawObjects = record(doc.objects, "The document's objects");
+  if (!Array.isArray(doc.order)) fail("The document's order", "should be a list.");
+  const order = doc.order.map((id, i) => string(id, `order[${i}]`));
+  if (new Set(order).size !== order.length) fail("The document's order", "lists an object twice.");
+
+  const objects: Record<string, DocObject> = {};
+  for (const id of order) {
+    if (!Object.hasOwn(rawObjects, id)) fail(`order lists "${id}"`, "but there is no such object.");
+    objects[id] = object(rawObjects[id], `objects["${id}"]`, id);
+  }
+  const extra = Object.keys(rawObjects).find((id) => !objects[id]);
+  if (extra) fail(`objects["${extra}"]`, "is not listed in the order.");
+  return { schemaVersion: 1, objects, order };
+}

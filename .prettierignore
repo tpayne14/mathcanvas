@@ -1,0 +1,7 @@
+dist
+dist-e2e
+public/excalidraw-assets
+playwright-report
+test-results
+package-lock.json
+SPEC.md

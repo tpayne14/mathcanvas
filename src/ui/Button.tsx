@@ -1,0 +1,45 @@
+import type { ButtonHTMLAttributes, ReactNode } from "react";
+
+type Variant = "default" | "primary" | "danger" | "tool";
+
+const VARIANTS: Record<Variant, string> = {
+  default: "border-border bg-surface text-fg hover:bg-surface-2",
+  primary: "border-accent bg-accent text-accent-fg hover:opacity-90",
+  danger: "border-danger bg-surface text-danger hover:bg-surface-2",
+  // Toggle buttons: pressed state shows a thicker border, filled background and bold text,
+  // so it is never conveyed by colour alone.
+  tool: "border-border bg-surface text-fg hover:bg-surface-2 aria-pressed:border-fg aria-pressed:bg-selected aria-pressed:font-bold aria-pressed:outline-2 aria-pressed:outline-fg aria-pressed:-outline-offset-4",
+};
+
+export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  variant?: Variant;
+  icon?: ReactNode;
+  /** Visually hide the text label (it stays the accessible name). */
+  iconOnly?: boolean;
+}
+
+/** Every button is at least 44×44 px (WCAG 2.5.5 / SPEC section 7). */
+export function Button({
+  variant = "default",
+  icon,
+  iconOnly,
+  className = "",
+  children,
+  type = "button",
+  ...rest
+}: ButtonProps) {
+  return (
+    <button
+      type={type}
+      className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md border-2 px-3 py-1 text-base leading-tight disabled:cursor-not-allowed disabled:opacity-50 ${VARIANTS[variant]} ${className}`}
+      {...rest}
+    >
+      {icon ? (
+        <span aria-hidden="true" className="shrink-0">
+          {icon}
+        </span>
+      ) : null}
+      {iconOnly ? <span className="sr-only">{children}</span> : children}
+    </button>
+  );
+}

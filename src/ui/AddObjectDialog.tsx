@@ -1,0 +1,184 @@
+import { useId, useState, type FormEvent } from "react";
+import { DEFAULT_BOX_SIZE, DEFAULT_LINE_LENGTH } from "../doc/factories";
+import type { Point, ShapeKind } from "../doc/types";
+import { Button } from "./Button";
+import { Modal } from "./Modal";
+
+export type AddKind = "text" | ShapeKind;
+
+const KINDS: { value: AddKind; label: string }[] = [
+  { value: "text", label: "Text" },
+  { value: "rectangle", label: "Rectangle" },
+  { value: "ellipse", label: "Ellipse" },
+  { value: "diamond", label: "Diamond" },
+  { value: "arrow", label: "Arrow" },
+  { value: "line", label: "Line" },
+];
+
+export interface AddRequest {
+  kind: AddKind;
+  text: string;
+  position: Point;
+  /** Boxes: width and height. Lines: the end point relative to the start. */
+  size: { width: number; height: number };
+}
+
+export interface AddObjectDialogProps {
+  open: boolean;
+  onClose(): void;
+  onAdd(request: AddRequest): void;
+  /** Where new objects go if the student doesn't say: the middle of the visible board. */
+  defaultPosition: Point;
+}
+
+const INPUT = "min-h-11 w-full rounded-md border-2 border-border bg-bg px-2 py-1 text-base text-fg";
+
+function NumberInput(props: { label: string; value: string; onChange(v: string): void; hint?: string }) {
+  const id = useId();
+  return (
+    <div className="flex flex-col gap-1">
+      <label htmlFor={id} className="font-semibold">
+        {props.label}
+      </label>
+      <input
+        id={id}
+        type="number"
+        inputMode="decimal"
+        required
+        className={INPUT}
+        value={props.value}
+        onChange={(e) => props.onChange(e.target.value)}
+      />
+    </div>
+  );
+}
+
+/** The keyboard and switch-friendly way to put anything on the board: no dragging. */
+export function AddObjectDialog({ open, onClose, onAdd, defaultPosition }: AddObjectDialogProps) {
+  return (
+    <Modal open={open} title="Add object" onClose={onClose}>
+      {open ? <AddForm onAdd={onAdd} defaultPosition={defaultPosition} /> : null}
+    </Modal>
+  );
+}
+
+function AddForm({ onAdd, defaultPosition }: Pick<AddObjectDialogProps, "onAdd" | "defaultPosition">) {
+  const textId = useId();
+  const [kind, setKind] = useState<AddKind>("text");
+  const [text, setText] = useState("");
+  const [x, setX] = useState(String(Math.round(defaultPosition.x)));
+  const [y, setY] = useState(String(Math.round(defaultPosition.y)));
+  const [width, setWidth] = useState(String(DEFAULT_BOX_SIZE.width));
+  const [height, setHeight] = useState(String(DEFAULT_BOX_SIZE.height));
+  const [endX, setEndX] = useState(String(Math.round(defaultPosition.x + DEFAULT_LINE_LENGTH)));
+  const [endY, setEndY] = useState(String(Math.round(defaultPosition.y)));
+  const [error, setError] = useState("");
+
+  const isLine = kind === "arrow" || kind === "line";
+  const isBox = !isLine && kind !== "text";
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const nums = [x, y, width, height, endX, endY].map(Number);
+    if (nums.some((n) => !Number.isFinite(n))) {
+      setError("Every number box needs a number.");
+      return;
+    }
+    const [px, py, w, h, ex, ey] = nums as [number, number, number, number, number, number];
+    if (kind === "text" && !text.trim()) {
+      setError("Type the text you want to add.");
+      return;
+    }
+    if (isBox && (w <= 0 || h <= 0)) {
+      setError("Width and height must be more than 0.");
+      return;
+    }
+    if (isLine && ex === px && ey === py) {
+      setError("The end point must be different from the start point.");
+      return;
+    }
+    onAdd({
+      kind,
+      text,
+      position: { x: px, y: py },
+      size: isLine ? { width: ex - px, height: ey - py } : { width: w, height: h },
+    });
+  };
+
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+      <fieldset className="flex flex-col gap-2">
+        <legend className="font-semibold">What to add</legend>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {KINDS.map((k) => (
+            <label
+              key={k.value}
+              className="flex min-h-11 cursor-pointer items-center gap-2 rounded-md border-2 border-border px-3 has-checked:border-fg has-checked:bg-selected has-checked:font-bold"
+            >
+              <input
+                type="radio"
+                name="add-kind"
+                value={k.value}
+                checked={kind === k.value}
+                onChange={() => setKind(k.value)}
+                className="size-5"
+              />
+              {k.label}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+
+      <div className="flex flex-col gap-1">
+        <label htmlFor={textId} className="font-semibold">
+          {kind === "text" ? "Text" : "Text on it (optional)"}
+        </label>
+        <textarea id={textId} rows={2} className={INPUT} value={text} onChange={(e) => setText(e.target.value)} />
+      </div>
+
+      <fieldset className="flex flex-col gap-2">
+        <legend className="font-semibold">{isLine ? "Start point" : "Position (top-left corner)"}</legend>
+        <div className="grid grid-cols-2 gap-2">
+          <NumberInput label="X" value={x} onChange={setX} />
+          <NumberInput label="Y" value={y} onChange={setY} />
+        </div>
+      </fieldset>
+
+      {isBox ? (
+        <fieldset className="flex flex-col gap-2">
+          <legend className="font-semibold">Size</legend>
+          <div className="grid grid-cols-2 gap-2">
+            <NumberInput label="Width" value={width} onChange={setWidth} />
+            <NumberInput label="Height" value={height} onChange={setHeight} />
+          </div>
+        </fieldset>
+      ) : null}
+
+      {isLine ? (
+        <fieldset className="flex flex-col gap-2">
+          <legend className="font-semibold">End point</legend>
+          <div className="grid grid-cols-2 gap-2">
+            <NumberInput label="End X" value={endX} onChange={setEndX} />
+            <NumberInput label="End Y" value={endY} onChange={setEndY} />
+          </div>
+        </fieldset>
+      ) : null}
+
+      <p className="text-sm text-muted">
+        X grows to the right and Y grows downward. The middle of what you can see now is ({x}, {y}).
+      </p>
+
+      {error ? (
+        <p role="alert" className="font-semibold text-danger">
+          {error}
+        </p>
+      ) : null}
+
+      <div className="flex justify-end gap-2">
+        <Button type="submit" variant="primary">
+          Add to board
+        </Button>
+      </div>
+    </form>
+  );
+}

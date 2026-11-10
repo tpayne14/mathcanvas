@@ -1,0 +1,98 @@
+/**
+ * The document model. This, not the canvas, is the source of truth
+ * (SPEC.md section 3, principle 1). Every view (canvas, outline, audio) renders from
+ * these plain, serializable objects, and every change goes through a Command.
+ */
+
+export type ObjectId = string;
+
+export interface Point {
+  readonly x: number;
+  readonly y: number;
+}
+
+export interface Size {
+  readonly width: number;
+  readonly height: number;
+}
+
+export interface ObjectStyle {
+  /** Outline / text colour as a hex string. */
+  readonly stroke: string;
+  /** Fill colour as a hex string, or null for no fill. */
+  readonly fill: string | null;
+  readonly strokeWidth: number;
+}
+
+interface ObjectBase {
+  readonly id: ObjectId;
+  /**
+   * Where the object sits on the board, in canvas units.
+   * Text and box shapes: the top-left corner.
+   * Lines, arrows and freehand drawings: the first point.
+   */
+  readonly position: Point;
+  /** Clockwise rotation in degrees. */
+  readonly rotation: number;
+  /** Accessible name chosen by the student or teacher. Empty means "name it from its content". */
+  readonly label: string;
+  readonly style: ObjectStyle;
+}
+
+export interface TextBlock extends ObjectBase {
+  readonly type: "text";
+  readonly text: string;
+  readonly fontSize: number;
+}
+
+export const BOX_KINDS = ["rectangle", "ellipse", "diamond"] as const;
+export const LINE_KINDS = ["line", "arrow"] as const;
+export type BoxKind = (typeof BOX_KINDS)[number];
+export type LineKind = (typeof LINE_KINDS)[number];
+export type ShapeKind = BoxKind | LineKind;
+
+export interface Shape extends ObjectBase {
+  readonly type: "shape";
+  readonly kind: ShapeKind;
+  /** Box shapes: the box. Lines and arrows: the bounding box of `points`. */
+  readonly size: Size;
+  /** Lines and arrows only: vertices relative to `position`, first point is (0, 0). Empty for boxes. */
+  readonly points: readonly Point[];
+  /** Text written inside the shape (or on the arrow). Empty for none. */
+  readonly text: string;
+}
+
+export interface Freehand extends ObjectBase {
+  readonly type: "freehand";
+  /** Bounding box of `points`. */
+  readonly size: Size;
+  /** Pen path relative to `position`, first point is (0, 0). */
+  readonly points: readonly Point[];
+}
+
+export type DocObject = TextBlock | Shape | Freehand;
+export type ObjectType = DocObject["type"];
+
+export interface WorkspaceDocument {
+  readonly schemaVersion: 1;
+  readonly objects: Readonly<Record<ObjectId, DocObject>>;
+  /** Stacking order, bottom first. Also the reading order in the outline. */
+  readonly order: readonly ObjectId[];
+}
+
+type Editable<T> = Partial<Omit<T, "id" | "type">>;
+
+/** Fields a command may change on an object. `id` and `type` never change. */
+export type ObjectPatch = Editable<TextBlock> & Editable<Shape> & Editable<Freehand>;
+
+export function isBoxKind(kind: ShapeKind): kind is BoxKind {
+  return (BOX_KINDS as readonly string[]).includes(kind);
+}
+
+export function isLineKind(kind: ShapeKind): kind is LineKind {
+  return (LINE_KINDS as readonly string[]).includes(kind);
+}
+
+export function emptyDocument(): WorkspaceDocument {
+  return { schemaVersion: 1, objects: {}, order: [] };
+}

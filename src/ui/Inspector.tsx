@@ -1,0 +1,201 @@
+import { LocateFixed, Trash } from "lucide-react";
+import type { WorkspaceActions } from "../doc/actions";
+import { describe } from "../doc/describe";
+import { displayName, typeName } from "../doc/naming";
+import { FILL_COLORS, STROKE_COLORS } from "../doc/palette";
+import { BOX_KINDS, isBoxKind, isLineKind, type BoxKind, type DocObject, type ObjectId } from "../doc/types";
+import { Button } from "./Button";
+import { NumberField, SelectField, TextAreaField, TextField } from "./fields";
+
+const FONT_SIZES = [16, 20, 28, 36, 48, 64] as const;
+
+export interface InspectorProps {
+  objects: readonly DocObject[];
+  actions: WorkspaceActions;
+  onShowOnCanvas(ids: readonly ObjectId[]): void;
+  /** Registers the first editable field so Enter in the outline can jump to it. */
+  registerFirstField(el: HTMLElement | null): void;
+  registerNameField(el: HTMLElement | null): void;
+}
+
+function colorOptions(colors: typeof STROKE_COLORS, current: string | null, none?: string) {
+  const options = colors.map((c) => ({ value: c.value, label: c.name[0]!.toUpperCase() + c.name.slice(1) }));
+  if (current && !colors.some((c) => c.value.toLowerCase() === current.toLowerCase())) {
+    options.push({ value: current, label: `Custom (${current})` });
+  }
+  return none ? [{ value: "none", label: none }, ...options] : options;
+}
+
+/**
+ * Typed alternatives to every drag on the canvas: position, size, rotation,
+ * text and colours (SPEC section 3, principle 3: no fine motor requirement).
+ */
+export function Inspector({ objects, actions, onShowOnCanvas, registerFirstField, registerNameField }: InspectorProps) {
+  if (objects.length === 0) {
+    return (
+      <section aria-labelledby="details-heading" className="flex flex-col gap-2">
+        <h2 id="details-heading" className="text-lg font-bold">
+          Details
+        </h2>
+        <p className="text-muted">Select an object in the outline or on the canvas to see and change its details.</p>
+      </section>
+    );
+  }
+
+  if (objects.length > 1) {
+    const ids = objects.map((o) => o.id);
+    return (
+      <section aria-labelledby="details-heading" className="flex flex-col gap-3">
+        <h2 id="details-heading" className="text-lg font-bold">
+          Details: {objects.length} objects selected
+        </h2>
+        <ul className="list-disc pl-6">
+          {objects.map((o) => (
+            <li key={o.id}>{displayName(o)}</li>
+          ))}
+        </ul>
+        <div className="flex flex-wrap gap-2">
+          <Button icon={<LocateFixed size={20} />} onClick={() => onShowOnCanvas(ids)}>
+            Show on canvas
+          </Button>
+          <Button variant="danger" icon={<Trash size={20} />} onClick={() => actions.remove(ids)}>
+            Delete {objects.length} objects
+          </Button>
+        </div>
+      </section>
+    );
+  }
+
+  const obj = objects[0]!;
+  const id = obj.id;
+  const hasText = obj.type === "text" || obj.type === "shape";
+  const isLine = obj.type === "shape" && isLineKind(obj.kind);
+  const hasSize = obj.type !== "text";
+
+  return (
+    <section aria-labelledby="details-heading" className="flex flex-col gap-3" key={id}>
+      <h2 id="details-heading" className="text-lg font-bold">
+        Details: {displayName(obj)}
+      </h2>
+      <p className="text-muted" data-testid="details-description">
+        {describe(obj)}.
+      </p>
+
+      {hasText ? (
+        <TextAreaField
+          label={obj.type === "text" ? "Text" : `Text on the ${typeName(obj).toLowerCase()}`}
+          value={obj.text}
+          onCommit={(text) => actions.setText(id, text)}
+          inputRef={registerFirstField}
+        />
+      ) : null}
+
+      <TextField
+        label="Name"
+        value={obj.label}
+        placeholder={displayName({ ...obj, label: "" })}
+        hint="What a screen reader calls this object."
+        onCommit={(label) => actions.rename(id, label)}
+        inputRef={(el) => {
+          registerNameField(el);
+          if (!hasText) registerFirstField(el);
+        }}
+      />
+
+      {obj.type === "shape" && isBoxKind(obj.kind) ? (
+        <SelectField<BoxKind>
+          label="Shape"
+          value={obj.kind}
+          options={BOX_KINDS.map((k) => ({ value: k, label: k[0]!.toUpperCase() + k.slice(1) }))}
+          onChange={(kind) => actions.update(id, { kind })}
+        />
+      ) : null}
+
+      <fieldset className="flex flex-col gap-2">
+        <legend className="font-semibold">
+          {isLine || obj.type === "freehand" ? "Start point" : "Position (top-left corner)"}
+        </legend>
+        <div className="grid grid-cols-2 gap-2">
+          <NumberField
+            label="X"
+            value={obj.position.x}
+            onCommit={(x) => actions.moveTo(id, { x, y: obj.position.y })}
+          />
+          <NumberField
+            label="Y"
+            value={obj.position.y}
+            onCommit={(y) => actions.moveTo(id, { x: obj.position.x, y })}
+          />
+        </div>
+      </fieldset>
+
+      {hasSize ? (
+        <fieldset className="flex flex-col gap-2">
+          <legend className="font-semibold">Size</legend>
+          <div className="grid grid-cols-2 gap-2">
+            <NumberField
+              label="Width"
+              min={0}
+              value={obj.size.width}
+              onCommit={(width) => actions.resize(id, { width, height: obj.size.height })}
+            />
+            <NumberField
+              label="Height"
+              min={0}
+              value={obj.size.height}
+              onCommit={(height) => actions.resize(id, { width: obj.size.width, height })}
+            />
+          </div>
+        </fieldset>
+      ) : null}
+
+      <div className="grid grid-cols-2 gap-2">
+        <NumberField
+          label="Rotation (degrees)"
+          value={obj.rotation}
+          step={15}
+          onCommit={(deg) => actions.rotate(id, deg)}
+        />
+        {obj.type === "text" ? (
+          <SelectField
+            label="Text size"
+            value={String(obj.fontSize)}
+            options={[
+              ...(FONT_SIZES.includes(obj.fontSize as (typeof FONT_SIZES)[number])
+                ? []
+                : [{ value: String(obj.fontSize), label: String(Math.round(obj.fontSize)) }]),
+              ...FONT_SIZES.map((s) => ({ value: String(s), label: String(s) })),
+            ]}
+            onChange={(size) => actions.setFontSize(id, Number(size))}
+          />
+        ) : null}
+      </div>
+
+      <div className="grid grid-cols-2 gap-2">
+        <SelectField
+          label={obj.type === "text" ? "Colour" : "Outline colour"}
+          value={obj.style.stroke}
+          options={colorOptions(STROKE_COLORS, obj.style.stroke)}
+          onChange={(stroke) => actions.setStyle(id, { stroke })}
+        />
+        {obj.type === "shape" && !isLine ? (
+          <SelectField
+            label="Fill"
+            value={obj.style.fill ?? "none"}
+            options={colorOptions(FILL_COLORS, obj.style.fill, "No fill")}
+            onChange={(fill) => actions.setStyle(id, { fill: fill === "none" ? null : fill })}
+          />
+        ) : null}
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        <Button icon={<LocateFixed size={20} />} onClick={() => onShowOnCanvas([id])}>
+          Show on canvas
+        </Button>
+        <Button variant="danger" icon={<Trash size={20} />} onClick={() => actions.remove([id])}>
+          Delete
+        </Button>
+      </div>
+    </section>
+  );
+}

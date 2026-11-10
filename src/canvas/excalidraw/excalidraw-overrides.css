@@ -1,0 +1,21 @@
+/*
+ * MathCanvas provides its own accessible toolbar, zoom controls and menus, so
+ * Excalidraw's built-in chrome is hidden. The drawing surface, text editor,
+ * selection handles and context menu stay.
+ */
+.mc-excalidraw .excalidraw .App-menu_top,
+.mc-excalidraw .excalidraw .App-bottom-bar,
+/* Excalidraw's narrow-screen layout */
+.mc-excalidraw .excalidraw.excalidraw--mobile .App-top-bar,
+.mc-excalidraw .excalidraw .mobile-misc-tools-container,
+.mc-excalidraw .excalidraw .layer-ui__wrapper__footer,
+.mc-excalidraw .excalidraw .layer-ui__wrapper__top-right,
+.mc-excalidraw .excalidraw .App-toolbar,
+.mc-excalidraw .excalidraw .main-menu-trigger,
+.mc-excalidraw .excalidraw .default-sidebar-trigger,
+.mc-excalidraw .excalidraw .sidebar-trigger,
+.mc-excalidraw .excalidraw .help-icon,
+.mc-excalidraw .excalidraw .welcome-screen-center,
+.mc-excalidraw .excalidraw .welcome-screen-decor {
+  display: none !important;
+}

@@ -1,0 +1,95 @@
+import { readFile } from "node:fs/promises";
+import { expect, test } from "@playwright/test";
+import { addWithKeyboard, openApp, outlineItems, outlineName, sceneElements } from "./helpers";
+
+test.describe("saving, export and import", () => {
+  test("work is saved on the device and comes back after a reload", async ({ page }) => {
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Text", text: "keep me" });
+    await expect(page.getByTestId("save-status")).toHaveAttribute("data-status", "saved");
+    // Reload immediately after the last edit, before the autosave timer fires.
+    await addWithKeyboard(page, { kind: "Arrow" });
+    await page.reload();
+    await expect(outlineItems(page)).toHaveCount(2);
+    await expect(page.getByRole("button", { name: "Rectangle" })).toBeEnabled();
+    // The canvas shows the restored objects too (not just the outline).
+    await expect.poll(async () => (await sceneElements(page)).filter((e) => !e.containerId).length).toBe(2);
+  });
+
+  test("export then import round-trips the board, and import can be undone", async ({ page }, testInfo) => {
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Text", text: "x^2 = 9" });
+    await addWithKeyboard(page, { kind: "Rectangle", text: "box" });
+
+    const downloadPromise = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Save file" }).click();
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toMatch(/^mathcanvas-.*\.mathcanvas\.json$/);
+    const path = testInfo.outputPath("board.mathcanvas.json");
+    await download.saveAs(path);
+    const saved = JSON.parse(await readFile(path, "utf8"));
+    expect(saved.format).toBe("mathcanvas");
+    expect(saved.document.order).toHaveLength(2);
+
+    await page.getByRole("button", { name: "New board" }).click();
+    await expect(outlineItems(page)).toHaveCount(0);
+
+    await page.locator('input[type="file"]').setInputFiles(path);
+    await expect(outlineItems(page)).toHaveCount(2);
+    await expect(outlineItems(page).first()).toHaveAccessibleName(outlineName("x^2 = 9, Text"));
+    await expect.poll(async () => (await sceneElements(page)).length).toBe(3); // text, rectangle, its label
+
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(outlineItems(page)).toHaveCount(0);
+  });
+
+  test("a file that isn't a MathCanvas board shows a clear error", async ({ page }) => {
+    await openApp(page);
+    await page.locator('input[type="file"]').setInputFiles({
+      name: "notes.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify({ hello: "world" })),
+    });
+    await expect(page.getByRole("alert")).toHaveText("Couldn't open notes.json. This file isn't a MathCanvas file.");
+  });
+
+  test("nothing is requested from other servers", async ({ page }) => {
+    const external: string[] = [];
+    page.on("request", (request) => {
+      const url = new URL(request.url());
+      if (!["localhost", "127.0.0.1"].includes(url.hostname) && url.protocol.startsWith("http"))
+        external.push(request.url());
+    });
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Text", text: "fonts load locally" });
+    await page.getByRole("button", { name: "Settings" }).click();
+    await page.getByRole("radio", { name: /OpenDyslexic/ }).check();
+    await page.waitForLoadState("networkidle");
+    expect(external).toEqual([]);
+  });
+});
+
+test.describe("settings", () => {
+  test("theme, text size and font apply right away and are remembered", async ({ page }) => {
+    await openApp(page);
+    await page.getByRole("button", { name: "Settings" }).click();
+    const dialog = page.getByRole("dialog", { name: "Settings" });
+    await dialog.getByRole("radio", { name: /High contrast/ }).check();
+    await dialog.getByRole("radio", { name: "150%" }).check();
+    await dialog.getByRole("radio", { name: /OpenDyslexic/ }).check();
+    await dialog.getByRole("radio", { name: "Reduce motion" }).check();
+    const html = page.locator("html");
+    await expect(html).toHaveAttribute("data-theme", "high-contrast");
+    await expect(html).toHaveAttribute("data-font", "opendyslexic");
+    await expect(html).toHaveAttribute("data-motion", "reduce");
+    await expect(html).toHaveCSS("font-size", "24px");
+
+    await page.reload();
+    await expect(html).toHaveAttribute("data-theme", "high-contrast");
+    await expect(html).toHaveCSS("font-size", "24px");
+
+    await page.getByRole("button", { name: "Settings" }).click();
+    await page.getByRole("button", { name: "Reset to defaults" }).click();
+    await expect(html).toHaveCSS("font-size", "16px");
+  });
+});

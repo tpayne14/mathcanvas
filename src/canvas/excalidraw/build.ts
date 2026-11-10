@@ -1,0 +1,184 @@
+/**
+ * Builds Excalidraw elements from document objects. Uses Excalidraw's own
+ * skeleton converter so text is measured and shape labels are bound correctly.
+ */
+import { convertToExcalidrawElements, FONT_FAMILY, ROUNDNESS } from "@excalidraw/excalidraw";
+import type { ExcalidrawElementSkeleton } from "@excalidraw/excalidraw/data/transform";
+import type { ExcalidrawTextElement } from "@excalidraw/excalidraw/element/types";
+import { isBoxKind, isLineKind, type DocObject } from "../../doc/types";
+import { degreesToRadians, type Element } from "./mapping";
+
+/** Readable, non-handwritten font for canvas text (SPEC: dyslexia-friendly defaults). */
+export const CANVAS_FONT = FONT_FAMILY.Nunito;
+
+/**
+ * Excalidraw-only details the document doesn't model (hand-drawn style, groups,
+ * arrow bindings, locks). Carried over from the previous element so undo or an
+ * outline edit doesn't wipe them.
+ */
+const CARRIED = [
+  "seed",
+  "groupIds",
+  "frameId",
+  "link",
+  "locked",
+  "customData",
+  "fillStyle",
+  "strokeStyle",
+  "roughness",
+  "opacity",
+  "roundness",
+  "startBinding",
+  "endBinding",
+  "startArrowhead",
+  "endArrowhead",
+  "elbowed",
+  "fontFamily",
+  "textAlign",
+  "verticalAlign",
+  "index",
+] as const;
+
+function carryFrom(prev: Element | undefined, type: string): Record<string, unknown> {
+  if (!prev || prev.type !== type) return {};
+  const source = prev as unknown as Record<string, unknown>;
+  const carried: Record<string, unknown> = {};
+  for (const key of CARRIED) if (key in source) carried[key] = source[key];
+  return carried;
+}
+
+function randomInt(): number {
+  return Math.floor(Math.random() * 2 ** 31);
+}
+
+function stamp<T extends Element>(el: T, prev: Element | undefined): T {
+  return { ...el, version: (prev?.version ?? 0) + 1, versionNonce: randomInt(), updated: Date.now() };
+}
+
+function freedrawElement(obj: Extract<DocObject, { type: "freehand" }>, prev: Element | undefined): Element {
+  const samePath = prev?.type === "freedraw" && prev.points.length === obj.points.length;
+  const el = {
+    id: obj.id,
+    type: "freedraw",
+    x: obj.position.x,
+    y: obj.position.y,
+    width: obj.size.width,
+    height: obj.size.height,
+    angle: degreesToRadians(obj.rotation),
+    strokeColor: obj.style.stroke,
+    backgroundColor: obj.style.fill ?? "transparent",
+    fillStyle: "solid",
+    strokeWidth: obj.style.strokeWidth,
+    strokeStyle: "solid",
+    roughness: 0,
+    opacity: 100,
+    groupIds: [],
+    frameId: null,
+    roundness: null,
+    seed: randomInt(),
+    version: 1,
+    versionNonce: randomInt(),
+    index: null,
+    isDeleted: false,
+    boundElements: null,
+    updated: Date.now(),
+    link: null,
+    locked: false,
+    points: obj.points.map((p) => [p.x, p.y]),
+    pressures: samePath ? prev.pressures : [],
+    simulatePressure: samePath ? prev.simulatePressure : true,
+    lastCommittedPoint: null,
+    ...carryFrom(prev, "freedraw"),
+  };
+  return stamp(el as unknown as Element, prev);
+}
+
+function skeletonFor(obj: DocObject, prev: Element | undefined, prevText: ExcalidrawTextElement | undefined) {
+  const common = {
+    id: obj.id,
+    x: obj.position.x,
+    y: obj.position.y,
+    angle: degreesToRadians(obj.rotation),
+    strokeColor: obj.style.stroke,
+    backgroundColor: obj.style.fill ?? "transparent",
+    strokeWidth: obj.style.strokeWidth,
+    roughness: 0,
+  };
+  const label = (text: string) =>
+    text
+      ? {
+          text,
+          fontFamily: prevText?.fontFamily ?? CANVAS_FONT,
+          ...(prevText ? { fontSize: prevText.fontSize } : {}),
+        }
+      : undefined;
+
+  if (obj.type === "text") {
+    return {
+      ...common,
+      type: "text",
+      text: obj.text,
+      fontSize: obj.fontSize,
+      // Measure with the font the element will actually use.
+      fontFamily: prev?.type === "text" ? prev.fontFamily : CANVAS_FONT,
+    };
+  }
+  if (obj.type === "shape" && isBoxKind(obj.kind)) {
+    return {
+      ...common,
+      type: obj.kind,
+      width: obj.size.width,
+      height: obj.size.height,
+      fillStyle: "solid",
+      roundness: obj.kind === "rectangle" ? { type: ROUNDNESS.ADAPTIVE_RADIUS } : null,
+      label: label(obj.text),
+    };
+  }
+  if (obj.type === "shape" && isLineKind(obj.kind)) {
+    return {
+      ...common,
+      type: obj.kind,
+      width: obj.size.width,
+      height: obj.size.height,
+      points: obj.points.map((p) => [p.x, p.y]),
+      ...(obj.kind === "arrow" ? { endArrowhead: "arrow", startArrowhead: null } : {}),
+      label: label(obj.text),
+    };
+  }
+  return null;
+}
+
+/**
+ * The element (plus its bound label text, if any) that draws `obj`.
+ * `prev` is the element currently or last drawn for the same object.
+ */
+export function buildElements(
+  obj: DocObject,
+  prev: Element | undefined,
+  prevText: ExcalidrawTextElement | undefined,
+): Element[] {
+  if (obj.type === "freehand") return [freedrawElement(obj, prev)];
+
+  const skeleton = skeletonFor(obj, prev, prevText);
+  if (!skeleton) return [];
+  const converted = convertToExcalidrawElements([skeleton as unknown as ExcalidrawElementSkeleton], {
+    regenerateIds: false,
+  });
+  const main = converted.find((e) => e.id === obj.id);
+  if (!main) return [];
+  const generatedText = converted.find((e) => e.type === "text" && e.containerId === obj.id) as
+    ExcalidrawTextElement | undefined;
+
+  const carried = carryFrom(prev, main.type);
+  // Keep arrows that were bound to this shape; replace only the label entry.
+  const otherBindings = (prev?.boundElements ?? []).filter((b) => b.type !== "text");
+  let text: Element | undefined;
+  let boundElements = otherBindings.length ? [...otherBindings] : null;
+  if (generatedText) {
+    const textId = prevText?.id ?? `${obj.id}-label`;
+    text = stamp({ ...generatedText, id: textId, ...carryFrom(prevText, "text") } as Element, prevText);
+    boundElements = [...otherBindings, { type: "text", id: textId }];
+  }
+  const element = stamp({ ...main, ...carried, boundElements } as Element, prev);
+  return text ? [element, text] : [element];
+}

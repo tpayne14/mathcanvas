@@ -1,0 +1,139 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createActions } from "../doc/actions";
+import { createWorkspaceStore } from "../doc/store";
+import { DocumentFormatError } from "../doc/validate";
+import { loadSavedDocument, MathCanvasDB, saveDocument, startAutosave, useSaveStatus } from "./autosave";
+import { exportFileName, parseDocumentFile, serializeDocument } from "./file";
+
+function sampleDoc() {
+  const store = createWorkspaceStore();
+  const actions = createActions(store);
+  actions.addText({ text: "y = 2x + 1", position: { x: 10, y: 10 } });
+  actions.addShape({ kind: "rectangle", position: { x: 50, y: 60 }, text: "box" });
+  actions.addShape({ kind: "arrow", position: { x: 0, y: 0 } });
+  return store.getState().doc;
+}
+
+describe("export and import", () => {
+  it("round-trips a document through a file", () => {
+    const doc = sampleDoc();
+    expect(parseDocumentFile(serializeDocument(doc))).toEqual(doc);
+  });
+
+  it.each([
+    ["not json", "{oops", /isn't valid JSON/],
+    ["another app's JSON", JSON.stringify({ hello: 1 }), /isn't a MathCanvas file/],
+    ["a newer version", JSON.stringify({ format: "mathcanvas", document: { schemaVersion: 2 } }), /version 2/],
+    [
+      "an unknown object type",
+      JSON.stringify({
+        format: "mathcanvas",
+        document: {
+          schemaVersion: 1,
+          order: ["a"],
+          objects: { a: { id: "a", type: "graph", position: { x: 0, y: 0 } } },
+        },
+      }),
+      /"graph" is not an object type/,
+    ],
+    [
+      "an order that names a missing object",
+      JSON.stringify({ format: "mathcanvas", document: { schemaVersion: 1, order: ["a"], objects: {} } }),
+      /no such object/,
+    ],
+    [
+      "a bad number",
+      JSON.stringify({
+        format: "mathcanvas",
+        document: {
+          schemaVersion: 1,
+          order: ["a"],
+          objects: { a: { id: "a", type: "text", text: "hi", position: { x: "1", y: 0 } } },
+        },
+      }),
+      /position\.x should be a number/,
+    ],
+  ])("rejects %s with a readable message", (_name, text, message) => {
+    expect(() => parseDocumentFile(text)).toThrow(DocumentFormatError);
+    expect(() => parseDocumentFile(text)).toThrow(message);
+  });
+
+  it("fills in optional fields a hand-edited file left out", () => {
+    const doc = parseDocumentFile(
+      JSON.stringify({
+        format: "mathcanvas",
+        document: {
+          schemaVersion: 1,
+          order: ["a"],
+          objects: { a: { id: "a", type: "text", text: "hi", position: { x: 1, y: 2 } } },
+        },
+      }),
+    );
+    expect(doc.objects.a).toMatchObject({ label: "", rotation: 0, fontSize: 28, style: { fill: null } });
+  });
+
+  it("names exported files by date", () => {
+    expect(exportFileName(new Date(2026, 10, 9, 8, 5))).toBe("mathcanvas-2026-11-09-0805.mathcanvas.json");
+  });
+});
+
+describe("autosave", () => {
+  let db: MathCanvasDB | undefined;
+  afterEach(async () => {
+    vi.useRealTimers();
+    await db?.delete();
+  });
+
+  it("saves after changes and loads the same document back", async () => {
+    db = new MathCanvasDB(`test-${Math.random()}`);
+    const store = createWorkspaceStore();
+    const stop = startAutosave(store, db, 10);
+    createActions(store).addText({ text: "saved", position: { x: 0, y: 0 } });
+    await vi.waitFor(async () => expect(await loadSavedDocument(db!)).toEqual(store.getState().doc));
+    expect(useSaveStatus.getState().status).toBe("saved");
+    stop();
+  });
+
+  it("sets aside a saved document it can't read instead of crashing", async () => {
+    db = new MathCanvasDB(`test-${Math.random()}`);
+    await db.documents.put({ id: "current", doc: { schemaVersion: 1, objects: 5 }, savedAt: 1 });
+    expect(await loadSavedDocument(db)).toBeNull();
+    expect(await db.documents.get("unreadable-1")).toBeTruthy();
+  });
+
+  it("keeps the last edit even if the page closes before IndexedDB finishes", async () => {
+    db = new MathCanvasDB(`test-${Math.random()}`);
+    const store = createWorkspaceStore();
+    const stop = startAutosave(store, db, 60_000); // the timer never fires in this test
+    createActions(store).addText({ text: "typed just before closing", position: { x: 0, y: 0 } });
+    window.dispatchEvent(new Event("pagehide"));
+    // The backup is written synchronously, before the page could go away.
+    const backup = localStorage.getItem("mathcanvas-unsaved");
+    expect(backup).toContain("typed just before closing");
+    stop();
+    // Simulate the async IndexedDB save never landing, then a fresh page load.
+    await vi.waitFor(async () => expect(await db!.documents.count()).toBe(1));
+    await db.documents.clear();
+    localStorage.setItem("mathcanvas-unsaved", backup!);
+    expect(await loadSavedDocument(db)).toEqual(store.getState().doc);
+    expect(localStorage.getItem("mathcanvas-unsaved")).toBeNull();
+  });
+
+  it("ignores a backup that is older than the full save", async () => {
+    db = new MathCanvasDB(`test-${Math.random()}`);
+    const newer = sampleDoc();
+    localStorage.setItem(
+      "mathcanvas-unsaved",
+      JSON.stringify({ savedAt: 1, doc: { schemaVersion: 1, objects: {}, order: [] } }),
+    );
+    await saveDocument(db, newer);
+    expect(await loadSavedDocument(db)).toEqual(newer);
+  });
+
+  it("returns null when nothing was saved", async () => {
+    db = new MathCanvasDB(`test-${Math.random()}`);
+    expect(await loadSavedDocument(db)).toBeNull();
+    await saveDocument(db, sampleDoc());
+    expect(await loadSavedDocument(db)).not.toBeNull();
+  });
+});

@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="MathCanvas: an accessible math whiteboard. Type, draw or use the keyboard. Your work stays on this device."
+    />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>MathCanvas</title>
+    <script>
+      // Excalidraw loads its fonts from this path instead of a CDN.
+      window.EXCALIDRAW_ASSET_PATH = "/excalidraw-assets/";
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
