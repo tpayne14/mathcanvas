@@ -38,6 +38,8 @@ export interface CanvasViewProps {
   onZoomChange(zoom: number): void;
   /** Something was drawn that the document can't hold yet (e.g. an image). */
   onUnsupported(kinds: readonly string[]): void;
+  /** The student asked to edit an object from the canvas (e.g. an equation's link icon). */
+  onEditRequest?(id: ObjectId): void;
   onReady?(): void;
   readonly ref?: Ref<CanvasController>;
 }
@@ -48,6 +50,8 @@ export interface CanvasController {
   zoomOut(): void;
   resetZoom(): void;
   fitToContent(): void;
+  /** Moves the view by (dx, dy) screen pixels, as if scrolling. */
+  pan(dx: number, dy: number): void;
   /** Brings these objects into view if any part is off-screen. */
   scrollToObjects(ids: readonly ObjectId[]): void;
   /** Centre of the visible area in canvas units: where keyboard-added objects go. */

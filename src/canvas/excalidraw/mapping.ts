@@ -6,14 +6,40 @@ import type { ExcalidrawElement, ExcalidrawTextElement } from "@excalidraw/excal
 import type { ObjectChange } from "../../doc/actions";
 import { deepEqual } from "../../doc/equality";
 import { sizeOfPoints } from "../../doc/geometry";
-import type { DocObject, ObjectId, ObjectPatch, ObjectStyle, Point, WorkspaceDocument } from "../../doc/types";
+import type {
+  DocObject,
+  Equation,
+  Graph,
+  ObjectId,
+  ObjectPatch,
+  ObjectStyle,
+  Point,
+  WorkspaceDocument,
+} from "../../doc/types";
 
 export type Element = ExcalidrawElement;
 
 const SUPPORTED = new Set(["text", "rectangle", "ellipse", "diamond", "line", "arrow", "freedraw"]);
 
+/** Equations and graphs are Excalidraw "embeddable" elements whose link uses this scheme. */
+export const EMBED_SCHEME = "mathcanvas:";
+
+/**
+ * What an embedded object carries in `customData`, so a copy pasted on the
+ * canvas (which gets a new id) still knows what it is.
+ */
+export type EmbeddedContent =
+  | (Pick<Equation, "type" | "latex" | "fontSize" | "style"> & { readonly builtHeight: number })
+  | Pick<Graph, "type" | "functions" | "plotPoints" | "parameters" | "viewport" | "style">;
+
+export function embeddedContent(el: Element): EmbeddedContent | null {
+  if (el.type !== "embeddable" || !el.link?.startsWith(EMBED_SCHEME)) return null;
+  const content = (el.customData as { mathcanvas?: EmbeddedContent } | undefined)?.mathcanvas;
+  return content?.type === "equation" || content?.type === "graph" ? content : null;
+}
+
 export function isSupportedElement(el: Element): boolean {
-  return SUPPORTED.has(el.type);
+  return SUPPORTED.has(el.type) || embeddedContent(el) !== null;
 }
 
 /** Text that lives inside a shape or on an arrow. It belongs to its container, not the outline. */
@@ -94,6 +120,33 @@ export function elementToObject(el: Element, byId: ReadonlyMap<string, Element>)
       const points = pointsOf(el);
       return { ...base, type: "freehand", size: sizeOfPoints(points), points };
     }
+    case "embeddable": {
+      const content = embeddedContent(el);
+      if (content?.type === "equation") {
+        // Resizing an equation on the canvas scales its font, like Excalidraw text.
+        const scale = content.builtHeight > 0 ? el.height / content.builtHeight : 1;
+        return {
+          ...base,
+          type: "equation",
+          style: content.style,
+          latex: content.latex,
+          fontSize: Math.max(8, Math.round(content.fontSize * scale)),
+        };
+      }
+      if (content?.type === "graph") {
+        return {
+          ...base,
+          type: "graph",
+          style: content.style,
+          size: { width: el.width, height: el.height },
+          functions: content.functions,
+          plotPoints: content.plotPoints,
+          parameters: content.parameters,
+          viewport: content.viewport,
+        };
+      }
+      return null;
+    }
     default:
       return null;
   }
@@ -118,6 +171,8 @@ const CANVAS_FIELDS: Record<DocObject["type"], readonly (keyof ObjectPatch)[]> =
   text: ["position", "rotation", "style", "text", "fontSize"],
   shape: ["position", "rotation", "style", "kind", "size", "points", "text"],
   freehand: ["position", "rotation", "style", "size", "points"],
+  equation: ["position", "rotation", "style", "latex", "fontSize"],
+  graph: ["position", "rotation", "style", "size", "functions", "plotPoints", "parameters", "viewport"],
 };
 
 /**

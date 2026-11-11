@@ -1,0 +1,227 @@
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Maximize2, Plus, Trash, ZoomIn, ZoomOut } from "lucide-react";
+import { useId } from "react";
+import type { WorkspaceActions } from "../../doc/actions";
+import { FUNCTION_COLORS } from "../../doc/factories";
+import { colorName } from "../../doc/palette";
+import type { Graph, GraphParameter } from "../../doc/types";
+import { formatNumber } from "../../math/format";
+import { parseFunction } from "../../math/functions";
+import { describeFunction } from "../../math/graph";
+import { Button } from "../Button";
+import { NumberField, SelectField, TextField } from "../fields";
+import { MathField } from "../math/MathField";
+
+const ICON = 20;
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <fieldset className="flex flex-col gap-3 rounded-md border-2 border-border p-3">
+      <legend className="px-1 text-lg font-bold">{title}</legend>
+      {children}
+    </fieldset>
+  );
+}
+
+function Slider({ graph, param, actions }: { graph: Graph; param: GraphParameter; actions: WorkspaceActions }) {
+  const id = useId();
+  return (
+    <div className="flex flex-col gap-2">
+      <label htmlFor={id} className="font-semibold">
+        {param.name} = <span className="tabular-nums">{formatNumber(param.value)}</span>
+      </label>
+      <input
+        id={id}
+        type="range"
+        min={param.min}
+        max={param.max}
+        step={param.step}
+        value={param.value}
+        aria-valuetext={`${param.name} equals ${formatNumber(param.value)}`}
+        onChange={(e) => actions.setParameter(graph.id, param.name, Number(e.target.value))}
+        className="h-11 w-full accent-accent"
+      />
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <NumberField
+          label={`${param.name} exactly`}
+          value={param.value}
+          step={param.step}
+          onCommit={(v) => actions.setParameter(graph.id, param.name, v)}
+        />
+        <NumberField
+          label="Lowest"
+          value={param.min}
+          onCommit={(min) => actions.setParameterRange(graph.id, param.name, { min })}
+        />
+        <NumberField
+          label="Highest"
+          value={param.max}
+          onCommit={(max) => actions.setParameterRange(graph.id, param.name, { max })}
+        />
+        <NumberField
+          label="Step"
+          value={param.step}
+          min={0}
+          step={0.1}
+          onCommit={(step) => actions.setParameterRange(graph.id, param.name, { step })}
+        />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Everything about a graph without dragging: functions typed as math, sliders
+ * for parameters, points by coordinates, and the visible window by numbers or buttons.
+ */
+export function GraphEditor({
+  graph,
+  actions,
+  registerFirstField,
+}: {
+  graph: Graph;
+  actions: WorkspaceActions;
+  registerFirstField(el: HTMLElement | null): void;
+}) {
+  const v = graph.viewport;
+  const colorOptions = FUNCTION_COLORS.map((c) => ({ value: c, label: colorName(c) }));
+
+  return (
+    <div className="flex flex-col gap-4">
+      <Section title="Functions">
+        {graph.functions.length === 0 ? <p className="text-muted">No functions yet.</p> : null}
+        {graph.functions.map((fn, i) => {
+          const parsed = parseFunction(fn.latex);
+          const summary = parsed.ok ? describeFunction(fn, graph) : parsed.error;
+          return (
+            <div key={fn.id} className="flex flex-col gap-2 border-b-2 border-border pb-3 last:border-b-0 last:pb-0">
+              <MathField
+                label={`Function ${i + 1}`}
+                value={fn.latex}
+                onCommit={(latex) => actions.updateGraphFunction(graph.id, fn.id, { latex })}
+                hint={summary}
+                fieldRef={i === 0 ? registerFirstField : undefined}
+              />
+              <div className="flex flex-wrap items-end gap-2">
+                <div className="min-w-40 flex-1">
+                  <SelectField
+                    label={`Colour of function ${i + 1}`}
+                    value={fn.color}
+                    options={
+                      colorOptions.some((o) => o.value === fn.color)
+                        ? colorOptions
+                        : [...colorOptions, { value: fn.color, label: colorName(fn.color) }]
+                    }
+                    onChange={(color) => actions.updateGraphFunction(graph.id, fn.id, { color })}
+                  />
+                </div>
+                <Button
+                  variant="danger"
+                  icon={<Trash size={ICON} />}
+                  onClick={() => actions.removeGraphFunction(graph.id, fn.id)}
+                >
+                  Remove function {i + 1}
+                </Button>
+              </div>
+            </div>
+          );
+        })}
+        <Button icon={<Plus size={ICON} />} onClick={() => actions.addGraphFunction(graph.id, "y=x")}>
+          Add function
+        </Button>
+      </Section>
+
+      {graph.parameters.length ? (
+        <Section title="Sliders">
+          <p className="text-sm text-muted">Letters other than x in your functions become sliders.</p>
+          {graph.parameters.map((p) => (
+            <Slider key={p.name} graph={graph} param={p} actions={actions} />
+          ))}
+        </Section>
+      ) : null}
+
+      <Section title="Points">
+        {graph.plotPoints.length === 0 ? <p className="text-muted">No points yet.</p> : null}
+        {graph.plotPoints.map((p) => (
+          <div key={p.id} className="grid grid-cols-2 items-end gap-2 sm:grid-cols-[1fr_1fr_1fr_auto]">
+            <TextField
+              label={`Name of point ${p.name}`}
+              value={p.name}
+              onCommit={(name) => actions.renamePlotPoint(graph.id, p.id, name)}
+            />
+            <NumberField
+              label={`${p.name}: x`}
+              value={p.x}
+              step={0.5}
+              onCommit={(x) => actions.movePlotPoint(graph.id, p.id, { x, y: p.y })}
+            />
+            <NumberField
+              label={`${p.name}: y`}
+              value={p.y}
+              step={0.5}
+              onCommit={(y) => actions.movePlotPoint(graph.id, p.id, { x: p.x, y })}
+            />
+            <Button
+              variant="danger"
+              icon={<Trash size={ICON} />}
+              iconOnly
+              onClick={() => actions.removePlotPoint(graph.id, p.id)}
+            >
+              Remove point {p.name}
+            </Button>
+          </div>
+        ))}
+        <Button
+          icon={<Plus size={ICON} />}
+          onClick={() =>
+            actions.addPlotPoint(graph.id, {
+              x: Math.round((v.xMin + v.xMax) / 2),
+              y: Math.round((v.yMin + v.yMax) / 2),
+            })
+          }
+        >
+          Add point
+        </Button>
+      </Section>
+
+      <Section title="View">
+        <div className="grid grid-cols-2 gap-2">
+          <NumberField
+            label="x from"
+            value={v.xMin}
+            onCommit={(xMin) => actions.setViewport(graph.id, { ...v, xMin })}
+          />
+          <NumberField label="x to" value={v.xMax} onCommit={(xMax) => actions.setViewport(graph.id, { ...v, xMax })} />
+          <NumberField
+            label="y from"
+            value={v.yMin}
+            onCommit={(yMin) => actions.setViewport(graph.id, { ...v, yMin })}
+          />
+          <NumberField label="y to" value={v.yMax} onCommit={(yMax) => actions.setViewport(graph.id, { ...v, yMax })} />
+        </div>
+        <div role="group" aria-label="Zoom and move the graph" className="flex flex-wrap gap-1">
+          <Button icon={<ZoomIn size={ICON} />} onClick={() => actions.zoomGraph(graph.id, 2)}>
+            Zoom in
+          </Button>
+          <Button icon={<ZoomOut size={ICON} />} onClick={() => actions.zoomGraph(graph.id, 0.5)}>
+            Zoom out
+          </Button>
+          <Button icon={<Maximize2 size={ICON} />} onClick={() => actions.resetGraphView(graph.id)}>
+            Reset view
+          </Button>
+          <Button icon={<ArrowLeft size={ICON} />} iconOnly onClick={() => actions.panGraph(graph.id, -0.25, 0)}>
+            Show more to the left
+          </Button>
+          <Button icon={<ArrowRight size={ICON} />} iconOnly onClick={() => actions.panGraph(graph.id, 0.25, 0)}>
+            Show more to the right
+          </Button>
+          <Button icon={<ArrowUp size={ICON} />} iconOnly onClick={() => actions.panGraph(graph.id, 0, 0.25)}>
+            Show more above
+          </Button>
+          <Button icon={<ArrowDown size={ICON} />} iconOnly onClick={() => actions.panGraph(graph.id, 0, -0.25)}>
+            Show more below
+          </Button>
+        </div>
+      </Section>
+    </div>
+  );
+}

@@ -1,3 +1,5 @@
+import { describeGraph } from "../math/graph";
+import { speakLatex } from "../math/speech";
 import { directionName, distance, formatPoint, roundForDisplay } from "./geometry";
 import { displayName, typeName } from "./naming";
 import { colorName } from "./palette";
@@ -11,8 +13,9 @@ function rotationPhrase(rotation: number): string {
 function stylePhrase(obj: DocObject): string {
   const parts: string[] = [];
   const stroke = colorName(obj.style.stroke);
-  if (stroke !== "black") parts.push(obj.type === "text" ? `in ${stroke}` : `${stroke} outline`);
-  if (obj.style.fill && obj.type !== "text") parts.push(`filled ${colorName(obj.style.fill)}`);
+  const textLike = obj.type === "text" || obj.type === "equation";
+  if (stroke !== "black") parts.push(textLike ? `in ${stroke}` : `${stroke} outline`);
+  if (obj.style.fill && !textLike) parts.push(`filled ${colorName(obj.style.fill)}`);
   return parts.length ? `, ${parts.join(", ")}` : "";
 }
 
@@ -54,6 +57,30 @@ export function describe(obj: DocObject): string {
       const { width, height } = obj.size;
       return `${typeName(obj)} ${roundForDisplay(width)} wide by ${roundForDisplay(height)} tall at ${formatPoint(obj.position)}${style}${rotation}${text}`;
     }
+    case "equation": {
+      const spoken = speakLatex(obj.latex);
+      const content = spoken ? `: ${spoken}` : ", empty";
+      return `Equation at ${formatPoint(obj.position)}${style}${rotation}${content}`;
+    }
+    case "graph":
+      return `${describeGraph(obj)}. Placed at ${formatPoint(obj.position)}${rotation}`;
+  }
+}
+
+/**
+ * What read-aloud says for an object: the words themselves for text and
+ * equations, the full description for everything else.
+ */
+export function readAloudText(obj: DocObject): string {
+  switch (obj.type) {
+    case "text":
+      return obj.text.trim() || "Empty text";
+    case "equation":
+      return speakLatex(obj.latex) || "Empty equation";
+    case "graph":
+      return `${displayName(obj)}. ${describeGraph(obj)}.`;
+    default:
+      return summarize(obj);
   }
 }
 

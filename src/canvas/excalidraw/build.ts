@@ -5,8 +5,9 @@
 import { convertToExcalidrawElements, FONT_FAMILY, ROUNDNESS } from "@excalidraw/excalidraw";
 import type { ExcalidrawElementSkeleton } from "@excalidraw/excalidraw/data/transform";
 import type { ExcalidrawTextElement } from "@excalidraw/excalidraw/element/types";
-import { isBoxKind, isLineKind, type DocObject } from "../../doc/types";
-import { degreesToRadians, type Element } from "./mapping";
+import { isBoxKind, isLineKind, type DocObject, type Equation, type Graph } from "../../doc/types";
+import { measureEquation } from "../../ui/math/equationMarkup";
+import { degreesToRadians, EMBED_SCHEME, type Element, type EmbeddedContent } from "./mapping";
 
 /** Readable, non-handwritten font for canvas text (SPEC: dyslexia-friendly defaults). */
 export const CANVAS_FONT = FONT_FAMILY.Nunito;
@@ -53,6 +54,69 @@ function randomInt(): number {
 
 function stamp<T extends Element>(el: T, prev: Element | undefined): T {
   return { ...el, version: (prev?.version ?? 0) + 1, versionNonce: randomInt(), updated: Date.now() };
+}
+
+/** Only placement details carry over for embedded objects; their content is rebuilt every time. */
+const EMBED_CARRIED = ["seed", "groupIds", "frameId", "locked", "index", "boundElements"] as const;
+
+/**
+ * Equations and graphs are Excalidraw "embeddable" elements: Excalidraw positions
+ * a DOM box for them and `renderEmbeddable` fills it with live MathLive or
+ * JSXGraph content, so the math stays real DOM rather than pixels.
+ */
+function embeddableElement(obj: Equation | Graph, prev: Element | undefined): Element {
+  let size: { width: number; height: number };
+  let content: EmbeddedContent;
+  if (obj.type === "equation") {
+    size = measureEquation(obj.latex, obj.fontSize);
+    content = {
+      type: "equation",
+      latex: obj.latex,
+      fontSize: obj.fontSize,
+      style: obj.style,
+      builtHeight: size.height,
+    };
+  } else {
+    size = obj.size;
+    const { functions, plotPoints, parameters, viewport, style } = obj;
+    content = { type: "graph", functions, plotPoints, parameters, viewport, style };
+  }
+  const carried: Record<string, unknown> = {};
+  if (prev?.type === "embeddable") {
+    const source = prev as unknown as Record<string, unknown>;
+    for (const key of EMBED_CARRIED) if (key in source) carried[key] = source[key];
+  }
+  const el = {
+    id: obj.id,
+    type: "embeddable",
+    x: obj.position.x,
+    y: obj.position.y,
+    width: size.width,
+    height: size.height,
+    angle: degreesToRadians(obj.rotation),
+    strokeColor: "transparent",
+    backgroundColor: "transparent",
+    fillStyle: "solid",
+    strokeWidth: 0,
+    strokeStyle: "solid",
+    roughness: 0,
+    opacity: 100,
+    groupIds: [],
+    frameId: null,
+    roundness: null,
+    seed: randomInt(),
+    version: 1,
+    versionNonce: randomInt(),
+    index: null,
+    isDeleted: false,
+    boundElements: null,
+    updated: Date.now(),
+    link: `${EMBED_SCHEME}${obj.type}`,
+    locked: false,
+    customData: { mathcanvas: content },
+    ...carried,
+  };
+  return stamp(el as unknown as Element, prev);
 }
 
 function freedrawElement(obj: Extract<DocObject, { type: "freehand" }>, prev: Element | undefined): Element {
@@ -158,6 +222,7 @@ export function buildElements(
   prevText: ExcalidrawTextElement | undefined,
 ): Element[] {
   if (obj.type === "freehand") return [freedrawElement(obj, prev)];
+  if (obj.type === "equation" || obj.type === "graph") return [embeddableElement(obj, prev)];
 
   const skeleton = skeletonFor(obj, prev, prevText);
   if (!skeleton) return [];

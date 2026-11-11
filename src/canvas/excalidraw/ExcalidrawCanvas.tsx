@@ -8,15 +8,24 @@ import {
 import "@excalidraw/excalidraw/index.css";
 import type { ExcalidrawTextElement } from "@excalidraw/excalidraw/element/types";
 import type { AppState, ExcalidrawImperativeAPI, NormalizedZoomValue, ToolType } from "@excalidraw/excalidraw/types";
-import { useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from "react";
 import { deepEqual } from "../../doc/equality";
 import { DEFAULT_STYLE } from "../../doc/factories";
 import { emptyDocument, type DocObject, type ObjectId, type WorkspaceDocument } from "../../doc/types";
 import type { CanvasController, CanvasTool, CanvasViewProps } from "../types";
 import { buildElements, CANVAS_FONT } from "./build";
+import { EmbeddedObject } from "./EmbeddedObject";
 import "./excalidraw-overrides.css";
 import {
   baselineOf,
+  EMBED_SCHEME,
   boundTextOf,
   diffScene,
   elementToObject,
@@ -42,6 +51,24 @@ const FROM_EXCALIDRAW = new Map(Object.entries(TO_EXCALIDRAW).map(([ours, theirs
 
 const MIN_ZOOM = 0.1;
 const MAX_ZOOM = 30;
+
+/** Screen pixels per arrow press (Shift moves four times as far). */
+const PAN_STEP = 60;
+const PAN_KEYS: Record<string, readonly [number, number]> = {
+  ArrowLeft: [-PAN_STEP, 0],
+  ArrowRight: [PAN_STEP, 0],
+  ArrowUp: [0, -PAN_STEP],
+  ArrowDown: [0, PAN_STEP],
+};
+
+/** Moves the view so the board appears to slide by (dx, dy) screen pixels the other way. */
+function panBy(api: ExcalidrawImperativeAPI, dx: number, dy: number) {
+  const s = api.getAppState();
+  api.updateScene({
+    appState: { scrollX: s.scrollX - dx / s.zoom.value, scrollY: s.scrollY - dy / s.zoom.value },
+    captureUpdate: CaptureUpdateAction.NEVER,
+  });
+}
 
 /** True while a gesture is in progress; changes are reported only once it ends. */
 function isInteracting(s: AppState): boolean {
@@ -101,7 +128,8 @@ class SceneSync {
     return text?.type === "text" ? text : undefined;
   }
 
-  push(api: ExcalidrawImperativeAPI, doc: WorkspaceDocument) {
+  /** `remeasure`: rebuild equations even if unchanged (their fonts finished loading). */
+  push(api: ExcalidrawImperativeAPI, doc: WorkspaceDocument, options: { remeasure?: boolean } = {}) {
     const current = api.getSceneElementsIncludingDeleted();
     const byId = new Map(current.map((e) => [e.id, e]));
     const state = api.getAppState();
@@ -118,7 +146,8 @@ class SceneSync {
       const live = el && !el.isDeleted ? el : undefined;
       const text = live ? boundTextOf(live, byId) : undefined;
       const derived = live && this.shown.get(id) !== obj ? elementToObject(live, byId) : null;
-      if (live && (this.shown.get(id) === obj || (derived && objectsMatch(obj, derived)))) {
+      const forced = options.remeasure && obj.type === "equation";
+      if (live && !forced && (this.shown.get(id) === obj || (derived && objectsMatch(obj, derived)))) {
         next.push(live);
         if (text) next.push(text);
       } else {
@@ -175,6 +204,15 @@ export default function ExcalidrawCanvas(props: CanvasViewProps) {
 
   // `ready` flips once Excalidraw has loaded its initial scene (see SceneSync.initialized).
   const [ready, setReady] = useState(false);
+
+  // Equations are measured when built; once their fonts load, measure again so boxes fit.
+  useEffect(() => {
+    const fonts = window.document.fonts;
+    if (!api || !ready || !fonts) return;
+    const onFontsLoaded = () => sync.current.push(api, latest.current.document, { remeasure: true });
+    fonts.addEventListener("loadingdone", onFontsLoaded);
+    return () => fonts.removeEventListener("loadingdone", onFontsLoaded);
+  }, [api, ready]);
 
   useEffect(() => {
     if (!api || !ready) return;
@@ -278,6 +316,9 @@ export default function ExcalidrawCanvas(props: CanvasViewProps) {
       scrollToObjects: (ids) => {
         if (api) scrollIntoView(api, ids, reducedMotion);
       },
+      pan: (dx, dy) => {
+        if (api) panBy(api, dx, dy);
+      },
       getViewportCenter: () => {
         if (!api) return { x: 0, y: 0 };
         const s = api.getAppState();
@@ -291,12 +332,26 @@ export default function ExcalidrawCanvas(props: CanvasViewProps) {
     sync.current.userActive = true;
   };
 
+  // Arrow keys pan the board when nothing is selected (Excalidraw uses them to
+  // move a selection otherwise), so the canvas never needs a mouse to explore.
+  const onKeyDownCapture = (event: ReactKeyboardEvent) => {
+    markActive();
+    const delta = PAN_KEYS[event.key];
+    if (!api || !delta || event.ctrlKey || event.metaKey || event.altKey) return;
+    const s = api.getAppState();
+    if (Object.keys(s.selectedElementIds).length || s.editingTextElement || isInteracting(s)) return;
+    if (!(event.target instanceof HTMLElement) || !event.target.classList.contains("excalidraw")) return;
+    event.preventDefault();
+    event.stopPropagation();
+    panBy(api, delta[0] * (event.shiftKey ? 4 : 1), delta[1] * (event.shiftKey ? 4 : 1));
+  };
+
   return (
     <div
       ref={wrapper}
       className="mc-excalidraw h-full w-full"
       onPointerDownCapture={markActive}
-      onKeyDownCapture={markActive}
+      onKeyDownCapture={onKeyDownCapture}
       onPasteCapture={markActive}
       onDropCapture={markActive}
       onCutCapture={markActive}
@@ -310,6 +365,21 @@ export default function ExcalidrawCanvas(props: CanvasViewProps) {
         handleKeyboardGlobally={false}
         aiEnabled={false}
         renderTopRightUI={() => null}
+        validateEmbeddable={(link: string) => link.startsWith(EMBED_SCHEME)}
+        onLinkOpen={(element, event) => {
+          // Equations and graphs carry an internal link Excalidraw shows as an icon.
+          // Clicking it edits the object instead of trying to open a page.
+          if (!element.link?.startsWith(EMBED_SCHEME)) return;
+          event.preventDefault();
+          latest.current.onEditRequest?.(element.id);
+        }}
+        renderEmbeddable={(element, appState) => (
+          <EmbeddedObject
+            element={element}
+            theme={appState.theme}
+            onEdit={(patch) => latest.current.onChanges([{ kind: "update", id: element.id, patch }])}
+          />
+        )}
         UIOptions={{
           canvasActions: {
             changeViewBackgroundColor: false,

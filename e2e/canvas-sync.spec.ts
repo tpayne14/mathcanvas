@@ -22,7 +22,7 @@ test.describe("canvas and outline stay in sync", () => {
     await expect(outlineItems(page).first()).toHaveAttribute("aria-selected", "true");
     expect(await lastAnnouncement(page)).toBe("Drew Rectangle 1");
     // Excalidraw drops back to the select tool after drawing; the toolbar follows.
-    await expect(page.getByRole("button", { name: "Select" })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("button", { name: "Select", exact: true })).toHaveAttribute("aria-pressed", "true");
   });
 
   test("freehand drawing becomes an object", async ({ page }) => {

@@ -1,4 +1,4 @@
-import { Maximize, Plus, Redo2, Undo2, ZoomIn, ZoomOut } from "lucide-react";
+import { Maximize, Plus, Redo2, Square, Undo2, Volume2, ZoomIn, ZoomOut } from "lucide-react";
 import type { ReactNode } from "react";
 import type { CanvasTool } from "../canvas";
 import { Button } from "./Button";
@@ -22,6 +22,12 @@ export interface ToolbarProps {
   onResetZoom(): void;
   onFit(): void;
   canvasReady: boolean;
+  /** Read-aloud: reads the selection, or the whole board when nothing is selected. */
+  readLabel: string;
+  speechSupported: boolean;
+  speaking: boolean;
+  onRead(): void;
+  onStopReading(): void;
 }
 
 function Group({ label, children }: { label: string; children: ReactNode }) {
@@ -58,6 +64,20 @@ export function Toolbar(props: ToolbarProps) {
             {TOOL_INFO[t].label}
           </Button>
         ))}
+      </Group>
+
+      <Group label="Read aloud">
+        <Button
+          icon={<Volume2 size={ICON} />}
+          onClick={props.onRead}
+          disabled={!props.speechSupported}
+          title={props.speechSupported ? props.readLabel : "This browser can't read aloud"}
+        >
+          {props.readLabel}
+        </Button>
+        <Button icon={<Square size={ICON} />} onClick={props.onStopReading} disabled={!props.speaking}>
+          Stop
+        </Button>
       </Group>
 
       <Group label="History">

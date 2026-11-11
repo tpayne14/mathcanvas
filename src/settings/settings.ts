@@ -14,6 +14,12 @@ export interface SettingsValues {
   font: FontSetting;
   textScale: number;
   motion: MotionSetting;
+  /** Read-aloud speed: 0.5 (slow) to 2 (fast). */
+  speechRate: number;
+  /** A voice's voiceURI, or "" for the browser default. */
+  voiceURI: string;
+  /** Highlight each word in the reading strip as it is spoken. */
+  highlightWords: boolean;
 }
 
 export const DEFAULT_SETTINGS: SettingsValues = {
@@ -21,6 +27,9 @@ export const DEFAULT_SETTINGS: SettingsValues = {
   font: "hyperlegible",
   textScale: 1,
   motion: "system",
+  speechRate: 1,
+  voiceURI: "",
+  highlightWords: true,
 };
 
 interface SettingsState extends SettingsValues {
@@ -40,7 +49,15 @@ export const useSettings = create<SettingsState>()(
       name: "mathcanvas-settings",
       version: 1,
       storage: createJSONStorage(() => localStorage),
-      partialize: ({ theme, font, textScale, motion }) => ({ theme, font, textScale, motion }),
+      partialize: ({ theme, font, textScale, motion, speechRate, voiceURI, highlightWords }) => ({
+        theme,
+        font,
+        textScale,
+        motion,
+        speechRate,
+        voiceURI,
+        highlightWords,
+      }),
     },
   ),
 );

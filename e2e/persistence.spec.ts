@@ -62,6 +62,11 @@ test.describe("saving, export and import", () => {
     });
     await openApp(page);
     await addWithKeyboard(page, { kind: "Text", text: "fonts load locally" });
+    // Math fonts, the Compute Engine and the math keyboard must all be self-hosted too.
+    await addWithKeyboard(page, { kind: "Equation", latex: "\\sqrt{x}+\\frac{1}{2}" });
+    await page.getByRole("button", { name: "Math keyboard for Equation" }).click();
+    await addWithKeyboard(page, { kind: "Graph", latex: "y=mx+b" });
+    await expect(page.locator(".excalidraw__embeddable-container .ML__latex").first()).toBeVisible();
     await page.getByRole("button", { name: "Settings" }).click();
     await page.getByRole("radio", { name: /OpenDyslexic/ }).check();
     await page.waitForLoadState("networkidle");

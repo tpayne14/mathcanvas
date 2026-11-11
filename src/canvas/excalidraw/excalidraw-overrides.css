@@ -19,3 +19,13 @@
 .mc-excalidraw .excalidraw .welcome-screen-decor {
   display: none !important;
 }
+
+/* Equations and graphs live in embeddable boxes. In dark mode they get the
+   same colour inversion Excalidraw gives the canvas, so colours match. */
+.mc-embed-dark {
+  filter: invert(93%) hue-rotate(180deg);
+}
+
+.mc-excalidraw .excalidraw .excalidraw__embeddable__outer {
+  background: transparent;
+}

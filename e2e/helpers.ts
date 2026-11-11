@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Page, type TestInfo } from "@playwright/test";
+import { expect, type Locator, type Page, type TestInfo } from "@playwright/test";
 
 /** A slice of an Excalidraw element, as read through the e2e test hook. */
 export interface SceneElement {
@@ -66,7 +66,10 @@ export async function dragOnCanvas(page: Page, from: [number, number], to: [numb
 }
 
 /** Adds an object through the Add object dialog using only the keyboard. */
-export async function addWithKeyboard(page: Page, options: { kind: string; text?: string; x?: number; y?: number }) {
+export async function addWithKeyboard(
+  page: Page,
+  options: { kind: string; text?: string; latex?: string; x?: number; y?: number },
+) {
   await page.getByRole("button", { name: "Add object" }).focus();
   await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog", { name: "Add object" });
@@ -76,6 +79,9 @@ export async function addWithKeyboard(page: Page, options: { kind: string; text?
   if (options.text !== undefined) {
     await dialog.getByRole("textbox").focus();
     await page.keyboard.type(options.text);
+  }
+  if (options.latex !== undefined) {
+    await typeMath(page, dialog.locator("math-field"), options.latex);
   }
   if (options.x !== undefined) {
     await dialog.getByRole("spinbutton", { name: "X", exact: true }).focus();
@@ -125,4 +131,63 @@ export async function expectAccessible(page: Page, testInfo: TestInfo, label: st
 export function outlineName(name: string): RegExp {
   const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return new RegExp(`^${escaped.replace(/,/g, "\\s*,")}$`);
+}
+
+/**
+ * Types into a MathLive field with real key presses, as a student would.
+ * MathLive steps out of a superscript after one digit, so "x^2+1" types as x² + 1.
+ */
+export async function typeMath(page: Page, field: Locator, keys: string) {
+  await field.focus();
+  await page.keyboard.press("ControlOrMeta+A");
+  await page.keyboard.press("Backspace");
+  await page.keyboard.type(keys);
+}
+
+/** Replaces speechSynthesis with a fake that "speaks" word by word, so tests are silent and predictable. */
+export async function fakeSpeech(page: Page) {
+  await page.addInitScript(() => {
+    type Utterance = SpeechSynthesisUtterance & { __cancelled?: boolean };
+    const queue: Utterance[] = [];
+    let busy = false;
+    const next = () => {
+      const u = queue.shift();
+      if (!u) {
+        busy = false;
+        return;
+      }
+      busy = true;
+      const words = [...u.text.matchAll(/\S+/g)];
+      let i = 0;
+      const tick = () => {
+        if (u.__cancelled) return;
+        const word = words[i++];
+        if (word) {
+          u.onboundary?.({ charIndex: word.index, charLength: word[0].length, name: "word" } as SpeechSynthesisEvent);
+          setTimeout(tick, (window as unknown as { __speechWordMs?: number }).__speechWordMs ?? 150);
+        } else {
+          u.onend?.(new Event("end") as SpeechSynthesisEvent);
+          next();
+        }
+      };
+      setTimeout(tick, 50);
+    };
+    const fake = {
+      speaking: false,
+      getVoices: () => [
+        { name: "Test Voice", voiceURI: "test-voice", lang: "en-US", default: true, localService: true },
+      ],
+      speak(u: Utterance) {
+        queue.push(u);
+        if (!busy) next();
+      },
+      cancel() {
+        for (const u of queue.splice(0)) u.__cancelled = true;
+        busy = false;
+      },
+      addEventListener() {},
+      removeEventListener() {},
+    };
+    Object.defineProperty(window, "speechSynthesis", { value: fake, configurable: true });
+  });
 }

@@ -1,4 +1,4 @@
-import { DEFAULT_FONT_SIZE, DEFAULT_STYLE } from "./factories";
+import { DEFAULT_EQUATION_FONT_SIZE, DEFAULT_FONT_SIZE, DEFAULT_STYLE } from "./factories";
 import { sizeOfPoints } from "./geometry";
 import {
   BOX_KINDS,
@@ -8,6 +8,7 @@ import {
   type Point,
   type ShapeKind,
   type Size,
+  type Viewport,
   type WorkspaceDocument,
 } from "./types";
 
@@ -56,6 +57,24 @@ function size(value: unknown, path: string): Size {
 function points(value: unknown, path: string): Point[] {
   if (!Array.isArray(value)) fail(path, "should be a list of points.");
   return value.map((p, i) => point(p, `${path}[${i}]`));
+}
+
+function list<T>(value: unknown, path: string, item: (value: unknown, path: string) => T): T[] {
+  if (!Array.isArray(value)) fail(path, "should be a list.");
+  return value.map((v, i) => item(v, `${path}[${i}]`));
+}
+
+function viewport(value: unknown, path: string): Viewport {
+  const v = record(value, path);
+  const result = {
+    xMin: finite(v.xMin, `${path}.xMin`),
+    xMax: finite(v.xMax, `${path}.xMax`),
+    yMin: finite(v.yMin, `${path}.yMin`),
+    yMax: finite(v.yMax, `${path}.yMax`),
+  };
+  if (result.xMin >= result.xMax || result.yMin >= result.yMax)
+    fail(path, "needs each minimum smaller than its maximum.");
+  return result;
 }
 
 function color(value: unknown, path: string): string {
@@ -114,6 +133,46 @@ function object(value: unknown, path: string, expectedId: string): DocObject {
       if (pts.length === 0) fail(`${path}.points`, "needs at least one point.");
       return { ...base, type: "freehand", points: pts, size: sizeOfPoints(pts) };
     }
+    case "equation":
+      return {
+        ...base,
+        type: "equation",
+        latex: string(o.latex, `${path}.latex`),
+        fontSize: o.fontSize === undefined ? DEFAULT_EQUATION_FONT_SIZE : finite(o.fontSize, `${path}.fontSize`),
+      };
+    case "graph":
+      return {
+        ...base,
+        type: "graph",
+        size: size(o.size, `${path}.size`),
+        viewport: viewport(o.viewport, `${path}.viewport`),
+        functions: list(o.functions, `${path}.functions`, (f, p) => {
+          const fn = record(f, p);
+          return {
+            id: string(fn.id, `${p}.id`),
+            latex: string(fn.latex, `${p}.latex`),
+            color: color(fn.color, `${p}.color`),
+          };
+        }),
+        plotPoints: list(o.plotPoints ?? [], `${path}.plotPoints`, (pt, p) => {
+          const gp = record(pt, p);
+          return {
+            id: string(gp.id, `${p}.id`),
+            name: string(gp.name, `${p}.name`),
+            x: finite(gp.x, `${p}.x`),
+            y: finite(gp.y, `${p}.y`),
+          };
+        }),
+        parameters: list(o.parameters ?? [], `${path}.parameters`, (param, p) => {
+          const gp = record(param, p);
+          const min = finite(gp.min, `${p}.min`);
+          const max = finite(gp.max, `${p}.max`);
+          if (min >= max) fail(p, "needs min smaller than max.");
+          const step = finite(gp.step, `${p}.step`);
+          if (step <= 0) fail(`${p}.step`, "must be more than 0.");
+          return { name: string(gp.name, `${p}.name`), value: finite(gp.value, `${p}.value`), min, max, step };
+        }),
+      };
     default:
       fail(`${path}.type`, `"${String(o.type)}" is not an object type we know.`);
   }

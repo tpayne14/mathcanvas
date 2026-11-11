@@ -1,4 +1,4 @@
-import { Circle, Diamond, Minus, MoveRight, Pencil, Square, Type } from "lucide-react";
+import { ChartSpline, Circle, Diamond, Minus, MoveRight, Pencil, Radical, Square, Type } from "lucide-react";
 import { useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
 import { describe } from "../doc/describe";
 import { displayName, typeName } from "../doc/naming";
@@ -24,6 +24,8 @@ const ICON_SIZE = 20;
 function iconFor(obj: DocObject): ReactNode {
   if (obj.type === "text") return <Type size={ICON_SIZE} />;
   if (obj.type === "freehand") return <Pencil size={ICON_SIZE} />;
+  if (obj.type === "equation") return <Radical size={ICON_SIZE} />;
+  if (obj.type === "graph") return <ChartSpline size={ICON_SIZE} />;
   switch (obj.kind) {
     case "rectangle":
       return <Square size={ICON_SIZE} />;

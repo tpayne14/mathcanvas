@@ -1,3 +1,4 @@
+import { speakLatex } from "../math/speech";
 import type { DocObject, ShapeKind, WorkspaceDocument } from "./types";
 
 const KIND_NAMES: Record<ShapeKind, string> = {
@@ -15,6 +16,10 @@ export function typeName(obj: Pick<DocObject, "type"> & { kind?: ShapeKind }): s
       return "Text";
     case "freehand":
       return "Freehand drawing";
+    case "equation":
+      return "Equation";
+    case "graph":
+      return "Graph";
     case "shape":
       return obj.kind ? KIND_NAMES[obj.kind] : "Shape";
   }
@@ -27,12 +32,14 @@ export function preview(text: string, max = 40): string {
 
 /**
  * The object's accessible name. A label the student typed wins; otherwise
- * text blocks are named by what they say, and other objects by their kind.
+ * text blocks and equations are named by what they say (equations spoken, so
+ * "y equals 2 x plus 1"), and other objects by their kind.
  */
 export function displayName(obj: DocObject): string {
   const label = obj.label.trim();
   if (label) return label;
   if (obj.type === "text") return preview(obj.text) || "Empty text";
+  if (obj.type === "equation") return preview(speakLatex(obj.latex), 60) || "Empty equation";
   return typeName(obj);
 }
 
@@ -42,7 +49,7 @@ export function displayName(obj: DocObject): string {
  * Text blocks get no automatic label: their content names them.
  */
 export function nextAutoLabel(doc: WorkspaceDocument, obj: DocObject): string {
-  if (obj.type === "text") return "";
+  if (obj.type === "text" || obj.type === "equation") return "";
   const base = typeName(obj);
   const pattern = new RegExp(`^${base} (\\d+)$`);
   let highest = 0;

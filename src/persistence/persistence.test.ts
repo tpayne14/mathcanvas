@@ -31,10 +31,10 @@ describe("export and import", () => {
         document: {
           schemaVersion: 1,
           order: ["a"],
-          objects: { a: { id: "a", type: "graph", position: { x: 0, y: 0 } } },
+          objects: { a: { id: "a", type: "sticky-note", position: { x: 0, y: 0 } } },
         },
       }),
-      /"graph" is not an object type/,
+      /"sticky-note" is not an object type/,
     ],
     [
       "an order that names a missing object",

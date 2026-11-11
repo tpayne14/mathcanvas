@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createActions } from "./actions";
 import { createShape } from "./factories";
 import { createWorkspaceStore, HISTORY_LIMIT } from "./store";
+import type { Graph } from "./types";
 
 function setup() {
   const store = createWorkspaceStore();
@@ -170,5 +171,75 @@ describe("applyChanges (from the canvas)", () => {
     actions.applyChanges([{ kind: "reorder", order: [b.id, "unknown", a.id] }]);
     expect(state().doc.order).toEqual([b.id, a.id]);
     expect(state().lastEvent?.label).toBe("Changed the stacking order");
+  });
+});
+
+describe("equation and graph actions", () => {
+  it("edits an equation and announces it in words", () => {
+    const { actions, state } = setup();
+    const eq = actions.addEquation({ latex: "x+1=2", position: { x: 0, y: 0 } });
+    expect(state().lastEvent?.label).toBe("Added equation x plus 1 equals 2");
+    actions.setLatex(eq.id, "x=1");
+    expect(state().lastEvent?.label).toBe("Changed equation to x equals 1");
+  });
+
+  it("adds sliders for new letters and keeps values of letters still in use", () => {
+    const { actions, state } = setup();
+    const g = actions.addGraph({ position: { x: 0, y: 0 }, functions: ["y=mx"] });
+    actions.setParameter(g.id, "m", 3);
+    const fnId = (state().doc.objects[g.id] as Graph).functions[0]!.id;
+    actions.updateGraphFunction(g.id, fnId, { latex: "y=mx+b" });
+    const graph = state().doc.objects[g.id] as Graph;
+    expect(graph.parameters.map((p) => [p.name, p.value])).toEqual([
+      ["b", 1],
+      ["m", 3],
+    ]);
+  });
+
+  it("merges a burst of slider moves into one undo step", () => {
+    const { actions, state } = setup();
+    const g = actions.addGraph({ position: { x: 0, y: 0 }, functions: ["y=mx"] });
+    const before = state().past.length;
+    for (const v of [1.1, 1.2, 1.3, 1.4]) actions.setParameter(g.id, "m", v);
+    expect(state().past.length).toBe(before + 1);
+    expect(state().lastEvent?.label).toBe("Set m to 1.4 on Graph 1");
+    actions.undo();
+    expect((state().doc.objects[g.id] as Graph).parameters[0]!.value).toBe(1);
+    actions.redo();
+    expect((state().doc.objects[g.id] as Graph).parameters[0]!.value).toBe(1.4);
+  });
+
+  it("clamps slider values to the slider's range", () => {
+    const { actions, state } = setup();
+    const g = actions.addGraph({ position: { x: 0, y: 0 }, functions: ["y=mx"] });
+    actions.setParameter(g.id, "m", 99);
+    expect((state().doc.objects[g.id] as Graph).parameters[0]!.value).toBe(10);
+    expect(actions.setParameterRange(g.id, "m", { min: 5, max: 1 })).toBe(false);
+  });
+
+  it("adds, moves, renames and removes points with clear labels", () => {
+    const { actions, state } = setup();
+    const g = actions.addGraph({ position: { x: 0, y: 0 } });
+    actions.addPlotPoint(g.id, { x: 1, y: 2 });
+    actions.addPlotPoint(g.id, { x: 3, y: 4 });
+    const [a, b] = (state().doc.objects[g.id] as Graph).plotPoints;
+    expect([a!.name, b!.name]).toEqual(["A", "B"]);
+    actions.movePlotPoint(g.id, a!.id, { x: 5, y: 6 });
+    expect(state().lastEvent?.label).toBe("Moved point A to (5, 6)");
+    actions.renamePlotPoint(g.id, b!.id, "Peak");
+    actions.removePlotPoint(g.id, a!.id);
+    expect((state().doc.objects[g.id] as Graph).plotPoints.map((p) => p.name)).toEqual(["Peak"]);
+  });
+
+  it("zooms and pans the graph view", () => {
+    const { actions, state } = setup();
+    const g = actions.addGraph({ position: { x: 0, y: 0 } });
+    actions.zoomGraph(g.id, 2);
+    expect((state().doc.objects[g.id] as Graph).viewport).toEqual({ xMin: -5, xMax: 5, yMin: -5, yMax: 5 });
+    actions.panGraph(g.id, 0.5, 0);
+    expect((state().doc.objects[g.id] as Graph).viewport.xMin).toBe(0);
+    expect(actions.setViewport(g.id, { xMin: 1, xMax: 1, yMin: 0, yMax: 1 })).toBe(false);
+    actions.resetGraphView(g.id);
+    expect((state().doc.objects[g.id] as Graph).viewport).toEqual({ xMin: -10, xMax: 10, yMin: -10, yMax: 10 });
   });
 });

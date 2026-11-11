@@ -32,7 +32,29 @@ test.describe("axe: no serious or critical violations", () => {
       await expect(page.getByRole("heading", { name: /^Details: Rectangle 1/ })).toBeVisible();
       await expectAccessible(page, testInfo, `objects-${theme}`);
     });
+
+    test(`equations and graphs with their editors, ${theme} theme`, async ({ page }, testInfo) => {
+      await openApp(page);
+      await setTheme(page, theme);
+      await openApp(page);
+      await addWithKeyboard(page, { kind: "Equation", latex: "x^2+3x=10", x: 0, y: 0 });
+      await expect(page.locator("#details-region math-field")).toBeVisible();
+      await expectAccessible(page, testInfo, `equation-${theme}`);
+      await addWithKeyboard(page, { kind: "Graph", latex: "y=mx+b", x: 300, y: 0 });
+      await page.getByRole("button", { name: "Add point" }).click();
+      await expect(page.getByRole("slider", { name: /^m =/ })).toBeVisible();
+      await expectAccessible(page, testInfo, `graph-${theme}`);
+    });
   }
+
+  test("math keyboard open in the Add dialog", async ({ page }, testInfo) => {
+    await openApp(page);
+    await page.getByRole("button", { name: "Add object" }).click();
+    await page.getByRole("radio", { name: "Equation" }).check();
+    await page.getByRole("button", { name: "Math keyboard for Equation" }).click();
+    await expect(page.locator("dialog .ML__keyboard .MLK__plate")).toBeVisible();
+    await expectAccessible(page, testInfo, "math-keyboard");
+  });
 
   test("Add object dialog", async ({ page }, testInfo) => {
     await openApp(page);

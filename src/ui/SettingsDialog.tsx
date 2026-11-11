@@ -6,6 +6,9 @@ import {
   type MotionSetting,
   type ThemeSetting,
 } from "../settings/settings";
+import { Volume2 } from "lucide-react";
+import { useId } from "react";
+import { speak, speechSupported, useVoices } from "../audio/speech";
 import { Button } from "./Button";
 import { Modal } from "./Modal";
 
@@ -64,6 +67,7 @@ const SHORTCUTS: [string, string][] = [
   ["F2 (outline)", "Rename the object"],
   ["Delete (outline)", "Delete the selected objects"],
   ["Alt + arrow keys (outline)", "Move the object 10 steps (add Shift for 1 step)"],
+  ["Arrow keys (canvas, nothing selected)", "Move the view (add Shift to move further)"],
 ];
 
 export function SettingsDialog({ open, onClose }: { open: boolean; onClose(): void }) {
@@ -138,6 +142,8 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose(): vo
         The font setting changes the menus and outline. Text on the canvas uses Nunito.
       </p>
 
+      <ReadingSettings />
+
       <Section title="Keyboard shortcuts">
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
           {SHORTCUTS.map(([keys, what]) => (
@@ -156,5 +162,82 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose(): vo
         </p>
       </Section>
     </Modal>
+  );
+}
+
+function ReadingSettings() {
+  const settings = useSettings();
+  const voices = useVoices();
+  const speedId = useId();
+  const voiceId = useId();
+  const supported = speechSupported();
+  return (
+    <Section title="Reading aloud">
+      {!supported ? (
+        <p className="font-semibold">This browser can't read aloud. Chrome, Edge and Safari can.</p>
+      ) : (
+        <>
+          <div className="flex flex-col gap-1">
+            <label htmlFor={speedId} className="font-semibold">
+              Speed: {settings.speechRate}×
+            </label>
+            <input
+              id={speedId}
+              type="range"
+              min={0.5}
+              max={2}
+              step={0.25}
+              value={settings.speechRate}
+              aria-valuetext={`${settings.speechRate} times normal speed`}
+              onChange={(e) => settings.update({ speechRate: Number(e.target.value) })}
+              className="h-11 w-full accent-accent"
+            />
+          </div>
+          <div className="flex flex-col gap-1">
+            <label htmlFor={voiceId} className="font-semibold">
+              Voice
+            </label>
+            <select
+              id={voiceId}
+              value={settings.voiceURI}
+              onChange={(e) => settings.update({ voiceURI: e.target.value })}
+              className="min-h-11 w-full rounded-md border-2 border-border bg-bg px-2 text-base text-fg"
+            >
+              <option value="">Browser's default voice</option>
+              {voices.map((v) => (
+                <option key={v.voiceURI} value={v.voiceURI}>
+                  {v.name} ({v.lang})
+                </option>
+              ))}
+            </select>
+          </div>
+          <label className="flex min-h-11 cursor-pointer items-center gap-2">
+            <input
+              type="checkbox"
+              checked={settings.highlightWords}
+              onChange={(e) => settings.update({ highlightWords: e.target.checked })}
+              className="size-5"
+            />
+            Highlight each word as it's read
+          </label>
+          <div>
+            <Button
+              icon={<Volume2 size={20} />}
+              onClick={() =>
+                speak("This is how reading aloud sounds.", {
+                  rate: settings.speechRate,
+                  voiceURI: settings.voiceURI,
+                })
+              }
+            >
+              Try it
+            </Button>
+          </div>
+          <p className="text-sm text-muted">
+            Reading aloud uses your browser's built-in voices. Nothing plays until you press a Read button.
+          </p>
+        </>
+      )}
+    </Section>
   );
 }

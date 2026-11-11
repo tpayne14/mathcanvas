@@ -7,6 +7,9 @@ export interface HistoryEntry {
   readonly inverse: Command;
   /** Human-readable, e.g. "Moved Rectangle 1". Spoken after do, undo and redo. */
   readonly label: string;
+  /** Entries with the same key made in quick succession merge into one undo step (e.g. a slider). */
+  readonly coalesce?: string;
+  readonly at?: number;
 }
 
 export interface WorkspaceEvent {
@@ -33,7 +36,7 @@ export interface WorkspaceState {
   readonly log: readonly LogEntry[];
 
   /** Applies a command and records it for undo. Returns false if it changed nothing. */
-  execute(command: Command, label: string, options?: { select?: readonly ObjectId[] }): boolean;
+  execute(command: Command, label: string, options?: { select?: readonly ObjectId[]; coalesce?: string }): boolean;
   undo(): boolean;
   redo(): boolean;
   select(ids: readonly ObjectId[]): void;
@@ -45,6 +48,8 @@ export type WorkspaceStore = StoreApi<WorkspaceState>;
 
 export const HISTORY_LIMIT = 200;
 export const LOG_LIMIT = 500;
+/** How close together (ms) two edits with the same coalesce key must be to merge. */
+export const COALESCE_MS = 1500;
 
 function pruneSelection(selection: readonly ObjectId[], doc: WorkspaceDocument): readonly ObjectId[] {
   const kept = selection.filter((id) => doc.objects[id]);
@@ -73,7 +78,20 @@ export function createWorkspaceStore(initial: WorkspaceDocument = emptyDocument(
         const state = get();
         const result = applyCommand(state.doc, command);
         if (!result.changed) return false;
-        const past = [...state.past, { command, inverse: result.inverse, label }];
+        const now = Date.now();
+        const last = state.past[state.past.length - 1];
+        const merge =
+          options?.coalesce !== undefined &&
+          last?.coalesce === options.coalesce &&
+          last.at !== undefined &&
+          now - last.at < COALESCE_MS &&
+          state.future.length === 0;
+        // A merged entry keeps the first inverse (back to before the burst) and the
+        // latest command, which is safe because coalesced edits set absolute values.
+        const entry: HistoryEntry = merge
+          ? { command, inverse: last.inverse, label, coalesce: options.coalesce, at: now }
+          : { command, inverse: result.inverse, label, coalesce: options?.coalesce, at: now };
+        const past = merge ? [...state.past.slice(0, -1), entry] : [...state.past, entry];
         const selection = options?.select ?? state.selection;
         set({
           doc: result.doc,

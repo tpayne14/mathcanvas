@@ -2,6 +2,7 @@ import { CloudOff, FilePlus, FolderOpen, Download, Settings, ShieldCheck } from 
 import { Suspense, useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
 import { announce } from "./a11y/announcer";
 import { LiveRegions } from "./a11y/LiveRegions";
+import { textForBoard, textForObjects, useReadAloud } from "./audio/useReadAloud";
 import { Canvas, type CanvasController, type CanvasTool } from "./canvas";
 import type { ObjectChange } from "./doc/actions";
 import { displayName } from "./doc/naming";
@@ -15,6 +16,7 @@ import { AddObjectDialog, type AddRequest } from "./ui/AddObjectDialog";
 import { Button } from "./ui/Button";
 import { Inspector } from "./ui/Inspector";
 import { OutlinePanel } from "./ui/OutlinePanel";
+import { ReadingStrip } from "./ui/ReadingStrip";
 import { SettingsDialog } from "./ui/SettingsDialog";
 import { Toolbar } from "./ui/Toolbar";
 import { TOOL_INFO } from "./ui/tools";
@@ -85,6 +87,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   const lastFuture = useWorkspace((s) => s.future[s.future.length - 1]?.label, workspace);
   const saveStatus = useSaveStatus((s) => s.status);
   const resolved = useResolvedSettings();
+  const reader = useReadAloud();
   useApplySettings(resolved);
 
   const canvas = useRef<CanvasController>(null);
@@ -197,10 +200,15 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   };
 
   const onAdd = (request: AddRequest) => {
+    const { kind, position, size } = request;
     const obj =
-      request.kind === "text"
-        ? actions.addText({ text: request.text, position: request.position })
-        : actions.addShape({ kind: request.kind, position: request.position, size: request.size, text: request.text });
+      kind === "text"
+        ? actions.addText({ text: request.text, position })
+        : kind === "equation"
+          ? actions.addEquation({ latex: request.latex, position })
+          : kind === "graph"
+            ? actions.addGraph({ position, size, functions: request.latex.trim() ? [request.latex] : [] })
+            : actions.addShape({ kind, position, size, text: request.text });
     setAddOpen(false);
     // Wait for the dialog to close (and the page to stop being inert) before moving focus.
     requestAnimationFrame(() => {
@@ -301,6 +309,11 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
           onResetZoom={() => canvas.current?.resetZoom()}
           onFit={() => canvas.current?.fitToContent()}
           canvasReady={canvasReady}
+          readLabel={selection.length ? "Read selected" : "Read board"}
+          speechSupported={reader.supported}
+          speaking={reader.speaking}
+          onRead={() => reader.read(selectedObjects.length ? textForObjects(selectedObjects) : textForBoard(doc))}
+          onStopReading={reader.stop}
         />
       </header>
 
@@ -317,8 +330,10 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
           </h2>
           <p id="canvas-help" className="sr-only">
             The canvas is a drawing area for mouse, pen and touch. Everything on it is also listed in the outline, where
-            you can review and change it with the keyboard or a screen reader.
+            you can review and change it with the keyboard or a screen reader. With nothing selected, arrow keys move
+            the view.
           </p>
+          <ReadingStrip />
           <div className="absolute inset-0">
             <Suspense fallback={<p className="p-4 text-muted">Loading the canvas…</p>}>
               <Canvas
@@ -333,6 +348,10 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                 onZoomChange={setZoom}
                 onUnsupported={onUnsupported}
                 onReady={() => setCanvasReady(true)}
+                onEditRequest={(id) => {
+                  actions.select([id]);
+                  requestAnimationFrame(() => (firstField.current ?? nameField.current)?.focus());
+                }}
               />
             </Suspense>
           </div>
@@ -359,6 +378,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
               objects={selectedObjects}
               actions={actions}
               onShowOnCanvas={(ids) => canvas.current?.scrollToObjects(ids)}
+              onRead={reader.supported ? (objects) => reader.read(textForObjects(objects)) : undefined}
               registerFirstField={(el) => {
                 firstField.current = el;
               }}

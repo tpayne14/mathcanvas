@@ -1,15 +1,20 @@
 import { nanoid } from "nanoid";
+import { parametersFor } from "../math/graph";
 import { sizeOfPoints } from "./geometry";
 import { STROKE_COLORS } from "./palette";
 import {
   isLineKind,
+  type Equation,
   type Freehand,
+  type Graph,
+  type GraphFunction,
   type ObjectStyle,
   type Point,
   type Shape,
   type ShapeKind,
   type Size,
   type TextBlock,
+  type Viewport,
 } from "./types";
 
 export const DEFAULT_STYLE: ObjectStyle = {
@@ -103,5 +108,59 @@ export function createFreehand(init: {
     style: DEFAULT_STYLE,
     size: sizeOfPoints(init.points),
     points: init.points,
+  };
+}
+
+export const DEFAULT_EQUATION_FONT_SIZE = 32;
+export const DEFAULT_GRAPH_SIZE: Size = { width: 360, height: 360 };
+export const DEFAULT_VIEWPORT: Viewport = { xMin: -10, xMax: 10, yMin: -10, yMax: 10 };
+
+/** Curve colours in order: blue, red, green, purple, orange (named, never the only cue). */
+export const FUNCTION_COLORS = ["#1971c2", "#e03131", "#2f9e44", "#9c36b5", "#f08c00"] as const;
+
+export function createEquation(init: {
+  latex: string;
+  position: Point;
+  fontSize?: number;
+  label?: string;
+  id?: string;
+}): Equation {
+  return {
+    id: init.id ?? newId(),
+    type: "equation",
+    position: init.position,
+    rotation: 0,
+    label: init.label ?? "",
+    style: DEFAULT_STYLE,
+    latex: init.latex,
+    fontSize: init.fontSize ?? DEFAULT_EQUATION_FONT_SIZE,
+  };
+}
+
+export function createGraphFunction(latex: string, index: number, id?: string): GraphFunction {
+  return { id: id ?? newId(), latex, color: FUNCTION_COLORS[index % FUNCTION_COLORS.length]! };
+}
+
+export function createGraph(init: {
+  position: Point;
+  functions?: readonly string[];
+  size?: Size;
+  viewport?: Viewport;
+  label?: string;
+  id?: string;
+}): Graph {
+  const functions = (init.functions ?? []).map((latex, i) => createGraphFunction(latex, i));
+  return {
+    id: init.id ?? newId(),
+    type: "graph",
+    position: init.position,
+    rotation: 0,
+    label: init.label ?? "",
+    style: DEFAULT_STYLE,
+    size: init.size ?? DEFAULT_GRAPH_SIZE,
+    functions,
+    plotPoints: [],
+    parameters: parametersFor(functions, []),
+    viewport: init.viewport ?? DEFAULT_VIEWPORT,
   };
 }

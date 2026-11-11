@@ -1,0 +1,54 @@
+import { convertLatexToSpeakableText } from "mathlive";
+
+/**
+ * MathLive's speech rules read their settings from `globalThis.MathfieldElement`,
+ * which the browser build defines when it loads. Outside a browser (tests, SSR)
+ * there is none, so provide the defaults it would have had.
+ */
+function ensureSpeechSettings() {
+  const g = globalThis as { MathfieldElement?: unknown };
+  if (g.MathfieldElement) return;
+  g.MathfieldElement = {
+    textToSpeechRules: "mathlive",
+    textToSpeechMarkup: "",
+    textToSpeechRulesOptions: {},
+    speechEngineRate: "100%",
+  };
+}
+
+/**
+ * MathLive's output is meant for a speech engine: SSML-style tags, letters in
+ * quotes (a lowercase x comes out as 'X', a capital as 'capital A') and "pie"
+ * for π. Turn it into plain words that read well on screen and aloud.
+ */
+export function cleanSpeech(raw: string): string {
+  return raw
+    .replace(/<[^>]*>/g, " ")
+    .replace(/'capital ([A-Z])'/g, "capital $1")
+    .replace(/'([A-Za-z])'/g, (_, letter: string) => letter.toLowerCase())
+    .replace(/'/g, "")
+    .replace(/\bpie\b/g, "pi")
+    .replace(/\s+([.,])/g, "$1")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+const cache = new Map<string, string>();
+
+/** How a piece of math is said out loud, e.g. "y=2x+1" becomes "y equals 2 x plus 1". */
+export function speakLatex(latex: string): string {
+  const key = latex.trim();
+  if (!key) return "";
+  const hit = cache.get(key);
+  if (hit !== undefined) return hit;
+  ensureSpeechSettings();
+  let spoken: string;
+  try {
+    spoken = cleanSpeech(convertLatexToSpeakableText(key));
+  } catch {
+    spoken = key;
+  }
+  if (cache.size > 1000) cache.clear();
+  cache.set(key, spoken);
+  return spoken;
+}

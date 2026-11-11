@@ -1,4 +1,4 @@
-import { LocateFixed, Trash } from "lucide-react";
+import { LocateFixed, Trash, Volume2 } from "lucide-react";
 import type { WorkspaceActions } from "../doc/actions";
 import { describe } from "../doc/describe";
 import { displayName, typeName } from "../doc/naming";
@@ -6,6 +6,8 @@ import { FILL_COLORS, STROKE_COLORS } from "../doc/palette";
 import { BOX_KINDS, isBoxKind, isLineKind, type BoxKind, type DocObject, type ObjectId } from "../doc/types";
 import { Button } from "./Button";
 import { NumberField, SelectField, TextAreaField, TextField } from "./fields";
+import { EquationEditor } from "./inspector/EquationEditor";
+import { GraphEditor } from "./inspector/GraphEditor";
 
 const FONT_SIZES = [16, 20, 28, 36, 48, 64] as const;
 
@@ -13,6 +15,8 @@ export interface InspectorProps {
   objects: readonly DocObject[];
   actions: WorkspaceActions;
   onShowOnCanvas(ids: readonly ObjectId[]): void;
+  /** Reads objects aloud; absent when the browser has no speech. */
+  onRead?(objects: readonly DocObject[]): void;
   /** Registers the first editable field so Enter in the outline can jump to it. */
   registerFirstField(el: HTMLElement | null): void;
   registerNameField(el: HTMLElement | null): void;
@@ -30,7 +34,14 @@ function colorOptions(colors: typeof STROKE_COLORS, current: string | null, none
  * Typed alternatives to every drag on the canvas: position, size, rotation,
  * text and colours (SPEC section 3, principle 3: no fine motor requirement).
  */
-export function Inspector({ objects, actions, onShowOnCanvas, registerFirstField, registerNameField }: InspectorProps) {
+export function Inspector({
+  objects,
+  actions,
+  onShowOnCanvas,
+  onRead,
+  registerFirstField,
+  registerNameField,
+}: InspectorProps) {
   if (objects.length === 0) {
     return (
       <section aria-labelledby="details-heading" className="flex flex-col gap-2">
@@ -70,7 +81,8 @@ export function Inspector({ objects, actions, onShowOnCanvas, registerFirstField
   const id = obj.id;
   const hasText = obj.type === "text" || obj.type === "shape";
   const isLine = obj.type === "shape" && isLineKind(obj.kind);
-  const hasSize = obj.type !== "text";
+  const hasSize = obj.type === "shape" || obj.type === "freehand" || obj.type === "graph";
+  const textLike = obj.type === "text" || obj.type === "equation";
 
   return (
     <section aria-labelledby="details-heading" className="flex flex-col gap-3" key={id}>
@@ -80,6 +92,13 @@ export function Inspector({ objects, actions, onShowOnCanvas, registerFirstField
       <p className="text-muted" data-testid="details-description">
         {describe(obj)}.
       </p>
+      {onRead ? (
+        <div>
+          <Button icon={<Volume2 size={20} />} onClick={() => onRead([obj])}>
+            Read aloud
+          </Button>
+        </div>
+      ) : null}
 
       {hasText ? (
         <TextAreaField
@@ -90,6 +109,10 @@ export function Inspector({ objects, actions, onShowOnCanvas, registerFirstField
         />
       ) : null}
 
+      {obj.type === "equation" ? (
+        <EquationEditor equation={obj} actions={actions} registerFirstField={registerFirstField} />
+      ) : null}
+
       <TextField
         label="Name"
         value={obj.label}
@@ -98,7 +121,7 @@ export function Inspector({ objects, actions, onShowOnCanvas, registerFirstField
         onCommit={(label) => actions.rename(id, label)}
         inputRef={(el) => {
           registerNameField(el);
-          if (!hasText) registerFirstField(el);
+          if (!hasText && obj.type !== "equation" && obj.type !== "graph") registerFirstField(el);
         }}
       />
 
@@ -156,9 +179,9 @@ export function Inspector({ objects, actions, onShowOnCanvas, registerFirstField
           step={15}
           onCommit={(deg) => actions.rotate(id, deg)}
         />
-        {obj.type === "text" ? (
+        {textLike ? (
           <SelectField
-            label="Text size"
+            label={obj.type === "equation" ? "Equation size" : "Text size"}
             value={String(obj.fontSize)}
             options={[
               ...(FONT_SIZES.includes(obj.fontSize as (typeof FONT_SIZES)[number])
@@ -171,9 +194,13 @@ export function Inspector({ objects, actions, onShowOnCanvas, registerFirstField
         ) : null}
       </div>
 
-      <div className="grid grid-cols-2 gap-2">
+      {obj.type === "graph" ? (
+        <GraphEditor graph={obj} actions={actions} registerFirstField={registerFirstField} />
+      ) : null}
+
+      <div className="grid grid-cols-2 gap-2" hidden={obj.type === "graph"}>
         <SelectField
-          label={obj.type === "text" ? "Colour" : "Outline colour"}
+          label={textLike ? "Colour" : "Outline colour"}
           value={obj.style.stroke}
           options={colorOptions(STROKE_COLORS, obj.style.stroke)}
           onChange={(stroke) => actions.setStyle(id, { stroke })}

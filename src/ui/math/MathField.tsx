@@ -1,0 +1,105 @@
+import type { MathfieldElement } from "mathlive";
+import { Keyboard } from "lucide-react";
+import { useEffect, useId, useRef } from "react";
+import "../../math/mathlive-setup";
+import { Button } from "../Button";
+
+declare module "react" {
+  // eslint-disable-next-line @typescript-eslint/no-namespace
+  namespace JSX {
+    interface IntrinsicElements {
+      "math-field": DetailedHTMLProps<HTMLAttributes<MathfieldElement>, MathfieldElement>;
+    }
+  }
+}
+
+export interface MathFieldProps {
+  label: string;
+  value: string;
+  /** Every keystroke (for live previews). */
+  onInput?(latex: string): void;
+  /** When the student presses Enter or leaves the field: one undo step per edit. */
+  onCommit?(latex: string): void;
+  hint?: string;
+  fieldRef?: (el: MathfieldElement | null) => void;
+}
+
+/**
+ * A MathLive math field: type "x^2" or "sqrt", use the on-screen math keyboard,
+ * and MathLive reads it aloud to screen readers. Wrapped with a visible label and
+ * a large button that opens the math keyboard (for students who can't type well).
+ */
+export function MathField({ label, value, onInput, onCommit, hint, fieldRef }: MathFieldProps) {
+  const ref = useRef<MathfieldElement | null>(null);
+  const labelId = useId();
+  const hintId = useId();
+  const handlers = useRef({ onInput, onCommit });
+  useEffect(() => {
+    handlers.current = { onInput, onCommit };
+  });
+
+  // Keep the field showing the document's value unless the student is typing in it.
+  useEffect(() => {
+    const field = ref.current;
+    if (field && field.value !== value && document.activeElement !== field) field.value = value;
+  }, [value]);
+
+  useEffect(() => {
+    const field = ref.current;
+    if (!field) return;
+    field.value = value;
+    field.mathVirtualKeyboardPolicy = "auto";
+    const onIn = () => handlers.current.onInput?.(field.value);
+    const onChange = () => handlers.current.onCommit?.(field.value);
+    // A modal dialog makes the rest of the page inert, so the math keyboard has
+    // to live inside the dialog when the field does.
+    const onFocus = () => {
+      const keyboard = window.mathVirtualKeyboard;
+      if (keyboard) keyboard.container = field.closest("dialog") ?? document.body;
+    };
+    field.addEventListener("input", onIn);
+    field.addEventListener("change", onChange);
+    field.addEventListener("focusin", onFocus);
+    return () => {
+      field.removeEventListener("input", onIn);
+      field.removeEventListener("change", onChange);
+      field.removeEventListener("focusin", onFocus);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- set up once; value syncs in the effect above
+  }, []);
+
+  const showKeyboard = () => {
+    const field = ref.current;
+    const keyboard = window.mathVirtualKeyboard;
+    if (keyboard && field) keyboard.container = field.closest("dialog") ?? document.body;
+    field?.focus();
+    keyboard?.show();
+  };
+
+  return (
+    <div className="flex flex-col gap-1">
+      <span id={labelId} className="font-semibold">
+        {label}
+      </span>
+      <div className="flex items-stretch gap-2">
+        <math-field
+          ref={(el) => {
+            ref.current = el;
+            fieldRef?.(el);
+          }}
+          aria-labelledby={labelId}
+          aria-describedby={hint ? hintId : undefined}
+          className="mc-math-field min-h-11 flex-1 rounded-md border-2 border-border bg-bg px-2 text-fg"
+        />
+        <Button icon={<Keyboard size={20} />} iconOnly onClick={showKeyboard} title="Show the math keyboard">
+          Math keyboard for {label}
+        </Button>
+      </div>
+      {hint ? (
+        <p id={hintId} className="text-sm text-muted">
+          {hint}
+        </p>
+      ) : null}
+    </div>
+  );
+}

@@ -1,13 +1,16 @@
 import { useId, useState, type FormEvent } from "react";
-import { DEFAULT_BOX_SIZE, DEFAULT_LINE_LENGTH } from "../doc/factories";
+import { DEFAULT_BOX_SIZE, DEFAULT_GRAPH_SIZE, DEFAULT_LINE_LENGTH } from "../doc/factories";
 import type { Point, ShapeKind } from "../doc/types";
 import { Button } from "./Button";
+import { MathField } from "./math/MathField";
 import { Modal } from "./Modal";
 
-export type AddKind = "text" | ShapeKind;
+export type AddKind = "text" | "equation" | "graph" | ShapeKind;
 
 const KINDS: { value: AddKind; label: string }[] = [
   { value: "text", label: "Text" },
+  { value: "equation", label: "Equation" },
+  { value: "graph", label: "Graph" },
   { value: "rectangle", label: "Rectangle" },
   { value: "ellipse", label: "Ellipse" },
   { value: "diamond", label: "Diamond" },
@@ -18,8 +21,10 @@ const KINDS: { value: AddKind; label: string }[] = [
 export interface AddRequest {
   kind: AddKind;
   text: string;
+  /** Equations: the equation. Graphs: the first function (may be empty). */
+  latex: string;
   position: Point;
-  /** Boxes: width and height. Lines: the end point relative to the start. */
+  /** Boxes and graphs: width and height. Lines: the end point relative to the start. */
   size: { width: number; height: number };
 }
 
@@ -66,6 +71,7 @@ function AddForm({ onAdd, defaultPosition }: Pick<AddObjectDialogProps, "onAdd" 
   const textId = useId();
   const [kind, setKind] = useState<AddKind>("text");
   const [text, setText] = useState("");
+  const [latex, setLatex] = useState("");
   const [x, setX] = useState(String(Math.round(defaultPosition.x)));
   const [y, setY] = useState(String(Math.round(defaultPosition.y)));
   const [width, setWidth] = useState(String(DEFAULT_BOX_SIZE.width));
@@ -75,7 +81,19 @@ function AddForm({ onAdd, defaultPosition }: Pick<AddObjectDialogProps, "onAdd" 
   const [error, setError] = useState("");
 
   const isLine = kind === "arrow" || kind === "line";
-  const isBox = !isLine && kind !== "text";
+  const isMath = kind === "equation" || kind === "graph";
+  const isBox = !isLine && kind !== "text" && kind !== "equation";
+
+  const chooseKind = (next: AddKind) => {
+    // Swap in sensible default sizes unless the student already typed their own.
+    const defaults = [DEFAULT_BOX_SIZE, DEFAULT_GRAPH_SIZE].map((s) => [String(s.width), String(s.height)].join());
+    if (defaults.includes([width, height].join())) {
+      const size = next === "graph" ? DEFAULT_GRAPH_SIZE : DEFAULT_BOX_SIZE;
+      setWidth(String(size.width));
+      setHeight(String(size.height));
+    }
+    setKind(next);
+  };
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -89,6 +107,10 @@ function AddForm({ onAdd, defaultPosition }: Pick<AddObjectDialogProps, "onAdd" 
       setError("Type the text you want to add.");
       return;
     }
+    if (kind === "equation" && !latex.trim()) {
+      setError("Type the equation you want to add.");
+      return;
+    }
     if (isBox && (w <= 0 || h <= 0)) {
       setError("Width and height must be more than 0.");
       return;
@@ -100,6 +122,7 @@ function AddForm({ onAdd, defaultPosition }: Pick<AddObjectDialogProps, "onAdd" 
     onAdd({
       kind,
       text,
+      latex,
       position: { x: px, y: py },
       size: isLine ? { width: ex - px, height: ey - py } : { width: w, height: h },
     });
@@ -120,7 +143,7 @@ function AddForm({ onAdd, defaultPosition }: Pick<AddObjectDialogProps, "onAdd" 
                 name="add-kind"
                 value={k.value}
                 checked={kind === k.value}
-                onChange={() => setKind(k.value)}
+                onChange={() => chooseKind(k.value)}
                 className="size-5"
               />
               {k.label}
@@ -129,12 +152,25 @@ function AddForm({ onAdd, defaultPosition }: Pick<AddObjectDialogProps, "onAdd" 
         </div>
       </fieldset>
 
-      <div className="flex flex-col gap-1">
-        <label htmlFor={textId} className="font-semibold">
-          {kind === "text" ? "Text" : "Text on it (optional)"}
-        </label>
-        <textarea id={textId} rows={2} className={INPUT} value={text} onChange={(e) => setText(e.target.value)} />
-      </div>
+      {isMath ? (
+        <MathField
+          label={kind === "equation" ? "Equation" : "Function (optional)"}
+          value={latex}
+          onInput={setLatex}
+          hint={
+            kind === "equation"
+              ? "Type math, like x^2 + 3x = 10, or use the math keyboard."
+              : "Like y = 2x + 1. Other letters, like m in y = mx + b, become sliders."
+          }
+        />
+      ) : (
+        <div className="flex flex-col gap-1">
+          <label htmlFor={textId} className="font-semibold">
+            {kind === "text" ? "Text" : "Text on it (optional)"}
+          </label>
+          <textarea id={textId} rows={2} className={INPUT} value={text} onChange={(e) => setText(e.target.value)} />
+        </div>
+      )}
 
       <fieldset className="flex flex-col gap-2">
         <legend className="font-semibold">{isLine ? "Start point" : "Position (top-left corner)"}</legend>
@@ -164,9 +200,7 @@ function AddForm({ onAdd, defaultPosition }: Pick<AddObjectDialogProps, "onAdd" 
         </fieldset>
       ) : null}
 
-      <p className="text-sm text-muted">
-        X grows to the right and Y grows downward. The middle of what you can see now is ({x}, {y}).
-      </p>
+      <p className="text-sm text-muted">On the board, X grows to the right and Y grows downward.</p>
 
       {error ? (
         <p role="alert" className="font-semibold text-danger">

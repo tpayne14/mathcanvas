@@ -1,6 +1,7 @@
 import type { Command } from "./commands";
-import { createShape, createText } from "./factories";
+import { createEquation, createGraph, createShape, createText } from "./factories";
 import { formatPoint, roundForDisplay, scalePoints } from "./geometry";
+import { createMathActions, type MathActions } from "./mathActions";
 import { displayName, nextAutoLabel } from "./naming";
 import type { WorkspaceStore } from "./store";
 import {
@@ -37,6 +38,10 @@ function verbForPatch(patch: ObjectPatch): string {
   if (keys.every((k) => k === "style")) return "Restyled";
   if (keys.every((k) => k === "text")) return "Edited";
   if (keys.every((k) => k === "kind")) return "Changed shape of";
+  if (keys.every((k) => k === "latex")) return "Edited";
+  if (keys.every((k) => k === "plotPoints")) return "Moved points on";
+  if (keys.every((k) => k === "viewport")) return "Changed the view of";
+  if (keys.some((k) => k === "functions" || k === "parameters")) return "Changed";
   if (keys.some((k) => k === "size" || k === "points" || k === "fontSize")) {
     return keys.includes("text") ? "Edited" : "Resized";
   }
@@ -57,9 +62,11 @@ function withAutoLabels(doc: WorkspaceDocument, objects: readonly DocObject[]): 
   });
 }
 
-export interface WorkspaceActions {
+export interface WorkspaceActions extends MathActions {
   addText(input: { text: string; position: Point; fontSize?: number; label?: string }): DocObject;
   addShape(input: { kind: ShapeKind; position: Point; size?: Size; text?: string; label?: string }): DocObject;
+  addEquation(input: { latex: string; position: Point; fontSize?: number; label?: string }): DocObject;
+  addGraph(input: { position: Point; functions?: readonly string[]; size?: Size; label?: string }): DocObject;
   addObjects(objects: readonly DocObject[], label?: string): DocObject[];
   update(id: ObjectId, patch: ObjectPatch, label?: string): boolean;
   setText(id: ObjectId, text: string): boolean;
@@ -86,6 +93,12 @@ export function createActions(store: WorkspaceStore): WorkspaceActions {
     store.getState().execute(command, label, select ? { select } : undefined);
 
   const actions: WorkspaceActions = {
+    ...createMathActions({
+      get,
+      execute: (command, label, coalesce) =>
+        store.getState().execute(command, label, coalesce ? { coalesce } : undefined),
+    }),
+
     addText(input) {
       const obj = createText(input);
       actions.addObjects([obj], `Added text ${obj.text.trim() ? `“${displayName(obj)}”` : ""}`.trim());
@@ -98,6 +111,18 @@ export function createActions(store: WorkspaceStore): WorkspaceActions {
       return added ?? obj;
     },
 
+    addEquation(input) {
+      const obj = createEquation(input);
+      const [added] = actions.addObjects([obj]);
+      return added ?? obj;
+    },
+
+    addGraph(input) {
+      const obj = createGraph(input);
+      const [added] = actions.addObjects([obj]);
+      return added ?? obj;
+    },
+
     addObjects(objects, label) {
       if (objects.length === 0) return [];
       const labeled = withAutoLabels(doc(), objects);
@@ -105,7 +130,10 @@ export function createActions(store: WorkspaceStore): WorkspaceActions {
       const text =
         label ??
         (labeled.length === 1
-          ? `Added ${only.type === "text" ? "text" : ""} ${displayName(only)}`.replace(/\s+/g, " ")
+          ? `Added ${only.type === "text" ? "text" : only.type === "equation" ? "equation" : ""} ${displayName(only)}`.replace(
+              /\s+/g,
+              " ",
+            )
           : `Added ${plural(labeled.length, "object")}`);
       execute(
         { type: "add", entries: labeled.map((object) => ({ object })) },
@@ -123,7 +151,7 @@ export function createActions(store: WorkspaceStore): WorkspaceActions {
 
     setText(id, text) {
       const obj = get(id);
-      if (!obj || obj.type === "freehand") return false;
+      if (!obj || (obj.type !== "text" && obj.type !== "shape")) return false;
       return execute({ type: "update", id, patch: { text } }, `Changed text of ${displayName(obj)}`);
     },
 
@@ -162,7 +190,7 @@ export function createActions(store: WorkspaceStore): WorkspaceActions {
 
     resize(id, size) {
       const obj = get(id);
-      if (!obj || obj.type === "text") return false;
+      if (!obj || obj.type === "text" || obj.type === "equation") return false;
       const clean = { width: Math.max(0, size.width), height: Math.max(0, size.height) };
       const usesPoints = obj.type === "freehand" || (obj.type === "shape" && isLineKind(obj.kind));
       const patch: ObjectPatch = usesPoints ? { size: clean, points: scalePoints(obj.points, clean) } : { size: clean };
@@ -193,7 +221,7 @@ export function createActions(store: WorkspaceStore): WorkspaceActions {
 
     setFontSize(id, fontSize) {
       const obj = get(id);
-      if (!obj || obj.type !== "text") return false;
+      if (!obj || (obj.type !== "text" && obj.type !== "equation")) return false;
       return execute(
         { type: "update", id, patch: { fontSize } },
         `Set text size of ${displayName(obj)} to ${fontSize}`,

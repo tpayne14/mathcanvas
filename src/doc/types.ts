@@ -70,7 +70,56 @@ export interface Freehand extends ObjectBase {
   readonly points: readonly Point[];
 }
 
-export type DocObject = TextBlock | Shape | Freehand;
+export interface Equation extends ObjectBase {
+  readonly type: "equation";
+  /** The equation as LaTeX. MathJSON is derived from it when needed. */
+  readonly latex: string;
+  readonly fontSize: number;
+}
+
+/** One curve on a graph, e.g. "y=2x+1" or "f(x)=mx+b", as LaTeX. */
+export interface GraphFunction {
+  readonly id: string;
+  readonly latex: string;
+  readonly color: string;
+}
+
+/** A named point the student placed on a graph. */
+export interface GraphPoint {
+  readonly id: string;
+  readonly name: string;
+  readonly x: number;
+  readonly y: number;
+}
+
+/** A letter other than x in a function (like m in y = mx + b), shown as a slider. */
+export interface GraphParameter {
+  readonly name: string;
+  readonly value: number;
+  readonly min: number;
+  readonly max: number;
+  readonly step: number;
+}
+
+/** The part of the coordinate plane the graph shows. */
+export interface Viewport {
+  readonly xMin: number;
+  readonly xMax: number;
+  readonly yMin: number;
+  readonly yMax: number;
+}
+
+export interface Graph extends ObjectBase {
+  readonly type: "graph";
+  /** Size of the graph box on the board (top-left at `position`). */
+  readonly size: Size;
+  readonly functions: readonly GraphFunction[];
+  readonly plotPoints: readonly GraphPoint[];
+  readonly parameters: readonly GraphParameter[];
+  readonly viewport: Viewport;
+}
+
+export type DocObject = TextBlock | Shape | Freehand | Equation | Graph;
 export type ObjectType = DocObject["type"];
 
 export interface WorkspaceDocument {
@@ -83,7 +132,11 @@ export interface WorkspaceDocument {
 type Editable<T> = Partial<Omit<T, "id" | "type">>;
 
 /** Fields a command may change on an object. `id` and `type` never change. */
-export type ObjectPatch = Editable<TextBlock> & Editable<Shape> & Editable<Freehand>;
+export type ObjectPatch = Editable<TextBlock> &
+  Editable<Shape> &
+  Editable<Freehand> &
+  Editable<Equation> &
+  Editable<Graph>;
 
 export function isBoxKind(kind: ShapeKind): kind is BoxKind {
   return (BOX_KINDS as readonly string[]).includes(kind);

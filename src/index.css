@@ -124,3 +124,25 @@ body {
     outline: 3px solid Highlight;
   }
 }
+
+/* MathLive's on-screen keyboard is mounted inside a modal dialog when a field
+   there uses it (the rest of the page is inert). Give it the same full-screen
+   fixed layout it has on <body>, so it shows above the dialog. */
+dialog .ML__keyboard {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  overflow: visible !important;
+  pointer-events: none;
+}
+
+dialog .ML__keyboard .MLK__plate {
+  pointer-events: auto;
+}
+
+/* MathLive's small "shift" hints on keycaps (ln, sin, …) are too faint by default. */
+.ML__keyboard .MLK__shift {
+  color: #1d4ed8 !important;
+  opacity: 1 !important;
+}
