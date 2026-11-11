@@ -84,3 +84,7 @@ Math     src/math/                 Compute Engine (parse, compile), MathLive spe
 - Graphs plot functions of x only; vertical lines (x = 3), inequalities and implicit curves aren't supported yet.
 - Read-aloud uses the browser's voices; word highlighting depends on the browser reporting word boundaries (Chrome and Edge do; some voices don't).
 - End-to-end tests run in Chromium only. The manual NVDA / VoiceOver pass that SPEC.md section 7 requires before release has not been done yet.
+
+## Testing with students
+
+Phase 2 is the point where SPEC.md asks for sessions with students and special-ed teachers before Phase 3. See [docs/user-testing.md](docs/user-testing.md) for a session plan and [docs/screen-reader-checklist.md](docs/screen-reader-checklist.md) for the manual NVDA / VoiceOver pass required before each release.

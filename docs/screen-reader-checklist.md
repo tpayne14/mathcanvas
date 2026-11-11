@@ -1,0 +1,86 @@
+# Manual screen-reader checklist
+
+SPEC.md section 7 requires a manual pass with NVDA and VoiceOver before each release. axe-core in CI catches markup problems; it can't tell whether the experience makes sense out loud. Run this list on a production build (`npm run build && npm run preview`).
+
+Record results per combination. Mark each item ✅ (works), ⚠️ (works, but confusing) or ❌ (broken), with a note.
+
+| Combination            | Tester | Date | Version (app / reader / browser) |
+| ---------------------- | ------ | ---- | -------------------------------- |
+| NVDA + Chrome          |        |      |                                  |
+| NVDA + Firefox         |        |      |                                  |
+| VoiceOver + Safari     |        |      |                                  |
+| VoiceOver (iPad)       |        |      |                                  |
+| JAWS + Chrome (if any) |        |      |                                  |
+
+## 1. Page and navigation
+
+- [ ] The page title is "MathCanvas".
+- [ ] Landmarks are listed: banner (header), main (Canvas), complementary (Outline and details).
+- [ ] Headings: "MathCanvas", "Canvas", "Outline", "Details…".
+- [ ] The first Tab reaches "Skip to outline", then "Skip to canvas". Both move focus.
+- [ ] F6 and Shift+F6 cycle toolbar, canvas, outline and details, and each stop is announced sensibly.
+- [ ] The save status ("Saved only on this device…") can be read but isn't announced on every change.
+
+## 2. Toolbar
+
+- [ ] Every button has a clear name ("Add object", "Rectangle", "Read board", "Undo"…).
+- [ ] Drawing tools announce pressed or not pressed.
+- [ ] Disabled buttons (Undo with nothing to undo, Stop when not reading) are announced as unavailable.
+- [ ] The zoom button reads "Reset zoom, currently 100%".
+
+## 3. Outline (the main accessible view)
+
+- [ ] With an empty board, the "Nothing on the board yet" message is read.
+- [ ] Each object is read as name, type and description, e.g. "Rectangle 1, Rectangle", then its description.
+- [ ] Equations are read as spoken math ("x squared plus 3 x equals 10, Equation").
+- [ ] Up and down arrows move between objects, Home and End jump, and the selected state is announced.
+- [ ] Shift+arrows extend the selection, and Space toggles it.
+- [ ] Enter moves to the first field in Details, and F2 moves to Name.
+- [ ] Delete removes the object, focus lands on a neighbour, and "Deleted …" is announced.
+- [ ] Alt+arrows move the object and announce the new position.
+- [ ] Ctrl+Z and Ctrl+Y announce "Undid: …" and "Redid: …".
+- [ ] Browse or virtual mode doesn't break arrow-key navigation (NVDA may need focus mode; note what happens).
+
+## 4. Details panel
+
+- [ ] Every field has a label and its hint is read ("What a screen reader calls this object.").
+- [ ] Text and number fields apply on Enter or when leaving, and the change is announced once (not per keystroke).
+- [ ] Escape in a changed field restores the old value.
+- [ ] Colour selects read colour names, never just hex codes.
+- [ ] "Read aloud" speaks the object, and it doesn't fight the screen reader (note how they overlap).
+
+## 5. Equations
+
+- [ ] In Add object, the Equation radio is announced; the math field is labelled "Equation" and its hint is read.
+- [ ] Typing in the math field is echoed sensibly (MathLive speaks math as you type; note quality).
+- [ ] "Math keyboard for Equation" opens the on-screen keyboard; its keys are reachable and named.
+- [ ] After adding, "Added equation …" is announced and focus moves to it in the outline.
+- [ ] "Show LaTeX and MathJSON" is announced as collapsed or expanded, and the code is readable.
+
+## 6. Graphs
+
+- [ ] The graph's description answers "what does it look like?" without seeing it. Ask a blind tester.
+- [ ] Function fields are labelled "Function 1", "Function 2"…, and an error ("Vertical lines…") is read as the hint.
+- [ ] Sliders announce "m equals 2" as they move, and arrow keys move them by one step.
+- [ ] "m exactly", "Lowest", "Highest" and "Step" fields are labelled.
+- [ ] Point fields read "A: x" and "A: y", and the description updates to "Point A at (1, 3), on …".
+- [ ] Zoom and move buttons ("Show more to the left"…) announce the new view.
+- [ ] The canvas graph itself is skipped (it's hidden from screen readers on purpose).
+
+## 7. Dialogs and settings
+
+- [ ] Opening Add object or Settings announces the dialog name, and focus is inside.
+- [ ] Tab stays inside the dialog, and Escape closes it and returns focus to the button that opened it.
+- [ ] Settings radio groups announce their legend ("Colours", "Text size", "Font", "Motion").
+- [ ] The read-aloud speed slider announces "1.25 times normal speed".
+- [ ] An import error ("Couldn't open notes.json…") is announced right away.
+
+## 8. Canvas (for screen-reader users who also use a mouse or touch)
+
+- [ ] Focusing the canvas reads its description (drawing area; use the outline; arrow keys move the view).
+- [ ] Selecting something on the canvas announces "Selected …".
+- [ ] Drawing with a tool announces "Drew Rectangle 1", "Added text …".
+
+## Sign-off
+
+A release can go out when sections 1 to 7 have no ❌ in at least one NVDA combination and one VoiceOver combination. List every ⚠️ as an issue.

@@ -1,0 +1,76 @@
+# User testing after Phase 2
+
+SPEC.md section 9 calls for sessions with real students and special-ed teachers after Phase 2, before any Phase 3 (voice) work. What they find outranks the spec. This guide is for whoever runs those sessions.
+
+## Goals
+
+1. Can students who struggle to write, draw or read math do a short algebra task with MathCanvas, using the input they're most comfortable with?
+2. Where do they get stuck, and what do they ignore?
+3. Which needs should come first (SPEC.md section 11): writing and motor, vision, or dyslexia and dyscalculia?
+4. Which grade levels and topics should come first? Is Algebra 1 graphing of lines and parabolas the right start?
+
+## Before the session
+
+**Devices and browsers.** Use the devices students already use. Chrome or Edge is recommended (read-aloud word highlighting works best there). If students use iPads or Macs, note that Safari hasn't been tested yet; record anything that breaks.
+
+**Running the app.** Use the hosted test link if there is one. Otherwise run `npm run build`, then `npm run preview -- --host` on a laptop, and open the "Network" address it prints on the student's device (same Wi-Fi).
+
+**Privacy.**
+
+- There are no accounts and no tracking. Boards are saved only in that browser on that device.
+- Between students, press **New board**. At the end of the day, clear the site's data in the browser settings.
+- Don't put students' names on the board, and don't keep exported files unless the school agrees.
+- Your observation notes are student data. Use participant codes (P1, P2…), not names, and follow the school's consent process (parents or guardians and the school) before any session.
+
+**Set up for each student** (with them, not for them, where you can):
+
+- Theme, text size and font in **Settings**.
+- Read-aloud speed and voice in **Settings → Reading aloud** (press **Try it**).
+- A screen reader, switch or other assistive technology, if they use one. Note which one and its version.
+
+## Session plan (about 30 minutes)
+
+Say: "We're testing the app, not you. If something is hard, that's the app's fault and exactly what we need to know." Ask them to think aloud if they're comfortable.
+
+| #   | Task (read it to them; don't show them how)                            | Covers                       |
+| --- | ---------------------------------------------------------------------- | ---------------------------- |
+| 1   | Put the words "Solve for x" on the board.                              | Text, Add object or drawing  |
+| 2   | Add the equation 2x + 3 = 7.                                           | Math field or math keyboard  |
+| 3   | Have the app read the equation to you.                                 | Read-aloud                   |
+| 4   | Change it to 2x = 4, then undo that change.                            | Editing, undo                |
+| 5   | Make a graph of y = 2x + 1.                                            | Graph, typing a function     |
+| 6   | Tell me what the graph looks like. (They can use any part of the app.) | Graph description            |
+| 7   | Change the graph to y = mx + 1 and make the line steeper.              | Sliders                      |
+| 8   | Put a point at (1, 3). Is it on the line?                              | Points, typed coordinates    |
+| 9   | Draw a box around the equation (any way you like).                     | Canvas drawing or Add object |
+| 10  | Save your work to a file.                                              | Export                       |
+
+Skip tasks that don't fit the student. Never push past frustration.
+
+**By need, also watch for:**
+
+- **Writing and motor:** Do they use the keyboard, a switch, touch or the mouse? Are any buttons too small or too close together? Do they find **Add object** and the typed coordinates, or try to drag? Do they use the on-screen math keyboard?
+- **Blind and low vision:** Can they find and use the **Outline**? Do announcements ("Added equation…", "Moved…") help or get in the way? Is the graph description enough to answer task 6? Try high contrast and 200% text.
+- **Dyslexia and dyscalculia:** Font preference (Atkinson Hyperlegible or OpenDyslexic)? Read-aloud speed? Does word highlighting help? Are the descriptions too long?
+
+**Teachers and aides** (separate 15-minute session):
+
+- Set up a board for a lesson, save it as a file, open it on another device.
+- Which topics and grade levels would you want first?
+- What would you need before using this with a class: sharing boards with students, seeing their work, printing?
+- Which students would benefit most, and which would it not work for yet?
+
+## What to record
+
+For each task: completed (yes, with help, or no), time, the input used, where they got stuck, and their own words. Then ask:
+
+1. What was easiest?
+2. What was hardest or most annoying?
+3. If you could change one thing, what would it be?
+4. Would you use this in math class? Why or why not?
+
+Note any accessibility bug with the device, browser, assistive technology and the exact steps, so it can be reproduced.
+
+## After the sessions
+
+Collect findings into one list. Tag each finding by need, mark it as a bug or a design change, and rate how much it blocked the student. Revisit SPEC.md section 11's open questions with the answers, then decide what Phase 3 should be. That might not be voice: students' feedback outranks the spec.
