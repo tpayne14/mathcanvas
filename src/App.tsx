@@ -1,4 +1,4 @@
-import { CloudOff, FilePlus, FolderOpen, Download, Settings, ShieldCheck } from "lucide-react";
+import { CircleHelp, CloudOff, Download, FilePlus, FolderOpen, Keyboard, Settings, ShieldCheck } from "lucide-react";
 import { Suspense, useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
 import { announce } from "./a11y/announcer";
 import { LiveRegions } from "./a11y/LiveRegions";
@@ -11,15 +11,19 @@ import type { ObjectId } from "./doc/types";
 import { useWorkspace, workspace as defaultWorkspace, type Workspace } from "./doc/workspace";
 import { loadSavedDocument, startAutosave, useSaveStatus, type MathCanvasDB } from "./persistence/autosave";
 import { downloadDocument, parseDocumentFile } from "./persistence/file";
-import { useApplySettings, useResolvedSettings } from "./settings/settings";
+import { useApplySettings, useMediaQuery, useResolvedSettings, useSettings } from "./settings/settings";
 import { AddObjectDialog, type AddRequest } from "./ui/AddObjectDialog";
 import { Button } from "./ui/Button";
 import { Inspector } from "./ui/Inspector";
+import { Island } from "./ui/Island";
+import { MainMenu } from "./ui/MainMenu";
 import { OutlinePanel } from "./ui/OutlinePanel";
 import { ReadingStrip } from "./ui/ReadingStrip";
 import { SettingsDialog } from "./ui/SettingsDialog";
-import { Toolbar } from "./ui/Toolbar";
-import { TOOL_INFO } from "./ui/tools";
+import { ShortcutsDialog } from "./ui/ShortcutsDialog";
+import { Sidebar } from "./ui/Sidebar";
+import { ReadIsland, ToolIsland, ViewIslands } from "./ui/Toolbar";
+import { TOOL_INFO, toolForKey } from "./ui/tools";
 
 const UNSUPPORTED_NAMES: Record<string, string> = {
   image: "Pictures",
@@ -42,7 +46,12 @@ function spoken(event: WorkspaceEvent): string {
 
 function isTextEntry(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
-  if (target.isContentEditable || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement)
+  if (
+    target.isContentEditable ||
+    target instanceof HTMLTextAreaElement ||
+    target instanceof HTMLSelectElement ||
+    target.localName === "math-field"
+  )
     return true;
   if (target instanceof HTMLInputElement) {
     return !["button", "checkbox", "radio", "range", "color", "file", "submit", "reset"].includes(target.type);
@@ -50,21 +59,29 @@ function isTextEntry(target: EventTarget | null): boolean {
   return false;
 }
 
-/** F6 regions, in order. `targets` are tried in turn; the first match gets focus. */
+/**
+ * F6 regions, in order. `targets` are tried in turn; the first visible one gets
+ * focus. With the sidebar folded away, F6 reaches the button that opens it.
+ */
 const REGIONS: { container: string; targets: string[] }[] = [
   { container: "header", targets: ["header button:not([disabled])"] },
   { container: "#canvas-region", targets: ["#canvas-region .excalidraw"] },
-  { container: "#outline-region", targets: ['#outline [tabindex="0"]', "#outline-heading"] },
+  {
+    container: "#outline-region, #sidebar-toggle",
+    targets: ['#outline [tabindex="0"]', "#outline-heading", "#sidebar-toggle"],
+  },
   { container: "#details-region", targets: ["#details-region textarea, #details-region input", "#details-heading"] },
 ];
 
+const visible = (el: HTMLElement | null): el is HTMLElement => Boolean(el && el.getClientRects().length);
+
 function cycleRegion(backwards: boolean) {
   const active = document.activeElement;
-  const current = REGIONS.findIndex((r) => active && document.querySelector(r.container)?.contains(active));
+  const current = REGIONS.findIndex((r) => active?.closest(r.container));
   for (let step = 1; step <= REGIONS.length; step++) {
     const index = (current + (backwards ? -step : step) + REGIONS.length * 2) % REGIONS.length;
     const region = REGIONS[index]!;
-    const el = region.targets.map((t) => document.querySelector<HTMLElement>(t)).find(Boolean);
+    const el = region.targets.map((t) => document.querySelector<HTMLElement>(t)).find(visible);
     if (el) {
       if (!el.hasAttribute("tabindex") && !el.matches("button, input, textarea, select, a")) el.tabIndex = -1;
       el.focus();
@@ -99,6 +116,24 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   const [canvasReady, setCanvasReady] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  // On a phone the sidebar covers the canvas, so it starts closed there each visit.
+  const phone = useMediaQuery("(width < 48rem)");
+  const sidebarSetting = useSettings((s) => s.sidebarOpen);
+  const [phoneSidebar, setPhoneSidebar] = useState(false);
+  const sidebarOpen = phone ? phoneSidebar : sidebarSetting;
+  const setSidebarOpen = useCallback(
+    (open: boolean) => (phone ? setPhoneSidebar(open) : useSettings.getState().update({ sidebarOpen: open })),
+    [phone],
+  );
+  /** Opens the sidebar if it's folded away, then focuses an element in it. */
+  const focusInSidebar = useCallback(
+    (find: () => HTMLElement | null | undefined) => {
+      setSidebarOpen(true);
+      requestAnimationFrame(() => find()?.focus());
+    },
+    [setSidebarOpen],
+  );
   const [addPosition, setAddPosition] = useState({ x: 100, y: 100 });
   const [focusRequest, setFocusRequest] = useState<{ id: ObjectId; seq: number } | null>(null);
   const [fileError, setFileError] = useState("");
@@ -158,6 +193,35 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
   }, [actions]);
+
+  // Single-letter tool shortcuts (the tool's first letter), on the canvas and the
+  // toolbar. Off in Settings for speech-input users (WCAG 2.1.4). Excalidraw's own
+  // letter keys are swallowed either way: they'd ignore the setting and reach tools
+  // MathCanvas hides.
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1 || e.key === " ") return;
+      if (isTextEntry(e.target) || document.querySelector("dialog[open]")) return;
+      const target = e.target instanceof Element ? e.target : null;
+      const inCanvas = Boolean(target?.closest("#canvas-region"));
+      if (!inCanvas && !target?.closest("header") && target !== document.body) return;
+      const letters = useSettings.getState().letterShortcuts;
+      const next = letters && canvasReady ? toolForKey(e.key) : undefined;
+      if (next || (letters && e.key === "?") || inCanvas) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+      if (next) {
+        setTool(next);
+        canvas.current?.setTool(next);
+        if (!inCanvas) announce(`${TOOL_INFO[next].label} tool`);
+      } else if (letters && e.key === "?") {
+        setShortcutsOpen(true);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [canvasReady]);
 
   const focusInCanvas = () => Boolean(document.activeElement?.closest("#canvas-region"));
 
@@ -240,90 +304,139 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
 
   const selectedObjects = selection.map((id) => doc.objects[id]).filter((o) => o !== undefined);
 
+  const saveNote =
+    saveStatus === "unavailable" ? (
+      <>
+        <CloudOff size={16} aria-hidden="true" className="shrink-0" />
+        Can't save in this browser. Use Save file to keep your work.
+      </>
+    ) : (
+      <>
+        <ShieldCheck size={16} aria-hidden="true" className="shrink-0" />
+        {saveStatus === "saving" ? "Saving on this device…" : "Saved only on this device. No account, no tracking."}
+      </>
+    );
+
   return (
-    <div className="flex min-h-dvh flex-col bg-bg text-fg md:h-dvh">
-      <a className="skip-link" href="#outline-region">
+    <div className="flex h-dvh overflow-hidden bg-bg text-fg">
+      <a
+        className="skip-link"
+        href="#outline-region"
+        onClick={(e) => {
+          e.preventDefault();
+          focusInSidebar(() => document.getElementById("outline-region"));
+        }}
+      >
         Skip to outline
       </a>
       <a className="skip-link" href="#canvas-region">
         Skip to canvas
       </a>
+      <h1 className="sr-only">MathCanvas</h1>
 
-      <header className="flex flex-col gap-2 border-b-2 border-border bg-surface px-4 py-2">
-        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-            <h1 className="text-2xl font-bold">MathCanvas</h1>
-            <p
-              className="flex items-center gap-1 text-sm text-muted"
-              data-testid="save-status"
-              data-status={saveStatus}
-            >
-              {saveStatus === "unavailable" ? (
-                <>
-                  <CloudOff size={16} aria-hidden="true" />
-                  Can't save in this browser. Use Save file to keep your work.
-                </>
-              ) : (
-                <>
-                  <ShieldCheck size={16} aria-hidden="true" />
-                  {saveStatus === "saving"
-                    ? "Saving on this device…"
-                    : "Saved only on this device. No account, no tracking."}
-                </>
-              )}
-            </p>
+      {/* The canvas fills this area; the toolbars float over it, as in Excalidraw. */}
+      <div className="@container relative min-w-0 flex-1" inert={phone && sidebarOpen}>
+        <header className="pointer-events-none absolute inset-0 z-10 flex flex-col justify-between gap-2 p-2">
+          <div className="flex flex-col gap-2">
+            <div className="flex flex-wrap items-start justify-between gap-2 @min-[58rem]:flex-nowrap">
+              <MainMenu
+                items={[
+                  {
+                    label: "New board",
+                    icon: <FilePlus size={20} />,
+                    onSelect: () => actions.clear(),
+                    disabled: doc.order.length === 0,
+                  },
+                  { label: "Open file", icon: <FolderOpen size={20} />, onSelect: () => fileInput.current?.click() },
+                  { label: "Save file", icon: <Download size={20} />, onSelect: onExport },
+                  {
+                    label: "Settings",
+                    icon: <Settings size={20} />,
+                    onSelect: () => setSettingsOpen(true),
+                    dialog: true,
+                  },
+                  {
+                    label: "Keyboard shortcuts",
+                    icon: <Keyboard size={20} />,
+                    onSelect: () => setShortcutsOpen(true),
+                    dialog: true,
+                  },
+                ]}
+                footer={<p className="flex items-start gap-1">{saveNote}</p>}
+              />
+              <div className="order-last flex w-full justify-center @min-[58rem]:order-none @min-[58rem]:w-auto">
+                <ToolIsland tool={tool} onTool={chooseTool} onAdd={openAdd} canvasReady={canvasReady} />
+              </div>
+              <ReadIsland
+                readLabel={selection.length ? "Read selected" : "Read board"}
+                speechSupported={reader.supported}
+                speaking={reader.speaking}
+                onRead={() => reader.read(selectedObjects.length ? textForObjects(selectedObjects) : textForBoard(doc))}
+                onStopReading={reader.stop}
+              />
+            </div>
+            {fileError ? (
+              <p
+                role="alert"
+                className="pointer-events-auto mx-auto rounded-md border-2 border-danger bg-bg px-3 py-2 font-semibold text-danger shadow-md"
+              >
+                {fileError}
+              </p>
+            ) : null}
+            <ReadingStrip />
           </div>
-          <div role="group" aria-label="File" className="flex flex-wrap gap-1">
-            <Button icon={<FilePlus size={20} />} onClick={() => actions.clear()} disabled={doc.order.length === 0}>
-              New board
-            </Button>
-            <Button icon={<FolderOpen size={20} />} onClick={() => fileInput.current?.click()}>
-              Open file
-            </Button>
-            <Button icon={<Download size={20} />} onClick={onExport}>
-              Save file
-            </Button>
-            <Button icon={<Settings size={20} />} onClick={() => setSettingsOpen(true)} aria-haspopup="dialog">
-              Settings
-            </Button>
-          </div>
-        </div>
-        {fileError ? (
-          <p role="alert" className="rounded-md border-2 border-danger px-3 py-2 font-semibold text-danger">
-            {fileError}
-          </p>
-        ) : null}
-        <Toolbar
-          tool={tool}
-          onTool={chooseTool}
-          onAdd={openAdd}
-          canUndo={Boolean(lastPast)}
-          canRedo={Boolean(lastFuture)}
-          undoLabel={lastPast}
-          redoLabel={lastFuture}
-          onUndo={() => actions.undo()}
-          onRedo={() => actions.redo()}
-          zoom={zoom}
-          onZoomIn={() => canvas.current?.zoomIn()}
-          onZoomOut={() => canvas.current?.zoomOut()}
-          onResetZoom={() => canvas.current?.resetZoom()}
-          onFit={() => canvas.current?.fitToContent()}
-          canvasReady={canvasReady}
-          readLabel={selection.length ? "Read selected" : "Read board"}
-          speechSupported={reader.supported}
-          speaking={reader.speaking}
-          onRead={() => reader.read(selectedObjects.length ? textForObjects(selectedObjects) : textForBoard(doc))}
-          onStopReading={reader.stop}
-        />
-      </header>
 
-      <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <div className="flex flex-wrap items-end gap-2">
+              <ViewIslands
+                canvasReady={canvasReady}
+                zoom={zoom}
+                onZoomIn={() => canvas.current?.zoomIn()}
+                onZoomOut={() => canvas.current?.zoomOut()}
+                onResetZoom={() => canvas.current?.resetZoom()}
+                onFit={() => canvas.current?.fitToContent()}
+                canUndo={Boolean(lastPast)}
+                canRedo={Boolean(lastFuture)}
+                undoLabel={lastPast}
+                redoLabel={lastFuture}
+                onUndo={() => actions.undo()}
+                onRedo={() => actions.redo()}
+              />
+              <p
+                className={`flex items-center gap-1 self-center text-sm ${
+                  saveStatus === "unavailable"
+                    ? "pointer-events-auto rounded-md border-2 border-danger bg-bg px-2 py-1 font-semibold text-danger"
+                    : "rounded-md bg-bg px-1 text-muted @max-3xl:sr-only"
+                }`}
+                data-testid="save-status"
+                data-status={saveStatus}
+              >
+                {saveStatus === "unavailable" ? saveNote : saveStatus === "saving" ? "Saving…" : "Saved on this device"}
+              </p>
+            </div>
+            {/* On a phone the shortcuts are in the menu; keyboards are rare there. */}
+            <Island className="@max-md:hidden">
+              <Button
+                variant="ghost"
+                icon={<CircleHelp size={22} />}
+                iconOnly
+                onClick={() => setShortcutsOpen(true)}
+                aria-haspopup="dialog"
+                aria-keyshortcuts="?"
+                title="Keyboard shortcuts (?)"
+              >
+                Keyboard shortcuts
+              </Button>
+            </Island>
+          </div>
+        </header>
+
         <main
           id="canvas-region"
           tabIndex={-1}
           aria-labelledby="canvas-heading"
           aria-describedby="canvas-help"
-          className="relative min-h-[60dvh] flex-1 md:min-h-0"
+          className="absolute inset-0"
         >
           <h2 id="canvas-heading" className="sr-only">
             Canvas
@@ -331,68 +444,74 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
           <p id="canvas-help" className="sr-only">
             The canvas is a drawing area for mouse, pen and touch. Everything on it is also listed in the outline, where
             you can review and change it with the keyboard or a screen reader. With nothing selected, arrow keys move
-            the view.
+            around the board.
           </p>
-          <ReadingStrip />
-          <div className="absolute inset-0">
-            <Suspense fallback={<p className="p-4 text-muted">Loading the canvas…</p>}>
-              <Canvas
-                ref={canvas}
-                document={doc}
-                selection={selection}
-                theme={resolved.canvasTheme}
-                reducedMotion={resolved.reducedMotion}
-                onChanges={onCanvasChanges}
-                onSelectionChange={onCanvasSelection}
-                onToolChange={onCanvasTool}
-                onZoomChange={setZoom}
-                onUnsupported={onUnsupported}
-                onReady={() => setCanvasReady(true)}
-                onEditRequest={(id) => {
-                  actions.select([id]);
-                  requestAnimationFrame(() => (firstField.current ?? nameField.current)?.focus());
-                }}
-              />
-            </Suspense>
-          </div>
-        </main>
-
-        <aside
-          aria-label="Outline and details"
-          className="flex w-full flex-col gap-6 overflow-y-auto border-t-2 border-border bg-surface p-4 md:w-[min(26rem,40vw)] md:border-t-0 md:border-l-2"
-        >
-          <div id="outline-region" tabIndex={-1} className="flex shrink-0 flex-col">
-            <OutlinePanel
-              doc={doc}
+          <Suspense fallback={<p className="p-4 pt-32 text-muted">Loading the canvas…</p>}>
+            <Canvas
+              ref={canvas}
+              document={doc}
               selection={selection}
-              onSelect={(ids) => actions.select(ids)}
-              onEdit={() => (firstField.current ?? nameField.current)?.focus()}
-              onRename={() => nameField.current?.focus()}
-              onDelete={(ids) => actions.remove(ids)}
-              onNudge={(ids, dx, dy) => actions.moveBy(ids, dx, dy)}
-              focusRequest={focusRequest}
-            />
-          </div>
-          <div id="details-region">
-            <Inspector
-              objects={selectedObjects}
-              actions={actions}
-              onShowOnCanvas={(ids) => canvas.current?.scrollToObjects(ids)}
-              onRead={reader.supported ? (objects) => reader.read(textForObjects(objects)) : undefined}
-              registerFirstField={(el) => {
-                firstField.current = el;
-              }}
-              registerNameField={(el) => {
-                nameField.current = el;
+              theme={resolved.canvasTheme}
+              reducedMotion={resolved.reducedMotion}
+              onChanges={onCanvasChanges}
+              onSelectionChange={onCanvasSelection}
+              onToolChange={onCanvasTool}
+              onZoomChange={setZoom}
+              onUnsupported={onUnsupported}
+              onReady={() => setCanvasReady(true)}
+              onEditRequest={(id) => {
+                actions.select([id]);
+                focusInSidebar(() => firstField.current ?? nameField.current);
               }}
             />
-          </div>
-        </aside>
+          </Suspense>
+        </main>
       </div>
+
+      <Sidebar
+        open={sidebarOpen}
+        onToggle={() => {
+          setSidebarOpen(!sidebarOpen);
+          // The toggle is a different button open and closed: keep focus on it.
+          requestAnimationFrame(() => document.getElementById("sidebar-toggle")?.focus());
+        }}
+        cover={phone}
+      >
+        <div id="outline-region" tabIndex={-1} className="flex shrink-0 flex-col">
+          <OutlinePanel
+            doc={doc}
+            selection={selection}
+            onSelect={(ids) => actions.select(ids)}
+            onEdit={() => (firstField.current ?? nameField.current)?.focus()}
+            onRename={() => nameField.current?.focus()}
+            onDelete={(ids) => actions.remove(ids)}
+            onNudge={(ids, dx, dy) => actions.moveBy(ids, dx, dy)}
+            focusRequest={focusRequest}
+          />
+        </div>
+        <div id="details-region" className="border-t-2 border-border pt-4">
+          <Inspector
+            objects={selectedObjects}
+            actions={actions}
+            onShowOnCanvas={(ids) => {
+              if (phone) setSidebarOpen(false);
+              canvas.current?.scrollToObjects(ids);
+            }}
+            onRead={reader.supported ? (objects) => reader.read(textForObjects(objects)) : undefined}
+            registerFirstField={(el) => {
+              firstField.current = el;
+            }}
+            registerNameField={(el) => {
+              nameField.current = el;
+            }}
+          />
+        </div>
+      </Sidebar>
 
       <LiveRegions />
       <AddObjectDialog open={addOpen} onClose={() => setAddOpen(false)} onAdd={onAdd} defaultPosition={addPosition} />
       <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
       <input
         ref={fileInput}
         type="file"

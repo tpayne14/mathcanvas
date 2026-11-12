@@ -1,17 +1,19 @@
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import type { ComponentPropsWithRef, ReactNode } from "react";
 
-type Variant = "default" | "primary" | "danger" | "tool";
+type Variant = "default" | "primary" | "danger" | "tool" | "ghost";
 
 const VARIANTS: Record<Variant, string> = {
   default: "border-border bg-surface text-fg hover:bg-surface-2",
   primary: "border-accent bg-accent text-accent-fg hover:opacity-90",
   danger: "border-danger bg-surface text-danger hover:bg-surface-2",
-  // Toggle buttons: pressed state shows a thicker border, filled background and bold text,
-  // so it is never conveyed by colour alone.
-  tool: "border-border bg-surface text-fg hover:bg-surface-2 aria-pressed:border-fg aria-pressed:bg-selected aria-pressed:font-bold aria-pressed:outline-2 aria-pressed:outline-fg aria-pressed:-outline-offset-4",
+  // Toggle buttons on a floating toolbar: no border until pressed. The pressed state shows a
+  // border, filled background and bold text, so it is never conveyed by colour alone.
+  tool: "border-transparent bg-transparent text-fg hover:bg-surface-2 aria-pressed:border-fg aria-pressed:bg-selected aria-pressed:font-bold aria-pressed:outline-2 aria-pressed:outline-fg aria-pressed:-outline-offset-4",
+  // Plain buttons on a floating toolbar (the icon identifies them, as in Excalidraw).
+  ghost: "border-transparent bg-transparent text-fg hover:bg-surface-2",
 };
 
-export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+export interface ButtonProps extends ComponentPropsWithRef<"button"> {
   variant?: Variant;
   icon?: ReactNode;
   /** Visually hide the text label (it stays the accessible name). */

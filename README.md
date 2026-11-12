@@ -55,11 +55,14 @@ Math     src/math/                 Compute Engine (parse, compile), MathLive spe
 
 ## Accessibility
 
-- Every action works from the keyboard. **Add object** places text, shapes, equations and graphs by typed coordinates. The outline supports arrow keys, Shift+arrows, Space, Enter (edit), F2 (rename), Delete, and Alt+arrows (move). F6 cycles toolbar → canvas → outline → details. With nothing selected, arrow keys pan the canvas. There are skip links, and dialogs are native modal `<dialog>`s.
+- **The canvas fills the screen, as in Excalidraw.** A ☰ menu (top left) holds New board, Open file, Save file, Settings and Keyboard shortcuts. The tools float at the top, Read aloud at the top right, and zoom and undo at the bottom left. The outline and details share one sidebar on the right that folds away sideways to a narrow strip (remembered on the device; on a phone it starts folded and covers the screen when opened).
+- Every action works from the keyboard. **Add object** places text, shapes, equations and graphs by typed coordinates. The outline supports arrow keys, Shift+arrows, Space, Enter (edit), F2 (rename), Delete, and Alt+arrows (move). F6 cycles toolbar → canvas → outline → details (or the folded sidebar's button). With nothing selected, arrow keys move around the board. There are skip links, and dialogs are native modal `<dialog>`s.
+- **Tools are picked by their first letter** on the canvas or toolbar: Select S, Move M, Rectangle R, Diamond D, Circle C, Arrow A, Line L, Pen P, Text T, Eraser E; ? lists every shortcut. Settings can turn single-letter shortcuts off (WCAG 2.1.4, for speech-input users) and show tool names under the icons. Excalidraw's own letter keys are swallowed, so they can't reach hidden tools.
 - Changes, undo and redo are announced through an `aria-live` region ("Moved Rectangle 1 to (310, 200)", "Set m to 2 on Graph 1").
 - Equations are named by how they're spoken ("x squared plus 3 x equals 10"). They are typed in a MathLive field, or with MathLive's on-screen math keyboard (a large button opens it, also inside dialogs).
 - Graphs have no fine-motor requirement. Functions are typed as math, and letters other than x become native sliders with exact-value fields. Points are placed by typed coordinates or dragged (snapping to a grid). The view is set by typed bounds or zoom and move buttons. The graph itself is hidden from screen readers because the outline and details describe it: "y equals 2 x plus 1: Line, slope 2, y-intercept 1, passes through (0, 1) and (1, 3)".
-- Read-aloud never starts by itself. **Read selected** / **Read board** and **Stop** are always in the toolbar. A strip shows the text with the current word bold, underlined and highlighted. Speed, voice and highlighting are in Settings.
+- Read-aloud never starts by itself. **Read selected** / **Read board** and **Stop** are always on screen. A strip shows the text with the current word bold, underlined and highlighted. Speed, voice and highlighting are in Settings.
+- **The default voice is the most natural one the browser has**: Google's in Chrome, Microsoft's Natural voices in Edge, Enhanced or Premium voices on Apple devices. Those online voices send the words being read to Google or Microsoft, which Settings says next to the voice; voices marked "on this device" send nothing. Without the internet, an on-device voice takes over. Chrome's Google voices don't report which word they're on, so for them the highlight follows an estimate from each word's syllables, recalibrated after every sentence against how long the voice really took.
 - Themes: light, dark and high contrast (7:1 or better), following the device by default (`prefers-color-scheme`, `prefers-contrast`). Text size from 100% to 200%. Fonts: Atkinson Hyperlegible (default), OpenDyslexic or the system font. Reduced motion follows the device or can be forced.
 - Colours always have spoken names, and selection is shown by a border, bold text and a check mark, not colour alone.
 - Every button and option is at least 44×44 px (checked in e2e).
@@ -67,7 +70,7 @@ Math     src/math/                 Compute Engine (parse, compile), MathLive spe
 
 ## Decisions and why
 
-- **Excalidraw (MIT) instead of tldraw**, for licensing. Its built-in toolbar and menus are hidden; MathCanvas has its own larger, labelled toolbar that drives the canvas through the adapter.
+- **Excalidraw (MIT) instead of tldraw**, for licensing. Its built-in toolbar and menus are hidden; MathCanvas has its own floating toolbars in the same places, which drive the canvas through the adapter.
 - **MathLive, Compute Engine (MIT) and JSXGraph (MIT or LGPL)** as the spec names. MathLive is given the app's own Compute Engine and fonts, and its keypress sounds are off (no audio the student didn't ask for).
 - **Graph descriptions are numeric.** Functions are sampled across the view to recognise lines and parabolas and to find intercepts, so any function the Compute Engine can evaluate gets a description.
 - **Vite 7 with Rollup's WASM build** (`overrides.rollup` in `package.json`). The development PC's Windows Application Control blocks the native binaries of rolldown (Vite 8) and Rollup. esbuild is allowed. The WASM build behaves the same everywhere, just a little slower to build.
@@ -84,7 +87,8 @@ Math     src/math/                 Compute Engine (parse, compile), MathLive spe
 - Excalidraw shows a small link icon beside equations and graphs (it can't be turned off). Clicking it opens that object in the details panel.
 - To drag a point on a graph on the canvas, select the graph, then click it again to interact (Excalidraw's embed behaviour). Typed coordinates always work.
 - Graphs plot functions of x only; vertical lines (x = 3), inequalities and implicit curves aren't supported yet.
-- Read-aloud uses the browser's voices; word highlighting depends on the browser reporting word boundaries (Chrome and Edge do; some voices don't).
+- Read-aloud uses the browser's voices. With voices that don't report word positions (Chrome's Google voices), word highlighting is an estimate: it can run a word ahead or behind within a long sentence, and lines up again at the next one.
+- Tool names show on hover (the browser's own tooltip), not on keyboard focus. Screen readers read the name; Settings can show names under the icons.
 - End-to-end tests run in Chromium only. The manual NVDA / VoiceOver pass that SPEC.md section 7 requires before release has not been done yet.
 
 ## Testing with students

@@ -19,13 +19,14 @@ SPEC.md section 9 calls for sessions with real students and special-ed teachers 
 
 - There are no accounts and no tracking. Boards are saved only in that browser on that device.
 - The host, Cloudflare, sees each device's IP address and browser, like any website. It never receives anything students make.
-- Between students, press **New board**. At the end of the day, clear the site's data in the browser settings.
+- Reading aloud uses the browser's most natural voice by default. In Chrome and Edge that's an online voice, so the words being read go to Google or Microsoft to be spoken. If the school or a family doesn't want that, choose a voice marked "on this device" in **Settings → Reading aloud** before the session.
+- Between students, choose **☰ → New board**. At the end of the day, clear the site's data in the browser settings (this also resets Settings, so set them up again for the next student).
 - Don't put students' names on the board, and don't keep exported files unless the school agrees.
 - Your observation notes are student data. Use participant codes (P1, P2…), not names, and follow the school's consent process (parents or guardians and the school) before any session.
 
 **Set up for each student** (with them, not for them, where you can):
 
-- Theme, text size and font in **Settings**.
+- Theme, text size and font in **☰ → Settings**.
 - Read-aloud speed and voice in **Settings → Reading aloud** (press **Try it**).
 - A screen reader, switch or other assistive technology, if they use one. Note which one and its version.
 

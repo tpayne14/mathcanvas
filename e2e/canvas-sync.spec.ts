@@ -27,7 +27,7 @@ test.describe("canvas and outline stay in sync", () => {
 
   test("freehand drawing becomes an object", async ({ page }) => {
     await openApp(page);
-    await page.getByRole("button", { name: "Draw" }).click();
+    await page.getByRole("button", { name: "Pen" }).click();
     await dragOnCanvas(page, [120, 120], [260, 200]);
     await expect(outlineItems(page)).toHaveCount(1);
     await expect(outlineItems(page).first()).toHaveAccessibleName(outlineName("Freehand drawing 1, Freehand drawing"));
@@ -36,7 +36,7 @@ test.describe("canvas and outline stay in sync", () => {
   test("selecting in the outline selects on the canvas, and the other way round", async ({ page }) => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Rectangle", x: 0, y: 0 });
-    await addWithKeyboard(page, { kind: "Ellipse", x: 300, y: 0 });
+    await addWithKeyboard(page, { kind: "Circle", x: 300, y: 0 });
     const [rect, ellipse] = await sceneElements(page);
 
     await outlineItems(page).first().click();

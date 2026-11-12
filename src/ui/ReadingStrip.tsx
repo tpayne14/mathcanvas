@@ -17,7 +17,7 @@ export function ReadingStrip() {
     <section
       aria-label="Reading aloud"
       data-testid="reading-strip"
-      className="absolute inset-x-2 top-2 z-10 flex max-h-48 items-start gap-3 overflow-y-auto rounded-md border-2 border-fg bg-bg p-3 text-lg shadow-lg"
+      className="pointer-events-auto mx-auto flex max-h-48 w-full max-w-3xl items-start gap-3 overflow-y-auto rounded-md border-2 border-fg bg-bg p-3 text-lg shadow-lg"
     >
       <p className="flex-1 whitespace-pre-line">
         {hasWord ? (

@@ -21,9 +21,139 @@ export interface ReadingState {
 
 export const useReading = create<ReadingState>(() => ({ text: "", speaking: false, wordStart: 0, wordEnd: 0 }));
 
+/* ------------------------------------------------------------------ voices */
+
+/**
+ * Online voices (Google's in Chrome, Microsoft's "Natural" ones in Edge) send
+ * the words being read to that company to be turned into speech.
+ */
+export function isOnlineVoice(voice: Pick<SpeechSynthesisVoice, "localService">): boolean {
+  return voice.localService === false;
+}
+
+/** Who an online voice sends the words to, for the privacy note in Settings. */
+export function voiceProvider(voice: Pick<SpeechSynthesisVoice, "name">): string {
+  if (/google/i.test(voice.name)) return "Google";
+  if (/microsoft/i.test(voice.name)) return "Microsoft";
+  return "the browser's speech service";
+}
+
+/** Apple's joke and retro voices: never a sensible default. */
+const NOVELTY =
+  /\b(Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Deranged|Eddy|Flo|Fred|Good News|Grandma|Grandpa|Hysterical|Jester|Junior|Kathy|Organ|Ralph|Reed|Rocko|Sandy|Shelley|Superstar|Trinoids|Whisper|Wobble|Zarvox)\b/i;
+
+function normalLang(lang: string): string {
+  return lang.replace(/_/g, "-").toLowerCase();
+}
+
+/** The English variety to prefer: the device's own if it's English, otherwise US English. */
+export function preferredLang(): string {
+  const languages = typeof navigator === "undefined" ? [] : (navigator.languages ?? [navigator.language]);
+  return normalLang(languages.find((l) => /^en\b/i.test(l)) ?? "en-US");
+}
+
+/** How natural a voice is likely to sound, from what browsers call them. Higher is better. */
+function naturalness(voice: SpeechSynthesisVoice, lang: string): number {
+  const voiceLang = normalLang(voice.lang);
+  let score = voiceLang === lang ? 100 : voiceLang.split("-")[0] === lang.split("-")[0] ? 50 : 0;
+  if (/natural|neural/i.test(voice.name)) score += 40; // Edge's online voices
+  if (/^google/i.test(voice.name)) score += 30; // Chrome's online voices
+  if (/enhanced|premium/i.test(voice.name)) score += 25; // Apple's downloadable voices
+  if (NOVELTY.test(voice.name)) score -= 60;
+  if (voice.default) score += 5;
+  return score;
+}
+
+/** The most natural-sounding English voice, or undefined if there are none. */
+export function bestVoice(
+  voices: readonly SpeechSynthesisVoice[],
+  options: { onDeviceOnly?: boolean; lang?: string } = {},
+): SpeechSynthesisVoice | undefined {
+  const lang = options.lang ?? preferredLang();
+  let best: SpeechSynthesisVoice | undefined;
+  let bestScore = -Infinity;
+  for (const voice of voices) {
+    if (options.onDeviceOnly && isOnlineVoice(voice)) continue;
+    const score = naturalness(voice, lang);
+    if (score > bestScore) [best, bestScore] = [voice, score];
+  }
+  return best;
+}
+
+/** Online voices stop working without the internet; until it's back, use on-device ones. */
+let onlineVoicesFailed = false;
+if (typeof window !== "undefined") window.addEventListener("online", () => (onlineVoicesFailed = false));
+
+function onlineVoicesUsable(): boolean {
+  return !onlineVoicesFailed && (typeof navigator === "undefined" || navigator.onLine !== false);
+}
+
+/**
+ * The voice to read with: the one chosen in Settings, or the most natural one
+ * when the setting is "Automatic" (""). Falls back to an on-device voice when
+ * online voices can't be reached.
+ */
+export function chooseVoice(
+  voices: readonly SpeechSynthesisVoice[],
+  voiceURI: string,
+): SpeechSynthesisVoice | undefined {
+  const onDeviceOnly = !onlineVoicesUsable();
+  const chosen = voiceURI ? voices.find((v) => v.voiceURI === voiceURI) : undefined;
+  if (chosen && !(onDeviceOnly && isOnlineVoice(chosen))) return chosen;
+  return bestVoice(voices, { onDeviceOnly });
+}
+
+/**
+ * Resolves with the browser's voices. Chrome fills the list in only after it
+ * is first asked for, so reading right after the page opens has to wait for
+ * it, or it would quietly use the default voice instead of the chosen one.
+ */
+export function loadVoices(timeoutMs = 2000): Promise<SpeechSynthesisVoice[]> {
+  if (!speechSupported()) return Promise.resolve([]);
+  const synth = window.speechSynthesis;
+  const now = synth.getVoices();
+  if (now.length) return Promise.resolve(now);
+  return new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      synth.removeEventListener?.("voiceschanged", done);
+      resolve(synth.getVoices());
+    };
+    const timer = setTimeout(done, timeoutMs);
+    synth.addEventListener?.("voiceschanged", done);
+  });
+}
+
+/** The voices this browser offers. Some browsers load them after the page does. */
+export function useVoices(): readonly SpeechSynthesisVoice[] {
+  return useSyncExternalStore(
+    (onChange) => {
+      if (!speechSupported()) return () => {};
+      window.speechSynthesis.addEventListener?.("voiceschanged", onChange);
+      return () => window.speechSynthesis.removeEventListener?.("voiceschanged", onChange);
+    },
+    () => (speechSupported() ? cachedVoices(window.speechSynthesis.getVoices()) : NO_VOICES),
+    () => NO_VOICES,
+  );
+}
+
+const NO_VOICES: readonly SpeechSynthesisVoice[] = [];
+let lastVoices: readonly SpeechSynthesisVoice[] = NO_VOICES;
+
+/** getVoices() returns a new array every call; keep the old one while nothing changed. */
+function cachedVoices(voices: SpeechSynthesisVoice[]): readonly SpeechSynthesisVoice[] {
+  const same = voices.length === lastVoices.length && voices.every((v, i) => v.voiceURI === lastVoices[i]?.voiceURI);
+  if (!same) lastVoices = voices;
+  return lastVoices;
+}
+
+/* ------------------------------------------------------------------ text */
+
 /**
  * Splits text into sentence-sized pieces with their offsets. Long utterances
- * are cut off by some browsers, and short ones keep highlighting accurate.
+ * are cut off by some browsers (Chrome's online voices stop after about 15
+ * seconds), and short ones keep highlighting accurate. A sentence that is too
+ * long is broken after a comma, colon or semicolon if it has one, else at a space.
  */
 export function chunkText(text: string, maxLength = 200): { text: string; offset: number }[] {
   const chunks: { text: string; offset: number }[] = [];
@@ -34,8 +164,10 @@ export function chunkText(text: string, maxLength = 200): { text: string; offset
     let piece = match[0];
     let offset = match.index;
     while (piece.length > maxLength) {
-      const cut = piece.lastIndexOf(" ", maxLength);
-      const at = cut > 0 ? cut + 1 : maxLength;
+      const head = piece.slice(0, maxLength);
+      const pause = Math.max(head.lastIndexOf(", "), head.lastIndexOf(": "), head.lastIndexOf("; "));
+      const space = head.lastIndexOf(" ");
+      const at = pause > maxLength / 3 ? pause + 2 : space > 0 ? space + 1 : maxLength;
       chunks.push({ text: piece.slice(0, at), offset });
       piece = piece.slice(at);
       offset += at;
@@ -51,71 +183,217 @@ function wordEndAt(text: string, start: number): number {
   return start + (match ? match[0].length : 0);
 }
 
+/** A rough syllable count, for timing words when the voice doesn't report them. */
+export function syllables(word: string): number {
+  const w = word.toLowerCase();
+  // Digits are read as number words: about one and a half syllables each.
+  const digits = (w.match(/\d/g) ?? []).length;
+  const minus = /(^|[^a-z0-9])-\d/.test(w) ? 3 : 0; // "negative"
+  const letters = w.replace(/[^a-z]/g, "");
+  let count = 0;
+  if (letters.length === 1)
+    count = letters === "w" ? 3 : 1; // a lone letter is said by name
+  else if (letters) {
+    count = (letters.match(/[aeiouy]+/g) ?? []).length;
+    if (/[^aeiou]e$/.test(letters) && !/[^aeiou]le$/.test(letters) && count > 1) count--;
+    count = Math.max(1, count);
+  }
+  return count + Math.ceil(digits * 1.5) + minus || 1;
+}
+
+export interface TimedWord {
+  /** Character offsets within the timed text (end exclusive). */
+  start: number;
+  end: number;
+  /** When the word starts and ends, as fractions of the whole utterance (0 to 1). */
+  from: number;
+  to: number;
+}
+
+/**
+ * When each word should be spoken, as fractions of the utterance, from its
+ * syllables plus a pause after commas and full stops. `units` is the total
+ * length in syllable-sized units, which the reader calibrates against how long
+ * the voice actually takes.
+ */
+export function wordTimeline(text: string): { words: TimedWord[]; units: number } {
+  const raw: { start: number; end: number; weight: number }[] = [];
+  for (const match of text.matchAll(/\S+/g)) {
+    const word = match[0];
+    const pause = /[.!?]$/.test(word) ? 2.5 : /[,;:)]$/.test(word) ? 1.5 : 0;
+    raw.push({ start: match.index, end: match.index + word.length, weight: syllables(word) + 0.3 + pause });
+  }
+  const units = raw.reduce((sum, w) => sum + w.weight, 0);
+  let at = 0;
+  const words = raw.map((w) => {
+    const from = at / units;
+    at += w.weight;
+    return { start: w.start, end: w.end, from, to: at / units };
+  });
+  return { words, units };
+}
+
+/* ------------------------------------------------------------------ timing */
+
+/**
+ * Milliseconds per syllable unit at normal speed, per voice, learned from how
+ * long each sentence actually took. Starts at about 175 words a minute.
+ */
+const DEFAULT_UNIT_MS = 190;
+const unitMs = new Map<string, number>();
+/** Voices that report each word as they say it (most on-device voices and Edge's). */
+const reportsWords = new Set<string>();
+
+/** Moves the highlight through a sentence by estimated timing. */
+class WordClock {
+  private timer: ReturnType<typeof setInterval> | undefined;
+  private startedAt = 0;
+
+  constructor(
+    private readonly words: readonly TimedWord[],
+    private readonly durationMs: number,
+    private readonly onWord: (word: TimedWord) => void,
+  ) {}
+
+  start() {
+    this.startedAt = performance.now();
+    let current = -1;
+    const tick = () => {
+      const t = (performance.now() - this.startedAt) / this.durationMs;
+      let i = current < 0 ? 0 : current;
+      while (i < this.words.length - 1 && this.words[i]!.to <= t) i++;
+      if (i !== current) {
+        current = i;
+        this.onWord(this.words[i]!);
+      }
+    };
+    tick();
+    this.timer = setInterval(tick, 40);
+  }
+
+  /** How long it has been running, in milliseconds. */
+  elapsed(): number {
+    return performance.now() - this.startedAt;
+  }
+
+  stop() {
+    clearInterval(this.timer);
+  }
+}
+
 let session = 0;
+let activeClock: WordClock | null = null;
+
+function stopClock() {
+  activeClock?.stop();
+  activeClock = null;
+}
 
 export interface SpeakOptions {
   /** 0.5 (slow) to 2 (fast); 1 is normal. */
   rate: number;
-  /** A voice's `voiceURI`, or "" for the browser's default. */
+  /** A voice's `voiceURI`, or "" for the most natural voice available. */
   voiceURI: string;
 }
 
 /** Reads `text` aloud, replacing anything already being read. Returns false if it can't. */
 export function speak(text: string, options: SpeakOptions): boolean {
   if (!speechSupported() || !text.trim()) return false;
-  const synth = window.speechSynthesis;
-  synth.cancel();
+  window.speechSynthesis.cancel();
+  stopClock();
   const mine = ++session;
-  const voice = synth.getVoices().find((v) => v.voiceURI === options.voiceURI);
-  const chunks = chunkText(text);
   useReading.setState({ text, speaking: true, wordStart: 0, wordEnd: 0 });
+  const voices = window.speechSynthesis.getVoices();
+  if (voices.length) speakWith(mine, text, options, voices);
+  else
+    void loadVoices().then((loaded) => {
+      if (mine === session) speakWith(mine, text, options, loaded);
+    });
+  return true;
+}
+
+/** Queues `text` from character `from` onwards, one utterance per sentence. */
+function speakWith(
+  mine: number,
+  text: string,
+  options: SpeakOptions,
+  voices: readonly SpeechSynthesisVoice[],
+  from = 0,
+) {
+  const synth = window.speechSynthesis;
+  const voice = chooseVoice(voices, options.voiceURI);
+  const voiceKey = voice?.voiceURI ?? "";
+  const online = voice ? isOnlineVoice(voice) : false;
+  // Shorter pieces for online voices: Chrome cuts them off after about 15 seconds.
+  const chunks = chunkText(text.slice(from), online ? Math.round(160 * Math.min(1, options.rate)) : 200).map((c) => ({
+    text: c.text,
+    offset: c.offset + from,
+  }));
 
   chunks.forEach((chunk, i) => {
     const utterance = new SpeechSynthesisUtterance(chunk.text);
     utterance.rate = options.rate;
     if (voice) utterance.voice = voice;
     utterance.lang = voice?.lang ?? document.documentElement.lang ?? "en";
+    const timeline = wordTimeline(chunk.text);
+    let clock: WordClock | null = null;
+    const highlight = (start: number, end: number) => useReading.setState({ wordStart: start, wordEnd: end });
+
+    utterance.onstart = () => {
+      if (mine !== session || reportsWords.has(voiceKey) || !timeline.words.length) return;
+      // This voice may not say where it is: estimate it until it does.
+      stopClock();
+      const duration = (timeline.units * (unitMs.get(voiceKey) ?? DEFAULT_UNIT_MS)) / options.rate;
+      clock = new WordClock(timeline.words, duration, (w) => highlight(chunk.offset + w.start, chunk.offset + w.end));
+      activeClock = clock;
+      clock.start();
+    };
     utterance.onboundary = (event) => {
       if (mine !== session || (event.name && event.name !== "word")) return;
+      reportsWords.add(voiceKey);
+      if (clock) {
+        clock.stop();
+        clock = null;
+      }
       const start = chunk.offset + event.charIndex;
       const end = event.charLength ? start + event.charLength : wordEndAt(text, start);
-      useReading.setState({ wordStart: start, wordEnd: end });
+      highlight(start, end);
     };
-    const finish = () => {
+    utterance.onend = () => {
+      if (clock) {
+        // Learn how fast this voice really speaks, so the next sentence lines up better.
+        const measured = (clock.elapsed() * options.rate) / timeline.units;
+        if (timeline.units >= 4 && measured > 40 && measured < 1000) {
+          unitMs.set(voiceKey, ((unitMs.get(voiceKey) ?? DEFAULT_UNIT_MS) + measured) / 2);
+        }
+        clock.stop();
+        if (activeClock === clock) activeClock = null;
+        clock = null;
+      }
       if (mine === session && i === chunks.length - 1) useReading.setState({ speaking: false });
     };
-    utterance.onend = finish;
-    utterance.onerror = finish;
+    utterance.onerror = (event) => {
+      clock?.stop();
+      if (mine !== session) return;
+      const unreachable = ["network", "synthesis-unavailable", "synthesis-failed"].includes(event.error);
+      if (online && unreachable && !onlineVoicesFailed) {
+        // The online voice can't be reached: carry on from here with a voice on this device.
+        onlineVoicesFailed = true;
+        const next = ++session; // the rest of this queue is cancelled: ignore its events
+        synth.cancel();
+        stopClock();
+        speakWith(next, text, options, voices, chunk.offset);
+        return;
+      }
+      if (i === chunks.length - 1) useReading.setState({ speaking: false });
+    };
     synth.speak(utterance);
   });
-  return true;
 }
 
 export function stopSpeaking(): void {
   session++;
+  stopClock();
   if (speechSupported()) window.speechSynthesis.cancel();
   useReading.setState({ speaking: false });
-}
-
-/** The voices this browser offers. Some browsers load them after the page does. */
-export function useVoices(): readonly SpeechSynthesisVoice[] {
-  return useSyncExternalStore(
-    (onChange) => {
-      if (!speechSupported()) return () => {};
-      window.speechSynthesis.addEventListener("voiceschanged", onChange);
-      return () => window.speechSynthesis.removeEventListener("voiceschanged", onChange);
-    },
-    () => (speechSupported() ? cachedVoices(window.speechSynthesis.getVoices()) : NO_VOICES),
-    () => NO_VOICES,
-  );
-}
-
-const NO_VOICES: readonly SpeechSynthesisVoice[] = [];
-let lastVoices: readonly SpeechSynthesisVoice[] = NO_VOICES;
-
-/** getVoices() returns a new array every call; keep the old one while nothing changed. */
-function cachedVoices(voices: SpeechSynthesisVoice[]): readonly SpeechSynthesisVoice[] {
-  const same = voices.length === lastVoices.length && voices.every((v, i) => v.voiceURI === lastVoices[i]?.voiceURI);
-  if (!same) lastVoices = voices;
-  return lastVoices;
 }

@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { readAloudText } from "../doc/describe";
 import { typeName } from "../doc/naming";
 import type { DocObject, WorkspaceDocument } from "../doc/types";
@@ -22,6 +23,11 @@ export function useReadAloud() {
   const rate = useSettings((s) => s.speechRate);
   const voiceURI = useSettings((s) => s.voiceURI);
   const speaking = useReading((s) => s.speaking);
+  // Ask for the voice list now: Chrome only starts loading it when first asked,
+  // and the first Read would otherwise have to wait for it.
+  useEffect(() => {
+    if (speechSupported()) window.speechSynthesis.getVoices();
+  }, []);
   return {
     supported: speechSupported(),
     speaking,

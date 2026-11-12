@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "./test";
-import { addWithKeyboard, openApp, outlineItems, outlineName, sceneElements } from "./helpers";
+import { addWithKeyboard, chooseFromMenu, openApp, outlineItems, outlineName, sceneElements } from "./helpers";
 
 test.describe("saving, export and import", () => {
   test("work is saved on the device and comes back after a reload", async ({ page }) => {
@@ -22,7 +22,7 @@ test.describe("saving, export and import", () => {
     await addWithKeyboard(page, { kind: "Rectangle", text: "box" });
 
     const downloadPromise = page.waitForEvent("download");
-    await page.getByRole("button", { name: "Save file" }).click();
+    await chooseFromMenu(page, "Save file");
     const download = await downloadPromise;
     expect(download.suggestedFilename()).toMatch(/^mathcanvas-.*\.mathcanvas\.json$/);
     const path = testInfo.outputPath("board.mathcanvas.json");
@@ -31,7 +31,7 @@ test.describe("saving, export and import", () => {
     expect(saved.format).toBe("mathcanvas");
     expect(saved.document.order).toHaveLength(2);
 
-    await page.getByRole("button", { name: "New board" }).click();
+    await chooseFromMenu(page, "New board");
     await expect(outlineItems(page)).toHaveCount(0);
 
     await page.locator('input[type="file"]').setInputFiles(path);
@@ -76,7 +76,7 @@ test.describe("saving, export and import", () => {
     await page.getByRole("button", { name: "Math keyboard for Equation" }).click();
     await addWithKeyboard(page, { kind: "Graph", latex: "y=mx+b" });
     await expect(page.locator(".excalidraw__embeddable-container .ML__latex").first()).toBeVisible();
-    await page.getByRole("button", { name: "Settings" }).click();
+    await chooseFromMenu(page, "Settings");
     await page.getByRole("radio", { name: /OpenDyslexic/ }).check();
     await page.waitForLoadState("networkidle");
     expect(external).toEqual([]);
@@ -86,7 +86,7 @@ test.describe("saving, export and import", () => {
 test.describe("settings", () => {
   test("theme, text size and font apply right away and are remembered", async ({ page }) => {
     await openApp(page);
-    await page.getByRole("button", { name: "Settings" }).click();
+    await chooseFromMenu(page, "Settings");
     const dialog = page.getByRole("dialog", { name: "Settings" });
     await dialog.getByRole("radio", { name: /High contrast/ }).check();
     await dialog.getByRole("radio", { name: "150%" }).check();
@@ -102,7 +102,7 @@ test.describe("settings", () => {
     await expect(html).toHaveAttribute("data-theme", "high-contrast");
     await expect(html).toHaveCSS("font-size", "24px");
 
-    await page.getByRole("button", { name: "Settings" }).click();
+    await chooseFromMenu(page, "Settings");
     await page.getByRole("button", { name: "Reset to defaults" }).click();
     await expect(html).toHaveCSS("font-size", "16px");
   });

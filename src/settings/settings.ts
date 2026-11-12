@@ -16,10 +16,16 @@ export interface SettingsValues {
   motion: MotionSetting;
   /** Read-aloud speed: 0.5 (slow) to 2 (fast). */
   speechRate: number;
-  /** A voice's voiceURI, or "" for the browser default. */
+  /** A voice's voiceURI, or "" for the most natural voice available. */
   voiceURI: string;
   /** Highlight each word in the reading strip as it is spoken. */
   highlightWords: boolean;
+  /** Show each tool's name under its icon (otherwise names show on hover). */
+  showToolNames: boolean;
+  /** Single-letter tool shortcuts (R for Rectangle…). Speech-input users may need them off (WCAG 2.1.4). */
+  letterShortcuts: boolean;
+  /** The outline and details sidebar is open (on wide screens). */
+  sidebarOpen: boolean;
 }
 
 export const DEFAULT_SETTINGS: SettingsValues = {
@@ -30,6 +36,9 @@ export const DEFAULT_SETTINGS: SettingsValues = {
   speechRate: 1,
   voiceURI: "",
   highlightWords: true,
+  showToolNames: false,
+  letterShortcuts: true,
+  sidebarOpen: true,
 };
 
 interface SettingsState extends SettingsValues {
@@ -49,20 +58,12 @@ export const useSettings = create<SettingsState>()(
       name: "mathcanvas-settings",
       version: 1,
       storage: createJSONStorage(() => localStorage),
-      partialize: ({ theme, font, textScale, motion, speechRate, voiceURI, highlightWords }) => ({
-        theme,
-        font,
-        textScale,
-        motion,
-        speechRate,
-        voiceURI,
-        highlightWords,
-      }),
+      partialize: ({ update: _update, reset: _reset, ...values }): SettingsValues => values,
     },
   ),
 );
 
-function useMediaQuery(query: string): boolean {
+export function useMediaQuery(query: string): boolean {
   return useSyncExternalStore(
     (onChange) => {
       const list = window.matchMedia(query);

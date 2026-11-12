@@ -1,5 +1,5 @@
 import { expect, test } from "./test";
-import { addWithKeyboard, expectAccessible, openApp, outlineItems } from "./helpers";
+import { addWithKeyboard, chooseFromMenu, expectAccessible, openApp, outlineItems } from "./helpers";
 
 const THEMES = ["light", "dark", "high-contrast"] as const;
 
@@ -66,16 +66,38 @@ test.describe("axe: no serious or critical violations", () => {
 
   test("Settings dialog", async ({ page }, testInfo) => {
     await openApp(page);
-    await page.getByRole("button", { name: "Settings" }).click();
+    await chooseFromMenu(page, "Settings");
     await expect(page.getByRole("dialog", { name: "Settings" })).toBeVisible();
     await expectAccessible(page, testInfo, "settings-dialog");
+  });
+
+  test("Keyboard shortcuts dialog", async ({ page }, testInfo) => {
+    await openApp(page);
+    await page.getByRole("button", { name: "Keyboard shortcuts" }).click();
+    await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toContainText("Rectangle: Draw a rectangle");
+    await expectAccessible(page, testInfo, "shortcuts-dialog");
+  });
+
+  test("menu open, outline folded away", async ({ page }, testInfo) => {
+    await openApp(page);
+    await page.getByRole("button", { name: "Hide outline and details" }).click();
+    await page.getByRole("button", { name: "Menu", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Save file" })).toBeVisible();
+    await expectAccessible(page, testInfo, "menu-folded");
   });
 
   test("phone-sized screen", async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await openApp(page);
-    await addWithKeyboard(page, { kind: "Ellipse" });
+    await addWithKeyboard(page, { kind: "Circle" });
     await expectAccessible(page, testInfo, "phone");
+    // On a phone the outline starts folded away and covers the screen when opened.
+    await page.getByRole("button", { name: "Show outline and details" }).click();
+    await expect(outlineItems(page)).toHaveCount(1);
+    await expect(page.locator("#sidebar")).toHaveCSS("position", "fixed");
+    await expectAccessible(page, testInfo, "phone-outline");
+    await page.getByRole("button", { name: "Hide outline and details" }).click();
+    await expect(page.getByRole("button", { name: "Show outline and details" })).toBeFocused();
   });
 });
 
@@ -116,6 +138,52 @@ test.describe("layout and targets", () => {
       expect(overflow).toBeLessThanOrEqual(0);
     });
   }
+
+  test("the canvas fills the screen, with the tools floating over it", async ({ page }) => {
+    await openApp(page);
+    const canvas = (await page.locator("#canvas-region").boundingBox())!;
+    const tools = (await page.getByRole("group", { name: "Tools" }).boundingBox())!;
+    expect(canvas.y).toBe(0);
+    expect(tools.y).toBeLessThan(canvas.y + 150);
+    expect(canvas.height).toBe(page.viewportSize()!.height);
+  });
+
+  test("the outline and details fold away sideways, and stay folded", async ({ page }) => {
+    await openApp(page);
+    const canvasWidth = async () => (await page.locator("#canvas-region").boundingBox())!.width;
+    const before = await canvasWidth();
+    await page.getByRole("button", { name: "Hide outline and details" }).click();
+    await expect(page.locator("#outline-region")).toBeHidden();
+    const show = page.getByRole("button", { name: "Show outline and details" });
+    await expect(show).toBeFocused();
+    await expect(show).toHaveAttribute("aria-expanded", "false");
+    expect(await canvasWidth()).toBeGreaterThan(before + 200);
+
+    await page.reload();
+    await expect(show).toBeVisible();
+    // F6 from the canvas reaches the folded sidebar's button.
+    await page.locator("#canvas-region .excalidraw").focus();
+    await page.keyboard.press("F6");
+    await expect(show).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#outline-region")).toBeVisible();
+
+    // The skip link opens it too.
+    await page.getByRole("button", { name: "Hide outline and details" }).click();
+    await page.getByRole("link", { name: "Skip to outline" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#outline-region")).toBeFocused();
+  });
+
+  test("tool names can be shown under the icons", async ({ page }) => {
+    await openApp(page);
+    const rectangle = page.getByRole("button", { name: "Rectangle", exact: true });
+    await expect(rectangle.getByText("Rectangle")).not.toBeInViewport();
+    await chooseFromMenu(page, "Settings");
+    await page.getByRole("checkbox", { name: "Show tool names under the icons" }).check();
+    await page.keyboard.press("Escape");
+    await expect(rectangle.getByText("Rectangle")).toBeInViewport();
+  });
 
   test("follows the device's dark and reduced-motion preferences", async ({ page }) => {
     await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });

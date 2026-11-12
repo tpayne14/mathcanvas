@@ -1,5 +1,13 @@
 import { expect, test } from "./test";
-import { addWithKeyboard, lastAnnouncement, openApp, outlineItems, outlineName, sceneElements } from "./helpers";
+import {
+  addWithKeyboard,
+  chooseFromMenu,
+  lastAnnouncement,
+  openApp,
+  outlineItems,
+  outlineName,
+  sceneElements,
+} from "./helpers";
 
 test.describe("keyboard-only use", () => {
   test("add, review, edit, move, delete, undo and redo without a mouse", async ({ page }) => {
@@ -66,14 +74,14 @@ test.describe("keyboard-only use", () => {
 
   test("F2 renames an object and the new name is used everywhere", async ({ page }) => {
     await openApp(page);
-    await addWithKeyboard(page, { kind: "Ellipse" });
+    await addWithKeyboard(page, { kind: "Circle" });
     await page.keyboard.press("F2");
     const name = page.getByRole("textbox", { name: "Name" });
     await expect(name).toBeFocused();
     await page.keyboard.press("ControlOrMeta+A");
     await page.keyboard.type("Sun");
     await page.keyboard.press("Enter");
-    await expect(outlineItems(page).first()).toHaveAccessibleName(outlineName("Sun, Ellipse"));
+    await expect(outlineItems(page).first()).toHaveAccessibleName(outlineName("Sun, Circle"));
     await expect(page.getByRole("heading", { name: "Details: Sun" })).toBeVisible();
   });
 
@@ -104,13 +112,23 @@ test.describe("keyboard-only use", () => {
 
   test("dialogs trap focus, close with Escape and return focus", async ({ page }) => {
     await openApp(page);
-    const settings = page.getByRole("button", { name: "Settings" });
-    await settings.focus();
+    const menu = page.getByRole("button", { name: "Menu", exact: true });
+    await menu.focus();
+    await page.keyboard.press("Enter");
+    await expect(menu).toHaveAttribute("aria-expanded", "true");
+    // The menu opens with focus on its first item; Escape closes it and returns to the button.
+    await expect(page.getByRole("button", { name: "Open file" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveAttribute("aria-expanded", "false");
+    await expect(menu).toBeFocused();
+
+    await page.keyboard.press("Enter");
+    await page.getByRole("button", { name: "Settings", exact: true }).focus();
     await page.keyboard.press("Enter");
     await expect(page.getByRole("dialog", { name: "Settings" })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog", { name: "Settings" })).toBeHidden();
-    await expect(settings).toBeFocused();
+    await expect(menu).toBeFocused();
   });
 
   test("the add dialog explains mistakes instead of failing silently", async ({ page }) => {
@@ -119,5 +137,42 @@ test.describe("keyboard-only use", () => {
     const dialog = page.getByRole("dialog", { name: "Add object" });
     await dialog.getByRole("button", { name: "Add to board" }).click();
     await expect(dialog.getByRole("alert")).toHaveText("Type the text you want to add.");
+  });
+});
+
+test.describe("tool shortcuts", () => {
+  test("a tool's first letter picks it, on the canvas and the toolbar", async ({ page }) => {
+    await openApp(page);
+    const tool = (name: string) => page.getByRole("button", { name, exact: true });
+    await page.locator("#canvas-region .excalidraw").focus();
+    await page.keyboard.press("r");
+    await expect(tool("Rectangle")).toHaveAttribute("aria-pressed", "true");
+    await page.keyboard.press("c");
+    await expect(tool("Circle")).toHaveAttribute("aria-pressed", "true");
+    expect(await lastAnnouncement(page)).toBe("Circle tool");
+    await page.keyboard.press("m");
+    await expect(tool("Move")).toHaveAttribute("aria-pressed", "true");
+    // Excalidraw's own letters (O for its ellipse, 9 for pictures) do nothing.
+    await page.keyboard.press("o");
+    await page.keyboard.press("9");
+    await expect(tool("Move")).toHaveAttribute("aria-pressed", "true");
+
+    await tool("Pen").focus();
+    await page.keyboard.press("t");
+    await expect(tool("Text")).toHaveAttribute("aria-pressed", "true");
+    expect(await lastAnnouncement(page)).toBe("Text tool");
+    await page.keyboard.press("?");
+    await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeVisible();
+  });
+
+  test("letter shortcuts can be turned off for speech input", async ({ page }) => {
+    await openApp(page);
+    await chooseFromMenu(page, "Settings");
+    await page.getByRole("checkbox", { name: /Single-letter tool shortcuts/ }).uncheck();
+    await page.keyboard.press("Escape");
+    await page.locator("#canvas-region .excalidraw").focus();
+    await page.keyboard.press("r");
+    await page.keyboard.press("p");
+    await expect(page.getByRole("button", { name: "Select", exact: true })).toHaveAttribute("aria-pressed", "true");
   });
 });

@@ -13,6 +13,9 @@ export interface SceneElement {
   containerId?: string | null;
 }
 
+/** Where drags start, below the floating toolbars. */
+const CANVAS_TOP = 140;
+
 export async function openApp(page: Page) {
   await page.goto("/");
   // Drawing tools are enabled once the canvas has loaded its scene.
@@ -54,10 +57,20 @@ export async function lastAnnouncement(page: Page) {
   return text.endsWith(String.fromCharCode(0xa0)) ? text.slice(0, -1) : text;
 }
 
-/** Drags on the canvas in screen pixels relative to its top-left corner. */
+/** Chooses an item from the ☰ menu. */
+export async function chooseFromMenu(page: Page, item: string) {
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
+  await page.getByRole("button", { name: item, exact: true }).click();
+}
+
+/**
+ * Drags on the canvas in screen pixels, measured from the canvas's top-left
+ * corner but below the floating toolbars (which take up to two rows there).
+ */
 export async function dragOnCanvas(page: Page, from: [number, number], to: [number, number]) {
-  const box = await page.locator(".excalidraw__canvas.interactive").boundingBox();
-  if (!box) throw new Error("Canvas not visible");
+  const canvas = await page.locator(".excalidraw__canvas.interactive").boundingBox();
+  if (!canvas) throw new Error("Canvas not visible");
+  const box = { x: canvas.x, y: canvas.y + CANVAS_TOP };
   await page.mouse.move(box.x + from[0], box.y + from[1]);
   await page.mouse.down();
   await page.mouse.move(box.x + (from[0] + to[0]) / 2, box.y + (from[1] + to[1]) / 2, { steps: 5 });
@@ -144,10 +157,34 @@ export async function typeMath(page: Page, field: Locator, keys: string) {
   await page.keyboard.type(keys);
 }
 
-/** Replaces speechSynthesis with a fake that "speaks" word by word, so tests are silent and predictable. */
-export async function fakeSpeech(page: Page) {
-  await page.addInitScript(() => {
+export interface FakeSpeechOptions {
+  /** The voices the browser offers (default: one on-device test voice). */
+  voices?: { name: string; voiceURI: string; lang: string; localService: boolean; default?: boolean }[];
+  /** Whether the voice reports each word as it says it. Chrome's online Google voices don't. */
+  reportsWords?: boolean;
+  /** Hold back the voice list until the test calls `window.__loadVoices()`, as Chrome does at first. */
+  voicesLate?: boolean;
+}
+
+/**
+ * Replaces speechSynthesis with a fake that "speaks" word by word, so tests are
+ * silent and predictable. `window.__speechWordMs` sets its pace and
+ * `window.__lastVoice` records the voice it was last asked to use.
+ */
+export async function fakeSpeech(page: Page, options: FakeSpeechOptions = {}) {
+  await page.addInitScript((opts: FakeSpeechOptions) => {
     type Utterance = SpeechSynthesisUtterance & { __cancelled?: boolean };
+    type Win = { __speechWordMs?: number; __lastVoice?: string; __loadVoices?: () => void };
+    const win = window as unknown as Win;
+    const voices = opts.voices ?? [
+      { name: "Test Voice", voiceURI: "test-voice", lang: "en-US", default: true, localService: true },
+    ];
+    let loaded = !opts.voicesLate;
+    const listeners = new Set<() => void>();
+    win.__loadVoices = () => {
+      loaded = true;
+      listeners.forEach((fn) => fn());
+    };
     const queue: Utterance[] = [];
     let busy = false;
     const next = () => {
@@ -157,26 +194,29 @@ export async function fakeSpeech(page: Page) {
         return;
       }
       busy = true;
+      win.__lastVoice = u.voice?.voiceURI;
       const words = [...u.text.matchAll(/\S+/g)];
       let i = 0;
       const tick = () => {
         if (u.__cancelled) return;
         const word = words[i++];
         if (word) {
-          u.onboundary?.({ charIndex: word.index, charLength: word[0].length, name: "word" } as SpeechSynthesisEvent);
-          setTimeout(tick, (window as unknown as { __speechWordMs?: number }).__speechWordMs ?? 150);
+          if (opts.reportsWords !== false)
+            u.onboundary?.({ charIndex: word.index, charLength: word[0].length, name: "word" } as SpeechSynthesisEvent);
+          setTimeout(tick, win.__speechWordMs ?? 150);
         } else {
           u.onend?.(new Event("end") as SpeechSynthesisEvent);
           next();
         }
       };
-      setTimeout(tick, 50);
+      setTimeout(() => {
+        u.onstart?.(new Event("start") as SpeechSynthesisEvent);
+        tick();
+      }, 50);
     };
     const fake = {
       speaking: false,
-      getVoices: () => [
-        { name: "Test Voice", voiceURI: "test-voice", lang: "en-US", default: true, localService: true },
-      ],
+      getVoices: () => (loaded ? voices : []),
       speak(u: Utterance) {
         queue.push(u);
         if (!busy) next();
@@ -185,9 +225,25 @@ export async function fakeSpeech(page: Page) {
         for (const u of queue.splice(0)) u.__cancelled = true;
         busy = false;
       },
-      addEventListener() {},
-      removeEventListener() {},
+      addEventListener: (_type: string, fn: () => void) => listeners.add(fn),
+      removeEventListener: (_type: string, fn: () => void) => listeners.delete(fn),
     };
     Object.defineProperty(window, "speechSynthesis", { value: fake, configurable: true });
-  });
+    // The real utterance only takes real voices; the fake voices are plain objects.
+    class FakeUtterance extends EventTarget {
+      text: string;
+      rate = 1;
+      lang = "";
+      voice: unknown = null;
+      onstart = null;
+      onboundary = null;
+      onend = null;
+      onerror = null;
+      constructor(text: string) {
+        super();
+        this.text = text;
+      }
+    }
+    Object.defineProperty(window, "SpeechSynthesisUtterance", { value: FakeUtterance, configurable: true });
+  }, options);
 }

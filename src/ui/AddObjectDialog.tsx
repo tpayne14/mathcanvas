@@ -12,7 +12,7 @@ const KINDS: { value: AddKind; label: string }[] = [
   { value: "equation", label: "Equation" },
   { value: "graph", label: "Graph" },
   { value: "rectangle", label: "Rectangle" },
-  { value: "ellipse", label: "Ellipse" },
+  { value: "ellipse", label: "Circle" },
   { value: "diamond", label: "Diamond" },
   { value: "arrow", label: "Arrow" },
   { value: "line", label: "Line" },

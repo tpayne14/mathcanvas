@@ -3,7 +3,7 @@ import type { DocObject, ShapeKind, WorkspaceDocument } from "./types";
 
 const KIND_NAMES: Record<ShapeKind, string> = {
   rectangle: "Rectangle",
-  ellipse: "Ellipse",
+  ellipse: "Circle",
   diamond: "Diamond",
   line: "Line",
   arrow: "Arrow",

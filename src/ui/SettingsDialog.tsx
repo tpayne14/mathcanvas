@@ -8,7 +8,7 @@ import {
 } from "../settings/settings";
 import { Volume2 } from "lucide-react";
 import { useId } from "react";
-import { speak, speechSupported, useVoices } from "../audio/speech";
+import { chooseVoice, isOnlineVoice, speak, speechSupported, useVoices, voiceProvider } from "../audio/speech";
 import { Button } from "./Button";
 import { Modal } from "./Modal";
 
@@ -47,6 +47,23 @@ function Choice<T extends string | number>(props: {
   );
 }
 
+function Toggle(props: { checked: boolean; onChange(checked: boolean): void; label: string; hint?: string }) {
+  return (
+    <label className="flex min-h-11 cursor-pointer items-center gap-2">
+      <input
+        type="checkbox"
+        checked={props.checked}
+        onChange={(e) => props.onChange(e.target.checked)}
+        className="size-5 shrink-0"
+      />
+      <span>
+        {props.label}
+        {props.hint ? <span className="block text-sm text-muted">{props.hint}</span> : null}
+      </span>
+    </label>
+  );
+}
+
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-2">
@@ -55,20 +72,6 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
     </section>
   );
 }
-
-const SHORTCUTS: [string, string][] = [
-  ["Ctrl + Z", "Undo"],
-  ["Ctrl + Y or Ctrl + Shift + Z", "Redo"],
-  ["F6 / Shift + F6", "Jump between toolbar, canvas, outline and details"],
-  ["Arrow keys (outline)", "Move between objects"],
-  ["Shift + arrow keys (outline)", "Select more than one object"],
-  ["Space (outline)", "Select or unselect the object"],
-  ["Enter (outline)", "Edit the object's details"],
-  ["F2 (outline)", "Rename the object"],
-  ["Delete (outline)", "Delete the selected objects"],
-  ["Alt + arrow keys (outline)", "Move the object 10 steps (add Shift for 1 step)"],
-  ["Arrow keys (canvas, nothing selected)", "Move the view (add Shift to move further)"],
-];
 
 export function SettingsDialog({ open, onClose }: { open: boolean; onClose(): void }) {
   const settings = useSettings();
@@ -144,21 +147,28 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose(): vo
 
       <ReadingSettings />
 
-      <Section title="Keyboard shortcuts">
-        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
-          {SHORTCUTS.map(([keys, what]) => (
-            <div key={keys} className="contents">
-              <dt className="font-semibold">{keys}</dt>
-              <dd>{what}</dd>
-            </div>
-          ))}
-        </dl>
+      <Section title="Toolbar">
+        <Toggle
+          checked={settings.showToolNames}
+          onChange={(showToolNames) => settings.update({ showToolNames })}
+          label="Show tool names under the icons"
+        />
+        <Toggle
+          checked={settings.letterShortcuts}
+          onChange={(letterShortcuts) => settings.update({ letterShortcuts })}
+          label="Single-letter tool shortcuts"
+          hint="Press a tool's first letter to pick it, like R for Rectangle. Turn off if you use speech recognition or press letters by accident."
+        />
       </Section>
 
       <Section title="Privacy">
         <p>
           MathCanvas has no accounts, no tracking and no ads. Your board is saved only in this browser on this device.
           Use <strong>Save file</strong> to keep a copy or move it to another device.
+        </p>
+        <p>
+          Online voices for reading aloud send the words being read to Google or Microsoft to turn them into speech.
+          Choose a voice marked "on this device" to keep everything here.
         </p>
       </Section>
     </Modal>
@@ -170,7 +180,13 @@ function ReadingSettings() {
   const voices = useVoices();
   const speedId = useId();
   const voiceId = useId();
+  const voiceNoteId = useId();
   const supported = speechSupported();
+  const automatic = chooseVoice(voices, "");
+  const current = chooseVoice(voices, settings.voiceURI);
+  const online = voices.filter(isOnlineVoice);
+  const onDevice = voices.filter((v) => !isOnlineVoice(v));
+  const voiceName = (v: SpeechSynthesisVoice) => `${v.name} (${v.lang})`;
   return (
     <Section title="Reading aloud">
       {!supported ? (
@@ -200,16 +216,35 @@ function ReadingSettings() {
             <select
               id={voiceId}
               value={settings.voiceURI}
+              aria-describedby={voiceNoteId}
               onChange={(e) => settings.update({ voiceURI: e.target.value })}
               className="min-h-11 w-full rounded-md border-2 border-border bg-bg px-2 text-base text-fg"
             >
-              <option value="">Browser's default voice</option>
-              {voices.map((v) => (
-                <option key={v.voiceURI} value={v.voiceURI}>
-                  {v.name} ({v.lang})
-                </option>
-              ))}
+              <option value="">{automatic ? `Most natural: ${automatic.name}` : "Most natural voice available"}</option>
+              {online.length ? (
+                <optgroup label="Online voices">
+                  {online.map((v) => (
+                    <option key={v.voiceURI} value={v.voiceURI}>
+                      {voiceName(v)}, online
+                    </option>
+                  ))}
+                </optgroup>
+              ) : null}
+              {onDevice.length ? (
+                <optgroup label="Voices on this device">
+                  {onDevice.map((v) => (
+                    <option key={v.voiceURI} value={v.voiceURI}>
+                      {voiceName(v)}, on this device
+                    </option>
+                  ))}
+                </optgroup>
+              ) : null}
             </select>
+            <p id={voiceNoteId} className="text-sm text-muted">
+              {current && isOnlineVoice(current)
+                ? `${current.name} is an online voice: the words being read are sent to ${voiceProvider(current)} to turn them into speech. Without the internet, a voice on this device reads instead.`
+                : "This voice works on this device: nothing is sent anywhere."}
+            </p>
           </div>
           <label className="flex min-h-11 cursor-pointer items-center gap-2">
             <input
@@ -234,7 +269,8 @@ function ReadingSettings() {
             </Button>
           </div>
           <p className="text-sm text-muted">
-            Reading aloud uses your browser's built-in voices. Nothing plays until you press a Read button.
+            Reading aloud uses your browser's voices. Nothing plays until you press a Read button. Some voices don't say
+            which word they're on; for those, the highlight follows an estimate of the timing.
           </p>
         </>
       )}

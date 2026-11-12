@@ -67,4 +67,5 @@ Excalidraw lists esm.sh as a backup source for each of its fonts. The policy blo
 - Cloudflare serves the files. Like any web host, it sees each device's IP address and browser in its logs.
 - It never receives board content. Boards are saved in the browser on the device, the app only downloads its own files, and the security policy stops the page from contacting any other server.
 - Don't turn on Cloudflare Web Analytics for the project: it adds a tracking script. (The policy would block it anyway.)
+- **Reading aloud is the one exception, and it's the browser's doing, not the page's.** The default voice is the most natural one the browser has, which in Chrome and Edge is an online voice: the browser sends the words being read (an equation, a graph description, text on the board) to Google or Microsoft to turn into speech. Settings says so next to the voice and lists the voices that stay on the device. A school that doesn't want that can pick an on-device voice on each device; the choice is remembered.
 - Include the first point in consent letters to families and schools.
