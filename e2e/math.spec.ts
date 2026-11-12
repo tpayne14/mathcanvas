@@ -129,13 +129,27 @@ test.describe("graphs", () => {
     // Excalidraw embeds take pointer input only once activated: click the selected graph.
     await page.mouse.click(graphBox.x + graphBox.width * 0.8, graphBox.y + graphBox.height * 0.2);
     // Students' points are drawn white with a dark outline (axis anchors are hidden ellipses).
-    const point = page.locator('.mc-graph ellipse[fill="#ffffff"]');
-    const p = (await point.boundingBox())!;
-    const step = graphBox.width / 20; // one unit when the view spans x from -10 to 10
-    await page.mouse.move(p.x + p.width / 2, p.y + p.height / 2);
+    // Held as an element: its fill changes to the highlight colour while it's dragged.
+    const point = (await page.locator('.mc-graph ellipse[fill="#ffffff"]').elementHandle())!;
+    const centre = async () => {
+      const box = (await point.boundingBox())!;
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    };
+    const board = (await page.locator(".mc-graph svg").first().boundingBox())!;
+    const step = board.width / 20; // one unit when the view spans x from -10 to 10
+    const start = await centre();
+    const target = { x: start.x + step * 2, y: start.y - step * 2 };
+    await page.mouse.move(start.x, start.y);
     await page.mouse.down();
-    await page.mouse.move(p.x + p.width / 2 + step, p.y + p.height / 2 - step, { steps: 5 });
-    await page.mouse.move(p.x + p.width / 2 + step * 2, p.y + p.height / 2 - step * 2, { steps: 5 });
+    await page.mouse.move(start.x + step, start.y - step, { steps: 5 });
+    await page.mouse.move(target.x, target.y, { steps: 5 });
+    // On a slow machine the board can lag the pointer: let go only once the point has caught up.
+    await expect
+      .poll(async () => {
+        const now = await centre();
+        return Math.hypot(now.x - target.x, now.y - target.y);
+      })
+      .toBeLessThan(step / 4);
     await page.mouse.up();
     await expect(details(page)).toContainText("Point A at (2, 2), on y equals x");
   });
