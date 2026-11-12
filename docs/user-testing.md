@@ -13,11 +13,12 @@ SPEC.md section 9 calls for sessions with real students and special-ed teachers 
 
 **Devices and browsers.** Use the devices students already use. Chrome or Edge is recommended (read-aloud word highlighting works best there). If students use iPads or Macs, note that Safari hasn't been tested yet; record anything that breaks.
 
-**Running the app.** Use the hosted test link if there is one. Otherwise run `npm run build`, then `npm run preview -- --host` on a laptop, and open the "Network" address it prints on the student's device (same Wi-Fi).
+**Running the app.** Use the hosted test link, `https://mathcanvas.pages.dev` (see [hosting.md](hosting.md)). Open it on each device before the session, in case the school's network filter blocks it. Without the internet, run `npm run build`, then `npm run preview -- --host` on a laptop, and open the "Network" address it prints on the student's device (same Wi-Fi).
 
 **Privacy.**
 
 - There are no accounts and no tracking. Boards are saved only in that browser on that device.
+- The host, Cloudflare, sees each device's IP address and browser, like any website. It never receives anything students make.
 - Between students, press **New board**. At the end of the day, clear the site's data in the browser settings.
 - Don't put students' names on the board, and don't keep exported files unless the school agrees.
 - Your observation notes are student data. Use participant codes (P1, P2…), not names, and follow the school's consent process (parents or guardians and the school) before any session.

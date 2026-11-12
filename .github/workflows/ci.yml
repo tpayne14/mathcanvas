@@ -2,8 +2,17 @@ name: CI
 
 on:
   push:
-    branches: [main]
-  pull_request:
+  # Lets you deploy again from the Actions tab without a new commit (for example after adding the Cloudflare secret).
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  # A newer push replaces an older run on the same branch, except on main, where every deploy finishes.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+defaults:
+  run:
+    shell: bash
 
 jobs:
   check:
@@ -21,7 +30,8 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npx playwright install --with-deps chromium
-      # Includes the axe-core scans: any serious or critical violation fails the build.
+      # Includes the axe-core scans (any serious or critical violation fails the build) and runs under the hosted
+      # app's Content-Security-Policy from public/_headers.
       - run: npm run test:e2e
       - uses: actions/upload-artifact@v5
         if: failure()
@@ -29,3 +39,38 @@ jobs:
           name: playwright-report
           path: playwright-report
           retention-days: 14
+
+  deploy:
+    # Publishes to Cloudflare Pages once every check passes. main is the test link; other branches get preview links.
+    # Skipped until the repository has the CLOUDFLARE_ACCOUNT_ID variable and CLOUDFLARE_API_TOKEN secret
+    # (docs/hosting.md).
+    needs: check
+    if: vars.CLOUDFLARE_ACCOUNT_ID != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      PAGES_PROJECT: mathcanvas
+      WRANGLER: wrangler@4.152.0
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # A production build: unlike the e2e build, it has no test hooks.
+      - run: npm run build
+      - name: Create the Pages project on the first deploy
+        run: |
+          projects=$(npx --yes "$WRANGLER" pages project list)
+          if ! grep -qw "$PAGES_PROJECT" <<<"$projects"; then
+            npx --yes "$WRANGLER" pages project create "$PAGES_PROJECT" --production-branch=main
+          fi
+      - name: Deploy
+        run: |
+          npx --yes "$WRANGLER" pages deploy dist --project-name="$PAGES_PROJECT" --branch="$GITHUB_REF_NAME" \
+            | tee deploy.log
+          url=$(grep -oE 'https://[^ ]+\.pages\.dev' deploy.log | tail -n 1)
+          echo "Deployed \`$GITHUB_REF_NAME\` to $url" >> "$GITHUB_STEP_SUMMARY"

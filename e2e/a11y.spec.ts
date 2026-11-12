@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 import { addWithKeyboard, expectAccessible, openApp, outlineItems } from "./helpers";
 
 const THEMES = ["light", "dark", "high-contrast"] as const;

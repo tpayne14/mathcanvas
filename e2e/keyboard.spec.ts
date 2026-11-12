@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 import { addWithKeyboard, lastAnnouncement, openApp, outlineItems, outlineName, sceneElements } from "./helpers";
 
 test.describe("keyboard-only use", () => {

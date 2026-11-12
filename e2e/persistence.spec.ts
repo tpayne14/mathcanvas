@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 import { addWithKeyboard, openApp, outlineItems, outlineName, sceneElements } from "./helpers";
 
 test.describe("saving, export and import", () => {
@@ -54,11 +54,20 @@ test.describe("saving, export and import", () => {
   });
 
   test("nothing is requested from other servers", async ({ page }) => {
+    const isExternal = (href: string) => {
+      const url = new URL(href);
+      return !["localhost", "127.0.0.1"].includes(url.hostname) && url.protocol.startsWith("http");
+    };
+    // Requests the security policy stops inside the browser never reach the network. The only ones are the esm.sh
+    // fallbacks Excalidraw lists for its fonts (e2e/test.ts); every other policy violation already fails the test.
     const external: string[] = [];
-    page.on("request", (request) => {
-      const url = new URL(request.url());
-      if (!["localhost", "127.0.0.1"].includes(url.hostname) && url.protocol.startsWith("http"))
-        external.push(request.url());
+    page.on("requestfinished", (request) => {
+      if (isExternal(request.url())) external.push(request.url());
+    });
+    page.on("requestfailed", (request) => {
+      const reason = request.failure()?.errorText ?? "";
+      if (isExternal(request.url()) && !["csp", "net::ERR_BLOCKED_BY_CSP"].includes(reason))
+        external.push(`${request.url()} (${reason})`);
     });
     await openApp(page);
     await addWithKeyboard(page, { kind: "Text", text: "fonts load locally" });

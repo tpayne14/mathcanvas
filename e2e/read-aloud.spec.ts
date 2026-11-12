@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 import { addWithKeyboard, expectAccessible, fakeSpeech, openApp, outlineItems } from "./helpers";
 
 test.describe("read aloud", () => {

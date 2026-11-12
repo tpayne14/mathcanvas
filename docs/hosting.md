@@ -1,0 +1,70 @@
+# Hosting the test link
+
+MathCanvas is a static site: a folder of HTML, JavaScript, CSS and fonts with no server code. It's hosted on **Cloudflare Pages** and deployed by GitHub Actions (`.github/workflows/ci.yml`) after every check passes: lint, types, unit tests, and the end-to-end and axe suites.
+
+| Branch       | Link                                         | Use                                             |
+| ------------ | -------------------------------------------- | ----------------------------------------------- |
+| `main`       | `https://mathcanvas.pages.dev`               | The test link for students and teachers         |
+| other branch | `https://<branch-name>.mathcanvas.pages.dev` | Preview a change before it's merged into `main` |
+
+If the name `mathcanvas` is taken on pages.dev, Cloudflare adds a few characters to it. The first deploy's summary on GitHub shows the real link. Anyone with a link can open it; search engines are told not to list it.
+
+## One-time setup
+
+The repository owner does this once. It takes about 10 minutes.
+
+1. **Cloudflare account.** Sign up for the free plan at https://dash.cloudflare.com/sign-up.
+2. **Account ID.** Copy your account ID from the dashboard. Cloudflare's guide: https://developers.cloudflare.com/fundamentals/account/find-account-and-zone-ids/
+3. **API token.** In the dashboard, go to **My Profile → API Tokens → Create Token → Create Custom Token**:
+   - Permissions: **Account**, **Cloudflare Pages**, **Edit**. Nothing else.
+   - Account Resources: **Include**, your account.
+   - Create it and copy the token. Cloudflare shows it only once.
+4. **Give them to GitHub.** In the repository, go to **Settings → Secrets and variables → Actions**:
+   - **Secrets** tab → **New repository secret**: name `CLOUDFLARE_API_TOKEN`, value the token.
+   - **Variables** tab → **New repository variable**: name `CLOUDFLARE_ACCOUNT_ID`, value the account ID.
+
+   With the GitHub CLI instead: `gh secret set CLOUDFLARE_API_TOKEN` (it asks you to paste the token) and `gh variable set CLOUDFLARE_ACCOUNT_ID --body <account ID>`.
+
+5. **First deploy.** Go to **Actions → CI → Run workflow** on `main`. The deploy job creates the Pages project and publishes the site. The link is in the run's summary.
+
+Until step 4 is done, the deploy job is skipped and CI still passes.
+
+## Day to day
+
+- **Deploy:** push to `main`. If a check fails, nothing is deployed, and the last good version stays up.
+- **Preview a change:** push a branch. Its preview link appears in that run's summary.
+- **Roll back:** in the Cloudflare dashboard, go to **Workers & Pages → mathcanvas → Deployments**, open an earlier deployment's menu and choose **Rollback to this deployment**.
+- **Cost:** both free plans are enough. GitHub gives private repositories 2,000 Actions minutes a month, and each push uses roughly 5 to 10.
+
+## Security headers
+
+`public/_headers` sets the headers Cloudflare sends. `vite preview` sends the same ones (`vite.config.ts`), so the end-to-end tests run under them. If a change breaks the policy, the test that caused it fails (`e2e/test.ts`).
+
+| Header                                                                                       | What it does                                                                                                                                                                  |
+| -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Content-Security-Policy`                                                                    | The browser loads scripts, fonts and images only from this site, and refuses to send requests anywhere else. "Your work stays on this device" is enforced, not just promised. |
+| `Permissions-Policy`                                                                         | Turns off camera, microphone, location, payments and USB.                                                                                                                     |
+| `X-Robots-Tag: noindex`                                                                      | Keeps test links out of search results.                                                                                                                                       |
+| `Referrer-Policy`, `X-Content-Type-Options`, `X-Frame-Options`, `Cross-Origin-Opener-Policy` | Standard hardening: no referrer sent to other sites, no MIME sniffing, and no embedding in other sites' frames.                                                               |
+| `Cache-Control` on `/assets/*`                                                               | Build files have a content hash in their names, so browsers keep them for a year. A new deploy gets new names.                                                                |
+
+The policy has two allowances, both noted in the file:
+
+- `'unsafe-eval'`, because graphs need it. The Compute Engine and JSXGraph turn typed functions into JavaScript functions to plot them.
+- `'unsafe-inline'` styles, because Excalidraw, MathLive and JSXGraph position things with inline styles.
+
+Excalidraw lists esm.sh as a backup source for each of its fonts. The policy blocks it, so the browser console shows "Refused to load the font" messages for esm.sh. They're expected: the fonts load from this site (checked in `e2e/hosting.spec.ts`).
+
+### When to change them
+
+- **Phase 3 (voice input)** needs the microphone: change `microphone=()` to `microphone=(self)` in `Permissions-Policy`.
+- **Public launch:** remove `X-Robots-Tag: noindex`.
+- **Embedding in a learning platform** (Canvas, Schoology, Google Sites): change `frame-ancestors 'none'` to list that platform, and remove `X-Frame-Options`.
+- **A custom domain:** add it under the Pages project's **Custom domains**. The headers don't need to change.
+
+## Privacy
+
+- Cloudflare serves the files. Like any web host, it sees each device's IP address and browser in its logs.
+- It never receives board content. Boards are saved in the browser on the device, the app only downloads its own files, and the security policy stops the page from contacting any other server.
+- Don't turn on Cloudflare Web Analytics for the project: it adds a tracking script. (The policy would block it anyway.)
+- Include the first point in consent letters to families and schools.

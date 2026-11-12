@@ -73,6 +73,8 @@ Math     src/math/                 Compute Engine (parse, compile), MathLive spe
 - **Vite 7 with Rollup's WASM build** (`overrides.rollup` in `package.json`). The development PC's Windows Application Control blocks the native binaries of rolldown (Vite 8) and Rollup. esbuild is allowed. The WASM build behaves the same everywhere, just a little slower to build.
 - **TypeScript 6.0 and ESLint 9**: typescript-eslint doesn't support TypeScript 7 yet, and eslint-plugin-jsx-a11y doesn't support ESLint 10.
 - **Everything is self-hosted.** Excalidraw's fonts are copied into `public/` (`scripts/copy-excalidraw-assets.mjs`); MathLive's and the UI fonts are bundled. An e2e test asserts the app makes no requests to other hosts, with equations, graphs and the math keyboard on screen.
+- **A strict Content-Security-Policy** (`public/_headers`) makes the browser refuse to contact any other server, so "your work stays on this device" is enforced. `vite preview` sends the same headers, and any violation fails the e2e test that caused it. Graphs need `'unsafe-eval'`: the Compute Engine and JSXGraph compile typed functions to JavaScript.
+- **Cloudflare Pages, deployed from GitHub Actions** after every check passes, so a failing build never reaches students. See [docs/hosting.md](docs/hosting.md).
 
 ## Known limitations
 
@@ -88,3 +90,7 @@ Math     src/math/                 Compute Engine (parse, compile), MathLive spe
 ## Testing with students
 
 Phase 2 is the point where SPEC.md asks for sessions with students and special-ed teachers before Phase 3. See [docs/user-testing.md](docs/user-testing.md) for a session plan and [docs/screen-reader-checklist.md](docs/screen-reader-checklist.md) for the manual NVDA / VoiceOver pass required before each release.
+
+## Hosting
+
+`main` is published to Cloudflare Pages as the test link, and every other branch gets a preview link, once CI passes. [docs/hosting.md](docs/hosting.md) covers the one-time setup, rollbacks, the security headers and what the host can see.
