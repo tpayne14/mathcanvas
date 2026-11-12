@@ -27,7 +27,7 @@ function Choice<T extends string | number>(props: {
           <label
             key={String(o.value)}
             style={o.style}
-            className="flex min-h-11 cursor-pointer items-center gap-2 rounded-md border-2 border-border px-3 py-1 has-checked:border-fg has-checked:bg-selected has-checked:font-bold"
+            className="flex min-h-(--mc-target) cursor-pointer items-center gap-2 rounded-md border-2 border-border px-3 py-1 has-checked:border-fg has-checked:bg-selected has-checked:font-bold"
           >
             <input
               type="radio"
@@ -49,7 +49,7 @@ function Choice<T extends string | number>(props: {
 
 function Toggle(props: { checked: boolean; onChange(checked: boolean): void; label: string; hint?: string }) {
   return (
-    <label className="flex min-h-11 cursor-pointer items-center gap-2">
+    <label className="flex min-h-(--mc-target) cursor-pointer items-center gap-2">
       <input
         type="checkbox"
         checked={props.checked}
@@ -149,6 +149,12 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose(): vo
 
       <Section title="Toolbar">
         <Toggle
+          checked={settings.largeTargets}
+          onChange={(largeTargets) => settings.update({ largeTargets })}
+          label="Larger buttons"
+          hint="Makes every button and field bigger and easier to hit, for touch screens or shaky hands."
+        />
+        <Toggle
           checked={settings.showToolNames}
           onChange={(showToolNames) => settings.update({ showToolNames })}
           label="Show tool names under the icons"
@@ -206,7 +212,7 @@ function ReadingSettings() {
               value={settings.speechRate}
               aria-valuetext={`${settings.speechRate} times normal speed`}
               onChange={(e) => settings.update({ speechRate: Number(e.target.value) })}
-              className="h-11 w-full accent-accent"
+              className="h-(--mc-target) w-full accent-accent"
             />
           </div>
           <div className="flex flex-col gap-1">
@@ -218,7 +224,7 @@ function ReadingSettings() {
               value={settings.voiceURI}
               aria-describedby={voiceNoteId}
               onChange={(e) => settings.update({ voiceURI: e.target.value })}
-              className="min-h-11 w-full rounded-md border-2 border-border bg-bg px-2 text-base text-fg"
+              className="min-h-(--mc-target) w-full rounded-md border-2 border-border bg-bg px-2 text-base text-fg"
             >
               <option value="">{automatic ? `Most natural: ${automatic.name}` : "Most natural voice available"}</option>
               {online.length ? (
@@ -246,7 +252,7 @@ function ReadingSettings() {
                 : "This voice works on this device: nothing is sent anywhere."}
             </p>
           </div>
-          <label className="flex min-h-11 cursor-pointer items-center gap-2">
+          <label className="flex min-h-(--mc-target) cursor-pointer items-center gap-2">
             <input
               type="checkbox"
               checked={settings.highlightWords}

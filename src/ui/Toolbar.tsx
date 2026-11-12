@@ -1,15 +1,14 @@
 import { Maximize, Plus, Redo2, Square, Undo2, Volume2, ZoomIn, ZoomOut } from "lucide-react";
-import type { CanvasTool } from "../canvas";
 import { useSettings } from "../settings/settings";
 import { Button } from "./Button";
 import { Island } from "./Island";
-import { TOOL_INFO, TOOLS } from "./tools";
+import { TOOL_INFO, TOOLS, type AppTool } from "./tools";
 
 const ICON = 20;
 
 export interface ToolIslandProps {
-  tool: CanvasTool;
-  onTool(tool: CanvasTool): void;
+  tool: AppTool;
+  onTool(tool: AppTool): void;
   onAdd(): void;
   canvasReady: boolean;
 }

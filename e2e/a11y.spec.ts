@@ -89,7 +89,7 @@ test.describe("axe: no serious or critical violations", () => {
   test("phone-sized screen", async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await openApp(page);
-    await addWithKeyboard(page, { kind: "Circle" });
+    await addWithKeyboard(page, { kind: "Oval" });
     await expectAccessible(page, testInfo, "phone");
     // On a phone the outline starts folded away and covers the screen when opened.
     await page.getByRole("button", { name: "Show outline and details" }).click();
@@ -102,25 +102,37 @@ test.describe("axe: no serious or critical violations", () => {
 });
 
 test.describe("layout and targets", () => {
-  test("every visible button and option is at least 44 by 44 pixels", async ({ page }) => {
-    await openApp(page);
-    await addWithKeyboard(page, { kind: "Text", text: "hello" });
-    const small = await page.evaluate(() =>
-      [
-        ...document.querySelectorAll<HTMLElement>(
-          "button, [role=option], select, input:not([type=radio]):not([type=file]), textarea, label:has(input[type=radio])",
-        ),
-      ]
-        .filter((el) => !el.closest(".excalidraw"))
-        .map((el) => ({ el, r: el.getBoundingClientRect() }))
-        .filter(({ r }) => r.width > 0 && r.height > 0 && (r.width < 44 || r.height < 44))
-        .map(
-          ({ el, r }) =>
-            `${el.tagName} "${el.textContent?.trim().slice(0, 30)}" ${Math.round(r.width)}x${Math.round(r.height)}`,
-        ),
-    );
-    expect(small).toEqual([]);
-  });
+  for (const [setting, size] of [
+    ["compact", 36],
+    ["large", 44],
+  ] as const) {
+    test(`every visible button and option is at least ${size} by ${size} pixels (${setting})`, async ({ page }) => {
+      await page.addInitScript(
+        (large) =>
+          localStorage.setItem("mathcanvas-settings", JSON.stringify({ state: { largeTargets: large }, version: 1 })),
+        setting === "large",
+      );
+      await openApp(page);
+      await addWithKeyboard(page, { kind: "Text", text: "hello" });
+      const small = await page.evaluate(
+        (min) =>
+          [
+            ...document.querySelectorAll<HTMLElement>(
+              "button, [role=option], select, input:not([type=radio]):not([type=file]), textarea, label:has(input[type=radio])",
+            ),
+          ]
+            .filter((el) => !el.closest(".excalidraw"))
+            .map((el) => ({ el, r: el.getBoundingClientRect() }))
+            .filter(({ r }) => r.width > 0 && r.height > 0 && (r.width < min - 0.5 || r.height < min - 0.5))
+            .map(
+              ({ el, r }) =>
+                `${el.tagName} "${el.textContent?.trim().slice(0, 30)}" ${Math.round(r.width)}x${Math.round(r.height)}`,
+            ),
+        size,
+      );
+      expect(small).toEqual([]);
+    });
+  }
 
   for (const width of [1280, 375]) {
     test(`text at 200% reflows without sideways scrolling at ${width}px`, async ({ page }) => {

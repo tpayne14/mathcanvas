@@ -12,7 +12,7 @@ const KINDS: { value: AddKind; label: string }[] = [
   { value: "equation", label: "Equation" },
   { value: "graph", label: "Graph" },
   { value: "rectangle", label: "Rectangle" },
-  { value: "ellipse", label: "Circle" },
+  { value: "ellipse", label: "Oval" },
   { value: "diamond", label: "Diamond" },
   { value: "arrow", label: "Arrow" },
   { value: "line", label: "Line" },
@@ -36,7 +36,7 @@ export interface AddObjectDialogProps {
   defaultPosition: Point;
 }
 
-const INPUT = "min-h-11 w-full rounded-md border-2 border-border bg-bg px-2 py-1 text-base text-fg";
+const INPUT = "min-h-(--mc-target) w-full rounded-md border-2 border-border bg-bg px-2 py-1 text-base text-fg";
 
 function NumberInput(props: { label: string; value: string; onChange(v: string): void; hint?: string }) {
   const id = useId();
@@ -136,7 +136,7 @@ function AddForm({ onAdd, defaultPosition }: Pick<AddObjectDialogProps, "onAdd" 
           {KINDS.map((k) => (
             <label
               key={k.value}
-              className="flex min-h-11 cursor-pointer items-center gap-2 rounded-md border-2 border-border px-3 has-checked:border-fg has-checked:bg-selected has-checked:font-bold"
+              className="flex min-h-(--mc-target) cursor-pointer items-center gap-2 rounded-md border-2 border-border px-3 has-checked:border-fg has-checked:bg-selected has-checked:font-bold"
             >
               <input
                 type="radio"

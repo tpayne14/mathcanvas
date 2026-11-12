@@ -218,7 +218,7 @@ export function OutlinePanel({
                     onSelect(additive ? (isSelected ? selection.filter((s) => s !== id) : [...selection, id]) : [id]);
                   }}
                   onDoubleClick={() => onEdit(id)}
-                  className={`flex min-h-11 cursor-pointer items-start gap-2 rounded-md border-2 px-2 py-1.5 ${
+                  className={`flex min-h-(--mc-target) cursor-pointer items-start gap-2 rounded-md border-2 px-2 py-1.5 ${
                     isSelected ? "border-fg bg-selected" : "border-transparent hover:bg-surface-2"
                   }`}
                 >

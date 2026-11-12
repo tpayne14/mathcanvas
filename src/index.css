@@ -33,6 +33,8 @@
   --mc-danger: #b42318;
   --mc-font: "Atkinson Hyperlegible", system-ui, sans-serif;
   --mc-text-scale: 1;
+  /* Button and field size: compact like Excalidraw (36px), or 44px with "Larger buttons". */
+  --mc-target: 2.25rem;
   font-size: calc(100% * var(--mc-text-scale));
   color-scheme: light;
 }
@@ -63,6 +65,10 @@
   --mc-selected: #00307a;
   --mc-focus: #ffff00;
   --mc-danger: #ff8080;
+}
+
+:root[data-targets="large"] {
+  --mc-target: 2.75rem;
 }
 
 :root[data-font="opendyslexic"] {

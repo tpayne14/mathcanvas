@@ -21,7 +21,11 @@ export function Sidebar({ open, onToggle, cover, children }: SidebarProps) {
       id="sidebar"
       aria-label="Outline and details"
       className={`flex flex-col border-l-2 border-border bg-surface ${
-        !open ? "w-12 shrink-0" : cover ? "fixed inset-0 z-30 w-full" : "w-[min(24rem,36vw)] shrink-0"
+        !open
+          ? "w-[calc(var(--mc-target)+0.5rem)] shrink-0"
+          : cover
+            ? "fixed inset-0 z-30 w-full"
+            : "w-[min(20rem,34vw)] shrink-0"
       }`}
     >
       {open ? (
@@ -46,7 +50,7 @@ export function Sidebar({ open, onToggle, cover, children }: SidebarProps) {
           aria-expanded="false"
           aria-controls="sidebar-content"
           onClick={onToggle}
-          className="flex min-h-11 flex-1 flex-col items-center gap-3 py-3 font-semibold hover:bg-surface-2"
+          className="flex min-h-(--mc-target) flex-1 flex-col items-center gap-3 py-3 font-semibold hover:bg-surface-2"
         >
           <PanelRightOpen size={22} aria-hidden="true" className="shrink-0" />
           <span className="[writing-mode:vertical-rl]">

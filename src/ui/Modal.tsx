@@ -52,6 +52,31 @@ export function Modal({ open, title, onClose, children, initialFocus, footer }: 
     return () => dialog.removeEventListener("close", onDialogClose);
   }, [onClose]);
 
+  // A click outside the dialog (on the dimmed page) closes it, like Escape.
+  // Only when the press started outside too, so selecting text that ends
+  // outside doesn't close it.
+  useEffect(() => {
+    const dialog = ref.current;
+    if (!dialog) return;
+    const outside = (e: MouseEvent) => {
+      if (e.target !== dialog) return false;
+      const r = dialog.getBoundingClientRect();
+      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+    };
+    let pressedOutside = false;
+    const onDown = (e: MouseEvent) => (pressedOutside = outside(e));
+    const onClick = (e: MouseEvent) => {
+      if (pressedOutside && outside(e)) dialog.close();
+      pressedOutside = false;
+    };
+    dialog.addEventListener("mousedown", onDown);
+    dialog.addEventListener("click", onClick);
+    return () => {
+      dialog.removeEventListener("mousedown", onDown);
+      dialog.removeEventListener("click", onClick);
+    };
+  }, []);
+
   return (
     <dialog
       ref={ref}

@@ -22,7 +22,9 @@ export function EquationEditor({
         fieldRef={registerFirstField}
       />
       <details className="rounded-md border-2 border-border p-2">
-        <summary className="min-h-11 cursor-pointer content-center font-semibold">Show LaTeX and MathJSON</summary>
+        <summary className="min-h-(--mc-target) cursor-pointer content-center font-semibold">
+          Show LaTeX and MathJSON
+        </summary>
         <dl className="mt-2 flex flex-col gap-2">
           <dt className="font-semibold">LaTeX</dt>
           <dd>

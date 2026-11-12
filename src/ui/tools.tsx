@@ -1,8 +1,32 @@
-import { Circle, Diamond, Eraser, Hand, Minus, MousePointer2, MoveRight, Pencil, Square, Type } from "lucide-react";
+import {
+  ChartSpline,
+  Circle,
+  Diamond,
+  Eraser,
+  Hand,
+  Minus,
+  MousePointer2,
+  MoveRight,
+  Pencil,
+  Radical,
+  Square,
+  Type,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import type { CanvasTool } from "../canvas";
 
 const ICON = 20;
+
+/**
+ * A toolbar tool: one of the canvas's own drawing tools, or one MathCanvas
+ * handles itself by placing an equation or graph where the student clicks.
+ */
+export type AppTool = CanvasTool | PlacementTool;
+export type PlacementTool = "formula" | "graph";
+
+export function isPlacementTool(tool: AppTool): tool is PlacementTool {
+  return tool === "formula" || tool === "graph";
+}
 
 export interface ToolInfo {
   label: string;
@@ -14,23 +38,25 @@ export interface ToolInfo {
 }
 
 /** Each drawing tool, in toolbar order. */
-export const TOOL_INFO: Record<CanvasTool, ToolInfo> = {
+export const TOOL_INFO: Record<AppTool, ToolInfo> = {
   select: { label: "Select", hint: "Select and move objects", icon: <MousePointer2 size={ICON} />, key: "S" },
   hand: { label: "Move", hint: "Move around the board", icon: <Hand size={ICON} />, key: "M" },
   rectangle: { label: "Rectangle", hint: "Draw a rectangle", icon: <Square size={ICON} />, key: "R" },
   diamond: { label: "Diamond", hint: "Draw a diamond", icon: <Diamond size={ICON} />, key: "D" },
-  ellipse: { label: "Circle", hint: "Draw a circle or oval", icon: <Circle size={ICON} />, key: "C" },
+  ellipse: { label: "Oval", hint: "Draw an oval or circle", icon: <Circle size={ICON} />, key: "O" },
   arrow: { label: "Arrow", hint: "Draw an arrow", icon: <MoveRight size={ICON} />, key: "A" },
   line: { label: "Line", hint: "Draw a line", icon: <Minus size={ICON} />, key: "L" },
   freehand: { label: "Pen", hint: "Draw freehand", icon: <Pencil size={ICON} />, key: "P" },
   text: { label: "Text", hint: "Type text on the board", icon: <Type size={ICON} />, key: "T" },
+  formula: { label: "Formula", hint: "Click and type math", icon: <Radical size={ICON} />, key: "F" },
+  graph: { label: "Graph", hint: "Draw a box, then type a function", icon: <ChartSpline size={ICON} />, key: "G" },
   eraser: { label: "Eraser", hint: "Erase what you touch", icon: <Eraser size={ICON} />, key: "E" },
 };
 
-export const TOOLS = Object.keys(TOOL_INFO) as CanvasTool[];
+export const TOOLS = Object.keys(TOOL_INFO) as AppTool[];
 
 /** The tool for a pressed key, if it is one of the shortcuts. */
-export function toolForKey(key: string): CanvasTool | undefined {
+export function toolForKey(key: string): AppTool | undefined {
   const upper = key.toUpperCase();
   return TOOLS.find((t) => TOOL_INFO[t].key === upper);
 }

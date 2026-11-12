@@ -23,7 +23,9 @@ import { SettingsDialog } from "./ui/SettingsDialog";
 import { ShortcutsDialog } from "./ui/ShortcutsDialog";
 import { Sidebar } from "./ui/Sidebar";
 import { ReadIsland, ToolIsland, ViewIslands } from "./ui/Toolbar";
-import { TOOL_INFO, toolForKey } from "./ui/tools";
+import { centredEdit, type InlineEdit } from "./ui/inlineEdit";
+import { InlineMathEditor, PlacementLayer } from "./ui/Placement";
+import { isPlacementTool, TOOL_INFO, toolForKey, type AppTool, type PlacementTool } from "./ui/tools";
 
 const UNSUPPORTED_NAMES: Record<string, string> = {
   image: "Pictures",
@@ -112,6 +114,15 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   const firstField = useRef<HTMLElement | null>(null);
   const nameField = useRef<HTMLElement | null>(null);
   const [tool, setTool] = useState<CanvasTool>("select");
+  // Formula and Graph are MathCanvas's own tools: while one is chosen, a layer over
+  // the canvas takes the click or drag, then the math is typed right there.
+  const [placement, setPlacement] = useState<PlacementTool | null>(null);
+  const [inlineEdit, setInlineEdit] = useState<{
+    edit: InlineEdit;
+    at: { x: number; y: number };
+    zoom: number;
+  } | null>(null);
+  const shownTool: AppTool = placement ?? tool;
   const [zoom, setZoom] = useState(1);
   const [canvasReady, setCanvasReady] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
@@ -194,6 +205,18 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     return () => window.removeEventListener("keydown", onKeyDown, true);
   }, [actions]);
 
+  const chooseTool = useCallback((next: AppTool) => {
+    if (isPlacementTool(next)) {
+      setPlacement(next);
+      setTool("select");
+      canvas.current?.setTool("select");
+      return;
+    }
+    setPlacement(null);
+    setTool(next);
+    canvas.current?.setTool(next);
+  }, []);
+
   // Single-letter tool shortcuts (the tool's first letter), on the canvas and the
   // toolbar. Off in Settings for speech-input users (WCAG 2.1.4). Excalidraw's own
   // letter keys are swallowed either way: they'd ignore the setting and reach tools
@@ -212,16 +235,15 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
         e.stopPropagation();
       }
       if (next) {
-        setTool(next);
-        canvas.current?.setTool(next);
-        if (!inCanvas) announce(`${TOOL_INFO[next].label} tool`);
+        chooseTool(next);
+        if (!inCanvas || isPlacementTool(next)) announce(`${TOOL_INFO[next].label} tool`);
       } else if (letters && e.key === "?") {
         setShortcutsOpen(true);
       }
     };
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [canvasReady]);
+  }, [canvasReady, chooseTool]);
 
   const focusInCanvas = () => Boolean(document.activeElement?.closest("#canvas-region"));
 
@@ -242,6 +264,8 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
 
   const onCanvasTool = useCallback((next: CanvasTool) => {
     setTool(next);
+    // Choosing Formula or Graph puts the canvas itself on Select; any other tool replaces them.
+    if (next !== "select") setPlacement(null);
     if (focusInCanvas()) announce(`${TOOL_INFO[next].label} tool`);
   }, []);
 
@@ -250,10 +274,46 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     announce(`${names} can't be kept on a MathCanvas board yet, so it was removed.`, "assertive");
   }, []);
 
-  const chooseTool = (next: CanvasTool) => {
-    setTool(next);
-    canvas.current?.setTool(next);
+  /** Starts typing a formula or a graph's function on the board. The tool goes back to Select, like Excalidraw's. */
+  const startInlineEdit = (edit: InlineEdit) => {
+    setPlacement(null);
+    const view = canvas.current;
+    if (view) setInlineEdit({ edit, at: view.toClient(edit.position), zoom: view.getZoom() });
   };
+
+  const finishInlineEdit = (edit: InlineEdit, latex: string, byKeyboard: boolean) => {
+    setInlineEdit(null);
+    const typed = latex.trim();
+    if (edit.kind === "graph") {
+      actions.addGraph({ position: edit.position, size: edit.size, functions: typed ? [latex] : [] });
+    } else if (edit.id) {
+      const current = store.getState().doc.objects[edit.id];
+      if (!typed) actions.remove([edit.id]);
+      else if (current?.type === "equation" && current.latex !== latex) actions.setLatex(edit.id, latex);
+    } else if (typed) {
+      actions.addEquation({ latex, position: edit.position });
+    }
+    if (byKeyboard) requestAnimationFrame(() => canvas.current?.focus());
+  };
+
+  // With Formula or Graph chosen, Enter on the canvas types one in the middle of
+  // the view (the keyboard's version of clicking), and Escape puts the tool down.
+  useEffect(() => {
+    if (!placement) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!(e.target instanceof Element) || !e.target.closest("#canvas-region") || isTextEntry(e.target)) return;
+      if (e.key === "Enter" && canvas.current) {
+        e.preventDefault();
+        e.stopPropagation();
+        startInlineEdit(centredEdit(placement, canvas.current.getViewportCenter()));
+      } else if (e.key === "Escape") {
+        setPlacement(null);
+        announce("Select tool");
+      }
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [placement]);
 
   const openAdd = () => {
     const center = canvas.current?.getViewportCenter() ?? { x: 200, y: 150 };
@@ -362,10 +422,14 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                     dialog: true,
                   },
                 ]}
-                footer={<p className="flex items-start gap-1">{saveNote}</p>}
+                footer={
+                  <p className="flex items-start gap-1" data-testid="save-status" data-status={saveStatus}>
+                    {saveNote}
+                  </p>
+                }
               />
               <div className="order-last flex w-full justify-center @min-[58rem]:order-none @min-[58rem]:w-auto">
-                <ToolIsland tool={tool} onTool={chooseTool} onAdd={openAdd} canvasReady={canvasReady} />
+                <ToolIsland tool={shownTool} onTool={chooseTool} onAdd={openAdd} canvasReady={canvasReady} />
               </div>
               <ReadIsland
                 readLabel={selection.length ? "Read selected" : "Read board"}
@@ -402,17 +466,12 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                 onUndo={() => actions.undo()}
                 onRedo={() => actions.redo()}
               />
-              <p
-                className={`flex items-center gap-1 self-center text-sm ${
-                  saveStatus === "unavailable"
-                    ? "pointer-events-auto rounded-md border-2 border-danger bg-bg px-2 py-1 font-semibold text-danger"
-                    : "rounded-md bg-bg px-1 text-muted @max-3xl:sr-only"
-                }`}
-                data-testid="save-status"
-                data-status={saveStatus}
-              >
-                {saveStatus === "unavailable" ? saveNote : saveStatus === "saving" ? "Saving…" : "Saved on this device"}
-              </p>
+              {/* Saving is silent; only a browser that can't save gets a warning on screen. */}
+              {saveStatus === "unavailable" ? (
+                <p className="pointer-events-auto flex items-center gap-1 self-center rounded-md border-2 border-danger bg-bg px-2 py-1 text-sm font-semibold text-danger">
+                  {saveNote}
+                </p>
+              ) : null}
             </div>
             {/* On a phone the shortcuts are in the menu; keyboards are rare there. */}
             <Island className="@max-md:hidden">
@@ -437,6 +496,22 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
           aria-labelledby="canvas-heading"
           aria-describedby="canvas-help"
           className="absolute inset-0"
+          onDoubleClickCapture={(e) => {
+            // Double-clicking an equation edits it right there, like text.
+            if (placement || inlineEdit || !canvas.current) return;
+            const id = canvas.current.objectAt(e.clientX, e.clientY);
+            const obj = id ? store.getState().doc.objects[id] : undefined;
+            if (obj?.type !== "equation") return;
+            e.preventDefault();
+            e.stopPropagation();
+            startInlineEdit({
+              kind: "formula",
+              position: obj.position,
+              latex: obj.latex,
+              fontSize: obj.fontSize,
+              id: obj.id,
+            });
+          }}
         >
           <h2 id="canvas-heading" className="sr-only">
             Canvas
@@ -444,7 +519,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
           <p id="canvas-help" className="sr-only">
             The canvas is a drawing area for mouse, pen and touch. Everything on it is also listed in the outline, where
             you can review and change it with the keyboard or a screen reader. With nothing selected, arrow keys move
-            around the board.
+            around the board. With the Formula or Graph tool chosen, press Enter to type one in the middle of the view.
           </p>
           <Suspense fallback={<p className="p-4 pt-32 text-muted">Loading the canvas…</p>}>
             <Canvas
@@ -465,6 +540,16 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
               }}
             />
           </Suspense>
+          {placement ? <PlacementLayer tool={placement} canvas={canvas} onPlace={startInlineEdit} /> : null}
+          {inlineEdit ? (
+            <InlineMathEditor
+              key={JSON.stringify(inlineEdit.edit.position)}
+              edit={inlineEdit.edit}
+              at={inlineEdit.at}
+              zoom={inlineEdit.zoom}
+              onDone={(latex, byKeyboard) => finishInlineEdit(inlineEdit.edit, latex, byKeyboard)}
+            />
+          ) : null}
         </main>
       </div>
 

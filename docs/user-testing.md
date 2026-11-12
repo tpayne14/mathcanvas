@@ -26,7 +26,7 @@ SPEC.md section 9 calls for sessions with real students and special-ed teachers 
 
 **Set up for each student** (with them, not for them, where you can):
 
-- Theme, text size and font in **☰ → Settings**.
+- Theme, text size and font in **☰ → Settings**. For touch screens or students who find small targets hard, turn on **Larger buttons**.
 - Read-aloud speed and voice in **Settings → Reading aloud** (press **Try it**).
 - A screen reader, switch or other assistive technology, if they use one. Note which one and its version.
 

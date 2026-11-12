@@ -1,0 +1,191 @@
+import type { MathfieldElement } from "mathlive";
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
+import type { CanvasController } from "../canvas";
+import { DEFAULT_EQUATION_FONT_SIZE, DEFAULT_GRAPH_SIZE } from "../doc/factories";
+import "../math/mathlive-setup";
+import type { InlineEdit } from "./inlineEdit";
+import type { PlacementTool } from "./tools";
+
+/** A drag shorter than this (screen pixels) is a click: the graph gets its default size. */
+const CLICK_SLOP = 8;
+const MIN_GRAPH = 120;
+
+/**
+ * Covers the canvas while the Formula or Graph tool is chosen. A click places a
+ * formula; a drag draws a graph's box (a click gives the default size). Scrolling
+ * still moves the board.
+ */
+export function PlacementLayer(props: {
+  tool: PlacementTool;
+  canvas: RefObject<CanvasController | null>;
+  onPlace(edit: InlineEdit): void;
+}) {
+  const { tool, canvas, onPlace } = props;
+  const layer = useRef<HTMLDivElement>(null);
+  /** The drag in screen pixels; `left`/`top` is where the layer starts on screen. */
+  const [drag, setDrag] = useState<{
+    x0: number;
+    y0: number;
+    x1: number;
+    y1: number;
+    left: number;
+    top: number;
+  } | null>(null);
+
+  useEffect(() => {
+    const el = layer.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      canvas.current?.forwardWheel(e);
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [canvas]);
+
+  const down = (e: ReactPointerEvent) => {
+    if (e.button !== 0) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const { left, top } = e.currentTarget.getBoundingClientRect();
+    setDrag({ x0: e.clientX, y0: e.clientY, x1: e.clientX, y1: e.clientY, left, top });
+  };
+  const move = (e: ReactPointerEvent) => {
+    if (drag) setDrag({ ...drag, x1: e.clientX, y1: e.clientY });
+  };
+  const up = (e: ReactPointerEvent) => {
+    const view = canvas.current;
+    if (!drag || !view) return;
+    setDrag(null);
+    const start = view.toScene(drag.x0, drag.y0);
+    if (tool === "formula") {
+      onPlace({ kind: "formula", position: start, latex: "", fontSize: DEFAULT_EQUATION_FONT_SIZE });
+      return;
+    }
+    const zoom = view.getZoom();
+    const dx = e.clientX - drag.x0;
+    const dy = e.clientY - drag.y0;
+    if (Math.abs(dx) < CLICK_SLOP && Math.abs(dy) < CLICK_SLOP) {
+      onPlace({ kind: "graph", position: start, size: DEFAULT_GRAPH_SIZE });
+      return;
+    }
+    const corner = view.toScene(Math.min(drag.x0, e.clientX), Math.min(drag.y0, e.clientY));
+    onPlace({
+      kind: "graph",
+      position: corner,
+      size: {
+        width: Math.max(MIN_GRAPH, Math.round(Math.abs(dx) / zoom)),
+        height: Math.max(MIN_GRAPH, Math.round(Math.abs(dy) / zoom)),
+      },
+    });
+  };
+
+  return (
+    <div
+      ref={layer}
+      data-testid="placement-layer"
+      className="absolute inset-0 z-[5] cursor-crosshair touch-none"
+      onPointerDown={down}
+      onPointerMove={move}
+      onPointerUp={up}
+      onPointerCancel={() => setDrag(null)}
+    >
+      {drag && tool === "graph" ? (
+        <div
+          aria-hidden="true"
+          className="absolute rounded-sm border-2 border-dashed border-accent"
+          style={{
+            left: Math.min(drag.x0, drag.x1) - drag.left,
+            top: Math.min(drag.y0, drag.y1) - drag.top,
+            width: Math.abs(drag.x1 - drag.x0),
+            height: Math.abs(drag.y1 - drag.y0),
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * Types math right where it will go, like Excalidraw's text: Enter, Escape or
+ * clicking away finishes. For a graph, its box is outlined and the field takes
+ * its first function.
+ */
+export function InlineMathEditor(props: {
+  edit: InlineEdit;
+  /** Where `edit.position` is on screen, and the canvas zoom, when editing started. */
+  at: { x: number; y: number };
+  zoom: number;
+  /** `byKeyboard`: finished with Enter or Escape, so focus should go back to the canvas. */
+  onDone(latex: string, byKeyboard: boolean): void;
+}) {
+  const { edit, at, zoom } = props;
+  const field = useRef<MathfieldElement | null>(null);
+  const finished = useRef(false);
+  const onDone = useRef(props.onDone);
+  useEffect(() => {
+    onDone.current = props.onDone;
+  });
+
+  useEffect(() => {
+    const el = field.current;
+    if (!el) return;
+    el.value = edit.kind === "formula" ? edit.latex : "";
+    if (edit.kind === "graph") el.placeholder = "y=";
+    el.mathVirtualKeyboardPolicy = "auto";
+    const finish = (byKeyboard: boolean) => {
+      if (finished.current) return;
+      finished.current = true;
+      onDone.current(el.value, byKeyboard);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.key === "Enter" && !e.shiftKey) || e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        finish(true);
+      }
+    };
+    const onFocusOut = () => {
+      // MathLive's on-screen keyboard keeps focus in the field; anything else is "clicking away".
+      requestAnimationFrame(() => {
+        if (document.activeElement !== el) finish(false);
+      });
+    };
+    el.addEventListener("keydown", onKeyDown, true);
+    el.addEventListener("focusout", onFocusOut);
+    el.focus();
+    return () => {
+      el.removeEventListener("keydown", onKeyDown, true);
+      el.removeEventListener("focusout", onFocusOut);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- one editor per edit
+  }, []);
+
+  const isGraph = edit.kind === "graph";
+  const label = isGraph
+    ? "Function for the new graph, like y = 2x + 1. Enter to finish."
+    : edit.id
+      ? "Edit the formula. Enter to finish."
+      : "Type a formula. Enter to finish.";
+  return (
+    <>
+      {isGraph ? (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed z-[6] rounded-sm border-2 border-dashed border-accent"
+          style={{ left: at.x, top: at.y, width: edit.size.width * zoom, height: edit.size.height * zoom }}
+        />
+      ) : null}
+      <math-field
+        ref={field}
+        aria-label={label}
+        data-testid="inline-math"
+        className="mc-inline-math fixed z-[7] min-w-24 rounded-md border-2 border-accent bg-bg px-1 text-fg shadow-md"
+        style={{
+          left: at.x,
+          top: at.y,
+          fontSize: isGraph ? undefined : Math.max(16, edit.fontSize * zoom),
+        }}
+      />
+    </>
+  );
+}

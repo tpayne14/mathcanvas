@@ -202,6 +202,23 @@ export default function ExcalidrawCanvas(props: CanvasViewProps) {
     latest.current = props;
   });
 
+  // Excalidraw only scrolls and zooms for wheel events aimed at its own canvas.
+  // Ones that land on an equation or a graph someone is interacting with are
+  // passed on to the canvas, so touchpad scrolling never stalls over them.
+  useEffect(() => {
+    const el = wrapper.current;
+    if (!el) return;
+    const onWheel = (event: WheelEvent) => {
+      const target = event.target instanceof window.Element ? event.target : null;
+      if (!target?.closest(".excalidraw__embeddable-container")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      forwardWheel(el, event);
+    };
+    el.addEventListener("wheel", onWheel, { capture: true, passive: false });
+    return () => el.removeEventListener("wheel", onWheel, { capture: true });
+  }, []);
+
   // `ready` flips once Excalidraw has loaded its initial scene (see SceneSync.initialized).
   const [ready, setReady] = useState(false);
 
@@ -325,6 +342,36 @@ export default function ExcalidrawCanvas(props: CanvasViewProps) {
         return { x: s.width / 2 / s.zoom.value - s.scrollX, y: s.height / 2 / s.zoom.value - s.scrollY };
       },
       focus: () => wrapper.current?.querySelector<HTMLElement>(".excalidraw")?.focus(),
+      toScene: (clientX, clientY) => {
+        if (!api) return { x: 0, y: 0 };
+        const s = api.getAppState();
+        return {
+          x: (clientX - s.offsetLeft) / s.zoom.value - s.scrollX,
+          y: (clientY - s.offsetTop) / s.zoom.value - s.scrollY,
+        };
+      },
+      toClient: (point) => {
+        if (!api) return { x: 0, y: 0 };
+        const s = api.getAppState();
+        return {
+          x: (point.x + s.scrollX) * s.zoom.value + s.offsetLeft,
+          y: (point.y + s.scrollY) * s.zoom.value + s.offsetTop,
+        };
+      },
+      getZoom: () => api?.getAppState().zoom.value ?? 1,
+      forwardWheel: (event) => {
+        if (wrapper.current) forwardWheel(wrapper.current, event);
+      },
+      objectAt: (clientX, clientY) => {
+        if (!api) return null;
+        const s = api.getAppState();
+        const x = (clientX - s.offsetLeft) / s.zoom.value - s.scrollX;
+        const y = (clientY - s.offsetTop) / s.zoom.value - s.scrollY;
+        const hit = [...api.getSceneElements()]
+          .reverse()
+          .find((e) => x >= e.x && x <= e.x + e.width && y >= e.y && y <= e.y + e.height);
+        return hit ? (hit.type === "text" && hit.containerId) || hit.id : null;
+      },
     };
   }, [api, reducedMotion]);
 
@@ -377,6 +424,9 @@ export default function ExcalidrawCanvas(props: CanvasViewProps) {
           <EmbeddedObject
             element={element}
             theme={appState.theme}
+            active={
+              appState.activeEmbeddable?.element.id === element.id && appState.activeEmbeddable.state === "active"
+            }
             onEdit={(patch) => latest.current.onChanges([{ kind: "update", id: element.id, patch }])}
           />
         )}
@@ -405,6 +455,27 @@ export default function ExcalidrawCanvas(props: CanvasViewProps) {
         }}
       />
     </div>
+  );
+}
+
+/** Replays a wheel event on Excalidraw's canvas, the only target it scrolls for. */
+function forwardWheel(wrapper: HTMLElement, event: WheelEvent) {
+  const canvas = wrapper.querySelector("canvas.excalidraw__canvas.interactive");
+  canvas?.dispatchEvent(
+    new WheelEvent("wheel", {
+      bubbles: true,
+      cancelable: true,
+      clientX: event.clientX,
+      clientY: event.clientY,
+      deltaX: event.deltaX,
+      deltaY: event.deltaY,
+      deltaZ: event.deltaZ,
+      deltaMode: event.deltaMode,
+      ctrlKey: event.ctrlKey,
+      metaKey: event.metaKey,
+      shiftKey: event.shiftKey,
+      altKey: event.altKey,
+    }),
   );
 }
 

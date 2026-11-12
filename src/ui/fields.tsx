@@ -1,7 +1,7 @@
 import { useId, useState, type InputHTMLAttributes, type KeyboardEvent, type ReactNode } from "react";
 
 const INPUT =
-  "min-h-11 w-full rounded-md border-2 border-border bg-bg px-2 py-1 text-base text-fg placeholder:text-muted placeholder:italic";
+  "min-h-(--mc-target) w-full rounded-md border-2 border-border bg-bg px-2 py-1 text-base text-fg placeholder:text-muted placeholder:italic";
 
 /**
  * A field whose value only reaches the document when the student finishes

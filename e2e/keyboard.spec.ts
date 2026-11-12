@@ -74,14 +74,14 @@ test.describe("keyboard-only use", () => {
 
   test("F2 renames an object and the new name is used everywhere", async ({ page }) => {
     await openApp(page);
-    await addWithKeyboard(page, { kind: "Circle" });
+    await addWithKeyboard(page, { kind: "Oval" });
     await page.keyboard.press("F2");
     const name = page.getByRole("textbox", { name: "Name" });
     await expect(name).toBeFocused();
     await page.keyboard.press("ControlOrMeta+A");
     await page.keyboard.type("Sun");
     await page.keyboard.press("Enter");
-    await expect(outlineItems(page).first()).toHaveAccessibleName(outlineName("Sun, Circle"));
+    await expect(outlineItems(page).first()).toHaveAccessibleName(outlineName("Sun, Oval"));
     await expect(page.getByRole("heading", { name: "Details: Sun" })).toBeVisible();
   });
 
@@ -131,6 +131,19 @@ test.describe("keyboard-only use", () => {
     await expect(menu).toBeFocused();
   });
 
+  test("clicking outside a dialog closes it", async ({ page }) => {
+    await openApp(page);
+    await chooseFromMenu(page, "Settings");
+    const dialog = page.getByRole("dialog", { name: "Settings" });
+    await expect(dialog).toBeVisible();
+    // A click inside doesn't close it…
+    await dialog.getByRole("heading", { name: "Settings" }).click();
+    await expect(dialog).toBeVisible();
+    // …one on the dimmed page around it does.
+    await page.mouse.click(5, 400);
+    await expect(dialog).toBeHidden();
+  });
+
   test("the add dialog explains mistakes instead of failing silently", async ({ page }) => {
     await openApp(page);
     await page.getByRole("button", { name: "Add object" }).click();
@@ -147,13 +160,13 @@ test.describe("tool shortcuts", () => {
     await page.locator("#canvas-region .excalidraw").focus();
     await page.keyboard.press("r");
     await expect(tool("Rectangle")).toHaveAttribute("aria-pressed", "true");
-    await page.keyboard.press("c");
-    await expect(tool("Circle")).toHaveAttribute("aria-pressed", "true");
-    expect(await lastAnnouncement(page)).toBe("Circle tool");
+    await page.keyboard.press("o");
+    await expect(tool("Oval")).toHaveAttribute("aria-pressed", "true");
+    expect(await lastAnnouncement(page)).toBe("Oval tool");
     await page.keyboard.press("m");
     await expect(tool("Move")).toHaveAttribute("aria-pressed", "true");
-    // Excalidraw's own letters (O for its ellipse, 9 for pictures) do nothing.
-    await page.keyboard.press("o");
+    // Excalidraw's own letters (H for its hand tool, 9 for pictures) do nothing.
+    await page.keyboard.press("h");
     await page.keyboard.press("9");
     await expect(tool("Move")).toHaveAttribute("aria-pressed", "true");
 

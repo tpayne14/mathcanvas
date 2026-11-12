@@ -51,7 +51,7 @@ describe("workspace store and actions", () => {
     const two = actions.addShape({ kind: "ellipse", position: { x: 0, y: 0 } });
     actions.remove([one.id]);
     const three = actions.addShape({ kind: "ellipse", position: { x: 0, y: 0 } });
-    expect([one.label, two.label, three.label]).toEqual(["Circle 1", "Circle 2", "Circle 3"]);
+    expect([one.label, two.label, three.label]).toEqual(["Oval 1", "Oval 2", "Oval 3"]);
   });
 
   it("keeps a label the student typed", () => {
@@ -134,7 +134,7 @@ describe("applyChanges (from the canvas)", () => {
     const drawn = createShape({ kind: "ellipse", position: { x: 50, y: 50 } });
 
     actions.applyChanges([{ kind: "add", object: drawn }]);
-    expect(state().lastEvent?.label).toBe("Drew Circle 1");
+    expect(state().lastEvent?.label).toBe("Drew Oval 1");
 
     actions.applyChanges([{ kind: "update", id: a.id, patch: { position: { x: 30, y: 30 } } }]);
     expect(state().lastEvent?.label).toBe("Moved Rectangle 1");

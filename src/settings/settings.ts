@@ -26,6 +26,8 @@ export interface SettingsValues {
   letterShortcuts: boolean;
   /** The outline and details sidebar is open (on wide screens). */
   sidebarOpen: boolean;
+  /** 44px buttons and fields instead of the compact 36px, for touch and motor needs. */
+  largeTargets: boolean;
 }
 
 export const DEFAULT_SETTINGS: SettingsValues = {
@@ -39,6 +41,7 @@ export const DEFAULT_SETTINGS: SettingsValues = {
   showToolNames: false,
   letterShortcuts: true,
   sidebarOpen: true,
+  largeTargets: false,
 };
 
 interface SettingsState extends SettingsValues {
@@ -82,11 +85,12 @@ export interface ResolvedSettings {
   reducedMotion: boolean;
   font: FontSetting;
   textScale: number;
+  largeTargets: boolean;
 }
 
 /** Settings with "system" choices resolved against the operating system's preferences. */
 export function useResolvedSettings(): ResolvedSettings {
-  const { theme, motion, font, textScale } = useSettings();
+  const { theme, motion, font, textScale, largeTargets } = useSettings();
   const prefersDark = useMediaQuery("(prefers-color-scheme: dark)");
   const prefersMoreContrast = useMediaQuery("(prefers-contrast: more)");
   const prefersReducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
@@ -99,6 +103,7 @@ export function useResolvedSettings(): ResolvedSettings {
     reducedMotion: motion === "reduce" || (motion === "system" && prefersReducedMotion),
     font,
     textScale,
+    largeTargets,
   };
 }
 
@@ -109,7 +114,8 @@ export function useApplySettings(resolved: ResolvedSettings): void {
     root.dataset.theme = resolved.theme;
     root.dataset.font = resolved.font;
     root.dataset.motion = resolved.reducedMotion ? "reduce" : "full";
+    root.dataset.targets = resolved.largeTargets ? "large" : "compact";
     root.style.setProperty("--mc-text-scale", String(resolved.textScale));
     root.style.colorScheme = resolved.theme === "light" ? "light" : "dark";
-  }, [resolved.theme, resolved.font, resolved.reducedMotion, resolved.textScale]);
+  }, [resolved.theme, resolved.font, resolved.reducedMotion, resolved.textScale, resolved.largeTargets]);
 }

@@ -29,3 +29,11 @@
 .mc-excalidraw .excalidraw .excalidraw__embeddable__outer {
   background: transparent;
 }
+
+/* Equations and graphs ignore the pointer until the student clicks into them,
+   so scrolling and drawing over them reach the board (JSXGraph sets its own
+   pointer-events on lines and labels, which would otherwise catch them). */
+.mc-embed-inert,
+.mc-embed-inert * {
+  pointer-events: none !important;
+}

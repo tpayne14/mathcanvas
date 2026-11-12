@@ -4,7 +4,7 @@ import type { HTMLAttributes } from "react";
 export function Island({ className = "", ...rest }: HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={`pointer-events-auto flex items-center gap-1 rounded-lg border-2 border-border bg-bg p-1 shadow-md ${className}`}
+      className={`pointer-events-auto flex items-center gap-1 rounded-lg border border-border bg-bg p-1 text-sm shadow-md ${className}`}
       {...rest}
     />
   );

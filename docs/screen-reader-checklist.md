@@ -19,7 +19,7 @@ Record results per combination. Mark each item ✅ (works), ⚠️ (works, but c
 - [ ] Headings: "MathCanvas", "Canvas", "Outline", "Details…".
 - [ ] The first Tab reaches "Skip to outline", then "Skip to canvas". Both move focus.
 - [ ] F6 and Shift+F6 cycle toolbar, canvas, outline and details, and each stop is announced sensibly.
-- [ ] The save status ("Saved on this device") can be read but isn't announced on every change.
+- [ ] The ☰ menu's last line reads the save status ("Saved only on this device…"); saving is never announced.
 - [ ] "Hide outline and details" folds the sidebar away and focus stays on the button, now "Show outline and details", announced as collapsed. With it folded, F6 reaches that button and "Skip to outline" opens it.
 
 ## 2. Toolbar
@@ -27,7 +27,7 @@ Record results per combination. Mark each item ✅ (works), ⚠️ (works, but c
 - [ ] Every button has a clear name ("Menu", "Add object", "Rectangle", "Read board", "Undo"…).
 - [ ] Drawing tools announce pressed or not pressed, and their hint and letter ("Draw a rectangle (R)").
 - [ ] The Menu button announces collapsed or expanded. Opening it moves focus to its first item; Escape closes it and returns to Menu.
-- [ ] Typing a tool's letter on the canvas picks the tool and announces it ("Circle tool"). Letters typed in the outline, details and text fields are not taken as shortcuts.
+- [ ] Typing a tool's letter on the canvas picks the tool and announces it ("Oval tool"). Letters typed in the outline, details and text fields are not taken as shortcuts.
 - [ ] Disabled buttons (Undo with nothing to undo, Stop when not reading) are announced as unavailable.
 - [ ] The zoom button reads "Reset zoom, currently 100%".
 

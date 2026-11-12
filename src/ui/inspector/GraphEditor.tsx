@@ -38,7 +38,7 @@ function Slider({ graph, param, actions }: { graph: Graph; param: GraphParameter
         value={param.value}
         aria-valuetext={`${param.name} equals ${formatNumber(param.value)}`}
         onChange={(e) => actions.setParameter(graph.id, param.name, Number(e.target.value))}
-        className="h-11 w-full accent-accent"
+        className="h-(--mc-target) w-full accent-accent"
       />
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <NumberField

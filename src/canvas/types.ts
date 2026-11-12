@@ -57,4 +57,12 @@ export interface CanvasController {
   /** Centre of the visible area in canvas units: where keyboard-added objects go. */
   getViewportCenter(): Point;
   focus(): void;
+  /** Converts a point on screen (client pixels) to canvas units, and back. */
+  toScene(clientX: number, clientY: number): Point;
+  toClient(point: Point): { x: number; y: number };
+  getZoom(): number;
+  /** Scrolls or zooms the canvas with a wheel event that landed on something drawn over it. */
+  forwardWheel(event: WheelEvent): void;
+  /** The topmost object under a point on screen, if any. */
+  objectAt(clientX: number, clientY: number): ObjectId | null;
 }
