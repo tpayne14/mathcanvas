@@ -13,7 +13,7 @@ SPEC.md section 9 calls for sessions with real students and special-ed teachers 
 
 **Devices and browsers.** Use the devices students already use. Chrome or Edge is recommended (read-aloud word highlighting works best there). If students use iPads or Macs, note that Safari hasn't been tested yet; record anything that breaks.
 
-**Running the app.** Use the hosted test link, `https://mathcanvas.pages.dev` (see [hosting.md](hosting.md)). Open it on each device before the session, in case the school's network filter blocks it. Without the internet, run `npm run build`, then `npm run preview -- --host` on a laptop, and open the "Network" address it prints on the student's device (same Wi-Fi).
+**Running the app.** Use the hosted test link, https://mathcanvas-ano.pages.dev (see [hosting.md](hosting.md)). Open it on each device before the session, in case the school's network filter blocks it. Without the internet, run `npm run build`, then `npm run preview -- --host` on a laptop, and open the "Network" address it prints on the student's device (same Wi-Fi).
 
 **Privacy.**
 

@@ -93,4 +93,4 @@ Phase 2 is the point where SPEC.md asks for sessions with students and special-e
 
 ## Hosting
 
-`main` is published to Cloudflare Pages as the test link, and every other branch gets a preview link, once CI passes. [docs/hosting.md](docs/hosting.md) covers the one-time setup, rollbacks, the security headers and what the host can see.
+`main` is published to Cloudflare Pages as the test link, https://mathcanvas-ano.pages.dev, and every other branch gets a preview link, once CI passes. [docs/hosting.md](docs/hosting.md) covers the one-time setup, rollbacks, the security headers and what the host can see.

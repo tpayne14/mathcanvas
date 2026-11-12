@@ -2,16 +2,16 @@
 
 MathCanvas is a static site: a folder of HTML, JavaScript, CSS and fonts with no server code. It's hosted on **Cloudflare Pages** and deployed by GitHub Actions (`.github/workflows/ci.yml`) after every check passes: lint, types, unit tests, and the end-to-end and axe suites.
 
-| Branch       | Link                                         | Use                                             |
-| ------------ | -------------------------------------------- | ----------------------------------------------- |
-| `main`       | `https://mathcanvas.pages.dev`               | The test link for students and teachers         |
-| other branch | `https://<branch-name>.mathcanvas.pages.dev` | Preview a change before it's merged into `main` |
+| Branch       | Link                                             | Use                                             |
+| ------------ | ------------------------------------------------ | ----------------------------------------------- |
+| `main`       | https://mathcanvas-ano.pages.dev                 | The test link for students and teachers         |
+| other branch | `https://<branch-name>.mathcanvas-ano.pages.dev` | Preview a change before it's merged into `main` |
 
-If the name `mathcanvas` is taken on pages.dev, Cloudflare adds a few characters to it. The first deploy's summary on GitHub shows the real link. Anyone with a link can open it; search engines are told not to list it.
+The Pages project is called `mathcanvas`, but that name was taken on pages.dev, so Cloudflare added `-ano`. Each deploy's summary on GitHub shows its link. Anyone with a link can open it; search engines are told not to list it.
 
 ## One-time setup
 
-The repository owner does this once. It takes about 10 minutes.
+The repository owner does this once. It takes about 10 minutes. (Done for this repository on 12 November 2026.)
 
 1. **Cloudflare account.** Sign up for the free plan at https://dash.cloudflare.com/sign-up.
 2. **Account ID.** Copy your account ID from the dashboard. Cloudflare's guide: https://developers.cloudflare.com/fundamentals/account/find-account-and-zone-ids/
