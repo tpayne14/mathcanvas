@@ -86,7 +86,7 @@ export function createMathActions({ get, execute }: Context): MathActions {
       const label =
         change.latex !== undefined
           ? `Changed a function on ${displayName(g)} to ${speakLatex(change.latex) || "nothing"}`
-          : `Recoloured ${speakLatex(current.latex)} on ${displayName(g)}`;
+          : `Recolored ${speakLatex(current.latex)} on ${displayName(g)}`;
       return actions.setGraphFunctions(id, next, label);
     },
 

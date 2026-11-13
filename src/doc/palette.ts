@@ -1,5 +1,5 @@
 /**
- * Named colours. Every colour the UI offers has a spoken name, so colour is
+ * Named colors. Every color the UI offers has a spoken name, so color is
  * never the only way information is conveyed (WCAG 1.4.1).
  *
  * The palette is Excalidraw's: black and white, then twelve hues in five shades
@@ -33,9 +33,9 @@ export const WHITE: NamedColor = { name: "white", value: "#ffffff" };
 
 export const HUES: readonly Hue[] = [
   hue(
-    "grey",
+    "gray",
     ["#f8f9fa", "#e9ecef", "#ced4da", "#868e96", "#343a40"],
-    ["very light grey", "light grey", "grey", "dark grey", "charcoal"],
+    ["very light gray", "light gray", "gray", "dark gray", "charcoal"],
   ),
   hue(
     "brown",
@@ -83,17 +83,17 @@ export const FILL_COLORS: readonly NamedColor[] = [
   shade("blue", 1),
   shade("yellow", 1),
   shade("purple", 1),
-  shade("grey", 1),
+  shade("gray", 1),
 ];
 
-/** Every colour in the palette, black and white first. */
+/** Every color in the palette, black and white first. */
 export const ALL_COLORS: readonly NamedColor[] = [BLACK, WHITE, ...HUES.flatMap((h) => h.shades)];
 
 const BY_VALUE = new Map(ALL_COLORS.map((c) => [c.value.toLowerCase(), c.name] as const));
 
-/** A speakable name for a colour, e.g. "blue" or "a custom colour". */
+/** A speakable name for a color, e.g. "blue" or "a custom color". */
 export function colorName(value: string): string {
-  return BY_VALUE.get(value.toLowerCase()) ?? "a custom colour";
+  return BY_VALUE.get(value.toLowerCase()) ?? "a custom color";
 }
 
 export interface NamedWidth {

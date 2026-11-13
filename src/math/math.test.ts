@@ -33,6 +33,31 @@ describe("parseFunction", () => {
     if (parsed.ok) expect(parsed.evaluate(2, { m: 3, b: 1 })).toBe(7);
   });
 
+  it("reads any letter as a number, even after it was typed just before a bracket", () => {
+    // Typing a(x − d)² passes through "a(" and "a()": neither may turn a into a function.
+    for (const midway of ["y=a\\left(\\right)", "y=d\\left(x\\right)", "y=a\\left(x-d\\right)"]) parseFunction(midway);
+    const vertex = parseFunction("y=a\\left(x-d\\right)^2+k");
+    expect(vertex.ok && vertex.parameters).toEqual(["a", "d", "k"]);
+    if (vertex.ok) expect(vertex.evaluate(3, { a: 2, d: 1, k: 1 })).toBe(9);
+    for (const latex of ["y=ax+d", "y=x+a", "y=dx"]) {
+      const parsed = parseFunction(latex);
+      expect(parsed.ok, latex).toBe(true);
+      if (parsed.ok) expect(Number.isFinite(parsed.evaluate(2, { a: 1, d: 1 })), latex).toBe(true);
+    }
+  });
+
+  it("reads a typed dx as d times x, f(x) = … as y = …, and keeps e as Euler's number", () => {
+    const dx = parseFunction("y=\\differentialD x");
+    expect(dx.ok && dx.parameters).toEqual(["d"]);
+    if (dx.ok) expect(dx.evaluate(3, { d: 2 })).toBe(6);
+    const f = parseFunction("f\\left(x\\right)=x^2");
+    expect(f.ok && f.parameters).toEqual([]);
+    if (f.ok) expect(f.evaluate(3, {})).toBe(9);
+    const e = parseFunction("y=e^x");
+    expect(e.ok && e.parameters).toEqual([]);
+    if (e.ok) expect(e.evaluate(1, {})).toBeCloseTo(Math.E);
+  });
+
   it.each([
     ["", /Type a function/],
     ["2x+", /couldn't read/],

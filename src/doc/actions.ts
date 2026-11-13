@@ -79,7 +79,7 @@ export interface WorkspaceActions extends MathActions {
   resize(id: ObjectId, size: Size): boolean;
   rotate(id: ObjectId, degrees: number): boolean;
   setStyle(id: ObjectId, style: Partial<ObjectStyle>): boolean;
-  /** Colours, fills or widens several objects in one step; each only takes the parts it has. */
+  /** Colors, fills or widens several objects in one step; each only takes the parts it has. */
   restyle(ids: readonly ObjectId[], style: Partial<ObjectStyle>): boolean;
   setFontSize(id: ObjectId, fontSize: number): boolean;
   remove(ids: readonly ObjectId[]): boolean;
@@ -247,7 +247,7 @@ export function createActions(store: WorkspaceStore): WorkspaceActions {
         keys.length !== 1
           ? `Restyled ${target}`
           : style.stroke !== undefined
-            ? `Coloured ${target} ${colorName(style.stroke)}`
+            ? `Colored ${target} ${colorName(style.stroke)}`
             : style.fill !== undefined
               ? style.fill === null
                 ? `Removed the fill from ${target}`

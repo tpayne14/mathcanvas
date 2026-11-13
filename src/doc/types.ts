@@ -17,9 +17,9 @@ export interface Size {
 }
 
 export interface ObjectStyle {
-  /** Outline / text colour as a hex string. */
+  /** Outline / text color as a hex string. */
   readonly stroke: string;
-  /** Fill colour as a hex string, or null for no fill. */
+  /** Fill color as a hex string, or null for no fill. */
   readonly fill: string | null;
   readonly strokeWidth: number;
 }

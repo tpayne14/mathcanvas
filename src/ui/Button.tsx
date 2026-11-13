@@ -7,7 +7,7 @@ const VARIANTS: Record<Variant, string> = {
   primary: "border-accent bg-accent text-accent-fg hover:opacity-90",
   danger: "border-danger bg-surface text-danger hover:bg-surface-2",
   // Toggle buttons on a floating toolbar: no border until pressed. The pressed state shows a
-  // border, filled background and bold text, so it is never conveyed by colour alone.
+  // border, filled background and bold text, so it is never conveyed by color alone.
   tool: "border-transparent bg-transparent text-fg hover:bg-surface-2 aria-pressed:border-fg aria-pressed:bg-selected aria-pressed:font-bold aria-pressed:outline-2 aria-pressed:outline-fg aria-pressed:-outline-offset-4",
   // Plain buttons on a floating toolbar (the icon identifies them, as in Excalidraw).
   ghost: "border-transparent bg-transparent text-fg hover:bg-surface-2",

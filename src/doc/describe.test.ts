@@ -17,7 +17,7 @@ group("describe", () => {
     expect(describe(t)).toBe("Text at (0, 0), empty");
   });
 
-  it("describes a box with size, colours by name, rotation and inner text", () => {
+  it("describes a box with size, colors by name, rotation and inner text", () => {
     const r = {
       ...createShape({
         kind: "rectangle",

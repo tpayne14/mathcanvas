@@ -16,18 +16,29 @@
 .mc-excalidraw .excalidraw .sidebar-trigger,
 .mc-excalidraw .excalidraw .help-icon,
 .mc-excalidraw .excalidraw .welcome-screen-center,
-.mc-excalidraw .excalidraw .welcome-screen-decor {
+.mc-excalidraw .excalidraw .welcome-screen-decor,
+/* The link popup a selected equation or graph would show on hover: it offers to
+   edit or remove the internal link that makes it an equation or graph. */
+.mc-excalidraw .excalidraw .excalidraw-hyperlinkContainer {
   display: none !important;
 }
 
 /* Equations and graphs live in embeddable boxes. In dark mode they get the
-   same colour inversion Excalidraw gives the canvas, so colours match. */
+   same color inversion Excalidraw gives the canvas, so colors match. */
 .mc-embed-dark {
   filter: invert(93%) hue-rotate(180deg);
 }
 
 .mc-excalidraw .excalidraw .excalidraw__embeddable__outer {
   background: transparent;
+}
+
+/* A graph's plot is see-through, drawn straight on the board. Excalidraw always
+   puts equations and graphs above everything else (on the canvas and in this
+   DOM layer), so an opaque plot would hide pen strokes and shapes drawn over it.
+   See-through, they show, with only the grid, axes and curves crossing them. */
+.mc-excalidraw .mc-graph.jxgbox {
+  background-color: transparent;
 }
 
 /* Equations and graphs ignore the pointer until the student clicks into them,
@@ -61,7 +72,7 @@
 }
 
 /* The exact value beside a graph slider reads as plain text until it's clicked
-   (overriding Excalidraw's own text-input style). Its colours are fixed like the
+   (overriding Excalidraw's own text-input style). Its colors are fixed like the
    rest of the graph, which dark mode inverts as a whole. */
 .mc-excalidraw .excalidraw .mc-graph-sliders input[type="text"] {
   padding: 0.125rem 0.25rem;

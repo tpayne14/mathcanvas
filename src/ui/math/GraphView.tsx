@@ -89,5 +89,6 @@ export function GraphView({ graph, onMovePoint }: GraphViewProps) {
     return () => JXG.JSXGraph.freeBoard(board);
   }, [graph]);
 
-  return <div ref={container} className="mc-graph h-full w-full bg-white" aria-hidden="true" />;
+  // See-through, so pen strokes and shapes drawn over the graph show (see excalidraw-overrides.css).
+  return <div ref={container} className="mc-graph h-full w-full" aria-hidden="true" />;
 }

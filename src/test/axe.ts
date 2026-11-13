@@ -1,7 +1,7 @@
 import axe from "axe-core";
 
 /**
- * Runs axe-core on a rendered component. jsdom can't compute colours or
+ * Runs axe-core on a rendered component. jsdom can't compute colors or
  * layout, so contrast and target-size rules run in the Playwright suite instead.
  */
 export async function axeViolations(container: Element): Promise<string[]> {

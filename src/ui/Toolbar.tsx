@@ -1,6 +1,7 @@
 import { Maximize, Plus, Redo2, Square, Undo2, Volume2, ZoomIn, ZoomOut } from "lucide-react";
 import { useSettings } from "../settings/settings";
 import { Button } from "./Button";
+import { useCanvasZoom } from "./canvasZoom";
 import { Island } from "./Island";
 import { TOOL_INFO, TOOLS, type AppTool } from "./tools";
 
@@ -89,7 +90,6 @@ export function ReadIsland(props: ReadIslandProps) {
 
 export interface ViewIslandsProps {
   canvasReady: boolean;
-  zoom: number;
   onZoomIn(): void;
   onZoomOut(): void;
   onResetZoom(): void;
@@ -100,6 +100,12 @@ export interface ViewIslandsProps {
   redoLabel?: string;
   onUndo(): void;
   onRedo(): void;
+}
+
+/** The zoom as a percentage: the only part of the app redrawn as the board zooms. */
+function ZoomPercent() {
+  const zoom = useCanvasZoom((s) => s.zoom);
+  return <>{Math.round(zoom * 100)}%</>;
 }
 
 /** Zoom and undo, at the bottom left like Excalidraw's. */
@@ -125,7 +131,7 @@ export function ViewIslands(props: ViewIslandsProps) {
           className="px-1 tabular-nums"
         >
           <span className="sr-only">Reset zoom, currently </span>
-          {Math.round(props.zoom * 100)}%
+          <ZoomPercent />
         </Button>
         <Button variant="ghost" icon={<ZoomIn size={ICON} />} iconOnly onClick={props.onZoomIn} disabled={!canvasReady}>
           Zoom in

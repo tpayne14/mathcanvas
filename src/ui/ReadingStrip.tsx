@@ -5,7 +5,7 @@ import { Button } from "./Button";
 
 /**
  * Shows what is being read aloud, with the current word highlighted (bold,
- * underlined and on a yellow background, so not by colour alone). Not a live
+ * underlined and on a yellow background, so not by color alone). Not a live
  * region: the speech itself is the audio, a screen reader shouldn't repeat it.
  */
 export function ReadingStrip() {

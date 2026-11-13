@@ -1,5 +1,15 @@
-import { compile, type Expression } from "@cortex-js/compute-engine";
-import { ce } from "./engine";
+import { ComputeEngine, compile, type Expression } from "@cortex-js/compute-engine";
+
+/**
+ * Graphs get their own Compute Engine, with every single letter but e and i
+ * declared a real number from the start. An engine remembers what it has
+ * decided each letter is: MathLive's fields share the app's engine, and typing
+ * "a(" there (on the way to a(x − h)²) would make `a` a function for good, so
+ * no graph using it as a number would work again until the page reloaded.
+ * Declared up front, a(x − h) is always a times (x − h), whatever came before.
+ */
+const ce = new ComputeEngine();
+for (const letter of "abcdfghjklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ") ce.declare(letter, "real");
 
 export type ParameterValues = Readonly<Record<string, number>>;
 
@@ -21,23 +31,26 @@ function fail(error: string): ParsedFunction {
 
 type MathJson = unknown;
 
-/** Is this (as MathJSON) the left side of a function definition: y, or f(x)? */
+/** Is this (as MathJSON) the left side of a function definition: y? (f(x) is made y by `normalize`.) */
 function isOutputName(json: MathJson): boolean {
-  if (json === "y") return true;
-  return (
-    Array.isArray(json) &&
-    json.length === 2 &&
-    json[1] === "x" &&
-    typeof json[0] === "string" &&
-    /^[a-zA-Z]$/.test(json[0])
-  );
+  return json === "y";
+}
+
+/**
+ * Tidies what a math field typed before it's read: "dx" is d times x here (math
+ * fields turn it into a calculus differential), and f(x) = … means y = ….
+ */
+function normalize(latex: string): string {
+  return latex
+    .replace(/\\differentialD\s*/g, "d ")
+    .replace(/^\s*[a-zA-Z]\s*(?:\\left)?\(\s*x\s*(?:\\right)?\)\s*=/, "y=");
 }
 
 function parseUncached(latex: string): ParsedFunction {
   if (!latex) return fail(`Type a function. ${HINT}`);
   let expr: Expression;
   try {
-    expr = ce.parse(latex);
+    expr = ce.parse(normalize(latex));
   } catch {
     return fail(`MathCanvas couldn't read this. ${HINT}`);
   }
@@ -63,8 +76,11 @@ function parseUncached(latex: string): ParsedFunction {
   let run: ((values: Record<string, number>) => unknown) | undefined;
   try {
     const compiled = compile(body);
+    // Only real compiled code: the step-by-step fallback is far too slow to plot.
     run =
-      typeof compiled.run === "function" ? (compiled.run as (values: Record<string, number>) => unknown) : undefined;
+      compiled.success && typeof compiled.run === "function"
+        ? (compiled.run as (values: Record<string, number>) => unknown)
+        : undefined;
   } catch {
     run = undefined;
   }

@@ -11,7 +11,7 @@ function setup() {
 }
 
 describe("palette", () => {
-  it("names every colour once, so none is told apart by colour alone", () => {
+  it("names every color once, so none is told apart by color alone", () => {
     const names = ALL_COLORS.map((c) => c.name);
     expect(new Set(names).size).toBe(names.length);
     expect(new Set(ALL_COLORS.map((c) => c.value)).size).toBe(ALL_COLORS.length);
@@ -24,7 +24,7 @@ describe("palette", () => {
     expect(STROKE_COLORS.slice(0, 5).map((c) => c.name)).toEqual(["black", "red", "green", "blue", "orange"]);
     expect(colorName("#099268")).toBe("teal");
     expect(colorName("#A5D8FF")).toBe("light blue");
-    expect(colorName("#123456")).toBe("a custom colour");
+    expect(colorName("#123456")).toBe("a custom color");
   });
 
   it("names line widths", () => {
@@ -33,14 +33,14 @@ describe("palette", () => {
 });
 
 describe("restyling from the style toolbar", () => {
-  it("colours several objects in one undo step, each taking only what it has", () => {
+  it("colors several objects in one undo step, each taking only what it has", () => {
     const { actions, state } = setup();
     const box = actions.addShape({ kind: "rectangle", position: { x: 0, y: 0 } });
     const text = actions.addText({ text: "hi", position: { x: 0, y: 100 } });
     const graph = actions.addGraph({ position: { x: 0, y: 200 }, functions: ["y=x"] });
 
     expect(actions.restyle([box.id, text.id, graph.id], { stroke: "#e03131" })).toBe(true);
-    expect(state().lastEvent?.label).toBe("Coloured 2 objects red");
+    expect(state().lastEvent?.label).toBe("Colored 2 objects red");
     expect(state().doc.objects[box.id]!.style.stroke).toBe("#e03131");
     expect(state().doc.objects[text.id]!.style.stroke).toBe("#e03131");
     expect(state().doc.objects[graph.id]!.style).toEqual(graph.style);

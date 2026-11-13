@@ -115,7 +115,7 @@ export const DEFAULT_EQUATION_FONT_SIZE = 32;
 export const DEFAULT_GRAPH_SIZE: Size = { width: 360, height: 360 };
 export const DEFAULT_VIEWPORT: Viewport = { xMin: -10, xMax: 10, yMin: -10, yMax: 10 };
 
-/** Curve colours in order: blue, red, green, purple, orange (named, never the only cue). */
+/** Curve colors in order: blue, red, green, purple, orange (named, never the only cue). */
 export const FUNCTION_COLORS = ["#1971c2", "#e03131", "#2f9e44", "#9c36b5", "#f08c00"] as const;
 
 export function createEquation(init: {

@@ -25,6 +25,7 @@ import { SettingsDialog } from "./ui/SettingsDialog";
 import { ShortcutsDialog } from "./ui/ShortcutsDialog";
 import { Sidebar } from "./ui/Sidebar";
 import { ReadIsland, ToolIsland, ViewIslands } from "./ui/Toolbar";
+import { setCanvasZoom } from "./ui/canvasZoom";
 import { startEditing, stopEditing } from "./ui/canvasEditing";
 import { GraphEditPanel } from "./ui/GraphEditPanel";
 import { centredEdit, type InlineEdit } from "./ui/inlineEdit";
@@ -130,11 +131,10 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   const shownTool: AppTool = placement ?? tool;
   /** The graph being edited on the board (its functions in a panel beside it). */
   const [editingGraph, setGraphEdit] = useState<ObjectId | null>(null);
-  /** The colour, fill and line width new drawings get. Fills only go on boxes. */
+  /** The color, fill and line width new drawings get. Fills only go on boxes. */
   const [drawStyle, setDrawStyle] = useState<ObjectStyle>(DEFAULT_STYLE);
   // A graph that disappears while it's being edited (undo, delete) closes its editor.
   const graphEdit = editingGraph && doc.objects[editingGraph]?.type === "graph" ? editingGraph : null;
-  const [zoom, setZoom] = useState(1);
   const [canvasReady, setCanvasReady] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -142,6 +142,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   // On a phone the sidebar covers the canvas, so it starts closed there each visit.
   const phone = useMediaQuery("(width < 48rem)");
   const sidebarSetting = useSettings((s) => s.sidebarOpen);
+  const stylusOnly = useSettings((s) => s.stylusOnly);
   const [phoneSidebar, setPhoneSidebar] = useState(false);
   const sidebarOpen = phone ? phoneSidebar : sidebarSetting;
   const setSidebarOpen = useCallback(
@@ -566,7 +567,6 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
             <div className="flex flex-wrap items-end gap-2">
               <ViewIslands
                 canvasReady={canvasReady}
-                zoom={zoom}
                 onZoomIn={() => canvas.current?.zoomIn()}
                 onZoomOut={() => canvas.current?.zoomOut()}
                 onResetZoom={() => canvas.current?.resetZoom()}
@@ -635,10 +635,11 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
               selection={selection}
               theme={resolved.canvasTheme}
               reducedMotion={resolved.reducedMotion}
+              stylusOnly={stylusOnly}
               onChanges={onCanvasChanges}
               onSelectionChange={onCanvasSelection}
               onToolChange={onCanvasTool}
-              onZoomChange={setZoom}
+              onZoomChange={setCanvasZoom}
               onUnsupported={onUnsupported}
               onReady={() => setCanvasReady(true)}
               onSetParameter={(id, name, value) => actions.setParameter(id, name, value)}
@@ -665,6 +666,8 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
               graph={doc.objects[graphEdit] as Graph}
               canvas={canvas}
               onDone={(functions, refocus) => finishGraphEdit(graphEdit, functions, refocus)}
+              onSetView={(viewport) => actions.setViewport(graphEdit, viewport)}
+              onResetView={() => actions.resetGraphView(graphEdit)}
             />
           ) : null}
         </main>

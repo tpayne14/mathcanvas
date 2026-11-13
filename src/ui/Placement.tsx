@@ -2,7 +2,7 @@ import type { MathfieldElement } from "mathlive";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
 import type { CanvasController } from "../canvas";
 import { DEFAULT_EQUATION_FONT_SIZE, DEFAULT_GRAPH_SIZE } from "../doc/factories";
-import "../math/mathlive-setup";
+import { plainLetters } from "../math/mathlive-setup";
 import type { InlineEdit } from "./inlineEdit";
 import type { PlacementTool } from "./tools";
 
@@ -131,6 +131,7 @@ export function InlineMathEditor(props: {
     if (!el) return;
     el.value = edit.kind === "formula" ? edit.latex : "";
     if (edit.kind === "graph") el.placeholder = "y=";
+    plainLetters(el);
     el.mathVirtualKeyboardPolicy = "auto";
     const finish = (byKeyboard: boolean) => {
       if (finished.current) return;

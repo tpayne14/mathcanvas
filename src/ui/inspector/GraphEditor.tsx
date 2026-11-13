@@ -104,7 +104,7 @@ export function GraphEditor({
               <div className="flex flex-wrap items-end gap-2">
                 <div className="min-w-40 flex-1">
                   <SelectField
-                    label={`Colour of function ${i + 1}`}
+                    label={`Color of function ${i + 1}`}
                     value={fn.color}
                     options={
                       colorOptions.some((o) => o.value === fn.color)

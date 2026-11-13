@@ -1,13 +1,14 @@
 import type { MathfieldElement } from "mathlive";
-import { Check, Plus, X } from "lucide-react";
+import { Check, ChevronRight, Maximize2, Plus, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import type { CanvasController } from "../canvas";
 import { createGraphFunction } from "../doc/factories";
 import { displayName } from "../doc/naming";
-import type { Graph, GraphFunction } from "../doc/types";
+import type { Graph, GraphFunction, Viewport } from "../doc/types";
+import { formatNumber, parseTypedNumber } from "../math/format";
 import { parseFunction } from "../math/functions";
 import { describeFunction, parametersFor } from "../math/graph";
-import "../math/mathlive-setup";
+import { plainLetters } from "../math/mathlive-setup";
 import { Button } from "./Button";
 import { startEditing, stopEditing } from "./canvasEditing";
 
@@ -19,10 +20,17 @@ export interface GraphEditPanelProps {
    * `refocus`: return focus to the canvas (finished from the keyboard or with Done).
    */
   onDone(functions: readonly GraphFunction[], refocus: boolean): void;
+  /** A view range typed in the View section (its own undo step). False if it can't be used. */
+  onSetView(viewport: Viewport): boolean;
+  onResetView(): void;
 }
 
 /** Room left at the top of the screen for the toolbars before the panel goes under the graph. */
 const TOP_ROOM = 64;
+const GAP = 8;
+
+/** Whether the View section was left open, so it opens the same way next time. */
+let viewOpenBefore = false;
 
 /**
  * Edits a graph right on the board: its functions as math fields just above it
@@ -30,7 +38,7 @@ const TOP_ROOM = 64;
  * takes the pointer, so its points can be dragged. Enter, Escape, Done or
  * clicking away finishes; the change is one undo step.
  */
-export function GraphEditPanel({ graph, canvas, onDone }: GraphEditPanelProps) {
+export function GraphEditPanel({ graph, canvas, onDone, onSetView, onResetView }: GraphEditPanelProps) {
   const [rows, setRows] = useState<GraphFunction[]>(() =>
     graph.functions.length ? [...graph.functions] : [createGraphFunction("", 0)],
   );
@@ -61,7 +69,10 @@ export function GraphEditPanel({ graph, canvas, onDone }: GraphEditPanelProps) {
     finishRef.current = finish;
   });
 
-  // Follow the graph as the board scrolls and zooms.
+  // Follow the graph as the board scrolls and zooms: above it, or below it if
+  // there's no room. It keeps its side while it still fits there (as rows are
+  // added or removed, or the View section opens), so it doesn't jump about.
+  const side = useRef<"above" | "below" | null>(null);
   useEffect(() => {
     let frame = 0;
     const place = () => {
@@ -71,12 +82,19 @@ export function GraphEditPanel({ graph, canvas, onDone }: GraphEditPanelProps) {
         const zoom = view.getZoom();
         const corner = view.toClient(graph.position);
         const height = el.offsetHeight;
-        const above = corner.y - height - 8;
+        const above = corner.y - height - GAP;
+        const below = corner.y + graph.size.height * zoom + GAP;
+        const fitsAbove = above >= TOP_ROOM;
+        const fitsBelow = below + height <= window.innerHeight - GAP;
+        let where = side.current ?? (fitsAbove ? "above" : "below");
+        if (where === "above" && !fitsAbove && fitsBelow) where = "below";
+        else if (where === "below" && !fitsBelow && fitsAbove) where = "above";
+        side.current = where;
         const top =
-          above >= TOP_ROOM
-            ? above
-            : Math.max(TOP_ROOM, Math.min(corner.y + graph.size.height * zoom + 8, window.innerHeight - height - 8));
-        const left = Math.max(8, Math.min(corner.x, window.innerWidth - el.offsetWidth - 8));
+          where === "above"
+            ? Math.max(TOP_ROOM, above)
+            : Math.max(TOP_ROOM, Math.min(below, window.innerHeight - height - GAP));
+        const left = Math.max(GAP, Math.min(corner.x, window.innerWidth - el.offsetWidth - GAP));
         el.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
       }
       frame = requestAnimationFrame(place);
@@ -147,6 +165,7 @@ export function GraphEditPanel({ graph, canvas, onDone }: GraphEditPanelProps) {
           }}
         />
       ))}
+      <ViewSection viewport={graph.viewport} onSetView={onSetView} onResetView={onResetView} />
       <div className="flex items-center justify-between gap-2 pt-1">
         <Button
           data-add=""
@@ -165,6 +184,130 @@ export function GraphEditPanel({ graph, canvas, onDone }: GraphEditPanelProps) {
         </Button>
       </div>
     </div>
+  );
+}
+
+type ViewKey = keyof Viewport;
+
+/**
+ * The graph's view range, folded away under a "View" button to keep the panel
+ * short: x from … to …, y from … to …, and Reset view. Each value applies as
+ * it's finished (Enter or leaving the box), as its own undo step.
+ */
+function ViewSection({
+  viewport,
+  onSetView,
+  onResetView,
+}: {
+  viewport: Viewport;
+  onSetView(viewport: Viewport): boolean;
+  onResetView(): void;
+}) {
+  const [open, setOpen] = useState(viewOpenBefore);
+  const [problem, setProblem] = useState("");
+  const sectionId = useId();
+  const toggle = () => {
+    viewOpenBefore = !open;
+    setOpen(!open);
+  };
+  const commit = (key: ViewKey, value: number) => {
+    if (value === viewport[key]) return;
+    const ok = onSetView({ ...viewport, [key]: value });
+    const axis = key[0];
+    setProblem(ok ? "" : `"${axis} from" has to be less than "${axis} to".`);
+  };
+
+  return (
+    <div className="flex flex-col gap-1 border-t-2 border-border pt-1">
+      <Button
+        variant="ghost"
+        aria-expanded={open}
+        aria-controls={sectionId}
+        icon={
+          <ChevronRight
+            size={18}
+            className={`transition-transform motion-reduce:transition-none ${open ? "rotate-90" : ""}`}
+          />
+        }
+        onClick={toggle}
+        className="self-start"
+      >
+        View
+      </Button>
+      <div id={sectionId} hidden={!open} className="flex flex-col gap-1 pl-2">
+        {(["x", "y"] as const).map((axis) => (
+          <div key={axis} className="flex items-center gap-1.5">
+            <ViewField
+              label={`${axis} from`}
+              value={viewport[`${axis}Min`]}
+              onCommit={(v) => commit(`${axis}Min`, v)}
+            />
+            <ViewField
+              label={`${axis} to`}
+              shownLabel="to"
+              value={viewport[`${axis}Max`]}
+              onCommit={(v) => commit(`${axis}Max`, v)}
+            />
+          </div>
+        ))}
+        <p role="status" className="text-xs text-danger empty:hidden">
+          {problem}
+        </p>
+        <Button
+          variant="ghost"
+          icon={<Maximize2 size={18} />}
+          className="self-start"
+          onClick={() => {
+            setProblem("");
+            onResetView();
+          }}
+        >
+          Reset view
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/** One view value: type a number (or a fraction) and press Enter or leave the box. */
+function ViewField(props: { label: string; shownLabel?: string; value: number; onCommit(value: number): void }) {
+  const shown = formatNumber(props.value);
+  const [draft, setDraft] = useState<string | null>(null);
+  const id = useId();
+  const finish = (text: string) => {
+    setDraft(null);
+    const value = parseTypedNumber(text);
+    if (value !== null) props.onCommit(value);
+  };
+  return (
+    <>
+      <label htmlFor={id} className="whitespace-nowrap">
+        {props.shownLabel ? <span aria-hidden="true">{props.shownLabel}</span> : props.label}
+        {props.shownLabel ? <span className="sr-only">{props.label}</span> : null}
+      </label>
+      <input
+        id={id}
+        type="text"
+        inputMode="decimal"
+        spellCheck={false}
+        autoComplete="off"
+        data-view={props.label}
+        value={draft ?? shown}
+        onFocus={(e) => {
+          setDraft(shown);
+          e.currentTarget.select();
+        }}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={(e) => finish(e.currentTarget.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            finish(e.currentTarget.value);
+          }
+        }}
+        className="min-h-(--mc-target) w-[5.5rem] min-w-0 rounded-md border-2 border-border bg-bg px-2 py-1 text-fg tabular-nums"
+      />
+    </>
   );
 }
 
@@ -199,6 +342,7 @@ function FunctionRow(props: {
     el.value = fn.latex;
     handlers.current.register(el);
     el.placeholder = "y=";
+    plainLetters(el);
     el.mathVirtualKeyboardPolicy = "auto";
     const onInput = () => handlers.current.onInput(el.value);
     const onKeyDown = (e: KeyboardEvent) => {

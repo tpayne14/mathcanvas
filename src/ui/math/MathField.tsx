@@ -1,7 +1,7 @@
 import type { MathfieldElement } from "mathlive";
 import { Keyboard } from "lucide-react";
 import { useEffect, useId, useRef } from "react";
-import "../../math/mathlive-setup";
+import { plainLetters } from "../../math/mathlive-setup";
 import { Button } from "../Button";
 
 declare module "react" {
@@ -48,6 +48,7 @@ export function MathField({ label, value, onInput, onCommit, hint, fieldRef }: M
     const field = ref.current;
     if (!field) return;
     field.value = value;
+    plainLetters(field);
     field.mathVirtualKeyboardPolicy = "auto";
     const onIn = () => handlers.current.onInput?.(field.value);
     const onChange = () => handlers.current.onCommit?.(field.value);

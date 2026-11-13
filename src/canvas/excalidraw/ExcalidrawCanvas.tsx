@@ -195,7 +195,7 @@ class SceneSync {
 }
 
 export default function ExcalidrawCanvas(props: CanvasViewProps) {
-  const { document, selection, theme, reducedMotion, ref } = props;
+  const { document, selection, theme, reducedMotion, stylusOnly = false, ref } = props;
   const [api, setApi] = useState<ExcalidrawImperativeAPI | null>(null);
   const sync = useRef(new SceneSync());
   const wrapper = useRef<HTMLDivElement>(null);
@@ -253,6 +253,15 @@ export default function ExcalidrawCanvas(props: CanvasViewProps) {
     latest.current.onReady?.();
   }, [api, ready]);
 
+  // Turning "Only a stylus draws" on takes effect at once if a stylus has been used.
+  useEffect(() => {
+    if (!api) return;
+    const penMode = stylusOnly && api.getAppState().penDetected;
+    if (api.getAppState().penMode !== penMode) {
+      api.updateScene({ appState: { penMode }, captureUpdate: CaptureUpdateAction.NEVER });
+    }
+  }, [api, stylusOnly]);
+
   const handleChange = useCallback(
     (elements: readonly Element[], appState: AppState) => {
       if (!api) return;
@@ -273,6 +282,15 @@ export default function ExcalidrawCanvas(props: CanvasViewProps) {
       if (appState.activeEmbeddable?.state === "active") {
         queueMicrotask(() =>
           api.updateScene({ appState: { activeEmbeddable: null }, captureUpdate: CaptureUpdateAction.NEVER }),
+        );
+      }
+
+      // Excalidraw switches to "pen mode" the first time a stylus touches the board:
+      // from then on fingers don't draw, and a pinch only pans while the Pen is
+      // chosen. Unless the student asked for that, fingers keep drawing.
+      if (appState.penMode && !cb.stylusOnly) {
+        queueMicrotask(() =>
+          api.updateScene({ appState: { penMode: false }, captureUpdate: CaptureUpdateAction.NEVER }),
         );
       }
 
@@ -448,6 +466,7 @@ export default function ExcalidrawCanvas(props: CanvasViewProps) {
         renderEmbeddable={(element, appState) => (
           <EmbeddedObject
             element={element}
+            version={element.version}
             theme={appState.theme}
             onEdit={(patch) => latest.current.onChanges([{ kind: "update", id: element.id, patch }])}
             onSetParameter={(name, value) => latest.current.onSetParameter?.(element.id, name, value)}

@@ -10,8 +10,8 @@ export interface StyleParts {
 export const NO_STYLE: StyleParts = { stroke: false, fill: false, width: false };
 
 /**
- * Text and equations have a colour; lines, arrows and pen strokes add a width;
- * boxes add a fill. A graph's curves are coloured in its own editor instead.
+ * Text and equations have a color; lines, arrows and pen strokes add a width;
+ * boxes add a fill. A graph's curves are colored in its own editor instead.
  */
 export function styleParts(obj: DocObject): StyleParts {
   switch (obj.type) {
@@ -34,7 +34,7 @@ export function combineParts(a: StyleParts, b: StyleParts): StyleParts {
 /** A style as shown on the style toolbar. `null` (or `undefined` for fill) means "mixed". */
 export interface ShownStyle {
   readonly stroke: string | null;
-  /** A colour, `null` for no fill, or `undefined` when the objects differ. */
+  /** A color, `null` for no fill, or `undefined` when the objects differ. */
   readonly fill: string | null | undefined;
   readonly strokeWidth: number | null;
 }

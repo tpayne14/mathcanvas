@@ -17,3 +17,15 @@ MathfieldElement.soundsDirectory = null;
 MathfieldElement.plonkSound = null;
 MathfieldElement.keypressSound = null;
 MathfieldElement.computeEngine = ce;
+
+const DIFFERENTIALS = new Set(["dx", "dy", "dt"]);
+
+/**
+ * Letters stay letters: MathLive turns a typed "dx", "dy" or "dt" into a
+ * calculus differential, but in school algebra (y = dx + c) it's d times x.
+ */
+export function plainLetters(field: MathfieldElement): void {
+  field.inlineShortcuts = Object.fromEntries(
+    Object.entries(field.inlineShortcuts).filter(([keys]) => !DIFFERENTIALS.has(keys)),
+  );
+}

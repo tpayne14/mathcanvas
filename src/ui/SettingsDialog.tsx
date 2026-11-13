@@ -91,7 +91,7 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose(): vo
     >
       <p className="text-muted">Changes apply right away and are remembered on this device.</p>
       <Choice<ThemeSetting>
-        legend="Colours"
+        legend="Colors"
         name="theme"
         value={settings.theme}
         onChange={(theme) => settings.update({ theme })}
@@ -164,6 +164,15 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose(): vo
           onChange={(letterShortcuts) => settings.update({ letterShortcuts })}
           label="Single-letter tool shortcuts"
           hint="Press a tool's first letter to pick it, like R for Rectangle. Turn off if you use speech recognition or press letters by accident."
+        />
+      </Section>
+
+      <Section title="Drawing">
+        <Toggle
+          checked={settings.stylusOnly}
+          onChange={(stylusOnly) => settings.update({ stylusOnly })}
+          label="Only a stylus draws"
+          hint="After you use a stylus, fingers move and zoom the board instead of drawing, so a hand resting on the screen leaves no marks. When off, fingers always draw."
         />
       </Section>
 

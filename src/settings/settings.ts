@@ -28,6 +28,11 @@ export interface SettingsValues {
   sidebarOpen: boolean;
   /** 44px buttons and fields instead of the compact 36px, for touch and motor needs. */
   largeTargets: boolean;
+  /**
+   * Once a stylus is used, only it draws: fingers move and zoom the board, so a
+   * hand resting on the screen leaves no marks. Off, fingers always draw too.
+   */
+  stylusOnly: boolean;
 }
 
 export const DEFAULT_SETTINGS: SettingsValues = {
@@ -42,6 +47,7 @@ export const DEFAULT_SETTINGS: SettingsValues = {
   letterShortcuts: true,
   sidebarOpen: true,
   largeTargets: false,
+  stylusOnly: false,
 };
 
 interface SettingsState extends SettingsValues {

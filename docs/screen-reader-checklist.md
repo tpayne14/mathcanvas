@@ -39,7 +39,7 @@ Record results per combination. Mark each item ✅ (works), ⚠️ (works, but c
 - [ ] Up and down arrows move between objects, Home and End jump, and the selected state is announced.
 - [ ] Shift+arrows extend the selection, and Space toggles it.
 - [ ] Enter moves to the first field in Details, and F2 moves to Name.
-- [ ] Delete removes the object, focus lands on a neighbour, and "Deleted …" is announced.
+- [ ] Delete removes the object, focus lands on a neighbor, and "Deleted …" is announced.
 - [ ] Alt+arrows move the object and announce the new position.
 - [ ] Ctrl+Z and Ctrl+Y announce "Undid: …" and "Redid: …".
 - [ ] Browse or virtual mode doesn't break arrow-key navigation (NVDA may need focus mode; note what happens).
@@ -49,14 +49,14 @@ Record results per combination. Mark each item ✅ (works), ⚠️ (works, but c
 - [ ] Every field has a label and its hint is read ("What a screen reader calls this object.").
 - [ ] Text and number fields apply on Enter or when leaving, and the change is announced once (not per keystroke).
 - [ ] Escape in a changed field restores the old value.
-- [ ] Colour selects read colour names, never just hex codes.
-- [ ] The style toolbar under the tools is read as "Pen style" or "Style of Rectangle 1", with groups "Colour", "Fill" and "Line width"; each swatch reads its name and pressed state.
-- [ ] "More colours" reads as collapsed or expanded; in the palette, arrow keys move between named colours, Enter chooses one and focus returns to "More colours, teal chosen". Escape closes it.
+- [ ] Color selects read color names, never just hex codes.
+- [ ] The style toolbar under the tools is read as "Pen style" or "Style of Rectangle 1", with groups "Color", "Fill" and "Line width"; each swatch reads its name and pressed state.
+- [ ] "More colors" reads as collapsed or expanded; in the palette, arrow keys move between named colors, Enter chooses one and focus returns to "More colors, teal chosen". Escape closes it.
 - [ ] "Read aloud" speaks the object, and it doesn't fight the screen reader (note how they overlap).
 
 ## 5. Equations
 
-- [ ] In Add object, the Equation radio is announced; the math field is labelled "Equation" and its hint is read.
+- [ ] In Add object, the Equation radio is announced; the math field is labeled "Equation" and its hint is read.
 - [ ] Typing in the math field is echoed sensibly (MathLive speaks math as you type; note quality).
 - [ ] "Math keyboard for Equation" opens the on-screen keyboard; its keys are reachable and named.
 - [ ] After adding, "Added equation …" is announced and focus moves to it in the outline.
@@ -65,12 +65,13 @@ Record results per combination. Mark each item ✅ (works), ⚠️ (works, but c
 ## 6. Graphs
 
 - [ ] The graph's description answers "what does it look like?" without seeing it. Ask a blind tester.
-- [ ] Function fields are labelled "Function 1", "Function 2"…, and an error ("Vertical lines…") is read as the hint.
+- [ ] Function fields are labeled "Function 1", "Function 2"…, and an error ("Vertical lines…") is read as the hint.
 - [ ] Sliders announce "m equals 2" as they move, and arrow keys move them by one step.
-- [ ] "m exactly", "Lowest", "Highest" and "Step" fields are labelled. Typing 25 in "m exactly" (past the end) announces "Set m to 25 on Graph 1; its slider now goes up to 25".
+- [ ] "m exactly", "Lowest", "Highest" and "Step" fields are labeled. Typing 25 in "m exactly" (past the end) announces "Set m to 25 on Graph 1; its slider now goes up to 25".
 - [ ] Point fields read "A: x" and "A: y", and the description updates to "Point A at (1, 3), on …".
 - [ ] Zoom and move buttons ("Show more to the left"…) announce the new view.
 - [ ] With a graph selected on the canvas, Enter opens "Edit Graph 1" with "Function 1" focused; Enter or Escape saves and announces "Changed the functions on Graph 1", and focus goes back to the canvas.
+- [ ] In "Edit Graph 1", the "View" button reads as collapsed or expanded. Open, its fields read "x from", "x to", "y from", "y to"; entering a value announces "Graph now shows x from … to …". A "from" above its "to" reads the problem ("x from" has to be less than "x to"). "Reset view" is reachable by Tab.
 - [ ] With an equation selected on the canvas, Enter opens the formula field with its math; Escape saves it.
 - [ ] The sliders drawn under a graph on the canvas are skipped (they're a pointer shortcut); the details panel's sliders are the ones read.
 - [ ] The canvas graph itself is skipped (it's hidden from screen readers on purpose).
@@ -79,7 +80,7 @@ Record results per combination. Mark each item ✅ (works), ⚠️ (works, but c
 
 - [ ] Opening Add object or Settings announces the dialog name, and focus is inside.
 - [ ] Tab stays inside the dialog, and Escape closes it and returns focus to the button that opened it.
-- [ ] Settings radio groups announce their legend ("Colours", "Text size", "Font", "Motion").
+- [ ] Settings radio groups announce their legend ("Colors", "Text size", "Font", "Motion").
 - [ ] The read-aloud speed slider announces "1.25 times normal speed".
 - [ ] An import error ("Couldn't open notes.json…") is announced right away.
 

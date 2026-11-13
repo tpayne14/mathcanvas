@@ -35,11 +35,24 @@ function describeLine(obj: Shape): string {
   return `${kind}${bends} from ${formatPoint(start)} to ${formatPoint(end)}, ${pointing}, ${length} long`;
 }
 
+const described = new WeakMap<DocObject, string>();
+
 /**
  * Plain-language description of an object, used as its accessible description
- * in the outline and later for read-aloud. Keep it short and concrete.
+ * in the outline and for read-aloud. Keep it short and concrete. Objects are
+ * never changed in place, so each one is described once: a graph is analyzed
+ * numerically, which is too slow to repeat on every redraw.
  */
 export function describe(obj: DocObject): string {
+  let text = described.get(obj);
+  if (text === undefined) {
+    text = describeUncached(obj);
+    described.set(obj, text);
+  }
+  return text;
+}
+
+function describeUncached(obj: DocObject): string {
   const rotation = rotationPhrase(obj.rotation);
   const style = stylePhrase(obj);
   switch (obj.type) {

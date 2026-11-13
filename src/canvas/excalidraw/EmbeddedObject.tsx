@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { memo, useMemo } from "react";
 import type { ObjectPatch } from "../../doc/types";
 import { parametersFor } from "../../math/graph";
 import { useCanvasEditing } from "../../ui/canvasEditing";
@@ -9,6 +9,11 @@ import { embeddedContent, equationScale, type Element } from "./mapping";
 
 export interface EmbeddedObjectProps {
   element: Element;
+  /**
+   * The element's version when drawn. Excalidraw changes elements in place, so
+   * this is how a changed one (moved, resized, edited) is told from the same one.
+   */
+  version: number;
   theme: "light" | "dark";
   /** An edit made inside the object on the canvas (e.g. a dragged graph point). */
   onEdit(patch: ObjectPatch): void;
@@ -20,9 +25,18 @@ export interface EmbeddedObjectProps {
 
 /**
  * Fills an Excalidraw embeddable box with live math. In dark mode it uses the
- * same colour inversion Excalidraw applies to the rest of the canvas.
+ * same color inversion Excalidraw applies to the rest of the canvas.
+ *
+ * Excalidraw draws every box again whenever the board scrolls or zooms; one
+ * whose element hasn't changed is skipped (its callbacks only ever act on the
+ * same element), so zooming doesn't redraw every graph and slider each step.
  */
-export function EmbeddedObject({ element, theme, onEdit, onSetParameter, onTypeParameter }: EmbeddedObjectProps) {
+export const EmbeddedObject = memo(
+  EmbeddedObjectView,
+  (a, b) => a.element === b.element && a.version === b.version && a.theme === b.theme,
+);
+
+function EmbeddedObjectView({ element, theme, onEdit, onSetParameter, onTypeParameter }: EmbeddedObjectProps) {
   const content = embeddedContent(element);
   const editing = useCanvasEditing((s) => s.id === element.id);
   const draft = useCanvasEditing((s) => (s.id === element.id ? s.draft : null));

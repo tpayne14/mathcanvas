@@ -30,6 +30,8 @@ export interface CanvasViewProps {
   readonly selection: readonly ObjectId[];
   readonly theme: "light" | "dark";
   readonly reducedMotion: boolean;
+  /** Once a stylus is used, only it draws (fingers move the board). Off: fingers always draw. */
+  readonly stylusOnly?: boolean;
   /** Edits made on the canvas, reported once each gesture finishes. */
   onChanges(changes: readonly CanvasChange[]): void;
   /** `quiet`: a re-sync after an edit, not a new choice by the student (don't announce it). */
@@ -69,6 +71,6 @@ export interface CanvasController {
   forwardWheel(event: WheelEvent): void;
   /** The topmost object under a point on screen, if any. */
   objectAt(clientX: number, clientY: number): ObjectId | null;
-  /** The colour, fill and line width new drawings get. */
+  /** The color, fill and line width new drawings get. */
   setDrawingStyle(style: Partial<ObjectStyle>): void;
 }

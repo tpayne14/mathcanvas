@@ -52,7 +52,7 @@ Skip tasks that don't fit the student. Never push past frustration.
 
 **By need, also watch for:**
 
-- **Writing and motor:** Do they use the keyboard, a switch, touch or the mouse? Are any buttons too small or too close together? Do they find **Add object** and the typed coordinates, or try to drag? Do they use the on-screen math keyboard? For task 7, do they find the sliders under the graph, or double-click it to change the function? Are those sliders big enough to drag?
+- **Writing and motor:** Do they use the keyboard, a switch, touch or the mouse? Are any buttons too small or too close together? Do they find **Add object** and the typed coordinates, or try to drag? Do they use the on-screen math keyboard? For task 7, do they find the sliders under the graph, or double-click it to change the function? Are those sliders big enough to drag? On a touch screen, can they draw on the graph with a finger, and pinch to zoom? If they use a stylus, do they want **Only a stylus draws**?
 - **Blind and low vision:** Can they find and use the **Outline**? Do announcements ("Added equation…", "Moved…") help or get in the way? Is the graph description enough to answer task 6? Try high contrast and 200% text.
 - **Dyslexia and dyscalculia:** Font preference (Atkinson Hyperlegible or OpenDyslexic)? Read-aloud speed? Does word highlighting help? Are the descriptions too long?
 

@@ -79,7 +79,7 @@ function viewport(value: unknown, path: string): Viewport {
 
 function color(value: unknown, path: string): string {
   const c = string(value, path);
-  if (!/^#[0-9a-f]{3,8}$/i.test(c)) fail(path, "should be a colour like #1e1e1e.");
+  if (!/^#[0-9a-f]{3,8}$/i.test(c)) fail(path, "should be a color like #1e1e1e.");
   return c;
 }
 

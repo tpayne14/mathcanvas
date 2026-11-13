@@ -27,14 +27,14 @@ function colorOptions(colors: typeof STROKE_COLORS, current: string | null, none
   const options = colors.map((c) => ({ value: c.value, label: capital(c.name) }));
   if (current && !colors.some((c) => c.value.toLowerCase() === current.toLowerCase())) {
     const name = colorName(current);
-    options.push({ value: current, label: name === "a custom colour" ? `Custom (${current})` : capital(name) });
+    options.push({ value: current, label: name === "a custom color" ? `Custom (${current})` : capital(name) });
   }
   return none ? [{ value: "none", label: none }, ...options] : options;
 }
 
 /**
  * Typed alternatives to every drag on the canvas: position, size, rotation,
- * text and colours (SPEC section 3, principle 3: no fine motor requirement).
+ * text and colors (SPEC section 3, principle 3: no fine motor requirement).
  */
 export function Inspector({
   objects,
@@ -202,7 +202,7 @@ export function Inspector({
 
       <div className="grid grid-cols-2 gap-2" hidden={obj.type === "graph"}>
         <SelectField
-          label={textLike ? "Colour" : "Outline colour"}
+          label={textLike ? "Color" : "Outline color"}
           value={obj.style.stroke}
           options={colorOptions(STROKE_COLORS, obj.style.stroke)}
           onChange={(stroke) => actions.setStyle(id, { stroke })}

@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /*
- * Colour tokens. Every theme is checked for WCAG contrast: body text at least
+ * Color tokens. Every theme is checked for WCAG contrast: body text at least
  * 4.5:1 (light, dark) and 7:1 (high contrast); borders and focus rings at least 3:1.
  */
 @theme inline {
@@ -123,7 +123,7 @@ body {
   scroll-behavior: auto !important;
 }
 
-/* Windows High Contrast / forced colours: keep borders and focus visible. */
+/* Windows High Contrast / forced colors: keep borders and focus visible. */
 @media (forced-colors: active) {
   button[aria-pressed="true"],
   [aria-selected="true"] {

@@ -21,7 +21,7 @@ export interface StyleBarProps {
   label: string;
   parts: StyleParts;
   value: ShownStyle;
-  /** Show swatches as they look on a dark canvas (Excalidraw inverts its colours). */
+  /** Show swatches as they look on a dark canvas (Excalidraw inverts its colors). */
   dark: boolean;
   onChange(style: Partial<ObjectStyle>): void;
 }
@@ -53,9 +53,9 @@ function Swatch({ color, dark }: { color: string | null; dark: boolean }) {
 }
 
 /**
- * The style toolbar under the tools, like Excalidraw's properties: colour,
+ * The style toolbar under the tools, like Excalidraw's properties: color,
  * fill and line width for the tool in hand or the selected objects. Every
- * swatch has a spoken name, and the chosen one is marked by more than colour
+ * swatch has a spoken name, and the chosen one is marked by more than color
  * (a pressed button's border and outline).
  */
 export function StyleBar({ label, parts, value, dark, onChange }: StyleBarProps) {
@@ -68,7 +68,7 @@ export function StyleBar({ label, parts, value, dark, onChange }: StyleBarProps)
     >
       {parts.stroke ? (
         <ColorGroup
-          title="Colour"
+          title="Color"
           picks={STROKE_PICKS}
           value={value.stroke}
           dark={dark}
@@ -199,7 +199,7 @@ function MoreColors(props: {
   const { title, picks, value, dark, onPick } = props;
   const [open, setOpen] = useState(false);
   const [at, setAt] = useState<{ left: number; top: number } | null>(null);
-  // The one swatch Tab reaches (roving focus): the last one focused, else the chosen colour.
+  // The one swatch Tab reaches (roving focus): the last one focused, else the chosen color.
   const [cursor, setCursor] = useState<string | null>(null);
   const wrapper = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -229,7 +229,7 @@ function MoreColors(props: {
 
   useEffect(() => {
     if (!open) return;
-    // Start on the chosen colour, or black.
+    // Start on the chosen color, or black.
     const p = panel.current;
     (
       p?.querySelector<HTMLElement>('[aria-pressed="true"]') ?? p?.querySelector<HTMLElement>('[data-cell="0-0"]')
@@ -289,21 +289,21 @@ function MoreColors(props: {
         aria-expanded={open}
         aria-controls={panelId}
         aria-pressed={custom ? true : undefined}
-        title={custom ? `More colours (${colorName(custom)} chosen)` : "More colours"}
+        title={custom ? `More colors (${colorName(custom)} chosen)` : "More colors"}
         className="px-0!"
         icon={custom ? <Swatch color={custom} dark={dark} /> : <Palette size={20} />}
         onClick={() => setOpen((o) => !o)}
       >
-        More {title === "Fill" ? "fill colours" : "colours"}
+        More {title === "Fill" ? "fill colors" : "colors"}
         {custom ? `, ${colorName(custom)} chosen` : ""}
       </Button>
       <div
         ref={panel}
         id={panelId}
         role="group"
-        aria-label={title === "Fill" ? "Fill colours" : "Colours"}
+        aria-label={title === "Fill" ? "Fill colors" : "Colors"}
         hidden={!open}
-        data-testid="more-colours"
+        data-testid="more-colors"
         className="fixed z-20 rounded-lg border-2 border-border bg-bg p-2 shadow-lg"
         style={at ? { left: at.left, top: at.top } : undefined}
       >
