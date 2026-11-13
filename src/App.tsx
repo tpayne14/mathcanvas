@@ -31,6 +31,8 @@ import { GraphEditPanel } from "./ui/GraphEditPanel";
 import { centredEdit, type InlineEdit } from "./ui/inlineEdit";
 import { InlineMathEditor, PlacementLayer } from "./ui/Placement";
 import { StyleBar } from "./ui/StyleBar";
+import { VoiceIsland, VoiceStrip } from "./ui/VoiceControls";
+import { capitalize, setBoardDictation, useVoiceShortcut, wordsToInsert } from "./voice/voice";
 import { isPlacementTool, TOOL_INFO, TOOL_STYLE, toolForKey, type AppTool, type PlacementTool } from "./ui/tools";
 
 const UNSUPPORTED_NAMES: Record<string, string> = {
@@ -113,6 +115,24 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   const saveStatus = useSaveStatus((s) => s.status);
   const resolved = useResolvedSettings();
   const reader = useReadAloud();
+  useVoiceShortcut();
+
+  // Words said with no text or math field open go to the selected text box, or a new one.
+  useEffect(() => {
+    setBoardDictation((words) => {
+      const { doc: current, selection: selected } = store.getState();
+      const only = selected.length === 1 ? current.objects[selected[0]!] : undefined;
+      if (only?.type === "text") {
+        actions.setText(only.id, only.text + wordsToInsert(only.text, words));
+        return `Added to ${displayName(only)}`;
+      }
+      const center = canvas.current?.getViewportCenter() ?? { x: 200, y: 150 };
+      const added = actions.addText({ text: capitalize(words), position: center });
+      actions.select([added.id]);
+      return "Added a new text box";
+    });
+    return () => setBoardDictation(null);
+  }, [store, actions]);
   useApplySettings(resolved);
 
   const canvas = useRef<CanvasController>(null);
@@ -544,13 +564,18 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                   />
                 ) : null}
               </div>
-              <ReadIsland
-                readLabel={selection.length ? "Read selected" : "Read board"}
-                speechSupported={reader.supported}
-                speaking={reader.speaking}
-                onRead={() => reader.read(selectedObjects.length ? textForObjects(selectedObjects) : textForBoard(doc))}
-                onStopReading={reader.stop}
-              />
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <VoiceIsland />
+                <ReadIsland
+                  readLabel={selection.length ? "Read selected" : "Read board"}
+                  speechSupported={reader.supported}
+                  speaking={reader.speaking}
+                  onRead={() =>
+                    reader.read(selectedObjects.length ? textForObjects(selectedObjects) : textForBoard(doc))
+                  }
+                  onStopReading={reader.stop}
+                />
+              </div>
             </div>
             {fileError ? (
               <p
@@ -561,6 +586,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
               </p>
             ) : null}
             <ReadingStrip />
+            <VoiceStrip />
           </div>
 
           <div className="flex flex-wrap items-end justify-between gap-2">

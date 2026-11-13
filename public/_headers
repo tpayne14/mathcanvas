@@ -8,8 +8,8 @@
   # 'unsafe-inline' styles: Excalidraw, MathLive and JSXGraph position elements with inline styles.
   # data: fonts are small math fonts built into the stylesheet (no request is made for them).
   Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; worker-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
-  # Voice input (Phase 3) will need microphone=(self).
-  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+  # The microphone is for voice input, on this site only, and only while the student holds the mic.
+  Permissions-Policy: camera=(), microphone=(self), geolocation=(), payment=(), usb=()
   Referrer-Policy: no-referrer
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY

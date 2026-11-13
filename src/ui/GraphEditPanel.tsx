@@ -29,6 +29,13 @@ export interface GraphEditPanelProps {
 const TOP_ROOM = 64;
 const GAP = 8;
 
+/**
+ * Pressing Add function, a row's remove button or View keeps focus where it is
+ * until the click lands. Otherwise focus left the math field on the press (its
+ * focus ring vanishing) and reached the new row only on release, a flicker.
+ */
+const keepFocus = (e: { preventDefault(): void }) => e.preventDefault();
+
 /** Whether the View section was left open, so it opens the same way next time. */
 let viewOpenBefore = false;
 
@@ -121,7 +128,10 @@ export function GraphEditPanel({ graph, canvas, onDone, onSetView, onResetView }
       target instanceof Node &&
       (panel.current?.contains(target) ||
         (target instanceof Element &&
-          Boolean(target.closest(`[data-object-id="${CSS.escape(graph.id)}"], .ML__keyboard`))));
+          Boolean(
+            // The math keyboard and the mic work on what's being edited.
+            target.closest(`[data-object-id="${CSS.escape(graph.id)}"], .ML__keyboard, [data-keeps-editing]`),
+          )));
     const onPointerDown = (e: PointerEvent) => {
       if (!inside(e.target)) finishRef.current(false);
     };
@@ -182,6 +192,7 @@ export function GraphEditPanel({ graph, canvas, onDone, onSetView, onResetView }
         <Button
           data-add=""
           variant="ghost"
+          onMouseDown={keepFocus}
           icon={<Plus size={20} />}
           onClick={() => {
             const fn = createGraphFunction("", rows.length);
@@ -235,6 +246,7 @@ function ViewSection({
         variant="ghost"
         aria-expanded={open}
         aria-controls={sectionId}
+        onMouseDown={keepFocus}
         icon={
           <ChevronRight
             size={18}
@@ -393,7 +405,14 @@ function FunctionRow(props: {
           data-testid="graph-function"
           className="mc-inline-math min-h-(--mc-target) min-w-0 flex-1 rounded-md border-2 border-border bg-bg px-1 text-lg text-fg"
         />
-        <Button variant="ghost" iconOnly icon={<X size={18} />} title="Remove this function" onClick={props.onRemove}>
+        <Button
+          variant="ghost"
+          iconOnly
+          icon={<X size={18} />}
+          title="Remove this function"
+          onMouseDown={keepFocus}
+          onClick={props.onRemove}
+        >
           Remove function {index + 1}
         </Button>
       </div>

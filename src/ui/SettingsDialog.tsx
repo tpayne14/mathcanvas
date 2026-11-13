@@ -176,6 +176,25 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose(): vo
         />
       </Section>
 
+      <Section title="Voice input">
+        <Toggle
+          checked={settings.voiceShortcut}
+          onChange={(voiceShortcut) => settings.update({ voiceShortcut })}
+          label="Hold Shift + Space to talk"
+          hint="Talk without reaching for the mic button, even while typing in a box. Turn off if it gets in the way of typing, or if you use speech recognition software."
+        />
+        <Toggle
+          checked={settings.voiceTap}
+          onChange={(voiceTap) => settings.update({ voiceTap })}
+          label="Tap to start and stop the mic"
+          hint="Press the mic (or Shift + Space) once to start listening and again to stop, instead of holding it down."
+        />
+        <p className="text-sm text-muted">
+          Voice input uses your browser's speech recognition. Chrome and Edge send what you say to Google or Microsoft
+          to turn it into words. Nothing is heard or sent unless you are holding the mic.
+        </p>
+      </Section>
+
       <Section title="Privacy">
         <p>
           MathCanvas has no accounts, no tracking and no ads. Your board is saved only in this browser on this device.
@@ -185,6 +204,7 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose(): vo
           Online voices for reading aloud send the words being read to Google or Microsoft to turn them into speech.
           Choose a voice marked "on this device" to keep everything here.
         </p>
+        <p>Voice input sends what you say to Google or Microsoft in Chrome and Edge, only while you hold the mic.</p>
       </Section>
     </Modal>
   );

@@ -43,7 +43,7 @@ Until step 4 is done, the deploy job is skipped and CI still passes.
 | Header                                                                                       | What it does                                                                                                                                                                  |
 | -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `Content-Security-Policy`                                                                    | The browser loads scripts, fonts and images only from this site, and refuses to send requests anywhere else. "Your work stays on this device" is enforced, not just promised. |
-| `Permissions-Policy`                                                                         | Turns off camera, microphone, location, payments and USB.                                                                                                                     |
+| `Permissions-Policy`                                                                         | Turns off camera, location, payments and USB. The microphone is allowed for this site only, for voice input.                                                                  |
 | `X-Robots-Tag: noindex`                                                                      | Keeps test links out of search results.                                                                                                                                       |
 | `Referrer-Policy`, `X-Content-Type-Options`, `X-Frame-Options`, `Cross-Origin-Opener-Policy` | Standard hardening: no referrer sent to other sites, no MIME sniffing, and no embedding in other sites' frames.                                                               |
 | `Cache-Control` on `/assets/*`                                                               | Build files have a content hash in their names, so browsers keep them for a year. A new deploy gets new names.                                                                |
@@ -57,7 +57,6 @@ Excalidraw lists esm.sh as a backup source for each of its fonts. The policy blo
 
 ### When to change them
 
-- **Phase 3 (voice input)** needs the microphone: change `microphone=()` to `microphone=(self)` in `Permissions-Policy`.
 - **Public launch:** remove `X-Robots-Tag: noindex`.
 - **Embedding in a learning platform** (Canvas, Schoology, Google Sites): change `frame-ancestors 'none'` to list that platform, and remove `X-Frame-Options`.
 - **A custom domain:** add it under the Pages project's **Custom domains**. The headers don't need to change.
@@ -67,5 +66,6 @@ Excalidraw lists esm.sh as a backup source for each of its fonts. The policy blo
 - Cloudflare serves the files. Like any web host, it sees each device's IP address and browser in its logs.
 - It never receives board content. Boards are saved in the browser on the device, the app only downloads its own files, and the security policy stops the page from contacting any other server.
 - Don't turn on Cloudflare Web Analytics for the project: it adds a tracking script. (The policy would block it anyway.)
+- **Voice input is the other.** While the student holds the mic, the browser's speech recognition hears them; in Chrome and Edge that means the audio goes to Google or Microsoft to be turned into words. The page itself sends nothing, and nothing is heard unless the mic is held (or, with the tap setting, switched on). Settings says so.
 - **Reading aloud is the one exception, and it's the browser's doing, not the page's.** The default voice is the most natural one the browser has, which in Chrome and Edge is an online voice: the browser sends the words being read (an equation, a graph description, text on the board) to Google or Microsoft to turn into speech. Settings says so next to the voice and lists the voices that stay on the device. A school that doesn't want that can pick an on-device voice on each device; the choice is remembered.
 - Include the first point in consent letters to families and schools.

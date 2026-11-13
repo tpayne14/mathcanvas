@@ -47,6 +47,8 @@ Say: "We're testing the app, not you. If something is hard, that's the app's fau
 | 9   | Draw a box around the equation (any way you like).                     | Canvas drawing or Add object |
 | 9b  | Circle the answer in red with the pen.                                 | Pen, style toolbar           |
 | 10  | Save your work to a file.                                              | Export                       |
+| 11  | Make a graph and say its function: "y equals x squared minus 4".       | Voice input, spoken math     |
+| 12  | Say a sentence onto the board: "the vertex is at 0, negative 4".       | Voice input, dictation       |
 
 Skip tasks that don't fit the student. Never push past frustration.
 

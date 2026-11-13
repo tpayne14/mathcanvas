@@ -84,7 +84,15 @@ Record results per combination. Mark each item ✅ (works), ⚠️ (works, but c
 - [ ] The read-aloud speed slider announces "1.25 times normal speed".
 - [ ] An import error ("Couldn't open notes.json…") is announced right away.
 
-## 8. Canvas (for screen-reader users who also use a mouse or touch)
+## 8. Voice input
+
+- [ ] The mic button reads as "Hold to talk, toggle button, not pressed" (or "Talk" with the tap setting), and as pressed while listening.
+- [ ] Holding Shift + Space in a math field announces "Listening", and on release "Typed …" with the math spoken (e.g. "Typed y equals 2 x plus 1"). Focus stays in the field.
+- [ ] Speech that isn't math announces, assertively, why it couldn't be read; the field is unchanged.
+- [ ] A blocked microphone announces how to allow it.
+- [ ] Settings → Voice input: both switches are labeled and their hints read; Shift + Space types nothing while it's on.
+
+## 9. Canvas (for screen-reader users who also use a mouse or touch)
 
 - [ ] Focusing the canvas reads its description (drawing area; use the outline; arrow keys move the view).
 - [ ] Selecting something on the canvas announces "Selected …".

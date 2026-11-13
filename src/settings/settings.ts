@@ -33,6 +33,10 @@ export interface SettingsValues {
    * hand resting on the screen leaves no marks. Off, fingers always draw too.
    */
   stylusOnly: boolean;
+  /** Hold Shift + Space to talk (voice input). Can be turned off (WCAG 2.1.4). */
+  voiceShortcut: boolean;
+  /** Tap the mic (or Shift + Space) to start and again to stop, instead of holding it. */
+  voiceTap: boolean;
 }
 
 export const DEFAULT_SETTINGS: SettingsValues = {
@@ -48,6 +52,8 @@ export const DEFAULT_SETTINGS: SettingsValues = {
   sidebarOpen: true,
   largeTargets: false,
   stylusOnly: false,
+  voiceShortcut: true,
+  voiceTap: false,
 };
 
 interface SettingsState extends SettingsValues {

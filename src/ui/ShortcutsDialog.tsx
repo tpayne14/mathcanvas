@@ -15,6 +15,7 @@ const SHORTCUTS: [string, string][] = [
   ["Alt + arrow keys (outline)", "Move the object 10 steps (add Shift for 1 step)"],
   ["Arrow keys (canvas, nothing selected)", "Move around the board (add Shift to move further)"],
   ["Enter (canvas, an equation or graph selected)", "Edit it on the board (or double-click it)"],
+  ["Shift + Space (hold)", "Talk: say words, or math into a math field (Settings can turn this off)"],
 ];
 
 function ShortcutList({ rows }: { rows: readonly [string, string][] }) {

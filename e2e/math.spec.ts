@@ -535,6 +535,33 @@ test.describe("editing math on the board", () => {
     expect(await page.locator(".excalidraw-wysiwyg").count()).toBe(0);
   });
 
+  test("pressing Add function or a remove button leaves focus in the math field until the click", async ({ page }) => {
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 300, y: 300 });
+    const graph = (await page.locator(".excalidraw__embeddable-container").boundingBox())!;
+    await page.mouse.dblclick(graph.x + graph.width * 0.25, graph.y + graph.height * 0.25);
+    const panel = page.getByRole("group", { name: "Edit Graph 1" });
+    const fields = panel.getByTestId("graph-function");
+    await expect(fields.first()).toBeFocused();
+    // A real click holds the button down for a moment: focus mustn't flick away meanwhile.
+    const press = async (name: string) => {
+      const box = (await panel.getByRole("button", { name }).boundingBox())!;
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.down();
+      await page.waitForTimeout(150);
+    };
+    await press("Add function");
+    await expect(fields.first()).toBeFocused();
+    await page.mouse.up();
+    await expect(fields.nth(1)).toBeFocused();
+    await page.keyboard.type("y=2x");
+    await press("Remove function 2");
+    await expect(fields.nth(1)).toBeFocused();
+    await page.mouse.up();
+    await expect(fields).toHaveCount(1);
+    await expect(fields.first()).toBeFocused();
+  });
+
   test("the graph editor keeps its side of the graph while it still fits there", async ({ page }) => {
     await openApp(page);
     // Room above it for the editor with one function, and below it for a few.

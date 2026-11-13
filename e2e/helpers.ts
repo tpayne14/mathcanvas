@@ -57,9 +57,9 @@ export function outlineItems(page: Page) {
   return page.getByRole("listbox", { name: /Outline/ }).getByRole("option");
 }
 
-export async function lastAnnouncement(page: Page) {
+export async function lastAnnouncement(page: Page, priority: "polite" | "assertive" = "polite") {
   // The announcer alternates a trailing no-break space so repeats are re-read.
-  const text = (await page.getByTestId("announcer-polite").textContent()) ?? "";
+  const text = (await page.getByTestId(`announcer-${priority}`).textContent()) ?? "";
   return text.endsWith(String.fromCharCode(0xa0)) ? text.slice(0, -1) : text;
 }
 
@@ -252,4 +252,71 @@ export async function fakeSpeech(page: Page, options: FakeSpeechOptions = {}) {
     }
     Object.defineProperty(window, "SpeechSynthesisUtterance", { value: FakeUtterance, configurable: true });
   }, options);
+}
+
+/**
+ * Replaces the browser's speech recognition with a fake the test speaks
+ * through: `window.__say(["x squared", …])` delivers one finished phrase (the
+ * recognizer's guesses, best first) to the listening recognizer, and
+ * `window.__failRecognition("not-allowed")` makes it fail. With
+ * `supported: false` the browser has no speech recognition at all.
+ */
+export async function fakeRecognition(page: Page, options: { supported?: boolean } = {}) {
+  await page.addInitScript((supported: boolean) => {
+    const w = window as unknown as Record<string, unknown>;
+    delete w.webkitSpeechRecognition;
+    delete w.SpeechRecognition;
+    if (!supported) return;
+    type Result = { isFinal: boolean; length: number; [index: number]: { transcript: string } };
+    class FakeRecognition {
+      lang = "";
+      continuous = false;
+      interimResults = false;
+      maxAlternatives = 1;
+      onstart: (() => void) | null = null;
+      onresult: ((event: { resultIndex: number; results: Result[] }) => void) | null = null;
+      onerror: ((event: { error: string }) => void) | null = null;
+      onend: (() => void) | null = null;
+      results: Result[] = [];
+      running = false;
+      start() {
+        this.running = true;
+        w.__recognition = this;
+        w.__recognitionStarts = ((w.__recognitionStarts as number) ?? 0) + 1;
+        setTimeout(() => this.onstart?.(), 10);
+      }
+      stop() {
+        if (!this.running) return;
+        this.running = false;
+        setTimeout(() => this.onend?.(), 30);
+      }
+      abort() {
+        this.stop();
+      }
+    }
+    w.SpeechRecognition = FakeRecognition;
+    w.__say = (alternatives: string[]) => {
+      const r = w.__recognition as FakeRecognition | undefined;
+      if (!r?.running) throw new Error("Nothing is listening");
+      const result: Result = { isFinal: true, length: alternatives.length };
+      alternatives.forEach((transcript, i) => (result[i] = { transcript }));
+      r.results.push(result);
+      r.onresult?.({ resultIndex: r.results.length - 1, results: r.results });
+    };
+    w.__failRecognition = (code: string) => {
+      const r = w.__recognition as FakeRecognition | undefined;
+      if (!r) throw new Error("No recognizer");
+      r.onerror?.({ error: code });
+      r.running = false;
+      setTimeout(() => r.onend?.(), 10);
+    };
+  }, options.supported ?? true);
+}
+
+/** Says something to the fake recognizer from `fakeRecognition`. */
+export async function say(page: Page, ...alternatives: string[]) {
+  await page.waitForFunction(
+    () => (window as unknown as { __recognition?: { running: boolean } }).__recognition?.running,
+  );
+  await page.evaluate((alts) => (window as unknown as { __say(a: string[]): void }).__say(alts), alternatives);
 }

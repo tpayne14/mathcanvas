@@ -1,6 +1,6 @@
 # MathCanvas
 
-An accessible math whiteboard for students who find it hard to write, draw or read math. See [SPEC.md](SPEC.md) for the full plan. This repository holds **Phase 1: Foundation** and **Phase 2: Math** (equations, read-aloud, graphs and graph descriptions).
+An accessible math whiteboard for students who find it hard to write, draw or read math. See [SPEC.md](SPEC.md) for the full plan. This repository holds **Phase 1: Foundation**, **Phase 2: Math** (equations, read-aloud, graphs and graph descriptions) and the start of **Phase 3: Voice and sound** (spoken math and dictation).
 
 ## Run it
 
@@ -44,6 +44,7 @@ Store    src/doc/store.ts          Zustand: document, selection, undo/redo histo
    ├──► Announcer     src/a11y/                        aria-live messages for every change, undo and redo
    └──► Read-aloud    src/audio/                       Web Speech, only when a Read button is pressed
 
+Voice    src/voice/                hold-to-talk speech recognition, spoken math to LaTeX, dictation
 Math     src/math/                 Compute Engine (parse, compile), MathLive speech, graph analysis
 ```
 
@@ -71,6 +72,8 @@ Math     src/math/                 Compute Engine (parse, compile), MathLive spe
 - Changes, undo and redo are announced through an `aria-live` region ("Moved Rectangle 1 to (310, 200)", "Set m to 2 on Graph 1").
 - Equations are named by how they're spoken ("x squared plus 3 x equals 10"). They are typed in a MathLive field, or with MathLive's on-screen math keyboard (a large button opens it, also inside dialogs).
 - Graphs have no fine-motor requirement. Functions are typed as math, and letters other than x become native sliders with exact-value fields. Points are placed by typed coordinates or dragged (snapping to a grid). The view is set by typed bounds or zoom and move buttons. The graph itself is hidden from screen readers because the outline and details describe it: "y equals 2 x plus 1: Line, slope 2, y-intercept 1, passes through (0, 1) and (1, 3)".
+- **Voice input: hold the mic (or Shift + Space) and speak.** What's said goes where the student is working when they start: into a math field being edited (a formula, a graph's function, the details panel) as spoken math, typed at the cursor ("y equals one half x minus 4" becomes y = ½x − 4); into a text box being edited as words, with a capital at the start of a sentence; into a number box as a number; otherwise onto the selected text box, or a new one in the middle of the view. Nothing is saved until the field is finished, so the field is where spoken math is checked and fixed (SPEC item 11's confirmation). A strip shows what's being heard, then what was heard and what it became; the result is also announced. Pressing the mic never takes focus from the field. Settings can make the mic a tap-on, tap-off toggle for students who find holding hard, or turn Shift + Space off (WCAG 2.1.4). Shift + Space never types a space.
+- **Spoken math is read by rules** (`src/voice/spokenMath.ts`, with a table of over 90 phrases in its tests): numbers in words or digits, "squared", "to the fourth", "over", "one half", "square root of", "absolute value of", "sine of", "log base 2 of", "f of x", "is less than or equal to", and "the quantity … (end quantity)" for brackets, plus the symbols recognizers type themselves (x² + 3x, y = 2x + 1). Of the recognizer's guesses, the first that reads as math is used. When nothing reads as math, the strip says which word it couldn't place and the field is left alone.
 - Read-aloud never starts by itself. **Read selected** / **Read board** and **Stop** are always on screen. A strip shows the text with the current word bold, underlined and highlighted. Speed, voice and highlighting are in Settings.
 - **The default voice is the most natural one the browser has**: Google's in Chrome, Microsoft's Natural voices in Edge, Enhanced or Premium voices on Apple devices. Those online voices send the words being read to Google or Microsoft, which Settings says next to the voice; voices marked "on this device" send nothing. Without the internet, an on-device voice takes over. Chrome's Google voices don't report which word they're on, so for them the highlight follows an estimate from each word's syllables, recalibrated after every sentence against how long the voice really took.
 - Themes: light, dark and high contrast (7:1 or better), following the device by default (`prefers-color-scheme`, `prefers-contrast`). Text size from 100% to 200%. Fonts: Atkinson Hyperlegible (default), OpenDyslexic or the system font. Reduced motion follows the device or can be forced.
@@ -87,6 +90,8 @@ Math     src/math/                 Compute Engine (parse, compile), MathLive spe
 - **TypeScript 6.0 and ESLint 9**: typescript-eslint doesn't support TypeScript 7 yet, and eslint-plugin-jsx-a11y doesn't support ESLint 10.
 - **Everything is self-hosted.** Excalidraw's fonts are copied into `public/` (`scripts/copy-excalidraw-assets.mjs`); MathLive's and the UI fonts are bundled. An e2e test asserts the app makes no requests to other hosts, with equations, graphs and the math keyboard on screen.
 - **A strict Content-Security-Policy** (`public/_headers`) makes the browser refuse to contact any other server, so "your work stays on this device" is enforced. `vite preview` sends the same headers, and any violation fails the e2e test that caused it. Graphs need `'unsafe-eval'`: the Compute Engine and JSXGraph compile typed functions to JavaScript.
+- **Voice input uses the browser's own speech recognition** (the owner's choice: students on school Chromebooks often can't download an on-device language pack). In Chrome and Edge that sends the audio to Google or Microsoft while the mic is held; Settings and the privacy note say so, as SPEC section 8 asks. Firefox has no speech recognition, so its mic button is off and says why. `Permissions-Policy` allows the microphone for this site only.
+- **Hold to talk** is the owner's choice; "Tap to start and stop the mic" in Settings is there for students with motor needs.
 - **Cloudflare Pages, deployed from GitHub Actions** after every check passes, so a failing build never reaches students. See [docs/hosting.md](docs/hosting.md).
 
 ## Known limitations
@@ -101,13 +106,15 @@ Math     src/math/                 Compute Engine (parse, compile), MathLive spe
 - Finger drawing and pinch zoom are tested with Chrome's simulated touch; real touch screens are checked by hand.
 - Plain text is resized by Excalidraw itself: its box always hugs the text, and a corner drag scales it by whichever direction moved further, so it can grow past the pointer the other way.
 - Graphs plot functions of x only; vertical lines (x = 3), inequalities and implicit curves aren't supported yet.
+- Voice input needs Chrome, Edge or Safari, and is English only (the spoken-math rules are English). On a school Chromebook, the school may have to allow the microphone. Voice commands ("add equation", "undo") and graph sounds are the next parts of Phase 3. Spoken punctuation ("period", "new line") isn't supported yet.
+- Spoken math follows rules, not a language model: "square root of x plus 1" is √x + 1 (say "the quantity" for more), and anything it can't place is refused rather than guessed.
 - Read-aloud uses the browser's voices. With voices that don't report word positions (Chrome's Google voices), word highlighting is an estimate: it can run a word ahead or behind within a long sentence, and lines up again at the next one.
 - Tool names show on hover (the browser's own tooltip), not on keyboard focus. Screen readers read the name; Settings can show names under the icons.
 - End-to-end tests run in Chromium only. The manual NVDA / VoiceOver pass that SPEC.md section 7 requires before release has not been done yet.
 
 ## Testing with students
 
-Phase 2 is the point where SPEC.md asks for sessions with students and special-ed teachers before Phase 3. See [docs/user-testing.md](docs/user-testing.md) for a session plan and [docs/screen-reader-checklist.md](docs/screen-reader-checklist.md) for the manual NVDA / VoiceOver pass required before each release.
+Phase 2 is the point where SPEC.md asks for sessions with students and special-ed teachers before Phase 3. The project owner chose to start Phase 3 before those sessions; they're still planned, and the guide now includes voice input. See [docs/user-testing.md](docs/user-testing.md) for a session plan and [docs/screen-reader-checklist.md](docs/screen-reader-checklist.md) for the manual NVDA / VoiceOver pass required before each release.
 
 ## Hosting
 

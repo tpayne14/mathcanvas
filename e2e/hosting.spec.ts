@@ -7,7 +7,9 @@ test.describe("hosting headers (public/_headers)", () => {
     const response = await page.goto("/");
     const headers = response!.headers();
     expect(headers["content-security-policy"]).toContain("default-src 'self'");
-    expect(headers["permissions-policy"]).toContain("microphone=()");
+    // The microphone is for voice input on this site only; the camera stays off.
+    expect(headers["permissions-policy"]).toContain("microphone=(self)");
+    expect(headers["permissions-policy"]).toContain("camera=()");
     expect(headers["x-robots-tag"]).toBe("noindex");
 
     const script = await page.locator('script[type="module"]').first().getAttribute("src");
