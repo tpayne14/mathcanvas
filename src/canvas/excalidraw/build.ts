@@ -74,6 +74,7 @@ function embeddableElement(obj: Equation | Graph, prev: Element | undefined): El
       latex: obj.latex,
       fontSize: obj.fontSize,
       style: obj.style,
+      builtWidth: size.width,
       builtHeight: size.height,
     };
   } else {

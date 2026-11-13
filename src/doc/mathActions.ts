@@ -14,6 +14,8 @@ export interface MathActions {
   updateGraphFunction(id: ObjectId, functionId: string, change: Partial<Omit<GraphFunction, "id">>): boolean;
   removeGraphFunction(id: ObjectId, functionId: string): boolean;
   setParameter(id: ObjectId, name: string, value: number): boolean;
+  /** A value typed exactly. One outside the slider's range widens the range to fit, rather than being cut short. */
+  typeParameter(id: ObjectId, name: string, value: number): boolean;
   setParameterRange(id: ObjectId, name: string, range: Partial<Pick<GraphParameter, "min" | "max" | "step">>): boolean;
   addPlotPoint(id: ObjectId, at: { x: number; y: number }): boolean;
   movePlotPoint(id: ObjectId, pointId: string, to: { x: number; y: number }): boolean;
@@ -109,6 +111,24 @@ export function createMathActions({ get, execute }: Context): MathActions {
         { type: "update", id, patch: { parameters } },
         `Set ${name} to ${formatNumber(clamped)} on ${displayName(g)}`,
         `slider:${id}:${name}`,
+      );
+    },
+
+    typeParameter(id, name, value) {
+      const g = graph(id);
+      const param = g?.parameters.find((p) => p.name === name);
+      if (!g || !param || !Number.isFinite(value)) return false;
+      const next = { ...param, value, min: Math.min(param.min, value), max: Math.max(param.max, value) };
+      const parameters = g.parameters.map((p) => (p.name === name ? next : p));
+      const widened =
+        next.max > param.max
+          ? `; its slider now goes up to ${formatNumber(next.max)}`
+          : next.min < param.min
+            ? `; its slider now goes down to ${formatNumber(next.min)}`
+            : "";
+      return execute(
+        { type: "update", id, patch: { parameters } },
+        `Set ${name} to ${formatNumber(value)} on ${displayName(g)}${widened}`,
       );
     },
 

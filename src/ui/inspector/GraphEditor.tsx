@@ -45,7 +45,7 @@ function Slider({ graph, param, actions }: { graph: Graph; param: GraphParameter
           label={`${param.name} exactly`}
           value={param.value}
           step={param.step}
-          onCommit={(v) => actions.setParameter(graph.id, param.name, v)}
+          onCommit={(v) => actions.typeParameter(graph.id, param.name, v)}
         />
         <NumberField
           label="Lowest"

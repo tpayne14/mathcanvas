@@ -15,3 +15,14 @@ export function listPhrase(items: readonly string[]): string {
   if (items.length <= 1) return items[0] ?? "";
   return `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
 }
+
+/**
+ * Reads a number a student typed: "2.5", "-3", "2,5", "−4" (a typeset minus)
+ * or a fraction like "1/2". Null if it isn't one.
+ */
+export function parseTypedNumber(text: string): number | null {
+  const t = text.trim().replace(/−/g, "-").replace(",", ".");
+  const fraction = /^(-?\d*\.?\d+)\s*\/\s*(-?\d*\.?\d+)$/.exec(t);
+  const n = fraction ? Number(fraction[1]) / Number(fraction[2]) : t === "" ? Number.NaN : Number(t);
+  return Number.isFinite(n) ? n : null;
+}

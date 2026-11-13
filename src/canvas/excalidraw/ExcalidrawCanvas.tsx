@@ -25,6 +25,7 @@ import { EmbeddedObject } from "./EmbeddedObject";
 import "./excalidraw-overrides.css";
 import {
   baselineOf,
+  equationBoxStale,
   EMBED_SCHEME,
   boundTextOf,
   diffScene,
@@ -146,7 +147,9 @@ class SceneSync {
       const live = el && !el.isDeleted ? el : undefined;
       const text = live ? boundTextOf(live, byId) : undefined;
       const derived = live && this.shown.get(id) !== obj ? elementToObject(live, byId) : null;
-      const forced = options.remeasure && obj.type === "equation";
+      // Equations are remeasured once fonts load, and after a resize their box
+      // snaps to the scaled math (it was stretched freely while dragged).
+      const forced = obj.type === "equation" && (options.remeasure || (live && equationBoxStale(live, obj.fontSize)));
       if (live && !forced && (this.shown.get(id) === obj || (derived && objectsMatch(obj, derived)))) {
         next.push(live);
         if (text) next.push(text);
@@ -448,6 +451,7 @@ export default function ExcalidrawCanvas(props: CanvasViewProps) {
             theme={appState.theme}
             onEdit={(patch) => latest.current.onChanges([{ kind: "update", id: element.id, patch }])}
             onSetParameter={(name, value) => latest.current.onSetParameter?.(element.id, name, value)}
+            onTypeParameter={(name, value) => latest.current.onTypeParameter?.(element.id, name, value)}
           />
         )}
         UIOptions={{

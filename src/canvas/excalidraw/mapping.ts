@@ -29,13 +29,41 @@ export const EMBED_SCHEME = "mathcanvas:";
  * canvas (which gets a new id) still knows what it is.
  */
 export type EmbeddedContent =
-  | (Pick<Equation, "type" | "latex" | "fontSize" | "style"> & { readonly builtHeight: number })
+  | (Pick<Equation, "type" | "latex" | "fontSize" | "style"> & {
+      /** The box size the equation was measured at (width is missing on older scenes). */
+      readonly builtWidth?: number;
+      readonly builtHeight: number;
+    })
   | Pick<Graph, "type" | "functions" | "plotPoints" | "parameters" | "viewport" | "style">;
 
 export function embeddedContent(el: Element): EmbeddedContent | null {
   if (el.type !== "embeddable" || !el.link?.startsWith(EMBED_SCHEME)) return null;
   const content = (el.customData as { mathcanvas?: EmbeddedContent } | undefined)?.mathcanvas;
   return content?.type === "equation" || content?.type === "graph" ? content : null;
+}
+
+type EquationContent = Extract<EmbeddedContent, { type: "equation" }>;
+
+/**
+ * How much an equation's font scales when its box is resized to width × height:
+ * by the smaller stretch, so the math always fits inside the box (like a picture
+ * kept in proportion), never wider or taller than it.
+ */
+export function equationScale(content: EquationContent, width: number, height: number): number {
+  const sy = content.builtHeight > 0 ? height / content.builtHeight : 1;
+  const sx = content.builtWidth && content.builtWidth > 0 ? width / content.builtWidth : sy;
+  return Math.min(sx, sy);
+}
+
+/** True when an equation's box no longer matches what it was built at (it was resized). */
+export function equationBoxStale(el: Element, fontSize: number): boolean {
+  const content = embeddedContent(el);
+  if (content?.type !== "equation") return false;
+  return (
+    content.fontSize !== fontSize ||
+    Math.abs(el.height - content.builtHeight) > 0.5 ||
+    (content.builtWidth !== undefined && Math.abs(el.width - content.builtWidth) > 0.5)
+  );
 }
 
 export function isSupportedElement(el: Element): boolean {
@@ -123,10 +151,14 @@ export function elementToObject(el: Element, byId: ReadonlyMap<string, Element>)
     case "embeddable": {
       const content = embeddedContent(el);
       if (content?.type === "equation") {
-        // Resizing an equation on the canvas scales its font, like Excalidraw text.
-        const scale = content.builtHeight > 0 ? el.height / content.builtHeight : 1;
+        // Resizing an equation on the canvas scales its font to fit the new box,
+        // centred in it (where it's drawn while the box is dragged).
+        const scale = equationScale(content, el.width, el.height);
+        const width = (content.builtWidth ?? el.width) * scale;
+        const height = content.builtHeight * scale;
         return {
           ...base,
+          position: { x: el.x + (el.width - width) / 2, y: el.y + (el.height - height) / 2 },
           type: "equation",
           style: content.style,
           latex: content.latex,

@@ -302,8 +302,8 @@ test.describe("editing math on the board", () => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Graph", latex: "y=mx+b", x: 100, y: 100 });
     const strip = page.getByTestId("graph-sliders");
-    await expect(strip).toContainText("m = 1");
-    await expect(strip).toContainText("b = 1");
+    await expect(strip.locator('input[data-parameter-value="m"]')).toHaveValue("1");
+    await expect(strip.locator('input[data-parameter-value="b"]')).toHaveValue("1");
     // A pointer shortcut only: screen readers and Tab use the sliders in the details panel.
     await expect(strip).toHaveAttribute("aria-hidden", "true");
 
@@ -315,14 +315,92 @@ test.describe("editing math on the board", () => {
     await page.mouse.move(box.x + box.width * 0.8, box.y + box.height / 2, { steps: 4 });
     await page.mouse.move(box.x + box.width + 30, box.y + box.height / 2, { steps: 4 });
     await page.mouse.up();
-    await expect(strip).toContainText("m = 10");
+    await expect(strip.locator('input[data-parameter-value="m"]')).toHaveValue("10");
     expect(await lastAnnouncement(page)).toBe("Set m to 10 on Graph 1");
     await outlineItems(page).first().click();
     await expect(details(page)).toContainText("Line, slope 10, y-intercept 1");
 
     // The whole drag is one undo step.
     await page.keyboard.press("ControlOrMeta+Z");
-    await expect(strip).toContainText("m = 1");
+    await expect(strip.locator('input[data-parameter-value="m"]')).toHaveValue("1");
+  });
+
+  test("graph sliders keep a fixed length set by the graph's width, and their values can be typed", async ({
+    page,
+  }) => {
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Graph", latex: "y=mx+b", x: 100, y: 100 });
+    const strip = page.getByTestId("graph-sliders");
+    const track = (name: string) => strip.locator(`input[data-parameter="${name}"]`);
+    const width = async (name: string) => (await track(name).boundingBox())!.width;
+    const before = await width("m");
+    expect(await width("b")).toBeCloseTo(before, 0);
+
+    // Click the value beside a slider and type an exact one.
+    const value = strip.locator('input[data-parameter-value="m"]');
+    await value.click();
+    await expect(value).toBeFocused();
+    await page.keyboard.type("-7.25");
+    await page.keyboard.press("Enter");
+    await expect(value).toHaveValue("-7.25");
+    await expect(page.locator("#canvas-region .excalidraw")).toBeFocused();
+    expect(await lastAnnouncement(page)).toBe("Set m to -7.25 on Graph 1");
+    // A longer value doesn't change the track's length.
+    expect(await width("m")).toBeCloseTo(before, 0);
+
+    // A value past the end widens the slider; a fraction works; Escape cancels.
+    await value.click();
+    await page.keyboard.type("25");
+    await page.keyboard.press("Enter");
+    expect(await lastAnnouncement(page)).toBe("Set m to 25 on Graph 1; its slider now goes up to 25");
+    await expect(track("m")).toHaveAttribute("max", "25");
+    await strip.locator('input[data-parameter-value="b"]').click();
+    await page.keyboard.type("1/2");
+    await page.keyboard.press("Enter");
+    await expect(strip.locator('input[data-parameter-value="b"]')).toHaveValue("0.5");
+    await value.click();
+    await page.keyboard.type("3");
+    await page.keyboard.press("Escape");
+    await expect(value).toHaveValue("25");
+
+    // Tracks grow with the graph: twice as wide, each track gains the extra width.
+    await outlineItems(page).first().click();
+    const graphWidth = page.getByRole("spinbutton", { name: "Width" });
+    await graphWidth.fill("720");
+    await graphWidth.press("Enter");
+    await expect.poll(() => width("m")).toBeGreaterThan(before + 350);
+    expect(await width("b")).toBeCloseTo(await width("m"), 0);
+  });
+
+  test("resizing an equation on the board scales its math to fit inside the box", async ({ page }) => {
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Equation", latex: "x+1=2", x: 300, y: 200 });
+    const container = page.locator(".excalidraw__embeddable-container").first();
+    const start = (await container.boundingBox())!;
+    await page.mouse.click(start.x + start.width * 0.15, start.y + start.height * 0.2);
+    // Drag the bottom-right handle much further down than across.
+    const handle = { x: start.x + start.width + 4, y: start.y + start.height + 4 };
+    await page.mouse.move(handle.x, handle.y);
+    await page.mouse.down();
+    await page.mouse.move(handle.x + 20, handle.y + 100, { steps: 5 });
+    await page.mouse.move(handle.x + 40, handle.y + 220, { steps: 5 });
+    // While dragging, the math fits inside the stretched box.
+    const during = (await container.boundingBox())!;
+    const mathDuring = (await container.locator(".mc-equation").boundingBox())!;
+    expect(mathDuring.width).toBeLessThanOrEqual(during.width + 1);
+    expect(mathDuring.height).toBeLessThanOrEqual(during.height + 1);
+    await page.mouse.up();
+
+    // Then the box snaps to the math, keeping the math's proportions.
+    await expect.poll(async () => (await container.boundingBox())!.height).toBeLessThan(during.height - 50);
+    const after = (await container.boundingBox())!;
+    const math = (await container.locator(".mc-equation").boundingBox())!;
+    expect(after.width).toBeGreaterThan(start.width * 1.2);
+    expect(after.width / after.height).toBeCloseTo(start.width / start.height, 0);
+    expect(math.width).toBeLessThanOrEqual(after.width + 1);
+    expect(math.height).toBeLessThanOrEqual(after.height + 1);
+    // Scaled by the smaller stretch (across), not the larger (down).
+    expect(after.width).toBeLessThan(during.width + 2);
   });
 
   test("double-clicking a graph edits its functions right there, plotted as they're typed", async ({ page }) => {
@@ -336,7 +414,7 @@ test.describe("editing math on the board", () => {
 
     await typeMath(page, panel.getByTestId("graph-function").first(), "y=ax^2");
     // The new letter's slider shows on the graph before anything is saved.
-    await expect(page.getByTestId("graph-sliders")).toContainText("a = 1");
+    await expect(page.getByTestId("graph-sliders").locator('input[data-parameter-value="a"]')).toHaveValue("1");
     await expect(panel).toContainText("Parabola opening upward");
 
     await panel.getByRole("button", { name: "Add function" }).click();

@@ -42,6 +42,8 @@ export interface CanvasViewProps {
   onEditRequest?(id: ObjectId): void;
   /** A slider on a graph moved (one undo step per drag). */
   onSetParameter?(id: ObjectId, name: string, value: number): void;
+  /** A slider value typed exactly on the board. */
+  onTypeParameter?(id: ObjectId, name: string, value: number): void;
   onReady?(): void;
   readonly ref?: Ref<CanvasController>;
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Graph } from "../doc/types";
 import { latexToMathJson } from "./engine";
-import { formatNumber } from "./format";
+import { formatNumber, parseTypedNumber } from "./format";
 import { parseFunction } from "./functions";
 import { analyzeFunction, describeGraph, describeShape, nextPointName, parametersFor } from "./graph";
 import { speakLatex } from "./speech";
@@ -125,6 +125,13 @@ describe("speech and formatting", () => {
     expect(formatNumber(-0.0001)).toBe("0");
     expect(formatNumber(1.005)).toBe("1");
     expect(formatNumber(2.5)).toBe("2.5");
+  });
+
+  it("reads numbers students type", () => {
+    expect(["2.5", " -3 ", "2,5", "−4", "1/2", "-3/4", ".5"].map(parseTypedNumber)).toEqual([
+      2.5, -3, 2.5, -4, 0.5, -0.75, 0.5,
+    ]);
+    expect(["", "abc", "1/0", "2x"].map(parseTypedNumber)).toEqual([null, null, null, null]);
   });
 
   it("converts LaTeX to MathJSON", () => {

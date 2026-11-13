@@ -141,7 +141,8 @@ export function InlineMathEditor(props: {
       if ((e.key === "Enter" && !e.shiftKey) || e.key === "Escape") {
         e.preventDefault();
         e.stopPropagation();
-        finish(true);
+        // A frame later, once the field has taken in every key typed before this one.
+        requestAnimationFrame(() => finish(true));
       }
     };
     const onFocusOut = () => {

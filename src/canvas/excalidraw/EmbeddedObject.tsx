@@ -5,7 +5,7 @@ import { useCanvasEditing } from "../../ui/canvasEditing";
 import { EquationView } from "../../ui/math/EquationView";
 import { GraphSliders } from "../../ui/math/GraphSliders";
 import { GraphView } from "../../ui/math/GraphView";
-import { embeddedContent, type Element } from "./mapping";
+import { embeddedContent, equationScale, type Element } from "./mapping";
 
 export interface EmbeddedObjectProps {
   element: Element;
@@ -14,13 +14,15 @@ export interface EmbeddedObjectProps {
   onEdit(patch: ObjectPatch): void;
   /** A graph's slider moved. Kept apart from `onEdit` so a drag is one undo step. */
   onSetParameter(name: string, value: number): void;
+  /** A slider value typed exactly on the board. */
+  onTypeParameter(name: string, value: number): void;
 }
 
 /**
  * Fills an Excalidraw embeddable box with live math. In dark mode it uses the
  * same colour inversion Excalidraw applies to the rest of the canvas.
  */
-export function EmbeddedObject({ element, theme, onEdit, onSetParameter }: EmbeddedObjectProps) {
+export function EmbeddedObject({ element, theme, onEdit, onSetParameter, onTypeParameter }: EmbeddedObjectProps) {
   const content = embeddedContent(element);
   const editing = useCanvasEditing((s) => s.id === element.id);
   const draft = useCanvasEditing((s) => (s.id === element.id ? s.draft : null));
@@ -33,8 +35,8 @@ export function EmbeddedObject({ element, theme, onEdit, onSetParameter }: Embed
   const dark = theme === "dark" ? "mc-embed-dark" : "";
 
   if (content.type === "equation") {
-    // While the box is being resized the font scales with it, like Excalidraw text.
-    const scale = content.builtHeight > 0 ? element.height / content.builtHeight : 1;
+    // While the box is being resized the math scales to fit inside it, centred.
+    const scale = equationScale(content, element.width, element.height);
     return (
       <div
         data-object-id={element.id}
@@ -63,7 +65,9 @@ export function EmbeddedObject({ element, theme, onEdit, onSetParameter }: Embed
           />
         </div>
       </div>
-      {graph!.parameters.length ? <GraphSliders parameters={graph!.parameters} onChange={onSetParameter} /> : null}
+      {graph!.parameters.length ? (
+        <GraphSliders parameters={graph!.parameters} onChange={onSetParameter} onType={onTypeParameter} />
+      ) : null}
     </div>
   );
 }

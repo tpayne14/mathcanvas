@@ -38,6 +38,9 @@ export function GraphEditPanel({ graph, canvas, onDone }: GraphEditPanelProps) {
   const [focusId, setFocusId] = useState<string | null>(() => rows[0]?.id ?? null);
   const panel = useRef<HTMLDivElement>(null);
   const finished = useRef(false);
+  // The fields themselves: finishing reads what they hold, so a key typed just
+  // before Enter is never lost to a redraw or event that hasn't happened yet.
+  const fields = useRef(new Map<string, MathfieldElement>());
   const latest = useRef({ rows, onDone });
   useEffect(() => {
     latest.current = { rows, onDone };
@@ -50,7 +53,8 @@ export function GraphEditPanel({ graph, canvas, onDone }: GraphEditPanelProps) {
   const finish = (refocus: boolean) => {
     if (finished.current) return;
     finished.current = true;
-    latest.current.onDone(latest.current.rows, refocus);
+    const current = latest.current.rows.map((r) => ({ ...r, latex: fields.current.get(r.id)?.value ?? r.latex }));
+    latest.current.onDone(current, refocus);
   };
   const finishRef = useRef(finish);
   useEffect(() => {
@@ -130,6 +134,7 @@ export function GraphEditPanel({ graph, canvas, onDone }: GraphEditPanelProps) {
           summary={summaryOf(fn, draftGraph)}
           focusNow={fn.id === focusId}
           onFocused={() => setFocusId(null)}
+          register={(el) => (el ? fields.current.set(fn.id, el) : fields.current.delete(fn.id))}
           onInput={(latex) => setRows((all) => all.map((r) => (r.id === fn.id ? { ...r, latex } : r)))}
           onEnter={() => finish(true)}
           onRemove={() => {
@@ -175,6 +180,7 @@ function FunctionRow(props: {
   summary: string;
   focusNow: boolean;
   onFocused(): void;
+  register(el: MathfieldElement | null): void;
   onInput(latex: string): void;
   onEnter(): void;
   onRemove(): void;
@@ -191,6 +197,7 @@ function FunctionRow(props: {
     const el = field.current;
     if (!el) return;
     el.value = fn.latex;
+    handlers.current.register(el);
     el.placeholder = "y=";
     el.mathVirtualKeyboardPolicy = "auto";
     const onInput = () => handlers.current.onInput(el.value);
@@ -198,7 +205,8 @@ function FunctionRow(props: {
       if (e.key === "Enter" && !e.shiftKey) {
         e.preventDefault();
         e.stopPropagation();
-        handlers.current.onEnter();
+        // A frame later, once the math field has taken in every key typed before Enter.
+        requestAnimationFrame(() => handlers.current.onEnter());
       }
     };
     el.addEventListener("input", onInput);
@@ -206,6 +214,7 @@ function FunctionRow(props: {
     return () => {
       el.removeEventListener("input", onInput);
       el.removeEventListener("keydown", onKeyDown, true);
+      handlers.current.register(null);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the field owns its value while editing
   }, []);

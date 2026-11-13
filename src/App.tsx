@@ -642,6 +642,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
               onUnsupported={onUnsupported}
               onReady={() => setCanvasReady(true)}
               onSetParameter={(id, name, value) => actions.setParameter(id, name, value)}
+              onTypeParameter={(id, name, value) => actions.typeParameter(id, name, value)}
               onEditRequest={(id) => {
                 actions.select([id]);
                 focusInSidebar(() => firstField.current ?? nameField.current);

@@ -67,7 +67,7 @@ Record results per combination. Mark each item ✅ (works), ⚠️ (works, but c
 - [ ] The graph's description answers "what does it look like?" without seeing it. Ask a blind tester.
 - [ ] Function fields are labelled "Function 1", "Function 2"…, and an error ("Vertical lines…") is read as the hint.
 - [ ] Sliders announce "m equals 2" as they move, and arrow keys move them by one step.
-- [ ] "m exactly", "Lowest", "Highest" and "Step" fields are labelled.
+- [ ] "m exactly", "Lowest", "Highest" and "Step" fields are labelled. Typing 25 in "m exactly" (past the end) announces "Set m to 25 on Graph 1; its slider now goes up to 25".
 - [ ] Point fields read "A: x" and "A: y", and the description updates to "Point A at (1, 3), on …".
 - [ ] Zoom and move buttons ("Show more to the left"…) announce the new view.
 - [ ] With a graph selected on the canvas, Enter opens "Edit Graph 1" with "Function 1" focused; Enter or Escape saves and announces "Changed the functions on Graph 1", and focus goes back to the canvas.

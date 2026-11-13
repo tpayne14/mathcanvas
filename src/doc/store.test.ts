@@ -217,6 +217,23 @@ describe("equation and graph actions", () => {
     expect(actions.setParameterRange(g.id, "m", { min: 5, max: 1 })).toBe(false);
   });
 
+  it("widens a slider's range to fit a value typed exactly, in one undo step", () => {
+    const { actions, state } = setup();
+    const g = actions.addGraph({ position: { x: 0, y: 0 }, functions: ["y=mx"] });
+    const m = () => (state().doc.objects[g.id] as Graph).parameters[0]!;
+    expect(actions.typeParameter(g.id, "m", 2.5)).toBe(true);
+    expect(state().lastEvent?.label).toBe("Set m to 2.5 on Graph 1");
+    actions.typeParameter(g.id, "m", 15);
+    expect(m()).toMatchObject({ value: 15, min: -10, max: 15 });
+    expect(state().lastEvent?.label).toBe("Set m to 15 on Graph 1; its slider now goes up to 15");
+    actions.typeParameter(g.id, "m", -20);
+    expect(m()).toMatchObject({ value: -20, min: -20, max: 15 });
+    expect(state().lastEvent?.label).toBe("Set m to -20 on Graph 1; its slider now goes down to -20");
+    actions.undo();
+    expect(m()).toMatchObject({ value: 15, min: -10, max: 15 });
+    expect(actions.typeParameter(g.id, "m", Number.NaN)).toBe(false);
+  });
+
   it("adds, moves, renames and removes points with clear labels", () => {
     const { actions, state } = setup();
     const g = actions.addGraph({ position: { x: 0, y: 0 } });
