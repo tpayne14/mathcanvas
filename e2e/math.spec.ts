@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
 import {
   addWithKeyboard,
+  dragOnCanvas,
   lastAnnouncement,
   openApp,
   outlineItems,
@@ -119,16 +120,17 @@ test.describe("graphs", () => {
     await expect(details(page)).toContainText("Point A at (1, 3)");
   });
 
-  test("a point can be dragged on the canvas graph once the graph is active", async ({ page }) => {
+  test("a point can be dragged on the canvas graph while the graph is being edited", async ({ page }) => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 100, y: 100 });
     await page.getByRole("button", { name: "Add point" }).click();
     await expect(details(page)).toContainText("Point A at (0, 0)");
 
     const graphBox = (await page.locator(".excalidraw__embeddable-container").boundingBox())!;
-    // Excalidraw embeds take pointer input only once activated, by a click in their middle.
-    await page.mouse.click(graphBox.x + graphBox.width * 0.4, graphBox.y + graphBox.height * 0.6);
-    await expect(page.locator(".mc-embed").first()).not.toHaveClass(/mc-embed-inert/);
+    // A graph takes the pointer (beyond its sliders) only while it's being edited.
+    await page.mouse.dblclick(graphBox.x + graphBox.width * 0.25, graphBox.y + graphBox.height * 0.25);
+    await expect(page.getByTestId("graph-edit")).toBeVisible();
+    await expect(page.locator(".mc-embed").first()).toHaveClass(/mc-embed-live/);
     // Students' points are drawn white with a dark outline (axis anchors are hidden ellipses).
     // Held as an element: its fill changes to the highlight colour while it's dragged.
     const point = (await page.locator('.mc-graph ellipse[fill="#ffffff"]').elementHandle())!;
@@ -282,14 +284,192 @@ test.describe("scrolling the board over math", () => {
     await expect.poll(() => scrollY(page)).toBeLessThan(before - 100);
   });
 
-  test("it still scrolls while a graph is active for dragging points", async ({ page }) => {
+  test("it still scrolls while a graph is being edited", async ({ page }) => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 100, y: 100 });
     const graph = (await page.locator(".excalidraw__embeddable-container").boundingBox())!;
-    await page.mouse.click(graph.x + graph.width / 2, graph.y + graph.height / 2);
-    await expect(page.locator(".mc-embed").first()).not.toHaveClass(/mc-embed-inert/);
+    await page.mouse.dblclick(graph.x + graph.width * 0.25, graph.y + graph.height * 0.25);
+    await expect(page.locator(".mc-embed").first()).toHaveClass(/mc-embed-live/);
+    await page.mouse.move(graph.x + graph.width / 2, graph.y + graph.height / 2);
     const before = await scrollY(page);
     await page.mouse.wheel(0, 120);
     await expect.poll(() => scrollY(page)).toBeLessThan(before - 50);
+  });
+});
+
+test.describe("editing math on the board", () => {
+  test("a graph's letters get sliders right under it, usable without clicking into it", async ({ page }) => {
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Graph", latex: "y=mx+b", x: 100, y: 100 });
+    const strip = page.getByTestId("graph-sliders");
+    await expect(strip).toContainText("m = 1");
+    await expect(strip).toContainText("b = 1");
+    // A pointer shortcut only: screen readers and Tab use the sliders in the details panel.
+    await expect(strip).toHaveAttribute("aria-hidden", "true");
+
+    const m = strip.locator('input[data-parameter="m"]');
+    const box = (await m.boundingBox())!;
+    // The thumb sits at 55% for 1 on a slider from -10 to 10. Drag it all the way right.
+    await page.mouse.move(box.x + box.width * 0.55, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.8, box.y + box.height / 2, { steps: 4 });
+    await page.mouse.move(box.x + box.width + 30, box.y + box.height / 2, { steps: 4 });
+    await page.mouse.up();
+    await expect(strip).toContainText("m = 10");
+    expect(await lastAnnouncement(page)).toBe("Set m to 10 on Graph 1");
+    await outlineItems(page).first().click();
+    await expect(details(page)).toContainText("Line, slope 10, y-intercept 1");
+
+    // The whole drag is one undo step.
+    await page.keyboard.press("ControlOrMeta+Z");
+    await expect(strip).toContainText("m = 1");
+  });
+
+  test("double-clicking a graph edits its functions right there, plotted as they're typed", async ({ page }) => {
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 100, y: 100 });
+    const graph = (await page.locator(".excalidraw__embeddable-container").boundingBox())!;
+    await page.mouse.dblclick(graph.x + graph.width * 0.25, graph.y + graph.height * 0.25);
+    const panel = page.getByRole("group", { name: "Edit Graph 1" });
+    await expect(panel).toBeVisible();
+    await expect(panel.getByTestId("graph-function").first()).toBeFocused();
+
+    await typeMath(page, panel.getByTestId("graph-function").first(), "y=ax^2");
+    // The new letter's slider shows on the graph before anything is saved.
+    await expect(page.getByTestId("graph-sliders")).toContainText("a = 1");
+    await expect(panel).toContainText("Parabola opening upward");
+
+    await panel.getByRole("button", { name: "Add function" }).click();
+    await expect(panel.getByTestId("graph-function").nth(1)).toBeFocused();
+    await page.keyboard.type("y=-x");
+    await page.keyboard.press("Enter");
+    await expect(panel).toBeHidden();
+    await expect(page.locator("#canvas-region .excalidraw")).toBeFocused();
+    expect(await lastAnnouncement(page)).toBe("Changed the functions on Graph 1");
+
+    await outlineItems(page).first().click();
+    await expect(details(page)).toContainText("Parabola opening upward");
+    await expect(details(page)).toContainText("Line, slope -1");
+    // All of it is one undo step.
+    await page.keyboard.press("ControlOrMeta+Z");
+    await expect(details(page)).toContainText("y equals x: Line, slope 1");
+    await expect(details(page)).not.toContainText("Parabola");
+  });
+
+  test("a click selects an equation or graph and drags it; Enter edits it, like a double-click", async ({ page }) => {
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 200, y: 150 });
+    await addWithKeyboard(page, { kind: "Equation", latex: "x+1=2", x: 700, y: 200 });
+    const containers = page.locator(".excalidraw__embeddable-container");
+    const graph = (await containers.first().boundingBox())!;
+    const middle = { x: graph.x + graph.width / 2, y: graph.y + graph.height / 2 };
+
+    // Excalidraw's "Click to interact" is gone: a click in the middle just selects.
+    await page.mouse.click(middle.x, middle.y);
+    await page.waitForTimeout(300);
+    const active = await page.evaluate(
+      () =>
+        (
+          window as unknown as { __excalidrawAPI: { getAppState(): { activeEmbeddable: unknown } } }
+        ).__excalidrawAPI.getAppState().activeEmbeddable,
+    );
+    expect(active).toBeNull();
+    await expect(page.locator(".mc-embed").first()).not.toHaveClass(/mc-embed-live/);
+
+    // …and dragging from the middle moves it.
+    const before = (await sceneElements(page))[0]!;
+    await page.mouse.move(middle.x, middle.y);
+    await page.mouse.down();
+    await page.mouse.move(middle.x + 40, middle.y + 20, { steps: 4 });
+    await page.mouse.move(middle.x + 80, middle.y + 40, { steps: 4 });
+    await page.mouse.up();
+    await expect.poll(async () => (await sceneElements(page))[0]!.x).toBeGreaterThan(before.x + 50);
+
+    // Enter edits the selected graph; Escape finishes.
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("graph-edit")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("graph-edit")).toBeHidden();
+
+    // The same for an equation, which hides under its field while it's edited.
+    const eq = (await containers.nth(1).boundingBox())!;
+    await page.mouse.click(eq.x + eq.width / 2, eq.y + eq.height / 2);
+    await page.keyboard.press("Enter");
+    const field = page.getByTestId("inline-math");
+    await expect(field).toBeFocused();
+    await expect(page.locator(".mc-embed").nth(1)).toHaveClass(/invisible/);
+    await page.keyboard.press("ControlOrMeta+A");
+    await page.keyboard.type("x=1");
+    await page.keyboard.press("Escape");
+    await expect(field).toHaveCount(0);
+    await expect(page.locator(".mc-embed").nth(1)).not.toHaveClass(/invisible/);
+    await expect(outlineItems(page).nth(1)).toHaveAccessibleName(outlineName("x equals 1, Equation"));
+  });
+});
+
+test.describe("style toolbar", () => {
+  test("the Pen gets colours and line widths under the tools, and draws with them", async ({ page }) => {
+    await openApp(page);
+    await expect(page.getByTestId("style-bar")).toHaveCount(0);
+    await page.getByRole("button", { name: "Pen", exact: true }).click();
+    const bar = page.getByRole("group", { name: "Pen style" });
+    await expect(bar).toBeVisible();
+    await expect(bar.getByRole("button", { name: "Black", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(bar.getByRole("button", { name: "Medium", exact: true })).toHaveAttribute("aria-pressed", "true");
+    // A pen stroke has no fill.
+    await expect(bar.getByRole("button", { name: "No fill" })).toHaveCount(0);
+
+    await bar.getByRole("button", { name: "Red", exact: true }).click();
+    await bar.getByRole("button", { name: "Thick", exact: true }).click();
+    await expect(bar.getByRole("button", { name: "Red", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await dragOnCanvas(page, [300, 200], [450, 260]);
+    await expect.poll(async () => (await sceneElements(page)).length).toBe(1);
+    const [stroke] = await sceneElements(page);
+    expect(stroke).toMatchObject({
+      type: "freedraw",
+      strokeColor: "#e03131",
+      strokeWidth: 4,
+      backgroundColor: "transparent",
+    });
+  });
+
+  test("with something selected it restyles that, and More colours has the full palette", async ({ page }) => {
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Rectangle" });
+    const bar = page.getByRole("group", { name: "Style of Rectangle 1" });
+    await expect(bar).toBeVisible();
+    await expect(bar.getByRole("button", { name: "No fill" })).toHaveAttribute("aria-pressed", "true");
+
+    await bar.getByRole("button", { name: "Light blue", exact: true }).click();
+    expect(await lastAnnouncement(page)).toBe("Filled Rectangle 1 light blue");
+
+    // The palette: black and white, then a row per shade with the twelve hues across.
+    const more = bar.getByRole("button", { name: "More colours", exact: true });
+    await more.click();
+    const palette = page.getByRole("group", { name: "Colours", exact: true });
+    await expect(palette.getByRole("button")).toHaveCount(62);
+    await expect(palette.getByRole("button", { name: "Black" })).toBeFocused();
+    for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowDown");
+    for (let i = 0; i < 8; i++) await page.keyboard.press("ArrowRight");
+    await expect(palette.getByRole("button", { name: "Teal", exact: true })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(palette).toBeHidden();
+    expect(await lastAnnouncement(page)).toBe("Coloured Rectangle 1 teal");
+    await expect(bar.getByRole("button", { name: "More colours, teal chosen" })).toBeFocused();
+    const [rect] = await sceneElements(page);
+    expect(rect).toMatchObject({ strokeColor: "#099268", backgroundColor: "#a5d8ff" });
+
+    // Escape closes it without choosing.
+    await page.keyboard.press("Enter");
+    await expect(palette).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(palette).toBeHidden();
+
+    // Each change is its own undo step.
+    await outlineItems(page).first().focus();
+    await page.keyboard.press("ControlOrMeta+Z");
+    expect(await lastAnnouncement(page)).toBe("Undid: Coloured Rectangle 1 teal");
+    await page.keyboard.press("ControlOrMeta+Z");
+    expect(await lastAnnouncement(page)).toBe("Undid: Filled Rectangle 1 light blue");
   });
 });

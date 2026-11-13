@@ -11,6 +11,9 @@ export interface SceneElement {
   height: number;
   text?: string;
   containerId?: string | null;
+  strokeColor: string;
+  backgroundColor: string;
+  strokeWidth: number;
 }
 
 /** Where drags start, below the floating toolbars. */
@@ -34,6 +37,9 @@ export async function sceneElements(page: Page): Promise<SceneElement[]> {
       height: e.height,
       text: e.text,
       containerId: e.containerId,
+      strokeColor: e.strokeColor,
+      backgroundColor: e.backgroundColor,
+      strokeWidth: e.strokeWidth,
     }));
   });
 }

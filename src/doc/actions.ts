@@ -1,8 +1,11 @@
 import type { Command } from "./commands";
+import { deepEqual } from "./equality";
 import { createEquation, createGraph, createShape, createText } from "./factories";
 import { formatPoint, roundForDisplay, scalePoints } from "./geometry";
 import { createMathActions, type MathActions } from "./mathActions";
 import { displayName, nextAutoLabel } from "./naming";
+import { colorName, widthName } from "./palette";
+import { styleParts } from "./style";
 import type { WorkspaceStore } from "./store";
 import {
   isLineKind,
@@ -76,6 +79,8 @@ export interface WorkspaceActions extends MathActions {
   resize(id: ObjectId, size: Size): boolean;
   rotate(id: ObjectId, degrees: number): boolean;
   setStyle(id: ObjectId, style: Partial<ObjectStyle>): boolean;
+  /** Colours, fills or widens several objects in one step; each only takes the parts it has. */
+  restyle(ids: readonly ObjectId[], style: Partial<ObjectStyle>): boolean;
   setFontSize(id: ObjectId, fontSize: number): boolean;
   remove(ids: readonly ObjectId[]): boolean;
   applyChanges(changes: readonly ObjectChange[]): boolean;
@@ -217,6 +222,38 @@ export function createActions(store: WorkspaceStore): WorkspaceActions {
         { type: "update", id, patch: { style: { ...obj.style, ...style } } },
         `Restyled ${displayName(obj)}`,
       );
+    },
+
+    restyle(ids, style) {
+      const commands: Command[] = [];
+      const changed: DocObject[] = [];
+      for (const id of ids) {
+        const obj = get(id);
+        if (!obj) continue;
+        const parts = styleParts(obj);
+        const next: ObjectStyle = {
+          stroke: parts.stroke && style.stroke !== undefined ? style.stroke : obj.style.stroke,
+          fill: parts.fill && style.fill !== undefined ? style.fill : obj.style.fill,
+          strokeWidth: parts.width && style.strokeWidth !== undefined ? style.strokeWidth : obj.style.strokeWidth,
+        };
+        if (deepEqual(next, obj.style)) continue;
+        commands.push({ type: "update", id, patch: { style: next } });
+        changed.push(obj);
+      }
+      if (commands.length === 0) return false;
+      const target = changed.length === 1 ? displayName(changed[0]!) : plural(changed.length, "object");
+      const keys = Object.keys(style);
+      const label =
+        keys.length !== 1
+          ? `Restyled ${target}`
+          : style.stroke !== undefined
+            ? `Coloured ${target} ${colorName(style.stroke)}`
+            : style.fill !== undefined
+              ? style.fill === null
+                ? `Removed the fill from ${target}`
+                : `Filled ${target} ${colorName(style.fill)}`
+              : `Made the lines of ${target} ${widthName(style.strokeWidth!)}`;
+      return execute(commands.length === 1 ? commands[0]! : { type: "batch", commands }, label);
     },
 
     setFontSize(id, fontSize) {

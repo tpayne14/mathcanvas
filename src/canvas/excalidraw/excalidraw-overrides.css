@@ -37,3 +37,25 @@
 .mc-embed-inert * {
   pointer-events: none !important;
 }
+
+/* A graph's sliders work without clicking into the graph first. Only the
+   sliders themselves take the pointer: dragging the strip around them still
+   moves the graph. */
+.mc-graph-sliders input {
+  pointer-events: auto;
+}
+
+/* A graph being edited takes the pointer, so its points can be dragged. */
+.mc-embed-live {
+  pointer-events: auto;
+}
+
+/* Excalidraw's hover hint offers "Click to interact"; here a double-click (or
+   Enter) edits an equation or graph in place, and a single click selects it. */
+.mc-excalidraw .excalidraw .excalidraw__embeddable-hint {
+  font-size: 0;
+}
+.mc-excalidraw .excalidraw .excalidraw__embeddable-hint::after {
+  content: "Double-click to edit";
+  font-size: 1rem;
+}

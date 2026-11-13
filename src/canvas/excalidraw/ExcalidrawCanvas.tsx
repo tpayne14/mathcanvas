@@ -264,6 +264,15 @@ export default function ExcalidrawCanvas(props: CanvasViewProps) {
         return;
       }
 
+      // A click in the middle of an equation or graph "activates" it in Excalidraw
+      // (its "Click to interact"). Here a click selects it and a double-click edits
+      // it in place (handled by the app), so that state is undone straight away.
+      if (appState.activeEmbeddable?.state === "active") {
+        queueMicrotask(() =>
+          api.updateScene({ appState: { activeEmbeddable: null }, captureUpdate: CaptureUpdateAction.NEVER }),
+        );
+      }
+
       const selected = selectedObjectIds(appState.selectedElementIds, elements);
       if (!sameIds(selected, s.reportedSelection)) {
         s.reportedSelection = selected;
@@ -359,6 +368,19 @@ export default function ExcalidrawCanvas(props: CanvasViewProps) {
         };
       },
       getZoom: () => api?.getAppState().zoom.value ?? 1,
+      setDrawingStyle: (style) => {
+        if (!api) return;
+        const s = api.getAppState();
+        api.updateScene({
+          appState: {
+            currentItemStrokeColor: style.stroke ?? s.currentItemStrokeColor,
+            currentItemBackgroundColor:
+              style.fill === undefined ? s.currentItemBackgroundColor : (style.fill ?? "transparent"),
+            currentItemStrokeWidth: style.strokeWidth ?? s.currentItemStrokeWidth,
+          },
+          captureUpdate: CaptureUpdateAction.NEVER,
+        });
+      },
       forwardWheel: (event) => {
         if (wrapper.current) forwardWheel(wrapper.current, event);
       },
@@ -424,10 +446,8 @@ export default function ExcalidrawCanvas(props: CanvasViewProps) {
           <EmbeddedObject
             element={element}
             theme={appState.theme}
-            active={
-              appState.activeEmbeddable?.element.id === element.id && appState.activeEmbeddable.state === "active"
-            }
             onEdit={(patch) => latest.current.onChanges([{ kind: "update", id: element.id, patch }])}
+            onSetParameter={(name, value) => latest.current.onSetParameter?.(element.id, name, value)}
           />
         )}
         UIOptions={{
@@ -450,6 +470,7 @@ export default function ExcalidrawCanvas(props: CanvasViewProps) {
             currentItemStrokeWidth: DEFAULT_STYLE.strokeWidth,
             currentItemStrokeColor: DEFAULT_STYLE.stroke,
             currentItemFontSize: 28,
+            currentItemFillStyle: "solid",
             viewBackgroundColor: "#ffffff",
           },
         }}

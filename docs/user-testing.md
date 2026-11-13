@@ -45,13 +45,14 @@ Say: "We're testing the app, not you. If something is hard, that's the app's fau
 | 7   | Change the graph to y = mx + 1 and make the line steeper.              | Sliders                      |
 | 8   | Put a point at (1, 3). Is it on the line?                              | Points, typed coordinates    |
 | 9   | Draw a box around the equation (any way you like).                     | Canvas drawing or Add object |
+| 9b  | Circle the answer in red with the pen.                                 | Pen, style toolbar           |
 | 10  | Save your work to a file.                                              | Export                       |
 
 Skip tasks that don't fit the student. Never push past frustration.
 
 **By need, also watch for:**
 
-- **Writing and motor:** Do they use the keyboard, a switch, touch or the mouse? Are any buttons too small or too close together? Do they find **Add object** and the typed coordinates, or try to drag? Do they use the on-screen math keyboard?
+- **Writing and motor:** Do they use the keyboard, a switch, touch or the mouse? Are any buttons too small or too close together? Do they find **Add object** and the typed coordinates, or try to drag? Do they use the on-screen math keyboard? For task 7, do they find the sliders under the graph, or double-click it to change the function? Are those sliders big enough to drag?
 - **Blind and low vision:** Can they find and use the **Outline**? Do announcements ("Added equation…", "Moved…") help or get in the way? Is the graph description enough to answer task 6? Try high contrast and 200% text.
 - **Dyslexia and dyscalculia:** Font preference (Atkinson Hyperlegible or OpenDyslexic)? Read-aloud speed? Does word highlighting help? Are the descriptions too long?
 

@@ -2,7 +2,7 @@ import { LocateFixed, Trash, Volume2 } from "lucide-react";
 import type { WorkspaceActions } from "../doc/actions";
 import { describe } from "../doc/describe";
 import { displayName, typeName } from "../doc/naming";
-import { FILL_COLORS, STROKE_COLORS } from "../doc/palette";
+import { colorName, FILL_COLORS, STROKE_COLORS } from "../doc/palette";
 import { BOX_KINDS, isBoxKind, isLineKind, type BoxKind, type DocObject, type ObjectId } from "../doc/types";
 import { Button } from "./Button";
 import { NumberField, SelectField, TextAreaField, TextField } from "./fields";
@@ -23,9 +23,11 @@ export interface InspectorProps {
 }
 
 function colorOptions(colors: typeof STROKE_COLORS, current: string | null, none?: string) {
-  const options = colors.map((c) => ({ value: c.value, label: c.name[0]!.toUpperCase() + c.name.slice(1) }));
+  const capital = (name: string) => name[0]!.toUpperCase() + name.slice(1);
+  const options = colors.map((c) => ({ value: c.value, label: capital(c.name) }));
   if (current && !colors.some((c) => c.value.toLowerCase() === current.toLowerCase())) {
-    options.push({ value: current, label: `Custom (${current})` });
+    const name = colorName(current);
+    options.push({ value: current, label: name === "a custom colour" ? `Custom (${current})` : capital(name) });
   }
   return none ? [{ value: "none", label: none }, ...options] : options;
 }

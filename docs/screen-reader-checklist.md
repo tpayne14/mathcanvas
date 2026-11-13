@@ -50,6 +50,8 @@ Record results per combination. Mark each item ✅ (works), ⚠️ (works, but c
 - [ ] Text and number fields apply on Enter or when leaving, and the change is announced once (not per keystroke).
 - [ ] Escape in a changed field restores the old value.
 - [ ] Colour selects read colour names, never just hex codes.
+- [ ] The style toolbar under the tools is read as "Pen style" or "Style of Rectangle 1", with groups "Colour", "Fill" and "Line width"; each swatch reads its name and pressed state.
+- [ ] "More colours" reads as collapsed or expanded; in the palette, arrow keys move between named colours, Enter chooses one and focus returns to "More colours, teal chosen". Escape closes it.
 - [ ] "Read aloud" speaks the object, and it doesn't fight the screen reader (note how they overlap).
 
 ## 5. Equations
@@ -68,6 +70,9 @@ Record results per combination. Mark each item ✅ (works), ⚠️ (works, but c
 - [ ] "m exactly", "Lowest", "Highest" and "Step" fields are labelled.
 - [ ] Point fields read "A: x" and "A: y", and the description updates to "Point A at (1, 3), on …".
 - [ ] Zoom and move buttons ("Show more to the left"…) announce the new view.
+- [ ] With a graph selected on the canvas, Enter opens "Edit Graph 1" with "Function 1" focused; Enter or Escape saves and announces "Changed the functions on Graph 1", and focus goes back to the canvas.
+- [ ] With an equation selected on the canvas, Enter opens the formula field with its math; Escape saves it.
+- [ ] The sliders drawn under a graph on the canvas are skipped (they're a pointer shortcut); the details panel's sliders are the ones read.
 - [ ] The canvas graph itself is skipped (it's hidden from screen readers on purpose).
 
 ## 7. Dialogs and settings

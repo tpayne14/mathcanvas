@@ -14,6 +14,7 @@ const SHORTCUTS: [string, string][] = [
   ["Delete (outline)", "Delete the selected objects"],
   ["Alt + arrow keys (outline)", "Move the object 10 steps (add Shift for 1 step)"],
   ["Arrow keys (canvas, nothing selected)", "Move around the board (add Shift to move further)"],
+  ["Enter (canvas, an equation or graph selected)", "Edit it on the board (or double-click it)"],
 ];
 
 function ShortcutList({ rows }: { rows: readonly [string, string][] }) {

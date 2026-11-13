@@ -7,7 +7,9 @@ import { Canvas, type CanvasController, type CanvasTool } from "./canvas";
 import type { ObjectChange } from "./doc/actions";
 import { displayName } from "./doc/naming";
 import type { WorkspaceEvent } from "./doc/store";
-import type { ObjectId } from "./doc/types";
+import { DEFAULT_STYLE } from "./doc/factories";
+import { combineParts, NO_STYLE, shownStyleOf, styleParts } from "./doc/style";
+import type { Graph, GraphFunction, ObjectId, ObjectStyle } from "./doc/types";
 import { useWorkspace, workspace as defaultWorkspace, type Workspace } from "./doc/workspace";
 import { loadSavedDocument, startAutosave, useSaveStatus, type MathCanvasDB } from "./persistence/autosave";
 import { downloadDocument, parseDocumentFile } from "./persistence/file";
@@ -23,9 +25,12 @@ import { SettingsDialog } from "./ui/SettingsDialog";
 import { ShortcutsDialog } from "./ui/ShortcutsDialog";
 import { Sidebar } from "./ui/Sidebar";
 import { ReadIsland, ToolIsland, ViewIslands } from "./ui/Toolbar";
+import { startEditing, stopEditing } from "./ui/canvasEditing";
+import { GraphEditPanel } from "./ui/GraphEditPanel";
 import { centredEdit, type InlineEdit } from "./ui/inlineEdit";
 import { InlineMathEditor, PlacementLayer } from "./ui/Placement";
-import { isPlacementTool, TOOL_INFO, toolForKey, type AppTool, type PlacementTool } from "./ui/tools";
+import { StyleBar } from "./ui/StyleBar";
+import { isPlacementTool, TOOL_INFO, TOOL_STYLE, toolForKey, type AppTool, type PlacementTool } from "./ui/tools";
 
 const UNSUPPORTED_NAMES: Record<string, string> = {
   image: "Pictures",
@@ -123,6 +128,12 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     zoom: number;
   } | null>(null);
   const shownTool: AppTool = placement ?? tool;
+  /** The graph being edited on the board (its functions in a panel beside it). */
+  const [editingGraph, setGraphEdit] = useState<ObjectId | null>(null);
+  /** The colour, fill and line width new drawings get. Fills only go on boxes. */
+  const [drawStyle, setDrawStyle] = useState<ObjectStyle>(DEFAULT_STYLE);
+  // A graph that disappears while it's being edited (undo, delete) closes its editor.
+  const graphEdit = editingGraph && doc.objects[editingGraph]?.type === "graph" ? editingGraph : null;
   const [zoom, setZoom] = useState(1);
   const [canvasReady, setCanvasReady] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
@@ -278,11 +289,49 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   const startInlineEdit = (edit: InlineEdit) => {
     setPlacement(null);
     const view = canvas.current;
-    if (view) setInlineEdit({ edit, at: view.toClient(edit.position), zoom: view.getZoom() });
+    if (!view) return;
+    setInlineEdit({ edit, at: view.toClient(edit.position), zoom: view.getZoom() });
+    // The equation hides under the field while it's being edited.
+    if (edit.kind === "formula" && edit.id) startEditing(edit.id);
+  };
+
+  /** Opens a graph's functions for editing right beside it on the board. */
+  const startGraphEdit = (id: ObjectId) => {
+    setPlacement(null);
+    setGraphEdit(id);
+  };
+
+  const finishGraphEdit = (id: ObjectId, functions: readonly GraphFunction[], refocus: boolean) => {
+    setGraphEdit(null);
+    stopEditing();
+    const graph = store.getState().doc.objects[id];
+    if (graph?.type !== "graph") return;
+    const typed = functions.filter((fn) => fn.latex.trim());
+    const changed =
+      typed.length !== graph.functions.length ||
+      typed.some((fn, i) => fn.id !== graph.functions[i]?.id || fn.latex !== graph.functions[i]?.latex);
+    if (changed) actions.setGraphFunctions(id, typed);
+    if (refocus) requestAnimationFrame(() => canvas.current?.focus());
+  };
+
+  /** Edits an equation or graph in place: double-click, or Enter while it's selected. */
+  const editOnBoard = (id: ObjectId) => {
+    const obj = store.getState().doc.objects[id];
+    if (obj?.type === "graph") startGraphEdit(id);
+    else if (obj?.type === "equation") {
+      startInlineEdit({
+        kind: "formula",
+        position: obj.position,
+        latex: obj.latex,
+        fontSize: obj.fontSize,
+        id: obj.id,
+      });
+    }
   };
 
   const finishInlineEdit = (edit: InlineEdit, latex: string, byKeyboard: boolean) => {
     setInlineEdit(null);
+    stopEditing();
     const typed = latex.trim();
     if (edit.kind === "graph") {
       actions.addGraph({ position: edit.position, size: edit.size, functions: typed ? [latex] : [] });
@@ -314,6 +363,35 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
   }, [placement]);
+
+  // Enter on the canvas with one equation or graph selected edits it in place,
+  // like double-clicking it (Excalidraw does the same for text).
+  const editOnBoardRef = useRef(editOnBoard);
+  useEffect(() => {
+    editOnBoardRef.current = editOnBoard;
+  });
+  useEffect(() => {
+    if (placement || inlineEdit || graphEdit) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Enter" || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (!(e.target instanceof HTMLElement) || !e.target.classList.contains("excalidraw")) return;
+      const ids = store.getState().selection;
+      const obj = ids.length === 1 ? store.getState().doc.objects[ids[0]!] : undefined;
+      if (obj?.type !== "equation" && obj?.type !== "graph") return;
+      e.preventDefault();
+      e.stopPropagation();
+      editOnBoardRef.current(obj.id);
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [placement, inlineEdit, graphEdit, store]);
+
+  // New drawings take the chosen style. Pen strokes, lines and text never get a fill.
+  useEffect(() => {
+    if (!canvasReady) return;
+    const fillable = TOOL_STYLE[tool]?.fill ?? false;
+    canvas.current?.setDrawingStyle({ ...drawStyle, fill: fillable ? drawStyle.fill : null });
+  }, [canvasReady, drawStyle, tool]);
 
   const openAdd = () => {
     const center = canvas.current?.getViewportCenter() ?? { x: 200, y: 150 };
@@ -363,6 +441,31 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   };
 
   const selectedObjects = selection.map((id) => doc.objects[id]).filter((o) => o !== undefined);
+
+  // The style toolbar: for the drawing tool in hand, or for what's selected.
+  const toolStyle = placement ? undefined : TOOL_STYLE[tool];
+  const styled = tool === "select" && !placement ? selectedObjects.filter((o) => styleParts(o) !== NO_STYLE) : [];
+  const styleBar = toolStyle
+    ? {
+        label: `${TOOL_INFO[tool].label} style`,
+        parts: toolStyle,
+        value: { stroke: drawStyle.stroke, fill: drawStyle.fill, strokeWidth: drawStyle.strokeWidth },
+      }
+    : styled.length
+      ? {
+          label: styled.length === 1 ? `Style of ${displayName(styled[0]!)}` : `Style of ${styled.length} objects`,
+          parts: styled.map(styleParts).reduce(combineParts, NO_STYLE),
+          value: shownStyleOf(styled),
+        }
+      : null;
+  const onStyle = (style: Partial<ObjectStyle>) => {
+    setDrawStyle((s) => ({ ...s, ...style }));
+    if (!toolStyle && styled.length)
+      actions.restyle(
+        styled.map((o) => o.id),
+        style,
+      );
+  };
 
   const saveNote =
     saveStatus === "unavailable" ? (
@@ -428,8 +531,17 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                   </p>
                 }
               />
-              <div className="order-last flex w-full justify-center @min-[58rem]:order-none @min-[58rem]:w-auto">
+              <div className="order-last flex w-full flex-col items-center gap-1.5 @min-[58rem]:order-none @min-[58rem]:w-auto">
                 <ToolIsland tool={shownTool} onTool={chooseTool} onAdd={openAdd} canvasReady={canvasReady} />
+                {styleBar ? (
+                  <StyleBar
+                    label={styleBar.label}
+                    parts={styleBar.parts}
+                    value={styleBar.value}
+                    dark={resolved.canvasTheme === "dark"}
+                    onChange={onStyle}
+                  />
+                ) : null}
               </div>
               <ReadIsland
                 readLabel={selection.length ? "Read selected" : "Read board"}
@@ -497,20 +609,14 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
           aria-describedby="canvas-help"
           className="absolute inset-0"
           onDoubleClickCapture={(e) => {
-            // Double-clicking an equation edits it right there, like text.
-            if (placement || inlineEdit || !canvas.current) return;
+            // Double-clicking an equation or graph edits it right there, like text.
+            if (placement || inlineEdit || graphEdit || !canvas.current) return;
             const id = canvas.current.objectAt(e.clientX, e.clientY);
             const obj = id ? store.getState().doc.objects[id] : undefined;
-            if (obj?.type !== "equation") return;
+            if (obj?.type !== "equation" && obj?.type !== "graph") return;
             e.preventDefault();
             e.stopPropagation();
-            startInlineEdit({
-              kind: "formula",
-              position: obj.position,
-              latex: obj.latex,
-              fontSize: obj.fontSize,
-              id: obj.id,
-            });
+            editOnBoard(obj.id);
           }}
         >
           <h2 id="canvas-heading" className="sr-only">
@@ -520,6 +626,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
             The canvas is a drawing area for mouse, pen and touch. Everything on it is also listed in the outline, where
             you can review and change it with the keyboard or a screen reader. With nothing selected, arrow keys move
             around the board. With the Formula or Graph tool chosen, press Enter to type one in the middle of the view.
+            With an equation or graph selected, press Enter to edit it on the board.
           </p>
           <Suspense fallback={<p className="p-4 pt-32 text-muted">Loading the canvas…</p>}>
             <Canvas
@@ -534,6 +641,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
               onZoomChange={setZoom}
               onUnsupported={onUnsupported}
               onReady={() => setCanvasReady(true)}
+              onSetParameter={(id, name, value) => actions.setParameter(id, name, value)}
               onEditRequest={(id) => {
                 actions.select([id]);
                 focusInSidebar(() => firstField.current ?? nameField.current);
@@ -548,6 +656,14 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
               at={inlineEdit.at}
               zoom={inlineEdit.zoom}
               onDone={(latex, byKeyboard) => finishInlineEdit(inlineEdit.edit, latex, byKeyboard)}
+            />
+          ) : null}
+          {graphEdit && doc.objects[graphEdit]?.type === "graph" ? (
+            <GraphEditPanel
+              key={graphEdit}
+              graph={doc.objects[graphEdit] as Graph}
+              canvas={canvas}
+              onDone={(functions, refocus) => finishGraphEdit(graphEdit, functions, refocus)}
             />
           ) : null}
         </main>

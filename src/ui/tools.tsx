@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import type { CanvasTool } from "../canvas";
+import type { StyleParts } from "../doc/style";
 
 const ICON = 20;
 
@@ -23,6 +24,17 @@ const ICON = 20;
  */
 export type AppTool = CanvasTool | PlacementTool;
 export type PlacementTool = "formula" | "graph";
+
+/** What the style toolbar offers while a drawing tool is in hand (none for the others). */
+export const TOOL_STYLE: Partial<Record<CanvasTool, StyleParts>> = {
+  freehand: { stroke: true, fill: false, width: true },
+  rectangle: { stroke: true, fill: true, width: true },
+  diamond: { stroke: true, fill: true, width: true },
+  ellipse: { stroke: true, fill: true, width: true },
+  arrow: { stroke: true, fill: false, width: true },
+  line: { stroke: true, fill: false, width: true },
+  text: { stroke: true, fill: false, width: false },
+};
 
 export function isPlacementTool(tool: AppTool): tool is PlacementTool {
   return tool === "formula" || tool === "graph";

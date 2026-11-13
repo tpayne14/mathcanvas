@@ -1,6 +1,6 @@
 import type { Ref } from "react";
 import type { ObjectChange } from "../doc/actions";
-import type { ObjectId, Point, WorkspaceDocument } from "../doc/types";
+import type { ObjectId, ObjectStyle, Point, WorkspaceDocument } from "../doc/types";
 
 /**
  * The canvas adapter boundary. The rest of the app only talks to the canvas
@@ -40,6 +40,8 @@ export interface CanvasViewProps {
   onUnsupported(kinds: readonly string[]): void;
   /** The student asked to edit an object from the canvas (e.g. an equation's link icon). */
   onEditRequest?(id: ObjectId): void;
+  /** A slider on a graph moved (one undo step per drag). */
+  onSetParameter?(id: ObjectId, name: string, value: number): void;
   onReady?(): void;
   readonly ref?: Ref<CanvasController>;
 }
@@ -65,4 +67,6 @@ export interface CanvasController {
   forwardWheel(event: WheelEvent): void;
   /** The topmost object under a point on screen, if any. */
   objectAt(clientX: number, clientY: number): ObjectId | null;
+  /** The colour, fill and line width new drawings get. */
+  setDrawingStyle(style: Partial<ObjectStyle>): void;
 }
