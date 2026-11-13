@@ -222,6 +222,85 @@ export default function ExcalidrawCanvas(props: CanvasViewProps) {
     return () => el.removeEventListener("wheel", onWheel, { capture: true });
   }, []);
 
+  // Two-finger pinch on a touch screen. Excalidraw zooms around the fingers' new
+  // midpoint and only then moves the board by how far that midpoint moved, so
+  // with one finger held still the board slides out from under it. Here the spot
+  // that was between the fingers stays between them, scaled by how far apart they
+  // are, so the board stays under both fingers. Excalidraw still sees fingers
+  // land and lift (it stops a pen stroke when a second finger lands), but not
+  // their moves while two are down.
+  useEffect(() => {
+    const el = wrapper.current;
+    if (!el || !api) return;
+    const touches = new Map<number, { x: number; y: number }>();
+    let pinch: { zoom: number; distance: number; scene: { x: number; y: number } } | null = null;
+    let frame = 0;
+    const fingers = () => {
+      const [a, b] = [...touches.values()];
+      return { a: a!, b: b!, distance: Math.max(1, Math.hypot(b!.x - a!.x, b!.y - a!.y)) };
+    };
+    const apply = () => {
+      frame = 0;
+      if (!pinch || touches.size < 2) return;
+      const { a, b, distance } = fingers();
+      const s = api.getAppState();
+      const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, (pinch.zoom * distance) / pinch.distance));
+      const cx = (a.x + b.x) / 2 - s.offsetLeft;
+      const cy = (a.y + b.y) / 2 - s.offsetTop;
+      api.updateScene({
+        appState: {
+          zoom: { value: zoom as NormalizedZoomValue },
+          scrollX: cx / zoom - pinch.scene.x,
+          scrollY: cy / zoom - pinch.scene.y,
+          shouldCacheIgnoreZoom: true,
+        },
+        captureUpdate: CaptureUpdateAction.NEVER,
+      });
+    };
+    const down = (e: PointerEvent) => {
+      if (e.pointerType !== "touch") return;
+      touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (touches.size !== 2) return;
+      const { a, b, distance } = fingers();
+      const s = api.getAppState();
+      const zoom = s.zoom.value;
+      pinch = {
+        zoom,
+        distance,
+        scene: {
+          x: ((a.x + b.x) / 2 - s.offsetLeft) / zoom - s.scrollX,
+          y: ((a.y + b.y) / 2 - s.offsetTop) / zoom - s.scrollY,
+        },
+      };
+    };
+    const move = (e: PointerEvent) => {
+      if (e.pointerType !== "touch" || !touches.has(e.pointerId)) return;
+      touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (!pinch) return;
+      e.stopPropagation();
+      if (!frame) frame = requestAnimationFrame(apply);
+    };
+    const up = (e: PointerEvent) => {
+      if (!touches.delete(e.pointerId) || !pinch || touches.size >= 2) return;
+      pinch = null;
+      cancelAnimationFrame(frame);
+      frame = 0;
+      // Sharp again: drawings were scaled from their cached images while pinching.
+      api.updateScene({ appState: { shouldCacheIgnoreZoom: false }, captureUpdate: CaptureUpdateAction.NEVER });
+    };
+    el.addEventListener("pointerdown", down, true);
+    el.addEventListener("pointermove", move, true);
+    el.addEventListener("pointerup", up, true);
+    el.addEventListener("pointercancel", up, true);
+    return () => {
+      cancelAnimationFrame(frame);
+      el.removeEventListener("pointerdown", down, true);
+      el.removeEventListener("pointermove", move, true);
+      el.removeEventListener("pointerup", up, true);
+      el.removeEventListener("pointercancel", up, true);
+    };
+  }, [api]);
+
   // `ready` flips once Excalidraw has loaded its initial scene (see SceneSync.initialized).
   const [ready, setReady] = useState(false);
 

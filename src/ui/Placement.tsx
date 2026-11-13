@@ -8,6 +8,8 @@ import type { PlacementTool } from "./tools";
 
 /** A drag shorter than this (screen pixels) is a click: the graph gets its default size. */
 const CLICK_SLOP = 8;
+/** A press this soon after the field opens is the second click of a double-click, not clicking away. */
+const DOUBLE_CLICK_MS = 500;
 const MIN_GRAPH = 120;
 
 /**
@@ -39,12 +41,21 @@ export function PlacementLayer(props: {
       e.preventDefault();
       canvas.current?.forwardWheel(e);
     };
+    // A touch screen tap sends mouse events after it; keep them from moving focus.
+    const onMouseDown = (e: MouseEvent) => e.preventDefault();
     el.addEventListener("wheel", onWheel, { passive: false });
-    return () => el.removeEventListener("wheel", onWheel);
+    el.addEventListener("mousedown", onMouseDown);
+    return () => {
+      el.removeEventListener("wheel", onWheel);
+      el.removeEventListener("mousedown", onMouseDown);
+    };
   }, [canvas]);
 
   const down = (e: ReactPointerEvent) => {
     if (e.button !== 0) return;
+    // Focus stays put, and a touch screen's tap sends no mouse events afterwards:
+    // either would land on the board once the field opens and take its focus.
+    e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
     const { left, top } = e.currentTarget.getBoundingClientRect();
     setDrag({ x0: e.clientX, y0: e.clientY, x1: e.clientX, y1: e.clientY, left, top });
@@ -121,6 +132,19 @@ export function InlineMathEditor(props: {
   const { edit, at, zoom } = props;
   const field = useRef<MathfieldElement | null>(null);
   const finished = useRef(false);
+  const finishRef = useRef<(byKeyboard: boolean) => void>(() => {});
+  const [openedAt] = useState(() => performance.now());
+  const shield = useRef<HTMLDivElement>(null);
+
+  // The board stays still under the field while typing (the field doesn't follow it),
+  // and Ctrl + scroll mustn't zoom the whole page instead.
+  useEffect(() => {
+    const el = shield.current;
+    if (!el) return;
+    const stop = (e: WheelEvent) => e.preventDefault();
+    el.addEventListener("wheel", stop, { passive: false });
+    return () => el.removeEventListener("wheel", stop);
+  }, []);
   const onDone = useRef(props.onDone);
   useEffect(() => {
     onDone.current = props.onDone;
@@ -154,7 +178,13 @@ export function InlineMathEditor(props: {
     };
     el.addEventListener("keydown", onKeyDown, true);
     el.addEventListener("focusout", onFocusOut);
+    finishRef.current = finish;
     el.focus();
+    // If something took focus as the field opened (the end of the click or tap
+    // that placed it), give it back before checking for "clicking away".
+    requestAnimationFrame(() => {
+      if (!finished.current && document.activeElement !== el) el.focus();
+    });
     return () => {
       el.removeEventListener("keydown", onKeyDown, true);
       el.removeEventListener("focusout", onFocusOut);
@@ -170,6 +200,22 @@ export function InlineMathEditor(props: {
       : "Type a formula. Enter to finish.";
   return (
     <>
+      {/* Covers the board while typing. Pressing it is clicking away (back to the
+          board), except the second press of a double-click, which would
+          otherwise reach the board and open a text box there. */}
+      <div
+        aria-hidden="true"
+        ref={shield}
+        data-testid="inline-math-shield"
+        className="absolute inset-0 z-[5] touch-none"
+        onPointerDown={(e) => {
+          e.preventDefault();
+          const doubleClick =
+            performance.now() - openedAt < DOUBLE_CLICK_MS && Math.hypot(e.clientX - at.x, e.clientY - at.y) < 16;
+          if (!doubleClick) finishRef.current(true);
+        }}
+        onMouseDown={(e) => e.preventDefault()}
+      />
       {isGraph ? (
         <div
           aria-hidden="true"

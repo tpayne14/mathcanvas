@@ -511,6 +511,30 @@ test.describe("editing math on the board", () => {
     await expect(outlineItems(page).nth(1)).toHaveAccessibleName(outlineName("x equals 1, Equation"));
   });
 
+  test("a double-click with the Graph or Formula tool still types into the new field", async ({ page }) => {
+    await openApp(page);
+    const field = page.getByTestId("inline-math");
+    // The second click lands where the tool has just handed over to the field;
+    // it mustn't reach the board (which would open a text box there and take the typing).
+    await page.getByRole("button", { name: "Graph", exact: true }).click();
+    await page.mouse.dblclick(500, 450);
+    await page.waitForTimeout(300);
+    await expect(field).toBeFocused();
+    await expect(page.locator(".excalidraw-wysiwyg")).toHaveCount(0);
+    await page.keyboard.type("y=x");
+    await page.keyboard.press("Enter");
+    await expect(outlineItems(page).first()).toHaveAccessibleName(outlineName("Graph 1, Graph"));
+
+    await page.getByRole("button", { name: "Formula", exact: true }).click();
+    await page.mouse.dblclick(900, 300);
+    await page.waitForTimeout(300);
+    await expect(field).toBeFocused();
+    await page.keyboard.type("x+1=2");
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#outline-region")).toContainText("x plus 1 equals 2");
+    expect(await page.locator(".excalidraw-wysiwyg").count()).toBe(0);
+  });
+
   test("the graph editor keeps its side of the graph while it still fits there", async ({ page }) => {
     await openApp(page);
     // Room above it for the editor with one function, and below it for a few.
@@ -744,5 +768,71 @@ test.describe("touch screens", () => {
     await finger(300, 600);
     await page.waitForTimeout(300);
     expect(await strokes()).toBe(2);
+  });
+
+  test("a tap with the Graph tool opens a field that takes typing straight away", async ({ page }) => {
+    await openApp(page);
+    const cdp = await page.context().newCDPSession(page);
+    await page.getByRole("button", { name: "Graph", exact: true }).click();
+    // After a tap the browser sends mouse events too; they mustn't take the new field's focus.
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 400, y: 400 }] });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    const field = page.getByTestId("inline-math");
+    await expect(field).toBeFocused();
+    await page.waitForTimeout(300);
+    await expect(field).toBeFocused();
+    await page.keyboard.type("y=2x");
+    await page.keyboard.press("Enter");
+    await expect(outlineItems(page).first()).toHaveAccessibleName(outlineName("Graph 1, Graph"));
+    await expect(page.locator("#outline-region")).toContainText("y equals 2 x");
+  });
+
+  test("a pinch keeps the board under a finger that's held still", async ({ page }) => {
+    await openApp(page);
+    const cdp = await page.context().newCDPSession(page);
+    const view = () =>
+      page.evaluate(() => {
+        const s = (
+          window as unknown as {
+            __excalidrawAPI: {
+              getAppState(): {
+                zoom: { value: number };
+                scrollX: number;
+                scrollY: number;
+                offsetLeft: number;
+                offsetTop: number;
+              };
+            };
+          }
+        ).__excalidrawAPI.getAppState();
+        return s;
+      });
+    const still = { x: 300, y: 400 };
+    const sceneUnder = async (x: number, y: number) => {
+      const s = await view();
+      return { x: (x - s.offsetLeft) / s.zoom.value - s.scrollX, y: (y - s.offsetTop) / s.zoom.value - s.scrollY };
+    };
+    const before = await sceneUnder(still.x, still.y);
+    const moving = { x: 400, y: 450 };
+    const touch = (type: "touchStart" | "touchMove", other: { x: number; y: number }) =>
+      cdp.send("Input.dispatchTouchEvent", {
+        type,
+        touchPoints: [
+          { ...still, id: 1 },
+          { ...other, id: 2 },
+        ],
+      });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ ...still, id: 1 }] });
+    await touch("touchStart", moving);
+    for (let i = 1; i <= 20; i++) await touch("touchMove", { x: moving.x + i * 15, y: moving.y + i * 7.5 });
+    await page.waitForTimeout(100);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+
+    // The fingers ended 4 times as far apart: 4 times the zoom, and what was under
+    // the still finger is still under it.
+    await expect.poll(async () => (await view()).zoom.value).toBeCloseTo(4, 2);
+    const after = await sceneUnder(still.x, still.y);
+    expect(Math.abs(after.x - before.x) * 4).toBeLessThan(2);
+    expect(Math.abs(after.y - before.y) * 4).toBeLessThan(2);
   });
 });

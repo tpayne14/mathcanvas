@@ -1,6 +1,6 @@
 import type { MathfieldElement } from "mathlive";
 import { Check, ChevronRight, Maximize2, Plus, X } from "lucide-react";
-import { useEffect, useId, useRef, useState, type RefObject } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import type { CanvasController } from "../canvas";
 import { createGraphFunction } from "../doc/factories";
 import { displayName } from "../doc/naming";
@@ -72,8 +72,11 @@ export function GraphEditPanel({ graph, canvas, onDone, onSetView, onResetView }
   // Follow the graph as the board scrolls and zooms: above it, or below it if
   // there's no room. It keeps its side while it still fits there (as rows are
   // added or removed, or the View section opens), so it doesn't jump about.
+  // It's placed on every frame, and again the moment its size changes (before
+  // that frame is drawn), so a row being added or removed never shows it for a
+  // frame at its old place with its new size.
   const side = useRef<"above" | "below" | null>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     let frame = 0;
     const place = () => {
       const view = canvas.current;
@@ -97,10 +100,19 @@ export function GraphEditPanel({ graph, canvas, onDone, onSetView, onResetView }
         const left = Math.max(GAP, Math.min(corner.x, window.innerWidth - el.offsetWidth - GAP));
         el.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
       }
-      frame = requestAnimationFrame(place);
     };
-    place();
-    return () => cancelAnimationFrame(frame);
+    const everyFrame = () => {
+      place();
+      frame = requestAnimationFrame(everyFrame);
+    };
+    everyFrame();
+    // Resize observers run after layout and before paint, in the same frame.
+    const resized = new ResizeObserver(place);
+    if (panel.current) resized.observe(panel.current);
+    return () => {
+      cancelAnimationFrame(frame);
+      resized.disconnect();
+    };
   }, [canvas, graph.position, graph.size]);
 
   // Clicking anywhere but the panel, the graph or the math keyboard finishes; so does Escape.
