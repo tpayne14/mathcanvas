@@ -65,6 +65,7 @@ Record results per combination. Mark each item ✅ (works), ⚠️ (works, but c
 ## 6. Graphs
 
 - [ ] The graph's description answers "what does it look like?" without seeing it. Ask a blind tester.
+- [ ] Equations in x and y are described too: x^2 + y^2 = 25 reads "Circle, center (0, 0), radius 5", x = 3 reads "Vertical line at x = 3", and an inequality explains it can't be graphed yet.
 - [ ] Function fields are labeled "Function 1", "Function 2"…, and an error ("Vertical lines…") is read as the hint.
 - [ ] Sliders announce "m equals 2" as they move, and arrow keys move them by one step.
 - [ ] "m exactly", "Lowest", "Highest" and "Step" fields are labeled. Typing 25 in "m exactly" (past the end) announces "Set m to 25 on Graph 1; its slider now goes up to 25".
@@ -91,7 +92,7 @@ Record results per combination. Mark each item ✅ (works), ⚠️ (works, but c
 - [ ] Speech that isn't math announces, assertively, why it couldn't be read; the field is unchanged.
 - [ ] A blocked microphone announces how to allow it.
 - [ ] Settings → Voice input: all three switches are labeled and their hints read; Shift + Space types nothing while it's on.
-- [ ] Settings → Voice input: the Microphone list and the Mic sensitivity choices read with their hints. **Test the microphone**, speak, then **Stop the test**: it announces whether you came through loud enough. Hold the mic without speaking for a couple of seconds from across the room: it announces that it was too quiet and what to change.
+- [ ] Settings → Voice input: the Microphone list and the Mic sensitivity choices read with their hints, and Highest is chosen to start with. **Test the microphone**, speak, then **Stop the test**: it announces whether you came through loud enough. Hold the mic without speaking for a couple of seconds from across the room: it announces that it was too quiet and what to change.
 - [ ] Saying "add equation" on the board announces "New equation…" and focus lands in the new math field; "done" places it and announces "Added equation …".
 - [ ] "select graph 1", "next" and "delete this" announce what they selected or deleted; "undo" announces "Undid: …".
 - [ ] "read it back" in a math field reads the math with the reading voice, without the screen reader also announcing it.

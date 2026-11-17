@@ -420,12 +420,38 @@ test.describe("microphone", () => {
       await page.waitForTimeout(1200);
     });
     await expect(strip(page)).toHaveAttribute("data-kind", "error");
-    await expect(strip(page)).toContainText("That was too quiet to make out. Move closer, or turn up Mic sensitivity");
+    await expect(strip(page)).toContainText(
+      "That was too quiet to make out. Move closer, choose another microphone in Settings",
+    );
     expect(await lastAnnouncement(page, "assertive")).toContain("too quiet");
 
     // A quick slip of the key isn't a quiet voice.
     await holdShiftSpace(page, () => expect(strip(page)).toContainText("Listening"));
     await expect(strip(page)).toContainText("Didn't catch anything");
+  });
+
+  test("Mic sensitivity starts at Highest, also for settings saved when Normal was the default", async ({ page }) => {
+    await fakeRecognition(page, { takesTrack: true });
+    await page.addInitScript(() => {
+      if (!sessionStorage.getItem("seeded")) {
+        sessionStorage.setItem("seeded", "1");
+        localStorage.setItem(
+          "mathcanvas-settings",
+          JSON.stringify({ state: { micSensitivity: "normal", theme: "dark" }, version: 1 }),
+        );
+      }
+    });
+    await openApp(page);
+    await chooseFromMenu(page, "Settings");
+    const settings = page.getByRole("dialog", { name: "Settings" });
+    await expect(settings.getByRole("radio", { name: /^Highest/ })).toBeChecked();
+    // Everything else saved is kept.
+    await expect(settings.getByRole("radio", { name: /^Dark/ })).toBeChecked();
+    // A choice made now stays.
+    await settings.getByRole("radio", { name: /^Normal/ }).check();
+    await openApp(page);
+    await chooseFromMenu(page, "Settings");
+    await expect(settings.getByRole("radio", { name: /^Normal/ })).toBeChecked();
   });
 
   test("Settings chooses the microphone and sensitivity, and tests them", async ({ page }, testInfo) => {
@@ -449,7 +475,8 @@ test.describe("microphone", () => {
     // Changing either opens the microphone again, as voice input will.
     const chosen = (await picker.locator("option").nth(1).getAttribute("value"))!;
     await picker.selectOption(chosen);
-    await settings.getByRole("radio", { name: /^Highest/ }).check();
+    await expect(settings.getByRole("radio", { name: /^Highest/ })).toBeChecked();
+    await settings.getByRole("radio", { name: /^Normal/ }).check();
     await expect.poll(async () => (await micRequests(page)).at(-1)?.audio.deviceId).toEqual({ ideal: chosen });
     expect((await micRequests(page)).length).toBeGreaterThanOrEqual(3);
 

@@ -556,7 +556,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
       {/* The canvas fills this area; the toolbars float over it, as in Excalidraw. */}
       <div className="@container relative min-w-0 flex-1" inert={phone && sidebarOpen}>
         <header className="pointer-events-none absolute inset-0 z-10 flex flex-col justify-between gap-2 p-2">
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-2" data-canvas-bar="top">
             <div className="flex flex-wrap items-start justify-between gap-2 @min-[58rem]:flex-nowrap">
               <MainMenu
                 items={[
@@ -624,7 +624,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
             <VoiceStrip />
           </div>
 
-          <div className="flex flex-wrap items-end justify-between gap-2">
+          <div className="flex flex-wrap items-end justify-between gap-2" data-canvas-bar="bottom">
             <div className="flex flex-wrap items-end gap-2">
               <ViewIslands
                 canvasReady={canvasReady}

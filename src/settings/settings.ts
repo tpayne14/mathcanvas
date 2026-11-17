@@ -63,7 +63,8 @@ export const DEFAULT_SETTINGS: SettingsValues = {
   voiceTap: false,
   voiceCommands: true,
   micDeviceId: "",
-  micSensitivity: "normal",
+  // Highest: in testing, a laptop's built-in microphone only heard a student at their seat with it.
+  micSensitivity: "highest",
 };
 
 interface SettingsState extends SettingsValues {
@@ -81,8 +82,15 @@ export const useSettings = create<SettingsState>()(
     }),
     {
       name: "mathcanvas-settings",
-      version: 1,
+      version: 2,
       storage: createJSONStorage(() => localStorage),
+      // Version 1 started Mic sensitivity at Normal, which few laptops heard well.
+      // Whoever still has it there gets the new default; any other choice is kept.
+      migrate: (persisted, version) => {
+        const values = (persisted ?? {}) as Partial<SettingsValues>;
+        if (version < 2 && values.micSensitivity === "normal") return { ...values, micSensitivity: "highest" };
+        return values;
+      },
       partialize: ({ update: _update, reset: _reset, ...values }): SettingsValues => values,
     },
   ),

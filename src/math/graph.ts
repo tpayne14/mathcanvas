@@ -1,11 +1,12 @@
 /**
- * Plain-language analysis of graphs (SPEC item 8): what each function looks
+ * Plain-language analysis of graphs (SPEC item 8): what each equation looks
  * like, where it crosses the axes, and where the student's points sit.
- * Works numerically, so it handles any function the Compute Engine can evaluate.
+ * Works numerically, so it handles any equation the Compute Engine can evaluate.
  */
 import type { Graph, GraphFunction, GraphParameter, Viewport } from "../doc/types";
 import { formatNumber, formatPair, listPhrase } from "./format";
 import { parseFunction, type ParameterValues } from "./functions";
+import { distanceToCurve, fitConic, traceImplicit, type Conic, type Level } from "./implicit";
 import { speakLatex } from "./speech";
 
 export type FunctionShape =
@@ -74,6 +75,28 @@ function findRoots(f: (x: number) => number, viewport: Viewport, limit = 5): num
   return roots.sort((p, q) => p - q);
 }
 
+/** Where a·t² + b·t + c = 0, smallest first (a ≠ 0). */
+function quadraticRoots(a: number, b: number, c: number): number[] {
+  const h = -b / (2 * a);
+  const disc = b * b - 4 * a * c;
+  if (close(disc, 0) || Math.abs(disc) <= 1e-12 * (b * b + Math.abs(4 * a * c))) return [h];
+  if (disc < 0) return [];
+  const s = Math.sqrt(disc);
+  return [(-b - s) / (2 * a), (-b + s) / (2 * a)].sort((p, q) => p - q);
+}
+
+/** The parabola y = a·x² + b·x + c (a ≠ 0). */
+function parabolaShape(a: number, b: number, c: number): FunctionShape {
+  const h = -b / (2 * a);
+  return {
+    kind: "parabola",
+    a,
+    vertex: { x: h, y: a * h * h + b * h + c },
+    yIntercept: c,
+    roots: quadraticRoots(a, b, c),
+  };
+}
+
 export function analyzeFunction(f: (x: number) => number, viewport: Viewport): FunctionShape {
   const xs = sampleXs(viewport);
   const ys = xs.map(f);
@@ -81,19 +104,7 @@ export function analyzeFunction(f: (x: number) => number, viewport: Viewport): F
 
   const poly = fitPolynomial(f, xs);
   if (poly && poly.a === 0) return { kind: "line", slope: poly.b, intercept: poly.c };
-  if (poly) {
-    const { a, b, c } = poly;
-    const h = -b / (2 * a);
-    const vertex = { x: h, y: a * h * h + b * h + c };
-    const disc = b * b - 4 * a * c;
-    let roots: number[] = [];
-    if (close(disc, 0)) roots = [h];
-    else if (disc > 0) {
-      const s = Math.sqrt(disc);
-      roots = [(-b - s) / (2 * a), (-b + s) / (2 * a)].sort((p, q) => p - q);
-    }
-    return { kind: "parabola", a, vertex, yIntercept: c, roots };
-  }
+  if (poly) return parabolaShape(poly.a, poly.b, poly.c);
 
   const y0 = f(0);
   return {
@@ -104,8 +115,8 @@ export function analyzeFunction(f: (x: number) => number, viewport: Viewport): F
   };
 }
 
-function xList(roots: number[]): string {
-  return listPhrase(roots.map((r) => `x = ${formatNumber(r)}`));
+function xList(roots: number[], name = "x"): string {
+  return listPhrase(roots.map((r) => `${name} = ${formatNumber(r)}`));
 }
 
 /** e.g. "Line, slope 2, y-intercept 1, passes through (0, 1) and (1, 3)". */
@@ -139,6 +150,146 @@ export function describeShape(shape: FunctionShape): string {
   }
 }
 
+/** The view with x and y swapped, to look at x = g(y) the way y = f(x) is looked at. */
+function transposed(v: Viewport): Viewport {
+  return { xMin: v.yMin, xMax: v.yMax, yMin: v.xMin, yMax: v.xMax };
+}
+
+/**
+ * Describes x = g(y), given the shape of g as a function of y: its "slope" is
+ * how far x moves for each step up, its "y-intercept" is where it crosses the
+ * x-axis, and its roots are where it crosses the y-axis.
+ */
+export function describeSideways(shape: FunctionShape): string {
+  switch (shape.kind) {
+    case "undefined":
+      return "not defined anywhere in view";
+    case "line": {
+      const { slope, intercept } = shape;
+      if (slope === 0) return `Vertical line at x = ${formatNumber(intercept)}`;
+      return describeShape({ kind: "line", slope: 1 / slope, intercept: -intercept / slope });
+    }
+    case "parabola": {
+      const crossing =
+        shape.roots.length === 0
+          ? "doesn't cross the y-axis"
+          : shape.roots.length === 1
+            ? `touches the y-axis at ${xList(shape.roots, "y")}`
+            : `crosses the y-axis at ${xList(shape.roots, "y")}`;
+      return `Parabola opening to the ${shape.a > 0 ? "right" : "left"}, vertex ${formatPair(shape.vertex.y, shape.vertex.x)}, x-intercept ${formatNumber(shape.yIntercept)}, ${crossing}`;
+    }
+    case "curve": {
+      const parts = ["Curve"];
+      parts.push(shape.yIntercept === null ? "not defined at y = 0" : `x-intercept ${formatNumber(shape.yIntercept)}`);
+      parts.push(
+        shape.roots.length ? `crosses the y-axis at ${xList(shape.roots, "y")}` : "doesn't cross the y-axis in view",
+      );
+      if (shape.gaps) parts.push("not defined everywhere in view");
+      return parts.join(", ");
+    }
+  }
+}
+
+const NEVER = "has no points: it's never true";
+
+/** The lines p·x + q·y = u, one for each u, described together. */
+function describeParallelLines(p: number, q: number, us: number[]): string {
+  if (us.length === 0) return NEVER;
+  const sorted = (values: number[]) => [...values].sort((m, n) => m - n);
+  if (q === 0) {
+    const xs = sorted(us.map((u) => u / p));
+    return xs.length === 1 ? `Vertical line at x = ${formatNumber(xs[0]!)}` : `Two vertical lines, at ${xList(xs)}`;
+  }
+  if (p === 0) {
+    const ys = sorted(us.map((u) => u / q));
+    return ys.length === 1
+      ? `Horizontal line at y = ${formatNumber(ys[0]!)}`
+      : `Two horizontal lines, at ${xList(ys, "y")}`;
+  }
+  const slope = -p / q;
+  const intercepts = sorted(us.map((u) => u / q));
+  if (intercepts.length === 1) return describeShape({ kind: "line", slope, intercept: intercepts[0]! });
+  return `Two parallel lines, slope ${formatNumber(slope)}, y-intercepts ${listPhrase(intercepts.map(formatNumber))}`;
+}
+
+/** A conic in words: a circle, ellipse, hyperbola or parabola, or the lines or point it comes down to. */
+export function describeConic({ a, b, c, d, e, f }: Conic): string {
+  if (a === 0 && b === 0 && c === 0) {
+    if (d === 0 && e === 0) return f === 0 ? "true everywhere: every point is on it" : NEVER;
+    return describeParallelLines(d, e, [-f]);
+  }
+  const size = Math.max(Math.abs(a), Math.abs(b), Math.abs(c));
+  const disc = b * b - 4 * a * c;
+
+  if (Math.abs(disc) <= 1e-9 * size * size) {
+    // a·x² + b·xy + c·y² is s·(p·x + q·y)².
+    const s = Math.sign(a) || Math.sign(c);
+    const p = Math.sqrt(Math.abs(a));
+    const q = p > 0 ? b / (2 * s * p) : Math.sqrt(Math.abs(c));
+    const norm = p * p + q * q;
+    if (Math.abs(d * q - e * p) <= 1e-9 * (Math.abs(d) + Math.abs(e) + 1) * Math.sqrt(norm)) {
+      // Only p·x + q·y matters: with it as u, s·u² + λ·u + f = 0 gives one or two parallel lines.
+      const lambda = (d * p + e * q) / norm;
+      return describeParallelLines(p, q, quadraticRoots(s, lambda, f));
+    }
+    if (b === 0 && c === 0) return describeShape(parabolaShape(-a / e, -d / e, -f / e));
+    if (b === 0 && a === 0) return describeSideways(parabolaShape(-c / d, -e / d, -f / d));
+    return "Tilted parabola";
+  }
+
+  // Centered at (h, k), the equation is a·X² + b·XY + c·Y² = −level.
+  const h = (b * e - 2 * c * d) / (4 * a * c - b * b);
+  const k = (b * d - 2 * a * e) / (4 * a * c - b * b);
+  const level = (d * h + e * k) / 2 + f;
+  const center = formatPair(h, k);
+  const flat = Math.abs(level) <= 1e-9 * (Math.abs(d * h) + Math.abs(e * k) + Math.abs(f) + 1);
+
+  if (disc < 0) {
+    if (flat) return `only the point ${center}`;
+    if (-level / a < 0) return NEVER;
+    if (b === 0) {
+      const rx = Math.sqrt(-level / a);
+      const ry = Math.sqrt(-level / c);
+      if (close(a, c)) return `Circle, center ${center}, radius ${formatNumber(rx)}`;
+      return `Ellipse, center ${center}, width ${formatNumber(2 * rx)}, height ${formatNumber(2 * ry)}`;
+    }
+    const spread = Math.hypot((a - c) / 2, b / 2);
+    const [weak, strong] = [(a + c) / 2 - spread, (a + c) / 2 + spread].sort((m, n) => Math.abs(m) - Math.abs(n));
+    const longest = 2 * Math.sqrt(-level / weak!);
+    const narrowest = 2 * Math.sqrt(-level / strong!);
+    return `Tilted ellipse, center ${center}, ${formatNumber(longest)} across at its longest and ${formatNumber(narrowest)} at its narrowest`;
+  }
+
+  if (flat) return `Two lines crossing at ${center}`;
+  if (b === 0) {
+    if (-level / a > 0) {
+      const r = Math.sqrt(-level / a);
+      return `Hyperbola opening left and right, center ${center}, vertices ${formatPair(h - r, k)} and ${formatPair(h + r, k)}`;
+    }
+    const r = Math.sqrt(-level / c);
+    return `Hyperbola opening up and down, center ${center}, vertices ${formatPair(h, k - r)} and ${formatPair(h, k + r)}`;
+  }
+  if (a === 0 && c === 0) {
+    const corners = -level / b > 0 ? "top right and bottom left" : "top left and bottom right";
+    return `Hyperbola, center ${center}, in the ${corners} around its center`;
+  }
+  return `Tilted hyperbola, center ${center}`;
+}
+
+/** Any other equation in x and y: a conic if it is one, otherwise where its curve crosses the axes. */
+export function describeImplicit(level: Level, viewport: Viewport): string {
+  const conic = fitConic(level, viewport);
+  if (conic) return describeConic(conic);
+  if (traceImplicit(level, viewport, 80, 80).pieces === 0) return "Curve, none of it in view";
+  const xRoots = findRoots((x) => level(x, 0), viewport);
+  const yRoots = findRoots((y) => level(0, y), transposed(viewport));
+  return [
+    "Curve",
+    xRoots.length ? `crosses the x-axis at ${xList(xRoots)}` : "doesn't cross the x-axis in view",
+    yRoots.length ? `crosses the y-axis at ${xList(yRoots, "y")}` : "doesn't cross the y-axis in view",
+  ].join(", ");
+}
+
 export function parameterValues(parameters: readonly GraphParameter[]): ParameterValues {
   return Object.fromEntries(parameters.map((p) => [p.name, p.value]));
 }
@@ -152,7 +303,26 @@ export function describeFunction(fn: GraphFunction, graph: Pick<Graph, "paramete
   const parsed = parseFunction(fn.latex);
   if (!parsed.ok) return `can't be graphed: ${parsed.error}`;
   const values = parameterValues(graph.parameters);
-  return describeShape(analyzeFunction((x) => parsed.evaluate(x, values), graph.viewport));
+  switch (parsed.kind) {
+    case "y":
+      return describeShape(analyzeFunction((x) => parsed.evaluate(x, values), graph.viewport));
+    case "x":
+      return describeSideways(analyzeFunction((y) => parsed.evaluate(y, values), transposed(graph.viewport)));
+    case "implicit":
+      return describeImplicit(parsed.level(values), graph.viewport);
+  }
+}
+
+/** Whether a point lies on a graphed equation, give or take a little rounding. */
+export function passesThrough(latex: string, point: { x: number; y: number }, values: ParameterValues): boolean {
+  const parsed = parseFunction(latex);
+  if (!parsed.ok) return false;
+  const near = (actual: number, wanted: number) =>
+    Number.isFinite(actual) && Math.abs(actual - wanted) < 1e-6 * (1 + Math.abs(actual)) + 0.005;
+  if (parsed.kind === "y") return near(parsed.evaluate(point.x, values), point.y);
+  if (parsed.kind === "x") return near(parsed.evaluate(point.y, values), point.x);
+  const distance = distanceToCurve(parsed.level(values), point.x, point.y);
+  return distance < 1e-6 * (1 + Math.abs(point.x) + Math.abs(point.y)) + 0.005;
 }
 
 /** The whole graph in words, for the outline, the details panel and read-aloud. */
@@ -168,12 +338,7 @@ export function describeGraph(graph: Pick<Graph, "functions" | "plotPoints" | "p
   }
   const values = parameterValues(graph.parameters);
   for (const point of graph.plotPoints) {
-    const on = graph.functions.filter((fn) => {
-      const parsed = parseFunction(fn.latex);
-      if (!parsed.ok) return false;
-      const y = parsed.evaluate(point.x, values);
-      return Number.isFinite(y) && Math.abs(y - point.y) < 1e-6 * (1 + Math.abs(y)) + 0.005;
-    });
+    const on = graph.functions.filter((fn) => passesThrough(fn.latex, point, values));
     const onText = on.length ? `, on ${listPhrase(on.map(functionName))}` : "";
     parts.push(`Point ${point.name} at ${formatPair(point.x, point.y)}${onText}`);
   }

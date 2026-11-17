@@ -159,10 +159,10 @@ test.describe("graphs", () => {
     await expect(details(page)).toContainText("Point A at (2, 2), on y equals x");
   });
 
-  test("a function that can't be graphed explains why", async ({ page }) => {
+  test("an equation that can't be graphed explains why", async ({ page }) => {
     await openApp(page);
-    await addWithKeyboard(page, { kind: "Graph", latex: "x=3" });
-    await expect(page.locator("#details-region")).toContainText("Vertical lines like x = 3 can't be graphed yet.");
+    await addWithKeyboard(page, { kind: "Graph", latex: "y<2x" });
+    await expect(page.locator("#details-region")).toContainText("Inequalities like y < 2x can't be graphed yet.");
   });
 
   test("any letter works as a slider, even after being typed before a bracket, and dx is d times x", async ({
@@ -311,16 +311,24 @@ test.describe("scrolling the board over math", () => {
     await expect.poll(() => scrollY(page)).toBeLessThan(before - 100);
   });
 
-  test("it still scrolls while a graph is being edited", async ({ page }) => {
+  test("while a graph is being edited, the wheel zooms its plane instead of the board", async ({ page }) => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 100, y: 100 });
-    const graph = (await page.locator(".excalidraw__embeddable-container").boundingBox())!;
+    const container = page.locator(".excalidraw__embeddable-container");
+    let graph = (await container.boundingBox())!;
     await page.mouse.dblclick(graph.x + graph.width * 0.25, graph.y + graph.height * 0.25);
     await expect(page.locator(".mc-embed").first()).toHaveClass(/mc-embed-live/);
+    graph = (await container.boundingBox())!;
     await page.mouse.move(graph.x + graph.width / 2, graph.y + graph.height / 2);
     const before = await scrollY(page);
-    await page.mouse.wheel(0, 120);
-    await expect.poll(() => scrollY(page)).toBeLessThan(before - 50);
+    // Forward zooms in, around the pointer.
+    await page.mouse.wheel(0, -200);
+    const panel = page.getByRole("group", { name: "Edit Graph 1" });
+    await panel.getByRole("button", { name: "View", exact: true }).click();
+    const xFrom = panel.getByRole("textbox", { name: "x from" });
+    await expect.poll(async () => Number(await xFrom.inputValue())).toBeGreaterThan(-9);
+    expect(await scrollY(page)).toBe(before);
+    expect(await lastAnnouncement(page)).toBe("Changed the view of Graph 1");
   });
 });
 
@@ -459,6 +467,73 @@ test.describe("editing math on the board", () => {
     await page.keyboard.press("ControlOrMeta+Z");
     await expect(details(page)).toContainText("y equals x: Line, slope 1");
     await expect(details(page)).not.toContainText("Parabola");
+  });
+
+  test("a graph being edited has a border, the editor never covers it, and dragging moves its plane", async ({
+    page,
+  }) => {
+    await openApp(page);
+    // Tall enough that the editor can't go above or below it without the board moving.
+    await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 60, y: 120 });
+    const height = page.getByRole("spinbutton", { name: "Height" });
+    await height.fill("520");
+    await height.press("Enter");
+    const container = page.locator(".excalidraw__embeddable-container");
+    await expect.poll(async () => Math.round((await container.boundingBox())!.height)).toBe(520);
+    let graph = (await container.boundingBox())!;
+    await page.mouse.dblclick(graph.x + graph.width * 0.25, graph.y + graph.height * 0.25);
+    const panel = page.getByRole("group", { name: "Edit Graph 1" });
+    await expect(panel).toBeVisible();
+    const embed = page.locator(".mc-embed").first();
+    await expect(embed).toHaveAttribute("data-editing", "");
+    expect(await embed.evaluate((el) => getComputedStyle(el, "::after").borderTopWidth)).toBe("3px");
+
+    // Once the board has settled, the editor and the graph don't overlap.
+    const apart = async () => {
+      const [a, b] = [(await panel.boundingBox())!, (await container.boundingBox())!];
+      return a.x >= b.x + b.width || b.x >= a.x + a.width || a.y >= b.y + b.height || b.y >= a.y + a.height;
+    };
+    await expect.poll(apart).toBe(true);
+    await page.waitForTimeout(200);
+    expect(await apart()).toBe(true);
+
+    // Dragging the plane moves its view; the editor stays open.
+    graph = (await container.boundingBox())!;
+    const [cx, cy] = [graph.x + graph.width / 2, graph.y + graph.height / 2];
+    await page.mouse.move(cx, cy);
+    await page.mouse.down();
+    await page.mouse.move(cx - graph.width / 4, cy, { steps: 5 });
+    await page.mouse.up();
+    await expect(panel).toBeVisible();
+    await panel.getByRole("button", { name: "View", exact: true }).click();
+    await expect(panel.getByRole("textbox", { name: "x from" })).toHaveValue("-5");
+    await expect(panel.getByRole("textbox", { name: "x to" })).toHaveValue("15");
+    expect(await lastAnnouncement(page)).toBe("Changed the view of Graph 1");
+    // Moving the view is its own undo step.
+    await panel.getByRole("button", { name: "Done" }).click();
+    await page.keyboard.press("ControlOrMeta+Z");
+    await expect(details(page)).toContainText("Graph showing x from -10 to 10");
+  });
+
+  test("graphs take any equation: circles, x = …, and other curves", async ({ page }) => {
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Graph", latex: "x^2+y^2=25", x: 100, y: 100 });
+    await outlineItems(page).first().click();
+    await expect(details(page)).toContainText("x squared plus y squared equals 25: Circle, center (0, 0), radius 5");
+
+    const graph = (await page.locator(".excalidraw__embeddable-container").boundingBox())!;
+    await page.mouse.dblclick(graph.x + graph.width * 0.25, graph.y + graph.height * 0.25);
+    const panel = page.getByRole("group", { name: "Edit Graph 1" });
+    await panel.getByRole("button", { name: "Add function" }).click();
+    await page.keyboard.type("x=3");
+    await expect(panel).toContainText("Vertical line at x = 3");
+    await panel.getByRole("button", { name: "Add function" }).click();
+    await page.keyboard.type("xy=4");
+    await expect(panel).toContainText("Hyperbola, center (0, 0), in the top right and bottom left around its center");
+    await page.keyboard.press("Enter");
+    await expect(panel).toBeHidden();
+    await outlineItems(page).first().click();
+    await expect(details(page)).toContainText("x equals 3: Vertical line at x = 3");
   });
 
   test("a click selects an equation or graph and drags it; Enter edits it, like a double-click", async ({ page }) => {
@@ -855,11 +930,89 @@ test.describe("touch screens", () => {
     await page.waitForTimeout(100);
     await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
 
-    // The fingers ended 4 times as far apart: 4 times the zoom, and what was under
-    // the still finger is still under it.
-    await expect.poll(async () => (await view()).zoom.value).toBeCloseTo(4, 2);
+    // The fingers ended 4 times as far apart. Zooming started once they'd moved
+    // 32 px apart (at 1.3 times the start, the second move), so it's 4 / 1.3 times
+    // the zoom. Until then the board only followed the point between the fingers,
+    // half the moving finger's (30, 15): so the board slid (15, 7.5) under the
+    // still finger, and from there it stayed under it as it zoomed.
+    await expect.poll(async () => (await view()).zoom.value).toBeCloseTo(4 / 1.3, 2);
     const after = await sceneUnder(still.x, still.y);
-    expect(Math.abs(after.x - before.x) * 4).toBeLessThan(2);
-    expect(Math.abs(after.y - before.y) * 4).toBeLessThan(2);
+    expect(before.x - after.x).toBeCloseTo(15, 0);
+    expect(before.y - after.y).toBeCloseTo(7.5, 0);
+  });
+
+  test("on a graph being edited, two fingers move and pinch its plane, not the board", async ({ page }) => {
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 100, y: 100 });
+    const container = page.locator(".excalidraw__embeddable-container");
+    let graph = (await container.boundingBox())!;
+    await page.mouse.dblclick(graph.x + graph.width * 0.25, graph.y + graph.height * 0.25);
+    const panel = page.getByRole("group", { name: "Edit Graph 1" });
+    await expect(panel).toBeVisible();
+    await page.waitForTimeout(200);
+    graph = (await container.boundingBox())!;
+    const zoom = () =>
+      page.evaluate(
+        () =>
+          (
+            window as unknown as { __excalidrawAPI: { getAppState(): { zoom: { value: number } } } }
+          ).__excalidrawAPI.getAppState().zoom.value,
+      );
+    const boardZoom = await zoom();
+    const cdp = await page.context().newCDPSession(page);
+    const [cx, cy] = [graph.x + graph.width / 2, graph.y + graph.height / 2];
+    const spread = (type: "touchStart" | "touchMove", half: number) =>
+      cdp.send("Input.dispatchTouchEvent", {
+        type,
+        touchPoints: [
+          { x: cx - half, y: cy, id: 1 },
+          { x: cx + half, y: cy, id: 2 },
+        ],
+      });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: cx - 40, y: cy, id: 1 }] });
+    await spread("touchStart", 40);
+    for (let half = 45; half <= 120; half += 5) await spread("touchMove", half);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+
+    await panel.getByRole("button", { name: "View", exact: true }).click();
+    const xFrom = panel.getByRole("textbox", { name: "x from" });
+    await expect.poll(async () => Number(await xFrom.inputValue())).toBeGreaterThan(-6);
+    expect(await zoom()).toBe(boardZoom);
+  });
+
+  test("two fingers moved together move the board without zooming, though their spacing wobbles", async ({ page }) => {
+    await openApp(page);
+    const cdp = await page.context().newCDPSession(page);
+    const state = () =>
+      page.evaluate(() => {
+        const s = (
+          window as unknown as {
+            __excalidrawAPI: { getAppState(): { zoom: { value: number }; scrollX: number } };
+          }
+        ).__excalidrawAPI.getAppState();
+        return { zoom: s.zoom.value, scrollX: s.scrollX };
+      });
+    const before = await state();
+    const fingers = (type: "touchStart" | "touchMove", i: number) => {
+      // 120 px apart, give or take 20.
+      const wobble = i === 0 ? 0 : i % 2 ? 10 : -10;
+      return cdp.send("Input.dispatchTouchEvent", {
+        type,
+        touchPoints: [
+          { x: 300 + i * 8 - wobble, y: 400, id: 1 },
+          { x: 420 + i * 8 + wobble, y: 400, id: 2 },
+        ],
+      });
+    };
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 300, y: 400, id: 1 }] });
+    await fingers("touchStart", 0);
+    const zooms = new Set<number>();
+    for (let i = 1; i <= 15; i++) {
+      await fingers("touchMove", i);
+      zooms.add((await state()).zoom);
+    }
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    expect([...zooms]).toEqual([before.zoom]);
+    await expect.poll(async () => (await state()).scrollX).toBeGreaterThan(before.scrollX + 100);
   });
 });

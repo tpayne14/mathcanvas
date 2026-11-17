@@ -56,9 +56,34 @@
   pointer-events: auto;
 }
 
-/* A graph being edited takes the pointer, so its points can be dragged. */
+/* A graph being edited takes the pointer, so its points can be dragged and its
+   view moved: dragging the plane moves it, and the browser mustn't scroll or
+   zoom the page under those fingers. */
 .mc-embed-live {
   pointer-events: auto;
+}
+.mc-graph-live {
+  touch-action: none;
+  cursor: grab;
+}
+.mc-graph-live:active {
+  cursor: grabbing;
+}
+
+/* A graph being edited gets a soft blue border with a faint tint inside, to show
+   which one the editor is changing. Drawn over the plot so grid lines don't hide
+   it, and see-through to the pointer. Dark mode inverts it with the rest. */
+.mc-embed-editing {
+  background-color: rgb(51 154 240 / 0.06);
+  border-radius: 8px;
+}
+.mc-embed-editing::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 3px solid #339af0;
+  border-radius: 8px;
+  pointer-events: none;
 }
 
 /* Excalidraw's hover hint offers "Click to interact"; here a double-click (or

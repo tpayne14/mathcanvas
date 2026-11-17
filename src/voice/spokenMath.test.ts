@@ -154,6 +154,6 @@ describe("spoken math", () => {
       expect(parsed.ok, heard).toBe(true);
     }
     const vertex = parseFunction(latex("y equals a the quantity x minus h squared plus k"));
-    if (vertex.ok) expect(vertex.evaluate(3, { a: 2, h: 1, k: 1 })).toBe(9);
+    if (vertex.ok && vertex.kind === "y") expect(vertex.evaluate(3, { a: 2, h: 1, k: 1 })).toBe(9);
   });
 });

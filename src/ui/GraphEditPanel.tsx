@@ -12,6 +12,7 @@ import { plainLetters } from "../math/mathlive-setup";
 import { ADD_FUNCTION_EVENT } from "../voice/voice";
 import { Button } from "./Button";
 import { startEditing, stopEditing } from "./canvasEditing";
+import { GAP, makeRoom, placePanel, type Box, type Side } from "./panelPlacement";
 
 export interface GraphEditPanelProps {
   graph: Graph;
@@ -28,9 +29,21 @@ export interface GraphEditPanelProps {
   addFunction?: string;
 }
 
-/** Room left at the top of the screen for the toolbars before the panel goes under the graph. */
-const TOP_ROOM = 64;
-const GAP = 8;
+/**
+ * The part of the screen the panel may use: the canvas, between the toolbars
+ * along its top and the zoom and undo buttons along its bottom.
+ */
+function editingArea(): Box {
+  const region = document.getElementById("canvas-region")?.getBoundingClientRect();
+  const top = document.querySelector("[data-canvas-bar=top]")?.getBoundingClientRect();
+  const bottom = document.querySelector("[data-canvas-bar=bottom]")?.getBoundingClientRect();
+  return {
+    left: (region?.left ?? 0) + GAP,
+    top: Math.max(region?.top ?? 0, top?.bottom ?? 0) + GAP,
+    right: (region?.right ?? window.innerWidth) - GAP,
+    bottom: Math.min(region?.bottom ?? window.innerHeight, bottom?.top ?? Number.POSITIVE_INFINITY) - GAP,
+  };
+}
 
 /**
  * Pressing Add function, a row's remove button or View keeps focus where it is
@@ -82,37 +95,50 @@ export function GraphEditPanel({ graph, canvas, onDone, onSetView, onResetView, 
     finishRef.current = finish;
   });
 
-  // Follow the graph as the board scrolls and zooms: above it, or below it if
-  // there's no room. It keeps its side while it still fits there (as rows are
-  // added or removed, or the View section opens), so it doesn't jump about.
+  // Follow the graph as the board scrolls and zooms, never covering it: above
+  // it, below, to the right or to the left, wherever there's room. It keeps its
+  // side while it still fits there (as rows are added or removed, or the View
+  // section opens), so it doesn't jump about. When editing starts, or the panel
+  // or window grows, and there's room nowhere, the board moves (zooming out if
+  // it has to) to make room. Only then: moving the board yourself is left alone.
   // It's placed on every frame, and again the moment its size changes (before
   // that frame is drawn), so a row being added or removed never shows it for a
   // frame at its old place with its new size.
-  const side = useRef<"above" | "below" | null>(null);
+  const side = useRef<Side | null>(null);
   useLayoutEffect(() => {
     let frame = 0;
+    let wantRoom = true;
     const place = () => {
       const view = canvas.current;
       const el = panel.current;
-      if (view && el) {
-        const zoom = view.getZoom();
-        const corner = view.toClient(graph.position);
-        const height = el.offsetHeight;
-        const above = corner.y - height - GAP;
-        const below = corner.y + graph.size.height * zoom + GAP;
-        const fitsAbove = above >= TOP_ROOM;
-        const fitsBelow = below + height <= window.innerHeight - GAP;
-        let where = side.current ?? (fitsAbove ? "above" : "below");
-        if (where === "above" && !fitsAbove && fitsBelow) where = "below";
-        else if (where === "below" && !fitsBelow && fitsAbove) where = "above";
-        side.current = where;
-        const top =
-          where === "above"
-            ? Math.max(TOP_ROOM, above)
-            : Math.max(TOP_ROOM, Math.min(below, window.innerHeight - height - GAP));
-        const left = Math.max(GAP, Math.min(corner.x, window.innerWidth - el.offsetWidth - GAP));
-        el.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
+      if (!view || !el) return;
+      const zoom = view.getZoom();
+      const corner = view.toClient(graph.position);
+      const object = {
+        left: corner.x,
+        top: corner.y,
+        right: corner.x + graph.size.width * zoom,
+        bottom: corner.y + graph.size.height * zoom,
+      };
+      const size = { width: el.offsetWidth, height: el.offsetHeight };
+      const area = editingArea();
+      let placed = placePanel(object, size, area, side.current);
+      if (!placed.clear && wantRoom) {
+        const room = makeRoom(object, size, area);
+        if (room) {
+          view.setZoom(zoom * room.scale, room.around, { x: room.dx, y: room.dy });
+          // Where the graph will be: the board only reports its new view on its next render.
+          const moved = (x: number, y: number) => ({
+            x: room.around.x + (x - room.around.x) * room.scale + room.dx,
+            y: room.around.y + (y - room.around.y) * room.scale + room.dy,
+          });
+          const [from, to] = [moved(object.left, object.top), moved(object.right, object.bottom)];
+          placed = placePanel({ left: from.x, top: from.y, right: to.x, bottom: to.y }, size, area, side.current);
+        }
       }
+      wantRoom = false;
+      side.current = placed.side;
+      el.style.transform = `translate(${Math.round(placed.box.left)}px, ${Math.round(placed.box.top)}px)`;
     };
     const everyFrame = () => {
       place();
@@ -120,11 +146,22 @@ export function GraphEditPanel({ graph, canvas, onDone, onSetView, onResetView, 
     };
     everyFrame();
     // Resize observers run after layout and before paint, in the same frame.
-    const resized = new ResizeObserver(place);
+    let lastHeight = panel.current?.offsetHeight ?? 0;
+    const resized = new ResizeObserver(() => {
+      const height = panel.current?.offsetHeight ?? 0;
+      if (height > lastHeight) wantRoom = true;
+      lastHeight = height;
+      place();
+    });
     if (panel.current) resized.observe(panel.current);
+    const onWindowResize = () => {
+      wantRoom = true;
+    };
+    window.addEventListener("resize", onWindowResize);
     return () => {
       cancelAnimationFrame(frame);
       resized.disconnect();
+      window.removeEventListener("resize", onWindowResize);
     };
   }, [canvas, graph.position, graph.size]);
 

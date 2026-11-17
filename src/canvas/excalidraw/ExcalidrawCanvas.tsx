@@ -20,6 +20,7 @@ import { deepEqual } from "../../doc/equality";
 import { DEFAULT_STYLE } from "../../doc/factories";
 import { emptyDocument, type DocObject, type ObjectId, type WorkspaceDocument } from "../../doc/types";
 import type { CanvasController, CanvasTool, CanvasViewProps } from "../types";
+import { fingerDistance, Pinch } from "../../ui/pinch";
 import { buildElements, CANVAS_FONT } from "./build";
 import { EmbeddedObject } from "./EmbeddedObject";
 import "./excalidraw-overrides.css";
@@ -207,13 +208,14 @@ export default function ExcalidrawCanvas(props: CanvasViewProps) {
 
   // Excalidraw only scrolls and zooms for wheel events aimed at its own canvas.
   // Ones that land on an equation or a graph someone is interacting with are
-  // passed on to the canvas, so touchpad scrolling never stalls over them.
+  // passed on to the canvas, so touchpad scrolling never stalls over them. The
+  // plot of a graph being edited keeps its own: the wheel zooms its plane.
   useEffect(() => {
     const el = wrapper.current;
     if (!el) return;
     const onWheel = (event: WheelEvent) => {
       const target = event.target instanceof window.Element ? event.target : null;
-      if (!target?.closest(".excalidraw__embeddable-container")) return;
+      if (!target?.closest(".excalidraw__embeddable-container") || target.closest(".mc-graph-live")) return;
       event.preventDefault();
       event.stopPropagation();
       forwardWheel(el, event);
@@ -226,25 +228,27 @@ export default function ExcalidrawCanvas(props: CanvasViewProps) {
   // midpoint and only then moves the board by how far that midpoint moved, so
   // with one finger held still the board slides out from under it. Here the spot
   // that was between the fingers stays between them, scaled by how far apart they
-  // are, so the board stays under both fingers. Excalidraw still sees fingers
-  // land and lift (it stops a pen stroke when a second finger lands), but not
-  // their moves while two are down.
+  // are, so the board stays under both fingers. It only zooms once the fingers
+  // have clearly moved apart or together (see Pinch): before that, two fingers
+  // just move the board. Excalidraw still sees fingers land and lift (it stops a
+  // pen stroke when a second finger lands), but not their moves while two are
+  // down. Fingers on a graph being edited move and zoom that graph instead.
   useEffect(() => {
     const el = wrapper.current;
     if (!el || !api) return;
     const touches = new Map<number, { x: number; y: number }>();
-    let pinch: { zoom: number; distance: number; scene: { x: number; y: number } } | null = null;
+    let pinch: { zoom: number; scale: Pinch; scene: { x: number; y: number } } | null = null;
     let frame = 0;
     const fingers = () => {
       const [a, b] = [...touches.values()];
-      return { a: a!, b: b!, distance: Math.max(1, Math.hypot(b!.x - a!.x, b!.y - a!.y)) };
+      return { a: a!, b: b!, distance: fingerDistance(a!, b!) };
     };
     const apply = () => {
       frame = 0;
       if (!pinch || touches.size < 2) return;
       const { a, b, distance } = fingers();
       const s = api.getAppState();
-      const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, (pinch.zoom * distance) / pinch.distance));
+      const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, pinch.zoom * pinch.scale.scale(distance)));
       const cx = (a.x + b.x) / 2 - s.offsetLeft;
       const cy = (a.y + b.y) / 2 - s.offsetTop;
       api.updateScene({
@@ -252,13 +256,14 @@ export default function ExcalidrawCanvas(props: CanvasViewProps) {
           zoom: { value: zoom as NormalizedZoomValue },
           scrollX: cx / zoom - pinch.scene.x,
           scrollY: cy / zoom - pinch.scene.y,
-          shouldCacheIgnoreZoom: true,
+          shouldCacheIgnoreZoom: pinch.scale.zooming,
         },
         captureUpdate: CaptureUpdateAction.NEVER,
       });
     };
     const down = (e: PointerEvent) => {
       if (e.pointerType !== "touch") return;
+      if (e.target instanceof window.Element && e.target.closest(".mc-graph-live")) return;
       touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (touches.size !== 2) return;
       const { a, b, distance } = fingers();
@@ -266,7 +271,7 @@ export default function ExcalidrawCanvas(props: CanvasViewProps) {
       const zoom = s.zoom.value;
       pinch = {
         zoom,
-        distance,
+        scale: new Pinch(distance),
         scene: {
           x: ((a.x + b.x) / 2 - s.offsetLeft) / zoom - s.scrollX,
           y: ((a.y + b.y) / 2 - s.offsetTop) / zoom - s.scrollY,
@@ -278,15 +283,20 @@ export default function ExcalidrawCanvas(props: CanvasViewProps) {
       touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (!pinch) return;
       e.stopPropagation();
+      // Every move counts toward the threshold, even ones that land in the same frame.
+      pinch.scale.scale(fingers().distance);
       if (!frame) frame = requestAnimationFrame(apply);
     };
     const up = (e: PointerEvent) => {
       if (!touches.delete(e.pointerId) || !pinch || touches.size >= 2) return;
+      const zoomed = pinch.scale.zooming;
       pinch = null;
       cancelAnimationFrame(frame);
       frame = 0;
       // Sharp again: drawings were scaled from their cached images while pinching.
-      api.updateScene({ appState: { shouldCacheIgnoreZoom: false }, captureUpdate: CaptureUpdateAction.NEVER });
+      if (zoomed) {
+        api.updateScene({ appState: { shouldCacheIgnoreZoom: false }, captureUpdate: CaptureUpdateAction.NEVER });
+      }
     };
     el.addEventListener("pointerdown", down, true);
     el.addEventListener("pointermove", move, true);
@@ -412,19 +422,21 @@ export default function ExcalidrawCanvas(props: CanvasViewProps) {
   );
 
   useImperativeHandle(ref, (): CanvasController => {
-    const zoomTo = (value: number) => {
+    // One update for the zoom and any shift: Excalidraw's state only changes on its
+    // next render, so a second update read straight after would undo the first.
+    const zoomTo = (value: number, around?: { x: number; y: number }, shift = { x: 0, y: 0 }) => {
       if (!api) return;
       const s = api.getAppState();
       const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, value));
-      const cx = s.width / 2;
-      const cy = s.height / 2;
+      const cx = around ? around.x - s.offsetLeft : s.width / 2;
+      const cy = around ? around.y - s.offsetTop : s.height / 2;
       const sceneX = cx / s.zoom.value - s.scrollX;
       const sceneY = cy / s.zoom.value - s.scrollY;
       api.updateScene({
         appState: {
           zoom: { value: zoom as NormalizedZoomValue },
-          scrollX: cx / zoom - sceneX,
-          scrollY: cy / zoom - sceneY,
+          scrollX: (cx + shift.x) / zoom - sceneX,
+          scrollY: (cy + shift.y) / zoom - sceneY,
         },
         captureUpdate: CaptureUpdateAction.NEVER,
       });
@@ -434,6 +446,7 @@ export default function ExcalidrawCanvas(props: CanvasViewProps) {
       zoomIn: () => zoomTo((api?.getAppState().zoom.value ?? 1) * 1.25),
       zoomOut: () => zoomTo((api?.getAppState().zoom.value ?? 1) / 1.25),
       resetZoom: () => zoomTo(1),
+      setZoom: zoomTo,
       fitToContent: () => {
         if (api && api.getSceneElements().length) {
           api.scrollToContent(undefined, { fitToContent: true, animate: !reducedMotion });

@@ -62,17 +62,21 @@ function EmbeddedObjectView({ element, theme, onEdit, onSetParameter, onTypePara
   }
 
   return (
-    // A graph being edited takes the pointer, so its points can be dragged. Otherwise only
-    // its sliders do: JSXGraph turns pointer events back on for its lines and labels, which
+    // A graph being edited takes the pointer, so its points can be dragged and its view
+    // moved and zoomed, and gets a colored border. Otherwise only its sliders take the
+    // pointer: JSXGraph turns pointer events back on for its lines and labels, which
     // would catch scrolling and clicks meant for the board.
     <div
       data-object-id={element.id}
-      className={`mc-embed flex h-full w-full flex-col ${dark} ${editing ? "mc-embed-live" : ""}`}
+      data-editing={editing ? "" : undefined}
+      className={`mc-embed relative flex h-full w-full flex-col ${dark} ${editing ? "mc-embed-live mc-embed-editing" : ""}`}
     >
       <div className={`relative min-h-0 flex-1 ${editing ? "" : "mc-embed-inert"}`}>
         <div className="absolute inset-0">
           <GraphView
             graph={graph!}
+            interactive={editing}
+            onViewChange={(viewport) => onEdit({ viewport })}
             onMovePoint={(pointId, x, y) =>
               onEdit({ plotPoints: content.plotPoints.map((p) => (p.id === pointId ? { ...p, x, y } : p)) })
             }

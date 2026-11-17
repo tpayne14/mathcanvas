@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type { Graph } from "../doc/types";
+import type { Graph, GraphParameter } from "../doc/types";
 import { latexToMathJson } from "./engine";
 import { formatNumber, parseTypedNumber } from "./format";
 import { parseFunction } from "./functions";
-import { analyzeFunction, describeGraph, describeShape, nextPointName, parametersFor } from "./graph";
+import { analyzeFunction, describeFunction, describeGraph, describeShape, nextPointName, parametersFor } from "./graph";
+import { distanceToCurve, fitConic, traceImplicit } from "./implicit";
 import { speakLatex } from "./speech";
 
 const VIEW = { xMin: -10, xMax: 10, yMin: -10, yMax: 10 };
@@ -11,6 +12,7 @@ const VIEW = { xMin: -10, xMax: 10, yMin: -10, yMax: 10 };
 function shapeOf(latex: string, params: Record<string, number> = {}) {
   const parsed = parseFunction(latex);
   if (!parsed.ok) throw new Error(parsed.error);
+  if (parsed.kind !== "y") throw new Error(`${latex} is not solved for y`);
   return describeShape(analyzeFunction((x) => parsed.evaluate(x, params), VIEW));
 }
 
@@ -24,13 +26,13 @@ describe("parseFunction", () => {
   ])("reads %s", (latex, x, y) => {
     const parsed = parseFunction(latex);
     expect(parsed.ok).toBe(true);
-    if (parsed.ok) expect(parsed.evaluate(x, {})).toBeCloseTo(y);
+    if (parsed.ok && parsed.kind === "y") expect(parsed.evaluate(x, {})).toBeCloseTo(y);
   });
 
   it("finds parameters and uses their values", () => {
     const parsed = parseFunction("y=mx+b");
     expect(parsed.ok && parsed.parameters).toEqual(["b", "m"]);
-    if (parsed.ok) expect(parsed.evaluate(2, { m: 3, b: 1 })).toBe(7);
+    if (parsed.ok && parsed.kind === "y") expect(parsed.evaluate(2, { m: 3, b: 1 })).toBe(7);
   });
 
   it("reads any letter as a number, even after it was typed just before a bracket", () => {
@@ -38,35 +40,176 @@ describe("parseFunction", () => {
     for (const midway of ["y=a\\left(\\right)", "y=d\\left(x\\right)", "y=a\\left(x-d\\right)"]) parseFunction(midway);
     const vertex = parseFunction("y=a\\left(x-d\\right)^2+k");
     expect(vertex.ok && vertex.parameters).toEqual(["a", "d", "k"]);
-    if (vertex.ok) expect(vertex.evaluate(3, { a: 2, d: 1, k: 1 })).toBe(9);
+    if (vertex.ok && vertex.kind === "y") expect(vertex.evaluate(3, { a: 2, d: 1, k: 1 })).toBe(9);
     for (const latex of ["y=ax+d", "y=x+a", "y=dx"]) {
       const parsed = parseFunction(latex);
       expect(parsed.ok, latex).toBe(true);
-      if (parsed.ok) expect(Number.isFinite(parsed.evaluate(2, { a: 1, d: 1 })), latex).toBe(true);
+      if (parsed.ok && parsed.kind === "y")
+        expect(Number.isFinite(parsed.evaluate(2, { a: 1, d: 1 })), latex).toBe(true);
     }
   });
 
   it("reads a typed dx as d times x, f(x) = … as y = …, and keeps e as Euler's number", () => {
     const dx = parseFunction("y=\\differentialD x");
     expect(dx.ok && dx.parameters).toEqual(["d"]);
-    if (dx.ok) expect(dx.evaluate(3, { d: 2 })).toBe(6);
+    if (dx.ok && dx.kind === "y") expect(dx.evaluate(3, { d: 2 })).toBe(6);
     const f = parseFunction("f\\left(x\\right)=x^2");
     expect(f.ok && f.parameters).toEqual([]);
-    if (f.ok) expect(f.evaluate(3, {})).toBe(9);
+    if (f.ok && f.kind === "y") expect(f.evaluate(3, {})).toBe(9);
     const e = parseFunction("y=e^x");
     expect(e.ok && e.parameters).toEqual([]);
-    if (e.ok) expect(e.evaluate(1, {})).toBeCloseTo(Math.E);
+    if (e.ok && e.kind === "y") expect(e.evaluate(1, {})).toBeCloseTo(Math.E);
   });
 
   it.each([
-    ["", /Type a function/],
+    ["", /Type an equation/],
     ["2x+", /couldn't read/],
-    ["x=3", /Vertical lines/],
-    ["y^2=x", /Write the function as y =/],
+    ["y<2x+1", /Inequalities like y < 2x can't be graphed yet/],
+    ["x^2+y^2", /Add an equals sign/],
+    ["2=3", /Use x or y/],
   ])("explains why %j can't be graphed", (latex, message) => {
     const parsed = parseFunction(latex);
     expect(parsed.ok).toBe(false);
     if (!parsed.ok) expect(parsed.error).toMatch(message);
+  });
+
+  it.each([
+    ["y=2x+1", "y"],
+    ["3=y", "y"],
+    ["x=3", "x"],
+    ["y^2=x", "x"],
+    ["x=y", "y"],
+    ["x^2+y^2=25", "implicit"],
+    ["2y=4x+2", "implicit"],
+    ["xy=1", "implicit"],
+    ["y=y^2+x", "implicit"],
+  ])("reads %s as solved for %s, or neither", (latex, kind) => {
+    const parsed = parseFunction(latex);
+    expect(parsed.ok && parsed.kind).toBe(kind);
+  });
+
+  it("reads x = g(y) with x for each y, and any equation as left minus right", () => {
+    const sideways = parseFunction("x=y^2-1");
+    if (!sideways.ok || sideways.kind !== "x") throw new Error("not solved for x");
+    expect(sideways.evaluate(3, {})).toBe(8);
+    expect(sideways.level({})(8, 3)).toBe(0);
+
+    const circle = parseFunction("x^2+y^2=r^2");
+    if (!circle.ok) throw new Error(circle.error);
+    expect(circle.parameters).toEqual(["r"]);
+    const level = circle.level({ r: 5 });
+    expect(level(3, 4)).toBe(0);
+    expect(level(0, 0)).toBe(-25);
+  });
+});
+
+describe("descriptions of any equation", () => {
+  const describe1 = (latex: string, parameters: GraphParameter[] = []) =>
+    describeFunction({ id: "f", latex, color: "#000" }, { parameters, viewport: VIEW });
+
+  it.each([
+    ["x=3", "Vertical line at x = 3"],
+    ["x=2y+4", "Line, slope 0.5, y-intercept -2, passes through (0, -2) and (1, -1.5)"],
+    ["y^2=x", "Parabola opening to the right, vertex (0, 0), x-intercept 0, touches the y-axis at y = 0"],
+    [
+      "x=-(y-1)^2+4",
+      "Parabola opening to the left, vertex (4, 1), x-intercept 3, crosses the y-axis at y = -1 and y = 3",
+    ],
+  ])("describes %s, solved for x", (latex, text) => {
+    expect(describe1(latex)).toBe(text);
+  });
+
+  it.each([
+    ["x^2+y^2=25", "Circle, center (0, 0), radius 5"],
+    ["(x-1)^2+(y+2)^2=9", "Circle, center (1, -2), radius 3"],
+    ["\\frac{x^2}{9}+\\frac{y^2}{4}=1", "Ellipse, center (0, 0), width 6, height 4"],
+    ["x^2-y^2=1", "Hyperbola opening left and right, center (0, 0), vertices (-1, 0) and (1, 0)"],
+    ["y^2-x^2=4", "Hyperbola opening up and down, center (0, 0), vertices (0, -2) and (0, 2)"],
+    ["xy=1", "Hyperbola, center (0, 0), in the top right and bottom left around its center"],
+    ["xy=-2", "Hyperbola, center (0, 0), in the top left and bottom right around its center"],
+    ["2x+3y=6", "Line, slope -0.67, y-intercept 2, passes through (0, 2) and (1, 1.33)"],
+    ["2y=x^2-4", "Parabola opening upward, vertex (0, -2), y-intercept -2, crosses the x-axis at x = -2 and x = 2"],
+    ["x^2=4", "Two vertical lines, at x = -2 and x = 2"],
+    ["y^2=9", "Two horizontal lines, at y = -3 and y = 3"],
+    ["(x+y)^2=1", "Two parallel lines, slope -1, y-intercepts -1 and 1"],
+    ["x^2-y^2=0", "Two lines crossing at (0, 0)"],
+    ["x^2+y^2=0", "only the point (0, 0)"],
+    ["x^2+y^2=-1", "has no points: it's never true"],
+    ["x+y=y+x", "true everywhere: every point is on it"],
+    ["x^2+xy+y^2=3", "Tilted ellipse, center (0, 0), 4.9 across at its longest and 2.83 at its narrowest"],
+  ])("describes %s as a conic", (latex, text) => {
+    expect(describe1(latex)).toBe(text);
+  });
+
+  it("uses slider values in an equation that isn't solved for x or y", () => {
+    expect(describe1("x^2+y^2=r^2", [{ name: "r", value: 4, min: 0, max: 10, step: 1 }])).toBe(
+      "Circle, center (0, 0), radius 4",
+    );
+  });
+
+  it("describes any other curve by where it crosses the axes", () => {
+    expect(describe1("x=y^3+y")).toBe("Curve, x-intercept 0, crosses the y-axis at y = 0");
+    expect(describe1("x^3+y^3=8")).toBe("Curve, crosses the x-axis at x = 2, crosses the y-axis at y = 2");
+    expect(describe1("x^4+y^4=100000")).toBe("Curve, none of it in view");
+  });
+
+  it("finds points on any equation", () => {
+    const graph: Pick<Graph, "functions" | "plotPoints" | "parameters" | "viewport"> = {
+      viewport: VIEW,
+      functions: [
+        { id: "f1", latex: "x^2+y^2=25", color: "#1971c2" },
+        { id: "f2", latex: "x=3", color: "#e03131" },
+      ],
+      parameters: [],
+      plotPoints: [
+        { id: "p1", name: "A", x: 3, y: 4 },
+        { id: "p2", name: "B", x: 1, y: 1 },
+      ],
+    };
+    const text = describeGraph(graph);
+    expect(text).toContain("Point A at (3, 4), on x squared plus y squared equals 25 and x equals 3");
+    expect(text).toMatch(/Point B at \(1, 1\)$/);
+  });
+});
+
+describe("tracing an equation", () => {
+  it("draws a circle as one closed piece, every point on it", () => {
+    const traced = traceImplicit((x, y) => x * x + y * y - 25, VIEW, 100, 100);
+    expect(traced.pieces).toBe(1);
+    expect(traced.xs.length).toBeGreaterThan(100);
+    traced.xs.forEach((x, i) => expect(Math.hypot(x, traced.ys[i]!)).toBeCloseTo(5, 3));
+    expect(traced.xs[0]).toBeCloseTo(traced.xs.at(-1)!, 9);
+    expect(traced.ys[0]).toBeCloseTo(traced.ys.at(-1)!, 9);
+  });
+
+  it("draws both branches of a hyperbola, with nothing across the gap", () => {
+    const traced = traceImplicit((x, y) => x * y - 1, VIEW, 80, 80);
+    expect(traced.pieces).toBe(2);
+    const pieces: number[][] = [[]];
+    traced.xs.forEach((x) => (Number.isNaN(x) ? pieces.push([]) : pieces.at(-1)!.push(x)));
+    expect(pieces.map((p) => Math.sign(p[0]!)).sort()).toEqual([-1, 1]);
+    for (const piece of pieces) expect(new Set(piece.map(Math.sign)).size).toBe(1);
+  });
+
+  it("draws nothing across a pole, where the level jumps instead of crossing 0", () => {
+    // y = 1/x written as y − 1/x = 0 jumps from −∞ to +∞ along x = 0.
+    const traced = traceImplicit((x, y) => y - 1 / x, VIEW, 81, 81);
+    for (let i = 1; i < traced.xs.length; i++) {
+      const [a, b] = [traced.xs[i - 1]!, traced.xs[i]!];
+      if (!Number.isNaN(a) && !Number.isNaN(b)) expect(Math.sign(a)).toBe(Math.sign(b));
+    }
+  });
+
+  it("finds a conic's numbers, and nothing for other curves", () => {
+    expect(fitConic((x, y) => 2 * x * x + 3 * x * y - y + 4, VIEW)).toEqual({ a: 2, b: 3, c: 0, d: 0, e: -1, f: 4 });
+    expect(fitConic((x, y) => Math.sin(Math.PI * x) + y, VIEW)).toBeNull();
+    expect(fitConic((x, y) => x ** 3 - y, VIEW)).toBeNull();
+  });
+
+  it("measures how far a point is from the curve", () => {
+    const circle = (x: number, y: number) => x * x + y * y - 25;
+    expect(distanceToCurve(circle, 3, 4)).toBe(0);
+    expect(distanceToCurve(circle, 6, 0)).toBeCloseTo(11 / 12, 3);
   });
 });
 

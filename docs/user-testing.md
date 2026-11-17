@@ -28,7 +28,7 @@ SPEC.md section 9 calls for sessions with real students and special-ed teachers 
 
 - Theme, text size and font in **☰ → Settings**. For touch screens or students who find small targets hard, turn on **Larger buttons**.
 - Read-aloud speed and voice in **Settings → Reading aloud** (press **Try it**).
-- For voice input, with the student sitting as they will for the session: **Settings → Voice input → Test the microphone**. If the bar stays short of the notch while they talk, raise **Mic sensitivity** or choose another microphone. Note the sensitivity and microphone used.
+- For voice input, with the student sitting as they will for the session: **Settings → Voice input → Test the microphone**. Mic sensitivity starts at Highest. If the bar stays short of the notch while they talk, choose another microphone; if other voices in the room come through, lower it. Note the sensitivity and microphone used.
 - A screen reader, switch or other assistive technology, if they use one. Note which one and its version.
 
 ## Session plan (about 30 minutes)
@@ -45,6 +45,8 @@ Say: "We're testing the app, not you. If something is hard, that's the app's fau
 | 6   | Tell me what the graph looks like. (They can use any part of the app.) | Graph description            |
 | 7   | Change the graph to y = mx + 1 and make the line steeper.              | Sliders                      |
 | 8   | Put a point at (1, 3). Is it on the line?                              | Points, typed coordinates    |
+| 8b  | Graph the circle x² + y² = 25. Where is its center?                    | Equations in x and y         |
+| 8c  | Move the graph's view to look at the top of the circle, and zoom in.   | Drag, wheel or pinch to view |
 | 9   | Draw a box around the equation (any way you like).                     | Canvas drawing or Add object |
 | 9b  | Circle the answer in red with the pen.                                 | Pen, style toolbar           |
 | 10  | Save your work to a file.                                              | Export                       |
@@ -57,7 +59,7 @@ Skip tasks that don't fit the student. Never push past frustration.
 
 **By need, also watch for:**
 
-- **Writing and motor:** Do they use the keyboard, a switch, touch or the mouse? For tasks 13 and 14, do they find the commands on their own, or need "what can I say"? Do commands fire when they meant to dictate, or the other way round? Are any buttons too small or too close together? Do they find **Add object** and the typed coordinates, or try to drag? Do they use the on-screen math keyboard? For task 7, do they find the sliders under the graph, or double-click it to change the function? Are those sliders big enough to drag? On a touch screen, can they draw on the graph with a finger, and pinch to zoom? If they use a stylus, do they want **Only a stylus draws**?
+- **Writing and motor:** Do they use the keyboard, a switch, touch or the mouse? For tasks 13 and 14, do they find the commands on their own, or need "what can I say"? Do commands fire when they meant to dictate, or the other way round? Are any buttons too small or too close together? Do they find **Add object** and the typed coordinates, or try to drag? Do they use the on-screen math keyboard? For task 7, do they find the sliders under the graph, or double-click it to change the function? Are those sliders big enough to drag? On a touch screen, can they draw on the graph with a finger, and pinch to zoom? When they move the board or a graph's view with two fingers, does it ever zoom when they didn't mean it to? If they use a stylus, do they want **Only a stylus draws**?
 - **Blind and low vision:** Can they find and use the **Outline**? Do announcements ("Added equation…", "Moved…") help or get in the way? Is the graph description enough to answer task 6? Try high contrast and 200% text.
 - **Dyslexia and dyscalculia:** Font preference (Atkinson Hyperlegible or OpenDyslexic)? Read-aloud speed? Does word highlighting help? Are the descriptions too long?
 

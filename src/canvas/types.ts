@@ -55,6 +55,11 @@ export interface CanvasController {
   zoomIn(): void;
   zoomOut(): void;
   resetZoom(): void;
+  /**
+   * Zooms to this level, keeping the point on screen at `around` (client pixels;
+   * default the middle) still, then moves everything by `shift` screen pixels.
+   */
+  setZoom(zoom: number, around?: { x: number; y: number }, shift?: { x: number; y: number }): void;
   fitToContent(): void;
   /** Moves the view by (dx, dy) screen pixels, as if scrolling. */
   pan(dx: number, dy: number): void;

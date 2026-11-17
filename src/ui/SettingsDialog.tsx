@@ -336,9 +336,9 @@ function ReadingSettings() {
 }
 
 const SENSITIVITIES: readonly { value: MicSensitivity; label: string; hint: string }[] = [
-  { value: "normal", label: "Normal", hint: "For a headset, or speaking close to the computer" },
-  { value: "high", label: "High", hint: "For speaking from your seat at a laptop" },
-  { value: "highest", label: "Highest", hint: "For a quiet voice, or a microphone across the desk" },
+  { value: "normal", label: "Normal", hint: "For a headset, or if other voices in the room come through" },
+  { value: "high", label: "High", hint: "For speaking close to the computer" },
+  { value: "highest", label: "Highest", hint: "The default: hears a quiet voice from your seat at a laptop" },
 ];
 
 /** The microphones on this device, listed again when one is plugged in or their names become available. */
@@ -419,11 +419,19 @@ function MicrophoneSettings({ open }: { open: boolean }) {
   );
 }
 
-const VERDICTS = {
-  silent: "Say something to see how loud you come through.",
-  quiet: "Too quiet: move closer, or turn Mic sensitivity up.",
-  loud: "Loud enough.",
-} as const;
+type Verdict = "silent" | "quiet" | "loud";
+
+/** What to try when the test can't hear the student well: sensitivity first, until it's as high as it goes. */
+function quietTip(sensitivity: MicSensitivity): string {
+  return sensitivity === "highest"
+    ? "move closer, or choose another microphone."
+    : "move closer, or turn Mic sensitivity up.";
+}
+
+function verdictText(verdict: Verdict, sensitivity: MicSensitivity): string {
+  if (verdict === "silent") return "Say something to see how loud you come through.";
+  return verdict === "quiet" ? `Too quiet: ${quietTip(sensitivity)}` : "Loud enough.";
+}
 
 /** Below this, the test is waiting for the student to speak. */
 const SILENT_LEVEL = 0.15;
@@ -434,7 +442,7 @@ function MicTest({ open, onOpened }: { open: boolean; onOpened(): void }) {
   const sensitivity = useSettings((s) => s.micSensitivity);
   const [testing, setTesting] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const [verdict, setVerdict] = useState<keyof typeof VERDICTS>("silent");
+  const [verdict, setVerdict] = useState<Verdict>("silent");
   const mic = useRef<Microphone | null>(null);
   const active = testing && open;
 
@@ -484,7 +492,7 @@ function MicTest({ open, onOpened }: { open: boolean; onOpened(): void }) {
     announce(
       loudest >= QUIET_LEVEL
         ? "Test stopped. You came through loud enough."
-        : "Test stopped. You came through too quietly. Move closer, or turn Mic sensitivity up.",
+        : `Test stopped. You came through too quietly. To fix it, ${quietTip(sensitivity)}`,
     );
   };
 
@@ -506,7 +514,7 @@ function MicTest({ open, onOpened }: { open: boolean; onOpened(): void }) {
       </div>
       {active ? (
         <p className="text-sm" data-testid="mic-test-verdict">
-          {VERDICTS[verdict]}
+          {verdictText(verdict, sensitivity)}
         </p>
       ) : null}
       {problem ? (
