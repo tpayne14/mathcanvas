@@ -1,0 +1,442 @@
+/**
+ * Carries out voice commands said on the board (see commands.ts for what they
+ * are). The app hands in what only it can do, like opening a formula field;
+ * everything else goes through the workspace's actions, so each change is one
+ * undo step and is announced like any other.
+ */
+import { textForBoard, textForObjects } from "../audio/useReadAloud";
+import type { CanvasController } from "../canvas";
+import { DEFAULT_BOX_SIZE } from "../doc/factories";
+import { displayName } from "../doc/naming";
+import type { DocObject, ObjectId, WorkspaceDocument } from "../doc/types";
+import type { Workspace } from "../doc/workspace";
+import { speakLatex } from "../math/speech";
+import type { BoardCommand, SelectTarget } from "./commands";
+import { spokenToLatex } from "./spokenMath";
+
+export interface BoardContext {
+  readonly workspace: Workspace;
+  readonly canvas: CanvasController | null;
+  /** Opens a formula field in the middle of the view, holding `latex`. */
+  newFormula(latex: string): void;
+  /** Opens a new graph's function field in the middle of the view, holding `latex`. */
+  newGraph(latex: string): void;
+  /** Edits an equation or graph on the board. For a graph, `addFunction` is added as a new function to check. */
+  editOnBoard(id: ObjectId, addFunction?: string): void;
+  /** Opens the details panel for what's selected, in its first field. */
+  editDetails(): void;
+  read(text: string): void;
+  stopReading(): void;
+  openHelp(): void;
+}
+
+export type BoardOutcome =
+  | {
+      readonly ok: true;
+      readonly message: string;
+      /** Math to show beside the message. */
+      readonly latex?: string;
+      /** False when the change announces itself (undo, a new object) or speech follows. */
+      readonly announce: boolean;
+    }
+  | { readonly ok: false; readonly message: string };
+
+const CHECK = "Check it, then say “done” or press Enter.";
+
+// ---------------------------------------------------------------- names
+
+const NUMBER_WORDS: Record<string, string> = {
+  zero: "0",
+  one: "1",
+  two: "2",
+  to: "2",
+  too: "2",
+  three: "3",
+  four: "4",
+  for: "4",
+  five: "5",
+  six: "6",
+  seven: "7",
+  eight: "8",
+  nine: "9",
+  ten: "10",
+  eleven: "11",
+  twelve: "12",
+};
+
+const ORDINALS: Record<string, number> = {
+  first: 1,
+  second: 2,
+  third: 3,
+  fourth: 4,
+  fifth: 5,
+  sixth: 6,
+  seventh: 7,
+  eighth: 8,
+  ninth: 9,
+  tenth: 10,
+};
+
+/** A name as it might be said: lower case, numbers as digits, without "the" or "number". */
+function spokenForm(text: string): string {
+  return (
+    text
+      .toLowerCase()
+      .replace(/[’']/g, "")
+      .replace(/\.(?!\d)/g, " ")
+      .replace(/[^a-z0-9.\s]/g, " ")
+      .split(/\s+/)
+      .filter((w) => w && w !== "the" && w !== "number")
+      // "graph two", "graph to": Graph 2. Only after a word, so a name can still start with "one".
+      .map((w, i) => (i > 0 && w in NUMBER_WORDS ? NUMBER_WORDS[w]! : w))
+      .join(" ")
+  );
+}
+
+type Kind = { readonly singular: string; readonly plural: string; readonly is: (o: DocObject) => boolean };
+
+const KINDS: [RegExp, Kind][] = [
+  [/^graphs?$/, { singular: "graph", plural: "graphs", is: (o) => o.type === "graph" }],
+  [/^(?:equations?|formulas?)$/, { singular: "equation", plural: "equations", is: (o) => o.type === "equation" }],
+  [/^(?:texts?|text box(?:es)?|notes?)$/, { singular: "text box", plural: "text boxes", is: (o) => o.type === "text" }],
+  [
+    /^(?:rectangles?|squares?|box(?:es)?)$/,
+    { singular: "rectangle", plural: "rectangles", is: (o) => o.type === "shape" && o.kind === "rectangle" },
+  ],
+  [
+    /^(?:ovals?|circles?|ellipses?)$/,
+    { singular: "oval", plural: "ovals", is: (o) => o.type === "shape" && o.kind === "ellipse" },
+  ],
+  [/^diamonds?$/, { singular: "diamond", plural: "diamonds", is: (o) => o.type === "shape" && o.kind === "diamond" }],
+  [/^lines?$/, { singular: "line", plural: "lines", is: (o) => o.type === "shape" && o.kind === "line" }],
+  [/^arrows?$/, { singular: "arrow", plural: "arrows", is: (o) => o.type === "shape" && o.kind === "arrow" }],
+  [
+    /^(?:drawings?|freehand drawings?|pen strokes?|strokes?)$/,
+    { singular: "drawing", plural: "drawings", is: (o) => o.type === "freehand" },
+  ],
+];
+
+function kindOf(words: string): Kind | null {
+  return KINDS.find(([pattern]) => pattern.test(words))?.[1] ?? null;
+}
+
+/** LaTeX compared loosely: no spaces or sizing commands. */
+function sameMath(a: string, b: string): boolean {
+  const loose = (s: string) => s.replace(/\\left|\\right|\\cdot|\s/g, "");
+  return loose(a) === loose(b);
+}
+
+/**
+ * Finds what a student named: by its name ("graph 1", "the slope is 2"), by
+ * kind ("the equation", "the second graph", "the last rectangle", "equation
+ * 2"), or by the math it holds ("y equals 2x plus 1").
+ */
+export function findObjects(
+  doc: WorkspaceDocument,
+  spoken: string,
+): { readonly ids: readonly ObjectId[] } | { readonly error: string } {
+  const objects = doc.order.map((id) => doc.objects[id]).filter((o): o is DocObject => Boolean(o));
+  const wanted = spokenForm(spoken);
+  if (!wanted) return { error: "Say what to select, like “select graph 1”." };
+  if (!objects.length) return { error: "The board is empty." };
+
+  const named = objects.filter((o) => spokenForm(displayName(o)) === wanted);
+  if (named.length) return { ids: named.map((o) => o.id) };
+
+  // By kind: "graph", "graph 2", "second graph", "last graph".
+  const words = wanted.split(" ");
+  const first = words[0]!;
+  const last = words.at(-1)!;
+  let kind = kindOf(wanted);
+  let index: number | "last" | null = null;
+  if (!kind && words.length > 1 && (first in ORDINALS || first === "last")) {
+    kind = kindOf(words.slice(1).join(" "));
+    index = first === "last" ? "last" : ORDINALS[first]!;
+  } else if (!kind && words.length > 1 && /^\d+$/.test(last)) {
+    kind = kindOf(words.slice(0, -1).join(" "));
+    index = Number(last);
+  }
+  if (kind) {
+    const ofKind = objects.filter(kind.is);
+    if (!ofKind.length) return { error: `There's no ${kind.singular} on the board.` };
+    if (index === null) {
+      if (ofKind.length === 1) return { ids: [ofKind[0]!.id] };
+      return {
+        error: `There are ${ofKind.length} ${kind.plural}. Say which one, like “the first ${kind.singular}” or “the last ${kind.singular}”.`,
+      };
+    }
+    const pick = index === "last" ? ofKind.at(-1) : ofKind[index - 1];
+    if (pick) return { ids: [pick.id] };
+    return {
+      error: `There ${ofKind.length === 1 ? "is only 1" : `are only ${ofKind.length}`} ${ofKind.length === 1 ? kind.singular : kind.plural}.`,
+    };
+  }
+
+  // By the math it holds.
+  const math = spokenToLatex(spoken);
+  if (math.ok) {
+    const holding = objects.filter(
+      (o) =>
+        (o.type === "equation" && sameMath(o.latex, math.latex)) ||
+        (o.type === "graph" && o.functions.some((fn) => sameMath(fn.latex, math.latex))),
+    );
+    if (holding.length) return { ids: holding.map((o) => o.id) };
+  }
+
+  // The start of a name: "the slope" for "The slope is 2".
+  const starting = objects.filter((o) => spokenForm(displayName(o)).startsWith(`${wanted}`));
+  if (starting.length === 1) return { ids: [starting[0]!.id] };
+  if (starting.length > 1) return { error: `More than one thing starts with “${spoken}”. Say more of its name.` };
+  return { error: `Couldn't find “${spoken}” on the board.` };
+}
+
+function namesOf(objects: readonly DocObject[]): string {
+  if (objects.length === 1) return displayName(objects[0]!);
+  return `${objects.length} objects`;
+}
+
+// ---------------------------------------------------------------- running
+
+function selected(doc: WorkspaceDocument, selection: readonly ObjectId[]): DocObject[] {
+  return selection.map((id) => doc.objects[id]).filter((o): o is DocObject => Boolean(o));
+}
+
+/** The target of a select or edit command, as ids. */
+function resolveTarget(
+  doc: WorkspaceDocument,
+  selection: readonly ObjectId[],
+  target: SelectTarget,
+): { readonly ids: readonly ObjectId[] } | { readonly error: string } {
+  switch (target.by) {
+    case "name":
+      return findObjects(doc, target.name);
+    case "all":
+      return doc.order.length ? { ids: doc.order } : { error: "The board is empty." };
+    case "none":
+      return { ids: [] };
+    case "next":
+    case "previous": {
+      if (!doc.order.length) return { error: "The board is empty." };
+      const current = selection.length ? doc.order.indexOf(selection.at(-1)!) : -1;
+      const step = target.by === "next" ? 1 : -1;
+      const at = current === -1 ? (step === 1 ? 0 : doc.order.length - 1) : current + step;
+      if (at < 0) return { error: "That's the first object." };
+      if (at >= doc.order.length) return { error: "That's the last object." };
+      return { ids: [doc.order[at]!] };
+    }
+  }
+}
+
+/** The last change, as the workspace announced it. */
+function lastChange(ctx: BoardContext, fallback: string): string {
+  const event = ctx.workspace.store.getState().lastEvent;
+  if (!event) return fallback;
+  return event.kind === "undo"
+    ? `Undid: ${event.label}`
+    : event.kind === "redo"
+      ? `Redid: ${event.label}`
+      : event.label;
+}
+
+/** Where a new box of this size goes: the middle of the view. */
+function centred(ctx: BoardContext, size: { width: number; height: number }) {
+  const center = ctx.canvas?.getViewportCenter() ?? { x: 200, y: 150 };
+  return { x: Math.round(center.x - size.width / 2), y: Math.round(center.y - size.height / 2) };
+}
+
+export function runBoardCommand(command: BoardCommand, ctx: BoardContext): BoardOutcome {
+  const { store, actions } = ctx.workspace;
+  const { doc, selection } = store.getState();
+
+  // A dialog covers the board: only closing it (or the help) makes sense.
+  const dialog = document.querySelector<HTMLDialogElement>("dialog[open]");
+  if (dialog && command.kind !== "close" && command.kind !== "stopReading") {
+    return { ok: false, message: "Close the open dialog first: say “close”, or press Escape." };
+  }
+
+  switch (command.kind) {
+    case "undo":
+      if (!actions.undo()) return { ok: false, message: "Nothing to undo." };
+      return { ok: true, message: lastChange(ctx, "Undone"), announce: false };
+    case "redo":
+      if (!actions.redo()) return { ok: false, message: "Nothing to redo." };
+      return { ok: true, message: lastChange(ctx, "Redone"), announce: false };
+
+    case "read": {
+      const objects = command.what === "selection" ? selected(doc, selection) : [];
+      if (objects.length) {
+        ctx.read(textForObjects(objects));
+        return { ok: true, message: `Reading ${namesOf(objects)}`, announce: false };
+      }
+      ctx.read(textForBoard(doc));
+      return { ok: true, message: "Reading the board", announce: false };
+    }
+    case "stopReading":
+      ctx.stopReading();
+      return { ok: true, message: "Stopped reading", announce: false };
+
+    case "delete": {
+      const objects = selected(doc, selection);
+      if (!objects.length)
+        return { ok: false, message: "Nothing is selected. Select something first, like “select graph 1”." };
+      actions.remove(objects.map((o) => o.id));
+      return { ok: true, message: lastChange(ctx, `Deleted ${namesOf(objects)}`), announce: false };
+    }
+
+    case "addEquation":
+      ctx.newFormula(command.latex);
+      return command.latex
+        ? {
+            ok: true,
+            message: `New equation: ${speakLatex(command.latex)}. ${CHECK}`,
+            latex: command.latex,
+            announce: true,
+          }
+        : {
+            ok: true,
+            message: "New equation: say the math or type it, then say “done” or press Enter.",
+            announce: true,
+          };
+    case "addGraph":
+      ctx.newGraph(command.latex);
+      return command.latex
+        ? {
+            ok: true,
+            message: `New graph of ${speakLatex(command.latex)}. ${CHECK}`,
+            latex: command.latex,
+            announce: true,
+          }
+        : {
+            ok: true,
+            message: "New graph: say its function or type it, then say “done” or press Enter.",
+            announce: true,
+          };
+    case "plot": {
+      const only = selection.length === 1 ? doc.objects[selection[0]!] : undefined;
+      if (only?.type === "graph") {
+        ctx.editOnBoard(only.id, command.latex);
+        return {
+          ok: true,
+          message: `Added ${speakLatex(command.latex)} to ${displayName(only)}. ${CHECK}`,
+          latex: command.latex,
+          announce: true,
+        };
+      }
+      ctx.newGraph(command.latex);
+      return {
+        ok: true,
+        message: `New graph of ${speakLatex(command.latex)}. ${CHECK}`,
+        latex: command.latex,
+        announce: true,
+      };
+    }
+
+    case "addShape": {
+      const added = actions.addShape({ kind: command.shape, position: centred(ctx, DEFAULT_BOX_SIZE) });
+      actions.select([added.id]);
+      return { ok: true, message: lastChange(ctx, `Added ${displayName(added)}`), announce: false };
+    }
+    case "addText": {
+      const text = command.words.charAt(0).toUpperCase() + command.words.slice(1);
+      const center = ctx.canvas?.getViewportCenter() ?? { x: 200, y: 150 };
+      const added = actions.addText({ text, position: center });
+      actions.select([added.id]);
+      return { ok: true, message: lastChange(ctx, "Added a new text box"), announce: false };
+    }
+
+    case "select": {
+      const found = resolveTarget(doc, selection, command.target);
+      if ("error" in found) return { ok: false, message: found.error };
+      actions.select(found.ids);
+      if (!found.ids.length) return { ok: true, message: "Nothing selected", announce: true };
+      ctx.canvas?.scrollToObjects(found.ids);
+      return {
+        ok: true,
+        message: `Selected ${namesOf(selected(doc, found.ids))}`,
+        announce: true,
+      };
+    }
+
+    case "edit": {
+      const found = command.target ? resolveTarget(doc, selection, command.target) : { ids: selection };
+      if ("error" in found) return { ok: false, message: found.error };
+      const objects = selected(doc, found.ids);
+      if (!objects.length) return { ok: false, message: "Nothing is selected. Say what to edit, like “edit graph 1”." };
+      if (objects.length > 1) return { ok: false, message: "Select just one thing to edit." };
+      const obj = objects[0]!;
+      actions.select([obj.id]);
+      if (obj.type === "equation" || obj.type === "graph") {
+        ctx.editOnBoard(obj.id);
+        const what = obj.type === "graph" ? "its functions" : "the math";
+        return {
+          ok: true,
+          message: `Editing ${displayName(obj)}: say ${what} or type, then say “done” or press Enter.`,
+          announce: true,
+        };
+      }
+      ctx.editDetails();
+      return { ok: true, message: `Editing ${displayName(obj)} in the details panel`, announce: true };
+    }
+
+    case "setParameter": {
+      const only = selection.length === 1 ? doc.objects[selection[0]!] : undefined;
+      const graphs = doc.order.map((id) => doc.objects[id]).filter((o) => o?.type === "graph");
+      const graph = only?.type === "graph" ? only : graphs.length === 1 ? graphs[0] : undefined;
+      if (graph?.type !== "graph") {
+        return {
+          ok: false,
+          message: graphs.length
+            ? "Select the graph first, like “select graph 1”."
+            : `There's no graph with a slider called ${command.name}.`,
+        };
+      }
+      if (!graph.parameters.some((p) => p.name === command.name)) {
+        const names = graph.parameters.map((p) => p.name);
+        return {
+          ok: false,
+          message: names.length
+            ? `${displayName(graph)} has no slider called ${command.name}. Its sliders are ${names.join(", ")}.`
+            : `${displayName(graph)} has no sliders.`,
+        };
+      }
+      actions.typeParameter(graph.id, command.name, command.value);
+      return { ok: true, message: lastChange(ctx, `Set ${command.name} to ${command.value}`), announce: false };
+    }
+
+    case "zoom": {
+      const view = ctx.canvas;
+      if (!view) return { ok: false, message: "The board isn't ready yet." };
+      if (command.how === "in") view.zoomIn();
+      else if (command.how === "out") view.zoomOut();
+      else if (command.how === "fit") view.fitToContent();
+      else view.resetZoom();
+      const message =
+        command.how === "in"
+          ? "Zoomed in"
+          : command.how === "out"
+            ? "Zoomed out"
+            : command.how === "fit"
+              ? "Zoomed to fit everything"
+              : "Zoom reset to 100%";
+      return { ok: true, message, announce: true };
+    }
+
+    case "help":
+      ctx.openHelp();
+      return { ok: true, message: "Showing what you can say", announce: false };
+
+    case "done": {
+      const done = document.querySelector<HTMLButtonElement>("[data-graph-done]");
+      if (done) {
+        done.click();
+        return { ok: true, message: "Finished editing the graph", announce: true };
+      }
+      return { ok: false, message: "Nothing is being edited, so there's nothing to finish." };
+    }
+
+    case "close":
+      if (!dialog) return { ok: false, message: "There's nothing to close." };
+      dialog.close();
+      return { ok: true, message: "Closed", announce: true };
+  }
+}

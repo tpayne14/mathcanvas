@@ -1,4 +1,5 @@
 import { useSettings } from "../settings/settings";
+import { VOICE_COMMANDS } from "../voice/commands";
 import { Modal } from "./Modal";
 import { TOOL_INFO, TOOLS } from "./tools";
 
@@ -15,10 +16,10 @@ const SHORTCUTS: [string, string][] = [
   ["Alt + arrow keys (outline)", "Move the object 10 steps (add Shift for 1 step)"],
   ["Arrow keys (canvas, nothing selected)", "Move around the board (add Shift to move further)"],
   ["Enter (canvas, an equation or graph selected)", "Edit it on the board (or double-click it)"],
-  ["Shift + Space (hold)", "Talk: say words, or math into a math field (Settings can turn this off)"],
+  ["Shift + Space (hold)", "Talk: say words, math into a math field, or a voice command (Settings can turn this off)"],
 ];
 
-function ShortcutList({ rows }: { rows: readonly [string, string][] }) {
+function ShortcutList({ rows }: { rows: readonly (readonly [string, string])[] }) {
   return (
     <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
       {rows.map(([keys, what]) => (
@@ -33,8 +34,9 @@ function ShortcutList({ rows }: { rows: readonly [string, string][] }) {
 
 export function ShortcutsDialog({ open, onClose }: { open: boolean; onClose(): void }) {
   const letters = useSettings((s) => s.letterShortcuts);
+  const commands = useSettings((s) => s.voiceCommands);
   return (
-    <Modal open={open} title="Keyboard shortcuts" onClose={onClose}>
+    <Modal open={open} title="Keyboard shortcuts and voice commands" onClose={onClose}>
       <section className="flex flex-col gap-2">
         <h3 className="text-lg font-bold">Tools</h3>
         {letters ? (
@@ -51,6 +53,27 @@ export function ShortcutsDialog({ open, onClose }: { open: boolean; onClose(): v
       <section className="flex flex-col gap-2">
         <h3 className="text-lg font-bold">Everywhere</h3>
         <ShortcutList rows={SHORTCUTS} />
+      </section>
+      <section className="flex flex-col gap-2" data-testid="voice-commands">
+        <h3 className="text-lg font-bold">Voice commands</h3>
+        {commands ? (
+          <>
+            <p className="text-muted">
+              Hold the mic (or Shift + Space) and say one of these on its own. Anything else is typed as words, or as
+              math in a math field.
+            </p>
+            {VOICE_COMMANDS.map((group) => (
+              <section key={group.where} className="flex flex-col gap-1">
+                <h4 className="font-bold">{group.where}</h4>
+                <ShortcutList rows={group.rows} />
+              </section>
+            ))}
+          </>
+        ) : (
+          <p className="text-muted">
+            Voice commands are off, so everything you say is typed. Turn them on in Settings.
+          </p>
+        )}
       </section>
     </Modal>
   );

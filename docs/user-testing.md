@@ -28,6 +28,7 @@ SPEC.md section 9 calls for sessions with real students and special-ed teachers 
 
 - Theme, text size and font in **☰ → Settings**. For touch screens or students who find small targets hard, turn on **Larger buttons**.
 - Read-aloud speed and voice in **Settings → Reading aloud** (press **Try it**).
+- For voice input, with the student sitting as they will for the session: **Settings → Voice input → Test the microphone**. If the bar stays short of the notch while they talk, raise **Mic sensitivity** or choose another microphone. Note the sensitivity and microphone used.
 - A screen reader, switch or other assistive technology, if they use one. Note which one and its version.
 
 ## Session plan (about 30 minutes)
@@ -49,12 +50,14 @@ Say: "We're testing the app, not you. If something is hard, that's the app's fau
 | 10  | Save your work to a file.                                              | Export                       |
 | 11  | Make a graph and say its function: "y equals x squared minus 4".       | Voice input, spoken math     |
 | 12  | Say a sentence onto the board: "the vertex is at 0, negative 4".       | Voice input, dictation       |
+| 13  | Without the mouse or keyboard, add the equation x + 5 = 9 and keep it. | Voice commands, "done"       |
+| 14  | By voice, add y = 3x to the graph from task 11, then undo it.          | "plot", "undo"               |
 
 Skip tasks that don't fit the student. Never push past frustration.
 
 **By need, also watch for:**
 
-- **Writing and motor:** Do they use the keyboard, a switch, touch or the mouse? Are any buttons too small or too close together? Do they find **Add object** and the typed coordinates, or try to drag? Do they use the on-screen math keyboard? For task 7, do they find the sliders under the graph, or double-click it to change the function? Are those sliders big enough to drag? On a touch screen, can they draw on the graph with a finger, and pinch to zoom? If they use a stylus, do they want **Only a stylus draws**?
+- **Writing and motor:** Do they use the keyboard, a switch, touch or the mouse? For tasks 13 and 14, do they find the commands on their own, or need "what can I say"? Do commands fire when they meant to dictate, or the other way round? Are any buttons too small or too close together? Do they find **Add object** and the typed coordinates, or try to drag? Do they use the on-screen math keyboard? For task 7, do they find the sliders under the graph, or double-click it to change the function? Are those sliders big enough to drag? On a touch screen, can they draw on the graph with a finger, and pinch to zoom? If they use a stylus, do they want **Only a stylus draws**?
 - **Blind and low vision:** Can they find and use the **Outline**? Do announcements ("Added equation…", "Moved…") help or get in the way? Is the graph description enough to answer task 6? Try high contrast and 200% text.
 - **Dyslexia and dyscalculia:** Font preference (Atkinson Hyperlegible or OpenDyslexic)? Read-aloud speed? Does word highlighting help? Are the descriptions too long?
 

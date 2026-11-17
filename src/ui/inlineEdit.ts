@@ -5,7 +5,8 @@ import type { PlacementTool } from "./tools";
 /** Math being typed straight onto the board: a new or existing equation, or a new graph's first function. */
 export type InlineEdit =
   | { kind: "formula"; position: Point; latex: string; fontSize: number; id?: ObjectId }
-  | { kind: "graph"; position: Point; size: Size };
+  /** `latex`: the function the field opens with (from a voice command), to check before it's placed. */
+  | { kind: "graph"; position: Point; size: Size; latex?: string };
 
 /** Where a new formula or graph goes when it's placed from the keyboard: the middle of the view. */
 export function centredEdit(tool: PlacementTool, center: Point): InlineEdit {

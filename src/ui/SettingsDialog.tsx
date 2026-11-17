@@ -6,10 +6,24 @@ import {
   type MotionSetting,
   type ThemeSetting,
 } from "../settings/settings";
-import { Volume2 } from "lucide-react";
-import { useId } from "react";
+import { Mic, Volume2 } from "lucide-react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { announce } from "../a11y/announcer";
 import { chooseVoice, isOnlineVoice, speak, speechSupported, useVoices, voiceProvider } from "../audio/speech";
+import {
+  listMicrophones,
+  microphoneProblem,
+  microphoneSupported,
+  openMicrophone,
+  QUIET_LEVEL,
+  type Microphone,
+  type MicrophoneChoice,
+  type MicSensitivity,
+} from "../voice/microphone";
+import { speechInputSupported } from "../voice/recognition";
+import { useVoice } from "../voice/voice";
 import { Button } from "./Button";
+import { MicMeter } from "./MicMeter";
 import { Modal } from "./Modal";
 
 function Choice<T extends string | number>(props: {
@@ -189,9 +203,17 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose(): vo
           label="Tap to start and stop the mic"
           hint="Press the mic (or Shift + Space) once to start listening and again to stop, instead of holding it down."
         />
+        <Toggle
+          checked={settings.voiceCommands}
+          onChange={(voiceCommands) => settings.update({ voiceCommands })}
+          label="Voice commands"
+          hint="Say “add equation”, “plot y equals x squared”, “undo” or “done”, and more (say “what can I say” for the list). Turn off to have everything you say typed as words or math."
+        />
+        <MicrophoneSettings open={open} />
         <p className="text-sm text-muted">
           Voice input uses your browser's speech recognition. Chrome and Edge send what you say to Google or Microsoft
-          to turn it into words. Nothing is heard or sent unless you are holding the mic.
+          to turn it into words. The microphone is on only while you hold the mic or test it, and nothing is sent during
+          a test.
         </p>
       </Section>
 
@@ -310,5 +332,188 @@ function ReadingSettings() {
         </>
       )}
     </Section>
+  );
+}
+
+const SENSITIVITIES: readonly { value: MicSensitivity; label: string; hint: string }[] = [
+  { value: "normal", label: "Normal", hint: "For a headset, or speaking close to the computer" },
+  { value: "high", label: "High", hint: "For speaking from your seat at a laptop" },
+  { value: "highest", label: "Highest", hint: "For a quiet voice, or a microphone across the desk" },
+];
+
+/** The microphones on this device, listed again when one is plugged in or their names become available. */
+function useMicrophones(): [MicrophoneChoice[], () => void] {
+  const [microphones, setMicrophones] = useState<MicrophoneChoice[]>([]);
+  const refresh = useCallback(() => {
+    listMicrophones().then(setMicrophones, () => setMicrophones([]));
+  }, []);
+  useEffect(() => {
+    if (!microphoneSupported()) return;
+    refresh();
+    const devices = navigator.mediaDevices;
+    devices.addEventListener("devicechange", refresh);
+    return () => devices.removeEventListener("devicechange", refresh);
+  }, [refresh]);
+  return [microphones, refresh];
+}
+
+function MicrophoneSettings({ open }: { open: boolean }) {
+  const settings = useSettings();
+  const tuned = useVoice((s) => s.tunedMic);
+  const [microphones, refresh] = useMicrophones();
+  const micId = useId();
+  const micNoteId = useId();
+  if (!speechInputSupported() || !microphoneSupported()) return null;
+  if (tuned === false) {
+    return (
+      <p className="text-sm text-muted" data-testid="mic-untuned">
+        This browser's speech recognition listens to the microphone itself, so MathCanvas can't turn it up. If you have
+        to get close for it to hear you, turn the microphone up in your device's sound settings.
+      </p>
+    );
+  }
+  const missing =
+    settings.micDeviceId !== "" && microphones.length > 0 && !microphones.some((m) => m.id === settings.micDeviceId);
+  return (
+    <>
+      <div className="flex flex-col gap-1">
+        <label htmlFor={micId} className="font-semibold">
+          Microphone
+        </label>
+        <select
+          id={micId}
+          value={settings.micDeviceId}
+          aria-describedby={microphones.length ? undefined : micNoteId}
+          onChange={(e) => settings.update({ micDeviceId: e.target.value })}
+          className="min-h-(--mc-target) w-full rounded-md border-2 border-border bg-bg px-2 text-base text-fg"
+        >
+          <option value="">The browser's default microphone</option>
+          {microphones.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.label}
+            </option>
+          ))}
+          {missing ? (
+            <option value={settings.micDeviceId}>A microphone that isn't plugged in (using the default)</option>
+          ) : null}
+        </select>
+        {microphones.length ? null : (
+          <p id={micNoteId} className="text-sm text-muted">
+            Your microphones are listed here once MathCanvas is allowed to use one: hold the mic, or test it below.
+          </p>
+        )}
+      </div>
+      <Choice<MicSensitivity>
+        legend="Mic sensitivity"
+        name="mic-sensitivity"
+        value={settings.micSensitivity}
+        onChange={(micSensitivity) => settings.update({ micSensitivity })}
+        options={SENSITIVITIES}
+      />
+      <MicTest open={open} onOpened={refresh} />
+      <p className="text-sm text-muted">
+        MathCanvas turns on your browser's automatic volume and noise reduction for the microphone, and Mic sensitivity
+        turns it up further. If it still can't hear you, turn the microphone up in your device's sound settings.
+      </p>
+    </>
+  );
+}
+
+const VERDICTS = {
+  silent: "Say something to see how loud you come through.",
+  quiet: "Too quiet: move closer, or turn Mic sensitivity up.",
+  loud: "Loud enough.",
+} as const;
+
+/** Below this, the test is waiting for the student to speak. */
+const SILENT_LEVEL = 0.15;
+
+/** Opens the microphone as voice input would, and shows how loud the student comes through. */
+function MicTest({ open, onOpened }: { open: boolean; onOpened(): void }) {
+  const deviceId = useSettings((s) => s.micDeviceId);
+  const sensitivity = useSettings((s) => s.micSensitivity);
+  const [testing, setTesting] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [verdict, setVerdict] = useState<keyof typeof VERDICTS>("silent");
+  const mic = useRef<Microphone | null>(null);
+  const active = testing && open;
+
+  // Closing Settings ends the test.
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (!open) setTesting(false);
+  }
+
+  // Opened again when the microphone or sensitivity changes, so the test hears what voice input would.
+  useEffect(() => {
+    if (!active) return;
+    let cancelled = false;
+    let opened: Microphone | null = null;
+    openMicrophone({ deviceId, sensitivity }).then(
+      (m) => {
+        if (cancelled) return m.close();
+        opened = m;
+        mic.current = m;
+        // Allowed now, so the microphones have names.
+        onOpened();
+      },
+      (error: unknown) => {
+        if (cancelled) return;
+        setProblem(microphoneProblem(error));
+        setTesting(false);
+      },
+    );
+    let recent = 0;
+    const timer = window.setInterval(() => {
+      recent = Math.max(mic.current?.level() ?? 0, recent * 0.8);
+      setVerdict(recent < SILENT_LEVEL ? "silent" : recent < QUIET_LEVEL ? "quiet" : "loud");
+    }, 250);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      opened?.close();
+      mic.current = null;
+      setVerdict("silent");
+    };
+  }, [active, deviceId, sensitivity, onOpened]);
+
+  const stop = () => {
+    const loudest = mic.current?.loudest() ?? 0;
+    setTesting(false);
+    announce(
+      loudest >= QUIET_LEVEL
+        ? "Test stopped. You came through loud enough."
+        : "Test stopped. You came through too quietly. Move closer, or turn Mic sensitivity up.",
+    );
+  };
+
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-3">
+        <Button
+          icon={<Mic size={20} />}
+          data-testid="mic-test"
+          onClick={() => {
+            if (testing) return stop();
+            setProblem(null);
+            setTesting(true);
+          }}
+        >
+          {testing ? "Stop the test" : "Test the microphone"}
+        </Button>
+        {active ? <MicMeter level={() => mic.current?.level() ?? 0} /> : null}
+      </div>
+      {active ? (
+        <p className="text-sm" data-testid="mic-test-verdict">
+          {VERDICTS[verdict]}
+        </p>
+      ) : null}
+      {problem ? (
+        <p className="text-sm font-semibold text-danger" role="alert">
+          {problem}
+        </p>
+      ) : null}
+    </div>
   );
 }

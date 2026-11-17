@@ -153,7 +153,7 @@ export function InlineMathEditor(props: {
   useEffect(() => {
     const el = field.current;
     if (!el) return;
-    el.value = edit.kind === "formula" ? edit.latex : "";
+    el.value = edit.latex ?? "";
     if (edit.kind === "graph") el.placeholder = "y=";
     plainLetters(el);
     el.mathVirtualKeyboardPolicy = "auto";

@@ -261,56 +261,84 @@ export async function fakeSpeech(page: Page, options: FakeSpeechOptions = {}) {
  * `window.__failRecognition("not-allowed")` makes it fail. With
  * `supported: false` the browser has no speech recognition at all.
  */
-export async function fakeRecognition(page: Page, options: { supported?: boolean } = {}) {
-  await page.addInitScript((supported: boolean) => {
+export async function fakeRecognition(page: Page, options: { supported?: boolean; takesTrack?: boolean } = {}) {
+  await page.addInitScript(
+    ({ supported, takesTrack }: { supported: boolean; takesTrack: boolean }) => {
+      const w = window as unknown as Record<string, unknown>;
+      delete w.webkitSpeechRecognition;
+      delete w.SpeechRecognition;
+      if (!supported) return;
+      type Result = { isFinal: boolean; length: number; [index: number]: { transcript: string } };
+      class FakeRecognition {
+        lang = "";
+        continuous = false;
+        interimResults = false;
+        maxAlternatives = 1;
+        onstart: (() => void) | null = null;
+        onresult: ((event: { resultIndex: number; results: Result[] }) => void) | null = null;
+        onerror: ((event: { error: string }) => void) | null = null;
+        onend: (() => void) | null = null;
+        results: Result[] = [];
+        running = false;
+        /** Like Chrome 133 and newer with `takesTrack`: handed a microphone, it listens to that. */
+        start(...args: unknown[]) {
+          if (takesTrack && args.length && !(args[0] instanceof MediaStreamTrack))
+            throw new TypeError(
+              "Failed to execute 'start' on 'SpeechRecognition': parameter 1 is not of type 'MediaStreamTrack'.",
+            );
+          if (takesTrack) w.__track = args[0] ?? null;
+          this.running = true;
+          w.__recognition = this;
+          w.__recognitionStarts = ((w.__recognitionStarts as number) ?? 0) + 1;
+          setTimeout(() => this.onstart?.(), 10);
+        }
+        stop() {
+          if (!this.running) return;
+          this.running = false;
+          setTimeout(() => this.onend?.(), 30);
+        }
+        abort() {
+          this.stop();
+        }
+      }
+      w.SpeechRecognition = FakeRecognition;
+      w.__say = (alternatives: string[]) => {
+        const r = w.__recognition as FakeRecognition | undefined;
+        if (!r?.running) throw new Error("Nothing is listening");
+        const result: Result = { isFinal: true, length: alternatives.length };
+        alternatives.forEach((transcript, i) => (result[i] = { transcript }));
+        r.results.push(result);
+        r.onresult?.({ resultIndex: r.results.length - 1, results: r.results });
+      };
+      w.__failRecognition = (code: string) => {
+        const r = w.__recognition as FakeRecognition | undefined;
+        if (!r) throw new Error("No recognizer");
+        r.onerror?.({ error: code });
+        r.running = false;
+        setTimeout(() => r.onend?.(), 10);
+      };
+    },
+    { supported: options.supported ?? true, takesTrack: options.takesTrack ?? false },
+  );
+}
+
+/**
+ * Records what the app asks of the microphone (`__micRequests`). Chromium's
+ * fake microphone (playwright.config.ts) plays a beep; `silent` swaps in
+ * silence, like a microphone too far away to hear anyone.
+ */
+export async function watchMicrophone(page: Page, options: { silent?: boolean } = {}) {
+  await page.addInitScript((silent: boolean) => {
     const w = window as unknown as Record<string, unknown>;
-    delete w.webkitSpeechRecognition;
-    delete w.SpeechRecognition;
-    if (!supported) return;
-    type Result = { isFinal: boolean; length: number; [index: number]: { transcript: string } };
-    class FakeRecognition {
-      lang = "";
-      continuous = false;
-      interimResults = false;
-      maxAlternatives = 1;
-      onstart: (() => void) | null = null;
-      onresult: ((event: { resultIndex: number; results: Result[] }) => void) | null = null;
-      onerror: ((event: { error: string }) => void) | null = null;
-      onend: (() => void) | null = null;
-      results: Result[] = [];
-      running = false;
-      start() {
-        this.running = true;
-        w.__recognition = this;
-        w.__recognitionStarts = ((w.__recognitionStarts as number) ?? 0) + 1;
-        setTimeout(() => this.onstart?.(), 10);
-      }
-      stop() {
-        if (!this.running) return;
-        this.running = false;
-        setTimeout(() => this.onend?.(), 30);
-      }
-      abort() {
-        this.stop();
-      }
-    }
-    w.SpeechRecognition = FakeRecognition;
-    w.__say = (alternatives: string[]) => {
-      const r = w.__recognition as FakeRecognition | undefined;
-      if (!r?.running) throw new Error("Nothing is listening");
-      const result: Result = { isFinal: true, length: alternatives.length };
-      alternatives.forEach((transcript, i) => (result[i] = { transcript }));
-      r.results.push(result);
-      r.onresult?.({ resultIndex: r.results.length - 1, results: r.results });
+    const requests: MediaStreamConstraints[] = [];
+    w.__micRequests = requests;
+    const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+    navigator.mediaDevices.getUserMedia = async (constraints?: MediaStreamConstraints) => {
+      requests.push(JSON.parse(JSON.stringify(constraints ?? {})) as MediaStreamConstraints);
+      if (!silent) return real(constraints);
+      return new AudioContext().createMediaStreamDestination().stream;
     };
-    w.__failRecognition = (code: string) => {
-      const r = w.__recognition as FakeRecognition | undefined;
-      if (!r) throw new Error("No recognizer");
-      r.onerror?.({ error: code });
-      r.running = false;
-      setTimeout(() => r.onend?.(), 10);
-    };
-  }, options.supported ?? true);
+  }, options.silent ?? false);
 }
 
 /** Says something to the fake recognizer from `fakeRecognition`. */

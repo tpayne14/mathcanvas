@@ -1,0 +1,409 @@
+/**
+ * Voice commands (SPEC item 10): "add equation", "plot y equals x squared",
+ * "read this", "undo" and the rest. A command is a whole utterance that fits
+ * one of the patterns below; anything else is dictation, as before, so a
+ * command never fires from the middle of a sentence.
+ *
+ * Where the student is working decides which commands there are:
+ * - On the board (no field open): everything in `boardCommand`.
+ * - In a math field: "done", "undo" (or "scratch that"), "redo", "clear",
+ *   "backspace", "read it" and "stop reading". None of these are math, so they
+ *   can't be mistaken for it.
+ * - In a text box: only "scratch that" (or "undo") and "stop reading", since
+ *   anything else could be words the student means to write.
+ *
+ * Math said in a command ("plot y equals x squared") is read by the same rules
+ * as math said into a field, and always lands in a field to check before it's
+ * placed.
+ */
+import { spokenToLatex } from "./spokenMath";
+
+export type ShapeWord = "rectangle" | "ellipse" | "diamond";
+
+export type SelectTarget =
+  { readonly by: "name"; readonly name: string } | { readonly by: "next" | "previous" | "all" | "none" };
+
+export type BoardCommand =
+  | { readonly kind: "undo" | "redo" | "stopReading" | "delete" | "help" | "done" | "close" }
+  | { readonly kind: "read"; readonly what: "selection" | "board" }
+  /** `latex` is "" when no math was said: the field opens empty. */
+  | { readonly kind: "addEquation" | "addGraph" | "plot"; readonly latex: string }
+  | { readonly kind: "addShape"; readonly shape: ShapeWord }
+  | { readonly kind: "addText"; readonly words: string }
+  | { readonly kind: "select"; readonly target: SelectTarget }
+  /** `target` null: what's selected. */
+  | { readonly kind: "edit"; readonly target: SelectTarget | null }
+  | { readonly kind: "zoom"; readonly how: "in" | "out" | "fit" | "reset" }
+  | { readonly kind: "setParameter"; readonly name: string; readonly value: number };
+
+export type FieldCommand = {
+  readonly kind: "done" | "undo" | "redo" | "clear" | "backspace" | "read" | "stopReading";
+};
+
+/** What the student said, read as a command. Null: it isn't one, so it's dictation. */
+export type Resolved<C> =
+  | { readonly kind: "command"; readonly command: C; readonly heard: string }
+  | { readonly kind: "error"; readonly heard: string; readonly message: string };
+
+// ---------------------------------------------------------------- cleaning
+
+/** Words people put around a command that change nothing: "okay, undo", "zoom in please". */
+const LEADING = /^(?:(?:please|okay|ok|um|uh|so|now|hey|and)\b,?\s*)+/i;
+const TRAILING = /,?\s*\bplease$/i;
+
+/** The utterance without sentence punctuation or polite padding. Keeps case and math symbols. */
+export function cleanUtterance(heard: string): string {
+  return heard
+    .replace(/[’‘]/g, "'")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/[.!?]+$/, "")
+    .trim()
+    .replace(LEADING, "")
+    .replace(TRAILING, "")
+    .trim();
+}
+
+/** For matching fixed phrases: lower case, without commas. */
+function asPhrase(text: string): string {
+  return text.toLowerCase().replace(/[,;:]/g, "").replace(/\s+/g, " ").trim();
+}
+
+function table<C>(entries: [C, string[]][]): Map<string, C> {
+  const map = new Map<string, C>();
+  for (const [command, phrases] of entries) for (const p of phrases) map.set(p, command);
+  return map;
+}
+
+// ---------------------------------------------------------------- board
+
+const BOARD_PHRASES = table<BoardCommand>([
+  [{ kind: "undo" }, ["undo", "undo that", "undo it", "undo last", "undo the last thing", "scratch that", "un do"]],
+  [{ kind: "redo" }, ["redo", "redo that", "redo it", "re do"]],
+  [
+    { kind: "read", what: "selection" },
+    [
+      "read",
+      "read this",
+      "read that",
+      "read it",
+      "read selected",
+      "read selection",
+      "read the selection",
+      "read aloud",
+      "read this aloud",
+      "read it aloud",
+      "read it out loud",
+      "read this out loud",
+    ],
+  ],
+  [
+    { kind: "read", what: "board" },
+    ["read the board", "read board", "read the whole board", "read everything", "read all", "read it all"],
+  ],
+  [{ kind: "stopReading" }, ["stop", "stop reading", "stop talking", "stop speaking", "be quiet", "quiet"]],
+  [
+    { kind: "delete" },
+    [
+      "delete",
+      "delete this",
+      "delete that",
+      "delete it",
+      "delete selected",
+      "delete selection",
+      "delete the selection",
+      "remove this",
+      "remove that",
+      "remove it",
+      "erase this",
+      "erase that",
+    ],
+  ],
+  [
+    { kind: "help" },
+    [
+      "help",
+      "what can i say",
+      "voice commands",
+      "show voice commands",
+      "commands",
+      "show commands",
+      "list commands",
+      "show me the commands",
+      "what are the commands",
+    ],
+  ],
+  [
+    { kind: "done" },
+    ["done", "i'm done", "im done", "all done", "finished", "finish", "that's it", "thats it", "enter"],
+  ],
+  [{ kind: "close" }, ["close", "close this", "close it", "close the dialog", "close dialog", "cancel"]],
+  [{ kind: "zoom", how: "in" }, ["zoom in"]],
+  [{ kind: "zoom", how: "out" }, ["zoom out"]],
+  [
+    { kind: "zoom", how: "fit" },
+    ["zoom to fit", "fit", "fit to screen", "fit everything", "show everything", "show all", "show the whole board"],
+  ],
+  [
+    { kind: "zoom", how: "reset" },
+    ["reset zoom", "reset the zoom", "actual size", "zoom to 100", "zoom to 100%", "zoom to 100 percent"],
+  ],
+  [
+    { kind: "select", target: { by: "next" } },
+    ["next", "next one", "next object", "select next", "select the next one", "select the next object"],
+  ],
+  [
+    { kind: "select", target: { by: "previous" } },
+    [
+      "previous",
+      "previous one",
+      "previous object",
+      "select previous",
+      "select the previous one",
+      "select the previous object",
+    ],
+  ],
+  [{ kind: "select", target: { by: "all" } }, ["select all", "select everything"]],
+  [
+    { kind: "select", target: { by: "none" } },
+    [
+      "select none",
+      "select nothing",
+      "deselect",
+      "deselect all",
+      "deselect everything",
+      "unselect",
+      "unselect all",
+      "clear selection",
+      "clear the selection",
+    ],
+  ],
+  [
+    { kind: "edit", target: null },
+    ["edit", "edit this", "edit that", "edit it", "edit selected", "edit the selection", "change this", "change it"],
+  ],
+  [{ kind: "addGraph", latex: "" }, ["plot", "plot a graph"]],
+]);
+
+const VERB = String.raw`(?:add|new|insert|create|make|draw|put)`;
+const ARTICLE = String.raw`(?:\s+(?:an?|the|another|some))?`;
+/** What follows the command words: "add equation, x squared" or "add equation x squared". */
+const REST = String.raw`(?:\s*[,:]?\s+(.*))?`;
+
+const SHAPE_PATTERN = new RegExp(
+  String.raw`^${VERB}${ARTICLE}\s+(rectangle|square|box|oval|circle|ellipse|diamond)$`,
+  "i",
+);
+const SHAPES: Record<string, ShapeWord> = {
+  rectangle: "rectangle",
+  square: "rectangle",
+  box: "rectangle",
+  oval: "ellipse",
+  circle: "ellipse",
+  ellipse: "ellipse",
+  diamond: "diamond",
+};
+const EQUATION_PATTERN = new RegExp(String.raw`^(?:${VERB}|write)${ARTICLE}\s+(?:equation|formula)${REST}$`, "i");
+const GRAPH_PATTERN = new RegExp(String.raw`^${VERB}${ARTICLE}\s+graph(?:\s+(?:of|for))?${REST}$`, "i");
+const PLOT_PATTERN = /^(?:plot|graph)(?:\s+(?:the\s+)?(?:function|equation|line|curve))?\s*[,:]?\s+(.+)$/i;
+const TEXT_PATTERN = new RegExp(String.raw`^(?:${VERB}|write)${ARTICLE}\s+(?:text|note)(?:\s+box)?${REST}$`, "i");
+const SET_PATTERN =
+  /^(?:set|make|change|put)\s+(?:the\s+)?(?:slider\s+)?(.+?)\s+(?:to be|to|equal to|equals|=)\s+(.+)$/i;
+const SELECT_PATTERN = /^(?:select|choose|pick|go to|find)\s+(.+)$/i;
+const EDIT_PATTERN = /^(?:edit|change|open)\s+(.+)$/i;
+
+type BoardParse =
+  | { readonly command: BoardCommand }
+  | { readonly math: "addEquation" | "addGraph" | "plot"; readonly words: string }
+  | { readonly error: string }
+  | null;
+
+/** A number said as math ("negative 2", "one half", "2.5"), or null. */
+export function spokenNumber(words: string): number | null {
+  const math = spokenToLatex(words);
+  if (!math.ok) return null;
+  const t = math.latex.replace(/\\left|\\right|\s/g, "");
+  const fraction = /^(-?)\\frac\{(\d+(?:\.\d+)?)\}\{(\d+(?:\.\d+)?)\}$/.exec(t);
+  if (fraction) {
+    const value = Number(fraction[2]) / Number(fraction[3]);
+    return Number.isFinite(value) ? (fraction[1] ? -value : value) : null;
+  }
+  return /^-?\d+(?:\.\d+)?$/.test(t) ? Number(t) : null;
+}
+
+/** A single letter said as math ("m", "bee", "capital a"), or null. */
+function spokenLetter(words: string): string | null {
+  const math = spokenToLatex(words);
+  return math.ok && /^[a-zA-Z]$/.test(math.latex) ? math.latex : null;
+}
+
+function parseBoard(text: string): BoardParse {
+  if (!text) return null;
+  const fixed = BOARD_PHRASES.get(asPhrase(text));
+  if (fixed) return { command: fixed };
+
+  let m = SHAPE_PATTERN.exec(text);
+  if (m) return { command: { kind: "addShape", shape: SHAPES[m[1]!.toLowerCase()]! } };
+  m = EQUATION_PATTERN.exec(text);
+  if (m) return { math: "addEquation", words: m[1]?.trim() ?? "" };
+  m = GRAPH_PATTERN.exec(text);
+  if (m) return { math: "addGraph", words: m[1]?.trim() ?? "" };
+  m = TEXT_PATTERN.exec(text);
+  if (m) {
+    const words = m[1]?.trim() ?? "";
+    return words
+      ? { command: { kind: "addText", words } }
+      : { error: "Say the words straight after “add text”, like “add text the slope is 2”." };
+  }
+  m = PLOT_PATTERN.exec(text);
+  if (m) {
+    // "graph 2" names a graph; it isn't plotting y = 2.
+    if (/^graph\s/i.test(text) && spokenNumber(m[1]!) !== null)
+      return { command: { kind: "select", target: { by: "name", name: text } } };
+    return { math: "plot", words: m[1]!.trim() };
+  }
+
+  m = SET_PATTERN.exec(text);
+  const name = m ? spokenLetter(m[1]!) : null;
+  if (m && name) {
+    const value = spokenNumber(m[2]!);
+    return value === null
+      ? { error: `“${m[2]}” isn't a number, so ${name} wasn't changed.` }
+      : { command: { kind: "setParameter", name, value } };
+  }
+
+  m = SELECT_PATTERN.exec(text);
+  if (m) return { command: { kind: "select", target: { by: "name", name: m[1]!.trim() } } };
+  m = EDIT_PATTERN.exec(text);
+  if (m) return { command: { kind: "edit", target: { by: "name", name: m[1]!.trim() } } };
+  return null;
+}
+
+/**
+ * Reads what was said on the board (no field open) as a command. The
+ * recognizer's guesses are tried best first, so a near miss ("undue") can
+ * still land, and math in a command uses the first guess that reads as math.
+ * Null when no guess is a command: the words are dictation.
+ */
+export function boardCommand(alternatives: readonly string[]): Resolved<BoardCommand> | null {
+  let failed: Resolved<BoardCommand> | null = null;
+  for (const heard of alternatives) {
+    const parsed = parseBoard(cleanUtterance(heard));
+    if (!parsed) continue;
+    if ("command" in parsed) return { kind: "command", command: parsed.command, heard };
+    if ("error" in parsed) {
+      failed ??= { kind: "error", heard, message: parsed.error };
+      continue;
+    }
+    if (!parsed.words) return { kind: "command", command: { kind: parsed.math, latex: "" }, heard };
+    const math = spokenToLatex(parsed.words);
+    if (math.ok) return { kind: "command", command: { kind: parsed.math, latex: math.latex }, heard };
+    failed ??= {
+      kind: "error",
+      heard,
+      message: `Couldn't read “${parsed.words}” as math: ${math.error}. Try again, or type it.`,
+    };
+  }
+  return failed;
+}
+
+// ---------------------------------------------------------------- fields
+
+const MATH_FIELD_PHRASES = table<FieldCommand>([
+  [
+    { kind: "done" },
+    ["done", "i'm done", "im done", "all done", "finished", "finish", "that's it", "thats it", "enter"],
+  ],
+  [{ kind: "undo" }, ["undo", "undo that", "undo it", "scratch that", "delete that", "un do"]],
+  [{ kind: "redo" }, ["redo", "redo that", "re do"]],
+  [
+    { kind: "clear" },
+    [
+      "clear",
+      "clear it",
+      "clear all",
+      "clear everything",
+      "clear the field",
+      "start over",
+      "erase it",
+      "erase all",
+      "erase everything",
+      "delete all",
+      "delete everything",
+    ],
+  ],
+  [{ kind: "backspace" }, ["backspace", "back space", "delete"]],
+  [
+    { kind: "read" },
+    ["read", "read it", "read this", "read that", "read it back", "read back", "read aloud", "read it aloud"],
+  ],
+  [{ kind: "stopReading" }, ["stop", "stop reading", "stop talking", "be quiet"]],
+]);
+
+const TEXT_FIELD_PHRASES = table<FieldCommand>([
+  [{ kind: "undo" }, ["scratch that", "undo", "undo that", "delete that"]],
+  [{ kind: "stopReading" }, ["stop reading"]],
+]);
+
+/** Reads what was said in a math or text field as one of that field's few commands, or null. */
+export function fieldCommand(alternatives: readonly string[], field: "math" | "text"): Resolved<FieldCommand> | null {
+  const phrases = field === "math" ? MATH_FIELD_PHRASES : TEXT_FIELD_PHRASES;
+  for (const heard of alternatives) {
+    const command = phrases.get(asPhrase(cleanUtterance(heard)));
+    if (command) return { kind: "command", command, heard };
+  }
+  return null;
+}
+
+/**
+ * "plot y equals x squared" said into a math field: the math without the
+ * command word, since the field is already where math goes.
+ */
+export function withoutMathVerb(heard: string): string | null {
+  const m = /^(?:plot|graph|type|write|add)\s+(.+)$/i.exec(cleanUtterance(heard));
+  return m ? m[1]! : null;
+}
+
+// ---------------------------------------------------------------- the list
+
+/** Every voice command, for the help list. */
+export const VOICE_COMMANDS: { readonly where: string; readonly rows: readonly [string, string][] }[] = [
+  {
+    where: "On the board",
+    rows: [
+      ["“add equation” (or “add equation x squared plus 1”)", "Type an equation in the middle of the view"],
+      ["“plot y equals x squared”", "Add a function to the selected graph, or start a new graph with it"],
+      ["“add graph”", "Start a new graph"],
+      ["“add text” and the words", "A new text box with those words"],
+      ["“add rectangle”, “add circle”, “add diamond”", "A new shape in the middle of the view"],
+      ["“select graph 1”, “select the equation”", "Select something by its name or kind"],
+      ["“next”, “previous”, “select all”, “deselect”", "Move or change the selection"],
+      ["“edit” (or “edit graph 1”)", "Edit what's selected"],
+      ["“set m to 2”", "Set a slider on the selected graph"],
+      ["“read this”, “read the board”, “stop reading”", "Read aloud"],
+      ["“delete this”", "Delete what's selected"],
+      ["“undo”, “redo”", "Undo or redo the last change"],
+      ["“zoom in”, “zoom out”, “zoom to fit”", "Change the view"],
+      ["“what can I say”", "Show this list"],
+      ["“close”", "Close an open dialog"],
+    ],
+  },
+  {
+    where: "In a math field",
+    rows: [
+      ["Any math, like “y equals 2 x plus 1”", "Typed at the cursor"],
+      ["“done”", "Finish, like pressing Enter"],
+      ["“plot y equals 3x” (editing a graph)", "Add it as another function"],
+      ["“scratch that” or “undo”, “redo”", "Take back or redo the last change in the field"],
+      ["“backspace”, “clear”", "Delete one thing, or everything in the field"],
+      ["“read it back”", "Read the math aloud"],
+    ],
+  },
+  {
+    where: "In a text box",
+    rows: [
+      ["Any words", "Typed at the cursor"],
+      ["“scratch that”", "Take back the words just said"],
+    ],
+  },
+];

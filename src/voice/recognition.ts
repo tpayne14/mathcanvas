@@ -27,7 +27,8 @@ interface Recognition {
   onresult: ((event: RecognitionResultEvent) => void) | null;
   onerror: ((event: { readonly error: string }) => void) | null;
   onend: (() => void) | null;
-  start(): void;
+  /** Listens to `audioTrack`, or the browser's own microphone without one. */
+  start(audioTrack?: MediaStreamTrack): void;
   stop(): void;
   abort(): void;
 }
@@ -58,9 +59,31 @@ export interface ListenerHandlers {
 }
 
 export interface Listener {
-  start(): void;
+  /**
+   * Starts listening on the browser's own microphone if the browser can't be
+   * handed one, and returns true. False: nothing has started yet, so hand it
+   * a microphone with `start`.
+   */
+  startUnlessTakesTrack(): boolean;
+  /** Starts listening to `track`, or the browser's own microphone without one. */
+  start(track?: MediaStreamTrack | null): void;
   /** Stop listening and deliver what was said. */
   stop(): void;
+}
+
+/**
+ * Whether this browser's recognizer can be handed a microphone (Chrome 133
+ * and newer). Null until the mic is first used.
+ */
+let takesTrack: boolean | null = null;
+
+export function recognizerTakesTrack(): boolean | null {
+  return takesTrack;
+}
+
+/** After the recognizer fails on a microphone it was handed: use its own from now on. */
+export function stopHandingTrack() {
+  takesTrack = false;
 }
 
 export function createListener(handlers: ListenerHandlers): Listener | null {
@@ -91,7 +114,25 @@ export function createListener(handlers: ListenerHandlers): Listener | null {
   recognition.onerror = (event) => handlers.onError(event.error);
   recognition.onend = () => handlers.onEnd();
   return {
-    start: () => recognition.start(),
+    startUnlessTakesTrack() {
+      if (takesTrack === true) return false;
+      if (takesTrack === false) {
+        recognition.start();
+        return true;
+      }
+      try {
+        // A browser that can take a track rejects something that isn't one.
+        // Any other ignores it and starts on its own microphone.
+        (recognition.start as (audioTrack: unknown) => void).call(recognition, {});
+        takesTrack = false;
+        return true;
+      } catch (error) {
+        if (!(error instanceof TypeError)) throw error;
+        takesTrack = true;
+        return false;
+      }
+    },
+    start: (track) => (track ? recognition.start(track) : recognition.start()),
     stop: () => recognition.stop(),
   };
 }

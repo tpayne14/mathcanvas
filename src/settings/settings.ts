@@ -1,6 +1,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
+import type { MicSensitivity } from "../voice/microphone";
 
 export type ThemeSetting = "system" | "light" | "dark" | "high-contrast";
 export type FontSetting = "hyperlegible" | "opendyslexic" | "system";
@@ -37,6 +38,12 @@ export interface SettingsValues {
   voiceShortcut: boolean;
   /** Tap the mic (or Shift + Space) to start and again to stop, instead of holding it. */
   voiceTap: boolean;
+  /** Whole utterances like "add equation" or "undo" are commands, not words to type. */
+  voiceCommands: boolean;
+  /** The microphone to listen to (a deviceId), or "" for the browser's default. */
+  micDeviceId: string;
+  /** How far voice input turns the microphone up, for a quiet voice or a far-off mic. */
+  micSensitivity: MicSensitivity;
 }
 
 export const DEFAULT_SETTINGS: SettingsValues = {
@@ -54,6 +61,9 @@ export const DEFAULT_SETTINGS: SettingsValues = {
   stylusOnly: false,
   voiceShortcut: true,
   voiceTap: false,
+  voiceCommands: true,
+  micDeviceId: "",
+  micSensitivity: "normal",
 };
 
 interface SettingsState extends SettingsValues {

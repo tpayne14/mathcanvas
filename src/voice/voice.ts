@@ -9,21 +9,34 @@
  *   the cursor.
  * - a number box: the number said.
  * - anywhere else: the words go to the selected text, or a new text box.
- * Voice commands ("add equation…", "undo") come in a later round.
+ * A voice command ("add equation", "undo", "done") is a whole utterance that
+ * fits one of the patterns in commands.ts; it's checked for first, unless
+ * Settings turns voice commands off.
  */
 import type { MathfieldElement } from "mathlive";
 import { useEffect } from "react";
 import { create } from "zustand";
 import { announce } from "../a11y/announcer";
+import { speak, stopSpeaking } from "../audio/speech";
 import { speakLatex } from "../math/speech";
 import { useSettings } from "../settings/settings";
-import { createListener, recognitionErrorMessage, speechInputSupported, type Listener } from "./recognition";
+import type { BoardOutcome } from "./boardCommands";
+import { boardCommand, fieldCommand, withoutMathVerb, type BoardCommand, type FieldCommand } from "./commands";
+import { microphoneSupported, openMicrophone, QUIET_LEVEL, quietAdvice, type Microphone } from "./microphone";
+import {
+  createListener,
+  recognitionErrorMessage,
+  recognizerTakesTrack,
+  speechInputSupported,
+  stopHandingTrack,
+  type Listener,
+} from "./recognition";
 import { bestSpokenMath, spokenToLatex } from "./spokenMath";
 
 export type VoiceStatus = "idle" | "starting" | "listening" | "finishing";
 
 export interface VoiceResult {
-  readonly kind: "math" | "text" | "error";
+  readonly kind: "math" | "text" | "command" | "error";
   /** What was heard, as words. */
   readonly heard: string;
   /** The math typed, for a math result. */
@@ -38,9 +51,22 @@ export interface VoiceState {
   readonly heard: string;
   /** What the last turn did, shown until the next one. */
   readonly result: VoiceResult | null;
+  /** MathCanvas opened the microphone itself, so how loud it is can be shown (`micLevel`). */
+  readonly metered: boolean;
+  /**
+   * Whether the browser takes the microphone MathCanvas opens, so Settings'
+   * microphone and sensitivity apply. Null until the mic is first used.
+   */
+  readonly tunedMic: boolean | null;
 }
 
-export const useVoice = create<VoiceState>(() => ({ status: "idle", heard: "", result: null }));
+export const useVoice = create<VoiceState>(() => ({
+  status: "idle",
+  heard: "",
+  result: null,
+  metered: false,
+  tunedMic: null,
+}));
 
 /** Words said with no field open. Returns what it did, for the voice strip (it announces itself). */
 export type BoardDictation = (words: string) => string;
@@ -49,6 +75,15 @@ let board: BoardDictation | null = null;
 /** The app tells voice input where words go when no field is open. */
 export function setBoardDictation(handler: BoardDictation | null) {
   board = handler;
+}
+
+/** Carries out a command said with no field open. */
+export type BoardCommands = (command: BoardCommand) => BoardOutcome;
+let boardCommands: BoardCommands | null = null;
+
+/** The app tells voice input how to carry out commands on the board. */
+export function setBoardCommands(handler: BoardCommands | null) {
+  boardCommands = handler;
 }
 
 type Target =
@@ -91,10 +126,29 @@ function signalInput(el: Element) {
   el.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
 }
 
+/**
+ * Graph editors listen for this to add a function as a new row (detail: its
+ * LaTeX), for "plot …" said while one is open.
+ */
+export const ADD_FUNCTION_EVENT = "mathcanvas:add-function";
+
+/**
+ * Math a voice command put in a field as it opened ("plot y equals x squared"),
+ * which the field's own undo doesn't know about, so "scratch that" can clear it.
+ */
+let lastCommandMath: string | null = null;
+/** The field whose command math "scratch that" cleared. */
+let clearedCommandMath: MathfieldElement | null = null;
+
+/** The words voice input last typed into a text box, so "scratch that" can take them back. */
+let lastTyped: { el: HTMLTextAreaElement | HTMLInputElement; start: number; text: string } | null = null;
+
 function typeWords(el: HTMLTextAreaElement | HTMLInputElement, words: string) {
   const start = el.selectionStart ?? el.value.length;
   const end = el.selectionEnd ?? start;
-  el.setRangeText(wordsToInsert(el.value.slice(0, start), words), start, end, "end");
+  const text = wordsToInsert(el.value.slice(0, start), words);
+  el.setRangeText(text, start, end, "end");
+  lastTyped = { el, start, text };
   signalInput(el);
 }
 
@@ -103,12 +157,101 @@ function typeMath(el: MathfieldElement, latex: string) {
   signalInput(el);
 }
 
+function readAloud(text: string) {
+  const { speechRate, voiceURI } = useSettings.getState();
+  speak(text, { rate: speechRate, voiceURI });
+}
+
+/** A command said in a math field. Returns what it did, or an error. */
+function runMathFieldCommand(el: MathfieldElement, command: FieldCommand): { ok: boolean; message: string } {
+  switch (command.kind) {
+    case "done": {
+      // As if Enter were pressed: each kind of math field finishes its own way on Enter.
+      const enter = new KeyboardEvent("keydown", {
+        key: "Enter",
+        code: "Enter",
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+      });
+      // A field that doesn't take Enter itself (the details panel's) finishes on "change".
+      if (el.dispatchEvent(enter)) el.dispatchEvent(new Event("change", { bubbles: true }));
+      return { ok: true, message: "Finished" };
+    }
+    case "undo": {
+      const before = el.value;
+      // Once a command's math is taken back, the field's own history would only bring it back again.
+      if (!before && clearedCommandMath === el) return { ok: false, message: "Nothing to take back in this field." };
+      el.executeCommand("undo");
+      // Math a command opened the field with isn't in the field's own history.
+      if (el.value === before && before && before === lastCommandMath) {
+        el.executeCommand("deleteAll");
+        clearedCommandMath = el;
+      }
+      if (el.value === before) return { ok: false, message: "Nothing to take back in this field." };
+      lastCommandMath = null;
+      signalInput(el);
+      return { ok: true, message: el.value ? `Took it back: now ${speakLatex(el.value)}` : "Took it back: empty" };
+    }
+    case "redo": {
+      const before = el.value;
+      el.executeCommand("redo");
+      if (el.value === before) return { ok: false, message: "Nothing to redo in this field." };
+      signalInput(el);
+      return { ok: true, message: `Put it back: ${speakLatex(el.value)}` };
+    }
+    case "clear":
+      el.executeCommand("deleteAll");
+      signalInput(el);
+      return { ok: true, message: "Cleared the field" };
+    case "backspace":
+      el.executeCommand("deleteBackward");
+      signalInput(el);
+      return { ok: true, message: "Deleted one" };
+    case "read": {
+      const spoken = speakLatex(el.value);
+      readAloud(spoken || "The field is empty.");
+      return { ok: true, message: spoken ? `Reading ${spoken}` : "The field is empty" };
+    }
+    case "stopReading":
+      stopSpeaking();
+      return { ok: true, message: "Stopped reading" };
+  }
+}
+
+/** A command said in a text box: take back the words just said, or stop reading. */
+function runTextFieldCommand(
+  el: HTMLTextAreaElement | HTMLInputElement,
+  command: FieldCommand,
+): { ok: boolean; message: string } {
+  if (command.kind === "stopReading") {
+    stopSpeaking();
+    return { ok: true, message: "Stopped reading" };
+  }
+  const last = lastTyped;
+  if (!last || last.el !== el || el.value.slice(last.start, last.start + last.text.length) !== last.text) {
+    return { ok: false, message: "There are no words just said here to take back." };
+  }
+  el.setRangeText("", last.start, last.start + last.text.length, "end");
+  lastTyped = null;
+  signalInput(el);
+  return { ok: true, message: `Took back “${last.text.trim()}”` };
+}
+
 interface Session {
   listener: Listener;
   target: Target;
   phrases: (readonly string[])[];
   error: string | null;
   stopped: boolean;
+  /** The recognizer has been started (it may still be waiting for the microphone). */
+  started: boolean;
+  /** The microphone MathCanvas opened and handed to the recognizer, if any. */
+  mic: Microphone | null;
+  /** When the recognizer said to speak. */
+  listeningSince: number | null;
+  /** How long the student held the mic after that, once they let go. */
+  listenedFor: number | null;
 }
 let session: Session | null = null;
 
@@ -138,12 +281,39 @@ function deliver(target: Target, phrases: readonly (readonly string[])[]) {
     fail("", "Didn't catch anything. Hold the mic button (or Shift + Space) while you speak.");
     return;
   }
+  const commands = useSettings.getState().voiceCommands;
   switch (target.kind) {
     case "math": {
       if (!target.el.isConnected) return fail(words, "The math field closed before you finished speaking.");
-      const math = bestSpokenMath(alternatives);
+      const command = commands ? fieldCommand(alternatives, "math") : null;
+      if (command?.kind === "command") {
+        const done = runMathFieldCommand(target.el, command.command);
+        if (!done.ok) return fail(command.heard, done.message);
+        show({ kind: "command", heard: command.heard, message: done.message });
+        // "done" is followed by the change itself being announced.
+        if (command.command.kind !== "done" && command.command.kind !== "read") announce(done.message);
+        return;
+      }
+      let math = bestSpokenMath(alternatives);
+      // "plot y equals x squared" in a math field: the math is what's wanted.
+      let plotted = false;
+      if (!math.ok && commands) {
+        const bare = alternatives.map(withoutMathVerb).filter((a): a is string => a !== null);
+        const retry = bare.length ? bestSpokenMath(bare) : null;
+        if (retry?.ok) [math, plotted] = [retry, true];
+      }
       if (!math.ok)
         return fail(math.heard, `Couldn't read “${math.heard}” as math: ${math.error}. Try again, or type it.`);
+      // In a graph's editor, "plot …" with this function already written adds another.
+      const editor = plotted && target.el.value.trim() ? target.el.closest("[data-graph-edit]") : null;
+      if (editor) {
+        editor.dispatchEvent(new CustomEvent(ADD_FUNCTION_EVENT, { detail: math.latex }));
+        lastCommandMath = math.latex;
+        const message = `Added ${speakLatex(math.latex)} as a new function. Check it, then say “done” or press Enter.`;
+        show({ kind: "command", heard: math.heard, message });
+        announce(message);
+        return;
+      }
       typeMath(target.el, math.latex);
       const message = `Typed ${speakLatex(math.latex)}`;
       show({ kind: "math", heard: math.heard, latex: math.latex, message });
@@ -152,6 +322,14 @@ function deliver(target: Target, phrases: readonly (readonly string[])[]) {
     }
     case "text": {
       if (!target.el.isConnected) return fail(words, "The text box closed before you finished speaking.");
+      const command = commands ? fieldCommand(alternatives, "text") : null;
+      if (command?.kind === "command") {
+        const done = runTextFieldCommand(target.el, command.command);
+        if (!done.ok) return fail(command.heard, done.message);
+        show({ kind: "command", heard: command.heard, message: done.message });
+        announce(done.message);
+        return;
+      }
       typeWords(target.el, words);
       show({ kind: "text", heard: words, message: "Typed into the text box" });
       announce(`Typed ${words}`);
@@ -169,12 +347,34 @@ function deliver(target: Target, phrases: readonly (readonly string[])[]) {
       return;
     }
     case "board": {
+      const command = commands && boardCommands ? boardCommand(alternatives) : null;
+      if (command?.kind === "error") return fail(command.heard, command.message);
+      if (command && boardCommands) {
+        const outcome = boardCommands(command.command);
+        if (!outcome.ok) return fail(command.heard, outcome.message);
+        lastCommandMath = outcome.latex ?? null;
+        show({ kind: "command", heard: command.heard, latex: outcome.latex, message: outcome.message });
+        if (outcome.announce) announce(outcome.message);
+        return;
+      }
+      // Words can't go on the board while a dialog covers it.
+      if (document.querySelector("dialog[open]"))
+        return fail(words, "Close the open dialog first, or click into one of its boxes to type there.");
       if (!board) return fail(words, "There's nowhere to put the words yet.");
       show({ kind: "text", heard: words, message: board(words) });
       return;
     }
   }
 }
+
+/**
+ * Errors that say nothing about the microphone the recognizer was handed.
+ * After any other, with nothing heard, the browser's own microphone is used.
+ */
+const NOT_THE_MICROPHONE = new Set(["aborted", "no-speech", "not-allowed", "network", "language-not-supported"]);
+
+/** Held for less than this, a silent turn was a slip, not a quiet voice. */
+const QUIET_AFTER_MS = 1000;
 
 /** Starts listening, unless already listening. Where the words go is decided now. */
 export function startVoice() {
@@ -185,11 +385,16 @@ export function startVoice() {
     phrases: [],
     error: null,
     stopped: false,
+    started: false,
+    mic: null,
+    listeningSince: null,
+    listenedFor: null,
     listener: null as unknown as Listener,
   };
   const listener = createListener({
     onStart: () => {
       if (session !== current) return;
+      current.listeningSince = performance.now();
       useVoice.setState({ status: current.stopped ? "finishing" : "listening" });
       if (!current.stopped) announce("Listening");
     },
@@ -203,22 +408,79 @@ export function startVoice() {
       current.error ??= code;
     },
     onEnd: () => {
+      const mic = current.mic;
+      mic?.close();
       if (session !== current) return;
       session = null;
+      useVoice.setState({ metered: false });
+      const said = current.phrases.length > 0;
+      if (mic && !said && current.error && !NOT_THE_MICROPHONE.has(current.error)) {
+        // The recognizer couldn't listen to the microphone it was handed.
+        stopHandingTrack();
+        useVoice.setState({ tunedMic: false });
+        return fail(
+          "",
+          "Voice input had trouble with the microphone. Try again: it will use the browser's own microphone.",
+        );
+      }
+      const listened = current.listenedFor ?? (current.listeningSince ? performance.now() - current.listeningSince : 0);
+      if (mic && !said && (!current.error || current.error === "no-speech") && listened >= QUIET_AFTER_MS) {
+        if (mic.loudest() < QUIET_LEVEL) return fail("", quietAdvice(useSettings.getState().micSensitivity));
+      }
       const message = current.error ? recognitionErrorMessage(current.error) : null;
-      if (message && !current.phrases.length) fail("", message);
-      else if (current.error === "aborted" && !current.phrases.length) useVoice.setState({ status: "idle", heard: "" });
+      if (message && !said) fail("", message);
+      else if (current.error === "aborted" && !said) useVoice.setState({ status: "idle", heard: "" });
       else deliver(current.target, current.phrases);
     },
   });
   if (!listener) return;
   current.listener = listener;
   session = current;
-  useVoice.setState({ status: "starting", heard: "", result: null });
+  useVoice.setState({ status: "starting", heard: "", result: null, metered: false });
+  let handOver = false;
   try {
-    listener.start();
+    if (!microphoneSupported()) listener.start();
+    else handOver = !listener.startUnlessTakesTrack();
   } catch {
     session = null;
+    fail("", "Voice input couldn't start. Try again in a moment.");
+    return;
+  }
+  useVoice.setState({ tunedMic: recognizerTakesTrack() });
+  if (!handOver) {
+    current.started = true;
+    return;
+  }
+  const { micDeviceId, micSensitivity } = useSettings.getState();
+  openMicrophone({ deviceId: micDeviceId, sensitivity: micSensitivity }).then(
+    (mic) => begin(current, mic),
+    // The recognizer tries the browser's own microphone, and says what's wrong if that fails too.
+    () => begin(current, null),
+  );
+}
+
+/** Starts the recognizer on `mic`, or on the browser's own microphone. */
+function begin(current: Session, mic: Microphone | null) {
+  if (session !== current) {
+    mic?.close();
+    return;
+  }
+  if (current.stopped) {
+    // Let go before the microphone was ready: nothing was said.
+    mic?.close();
+    session = null;
+    useVoice.setState({ status: "idle", heard: "" });
+    return;
+  }
+  current.mic = mic;
+  current.started = true;
+  useVoice.setState({ metered: mic !== null });
+  try {
+    current.listener.start(mic?.track);
+  } catch {
+    mic?.close();
+    session = null;
+    useVoice.setState({ metered: false });
     fail("", "Voice input couldn't start. Try again in a moment.");
   }
 }
@@ -227,8 +489,15 @@ export function startVoice() {
 export function stopVoice() {
   if (!session || session.stopped) return;
   session.stopped = true;
+  if (session.listeningSince !== null) session.listenedFor = performance.now() - session.listeningSince;
   useVoice.setState({ status: "finishing" });
-  session.listener.stop();
+  // Still opening the microphone: `begin` sees it was let go.
+  if (session.started) session.listener.stop();
+}
+
+/** How loud the student is coming through, 0 to 1 (0 unless MathCanvas opened the microphone). */
+export function micLevel(): number {
+  return session?.mic?.level() ?? 0;
 }
 
 export function toggleVoice() {

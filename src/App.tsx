@@ -32,7 +32,8 @@ import { centredEdit, type InlineEdit } from "./ui/inlineEdit";
 import { InlineMathEditor, PlacementLayer } from "./ui/Placement";
 import { StyleBar } from "./ui/StyleBar";
 import { VoiceIsland, VoiceStrip } from "./ui/VoiceControls";
-import { capitalize, setBoardDictation, useVoiceShortcut, wordsToInsert } from "./voice/voice";
+import { runBoardCommand, type BoardContext } from "./voice/boardCommands";
+import { capitalize, setBoardCommands, setBoardDictation, useVoiceShortcut, wordsToInsert } from "./voice/voice";
 import { isPlacementTool, TOOL_INFO, TOOL_STYLE, toolForKey, type AppTool, type PlacementTool } from "./ui/tools";
 
 const UNSUPPORTED_NAMES: Record<string, string> = {
@@ -151,6 +152,8 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   const shownTool: AppTool = placement ?? tool;
   /** The graph being edited on the board (its functions in a panel beside it). */
   const [editingGraph, setGraphEdit] = useState<ObjectId | null>(null);
+  /** A function said aloud ("plot …") to add to that graph, to check before it's kept. */
+  const [graphAddition, setGraphAddition] = useState<string | undefined>(undefined);
   /** The color, fill and line width new drawings get. Fills only go on boxes. */
   const [drawStyle, setDrawStyle] = useState<ObjectStyle>(DEFAULT_STYLE);
   // A graph that disappears while it's being edited (undo, delete) closes its editor.
@@ -316,9 +319,10 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     if (edit.kind === "formula" && edit.id) startEditing(edit.id);
   };
 
-  /** Opens a graph's functions for editing right beside it on the board. */
-  const startGraphEdit = (id: ObjectId) => {
+  /** Opens a graph's functions for editing right beside it on the board, perhaps with one more to check. */
+  const startGraphEdit = (id: ObjectId, addFunction?: string) => {
     setPlacement(null);
+    setGraphAddition(addFunction);
     setGraphEdit(id);
   };
 
@@ -336,9 +340,9 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   };
 
   /** Edits an equation or graph in place: double-click, or Enter while it's selected. */
-  const editOnBoard = (id: ObjectId) => {
+  const editOnBoard = (id: ObjectId, addFunction?: string) => {
     const obj = store.getState().doc.objects[id];
-    if (obj?.type === "graph") startGraphEdit(id);
+    if (obj?.type === "graph") startGraphEdit(id, addFunction);
     else if (obj?.type === "equation") {
       startInlineEdit({
         kind: "formula",
@@ -406,6 +410,37 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
   }, [placement, inlineEdit, graphEdit, store]);
+
+  // Voice commands said on the board ("add equation", "plot …", "undo") run here,
+  // with what only the app can do: open a field, read aloud, show the help.
+  const voiceBoard = useRef<BoardContext | null>(null);
+  useEffect(() => {
+    voiceBoard.current = {
+      workspace,
+      get canvas() {
+        return canvas.current;
+      },
+      newFormula: (latex) => {
+        if (canvas.current) startInlineEdit({ ...centredEdit("formula", canvas.current.getViewportCenter()), latex });
+      },
+      newGraph: (latex) => {
+        if (canvas.current) startInlineEdit({ ...centredEdit("graph", canvas.current.getViewportCenter()), latex });
+      },
+      editOnBoard: (id, addFunction) => editOnBoard(id, addFunction),
+      editDetails: () => focusInSidebar(() => firstField.current ?? nameField.current),
+      read: (text) => reader.read(text),
+      stopReading: () => reader.stop(),
+      openHelp: () => setShortcutsOpen(true),
+    };
+  });
+  useEffect(() => {
+    setBoardCommands((command) =>
+      voiceBoard.current
+        ? runBoardCommand(command, voiceBoard.current)
+        : { ok: false, message: "The board isn't ready yet." },
+    );
+    return () => setBoardCommands(null);
+  }, []);
 
   // New drawings take the chosen style. Pen strokes, lines and text never get a fill.
   useEffect(() => {
@@ -691,6 +726,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
               key={graphEdit}
               graph={doc.objects[graphEdit] as Graph}
               canvas={canvas}
+              addFunction={graphAddition}
               onDone={(functions, refocus) => finishGraphEdit(graphEdit, functions, refocus)}
               onSetView={(viewport) => actions.setViewport(graphEdit, viewport)}
               onResetView={() => actions.resetGraphView(graphEdit)}

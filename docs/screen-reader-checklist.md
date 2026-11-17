@@ -90,7 +90,12 @@ Record results per combination. Mark each item ✅ (works), ⚠️ (works, but c
 - [ ] Holding Shift + Space in a math field announces "Listening", and on release "Typed …" with the math spoken (e.g. "Typed y equals 2 x plus 1"). Focus stays in the field.
 - [ ] Speech that isn't math announces, assertively, why it couldn't be read; the field is unchanged.
 - [ ] A blocked microphone announces how to allow it.
-- [ ] Settings → Voice input: both switches are labeled and their hints read; Shift + Space types nothing while it's on.
+- [ ] Settings → Voice input: all three switches are labeled and their hints read; Shift + Space types nothing while it's on.
+- [ ] Settings → Voice input: the Microphone list and the Mic sensitivity choices read with their hints. **Test the microphone**, speak, then **Stop the test**: it announces whether you came through loud enough. Hold the mic without speaking for a couple of seconds from across the room: it announces that it was too quiet and what to change.
+- [ ] Saying "add equation" on the board announces "New equation…" and focus lands in the new math field; "done" places it and announces "Added equation …".
+- [ ] "select graph 1", "next" and "delete this" announce what they selected or deleted; "undo" announces "Undid: …".
+- [ ] "read it back" in a math field reads the math with the reading voice, without the screen reader also announcing it.
+- [ ] "what can I say" opens the list as a dialog the screen reader announces; "close" (said or Escape) closes it.
 
 ## 9. Canvas (for screen-reader users who also use a mouse or touch)
 

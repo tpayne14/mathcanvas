@@ -2,10 +2,11 @@ import { Mic, MicOff } from "lucide-react";
 import { useEffect, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { useSettings } from "../settings/settings";
 import { speechInputSupported } from "../voice/recognition";
-import { startVoice, stopVoice, toggleVoice, useVoice, type VoiceResult } from "../voice/voice";
+import { micLevel, startVoice, stopVoice, toggleVoice, useVoice, type VoiceResult } from "../voice/voice";
 import { Button } from "./Button";
 import { Island } from "./Island";
 import { EquationView } from "./math/EquationView";
+import { MicMeter } from "./MicMeter";
 
 const ICON = 20;
 const HOLD_KEYS = new Set([" ", "Enter"]);
@@ -18,11 +19,12 @@ export function VoiceIsland() {
   const listening = useVoice((s) => s.status !== "idle");
   const tap = useSettings((s) => s.voiceTap);
   const shortcut = useSettings((s) => s.voiceShortcut);
+  const commands = useSettings((s) => s.voiceCommands);
   const supported = speechInputSupported();
   const how = tap ? "Press to talk, press again to stop" : "Hold to talk";
   const title = !supported
     ? "This browser can't take voice input. Use Chrome, Edge or Safari."
-    : `${how}${shortcut ? (tap ? " (or Shift + Space)" : " (or hold Shift + Space)") : ""}: say words, or math into a math field`;
+    : `${how}${shortcut ? (tap ? " (or Shift + Space)" : " (or hold Shift + Space)") : ""}: say words, math into a math field${commands ? ", or a command like “add equation” (“what can I say” lists them)" : ""}`;
 
   const onKeyDown = (e: ReactKeyboardEvent) => {
     if (tap || !HOLD_KEYS.has(e.key)) return;
@@ -82,6 +84,7 @@ export function VoiceStrip() {
   const status = useVoice((s) => s.status);
   const heard = useVoice((s) => s.heard);
   const result = useVoice((s) => s.result);
+  const metered = useVoice((s) => s.metered);
   const tap = useSettings((s) => s.voiceTap);
   // The result that was dismissed or timed out; a new one shows again.
   const [hidden, setHidden] = useState<VoiceResult | null>(null);
@@ -111,6 +114,7 @@ export function VoiceStrip() {
           <span className="font-semibold">{label}</span>{" "}
           <span data-testid="voice-heard">{heard || (status === "listening" ? "Speak now." : "")}</span>
         </p>
+        {status === "listening" && metered ? <MicMeter level={micLevel} /> : null}
         {status === "listening" ? (
           <span className="text-sm text-muted">{tap ? "Press the mic again to finish" : "Let go to finish"}</span>
         ) : null}
@@ -135,8 +139,15 @@ export function VoiceStrip() {
             Heard “<span data-testid="voice-heard">{r.heard}</span>”
           </span>
           <span aria-hidden="true">→</span>
-          {r.latex ? <EquationView latex={r.latex} fontSize={20} decorative /> : <span>{r.message}</span>}
-          {r.latex ? <span className="sr-only">{r.message}</span> : null}
+          {/* Typed math shows as math; a command says what it did (in words, math included). */}
+          {r.kind === "math" && r.latex ? (
+            <>
+              <EquationView latex={r.latex} fontSize={20} decorative />
+              <span className="sr-only">{r.message}</span>
+            </>
+          ) : (
+            <span data-testid="voice-message">{r.message}</span>
+          )}
         </p>
       )}
       <Button variant="ghost" onClick={() => setHidden(r)}>

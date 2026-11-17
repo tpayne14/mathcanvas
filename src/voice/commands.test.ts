@@ -1,0 +1,175 @@
+import { describe, expect, it } from "vitest";
+import { boardCommand, cleanUtterance, fieldCommand, spokenNumber, withoutMathVerb } from "./commands";
+
+const board = (...alternatives: string[]) => {
+  const result = boardCommand(alternatives);
+  return result?.kind === "command" ? result.command : result;
+};
+
+describe("voice commands on the board", () => {
+  it.each([
+    // Undo and redo
+    ["undo", { kind: "undo" }],
+    ["Undo.", { kind: "undo" }],
+    ["okay, undo that", { kind: "undo" }],
+    ["scratch that", { kind: "undo" }],
+    ["redo", { kind: "redo" }],
+    // Reading
+    ["read this", { kind: "read", what: "selection" }],
+    ["Read it aloud please", { kind: "read", what: "selection" }],
+    ["read the board", { kind: "read", what: "board" }],
+    ["read everything", { kind: "read", what: "board" }],
+    ["stop reading", { kind: "stopReading" }],
+    ["stop", { kind: "stopReading" }],
+    // Adding math: the field opens holding what was said
+    ["add equation", { kind: "addEquation", latex: "" }],
+    ["new formula", { kind: "addEquation", latex: "" }],
+    ["add an equation x squared plus 1", { kind: "addEquation", latex: "x^2+1" }],
+    ["Add equation, y equals 2x + 1", { kind: "addEquation", latex: "y=2x+1" }],
+    ["write the equation a squared plus b squared equals c squared", { kind: "addEquation", latex: "a^2+b^2=c^2" }],
+    ["add graph", { kind: "addGraph", latex: "" }],
+    ["add a graph of y equals x", { kind: "addGraph", latex: "y=x" }],
+    ["plot", { kind: "addGraph", latex: "" }],
+    ["plot y equals x squared", { kind: "plot", latex: "y=x^2" }],
+    ["Plot y = x².", { kind: "plot", latex: "y=x^2" }],
+    ["graph y equals one half x minus 4", { kind: "plot", latex: "y=\\frac{1}{2}x-4" }],
+    ["graph the line y equals 3x", { kind: "plot", latex: "y=3x" }],
+    ["plot the function f of x equals sine of x", { kind: "plot", latex: "f\\left(x\\right)=\\sin\\left(x\\right)" }],
+    // Shapes and text
+    ["add a rectangle", { kind: "addShape", shape: "rectangle" }],
+    ["draw a circle", { kind: "addShape", shape: "ellipse" }],
+    ["new diamond", { kind: "addShape", shape: "diamond" }],
+    ["add text the slope is 2", { kind: "addText", words: "the slope is 2" }],
+    ["new note: check my work", { kind: "addText", words: "check my work" }],
+    // Selecting
+    ["select graph 1", { kind: "select", target: { by: "name", name: "graph 1" } }],
+    ["select the equation", { kind: "select", target: { by: "name", name: "the equation" } }],
+    ["go to rectangle two", { kind: "select", target: { by: "name", name: "rectangle two" } }],
+    ["graph 2", { kind: "select", target: { by: "name", name: "graph 2" } }],
+    ["next", { kind: "select", target: { by: "next" } }],
+    ["previous one", { kind: "select", target: { by: "previous" } }],
+    ["select all", { kind: "select", target: { by: "all" } }],
+    ["deselect", { kind: "select", target: { by: "none" } }],
+    ["clear the selection", { kind: "select", target: { by: "none" } }],
+    // Editing and deleting
+    ["edit", { kind: "edit", target: null }],
+    ["edit this", { kind: "edit", target: null }],
+    ["edit graph 1", { kind: "edit", target: { by: "name", name: "graph 1" } }],
+    ["delete this", { kind: "delete" }],
+    ["remove that", { kind: "delete" }],
+    // Sliders
+    ["set m to 2", { kind: "setParameter", name: "m", value: 2 }],
+    ["set a to negative three", { kind: "setParameter", name: "a", value: -3 }],
+    ["set bee to one half", { kind: "setParameter", name: "b", value: 0.5 }],
+    ["make k equal to 2.5", { kind: "setParameter", name: "k", value: 2.5 }],
+    ["set the slider h to -1", { kind: "setParameter", name: "h", value: -1 }],
+    // The view, help, dialogs
+    ["zoom in", { kind: "zoom", how: "in" }],
+    ["Zoom out.", { kind: "zoom", how: "out" }],
+    ["zoom to fit", { kind: "zoom", how: "fit" }],
+    ["reset zoom", { kind: "zoom", how: "reset" }],
+    ["what can I say?", { kind: "help" }],
+    ["voice commands", { kind: "help" }],
+    ["done", { kind: "done" }],
+    ["I’m done", { kind: "done" }],
+    ["close", { kind: "close" }],
+  ])("“%s”", (heard, command) => {
+    expect(board(heard)).toEqual(command);
+  });
+
+  it.each([
+    "the slope is 2",
+    "x squared plus 3x",
+    "and more",
+    "my answer is 12",
+    "undo the knot",
+    "set the table",
+    "please help me with this one",
+    "next time I will check",
+    "deleted",
+  ])("“%s” is dictation, not a command", (heard) => {
+    expect(boardCommand([heard])).toBeNull();
+  });
+
+  it("uses the first of the recognizer's guesses that is a command", () => {
+    expect(board("undue", "undo")).toEqual({ kind: "undo" });
+  });
+
+  it("reads the math from the first guess that makes sense as math", () => {
+    expect(board("plot y equals x squared plus elephant", "plot y equals x squared plus 11")).toEqual({
+      kind: "plot",
+      latex: "y=x^2+11",
+    });
+  });
+
+  it("says why when the math in a command can't be read", () => {
+    const result = boardCommand(["plot y equals elephant"]);
+    expect(result?.kind).toBe("error");
+    expect(result?.kind === "error" && result.message).toContain("Couldn't read “y equals elephant” as math");
+  });
+
+  it("says why when a slider value isn't a number", () => {
+    const result = boardCommand(["set m to banana"]);
+    expect(result?.kind === "error" && result.message).toBe("“banana” isn't a number, so m wasn't changed.");
+  });
+
+  it("asks for the words when “add text” has none", () => {
+    const result = boardCommand(["add text"]);
+    expect(result?.kind === "error" && result.message).toContain("like “add text the slope is 2”");
+  });
+});
+
+describe("voice commands in fields", () => {
+  it.each([
+    ["done", "done"],
+    ["That's it.", "done"],
+    ["scratch that", "undo"],
+    ["undo", "undo"],
+    ["redo", "redo"],
+    ["clear", "clear"],
+    ["start over", "clear"],
+    ["backspace", "backspace"],
+    ["read it back", "read"],
+    ["stop reading", "stopReading"],
+  ])("math field: “%s”", (heard, kind) => {
+    expect(fieldCommand([heard], "math")).toEqual({ kind: "command", command: { kind }, heard });
+  });
+
+  it.each(["x squared", "y equals 2x plus 1", "add equation", "next", "delete this"])(
+    "math field: “%s” is math or nothing, not a command",
+    (heard) => {
+      expect(fieldCommand([heard], "math")).toBeNull();
+    },
+  );
+
+  it("text boxes only take back words and stop reading", () => {
+    expect(fieldCommand(["scratch that"], "text")?.kind).toBe("command");
+    expect(fieldCommand(["stop reading"], "text")?.kind).toBe("command");
+    for (const words of ["done", "clear", "read it back", "stop", "the slope is 2"]) {
+      expect(fieldCommand([words], "text")).toBeNull();
+    }
+  });
+
+  it("takes the command word off math said into a math field", () => {
+    expect(withoutMathVerb("plot y equals x squared")).toBe("y equals x squared");
+    expect(withoutMathVerb("y equals x squared")).toBeNull();
+  });
+});
+
+describe("helpers", () => {
+  it("cleans an utterance without losing its math", () => {
+    expect(cleanUtterance("  Okay, plot y = 2.5x.  ")).toBe("plot y = 2.5x");
+    expect(cleanUtterance("zoom in, please")).toBe("zoom in");
+  });
+
+  it.each([
+    ["2", 2],
+    ["negative 3.5", -3.5],
+    ["one half", 0.5],
+    ["minus three quarters", -0.75],
+    ["x", null],
+    ["banana", null],
+  ])("spokenNumber(“%s”)", (words, value) => {
+    expect(spokenNumber(words)).toBe(value);
+  });
+});

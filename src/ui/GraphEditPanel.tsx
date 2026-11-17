@@ -9,6 +9,7 @@ import { formatNumber, parseTypedNumber } from "../math/format";
 import { parseFunction } from "../math/functions";
 import { describeFunction, parametersFor } from "../math/graph";
 import { plainLetters } from "../math/mathlive-setup";
+import { ADD_FUNCTION_EVENT } from "../voice/voice";
 import { Button } from "./Button";
 import { startEditing, stopEditing } from "./canvasEditing";
 
@@ -23,6 +24,8 @@ export interface GraphEditPanelProps {
   /** A view range typed in the View section (its own undo step). False if it can't be used. */
   onSetView(viewport: Viewport): boolean;
   onResetView(): void;
+  /** A function to add as a new row, focused and plotted, to check before Done (from "plot …" said aloud). */
+  addFunction?: string;
 }
 
 /** Room left at the top of the screen for the toolbars before the panel goes under the graph. */
@@ -45,12 +48,15 @@ let viewOpenBefore = false;
  * takes the pointer, so its points can be dragged. Enter, Escape, Done or
  * clicking away finishes; the change is one undo step.
  */
-export function GraphEditPanel({ graph, canvas, onDone, onSetView, onResetView }: GraphEditPanelProps) {
-  const [rows, setRows] = useState<GraphFunction[]>(() =>
-    graph.functions.length ? [...graph.functions] : [createGraphFunction("", 0)],
-  );
-  // The row to focus once it's drawn: the first at the start, a new one after "Add function".
-  const [focusId, setFocusId] = useState<string | null>(() => rows[0]?.id ?? null);
+export function GraphEditPanel({ graph, canvas, onDone, onSetView, onResetView, addFunction }: GraphEditPanelProps) {
+  const [rows, setRows] = useState<GraphFunction[]>(() => {
+    const typed = graph.functions.filter((fn) => fn.latex.trim());
+    if (addFunction) return [...typed, createGraphFunction(addFunction, typed.length)];
+    return graph.functions.length ? [...graph.functions] : [createGraphFunction("", 0)];
+  });
+  // The row to focus once it's drawn: the first at the start (or the one added by
+  // voice), a new one after "Add function".
+  const [focusId, setFocusId] = useState<string | null>(() => (addFunction ? rows.at(-1) : rows[0])?.id ?? null);
   const panel = useRef<HTMLDivElement>(null);
   const finished = useRef(false);
   // The fields themselves: finishing reads what they hold, so a key typed just
@@ -122,6 +128,19 @@ export function GraphEditPanel({ graph, canvas, onDone, onSetView, onResetView }
     };
   }, [canvas, graph.position, graph.size]);
 
+  // "plot …" said in one of the fields adds the function as a new row, to check.
+  useEffect(() => {
+    const el = panel.current;
+    const onAdd = (e: Event) => {
+      const latex = (e as CustomEvent<string>).detail;
+      const fn = createGraphFunction(latex, latest.current.rows.length);
+      setRows((all) => [...all, fn]);
+      setFocusId(fn.id);
+    };
+    el?.addEventListener(ADD_FUNCTION_EVENT, onAdd);
+    return () => el?.removeEventListener(ADD_FUNCTION_EVENT, onAdd);
+  }, []);
+
   // Clicking anywhere but the panel, the graph or the math keyboard finishes; so does Escape.
   useEffect(() => {
     const inside = (target: EventTarget | null) =>
@@ -164,6 +183,7 @@ export function GraphEditPanel({ graph, canvas, onDone, onSetView, onResetView }
       role="group"
       aria-label={`Edit ${name}`}
       data-testid="graph-edit"
+      data-graph-edit=""
       className="fixed top-0 left-0 z-[7] flex w-[min(26rem,calc(100vw-1rem))] flex-col gap-1 rounded-lg border-2 border-accent bg-bg p-2 text-fg shadow-lg"
     >
       {rows.map((fn, i) => (
@@ -202,7 +222,7 @@ export function GraphEditPanel({ graph, canvas, onDone, onSetView, onResetView }
         >
           Add function
         </Button>
-        <Button variant="primary" icon={<Check size={20} />} onClick={() => finish(true)}>
+        <Button variant="primary" icon={<Check size={20} />} data-graph-done="" onClick={() => finish(true)}>
           Done
         </Button>
       </div>

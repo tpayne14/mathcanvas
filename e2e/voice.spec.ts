@@ -1,15 +1,17 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./test";
 import {
   addWithKeyboard,
   chooseFromMenu,
   expectAccessible,
   fakeRecognition,
+  fakeSpeech,
   lastAnnouncement,
   openApp,
   outlineItems,
   outlineName,
   say,
+  watchMicrophone,
 } from "./helpers";
 
 const mic = (page: Page) => page.getByTestId("mic");
@@ -186,5 +188,327 @@ test.describe("voice input", () => {
     await page.keyboard.up("Shift");
     await expect(strip(page)).toContainText("Added a new text box");
     await expectAccessible(page, testInfo, "voice-result");
+  });
+});
+
+/** Holds Shift + Space, says one thing (the recognizer's guesses, best first), and lets go. */
+async function talk(page: Page, ...alternatives: string[]) {
+  await holdShiftSpace(page, () => say(page, ...alternatives));
+  await expect(mic(page)).toHaveAttribute("aria-pressed", "false");
+}
+
+test.describe("voice commands", () => {
+  test("an equation from start to finish by voice: add, say the math, check it, done", async ({ page }) => {
+    await fakeRecognition(page);
+    await openApp(page);
+    await page.locator("#canvas-region .excalidraw").focus();
+
+    await talk(page, "add equation");
+    const field = page.getByTestId("inline-math");
+    await expect(field).toBeFocused();
+    await expect(strip(page)).toHaveAttribute("data-kind", "command");
+    await expect(strip(page)).toContainText("New equation");
+
+    await talk(page, "x squared plus elephant", "x squared plus one");
+    await expect(field).toHaveJSProperty("value", "x^2+1");
+    // "scratch that" takes back what was just said; nothing is on the board yet.
+    await talk(page, "scratch that");
+    await expect(field).toHaveJSProperty("value", "");
+    await talk(page, "x squared plus 3x");
+    await expect(outlineItems(page)).toHaveCount(0);
+
+    await talk(page, "done");
+    await expect(field).toBeHidden();
+    await expect(outlineItems(page).first()).toHaveAccessibleName(outlineName("x squared plus 3 x, Equation"));
+    expect(await lastAnnouncement(page)).toBe("Added equation x squared plus 3 x");
+
+    // Commands with math in them open the field holding it, to check first.
+    await talk(page, "add equation y equals 2x plus 1");
+    await expect(field).toHaveJSProperty("value", "y=2x+1");
+    await talk(page, "done");
+    await expect(outlineItems(page)).toHaveCount(2);
+  });
+
+  test("plot starts a graph, then adds to the selected one", async ({ page }) => {
+    await fakeRecognition(page);
+    await openApp(page);
+    await page.locator("#canvas-region .excalidraw").focus();
+
+    await talk(page, "plot y equals x squared");
+    const field = page.getByTestId("inline-math");
+    await expect(field).toBeFocused();
+    await expect(field).toHaveJSProperty("value", "y=x^2");
+    await talk(page, "done");
+    await expect(page.locator("#outline-region")).toContainText("Parabola");
+
+    // The new graph is selected, so "plot" adds a function to it, ready to check.
+    await talk(page, "select graph 1");
+    await expect(strip(page)).toContainText("Selected Graph 1");
+    await talk(page, "plot y equals 2x plus 1");
+    const panel = page.getByRole("group", { name: "Edit Graph 1" });
+    const rows = panel.getByTestId("graph-function");
+    await expect(rows).toHaveCount(2);
+    await expect(rows.nth(1)).toBeFocused();
+    await expect(rows.nth(1)).toHaveJSProperty("value", "y=2x+1");
+
+    // "scratch that" takes back what the command put in, once.
+    await talk(page, "scratch that");
+    await expect(rows.nth(1)).toHaveJSProperty("value", "");
+    await talk(page, "scratch that");
+    await expect(strip(page)).toHaveAttribute("data-kind", "error");
+    await expect(rows.nth(1)).toHaveJSProperty("value", "");
+    // "plot" in the editor fills an empty row, and adds a row after a full one.
+    await talk(page, "plot y equals 2x plus 1");
+    await expect(rows).toHaveCount(2);
+    await expect(rows.nth(1)).toHaveJSProperty("value", "y=2x+1");
+    await talk(page, "plot y equals 5");
+    await expect(rows).toHaveCount(3);
+    await expect(rows.nth(2)).toBeFocused();
+    await expect(rows.nth(2)).toHaveJSProperty("value", "y=5");
+    await talk(page, "scratch that");
+    await expect(rows.nth(2)).toHaveJSProperty("value", "");
+
+    await talk(page, "done");
+    await expect(panel).toBeHidden();
+    await expect(page.locator("#outline-region")).toContainText("Line, slope 2, y-intercept 1");
+
+    // "undo" takes the added function back off.
+    await talk(page, "undo");
+    await expect(page.locator("#outline-region")).not.toContainText("Line, slope 2");
+    expect(await lastAnnouncement(page)).toMatch(/^Undid: /);
+  });
+
+  test("select, set a slider, delete and undo by voice", async ({ page }) => {
+    await fakeRecognition(page);
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Graph", latex: "y=mx+b", x: 100, y: 100 });
+    await addWithKeyboard(page, { kind: "Text", text: "The slope is m", x: 600, y: 100 });
+
+    await talk(page, "select the graph");
+    await talk(page, "set m to negative two");
+    await expect(page.getByTestId("graph-sliders").locator('input[data-parameter-value="m"]')).toHaveValue("-2");
+    expect(await lastAnnouncement(page)).toBe("Set m to -2 on Graph 1");
+
+    await talk(page, "set q to 3");
+    await expect(strip(page)).toHaveAttribute("data-kind", "error");
+    await expect(strip(page)).toContainText("Graph 1 has no slider called q. Its sliders are b, m.");
+
+    await talk(page, "next");
+    await expect(strip(page)).toContainText("Selected The slope is m");
+    await talk(page, "delete this");
+    await expect(outlineItems(page)).toHaveCount(1);
+    await talk(page, "undo");
+    await expect(outlineItems(page)).toHaveCount(2);
+    await talk(page, "redo");
+    await expect(outlineItems(page)).toHaveCount(1);
+  });
+
+  test("words that aren't a command are still typed, and Settings can turn commands off", async ({ page }) => {
+    await fakeRecognition(page);
+    await openApp(page);
+    await page.locator("#canvas-region .excalidraw").focus();
+    await talk(page, "the answer is next to the graph");
+    await expect(outlineItems(page).first()).toHaveAccessibleName(outlineName("The answer is next to the graph, Text"));
+
+    // In a text box, "scratch that" takes back the words just said.
+    const name = page.getByRole("textbox", { name: "Name" });
+    await name.fill("Notes");
+    await name.focus();
+    await name.press("End");
+    await talk(page, "about slope");
+    await expect(name).toHaveValue("Notes about slope");
+    await talk(page, "scratch that");
+    await expect(name).toHaveValue("Notes");
+
+    await chooseFromMenu(page, "Settings");
+    const settings = page.getByRole("dialog", { name: "Settings" });
+    await settings.getByRole("checkbox", { name: "Voice commands" }).uncheck();
+    await settings.getByRole("button", { name: "Done" }).click();
+    await page.locator("#canvas-region .excalidraw").focus();
+    await talk(page, "undo");
+    await expect(strip(page)).toHaveAttribute("data-kind", "text");
+    await expect(page.getByRole("textbox", { name: "Text", exact: true })).toHaveValue(
+      "The answer is next to the graph undo",
+    );
+  });
+
+  test("“what can I say” lists the commands, and “close” closes the list", async ({ page }, testInfo) => {
+    await fakeRecognition(page);
+    await openApp(page);
+    await page.locator("#canvas-region .excalidraw").focus();
+    await talk(page, "what can I say");
+    const dialog = page.getByRole("dialog", { name: "Keyboard shortcuts and voice commands" });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByTestId("voice-commands")).toContainText("plot y equals x squared");
+    await expectAccessible(page, testInfo, "voice-commands-list");
+
+    // Other commands wait until the dialog is closed.
+    await talk(page, "add equation");
+    await expect(strip(page)).toContainText("Close the open dialog first");
+    await talk(page, "close");
+    await expect(dialog).toBeHidden();
+  });
+
+  test("“read this” reads the selection aloud and “read it back” reads a math field", async ({ page }) => {
+    await fakeSpeech(page);
+    await fakeRecognition(page);
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Equation", latex: "y=2x+1", x: 100, y: 100 });
+    await talk(page, "read this");
+    await expect(page.getByTestId("reading-strip")).toContainText("y equals 2 x plus 1");
+    await talk(page, "stop reading");
+    await expect(page.getByTestId("reading-strip")).toBeHidden();
+
+    await page.getByRole("button", { name: "Formula", exact: true }).click();
+    await page.mouse.click(600, 500);
+    await expect(page.getByTestId("inline-math")).toBeFocused();
+    await talk(page, "x cubed");
+    await talk(page, "read it back");
+    await expect(page.getByTestId("reading-strip")).toContainText("x cubed");
+  });
+});
+
+/** What the page can see of the microphone handed to the fake recognizer, and what it asked for. */
+interface MicWindow {
+  __track: MediaStreamTrack | null;
+  __micRequests: { audio: Record<string, unknown> }[];
+  __failRecognition(code: string): void;
+}
+const handedTrack = (page: Page) =>
+  page.evaluate(() => {
+    const track = (window as unknown as MicWindow).__track;
+    return track ? { kind: track.kind, state: track.readyState } : null;
+  });
+const micRequests = (page: Page) => page.evaluate(() => (window as unknown as MicWindow).__micRequests);
+/** How far the meter's bar is filled, 0 to 1. */
+const meterLevel = (meter: Locator) =>
+  meter.evaluate((el) => {
+    const bar = el.firstElementChild as HTMLElement;
+    return Number(/scaleX\(([\d.e-]+)\)/.exec(bar.style.transform)?.[1] ?? 0);
+  });
+
+test.describe("microphone", () => {
+  test("voice input opens the microphone turned up, shows how loud it is, and closes it after", async ({ page }) => {
+    await fakeRecognition(page, { takesTrack: true });
+    await watchMicrophone(page);
+    await openApp(page);
+    await page.locator("#canvas-region .excalidraw").focus();
+    await holdShiftSpace(page, async () => {
+      await expect(strip(page)).toContainText("Listening");
+      // The recognizer listens to the microphone MathCanvas opened.
+      expect(await handedTrack(page)).toEqual({ kind: "audio", state: "live" });
+      const meter = strip(page).getByTestId("mic-meter");
+      await expect(meter).toBeVisible();
+      // Chromium's fake microphone beeps.
+      await expect.poll(() => meterLevel(meter), { timeout: 5000 }).toBeGreaterThan(0);
+      await say(page, "the slope is 2");
+    });
+    await expect(strip(page)).toContainText("Added a new text box");
+    expect(await handedTrack(page)).toEqual({ kind: "audio", state: "ended" });
+    const requests = await micRequests(page);
+    expect(requests).toHaveLength(1);
+    expect(requests[0]!.audio).toEqual({ autoGainControl: true, noiseSuppression: true, echoCancellation: true });
+  });
+
+  test("a voice too quiet to hear says what to do", async ({ page }) => {
+    await fakeRecognition(page, { takesTrack: true });
+    await watchMicrophone(page, { silent: true });
+    await openApp(page);
+    await page.locator("#canvas-region .excalidraw").focus();
+    await holdShiftSpace(page, async () => {
+      await expect(strip(page)).toContainText("Listening");
+      await page.waitForTimeout(1200);
+    });
+    await expect(strip(page)).toHaveAttribute("data-kind", "error");
+    await expect(strip(page)).toContainText("That was too quiet to make out. Move closer, or turn up Mic sensitivity");
+    expect(await lastAnnouncement(page, "assertive")).toContain("too quiet");
+
+    // A quick slip of the key isn't a quiet voice.
+    await holdShiftSpace(page, () => expect(strip(page)).toContainText("Listening"));
+    await expect(strip(page)).toContainText("Didn't catch anything");
+  });
+
+  test("Settings chooses the microphone and sensitivity, and tests them", async ({ page }, testInfo) => {
+    await fakeRecognition(page, { takesTrack: true });
+    await watchMicrophone(page);
+    await openApp(page);
+    await chooseFromMenu(page, "Settings");
+    const settings = page.getByRole("dialog", { name: "Settings" });
+    const picker = settings.getByRole("combobox", { name: "Microphone" });
+    await expect(picker).toHaveValue("");
+
+    await settings.getByRole("button", { name: "Test the microphone" }).click();
+    const meter = settings.getByTestId("mic-meter");
+    await expect(meter).toBeVisible();
+    await expect(settings.getByTestId("mic-test-verdict")).toBeVisible();
+    await expect.poll(() => meterLevel(meter), { timeout: 5000 }).toBeGreaterThan(0);
+    // Allowed now, so the microphones are listed by name.
+    await expect(picker).toContainText("Fake");
+    await expectAccessible(page, testInfo, "mic-settings");
+
+    // Changing either opens the microphone again, as voice input will.
+    const chosen = (await picker.locator("option").nth(1).getAttribute("value"))!;
+    await picker.selectOption(chosen);
+    await settings.getByRole("radio", { name: /^Highest/ }).check();
+    await expect.poll(async () => (await micRequests(page)).at(-1)?.audio.deviceId).toEqual({ ideal: chosen });
+    expect((await micRequests(page)).length).toBeGreaterThanOrEqual(3);
+
+    await settings.getByRole("button", { name: "Stop the test" }).click();
+    await expect(meter).toBeHidden();
+    expect(await lastAnnouncement(page)).toMatch(/^Test stopped\. You came through/);
+
+    // Closing Settings during a test ends it.
+    await settings.getByRole("button", { name: "Test the microphone" }).click();
+    await expect(meter).toBeVisible();
+    await settings.getByRole("button", { name: "Done" }).click();
+    await chooseFromMenu(page, "Settings");
+    await expect(settings.getByRole("button", { name: "Test the microphone" })).toBeVisible();
+    await expect(meter).toBeHidden();
+    await settings.getByRole("button", { name: "Done" }).click();
+
+    // Voice input uses the chosen microphone.
+    await page.locator("#canvas-region .excalidraw").focus();
+    await holdShiftSpace(page, () => say(page, "hello"));
+    await expect(strip(page)).toContainText("Added a new text box");
+    expect((await micRequests(page)).at(-1)!.audio.deviceId).toEqual({ ideal: chosen });
+  });
+
+  test("a browser that listens on its own microphone is left to it, and Settings says so", async ({ page }) => {
+    await fakeRecognition(page);
+    await watchMicrophone(page);
+    await openApp(page);
+    await page.locator("#canvas-region .excalidraw").focus();
+    await holdShiftSpace(page, async () => {
+      await expect(strip(page)).toContainText("Listening");
+      await expect(strip(page).getByTestId("mic-meter")).toBeHidden();
+      await say(page, "hello");
+    });
+    await expect(strip(page)).toContainText("Added a new text box");
+    expect(await micRequests(page)).toHaveLength(0);
+
+    await chooseFromMenu(page, "Settings");
+    const settings = page.getByRole("dialog", { name: "Settings" });
+    await expect(settings.getByTestId("mic-untuned")).toContainText(
+      "turn the microphone up in your device's sound settings",
+    );
+    await expect(settings.getByRole("combobox", { name: "Microphone" })).toBeHidden();
+  });
+
+  test("a recognizer that fails on the microphone it's handed falls back to its own", async ({ page }) => {
+    await fakeRecognition(page, { takesTrack: true });
+    await watchMicrophone(page);
+    await openApp(page);
+    await page.locator("#canvas-region .excalidraw").focus();
+    await holdShiftSpace(page, async () => {
+      await expect(strip(page)).toContainText("Listening");
+      await page.evaluate(() => (window as unknown as MicWindow).__failRecognition("audio-capture"));
+    });
+    await expect(strip(page)).toContainText("Voice input had trouble with the microphone");
+    expect(await handedTrack(page)).toEqual({ kind: "audio", state: "ended" });
+
+    await holdShiftSpace(page, () => say(page, "hello"));
+    await expect(strip(page)).toContainText("Added a new text box");
+    expect(await handedTrack(page)).toBeNull();
+    expect(await micRequests(page)).toHaveLength(1);
   });
 });
