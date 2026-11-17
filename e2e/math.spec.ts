@@ -647,9 +647,11 @@ test.describe("editing math on the board", () => {
     await page.mouse.dblclick(graph.x + graph.width * 0.25, graph.y + graph.height * 0.25);
     const panel = page.getByRole("group", { name: "Edit Graph 1" });
     await panel.getByRole("button", { name: "Add function" }).click();
+    await expect(panel.getByTestId("graph-function").nth(1)).toBeFocused();
     await page.keyboard.type("x=3");
     await expect(panel).toContainText("Vertical line at x = 3");
     await panel.getByRole("button", { name: "Add function" }).click();
+    await expect(panel.getByTestId("graph-function").nth(2)).toBeFocused();
     await page.keyboard.type("xy=4");
     await expect(panel).toContainText("Hyperbola, center (0, 0), in the top right and bottom left around its center");
     await page.keyboard.press("Enter");
@@ -818,6 +820,7 @@ test.describe("editing math on the board", () => {
     // Rows are added until the panel no longer fits above: then it goes below.
     for (let i = 0; i < 8 && !(await below()); i++) {
       await panel.getByRole("button", { name: "Add function" }).click();
+      await expect(panel.getByTestId("graph-function").last()).toBeFocused();
       await page.keyboard.type("y=x+1");
       await page.waitForTimeout(50);
     }

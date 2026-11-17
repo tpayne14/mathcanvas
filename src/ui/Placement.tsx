@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, ty
 import type { CanvasController } from "../canvas";
 import { DEFAULT_EQUATION_FONT_SIZE, DEFAULT_GRAPH_SIZE } from "../doc/factories";
 import { plainLetters } from "../math/mathlive-setup";
+import { focusField } from "./focusField";
 import type { InlineEdit } from "./inlineEdit";
 import type { PlacementTool } from "./tools";
 
@@ -179,13 +180,11 @@ export function InlineMathEditor(props: {
     el.addEventListener("keydown", onKeyDown, true);
     el.addEventListener("focusout", onFocusOut);
     finishRef.current = finish;
-    el.focus();
-    // If something took focus as the field opened (the end of the click or tap
-    // that placed it), give it back before checking for "clicking away".
-    requestAnimationFrame(() => {
-      if (!finished.current && document.activeElement !== el) el.focus();
-    });
+    // If something takes focus as the field opens (the end of the click or tap
+    // that placed it, or a busy computer), it's given back until the field has it.
+    const stopFocusing = focusField(el, () => finished.current);
     return () => {
+      stopFocusing();
       el.removeEventListener("keydown", onKeyDown, true);
       el.removeEventListener("focusout", onFocusOut);
     };

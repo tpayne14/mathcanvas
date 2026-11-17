@@ -18,6 +18,7 @@ import { plainLetters } from "../math/mathlive-setup";
 import { ADD_FUNCTION_EVENT } from "../voice/voice";
 import { Button } from "./Button";
 import { startEditing, stopEditing } from "./canvasEditing";
+import { focusField } from "./focusField";
 import { GAP, makeRoom, placePanel, type Box, type Side } from "./panelPlacement";
 
 export interface GraphEditPanelProps {
@@ -600,8 +601,10 @@ function FunctionRow(props: {
   }, []);
 
   useEffect(() => {
-    if (!focusNow) return;
-    field.current?.focus();
+    const el = field.current;
+    if (!focusNow || !el) return;
+    // Keeps asking until it has focus (not cancelled here: it stops itself, or when the row goes).
+    focusField(el, () => !el.isConnected);
     handlers.current.onFocused();
   }, [focusNow]);
 

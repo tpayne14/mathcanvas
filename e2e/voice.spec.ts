@@ -225,6 +225,7 @@ test.describe("voice commands", () => {
     // Commands with math in them open the field holding it, to check first.
     await talk(page, "add equation y equals 2x plus 1");
     await expect(field).toHaveJSProperty("value", "y=2x+1");
+    await expect(field).toBeFocused();
     await talk(page, "done");
     await expect(outlineItems(page)).toHaveCount(2);
   });
