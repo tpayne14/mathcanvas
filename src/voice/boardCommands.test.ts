@@ -10,7 +10,11 @@ function board() {
   const g2 = actions.addGraph({ position: at, functions: ["y=x^2"] });
   const text = actions.addText({ text: "The slope is 2", position: at });
   const rect = actions.addShape({ kind: "rectangle", position: at });
-  return { doc: () => store.getState().doc, ids: { g1: g1.id, eq: eq.id, g2: g2.id, text: text.id, rect: rect.id } };
+  const line = actions.addGraph({ position: at, functions: ["x>3"] });
+  return {
+    doc: () => store.getState().doc,
+    ids: { g1: g1.id, eq: eq.id, g2: g2.id, text: text.id, rect: rect.id, line: line.id },
+  };
 }
 
 describe("finding what a student named", () => {
@@ -31,6 +35,8 @@ describe("finding what a student named", () => {
     ["the text box", "text"],
     ["rectangle 1", "rect"],
     ["the box", "rect"],
+    ["number line 1", "line"],
+    ["the number line", "line"],
   ] as const)("“%s”", (spoken, key) => {
     expect(findObjects(doc(), spoken)).toEqual({ ids: [ids[key]] });
   });

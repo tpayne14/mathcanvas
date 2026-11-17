@@ -28,6 +28,7 @@ import { ReadIsland, ToolIsland, ViewIslands } from "./ui/Toolbar";
 import { setCanvasZoom } from "./ui/canvasZoom";
 import { startEditing, stopEditing } from "./ui/canvasEditing";
 import { GraphEditPanel } from "./ui/GraphEditPanel";
+import { makeGraphSquare, showGraphAs } from "./ui/math/squareGraph";
 import { centredEdit, type InlineEdit } from "./ui/inlineEdit";
 import { InlineMathEditor, PlacementLayer } from "./ui/Placement";
 import { StyleBar } from "./ui/StyleBar";
@@ -466,7 +467,9 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
           ? actions.addEquation({ latex: request.latex, position })
           : kind === "graph"
             ? actions.addGraph({ position, size, functions: request.latex.trim() ? [request.latex] : [] })
-            : actions.addShape({ kind, position, size, text: request.text });
+            : kind === "picture"
+              ? actions.addPicture({ position, size, src: request.src, alt: request.text.trim() })
+              : actions.addShape({ kind, position, size, text: request.text });
     setAddOpen(false);
     // Wait for the dialog to close (and the page to stop being inert) before moving focus.
     requestAnimationFrame(() => {
@@ -730,6 +733,9 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
               onDone={(functions, refocus) => finishGraphEdit(graphEdit, functions, refocus)}
               onSetView={(viewport) => actions.setViewport(graphEdit, viewport)}
               onResetView={() => actions.resetGraphView(graphEdit)}
+              onMakeSquare={() => makeGraphSquare(actions, doc.objects[graphEdit] as Graph)}
+              onSetDisplay={(display) => showGraphAs(actions, doc.objects[graphEdit] as Graph, display)}
+              onSetLook={(look) => actions.setGraphLook(graphEdit, look)}
             />
           ) : null}
         </main>

@@ -13,7 +13,13 @@ export type Command =
       readonly entries: readonly { readonly object: DocObject; readonly index?: number }[];
     }
   | { readonly type: "delete"; readonly ids: readonly ObjectId[] }
-  | { readonly type: "update"; readonly id: ObjectId; readonly patch: ObjectPatch }
+  | {
+      readonly type: "update";
+      readonly id: ObjectId;
+      readonly patch: ObjectPatch;
+      /** Fields to remove, so an object goes back to not having them (undoing their first setting). */
+      readonly clear?: readonly string[];
+    }
   | { readonly type: "setOrder"; readonly order: readonly ObjectId[] }
   | { readonly type: "replace"; readonly doc: WorkspaceDocument }
   | { readonly type: "batch"; readonly commands: readonly Command[] };
@@ -45,7 +51,11 @@ const PATCHABLE: Record<DocObject["type"], ReadonlySet<string>> = {
     "plotPoints",
     "parameters",
     "viewport",
+    "display",
+    "lineWidth",
+    "textSize",
   ]),
+  image: new Set(["position", "rotation", "label", "style", "size", "src", "alt"]),
 };
 
 function noChange(doc: WorkspaceDocument): ApplyResult {
@@ -90,20 +100,31 @@ function applyUpdate(doc: WorkspaceDocument, cmd: Extract<Command, { type: "upda
   const current = doc.objects[cmd.id];
   if (!current) throw new CommandError(`No object with id "${cmd.id}".`);
   const allowed = PATCHABLE[current.type];
+  const fields = current as unknown as Record<string, unknown>;
   const previous: Record<string, unknown> = {};
+  // Fields the object didn't have before: undoing removes them again.
+  const added: string[] = [];
   let differs = false;
   for (const [key, value] of Object.entries(cmd.patch)) {
     if (value === undefined) continue;
     if (!allowed.has(key)) throw new CommandError(`A ${current.type} object has no "${key}" to change.`);
-    const before = (current as unknown as Record<string, unknown>)[key];
-    previous[key] = before;
+    const before = fields[key];
+    if (before === undefined) added.push(key);
+    else previous[key] = before;
     if (!deepEqual(before, value)) differs = true;
   }
+  const next = { ...current, ...cmd.patch } as Record<string, unknown>;
+  for (const key of cmd.clear ?? []) {
+    if (!allowed.has(key)) throw new CommandError(`A ${current.type} object has no "${key}" to change.`);
+    if (fields[key] === undefined) continue;
+    previous[key] = fields[key];
+    delete next[key];
+    differs = true;
+  }
   if (!differs) return noChange(doc);
-  const next = { ...current, ...cmd.patch } as DocObject;
   return {
-    doc: { ...doc, objects: { ...doc.objects, [cmd.id]: next } },
-    inverse: { type: "update", id: cmd.id, patch: previous as ObjectPatch },
+    doc: { ...doc, objects: { ...doc.objects, [cmd.id]: next as unknown as DocObject } },
+    inverse: { type: "update", id: cmd.id, patch: previous as ObjectPatch, ...(added.length ? { clear: added } : {}) },
     changed: true,
   };
 }

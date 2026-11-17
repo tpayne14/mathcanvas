@@ -1,19 +1,38 @@
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Maximize2, Plus, Trash, ZoomIn, ZoomOut } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  Maximize2,
+  Plus,
+  Square,
+  Trash,
+  ZoomIn,
+  ZoomOut,
+} from "lucide-react";
 import { useId } from "react";
 import type { WorkspaceActions } from "../../doc/actions";
-import { FUNCTION_COLORS } from "../../doc/factories";
+import {
+  FUNCTION_COLORS,
+  GRAPH_LINE_WIDTHS,
+  GRAPH_TEXT_SIZES,
+  graphLineWidth,
+  graphTextSize,
+} from "../../doc/factories";
 import { colorName } from "../../doc/palette";
 import type { Graph, GraphParameter } from "../../doc/types";
 import { formatNumber } from "../../math/format";
-import { parseFunction } from "../../math/functions";
-import { describeFunction } from "../../math/graph";
+import { describeFunction, functionProblem } from "../../math/graph";
+import { showsNumberLine } from "../../math/numberLine";
 import { Button } from "../Button";
 import { NumberField, SelectField, TextField } from "../fields";
 import { MathField } from "../math/MathField";
+import { makeGraphSquare, showGraphAs } from "../math/squareGraph";
 
 const ICON = 20;
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({ title, hidden, children }: { title: string; hidden?: boolean; children: React.ReactNode }) {
+  if (hidden) return null;
   return (
     <fieldset className="flex flex-col gap-3 rounded-md border-2 border-border p-3">
       <legend className="px-1 text-lg font-bold">{title}</legend>
@@ -69,6 +88,14 @@ function Slider({ graph, param, actions }: { graph: Graph; param: GraphParameter
   );
 }
 
+/** Size choices for a select, with the graph's own value added if it isn't one of them (from a file). */
+function sizeOptions(choices: readonly { value: number; label: string }[], current: number) {
+  const options = choices.map((c) => ({ value: String(c.value), label: c.label }));
+  return choices.some((c) => c.value === current)
+    ? options
+    : [...options, { value: String(current), label: formatNumber(current) }];
+}
+
 /**
  * Everything about a graph without dragging: functions typed as math, sliders
  * for parameters, points by coordinates, and the visible window by numbers or buttons.
@@ -84,14 +111,24 @@ export function GraphEditor({
 }) {
   const v = graph.viewport;
   const colorOptions = FUNCTION_COLORS.map((c) => ({ value: c, label: colorName(c) }));
+  const numberLine = showsNumberLine(graph.display, graph.functions);
 
   return (
     <div className="flex flex-col gap-4">
+      <SelectField
+        label="Show as"
+        hint="A number line shows inequalities in one variable, like -2 ≤ x < 5, one line for each."
+        value={numberLine ? "numberLine" : "plane"}
+        options={[
+          { value: "plane", label: "Coordinate plane" },
+          { value: "numberLine", label: "Number line" },
+        ]}
+        onChange={(display) => showGraphAs(actions, graph, display === "numberLine" ? "numberLine" : "plane")}
+      />
       <Section title="Functions">
         {graph.functions.length === 0 ? <p className="text-muted">No functions yet.</p> : null}
         {graph.functions.map((fn, i) => {
-          const parsed = parseFunction(fn.latex);
-          const summary = parsed.ok ? describeFunction(fn, graph) : parsed.error;
+          const summary = functionProblem(fn.latex, graph) || describeFunction(fn, graph);
           return (
             <div key={fn.id} className="flex flex-col gap-2 border-b-2 border-border pb-3 last:border-b-0 last:pb-0">
               <MathField
@@ -125,7 +162,10 @@ export function GraphEditor({
             </div>
           );
         })}
-        <Button icon={<Plus size={ICON} />} onClick={() => actions.addGraphFunction(graph.id, "y=x")}>
+        <Button
+          icon={<Plus size={ICON} />}
+          onClick={() => actions.addGraphFunction(graph.id, numberLine ? "x>0" : "y=x")}
+        >
           Add function
         </Button>
       </Section>
@@ -139,7 +179,7 @@ export function GraphEditor({
         </Section>
       ) : null}
 
-      <Section title="Points">
+      <Section title="Points" hidden={numberLine}>
         {graph.plotPoints.length === 0 ? <p className="text-muted">No points yet.</p> : null}
         {graph.plotPoints.map((p) => (
           <div key={p.id} className="grid grid-cols-2 items-end gap-2 sm:grid-cols-[1fr_1fr_1fr_auto]">
@@ -186,17 +226,29 @@ export function GraphEditor({
       <Section title="View">
         <div className="grid grid-cols-2 gap-2">
           <NumberField
-            label="x from"
+            label={numberLine ? "From" : "x from"}
             value={v.xMin}
             onCommit={(xMin) => actions.setViewport(graph.id, { ...v, xMin })}
           />
-          <NumberField label="x to" value={v.xMax} onCommit={(xMax) => actions.setViewport(graph.id, { ...v, xMax })} />
           <NumberField
-            label="y from"
-            value={v.yMin}
-            onCommit={(yMin) => actions.setViewport(graph.id, { ...v, yMin })}
+            label={numberLine ? "To" : "x to"}
+            value={v.xMax}
+            onCommit={(xMax) => actions.setViewport(graph.id, { ...v, xMax })}
           />
-          <NumberField label="y to" value={v.yMax} onCommit={(yMax) => actions.setViewport(graph.id, { ...v, yMax })} />
+          {numberLine ? null : (
+            <>
+              <NumberField
+                label="y from"
+                value={v.yMin}
+                onCommit={(yMin) => actions.setViewport(graph.id, { ...v, yMin })}
+              />
+              <NumberField
+                label="y to"
+                value={v.yMax}
+                onCommit={(yMax) => actions.setViewport(graph.id, { ...v, yMax })}
+              />
+            </>
+          )}
         </div>
         <div role="group" aria-label="Zoom and move the graph" className="flex flex-wrap gap-1">
           <Button icon={<ZoomIn size={ICON} />} onClick={() => actions.zoomGraph(graph.id, 2)}>
@@ -208,19 +260,47 @@ export function GraphEditor({
           <Button icon={<Maximize2 size={ICON} />} onClick={() => actions.resetGraphView(graph.id)}>
             Reset view
           </Button>
+          {numberLine ? null : (
+            <Button
+              icon={<Square size={ICON} />}
+              title="Square the graph, with the same scale on both axes, so circles look round"
+              onClick={() => makeGraphSquare(actions, graph)}
+            >
+              Make square
+            </Button>
+          )}
           <Button icon={<ArrowLeft size={ICON} />} iconOnly onClick={() => actions.panGraph(graph.id, -0.25, 0)}>
             Show more to the left
           </Button>
           <Button icon={<ArrowRight size={ICON} />} iconOnly onClick={() => actions.panGraph(graph.id, 0.25, 0)}>
             Show more to the right
           </Button>
-          <Button icon={<ArrowUp size={ICON} />} iconOnly onClick={() => actions.panGraph(graph.id, 0, 0.25)}>
-            Show more above
-          </Button>
-          <Button icon={<ArrowDown size={ICON} />} iconOnly onClick={() => actions.panGraph(graph.id, 0, -0.25)}>
-            Show more below
-          </Button>
+          {numberLine ? null : (
+            <>
+              <Button icon={<ArrowUp size={ICON} />} iconOnly onClick={() => actions.panGraph(graph.id, 0, 0.25)}>
+                Show more above
+              </Button>
+              <Button icon={<ArrowDown size={ICON} />} iconOnly onClick={() => actions.panGraph(graph.id, 0, -0.25)}>
+                Show more below
+              </Button>
+            </>
+          )}
         </div>
+      </Section>
+
+      <Section title="Lines and numbers">
+        <SelectField
+          label="Lines"
+          value={String(graphLineWidth(graph))}
+          options={sizeOptions(GRAPH_LINE_WIDTHS, graphLineWidth(graph))}
+          onChange={(value) => actions.setGraphLook(graph.id, { lineWidth: Number(value) })}
+        />
+        <SelectField
+          label="Numbers"
+          value={String(graphTextSize(graph))}
+          options={sizeOptions(GRAPH_TEXT_SIZES, graphTextSize(graph))}
+          onChange={(value) => actions.setGraphLook(graph.id, { textSize: Number(value) })}
+        />
       </Section>
     </div>
   );

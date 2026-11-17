@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createActions } from "./actions";
-import { createShape } from "./factories";
+import { createGraphFunction, createShape } from "./factories";
+import { squaredGraph, STANDARD_VIEWPORT } from "./mathActions";
 import { createWorkspaceStore, HISTORY_LIMIT } from "./store";
 import type { Graph } from "./types";
 
@@ -258,5 +259,177 @@ describe("equation and graph actions", () => {
     expect(actions.setViewport(g.id, { xMin: 1, xMax: 1, yMin: 0, yMax: 1 })).toBe(false);
     actions.resetGraphView(g.id);
     expect((state().doc.objects[g.id] as Graph).viewport).toEqual({ xMin: -10, xMax: 10, yMin: -10, yMax: 10 });
+  });
+});
+
+describe("making a graph square", () => {
+  it("squares its plot with the same area, and the same scale on both axes, in one undo step", () => {
+    const { actions, state } = setup();
+    const graph = actions.addGraph({
+      position: { x: 0, y: 0 },
+      functions: ["x^2+y^2=25"],
+      size: { width: 400, height: 225 },
+    });
+    actions.setViewport(graph.id, { xMin: -10, xMax: 10, yMin: -5, yMax: 5 });
+    expect(actions.squareGraph(graph.id, 0)).toBe(true);
+    const squared = state().doc.objects[graph.id] as Graph;
+    expect(squared.size).toEqual({ width: 300, height: 300 });
+    expect(squared.position).toEqual({ x: 0, y: 0 });
+    // The narrower range widens to match: nothing that showed is cut off.
+    expect(squared.viewport).toEqual({ xMin: -10, xMax: 10, yMin: -10, yMax: 10 });
+    expect(state().lastEvent?.label).toBe("Made Graph 1 square, showing x from -10 to 10 and y from -10 to 10");
+
+    actions.undo();
+    expect((state().doc.objects[graph.id] as Graph).size).toEqual({ width: 400, height: 225 });
+    expect((state().doc.objects[graph.id] as Graph).viewport.yMax).toBe(5);
+  });
+
+  it("leaves room for the sliders under the plot, and says nothing changed when it's already square", () => {
+    const { actions, state } = setup();
+    const graph = actions.addGraph({
+      position: { x: 0, y: 0 },
+      functions: ["y=mx"],
+      size: { width: 360, height: 360 },
+    });
+    expect(actions.squareGraph(graph.id, 41)).toBe(true);
+    expect((state().doc.objects[graph.id] as Graph).size).toEqual({ width: 339, height: 380 });
+    expect(state().lastEvent?.label).toBe("Made Graph 1 square");
+    expect(actions.squareGraph(graph.id, 41)).toBe(false);
+  });
+
+  it("never squares a graph down to nothing", () => {
+    expect(squaredGraph({ size: { width: 600, height: 30 }, viewport: STANDARD_VIEWPORT }, 0)?.size).toEqual({
+      width: 134,
+      height: 134,
+    });
+    expect(squaredGraph({ size: { width: 20, height: 20 }, viewport: STANDARD_VIEWPORT }, 0)?.size).toBeUndefined();
+    expect(squaredGraph({ size: { width: 20, height: 30 }, viewport: STANDARD_VIEWPORT }, 0)?.size).toEqual({
+      width: 120,
+      height: 120,
+    });
+  });
+});
+
+describe("pictures", () => {
+  it("adds a picture with its description, and describes one added without", () => {
+    const { actions, state } = setup();
+    const src = "data:image/png;base64,iVBORw0KGgo=";
+    const picture = actions.addPicture({ position: { x: 0, y: 0 }, size: { width: 300, height: 200 }, src });
+    expect(picture).toMatchObject({ type: "image", label: "Picture 1", alt: "" });
+    expect(state().lastEvent?.label).toBe("Added Picture 1. Describe it in the details panel so it can be read aloud");
+    expect(actions.describePicture(picture.id, "A number line from 0 to 10")).toBe(true);
+    expect(state().lastEvent?.label).toBe("Described Picture 1 as “A number line from 0 to 10”");
+    expect(state().doc.objects[picture.id]).toMatchObject({ alt: "A number line from 0 to 10" });
+    actions.undo();
+    expect(state().doc.objects[picture.id]).toMatchObject({ alt: "" });
+  });
+});
+
+describe("number lines", () => {
+  const at = { x: 0, y: 0 };
+  const graphOf = (state: ReturnType<typeof setup>["state"], id: string) => state().doc.objects[id] as Graph;
+
+  it("makes a new graph a number line when its first function is an inequality in one variable", () => {
+    const { actions, state } = setup();
+    const line = actions.addGraph({ position: at, functions: ["-2\\le x<5"] });
+    expect(line).toMatchObject({
+      display: "numberLine",
+      label: "Number line 1",
+      size: { width: 560, height: 78 },
+      viewport: { xMin: -6, xMax: 6, yMin: -10, yMax: 10 },
+    });
+    expect(state().lastEvent?.label).toBe("Added Number line 1");
+    // Compound and absolute value inequalities too, with room for their sliders.
+    expect(actions.addGraph({ position: at, functions: ["x<-1\\lor x>3"] })).toMatchObject({ display: "numberLine" });
+    expect(actions.addGraph({ position: at, functions: ["|x-a|\\ge 3"] })).toMatchObject({
+      display: "numberLine",
+      size: { width: 560, height: 78 + 41 },
+    });
+  });
+
+  it("keeps equations and inequalities in x and y on the coordinate plane", () => {
+    const { actions } = setup();
+    expect(actions.addGraph({ position: at, functions: ["y<2x+1"] })).toMatchObject({
+      display: "plane",
+      label: "Graph 1",
+      size: { width: 360, height: 360 },
+    });
+    expect(actions.addGraph({ position: at, functions: ["x=3"] })).toMatchObject({ display: "plane" });
+    expect(actions.addGraph({ position: at, functions: [] })).not.toHaveProperty("display");
+  });
+
+  it("lets an empty graph's first function decide, in one undo step", () => {
+    const { actions, state } = setup();
+    const graph = actions.addGraph({ position: at, functions: [] });
+    actions.setGraphFunctions(graph.id, [createGraphFunction("x>3", 0)]);
+    expect(graphOf(state, graph.id)).toMatchObject({
+      display: "numberLine",
+      label: "Number line 1",
+      size: { width: 560, height: 78 },
+    });
+    actions.undo();
+    expect(graphOf(state, graph.id)).toMatchObject({ label: "Graph 1", size: { width: 360, height: 360 } });
+    expect(graphOf(state, graph.id)).not.toHaveProperty("display");
+  });
+
+  it("grows a row for each function and slider added", () => {
+    const { actions, state } = setup();
+    const line = actions.addGraph({ position: at, functions: ["x>3"] });
+    actions.addGraphFunction(line.id, "x<a");
+    expect(graphOf(state, line.id).size).toEqual({ width: 560, height: 78 * 2 + 41 });
+    expect(graphOf(state, line.id).parameters.map((p) => p.name)).toEqual(["a"]);
+    actions.removeGraphFunction(line.id, graphOf(state, line.id).functions[1]!.id);
+    expect(graphOf(state, line.id).size).toEqual({ width: 560, height: 78 });
+  });
+
+  it("switches between a number line and the coordinate plane, renaming automatic labels", () => {
+    const { actions, state } = setup();
+    const line = actions.addGraph({ position: at, functions: ["x>3"] });
+    expect(actions.setGraphDisplay(line.id, "plane", 0)).toBe(true);
+    expect(graphOf(state, line.id)).toMatchObject({
+      display: "plane",
+      label: "Graph 1",
+      size: { width: 560, height: 560 },
+      // Square: y gets the same range as x.
+      viewport: { xMin: -6, xMax: 6, yMin: -6, yMax: 6 },
+    });
+    expect(state().lastEvent?.label).toBe("Showed Number line 1 as a graph on the coordinate plane");
+    expect(actions.setGraphDisplay(line.id, "plane", 0)).toBe(false);
+    expect(actions.setGraphDisplay(line.id, "numberLine", 0)).toBe(true);
+    expect(graphOf(state, line.id)).toMatchObject({
+      display: "numberLine",
+      label: "Number line 1",
+      size: { height: 78 },
+    });
+    // A label the student chose stays.
+    actions.rename(line.id, "Homework");
+    actions.setGraphDisplay(line.id, "plane", 0);
+    expect(graphOf(state, line.id).label).toBe("Homework");
+  });
+
+  it("draws lines thicker and numbers bigger as chosen, a number line's rows growing to fit", () => {
+    const { actions, state } = setup();
+    const line = actions.addGraph({ position: at, functions: ["x>3"] });
+    expect(actions.setGraphLook(line.id, { textSize: 30 })).toBe(true);
+    expect(graphOf(state, line.id)).toMatchObject({ textSize: 30, size: { height: 95 } });
+    expect(state().lastEvent?.label).toBe("Set the numbers on Number line 1 to Largest");
+    const graph = actions.addGraph({ position: at, functions: ["y=x"] });
+    actions.setGraphLook(graph.id, { lineWidth: 2 });
+    expect(graphOf(state, graph.id)).toMatchObject({ lineWidth: 2, size: { width: 360, height: 360 } });
+    expect(state().lastEvent?.label).toBe("Set the lines on Graph 1 to Thin");
+    expect(actions.setGraphLook(graph.id, { lineWidth: 2 })).toBe(false);
+    actions.undo();
+    expect(graphOf(state, graph.id)).not.toHaveProperty("lineWidth");
+  });
+
+  it("zooms only along its numbers, and resets to show what it marks", () => {
+    const { actions, state } = setup();
+    const line = actions.addGraph({ position: at, functions: ["x\\ge 20"] });
+    expect(graphOf(state, line.id).viewport).toMatchObject({ xMin: -5, xMax: 25 });
+    actions.zoomGraph(line.id, 2);
+    expect(graphOf(state, line.id).viewport).toEqual({ xMin: 2.5, xMax: 17.5, yMin: -10, yMax: 10 });
+    expect(state().lastEvent?.label).toBe("Number line now shows 2.5 to 17.5");
+    actions.resetGraphView(line.id);
+    expect(graphOf(state, line.id).viewport).toMatchObject({ xMin: -5, xMax: 25 });
   });
 });

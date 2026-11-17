@@ -7,7 +7,14 @@ import {
 } from "@excalidraw/excalidraw";
 import "@excalidraw/excalidraw/index.css";
 import type { ExcalidrawTextElement } from "@excalidraw/excalidraw/element/types";
-import type { AppState, ExcalidrawImperativeAPI, NormalizedZoomValue, ToolType } from "@excalidraw/excalidraw/types";
+import type {
+  AppState,
+  BinaryFileData,
+  BinaryFiles,
+  ExcalidrawImperativeAPI,
+  NormalizedZoomValue,
+  ToolType,
+} from "@excalidraw/excalidraw/types";
 import {
   useCallback,
   useEffect,
@@ -21,7 +28,7 @@ import { DEFAULT_STYLE } from "../../doc/factories";
 import { emptyDocument, type DocObject, type ObjectId, type WorkspaceDocument } from "../../doc/types";
 import type { CanvasController, CanvasTool, CanvasViewProps } from "../types";
 import { fingerDistance, Pinch } from "../../ui/pinch";
-import { buildElements, CANVAS_FONT } from "./build";
+import { buildElements, CANVAS_FONT, pictureFileId, pictureMimeType } from "./build";
 import { EmbeddedObject } from "./EmbeddedObject";
 import "./excalidraw-overrides.css";
 import {
@@ -135,10 +142,19 @@ class SceneSync {
     const current = api.getSceneElementsIncludingDeleted();
     const byId = new Map(current.map((e) => [e.id, e]));
     const state = api.getAppState();
-    // Never cancel a stroke or text box the student is still making.
+    const files = api.getFiles();
+    // Never cancel a stroke or text box the student is still making, or a
+    // picture just pasted or dropped whose file is still being read.
     const inProgress = new Set(
       [state.newElement?.id, state.multiElement?.id, state.editingTextElement?.id].filter(Boolean) as string[],
     );
+    for (const el of current) {
+      if (el.type === "image" && !el.isDeleted && !doc.objects[el.id] && !(el.fileId && files[el.fileId])) {
+        inProgress.add(el.id);
+      }
+    }
+    // Pictures Excalidraw doesn't hold yet (from a saved board or an undo), handed over before they're drawn.
+    const newFiles: BinaryFileData[] = [];
 
     const next: Element[] = [];
     let rebuilt = false;
@@ -147,7 +163,7 @@ class SceneSync {
       const el = byId.get(id);
       const live = el && !el.isDeleted ? el : undefined;
       const text = live ? boundTextOf(live, byId) : undefined;
-      const derived = live && this.shown.get(id) !== obj ? elementToObject(live, byId) : null;
+      const derived = live && this.shown.get(id) !== obj ? elementToObject(live, byId, files) : null;
       // Equations are remeasured once fonts load, and after a resize their box
       // snaps to the scaled math (it was stretched freely while dragged).
       const forced = obj.type === "equation" && (options.remeasure || (live && equationBoxStale(live, obj.fontSize)));
@@ -156,7 +172,18 @@ class SceneSync {
         if (text) next.push(text);
       } else {
         const prev = live ?? this.lastKnown.get(id);
-        next.push(...buildElements(obj, prev, text ?? this.lastKnownText(prev)));
+        if (obj.type === "image") {
+          const fileId = pictureFileId(obj, prev, files);
+          if (files[fileId]?.dataURL !== obj.src) {
+            newFiles.push({
+              id: fileId as BinaryFileData["id"],
+              dataURL: obj.src as BinaryFileData["dataURL"],
+              mimeType: pictureMimeType(obj.src) as BinaryFileData["mimeType"],
+              created: Date.now(),
+            });
+          }
+        }
+        next.push(...buildElements(obj, prev, text ?? this.lastKnownText(prev), files));
         rebuilt = true;
       }
       this.shown.set(id, obj);
@@ -166,6 +193,7 @@ class SceneSync {
     }
     for (const id of [...this.shown.keys()]) if (!doc.objects[id]) this.shown.delete(id);
 
+    if (newFiles.length) api.addFiles(newFiles);
     const liveNow = current.filter((e) => !e.isDeleted).map((e) => e.id);
     if (
       rebuilt ||
@@ -352,7 +380,7 @@ export default function ExcalidrawCanvas(props: CanvasViewProps) {
   }, [api, stylusOnly]);
 
   const handleChange = useCallback(
-    (elements: readonly Element[], appState: AppState) => {
+    (elements: readonly Element[], appState: AppState, files: BinaryFiles) => {
       if (!api) return;
       const s = sync.current;
       const cb = latest.current;
@@ -399,13 +427,23 @@ export default function ExcalidrawCanvas(props: CanvasViewProps) {
       }
 
       if (isInteracting(appState) || s.isBaseline(elements)) return;
-      const { changes, unsupported, missing } = diffScene(elements, s.shownDoc, s.baseline);
+      const { changes, unsupported, missing } = diffScene(elements, s.shownDoc, s.baseline, files);
       if (!s.userActive) {
         // Excalidraw changed the scene by itself (e.g. fonts loaded and text was
         // re-measured). Small adjustments are accepted; anything structural means
         // the canvas drifted from the document, so redraw it from the document.
-        if (missing.length || changes.some((c) => c.kind !== "update")) redraw();
-        else s.recordBaseline(elements);
+        // A picture the student pasted or dropped arrives this way too, once
+        // Excalidraw has read its file: that one is theirs, and kept.
+        const pictures = changes.filter((c) => c.kind === "add" && c.object.type === "image");
+        const others = changes.filter((c) => !pictures.includes(c));
+        if (missing.length || others.some((c) => c.kind !== "update")) redraw();
+        else {
+          s.recordBaseline(elements);
+          if (pictures.length) {
+            cb.onChanges(pictures);
+            cb.onSelectionChange(selected, { quiet: true });
+          }
+        }
         return;
       }
       s.recordBaseline(elements);
@@ -575,7 +613,6 @@ export default function ExcalidrawCanvas(props: CanvasViewProps) {
             toggleTheme: false,
             saveAsImage: false,
           },
-          tools: { image: false },
         }}
         initialData={{
           elements: [],

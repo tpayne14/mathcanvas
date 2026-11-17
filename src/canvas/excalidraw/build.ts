@@ -5,9 +5,9 @@
 import { convertToExcalidrawElements, FONT_FAMILY, ROUNDNESS } from "@excalidraw/excalidraw";
 import type { ExcalidrawElementSkeleton } from "@excalidraw/excalidraw/data/transform";
 import type { ExcalidrawTextElement } from "@excalidraw/excalidraw/element/types";
-import { isBoxKind, isLineKind, type DocObject, type Equation, type Graph } from "../../doc/types";
+import { isBoxKind, isLineKind, type DocObject, type Equation, type Graph, type Picture } from "../../doc/types";
 import { measureEquation } from "../../ui/math/equationMarkup";
-import { degreesToRadians, EMBED_SCHEME, type Element, type EmbeddedContent } from "./mapping";
+import { degreesToRadians, EMBED_SCHEME, type CanvasFiles, type Element, type EmbeddedContent } from "./mapping";
 
 /** Readable, non-handwritten font for canvas text (SPEC: dyslexia-friendly defaults). */
 export const CANVAS_FONT = FONT_FAMILY.Nunito;
@@ -79,8 +79,18 @@ function embeddableElement(obj: Equation | Graph, prev: Element | undefined): El
     };
   } else {
     size = obj.size;
-    const { functions, plotPoints, parameters, viewport, style } = obj;
-    content = { type: "graph", functions, plotPoints, parameters, viewport, style };
+    const { functions, plotPoints, parameters, viewport, style, display, lineWidth, textSize } = obj;
+    content = {
+      type: "graph",
+      functions,
+      plotPoints,
+      parameters,
+      viewport,
+      style,
+      ...(display ? { display } : {}),
+      ...(lineWidth ? { lineWidth } : {}),
+      ...(textSize ? { textSize } : {}),
+    };
   }
   const carried: Record<string, unknown> = {};
   if (prev?.type === "embeddable") {
@@ -115,6 +125,66 @@ function embeddableElement(obj: Equation | Graph, prev: Element | undefined): El
     link: `${EMBED_SCHEME}${obj.type}`,
     locked: false,
     customData: { mathcanvas: content },
+    ...carried,
+  };
+  return stamp(el as unknown as Element, prev);
+}
+
+/**
+ * The file id a picture is drawn from: the one its element already uses when
+ * Excalidraw holds the same picture under it (as it does for one just pasted),
+ * otherwise the picture's own id.
+ */
+export function pictureFileId(obj: Picture, prev: Element | undefined, files: CanvasFiles): string {
+  return prev?.type === "image" && prev.fileId && files[prev.fileId]?.dataURL === obj.src ? prev.fileId : obj.id;
+}
+
+/** The kind of picture a data: URL holds, like "image/png". */
+export function pictureMimeType(src: string): string {
+  return /^data:([^;,]+)/.exec(src)?.[1] ?? "image/png";
+}
+
+/** Placement details, and a crop or flip made on the board, carry over to a picture's rebuilt element. */
+const PICTURE_CARRIED = ["seed", "groupIds", "frameId", "locked", "index", "boundElements", "crop", "scale"] as const;
+
+function imageElement(obj: Picture, prev: Element | undefined, files: CanvasFiles): Element {
+  const fileId = pictureFileId(obj, prev, files);
+  const carried: Record<string, unknown> = {};
+  if (prev?.type === "image" && prev.fileId === fileId) {
+    const source = prev as unknown as Record<string, unknown>;
+    for (const key of PICTURE_CARRIED) if (key in source) carried[key] = source[key];
+  }
+  const el = {
+    id: obj.id,
+    type: "image",
+    x: obj.position.x,
+    y: obj.position.y,
+    width: obj.size.width,
+    height: obj.size.height,
+    angle: degreesToRadians(obj.rotation),
+    strokeColor: "transparent",
+    backgroundColor: "transparent",
+    fillStyle: "solid",
+    strokeWidth: 1,
+    strokeStyle: "solid",
+    roughness: 0,
+    opacity: 100,
+    groupIds: [],
+    frameId: null,
+    roundness: null,
+    seed: randomInt(),
+    version: 1,
+    versionNonce: randomInt(),
+    index: null,
+    isDeleted: false,
+    boundElements: null,
+    updated: Date.now(),
+    link: null,
+    locked: false,
+    fileId,
+    status: "saved",
+    scale: [1, 1],
+    crop: null,
     ...carried,
   };
   return stamp(el as unknown as Element, prev);
@@ -221,8 +291,10 @@ export function buildElements(
   obj: DocObject,
   prev: Element | undefined,
   prevText: ExcalidrawTextElement | undefined,
+  files: CanvasFiles = {},
 ): Element[] {
   if (obj.type === "freehand") return [freedrawElement(obj, prev)];
+  if (obj.type === "image") return [imageElement(obj, prev, files)];
   if (obj.type === "equation" || obj.type === "graph") return [embeddableElement(obj, prev)];
 
   const skeleton = skeletonFor(obj, prev, prevText);

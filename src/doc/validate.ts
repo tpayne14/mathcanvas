@@ -4,6 +4,7 @@ import {
   BOX_KINDS,
   LINE_KINDS,
   type DocObject,
+  type GraphDisplay,
   type ObjectStyle,
   type Point,
   type ShapeKind,
@@ -77,6 +78,17 @@ function viewport(value: unknown, path: string): Viewport {
   return result;
 }
 
+function positive(value: unknown, path: string): number {
+  const n = finite(value, path);
+  if (n <= 0) fail(path, "should be more than 0.");
+  return n;
+}
+
+function graphDisplay(value: unknown, path: string): GraphDisplay {
+  if (value !== "plane" && value !== "numberLine") fail(path, 'should be "plane" or "numberLine".');
+  return value;
+}
+
 function color(value: unknown, path: string): string {
   const c = string(value, path);
   if (!/^#[0-9a-f]{3,8}$/i.test(c)) fail(path, "should be a color like #1e1e1e.");
@@ -93,6 +105,9 @@ function style(value: unknown, path: string): ObjectStyle {
     strokeWidth: s.strokeWidth === undefined ? DEFAULT_STYLE.strokeWidth : finite(s.strokeWidth, `${path}.strokeWidth`),
   };
 }
+
+/** A picture as a data: URL of a kind browsers show: PNG, JPEG, GIF, WebP, BMP, ICO, AVIF or SVG. */
+export const PICTURE_DATA = /^data:image\/(?:png|jpeg|gif|webp|bmp|x-icon|vnd\.microsoft\.icon|avif|svg\+xml)[;,]/;
 
 function object(value: unknown, path: string, expectedId: string): DocObject {
   const o = record(value, path);
@@ -146,6 +161,9 @@ function object(value: unknown, path: string, expectedId: string): DocObject {
         type: "graph",
         size: size(o.size, `${path}.size`),
         viewport: viewport(o.viewport, `${path}.viewport`),
+        ...(o.display === undefined ? {} : { display: graphDisplay(o.display, `${path}.display`) }),
+        ...(o.lineWidth === undefined ? {} : { lineWidth: positive(o.lineWidth, `${path}.lineWidth`) }),
+        ...(o.textSize === undefined ? {} : { textSize: positive(o.textSize, `${path}.textSize`) }),
         functions: list(o.functions, `${path}.functions`, (f, p) => {
           const fn = record(f, p);
           return {
@@ -173,6 +191,18 @@ function object(value: unknown, path: string, expectedId: string): DocObject {
           return { name: string(gp.name, `${p}.name`), value: finite(gp.value, `${p}.value`), min, max, step };
         }),
       };
+    case "image": {
+      // Only a picture carried inside the file: never a link the board would fetch from somewhere.
+      const src = string(o.src, `${path}.src`);
+      if (!PICTURE_DATA.test(src)) fail(`${path}.src`, "should be a picture saved in the file (a data: URL).");
+      return {
+        ...base,
+        type: "image",
+        size: size(o.size, `${path}.size`),
+        src,
+        alt: o.alt === undefined ? "" : string(o.alt, `${path}.alt`),
+      };
+    }
     default:
       fail(`${path}.type`, `"${String(o.type)}" is not an object type we know.`);
   }

@@ -161,8 +161,130 @@ test.describe("graphs", () => {
 
   test("an equation that can't be graphed explains why", async ({ page }) => {
     await openApp(page);
-    await addWithKeyboard(page, { kind: "Graph", latex: "y<2x" });
-    await expect(page.locator("#details-region")).toContainText("Inequalities like y < 2x can't be graphed yet.");
+    await addWithKeyboard(page, { kind: "Graph", latex: "0<y<x" });
+    await expect(page.locator("#details-region")).toContainText("Graph one inequality at a time");
+  });
+
+  test("a graph's lines and numbers are thick and big, and the editor makes them thicker or bigger", async ({
+    page,
+  }) => {
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 60, y: 120 });
+    const label = page.locator(".mc-graph .JXGtext").first();
+    await expect(label).toHaveCSS("font-size", "22px");
+    const box = (await page.locator(".excalidraw__embeddable-container").boundingBox())!;
+    await page.mouse.dblclick(box.x + box.width * 0.25, box.y + box.height * 0.25);
+    const panel = page.getByTestId("graph-edit");
+    await panel.getByRole("button", { name: "Lines and numbers" }).click();
+    const numbers = panel.getByRole("group", { name: "Numbers" });
+    await expect(numbers.getByRole("button", { name: "Large", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await numbers.getByRole("button", { name: "Largest" }).click();
+    await expect.poll(() => lastAnnouncement(page)).toBe("Set the numbers on Graph 1 to Largest");
+    await expect(page.locator(".mc-graph .JXGtext").first()).toHaveCSS("font-size", "30px");
+    await panel.getByRole("group", { name: "Lines" }).getByRole("button", { name: "Thickest" }).click();
+    await expect(page.locator('.mc-graph path[stroke="#1971c2"]').first()).toHaveAttribute("stroke-width", "8px");
+  });
+
+  test("an inequality in one variable makes a number line, with closed dots and open circles", async ({ page }) => {
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Graph", latex: "-2<=x<5" });
+    await expect(outlineItems(page).first()).toHaveAccessibleName(outlineName("Number line 1, Number line"));
+    await outlineItems(page).first().click();
+    await expect(details(page)).toContainText(
+      "x is between -2 and 5, including -2 but not 5. Closed dot at -2 and open circle at 5, shaded between -2 and 5",
+    );
+    const line = page.getByTestId("number-line");
+    await expect(line.locator('circle[data-end="closed"]')).toHaveAttribute("data-at", "-2");
+    await expect(line.locator('circle[data-end="open"]')).toHaveAttribute("data-at", "5");
+    await expect(line.locator("[data-arrow]")).toHaveCount(0);
+    // Wide and short, a row for its one line.
+    const [box] = await sceneElements(page);
+    expect(Math.round(box!.width)).toBeGreaterThan(Math.round(box!.height) * 4);
+  });
+
+  test("a number line takes compound and absolute value inequalities, a row each, and moves sideways", async ({
+    page,
+  }) => {
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Graph", latex: "x>3", x: 60, y: 200 });
+    const container = page.locator(".excalidraw__embeddable-container");
+    const before = (await container.boundingBox())!;
+    let box = before;
+    await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2);
+    // Found by its test id: its name follows the graph's ("Edit Number line 1", "Edit Graph 1").
+    const panel = page.getByTestId("graph-edit");
+    await expect(panel).toHaveAccessibleName("Edit Number line 1");
+    const rows = panel.getByTestId("graph-function");
+    await panel.getByRole("button", { name: "Add function" }).click();
+    await expect(rows.nth(1)).toBeFocused();
+    await page.keyboard.type("x<-1 or x>3");
+    await expect(panel).toContainText("x is less than -1, or greater than 3");
+    await panel.getByRole("button", { name: "Add function" }).click();
+    await expect(rows.nth(2)).toBeFocused();
+    // (The bars as typed text: a synthetic "|" key press reaches the math field as a backslash.)
+    await page.keyboard.insertText("|");
+    await page.keyboard.type("x-2");
+    await page.keyboard.insertText("|");
+    await page.keyboard.type("<=1");
+    await expect(panel).toContainText("x is between 1 and 3, including both");
+    await panel.getByRole("button", { name: "Done" }).click();
+    await expect(panel).toBeHidden();
+    // Three rows now; "or" runs off both ends, so it has an arrow at each.
+    await expect.poll(async () => (await container.boundingBox())!.height).toBeGreaterThan(before.height * 2.5);
+    const line = page.getByTestId("number-line");
+    await expect(line.locator('[data-row="1"] [data-arrow]')).toHaveCount(2);
+    await expect(line.locator('[data-row="2"] circle[data-end="closed"]')).toHaveCount(2);
+
+    // Dragging it while it's edited moves its numbers left and right.
+    box = (await container.boundingBox())!;
+    await page.mouse.dblclick(box.x + box.width / 2, box.y + 10);
+    await expect(panel).toBeVisible();
+    box = (await container.boundingBox())!;
+    const [cx, cy] = [box.x + box.width / 2, box.y + box.height / 2];
+    await page.mouse.move(cx, cy);
+    await page.mouse.down();
+    await page.mouse.move(cx - box.width / 4, cy + 30, { steps: 5 });
+    await page.mouse.up();
+    await panel.getByRole("button", { name: "View", exact: true }).click();
+    await expect(panel.getByRole("textbox", { name: "from", exact: true })).not.toHaveValue("-6");
+    await expect(panel.getByRole("textbox", { name: "y from" })).toHaveCount(0);
+
+    // Show as: the coordinate plane instead, and back.
+    await panel.getByRole("button", { name: "Coordinate plane" }).click();
+    await expect(outlineItems(page).first()).toHaveAccessibleName(outlineName("Graph 1, Graph"));
+    await expect(page.locator(".mc-graph")).toBeVisible();
+    await panel.getByRole("button", { name: "Number line" }).click();
+    await expect(outlineItems(page).first()).toHaveAccessibleName(outlineName("Number line 1, Number line"));
+  });
+
+  test("an inequality is shaded on its side of a dashed or solid boundary", async ({ page }) => {
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Graph", latex: "y<x" });
+    await outlineItems(page).first().click();
+    await expect(details(page)).toContainText(
+      "y is less than x: Shaded below the boundary, which is dashed: not included. Boundary: Line, slope 1",
+    );
+    // Shaded in the bottom right, below y = x, and not in the top left.
+    const alphaAt = (fx: number, fy: number) =>
+      page
+        .getByTestId("graph-shading")
+        .evaluate(
+          (canvas: HTMLCanvasElement, [x, y]) =>
+            canvas.getContext("2d")!.getImageData(Math.floor(canvas.width * x!), Math.floor(canvas.height * y!), 1, 1)
+              .data[3],
+          [fx, fy],
+        );
+    await expect.poll(() => alphaAt(0.9, 0.9)).toBeGreaterThan(0);
+    expect(await alphaAt(0.1, 0.1)).toBe(0);
+  });
+
+  test("a curve that carries on past the edge of its graph gets arrows there", async ({ page }) => {
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Graph", latex: "y=x^2" });
+    // Two filled arrowheads, in the curve's color, as one path.
+    const arrows = page.locator('.mc-graph path[fill="#1971c2"]');
+    await expect(arrows).toHaveCount(1);
+    expect((await arrows.getAttribute("d"))!.match(/M/g)).toHaveLength(2);
   });
 
   test("any letter works as a slider, even after being typed before a bracket, and dx is d times x", async ({
@@ -534,6 +656,44 @@ test.describe("editing math on the board", () => {
     await expect(panel).toBeHidden();
     await outlineItems(page).first().click();
     await expect(details(page)).toContainText("x equals 3: Vertical line at x = 3");
+  });
+
+  test("Make square squares a stretched graph, on the board or from the details panel", async ({ page }) => {
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Graph", latex: "x^2+y^2=25", x: 100, y: 200 });
+    const width = page.getByRole("spinbutton", { name: "Width" });
+    const height = page.getByRole("spinbutton", { name: "Height" });
+    await width.fill("500");
+    await width.press("Enter");
+    await height.fill("245");
+    await height.press("Enter");
+    const container = page.locator(".excalidraw__embeddable-container");
+    await expect.poll(async () => Math.round((await container.boundingBox())!.height)).toBe(245);
+
+    const graph = (await container.boundingBox())!;
+    await page.mouse.dblclick(graph.x + graph.width * 0.25, graph.y + graph.height * 0.25);
+    const panel = page.getByRole("group", { name: "Edit Graph 1" });
+    await panel.getByRole("button", { name: "Make square" }).click();
+    expect(await lastAnnouncement(page)).toBe("Made Graph 1 square");
+    await expect(width).toHaveValue("350");
+    await expect(height).toHaveValue("350");
+    // The plot on the board is square too.
+    const plot = page.locator(".mc-graph").first();
+    await expect
+      .poll(async () => {
+        const box = (await plot.boundingBox())!;
+        return Math.abs(box.width - box.height) <= 1;
+      })
+      .toBe(true);
+    await panel.getByRole("button", { name: "Done" }).click();
+
+    // Again from the details panel: it says it already is.
+    await page.locator("#details-region").getByRole("button", { name: "Make square" }).click();
+    expect(await lastAnnouncement(page)).toBe("Graph 1 is already square");
+    // One undo step puts it back.
+    await page.keyboard.press("ControlOrMeta+Z");
+    await expect(width).toHaveValue("500");
+    await expect(height).toHaveValue("245");
   });
 
   test("a click selects an equation or graph and drags it; Enter edits it, like a double-click", async ({ page }) => {

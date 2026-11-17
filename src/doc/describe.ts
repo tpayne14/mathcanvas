@@ -77,6 +77,11 @@ function describeUncached(obj: DocObject): string {
     }
     case "graph":
       return `${describeGraph(obj)}. Placed at ${formatPoint(obj.position)}${rotation}`;
+    case "image": {
+      const { width, height } = obj.size;
+      const shows = obj.alt.trim() ? `, showing ${quoted(obj.alt)}` : ", not described yet";
+      return `Picture ${roundForDisplay(width)} wide by ${roundForDisplay(height)} tall at ${formatPoint(obj.position)}${rotation}${shows}`;
+    }
   }
 }
 
@@ -92,6 +97,8 @@ export function readAloudText(obj: DocObject): string {
       return speakLatex(obj.latex) || "Empty equation";
     case "graph":
       return `${displayName(obj)}. ${describeGraph(obj)}.`;
+    case "image":
+      return obj.alt.trim() ? `Picture: ${obj.alt.trim()}` : "A picture that isn't described yet";
     default:
       return summarize(obj);
   }

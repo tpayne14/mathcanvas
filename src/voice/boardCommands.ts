@@ -10,7 +10,9 @@ import { DEFAULT_BOX_SIZE } from "../doc/factories";
 import { displayName } from "../doc/naming";
 import type { DocObject, ObjectId, WorkspaceDocument } from "../doc/types";
 import type { Workspace } from "../doc/workspace";
+import { showsNumberLine } from "../math/numberLine";
 import { speakLatex } from "../math/speech";
+import { sliderStripHeight } from "../ui/math/squareGraph";
 import type { BoardCommand, SelectTarget } from "./commands";
 import { spokenToLatex } from "./spokenMath";
 
@@ -77,7 +79,7 @@ const ORDINALS: Record<string, number> = {
   tenth: 10,
 };
 
-/** A name as it might be said: lower case, numbers as digits, without "the" or "number". */
+/** A name as it might be said: lower case, numbers as digits, without "the" or "number" (but "number line" stays). */
 function spokenForm(text: string): string {
   return (
     text
@@ -86,7 +88,7 @@ function spokenForm(text: string): string {
       .replace(/\.(?!\d)/g, " ")
       .replace(/[^a-z0-9.\s]/g, " ")
       .split(/\s+/)
-      .filter((w) => w && w !== "the" && w !== "number")
+      .filter((w, i, all) => w && w !== "the" && !(w === "number" && !/^lines?$/.test(all[i + 1] ?? "")))
       // "graph two", "graph to": Graph 2. Only after a word, so a name can still start with "one".
       .map((w, i) => (i > 0 && w in NUMBER_WORDS ? NUMBER_WORDS[w]! : w))
       .join(" ")
@@ -96,7 +98,23 @@ function spokenForm(text: string): string {
 type Kind = { readonly singular: string; readonly plural: string; readonly is: (o: DocObject) => boolean };
 
 const KINDS: [RegExp, Kind][] = [
-  [/^graphs?$/, { singular: "graph", plural: "graphs", is: (o) => o.type === "graph" }],
+  [
+    /^graphs?$/,
+    {
+      singular: "graph",
+      plural: "graphs",
+      is: (o) => o.type === "graph" && !showsNumberLine(o.display, o.functions),
+    },
+  ],
+  [
+    /^number lines?$/,
+    {
+      singular: "number line",
+      plural: "number lines",
+      is: (o) => o.type === "graph" && showsNumberLine(o.display, o.functions),
+    },
+  ],
+  [/^(?:pictures?|images?|photos?)$/, { singular: "picture", plural: "pictures", is: (o) => o.type === "image" }],
   [/^(?:equations?|formulas?)$/, { singular: "equation", plural: "equations", is: (o) => o.type === "equation" }],
   [/^(?:texts?|text box(?:es)?|notes?)$/, { singular: "text box", plural: "text boxes", is: (o) => o.type === "text" }],
   [
@@ -376,6 +394,43 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
       }
       ctx.editDetails();
       return { ok: true, message: `Editing ${displayName(obj)} in the details panel`, announce: true };
+    }
+
+    case "square": {
+      const only = selection.length === 1 ? doc.objects[selection[0]!] : undefined;
+      const graphs = doc.order.map((id) => doc.objects[id]).filter((o) => o?.type === "graph");
+      const graph = only?.type === "graph" ? only : graphs.length === 1 ? graphs[0] : undefined;
+      if (graph?.type !== "graph") {
+        return {
+          ok: false,
+          message: graphs.length
+            ? "Select the graph first, like “select graph 1”."
+            : "There's no graph to make square.",
+        };
+      }
+      if (!actions.squareGraph(graph.id, sliderStripHeight(graph))) {
+        return { ok: true, message: `${displayName(graph)} is already square`, announce: true };
+      }
+      return { ok: true, message: lastChange(ctx, `Made ${displayName(graph)} square`), announce: false };
+    }
+
+    case "showAs": {
+      const only = selection.length === 1 ? doc.objects[selection[0]!] : undefined;
+      const graphs = doc.order.map((id) => doc.objects[id]).filter((o) => o?.type === "graph");
+      const graph = only?.type === "graph" ? only : graphs.length === 1 ? graphs[0] : undefined;
+      if (graph?.type !== "graph") {
+        return {
+          ok: false,
+          message: graphs.length ? "Select the graph first, like “select graph 1”." : "There's no graph to change.",
+        };
+      }
+      const line = command.display === "numberLine";
+      if (!actions.setGraphDisplay(graph.id, command.display, sliderStripHeight(graph))) {
+        const already = line ? "a number line" : "on the coordinate plane";
+        return { ok: true, message: `${displayName(graph)} is already ${already}`, announce: true };
+      }
+      const as = line ? "a number line" : "a graph on the coordinate plane";
+      return { ok: true, message: lastChange(ctx, `Showed ${displayName(graph)} as ${as}`), announce: false };
     }
 
     case "setParameter": {

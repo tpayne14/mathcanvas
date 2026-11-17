@@ -1,5 +1,5 @@
 import { speakLatex } from "../math/speech";
-import type { DocObject, ShapeKind, WorkspaceDocument } from "./types";
+import type { DocObject, GraphDisplay, ShapeKind, WorkspaceDocument } from "./types";
 
 const KIND_NAMES: Record<ShapeKind, string> = {
   rectangle: "Rectangle",
@@ -9,8 +9,8 @@ const KIND_NAMES: Record<ShapeKind, string> = {
   arrow: "Arrow",
 };
 
-/** The kind of thing an object is, e.g. "Text", "Rectangle", "Freehand drawing". */
-export function typeName(obj: Pick<DocObject, "type"> & { kind?: ShapeKind }): string {
+/** The kind of thing an object is, e.g. "Text", "Rectangle", "Freehand drawing", "Number line". */
+export function typeName(obj: Pick<DocObject, "type"> & { kind?: ShapeKind; display?: GraphDisplay }): string {
   switch (obj.type) {
     case "text":
       return "Text";
@@ -19,7 +19,9 @@ export function typeName(obj: Pick<DocObject, "type"> & { kind?: ShapeKind }): s
     case "equation":
       return "Equation";
     case "graph":
-      return "Graph";
+      return obj.display === "numberLine" ? "Number line" : "Graph";
+    case "image":
+      return "Picture";
     case "shape":
       return obj.kind ? KIND_NAMES[obj.kind] : "Shape";
   }

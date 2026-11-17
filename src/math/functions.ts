@@ -23,13 +23,31 @@ interface Graphable {
    * object, so it's fast enough to evaluate thousands of times while plotting.
    */
   level(parameters: ParameterValues): (x: number, y: number) => number;
+  /**
+   * For an inequality (y < 2x + 1, x² + y² ≥ 25): which side of its edge it
+   * holds on, `level` above 0 (sign 1) or below (sign −1), and whether the edge
+   * itself counts (≤ and ≥: `strict` false). Its edge, the equation with = for
+   * the inequality sign, is what `kind` and `evaluate` describe. Null for an equation.
+   */
+  readonly inequality: Inequality | null;
+}
+
+export interface Inequality {
+  readonly sign: 1 | -1;
+  readonly strict: boolean;
+}
+
+/** Whether an inequality holds at a point, given its level there. */
+export function holds(inequality: Inequality, level: number): boolean {
+  const side = inequality.sign * level;
+  return inequality.strict ? side > 0 : side >= 0;
 }
 
 /**
- * An equation that can be graphed:
- * - "y": solved for y (y = 2x + 1); `evaluate` gives y for an x.
- * - "x": solved for x (x = 3, x = y²); `evaluate` gives x for a y.
- * - "implicit": anything else in x and y (x² + y² = 25, xy = 1), plotted where `level` is 0.
+ * An equation or inequality that can be graphed:
+ * - "y": solved for y (y = 2x + 1, y < x²); `evaluate` gives y for an x.
+ * - "x": solved for x (x = 3, x = y², x ≥ 2); `evaluate` gives x for a y.
+ * - "implicit": anything else in x and y (x² + y² = 25, xy ≤ 1), plotted where `level` is 0.
  */
 export type ParsedFunction =
   | (Graphable & {
@@ -40,7 +58,7 @@ export type ParsedFunction =
   | (Graphable & { readonly kind: "implicit" })
   | { readonly ok: false; readonly error: string };
 
-const HINT = "Try something like y = 2x + 1 or x^2 + y^2 = 25.";
+const HINT = "Try something like y = 2x + 1, x^2 + y^2 = 25 or y < x^2.";
 
 function fail(error: string): ParsedFunction {
   return { ok: false, error };
@@ -48,7 +66,13 @@ function fail(error: string): ParsedFunction {
 
 type MathJson = unknown;
 
-const INEQUALITIES = new Set(["Less", "LessEqual", "Greater", "GreaterEqual", "NotEqual"]);
+/** Each inequality's side of its edge (left − right above or below 0), and whether the edge counts. */
+const INEQUALITIES: Readonly<Record<string, Inequality>> = {
+  Less: { sign: -1, strict: true },
+  LessEqual: { sign: -1, strict: false },
+  Greater: { sign: 1, strict: true },
+  GreaterEqual: { sign: 1, strict: false },
+};
 
 /**
  * Tidies what a math field typed before it's read: "dx" is d times x here (math
@@ -81,8 +105,25 @@ function numberFrom(run: Run, values: Record<string, number>): number {
   }
 }
 
-function unknownsOf(json: MathJson): string[] {
+/** The letters an expression uses, other than constants like e and π. */
+export function unknownsOf(json: MathJson): string[] {
   return [...(ce.box(json as never).unknowns ?? [])];
+}
+
+/** LaTeX read as MathJSON by the graphs' engine, tidied the same way. Null if it can't be read. */
+export function readMath(latex: string): MathJson | null {
+  try {
+    const expr = ce.parse(normalize(latex));
+    return expr.isValid ? (expr.json as MathJson) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** An expression compiled to a function of its letters' values (NaN where it isn't defined), or nothing. */
+export function compileNumber(json: MathJson): ((values: Record<string, number>) => number) | undefined {
+  const run = compiled(ce.box(json as never));
+  return run && ((values) => numberFrom(run, values));
 }
 
 function parseUncached(latex: string): ParsedFunction {
@@ -97,15 +138,15 @@ function parseUncached(latex: string): ParsedFunction {
 
   const json = expr.json as MathJson;
   const head = Array.isArray(json) ? json[0] : null;
-  if (typeof head === "string" && INEQUALITIES.has(head)) {
-    return fail("Inequalities like y < 2x can't be graphed yet. Use = to graph the edge.");
-  }
+  if (head === "NotEqual") return fail(`"Not equal to" can't be graphed. ${HINT}`);
+  const inequality = typeof head === "string" ? (INEQUALITIES[head] ?? null) : null;
 
   // Without an equals sign, an expression in x is the right side of y = ….
   let left: MathJson = "y";
   let right: MathJson = json;
-  if (head === "Equal") {
-    const [, l, r] = json as [string, MathJson, MathJson];
+  if (head === "Equal" || inequality) {
+    const [, l, r, more] = json as [string, MathJson, MathJson, MathJson?];
+    if (more !== undefined) return fail("Graph one inequality at a time, like y < 2x, or add one for each side.");
     if (l === undefined || r === undefined) return fail(`MathCanvas couldn't read this. ${HINT}`);
     left = l;
     right = r;
@@ -148,10 +189,11 @@ function parseUncached(latex: string): ParsedFunction {
       kind,
       parameters,
       level,
+      inequality,
       evaluate: (at, values) => numberFrom(run, { ...values, [other]: at }),
     };
   }
-  return { ok: true, kind: "implicit", parameters, level };
+  return { ok: true, kind: "implicit", parameters, level, inequality };
 }
 
 const cache = new Map<string, ParsedFunction>();

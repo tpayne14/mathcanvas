@@ -13,6 +13,9 @@ export interface ScreenPoint {
   readonly y: number;
 }
 
+export const sameView = (a: Viewport, b: Viewport) =>
+  a.xMin === b.xMin && a.xMax === b.xMax && a.yMin === b.yMin && a.yMax === b.yMax;
+
 /** How far in and out a graph's view can go: the narrowest and widest range shown. */
 export const MIN_RANGE = 1e-3;
 export const MAX_RANGE = 1e6;

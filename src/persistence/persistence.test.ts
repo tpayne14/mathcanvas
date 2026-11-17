@@ -11,6 +11,13 @@ function sampleDoc() {
   actions.addText({ text: "y = 2x + 1", position: { x: 10, y: 10 } });
   actions.addShape({ kind: "rectangle", position: { x: 50, y: 60 }, text: "box" });
   actions.addShape({ kind: "arrow", position: { x: 0, y: 0 } });
+  actions.addPicture({
+    position: { x: 200, y: 0 },
+    size: { width: 40, height: 30 },
+    src: "data:image/png;base64,iVBORw0KGgo=",
+    alt: "A right triangle with legs 3 and 4",
+  });
+  actions.addGraph({ position: { x: 0, y: 300 }, functions: ["-2\\le x<5"] });
   return store.getState().doc;
 }
 
@@ -35,6 +42,26 @@ describe("export and import", () => {
         },
       }),
       /"sticky-note" is not an object type/,
+    ],
+    [
+      "a picture that links to the web instead of being in the file",
+      JSON.stringify({
+        format: "mathcanvas",
+        document: {
+          schemaVersion: 1,
+          order: ["a"],
+          objects: {
+            a: {
+              id: "a",
+              type: "image",
+              position: { x: 0, y: 0 },
+              size: { width: 10, height: 10 },
+              src: "https://example.com/cat.png",
+            },
+          },
+        },
+      }),
+      /a picture saved in the file/,
     ],
     [
       "an order that names a missing object",

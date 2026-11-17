@@ -1,10 +1,30 @@
 import { formatNumber, formatPair } from "../math/format";
 import { nextPointName, parametersFor } from "../math/graph";
+import { showsNumberLine } from "../math/numberLine";
 import { speakLatex } from "../math/speech";
 import type { Command } from "./commands";
-import { createGraphFunction, newId } from "./factories";
+import {
+  createGraphFunction,
+  estimatedSlidersHeight,
+  newId,
+  GRAPH_LINE_WIDTHS,
+  GRAPH_TEXT_SIZES,
+  graphTextSize,
+  numberLineHeight,
+  numberLineLayout,
+  numberLineRow,
+} from "./factories";
 import { displayName } from "./naming";
-import type { DocObject, Graph, GraphFunction, GraphParameter, ObjectId, Viewport } from "./types";
+import type {
+  DocObject,
+  Graph,
+  GraphDisplay,
+  GraphFunction,
+  GraphParameter,
+  ObjectId,
+  ObjectPatch,
+  Viewport,
+} from "./types";
 
 /** Actions for equations and graphs (SPEC Phase 2). Each is one undoable command. */
 export interface MathActions {
@@ -27,12 +47,68 @@ export interface MathActions {
   /** Moves the view by a fraction of its width/height, e.g. (0.25, 0) shows more to the right. */
   panGraph(id: ObjectId, fx: number, fy: number): boolean;
   resetGraphView(id: ObjectId): boolean;
+  /**
+   * Makes a graph square, so circles look round: see `squaredGraph`.
+   * `slidersHeight` is how much of its height its sliders take. False if it already is.
+   */
+  squareGraph(id: ObjectId, slidersHeight: number): boolean;
+  /**
+   * Shows a graph as number lines or on the coordinate plane, resized to suit:
+   * a row per function, or square. `slidersHeight` is how much of its height its sliders take.
+   */
+  setGraphDisplay(id: ObjectId, display: GraphDisplay, slidersHeight: number): boolean;
+  /** How thick a graph's lines are and how big its numbers, in board units. A number line's rows grow to fit. */
+  setGraphLook(id: ObjectId, look: { lineWidth?: number; textSize?: number }): boolean;
+}
+
+/** The smallest a squared graph's plot gets, in board units. */
+const MIN_SQUARE = 120;
+
+/**
+ * A graph squared up: its plot (the box less the sliders under it) made square
+ * with about the same area, so it doesn't jump in size, and its view given the
+ * same scale on both axes, by widening the narrower range around its middle to
+ * match the wider one, so nothing that showed is cut off. Its top-left corner
+ * stays put. Null if it's already square.
+ */
+export function squaredGraph(
+  graph: Pick<Graph, "size" | "viewport">,
+  slidersHeight: number,
+): Pick<Graph, "size" | "viewport"> | null {
+  const extra = Math.max(0, slidersHeight);
+  const plotWidth = graph.size.width;
+  const plotHeight = Math.max(1, graph.size.height - extra);
+  const side = Math.max(MIN_SQUARE, Math.round(Math.sqrt(plotWidth * plotHeight)));
+  const v = graph.viewport;
+  const xSpan = v.xMax - v.xMin;
+  const ySpan = v.yMax - v.yMin;
+  const span = Math.max(xSpan, ySpan);
+  const widen = (min: number, max: number) => {
+    const middle = (min + max) / 2;
+    return max - min === span ? [min, max] : [middle - span / 2, middle + span / 2];
+  };
+  const [xMin, xMax] = widen(v.xMin, v.xMax);
+  const [yMin, yMax] = widen(v.yMin, v.yMax);
+  const squareAlready = Math.abs(plotWidth - plotHeight) <= 1 && Math.abs(xSpan - ySpan) <= 1e-9 * span;
+  if (squareAlready) return null;
+  return {
+    size: { width: side, height: side + extra },
+    viewport: { xMin: xMin!, xMax: xMax!, yMin: yMin!, yMax: yMax! },
+  };
 }
 
 interface Context {
   get(id: ObjectId): DocObject | undefined;
   execute(command: Command, label: string, coalesce?: string): boolean;
+  /** The next automatic label for an object like this one ("Number line 2"). */
+  autoLabel?(obj: DocObject): string;
 }
+
+/** An automatic label, which follows the graph when it changes between a graph and a number line. */
+const AUTO_GRAPH_LABEL = /^(?:Graph|Number line) \d+$/;
+
+/** A patch being put together. */
+type Draft = { -readonly [K in keyof ObjectPatch]: ObjectPatch[K] };
 
 export const STANDARD_VIEWPORT: Viewport = { xMin: -10, xMax: 10, yMin: -10, yMax: 10 };
 
@@ -40,11 +116,14 @@ function clampToRange(value: number, p: Pick<GraphParameter, "min" | "max">): nu
   return Math.min(p.max, Math.max(p.min, value));
 }
 
-export function createMathActions({ get, execute }: Context): MathActions {
+export function createMathActions({ get, execute, autoLabel }: Context): MathActions {
   const graph = (id: ObjectId): Graph | undefined => {
     const obj = get(id);
     return obj?.type === "graph" ? obj : undefined;
   };
+  /** The label for a graph shown another way: a new automatic one if it had one ("Graph 2" → "Number line 1"). */
+  const relabel = (g: Graph, display: GraphDisplay): string =>
+    autoLabel && AUTO_GRAPH_LABEL.test(g.label) ? autoLabel({ ...g, display }) : g.label;
 
   const actions: MathActions = {
     setLatex(id, latex) {
@@ -61,10 +140,32 @@ export function createMathActions({ get, execute }: Context): MathActions {
       const g = graph(id);
       if (!g) return false;
       const parameters = parametersFor(functions, g.parameters);
-      return execute(
-        { type: "update", id, patch: { functions: [...functions], parameters } },
-        label ?? `Changed the functions on ${displayName(g)}`,
-      );
+      const patch: Draft = { functions: [...functions], parameters };
+      if (!g.display && functions.some((fn) => fn.latex.trim())) {
+        // Its first function decides: an inequality in one variable makes it a number line.
+        if (showsNumberLine(undefined, functions)) {
+          const layout = numberLineLayout(
+            { functions, parameters, viewport: g.viewport },
+            g.size.width,
+            estimatedSlidersHeight(parameters.length),
+          );
+          Object.assign(patch, { display: "numberLine", ...layout });
+          const relabeled = relabel(g, "numberLine");
+          if (relabeled !== g.label) patch.label = relabeled;
+        } else patch.display = "plane";
+      } else if (g.display === "numberLine") {
+        // A row more or less for each function and slider added or taken away.
+        const rows = (n: number) => Math.max(1, n);
+        const grow =
+          (rows(functions.length) - rows(g.functions.length)) * numberLineRow(graphTextSize(g)) +
+          estimatedSlidersHeight(parameters.length) -
+          estimatedSlidersHeight(g.parameters.length);
+        if (grow) {
+          const least = numberLineHeight(functions.length, estimatedSlidersHeight(parameters.length), graphTextSize(g));
+          patch.size = { width: g.size.width, height: Math.max(least, g.size.height + grow) };
+        }
+      }
+      return execute({ type: "update", id, patch }, label ?? `Changed the functions on ${displayName(g)}`);
     },
 
     addGraphFunction(id, latex) {
@@ -187,7 +288,9 @@ export function createMathActions({ get, execute }: Context): MathActions {
       if (!g || !(viewport.xMin < viewport.xMax) || !(viewport.yMin < viewport.yMax)) return false;
       const said =
         label ??
-        `Graph now shows x from ${formatNumber(viewport.xMin)} to ${formatNumber(viewport.xMax)} and y from ${formatNumber(viewport.yMin)} to ${formatNumber(viewport.yMax)}`;
+        (showsNumberLine(g.display, g.functions)
+          ? `Number line now shows ${formatNumber(viewport.xMin)} to ${formatNumber(viewport.xMax)}`
+          : `Graph now shows x from ${formatNumber(viewport.xMin)} to ${formatNumber(viewport.xMax)} and y from ${formatNumber(viewport.yMin)} to ${formatNumber(viewport.yMax)}`);
       return execute({ type: "update", id, patch: { viewport } }, said);
     },
 
@@ -198,7 +301,8 @@ export function createMathActions({ get, execute }: Context): MathActions {
       const cx = (v.xMin + v.xMax) / 2;
       const cy = (v.yMin + v.yMax) / 2;
       const hw = (v.xMax - v.xMin) / 2 / factor;
-      const hh = (v.yMax - v.yMin) / 2 / factor;
+      // A number line only zooms along its numbers.
+      const hh = (v.yMax - v.yMin) / 2 / (showsNumberLine(g.display, g.functions) ? 1 : factor);
       return actions.setViewport(id, { xMin: cx - hw, xMax: cx + hw, yMin: cy - hh, yMax: cy + hh });
     },
 
@@ -212,7 +316,84 @@ export function createMathActions({ get, execute }: Context): MathActions {
     },
 
     resetGraphView(id) {
+      const g = graph(id);
+      if (g && showsNumberLine(g.display, g.functions)) {
+        // A number line goes back to showing what it marks.
+        const { viewport } = numberLineLayout(g, g.size.width, 0);
+        return actions.setViewport(id, viewport);
+      }
       return actions.setViewport(id, STANDARD_VIEWPORT);
+    },
+
+    squareGraph(id, slidersHeight) {
+      const g = graph(id);
+      const squared = g && squaredGraph(g, slidersHeight);
+      if (!g || !squared) return false;
+      const v = squared.viewport;
+      const viewChanged =
+        v.xMin !== g.viewport.xMin ||
+        v.xMax !== g.viewport.xMax ||
+        v.yMin !== g.viewport.yMin ||
+        v.yMax !== g.viewport.yMax;
+      const view = viewChanged
+        ? `, showing x from ${formatNumber(v.xMin)} to ${formatNumber(v.xMax)} and y from ${formatNumber(v.yMin)} to ${formatNumber(v.yMax)}`
+        : "";
+      return execute({ type: "update", id, patch: squared }, `Made ${displayName(g)} square${view}`);
+    },
+
+    setGraphLook(id, look) {
+      const g = graph(id);
+      if (!g) return false;
+      const patch: Draft = {};
+      const said: string[] = [];
+      const nameOf = (choices: readonly { value: number; label: string }[], value: number) =>
+        choices.find((c) => c.value === value)?.label ?? formatNumber(value);
+      if (look.lineWidth !== undefined && look.lineWidth > 0 && look.lineWidth !== g.lineWidth) {
+        patch.lineWidth = look.lineWidth;
+        said.push(`Set the lines on ${displayName(g)} to ${nameOf(GRAPH_LINE_WIDTHS, look.lineWidth)}`);
+      }
+      if (look.textSize !== undefined && look.textSize > 0 && look.textSize !== g.textSize) {
+        patch.textSize = look.textSize;
+        said.push(`Set the numbers on ${displayName(g)} to ${nameOf(GRAPH_TEXT_SIZES, look.textSize)}`);
+        if (showsNumberLine(g.display, g.functions)) {
+          // Each line's row grows or shrinks with its numbers.
+          const rows = Math.max(1, g.functions.length);
+          const grow = rows * (numberLineRow(look.textSize) - numberLineRow(graphTextSize(g)));
+          patch.size = { width: g.size.width, height: Math.max(numberLineRow(look.textSize), g.size.height + grow) };
+        }
+      }
+      if (!said.length) return false;
+      return execute({ type: "update", id, patch }, said.join(". "));
+    },
+
+    setGraphDisplay(id, display, slidersHeight) {
+      const g = graph(id);
+      if (!g) return false;
+      const shown = display === "numberLine" ? "a number line" : "a graph on the coordinate plane";
+      const now: GraphDisplay = showsNumberLine(g.display, g.functions) ? "numberLine" : "plane";
+      if (now === display) {
+        // Already shown that way. If that wasn't chosen yet, it is now.
+        if (g.display) return false;
+        return execute({ type: "update", id, patch: { display } }, `Showed ${displayName(g)} as ${shown}`);
+      }
+      const label = relabel(g, display);
+      const extra = Math.max(0, slidersHeight);
+      let patch: Draft;
+      if (display === "numberLine") {
+        patch = { display, ...numberLineLayout(g, g.size.width, extra) };
+      } else {
+        // Square, with the same scale on both axes: y gets as much room as x.
+        const v = g.viewport;
+        const span = v.xMax - v.xMin;
+        const middle = (v.yMin + v.yMax) / 2;
+        patch = {
+          display,
+          size: { width: g.size.width, height: g.size.width + extra },
+          viewport: { ...v, yMin: middle - span / 2, yMax: middle + span / 2 },
+        };
+      }
+      if (label !== g.label) patch.label = label;
+      return execute({ type: "update", id, patch }, `Showed ${displayName(g)} as ${shown}`);
     },
   };
   return actions;

@@ -103,7 +103,19 @@ describe("elementToObject", () => {
   });
 
   it("returns null for element types the document can't hold", () => {
-    expect(elementToObject(el({ id: "i", type: "image" }), new Map())).toBeNull();
+    expect(elementToObject(el({ id: "f", type: "frame" }), new Map())).toBeNull();
+  });
+
+  it("reads a picture once its file has loaded, and not before", () => {
+    const picture = el({ id: "i", type: "image", fileId: "file1", width: 120, height: 80 });
+    expect(elementToObject(picture, new Map())).toBeNull();
+    const files = { file1: { dataURL: "data:image/png;base64,AAAA" } };
+    expect(elementToObject(picture, new Map(), files)).toMatchObject({
+      type: "image",
+      size: { width: 120, height: 80 },
+      src: "data:image/png;base64,AAAA",
+      alt: "",
+    });
   });
 });
 
@@ -219,10 +231,20 @@ describe("diffScene", () => {
   });
 
   it("lists unsupported element types instead of adding them", () => {
-    const elements = [...canvasFor(), el({ id: "img", type: "image" })];
+    const elements = [...canvasFor(), el({ id: "fr", type: "frame" })];
     const result = diffScene(elements, docOf(text, rect), baselineOf(canvasFor()));
-    expect(result.unsupported).toEqual(["image"]);
+    expect(result.unsupported).toEqual(["frame"]);
     expect(result.changes).toEqual([]);
+  });
+
+  it("adds a pasted picture once its file is there, and waits quietly until then", () => {
+    const picture = el({ id: "img", type: "image", fileId: "f1" });
+    const elements = [...canvasFor(), picture];
+    const waiting = diffScene(elements, docOf(text, rect), baselineOf(canvasFor()));
+    expect(waiting).toMatchObject({ changes: [], unsupported: [] });
+    const files = { f1: { dataURL: "data:image/jpeg;base64,/9j/" } };
+    const ready = diffScene(elements, docOf(text, rect), baselineOf(canvasFor()), files);
+    expect(ready.changes).toEqual([{ kind: "add", object: expect.objectContaining({ type: "image", id: "img" }) }]);
   });
 
   it("keeps freehand drawings stable when nothing changed", () => {

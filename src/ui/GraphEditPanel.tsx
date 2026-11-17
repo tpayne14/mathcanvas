@@ -1,13 +1,19 @@
 import type { MathfieldElement } from "mathlive";
-import { Check, ChevronRight, Maximize2, Plus, X } from "lucide-react";
+import { Check, ChevronRight, Maximize2, Plus, Square, X } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import type { CanvasController } from "../canvas";
-import { createGraphFunction } from "../doc/factories";
+import {
+  createGraphFunction,
+  GRAPH_LINE_WIDTHS,
+  GRAPH_TEXT_SIZES,
+  graphLineWidth,
+  graphTextSize,
+} from "../doc/factories";
 import { displayName } from "../doc/naming";
-import type { Graph, GraphFunction, Viewport } from "../doc/types";
+import type { Graph, GraphDisplay, GraphFunction, Viewport } from "../doc/types";
 import { formatNumber, parseTypedNumber } from "../math/format";
-import { parseFunction } from "../math/functions";
-import { describeFunction, parametersFor } from "../math/graph";
+import { describeFunction, functionProblem, parametersFor } from "../math/graph";
+import { showsNumberLine } from "../math/numberLine";
 import { plainLetters } from "../math/mathlive-setup";
 import { ADD_FUNCTION_EVENT } from "../voice/voice";
 import { Button } from "./Button";
@@ -25,6 +31,12 @@ export interface GraphEditPanelProps {
   /** A view range typed in the View section (its own undo step). False if it can't be used. */
   onSetView(viewport: Viewport): boolean;
   onResetView(): void;
+  /** Make square: the graph squared up, with the same scale on both axes (its own undo step). */
+  onMakeSquare(): void;
+  /** Shows it as number lines or on the coordinate plane (its own undo step). */
+  onSetDisplay(display: GraphDisplay): void;
+  /** How thick its lines are and how big its numbers (its own undo step). */
+  onSetLook(look: { lineWidth?: number; textSize?: number }): void;
   /** A function to add as a new row, focused and plotted, to check before Done (from "plot …" said aloud). */
   addFunction?: string;
 }
@@ -61,7 +73,17 @@ let viewOpenBefore = false;
  * takes the pointer, so its points can be dragged. Enter, Escape, Done or
  * clicking away finishes; the change is one undo step.
  */
-export function GraphEditPanel({ graph, canvas, onDone, onSetView, onResetView, addFunction }: GraphEditPanelProps) {
+export function GraphEditPanel({
+  graph,
+  canvas,
+  onDone,
+  onSetView,
+  onResetView,
+  onMakeSquare,
+  onSetDisplay,
+  onSetLook,
+  addFunction,
+}: GraphEditPanelProps) {
   const [rows, setRows] = useState<GraphFunction[]>(() => {
     const typed = graph.functions.filter((fn) => fn.latex.trim());
     if (addFunction) return [...typed, createGraphFunction(addFunction, typed.length)];
@@ -213,6 +235,12 @@ export function GraphEditPanel({ graph, canvas, onDone, onSetView, onResetView, 
 
   const draftGraph = { ...graph, functions: rows, parameters: parametersFor(rows, graph.parameters) };
   const name = displayName(graph);
+  const numberLine = showsNumberLine(graph.display, rows);
+  // The folded View and Lines and numbers sections, opened from buttons side by side.
+  const [viewOpen, setViewOpen] = useState(viewOpenBefore);
+  const [lookOpen, setLookOpen] = useState(lookOpenBefore);
+  const viewId = useId();
+  const lookId = useId();
 
   return (
     <div
@@ -229,6 +257,8 @@ export function GraphEditPanel({ graph, canvas, onDone, onSetView, onResetView, 
           fn={fn}
           index={i}
           summary={summaryOf(fn, draftGraph)}
+          error={Boolean(fn.latex.trim()) && functionProblem(fn.latex, draftGraph) !== ""}
+          placeholder={numberLine ? "x>" : "y="}
           focusNow={fn.id === focusId}
           onFocused={() => setFocusId(null)}
           register={(el) => (el ? fields.current.set(fn.id, el) : fields.current.delete(fn.id))}
@@ -244,8 +274,37 @@ export function GraphEditPanel({ graph, canvas, onDone, onSetView, onResetView, 
           }}
         />
       ))}
-      <ViewSection viewport={graph.viewport} onSetView={onSetView} onResetView={onResetView} />
-      <div className="flex items-center justify-between gap-2 pt-1">
+      <div className="flex flex-wrap gap-x-1 border-t-2 border-border pt-1">
+        <Fold
+          label="View"
+          open={viewOpen}
+          controls={viewId}
+          onToggle={() => setViewOpen((viewOpenBefore = !viewOpen))}
+        />
+        <Fold
+          label="Lines and numbers"
+          open={lookOpen}
+          controls={lookId}
+          onToggle={() => setLookOpen((lookOpenBefore = !lookOpen))}
+        />
+      </div>
+      <ViewSection
+        id={viewId}
+        open={viewOpen}
+        viewport={graph.viewport}
+        numberLine={numberLine}
+        onSetView={onSetView}
+        onResetView={onResetView}
+        onSetDisplay={onSetDisplay}
+      />
+      <LookSection
+        id={lookId}
+        open={lookOpen}
+        lineWidth={graphLineWidth(graph)}
+        textSize={graphTextSize(graph)}
+        onSetLook={onSetLook}
+      />
+      <div className="flex flex-wrap items-center gap-x-1 gap-y-2 pt-1">
         <Button
           data-add=""
           variant="ghost"
@@ -259,6 +318,20 @@ export function GraphEditPanel({ graph, canvas, onDone, onSetView, onResetView, 
         >
           Add function
         </Button>
+        {numberLine ? (
+          <span className="mr-auto" />
+        ) : (
+          <Button
+            variant="ghost"
+            onMouseDown={keepFocus}
+            icon={<Square size={18} />}
+            title="Square the graph, with the same scale on both axes, so circles look round"
+            onClick={onMakeSquare}
+            className="mr-auto"
+          >
+            Make square
+          </Button>
+        )}
         <Button variant="primary" icon={<Check size={20} />} data-graph-done="" onClick={() => finish(true)}>
           Done
         </Button>
@@ -267,64 +340,143 @@ export function GraphEditPanel({ graph, canvas, onDone, onSetView, onResetView, 
   );
 }
 
+/** Whether the Lines and numbers section was left open, so it opens the same way next time. */
+let lookOpenBefore = false;
+
+/** A button that opens and folds away a section of the editor. */
+function Fold(props: { label: string; open: boolean; controls: string; onToggle(): void }) {
+  return (
+    <Button
+      variant="ghost"
+      aria-expanded={props.open}
+      aria-controls={props.controls}
+      onMouseDown={keepFocus}
+      icon={
+        <ChevronRight
+          size={18}
+          className={`transition-transform motion-reduce:transition-none ${props.open ? "rotate-90" : ""}`}
+        />
+      }
+      onClick={props.onToggle}
+    >
+      {props.label}
+    </Button>
+  );
+}
+
+/**
+ * How thick the graph's lines are and how big its numbers, folded away under
+ * a "Lines and numbers" button. Each choice applies at once, as its own undo step.
+ */
+function LookSection({
+  id,
+  open,
+  lineWidth,
+  textSize,
+  onSetLook,
+}: {
+  id: string;
+  open: boolean;
+  lineWidth: number;
+  textSize: number;
+  onSetLook(look: { lineWidth?: number; textSize?: number }): void;
+}) {
+  const choices = (
+    name: string,
+    options: readonly { value: number; label: string }[],
+    current: number,
+    choose: (value: number) => void,
+  ) => (
+    <div role="group" aria-label={name} className="flex flex-wrap items-center gap-1">
+      <span aria-hidden="true" className="w-16">
+        {name}
+      </span>
+      {options.map((o) => (
+        <Button
+          key={o.value}
+          variant="tool"
+          aria-pressed={o.value === current}
+          onMouseDown={keepFocus}
+          onClick={() => choose(o.value)}
+        >
+          {o.label}
+        </Button>
+      ))}
+    </div>
+  );
+  return (
+    <div id={id} hidden={!open} className="flex flex-col gap-1 pl-2">
+      {choices("Lines", GRAPH_LINE_WIDTHS, lineWidth, (value) => onSetLook({ lineWidth: value }))}
+      {choices("Numbers", GRAPH_TEXT_SIZES, textSize, (value) => onSetLook({ textSize: value }))}
+    </div>
+  );
+}
+
 type ViewKey = keyof Viewport;
 
 /**
  * The graph's view range, folded away under a "View" button to keep the panel
- * short: x from … to …, y from … to …, and Reset view. Each value applies as
- * it's finished (Enter or leaving the box), as its own undo step.
+ * short: x from … to …, y from … to … (a number line's from … to …), Reset
+ * view, and whether it shows as a coordinate plane or number lines. Each value
+ * applies as it's finished (Enter or leaving the box), as its own undo step.
  */
 function ViewSection({
+  id,
+  open,
   viewport,
+  numberLine,
   onSetView,
   onResetView,
+  onSetDisplay,
 }: {
+  id: string;
+  open: boolean;
   viewport: Viewport;
+  numberLine: boolean;
   onSetView(viewport: Viewport): boolean;
   onResetView(): void;
+  onSetDisplay(display: GraphDisplay): void;
 }) {
-  const [open, setOpen] = useState(viewOpenBefore);
   const [problem, setProblem] = useState("");
-  const sectionId = useId();
-  const toggle = () => {
-    viewOpenBefore = !open;
-    setOpen(!open);
-  };
   const commit = (key: ViewKey, value: number) => {
     if (value === viewport[key]) return;
     const ok = onSetView({ ...viewport, [key]: value });
-    const axis = key[0];
-    setProblem(ok ? "" : `"${axis} from" has to be less than "${axis} to".`);
+    const axis = numberLine ? "" : `${key[0]} `;
+    setProblem(ok ? "" : `"${axis}from" has to be less than "${axis}to".`);
   };
 
   return (
-    <div className="flex flex-col gap-1 border-t-2 border-border pt-1">
-      <Button
-        variant="ghost"
-        aria-expanded={open}
-        aria-controls={sectionId}
-        onMouseDown={keepFocus}
-        icon={
-          <ChevronRight
-            size={18}
-            className={`transition-transform motion-reduce:transition-none ${open ? "rotate-90" : ""}`}
-          />
-        }
-        onClick={toggle}
-        className="self-start"
-      >
-        View
-      </Button>
-      <div id={sectionId} hidden={!open} className="flex flex-col gap-1 pl-2">
-        {(["x", "y"] as const).map((axis) => (
+    <div className="flex flex-col">
+      <div id={id} hidden={!open} className="flex flex-col gap-1 pl-2">
+        <div role="group" aria-label="Show as" className="flex flex-wrap items-center gap-1">
+          <span aria-hidden="true">Show as</span>
+          {(
+            [
+              ["plane", "Coordinate plane"],
+              ["numberLine", "Number line"],
+            ] as const
+          ).map(([display, label]) => (
+            <Button
+              key={display}
+              variant="tool"
+              aria-pressed={(display === "numberLine") === numberLine}
+              onMouseDown={keepFocus}
+              onClick={() => onSetDisplay(display)}
+            >
+              {label}
+            </Button>
+          ))}
+        </div>
+        {(numberLine ? (["x"] as const) : (["x", "y"] as const)).map((axis) => (
           <div key={axis} className="flex items-center gap-1.5">
             <ViewField
-              label={`${axis} from`}
+              label={numberLine ? "from" : `${axis} from`}
+              shownLabel={numberLine ? "From" : undefined}
               value={viewport[`${axis}Min`]}
               onCommit={(v) => commit(`${axis}Min`, v)}
             />
             <ViewField
-              label={`${axis} to`}
+              label={numberLine ? "to" : `${axis} to`}
               shownLabel="to"
               value={viewport[`${axis}Max`]}
               onCommit={(v) => commit(`${axis}Max`, v)}
@@ -394,14 +546,17 @@ function ViewField(props: { label: string; shownLabel?: string; value: number; o
 
 function summaryOf(fn: GraphFunction, graph: Graph): string {
   if (!fn.latex.trim()) return "";
-  const parsed = parseFunction(fn.latex);
-  return parsed.ok ? describeFunction(fn, graph) : parsed.error;
+  return functionProblem(fn.latex, graph) || describeFunction(fn, graph);
 }
 
 function FunctionRow(props: {
   fn: GraphFunction;
   index: number;
   summary: string;
+  /** The summary says what's wrong. */
+  error: boolean;
+  /** Shown in the field while it's empty. */
+  placeholder: string;
   focusNow: boolean;
   onFocused(): void;
   register(el: MathfieldElement | null): void;
@@ -422,7 +577,7 @@ function FunctionRow(props: {
     if (!el) return;
     el.value = fn.latex;
     handlers.current.register(el);
-    el.placeholder = "y=";
+    el.placeholder = handlers.current.placeholder;
     plainLetters(el);
     el.mathVirtualKeyboardPolicy = "auto";
     const onInput = () => handlers.current.onInput(el.value);
@@ -450,7 +605,7 @@ function FunctionRow(props: {
     handlers.current.onFocused();
   }, [focusNow]);
 
-  const error = Boolean(summary) && !parseFunction(fn.latex).ok;
+  const { error } = props;
   return (
     <div className="flex flex-col">
       <div className="flex items-center gap-1">

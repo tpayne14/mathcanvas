@@ -63,6 +63,10 @@ describe("voice commands on the board", () => {
     ["set bee to one half", { kind: "setParameter", name: "b", value: 0.5 }],
     ["make k equal to 2.5", { kind: "setParameter", name: "k", value: 2.5 }],
     ["set the slider h to -1", { kind: "setParameter", name: "h", value: -1 }],
+    ["make it square", { kind: "square" }],
+    ["Square the graph.", { kind: "square" }],
+    ["make it a number line", { kind: "showAs", display: "numberLine" }],
+    ["Show it on the coordinate plane.", { kind: "showAs", display: "plane" }],
     // The view, help, dialogs
     ["zoom in", { kind: "zoom", how: "in" }],
     ["Zoom out.", { kind: "zoom", how: "out" }],

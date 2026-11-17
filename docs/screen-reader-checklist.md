@@ -65,17 +65,25 @@ Record results per combination. Mark each item ✅ (works), ⚠️ (works, but c
 ## 6. Graphs
 
 - [ ] The graph's description answers "what does it look like?" without seeing it. Ask a blind tester.
-- [ ] Equations in x and y are described too: x^2 + y^2 = 25 reads "Circle, center (0, 0), radius 5", x = 3 reads "Vertical line at x = 3", and an inequality explains it can't be graphed yet.
+- [ ] Equations in x and y are described too: x^2 + y^2 = 25 reads "Circle, center (0, 0), radius 5", x = 3 reads "Vertical line at x = 3", and y < 2x + 1 reads "Shaded below the boundary, which is dashed: not included. Boundary: Line, slope 2, …". A point inside an inequality's region reads "in the shaded region of …".
+- [ ] An inequality in one variable makes a "Number line 1" (its outline type reads "Number line"). −2 ≤ x < 5 reads "x is between -2 and 5, including -2 but not 5. Closed dot at -2 and open circle at 5, shaded between -2 and 5"; |x − 2| ≤ 1 is spoken "absolute value of x minus 2 end absolute value…", and x ≠ 3 "x is not equal to 3". "Show as" in the details panel reads its two choices and switching announces "Showed Number line 1 as a graph on the coordinate plane".
+- [ ] "Lines and numbers" (details panel) has "Lines" and "Numbers" selects; in the board editor it's a folded section of pressed/not-pressed buttons in groups named "Lines" and "Numbers". Choosing one announces "Set the numbers on Graph 1 to Largest".
 - [ ] Function fields are labeled "Function 1", "Function 2"…, and an error ("Vertical lines…") is read as the hint.
 - [ ] Sliders announce "m equals 2" as they move, and arrow keys move them by one step.
 - [ ] "m exactly", "Lowest", "Highest" and "Step" fields are labeled. Typing 25 in "m exactly" (past the end) announces "Set m to 25 on Graph 1; its slider now goes up to 25".
 - [ ] Point fields read "A: x" and "A: y", and the description updates to "Point A at (1, 3), on …".
 - [ ] Zoom and move buttons ("Show more to the left"…) announce the new view.
 - [ ] With a graph selected on the canvas, Enter opens "Edit Graph 1" with "Function 1" focused; Enter or Escape saves and announces "Changed the functions on Graph 1", and focus goes back to the canvas.
-- [ ] In "Edit Graph 1", the "View" button reads as collapsed or expanded. Open, its fields read "x from", "x to", "y from", "y to"; entering a value announces "Graph now shows x from … to …". A "from" above its "to" reads the problem ("x from" has to be less than "x to"). "Reset view" is reachable by Tab.
+- [ ] In "Edit Graph 1", the "View" button reads as collapsed or expanded. Open, its fields read "x from", "x to", "y from", "y to"; entering a value announces "Graph now shows x from … to …". A "from" above its "to" reads the problem ("x from" has to be less than "x to"). "Reset view" is reachable by Tab. "Make square" announces "Made Graph 1 square" (or that it already is).
 - [ ] With an equation selected on the canvas, Enter opens the formula field with its math; Escape saves it.
 - [ ] The sliders drawn under a graph on the canvas are skipped (they're a pointer shortcut); the details panel's sliders are the ones read.
 - [ ] The canvas graph itself is skipped (it's hidden from screen readers on purpose).
+
+## 6b. Pictures
+
+- [ ] A pasted or dropped picture announces "Added Picture 1. Describe it in the details panel so it can be read aloud", and its outline entry reads "Picture 1, Picture", then "…not described yet".
+- [ ] In the details panel, "Description (alt text)" is labeled and its hint read; once applied, the outline and Read aloud say what it shows.
+- [ ] Add object → Picture: the "Picture file" chooser and "Description (alt text)" are labeled; adding without a file reads the problem.
 
 ## 7. Dialogs and settings
 

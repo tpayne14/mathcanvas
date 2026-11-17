@@ -5,6 +5,7 @@
 import type { ExcalidrawElement, ExcalidrawTextElement } from "@excalidraw/excalidraw/element/types";
 import type { ObjectChange } from "../../doc/actions";
 import { deepEqual } from "../../doc/equality";
+import { DEFAULT_STYLE } from "../../doc/factories";
 import { sizeOfPoints } from "../../doc/geometry";
 import type {
   DocObject,
@@ -19,7 +20,10 @@ import type {
 
 export type Element = ExcalidrawElement;
 
-const SUPPORTED = new Set(["text", "rectangle", "ellipse", "diamond", "line", "arrow", "freedraw"]);
+const SUPPORTED = new Set(["text", "rectangle", "ellipse", "diamond", "line", "arrow", "freedraw", "image"]);
+
+/** The pictures Excalidraw holds, by file id (its `BinaryFiles`). */
+export type CanvasFiles = Readonly<Record<string, { readonly dataURL: string } | undefined>>;
 
 /** Equations and graphs are Excalidraw "embeddable" elements whose link uses this scheme. */
 export const EMBED_SCHEME = "mathcanvas:";
@@ -34,7 +38,10 @@ export type EmbeddedContent =
       readonly builtWidth?: number;
       readonly builtHeight: number;
     })
-  | Pick<Graph, "type" | "functions" | "plotPoints" | "parameters" | "viewport" | "style">;
+  | Pick<
+      Graph,
+      "type" | "functions" | "plotPoints" | "parameters" | "viewport" | "style" | "display" | "lineWidth" | "textSize"
+    >;
 
 export function embeddedContent(el: Element): EmbeddedContent | null {
   if (el.type !== "embeddable" || !el.link?.startsWith(EMBED_SCHEME)) return null;
@@ -102,8 +109,15 @@ function pointsOf(el: Element & { points: readonly (readonly [number, number])[]
   return el.points.map(([x, y]) => ({ x, y }));
 }
 
-/** What a canvas element means in document terms. Null for things the document can't hold. */
-export function elementToObject(el: Element, byId: ReadonlyMap<string, Element>): DocObject | null {
+/**
+ * What a canvas element means in document terms. Null for things the document
+ * can't hold, and for a picture whose file hasn't loaded yet (it's still being read).
+ */
+export function elementToObject(
+  el: Element,
+  byId: ReadonlyMap<string, Element>,
+  files: CanvasFiles = {},
+): DocObject | null {
   const base = {
     id: el.id,
     position: { x: el.x, y: el.y },
@@ -148,6 +162,13 @@ export function elementToObject(el: Element, byId: ReadonlyMap<string, Element>)
       const points = pointsOf(el);
       return { ...base, type: "freehand", size: sizeOfPoints(points), points };
     }
+    case "image": {
+      const src = el.fileId ? files[el.fileId]?.dataURL : undefined;
+      if (!src || !(el.width > 0) || !(el.height > 0)) return null;
+      // A picture has no outline or fill of its own (its element's are "transparent").
+      const size = { width: el.width, height: el.height };
+      return { ...base, style: DEFAULT_STYLE, type: "image", size, src, alt: "" };
+    }
     case "embeddable": {
       const content = embeddedContent(el);
       if (content?.type === "equation") {
@@ -175,6 +196,9 @@ export function elementToObject(el: Element, byId: ReadonlyMap<string, Element>)
           plotPoints: content.plotPoints,
           parameters: content.parameters,
           viewport: content.viewport,
+          ...(content.display ? { display: content.display } : {}),
+          ...(content.lineWidth ? { lineWidth: content.lineWidth } : {}),
+          ...(content.textSize ? { textSize: content.textSize } : {}),
         };
       }
       return null;
@@ -204,7 +228,21 @@ const CANVAS_FIELDS: Record<DocObject["type"], readonly (keyof ObjectPatch)[]> =
   shape: ["position", "rotation", "style", "kind", "size", "points", "text"],
   freehand: ["position", "rotation", "style", "size", "points"],
   equation: ["position", "rotation", "style", "latex", "fontSize"],
-  graph: ["position", "rotation", "style", "size", "functions", "plotPoints", "parameters", "viewport"],
+  graph: [
+    "position",
+    "rotation",
+    "style",
+    "size",
+    "functions",
+    "plotPoints",
+    "parameters",
+    "viewport",
+    "display",
+    "lineWidth",
+    "textSize",
+  ],
+  // A picture's description is the document's alone: the canvas never changes it.
+  image: ["position", "rotation", "size", "src"],
 };
 
 /**
@@ -252,6 +290,7 @@ export function diffScene(
   elements: readonly Element[],
   doc: WorkspaceDocument,
   baseline: ReadonlyMap<string, number>,
+  files: CanvasFiles = {},
 ): SceneDiff {
   const byId = new Map(elements.map((el) => [el.id, el]));
   const touchedContainers = new Set<string>();
@@ -274,7 +313,7 @@ export function diffScene(
     const existing = doc.objects[el.id];
     const touched = baseline.get(el.id) !== el.version || touchedContainers.has(el.id);
     if (existing && !touched) continue;
-    const derived = elementToObject(el, byId);
+    const derived = elementToObject(el, byId, files);
     if (!derived) continue;
     if (!existing) {
       changes.push({ kind: "add", object: derived });

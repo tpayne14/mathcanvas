@@ -34,6 +34,10 @@ export type BoardCommand =
   /** `target` null: what's selected. */
   | { readonly kind: "edit"; readonly target: SelectTarget | null }
   | { readonly kind: "zoom"; readonly how: "in" | "out" | "fit" | "reset" }
+  /** Make square: the selected graph squared up, so circles look round. */
+  | { readonly kind: "square" }
+  /** The selected graph shown as number lines, or on the coordinate plane. */
+  | { readonly kind: "showAs"; readonly display: "plane" | "numberLine" }
   | { readonly kind: "setParameter"; readonly name: string; readonly value: number };
 
 export type FieldCommand = {
@@ -138,6 +142,52 @@ const BOARD_PHRASES = table<BoardCommand>([
     ["done", "i'm done", "im done", "all done", "finished", "finish", "that's it", "thats it", "enter"],
   ],
   [{ kind: "close" }, ["close", "close this", "close it", "close the dialog", "close dialog", "cancel"]],
+  [
+    { kind: "square" },
+    [
+      "make it square",
+      "make square",
+      "make the graph square",
+      "make this square",
+      "square it",
+      "square it up",
+      "square the graph",
+      "square up the graph",
+    ],
+  ],
+  [
+    { kind: "showAs", display: "numberLine" },
+    [
+      "make it a number line",
+      "make this a number line",
+      "show it as a number line",
+      "show as a number line",
+      "show as number line",
+      "show it on a number line",
+      "show on a number line",
+      "switch to a number line",
+      "switch to number line",
+      "change to a number line",
+    ],
+  ],
+  [
+    { kind: "showAs", display: "plane" },
+    [
+      "make it a graph",
+      "make this a graph",
+      "make it a coordinate plane",
+      "show it as a graph",
+      "show as a graph",
+      "show it on the coordinate plane",
+      "show on the coordinate plane",
+      "show it on a coordinate plane",
+      "show as a coordinate plane",
+      "switch to the coordinate plane",
+      "switch to coordinate plane",
+      "switch to a graph",
+      "change to a graph",
+    ],
+  ],
   [{ kind: "zoom", how: "in" }, ["zoom in"]],
   [{ kind: "zoom", how: "out" }, ["zoom out"]],
   [
@@ -380,6 +430,11 @@ export const VOICE_COMMANDS: { readonly where: string; readonly rows: readonly [
       ["“next”, “previous”, “select all”, “deselect”", "Move or change the selection"],
       ["“edit” (or “edit graph 1”)", "Edit what's selected"],
       ["“set m to 2”", "Set a slider on the selected graph"],
+      ["“make it square”", "Square the selected graph, so circles look round"],
+      [
+        "“make it a number line”, “make it a graph”",
+        "Show the selected graph as number lines, or on the coordinate plane",
+      ],
       ["“read this”, “read the board”, “stop reading”", "Read aloud"],
       ["“delete this”", "Delete what's selected"],
       ["“undo”, “redo”", "Undo or redo the last change"],

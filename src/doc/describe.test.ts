@@ -1,6 +1,6 @@
 import { describe as group, expect, it } from "vitest";
-import { describe } from "./describe";
-import { createFreehand, createShape, createText } from "./factories";
+import { describe, readAloudText } from "./describe";
+import { createFreehand, createPicture, createShape, createText } from "./factories";
 import { directionName } from "./geometry";
 import { displayName } from "./naming";
 
@@ -9,6 +9,18 @@ group("describe", () => {
     const t = createText({ text: "  2x + 3 = 7 ", position: { x: 12.4, y: 80 } });
     expect(describe(t)).toBe("Text at (12, 80): “2x + 3 = 7”");
     expect(displayName(t)).toBe("2x + 3 = 7");
+  });
+
+  it("describes a picture by its description, and says when it has none", () => {
+    const src = "data:image/png;base64,iVBORw0KGgo=";
+    const p = createPicture({ position: { x: 5, y: 6 }, size: { width: 300, height: 200 }, src });
+    expect(describe(p)).toBe("Picture 300 wide by 200 tall at (5, 6), not described yet");
+    expect(displayName(p)).toBe("Picture");
+    const described = { ...p, alt: "A bar chart of favorite fruits" };
+    expect(describe(described)).toBe(
+      "Picture 300 wide by 200 tall at (5, 6), showing “A bar chart of favorite fruits”",
+    );
+    expect(readAloudText(described)).toBe("Picture: A bar chart of favorite fruits");
   });
 
   it("names empty text clearly", () => {

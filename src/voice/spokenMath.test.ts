@@ -96,6 +96,10 @@ describe("spoken math", () => {
     ["x is greater than or equal to negative 2", "x\\ge -2"],
     ["y is not equal to 0", "y\\ne 0"],
     ["2 x plus 1 is at most 9", "2x+1\\le 9"],
+    // Compound inequalities, for number lines
+    ["negative 2 is less than or equal to x is less than 5", "-2\\le x<5"],
+    ["x is less than negative 1 or x is greater than 3", "x<-1\\lor x>3"],
+    ["absolute value of x minus 2 end absolute value is at least 3", "\\left|x-2\\right|\\ge 3"],
     ["x equals negative b plus or minus the square root of b squared minus 4 a c end root over 2 a", ""],
     // Letters and symbols
     ["pi r squared", "\\pi r^2"],

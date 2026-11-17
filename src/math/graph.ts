@@ -5,8 +5,9 @@
  */
 import type { Graph, GraphFunction, GraphParameter, Viewport } from "../doc/types";
 import { formatNumber, formatPair, listPhrase } from "./format";
-import { parseFunction, type ParameterValues } from "./functions";
+import { holds, parseFunction, type Inequality, type ParameterValues, type ParsedFunction } from "./functions";
 import { distanceToCurve, fitConic, traceImplicit, type Conic, type Level } from "./implicit";
+import { describeSolution, parseNumberLine, showsNumberLine, solveNumberLine } from "./numberLine";
 import { speakLatex } from "./speech";
 
 export type FunctionShape =
@@ -299,21 +300,122 @@ export function functionName(fn: GraphFunction): string {
   return speakLatex(fn.latex) || "an empty function";
 }
 
-export function describeFunction(fn: GraphFunction, graph: Pick<Graph, "parameters" | "viewport">): string {
-  const parsed = parseFunction(fn.latex);
-  if (!parsed.ok) return `can't be graphed: ${parsed.error}`;
-  const values = parameterValues(graph.parameters);
+type Readable = Extract<ParsedFunction, { ok: true }>;
+
+/** The equation's curve in words (for an inequality, its boundary's). */
+function describeCurve(parsed: Readable, values: ParameterValues, viewport: Viewport): string {
   switch (parsed.kind) {
     case "y":
-      return describeShape(analyzeFunction((x) => parsed.evaluate(x, values), graph.viewport));
+      return describeShape(analyzeFunction((x) => parsed.evaluate(x, values), viewport));
     case "x":
-      return describeSideways(analyzeFunction((y) => parsed.evaluate(y, values), transposed(graph.viewport)));
+      return describeSideways(analyzeFunction((y) => parsed.evaluate(y, values), transposed(viewport)));
     case "implicit":
-      return describeImplicit(parsed.level(values), graph.viewport);
+      return describeImplicit(parsed.level(values), viewport);
   }
 }
 
-/** Whether a point lies on a graphed equation, give or take a little rounding. */
+/**
+ * Which side of its boundary an inequality shades: above or below a curve
+ * solved for y, right or left of one solved for x, inside or outside a circle
+ * or ellipse, between or beyond a hyperbola's branches, and otherwise the side
+ * a test point like (0, 0) is on.
+ */
+function shadedSide(parsed: Readable, inequality: Inequality, values: ParameterValues, viewport: Viewport): string {
+  const level = parsed.level(values);
+  const inside = (x: number, y: number) => holds(inequality, level(x, y));
+  const nudge = 1e-3 * Math.max(viewport.xMax - viewport.xMin, viewport.yMax - viewport.yMin);
+  if (parsed.kind !== "implicit") {
+    const range = parsed.kind === "y" ? [viewport.xMin, viewport.xMax] : [viewport.yMin, viewport.yMax];
+    const tries = [
+      0,
+      (range[0]! + range[1]!) / 2,
+      ...Array.from({ length: 9 }, (_, i) => range[0]! + ((i + 0.5) / 9) * (range[1]! - range[0]!)),
+    ];
+    for (const at of tries) {
+      const edge = parsed.evaluate(at, values);
+      if (!Number.isFinite(edge)) continue;
+      if (parsed.kind === "y")
+        return inside(at, edge + nudge) ? "Shaded above the boundary" : "Shaded below the boundary";
+      return inside(edge + nudge, at) ? "Shaded to the right of the boundary" : "Shaded to the left of the boundary";
+    }
+  }
+  const conic = fitConic(level, viewport);
+  if (conic) {
+    const { a, b, c, d, e } = conic;
+    const det = 4 * a * c - b * b;
+    if (Math.abs(det) > 1e-9 * Math.max(a * a, b * b, c * c)) {
+      const h = (b * e - 2 * c * d) / det;
+      const k = (b * d - 2 * a * e) / det;
+      if (Math.abs(level(h, k)) > 1e-9 * (1 + Math.abs(level(h + 1, k)))) {
+        const atCenter = inside(h, k);
+        if (det > 0) return atCenter ? "Shaded inside the boundary" : "Shaded outside the boundary";
+        return atCenter
+          ? "Shaded between the two branches of the boundary"
+          : "Shaded beyond each branch of the boundary";
+      }
+    }
+  }
+  const test = [
+    [0, 0],
+    [1, 1],
+    [-1, 2],
+  ].find(([x, y]) => distanceToCurve(level, x!, y!) > nudge) ?? [0, 0];
+  const point = formatPair(test[0]!, test[1]!);
+  return inside(test[0]!, test[1]!)
+    ? `Shaded on the side of the boundary with ${point}`
+    : `Shaded on the side of the boundary away from ${point}`;
+}
+
+/** The graph's parts that decide how it's drawn and described. Without `functions` and `display`, it's a coordinate plane. */
+type Described = Pick<Graph, "parameters" | "viewport"> & Partial<Pick<Graph, "functions" | "display">>;
+
+const isNumberLine = (graph: Described) => showsNumberLine(graph.display, graph.functions ?? []);
+
+/**
+ * What's wrong with a function on this graph, or "" if it can be drawn. On the
+ * coordinate plane, an inequality in one variable that only a number line can
+ * show (1 < x < 3, x ≠ 0) says so.
+ */
+export function functionProblem(latex: string, graph: Described): string {
+  if (isNumberLine(graph)) {
+    const parsed = parseNumberLine(latex);
+    return parsed.ok ? "" : parsed.error;
+  }
+  const parsed = parseFunction(latex);
+  if (parsed.ok) return "";
+  const line = parseNumberLine(latex);
+  if (line.ok && line.inequality) {
+    return `This is about one number, ${line.variable}: show it on a number line ("Show as: Number line").`;
+  }
+  return parsed.error;
+}
+
+/** One function on a number line in words: what it means, and its dots and shading. */
+function describeOnNumberLine(fn: GraphFunction, graph: Described): string {
+  const parsed = parseNumberLine(fn.latex);
+  if (!parsed.ok) return `can't be shown: ${parsed.error}`;
+  const view = { min: graph.viewport.xMin, max: graph.viewport.xMax };
+  return describeSolution(solveNumberLine(parsed, parameterValues(graph.parameters), view), parsed.variable, view);
+}
+
+export function describeFunction(fn: GraphFunction, graph: Described): string {
+  if (isNumberLine(graph)) return describeOnNumberLine(fn, graph);
+  const parsed = parseFunction(fn.latex);
+  if (!parsed.ok) return `can't be graphed: ${functionProblem(fn.latex, graph)}`;
+  const values = parameterValues(graph.parameters);
+  const curve = describeCurve(parsed, values, graph.viewport);
+  if (!parsed.inequality) return curve;
+  const edge = parsed.inequality.strict ? "dashed: not included" : "solid: included";
+  return `${shadedSide(parsed, parsed.inequality, values, graph.viewport)}, which is ${edge}. Boundary: ${curve}`;
+}
+
+/** Whether a point is in an inequality's shaded region (false for an equation). */
+export function inRegion(latex: string, point: { x: number; y: number }, values: ParameterValues): boolean {
+  const parsed = parseFunction(latex);
+  return parsed.ok && parsed.inequality !== null && holds(parsed.inequality, parsed.level(values)(point.x, point.y));
+}
+
+/** Whether a point lies on a graphed equation (or an inequality's boundary), give or take a little rounding. */
 export function passesThrough(latex: string, point: { x: number; y: number }, values: ParameterValues): boolean {
   const parsed = parseFunction(latex);
   if (!parsed.ok) return false;
@@ -326,8 +428,21 @@ export function passesThrough(latex: string, point: { x: number; y: number }, va
 }
 
 /** The whole graph in words, for the outline, the details panel and read-aloud. */
-export function describeGraph(graph: Pick<Graph, "functions" | "plotPoints" | "parameters" | "viewport">): string {
+export function describeGraph(
+  graph: Pick<Graph, "functions" | "plotPoints" | "parameters" | "viewport"> & Partial<Pick<Graph, "display">>,
+): string {
   const v = graph.viewport;
+  if (isNumberLine(graph)) {
+    const parts = [
+      `${graph.functions.length > 1 ? `${graph.functions.length} number lines` : "Number line"} from ${formatNumber(v.xMin)} to ${formatNumber(v.xMax)}`,
+    ];
+    if (graph.functions.length === 0) parts.push("No inequalities yet");
+    for (const fn of graph.functions) parts.push(`${functionName(fn)}: ${describeFunction(fn, graph)}`);
+    if (graph.parameters.length) {
+      parts.push(`Sliders: ${listPhrase(graph.parameters.map((p) => `${p.name} is ${formatNumber(p.value)}`))}`);
+    }
+    return parts.join(". ");
+  }
   const parts = [
     `Graph showing x from ${formatNumber(v.xMin)} to ${formatNumber(v.xMax)} and y from ${formatNumber(v.yMin)} to ${formatNumber(v.yMax)}`,
   ];
@@ -339,8 +454,14 @@ export function describeGraph(graph: Pick<Graph, "functions" | "plotPoints" | "p
   const values = parameterValues(graph.parameters);
   for (const point of graph.plotPoints) {
     const on = graph.functions.filter((fn) => passesThrough(fn.latex, point, values));
-    const onText = on.length ? `, on ${listPhrase(on.map(functionName))}` : "";
-    parts.push(`Point ${point.name} at ${formatPair(point.x, point.y)}${onText}`);
+    const inside = graph.functions.filter((fn) => !on.includes(fn) && inRegion(fn.latex, point, values));
+    const onName = (fn: GraphFunction) => {
+      const parsed = parseFunction(fn.latex);
+      return parsed.ok && parsed.inequality ? `the boundary of ${functionName(fn)}` : functionName(fn);
+    };
+    const onText = on.length ? `, on ${listPhrase(on.map(onName))}` : "";
+    const inText = inside.length ? `, in the shaded region of ${listPhrase(inside.map(functionName))}` : "";
+    parts.push(`Point ${point.name} at ${formatPair(point.x, point.y)}${onText}${inText}`);
   }
   return parts.join(". ");
 }
@@ -348,7 +469,8 @@ export function describeGraph(graph: Pick<Graph, "functions" | "plotPoints" | "p
 export const DEFAULT_PARAMETER: Omit<GraphParameter, "name"> = { value: 1, min: -10, max: 10, step: 0.1 };
 
 /**
- * The sliders a set of functions needs: one per letter other than x. Keeps the
+ * The sliders a set of functions needs: one per letter other than x and y (other
+ * than a number line's own letter, like n in n ≥ 5). Keeps the
  * values of sliders that are still used, adds new ones, drops unused ones.
  */
 export function parametersFor(
@@ -357,8 +479,11 @@ export function parametersFor(
 ): GraphParameter[] {
   const names = new Set<string>();
   for (const fn of functions) {
+    // As read for the plane, or for a number line (1 < x < b only reads as one).
     const parsed = parseFunction(fn.latex);
+    const line = parsed.ok ? null : parseNumberLine(fn.latex);
     if (parsed.ok) parsed.parameters.forEach((p) => names.add(p));
+    else if (line?.ok) line.parameters.forEach((p) => names.add(p));
   }
   return [...names].sort().map((name) => existing.find((p) => p.name === name) ?? { name, ...DEFAULT_PARAMETER });
 }

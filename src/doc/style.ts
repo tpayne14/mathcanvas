@@ -23,6 +23,7 @@ export function styleParts(obj: DocObject): StyleParts {
     case "shape":
       return { stroke: true, fill: isBoxKind(obj.kind), width: true };
     case "graph":
+    case "image":
       return NO_STYLE;
   }
 }

@@ -2,14 +2,17 @@ import JXG from "jsxgraph";
 // jsxgraph's package "exports" don't list its stylesheet, so import it by path.
 import "../../../node_modules/jsxgraph/distrib/jsxgraph.css";
 import { useEffect, useRef } from "react";
+import { graphLineWidth, graphTextSize } from "../../doc/factories";
 import type { Graph, Viewport } from "../../doc/types";
-import { parseFunction } from "../../math/functions";
+import { holds, parseFunction } from "../../math/functions";
 import { parameterValues } from "../../math/graph";
 import { traceImplicit } from "../../math/implicit";
-import { fingerDistance, Pinch } from "../pinch";
-import { moveView, tidyView, wheelScale, type ScreenPoint } from "./graphGestures";
+import { arrowheads } from "./arrowheads";
+import { sameView } from "./graphGestures";
+import { useViewGestures } from "./useViewGestures";
 
-export type GraphContent = Pick<Graph, "functions" | "plotPoints" | "parameters" | "viewport">;
+export type GraphContent = Pick<Graph, "functions" | "plotPoints" | "parameters" | "viewport"> &
+  Partial<Pick<Graph, "display" | "lineWidth" | "textSize">>;
 
 export interface GraphViewProps {
   graph: GraphContent;
@@ -36,11 +39,97 @@ function snapStep(range: number): number {
 /** Screen pixels per cell when tracing an equation that isn't solved for x or y. */
 const TRACE_CELL = 4;
 
-/** How long the wheel has to rest before a zoom by wheel is saved. */
-const WHEEL_REST_MS = 300;
+/** Pixels per cell when shading an inequality's region (smoothed when stretched to fit). */
+const SHADE_CELL = 2;
+/** How strongly a region is shaded: see-through, so overlapping regions show. */
+const SHADE_ALPHA = 0.22;
 
-const sameView = (a: Viewport, b: Viewport) =>
-  a.xMin === b.xMin && a.xMax === b.xMax && a.yMin === b.yMin && a.yMax === b.yMax;
+interface Region {
+  holds(x: number, y: number): boolean;
+  color: readonly [number, number, number];
+}
+
+function rgbOf(hex: string): [number, number, number] {
+  const n = Number.parseInt(hex.replace("#", "").slice(0, 6), 16);
+  return Number.isFinite(n) ? [(n >> 16) & 255, (n >> 8) & 255, n & 255] : [25, 113, 194];
+}
+
+/**
+ * Shades where each inequality holds, one see-through layer per inequality in
+ * its color, laid over each other where they overlap.
+ */
+function paintRegions(canvas: HTMLCanvasElement | null, board: JXG.Board, regions: readonly Region[]) {
+  const context = canvas?.getContext("2d");
+  if (!canvas || !context) return;
+  const width = Math.max(1, Math.round(board.canvasWidth / SHADE_CELL));
+  const height = Math.max(1, Math.round(board.canvasHeight / SHADE_CELL));
+  canvas.width = width;
+  canvas.height = height;
+  if (!regions.length) return;
+  const [left, top, right, bottom] = board.getBoundingBox() as [number, number, number, number];
+  const image = context.createImageData(width, height);
+  const data = image.data;
+  for (let j = 0; j < height; j++) {
+    const y = top - ((j + 0.5) / height) * (top - bottom);
+    for (let i = 0; i < width; i++) {
+      const x = left + ((i + 0.5) / width) * (right - left);
+      let [r, g, b, a] = [0, 0, 0, 0];
+      for (const region of regions) {
+        if (!region.holds(x, y)) continue;
+        // This layer over what's there so far.
+        const out = SHADE_ALPHA + a * (1 - SHADE_ALPHA);
+        const keep = (a * (1 - SHADE_ALPHA)) / out;
+        r = region.color[0] * (SHADE_ALPHA / out) + r * keep;
+        g = region.color[1] * (SHADE_ALPHA / out) + g * keep;
+        b = region.color[2] * (SHADE_ALPHA / out) + b * keep;
+        a = out;
+      }
+      const k = (j * width + i) * 4;
+      data[k] = r;
+      data[k + 1] = g;
+      data[k + 2] = b;
+      data[k + 3] = Math.round(a * 255);
+    }
+  }
+  context.putImageData(image, 0, 0);
+}
+
+/**
+ * Arrowheads, in the curve's color, wherever it runs off the graph. They're a
+ * filled curve of their own, worked out from the points the curve was just
+ * drawn through each time the board redraws.
+ */
+function addArrowheads(board: JXG.Board, curve: JXG.Curve, color: string, size: number) {
+  const arrows = board.create("curve", [[], []], {
+    strokeColor: color,
+    fillColor: color,
+    fillOpacity: 1,
+    strokeWidth: 1,
+    highlight: false,
+    fixed: true,
+  }) as JXG.Curve & { updateDataArray(): void };
+  const drawn = curve as unknown as { points: { scrCoords: number[] }[]; numberPoints: number };
+  arrows.updateDataArray = function (this: JXG.Curve) {
+    const points = drawn.points
+      .slice(0, drawn.numberPoints)
+      .map((p) => ({ x: p.scrCoords[1] ?? Number.NaN, y: p.scrCoords[2] ?? Number.NaN }));
+    const xs: number[] = [];
+    const ys: number[] = [];
+    for (const triangle of arrowheads(points, board.canvasWidth, board.canvasHeight, size)) {
+      if (xs.length) {
+        xs.push(Number.NaN);
+        ys.push(Number.NaN);
+      }
+      for (const corner of [...triangle, triangle[0]!]) {
+        const at = new JXG.Coords(JXG.COORDS_BY_SCREEN, [corner.x, corner.y], board).usrCoords;
+        xs.push(at[1]!);
+        ys.push(at[2]!);
+      }
+    }
+    this.dataX = xs;
+    this.dataY = ys;
+  };
+}
 
 /**
  * Draws a graph with JSXGraph. Purely visual (hidden from screen readers):
@@ -50,7 +139,10 @@ const sameView = (a: Viewport, b: Viewport) =>
 export function GraphView({ graph, onMovePoint, interactive = false, onViewChange }: GraphViewProps) {
   const outer = useRef<HTMLDivElement>(null);
   const container = useRef<HTMLDivElement>(null);
+  const shade = useRef<HTMLCanvasElement>(null);
   const board = useRef<JXG.Board | null>(null);
+  // Shades the inequalities' regions for the view on screen.
+  const paint = useRef<() => void>(() => {});
   // What's on screen: the saved view, or where a drag or pinch has it now.
   const shown = useRef<Viewport>(graph.viewport);
   const saved = useRef<Viewport>(graph.viewport);
@@ -65,6 +157,14 @@ export function GraphView({ graph, onMovePoint, interactive = false, onViewChang
     const { xMin, xMax, yMin, yMax } = graph.viewport;
     shown.current = graph.viewport;
     saved.current = graph.viewport;
+    const lineWidth = graphLineWidth(graph);
+    const textSize = graphTextSize(graph);
+    // Numbers on the axes only where there's room for them: labeled ticks at
+    // least about two numbers' width apart, at a tidy step (1, 2 or 5 × 10ⁿ).
+    const axis = {
+      strokeWidth: Math.max(1.5, lineWidth * 0.4),
+      ticks: { label: { fontSize: textSize }, insertTicks: true, minorTicks: 0, minTicksDistance: textSize * 2.4 },
+    };
     const b = JXG.JSXGraph.initBoard(el, {
       boundingbox: [xMin, yMax, xMax, yMin],
       axis: true,
@@ -79,22 +179,35 @@ export function GraphView({ graph, onMovePoint, interactive = false, onViewChang
       // Not in the type definitions, but supported: keep points out of the tab order
       // (the details panel is the keyboard path).
       ...({ keyboard: { enabled: false } } as object),
-      defaultAxes: {
-        x: { ticks: { label: { fontSize: 14 } } },
-        y: { ticks: { label: { fontSize: 14 } } },
-      },
+      defaultAxes: { x: axis, y: axis },
     });
     board.current = b;
     const values = parameterValues(graph.parameters);
+    const regions: Region[] = [];
     for (const fn of graph.functions) {
       const parsed = parseFunction(fn.latex);
       if (!parsed.ok) continue;
-      const style = { strokeColor: fn.color, strokeWidth: 3, highlight: false, fixed: true };
+      // An inequality's boundary is dashed when it isn't included (< and >).
+      const style = {
+        strokeColor: fn.color,
+        strokeWidth: lineWidth,
+        highlight: false,
+        fixed: true,
+        dash: parsed.inequality?.strict ? 2 : 0,
+        // Dashes grow with the line, so a thick dashed boundary still reads as dashed.
+        dashScale: true,
+      };
+      if (parsed.inequality) {
+        const level = parsed.level(values);
+        const inequality = parsed.inequality;
+        regions.push({ holds: (x, y) => holds(inequality, level(x, y)), color: rgbOf(fn.color) });
+      }
+      let curve: JXG.Curve;
       if (parsed.kind === "y") {
-        b.create("functiongraph", [(x: number) => parsed.evaluate(x, values)], style);
+        curve = b.create("functiongraph", [(x: number) => parsed.evaluate(x, values)], style);
       } else if (parsed.kind === "x") {
         // x = g(y): a curve through (g(t), t) for every t up the view.
-        b.create(
+        curve = b.create(
           "curve",
           [
             (t: number) => parsed.evaluate(t, values),
@@ -107,33 +220,40 @@ export function GraphView({ graph, onMovePoint, interactive = false, onViewChang
       } else {
         // Anything else: traced afresh across whatever the view shows.
         const level = parsed.level(values);
-        const curve = b.create("curve", [[], []], style) as JXG.Curve & { updateDataArray(): void };
-        curve.updateDataArray = function (this: JXG.Curve) {
+        const traced = b.create("curve", [[], []], style) as JXG.Curve & { updateDataArray(): void };
+        traced.updateDataArray = function (this: JXG.Curve) {
           const [left, top, right, bottom] = b.getBoundingBox() as [number, number, number, number];
-          const traced = traceImplicit(
+          const found = traceImplicit(
             level,
             { xMin: left, xMax: right, yMin: bottom, yMax: top },
             b.canvasWidth / TRACE_CELL,
             b.canvasHeight / TRACE_CELL,
           );
-          this.dataX = traced.xs;
-          this.dataY = traced.ys;
+          this.dataX = found.xs;
+          this.dataY = found.ys;
         };
+        curve = traced;
       }
+      // An equation's curve that carries on past the edge gets arrows there.
+      // (Made after its curve, so it's redrawn after it, from where it was drawn.)
+      if (!parsed.inequality) addArrowheads(b, curve, fn.color, Math.max(1, lineWidth / 3));
     }
+    // Inequalities' regions, shaded on a canvas behind the plot, again whenever the view moves.
+    paint.current = () => paintRegions(shade.current, b, regions);
+    paint.current();
     const snapX = snapStep(xMax - xMin);
     const snapY = snapStep(yMax - yMin);
     for (const point of graph.plotPoints) {
       const p = b.create("point", [point.x, point.y], {
         name: point.name,
-        size: 5,
+        size: Math.max(5, lineWidth),
         strokeColor: "#1e1e1e",
         fillColor: "#ffffff",
-        strokeWidth: 3,
+        strokeWidth: Math.max(3, lineWidth * 0.6),
         snapToGrid: true,
         snapSizeX: snapX,
         snapSizeY: snapY,
-        label: { fontSize: 18, offset: [10, 10] },
+        label: { fontSize: textSize, offset: [10, 10] },
         showInfobox: false,
       });
       p.on("up", () => {
@@ -143,121 +263,38 @@ export function GraphView({ graph, onMovePoint, interactive = false, onViewChang
     b.update();
     return () => {
       board.current = null;
+      paint.current = () => {};
       JXG.JSXGraph.freeBoard(b);
     };
   }, [graph]);
 
   // While editing: drag to move the view, pinch or scroll to zoom. JSXGraph sees
   // each press first and keeps the ones that grab a point, so points still drag.
-  // A pinch only zooms once the fingers clearly move apart or together (see
-  // Pinch), so moving the view with two fingers doesn't flicker in and out.
-  useEffect(() => {
-    const el = outer.current;
-    if (!interactive || !el) return;
-    const pointers = new Map<number, ScreenPoint>();
-    let gesture: { start: Viewport; from: ScreenPoint; pinch: Pinch | null } | null = null;
-    let frame = 0;
-    let wheelTimer = 0;
-
-    const show = (view: Viewport) => {
+  useViewGestures(outer, interactive, {
+    area: () => container.current?.getBoundingClientRect() ?? null,
+    shown: () => shown.current,
+    show: (view) => {
       shown.current = view;
       board.current?.setBoundingBox([view.xMin, view.yMax, view.xMax, view.yMin], false);
-    };
-    const save = () => {
-      window.clearTimeout(wheelTimer);
-      wheelTimer = 0;
-      const view = tidyView(shown.current);
+      paint.current();
+    },
+    done: (view) => {
       if (sameView(view, saved.current)) return;
       saved.current = view;
       callbacks.current.onViewChange?.(view);
-    };
-    const between = (points: ScreenPoint[]): ScreenPoint =>
-      points.length >= 2 ? { x: (points[0]!.x + points[1]!.x) / 2, y: (points[0]!.y + points[1]!.y) / 2 } : points[0]!;
-    // Starts again from what's shown whenever a finger lands or lifts.
-    const begin = () => {
-      const points = [...pointers.values()];
-      gesture = points.length
-        ? {
-            start: shown.current,
-            from: between(points),
-            pinch: points.length >= 2 ? new Pinch(fingerDistance(points[0]!, points[1]!)) : null,
-          }
-        : null;
-    };
-    const apply = () => {
-      frame = 0;
-      const box = container.current?.getBoundingClientRect();
-      if (!gesture || !box) return;
-      const points = [...pointers.values()];
-      const scale =
-        gesture.pinch && points.length >= 2 ? gesture.pinch.scale(fingerDistance(points[0]!, points[1]!)) : 1;
-      show(moveView(gesture.start, box, gesture.from, between(points), scale));
-    };
-
-    const down = (e: PointerEvent) => {
-      // A press on a point never gets here: JSXGraph stops it.
-      if (e.pointerType === "mouse" && e.button !== 0) return;
-      e.preventDefault();
-      if (wheelTimer) save();
-      if (frame) {
-        cancelAnimationFrame(frame);
-        apply();
-      }
-      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      begin();
-    };
-    const move = (e: PointerEvent) => {
-      if (!pointers.has(e.pointerId)) return;
-      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      // Every move counts toward the pinch threshold, even ones that land in the same frame.
-      const points = [...pointers.values()];
-      if (gesture?.pinch && points.length >= 2) gesture.pinch.scale(fingerDistance(points[0]!, points[1]!));
-      if (!frame) frame = requestAnimationFrame(apply);
-    };
-    const up = (e: PointerEvent) => {
-      if (!pointers.has(e.pointerId)) return;
-      if (frame) {
-        cancelAnimationFrame(frame);
-        apply();
-      }
-      pointers.delete(e.pointerId);
-      begin();
-      if (!pointers.size) save();
-    };
-    const wheel = (e: WheelEvent) => {
-      const box = container.current?.getBoundingClientRect();
-      if (!box) return;
-      e.preventDefault();
-      e.stopPropagation();
-      if (pointers.size) return;
-      const at = { x: e.clientX, y: e.clientY };
-      show(moveView(shown.current, box, at, at, wheelScale(e.deltaY, e.deltaMode, e.ctrlKey, box.height)));
-      window.clearTimeout(wheelTimer);
-      wheelTimer = window.setTimeout(save, WHEEL_REST_MS);
-    };
-
-    el.addEventListener("pointerdown", down);
-    // Captured on the way down: JSXGraph stops touch moves from bubbling up from the plot.
-    window.addEventListener("pointermove", move, true);
-    window.addEventListener("pointerup", up, true);
-    window.addEventListener("pointercancel", up, true);
-    el.addEventListener("wheel", wheel, { passive: false });
-    return () => {
-      cancelAnimationFrame(frame);
-      el.removeEventListener("pointerdown", down);
-      window.removeEventListener("pointermove", move, true);
-      window.removeEventListener("pointerup", up, true);
-      window.removeEventListener("pointercancel", up, true);
-      el.removeEventListener("wheel", wheel);
-      // Editing ended mid-gesture or while the wheel was settling: keep where it got to.
-      if (pointers.size || wheelTimer) save();
-    };
-  }, [interactive]);
+    },
+  });
 
   // See-through, so pen strokes and shapes drawn over the graph show (see excalidraw-overrides.css).
   return (
-    <div ref={outer} className={`h-full w-full ${interactive ? "mc-graph-live" : ""}`}>
-      <div ref={container} className="mc-graph h-full w-full" aria-hidden="true" />
+    <div ref={outer} className={`relative h-full w-full ${interactive ? "mc-graph-live" : ""}`}>
+      <canvas
+        ref={shade}
+        aria-hidden="true"
+        data-testid="graph-shading"
+        className="pointer-events-none absolute inset-0 h-full w-full"
+      />
+      <div ref={container} className="mc-graph relative h-full w-full" aria-hidden="true" />
     </div>
   );
 }

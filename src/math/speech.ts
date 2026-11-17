@@ -44,7 +44,13 @@ export function speakLatex(latex: string): string {
   ensureSpeechSettings();
   let spoken: string;
   try {
-    spoken = cleanSpeech(convertLatexToSpeakableText(key));
+    // MathLive says nothing at all for ≠, and "vertical bar" for each side of an
+    // absolute value. Said the way a student would say them (and can say them back to type them).
+    const said = key.replace(/\\(?:neq?(?![a-zA-Z])|not\s*=)/g, "\\text{ is not equal to }");
+    spoken = cleanSpeech(convertLatexToSpeakableText(said)).replace(
+      /\b(?:left )?vertical bar (.+?) (?:right )?vertical bar\b/gi,
+      "absolute value of $1 end absolute value",
+    );
   } catch {
     spoken = key;
   }

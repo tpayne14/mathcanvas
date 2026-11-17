@@ -1,10 +1,12 @@
 import { memo, useMemo } from "react";
 import type { ObjectPatch } from "../../doc/types";
 import { parametersFor } from "../../math/graph";
+import { showsNumberLine } from "../../math/numberLine";
 import { useCanvasEditing } from "../../ui/canvasEditing";
 import { EquationView } from "../../ui/math/EquationView";
 import { GraphSliders } from "../../ui/math/GraphSliders";
 import { GraphView } from "../../ui/math/GraphView";
+import { NumberLineView } from "../../ui/math/NumberLineView";
 import { embeddedContent, equationScale, type Element } from "./mapping";
 
 export interface EmbeddedObjectProps {
@@ -73,14 +75,18 @@ function EmbeddedObjectView({ element, theme, onEdit, onSetParameter, onTypePara
     >
       <div className={`relative min-h-0 flex-1 ${editing ? "" : "mc-embed-inert"}`}>
         <div className="absolute inset-0">
-          <GraphView
-            graph={graph!}
-            interactive={editing}
-            onViewChange={(viewport) => onEdit({ viewport })}
-            onMovePoint={(pointId, x, y) =>
-              onEdit({ plotPoints: content.plotPoints.map((p) => (p.id === pointId ? { ...p, x, y } : p)) })
-            }
-          />
+          {showsNumberLine(graph!.display, graph!.functions) ? (
+            <NumberLineView graph={graph!} interactive={editing} onViewChange={(viewport) => onEdit({ viewport })} />
+          ) : (
+            <GraphView
+              graph={graph!}
+              interactive={editing}
+              onViewChange={(viewport) => onEdit({ viewport })}
+              onMovePoint={(pointId, x, y) =>
+                onEdit({ plotPoints: content.plotPoints.map((p) => (p.id === pointId ? { ...p, x, y } : p)) })
+              }
+            />
+          )}
         </div>
       </div>
       {graph!.parameters.length ? (

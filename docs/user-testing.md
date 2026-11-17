@@ -35,31 +35,35 @@ SPEC.md section 9 calls for sessions with real students and special-ed teachers 
 
 Say: "We're testing the app, not you. If something is hard, that's the app's fault and exactly what we need to know." Ask them to think aloud if they're comfortable.
 
-| #   | Task (read it to them; don't show them how)                            | Covers                       |
-| --- | ---------------------------------------------------------------------- | ---------------------------- |
-| 1   | Put the words "Solve for x" on the board.                              | Text, Add object or drawing  |
-| 2   | Add the equation 2x + 3 = 7.                                           | Math field or math keyboard  |
-| 3   | Have the app read the equation to you.                                 | Read-aloud                   |
-| 4   | Change it to 2x = 4, then undo that change.                            | Editing, undo                |
-| 5   | Make a graph of y = 2x + 1.                                            | Graph, typing a function     |
-| 6   | Tell me what the graph looks like. (They can use any part of the app.) | Graph description            |
-| 7   | Change the graph to y = mx + 1 and make the line steeper.              | Sliders                      |
-| 8   | Put a point at (1, 3). Is it on the line?                              | Points, typed coordinates    |
-| 8b  | Graph the circle x² + y² = 25. Where is its center?                    | Equations in x and y         |
-| 8c  | Move the graph's view to look at the top of the circle, and zoom in.   | Drag, wheel or pinch to view |
-| 9   | Draw a box around the equation (any way you like).                     | Canvas drawing or Add object |
-| 9b  | Circle the answer in red with the pen.                                 | Pen, style toolbar           |
-| 10  | Save your work to a file.                                              | Export                       |
-| 11  | Make a graph and say its function: "y equals x squared minus 4".       | Voice input, spoken math     |
-| 12  | Say a sentence onto the board: "the vertex is at 0, negative 4".       | Voice input, dictation       |
-| 13  | Without the mouse or keyboard, add the equation x + 5 = 9 and keep it. | Voice commands, "done"       |
-| 14  | By voice, add y = 3x to the graph from task 11, then undo it.          | "plot", "undo"               |
+| #   | Task (read it to them; don't show them how)                             | Covers                       |
+| --- | ----------------------------------------------------------------------- | ---------------------------- |
+| 1   | Put the words "Solve for x" on the board.                               | Text, Add object or drawing  |
+| 2   | Add the equation 2x + 3 = 7.                                            | Math field or math keyboard  |
+| 3   | Have the app read the equation to you.                                  | Read-aloud                   |
+| 4   | Change it to 2x = 4, then undo that change.                             | Editing, undo                |
+| 5   | Make a graph of y = 2x + 1.                                             | Graph, typing a function     |
+| 6   | Tell me what the graph looks like. (They can use any part of the app.)  | Graph description            |
+| 7   | Change the graph to y = mx + 1 and make the line steeper.               | Sliders                      |
+| 8   | Put a point at (1, 3). Is it on the line?                               | Points, typed coordinates    |
+| 8b  | Graph the circle x² + y² = 25. Where is its center? Does it look round? | Equations, Make square       |
+| 8c  | Move the graph's view to look at the top of the circle, and zoom in.    | Drag, wheel or pinch to view |
+| 8d  | Graph y < 2x + 1. Is the point (0, 0) part of the answer?               | Inequalities, shading        |
+| 8e  | Graph −2 ≤ x < 5. Is 5 part of the answer? Then add x < −1 or x > 3.    | Number lines, open/closed    |
+| 8f  | Make the graph's lines thicker and its numbers bigger.                  | Lines and numbers            |
+| 9   | Draw a box around the equation (any way you like).                      | Canvas drawing or Add object |
+| 9a  | Paste or drop a picture onto the board, then describe what it shows.    | Pictures, alt text           |
+| 9b  | Circle the answer in red with the pen.                                  | Pen, style toolbar           |
+| 10  | Save your work to a file.                                               | Export                       |
+| 11  | Make a graph and say its function: "y equals x squared minus 4".        | Voice input, spoken math     |
+| 12  | Say a sentence onto the board: "the vertex is at 0, negative 4".        | Voice input, dictation       |
+| 13  | Without the mouse or keyboard, add the equation x + 5 = 9 and keep it.  | Voice commands, "done"       |
+| 14  | By voice, add y = 3x to the graph from task 11, then undo it.           | "plot", "undo"               |
 
 Skip tasks that don't fit the student. Never push past frustration.
 
 **By need, also watch for:**
 
-- **Writing and motor:** Do they use the keyboard, a switch, touch or the mouse? For tasks 13 and 14, do they find the commands on their own, or need "what can I say"? Do commands fire when they meant to dictate, or the other way round? Are any buttons too small or too close together? Do they find **Add object** and the typed coordinates, or try to drag? Do they use the on-screen math keyboard? For task 7, do they find the sliders under the graph, or double-click it to change the function? Are those sliders big enough to drag? On a touch screen, can they draw on the graph with a finger, and pinch to zoom? When they move the board or a graph's view with two fingers, does it ever zoom when they didn't mean it to? If they use a stylus, do they want **Only a stylus draws**?
+- **Writing and motor:** Do they use the keyboard, a switch, touch or the mouse? For tasks 13 and 14, do they find the commands on their own, or need "what can I say"? Do commands fire when they meant to dictate, or the other way round? Are any buttons too small or too close together? Do they find **Add object** and the typed coordinates, or try to drag? Do they use the on-screen math keyboard? For task 7, do they find the sliders under the graph, or double-click it to change the function? Are those sliders big enough to drag? Can they read a graph's numbers without leaning in, and do they find **Lines and numbers** to make them bigger? On a number line, do they know what the open circles and closed dots mean? On a touch screen, can they draw on the graph with a finger, and pinch to zoom? When they move the board or a graph's view with two fingers, does it ever zoom when they didn't mean it to? If they use a stylus, do they want **Only a stylus draws**?
 - **Blind and low vision:** Can they find and use the **Outline**? Do announcements ("Added equation…", "Moved…") help or get in the way? Is the graph description enough to answer task 6? Try high contrast and 200% text.
 - **Dyslexia and dyscalculia:** Font preference (Atkinson Hyperlegible or OpenDyslexic)? Read-aloud speed? Does word highlighting help? Are the descriptions too long?
 

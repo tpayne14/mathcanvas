@@ -83,7 +83,7 @@ export function Inspector({
   const id = obj.id;
   const hasText = obj.type === "text" || obj.type === "shape";
   const isLine = obj.type === "shape" && isLineKind(obj.kind);
-  const hasSize = obj.type === "shape" || obj.type === "freehand" || obj.type === "graph";
+  const hasSize = obj.type === "shape" || obj.type === "freehand" || obj.type === "graph" || obj.type === "image";
   const textLike = obj.type === "text" || obj.type === "equation";
 
   return (
@@ -111,6 +111,16 @@ export function Inspector({
         />
       ) : null}
 
+      {obj.type === "image" ? (
+        <TextAreaField
+          label="Description (alt text)"
+          value={obj.alt}
+          hint="What the picture shows, in a sentence or two. Screen readers and Read aloud say it."
+          onCommit={(alt) => actions.describePicture(id, alt)}
+          inputRef={registerFirstField}
+        />
+      ) : null}
+
       {obj.type === "equation" ? (
         <EquationEditor equation={obj} actions={actions} registerFirstField={registerFirstField} />
       ) : null}
@@ -123,7 +133,9 @@ export function Inspector({
         onCommit={(label) => actions.rename(id, label)}
         inputRef={(el) => {
           registerNameField(el);
-          if (!hasText && obj.type !== "equation" && obj.type !== "graph") registerFirstField(el);
+          if (!hasText && obj.type !== "equation" && obj.type !== "graph" && obj.type !== "image") {
+            registerFirstField(el);
+          }
         }}
       />
 
@@ -200,7 +212,7 @@ export function Inspector({
         <GraphEditor graph={obj} actions={actions} registerFirstField={registerFirstField} />
       ) : null}
 
-      <div className="grid grid-cols-2 gap-2" hidden={obj.type === "graph"}>
+      <div className="grid grid-cols-2 gap-2" hidden={obj.type === "graph" || obj.type === "image"}>
         <SelectField
           label={textLike ? "Color" : "Outline color"}
           value={obj.style.stroke}

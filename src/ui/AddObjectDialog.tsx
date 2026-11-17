@@ -4,13 +4,15 @@ import type { Point, ShapeKind } from "../doc/types";
 import { Button } from "./Button";
 import { MathField } from "./math/MathField";
 import { Modal } from "./Modal";
+import { boardSize, readPicture } from "./pictures";
 
-export type AddKind = "text" | "equation" | "graph" | ShapeKind;
+export type AddKind = "text" | "equation" | "graph" | "picture" | ShapeKind;
 
 const KINDS: { value: AddKind; label: string }[] = [
   { value: "text", label: "Text" },
   { value: "equation", label: "Equation" },
   { value: "graph", label: "Graph" },
+  { value: "picture", label: "Picture" },
   { value: "rectangle", label: "Rectangle" },
   { value: "ellipse", label: "Oval" },
   { value: "diamond", label: "Diamond" },
@@ -20,7 +22,10 @@ const KINDS: { value: AddKind; label: string }[] = [
 
 export interface AddRequest {
   kind: AddKind;
+  /** Text: the words. Shapes: the words on them. Pictures: the description (alt text). */
   text: string;
+  /** Pictures: the picture, as a data: URL. */
+  src: string;
   /** Equations: the equation. Graphs: the first function (may be empty). */
   latex: string;
   position: Point;
@@ -79,10 +84,25 @@ function AddForm({ onAdd, defaultPosition }: Pick<AddObjectDialogProps, "onAdd" 
   const [endX, setEndX] = useState(String(Math.round(defaultPosition.x + DEFAULT_LINE_LENGTH)));
   const [endY, setEndY] = useState(String(Math.round(defaultPosition.y)));
   const [error, setError] = useState("");
+  const [picture, setPicture] = useState<{ src: string; width: number; height: number; name: string } | null>(null);
+  const fileId = useId();
 
   const isLine = kind === "arrow" || kind === "line";
   const isMath = kind === "equation" || kind === "graph";
-  const isBox = !isLine && kind !== "text" && kind !== "equation";
+  const isPicture = kind === "picture";
+  const isBox = !isLine && kind !== "text" && kind !== "equation" && !isPicture;
+
+  const choosePicture = async (file: File | undefined) => {
+    setPicture(null);
+    if (!file) return;
+    try {
+      const read = await readPicture(file);
+      setPicture({ ...read, name: file.name });
+      setError("");
+    } catch (problem) {
+      setError(problem instanceof Error ? problem.message : String(problem));
+    }
+  };
 
   const chooseKind = (next: AddKind) => {
     // Swap in sensible default sizes unless the student already typed their own.
@@ -111,6 +131,10 @@ function AddForm({ onAdd, defaultPosition }: Pick<AddObjectDialogProps, "onAdd" 
       setError("Type the equation you want to add.");
       return;
     }
+    if (isPicture && !picture) {
+      setError("Choose the picture file to add.");
+      return;
+    }
     if (isBox && (w <= 0 || h <= 0)) {
       setError("Width and height must be more than 0.");
       return;
@@ -122,9 +146,14 @@ function AddForm({ onAdd, defaultPosition }: Pick<AddObjectDialogProps, "onAdd" 
     onAdd({
       kind,
       text,
+      src: picture?.src ?? "",
       latex,
       position: { x: px, y: py },
-      size: isLine ? { width: ex - px, height: ey - py } : { width: w, height: h },
+      size: isLine
+        ? { width: ex - px, height: ey - py }
+        : picture && isPicture
+          ? boardSize(picture.width, picture.height)
+          : { width: w, height: h },
     });
   };
 
@@ -165,8 +194,29 @@ function AddForm({ onAdd, defaultPosition }: Pick<AddObjectDialogProps, "onAdd" 
         />
       ) : (
         <div className="flex flex-col gap-1">
+          {isPicture ? (
+            <div className="mb-2 flex flex-col gap-1">
+              <label htmlFor={fileId} className="font-semibold">
+                Picture file
+              </label>
+              <input
+                id={fileId}
+                type="file"
+                accept="image/*"
+                className={INPUT}
+                onChange={(e) => void choosePicture(e.target.files?.[0])}
+              />
+              {picture ? (
+                <img
+                  src={picture.src}
+                  alt=""
+                  className="max-h-32 self-start rounded-md border-2 border-border object-contain"
+                />
+              ) : null}
+            </div>
+          ) : null}
           <label htmlFor={textId} className="font-semibold">
-            {kind === "text" ? "Text" : "Text on it (optional)"}
+            {kind === "text" ? "Text" : isPicture ? "Description (alt text)" : "Text on it (optional)"}
           </label>
           <textarea id={textId} rows={2} className={INPUT} value={text} onChange={(e) => setText(e.target.value)} />
         </div>

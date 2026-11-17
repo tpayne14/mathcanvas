@@ -25,6 +25,7 @@ type Tok =
   | { t: "half" }
   | { t: "var"; v: string }
   | { t: "rel"; v: Rel }
+  | { t: "or" }
   | { t: "plus" }
   | { t: "minus" }
   | { t: "pm" }
@@ -53,6 +54,8 @@ type Node =
   | { k: "num"; v: string }
   | { k: "var"; v: string }
   | { k: "rel"; op: Rel; a: Node; b: Node }
+  /** Two inequalities, either one true: x < −1 or x > 3. */
+  | { k: "or"; a: Node; b: Node }
   | { k: "add"; op: "+" | "-" | "\\pm"; a: Node; b: Node }
   | { k: "neg"; a: Node }
   | { k: "mul"; a: Node; b: Node }
@@ -242,6 +245,7 @@ const PHRASES: [string, Tok][] = (
     ["equals", { t: "rel", v: "=" }],
     ["equal", { t: "rel", v: "=" }],
     ["is", { t: "rel", v: "=" }],
+    ["or", { t: "or" }],
     ["plus or minus", { t: "pm" }],
     ["plus minus", { t: "pm" }],
     ["plus", { t: "plus" }],
@@ -525,13 +529,23 @@ class Parser {
 
   parse(): Node {
     if (!this.toks.length) throw new SpokenMathError("no math was heard");
-    const node = this.relation();
+    const node = this.either();
     if (this.i < this.toks.length) {
       // A stray "end quantity" with nothing open is harmless at the very end.
       while (this.is("close")) this.i++;
       if (this.i < this.toks.length) throw new SpokenMathError("part of it couldn't be placed");
     }
     return node;
+  }
+
+  /** Relations joined by "or". */
+  private either(): Node {
+    let a = this.relation();
+    while (this.is("or")) {
+      this.i++;
+      a = { k: "or", a, b: this.relation() };
+    }
+    return a;
   }
 
   private relation(): Node {
@@ -766,6 +780,8 @@ function toLatex(n: Node): string {
       return n.v;
     case "rel":
       return `${toLatex(n.a)}${RELATION_LATEX[n.op]}${toLatex(n.b)}`;
+    case "or":
+      return `${toLatex(n.a)}\\lor ${toLatex(n.b)}`;
     case "add": {
       const b = toLatex(n.b);
       return `${toLatex(n.a)}${n.op === "\\pm" ? "\\pm " : n.op}${n.b.k === "neg" ? wrap(b) : b}`;

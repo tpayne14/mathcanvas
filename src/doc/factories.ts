@@ -1,5 +1,6 @@
 import { nanoid } from "nanoid";
-import { parametersFor } from "../math/graph";
+import { parametersFor, parameterValues } from "../math/graph";
+import { numberLineRange, showsNumberLine } from "../math/numberLine";
 import { sizeOfPoints } from "./geometry";
 import { STROKE_COLORS } from "./palette";
 import {
@@ -7,8 +8,10 @@ import {
   type Equation,
   type Freehand,
   type Graph,
+  type GraphDisplay,
   type GraphFunction,
   type ObjectStyle,
+  type Picture,
   type Point,
   type Shape,
   type ShapeKind,
@@ -118,6 +121,28 @@ export const DEFAULT_VIEWPORT: Viewport = { xMin: -10, xMax: 10, yMin: -10, yMax
 /** Curve colors in order: blue, red, green, purple, orange (named, never the only cue). */
 export const FUNCTION_COLORS = ["#1971c2", "#e03131", "#2f9e44", "#9c36b5", "#f08c00"] as const;
 
+/** A picture, its box `size` on the board. */
+export function createPicture(init: {
+  position: Point;
+  src: string;
+  size: Size;
+  alt?: string;
+  label?: string;
+  id?: string;
+}): Picture {
+  return {
+    id: init.id ?? newId(),
+    type: "image",
+    position: init.position,
+    rotation: 0,
+    label: init.label ?? "",
+    style: DEFAULT_STYLE,
+    size: init.size,
+    src: init.src,
+    alt: init.alt ?? "",
+  };
+}
+
 export function createEquation(init: {
   latex: string;
   position: Point;
@@ -141,16 +166,88 @@ export function createGraphFunction(latex: string, index: number, id?: string): 
   return { id: id ?? newId(), latex, color: FUNCTION_COLORS[index % FUNCTION_COLORS.length]! };
 }
 
+/** How thick a graph's curves can be drawn: its "Lines" choices. */
+export const GRAPH_LINE_WIDTHS = [
+  { value: 2, label: "Thin" },
+  { value: 3.5, label: "Medium" },
+  { value: 5, label: "Thick" },
+  { value: 8, label: "Thickest" },
+] as const;
+/** How big a graph's numbers can be: its "Numbers" choices. */
+export const GRAPH_TEXT_SIZES = [
+  { value: 14, label: "Small" },
+  { value: 18, label: "Medium" },
+  { value: 22, label: "Large" },
+  { value: 30, label: "Largest" },
+] as const;
+export const DEFAULT_GRAPH_LINE_WIDTH = 5;
+export const DEFAULT_GRAPH_TEXT_SIZE = 22;
+
+export function graphLineWidth(graph: Pick<Graph, "lineWidth">): number {
+  return graph.lineWidth ?? DEFAULT_GRAPH_LINE_WIDTH;
+}
+
+export function graphTextSize(graph: Pick<Graph, "textSize">): number {
+  return graph.textSize ?? DEFAULT_GRAPH_TEXT_SIZE;
+}
+
+/** A number line is at least this wide, so a whole number can be labeled at each tick. */
+export const NUMBER_LINE_WIDTH = 560;
+
+/** The height of each number line, in board units, for numbers this big: room for numbers above and below it. */
+export function numberLineRow(textSize: number): number {
+  return Math.round(2.1 * textSize + 32);
+}
+/** About how tall each slider under a graph is (2rem at the usual text size). */
+const SLIDER_ROW = 32;
+
+/** How tall a number line's box is: its lines, and its sliders (`slidersHeight`) under them. */
+export function numberLineHeight(functions: number, slidersHeight: number, textSize = DEFAULT_GRAPH_TEXT_SIZE): number {
+  return Math.max(1, functions) * numberLineRow(textSize) + slidersHeight;
+}
+
+/** Estimated height of a graph's sliders, before they're drawn: a row each, and a little padding. */
+export function estimatedSlidersHeight(parameters: number): number {
+  return parameters ? parameters * SLIDER_ROW + 9 : 0;
+}
+
+/**
+ * The box and view for a number line of these functions: as wide as `width`
+ * (at least NUMBER_LINE_WIDTH), a row tall per function, showing what they mark.
+ */
+export function numberLineLayout(
+  graph: Pick<Graph, "functions" | "parameters" | "viewport"> & Partial<Pick<Graph, "textSize">>,
+  width: number,
+  slidersHeight: number,
+): Pick<Graph, "size" | "viewport"> {
+  const range = numberLineRange(
+    graph.functions.map((fn) => fn.latex),
+    parameterValues(graph.parameters),
+  );
+  return {
+    size: {
+      width: Math.max(width, NUMBER_LINE_WIDTH),
+      height: numberLineHeight(graph.functions.length, slidersHeight, graphTextSize(graph)),
+    },
+    viewport: { ...graph.viewport, xMin: range.min, xMax: range.max },
+  };
+}
+
+/**
+ * A new graph. One whose first function is an inequality in one variable
+ * (x > 3, 1 < x ≤ 4, |x − 2| ≥ 1) is a number line, unless `display` says otherwise.
+ */
 export function createGraph(init: {
   position: Point;
   functions?: readonly string[];
   size?: Size;
   viewport?: Viewport;
+  display?: GraphDisplay;
   label?: string;
   id?: string;
 }): Graph {
   const functions = (init.functions ?? []).map((latex, i) => createGraphFunction(latex, i));
-  return {
+  const graph: Graph = {
     id: init.id ?? newId(),
     type: "graph",
     position: init.position,
@@ -163,4 +260,11 @@ export function createGraph(init: {
     parameters: parametersFor(functions, []),
     viewport: init.viewport ?? DEFAULT_VIEWPORT,
   };
+  // Decided by its first function, once it has one.
+  const typed = functions.some((fn) => fn.latex.trim());
+  if (!showsNumberLine(init.display, functions)) {
+    return init.display || typed ? { ...graph, display: "plane" } : graph;
+  }
+  const layout = numberLineLayout(graph, graph.size.width, estimatedSlidersHeight(graph.parameters.length));
+  return { ...graph, display: "numberLine", ...(init.viewport ? { size: layout.size } : layout) };
 }

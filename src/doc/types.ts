@@ -109,6 +109,12 @@ export interface Viewport {
   readonly yMax: number;
 }
 
+/**
+ * How a graph is drawn: on the coordinate plane, or as a number line for
+ * inequalities in one variable (x > 3, −2 ≤ x < 5), one line per function.
+ */
+export type GraphDisplay = "plane" | "numberLine";
+
 export interface Graph extends ObjectBase {
   readonly type: "graph";
   /** Size of the graph box on the board (top-left at `position`). */
@@ -116,10 +122,31 @@ export interface Graph extends ObjectBase {
   readonly functions: readonly GraphFunction[];
   readonly plotPoints: readonly GraphPoint[];
   readonly parameters: readonly GraphParameter[];
+  /** A number line shows x from xMin to xMax (keeping the y range for the plane). */
   readonly viewport: Viewport;
+  /**
+   * Missing: the coordinate plane, not yet chosen. A graph with no functions
+   * yet becomes a number line if its first one is an inequality in one variable.
+   */
+  readonly display?: GraphDisplay;
+  /** How thick its curves and number lines are drawn, in board units. Missing: the default. */
+  readonly lineWidth?: number;
+  /** How big its numbers are, in board units. Missing: the default. */
+  readonly textSize?: number;
 }
 
-export type DocObject = TextBlock | Shape | Freehand | Equation | Graph;
+/** A picture pasted or dropped on the board (or added from a file). */
+export interface Picture extends ObjectBase {
+  readonly type: "image";
+  /** Its box on the board (top-left at `position`). */
+  readonly size: Size;
+  /** The picture itself, as a data: URL (PNG, JPEG, GIF, WebP or SVG). */
+  readonly src: string;
+  /** What it shows, for screen readers and read-aloud (its "alt text"). Empty until someone writes it. */
+  readonly alt: string;
+}
+
+export type DocObject = TextBlock | Shape | Freehand | Equation | Graph | Picture;
 export type ObjectType = DocObject["type"];
 
 export interface WorkspaceDocument {
@@ -136,7 +163,8 @@ export type ObjectPatch = Editable<TextBlock> &
   Editable<Shape> &
   Editable<Freehand> &
   Editable<Equation> &
-  Editable<Graph>;
+  Editable<Graph> &
+  Editable<Picture>;
 
 export function isBoxKind(kind: ShapeKind): kind is BoxKind {
   return (BOX_KINDS as readonly string[]).includes(kind);

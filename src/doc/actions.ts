@@ -1,6 +1,6 @@
 import type { Command } from "./commands";
 import { deepEqual } from "./equality";
-import { createEquation, createGraph, createShape, createText } from "./factories";
+import { createEquation, createGraph, createPicture, createShape, createText } from "./factories";
 import { formatPoint, roundForDisplay, scalePoints } from "./geometry";
 import { createMathActions, type MathActions } from "./mathActions";
 import { displayName, nextAutoLabel } from "./naming";
@@ -31,6 +31,14 @@ export type ObjectChange =
 
 function plural(n: number, word: string): string {
   return `${n} ${word}${n === 1 ? "" : "s"}`;
+}
+
+/** Said when a picture is added: its name, and a nudge to describe it if it isn't. */
+function pictureAdded(obj: DocObject): string {
+  const alt = obj.type === "image" ? obj.alt.trim() : "";
+  return alt
+    ? `Added ${displayName(obj)}, showing “${alt}”`
+    : `Added ${displayName(obj)}. Describe it in the details panel so it can be read aloud`;
 }
 
 function verbForPatch(patch: ObjectPatch): string {
@@ -70,6 +78,9 @@ export interface WorkspaceActions extends MathActions {
   addShape(input: { kind: ShapeKind; position: Point; size?: Size; text?: string; label?: string }): DocObject;
   addEquation(input: { latex: string; position: Point; fontSize?: number; label?: string }): DocObject;
   addGraph(input: { position: Point; functions?: readonly string[]; size?: Size; label?: string }): DocObject;
+  addPicture(input: { position: Point; src: string; size: Size; alt?: string; label?: string }): DocObject;
+  /** A picture's description (its alt text), read by screen readers and read-aloud. */
+  describePicture(id: ObjectId, alt: string): boolean;
   addObjects(objects: readonly DocObject[], label?: string): DocObject[];
   update(id: ObjectId, patch: ObjectPatch, label?: string): boolean;
   setText(id: ObjectId, text: string): boolean;
@@ -102,6 +113,7 @@ export function createActions(store: WorkspaceStore): WorkspaceActions {
       get,
       execute: (command, label, coalesce) =>
         store.getState().execute(command, label, coalesce ? { coalesce } : undefined),
+      autoLabel: (obj) => nextAutoLabel(doc(), obj),
     }),
 
     addText(input) {
@@ -120,6 +132,21 @@ export function createActions(store: WorkspaceStore): WorkspaceActions {
       const obj = createEquation(input);
       const [added] = actions.addObjects([obj]);
       return added ?? obj;
+    },
+
+    addPicture(input) {
+      const obj = createPicture(input);
+      const [added] = actions.addObjects([obj], pictureAdded(withAutoLabels(doc(), [obj])[0]!));
+      return added ?? obj;
+    },
+
+    describePicture(id, alt) {
+      const obj = get(id);
+      if (obj?.type !== "image" || obj.alt === alt) return false;
+      const said = alt.trim()
+        ? `Described ${displayName(obj)} as “${alt.trim()}”`
+        : `Removed the description of ${displayName(obj)}`;
+      return execute({ type: "update", id, patch: { alt } }, said);
     },
 
     addGraph(input) {
@@ -309,7 +336,12 @@ export function createActions(store: WorkspaceStore): WorkspaceActions {
         label = "Changed the stacking order";
       } else if (adds.length === 1 && total === 1) {
         const added = adds[0]!;
-        label = added.type === "text" ? `Added text ${displayName(added)}` : `Drew ${displayName(added)}`;
+        label =
+          added.type === "text"
+            ? `Added text ${displayName(added)}`
+            : added.type === "image"
+              ? pictureAdded(added)
+              : `Drew ${displayName(added)}`;
       } else if (deletes.length === 1 && total === 1) {
         label = `Deleted ${displayName(current.objects[deletes[0]!.id]!)}`;
       } else if (updates.length === 1 && total === 1) {

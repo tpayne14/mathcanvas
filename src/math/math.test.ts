@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Graph, GraphParameter } from "../doc/types";
 import { latexToMathJson } from "./engine";
 import { formatNumber, parseTypedNumber } from "./format";
-import { parseFunction } from "./functions";
+import { holds, parseFunction } from "./functions";
 import { analyzeFunction, describeFunction, describeGraph, describeShape, nextPointName, parametersFor } from "./graph";
 import { distanceToCurve, fitConic, traceImplicit } from "./implicit";
 import { speakLatex } from "./speech";
@@ -64,7 +64,8 @@ describe("parseFunction", () => {
   it.each([
     ["", /Type an equation/],
     ["2x+", /couldn't read/],
-    ["y<2x+1", /Inequalities like y < 2x can't be graphed yet/],
+    ["x\\ne 2", /"Not equal to" can't be graphed/],
+    ["1<x<3", /one inequality at a time/],
     ["x^2+y^2", /Add an equals sign/],
     ["2=3", /Use x or y/],
   ])("explains why %j can't be graphed", (latex, message) => {
@@ -169,6 +170,88 @@ describe("descriptions of any equation", () => {
     const text = describeGraph(graph);
     expect(text).toContain("Point A at (3, 4), on x squared plus y squared equals 25 and x equals 3");
     expect(text).toMatch(/Point B at \(1, 1\)$/);
+  });
+});
+
+describe("inequalities", () => {
+  const describe1 = (latex: string) =>
+    describeFunction({ id: "f", latex, color: "#000" }, { parameters: [], viewport: VIEW });
+
+  it.each([
+    // The equation, its boundary's kind, whether the boundary is left out, a point in it and one not.
+    ["y<2x+1", "y", true, [0, 0], [0, 2]],
+    ["y\\ge x^2", "y", false, [0, 1], [2, 0]],
+    ["2x+1>y", "y", true, [0, 0], [0, 2]],
+    ["x\\le 3", "x", false, [3, 0], [4, 0]],
+    ["x^2+y^2<25", "implicit", true, [0, 0], [5, 0]],
+  ] as const)("reads %s with its boundary solved for %s", (latex, kind, strict, inside, outside) => {
+    const parsed = parseFunction(latex);
+    if (!parsed.ok) throw new Error(parsed.error);
+    expect(parsed.kind).toBe(kind);
+    expect(parsed.inequality?.strict).toBe(strict);
+    const level = parsed.level({});
+    expect(holds(parsed.inequality!, level(inside[0], inside[1]))).toBe(true);
+    expect(holds(parsed.inequality!, level(outside[0], outside[1]))).toBe(false);
+  });
+
+  it("holds on the right side, with the boundary only for ≤ and ≥", () => {
+    const below = parseFunction("y<2x+1");
+    const atLeast = parseFunction("y\\ge 2x+1");
+    if (!below.ok || !atLeast.ok) throw new Error("not read");
+    const [levelBelow, levelAtLeast] = [below.level({}), atLeast.level({})];
+    expect(holds(below.inequality!, levelBelow(0, 0))).toBe(true);
+    expect(holds(below.inequality!, levelBelow(0, 1))).toBe(false);
+    expect(holds(atLeast.inequality!, levelAtLeast(0, 1))).toBe(true);
+    expect(holds(atLeast.inequality!, levelAtLeast(0, 5))).toBe(true);
+    expect(holds(atLeast.inequality!, levelAtLeast(0, 0))).toBe(false);
+    expect(parseFunction("y=2x+1").ok && (parseFunction("y=2x+1") as { inequality: unknown }).inequality).toBeNull();
+  });
+
+  it.each([
+    [
+      "y<2x+1",
+      "Shaded below the boundary, which is dashed: not included. Boundary: Line, slope 2, y-intercept 1, passes through (0, 1) and (1, 3)",
+    ],
+    [
+      "y\\ge x^2",
+      "Shaded above the boundary, which is solid: included. Boundary: Parabola opening upward, vertex (0, 0), y-intercept 0, touches the x-axis at x = 0",
+    ],
+    ["x>-3", "Shaded to the right of the boundary, which is dashed: not included. Boundary: Vertical line at x = -3"],
+    ["3\\ge x", "Shaded to the left of the boundary, which is solid: included. Boundary: Vertical line at x = 3"],
+    [
+      "x^2+y^2\\le 25",
+      "Shaded inside the boundary, which is solid: included. Boundary: Circle, center (0, 0), radius 5",
+    ],
+    [
+      "x^2+y^2>4",
+      "Shaded outside the boundary, which is dashed: not included. Boundary: Circle, center (0, 0), radius 2",
+    ],
+    [
+      "x^2-y^2<1",
+      "Shaded between the two branches of the boundary, which is dashed: not included. Boundary: Hyperbola opening left and right, center (0, 0), vertices (-1, 0) and (1, 0)",
+    ],
+    [
+      "x^3+y^3<8",
+      "Shaded on the side of the boundary with (0, 0), which is dashed: not included. Boundary: Curve, crosses the x-axis at x = 2, crosses the y-axis at y = 2",
+    ],
+  ])("describes %s", (latex, text) => {
+    expect(describe1(latex)).toBe(text);
+  });
+
+  it("says which points are in a shaded region, and which are on its boundary", () => {
+    const text = describeGraph({
+      viewport: VIEW,
+      functions: [{ id: "f1", latex: "y<2x+1", color: "#1971c2" }],
+      parameters: [],
+      plotPoints: [
+        { id: "p1", name: "A", x: 2, y: 0 },
+        { id: "p2", name: "B", x: 0, y: 1 },
+        { id: "p3", name: "C", x: 0, y: 4 },
+      ],
+    });
+    expect(text).toContain("Point A at (2, 0), in the shaded region of y");
+    expect(text).toContain("Point B at (0, 1), on the boundary of y");
+    expect(text).toMatch(/Point C at \(0, 4\)$/);
   });
 });
 
@@ -284,6 +367,9 @@ describe("speech and formatting", () => {
     ["A=\\pi r^2", "capital A equals pi r squared"],
     ["f(x)=x^2-4", "f of x equals x squared minus 4"],
     ["\\frac{1}{2}", "half"],
+    ["x\\ne 3", "x is not equal to 3"],
+    ["|x-2|\\le 1", "absolute value of x minus 2 end absolute value is less than or equal to 1"],
+    ["x<-1\\lor x>3", "x is less than minus 1 or x is greater than 3"],
     ["", ""],
   ])("speaks %j as plain words", (latex, words) => {
     expect(speakLatex(latex)).toBe(words);
