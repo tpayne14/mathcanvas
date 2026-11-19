@@ -150,19 +150,46 @@ function cachedVoices(voices: SpeechSynthesisVoice[]): readonly SpeechSynthesisV
 /* ------------------------------------------------------------------ text */
 
 /**
+ * A full stop, question mark or exclamation mark (and any closing quote or
+ * bracket after it) followed by a space or the end of the text, or a line
+ * break. The point in a decimal (3.5, .5, 1.2.3) has a digit right after it,
+ * so it never ends a sentence.
+ */
+const SENTENCE_END = /[.!?]+["'”’)\]]*(?=\s|$)|\n/g;
+
+/** Abbreviations whose full stop doesn't end the sentence ("e.g. 2.5", "Dr. Lee"). */
+const ABBREVIATION = /\b(?:mrs?|ms|dr|prof|st|vs|cf|approx|fig|eq|ex|e\.g|i\.e)\.$/i;
+
+/** Splits text into sentences, each with the spaces after it, and their offsets. */
+function sentences(text: string): { text: string; offset: number }[] {
+  const pieces: { text: string; offset: number }[] = [];
+  const end = new RegExp(SENTENCE_END);
+  let start = 0;
+  let match: RegExpExecArray | null;
+  while ((match = end.exec(text))) {
+    let stop = match.index + match[0].length;
+    if (match[0] === "." && ABBREVIATION.test(text.slice(start, stop))) continue;
+    while (stop < text.length && /\s/.test(text[stop]!)) stop++;
+    pieces.push({ text: text.slice(start, stop), offset: start });
+    start = end.lastIndex = stop;
+  }
+  if (start < text.length) pieces.push({ text: text.slice(start), offset: start });
+  return pieces;
+}
+
+/**
  * Splits text into sentence-sized pieces with their offsets. Long utterances
  * are cut off by some browsers (Chrome's online voices stop after about 15
- * seconds), and short ones keep highlighting accurate. A sentence that is too
- * long is broken after a comma, colon or semicolon if it has one, else at a space.
+ * seconds), and short ones keep highlighting accurate. Each piece is spoken on
+ * its own, ending like a sentence, so pieces never break inside a number: "3."
+ * then "5" would be read as two sentences. A sentence that is too long is
+ * broken after a comma, colon or semicolon if it has one, else at a space.
  */
 export function chunkText(text: string, maxLength = 200): { text: string; offset: number }[] {
   const chunks: { text: string; offset: number }[] = [];
-  const sentence = /[^.!?\n]+(?:[.!?]+|\n|$)\s*/g;
-  let match: RegExpExecArray | null;
-  while ((match = sentence.exec(text))) {
-    if (!match[0]) break;
-    let piece = match[0];
-    let offset = match.index;
+  for (const sentence of sentences(text)) {
+    let piece = sentence.text;
+    let offset = sentence.offset;
     while (piece.length > maxLength) {
       const head = piece.slice(0, maxLength);
       const pause = Math.max(head.lastIndexOf(", "), head.lastIndexOf(": "), head.lastIndexOf("; "));

@@ -370,6 +370,9 @@ describe("speech and formatting", () => {
     ["x\\ne 3", "x is not equal to 3"],
     ["|x-2|\\le 1", "absolute value of x minus 2 end absolute value is less than or equal to 1"],
     ["x<-1\\lor x>3", "x is less than minus 1 or x is greater than 3"],
+    ["y=2.5x-1.75", "y equals 2.5 x minus 1.75"],
+    // Not "equals.5", which a voice reads as the end of a sentence.
+    ["y=.5x-.25", "y equals .5 x minus .25"],
     ["", ""],
   ])("speaks %j as plain words", (latex, words) => {
     expect(speakLatex(latex)).toBe(words);
