@@ -491,7 +491,7 @@ export function InteractiveGraphing({ graph, actions, dark, onClose, read, histo
   // What's said while it's open is its own: "add a closed point at 2, 3", "done".
   const voice = useRef<ModeCommands>(() => null);
   const runVoice: ModeCommands = (alternatives) => {
-    const resolved = graphingCommand(alternatives, numberLine);
+    const resolved = graphingCommand(alternatives, numberLine, view);
     if (!resolved) return null;
     const { heard } = resolved;
     if (resolved.kind === "error") return { ok: false, message: resolved.message, heard };
@@ -520,7 +520,8 @@ export function InteractiveGraphing({ graph, actions, dark, onClose, read, histo
         if ("error" in piece) return { ok: false, message: piece.error, heard };
         const label = addedLabel(piece, name);
         save(withPiece(pieces, piece).change, label);
-        return said(label);
+        // A line said by its slope or equation also says its equation, and one off the view says so.
+        return command.kind === "line" && command.note ? said(`${label}. ${command.note}`, true) : said(label);
       }
     }
   };
