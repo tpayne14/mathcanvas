@@ -86,6 +86,18 @@ export function setBoardCommands(handler: BoardCommands | null) {
   boardCommands = handler;
 }
 
+/**
+ * Carries out what was said while something covers the board (Interactive
+ * graphing): its own commands instead of the board's. Null: it wasn't one.
+ */
+export type ModeCommands = (alternatives: readonly string[]) => (BoardOutcome & { heard?: string }) | null;
+let modeCommands: ModeCommands | null = null;
+
+/** Interactive graphing takes what's said while it's open, and gives it back when it closes. */
+export function setModeCommands(handler: ModeCommands | null) {
+  modeCommands = handler;
+}
+
 type Target =
   | { kind: "math"; el: MathfieldElement }
   | { kind: "text"; el: HTMLTextAreaElement | HTMLInputElement }
@@ -347,6 +359,19 @@ function deliver(target: Target, phrases: readonly (readonly string[])[]) {
       return;
     }
     case "board": {
+      if (modeCommands) {
+        if (!commands)
+          return fail(words, "Voice commands are turned off in Settings, so there's nowhere to put words.");
+        const outcome = modeCommands(alternatives);
+        if (!outcome)
+          return fail(words, "Say something like “add a closed point at 2, 3”, “shade above the line” or “done”.");
+        const heard = outcome.heard ?? words;
+        if (!outcome.ok) return fail(heard, outcome.message);
+        lastCommandMath = null;
+        show({ kind: "command", heard, message: outcome.message });
+        if (outcome.announce) announce(outcome.message);
+        return;
+      }
       const command = commands && boardCommands ? boardCommand(alternatives) : null;
       if (command?.kind === "error") return fail(command.heard, command.message);
       if (command && boardCommands) {

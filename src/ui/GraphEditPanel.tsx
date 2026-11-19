@@ -1,5 +1,5 @@
 import type { MathfieldElement } from "mathlive";
-import { Check, ChevronRight, Maximize2, Plus, Square, X } from "lucide-react";
+import { Check, ChevronRight, Hand, Maximize2, Plus, Square, X } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import type { CanvasController } from "../canvas";
 import {
@@ -40,6 +40,8 @@ export interface GraphEditPanelProps {
   onSetLook(look: { lineWidth?: number; textSize?: number }): void;
   /** A function to add as a new row, focused and plotted, to check before Done (from "plot …" said aloud). */
   addFunction?: string;
+  /** Finishes editing (keeping what's typed, like Done) and opens Interactive graphing. */
+  onInteractive?(functions: readonly GraphFunction[]): void;
 }
 
 /**
@@ -84,6 +86,7 @@ export function GraphEditPanel({
   onSetDisplay,
   onSetLook,
   addFunction,
+  onInteractive,
 }: GraphEditPanelProps) {
   const [rows, setRows] = useState<GraphFunction[]>(() => {
     const typed = graph.functions.filter((fn) => fn.latex.trim());
@@ -107,11 +110,11 @@ export function GraphEditPanel({
   useEffect(() => startEditing(graph.id, rows), [graph.id, rows]);
   useEffect(() => stopEditing, []);
 
+  const typedRows = () => latest.current.rows.map((r) => ({ ...r, latex: fields.current.get(r.id)?.value ?? r.latex }));
   const finish = (refocus: boolean) => {
     if (finished.current) return;
     finished.current = true;
-    const current = latest.current.rows.map((r) => ({ ...r, latex: fields.current.get(r.id)?.value ?? r.latex }));
-    latest.current.onDone(current, refocus);
+    latest.current.onDone(typedRows(), refocus);
   };
   const finishRef = useRef(finish);
   useEffect(() => {
@@ -250,7 +253,7 @@ export function GraphEditPanel({
       aria-label={`Edit ${name}`}
       data-testid="graph-edit"
       data-graph-edit=""
-      className="fixed top-0 left-0 z-[7] flex w-[min(26rem,calc(100vw-1rem))] flex-col gap-1 rounded-lg border-2 border-accent bg-bg p-2 text-fg shadow-lg"
+      className="fixed top-0 left-0 z-[7] flex w-[min(27rem,calc(100vw-1rem))] flex-col gap-1 rounded-lg border-2 border-accent bg-bg p-2 text-fg shadow-lg"
     >
       {rows.map((fn, i) => (
         <FunctionRow
@@ -288,6 +291,25 @@ export function GraphEditPanel({
           controls={lookId}
           onToggle={() => setLookOpen((lookOpenBefore = !lookOpen))}
         />
+        {onInteractive ? (
+          // Short on screen, so the editor stays as small as it was; its name is the whole thing.
+          <Button
+            variant="ghost"
+            onMouseDown={keepFocus}
+            icon={<Hand size={18} />}
+            aria-label="Interactive graphing"
+            title="Interactive graphing: place points, lines and shading by dragging them onto a bigger graph"
+            data-graph-interactive=""
+            className="ml-auto"
+            onClick={() => {
+              if (finished.current) return;
+              finished.current = true;
+              onInteractive(typedRows());
+            }}
+          >
+            Interactive
+          </Button>
+        ) : null}
       </div>
       <ViewSection
         id={viewId}

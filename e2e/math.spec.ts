@@ -133,14 +133,13 @@ test.describe("graphs", () => {
     await page.mouse.dblclick(graphBox.x + graphBox.width * 0.25, graphBox.y + graphBox.height * 0.25);
     await expect(page.getByTestId("graph-edit")).toBeVisible();
     await expect(page.locator(".mc-embed").first()).toHaveClass(/mc-embed-live/);
-    // Students' points are drawn white with a dark outline (axis anchors are hidden ellipses).
-    // Held as an element: its fill changes to the highlight color while it's dragged.
-    const point = (await page.locator('.mc-graph ellipse[fill="#ffffff"]').elementHandle())!;
+    // Students' points are drawn over the plot, with the lines and shading placed on it.
+    const point = (await page.locator("[data-testid=graph-pieces] [data-point]").elementHandle())!;
     const centre = async () => {
       const box = (await point.boundingBox())!;
       return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
     };
-    const board = (await page.locator(".mc-graph svg").first().boundingBox())!;
+    const board = (await page.getByTestId("graph-pieces").boundingBox())!;
     const step = board.width / 20; // one unit when the view spans x from -10 to 10
     const start = await centre();
     const target = { x: start.x + step * 2, y: start.y - step * 2 };

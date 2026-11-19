@@ -97,6 +97,15 @@ body {
   outline-width: 4px;
 }
 
+/* Interactive graphing: each piece's grab spot sits in the enlarged graph,
+   which is scaled up, so its focus ring is drawn at the scale's inverse
+   (--mc-handle-ring) to stay a steady 3px on screen. */
+.mc-graphing-handle:focus-visible {
+  outline: var(--mc-handle-ring, 3px) solid var(--mc-focus);
+  outline-offset: 0;
+  background: rgb(29 78 216 / 0.12);
+}
+
 .skip-link {
   position: absolute;
   left: 0.5rem;

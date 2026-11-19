@@ -1,8 +1,10 @@
 import type { MathfieldElement } from "mathlive";
+import { Hand } from "lucide-react";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
 import type { CanvasController } from "../canvas";
 import { DEFAULT_EQUATION_FONT_SIZE, DEFAULT_GRAPH_SIZE } from "../doc/factories";
 import { plainLetters } from "../math/mathlive-setup";
+import { Button } from "./Button";
 import { focusField } from "./focusField";
 import type { InlineEdit } from "./inlineEdit";
 import type { PlacementTool } from "./tools";
@@ -129,9 +131,12 @@ export function InlineMathEditor(props: {
   zoom: number;
   /** `byKeyboard`: finished with Enter or Escape, so focus should go back to the canvas. */
   onDone(latex: string, byKeyboard: boolean): void;
+  /** A new graph only: finishes it with what's typed and opens it in Interactive graphing. */
+  onInteractive?(latex: string): void;
 }) {
   const { edit, at, zoom } = props;
   const field = useRef<MathfieldElement | null>(null);
+  const holder = useRef<HTMLDivElement>(null);
   const finished = useRef(false);
   const finishRef = useRef<(byKeyboard: boolean) => void>(() => {});
   const [openedAt] = useState(() => performance.now());
@@ -172,9 +177,10 @@ export function InlineMathEditor(props: {
       }
     };
     const onFocusOut = () => {
-      // MathLive's on-screen keyboard keeps focus in the field; anything else is "clicking away".
+      // MathLive's on-screen keyboard keeps focus in the field; anything else is
+      // "clicking away", except the Interactive graphing button beside it.
       requestAnimationFrame(() => {
-        if (document.activeElement !== el) finish(false);
+        if (!holder.current?.contains(document.activeElement)) finish(false);
       });
     };
     el.addEventListener("keydown", onKeyDown, true);
@@ -192,6 +198,7 @@ export function InlineMathEditor(props: {
   }, []);
 
   const isGraph = edit.kind === "graph";
+  const interactive = isGraph && props.onInteractive ? props.onInteractive : null;
   const label = isGraph
     ? "Function for the new graph, like y = 2x + 1. Enter to finish."
     : edit.id
@@ -222,17 +229,44 @@ export function InlineMathEditor(props: {
           style={{ left: at.x, top: at.y, width: edit.size.width * zoom, height: edit.size.height * zoom }}
         />
       ) : null}
-      <math-field
-        ref={field}
-        aria-label={label}
-        data-testid="inline-math"
-        className="mc-inline-math fixed z-[7] min-w-24 rounded-md border-2 border-accent bg-bg px-1 text-fg shadow-md"
-        style={{
-          left: at.x,
-          top: at.y,
-          fontSize: isGraph ? undefined : Math.max(16, edit.fontSize * zoom),
-        }}
-      />
+      <div ref={holder} className="fixed z-[7] flex flex-col items-start gap-1" style={{ left: at.x, top: at.y }}>
+        <math-field
+          ref={field}
+          aria-label={label}
+          data-testid="inline-math"
+          className="mc-inline-math min-w-24 rounded-md border-2 border-accent bg-bg px-1 text-fg shadow-md"
+          style={{ fontSize: isGraph ? undefined : Math.max(16, edit.fontSize * zoom) }}
+        />
+        {interactive ? (
+          <Button
+            variant="default"
+            icon={<Hand size={18} />}
+            className="text-sm shadow-md"
+            title="Place points, lines and shading by dragging them onto a bigger graph"
+            data-inline-interactive=""
+            // Focus stays in the field until the click lands, so pressing it isn't "clicking away".
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
+              if (finished.current) return;
+              finished.current = true;
+              interactive(field.current?.value ?? "");
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                e.preventDefault();
+                finishRef.current(true);
+              }
+            }}
+            onBlur={() =>
+              requestAnimationFrame(() => {
+                if (!holder.current?.contains(document.activeElement)) finishRef.current(false);
+              })
+            }
+          >
+            Interactive graphing
+          </Button>
+        ) : null}
+      </div>
     </>
   );
 }

@@ -7,6 +7,8 @@ export interface SidebarProps {
   onToggle(): void;
   /** On a phone the open sidebar covers the whole screen instead of sitting beside the canvas. */
   cover: boolean;
+  /** Covered by something modal (Interactive graphing): out of reach until it closes. */
+  inert?: boolean;
   children: ReactNode;
 }
 
@@ -15,10 +17,11 @@ export interface SidebarProps {
  * strip so the canvas gets the whole width; the strip opens it again.
  * Closed, its contents are hidden (not removed), so nothing is lost.
  */
-export function Sidebar({ open, onToggle, cover, children }: SidebarProps) {
+export function Sidebar({ open, onToggle, cover, inert, children }: SidebarProps) {
   return (
     <aside
       id="sidebar"
+      inert={inert}
       aria-label="Outline and details"
       className={`flex flex-col border-l-2 border-border bg-surface ${
         !open

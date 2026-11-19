@@ -6,10 +6,11 @@
  */
 import { create } from "zustand";
 import { displayName } from "../doc/naming";
-import type { Graph, GraphFunction } from "../doc/types";
+import type { Graph, GraphFunction, GraphLine } from "../doc/types";
 import { functionName } from "../math/graph";
 import { showsNumberLine } from "../math/numberLine";
-import { panOf, planSweep, pointsAt, traceFunction, type SweepPlan, type Trace } from "../math/sonify";
+import { linesOf, pieceNames } from "../math/pieces";
+import { panOf, planSweep, pointsAt, traceFunction, traceLine, type SweepPlan, type Trace } from "../math/sonify";
 import { useSettings } from "../settings/settings";
 import { stopSpeaking } from "./speech";
 
@@ -281,9 +282,17 @@ export function soundOf(fn: GraphFunction, graph: Graph): SweepItem | { readonly
   return { key: soundKey(graph.id, fn.id), graphId: graph.id, color: fn.color, trace };
 }
 
+/** A line or segment placed on the graph, to play, or why it can't be. */
+export function lineSoundOf(line: GraphLine, graph: Graph): SweepItem | { readonly error: string } {
+  const trace = traceLine(line, graph);
+  if ("error" in trace) return trace;
+  return { key: soundKey(graph.id, line.id), graphId: graph.id, color: line.color, trace };
+}
+
 /**
- * Plays a graph's functions one after another (or just one of them), at the
- * length chosen in Settings. Says what's playing, or why nothing is.
+ * Plays a graph's functions one after another, then the lines and segments
+ * placed on it (or just one of them, by its id), at the length chosen in
+ * Settings. Says what's playing, or why nothing is.
  */
 export function playGraph(graph: Graph, functionId?: string): { ok: boolean; message: string } {
   if (!soundSupported()) return { ok: false, message: "This browser can't play sounds." };
@@ -299,12 +308,20 @@ export function playGraph(graph: Graph, functionId?: string): { ok: boolean; mes
     items.push(item);
     names.push(functionName(fn));
   }
+  const lineNames = pieceNames(graph);
+  for (const line of linesOf(graph).filter((l) => !functionId || l.id === functionId)) {
+    const item = lineSoundOf(line, graph);
+    if ("error" in item) continue;
+    items.push(item);
+    names.push(lineNames.get(line.id) ?? "a line");
+  }
   if (!items.length) {
     return {
       ok: false,
-      message: graph.functions.length
-        ? `${displayName(graph)} has nothing that can be played.`
-        : `${displayName(graph)} has no functions yet.`,
+      message:
+        graph.functions.length || linesOf(graph).length
+          ? `${displayName(graph)} has nothing that can be played.`
+          : `${displayName(graph)} has no functions or lines yet.`,
     };
   }
   playSweeps(items, useSettings.getState().graphSoundSeconds);

@@ -13,9 +13,11 @@ import {
   useGraphSound,
 } from "../../audio/graphSound";
 import { sayBrief } from "../../audio/speech";
-import type { Graph, GraphFunction } from "../../doc/types";
+import type { Graph, GraphFunction, GraphLine } from "../../doc/types";
 import { functionName } from "../../math/graph";
-import { describePoint, exploreStops, pitchesAt, traceFunction, type Trace } from "../../math/sonify";
+import { lineLatex, linesOf, pieceNames } from "../../math/pieces";
+import { describePoint, exploreStops, pitchesAt, traceFunction, traceLine, type Trace } from "../../math/sonify";
+import { speakLatex } from "../../math/speech";
 import { useSettings } from "../../settings/settings";
 import { Button } from "../Button";
 
@@ -54,6 +56,9 @@ export function GraphSound({ graph }: { graph: Graph }) {
       {graph.functions.map((fn, i) => (
         <FunctionSound key={fn.id} graph={graph} fn={fn} index={i} supported={supported} />
       ))}
+      {linesOf(graph).map((line) => (
+        <LineSound key={line.id} graph={graph} line={line} supported={supported} />
+      ))}
     </div>
   );
 }
@@ -75,33 +80,80 @@ function FunctionSound({
   index: number;
   supported: boolean;
 }) {
-  const key = soundKey(graph.id, fn.id);
-  const playing = useGraphSound((s) => s.playing === key);
   const trace = useMemo(
     () => traceFunction(fn.latex, { parameters: graph.parameters, viewport: graph.viewport }),
     [fn.latex, graph.parameters, graph.viewport],
   );
-  const name = functionName(fn);
-  const label = `function ${index + 1}`;
+  return (
+    <SoundRow
+      graph={graph}
+      id={fn.id}
+      title={`Function ${index + 1}`}
+      name={functionName(fn)}
+      color={fn.color}
+      trace={trace}
+      supported={supported}
+    />
+  );
+}
+
+/** A line or segment placed on the graph, played like a function: its own Play button and slider. */
+function LineSound({ graph, line, supported }: { graph: Graph; line: GraphLine; supported: boolean }) {
+  const trace = useMemo(
+    () => traceLine(line, { parameters: graph.parameters, viewport: graph.viewport }),
+    [line, graph.parameters, graph.viewport],
+  );
+  const title = pieceNames(graph).get(line.id) ?? "Line";
+  return (
+    <SoundRow
+      graph={graph}
+      id={line.id}
+      title={title}
+      name={speakLatex(lineLatex(line.a, line.b))}
+      color={line.color}
+      trace={trace}
+      supported={supported}
+    />
+  );
+}
+
+function SoundRow({
+  graph,
+  id,
+  title,
+  name,
+  color,
+  trace,
+  supported,
+}: {
+  graph: Graph;
+  id: string;
+  /** "Function 1", "Line 2". */
+  title: string;
+  /** How it's said: its equation. */
+  name: string;
+  color: string;
+  trace: Trace | { readonly error: string };
+  supported: boolean;
+}) {
+  const key = soundKey(graph.id, id);
+  const playing = useGraphSound((s) => s.playing === key);
+  const label = title.charAt(0).toLowerCase() + title.slice(1);
 
   if ("error" in trace) {
     return (
       <div className="flex flex-col gap-1 border-t-2 border-border pt-3">
-        <p className="font-semibold">Function {index + 1}</p>
+        <p className="font-semibold">{title}</p>
         <p className="text-sm text-muted">Can't be played: {trace.error}</p>
       </div>
     );
   }
 
   return (
-    <div
-      role="group"
-      aria-label={`Function ${index + 1}, ${name}`}
-      className="flex flex-col gap-2 border-t-2 border-border pt-3"
-    >
+    <div role="group" aria-label={`${title}, ${name}`} className="flex flex-col gap-2 border-t-2 border-border pt-3">
       <div className="flex flex-wrap items-center gap-2">
-        <span aria-hidden="true" className="size-3 shrink-0 rounded-full" style={{ background: fn.color }} />
-        <span className="font-semibold">Function {index + 1}</span>
+        <span aria-hidden="true" className="size-3 shrink-0 rounded-full" style={{ background: color }} />
+        <span className="font-semibold">{title}</span>
         <Button
           icon={playing ? <Square size={20} /> : <Play size={20} />}
           disabled={!supported}
@@ -110,19 +162,19 @@ function FunctionSound({
               stopSound();
               return;
             }
-            const result = playGraph(graph, fn.id);
+            const result = playGraph(graph, id);
             if (!result.ok) announce(result.message);
           }}
         >
           {playing ? `Stop ${label}` : `Play ${label}`}
         </Button>
       </div>
-      <Explorer graph={graph} fn={fn} trace={trace} label={label} />
+      <Explorer graph={graph} color={color} trace={trace} label={label} />
     </div>
   );
 }
 
-function Explorer({ graph, fn, trace, label }: { graph: Graph; fn: GraphFunction; trace: Trace; label: string }) {
+function Explorer({ graph, color, trace, label }: { graph: Graph; color: string; trace: Trace; label: string }) {
   const id = useId();
   const hintId = useId();
   const stops = exploreStops(trace);
@@ -140,14 +192,14 @@ function Explorer({ graph, fn, trace, label }: { graph: Graph; fn: GraphFunction
   // Hear, see and (if chosen) be told the point at `value`.
   const visit = (value: number, say: boolean) => {
     playPoint(pitchesAt(trace, value), panAt(trace, value, trace.valuesAt(value)));
-    showCursor(cursorAt(graph.id, fn.color, trace, value));
+    showCursor(cursorAt(graph.id, color, trace, value));
     if (say && sayPoints) sayBrief(describePoint(trace, value), { rate, voiceURI });
   };
 
   // The marker follows the graph as it changes while the slider has focus.
   useEffect(() => {
-    if (focused.current) showCursor(cursorAt(graph.id, fn.color, trace, at));
-  }, [graph.id, fn.color, trace, at]);
+    if (focused.current) showCursor(cursorAt(graph.id, color, trace, at));
+  }, [graph.id, color, trace, at]);
 
   return (
     <div className="flex flex-col gap-1">
@@ -183,7 +235,7 @@ function Explorer({ graph, fn, trace, label }: { graph: Graph; fn: GraphFunction
         }}
         onFocus={() => {
           focused.current = true;
-          showCursor(cursorAt(graph.id, fn.color, trace, at));
+          showCursor(cursorAt(graph.id, color, trace, at));
         }}
         onBlur={() => {
           focused.current = false;

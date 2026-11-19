@@ -13,6 +13,7 @@ import {
   numberLineHeight,
   numberLineLayout,
   numberLineRow,
+  numberLineRows,
 } from "./factories";
 import { displayName } from "./naming";
 import type {
@@ -41,6 +42,13 @@ export interface MathActions {
   movePlotPoint(id: ObjectId, pointId: string, to: { x: number; y: number }): boolean;
   renamePlotPoint(id: ObjectId, pointId: string, name: string): boolean;
   removePlotPoint(id: ObjectId, pointId: string): boolean;
+  /**
+   * Points, lines, segments, shading or number-line pieces placed, moved,
+   * restyled or removed, as one undo step announced as `label`. A number line
+   * grows a row for its first piece when it already has typed rows. Changes
+   * with the same `coalesce` key in quick succession (arrow-key moves) merge.
+   */
+  setPieces(id: ObjectId, change: PiecesChange, label: string, coalesce?: string): boolean;
   setViewport(id: ObjectId, viewport: Viewport, label?: string): boolean;
   /** factor > 1 zooms in (shows less), < 1 zooms out, around the centre. */
   zoomGraph(id: ObjectId, factor: number): boolean;
@@ -60,6 +68,9 @@ export interface MathActions {
   /** How thick a graph's lines are and how big its numbers, in board units. A number line's rows grow to fit. */
   setGraphLook(id: ObjectId, look: { lineWidth?: number; textSize?: number }): boolean;
 }
+
+/** What placing or changing pieces on a graph changes. */
+export type PiecesChange = Partial<Pick<Graph, "plotPoints" | "plotLines" | "shadedRegions" | "numberLinePieces">>;
 
 /** The smallest a squared graph's plot gets, in board units. */
 const MIN_SQUARE = 120;
@@ -155,13 +166,18 @@ export function createMathActions({ get, execute, autoLabel }: Context): MathAct
         } else patch.display = "plane";
       } else if (g.display === "numberLine") {
         // A row more or less for each function and slider added or taken away.
-        const rows = (n: number) => Math.max(1, n);
+        const pieces = g.numberLinePieces?.length ?? 0;
+        const rows = (n: number) => numberLineRows(n, pieces);
         const grow =
           (rows(functions.length) - rows(g.functions.length)) * numberLineRow(graphTextSize(g)) +
           estimatedSlidersHeight(parameters.length) -
           estimatedSlidersHeight(g.parameters.length);
         if (grow) {
-          const least = numberLineHeight(functions.length, estimatedSlidersHeight(parameters.length), graphTextSize(g));
+          const least = numberLineHeight(
+            rows(functions.length),
+            estimatedSlidersHeight(parameters.length),
+            graphTextSize(g),
+          );
           patch.size = { width: g.size.width, height: Math.max(least, g.size.height + grow) };
         }
       }
@@ -283,6 +299,24 @@ export function createMathActions({ get, execute, autoLabel }: Context): MathAct
       return execute({ type: "update", id, patch: { plotPoints } }, `Removed point ${point.name}`);
     },
 
+    setPieces(id, change, label, coalesce) {
+      const g = graph(id);
+      if (!g) return false;
+      const patch: Draft = { ...change };
+      const plane = change.plotPoints ?? change.plotLines ?? change.shadedRegions;
+      // Pieces on the coordinate plane keep it one, whatever is typed later.
+      if (plane && !g.display) patch.display = "plane";
+      if (change.numberLinePieces && showsNumberLine(g.display, g.functions)) {
+        const before = numberLineRows(g.functions.length, g.numberLinePieces?.length ?? 0);
+        const after = numberLineRows(g.functions.length, change.numberLinePieces.length);
+        if (before !== after) {
+          const row = numberLineRow(graphTextSize(g));
+          patch.size = { width: g.size.width, height: Math.max(row, g.size.height + (after - before) * row) };
+        }
+      }
+      return execute({ type: "update", id, patch }, label, coalesce);
+    },
+
     setViewport(id, viewport, label) {
       const g = graph(id);
       if (!g || !(viewport.xMin < viewport.xMax) || !(viewport.yMin < viewport.yMax)) return false;
@@ -357,7 +391,7 @@ export function createMathActions({ get, execute, autoLabel }: Context): MathAct
         said.push(`Set the numbers on ${displayName(g)} to ${nameOf(GRAPH_TEXT_SIZES, look.textSize)}`);
         if (showsNumberLine(g.display, g.functions)) {
           // Each line's row grows or shrinks with its numbers.
-          const rows = Math.max(1, g.functions.length);
+          const rows = numberLineRows(g.functions.length, g.numberLinePieces?.length ?? 0);
           const grow = rows * (numberLineRow(look.textSize) - numberLineRow(graphTextSize(g)));
           patch.size = { width: g.size.width, height: Math.max(numberLineRow(look.textSize), g.size.height + grow) };
         }

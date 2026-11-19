@@ -545,6 +545,19 @@ export default function ExcalidrawCanvas(props: CanvasViewProps) {
           .find((e) => x >= e.x && x <= e.x + e.width && y >= e.y && y <= e.y + e.height);
         return hit ? (hit.type === "text" && hit.containerId) || hit.id : null;
       },
+      screenBounds: (id) => {
+        if (!api) return null;
+        const el = api.getSceneElements().find((e) => e.id === id);
+        if (!el) return null;
+        const s = api.getAppState();
+        const z = s.zoom.value;
+        return {
+          left: (el.x + s.scrollX) * z + s.offsetLeft,
+          top: (el.y + s.scrollY) * z + s.offsetTop,
+          width: el.width * z,
+          height: el.height * z,
+        };
+      },
     };
   }, [api, reducedMotion]);
 

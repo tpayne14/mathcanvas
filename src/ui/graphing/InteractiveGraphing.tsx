@@ -1,0 +1,831 @@
+import { Check, Redo2, Square, Undo2, Volume2 } from "lucide-react";
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from "react";
+import { announce } from "../../a11y/announcer";
+import type { WorkspaceActions } from "../../doc/actions";
+import { graphTextSize, newId, numberLineRow } from "../../doc/factories";
+import { displayName } from "../../doc/naming";
+import type { Graph, Point, Viewport } from "../../doc/types";
+import { showsNumberLine } from "../../math/numberLine";
+import { useMediaQuery, useSettings } from "../../settings/settings";
+import { Button } from "../Button";
+import { Island } from "../Island";
+import { GraphSliders } from "../math/GraphSliders";
+import { GraphView } from "../math/GraphView";
+import { numberLineGeometry, numberLineRowsFor } from "../math/numberLineGeometry";
+import { NumberLineView } from "../math/NumberLineView";
+import { ReadingStrip } from "../ReadingStrip";
+import { VoiceIsland, VoiceStrip } from "../VoiceControls";
+import { graphingTools, isPieceTool } from "./graphingTools";
+import {
+  addedLabel,
+  findPiece,
+  movedLabel,
+  movedPiece,
+  newPiece,
+  nudgedPiece,
+  partLabel,
+  partPoint,
+  piecesOf,
+  removedLabel,
+  restyled,
+  restyleLabel,
+  spokenPiece,
+  whereIs,
+  withoutPiece,
+  withPiece,
+  type GraphingTool,
+  type Part,
+  type Piece,
+  type PieceTool,
+  type Pieces,
+} from "./pieceEdits";
+import { PieceMenu } from "./PieceMenu";
+import { graphingCommand } from "../../voice/graphingCommands";
+import { setModeCommands, type ModeCommands } from "../../voice/voice";
+
+/** A press that moves less than this (screen pixels) is a tap. */
+const TAP_SLOP = 6;
+/** How big each piece's grab spot is on screen, in pixels (a comfortable touch target). */
+const HANDLE = 44;
+/** Room around the enlarged graph, in pixels. */
+const MARGIN = 16;
+
+export interface InteractiveGraphingProps {
+  graph: Graph;
+  actions: WorkspaceActions;
+  /** The board is dark: the graph is drawn inverted, as on the board. */
+  dark: boolean;
+  onClose(): void;
+  read: { supported: boolean; speaking: boolean; read(): void; stop(): void };
+  history: { canUndo: boolean; canRedo: boolean; undoLabel?: string; redoLabel?: string };
+}
+
+/** A press under way: a new piece being dragged out, or one being moved. */
+type Drag =
+  | {
+      readonly kind: "new";
+      readonly tool: PieceTool;
+      readonly pointerId: number;
+      /** Where it would go now (graph units), or null while it's off the graph. */
+      readonly at: Point | null;
+      readonly client: { x: number; y: number };
+      readonly from: { x: number; y: number };
+      readonly moved: boolean;
+    }
+  | {
+      readonly kind: "move";
+      readonly pointerId: number;
+      readonly part: Part;
+      readonly start: Point;
+      readonly original: Piece;
+      readonly current: Piece;
+      readonly client: { x: number; y: number };
+      readonly from: { x: number; y: number };
+      readonly moved: boolean;
+      /** Over the sidebar: letting go removes it. */
+      readonly overSidebar: boolean;
+    };
+
+/** One grab spot: a point, a line's end, the middle of a line, or a region's point. */
+interface Handle {
+  readonly piece: Piece;
+  readonly part: Part;
+  readonly at: Point;
+}
+
+function handlesOf(pieces: Pieces, numberLine: boolean): Handle[] {
+  const out: Handle[] = [];
+  if (numberLine) {
+    for (const value of pieces.numberLinePieces) {
+      const piece: Piece = { list: "numberLinePieces", value };
+      if (value.kind === "segment") {
+        out.push({ piece, part: "body", at: partPoint(piece, "body") });
+        out.push({ piece, part: "from", at: partPoint(piece, "from") });
+        out.push({ piece, part: "to", at: partPoint(piece, "to") });
+      } else out.push({ piece, part: value.kind === "ray" ? "at" : "point", at: partPoint(piece, "at") });
+    }
+    return out;
+  }
+  for (const value of pieces.shadedRegions) {
+    const piece: Piece = { list: "shadedRegions", value };
+    out.push({ piece, part: "body", at: value.at });
+  }
+  for (const value of pieces.plotLines) {
+    const piece: Piece = { list: "plotLines", value };
+    out.push({ piece, part: "body", at: partPoint(piece, "body") });
+    out.push({ piece, part: "a", at: value.a });
+    out.push({ piece, part: "b", at: value.b });
+  }
+  for (const value of pieces.plotPoints) {
+    const piece: Piece = { list: "plotPoints", value };
+    out.push({ piece, part: "point", at: { x: value.x, y: value.y } });
+  }
+  return out;
+}
+
+/**
+ * Interactive graphing: the graph enlarged to fill most of the screen, with a
+ * sidebar of points, lines, segments and shading (dots, segments and rays on a
+ * number line) to drag onto it, or to tap and then tap the graph. Everything
+ * snaps to whole numbers. Select moves what's placed (a tap opens its options,
+ * dragging it back onto the sidebar removes it); Move and zoom moves the view.
+ * Every change is saved straight away as its own undo step.
+ *
+ * Every piece also has a grab spot that takes keyboard focus: arrow keys move
+ * it, Enter opens its options, Delete removes it.
+ */
+export function InteractiveGraphing({ graph, actions, dark, onClose, read, history }: InteractiveGraphingProps) {
+  const titleId = useId();
+  const keysId = useId();
+  const phone = useMediaQuery("(width < 48rem)");
+  const letters = useSettings((s) => s.letterShortcuts);
+  const numberLine = showsNumberLine(graph.display, graph.functions);
+  const tools = useMemo(() => graphingTools(numberLine), [numberLine]);
+  const [tool, setTool] = useState<GraphingTool>("select");
+  const [drag, setDrag] = useState<Drag | null>(null);
+  const [menu, setMenu] = useState<{ id: string; anchor: { x: number; y: number }; byKeyboard: boolean } | null>(null);
+  const [liveView, setLiveView] = useState<Viewport | null>(null);
+  const [focusRequest, setFocusRequest] = useState<{ id: string; part?: Part } | null>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const plot = useRef<HTMLDivElement>(null);
+  const sidebar = useRef<HTMLDivElement>(null);
+  const [stageSize, setStageSize] = useState({ width: 0, height: 0 });
+  const [plotSize, setPlotSize] = useState({ width: 0, height: 0 });
+  const name = displayName(graph);
+  const view = liveView ?? graph.viewport;
+  const pieces = useMemo(() => piecesOf(graph), [graph]);
+
+  // ------------------------------------------------------------ layout
+
+  useEffect(() => {
+    const observe = (el: HTMLElement | null, set: (s: { width: number; height: number }) => void) => {
+      if (!el) return () => {};
+      const measure = () => set({ width: el.offsetWidth, height: el.offsetHeight });
+      measure();
+      const observer = new ResizeObserver(measure);
+      observer.observe(el);
+      return () => observer.disconnect();
+    };
+    const a = observe(stage.current, setStageSize);
+    const b = observe(plot.current, setPlotSize);
+    return () => {
+      a();
+      b();
+    };
+  }, []);
+
+  // The graph as it is on the board, scaled up to fit: the same view and shape.
+  // A number line with typed rows gets a row for placed pieces, if it hasn't one yet.
+  const extraRow =
+    numberLine && graph.functions.length > 0 && pieces.numberLinePieces.length === 0
+      ? numberLineRow(graphTextSize(graph))
+      : 0;
+  const content = { width: graph.size.width, height: graph.size.height + extraRow };
+  const scale = Math.max(
+    0.1,
+    Math.min((stageSize.width - 2 * MARGIN) / content.width, (stageSize.height - 2 * MARGIN) / content.height),
+  );
+
+  // ------------------------------------------------------------ where things are
+
+  /** The draft: what's placed, with what's being dragged where it is now. */
+  const draft =
+    drag?.kind === "move" && drag.moved
+      ? withPiece(pieces, drag.current).pieces
+      : drag?.kind === "new" && drag.at
+        ? withPiece(pieces, newPiece(drag.tool, drag.at, graph, view, "new-piece", numberLine)).pieces
+        : pieces;
+
+  const rows = numberLineRowsFor(graph.functions.length, draft.numberLinePieces.length, true);
+  const geometry = numberLine ? numberLineGeometry(graph, view, plotSize, rows.count) : null;
+
+  /** Where a point (graph units) is drawn in the plot, in board units from its corner. */
+  const toLocal = (p: Point) =>
+    geometry
+      ? { left: geometry.x(p.x), top: geometry.rowY(rows.pieces) }
+      : {
+          left: ((p.x - view.xMin) / (view.xMax - view.xMin)) * plotSize.width,
+          top: ((view.yMax - p.y) / (view.yMax - view.yMin)) * plotSize.height,
+        };
+
+  /** Where a place on screen is on the graph, and whether it's on the graph at all. */
+  const toGraph = (clientX: number, clientY: number): { at: Point; inside: boolean } => {
+    const box = plot.current?.getBoundingClientRect();
+    if (!box || !box.width || !box.height) return { at: { x: 0, y: 0 }, inside: false };
+    const inside = clientX >= box.left && clientX <= box.right && clientY >= box.top && clientY <= box.bottom;
+    if (geometry) {
+      const local = ((clientX - box.left) / box.width) * plotSize.width;
+      return { at: { x: geometry.value(local), y: 0 }, inside };
+    }
+    return {
+      at: {
+        x: view.xMin + ((clientX - box.left) / box.width) * (view.xMax - view.xMin),
+        y: view.yMax - ((clientY - box.top) / box.height) * (view.yMax - view.yMin),
+      },
+      inside,
+    };
+  };
+  const overSidebar = (x: number, y: number) => {
+    const box = sidebar.current?.getBoundingClientRect();
+    return Boolean(box && x >= box.left && x <= box.right && y >= box.top && y <= box.bottom);
+  };
+
+  // ------------------------------------------------------------ changes
+
+  const save = (change: ReturnType<typeof withPiece>["change"], label: string, coalesce?: string) =>
+    actions.setPieces(graph.id, change, label, coalesce);
+
+  const place = (placedTool: PieceTool, at: Point, focus: boolean) => {
+    const piece = newPiece(placedTool, at, graph, view, newId(), numberLine);
+    save(withPiece(pieces, piece).change, addedLabel(piece, name));
+    setTool("select");
+    if (focus) setFocusRequest({ id: piece.value.id });
+  };
+  const middle = (): Point => ({ x: (view.xMin + view.xMax) / 2, y: (view.yMin + view.yMax) / 2 });
+
+  const remove = (piece: Piece) => {
+    save(withoutPiece(pieces, piece).change, removedLabel(pieces, piece));
+    setMenu(null);
+  };
+
+  const chooseTool = (next: GraphingTool, byKeyboard: boolean) => {
+    setMenu(null);
+    if (byKeyboard && isPieceTool(next)) {
+      // From the keyboard, a piece goes straight in the middle, ready to move with the arrow keys.
+      place(next, middle(), true);
+      return;
+    }
+    const chosen = tool === next && isPieceTool(next) ? "select" : next;
+    setTool(chosen);
+    const info = tools.find((t) => t.tool === chosen)!;
+    announce(
+      isPieceTool(chosen)
+        ? `${info.label}. Tap the graph to place one.`
+        : chosen === "pan"
+          ? "Move and zoom. Drag the graph to move its view, pinch or scroll to zoom."
+          : "Select. Drag what's placed to move it, or tap it for its options.",
+    );
+  };
+
+  // ------------------------------------------------------------ pointer
+
+  // Listeners outlive the render that made them: they read state, and call
+  // these, through here, so a change never starts from pieces as they were.
+  const latest = useRef({ tool, toGraph, pieces, view, drag, place, remove, save });
+  useEffect(() => {
+    latest.current = { tool, toGraph, pieces, view, drag, place, remove, save };
+  });
+
+  /** Follows a press until it's let go, wherever the pointer goes. */
+  const follow = (pointerId: number) => {
+    const move = (e: PointerEvent) => {
+      if (e.pointerId !== pointerId) return;
+      const now = latest.current.drag;
+      if (!now) return;
+      const client = { x: e.clientX, y: e.clientY };
+      const moved = now.moved || Math.hypot(client.x - now.from.x, client.y - now.from.y) > TAP_SLOP;
+      const { at, inside } = latest.current.toGraph(client.x, client.y);
+      if (now.kind === "new") {
+        setDrag({ ...now, client, moved, at: inside ? at : null });
+      } else {
+        setDrag({
+          ...now,
+          client,
+          moved,
+          current: movedPiece(now.original, now.part, now.start, at, latest.current.view),
+          overSidebar: overSidebar(client.x, client.y),
+        });
+      }
+    };
+    const up = (e: PointerEvent) => {
+      if (e.pointerId !== pointerId) return;
+      window.removeEventListener("pointermove", move, true);
+      window.removeEventListener("pointerup", up, true);
+      window.removeEventListener("pointercancel", up, true);
+      const now = latest.current.drag;
+      setDrag(null);
+      if (!now || e.type === "pointercancel") return;
+      const { pieces: all, place: placeNow, remove: removeNow, save: saveNow } = latest.current;
+      if (now.kind === "new") {
+        if (now.at) placeNow(now.tool, now.at, false);
+        return;
+      }
+      if (!now.moved) {
+        // A tap: its options, beside it.
+        setMenu({ id: now.original.value.id, anchor: now.client, byKeyboard: false });
+        return;
+      }
+      if (now.overSidebar) {
+        removeNow(now.original);
+        return;
+      }
+      const changed = JSON.stringify(now.current.value) !== JSON.stringify(now.original.value);
+      if (changed) saveNow(withPiece(all, now.current).change, movedLabel(all, now.current));
+    };
+    window.addEventListener("pointermove", move, true);
+    window.addEventListener("pointerup", up, true);
+    window.addEventListener("pointercancel", up, true);
+  };
+
+  // Presses on the graph, seen before the graph itself (which only takes them for Move and zoom).
+  useEffect(() => {
+    const el = plot.current;
+    if (!el) return;
+    const down = (e: PointerEvent) => {
+      const { tool: current, toGraph: where, pieces: all } = latest.current;
+      if (current === "pan" || latest.current.drag) return;
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setMenu(null);
+      const client = { x: e.clientX, y: e.clientY };
+      const { at } = where(client.x, client.y);
+      if (isPieceTool(current)) {
+        setDrag({ kind: "new", tool: current, pointerId: e.pointerId, at, client, from: client, moved: false });
+        follow(e.pointerId);
+        return;
+      }
+      const target = e.target instanceof Element ? e.target.closest<HTMLElement | SVGElement>("[data-piece]") : null;
+      const piece = target ? findPiece(all, target.dataset.piece ?? "") : null;
+      if (!piece) return;
+      const part = (target?.dataset.part as Part | undefined) ?? "body";
+      setDrag({
+        kind: "move",
+        pointerId: e.pointerId,
+        part,
+        start: at,
+        original: piece,
+        current: piece,
+        client,
+        from: client,
+        moved: false,
+        overSidebar: false,
+      });
+      follow(e.pointerId);
+    };
+    el.addEventListener("pointerdown", down, true);
+    return () => el.removeEventListener("pointerdown", down, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reads the latest state through `latest`
+  }, []);
+
+  /** A press on a sidebar item: a tap chooses it; a drag brings one out onto the graph. */
+  const sidebarPress = useRef<{ tool: PieceTool; pointerId: number; dragged: boolean } | null>(null);
+  const onToolPointerDown = (e: React.PointerEvent, item: GraphingTool) => {
+    if (!isPieceTool(item) || (e.pointerType === "mouse" && e.button !== 0)) return;
+    const from = { x: e.clientX, y: e.clientY };
+    const pointerId = e.pointerId;
+    sidebarPress.current = { tool: item, pointerId, dragged: false };
+    const move = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId || sidebarPress.current?.dragged) return;
+      if (Math.hypot(ev.clientX - from.x, ev.clientY - from.y) <= TAP_SLOP) return;
+      sidebarPress.current = { tool: item, pointerId, dragged: true };
+      window.removeEventListener("pointermove", move, true);
+      setMenu(null);
+      const client = { x: ev.clientX, y: ev.clientY };
+      const { at, inside } = latest.current.toGraph(client.x, client.y);
+      setDrag({ kind: "new", tool: item, pointerId, at: inside ? at : null, client, from, moved: true });
+      follow(pointerId);
+    };
+    const up = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return;
+      window.removeEventListener("pointermove", move, true);
+      window.removeEventListener("pointerup", up, true);
+    };
+    window.addEventListener("pointermove", move, true);
+    window.addEventListener("pointerup", up, true);
+  };
+
+  // ------------------------------------------------------------ keyboard
+
+  const onHandleKey = (e: ReactKeyboardEvent, handle: Handle) => {
+    const steps: Record<string, [number, number]> = {
+      ArrowLeft: [-1, 0],
+      ArrowRight: [1, 0],
+      ArrowUp: numberLine ? [1, 0] : [0, 1],
+      ArrowDown: numberLine ? [-1, 0] : [0, -1],
+    };
+    const step = steps[e.key];
+    if (step) {
+      e.preventDefault();
+      const far = e.shiftKey ? 5 : 1;
+      const moved = nudgedPiece(handle.piece, handle.part, step[0] * far, step[1] * far, view);
+      if (JSON.stringify(moved.value) === JSON.stringify(handle.piece.value)) {
+        announce(`Can't move ${whereIs(handle.piece)} any further that way`);
+        return;
+      }
+      save(
+        withPiece(pieces, moved).change,
+        movedLabel(pieces, moved),
+        `piece:${graph.id}:${moved.value.id}:${handle.part}`,
+      );
+      return;
+    }
+    if (e.key === "Delete" || e.key === "Backspace") {
+      e.preventDefault();
+      remove(handle.piece);
+      requestAnimationFrame(() => sidebar.current?.querySelector<HTMLElement>("[aria-pressed=true]")?.focus());
+    }
+  };
+
+  const closeMenu = () => {
+    const open = menu;
+    setMenu(null);
+    if (open?.byKeyboard) setFocusRequest({ id: open.id });
+  };
+
+  // Tool keys, Enter to place in the middle, and Escape: closes the options, then
+  // puts the tool back to Select, then leaves.
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        if (latest.current.drag) setDrag(null);
+        else if (menu) closeMenu();
+        else if (latest.current.tool !== "select") chooseTool("select", false);
+        else onClose();
+        return;
+      }
+      const target = e.target instanceof HTMLElement ? e.target : null;
+      // Enter on the graph itself puts the chosen piece in the middle.
+      if (e.key === "Enter" && target === plot.current && isPieceTool(latest.current.tool)) {
+        e.preventDefault();
+        latest.current.place(latest.current.tool, middle(), true);
+        return;
+      }
+      if (e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1) return;
+      if (target?.closest("input, textarea, math-field, [contenteditable=true], [data-testid=piece-menu]")) return;
+      if (!letters) return;
+      const item = tools.find((t) => t.key === e.key.toUpperCase());
+      if (!item) return;
+      e.preventDefault();
+      e.stopPropagation();
+      chooseTool(item.tool, false);
+      plot.current?.focus();
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  });
+
+  // Starts on the chosen tool, and gives focus back where it was when it closes.
+  useEffect(() => {
+    const before = document.activeElement as HTMLElement | null;
+    sidebar.current?.querySelector<HTMLElement>("[aria-pressed=true]")?.focus();
+    announce(
+      `Interactive graphing for ${name}. Drag a piece from the sidebar onto the graph, or tap one and then tap the graph. Press Escape when you're done.`,
+    );
+    return () => {
+      if (before?.isConnected) before.focus();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when it opens
+  }, []);
+
+  // What's said while it's open is its own: "add a closed point at 2, 3", "done".
+  const voice = useRef<ModeCommands>(() => null);
+  const runVoice: ModeCommands = (alternatives) => {
+    const resolved = graphingCommand(alternatives, numberLine);
+    if (!resolved) return null;
+    const { heard } = resolved;
+    if (resolved.kind === "error") return { ok: false, message: resolved.message, heard };
+    const said = (message: string, announced = false) => ({ ok: true as const, message, announce: announced, heard });
+    const command = resolved.command;
+    switch (command.kind) {
+      case "done":
+        onClose();
+        return said(`Closed Interactive graphing for ${name}`, true);
+      case "undo":
+        return actions.undo() ? said("Undid the last change") : { ok: false, message: "Nothing to undo", heard };
+      case "redo":
+        return actions.redo() ? said("Redid the last change") : { ok: false, message: "Nothing to redo", heard };
+      case "read":
+        if (!read.supported) return { ok: false, message: "This browser can't read aloud.", heard };
+        read.read();
+        return said("Reading the graph");
+      case "stop":
+        read.stop();
+        return said("Stopped");
+      case "tool":
+        chooseTool(command.tool, false);
+        return said(command.tool === "pan" ? "Move and zoom tool" : "Select tool");
+      default: {
+        const piece = spokenPiece(command, graph, newId(), numberLine);
+        if ("error" in piece) return { ok: false, message: piece.error, heard };
+        const label = addedLabel(piece, name);
+        save(withPiece(pieces, piece).change, label);
+        return said(label);
+      }
+    }
+  };
+  useEffect(() => {
+    voice.current = runVoice;
+  });
+  useEffect(() => {
+    setModeCommands((alternatives) => voice.current(alternatives));
+    return () => setModeCommands(null);
+  }, []);
+
+  // A piece placed from the keyboard is focused, ready for the arrow keys.
+  useLayoutEffect(() => {
+    if (!focusRequest) return;
+    const spot = plot.current?.querySelector<HTMLElement>(
+      `[data-handle][data-piece="${CSS.escape(focusRequest.id)}"]${focusRequest.part ? `[data-part="${focusRequest.part}"]` : ""}`,
+    );
+    if (spot) {
+      spot.focus();
+      setFocusRequest(null);
+    }
+  }, [focusRequest, graph]);
+
+  // ------------------------------------------------------------ drawing
+
+  const handles = handlesOf(draft, numberLine);
+  const menuPiece = menu ? findPiece(pieces, menu.id) : null;
+  const held = drag?.kind === "move" ? drag.original.value.id : drag?.kind === "new" ? "new-piece" : null;
+  const highlight = held ?? menu?.id ?? null;
+  const bubble =
+    drag && drag.moved
+      ? drag.kind === "new"
+        ? drag.at
+          ? whereIs(newPiece(drag.tool, drag.at, graph, view, "new-piece", numberLine))
+          : null
+        : drag.overSidebar
+          ? "Let go to remove it"
+          : drag.current.list === "shadedRegions"
+            ? null
+            : whereIs(drag.current)
+      : null;
+  const hint =
+    tool === "pan"
+      ? "Drag the graph to move its view. Pinch or scroll to zoom."
+      : isPieceTool(tool)
+        ? `Tap the graph to place a ${tools.find((t) => t.tool === tool)!.label.toLowerCase()}, or drag it from the sidebar.`
+        : "Drag a piece from the sidebar onto the graph. Drag what's placed to move it; tap it for its options.";
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={titleId}
+      data-testid="interactive-graphing"
+      data-keeps-editing=""
+      className="fixed inset-0 z-[30] flex flex-col bg-bg text-fg"
+    >
+      <header className="flex flex-wrap items-center gap-2 border-b-2 border-border p-2">
+        <h2 id={titleId} className="mr-auto px-1 text-lg font-bold">
+          Interactive graphing: {name}
+        </h2>
+        <Island role="group" aria-label="History" className="shadow-none">
+          <Button
+            variant="ghost"
+            iconOnly
+            icon={<Undo2 size={22} />}
+            disabled={!history.canUndo}
+            title={history.undoLabel ? `Undo: ${history.undoLabel}` : "Undo"}
+            onClick={() => actions.undo()}
+          >
+            Undo
+          </Button>
+          <Button
+            variant="ghost"
+            iconOnly
+            icon={<Redo2 size={22} />}
+            disabled={!history.canRedo}
+            title={history.redoLabel ? `Redo: ${history.redoLabel}` : "Redo"}
+            onClick={() => actions.redo()}
+          >
+            Redo
+          </Button>
+        </Island>
+        <VoiceIsland />
+        {read.supported ? (
+          <Island role="group" aria-label="Read aloud" className="shadow-none">
+            {read.speaking ? (
+              <Button variant="ghost" icon={<Square size={18} />} onClick={read.stop}>
+                Stop
+              </Button>
+            ) : (
+              <Button variant="ghost" icon={<Volume2 size={20} />} onClick={read.read}>
+                Read graph
+              </Button>
+            )}
+          </Island>
+        ) : null}
+        <Button variant="primary" icon={<Check size={20} />} onClick={onClose} data-graphing-done="">
+          Done
+        </Button>
+      </header>
+      <div className="flex flex-col gap-1 empty:hidden">
+        <ReadingStrip />
+        <VoiceStrip />
+      </div>
+
+      <div className={`flex min-h-0 flex-1 ${phone ? "flex-col-reverse" : "flex-row"}`}>
+        <div
+          ref={sidebar}
+          role="toolbar"
+          aria-label="Pieces"
+          aria-orientation={phone ? "horizontal" : "vertical"}
+          data-testid="graphing-sidebar"
+          data-removing={drag?.kind === "move" && drag.overSidebar ? "" : undefined}
+          className={`flex shrink-0 gap-1 border-border bg-surface p-2 ${
+            phone ? "flex-row flex-wrap justify-center border-t-2" : "w-44 flex-col overflow-y-auto border-r-2"
+          } ${drag?.kind === "move" && drag.moved ? "outline-4 -outline-offset-4 outline-danger outline-dashed" : ""}`}
+        >
+          {drag?.kind === "move" && drag.moved ? (
+            <p className="p-1 text-center text-sm font-semibold text-danger">Drop here to remove</p>
+          ) : null}
+          {tools.map((t, i) => (
+            <div key={t.tool} className="contents">
+              {i === 2 ? <hr aria-hidden="true" className={phone ? "hidden" : "my-1 border-border"} /> : null}
+              <Button
+                variant="tool"
+                aria-pressed={tool === t.tool}
+                aria-keyshortcuts={letters ? t.key : undefined}
+                title={`${t.label}: ${t.hint}${letters ? ` (${t.key})` : ""}`}
+                data-graphing-tool={t.tool}
+                icon={t.icon}
+                className={`touch-none select-none ${phone ? "flex-col gap-0 px-1.5 text-xs" : "justify-start"}`}
+                onPointerDown={(e) => onToolPointerDown(e, t.tool)}
+                onClick={(e) => {
+                  if (sidebarPress.current?.dragged) {
+                    sidebarPress.current = null;
+                    return;
+                  }
+                  sidebarPress.current = null;
+                  chooseTool(t.tool, e.detail === 0);
+                }}
+              >
+                {t.label}
+              </Button>
+            </div>
+          ))}
+        </div>
+
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-surface-2">
+          <p className="px-2 pt-1 text-center text-sm text-muted" aria-hidden="true" data-testid="graphing-hint">
+            {hint}
+          </p>
+          <div ref={stage} className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
+            <div
+              className="absolute"
+              style={{
+                width: content.width * scale,
+                height: content.height * scale,
+                left: Math.max(MARGIN, (stageSize.width - content.width * scale) / 2),
+                top: Math.max(MARGIN, (stageSize.height - content.height * scale) / 2),
+              }}
+            >
+              <div
+                data-testid="graphing-card"
+                className={`flex flex-col rounded-md bg-white shadow-md ${dark ? "mc-embed-dark" : ""}`}
+                style={{
+                  width: content.width,
+                  height: content.height,
+                  transform: `scale(${scale})`,
+                  transformOrigin: "0 0",
+                  color: "#1e1e1e",
+                }}
+              >
+                <div
+                  ref={plot}
+                  tabIndex={-1}
+                  role="group"
+                  data-testid="graphing-plot"
+                  aria-label={`${name}. ${isPieceTool(tool) ? "Press Enter to place one in the middle." : ""}`}
+                  className={`relative min-h-0 flex-1 outline-none ${tool === "pan" ? "cursor-grab" : isPieceTool(tool) ? "cursor-crosshair" : ""}`}
+                  style={{ touchAction: "none", ["--mc-handle-ring" as string]: `${3 / scale}px` }}
+                >
+                  <div className="absolute inset-0">
+                    {numberLine ? (
+                      <NumberLineView
+                        graph={graph}
+                        interactive={tool === "pan"}
+                        onViewChange={(viewport) => actions.setViewport(graph.id, viewport)}
+                        onLiveView={setLiveView}
+                        pieces={draft.numberLinePieces}
+                        piecesRow
+                        hitPieces={tool === "select"}
+                        highlight={highlight}
+                      />
+                    ) : (
+                      <GraphView
+                        graph={graph}
+                        id={graph.id}
+                        interactive={tool === "pan"}
+                        onViewChange={(viewport) => actions.setViewport(graph.id, viewport)}
+                        onLiveView={setLiveView}
+                        pieces={draft}
+                        piecesHitWidth={tool === "select" ? HANDLE / scale / 1.5 : undefined}
+                        highlight={highlight}
+                      />
+                    )}
+                  </div>
+                  <div
+                    className="absolute inset-0 overflow-hidden"
+                    style={{ pointerEvents: "none" }}
+                    data-testid="graphing-handles"
+                  >
+                    {handles.map((h) => {
+                      const local = toLocal(h.at);
+                      const size = HANDLE / scale;
+                      const region = h.piece.list === "shadedRegions";
+                      return (
+                        <button
+                          key={`${h.piece.value.id}-${h.part}`}
+                          type="button"
+                          data-handle=""
+                          data-piece={h.piece.value.id}
+                          data-part={h.part}
+                          aria-label={partLabel(draft, h.piece, h.part)}
+                          aria-describedby={keysId}
+                          className="mc-graphing-handle absolute flex items-center justify-center rounded-full"
+                          style={{
+                            left: local.left - size / 2,
+                            top: local.top - size / 2,
+                            width: size,
+                            height: size,
+                            pointerEvents: tool === "pan" ? "none" : "auto",
+                            cursor: tool === "select" ? "grab" : undefined,
+                            touchAction: "none",
+                          }}
+                          onKeyDown={(e) => onHandleKey(e, h)}
+                          onClick={(e) => {
+                            // A tap was handled as it was pressed; Enter or Space opens the options here.
+                            if (e.detail !== 0) return;
+                            const box = e.currentTarget.getBoundingClientRect();
+                            setMenu({
+                              id: h.piece.value.id,
+                              anchor: { x: box.left + box.width / 2, y: box.top + box.height / 2 },
+                              byKeyboard: true,
+                            });
+                          }}
+                        >
+                          {region && tool === "select" ? (
+                            <span
+                              aria-hidden="true"
+                              className="block rounded-full border-2 bg-white"
+                              style={{
+                                width: size * 0.36,
+                                height: size * 0.36,
+                                borderColor: h.piece.value.color,
+                              }}
+                            />
+                          ) : null}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                {graph.parameters.length ? (
+                  <GraphSliders
+                    parameters={graph.parameters}
+                    onChange={(n, value) => actions.setParameter(graph.id, n, value)}
+                    onType={(n, value) => actions.typeParameter(graph.id, n, value)}
+                  />
+                ) : null}
+              </div>
+            </div>
+            {bubble && drag ? (
+              <div
+                aria-hidden="true"
+                data-testid="graphing-bubble"
+                className="pointer-events-none fixed z-[35] -translate-x-1/2 rounded-md border-2 border-fg bg-bg px-2 py-0.5 text-lg font-bold whitespace-nowrap text-fg shadow-md"
+                style={{ left: drag.client.x, top: drag.client.y - 64 }}
+              >
+                {bubble}
+              </div>
+            ) : null}
+          </div>
+        </div>
+      </div>
+      <p id={keysId} className="sr-only">
+        Arrow keys move it, Shift with an arrow key moves it 5. Enter opens its options. Delete removes it.
+      </p>
+      {menu && menuPiece ? (
+        <PieceMenu
+          piece={menuPiece}
+          pieces={pieces}
+          anchor={menu.anchor}
+          onChange={(change) =>
+            save(withPiece(pieces, restyled(menuPiece, change)).change, restyleLabel(pieces, menuPiece, change))
+          }
+          onDelete={() => {
+            const byKeyboard = menu.byKeyboard;
+            remove(menuPiece);
+            if (byKeyboard)
+              requestAnimationFrame(() => sidebar.current?.querySelector<HTMLElement>("[aria-pressed=true]")?.focus());
+          }}
+          onClose={closeMenu}
+        />
+      ) : null}
+    </div>
+  );
+}

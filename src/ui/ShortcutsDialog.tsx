@@ -17,6 +17,10 @@ const SHORTCUTS: [string, string][] = [
   ["Arrow keys (canvas, nothing selected)", "Move around the board (add Shift to move further)"],
   ["Enter (canvas, an equation or graph selected)", "Edit it on the board (or double-click it)"],
   ["Shift + Space (hold)", "Talk: say words, math into a math field, or a voice command (Settings can turn this off)"],
+  [
+    "Interactive graphing",
+    "S: Select. M: Move and zoom. 1, 2, 3…: the pieces in the sidebar. Enter on a piece in the sidebar puts one in the middle; Tab to a piece, then arrow keys move it (Shift: 5 at a time), Enter opens its options, Delete removes it. Escape: back to Select, then Done.",
+  ],
 ];
 
 function ShortcutList({ rows }: { rows: readonly (readonly [string, string])[] }) {
@@ -44,7 +48,15 @@ export function ShortcutsDialog({ open, onClose }: { open: boolean; onClose(): v
             <p className="text-muted">
               Press a tool's first letter while you're on the canvas or the toolbar. ? shows this list.
             </p>
-            <ShortcutList rows={TOOLS.map((t) => [TOOL_INFO[t].key, `${TOOL_INFO[t].label}: ${TOOL_INFO[t].hint}`])} />
+            <ShortcutList
+              rows={[
+                ...TOOLS.map((t): [string, string] => [
+                  TOOL_INFO[t].key,
+                  `${TOOL_INFO[t].label}: ${TOOL_INFO[t].hint}`,
+                ]),
+                ["I", "Interactive graphing for the selected graph"],
+              ]}
+            />
           </>
         ) : (
           <p className="text-muted">Single-letter tool shortcuts are off. Turn them on in Settings.</p>

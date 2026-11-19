@@ -90,7 +90,64 @@ export interface GraphPoint {
   readonly name: string;
   readonly x: number;
   readonly y: number;
+  /** An open circle (the point itself not included) rather than a filled dot. Missing: closed. */
+  readonly open?: boolean;
+  /** Its color. Missing: dark ink, as points were before they had colors. */
+  readonly color?: string;
+  /** Its name isn't written beside it on the graph (points placed by dragging). Missing: it is. */
+  readonly hideName?: boolean;
 }
+
+/** A line placed on a graph through two points: across the whole graph, or a segment between them. */
+export interface GraphLine {
+  readonly id: string;
+  /** "line" runs across the whole graph, with arrows where it leaves; "segment" stops at its two points. */
+  readonly kind: "line" | "segment";
+  readonly a: Point;
+  readonly b: Point;
+  /** Dashed (like the edge of a < or > inequality) rather than solid. */
+  readonly dashed: boolean;
+  readonly color: string;
+}
+
+/**
+ * A shaded region on a graph: the part between the graph's whole lines that
+ * holds the point `at`. It fits itself to whatever region holds `at` as the
+ * lines move.
+ */
+export interface GraphRegion {
+  readonly id: string;
+  readonly at: Point;
+  readonly color: string;
+}
+
+/** Something placed on a number line: a dot, a stretch between two numbers, or a ray off to one side. */
+export type NumberLinePiece =
+  | {
+      readonly id: string;
+      readonly kind: "point";
+      readonly at: number;
+      readonly open: boolean;
+      readonly color: string;
+    }
+  | {
+      readonly id: string;
+      readonly kind: "segment";
+      /** The smaller end. */
+      readonly from: number;
+      readonly to: number;
+      readonly fromOpen: boolean;
+      readonly toOpen: boolean;
+      readonly color: string;
+    }
+  | {
+      readonly id: string;
+      readonly kind: "ray";
+      readonly at: number;
+      readonly open: boolean;
+      readonly toward: "left" | "right";
+      readonly color: string;
+    };
 
 /** A letter other than x in a function (like m in y = mx + b), shown as a slider. */
 export interface GraphParameter {
@@ -121,6 +178,12 @@ export interface Graph extends ObjectBase {
   readonly size: Size;
   readonly functions: readonly GraphFunction[];
   readonly plotPoints: readonly GraphPoint[];
+  /** Lines and segments placed on the coordinate plane. Missing: none. */
+  readonly plotLines?: readonly GraphLine[];
+  /** Regions shaded on the coordinate plane. Missing: none. */
+  readonly shadedRegions?: readonly GraphRegion[];
+  /** What's placed on a number line, on a row of its own under any typed inequalities. Missing: none. */
+  readonly numberLinePieces?: readonly NumberLinePiece[];
   readonly parameters: readonly GraphParameter[];
   /** A number line shows x from xMin to xMax (keeping the y range for the plane). */
   readonly viewport: Viewport;

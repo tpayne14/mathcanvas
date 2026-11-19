@@ -28,9 +28,11 @@ import { ReadIsland, ToolIsland, ViewIslands } from "./ui/Toolbar";
 import { setCanvasZoom } from "./ui/canvasZoom";
 import { startEditing, stopEditing } from "./ui/canvasEditing";
 import { GraphEditPanel } from "./ui/GraphEditPanel";
+import { InteractiveGraphing } from "./ui/graphing/InteractiveGraphing";
 import { makeGraphSquare, showGraphAs } from "./ui/math/squareGraph";
 import { centredEdit, type InlineEdit } from "./ui/inlineEdit";
 import { InlineMathEditor, PlacementLayer } from "./ui/Placement";
+import { LinkIcon } from "./ui/LinkIcon";
 import { StyleBar } from "./ui/StyleBar";
 import { VoiceIsland, VoiceStrip } from "./ui/VoiceControls";
 import { runBoardCommand, type BoardContext } from "./voice/boardCommands";
@@ -155,10 +157,14 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   const [editingGraph, setGraphEdit] = useState<ObjectId | null>(null);
   /** A function said aloud ("plot …") to add to that graph, to check before it's kept. */
   const [graphAddition, setGraphAddition] = useState<string | undefined>(undefined);
+  /** The graph open in Interactive graphing, over everything else. */
+  const [graphingId, setGraphingId] = useState<ObjectId | null>(null);
   /** The color, fill and line width new drawings get. Fills only go on boxes. */
   const [drawStyle, setDrawStyle] = useState<ObjectStyle>(DEFAULT_STYLE);
   // A graph that disappears while it's being edited (undo, delete) closes its editor.
   const graphEdit = editingGraph && doc.objects[editingGraph]?.type === "graph" ? editingGraph : null;
+  // So does one in Interactive graphing.
+  const graphing = graphingId && doc.objects[graphingId]?.type === "graph" ? graphingId : null;
   const [canvasReady, setCanvasReady] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -222,7 +228,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "F6") {
-        if (document.querySelector("dialog[open]")) return;
+        if (document.querySelector("dialog[open], [data-testid=interactive-graphing]")) return;
         e.preventDefault();
         cycleRegion(e.shiftKey);
         return;
@@ -253,6 +259,16 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     canvas.current?.setTool(next);
   }, []);
 
+  /** Opens a graph in Interactive graphing, closing anything being typed on the board. */
+  const openGraphing = (id: ObjectId) => {
+    setPlacement(null);
+    setGraphingId(id);
+    actions.select([id]);
+  };
+  const openGraphingRef = useRef(openGraphing);
+  useEffect(() => {
+    openGraphingRef.current = openGraphing;
+  });
   // Single-letter tool shortcuts (the tool's first letter), on the canvas and the
   // toolbar. Off in Settings for speech-input users (WCAG 2.1.4). Excalidraw's own
   // letter keys are swallowed either way: they'd ignore the setting and reach tools
@@ -265,6 +281,16 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
       const inCanvas = Boolean(target?.closest("#canvas-region"));
       if (!inCanvas && !target?.closest("header") && target !== document.body) return;
       const letters = useSettings.getState().letterShortcuts;
+      // I: the selected graph in Interactive graphing.
+      if (letters && inCanvas && e.key.toLowerCase() === "i") {
+        const ids = store.getState().selection;
+        const only = ids.length === 1 ? store.getState().doc.objects[ids[0]!] : undefined;
+        e.preventDefault();
+        e.stopPropagation();
+        if (only?.type === "graph") openGraphingRef.current(only.id);
+        else announce("Select a graph first, then press I for Interactive graphing.");
+        return;
+      }
       const next = letters && canvasReady ? toolForKey(e.key) : undefined;
       if (next || (letters && e.key === "?") || inCanvas) {
         e.preventDefault();
@@ -279,7 +305,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     };
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [canvasReady, chooseTool]);
+  }, [canvasReady, chooseTool, store]);
 
   const focusInCanvas = () => Boolean(document.activeElement?.closest("#canvas-region"));
 
@@ -340,6 +366,14 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     if (refocus) requestAnimationFrame(() => canvas.current?.focus());
   };
 
+  const closeGraphing = () => {
+    setGraphingId(null);
+    // Back where it was opened from; the board if that's gone (the editor that opened it).
+    requestAnimationFrame(() => {
+      if (!document.activeElement || document.activeElement === document.body) canvas.current?.focus();
+    });
+  };
+
   /** Edits an equation or graph in place: double-click, or Enter while it's selected. */
   const editOnBoard = (id: ObjectId, addFunction?: string) => {
     const obj = store.getState().doc.objects[id];
@@ -355,12 +389,16 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     }
   };
 
-  const finishInlineEdit = (edit: InlineEdit, latex: string, byKeyboard: boolean) => {
+  const finishInlineEdit = (edit: InlineEdit, latex: string, byKeyboard: boolean, interactive = false) => {
     setInlineEdit(null);
     stopEditing();
     const typed = latex.trim();
     if (edit.kind === "graph") {
-      actions.addGraph({ position: edit.position, size: edit.size, functions: typed ? [latex] : [] });
+      const added = actions.addGraph({ position: edit.position, size: edit.size, functions: typed ? [latex] : [] });
+      if (interactive) {
+        openGraphing(added.id);
+        return;
+      }
     } else if (edit.id) {
       const current = store.getState().doc.objects[edit.id];
       if (!typed) actions.remove([edit.id]);
@@ -429,6 +467,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
       },
       editOnBoard: (id, addFunction) => editOnBoard(id, addFunction),
       editDetails: () => focusInSidebar(() => firstField.current ?? nameField.current),
+      openGraphing: (id) => openGraphing(id),
       read: (text) => reader.read(text),
       stopReading: () => reader.stop(),
       openHelp: () => setShortcutsOpen(true),
@@ -500,6 +539,17 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   };
 
   const selectedObjects = selection.map((id) => doc.objects[id]).filter((o) => o !== undefined);
+  // The link icon shows on one selected equation or graph, while nothing is being typed or dragged on the board.
+  const linked =
+    selectedObjects.length === 1 &&
+    (selectedObjects[0]!.type === "equation" || selectedObjects[0]!.type === "graph") &&
+    tool === "select" &&
+    !placement &&
+    !inlineEdit &&
+    !graphEdit &&
+    !graphing
+      ? selectedObjects[0]!
+      : null;
 
   // The style toolbar: for the drawing tool in hand, or for what's selected.
   const toolStyle = placement ? undefined : TOOL_STYLE[tool];
@@ -557,7 +607,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
       <h1 className="sr-only">MathCanvas</h1>
 
       {/* The canvas fills this area; the toolbars float over it, as in Excalidraw. */}
-      <div className="@container relative min-w-0 flex-1" inert={phone && sidebarOpen}>
+      <div className="@container relative min-w-0 flex-1" inert={(phone && sidebarOpen) || Boolean(graphing)}>
         <header className="pointer-events-none absolute inset-0 z-10 flex flex-col justify-between gap-2 p-2">
           <div className="flex flex-col gap-2" data-canvas-bar="top">
             <div className="flex flex-wrap items-start justify-between gap-2 @min-[58rem]:flex-nowrap">
@@ -722,6 +772,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
               at={inlineEdit.at}
               zoom={inlineEdit.zoom}
               onDone={(latex, byKeyboard) => finishInlineEdit(inlineEdit.edit, latex, byKeyboard)}
+              onInteractive={(latex) => finishInlineEdit(inlineEdit.edit, latex, false, true)}
             />
           ) : null}
           {graphEdit && doc.objects[graphEdit]?.type === "graph" ? (
@@ -736,6 +787,19 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
               onMakeSquare={() => makeGraphSquare(actions, doc.objects[graphEdit] as Graph)}
               onSetDisplay={(display) => showGraphAs(actions, doc.objects[graphEdit] as Graph, display)}
               onSetLook={(look) => actions.setGraphLook(graphEdit, look)}
+              onInteractive={(functions) => {
+                finishGraphEdit(graphEdit, functions, false);
+                openGraphing(graphEdit);
+              }}
+            />
+          ) : null}
+          {linked && canvasReady ? (
+            <LinkIcon
+              key={linked.id}
+              id={linked.id}
+              name={displayName(linked)}
+              canvas={canvas}
+              onOpen={() => focusInSidebar(() => firstField.current ?? nameField.current)}
             />
           ) : null}
         </main>
@@ -749,6 +813,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
           requestAnimationFrame(() => document.getElementById("sidebar-toggle")?.focus());
         }}
         cover={phone}
+        inert={Boolean(graphing)}
       >
         <div id="outline-region" tabIndex={-1} className="flex shrink-0 flex-col">
           <OutlinePanel
@@ -777,10 +842,32 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
             registerNameField={(el) => {
               nameField.current = el;
             }}
+            onInteractive={openGraphing}
           />
         </div>
       </Sidebar>
 
+      {graphing ? (
+        <InteractiveGraphing
+          key={graphing}
+          graph={doc.objects[graphing] as Graph}
+          actions={actions}
+          dark={resolved.canvasTheme === "dark"}
+          onClose={closeGraphing}
+          read={{
+            supported: reader.supported,
+            speaking: reader.speaking,
+            read: () => reader.read(textForObjects([doc.objects[graphing]!])),
+            stop: reader.stop,
+          }}
+          history={{
+            canUndo: Boolean(lastPast),
+            canRedo: Boolean(lastFuture),
+            undoLabel: lastPast,
+            redoLabel: lastFuture,
+          }}
+        />
+      ) : null}
       <LiveRegions />
       <AddObjectDialog open={addOpen} onClose={() => setAddOpen(false)} onAdd={onAdd} defaultPosition={addPosition} />
       <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />

@@ -201,9 +201,23 @@ export function numberLineRow(textSize: number): number {
 /** About how tall each slider under a graph is (2rem at the usual text size). */
 const SLIDER_ROW = 32;
 
-/** How tall a number line's box is: its lines, and its sliders (`slidersHeight`) under them. */
-export function numberLineHeight(functions: number, slidersHeight: number, textSize = DEFAULT_GRAPH_TEXT_SIZE): number {
-  return Math.max(1, functions) * numberLineRow(textSize) + slidersHeight;
+/** How tall a number line's box is: its `rows` of lines, and its sliders (`slidersHeight`) under them. */
+export function numberLineHeight(rows: number, slidersHeight: number, textSize = DEFAULT_GRAPH_TEXT_SIZE): number {
+  return Math.max(1, rows) * numberLineRow(textSize) + slidersHeight;
+}
+
+/**
+ * How many lines a number line draws: one per typed inequality, and one more
+ * for what's placed by dragging, if there's anything placed and anything typed.
+ * With nothing typed, the one line is where pieces go.
+ */
+export function numberLineRows(functions: number, pieces: number): number {
+  return Math.max(1, functions + (functions > 0 && pieces > 0 ? 1 : 0));
+}
+
+/** The color for the next thing placed on a graph: the next of the function colors, after all it already has. */
+export function nextPieceColor(count: number): string {
+  return FUNCTION_COLORS[count % FUNCTION_COLORS.length]!;
 }
 
 /** Estimated height of a graph's sliders, before they're drawn: a row each, and a little padding. */
@@ -216,7 +230,7 @@ export function estimatedSlidersHeight(parameters: number): number {
  * (at least NUMBER_LINE_WIDTH), a row tall per function, showing what they mark.
  */
 export function numberLineLayout(
-  graph: Pick<Graph, "functions" | "parameters" | "viewport"> & Partial<Pick<Graph, "textSize">>,
+  graph: Pick<Graph, "functions" | "parameters" | "viewport"> & Partial<Pick<Graph, "textSize" | "numberLinePieces">>,
   width: number,
   slidersHeight: number,
 ): Pick<Graph, "size" | "viewport"> {
@@ -227,7 +241,11 @@ export function numberLineLayout(
   return {
     size: {
       width: Math.max(width, NUMBER_LINE_WIDTH),
-      height: numberLineHeight(graph.functions.length, slidersHeight, graphTextSize(graph)),
+      height: numberLineHeight(
+        numberLineRows(graph.functions.length, graph.numberLinePieces?.length ?? 0),
+        slidersHeight,
+        graphTextSize(graph),
+      ),
     },
     viewport: { ...graph.viewport, xMin: range.min, xMax: range.max },
   };

@@ -36,6 +36,8 @@ export type BoardCommand =
   | { readonly kind: "zoom"; readonly how: "in" | "out" | "fit" | "reset" }
   /** Make square: the selected graph squared up, so circles look round. */
   | { readonly kind: "square" }
+  /** The selected graph in Interactive graphing, to place points, lines and shading by dragging. */
+  | { readonly kind: "graphing" }
   /** The selected graph shown as number lines, or on the coordinate plane. */
   | { readonly kind: "showAs"; readonly display: "plane" | "numberLine" }
   /** Play a graph's sound: the selected graph (`target` null), or a named one. */
@@ -214,6 +216,22 @@ const BOARD_PHRASES = table<BoardCommand>([
       "listen to this graph",
       "hear it",
       "hear the graph",
+    ],
+  ],
+  [
+    { kind: "graphing" },
+    [
+      "interactive mode",
+      "interactive graphing",
+      "interactive graphing mode",
+      "open interactive mode",
+      "open interactive graphing",
+      "start interactive mode",
+      "start interactive graphing",
+      "graph by dragging",
+      "drag and drop",
+      "drag and drop mode",
+      "drag mode",
     ],
   ],
   [{ kind: "zoom", how: "in" }, ["zoom in"]],
@@ -463,6 +481,10 @@ export const VOICE_COMMANDS: { readonly where: string; readonly rows: readonly [
       ["“set m to 2”", "Set a slider on the selected graph"],
       ["“make it square”", "Square the selected graph, so circles look round"],
       [
+        "“interactive mode”",
+        "Open the selected graph in Interactive graphing, to place points, lines and shading by dragging",
+      ],
+      [
         "“make it a number line”, “make it a graph”",
         "Show the selected graph as number lines, or on the coordinate plane",
       ],
@@ -488,6 +510,17 @@ export const VOICE_COMMANDS: { readonly where: string; readonly rows: readonly [
       ["“scratch that” or “undo”, “redo”", "Take back or redo the last change in the field"],
       ["“backspace”, “clear”", "Delete one thing, or everything in the field"],
       ["“read it back”", "Read the math aloud"],
+    ],
+  },
+  {
+    where: "In Interactive graphing",
+    rows: [
+      ["“add a closed point at 2, 3”, “open point at negative 1, 4”", "A point (on a number line, just one number)"],
+      ["“add a dashed line through 0, 0 and 2, 2”, “add a segment from 1, 1 to 4, 3”", "A line or segment"],
+      ["“add a segment from negative 2 to 5”, “add an open ray from 3 going left”", "On a number line"],
+      ["“shade above the line”, “shade below line 2”, “shade at 0, 5”", "Shade the region between lines"],
+      ["“select tool”, “move and zoom”", "Choose a tool"],
+      ["“undo”, “redo”, “read the graph”, “done”", "Undo, redo, read it aloud, or leave"],
     ],
   },
   {

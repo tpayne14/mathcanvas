@@ -7,10 +7,11 @@
  * and its pitch follows the other coordinate: higher on the graph, higher
  * pitch. A tick marks each place it crosses the axis it moves along.
  */
-import type { Graph, Viewport } from "../doc/types";
+import type { Graph, GraphLine, Viewport } from "../doc/types";
 import { formatNumber } from "./format";
 import { parseFunction } from "./functions";
 import { findRoots, parameterValues, transposed } from "./graph";
+import { lineLatex } from "./pieces";
 
 /** The lowest pitch, at the bottom of the view (A3). */
 export const LOW_HZ = 220;
@@ -117,6 +118,26 @@ export function traceFunction(latex: string, graph: Traced): Trace | { readonly 
     high: v.yMax,
     valuesAt: (x) => rootsUp((y) => level(x, y), v.yMin, v.yMax),
     crossings: findRoots((x) => level(x, 0), v, 50),
+  };
+}
+
+/**
+ * A line or segment placed on the graph, as the sound will move along it: the
+ * curve of its equation (x = c, bottom to top, for an upright one), and for a
+ * segment only between its two points, silent beyond them.
+ */
+export function traceLine(line: GraphLine, graph: Traced): Trace | { readonly error: string } {
+  const trace = traceFunction(lineLatex(line.a, line.b), graph);
+  if ("error" in trace || line.kind === "line") return trace;
+  const [from, to] =
+    trace.along === "x"
+      ? [Math.min(line.a.x, line.b.x), Math.max(line.a.x, line.b.x)]
+      : [Math.min(line.a.y, line.b.y), Math.max(line.a.y, line.b.y)];
+  const on = (at: number) => at >= from - 1e-9 && at <= to + 1e-9;
+  return {
+    ...trace,
+    valuesAt: (at) => (on(at) ? trace.valuesAt(at) : []),
+    crossings: trace.crossings.filter(on),
   };
 }
 

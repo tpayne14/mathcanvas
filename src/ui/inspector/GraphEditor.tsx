@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUp,
+  Hand,
   Maximize2,
   Plus,
   Square,
@@ -29,6 +30,7 @@ import { NumberField, SelectField, TextField } from "../fields";
 import { MathField } from "../math/MathField";
 import { makeGraphSquare, showGraphAs } from "../math/squareGraph";
 import { GraphSound } from "./GraphSound";
+import { NumberLinePiecesEditor, PlanePiecesEditor, PointLookFields } from "./PiecesEditor";
 
 const ICON = 20;
 
@@ -105,10 +107,13 @@ export function GraphEditor({
   graph,
   actions,
   registerFirstField,
+  onInteractive,
 }: {
   graph: Graph;
   actions: WorkspaceActions;
   registerFirstField(el: HTMLElement | null): void;
+  /** Opens it in Interactive graphing. */
+  onInteractive?(): void;
 }) {
   const v = graph.viewport;
   const colorOptions = FUNCTION_COLORS.map((c) => ({ value: c, label: colorName(c) }));
@@ -116,6 +121,11 @@ export function GraphEditor({
 
   return (
     <div className="flex flex-col gap-4">
+      {onInteractive ? (
+        <Button icon={<Hand size={ICON} />} onClick={onInteractive} className="self-start">
+          Interactive graphing
+        </Button>
+      ) : null}
       <SelectField
         label="Show as"
         hint="A number line shows inequalities in one variable, like -2 ≤ x < 5, one line for each."
@@ -180,39 +190,44 @@ export function GraphEditor({
         </Section>
       ) : null}
 
-      <Section title="Listen" hidden={numberLine || graph.functions.length === 0}>
+      <Section title="Listen" hidden={numberLine || (graph.functions.length === 0 && !graph.plotLines?.length)}>
         <GraphSound graph={graph} />
       </Section>
 
       <Section title="Points" hidden={numberLine}>
         {graph.plotPoints.length === 0 ? <p className="text-muted">No points yet.</p> : null}
         {graph.plotPoints.map((p) => (
-          <div key={p.id} className="grid grid-cols-2 items-end gap-2 sm:grid-cols-[1fr_1fr_1fr_auto]">
-            <TextField
-              label={`Name of point ${p.name}`}
-              value={p.name}
-              onCommit={(name) => actions.renamePlotPoint(graph.id, p.id, name)}
-            />
-            <NumberField
-              label={`${p.name}: x`}
-              value={p.x}
-              step={0.5}
-              onCommit={(x) => actions.movePlotPoint(graph.id, p.id, { x, y: p.y })}
-            />
-            <NumberField
-              label={`${p.name}: y`}
-              value={p.y}
-              step={0.5}
-              onCommit={(y) => actions.movePlotPoint(graph.id, p.id, { x: p.x, y })}
-            />
-            <Button
-              variant="danger"
-              icon={<Trash size={ICON} />}
-              iconOnly
-              onClick={() => actions.removePlotPoint(graph.id, p.id)}
-            >
-              Remove point {p.name}
-            </Button>
+          <div key={p.id} className="flex flex-col gap-2">
+            <div className="grid grid-cols-2 items-end gap-2 sm:grid-cols-[1fr_1fr_1fr_auto]">
+              <TextField
+                label={`Name of point ${p.name}`}
+                value={p.name}
+                onCommit={(name) => actions.renamePlotPoint(graph.id, p.id, name)}
+              />
+              <NumberField
+                label={`${p.name}: x`}
+                value={p.x}
+                step={0.5}
+                onCommit={(x) => actions.movePlotPoint(graph.id, p.id, { x, y: p.y })}
+              />
+              <NumberField
+                label={`${p.name}: y`}
+                value={p.y}
+                step={0.5}
+                onCommit={(y) => actions.movePlotPoint(graph.id, p.id, { x: p.x, y })}
+              />
+              <Button
+                variant="danger"
+                icon={<Trash size={ICON} />}
+                iconOnly
+                onClick={() => actions.removePlotPoint(graph.id, p.id)}
+              >
+                Remove point {p.name}
+              </Button>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <PointLookFields graph={graph} actions={actions} pointId={p.id} />
+            </div>
           </div>
         ))}
         <Button
@@ -227,6 +242,12 @@ export function GraphEditor({
           Add point
         </Button>
       </Section>
+
+      {numberLine ? (
+        <NumberLinePiecesEditor graph={graph} actions={actions} />
+      ) : (
+        <PlanePiecesEditor graph={graph} actions={actions} />
+      )}
 
       <Section title="View">
         <div className="grid grid-cols-2 gap-2">

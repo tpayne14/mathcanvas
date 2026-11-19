@@ -5,6 +5,10 @@ import {
   LINE_KINDS,
   type DocObject,
   type GraphDisplay,
+  type GraphLine,
+  type GraphPoint,
+  type GraphRegion,
+  type NumberLinePiece,
   type ObjectStyle,
   type Point,
   type ShapeKind,
@@ -95,6 +99,81 @@ function color(value: unknown, path: string): string {
   return c;
 }
 
+function flag(value: unknown, path: string): boolean {
+  if (typeof value !== "boolean") fail(path, "should be true or false.");
+  return value;
+}
+
+function plotPoint(value: unknown, p: string): GraphPoint {
+  const gp = record(value, p);
+  return {
+    id: string(gp.id, `${p}.id`),
+    name: string(gp.name, `${p}.name`),
+    x: finite(gp.x, `${p}.x`),
+    y: finite(gp.y, `${p}.y`),
+    ...(gp.open === undefined ? {} : { open: flag(gp.open, `${p}.open`) }),
+    ...(gp.color === undefined ? {} : { color: color(gp.color, `${p}.color`) }),
+    ...(gp.hideName === undefined ? {} : { hideName: flag(gp.hideName, `${p}.hideName`) }),
+  };
+}
+
+function plotLine(value: unknown, p: string): GraphLine {
+  const l = record(value, p);
+  if (l.kind !== "line" && l.kind !== "segment") fail(`${p}.kind`, 'should be "line" or "segment".');
+  const a = point(l.a, `${p}.a`);
+  const b = point(l.b, `${p}.b`);
+  if (a.x === b.x && a.y === b.y) fail(p, "needs two different points.");
+  return {
+    id: string(l.id, `${p}.id`),
+    kind: l.kind,
+    a,
+    b,
+    dashed: flag(l.dashed, `${p}.dashed`),
+    color: color(l.color, `${p}.color`),
+  };
+}
+
+function shadedRegion(value: unknown, p: string): GraphRegion {
+  const r = record(value, p);
+  return { id: string(r.id, `${p}.id`), at: point(r.at, `${p}.at`), color: color(r.color, `${p}.color`) };
+}
+
+function numberLinePiece(value: unknown, p: string): NumberLinePiece {
+  const n = record(value, p);
+  const id = string(n.id, `${p}.id`);
+  const shade = color(n.color, `${p}.color`);
+  switch (n.kind) {
+    case "point":
+      return { id, kind: "point", at: finite(n.at, `${p}.at`), open: flag(n.open, `${p}.open`), color: shade };
+    case "segment": {
+      const from = finite(n.from, `${p}.from`);
+      const to = finite(n.to, `${p}.to`);
+      if (!(from < to)) fail(p, "needs from smaller than to.");
+      return {
+        id,
+        kind: "segment",
+        from,
+        to,
+        fromOpen: flag(n.fromOpen, `${p}.fromOpen`),
+        toOpen: flag(n.toOpen, `${p}.toOpen`),
+        color: shade,
+      };
+    }
+    case "ray":
+      if (n.toward !== "left" && n.toward !== "right") fail(`${p}.toward`, 'should be "left" or "right".');
+      return {
+        id,
+        kind: "ray",
+        at: finite(n.at, `${p}.at`),
+        open: flag(n.open, `${p}.open`),
+        toward: n.toward,
+        color: shade,
+      };
+    default:
+      fail(`${p}.kind`, 'should be "point", "segment" or "ray".');
+  }
+}
+
 /** Missing style fields fall back to defaults, so hand-edited files still open. */
 function style(value: unknown, path: string): ObjectStyle {
   if (value === undefined) return DEFAULT_STYLE;
@@ -172,15 +251,14 @@ function object(value: unknown, path: string, expectedId: string): DocObject {
             color: color(fn.color, `${p}.color`),
           };
         }),
-        plotPoints: list(o.plotPoints ?? [], `${path}.plotPoints`, (pt, p) => {
-          const gp = record(pt, p);
-          return {
-            id: string(gp.id, `${p}.id`),
-            name: string(gp.name, `${p}.name`),
-            x: finite(gp.x, `${p}.x`),
-            y: finite(gp.y, `${p}.y`),
-          };
-        }),
+        plotPoints: list(o.plotPoints ?? [], `${path}.plotPoints`, plotPoint),
+        ...(o.plotLines === undefined ? {} : { plotLines: list(o.plotLines, `${path}.plotLines`, plotLine) }),
+        ...(o.shadedRegions === undefined
+          ? {}
+          : { shadedRegions: list(o.shadedRegions, `${path}.shadedRegions`, shadedRegion) }),
+        ...(o.numberLinePieces === undefined
+          ? {}
+          : { numberLinePieces: list(o.numberLinePieces, `${path}.numberLinePieces`, numberLinePiece) }),
         parameters: list(o.parameters ?? [], `${path}.parameters`, (param, p) => {
           const gp = record(param, p);
           const min = finite(gp.min, `${p}.min`);

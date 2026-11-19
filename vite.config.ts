@@ -3,6 +3,7 @@ import path from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
+import { excalidrawLinkIcon } from "./scripts/excalidraw-link-icon";
 import { headersFor, parseHeaders } from "./scripts/pages-headers";
 
 /** Serves the hosted app's headers (public/_headers) from `vite preview`, so e2e tests run under the real policy. */
@@ -22,7 +23,7 @@ function pagesHeaders(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), pagesHeaders()],
+  plugins: [react(), tailwindcss(), pagesHeaders(), excalidrawLinkIcon()],
   // Excalidraw reads this at runtime; Vite has no `process` global.
   define: { "process.env.IS_PREACT": JSON.stringify("false") },
   build: {

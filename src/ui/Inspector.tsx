@@ -20,6 +20,8 @@ export interface InspectorProps {
   /** Registers the first editable field so Enter in the outline can jump to it. */
   registerFirstField(el: HTMLElement | null): void;
   registerNameField(el: HTMLElement | null): void;
+  /** Opens a graph in Interactive graphing. */
+  onInteractive?(id: ObjectId): void;
 }
 
 function colorOptions(colors: typeof STROKE_COLORS, current: string | null, none?: string) {
@@ -43,6 +45,7 @@ export function Inspector({
   onRead,
   registerFirstField,
   registerNameField,
+  onInteractive,
 }: InspectorProps) {
   if (objects.length === 0) {
     return (
@@ -209,7 +212,12 @@ export function Inspector({
       </div>
 
       {obj.type === "graph" ? (
-        <GraphEditor graph={obj} actions={actions} registerFirstField={registerFirstField} />
+        <GraphEditor
+          graph={obj}
+          actions={actions}
+          registerFirstField={registerFirstField}
+          onInteractive={onInteractive ? () => onInteractive(obj.id) : undefined}
+        />
       ) : null}
 
       <div className="grid grid-cols-2 gap-2" hidden={obj.type === "graph" || obj.type === "image"}>

@@ -9,6 +9,16 @@ import { holds, parseFunction, type Inequality, type ParameterValues, type Parse
 import { distanceToCurve, fitConic, traceImplicit, type Conic, type Level } from "./implicit";
 import { describeSolution, parseNumberLine, showsNumberLine, solveNumberLine } from "./numberLine";
 import { speakLatex } from "./speech";
+import {
+  describeLine,
+  describeNumberLinePiece,
+  describeRegion,
+  linesOf,
+  numberLinePiecesOf,
+  pieceNames,
+  pointLook,
+  regionsOf,
+} from "./pieces";
 
 export type FunctionShape =
   | { kind: "line"; slope: number; intercept: number }
@@ -429,18 +439,22 @@ export function passesThrough(latex: string, point: { x: number; y: number }, va
 
 /** The whole graph in words, for the outline, the details panel and read-aloud. */
 export function describeGraph(
-  graph: Pick<Graph, "functions" | "plotPoints" | "parameters" | "viewport"> & Partial<Pick<Graph, "display">>,
+  graph: Pick<Graph, "functions" | "plotPoints" | "parameters" | "viewport"> &
+    Partial<Pick<Graph, "display" | "plotLines" | "shadedRegions" | "numberLinePieces">>,
 ): string {
   const v = graph.viewport;
   if (isNumberLine(graph)) {
     const parts = [
       `${graph.functions.length > 1 ? `${graph.functions.length} number lines` : "Number line"} from ${formatNumber(v.xMin)} to ${formatNumber(v.xMax)}`,
     ];
-    if (graph.functions.length === 0) parts.push("No inequalities yet");
+    const placed = numberLinePiecesOf(graph);
+    if (graph.functions.length === 0 && placed.length === 0) parts.push("No inequalities yet");
     for (const fn of graph.functions) parts.push(`${functionName(fn)}: ${describeFunction(fn, graph)}`);
     if (graph.parameters.length) {
       parts.push(`Sliders: ${listPhrase(graph.parameters.map((p) => `${p.name} is ${formatNumber(p.value)}`))}`);
     }
+    const names = pieceNames(graph);
+    for (const piece of placed) parts.push(describeNumberLinePiece(piece, names.get(piece.id) ?? "A piece"));
     return parts.join(". ");
   }
   const parts = [
@@ -461,8 +475,13 @@ export function describeGraph(
     };
     const onText = on.length ? `, on ${listPhrase(on.map(onName))}` : "";
     const inText = inside.length ? `, in the shaded region of ${listPhrase(inside.map(functionName))}` : "";
-    parts.push(`Point ${point.name} at ${formatPair(point.x, point.y)}${onText}${inText}`);
+    // A point placed by dragging had its look chosen; older points just say where they are.
+    const lookText = point.open === undefined ? "" : `, ${pointLook(point)}`;
+    parts.push(`Point ${point.name} at ${formatPair(point.x, point.y)}${lookText}${onText}${inText}`);
   }
+  const names = pieceNames(graph);
+  for (const line of linesOf(graph)) parts.push(describeLine(line, names.get(line.id) ?? "A line"));
+  for (const region of regionsOf(graph)) parts.push(describeRegion(region, names.get(region.id) ?? "A region", graph));
   return parts.join(". ");
 }
 

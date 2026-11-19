@@ -28,6 +28,8 @@ export interface BoardContext {
   editOnBoard(id: ObjectId, addFunction?: string): void;
   /** Opens the details panel for what's selected, in its first field. */
   editDetails(): void;
+  /** Opens a graph in Interactive graphing. */
+  openGraphing(id: ObjectId): void;
   read(text: string): void;
   stopReading(): void;
   openHelp(): void;
@@ -437,6 +439,22 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
         return { ok: true, message: `${displayName(graph)} is already square`, announce: true };
       }
       return { ok: true, message: lastChange(ctx, `Made ${displayName(graph)} square`), announce: false };
+    }
+
+    case "graphing": {
+      const only = selection.length === 1 ? doc.objects[selection[0]!] : undefined;
+      const graphs = doc.order.map((id) => doc.objects[id]).filter((o) => o?.type === "graph");
+      const graph = only?.type === "graph" ? only : graphs.length === 1 ? graphs[0] : undefined;
+      if (graph?.type !== "graph") {
+        return {
+          ok: false,
+          message: graphs.length
+            ? "Select the graph first, like “select graph 1”."
+            : "There's no graph yet. Say “add graph” to start one.",
+        };
+      }
+      ctx.openGraphing(graph.id);
+      return { ok: true, message: `Opened ${displayName(graph)} in Interactive graphing`, announce: false };
     }
 
     case "showAs": {

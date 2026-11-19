@@ -1,19 +1,21 @@
 import JXG from "jsxgraph";
 // jsxgraph's package "exports" don't list its stylesheet, so import it by path.
 import "../../../node_modules/jsxgraph/distrib/jsxgraph.css";
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useGraphSound } from "../../audio/graphSound";
 import { graphLineWidth, graphTextSize } from "../../doc/factories";
 import type { Graph, Viewport } from "../../doc/types";
 import { holds, parseFunction } from "../../math/functions";
 import { parameterValues } from "../../math/graph";
 import { traceImplicit } from "../../math/implicit";
+import type { PlanePieces as Pieces } from "../../math/pieces";
 import { arrowheads } from "./arrowheads";
 import { sameView } from "./graphGestures";
+import { PlanePieces } from "./PlanePieces";
 import { useViewGestures } from "./useViewGestures";
 
 export type GraphContent = Pick<Graph, "functions" | "plotPoints" | "parameters" | "viewport"> &
-  Partial<Pick<Graph, "display" | "lineWidth" | "textSize">>;
+  Partial<Pick<Graph, "display" | "lineWidth" | "textSize" | "plotLines" | "shadedRegions" | "numberLinePieces">>;
 
 export interface GraphViewProps {
   graph: GraphContent;
@@ -28,15 +30,15 @@ export interface GraphViewProps {
   interactive?: boolean;
   /** The view after a drag, pinch or scroll has finished, rounded to tidy numbers. */
   onViewChange?(viewport: Viewport): void;
-}
-
-/** A tidy step for snapping points: about 1/40 of the visible width (…, 0.25, 0.5, 1, 2, 5, …). */
-function snapStep(range: number): number {
-  const raw = range / 40;
-  const power = 10 ** Math.floor(Math.log10(raw));
-  const scaled = raw / power;
-  const nice = scaled < 1.5 ? 1 : scaled < 3.5 ? 2.5 : scaled < 7.5 ? 5 : 10;
-  return nice * power;
+  /** The view on screen while a drag, pinch or scroll is under way (null once it's saved). */
+  onLiveView?(viewport: Viewport | null): void;
+  /**
+   * What to draw for the placed points, lines and shading, instead of the
+   * graph's own (Interactive graphing shows them as they're dragged), and how.
+   */
+  pieces?: Pieces;
+  piecesHitWidth?: number;
+  highlight?: string | null;
 }
 
 /** Screen pixels per cell when tracing an equation that isn't solved for x or y. */
@@ -139,7 +141,17 @@ function addArrowheads(board: JXG.Board, curve: JXG.Curve, color: string, size: 
  * the outline and details panel describe it in words and offer typed controls,
  * the View section among them.
  */
-export function GraphView({ graph, id, onMovePoint, interactive = false, onViewChange }: GraphViewProps) {
+export function GraphView({
+  graph,
+  id,
+  onMovePoint,
+  interactive = false,
+  onViewChange,
+  onLiveView,
+  pieces,
+  piecesHitWidth,
+  highlight,
+}: GraphViewProps) {
   const outer = useRef<HTMLDivElement>(null);
   const container = useRef<HTMLDivElement>(null);
   const shade = useRef<HTMLCanvasElement>(null);
@@ -149,19 +161,27 @@ export function GraphView({ graph, id, onMovePoint, interactive = false, onViewC
   // What's on screen: the saved view, or where a drag or pinch has it now.
   const shown = useRef<Viewport>(graph.viewport);
   const saved = useRef<Viewport>(graph.viewport);
-  const callbacks = useRef({ onMovePoint, onViewChange });
+  // The same, for what's drawn over the plot (placed pieces), while a gesture is under way.
+  const [live, setLive] = useState<{ view: Viewport; over: Viewport } | null>(null);
+  const callbacks = useRef({ onMovePoint, onViewChange, onLiveView });
   useEffect(() => {
-    callbacks.current = { onMovePoint, onViewChange };
+    callbacks.current = { onMovePoint, onViewChange, onLiveView };
   });
+  const lineWidth = graphLineWidth(graph);
+  const textSize = graphTextSize(graph);
+  // The plot is drawn afresh only when what it plots changes, not when pieces move.
+  const plot = useMemo(
+    () => ({ functions: graph.functions, parameters: graph.parameters, viewport: graph.viewport, lineWidth, textSize }),
+    [graph.functions, graph.parameters, graph.viewport, lineWidth, textSize],
+  );
 
   useEffect(() => {
     const el = container.current;
     if (!el) return;
-    const { xMin, xMax, yMin, yMax } = graph.viewport;
-    shown.current = graph.viewport;
-    saved.current = graph.viewport;
-    const lineWidth = graphLineWidth(graph);
-    const textSize = graphTextSize(graph);
+    const { xMin, xMax, yMin, yMax } = plot.viewport;
+    shown.current = plot.viewport;
+    saved.current = plot.viewport;
+    const { lineWidth, textSize } = plot;
     // Numbers on the axes only where there's room for them: labeled ticks at
     // least about two numbers' width apart, at a tidy step (1, 2 or 5 × 10ⁿ).
     const axis = {
@@ -185,9 +205,9 @@ export function GraphView({ graph, id, onMovePoint, interactive = false, onViewC
       defaultAxes: { x: axis, y: axis },
     });
     board.current = b;
-    const values = parameterValues(graph.parameters);
+    const values = parameterValues(plot.parameters);
     const regions: Region[] = [];
-    for (const fn of graph.functions) {
+    for (const fn of plot.functions) {
       const parsed = parseFunction(fn.latex);
       if (!parsed.ok) continue;
       // An inequality's boundary is dashed when it isn't included (< and >).
@@ -244,32 +264,14 @@ export function GraphView({ graph, id, onMovePoint, interactive = false, onViewC
     // Inequalities' regions, shaded on a canvas behind the plot, again whenever the view moves.
     paint.current = () => paintRegions(shade.current, b, regions);
     paint.current();
-    const snapX = snapStep(xMax - xMin);
-    const snapY = snapStep(yMax - yMin);
-    for (const point of graph.plotPoints) {
-      const p = b.create("point", [point.x, point.y], {
-        name: point.name,
-        size: Math.max(5, lineWidth),
-        strokeColor: "#1e1e1e",
-        fillColor: "#ffffff",
-        strokeWidth: Math.max(3, lineWidth * 0.6),
-        snapToGrid: true,
-        snapSizeX: snapX,
-        snapSizeY: snapY,
-        label: { fontSize: textSize, offset: [10, 10] },
-        showInfobox: false,
-      });
-      p.on("up", () => {
-        if (p.X() !== point.x || p.Y() !== point.y) callbacks.current.onMovePoint?.(point.id, p.X(), p.Y());
-      });
-    }
+    // Points, lines and shading placed on the graph are drawn over it (PlanePieces).
     b.update();
     return () => {
       board.current = null;
       paint.current = () => {};
       JXG.JSXGraph.freeBoard(b);
     };
-  }, [graph]);
+  }, [plot]);
 
   // While editing: drag to move the view, pinch or scroll to zoom. JSXGraph sees
   // each press first and keeps the ones that grab a point, so points still drag.
@@ -280,13 +282,21 @@ export function GraphView({ graph, id, onMovePoint, interactive = false, onViewC
       shown.current = view;
       board.current?.setBoundingBox([view.xMin, view.yMax, view.xMax, view.yMin], false);
       paint.current();
+      setLive({ view, over: saved.current });
+      callbacks.current.onLiveView?.(view);
     },
     done: (view) => {
-      if (sameView(view, saved.current)) return;
+      callbacks.current.onLiveView?.(null);
+      if (sameView(view, saved.current)) {
+        setLive(null);
+        return;
+      }
       saved.current = view;
       callbacks.current.onViewChange?.(view);
     },
   });
+  // Until the view a gesture ended on is saved (and drawn afresh), pieces stay where it left them.
+  const view = live && live.over === graph.viewport ? live.view : graph.viewport;
 
   // See-through, so pen strokes and shapes drawn over the graph show (see excalidraw-overrides.css).
   return (
@@ -298,7 +308,16 @@ export function GraphView({ graph, id, onMovePoint, interactive = false, onViewC
         className="pointer-events-none absolute inset-0 h-full w-full"
       />
       <div ref={container} className="mc-graph relative h-full w-full" aria-hidden="true" />
-      {id ? <SoundCursor graphId={id} viewport={graph.viewport} size={graphLineWidth(graph)} /> : null}
+      <PlanePieces
+        pieces={pieces ?? graph}
+        view={view}
+        lineWidth={lineWidth}
+        textSize={textSize}
+        onMovePoint={interactive ? onMovePoint : undefined}
+        hitWidth={piecesHitWidth}
+        highlight={highlight}
+      />
+      {id ? <SoundCursor graphId={id} viewport={view} size={lineWidth} /> : null}
     </div>
   );
 }

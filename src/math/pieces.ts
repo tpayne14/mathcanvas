@@ -1,0 +1,357 @@
+/**
+ * Points, lines, segments and shading placed on a graph by dragging (or typed in
+ * the details panel), and dots, segments and rays placed on a number line: where
+ * they snap, how they're drawn, and how they're described in words.
+ *
+ * A placed line is its own thing, not one of the graph's typed functions: it's
+ * kept as its two points, and its equation is worked out from them only to
+ * describe it.
+ */
+import { colorName } from "../doc/palette";
+import type { Graph, GraphLine, GraphPoint, GraphRegion, NumberLinePiece, Point, Viewport } from "../doc/types";
+import { formatNumber, formatPair, listPhrase } from "./format";
+import { speakLatex } from "./speech";
+
+export type PlanePieces = Pick<Graph, "plotPoints" | "plotLines" | "shadedRegions">;
+
+export const linesOf = (g: Pick<Graph, "plotLines">): readonly GraphLine[] => g.plotLines ?? [];
+export const regionsOf = (g: Pick<Graph, "shadedRegions">): readonly GraphRegion[] => g.shadedRegions ?? [];
+export const numberLinePiecesOf = (g: Pick<Graph, "numberLinePieces">): readonly NumberLinePiece[] =>
+  g.numberLinePieces ?? [];
+
+/** How many things on the graph have a color of their own: the next one placed takes the next color. */
+export function coloredCount(
+  g: Pick<Graph, "functions" | "plotPoints" | "plotLines" | "shadedRegions" | "numberLinePieces">,
+) {
+  return (
+    g.functions.length +
+    g.plotPoints.filter((p) => p.color).length +
+    linesOf(g).length +
+    regionsOf(g).length +
+    numberLinePiecesOf(g).length
+  );
+}
+
+// ---------------------------------------------------------------- snapping
+
+/**
+ * The nearest whole number, kept to the whole numbers the view shows (so a
+ * piece dropped by the edge stays on the graph). A view too small to show a
+ * whole number just rounds.
+ */
+export function snapWhole(value: number, min: number, max: number): number {
+  const low = Math.ceil(min - 1e-9);
+  const high = Math.floor(max + 1e-9);
+  const nearest = Math.round(value);
+  const snapped = low <= high ? Math.min(high, Math.max(low, nearest)) : nearest;
+  return snapped === 0 ? 0 : snapped;
+}
+
+export function snapPoint(p: Point, v: Viewport): Point {
+  return { x: snapWhole(p.x, v.xMin, v.xMax), y: snapWhole(p.y, v.yMin, v.yMax) };
+}
+
+export const samePoint = (a: Point, b: Point) => a.x === b.x && a.y === b.y;
+
+/**
+ * A new line's two points as it's dragged out: the one under the finger, and
+ * the other 2 right and 2 up (slope 1). If that one would be off the view, it
+ * goes 2 left and 2 down instead, so both can be grabbed.
+ */
+export function newLinePoints(at: Point, v: Viewport): { a: Point; b: Point } {
+  const high = { x: Math.floor(v.xMax + 1e-9), y: Math.floor(v.yMax + 1e-9) };
+  const fits = at.x + 2 <= high.x && at.y + 2 <= high.y;
+  return fits ? { a: at, b: { x: at.x + 2, y: at.y + 2 } } : { a: { x: at.x - 2, y: at.y - 2 }, b: at };
+}
+
+/**
+ * Moves a whole line or segment by a snapped step, as far as it can go while
+ * both its points stay on the view (when they both started there).
+ */
+export function shiftWithin(points: readonly Point[], dx: number, dy: number, v: Viewport): { dx: number; dy: number } {
+  const low = { x: Math.ceil(v.xMin - 1e-9), y: Math.ceil(v.yMin - 1e-9) };
+  const high = { x: Math.floor(v.xMax + 1e-9), y: Math.floor(v.yMax + 1e-9) };
+  const inView = points.every((p) => p.x >= low.x && p.x <= high.x && p.y >= low.y && p.y <= high.y);
+  if (!inView) return { dx, dy };
+  const xs = points.map((p) => p.x);
+  const ys = points.map((p) => p.y);
+  return {
+    dx: Math.min(high.x - Math.max(...xs), Math.max(low.x - Math.min(...xs), dx)),
+    dy: Math.min(high.y - Math.max(...ys), Math.max(low.y - Math.min(...ys), dy)),
+  };
+}
+
+// ---------------------------------------------------------------- geometry
+
+/** Which side of the line through a and b the point p is on: positive to the left of a → b, 0 on it. */
+export function sideOf(line: Pick<GraphLine, "a" | "b">, p: Point): number {
+  const { a, b } = line;
+  const length = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+  return ((b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x)) / length;
+}
+
+/**
+ * Where the whole line through a and b enters and leaves a view: its two ends
+ * on the view's edges, or null if it misses the view.
+ */
+export function clipLine(a: Point, b: Point, v: Viewport): [Point, Point] | null {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  let low = Number.NEGATIVE_INFINITY;
+  let high = Number.POSITIVE_INFINITY;
+  const edges: [number, number][] = [
+    [-dx, a.x - v.xMin],
+    [dx, v.xMax - a.x],
+    [-dy, a.y - v.yMin],
+    [dy, v.yMax - a.y],
+  ];
+  for (const [p, q] of edges) {
+    if (p === 0) {
+      if (q < 0) return null;
+      continue;
+    }
+    const t = q / p;
+    if (p < 0) low = Math.max(low, t);
+    else high = Math.min(high, t);
+  }
+  if (!(low <= high) || !Number.isFinite(low) || !Number.isFinite(high)) return null;
+  return [
+    { x: a.x + dx * low, y: a.y + dy * low },
+    { x: a.x + dx * high, y: a.y + dy * high },
+  ];
+}
+
+/** A convex polygon cut down to where `keep` is 0 or more (Sutherland–Hodgman, for one straight edge). */
+function clipPolygon(polygon: readonly Point[], keep: (p: Point) => number): Point[] {
+  const out: Point[] = [];
+  polygon.forEach((p, i) => {
+    const q = polygon[(i + 1) % polygon.length]!;
+    const fp = keep(p);
+    const fq = keep(q);
+    if (fp >= 0) out.push(p);
+    // Only a real crossing: an end exactly on the edge is kept (or not) as it is.
+    if ((fp > 0 && fq < 0) || (fp < 0 && fq > 0)) {
+      const t = fp / (fp - fq);
+      out.push({ x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t });
+    }
+  });
+  // No corner twice (an edge through a corner meets it from both sides).
+  return out.filter((p, i) => {
+    const q = out[(i + 1) % out.length]!;
+    return out.length < 2 || Math.hypot(p.x - q.x, p.y - q.y) > 1e-9 * (1 + Math.abs(p.x) + Math.abs(p.y));
+  });
+}
+
+/** Which side of a line a region keeps: the side its point is on (on the line itself counts as the left). */
+const keptSide = (line: GraphLine, at: Point) => (sideOf(line, at) < 0 ? -1 : 1);
+
+const wholeLines = (lines: readonly GraphLine[]) => lines.filter((l) => l.kind === "line");
+
+/**
+ * A shaded region as a polygon within `box`: the part of it between the
+ * graph's whole lines that holds the region's point. Segments don't divide the
+ * plane, so they don't bound it. Empty if none of it is in the box.
+ */
+export function regionPolygon(at: Point, lines: readonly GraphLine[], box: Viewport): Point[] {
+  let polygon: Point[] = [
+    { x: box.xMin, y: box.yMin },
+    { x: box.xMax, y: box.yMin },
+    { x: box.xMax, y: box.yMax },
+    { x: box.xMin, y: box.yMax },
+  ];
+  for (const line of wholeLines(lines)) {
+    const side = keptSide(line, at);
+    polygon = clipPolygon(polygon, (p) => side * sideOf(line, p));
+    if (polygon.length < 3) return [];
+  }
+  return polygon;
+}
+
+export type Side = "above" | "below" | "left of" | "right of";
+
+/** Which side of a line a point is on, in words. */
+export function sideWord(line: Pick<GraphLine, "a" | "b">, p: Point): Side {
+  const { a, b } = line;
+  if (a.x === b.x) return p.x > a.x ? "right of" : "left of";
+  const y = a.y + ((b.y - a.y) * (p.x - a.x)) / (b.x - a.x);
+  return p.y > y ? "above" : "below";
+}
+
+/**
+ * The lines that make up a region's edge (out of all the graph's whole lines,
+ * some may not touch it), each with the side of it the region is on. Worked
+ * out over a huge box, so a line counts wherever it bounds the region, on the
+ * view or off it.
+ */
+export function regionBoundaries(at: Point, lines: readonly GraphLine[]): { line: GraphLine; side: Side }[] {
+  const far = 1e6 + Math.abs(at.x) + Math.abs(at.y);
+  const polygon = regionPolygon(at, lines, { xMin: at.x - far, xMax: at.x + far, yMin: at.y - far, yMax: at.y + far });
+  const on = (line: GraphLine, p: Point) => Math.abs(sideOf(line, p)) < 1e-6 * (1 + Math.abs(p.x) + Math.abs(p.y));
+  return wholeLines(lines)
+    .filter((line) =>
+      polygon.some((p, i) => {
+        const q = polygon[(i + 1) % polygon.length]!;
+        return on(line, p) && on(line, q);
+      }),
+    )
+    .map((line) => ({ line, side: sideWord(line, at) }));
+}
+
+// ---------------------------------------------------------------- equations
+
+const whole = (n: number) => Math.abs(n - Math.round(n)) < 1e-9;
+function gcd(a: number, b: number): number {
+  return b ? gcd(b, a % b) : Math.abs(a);
+}
+
+/** n / d as LaTeX, as a fraction in lowest terms when both are whole, otherwise as a decimal. Never negative. */
+function magnitude(n: number, d: number): string {
+  if (whole(n) && whole(d)) {
+    const [p, q] = [Math.abs(Math.round(n)), Math.abs(Math.round(d))];
+    const g = gcd(p, q) || 1;
+    return q / g === 1 ? String(p / g) : `\\frac{${p / g}}{${q / g}}`;
+  }
+  return formatNumber(Math.abs(n / d));
+}
+
+/** n / d as LaTeX, with a minus sign if it's negative. */
+function signed(n: number, d: number): string {
+  return (n / d < 0 ? "-" : "") + magnitude(n, d);
+}
+
+/** The right-hand side of y = mx + c for the line through a and b (not vertical). */
+function slopeIntercept(a: Point, b: Point): string {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const c = a.y * dx - dy * a.x; // the intercept is c / dx
+  const slope = dy / dx;
+  let rhs = "";
+  if (Math.abs(slope) > 1e-12) {
+    rhs = Math.abs(slope - 1) < 1e-12 ? "x" : Math.abs(slope + 1) < 1e-12 ? "-x" : `${signed(dy, dx)}x`;
+  }
+  const intercept = c / dx;
+  if (Math.abs(intercept) < 1e-12) return rhs || "0";
+  if (!rhs) return signed(c, dx);
+  return `${rhs}${intercept < 0 ? "-" : "+"}${magnitude(c, dx)}`;
+}
+
+/** The equation of the line through a and b, as LaTeX: "y=2x+1", or "x=3" for a vertical one. */
+export function lineLatex(a: Point, b: Point): string {
+  if (a.x === b.x) return `x=${signed(a.x, 1)}`;
+  return `y=${slopeIntercept(a, b)}`;
+}
+
+/** The inequality for one side of a line, as LaTeX: "y>2x+1" (dashed: not included) or "y\le 3" (solid). */
+export function sideLatex(line: Pick<GraphLine, "a" | "b" | "dashed">, side: Side): string {
+  const { a, b, dashed } = line;
+  const greater = side === "above" || side === "right of";
+  const sign = greater ? (dashed ? ">" : "\\ge ") : dashed ? "<" : "\\le ";
+  return a.x === b.x ? `x${sign}${signed(a.x, 1)}` : `y${sign}${slopeIntercept(a, b)}`;
+}
+
+/** A number on its own as it's said: digits for a whole number, like the app's other descriptions; "3 over 2", "one half" (not just "half") for a fraction. */
+function spokenNumber(n: number, d: number): string {
+  if (whole(n / d)) return formatNumber(n / d);
+  const said = speakLatex(signed(n, d)) || formatNumber(n / d);
+  return said.replace(/^(negative |minus )?half$/, "$1one half");
+}
+
+// ---------------------------------------------------------------- names and words
+
+/** Each placed line, segment and shaded region's name, numbered within its kind: "Line 1", "Segment 2". */
+export function pieceNames(g: Pick<Graph, "plotLines" | "shadedRegions" | "numberLinePieces">): Map<string, string> {
+  const names = new Map<string, string>();
+  const count = { line: 0, segment: 0, region: 0, point: 0, ray: 0, piece: 0 };
+  for (const l of linesOf(g))
+    names.set(l.id, l.kind === "line" ? `Line ${++count.line}` : `Segment ${++count.segment}`);
+  for (const r of regionsOf(g)) names.set(r.id, `Shaded region ${++count.region}`);
+  const nl = { point: 0, segment: 0, ray: 0 };
+  for (const p of numberLinePiecesOf(g)) {
+    const label = p.kind === "point" ? "Point" : p.kind === "segment" ? "Segment" : "Ray";
+    names.set(p.id, `${label} ${++nl[p.kind]}`);
+  }
+  return names;
+}
+
+/** A point's look in words, for one placed by dragging (whose look was chosen): "closed dot", "open circle". */
+export function pointLook(p: Pick<GraphPoint, "open">): string {
+  return p.open ? "open circle" : "closed dot";
+}
+
+/** What a line or segment is like: its slope, where it crosses the y-axis, and its equation. */
+function lineShape(line: GraphLine): string {
+  const { a, b } = line;
+  const latex = lineLatex(a, b);
+  const equation = speakLatex(latex) || latex;
+  if (a.x === b.x) return `vertical, ${equation}`;
+  if (a.y === b.y) return `horizontal, ${equation}`;
+  const dx = b.x - a.x;
+  const slope = spokenNumber(b.y - a.y, dx);
+  const intercept = spokenNumber(a.y * dx - (b.y - a.y) * a.x, dx);
+  return `slope ${slope}, y-intercept ${intercept}, ${equation}`;
+}
+
+const look = (dashed: boolean, color: string) => `${dashed ? "dashed" : "solid"} ${colorName(color)}`;
+
+export function describeLine(line: GraphLine, name: string): string {
+  const { a, b } = line;
+  if (line.kind === "segment") {
+    const length = formatNumber(Math.hypot(b.x - a.x, b.y - a.y));
+    return `${name}, ${look(line.dashed, line.color)}, from ${formatPair(a.x, a.y)} to ${formatPair(b.x, b.y)}, length ${length}: ${lineShape(line)}`;
+  }
+  return `${name}, ${look(line.dashed, line.color)}, through ${formatPair(a.x, a.y)} and ${formatPair(b.x, b.y)}: ${lineShape(line)}`;
+}
+
+export function describeRegion(
+  region: GraphRegion,
+  name: string,
+  g: Pick<Graph, "plotLines" | "shadedRegions" | "numberLinePieces">,
+): string {
+  const shade = colorName(region.color);
+  const bounds = regionBoundaries(region.at, linesOf(g));
+  if (!bounds.length) return `${name}, ${shade}: the whole graph is shaded`;
+  const names = pieceNames(g);
+  const sides = bounds.map((b) => `${b.side} ${names.get(b.line.id) ?? "a line"}`);
+  const where = bounds.map((b) => speakLatex(sideLatex(b.line, b.side)) || sideLatex(b.line, b.side));
+  const edges = bounds.every((b) => b.line.dashed)
+    ? bounds.length > 1
+      ? ", not including the lines"
+      : ", not including the line"
+    : bounds.every((b) => !b.line.dashed)
+      ? bounds.length > 1
+        ? ", including the lines"
+        : ", including the line"
+      : "";
+  return `${name}, ${shade}: ${listPhrase(sides)}${edges}, where ${listPhrase(where)}`;
+}
+
+/** The inequality a number line piece shows, as LaTeX (in x), or "" for a lone dot. */
+export function numberLineLatex(piece: NumberLinePiece): string {
+  const n = (v: number) => signed(v, 1);
+  switch (piece.kind) {
+    case "point":
+      return piece.open ? "" : `x=${n(piece.at)}`;
+    case "segment":
+      return `${n(piece.from)}${piece.fromOpen ? "<" : "\\le "}x${piece.toOpen ? "<" : "\\le "}${n(piece.to)}`;
+    case "ray":
+      return piece.toward === "right"
+        ? `x${piece.open ? ">" : "\\ge "}${n(piece.at)}`
+        : `x${piece.open ? "<" : "\\le "}${n(piece.at)}`;
+  }
+}
+
+const dot = (open: boolean) => (open ? "open circle" : "closed dot");
+
+export function describeNumberLinePiece(piece: NumberLinePiece, name: string): string {
+  const color = colorName(piece.color);
+  const latex = numberLineLatex(piece);
+  const meaning = latex ? `, meaning ${speakLatex(latex) || latex}` : "";
+  switch (piece.kind) {
+    case "point":
+      return `${name}, ${color}: ${dot(piece.open)} at ${formatNumber(piece.at)}${meaning}`;
+    case "segment":
+      return `${name}, ${color}: from ${formatNumber(piece.from)} to ${formatNumber(piece.to)}, ${dot(piece.fromOpen)} at ${formatNumber(piece.from)} and ${dot(piece.toOpen)} at ${formatNumber(piece.to)}${meaning}`;
+    case "ray":
+      return `${name}, ${color}: ${dot(piece.open)} at ${formatNumber(piece.at)} and a ray to the ${piece.toward}${meaning}`;
+  }
+}

@@ -81,6 +81,17 @@ Record results per combination. Mark each item ✅ (works), ⚠️ (works, but c
 - [ ] In the details panel's "Listen" section, "Play function 1" reads as a button; pressed, it becomes "Stop function 1" and the tone plays across the graph. It turns back to "Play function 1" when it ends by itself.
 - [ ] "Explore function 1" reads as a slider with its hint. Arrow keys read "x is 1, y is -3" and so on, each with a tone; End reads "…above the view". With "Say each point aloud" on, note whether the reading voice and the screen reader overlap badly; with it off, only the screen reader speaks.
 - [ ] Saying "play the graph" announces "Playing Graph 1: …"; "stop" announces "Stopped the graph's sound".
+- [ ] Lines and segments placed on a graph read in its description ("Line 1, dashed red, through (0, 0) and (2, 2): slope 1, y-intercept 0, y equals x"), shading reads its edges ("Shaded region 1, green: above Line 1, not including the line, where y is greater than x"), and each has "Play line 1" and "Explore line 1" in "Listen".
+- [ ] The details panel's "Lines and segments", "Shading" and (on a number line) "Placed on the line" sections read every field by name ("Line 1: second point x", "Ray 1: points"), and each change is announced.
+
+## 6a. Interactive graphing
+
+- [ ] "Interactive graphing" (details panel, the graph editor, the new-graph field, I on the board, or saying "interactive mode") opens a dialog named "Interactive graphing: Graph 1", announces how to use it, and puts focus on "Select" in a toolbar named "Pieces". Nothing behind it is reachable with Tab or the virtual cursor.
+- [ ] The toolbar's items read as toggle buttons ("Closed point, not pressed"). Enter on a piece places one in the middle of the graph and moves focus to it ("Point A, closed, at (0, 0)").
+- [ ] Arrow keys move the focused piece one whole number (Shift: five) and announce "Moved point A to (1, 0)"; at the edge, "Can't move … any further that way". A line has three stops: the whole line ("Line 1, solid line, through …"), its first point and its second point.
+- [ ] Enter on a piece opens "Point A options" with focus inside: its look (pressed/not pressed), its colors by name ("red, pressed"), and "Delete point A". Each choice is announced. Escape closes it and focus goes back to the piece. Delete removes the piece and announces "Removed point A".
+- [ ] "Read graph" reads the whole graph's description. Undo and Redo work as buttons and with Ctrl+Z; the mic works, and "add a closed point at 2, 3", "shade above the line" and "done" are carried out and announced.
+- [ ] Escape goes back to Select, then closes the dialog, and focus returns to where it was opened from.
 
 ## 6b. Pictures
 

@@ -40,7 +40,18 @@ export type EmbeddedContent =
     })
   | Pick<
       Graph,
-      "type" | "functions" | "plotPoints" | "parameters" | "viewport" | "style" | "display" | "lineWidth" | "textSize"
+      | "type"
+      | "functions"
+      | "plotPoints"
+      | "plotLines"
+      | "shadedRegions"
+      | "numberLinePieces"
+      | "parameters"
+      | "viewport"
+      | "style"
+      | "display"
+      | "lineWidth"
+      | "textSize"
     >;
 
 export function embeddedContent(el: Element): EmbeddedContent | null {
@@ -194,6 +205,9 @@ export function elementToObject(
           size: { width: el.width, height: el.height },
           functions: content.functions,
           plotPoints: content.plotPoints,
+          ...(content.plotLines ? { plotLines: content.plotLines } : {}),
+          ...(content.shadedRegions ? { shadedRegions: content.shadedRegions } : {}),
+          ...(content.numberLinePieces ? { numberLinePieces: content.numberLinePieces } : {}),
           parameters: content.parameters,
           viewport: content.viewport,
           ...(content.display ? { display: content.display } : {}),
@@ -235,6 +249,9 @@ const CANVAS_FIELDS: Record<DocObject["type"], readonly (keyof ObjectPatch)[]> =
     "size",
     "functions",
     "plotPoints",
+    "plotLines",
+    "shadedRegions",
+    "numberLinePieces",
     "parameters",
     "viewport",
     "display",

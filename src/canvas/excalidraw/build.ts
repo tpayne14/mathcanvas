@@ -79,11 +79,15 @@ function embeddableElement(obj: Equation | Graph, prev: Element | undefined): El
     };
   } else {
     size = obj.size;
-    const { functions, plotPoints, parameters, viewport, style, display, lineWidth, textSize } = obj;
+    const { functions, plotPoints, plotLines, shadedRegions, numberLinePieces } = obj;
+    const { parameters, viewport, style, display, lineWidth, textSize } = obj;
     content = {
       type: "graph",
       functions,
       plotPoints,
+      ...(plotLines ? { plotLines } : {}),
+      ...(shadedRegions ? { shadedRegions } : {}),
+      ...(numberLinePieces ? { numberLinePieces } : {}),
       parameters,
       viewport,
       style,
