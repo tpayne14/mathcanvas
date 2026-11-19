@@ -130,6 +130,8 @@ function plotLine(value: unknown, p: string): GraphLine {
     b,
     dashed: flag(l.dashed, `${p}.dashed`),
     color: color(l.color, `${p}.color`),
+    ...(l.aOpen === undefined ? {} : { aOpen: flag(l.aOpen, `${p}.aOpen`) }),
+    ...(l.bOpen === undefined ? {} : { bOpen: flag(l.bOpen, `${p}.bOpen`) }),
   };
 }
 

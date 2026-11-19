@@ -12,12 +12,14 @@ import { formatNumber, formatPair } from "../../math/format";
 import { nextPointName } from "../../math/graph";
 import {
   coloredCount,
+  endOpen,
   linesOf,
   newLinePoints,
   numberLinePiecesOf,
   pieceNames,
   regionsOf,
   samePoint,
+  segmentSpan,
   shiftWithin,
   snapPoint,
   snapWhole,
@@ -328,6 +330,8 @@ export type Restyle =
   | { readonly color: string }
   | { readonly fromOpen: boolean }
   | { readonly toOpen: boolean }
+  | { readonly aOpen: boolean }
+  | { readonly bOpen: boolean }
   | { readonly toward: "left" | "right" };
 
 export function restyled(piece: Piece, change: Restyle): Piece {
@@ -343,6 +347,8 @@ export function restyleLabel(pieces: Pieces, piece: Piece, change: Restyle): str
   if ("kind" in change) return `${Name} is now ${change.kind === "line" ? "a whole line" : "a segment"}`;
   if ("fromOpen" in change) return `Made the left end of ${name} ${change.fromOpen ? "open" : "closed"}`;
   if ("toOpen" in change) return `Made the right end of ${name} ${change.toOpen ? "open" : "closed"}`;
+  if ("aOpen" in change) return `Made the first point of ${name} ${change.aOpen ? "open" : "closed"}`;
+  if ("bOpen" in change) return `Made the second point of ${name} ${change.bOpen ? "open" : "closed"}`;
   return `${Name} now points ${change.toward}`;
 }
 
@@ -356,9 +362,12 @@ export function partLabel(pieces: Pieces, piece: Piece, part: Part): string {
     case "plotLines": {
       const line = piece.value;
       const style = `${line.dashed ? "dashed" : "solid"} ${line.kind === "line" ? "line" : "segment"}`;
-      if (part === "a") return `First point of ${name}, at ${at(line.a)}`;
-      if (part === "b") return `Second point of ${name}, at ${at(line.b)}`;
-      return `${name}, ${style}, ${line.kind === "line" ? "through" : "from"} ${at(line.a)} ${line.kind === "line" ? "and" : "to"} ${at(line.b)}`;
+      // A segment's ends say whether they're open, as a number line's do.
+      const look = (end: "a" | "b") => (line.kind === "segment" ? (endOpen(line, end) ? ", open" : ", closed") : "");
+      if (part === "a") return `First point of ${name}${look("a")}, at ${at(line.a)}`;
+      if (part === "b") return `Second point of ${name}${look("b")}, at ${at(line.b)}`;
+      if (line.kind === "segment") return `${name}, ${style}, ${segmentSpan(line)}`;
+      return `${name}, ${style}, through ${at(line.a)} and ${at(line.b)}`;
     }
     case "shadedRegions":
       return `${name}, ${colorName(piece.value.color)}`;

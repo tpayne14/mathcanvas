@@ -293,11 +293,27 @@ function lineShape(line: GraphLine): string {
 
 const look = (dashed: boolean, color: string) => `${dashed ? "dashed" : "solid"} ${colorName(color)}`;
 
+/** Whether a segment's first ("a") or second ("b") point is an open circle. A whole line's points never are. */
+export function endOpen(line: Pick<GraphLine, "kind" | "aOpen" | "bOpen">, end: "a" | "b"): boolean {
+  return line.kind === "segment" && Boolean(end === "a" ? line.aOpen : line.bOpen);
+}
+
+/**
+ * Where a segment goes, in words: "from (0, 2) to (2, 4)", with each end's
+ * look once either is open: "from (0, 2), open, to (2, 4), closed".
+ */
+export function segmentSpan(line: GraphLine): string {
+  const { a, b } = line;
+  if (!endOpen(line, "a") && !endOpen(line, "b")) return `from ${formatPair(a.x, a.y)} to ${formatPair(b.x, b.y)}`;
+  const end = (end: "a" | "b") => (endOpen(line, end) ? "open" : "closed");
+  return `from ${formatPair(a.x, a.y)}, ${end("a")}, to ${formatPair(b.x, b.y)}, ${end("b")}`;
+}
+
 export function describeLine(line: GraphLine, name: string): string {
   const { a, b } = line;
   if (line.kind === "segment") {
     const length = formatNumber(Math.hypot(b.x - a.x, b.y - a.y));
-    return `${name}, ${look(line.dashed, line.color)}, from ${formatPair(a.x, a.y)} to ${formatPair(b.x, b.y)}, length ${length}: ${lineShape(line)}`;
+    return `${name}, ${look(line.dashed, line.color)}, ${segmentSpan(line)}, length ${length}: ${lineShape(line)}`;
   }
   return `${name}, ${look(line.dashed, line.color)}, through ${formatPair(a.x, a.y)} and ${formatPair(b.x, b.y)}: ${lineShape(line)}`;
 }

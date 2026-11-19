@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { GraphLine, GraphPoint, Viewport } from "../../doc/types";
-import { clipLine, linesOf, regionPolygon, regionsOf, type PlanePieces as Pieces } from "../../math/pieces";
+import { clipLine, endOpen, linesOf, regionPolygon, regionsOf, type PlanePieces as Pieces } from "../../math/pieces";
 import { arrowheads } from "./arrowheads";
 
 /** Dark ink: the color of points from before points had colors, and of names. */
@@ -8,12 +8,11 @@ export const INK = "#1e1e1e";
 /** How strongly a region is shaded: see-through, like an inequality's shading, so overlaps show. */
 export const PIECE_SHADE = 0.22;
 
-/** How big a point and a line's own points are drawn, in board units, for a graph's line width. */
+/** How big a point and a line's own points (the same) are drawn, in board units, for a graph's line width. */
 function pieceSizes(lineWidth: number) {
   return {
     point: Math.max(6, lineWidth * 1.3),
     pointStroke: Math.max(2.5, lineWidth * 0.55),
-    handle: Math.max(4.5, lineWidth),
   };
 }
 
@@ -231,17 +230,22 @@ export function PlanePieces({ pieces, view, lineWidth, textSize, onMovePoint, hi
       );
     }
   }
-  // A line's own two points, over the lines.
+  // A line's own two points, over the lines, as big as placed points. A
+  // segment's open end is a hollow circle, hiding the end of the line under it.
   for (const line of lines) {
-    for (const end of [line.a, line.b]) {
+    for (const end of ["a", "b"] as const) {
+      const open = endOpen(line, end);
       parts.push(
         <circle
-          key={`handle-${line.id}-${end === line.a ? "a" : "b"}`}
+          key={`handle-${line.id}-${end}`}
           data-line-point={line.id}
-          cx={at.x(end.x)}
-          cy={at.y(end.y)}
-          r={sizes.handle}
-          fill={line.color}
+          data-end={open ? "open" : "closed"}
+          cx={at.x(line[end].x)}
+          cy={at.y(line[end].y)}
+          r={sizes.point}
+          fill={open ? "#ffffff" : line.color}
+          stroke={line.color}
+          strokeWidth={sizes.pointStroke}
         />,
       );
     }
