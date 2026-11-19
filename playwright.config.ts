@@ -1,6 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const PORT = 4173;
+// PW_PORT lets several checkouts run their own build at once; PW_CHROMIUM points at a Chromium already on the machine.
+const PORT = Number(process.env.PW_PORT) || 4173;
+const CHROMIUM = process.env.PW_CHROMIUM || undefined;
 
 export default defineConfig({
   testDir: "e2e",
@@ -20,7 +22,10 @@ export default defineConfig({
         viewport: { width: 1400, height: 900 },
         // A fake microphone (it beeps), allowed without asking, for voice input.
         permissions: ["microphone"],
-        launchOptions: { args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] },
+        launchOptions: {
+          executablePath: CHROMIUM,
+          args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"],
+        },
       },
     },
   ],
