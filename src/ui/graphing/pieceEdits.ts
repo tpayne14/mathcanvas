@@ -291,7 +291,8 @@ export function addedLabel(piece: Piece, graphName: string): string {
     case "plotPoints":
       return `Added ${kindWords(piece)} at ${whereIs(piece)} to ${graphName}`;
     case "plotLines":
-      return `Added ${kindWords(piece)} through ${whereIs(piece)} to ${graphName}`;
+      // A segment runs between its two points; a whole line goes on through them.
+      return `Added ${kindWords(piece)} ${piece.value.kind === "segment" ? "between" : "through"} ${whereIs(piece)} to ${graphName}`;
     case "shadedRegions":
       return `Shaded a region ${whereIs(piece)} on ${graphName}`;
     case "numberLinePieces":

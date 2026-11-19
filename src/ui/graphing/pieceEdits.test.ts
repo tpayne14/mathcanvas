@@ -65,6 +65,8 @@ describe("placing pieces", () => {
     const line = newPiece("dashedLine", { x: 0.2, y: 0.3 }, graph(), VIEW, "l", false);
     expect(line.value).toMatchObject({ kind: "line", dashed: true, a: { x: 0, y: 0 }, b: { x: 2, y: 2 } });
     expect(addedLabel(line, "Graph 1")).toBe("Added a dashed line through (0, 0) and (2, 2) to Graph 1");
+    const planeSegment = newPiece("segment", { x: 0.2, y: 0.3 }, graph(), VIEW, "g", false);
+    expect(addedLabel(planeSegment, "Graph 1")).toBe("Added a solid segment between (0, 0) and (2, 2) to Graph 1");
     const segment = newPiece("lineSegment", { x: 9.2, y: 0 }, graph(), VIEW, "s", true);
     // Not past the end of the line: it ends at 9 and starts 2 before.
     expect(segment.value).toMatchObject({ kind: "segment", from: 7, to: 9 });

@@ -359,7 +359,7 @@ test.describe("Interactive graphing", () => {
     await expect(strip).toContainText("Added a solid line through (0, 2) and (2, 4) to Graph 1");
     // Between two points: a segment.
     await talk(page, "add a line between negative 3, 1 and 1/2, negative 2");
-    await expect(strip).toContainText("Added a solid segment through (-3, 1) and (0.5, -2) to Graph 1");
+    await expect(strip).toContainText("Added a solid segment between (-3, 1) and (0.5, -2) to Graph 1");
     // By its equation.
     await talk(page, "add the line y equals negative one half x minus 3");
     await expect(strip).toContainText("Added a solid line through (0, -3) and (2, -4) to Graph 1.");
