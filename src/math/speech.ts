@@ -19,7 +19,9 @@ function ensureSpeechSettings() {
 /**
  * MathLive's output is meant for a speech engine: SSML-style tags, letters in
  * quotes (a lowercase x comes out as 'X', a capital as 'capital A') and "pie"
- * for π. Turn it into plain words that read well on screen and aloud.
+ * for π. Turn it into plain words that read well on screen and aloud. A gap
+ * before a full stop or comma is closed up, but not before a number like .5:
+ * "equals.5" would be read as the end of a sentence, then "5".
  */
 export function cleanSpeech(raw: string): string {
   return raw
@@ -28,7 +30,7 @@ export function cleanSpeech(raw: string): string {
     .replace(/'([A-Za-z])'/g, (_, letter: string) => letter.toLowerCase())
     .replace(/'/g, "")
     .replace(/\bpie\b/g, "pi")
-    .replace(/\s+([.,])/g, "$1")
+    .replace(/\s+([.,])(?!\d)/g, "$1")
     .replace(/\s+/g, " ")
     .trim();
 }
