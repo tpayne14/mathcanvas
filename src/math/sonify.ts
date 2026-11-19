@@ -7,11 +7,11 @@
  * and its pitch follows the other coordinate: higher on the graph, higher
  * pitch. A tick marks each place it crosses the axis it moves along.
  */
-import type { Graph, GraphLine, Viewport } from "../doc/types";
+import type { Graph, GraphLine, Point, Viewport } from "../doc/types";
 import { formatNumber } from "./format";
 import { parseFunction } from "./functions";
 import { findRoots, parameterValues, transposed } from "./graph";
-import { lineLatex } from "./pieces";
+import { endOpen, lineLatex } from "./pieces";
 
 /** The lowest pitch, at the bottom of the view (A3). */
 export const LOW_HZ = 220;
@@ -37,6 +37,8 @@ export interface Trace {
   valuesAt(at: number): number[];
   /** Where it crosses the axis the sound moves along (the x-axis, or the y-axis for x = g(y)), in view. */
   readonly crossings: readonly number[];
+  /** Where a segment's open end leaves its point out, along the axis the sound moves along. Missing: nowhere. */
+  readonly openEnds?: readonly number[];
 }
 
 type Traced = Pick<Graph, "parameters" | "viewport">;
@@ -124,20 +126,22 @@ export function traceFunction(latex: string, graph: Traced): Trace | { readonly 
 /**
  * A line or segment placed on the graph, as the sound will move along it: the
  * curve of its equation (x = c, bottom to top, for an upright one), and for a
- * segment only between its two points, silent beyond them.
+ * segment only between its two points, silent beyond them (and its open ends
+ * marked, so exploring can say so).
  */
 export function traceLine(line: GraphLine, graph: Traced): Trace | { readonly error: string } {
   const trace = traceFunction(lineLatex(line.a, line.b), graph);
   if ("error" in trace || line.kind === "line") return trace;
-  const [from, to] =
-    trace.along === "x"
-      ? [Math.min(line.a.x, line.b.x), Math.max(line.a.x, line.b.x)]
-      : [Math.min(line.a.y, line.b.y), Math.max(line.a.y, line.b.y)];
+  const along = (p: Point) => (trace.along === "x" ? p.x : p.y);
+  const [from, to] = [Math.min(along(line.a), along(line.b)), Math.max(along(line.a), along(line.b))];
   const on = (at: number) => at >= from - 1e-9 && at <= to + 1e-9;
+  const openEnds = (["a", "b"] as const).filter((end) => endOpen(line, end)).map((end) => along(line[end]));
+  const open = (at: number) => openEnds.some((end) => Math.abs(end - at) < 1e-9);
   return {
     ...trace,
     valuesAt: (at) => (on(at) ? trace.valuesAt(at) : []),
-    crossings: trace.crossings.filter(on),
+    crossings: trace.crossings.filter((at) => on(at) && !open(at)),
+    ...(openEnds.length ? { openEnds } : {}),
   };
 }
 
@@ -229,7 +233,8 @@ function orList(items: readonly string[]): string {
 /**
  * One point in words, for exploring a curve step by step: "x is 2, y is 4",
  * "x is 4, y is 16, above the view", "x is -1, y is not defined",
- * "x is 3, y is -4 or 4" (a circle), "y is 2, x is 4" (for x = g(y)).
+ * "x is 3, y is -4 or 4" (a circle), "y is 2, x is 4" (for x = g(y)),
+ * "x is 0, y is 2, open circle (not included)" (a segment's open end).
  */
 export function describePoint(trace: Trace, at: number): string {
   const [step, other] = trace.along === "x" ? ["x", "y"] : ["y", "x"];
@@ -252,7 +257,8 @@ export function describePoint(trace: Trace, at: number): string {
         : formatNumber(value) === "0"
           ? `, on the ${step}-axis`
           : "";
-  return `${start}, ${other} is ${formatNumber(value)}${where}`;
+  const open = trace.openEnds?.some((end) => Math.abs(end - at) < 1e-9) ? ", open circle (not included)" : "";
+  return `${start}, ${other} is ${formatNumber(value)}${where}${open}`;
 }
 
 /** A tidy step of about a twentieth of the range: 1, 2 or 5 times a power of ten. */

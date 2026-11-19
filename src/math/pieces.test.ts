@@ -6,6 +6,7 @@ import {
   describeLine,
   describeNumberLinePiece,
   describeRegion,
+  endOpen,
   lineLatex,
   newLinePoints,
   numberLineLatex,
@@ -97,6 +98,21 @@ describe("lines", () => {
     expect(describeLine(line([3, 0], [3, 4]), "Line 2")).toBe(
       "Line 2, solid blue, through (3, 0) and (3, 4): vertical, x equals 3",
     );
+  });
+
+  it("says which of a segment's ends are open, once one is (a whole line's points never are)", () => {
+    expect(describeLine(line([0, 2], [2, 4], { kind: "segment", aOpen: true }), "Segment 1")).toMatch(
+      /^Segment 1, solid blue, from \(0, 2\), open, to \(2, 4\), closed, length 2\.83: slope 1/,
+    );
+    expect(describeLine(line([0, 2], [2, 4], { kind: "segment", aOpen: false, bOpen: true }), "Segment 1")).toMatch(
+      /from \(0, 2\), closed, to \(2, 4\), open, length/,
+    );
+    // Saved before ends could be open: both closed, said as before.
+    expect(describeLine(line([0, 2], [2, 4], { kind: "segment" }), "Segment 1")).toMatch(/from \(0, 2\) to \(2, 4\),/);
+    expect(describeLine(line([0, 2], [2, 4], { aOpen: true }), "Line 1")).toMatch(/through \(0, 2\) and \(2, 4\):/);
+    expect(endOpen(line([0, 2], [2, 4], { aOpen: true }), "a")).toBe(false);
+    expect(endOpen(line([0, 2], [2, 4], { kind: "segment", aOpen: true }), "a")).toBe(true);
+    expect(endOpen(line([0, 2], [2, 4], { kind: "segment", aOpen: true }), "b")).toBe(false);
   });
 });
 

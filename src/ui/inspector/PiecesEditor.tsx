@@ -5,7 +5,7 @@ import { newId } from "../../doc/factories";
 import { displayName } from "../../doc/naming";
 import { colorName } from "../../doc/palette";
 import type { Graph, GraphLine, NumberLinePiece } from "../../doc/types";
-import { describeLine, describeNumberLinePiece, describeRegion, pieceNames } from "../../math/pieces";
+import { describeLine, describeNumberLinePiece, describeRegion, endOpen, pieceNames } from "../../math/pieces";
 import { Button } from "../Button";
 import { NumberField, SelectField } from "../fields";
 import {
@@ -32,6 +32,11 @@ const colorOptions = (current: string) =>
   COLOR_OPTIONS.some((o) => o.value === current)
     ? COLOR_OPTIONS
     : [...COLOR_OPTIONS, { value: current, label: capital(colorName(current)) }];
+/** An end's look: a closed dot (that number or point included) or an open circle (left out). */
+const DOT_OPTIONS = [
+  { value: "closed", label: "Closed dot (included)" },
+  { value: "open", label: "Open circle (not included)" },
+];
 
 /** Changes to placed pieces typed in the details panel: each its own undo step, announced like a drag. */
 function usePieceEdits(graph: Graph, actions: WorkspaceActions) {
@@ -70,8 +75,9 @@ function Row({ children }: { children: React.ReactNode }) {
 
 /**
  * The lines, segments and shading placed on a coordinate plane, typed instead
- * of dragged: each line's two points, how it's drawn, its color, and the
- * point each shaded region is around. (Points are in the Points section.)
+ * of dragged: each line's two points, how it's drawn (and whether a segment's
+ * ends are open), its color, and the point each shaded region is around.
+ * (Points are in the Points section.)
  */
 export function PlanePiecesEditor({ graph, actions }: { graph: Graph; actions: WorkspaceActions }) {
   const edits = usePieceEdits(graph, actions);
@@ -138,6 +144,22 @@ export function PlanePiecesEditor({ graph, actions }: { graph: Graph; actions: W
                   ]}
                   onChange={(look) => edits.restyle(piece, { dashed: look === "dashed" })}
                 />
+                {line.kind === "segment" ? (
+                  <>
+                    <SelectField
+                      label={`${name}: first point`}
+                      value={endOpen(line, "a") ? "open" : "closed"}
+                      options={DOT_OPTIONS}
+                      onChange={(look) => edits.restyle(piece, { aOpen: look === "open" })}
+                    />
+                    <SelectField
+                      label={`${name}: second point`}
+                      value={endOpen(line, "b") ? "open" : "closed"}
+                      options={DOT_OPTIONS}
+                      onChange={(look) => edits.restyle(piece, { bOpen: look === "open" })}
+                    />
+                  </>
+                ) : null}
                 <SelectField
                   label={`${name}: color`}
                   value={line.color}
@@ -262,10 +284,7 @@ export function NumberLinePiecesEditor({ graph, actions }: { graph: Graph; actio
     <SelectField
       label={label}
       value={open ? "open" : "closed"}
-      options={[
-        { value: "closed", label: "Closed dot (included)" },
-        { value: "open", label: "Open circle (not included)" },
-      ]}
+      options={DOT_OPTIONS}
       onChange={(look) => edits.restyle(piece, change(look === "open"))}
     />
   );

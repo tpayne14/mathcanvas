@@ -1,6 +1,8 @@
 import { Check, Trash, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { colorName } from "../../doc/palette";
+import { formatPair } from "../../math/format";
+import { endOpen } from "../../math/pieces";
 import { Button } from "../Button";
 import { PIECE_COLORS, pieceName, type Piece, type Pieces, type Restyle } from "./pieceEdits";
 
@@ -87,11 +89,22 @@ export function PieceMenu({
         choice("Solid", !line.dashed, { dashed: false }),
         choice("Dashed", line.dashed, { dashed: true }),
       ]),
-      group("Goes", [
-        choice("Across", line.kind === "line", { kind: "line" }),
-        choice("Between points", line.kind === "segment", { kind: "segment" }),
-      ]),
     );
+    // A segment's two ends, each closed or open, named as their handles are (with where they are).
+    if (line.kind === "segment") {
+      const aOpen = endOpen(line, "a");
+      const bOpen = endOpen(line, "b");
+      groups.push(
+        group(`First point ${formatPair(line.a.x, line.a.y)}`, [
+          choice("Closed", !aOpen, { aOpen: false }),
+          choice("Open", aOpen, { aOpen: true }),
+        ]),
+        group(`Second point ${formatPair(line.b.x, line.b.y)}`, [
+          choice("Closed", !bOpen, { bOpen: false }),
+          choice("Open", bOpen, { bOpen: true }),
+        ]),
+      );
+    }
   }
   if (piece.list === "numberLinePieces" && piece.value.kind === "segment") {
     const s = piece.value;

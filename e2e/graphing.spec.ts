@@ -186,6 +186,67 @@ test.describe("Interactive graphing", () => {
     await expect(details(page)).toContainText("Line 1, solid red, through (0, 0) and (2, 2)");
   });
 
+  test("each end of a segment can be open or closed; lines and segments stay what they are", async ({
+    page,
+  }, testInfo) => {
+    await openApp(page);
+    await newGraphInMode(page);
+    const pieces = mode(page).getByTestId("graph-pieces");
+
+    // A segment from the keyboard, in the middle; Enter opens its options.
+    await tool(page, "segment").focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("button", { name: "Segment 1, solid segment, from (0, 0) to (2, 2)" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    const menu = page.getByRole("dialog", { name: "Segment 1 options" });
+    await expect(menu).toBeVisible();
+    // No choice to turn it into a whole line.
+    await expect(menu.getByRole("group", { name: "Goes" })).toHaveCount(0);
+    await expect(menu.getByRole("button", { name: /Across|Between/ })).toHaveCount(0);
+
+    const first = menu.getByRole("group", { name: "First point (0, 0)" });
+    const second = menu.getByRole("group", { name: "Second point (2, 2)" });
+    await expect(first.getByRole("button", { name: "Closed" })).toHaveAttribute("aria-pressed", "true");
+    await first.getByRole("button", { name: "Open" }).click();
+    await expect.poll(() => lastAnnouncement(page)).toBe("Made the first point of Segment 1 open");
+    await expect(first.getByRole("button", { name: "Open" })).toHaveAttribute("aria-pressed", "true");
+    await expect(second.getByRole("button", { name: "Closed" })).toHaveAttribute("aria-pressed", "true");
+    await expect(pieces.locator('[data-line-point][data-end="open"]')).toHaveCount(1);
+    await expect(pieces.locator('[data-line-point][data-end="closed"]')).toHaveCount(1);
+    await expectAccessible(page, testInfo, "segment options");
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
+    await expect(page.getByRole("button", { name: "First point of Segment 1, open, at (0, 0)" })).toHaveCount(1);
+
+    // A whole line's options have neither ends nor a choice to make it a segment.
+    await tool(page, "line").focus();
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter");
+    const lineMenu = page.getByRole("dialog", { name: "Line 1 options" });
+    await expect(lineMenu).toBeVisible();
+    await expect(lineMenu.getByRole("group")).toHaveText([/^Line/, /^Color/]);
+    await page.keyboard.press("Escape");
+
+    // A line's points are drawn as big as a placed point.
+    await tool(page, "closedPoint").focus();
+    await page.keyboard.press("Enter");
+    const point = pieces.locator("[data-point]");
+    const linePoint = pieces.locator("[data-line-point]").first();
+    for (const attribute of ["r", "stroke-width"])
+      expect(await linePoint.getAttribute(attribute)).toBe(await point.getAttribute(attribute));
+
+    // On the board and in the details panel, where the other end can be typed open, and undone.
+    await page.getByRole("button", { name: "Done" }).click();
+    await expect(details(page)).toContainText("Segment 1, solid blue, from (0, 0), open, to (2, 2), closed, length");
+    await expect(page.locator('[data-testid=graph-pieces] [data-line-point][data-end="open"]')).toHaveCount(1);
+    await expect(details(page).getByRole("combobox", { name: "Line 1: first point" })).toHaveCount(0);
+    await details(page).getByRole("combobox", { name: "Segment 1: second point" }).selectOption("open");
+    await expect(details(page)).toContainText("from (0, 0), open, to (2, 2), open, length");
+    await expect(page.locator('[data-testid=graph-pieces] [data-line-point][data-end="open"]')).toHaveCount(2);
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(details(page)).toContainText("from (0, 0), open, to (2, 2), closed, length");
+  });
+
   test("Move and zoom moves the view only while it's chosen", async ({ page }) => {
     await openApp(page);
     await newGraphInMode(page);

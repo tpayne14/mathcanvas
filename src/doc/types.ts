@@ -108,6 +108,13 @@ export interface GraphLine {
   /** Dashed (like the edge of a < or > inequality) rather than solid. */
   readonly dashed: boolean;
   readonly color: string;
+  /**
+   * A segment's first or second point is an open circle (that point not
+   * included) rather than a filled dot. Missing: closed. A whole line's points
+   * are always closed.
+   */
+  readonly aOpen?: boolean;
+  readonly bOpen?: boolean;
 }
 
 /**
