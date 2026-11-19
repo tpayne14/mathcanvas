@@ -44,7 +44,17 @@ export interface SettingsValues {
   micDeviceId: string;
   /** How far voice input turns the microphone up, for a quiet voice or a far-off mic. */
   micSensitivity: MicSensitivity;
+  /** How long a graph's sound takes to play across the graph, in seconds. */
+  graphSoundSeconds: number;
+  /** Say each point aloud while exploring a graph with the arrow keys. */
+  sayPoints: boolean;
 }
+
+export const GRAPH_SOUND_LENGTHS = [
+  { value: 2, label: "2 seconds (quick)" },
+  { value: 4, label: "4 seconds" },
+  { value: 8, label: "8 seconds (slow)" },
+] as const;
 
 export const DEFAULT_SETTINGS: SettingsValues = {
   theme: "system",
@@ -65,6 +75,8 @@ export const DEFAULT_SETTINGS: SettingsValues = {
   micDeviceId: "",
   // Highest: in testing, a laptop's built-in microphone only heard a student at their seat with it.
   micSensitivity: "highest",
+  graphSoundSeconds: 4,
+  sayPoints: true,
 };
 
 interface SettingsState extends SettingsValues {

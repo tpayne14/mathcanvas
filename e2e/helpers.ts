@@ -175,12 +175,13 @@ export interface FakeSpeechOptions {
 /**
  * Replaces speechSynthesis with a fake that "speaks" word by word, so tests are
  * silent and predictable. `window.__speechWordMs` sets its pace and
- * `window.__lastVoice` records the voice it was last asked to use.
+ * `window.__lastVoice` records the voice it was last asked to use, and
+ * `window.__spoken` everything it was asked to say.
  */
 export async function fakeSpeech(page: Page, options: FakeSpeechOptions = {}) {
   await page.addInitScript((opts: FakeSpeechOptions) => {
     type Utterance = SpeechSynthesisUtterance & { __cancelled?: boolean };
-    type Win = { __speechWordMs?: number; __lastVoice?: string; __loadVoices?: () => void };
+    type Win = { __speechWordMs?: number; __lastVoice?: string; __loadVoices?: () => void; __spoken?: string[] };
     const win = window as unknown as Win;
     const voices = opts.voices ?? [
       { name: "Test Voice", voiceURI: "test-voice", lang: "en-US", default: true, localService: true },
@@ -224,6 +225,7 @@ export async function fakeSpeech(page: Page, options: FakeSpeechOptions = {}) {
       speaking: false,
       getVoices: () => (loaded ? voices : []),
       speak(u: Utterance) {
+        (win.__spoken ??= []).push(u.text);
         queue.push(u);
         if (!busy) next();
       },

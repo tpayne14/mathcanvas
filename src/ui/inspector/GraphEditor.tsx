@@ -28,6 +28,7 @@ import { Button } from "../Button";
 import { NumberField, SelectField, TextField } from "../fields";
 import { MathField } from "../math/MathField";
 import { makeGraphSquare, showGraphAs } from "../math/squareGraph";
+import { GraphSound } from "./GraphSound";
 
 const ICON = 20;
 
@@ -178,6 +179,10 @@ export function GraphEditor({
           ))}
         </Section>
       ) : null}
+
+      <Section title="Listen" hidden={numberLine || graph.functions.length === 0}>
+        <GraphSound graph={graph} />
+      </Section>
 
       <Section title="Points" hidden={numberLine}>
         {graph.plotPoints.length === 0 ? <p className="text-muted">No points yet.</p> : null}

@@ -304,6 +304,30 @@ test.describe("voice commands", () => {
     await expect(outlineItems(page)).toHaveCount(1);
   });
 
+  test("“play the graph” plays the selected graph's sound, and “stop” stops it", async ({ page }) => {
+    await fakeSpeech(page);
+    await fakeRecognition(page);
+    // Slow, so it's still playing when "stop" is said.
+    await page.addInitScript(() =>
+      localStorage.setItem("mathcanvas-settings", JSON.stringify({ state: { graphSoundSeconds: 8 }, version: 2 })),
+    );
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Graph", latex: "y=x^2", x: 100, y: 100 });
+    await talk(page, "play the graph");
+    await expect(strip(page)).toContainText("Playing Graph 1: y equals x squared");
+    await expect(page.getByRole("button", { name: "Stop function 1" })).toBeVisible();
+    await talk(page, "stop");
+    await expect(strip(page)).toContainText("Stopped the graph's sound");
+    await expect(page.getByRole("button", { name: "Play function 1" })).toBeVisible();
+
+    await addWithKeyboard(page, { kind: "Equation", latex: "a+b", x: 600, y: 100 });
+    await talk(page, "play it");
+    await expect(strip(page)).toHaveAttribute("data-kind", "error");
+    await expect(strip(page)).toContainText("isn't a graph, so it has no sound");
+    await talk(page, "play graph 1");
+    await expect(strip(page)).toContainText("Playing Graph 1");
+  });
+
   test("words that aren't a command are still typed, and Settings can turn commands off", async ({ page }) => {
     await fakeRecognition(page);
     await openApp(page);

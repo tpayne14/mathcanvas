@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import {
+  GRAPH_SOUND_LENGTHS,
   TEXT_SCALES,
   useSettings,
   type FontSetting,
@@ -160,6 +161,25 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose(): vo
       </p>
 
       <ReadingSettings />
+
+      <Section title="Graph sounds">
+        <Choice<number>
+          legend="How long a graph takes to play"
+          name="graph-sound-seconds"
+          value={settings.graphSoundSeconds}
+          onChange={(graphSoundSeconds) => settings.update({ graphSoundSeconds })}
+          options={GRAPH_SOUND_LENGTHS}
+        />
+        <Toggle
+          checked={settings.sayPoints}
+          onChange={(sayPoints) => settings.update({ sayPoints })}
+          label="Say each point aloud while exploring a graph"
+          hint="Uses the reading voice. Turn off if a screen reader already reads them."
+        />
+        <p className="text-sm text-muted">
+          Graph sounds are made on this device and only play when you press Play or explore a graph.
+        </p>
+      </Section>
 
       <Section title="Toolbar">
         <Toggle

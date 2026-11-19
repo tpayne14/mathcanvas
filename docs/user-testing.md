@@ -58,13 +58,15 @@ Say: "We're testing the app, not you. If something is hard, that's the app's fau
 | 12  | Say a sentence onto the board: "the vertex is at 0, negative 4".        | Voice input, dictation       |
 | 13  | Without the mouse or keyboard, add the equation x + 5 = 9 and keep it.  | Voice commands, "done"       |
 | 14  | By voice, add y = 3x to the graph from task 11, then undo it.           | "plot", "undo"               |
+| 15  | Listen to the graph from task 11. Where does it cross the x-axis?       | Graph sounds, Play           |
+| 16  | Step along it with the arrow keys and find its lowest point.            | Graph sounds, Explore        |
 
 Skip tasks that don't fit the student. Never push past frustration.
 
 **By need, also watch for:**
 
 - **Writing and motor:** Do they use the keyboard, a switch, touch or the mouse? For tasks 13 and 14, do they find the commands on their own, or need "what can I say"? Do commands fire when they meant to dictate, or the other way round? Are any buttons too small or too close together? Do they find **Add object** and the typed coordinates, or try to drag? Do they use the on-screen math keyboard? For task 7, do they find the sliders under the graph, or double-click it to change the function? Are those sliders big enough to drag? Can they read a graph's numbers without leaning in, and do they find **Lines and numbers** to make them bigger? On a number line, do they know what the open circles and closed dots mean? On a touch screen, can they draw on the graph with a finger, and pinch to zoom? When they move the board or a graph's view with two fingers, does it ever zoom when they didn't mean it to? If they use a stylus, do they want **Only a stylus draws**?
-- **Blind and low vision:** Can they find and use the **Outline**? Do announcements ("Added equation…", "Moved…") help or get in the way? Is the graph description enough to answer task 6? Try high contrast and 200% text.
+- **Blind and low vision:** Can they find and use the **Outline**? Do announcements ("Added equation…", "Moved…") help or get in the way? Is the graph description enough to answer task 6? In tasks 15 and 16, can they hear where the curve rises and falls and where it crosses the axis? Do they want the voice saying each point, or does their screen reader cover it? Is the sound too fast or slow (**Settings → Graph sounds**)? Try high contrast and 200% text.
 - **Dyslexia and dyscalculia:** Font preference (Atkinson Hyperlegible or OpenDyslexic)? Read-aloud speed? Does word highlighting help? Are the descriptions too long?
 
 **Teachers and aides** (separate 15-minute session):

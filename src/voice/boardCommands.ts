@@ -4,6 +4,7 @@
  * everything else goes through the workspace's actions, so each change is one
  * undo step and is announced like any other.
  */
+import { playGraph, stopSound, useGraphSound } from "../audio/graphSound";
 import { textForBoard, textForObjects } from "../audio/useReadAloud";
 import type { CanvasController } from "../canvas";
 import { DEFAULT_BOX_SIZE } from "../doc/factories";
@@ -289,9 +290,33 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
       ctx.read(textForBoard(doc));
       return { ok: true, message: "Reading the board", announce: false };
     }
-    case "stopReading":
+    case "stopReading": {
+      const sounding = useGraphSound.getState().playing !== null;
+      stopSound();
       ctx.stopReading();
-      return { ok: true, message: "Stopped reading", announce: false };
+      return { ok: true, message: sounding ? "Stopped the graph's sound" : "Stopped reading", announce: false };
+    }
+
+    case "play": {
+      const found = command.target ? resolveTarget(doc, selection, command.target) : { ids: selection };
+      if ("error" in found) return { ok: false, message: found.error };
+      const named = selected(doc, found.ids);
+      const graphs = doc.order.map((id) => doc.objects[id]).filter((o) => o?.type === "graph");
+      const graph =
+        named.length === 1 ? named[0] : !command.target && graphs.length === 1 && !named.length ? graphs[0] : undefined;
+      if (graph?.type !== "graph") {
+        return {
+          ok: false,
+          message: !graphs.length
+            ? "There's no graph to play."
+            : named.length === 1
+              ? `${displayName(named[0]!)} isn't a graph, so it has no sound.`
+              : "Select the graph first, like “select graph 1”.",
+        };
+      }
+      const played = playGraph(graph);
+      return played.ok ? { ok: true, message: played.message, announce: true } : { ok: false, message: played.message };
+    }
 
     case "delete": {
       const objects = selected(doc, selection);

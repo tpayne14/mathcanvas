@@ -2,6 +2,7 @@ import JXG from "jsxgraph";
 // jsxgraph's package "exports" don't list its stylesheet, so import it by path.
 import "../../../node_modules/jsxgraph/distrib/jsxgraph.css";
 import { useEffect, useRef } from "react";
+import { useGraphSound } from "../../audio/graphSound";
 import { graphLineWidth, graphTextSize } from "../../doc/factories";
 import type { Graph, Viewport } from "../../doc/types";
 import { holds, parseFunction } from "../../math/functions";
@@ -16,6 +17,8 @@ export type GraphContent = Pick<Graph, "functions" | "plotPoints" | "parameters"
 
 export interface GraphViewProps {
   graph: GraphContent;
+  /** The graph's id, to show where its sound is (the playhead, or the point being explored). */
+  id?: string;
   /** Called when the student finishes dragging a point (already snapped). */
   onMovePoint?(pointId: string, x: number, y: number): void;
   /**
@@ -136,7 +139,7 @@ function addArrowheads(board: JXG.Board, curve: JXG.Curve, color: string, size: 
  * the outline and details panel describe it in words and offer typed controls,
  * the View section among them.
  */
-export function GraphView({ graph, onMovePoint, interactive = false, onViewChange }: GraphViewProps) {
+export function GraphView({ graph, id, onMovePoint, interactive = false, onViewChange }: GraphViewProps) {
   const outer = useRef<HTMLDivElement>(null);
   const container = useRef<HTMLDivElement>(null);
   const shade = useRef<HTMLCanvasElement>(null);
@@ -295,6 +298,49 @@ export function GraphView({ graph, onMovePoint, interactive = false, onViewChang
         className="pointer-events-none absolute inset-0 h-full w-full"
       />
       <div ref={container} className="mc-graph relative h-full w-full" aria-hidden="true" />
+      {id ? <SoundCursor graphId={id} viewport={graph.viewport} size={graphLineWidth(graph)} /> : null}
+    </div>
+  );
+}
+
+/**
+ * Where the graph's sound is: a guide line across the graph and a ring on the
+ * curve, in the curve's color, moving as it plays or as it's explored step by
+ * step. Its own component, so the playhead moving doesn't redraw the graph.
+ */
+function SoundCursor({ graphId, viewport: v, size }: { graphId: string; viewport: Viewport; size: number }) {
+  const cursor = useGraphSound((s) => (s.cursor?.graphId === graphId ? s.cursor : null));
+  if (!cursor) return null;
+  const left = (x: number) => `${((x - v.xMin) / (v.xMax - v.xMin)) * 100}%`;
+  const top = (y: number) => `${((v.yMax - y) / (v.yMax - v.yMin)) * 100}%`;
+  const ring = size * 2 + 10;
+  return (
+    <div aria-hidden="true" data-testid="graph-cursor" className="pointer-events-none absolute inset-0 overflow-hidden">
+      {cursor.along === "x" ? (
+        <div
+          className="absolute top-0 bottom-0 -translate-x-1/2 border-l-2 border-dashed border-[#1e1e1e]/50"
+          style={{ left: left(cursor.at) }}
+        />
+      ) : (
+        <div
+          className="absolute right-0 left-0 -translate-y-1/2 border-t-2 border-dashed border-[#1e1e1e]/50"
+          style={{ top: top(cursor.at) }}
+        />
+      )}
+      {cursor.points.map((p, i) => (
+        <div
+          key={i}
+          data-testid="graph-cursor-point"
+          className="absolute -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-[0_0_0_2px_#1e1e1e]"
+          style={{
+            left: left(p.x),
+            top: top(p.y),
+            width: ring,
+            height: ring,
+            border: `${Math.max(3, size * 0.8)}px solid ${cursor.color}`,
+          }}
+        />
+      ))}
     </div>
   );
 }

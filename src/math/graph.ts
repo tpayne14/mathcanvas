@@ -43,7 +43,7 @@ function fitPolynomial(f: (x: number) => number, xs: number[]) {
 }
 
 /** Where f crosses zero inside the view, found by sign changes and bisection. */
-function findRoots(f: (x: number) => number, viewport: Viewport, limit = 5): number[] {
+export function findRoots(f: (x: number) => number, viewport: Viewport, limit = 5): number[] {
   const roots: number[] = [];
   const step = (viewport.xMax - viewport.xMin) / (SAMPLES - 1);
   let prevX = viewport.xMin;
@@ -152,7 +152,7 @@ export function describeShape(shape: FunctionShape): string {
 }
 
 /** The view with x and y swapped, to look at x = g(y) the way y = f(x) is looked at. */
-function transposed(v: Viewport): Viewport {
+export function transposed(v: Viewport): Viewport {
   return { xMin: v.yMin, xMax: v.yMax, yMin: v.xMin, yMax: v.xMax };
 }
 

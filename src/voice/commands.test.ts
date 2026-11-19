@@ -77,6 +77,11 @@ describe("voice commands on the board", () => {
     ["done", { kind: "done" }],
     ["I’m done", { kind: "done" }],
     ["close", { kind: "close" }],
+    // Graph sounds
+    ["play the graph", { kind: "play", target: null }],
+    ["Listen to it.", { kind: "play", target: null }],
+    ["play graph 2", { kind: "play", target: { by: "name", name: "graph 2" } }],
+    ["listen to the second graph", { kind: "play", target: { by: "name", name: "the second graph" } }],
   ])("“%s”", (heard, command) => {
     expect(board(heard)).toEqual(command);
   });

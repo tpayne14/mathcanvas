@@ -80,6 +80,7 @@ function EmbeddedObjectView({ element, theme, onEdit, onSetParameter, onTypePara
           ) : (
             <GraphView
               graph={graph!}
+              id={element.id}
               interactive={editing}
               onViewChange={(viewport) => onEdit({ viewport })}
               onMovePoint={(pointId, x, y) =>

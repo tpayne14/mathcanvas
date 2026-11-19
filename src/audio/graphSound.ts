@@ -1,0 +1,312 @@
+/**
+ * Graph sounds (SPEC item 12), the audio part: a curve played as a tone whose
+ * pitch follows it across the graph, and short tones for exploring it point by
+ * point. Web Audio, made on the device: nothing is sent anywhere. Like
+ * read-aloud, nothing plays until the student asks (SPEC section 7).
+ */
+import { create } from "zustand";
+import { displayName } from "../doc/naming";
+import type { Graph, GraphFunction } from "../doc/types";
+import { functionName } from "../math/graph";
+import { showsNumberLine } from "../math/numberLine";
+import { panOf, planSweep, pointsAt, traceFunction, type SweepPlan, type Trace } from "../math/sonify";
+import { useSettings } from "../settings/settings";
+import { stopSpeaking } from "./speech";
+
+export function soundSupported(): boolean {
+  return typeof window !== "undefined" && typeof window.AudioContext === "function";
+}
+
+/** Where the sound is on a graph: the playhead while it plays, or the point being explored. */
+export interface GraphCursor {
+  readonly graphId: string;
+  readonly color: string;
+  readonly along: "x" | "y";
+  /** Where along it is: an x, or a y for x = g(y). */
+  readonly at: number;
+  /** The curve's points there that are in view. */
+  readonly points: readonly { readonly x: number; readonly y: number }[];
+}
+
+export interface GraphSoundState {
+  /** What's playing, as `soundKey(graphId, functionId)`, or null. */
+  readonly playing: string | null;
+  readonly cursor: GraphCursor | null;
+}
+
+export const useGraphSound = create<GraphSoundState>(() => ({ playing: null, cursor: null }));
+
+export function soundKey(graphId: string, functionId: string): string {
+  return `${graphId}/${functionId}`;
+}
+
+export function showCursor(cursor: GraphCursor | null): void {
+  useGraphSound.setState({ cursor });
+}
+
+/** The cursor for a point on a traced curve. */
+export function cursorAt(graphId: string, color: string, trace: Trace, at: number): GraphCursor {
+  return { graphId, color, along: trace.along, at, points: pointsAt(trace, at) };
+}
+
+/* ------------------------------------------------------------------ audio */
+
+let context: AudioContext | null = null;
+
+/** The device's audio, started on first use (always from a press, so the browser allows it). */
+function audio(): AudioContext | null {
+  if (!soundSupported()) return null;
+  if (!context || context.state === "closed") context = new AudioContext();
+  if (context.state === "suspended") void context.resume().catch(() => {});
+  return context;
+}
+
+/** Loudness of one tone. Two at once (a circle's top and bottom) stay below full scale. */
+const TONE = 0.16;
+/** Seconds of silence between functions played one after another. */
+const GAP = 0.6;
+
+/** Fades a gain to `value` from time `t`, quickly but without a click. */
+function fade(param: AudioParam, value: number, t: number) {
+  param.setTargetAtTime(value, t, 0.008);
+}
+
+function panner(ctx: AudioContext, destination: AudioNode): StereoPannerNode | null {
+  if (typeof ctx.createStereoPanner !== "function") return null;
+  const pan = ctx.createStereoPanner();
+  pan.connect(destination);
+  return pan;
+}
+
+/** A short click at time `t`, for crossing an axis. */
+function tick(ctx: AudioContext, t: number, pan: number, nodes: AudioScheduledSourceNode[]) {
+  const osc = ctx.createOscillator();
+  osc.type = "square";
+  osc.frequency.value = 1800;
+  const gain = ctx.createGain();
+  gain.gain.value = 0;
+  gain.gain.setValueAtTime(0, t);
+  gain.gain.linearRampToValueAtTime(0.1, t + 0.003);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+  const p = panner(ctx, ctx.destination);
+  if (p) p.pan.value = pan;
+  osc.connect(gain);
+  gain.connect(p ?? ctx.destination);
+  osc.start(t);
+  osc.stop(t + 0.06);
+  nodes.push(osc);
+}
+
+/** Schedules one sweep from `t0`, lasting `seconds`. */
+function scheduleSweep(
+  ctx: AudioContext,
+  plan: SweepPlan,
+  t0: number,
+  seconds: number,
+  nodes: AudioScheduledSourceNode[],
+) {
+  const n = plan.ats.length;
+  const dt = seconds / Math.max(1, n - 1);
+  for (const track of plan.tracks) {
+    const osc = ctx.createOscillator();
+    osc.type = "triangle";
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    gain.gain.setValueAtTime(0, ctx.currentTime);
+    const pan = panner(ctx, ctx.destination);
+    osc.connect(gain);
+    gain.connect(pan ?? ctx.destination);
+    let sounding = false;
+    track.pitches.forEach((pitch, k) => {
+      const t = t0 + k * dt;
+      if (pan) {
+        if (k === 0) pan.pan.setValueAtTime(track.pans[k]!, t);
+        else pan.pan.linearRampToValueAtTime(track.pans[k]!, t);
+      }
+      if (pitch === null) {
+        if (sounding) fade(gain.gain, 0, t);
+        sounding = false;
+        return;
+      }
+      if (sounding) osc.frequency.linearRampToValueAtTime(pitch, t);
+      else {
+        osc.frequency.setValueAtTime(pitch, t);
+        fade(gain.gain, TONE, t);
+      }
+      sounding = true;
+    });
+    fade(gain.gain, 0, t0 + seconds);
+    osc.start(t0);
+    osc.stop(t0 + seconds + 0.15);
+    nodes.push(osc);
+  }
+  const pans = plan.tracks[0]?.pans ?? [];
+  for (const at of plan.ticks) {
+    tick(ctx, t0 + at * seconds, pans[Math.round(at * (n - 1))] ?? 0, nodes);
+  }
+}
+
+let playing: { nodes: AudioScheduledSourceNode[]; frame: number; timer: ReturnType<typeof setTimeout> } | null = null;
+let blips: AudioScheduledSourceNode[] = [];
+let session = 0;
+
+function silence(nodes: readonly AudioScheduledSourceNode[]) {
+  for (const node of nodes) {
+    try {
+      node.stop();
+    } catch {
+      // Already stopped.
+    }
+    node.disconnect();
+  }
+}
+
+/** Stops a graph's sound, if one is playing. */
+export function stopSound(): void {
+  session++;
+  if (playing) {
+    cancelAnimationFrame(playing.frame);
+    clearTimeout(playing.timer);
+    silence(playing.nodes);
+    playing = null;
+  }
+  if (useGraphSound.getState().playing !== null) useGraphSound.setState({ playing: null, cursor: null });
+}
+
+export interface SweepItem {
+  readonly key: string;
+  readonly graphId: string;
+  readonly color: string;
+  readonly trace: Trace;
+}
+
+/**
+ * Plays curves one after another, each across the graph in `seconds`, moving a
+ * playhead along each on its graph. Stops reading aloud and any other graph
+ * sound first. False if the browser can't play sound.
+ */
+export function playSweeps(items: readonly SweepItem[], seconds: number): boolean {
+  const ctx = audio();
+  if (!ctx || !items.length) return false;
+  stopSound();
+  stopSpeaking();
+  const mine = session;
+  const plans = items.map((item) => planSweep(item.trace));
+  const start = ctx.currentTime + 0.08;
+  const nodes: AudioScheduledSourceNode[] = [];
+  plans.forEach((plan, i) => scheduleSweep(ctx, plan, start + i * (seconds + GAP), seconds, nodes));
+  const total = items.length * seconds + (items.length - 1) * GAP;
+
+  const finish = () => {
+    if (mine !== session) return;
+    stopSound();
+  };
+  const follow = () => {
+    if (mine !== session || !playing) return;
+    const elapsed = ctx.currentTime - start;
+    if (elapsed >= total) return finish();
+    const index = Math.min(items.length - 1, Math.max(0, Math.floor(elapsed / (seconds + GAP))));
+    const into = elapsed - index * (seconds + GAP);
+    const item = items[index]!;
+    const plan = plans[index]!;
+    const cursor =
+      into >= 0 && into <= seconds
+        ? cursorAt(
+            item.graphId,
+            item.color,
+            item.trace,
+            plan.ats[Math.round((into / seconds) * (plan.ats.length - 1))]!,
+          )
+        : null;
+    useGraphSound.setState({ playing: item.key, cursor });
+    playing.frame = requestAnimationFrame(follow);
+  };
+  // Stops even if the browser never lets the audio start.
+  const timer = setTimeout(finish, (total + 1.5) * 1000);
+  playing = { nodes, frame: 0, timer };
+  useGraphSound.setState({ playing: items[0]!.key, cursor: null });
+  playing.frame = requestAnimationFrame(follow);
+  return true;
+}
+
+/**
+ * A short tone for one point while exploring: one pitch for each of the
+ * curve's values there, panned to where it is, or a low thud where there's
+ * nothing to hear (not defined, or out of view).
+ */
+export function playPoint(pitches: readonly number[], pan: number): void {
+  const ctx = audio();
+  if (!ctx) return;
+  stopSound();
+  silence(blips);
+  blips = [];
+  const t = ctx.currentTime + 0.01;
+  const tones = pitches.length ? pitches.slice(0, 4) : [110];
+  const loud = pitches.length ? TONE : TONE * 0.6;
+  const length = pitches.length ? 0.22 : 0.08;
+  for (const pitch of tones) {
+    const osc = ctx.createOscillator();
+    osc.type = pitches.length ? "triangle" : "sine";
+    osc.frequency.value = pitch;
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    gain.gain.setValueAtTime(0, t);
+    gain.gain.linearRampToValueAtTime(loud, t + 0.01);
+    gain.gain.setTargetAtTime(0, t + length - 0.06, 0.02);
+    const p = panner(ctx, ctx.destination);
+    if (p) p.pan.value = pan;
+    osc.connect(gain);
+    gain.connect(p ?? ctx.destination);
+    osc.start(t);
+    osc.stop(t + length + 0.1);
+    blips.push(osc);
+  }
+}
+
+/** Where a point sits between the speakers, for exploring. */
+export function panAt(trace: Trace, at: number, values: readonly number[]): number {
+  const x = trace.along === "x" ? at : values[0];
+  if (x === undefined) return 0;
+  const view = trace.along === "x" ? { xMin: trace.from, xMax: trace.to } : { xMin: trace.low, xMax: trace.high };
+  return panOf(x, view);
+}
+
+/* ------------------------------------------------------------------ graphs */
+
+/** The function's curve on the graph, to play, or why it can't be. */
+export function soundOf(fn: GraphFunction, graph: Graph): SweepItem | { readonly error: string } {
+  if (showsNumberLine(graph.display, graph.functions)) return { error: "Number lines don't have sounds yet." };
+  const trace = traceFunction(fn.latex, graph);
+  if ("error" in trace) return trace;
+  return { key: soundKey(graph.id, fn.id), graphId: graph.id, color: fn.color, trace };
+}
+
+/**
+ * Plays a graph's functions one after another (or just one of them), at the
+ * length chosen in Settings. Says what's playing, or why nothing is.
+ */
+export function playGraph(graph: Graph, functionId?: string): { ok: boolean; message: string } {
+  if (!soundSupported()) return { ok: false, message: "This browser can't play sounds." };
+  if (showsNumberLine(graph.display, graph.functions)) {
+    return { ok: false, message: "Number lines don't have sounds yet. Read it aloud instead." };
+  }
+  const chosen = graph.functions.filter((fn) => (functionId ? fn.id === functionId : fn.latex.trim()));
+  const items: SweepItem[] = [];
+  const names: string[] = [];
+  for (const fn of chosen) {
+    const item = soundOf(fn, graph);
+    if ("error" in item) continue;
+    items.push(item);
+    names.push(functionName(fn));
+  }
+  if (!items.length) {
+    return {
+      ok: false,
+      message: graph.functions.length
+        ? `${displayName(graph)} has nothing that can be played.`
+        : `${displayName(graph)} has no functions yet.`,
+    };
+  }
+  playSweeps(items, useSettings.getState().graphSoundSeconds);
+  return { ok: true, message: `Playing ${displayName(graph)}: ${names.join(", then ")}` };
+}

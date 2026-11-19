@@ -391,6 +391,25 @@ function speakWith(
   });
 }
 
+/**
+ * Says a short phrase, like a point while exploring a graph, cutting off
+ * whatever was being said. No reading strip: the phrase is already on screen.
+ */
+export function sayBrief(text: string, options: SpeakOptions): boolean {
+  if (!speechSupported() || !text.trim()) return false;
+  session++;
+  stopClock();
+  window.speechSynthesis.cancel();
+  useReading.setState({ speaking: false });
+  const utterance = new SpeechSynthesisUtterance(text);
+  const voice = chooseVoice(window.speechSynthesis.getVoices(), options.voiceURI);
+  utterance.rate = options.rate;
+  if (voice) utterance.voice = voice;
+  utterance.lang = voice?.lang ?? document.documentElement.lang ?? "en";
+  window.speechSynthesis.speak(utterance);
+  return true;
+}
+
 export function stopSpeaking(): void {
   session++;
   stopClock();

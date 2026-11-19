@@ -38,6 +38,8 @@ export type BoardCommand =
   | { readonly kind: "square" }
   /** The selected graph shown as number lines, or on the coordinate plane. */
   | { readonly kind: "showAs"; readonly display: "plane" | "numberLine" }
+  /** Play a graph's sound: the selected graph (`target` null), or a named one. */
+  | { readonly kind: "play"; readonly target: SelectTarget | null }
   | { readonly kind: "setParameter"; readonly name: string; readonly value: number };
 
 export type FieldCommand = {
@@ -188,6 +190,32 @@ const BOARD_PHRASES = table<BoardCommand>([
       "change to a graph",
     ],
   ],
+  [
+    { kind: "play", target: null },
+    [
+      "play",
+      "play it",
+      "play this",
+      "play that",
+      "play the graph",
+      "play graph",
+      "play this graph",
+      "play the sound",
+      "play sound",
+      "play the graph's sound",
+      "play its sound",
+      "play the curve",
+      "play the function",
+      "play the line",
+      "listen",
+      "listen to it",
+      "listen to this",
+      "listen to the graph",
+      "listen to this graph",
+      "hear it",
+      "hear the graph",
+    ],
+  ],
   [{ kind: "zoom", how: "in" }, ["zoom in"]],
   [{ kind: "zoom", how: "out" }, ["zoom out"]],
   [
@@ -260,6 +288,7 @@ const TEXT_PATTERN = new RegExp(String.raw`^(?:${VERB}|write)${ARTICLE}\s+(?:tex
 const SET_PATTERN =
   /^(?:set|make|change|put)\s+(?:the\s+)?(?:slider\s+)?(.+?)\s+(?:to be|to|equal to|equals|=)\s+(.+)$/i;
 const SELECT_PATTERN = /^(?:select|choose|pick|go to|find)\s+(.+)$/i;
+const PLAY_PATTERN = /^(?:play|listen to)\s+(.+)$/i;
 const EDIT_PATTERN = /^(?:edit|change|open)\s+(.+)$/i;
 
 type BoardParse =
@@ -324,6 +353,8 @@ function parseBoard(text: string): BoardParse {
 
   m = SELECT_PATTERN.exec(text);
   if (m) return { command: { kind: "select", target: { by: "name", name: m[1]!.trim() } } };
+  m = PLAY_PATTERN.exec(text);
+  if (m) return { command: { kind: "play", target: { by: "name", name: m[1]!.trim() } } };
   m = EDIT_PATTERN.exec(text);
   if (m) return { command: { kind: "edit", target: { by: "name", name: m[1]!.trim() } } };
   return null;
@@ -436,6 +467,11 @@ export const VOICE_COMMANDS: { readonly where: string; readonly rows: readonly [
         "Show the selected graph as number lines, or on the coordinate plane",
       ],
       ["“read this”, “read the board”, “stop reading”", "Read aloud"],
+      [
+        "“play the graph” (or “play graph 2”)",
+        "Hear the selected graph from left to right: the higher it is, the higher the sound",
+      ],
+      ["“stop”", "Stop reading aloud or a graph's sound"],
       ["“delete this”", "Delete what's selected"],
       ["“undo”, “redo”", "Undo or redo the last change"],
       ["“zoom in”, “zoom out”, “zoom to fit”", "Change the view"],

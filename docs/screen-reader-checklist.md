@@ -78,6 +78,9 @@ Record results per combination. Mark each item ✅ (works), ⚠️ (works, but c
 - [ ] With an equation selected on the canvas, Enter opens the formula field with its math; Escape saves it.
 - [ ] The sliders drawn under a graph on the canvas are skipped (they're a pointer shortcut); the details panel's sliders are the ones read.
 - [ ] The canvas graph itself is skipped (it's hidden from screen readers on purpose).
+- [ ] In the details panel's "Listen" section, "Play function 1" reads as a button; pressed, it becomes "Stop function 1" and the tone plays across the graph. It turns back to "Play function 1" when it ends by itself.
+- [ ] "Explore function 1" reads as a slider with its hint. Arrow keys read "x is 1, y is -3" and so on, each with a tone; End reads "…above the view". With "Say each point aloud" on, note whether the reading voice and the screen reader overlap badly; with it off, only the screen reader speaks.
+- [ ] Saying "play the graph" announces "Playing Graph 1: …"; "stop" announces "Stopped the graph's sound".
 
 ## 6b. Pictures
 
