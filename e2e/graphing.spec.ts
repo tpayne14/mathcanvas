@@ -35,6 +35,16 @@ async function drag(page: Page, from: { x: number; y: number }, to: { x: number;
   await page.mouse.up();
 }
 
+/** Says something with Shift + Space held, to the fake recognizer, and waits for it to be carried out. */
+async function talk(page: Page, words: string) {
+  await page.keyboard.down("Shift");
+  await page.keyboard.down("Space");
+  await say(page, words);
+  await page.keyboard.up("Space");
+  await page.keyboard.up("Shift");
+  await expect(page.getByTestId("mic").last()).toHaveAttribute("aria-pressed", "false");
+}
+
 /** A new graph from the Graph tool, its function typed in the field on the board. */
 async function newGraph(page: Page, latex: string, at = { x: 200, y: 260 }) {
   await page.getByRole("button", { name: "Graph", exact: true }).click();
@@ -252,25 +262,68 @@ test.describe("Interactive graphing", () => {
     await fakeRecognition(page);
     await openApp(page);
     await addWithKeyboard(page, { kind: "Graph", x: 100, y: 100 });
-    const talk = async (words: string) => {
-      await page.keyboard.down("Shift");
-      await page.keyboard.down("Space");
-      await say(page, words);
-      await page.keyboard.up("Space");
-      await page.keyboard.up("Shift");
-      await expect(page.getByTestId("mic").last()).toHaveAttribute("aria-pressed", "false");
-    };
     await page.locator("#canvas-region .excalidraw").focus();
-    await talk("interactive mode");
+    await talk(page, "interactive mode");
     await expect(mode(page)).toBeVisible();
-    await talk("add a closed point at 2, 3");
+    await talk(page, "add a closed point at 2, 3");
     await expect(mode(page).getByTestId("voice-strip")).toContainText("Added a closed point at (2, 3) to Graph 1");
-    await talk("add a dashed line through 0, 0 and 2, 4");
-    await talk("shade below the line");
-    await talk("done");
+    await talk(page, "add a dashed line through 0, 0 and 2, 4");
+    await talk(page, "shade below the line");
+    await talk(page, "done");
     await expect(mode(page)).toBeHidden();
     await expect(details(page)).toContainText("Shaded region 1");
     await expect(details(page)).toContainText("below Line 1");
+  });
+
+  test("lines said aloud: by slope and y-intercept, through two points, between two points, or by equation", async ({
+    page,
+  }) => {
+    await fakeRecognition(page);
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Graph", x: 100, y: 100 });
+    await page.locator("#canvas-region .excalidraw").focus();
+    await talk(page, "interactive mode");
+    await expect(mode(page)).toBeVisible();
+    const strip = mode(page).getByTestId("voice-strip");
+
+    // By slope and y-intercept: placed through (0, 4) and a whole-number point 2 across, and its equation said.
+    await talk(page, "add a line with y-intercept of 4 and slope of 2");
+    const bySlope = "Added a solid line through (0, 4) and (2, 8) to Graph 1. That's y equals 2 x plus 4.";
+    await expect(strip).toContainText(bySlope);
+    await expect.poll(() => lastAnnouncement(page)).toBe(bySlope);
+    await expect(handles(page)).toHaveCount(3);
+
+    // Through (or at) two points: a whole line.
+    await talk(page, "add a line at (0, 2) and (2, 4)");
+    await expect(strip).toContainText("Added a solid line through (0, 2) and (2, 4) to Graph 1");
+    // Between two points: a segment.
+    await talk(page, "add a line between negative 3, 1 and 1/2, negative 2");
+    await expect(strip).toContainText("Added a solid segment through (-3, 1) and (0.5, -2) to Graph 1");
+    // By its equation.
+    await talk(page, "add the line y equals negative one half x minus 3");
+    await expect(strip).toContainText("Added a solid line through (0, -3) and (2, -4) to Graph 1.");
+    await expect(handles(page)).toHaveCount(12);
+
+    // What can't be a line is turned away, saying what to say instead, and nothing is added.
+    await talk(page, "add a line through 2, 2 and 2, 2");
+    await expect(strip).toContainText("A line needs two different points, and both were (2, 2).");
+    await expect.poll(() => lastAnnouncement(page, "assertive")).toMatch(/two different points/);
+    await talk(page, "add a line with undefined slope and y-intercept 4");
+    await expect(strip).toContainText("so it has no y-intercept");
+    await expect(handles(page)).toHaveCount(12);
+
+    // Each one is its own undo step, like a line dragged in.
+    await talk(page, "undo");
+    await expect(handles(page)).toHaveCount(9);
+
+    await talk(page, "done");
+    await expect(mode(page)).toBeHidden();
+    await expect(details(page)).toContainText(
+      "Line 1, solid blue, through (0, 4) and (2, 8): slope 2, y-intercept 4, y equals 2 x plus 4",
+    );
+    await expect(details(page)).toContainText("Line 2, solid red, through (0, 2) and (2, 4): slope 1, y-intercept 2");
+    await expect(details(page)).toContainText("Segment 1, solid green, from (-3, 1) to (0.5, -2)");
+    expect(await details(page).innerText()).not.toContain("Line 3");
   });
 
   test("I opens the selected graph from the board", async ({ page }) => {

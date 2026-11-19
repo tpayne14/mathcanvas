@@ -90,7 +90,7 @@ Record results per combination. Mark each item ✅ (works), ⚠️ (works, but c
 - [ ] The toolbar's items read as toggle buttons ("Closed point, not pressed"). Enter on a piece places one in the middle of the graph and moves focus to it ("Point A, closed, at (0, 0)").
 - [ ] Arrow keys move the focused piece one whole number (Shift: five) and announce "Moved point A to (1, 0)"; at the edge, "Can't move … any further that way". A line has three stops: the whole line ("Line 1, solid line, through …"), its first point and its second point.
 - [ ] Enter on a piece opens "Point A options" with focus inside: its look (pressed/not pressed), its colors by name ("red, pressed"), and "Delete point A". Each choice is announced. Escape closes it and focus goes back to the piece. Delete removes the piece and announces "Removed point A".
-- [ ] "Read graph" reads the whole graph's description. Undo and Redo work as buttons and with Ctrl+Z; the mic works, and "add a closed point at 2, 3", "shade above the line" and "done" are carried out and announced.
+- [ ] "Read graph" reads the whole graph's description. Undo and Redo work as buttons and with Ctrl+Z; the mic works, and "add a closed point at 2, 3", "add a line through 0, 2 and 2, 4", "add a line with slope 2 and y-intercept 4" (announced with its equation), "shade above the line" and "done" are carried out and announced.
 - [ ] Escape goes back to Select, then closes the dialog, and focus returns to where it was opened from.
 
 ## 6b. Pictures
