@@ -21,6 +21,10 @@ const SHORTCUTS: [string, string][] = [
     "Interactive graphing",
     "S: Select. M: Move and zoom. 1, 2, 3…: the pieces in the sidebar. Enter on a piece in the sidebar puts one in the middle; Tab to a piece, then arrow keys move it (Shift: 5 at a time), Enter opens its options, Delete removes it. Escape: back to Select, then Done.",
   ],
+  [
+    "Ctrl (⌘ on a Mac), held while dragging a point or line",
+    "Turns snapping to whole numbers off, so it goes just where you let go (Interactive graphing, and points in the graph editor)",
+  ],
 ];
 
 function ShortcutList({ rows }: { rows: readonly (readonly [string, string])[] }) {

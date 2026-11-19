@@ -10,7 +10,7 @@ import {
 } from "react";
 import { announce } from "../../a11y/announcer";
 import type { WorkspaceActions } from "../../doc/actions";
-import { graphTextSize, newId, numberLineRow } from "../../doc/factories";
+import { graphLineWidth, graphTextSize, newId, numberLineRow } from "../../doc/factories";
 import { displayName } from "../../doc/naming";
 import type { Graph, Point, Viewport } from "../../doc/types";
 import { showsNumberLine } from "../../math/numberLine";
@@ -23,6 +23,7 @@ import { numberLineGeometry, numberLineRowsFor } from "../math/numberLineGeometr
 import { NumberLineView } from "../math/NumberLineView";
 import { ReadingStrip } from "../ReadingStrip";
 import { VoiceIsland, VoiceStrip } from "../VoiceControls";
+import { placeHeldReadout, placeReadout, readoutText, type Held, type ReadoutPlace } from "./dragReadout";
 import { graphingTools, isPieceTool } from "./graphingTools";
 import {
   addedLabel,
@@ -57,6 +58,8 @@ const TAP_SLOP = 6;
 const HANDLE = 44;
 /** Room around the enlarged graph, in pixels. */
 const MARGIN = 16;
+/** Room kept clear around the pointer or finger for the coordinates shown while dragging, in pixels. */
+const POINTER_ROOM = 22;
 
 export interface InteractiveGraphingProps {
   graph: Graph;
@@ -79,6 +82,8 @@ type Drag =
       readonly client: { x: number; y: number };
       readonly from: { x: number; y: number };
       readonly moved: boolean;
+      /** Ctrl (or ⌘) is held: snapping is off. */
+      readonly free: boolean;
     }
   | {
       readonly kind: "move";
@@ -90,6 +95,8 @@ type Drag =
       readonly client: { x: number; y: number };
       readonly from: { x: number; y: number };
       readonly moved: boolean;
+      /** Ctrl (or ⌘) is held: snapping is off. */
+      readonly free: boolean;
       /** Over the sidebar: letting go removes it. */
       readonly overSidebar: boolean;
     };
@@ -196,12 +203,17 @@ export function InteractiveGraphing({ graph, actions, dark, onClose, read, histo
 
   // ------------------------------------------------------------ where things are
 
+  /** A new piece being dragged out, where it would go now. */
+  const newcomer =
+    drag?.kind === "new" && drag.at
+      ? newPiece(drag.tool, drag.at, graph, view, "new-piece", numberLine, !drag.free)
+      : null;
   /** The draft: what's placed, with what's being dragged where it is now. */
   const draft =
     drag?.kind === "move" && drag.moved
       ? withPiece(pieces, drag.current).pieces
-      : drag?.kind === "new" && drag.at
-        ? withPiece(pieces, newPiece(drag.tool, drag.at, graph, view, "new-piece", numberLine)).pieces
+      : newcomer
+        ? withPiece(pieces, newcomer).pieces
         : pieces;
 
   const rows = numberLineRowsFor(graph.functions.length, draft.numberLinePieces.length, true);
@@ -243,8 +255,8 @@ export function InteractiveGraphing({ graph, actions, dark, onClose, read, histo
   const save = (change: ReturnType<typeof withPiece>["change"], label: string, coalesce?: string) =>
     actions.setPieces(graph.id, change, label, coalesce);
 
-  const place = (placedTool: PieceTool, at: Point, focus: boolean) => {
-    const piece = newPiece(placedTool, at, graph, view, newId(), numberLine);
+  const place = (placedTool: PieceTool, at: Point, focus: boolean, snap = true) => {
+    const piece = newPiece(placedTool, at, graph, view, newId(), numberLine, snap);
     save(withPiece(pieces, piece).change, addedLabel(piece, name));
     setTool("select");
     if (focus) setFocusRequest({ id: piece.value.id });
@@ -284,38 +296,46 @@ export function InteractiveGraphing({ graph, actions, dark, onClose, read, histo
     latest.current = { tool, toGraph, pieces, view, drag, place, remove, save };
   });
 
+  /**
+   * The drag with the pointer at `client`. It snaps unless it's `free`: holding
+   * Ctrl (or ⌘) turns snapping off for as long as it's held.
+   */
+  const dragTo = (now: Drag, client: { x: number; y: number }, free: boolean): Drag => {
+    const moved = now.moved || Math.hypot(client.x - now.from.x, client.y - now.from.y) > TAP_SLOP;
+    const { at, inside } = latest.current.toGraph(client.x, client.y);
+    if (now.kind === "new") return { ...now, client, moved, free, at: inside ? at : null };
+    return {
+      ...now,
+      client,
+      moved,
+      free,
+      current: movedPiece(now.original, now.part, now.start, at, latest.current.view, !free),
+      overSidebar: overSidebar(client.x, client.y),
+    };
+  };
+
   /** Follows a press until it's let go, wherever the pointer goes. */
   const follow = (pointerId: number) => {
     const move = (e: PointerEvent) => {
       if (e.pointerId !== pointerId) return;
       const now = latest.current.drag;
       if (!now) return;
-      const client = { x: e.clientX, y: e.clientY };
-      const moved = now.moved || Math.hypot(client.x - now.from.x, client.y - now.from.y) > TAP_SLOP;
-      const { at, inside } = latest.current.toGraph(client.x, client.y);
-      if (now.kind === "new") {
-        setDrag({ ...now, client, moved, at: inside ? at : null });
-      } else {
-        setDrag({
-          ...now,
-          client,
-          moved,
-          current: movedPiece(now.original, now.part, now.start, at, latest.current.view),
-          overSidebar: overSidebar(client.x, client.y),
-        });
-      }
+      setDrag(dragTo(now, { x: e.clientX, y: e.clientY }, e.ctrlKey || e.metaKey));
     };
     const up = (e: PointerEvent) => {
       if (e.pointerId !== pointerId) return;
       window.removeEventListener("pointermove", move, true);
       window.removeEventListener("pointerup", up, true);
       window.removeEventListener("pointercancel", up, true);
-      const now = latest.current.drag;
+      const last = latest.current.drag;
       setDrag(null);
-      if (!now || e.type === "pointercancel") return;
+      if (!last || e.type === "pointercancel") return;
+      // Ctrl pressed or let go at the last moment counts too.
+      const free = e.ctrlKey || e.metaKey;
+      const now = last.free === free ? last : dragTo(last, last.client, free);
       const { pieces: all, place: placeNow, remove: removeNow, save: saveNow } = latest.current;
       if (now.kind === "new") {
-        if (now.at) placeNow(now.tool, now.at, false);
+        if (now.at) placeNow(now.tool, now.at, false, !now.free);
         return;
       }
       if (!now.moved) {
@@ -348,8 +368,9 @@ export function InteractiveGraphing({ graph, actions, dark, onClose, read, histo
       setMenu(null);
       const client = { x: e.clientX, y: e.clientY };
       const { at } = where(client.x, client.y);
+      const free = e.ctrlKey || e.metaKey;
       if (isPieceTool(current)) {
-        setDrag({ kind: "new", tool: current, pointerId: e.pointerId, at, client, from: client, moved: false });
+        setDrag({ kind: "new", tool: current, pointerId: e.pointerId, at, client, from: client, moved: false, free });
         follow(e.pointerId);
         return;
       }
@@ -367,12 +388,21 @@ export function InteractiveGraphing({ graph, actions, dark, onClose, read, histo
         client,
         from: client,
         moved: false,
+        free,
         overSidebar: false,
       });
       follow(e.pointerId);
     };
+    // Ctrl + click is a right-click on a Mac: no menu over the graph, where Ctrl turns snapping off.
+    const menu = (e: MouseEvent) => {
+      if (e.ctrlKey) e.preventDefault();
+    };
     el.addEventListener("pointerdown", down, true);
-    return () => el.removeEventListener("pointerdown", down, true);
+    el.addEventListener("contextmenu", menu);
+    return () => {
+      el.removeEventListener("pointerdown", down, true);
+      el.removeEventListener("contextmenu", menu);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reads the latest state through `latest`
   }, []);
 
@@ -391,7 +421,8 @@ export function InteractiveGraphing({ graph, actions, dark, onClose, read, histo
       setMenu(null);
       const client = { x: ev.clientX, y: ev.clientY };
       const { at, inside } = latest.current.toGraph(client.x, client.y);
-      setDrag({ kind: "new", tool: item, pointerId, at: inside ? at : null, client, from, moved: true });
+      const free = ev.ctrlKey || ev.metaKey;
+      setDrag({ kind: "new", tool: item, pointerId, at: inside ? at : null, client, from, moved: true, free });
       follow(pointerId);
     };
     const up = (ev: PointerEvent) => {
@@ -444,7 +475,17 @@ export function InteractiveGraphing({ graph, actions, dark, onClose, read, histo
   // Tool keys, Enter to place in the middle, and Escape: closes the options, then
   // puts the tool back to Select, then leaves.
   useEffect(() => {
+    // Ctrl (or ⌘) pressed or let go mid-drag turns snapping off or on there and then, without the pointer moving.
+    const modifier = (e: KeyboardEvent) => {
+      if (e.key !== "Control" && e.key !== "Meta") return false;
+      const now = latest.current.drag;
+      const free = e.ctrlKey || e.metaKey;
+      if (now && now.free !== free) setDrag(dragTo(now, now.client, free));
+      return true;
+    };
+    const onKeyUp = (e: KeyboardEvent) => void modifier(e);
     const onKeyDown = (e: KeyboardEvent) => {
+      if (modifier(e)) return;
       if (e.key === "Escape") {
         e.preventDefault();
         e.stopPropagation();
@@ -472,7 +513,11 @@ export function InteractiveGraphing({ graph, actions, dark, onClose, read, histo
       plot.current?.focus();
     };
     window.addEventListener("keydown", onKeyDown, true);
-    return () => window.removeEventListener("keydown", onKeyDown, true);
+    window.addEventListener("keyup", onKeyUp, true);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown, true);
+      window.removeEventListener("keyup", onKeyUp, true);
+    };
   });
 
   // Starts on the chosen tool, and gives focus back where it was when it closes.
@@ -550,24 +595,87 @@ export function InteractiveGraphing({ graph, actions, dark, onClose, read, histo
   const menuPiece = menu ? findPiece(pieces, menu.id) : null;
   const held = drag?.kind === "move" ? drag.original.value.id : drag?.kind === "new" ? "new-piece" : null;
   const highlight = held ?? menu?.id ?? null;
+  /** What's being dragged, for the coordinates shown beside it (not shading being moved, which has none). */
+  const holding: Held | null = !drag?.moved
+    ? null
+    : drag.kind === "new"
+      ? newcomer && { original: newcomer, current: newcomer, part: "body" }
+      : drag.overSidebar || drag.current.list === "shadedRegions"
+        ? null
+        : { original: drag.original, current: drag.current, part: drag.part };
   const bubble =
-    drag && drag.moved
-      ? drag.kind === "new"
-        ? drag.at
-          ? whereIs(newPiece(drag.tool, drag.at, graph, view, "new-piece", numberLine))
-          : null
-        : drag.overSidebar
-          ? "Let go to remove it"
-          : drag.current.list === "shadedRegions"
-            ? null
-            : whereIs(drag.current)
-      : null;
-  const hint =
-    tool === "pan"
+    drag?.kind === "move" && drag.moved && drag.overSidebar ? "Let go to remove it" : holding && readoutText(holding);
+  const hint = holding
+    ? drag?.free
+      ? "Snapping is off while Ctrl is held: it goes just where you let go."
+      : "Hold Ctrl (⌘ on a Mac) while dragging to place it between whole numbers."
+    : tool === "pan"
       ? "Drag the graph to move its view. Pinch or scroll to zoom."
       : isPieceTool(tool)
         ? `Tap the graph to place a ${tools.find((t) => t.tool === tool)!.label.toLowerCase()}, or drag it from the sidebar.`
         : "Drag a piece from the sidebar onto the graph. Drag what's placed to move it; tap it for its options.";
+
+  // The coordinates go beside what's held, never over it, nor under the pointer
+  // (see dragReadout.ts): placed here, once their size is known, before they're painted.
+  const readout = useRef<HTMLDivElement>(null);
+  const readoutSide = useRef<number | undefined>(undefined);
+  useLayoutEffect(() => {
+    const el = readout.current;
+    const box = plot.current?.getBoundingClientRect();
+    const area = stage.current?.getBoundingClientRect();
+    if (!el || !drag || !box?.width || !area || !plotSize.width) {
+      readoutSide.current = undefined;
+      return;
+    }
+    const size = { width: el.offsetWidth, height: el.offsetHeight };
+    const pointer = { at: drag.client, r: POINTER_ROOM };
+    const within = (b: { left: number; top: number; right: number; bottom: number }) => ({
+      left: b.left + 4,
+      top: b.top + 4,
+      right: b.right - 4,
+      bottom: b.bottom - 4,
+    });
+    let place: ReadoutPlace;
+    if (holding) {
+      const k = box.width / plotSize.width;
+      const toScreen = (p: Point) => {
+        const local = toLocal(p);
+        return { x: box.left + local.left * k, y: box.top + local.top * k };
+      };
+      // The graph's own numbers are better left uncovered too, where there's room.
+      const numbers = plot.current?.querySelectorAll(".JXGtext, [data-testid=number-line] text") ?? [];
+      const avoid = [...numbers].map((n) => n.getBoundingClientRect()).filter((r) => r.width && r.height);
+      place = placeHeldReadout(
+        holding,
+        geometry
+          ? {
+              kind: "numberLine",
+              dot: geometry.dot,
+              answer: geometry.answer,
+              text: geometry.text,
+              ends: [geometry.value(1), geometry.value(plotSize.width - 1)],
+            }
+          : { kind: "plane", view, lineWidth: graphLineWidth(graph) },
+        toScreen,
+        k,
+        pointer,
+        // On the graph; a number line is short, so its coordinates can go above or below it.
+        { size, bounds: within(geometry ? area : box), avoid, side: readoutSide.current },
+      );
+    } else {
+      // Over the sidebar: by the pointer.
+      place = placeReadout({
+        size,
+        anchor: drag.client,
+        shapes: [{ kind: "circle", ...pointer }],
+        bounds: within({ left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight }),
+        side: readoutSide.current,
+      });
+    }
+    readoutSide.current = place.side;
+    el.style.left = `${place.left}px`;
+    el.style.top = `${place.top}px`;
+  });
 
   return (
     <div
@@ -654,6 +762,7 @@ export function InteractiveGraphing({ graph, actions, dark, onClose, read, histo
                 icon={t.icon}
                 className={`touch-none select-none ${phone ? "flex-col gap-0 px-1.5 text-xs" : "justify-start"}`}
                 onPointerDown={(e) => onToolPointerDown(e, t.tool)}
+                onContextMenu={(e) => e.ctrlKey && e.preventDefault()}
                 onClick={(e) => {
                   if (sidebarPress.current?.dragged) {
                     sidebarPress.current = null;
@@ -795,10 +904,10 @@ export function InteractiveGraphing({ graph, actions, dark, onClose, read, histo
             </div>
             {bubble && drag ? (
               <div
+                ref={readout}
                 aria-hidden="true"
                 data-testid="graphing-bubble"
-                className="pointer-events-none fixed z-[35] -translate-x-1/2 rounded-md border-2 border-fg bg-bg px-2 py-0.5 text-lg font-bold whitespace-nowrap text-fg shadow-md"
-                style={{ left: drag.client.x, top: drag.client.y - 64 }}
+                className="mc-drag-readout pointer-events-none fixed z-[35] px-1 text-xl font-bold whitespace-nowrap"
               >
                 {bubble}
               </div>

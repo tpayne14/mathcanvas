@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { GraphLine, GraphPoint, Viewport } from "../../doc/types";
-import { clipLine, linesOf, regionPolygon, regionsOf, type PlanePieces as Pieces } from "../../math/pieces";
+import { clipLine, freePoint, linesOf, regionPolygon, regionsOf, type PlanePieces as Pieces } from "../../math/pieces";
 import { arrowheads } from "./arrowheads";
 
 /** Dark ink: the color of points from before points had colors, and of names. */
@@ -96,21 +96,30 @@ export function PlanePieces({ pieces, view, lineWidth, textSize, onMovePoint, hi
       if (!point || (e.pointerType === "mouse" && e.button !== 0)) return;
       e.preventDefault();
       e.stopPropagation();
-      const at = (ev: PointerEvent) => {
+      // Holding Ctrl (or ⌘) turns snapping off, for as long as it's held.
+      const at = (client: { x: number; y: number }, free: boolean) => {
         const box = el.getBoundingClientRect();
         const v = latest.current.view;
-        const x = v.xMin + ((ev.clientX - box.left) / box.width) * (v.xMax - v.xMin);
-        const y = v.yMax - ((ev.clientY - box.top) / box.height) * (v.yMax - v.yMin);
+        const x = v.xMin + ((client.x - box.left) / box.width) * (v.xMax - v.xMin);
+        const y = v.yMax - ((client.y - box.top) / box.height) * (v.yMax - v.yMin);
+        if (free) return freePoint({ x, y }, v);
         return {
           x: snapTo(x, snapStep(v.xMax - v.xMin)),
           y: snapTo(y, snapStep(v.yMax - v.yMin)),
         };
       };
       let now = { x: point.x, y: point.y };
+      let client: { x: number; y: number } | null = null;
       const move = (ev: PointerEvent) => {
         if (ev.pointerId !== e.pointerId) return;
         ev.stopPropagation();
-        now = at(ev);
+        client = { x: ev.clientX, y: ev.clientY };
+        now = at(client, ev.ctrlKey || ev.metaKey);
+        setDrag({ id: point.id, ...now });
+      };
+      const key = (ev: KeyboardEvent) => {
+        if (!client || (ev.key !== "Control" && ev.key !== "Meta")) return;
+        now = at(client, ev.ctrlKey || ev.metaKey);
         setDrag({ id: point.id, ...now });
       };
       const up = (ev: PointerEvent) => {
@@ -118,6 +127,8 @@ export function PlanePieces({ pieces, view, lineWidth, textSize, onMovePoint, hi
         window.removeEventListener("pointermove", move, true);
         window.removeEventListener("pointerup", up, true);
         window.removeEventListener("pointercancel", up, true);
+        window.removeEventListener("keydown", key, true);
+        window.removeEventListener("keyup", key, true);
         setDrag(null);
         if (ev.type === "pointerup" && (now.x !== point.x || now.y !== point.y))
           latest.current.onMovePoint?.(point.id, now.x, now.y);
@@ -125,9 +136,19 @@ export function PlanePieces({ pieces, view, lineWidth, textSize, onMovePoint, hi
       window.addEventListener("pointermove", move, true);
       window.addEventListener("pointerup", up, true);
       window.addEventListener("pointercancel", up, true);
+      window.addEventListener("keydown", key, true);
+      window.addEventListener("keyup", key, true);
+    };
+    // Ctrl + click is a right-click on a Mac: no menu over a point, where Ctrl turns snapping off.
+    const menu = (e: MouseEvent) => {
+      if (e.ctrlKey && e.target instanceof Element && e.target.closest("[data-drag-point]")) e.preventDefault();
     };
     el.addEventListener("pointerdown", down);
-    return () => el.removeEventListener("pointerdown", down);
+    el.addEventListener("contextmenu", menu);
+    return () => {
+      el.removeEventListener("pointerdown", down);
+      el.removeEventListener("contextmenu", menu);
+    };
   }, [draggable]);
 
   const { width, height } = size;

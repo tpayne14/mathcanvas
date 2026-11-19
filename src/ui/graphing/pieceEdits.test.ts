@@ -94,6 +94,50 @@ describe("moving pieces", () => {
     });
   });
 
+  it("with snapping off (Ctrl held), moves points, ends and whole lines just where they're dragged, kept on the view", () => {
+    const point: Piece = { list: "plotPoints", value: { id: "p", name: "A", x: 1, y: 1 } };
+    expect(movedPiece(point, "point", { x: 1, y: 1 }, { x: 3.2468, y: -4.0031 }, VIEW, false).value).toMatchObject({
+      x: 3.25,
+      y: -4,
+    });
+    expect(movedPiece(point, "point", { x: 1, y: 1 }, { x: 12.3, y: -0.004 }, VIEW, false).value).toMatchObject({
+      x: 10,
+      y: 0,
+    });
+    const line = lineOf([6, 0], [8, 2]);
+    expect(movedPiece(line, "b", { x: 8, y: 2 }, { x: 7.333, y: 2.666 }, VIEW, false).value).toMatchObject({
+      a: { x: 6, y: 0 },
+      b: { x: 7.33, y: 2.67 },
+    });
+    // A whole line moves by just as much (no floating-point dust), and stops at the edge of the view.
+    expect(movedPiece(line, "body", { x: 7, y: 1 }, { x: 7.07, y: -8.99 }, VIEW, false).value).toMatchObject({
+      a: { x: 6.07, y: -9.99 },
+      b: { x: 8.07, y: -7.99 },
+    });
+    expect(movedPiece(line, "body", { x: 7, y: 1 }, { x: 9.5, y: 1 }, VIEW, false).value).toMatchObject({
+      a: { x: 8, y: 0 },
+      b: { x: 10, y: 2 },
+    });
+    const ray: Piece = {
+      list: "numberLinePieces",
+      value: { id: "r", kind: "ray", at: 0, open: false, toward: "right", color: "#1971c2" },
+    };
+    expect(movedPiece(ray, "at", { x: 0, y: 0 }, { x: -2.556, y: 0 }, VIEW, false).value).toMatchObject({ at: -2.56 });
+  });
+
+  it("places a new piece just where it's let go with snapping off", () => {
+    const { graph } = setup();
+    const point = newPiece("closedPoint", { x: 2.414, y: -3.6 }, graph(), VIEW, "p", false, false);
+    expect(point.value).toMatchObject({ x: 2.41, y: -3.6 });
+    expect(addedLabel(point, "Graph 1")).toBe("Added a closed point at (2.41, -3.6) to Graph 1");
+    const line = newPiece("segment", { x: 0.1, y: 0.2 }, graph(), VIEW, "l", false, false);
+    expect(line.value).toMatchObject({ a: { x: 0.1, y: 0.2 }, b: { x: 2.1, y: 2.2 } });
+    expect(newPiece("lineSegment", { x: 9.15, y: 0 }, graph(), VIEW, "s", true, false).value).toMatchObject({
+      from: 7.15,
+      to: 9.15,
+    });
+  });
+
   it("swaps a number line segment's ends when one is dragged past the other, each keeping its dot", () => {
     const segment: Piece = {
       list: "numberLinePieces",
