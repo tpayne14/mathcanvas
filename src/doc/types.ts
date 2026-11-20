@@ -44,6 +44,12 @@ interface ObjectBase {
    * too. Missing: in no frame. A frame is never in a frame.
    */
   readonly frameId?: ObjectId;
+  /**
+   * A web or email address the object links to (text, shapes, drawings and
+   * pictures only; see links.ts). Missing: none, though text with a web
+   * address written in it links there anyway.
+   */
+  readonly link?: string;
 }
 
 export interface TextBlock extends ObjectBase {
@@ -268,7 +274,7 @@ type Editable<T> = Partial<Omit<T, "id" | "type">>;
 
 /**
  * Fields a command may change on an object. `id` and `type` never change.
- * `frameId: null` takes an object out of its frame.
+ * `frameId: null` takes an object out of its frame, and `link: null` its link away.
  */
 export type ObjectPatch = Omit<
   Editable<TextBlock> &
@@ -278,8 +284,8 @@ export type ObjectPatch = Omit<
     Editable<Graph> &
     Editable<Picture> &
     Editable<Frame>,
-  "frameId"
-> & { readonly frameId?: ObjectId | null };
+  "frameId" | "link"
+> & { readonly frameId?: ObjectId | null; readonly link?: string | null };
 
 export function isBoxKind(kind: ShapeKind): kind is BoxKind {
   return (BOX_KINDS as readonly string[]).includes(kind);

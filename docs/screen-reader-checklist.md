@@ -53,6 +53,7 @@ Record results per combination. Mark each item ✅ (works), ⚠️ (works, but c
 - [ ] The style toolbar under the tools is read as "Pen style" or "Style of Rectangle 1", with groups "Color", "Fill" and "Line width"; each swatch reads its name and pressed state.
 - [ ] "More colors" reads as collapsed or expanded; in the palette, arrow keys move between named colors, Enter chooses one and focus returns to "More colors, teal chosen". Escape closes it.
 - [ ] "Read aloud" speaks the object, and it doesn't fight the screen reader (note how they overlap).
+- [ ] Ctrl + K on the board or in the outline, with text, a shape, a drawing or a picture selected, moves focus to its **Link** field. Typing an address and pressing Enter announces "Linked Text 1 to example.com"; the outline's description ends "Links to example.com", and **Open example.com** is a link that says it opens in a new tab. Typing something that isn't a web address announces why, in an alert.
 
 ## 5. Equations
 

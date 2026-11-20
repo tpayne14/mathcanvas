@@ -15,15 +15,17 @@ const SHORTCUTS: [string, string][] = [
   ["Delete (outline)", "Delete the selected objects"],
   ["Alt + arrow keys (outline)", "Move the object 10 steps (add Shift for 1 step)"],
   ["Arrow keys (canvas, nothing selected)", "Move around the board (add Shift to move further)"],
-  ["Enter (canvas, an equation or graph selected)", "Edit it on the board (or double-click it)"],
+  ["Enter (canvas, an equation or graph selected)", "Edit it on the board (or double-click or double-tap it)"],
+  ["Ctrl + K (canvas or outline, one object selected)", "Link it to a web address, in its details"],
+  ["Ctrl + click (canvas)", "Open what an object links to, in a new tab"],
   ["Shift + Space (hold)", "Talk: say words, math into a math field, or a voice command (Settings can turn this off)"],
   [
     "Interactive graphing",
-    "S: Select. M: Move and zoom. 1, 2, 3…: the pieces in the sidebar. Enter on a piece in the sidebar puts one in the middle; Tab to a piece, then arrow keys move it (Shift: 5 at a time), Enter opens its options, Delete removes it. Escape: back to Select, then Done.",
+    "S: Select. M: Move and zoom. 1, 2, 3…: the pieces in the sidebar. Enter on a piece in the sidebar puts one in the middle; Tab to a piece, then arrow keys move it a gridline (Shift: 5 at a time), Enter opens its options, Delete removes it. Ctrl + A selects every piece; Delete or Backspace removes what's selected. Escape: back to Select, then Done.",
   ],
   [
     "Ctrl (⌘ on a Mac), held while dragging a point or line",
-    "Turns snapping to whole numbers off, so it goes just where you let go (Interactive graphing, and points in the graph editor)",
+    "Turns snapping to the gridlines off, so it goes just where you let go (Interactive graphing, and points in the graph editor)",
   ],
 ];
 

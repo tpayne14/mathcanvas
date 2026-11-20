@@ -896,6 +896,59 @@ test.describe("editing math on the board", () => {
   });
 });
 
+test.describe("copying math", () => {
+  test.use({ permissions: ["clipboard-read", "clipboard-write"] });
+
+  test("a formula copied from the board pastes into a graph's function field as its math", async ({ page }) => {
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Equation", latex: "y=2x+1", x: 100, y: 200 });
+    await addWithKeyboard(page, { kind: "Equation", latex: "y=x^2", x: 100, y: 350 });
+    await addWithKeyboard(page, { kind: "Graph", x: 500, y: 150 });
+    const [first, second, graph] = await page.locator(".excalidraw__embeddable-container").evaluateAll((els) =>
+      els.map((e) => {
+        const r = e.getBoundingClientRect();
+        return { x: r.x + r.width / 2, y: r.y + r.height / 2, left: r.x, top: r.y, width: r.width };
+      }),
+    );
+
+    // Copied on the board, the formula is Excalidraw's JSON: pasted, it's the math.
+    await page.mouse.click(first!.x, first!.y);
+    await page.keyboard.press("ControlOrMeta+C");
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain("excalidraw/clipboard");
+    await page.mouse.dblclick(graph!.left + graph!.width * 0.3, graph!.top + 40);
+    const panel = page.getByTestId("graph-edit");
+    const fields = panel.locator("math-field");
+    await expect(fields.first()).toBeFocused();
+    await page.keyboard.press("ControlOrMeta+V");
+    await expect.poll(() => fields.first().evaluate((m) => (m as HTMLInputElement).value)).toBe("y=2x+1");
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#outline-region")).toContainText("Line, slope 2, y-intercept 1");
+
+    // Two copied at once: the second becomes a function of its own.
+    await page.mouse.click(first!.x, first!.y);
+    await page.keyboard.down("Shift");
+    await page.mouse.click(second!.x, second!.y);
+    await page.keyboard.up("Shift");
+    await page.keyboard.press("ControlOrMeta+C");
+    await page.mouse.dblclick(graph!.left + graph!.width * 0.3, graph!.top + 40);
+    await panel.getByRole("button", { name: /Add function/ }).click();
+    await expect(fields.nth(1)).toBeFocused();
+    await page.keyboard.press("ControlOrMeta+V");
+    await expect
+      .poll(() => fields.evaluateAll((all) => all.map((m) => (m as HTMLInputElement).value)))
+      .toEqual(["y=2x+1", "y=2x+1", "y=x^2"]);
+    expect(await lastAnnouncement(page)).toBe("Pasted 2 functions, each on its own row");
+
+    // Text copied from anywhere else pastes as it always did.
+    await page.keyboard.press("Escape");
+    await page.evaluate(() => navigator.clipboard.writeText("x^2+1"));
+    await page.mouse.dblclick(graph!.left + graph!.width * 0.3, graph!.top + 40);
+    await panel.getByRole("button", { name: /Add function/ }).click();
+    await page.keyboard.press("ControlOrMeta+V");
+    await expect.poll(() => fields.last().evaluate((m) => (m as HTMLInputElement).value)).toBe("x^2+1");
+  });
+});
+
 test.describe("style toolbar", () => {
   test("the Pen gets colors and line widths under the tools, and draws with them", async ({ page }) => {
     await openApp(page);
@@ -1101,6 +1154,49 @@ test.describe("touch screens", () => {
     await page.keyboard.press("Enter");
     await expect(outlineItems(page).first()).toHaveAccessibleName(outlineName("Graph 1, Graph"));
     await expect(page.locator("#outline-region")).toContainText("y equals 2 x");
+  });
+
+  test("a double-tap on a graph or formula edits it, and typing goes into its field, on an iPad too", async ({
+    page,
+  }) => {
+    // Excalidraw cancels the browser's own events on an iPad's screen, so no double-click arrives.
+    await page.addInitScript(() => Object.defineProperty(Navigator.prototype, "platform", { get: () => "iPad" }));
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 300, y: 200 });
+    await addWithKeyboard(page, { kind: "Equation", latex: "a+b", x: 800, y: 200 });
+    await page.locator("#canvas-region .excalidraw").focus();
+    await page.keyboard.press("Escape");
+    const cdp = await page.context().newCDPSession(page);
+    const doubleTap = async (x: number, y: number) => {
+      for (let i = 0; i < 2; i++) {
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      }
+    };
+
+    const graph = (await page.locator(".excalidraw__embeddable-container").first().boundingBox())!;
+    await doubleTap(graph.x + graph.width * 0.3, graph.y + graph.height * 0.3);
+    const panel = page.getByTestId("graph-edit");
+    const fn = panel.locator("math-field").first();
+    await expect(panel).toBeVisible();
+    await expect(fn).toBeFocused();
+    await page.waitForTimeout(300);
+    await page.keyboard.type("+1");
+    await expect.poll(() => fn.evaluate((m) => (m as HTMLInputElement).value)).toBe("y=x+1");
+    await page.keyboard.press("Escape");
+    await expect(panel).toBeHidden();
+    await expect(page.locator("#outline-region")).toContainText("y equals x plus 1");
+
+    const formula = (await page.locator(".excalidraw__embeddable-container").last().boundingBox())!;
+    await doubleTap(formula.x + formula.width / 2, formula.y + formula.height / 2);
+    const field = page.getByTestId("inline-math");
+    await expect(field).toBeFocused();
+    await page.waitForTimeout(300);
+    await page.keyboard.type("+c");
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#outline-region")).toContainText("a plus b plus c");
+    // Nothing typed reached the board.
+    expect((await sceneElements(page)).map((e) => e.type)).toEqual(["embeddable", "embeddable"]);
   });
 
   test("a pinch keeps the board under a finger that's held still", async ({ page }) => {

@@ -5,6 +5,7 @@ import { directionName, distance, formatPoint, roundForDisplay } from "./geometr
 import { displayName, typeName } from "./naming";
 import { colorName } from "./palette";
 import { framePhrase } from "./frames";
+import { linkName, linkOf } from "./links";
 import { isLineKind, type DocObject, type Shape, type WorkspaceDocument } from "./types";
 
 function rotationPhrase(rotation: number): string {
@@ -48,7 +49,8 @@ const described = new WeakMap<DocObject, string>();
 export function describe(obj: DocObject): string {
   let text = described.get(obj);
   if (text === undefined) {
-    text = describeUncached(obj);
+    const link = linkOf(obj);
+    text = `${describeUncached(obj)}${link ? `. Links to ${linkName(link)}` : ""}`;
     described.set(obj, text);
   }
   return text;

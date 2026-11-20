@@ -37,9 +37,9 @@ export class CommandError extends Error {
 }
 
 const PATCHABLE: Record<DocObject["type"], ReadonlySet<string>> = {
-  text: new Set(["position", "rotation", "label", "style", "text", "fontSize"]),
-  shape: new Set(["position", "rotation", "label", "style", "kind", "size", "points", "text"]),
-  freehand: new Set(["position", "rotation", "label", "style", "size", "points"]),
+  text: new Set(["position", "rotation", "label", "style", "text", "fontSize", "link"]),
+  shape: new Set(["position", "rotation", "label", "style", "kind", "size", "points", "text", "link"]),
+  freehand: new Set(["position", "rotation", "label", "style", "size", "points", "link"]),
   equation: new Set(["position", "rotation", "label", "style", "latex", "fontSize", "solving"]),
   graph: new Set([
     "position",
@@ -58,7 +58,7 @@ const PATCHABLE: Record<DocObject["type"], ReadonlySet<string>> = {
     "lineWidth",
     "textSize",
   ]),
-  image: new Set(["position", "rotation", "label", "style", "size", "src", "alt"]),
+  image: new Set(["position", "rotation", "label", "style", "size", "src", "alt", "link"]),
   // A frame is a plain box with a name: it can't be turned or colored, as on Excalidraw's canvas.
   frame: new Set(["position", "label", "size"]),
 };
@@ -121,9 +121,15 @@ function applyUpdate(doc: WorkspaceDocument, cmd: Extract<Command, { type: "upda
   const current = doc.objects[cmd.id];
   if (!current) throw new CommandError(`No object with id "${cmd.id}".`);
   // `frameId: null` takes the object out of its frame: the field goes, as missing means "in no frame".
-  const { frameId, ...rest } = cmd.patch;
-  const patch: ObjectPatch = frameId === null ? rest : cmd.patch;
-  const clear = frameId === null ? [...(cmd.clear ?? []), "frameId"] : cmd.clear;
+  // `link: null` likewise takes its link away.
+  const { frameId, link, ...rest } = cmd.patch;
+  const patch: ObjectPatch = {
+    ...rest,
+    ...(frameId === null || frameId === undefined ? {} : { frameId }),
+    ...(link === null || link === undefined ? {} : { link }),
+  };
+  const nulled = [...(frameId === null ? ["frameId"] : []), ...(link === null ? ["link"] : [])];
+  const clear = nulled.length ? [...(cmd.clear ?? []), ...nulled] : cmd.clear;
   const fields = current as unknown as Record<string, unknown>;
   const previous: Record<string, unknown> = {};
   // Fields the object didn't have before: undoing removes them again.

@@ -18,6 +18,7 @@ import type {
   WorkspaceDocument,
 } from "../../doc/types";
 import { fromExcalidrawWidth } from "./strokeWidths";
+import { linkInText, webLink } from "../../doc/links";
 
 export type Element = ExcalidrawElement;
 
@@ -136,6 +137,16 @@ function styleOf(el: Element): ObjectStyle {
   };
 }
 
+/**
+ * The link an element was given, as the document keeps it: a web or email
+ * address, and not one that's just the web address written in its own text
+ * (that links anyway, and stops when the text changes).
+ */
+function linkFrom(el: Element, text = ""): { link?: string } {
+  const link = el.link ? webLink(el.link) : null;
+  return link && link !== linkInText(text) ? { link } : {};
+}
+
 function pointsOf(el: Element & { points: readonly (readonly [number, number])[] }): Point[] {
   return el.points.map(([x, y]) => ({ x, y }));
 }
@@ -166,40 +177,46 @@ export function elementToObject(
         text: el.originalText ?? el.text,
         fontSize: el.fontSize,
         style: { ...base.style, fill: null },
+        ...linkFrom(el, el.originalText ?? el.text),
       };
     case "rectangle":
     case "ellipse":
-    case "diamond":
+    case "diamond": {
+      const text = boundTextOf(el, byId)?.originalText ?? "";
       return {
         ...base,
         type: "shape",
         kind: el.type,
         size: { width: el.width, height: el.height },
         points: [],
-        text: boundTextOf(el, byId)?.originalText ?? "",
+        text,
+        ...linkFrom(el, text),
       };
+    }
     case "line":
     case "arrow": {
       const points = pointsOf(el);
+      const text = boundTextOf(el, byId)?.originalText ?? "";
       return {
         ...base,
         type: "shape",
         kind: el.type,
         size: sizeOfPoints(points),
         points,
-        text: boundTextOf(el, byId)?.originalText ?? "",
+        text,
+        ...linkFrom(el, text),
       };
     }
     case "freedraw": {
       const points = pointsOf(el);
-      return { ...base, type: "freehand", size: sizeOfPoints(points), points };
+      return { ...base, type: "freehand", size: sizeOfPoints(points), points, ...linkFrom(el) };
     }
     case "image": {
       const src = el.fileId ? files[el.fileId]?.dataURL : undefined;
       if (!src || !(el.width > 0) || !(el.height > 0)) return null;
       // A picture has no outline or fill of its own (its element's are "transparent").
       const size = { width: el.width, height: el.height };
-      return { ...base, style: DEFAULT_STYLE, type: "image", size, src, alt: "" };
+      return { ...base, style: DEFAULT_STYLE, type: "image", size, src, alt: "", ...linkFrom(el) };
     }
     case "frame":
     case "magicframe":

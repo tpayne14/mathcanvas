@@ -1,6 +1,7 @@
 import { LocateFixed, Trash, Volume2 } from "lucide-react";
 import type { WorkspaceActions } from "../doc/actions";
 import { describe, describeInDocument } from "../doc/describe";
+import { canLink } from "../doc/links";
 import { displayName, typeName } from "../doc/naming";
 import { colorName, FILL_COLORS, STROKE_COLORS } from "../doc/palette";
 import {
@@ -17,6 +18,7 @@ import { NumberField, SelectField, TextAreaField, TextField } from "./fields";
 import { EquationEditor } from "./inspector/EquationEditor";
 import { FrameChoice, FrameContents, WrapInFrameButton } from "./inspector/FrameDetails";
 import { GraphEditor } from "./inspector/GraphEditor";
+import { LinkDetails } from "./inspector/LinkDetails";
 
 const FONT_SIZES = [16, 20, 28, 36, 48, 64] as const;
 
@@ -29,6 +31,8 @@ export interface InspectorProps {
   /** Registers the first editable field so Enter in the outline can jump to it. */
   registerFirstField(el: HTMLElement | null): void;
   registerNameField(el: HTMLElement | null): void;
+  /** Registers the Link field, so Ctrl + K on the board can jump to it. */
+  registerLinkField?(el: HTMLElement | null): void;
   /** Opens a graph in Interactive graphing. */
   onInteractive?(id: ObjectId): void;
   /** Opens an equation to solve step by step. */
@@ -60,6 +64,7 @@ export function Inspector({
   onRead,
   registerFirstField,
   registerNameField,
+  registerLinkField,
   onInteractive,
   onSolve,
   doc,
@@ -172,6 +177,8 @@ export function Inspector({
           }
         }}
       />
+
+      {canLink(obj) ? <LinkDetails obj={obj} actions={actions} inputRef={registerLinkField} /> : null}
 
       {obj.type === "shape" && isBoxKind(obj.kind) ? (
         <SelectField<BoxKind>

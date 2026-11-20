@@ -11,6 +11,7 @@ import {
   type FrameActions,
 } from "./frameActions";
 import { frameContents } from "./frames";
+import { canLink, linkName, webLink } from "./links";
 import { formatPoint, roundForDisplay, scalePoints } from "./geometry";
 import { createMathActions, type MathActions } from "./mathActions";
 import { displayName, nextAutoLabel } from "./naming";
@@ -92,6 +93,12 @@ export interface WorkspaceActions extends MathActions, FrameActions {
   addPicture(input: { position: Point; src: string; size: Size; alt?: string; label?: string }): DocObject;
   /** A picture's description (its alt text), read by screen readers and read-aloud. */
   describePicture(id: ObjectId, alt: string): boolean;
+  /**
+   * Links objects to a web or email address (as typed: "example.com" works), or
+   * takes their links away (null or ""). Only text, shapes, drawings and
+   * pictures take one. False if nothing changed or the address isn't one.
+   */
+  setLink(ids: readonly ObjectId[], link: string | null): boolean;
   addObjects(objects: readonly DocObject[], label?: string): DocObject[];
   update(id: ObjectId, patch: ObjectPatch, label?: string): boolean;
   setText(id: ObjectId, text: string): boolean;
@@ -159,6 +166,18 @@ export function createActions(store: WorkspaceStore): WorkspaceActions {
         ? `Described ${displayName(obj)} as “${alt.trim()}”`
         : `Removed the description of ${displayName(obj)}`;
       return execute({ type: "update", id, patch: { alt } }, said);
+    },
+
+    setLink(ids, typed) {
+      const targets = ids.map(get).filter((o): o is DocObject => Boolean(o && canLink(o)));
+      const link = typed?.trim() ? webLink(typed) : null;
+      if (!targets.length || (typed?.trim() && !link)) return false;
+      const changing = targets.filter((o) => (o.link ?? null) !== link);
+      if (!changing.length) return false;
+      const commands: Command[] = changing.map((o) => ({ type: "update", id: o.id, patch: { link } }));
+      const named = changing.length === 1 ? displayName(changing[0]!) : `${changing.length} objects`;
+      const said = link ? `Linked ${named} to ${linkName(link)}` : `Removed the link from ${named}`;
+      return execute(commands.length === 1 ? commands[0]! : { type: "batch", commands }, said);
     },
 
     addGraph(input) {
