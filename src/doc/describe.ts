@@ -3,7 +3,8 @@ import { speakLatex } from "../math/speech";
 import { directionName, distance, formatPoint, roundForDisplay } from "./geometry";
 import { displayName, typeName } from "./naming";
 import { colorName } from "./palette";
-import { isLineKind, type DocObject, type Shape } from "./types";
+import { framePhrase } from "./frames";
+import { isLineKind, type DocObject, type Shape, type WorkspaceDocument } from "./types";
 
 function rotationPhrase(rotation: number): string {
   const deg = Math.round(((rotation % 360) + 360) % 360);
@@ -77,12 +78,26 @@ function describeUncached(obj: DocObject): string {
     }
     case "graph":
       return `${describeGraph(obj)}. Placed at ${formatPoint(obj.position)}${rotation}`;
+    case "frame": {
+      const { width, height } = obj.size;
+      return `Frame ${roundForDisplay(width)} wide by ${roundForDisplay(height)} tall at ${formatPoint(obj.position)}`;
+    }
     case "image": {
       const { width, height } = obj.size;
       const shows = obj.alt.trim() ? `, showing ${quoted(obj.alt)}` : ", not described yet";
       return `Picture ${roundForDisplay(width)} wide by ${roundForDisplay(height)} tall at ${formatPoint(obj.position)}${rotation}${shows}`;
     }
   }
+}
+
+/**
+ * An object's description with where it stands among frames: what a frame
+ * holds ("…. Holds 2 objects: Rectangle 1 and Oval 1"), or the frame an object
+ * is in ("…. In Frame 1"). Used by the outline and the details panel.
+ */
+export function describeInDocument(doc: WorkspaceDocument, obj: DocObject, contents?: readonly DocObject[]): string {
+  const phrase = framePhrase(doc, obj, contents);
+  return phrase ? `${describe(obj)}. ${phrase}` : describe(obj);
 }
 
 /**

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyCommand, CommandError, type Command } from "./commands";
-import { createFreehand, createShape, createText } from "./factories";
+import { createFrame, createFreehand, createShape, createText } from "./factories";
 import { emptyDocument, type WorkspaceDocument } from "./types";
 
 function docWith(...objects: ReturnType<typeof createText | typeof createShape>[]): WorkspaceDocument {
@@ -95,5 +95,53 @@ describe("applyCommand", () => {
 
   it("treats an empty batch as unchanged", () => {
     expect(applyCommand(docWith(a), { type: "batch", commands: [] }).changed).toBe(false);
+  });
+});
+
+describe("frames", () => {
+  const frame = createFrame({ id: "fr", position: { x: 0, y: 0 }, size: { width: 300, height: 200 } });
+  const framed = () =>
+    applyCommand(emptyDocument(), {
+      type: "add",
+      entries: [
+        { object: { ...a, frameId: "fr" } },
+        { object: { ...b, frameId: "fr" } },
+        { object: c },
+        { object: frame },
+      ],
+    }).doc;
+
+  it("puts an object in a frame and takes it out with null, leaving no frameId behind", () => {
+    const doc = docWith(b);
+    const added = applyCommand(applyCommand(doc, { type: "add", entries: [{ object: frame }] }).doc, {
+      type: "update",
+      id: "b",
+      patch: { frameId: "fr" },
+    });
+    expect(added.doc.objects.b).toMatchObject({ frameId: "fr" });
+    const taken = expectRoundTrip(added.doc, { type: "update", id: "b", patch: { frameId: null } });
+    expect(taken.doc.objects.b).not.toHaveProperty("frameId");
+    // Undoing the first time it was put in a frame removes the field again.
+    expect(applyCommand(added.doc, added.inverse).doc.objects.b).not.toHaveProperty("frameId");
+  });
+
+  it("leaves what was in a deleted frame on the board, and undo puts it back in the frame", () => {
+    const doc = framed();
+    const forward = expectRoundTrip(doc, { type: "delete", ids: ["fr"] });
+    expect(forward.doc.order).toEqual(["a", "b", "c"]);
+    expect(forward.doc.objects.a).not.toHaveProperty("frameId");
+    expect(forward.doc.objects.b).not.toHaveProperty("frameId");
+  });
+
+  it("deletes a frame together with what's in it when both are deleted", () => {
+    const forward = expectRoundTrip(framed(), { type: "delete", ids: ["fr", "a", "b"] });
+    expect(forward.doc.order).toEqual(["c"]);
+  });
+
+  it("never puts a frame in a frame, or turns one", () => {
+    const doc = framed();
+    expect(() => applyCommand(doc, { type: "update", id: "fr", patch: { frameId: "fr" } })).toThrow(CommandError);
+    expect(() => applyCommand(doc, { type: "update", id: "fr", patch: { rotation: 30 } })).toThrow(CommandError);
+    expectRoundTrip(doc, { type: "update", id: "fr", patch: { label: "Work", size: { width: 10, height: 10 } } });
   });
 });

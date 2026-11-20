@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createActions } from "./actions";
-import { createGraphFunction, createShape } from "./factories";
+import { createFrame, createGraphFunction, createShape } from "./factories";
 import { squaredGraph, STANDARD_VIEWPORT } from "./mathActions";
 import { createWorkspaceStore, HISTORY_LIMIT } from "./store";
 import type { Graph } from "./types";
@@ -172,6 +172,116 @@ describe("applyChanges (from the canvas)", () => {
     actions.applyChanges([{ kind: "reorder", order: [b.id, "unknown", a.id] }]);
     expect(state().doc.order).toEqual([b.id, a.id]);
     expect(state().lastEvent?.label).toBe("Changed the stacking order");
+  });
+});
+
+describe("frames", () => {
+  function twoShapes() {
+    const ws = setup();
+    const rect = ws.actions.addShape({ kind: "rectangle", position: { x: 0, y: 0 } });
+    const oval = ws.actions.addShape({ kind: "ellipse", position: { x: 200, y: 0 } });
+    return { ...ws, rect, oval };
+  }
+  const box = { position: { x: -16, y: -16 }, size: { width: 392, height: 132 } };
+
+  it("keeps a frame wrapped on the canvas, named and holding its objects, as one undo step", () => {
+    const { actions, state, rect, oval } = twoShapes();
+    const frame = createFrame({ id: "fr", ...box });
+    actions.applyChanges([
+      { kind: "update", id: rect.id, patch: { frameId: "fr" } },
+      { kind: "update", id: oval.id, patch: { frameId: "fr" } },
+      { kind: "add", object: frame },
+    ]);
+    expect(state().doc.objects.fr).toMatchObject({ type: "frame", label: "Frame 1" });
+    expect(state().doc.objects[rect.id]).toMatchObject({ frameId: "fr" });
+    expect(state().lastEvent?.label).toBe("Put 2 objects in a new frame, Frame 1");
+
+    actions.undo();
+    expect(state().doc.objects.fr).toBeUndefined();
+    expect(state().doc.objects[rect.id]).not.toHaveProperty("frameId");
+    expect(state().doc.objects[oval.id]).not.toHaveProperty("frameId");
+    actions.redo();
+    expect(state().doc.objects[oval.id]).toMatchObject({ frameId: "fr" });
+  });
+
+  it("announces things dragged into and out of a frame, and a frame moved or deleted on the canvas", () => {
+    const { actions, state, rect, oval } = twoShapes();
+    const frame = actions.wrapInFrame([rect.id], { minX: 0, minY: 0, maxX: 160, maxY: 100 })!;
+    actions.applyChanges([{ kind: "update", id: oval.id, patch: { position: { x: 100, y: 20 }, frameId: frame.id } }]);
+    expect(state().lastEvent?.label).toBe("Moved Oval 1 into Frame 1");
+    actions.applyChanges([{ kind: "update", id: rect.id, patch: { frameId: null } }]);
+    expect(state().lastEvent?.label).toBe("Took Rectangle 1 out of Frame 1");
+    actions.applyChanges([
+      { kind: "update", id: frame.id, patch: { position: { x: 0, y: 50 } } },
+      { kind: "update", id: oval.id, patch: { position: { x: 100, y: 86 } } },
+    ]);
+    expect(state().lastEvent?.label).toBe("Moved Frame 1 and the object in it");
+    // Its name typed on the board.
+    actions.applyChanges([{ kind: "update", id: frame.id, patch: { label: "Warm-up" } }]);
+    expect(state().lastEvent?.label).toBe("Renamed Frame 1 to Warm-up");
+    actions.applyChanges([{ kind: "update", id: frame.id, patch: { label: "Frame 1" } }]);
+    actions.applyChanges([
+      { kind: "update", id: oval.id, patch: { frameId: null } },
+      { kind: "delete", id: frame.id },
+    ]);
+    expect(state().lastEvent?.label).toBe("Deleted Frame 1. The object in it stayed on the board");
+    expect(state().doc.order).toEqual([rect.id, oval.id]);
+  });
+
+  it("gives a frame pasted on the canvas a name of its own, unless someone named it", () => {
+    const { actions, state, rect } = twoShapes();
+    const frame = actions.wrapInFrame([rect.id], { minX: 0, minY: 0, maxX: 160, maxY: 100 })!;
+    // Excalidraw copies the name along with the frame.
+    actions.applyChanges([{ kind: "add", object: { ...frame, id: "copy" } }]);
+    expect(state().doc.objects.copy?.label).toBe("Frame 2");
+    actions.rename(frame.id, "Warm-up");
+    actions.applyChanges([{ kind: "add", object: { ...frame, id: "copy2", label: "Warm-up" } }]);
+    expect(state().doc.objects.copy2?.label).toBe("Warm-up");
+  });
+
+  it("puts objects in a new frame from the details panel, one undo step, the frame selected", () => {
+    const { actions, state, rect, oval } = twoShapes();
+    const frame = actions.wrapInFrame([rect.id, oval.id], { minX: 0, minY: 0, maxX: 360, maxY: 100 })!;
+    expect(frame).toMatchObject({ label: "Frame 1", ...box });
+    expect(state().selection).toEqual([frame.id]);
+    expect(state().lastEvent?.label).toBe("Put 2 objects in a new frame, Frame 1");
+    actions.undo();
+    expect(state().doc.order).toEqual([rect.id, oval.id]);
+    expect(state().doc.objects[rect.id]).not.toHaveProperty("frameId");
+  });
+
+  it("puts objects in a frame and takes them out", () => {
+    const { actions, state, rect, oval } = twoShapes();
+    const frame = actions.wrapInFrame([rect.id], { minX: 0, minY: 0, maxX: 160, maxY: 100 })!;
+    expect(actions.putInFrame([oval.id], frame.id)).toBe(true);
+    expect(state().lastEvent?.label).toBe("Put Oval 1 in Frame 1");
+    expect(actions.putInFrame([oval.id], frame.id)).toBe(false);
+    expect(actions.putInFrame([rect.id, oval.id], null)).toBe(true);
+    expect(state().lastEvent?.label).toBe("Took 2 objects out of Frame 1");
+    expect(actions.putInFrame([rect.id], "not-a-frame")).toBe(false);
+    expect(actions.putInFrame([frame.id], frame.id)).toBe(false);
+  });
+
+  it("moves what's in a frame along with it, and keeps it on the board when the frame is deleted", () => {
+    const { actions, state, rect, oval } = twoShapes();
+    const frame = actions.wrapInFrame([rect.id, oval.id], { minX: 0, minY: 0, maxX: 360, maxY: 100 })!;
+    actions.moveTo(frame.id, { x: 0, y: 0 });
+    expect(state().doc.objects[rect.id]!.position).toEqual({ x: 16, y: 16 });
+    expect(state().doc.objects[oval.id]!.position).toEqual({ x: 216, y: 16 });
+    expect(state().lastEvent?.label).toBe("Moved Frame 1 to (0, 0), with the 2 objects in it");
+    actions.moveBy([frame.id, rect.id], 10, 0);
+    expect(state().doc.objects[rect.id]!.position).toEqual({ x: 26, y: 16 });
+    actions.undo();
+    actions.undo();
+    expect(state().doc.objects[rect.id]!.position).toEqual({ x: 0, y: 0 });
+
+    expect(actions.rotate(frame.id, 45)).toBe(false);
+    actions.remove([frame.id]);
+    expect(state().lastEvent?.label).toBe("Deleted Frame 1. The 2 objects in it stayed on the board");
+    expect(state().doc.order).toEqual([rect.id, oval.id]);
+    expect(state().doc.objects[rect.id]).not.toHaveProperty("frameId");
+    actions.undo();
+    expect(state().doc.objects[rect.id]).toMatchObject({ frameId: frame.id });
   });
 });
 

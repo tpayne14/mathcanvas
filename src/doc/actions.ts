@@ -1,6 +1,16 @@
 import type { Command } from "./commands";
 import { deepEqual } from "./equality";
 import { createEquation, createGraph, createPicture, createShape, createText } from "./factories";
+import {
+  capitalized,
+  createFrameActions,
+  frameChangeLabel,
+  theObjectsInIt,
+  withFrameContents,
+  withoutCopiedFrameNames,
+  type FrameActions,
+} from "./frameActions";
+import { frameContents } from "./frames";
 import { formatPoint, roundForDisplay, scalePoints } from "./geometry";
 import { createMathActions, type MathActions } from "./mathActions";
 import { displayName, nextAutoLabel } from "./naming";
@@ -42,7 +52,8 @@ function pictureAdded(obj: DocObject): string {
 }
 
 function verbForPatch(patch: ObjectPatch): string {
-  const keys = Object.keys(patch).filter((k) => k !== "label");
+  // Going into or out of a frame is said separately (see frameChangeLabel).
+  const keys = Object.keys(patch).filter((k) => k !== "label" && k !== "frameId");
   if (keys.length === 0) return "Renamed";
   if (keys.every((k) => k === "position")) return "Moved";
   if (keys.every((k) => k === "rotation")) return "Rotated";
@@ -73,7 +84,7 @@ function withAutoLabels(doc: WorkspaceDocument, objects: readonly DocObject[]): 
   });
 }
 
-export interface WorkspaceActions extends MathActions {
+export interface WorkspaceActions extends MathActions, FrameActions {
   addText(input: { text: string; position: Point; fontSize?: number; label?: string }): DocObject;
   addShape(input: { kind: ShapeKind; position: Point; size?: Size; text?: string; label?: string }): DocObject;
   addEquation(input: { latex: string; position: Point; fontSize?: number; label?: string }): DocObject;
@@ -115,6 +126,7 @@ export function createActions(store: WorkspaceStore): WorkspaceActions {
         store.getState().execute(command, label, coalesce ? { coalesce } : undefined),
       autoLabel: (obj) => nextAutoLabel(doc(), obj),
     }),
+    ...createFrameActions({ doc, execute }),
 
     addText(input) {
       const obj = createText(input);
@@ -198,6 +210,8 @@ export function createActions(store: WorkspaceStore): WorkspaceActions {
     moveTo(id, position) {
       const obj = get(id);
       if (!obj) return false;
+      // A frame takes what's in it along, as it does on the canvas.
+      if (obj.type === "frame") return actions.moveBy([id], position.x - obj.position.x, position.y - obj.position.y);
       return execute(
         { type: "update", id, patch: { position } },
         `Moved ${displayName(obj)} to ${formatPoint(position)}`,
@@ -205,18 +219,26 @@ export function createActions(store: WorkspaceStore): WorkspaceActions {
     },
 
     moveBy(ids, dx, dy) {
-      const targets = ids.map(get).filter((o): o is DocObject => Boolean(o));
+      // A frame takes what's in it along, as it does on the canvas.
+      const targets = withFrameContents(doc(), ids)
+        .map(get)
+        .filter((o): o is DocObject => Boolean(o));
       if (targets.length === 0) return false;
+      const asked = ids.map(get).filter((o): o is DocObject => Boolean(o));
+      const frame = asked.length === 1 && asked[0]!.type === "frame" ? asked[0]! : undefined;
       const commands: Command[] = targets.map((o) => ({
         type: "update",
         id: o.id,
         patch: { position: { x: o.position.x + dx, y: o.position.y + dy } },
       }));
-      const only = targets[0]!;
+      const only = frame ?? targets[0]!;
+      const to = `Moved ${displayName(only)} to ${formatPoint({ x: only.position.x + dx, y: only.position.y + dy })}`;
       const label =
         targets.length === 1
-          ? `Moved ${displayName(only)} to ${formatPoint({ x: only.position.x + dx, y: only.position.y + dy })}`
-          : `Moved ${plural(targets.length, "object")}`;
+          ? to
+          : frame
+            ? `${to}, with ${theObjectsInIt(targets.length - 1)}`
+            : `Moved ${plural(targets.length, "object")}`;
       return execute({ type: "batch", commands }, label);
     },
 
@@ -234,7 +256,8 @@ export function createActions(store: WorkspaceStore): WorkspaceActions {
 
     rotate(id, degrees) {
       const obj = get(id);
-      if (!obj) return false;
+      // Frames can't be turned, on the canvas or here.
+      if (!obj || obj.type === "frame") return false;
       const rotation = ((degrees % 360) + 360) % 360;
       return execute(
         { type: "update", id, patch: { rotation } },
@@ -244,7 +267,7 @@ export function createActions(store: WorkspaceStore): WorkspaceActions {
 
     setStyle(id, style) {
       const obj = get(id);
-      if (!obj) return false;
+      if (!obj || obj.type === "frame") return false;
       return execute(
         { type: "update", id, patch: { style: { ...obj.style, ...style } } },
         `Restyled ${displayName(obj)}`,
@@ -295,8 +318,15 @@ export function createActions(store: WorkspaceStore): WorkspaceActions {
     remove(ids) {
       const targets = ids.map(get).filter((o): o is DocObject => Boolean(o));
       if (targets.length === 0) return false;
-      const label =
+      let label =
         targets.length === 1 ? `Deleted ${displayName(targets[0]!)}` : `Deleted ${plural(targets.length, "object")}`;
+      // What was in a deleted frame stays on the board (see applyDelete); say so.
+      const doomed = new Set(targets.map((o) => o.id));
+      const kept = targets
+        .filter((o) => o.type === "frame")
+        .flatMap((f) => frameContents(doc(), f.id))
+        .filter((o) => !doomed.has(o.id));
+      if (kept.length) label += `. ${capitalized(theObjectsInIt(kept.length))} stayed on the board`;
       return execute({ type: "delete", ids: targets.map((o) => o.id) }, label);
     },
 
@@ -305,7 +335,10 @@ export function createActions(store: WorkspaceStore): WorkspaceActions {
       // Views may report against a slightly older document; drop what no longer applies.
       const adds = withAutoLabels(
         current,
-        changes.flatMap((c) => (c.kind === "add" && !current.objects[c.object.id] ? [c.object] : [])),
+        withoutCopiedFrameNames(
+          current,
+          changes.flatMap((c) => (c.kind === "add" && !current.objects[c.object.id] ? [c.object] : [])),
+        ),
       );
       const updates = changes.filter(
         (c): c is Extract<ObjectChange, { kind: "update" }> => c.kind === "update" && Boolean(current.objects[c.id]),
@@ -332,7 +365,10 @@ export function createActions(store: WorkspaceStore): WorkspaceActions {
 
       let label: string;
       const total = adds.length + updates.length + deletes.length;
-      if (total === 0) {
+      const framed = frameChangeLabel(current, { adds, updates, deletes: deletes.map((d) => d.id) }, verbForPatch);
+      if (framed) {
+        label = framed;
+      } else if (total === 0) {
         label = "Changed the stacking order";
       } else if (adds.length === 1 && total === 1) {
         const added = adds[0]!;

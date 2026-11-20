@@ -1,12 +1,21 @@
 import { LocateFixed, Trash, Volume2 } from "lucide-react";
 import type { WorkspaceActions } from "../doc/actions";
-import { describe } from "../doc/describe";
+import { describe, describeInDocument } from "../doc/describe";
 import { displayName, typeName } from "../doc/naming";
 import { colorName, FILL_COLORS, STROKE_COLORS } from "../doc/palette";
-import { BOX_KINDS, isBoxKind, isLineKind, type BoxKind, type DocObject, type ObjectId } from "../doc/types";
+import {
+  BOX_KINDS,
+  isBoxKind,
+  isLineKind,
+  type BoxKind,
+  type DocObject,
+  type ObjectId,
+  type WorkspaceDocument,
+} from "../doc/types";
 import { Button } from "./Button";
 import { NumberField, SelectField, TextAreaField, TextField } from "./fields";
 import { EquationEditor } from "./inspector/EquationEditor";
+import { FrameChoice, FrameContents, WrapInFrameButton } from "./inspector/FrameDetails";
 import { GraphEditor } from "./inspector/GraphEditor";
 
 const FONT_SIZES = [16, 20, 28, 36, 48, 64] as const;
@@ -22,6 +31,10 @@ export interface InspectorProps {
   registerNameField(el: HTMLElement | null): void;
   /** Opens a graph in Interactive graphing. */
   onInteractive?(id: ObjectId): void;
+  /** The whole board: what frames hold and which frame an object is in. Without it, frames aren't shown. */
+  doc?: WorkspaceDocument;
+  /** Puts objects in a new frame around them (it needs the canvas to measure them). */
+  onWrapInFrame?(ids: readonly ObjectId[]): void;
 }
 
 function colorOptions(colors: typeof STROKE_COLORS, current: string | null, none?: string) {
@@ -46,6 +59,8 @@ export function Inspector({
   registerFirstField,
   registerNameField,
   onInteractive,
+  doc,
+  onWrapInFrame,
 }: InspectorProps) {
   if (objects.length === 0) {
     return (
@@ -74,6 +89,9 @@ export function Inspector({
           <Button icon={<LocateFixed size={20} />} onClick={() => onShowOnCanvas(ids)}>
             Show on canvas
           </Button>
+          {onWrapInFrame && objects.every((o) => o.type !== "frame") ? (
+            <WrapInFrameButton ids={ids} onWrap={onWrapInFrame} />
+          ) : null}
           <Button variant="danger" icon={<Trash size={20} />} onClick={() => actions.remove(ids)}>
             Delete {objects.length} objects
           </Button>
@@ -86,7 +104,12 @@ export function Inspector({
   const id = obj.id;
   const hasText = obj.type === "text" || obj.type === "shape";
   const isLine = obj.type === "shape" && isLineKind(obj.kind);
-  const hasSize = obj.type === "shape" || obj.type === "freehand" || obj.type === "graph" || obj.type === "image";
+  const hasSize =
+    obj.type === "shape" ||
+    obj.type === "freehand" ||
+    obj.type === "graph" ||
+    obj.type === "image" ||
+    obj.type === "frame";
   const textLike = obj.type === "text" || obj.type === "equation";
 
   return (
@@ -95,7 +118,7 @@ export function Inspector({
         Details: {displayName(obj)}
       </h2>
       <p className="text-muted" data-testid="details-description">
-        {describe(obj)}.
+        {doc ? describeInDocument(doc, obj) : describe(obj)}.
       </p>
       {onRead ? (
         <div>
@@ -189,7 +212,11 @@ export function Inspector({
         </fieldset>
       ) : null}
 
-      <div className="grid grid-cols-2 gap-2">
+      {doc && obj.type === "frame" ? <FrameContents frame={obj} doc={doc} actions={actions} /> : null}
+      {doc && obj.type !== "frame" ? <FrameChoice obj={obj} doc={doc} actions={actions} /> : null}
+
+      {/* A frame can't be turned. */}
+      <div className="grid grid-cols-2 gap-2" hidden={obj.type === "frame"}>
         <NumberField
           label="Rotation (degrees)"
           value={obj.rotation}
@@ -220,7 +247,10 @@ export function Inspector({
         />
       ) : null}
 
-      <div className="grid grid-cols-2 gap-2" hidden={obj.type === "graph" || obj.type === "image"}>
+      <div
+        className="grid grid-cols-2 gap-2"
+        hidden={obj.type === "graph" || obj.type === "image" || obj.type === "frame"}
+      >
         <SelectField
           label={textLike ? "Color" : "Outline color"}
           value={obj.style.stroke}
@@ -241,6 +271,7 @@ export function Inspector({
         <Button icon={<LocateFixed size={20} />} onClick={() => onShowOnCanvas([id])}>
           Show on canvas
         </Button>
+        {onWrapInFrame && obj.type !== "frame" ? <WrapInFrameButton ids={[id]} onWrap={onWrapInFrame} /> : null}
         <Button variant="danger" icon={<Trash size={20} />} onClick={() => actions.remove([id])}>
           Delete
         </Button>

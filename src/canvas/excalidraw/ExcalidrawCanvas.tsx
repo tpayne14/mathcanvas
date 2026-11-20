@@ -34,6 +34,7 @@ import "./excalidraw-overrides.css";
 import {
   baselineOf,
   equationBoxStale,
+  isFrameElement,
   EMBED_SCHEME,
   boundTextOf,
   diffScene,
@@ -91,7 +92,9 @@ function isInteracting(s: AppState): boolean {
     s.selectedElementsAreBeingDragged ||
     s.isResizing ||
     s.isRotating ||
-    s.isCropping
+    s.isCropping ||
+    // A frame's name being typed: renamed once, when it's done, not at every letter.
+    Boolean(s.editingFrame)
   );
 }
 
@@ -540,9 +543,10 @@ export default function ExcalidrawCanvas(props: CanvasViewProps) {
         const s = api.getAppState();
         const x = (clientX - s.offsetLeft) / s.zoom.value - s.scrollX;
         const y = (clientY - s.offsetTop) / s.zoom.value - s.scrollY;
+        // A frame is only its edge and name, so what's inside it is found through it.
         const hit = [...api.getSceneElements()]
           .reverse()
-          .find((e) => x >= e.x && x <= e.x + e.width && y >= e.y && y <= e.y + e.height);
+          .find((e) => !isFrameElement(e) && x >= e.x && x <= e.x + e.width && y >= e.y && y <= e.y + e.height);
         return hit ? (hit.type === "text" && hit.containerId) || hit.id : null;
       },
       screenBounds: (id) => {
@@ -557,6 +561,16 @@ export default function ExcalidrawCanvas(props: CanvasViewProps) {
           width: el.width * z,
           height: el.height * z,
         };
+      },
+      boundsOf: (ids) => {
+        if (!api) return null;
+        const wanted = new Set(ids);
+        const targets = api
+          .getSceneElements()
+          .filter((e) => wanted.has(e.id) || (e.type === "text" && e.containerId && wanted.has(e.containerId)));
+        if (targets.length === 0) return null;
+        const [minX, minY, maxX, maxY] = getCommonBounds(targets);
+        return { minX, minY, maxX, maxY };
       },
     };
   }, [api, reducedMotion]);
@@ -579,6 +593,16 @@ export default function ExcalidrawCanvas(props: CanvasViewProps) {
     panBy(api, delta[0] * (event.shiftKey ? 4 : 1), delta[1] * (event.shiftKey ? 4 : 1));
   };
 
+  // A right-click opens Excalidraw's menu but leaves its pointer "down" (only a
+  // left button's release lets go), so what's chosen from the menu ("Wrap
+  // selection in frame", "Delete"…) would wait for the next click to be kept.
+  const onContextMenu = () => {
+    setTimeout(() => {
+      if (api?.getAppState().cursorButton !== "down") return;
+      api.updateScene({ appState: { cursorButton: "up" }, captureUpdate: CaptureUpdateAction.NEVER });
+    });
+  };
+
   return (
     <div
       ref={wrapper}
@@ -588,6 +612,7 @@ export default function ExcalidrawCanvas(props: CanvasViewProps) {
       onPasteCapture={markActive}
       onDropCapture={markActive}
       onCutCapture={markActive}
+      onContextMenuCapture={onContextMenu}
     >
       <Excalidraw
         excalidrawAPI={setApi}

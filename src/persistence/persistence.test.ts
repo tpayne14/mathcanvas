@@ -97,6 +97,57 @@ describe("export and import", () => {
       }),
     );
     expect(doc.objects.a).toMatchObject({ label: "", rotation: 0, fontSize: 28, style: { fill: null } });
+    // A file from before frames: nothing is in a frame.
+    expect(doc.objects.a).not.toHaveProperty("frameId");
+  });
+
+  it("round-trips frames and what's in them, pictures and graphs included", () => {
+    const store = createWorkspaceStore();
+    const actions = createActions(store);
+    const rect = actions.addShape({ kind: "rectangle", position: { x: 0, y: 0 } });
+    const graph = actions.addGraph({ position: { x: 200, y: 0 }, functions: ["y=x"] });
+    const picture = actions.addPicture({
+      position: { x: 0, y: 400 },
+      size: { width: 40, height: 30 },
+      src: "data:image/png;base64,iVBORw0KGgo=",
+    });
+    const frame = actions.wrapInFrame([rect.id, graph.id, picture.id], { minX: 0, minY: 0, maxX: 560, maxY: 430 })!;
+    const doc = store.getState().doc;
+    const back = parseDocumentFile(serializeDocument(doc));
+    expect(back).toEqual(doc);
+    expect(back.objects[frame.id]).toMatchObject({ type: "frame", label: "Frame 1" });
+    for (const id of [rect.id, graph.id, picture.id]) expect(back.objects[id]).toMatchObject({ frameId: frame.id });
+  });
+
+  it("opens a file whose frame ids point nowhere, leaving those objects in no frame", () => {
+    const text = JSON.stringify({
+      format: "mathcanvas",
+      document: {
+        schemaVersion: 1,
+        order: ["a", "b", "f"],
+        objects: {
+          a: { id: "a", type: "text", text: "hi", position: { x: 1, y: 2 }, frameId: "missing" },
+          // Only a frame can hold things.
+          b: { id: "b", type: "text", text: "there", position: { x: 1, y: 2 }, frameId: "a" },
+          f: { id: "f", type: "frame", position: { x: 0, y: 0 }, size: { width: 9, height: 9 }, frameId: "f" },
+        },
+      },
+    });
+    const doc = parseDocumentFile(text);
+    expect(doc.objects.a).not.toHaveProperty("frameId");
+    expect(doc.objects.b).not.toHaveProperty("frameId");
+    expect(doc.objects.f).toEqual({
+      id: "f",
+      type: "frame",
+      position: { x: 0, y: 0 },
+      rotation: 0,
+      label: "",
+      style: { stroke: "#1e1e1e", fill: null, strokeWidth: 2 },
+      size: { width: 9, height: 9 },
+    });
+    expect(() => parseDocumentFile(text.replace('"frameId":"missing"', '"frameId":3'))).toThrow(
+      /frameId should be text/,
+    );
   });
 
   it("names exported files by date", () => {

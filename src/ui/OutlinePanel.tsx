@@ -2,6 +2,7 @@ import {
   ChartSpline,
   Circle,
   Diamond,
+  Frame as FrameIcon,
   Image as ImageIcon,
   Minus,
   MoveHorizontal,
@@ -12,7 +13,8 @@ import {
   Type,
 } from "lucide-react";
 import { useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
-import { describe } from "../doc/describe";
+import { describeInDocument } from "../doc/describe";
+import { frameContentsByFrame, frameOf, outlineOrder } from "../doc/frames";
 import { showsNumberLine } from "../math/numberLine";
 import { displayName, typeName } from "../doc/naming";
 import type { DocObject, ObjectId, WorkspaceDocument } from "../doc/types";
@@ -39,6 +41,7 @@ function iconFor(obj: DocObject): ReactNode {
   if (obj.type === "freehand") return <Pencil size={ICON_SIZE} />;
   if (obj.type === "equation") return <Radical size={ICON_SIZE} />;
   if (obj.type === "image") return <ImageIcon size={ICON_SIZE} />;
+  if (obj.type === "frame") return <FrameIcon size={ICON_SIZE} />;
   if (obj.type === "graph") {
     return showsNumberLine(obj.display, obj.functions) ? (
       <MoveHorizontal size={ICON_SIZE} />
@@ -79,7 +82,9 @@ export function OutlinePanel({
   const [activeId, setActiveId] = useState<ObjectId | null>(null);
   const [hasFocus, setHasFocus] = useState(false);
   const [seenSelection, setSeenSelection] = useState(selection);
-  const order = doc.order;
+  // Stacking order, with each frame followed by what's in it (shown indented under it).
+  const order = outlineOrder(doc);
+  const contents = frameContentsByFrame(doc);
   const selected = new Set(selection);
 
   // When the selection changes elsewhere (e.g. on the canvas), Tab into the
@@ -222,6 +227,7 @@ export function OutlinePanel({
               const isSelected = selected.has(id);
               const name = displayName(obj);
               const kind = typeName(obj);
+              const inFrame = Boolean(frameOf(doc, obj));
               return (
                 <div
                   key={id}
@@ -240,7 +246,7 @@ export function OutlinePanel({
                   onDoubleClick={() => onEdit(id)}
                   className={`flex min-h-(--mc-target) cursor-pointer items-start gap-2 rounded-md border-2 px-2 py-1.5 ${
                     isSelected ? "border-fg bg-selected" : "border-transparent hover:bg-surface-2"
-                  }`}
+                  } ${inFrame ? "ml-6" : ""}`}
                 >
                   <span aria-hidden="true" className="mt-0.5 shrink-0">
                     {iconFor(obj)}
@@ -265,7 +271,7 @@ export function OutlinePanel({
                       aria-hidden="true"
                       className="line-clamp-2 text-sm text-muted"
                     >
-                      {describe(obj)}
+                      {describeInDocument(doc, obj, contents.get(id))}
                     </span>
                   </span>
                 </div>

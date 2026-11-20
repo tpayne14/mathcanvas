@@ -85,7 +85,25 @@ export function equationBoxStale(el: Element, fontSize: number): boolean {
 }
 
 export function isSupportedElement(el: Element): boolean {
-  return SUPPORTED.has(el.type) || embeddedContent(el) !== null;
+  return SUPPORTED.has(el.type) || isFrameElement(el) || embeddedContent(el) !== null;
+}
+
+/**
+ * A frame ("Wrap selection in frame"). Excalidraw's AI "magic frame" (off here,
+ * but it can arrive in a paste) is kept as a plain frame.
+ */
+export function isFrameElement(el: Element): boolean {
+  return el.type === "frame" || el.type === "magicframe";
+}
+
+/**
+ * The frame an element is in, when that frame is on the canvas. Excalidraw
+ * can leave the id of a deleted frame behind on what was in it.
+ */
+function frameIdOf(el: Element, byId: ReadonlyMap<string, Element>): { frameId?: ObjectId } {
+  if (!el.frameId || isFrameElement(el)) return {};
+  const frame = byId.get(el.frameId);
+  return frame && !frame.isDeleted && isFrameElement(frame) ? { frameId: el.frameId } : {};
 }
 
 /** Text that lives inside a shape or on an arrow. It belongs to its container, not the outline. */
@@ -135,6 +153,7 @@ export function elementToObject(
     rotation: radiansToDegrees(el.angle),
     label: "",
     style: styleOf(el),
+    ...frameIdOf(el, byId),
   };
   switch (el.type) {
     case "text":
@@ -180,6 +199,17 @@ export function elementToObject(
       const size = { width: el.width, height: el.height };
       return { ...base, style: DEFAULT_STYLE, type: "image", size, src, alt: "" };
     }
+    case "frame":
+    case "magicframe":
+      // Its name (written above it; Excalidraw shows "Frame" when it has none) is its label.
+      return {
+        ...base,
+        rotation: 0,
+        style: DEFAULT_STYLE,
+        label: el.name ?? "",
+        type: "frame",
+        size: { width: el.width, height: el.height },
+      };
     case "embeddable": {
       const content = embeddedContent(el);
       if (content?.type === "equation") {
@@ -260,11 +290,14 @@ const CANVAS_FIELDS: Record<DocObject["type"], readonly (keyof ObjectPatch)[]> =
   ],
   // A picture's description is the document's alone: the canvas never changes it.
   image: ["position", "rotation", "size", "src"],
+  // A frame's label is the name written above it, which can be changed on the canvas.
+  frame: ["position", "size", "label"],
 };
 
 /**
  * The fields the canvas changed, or null if it changed nothing the document
- * stores. The label is never touched: the canvas doesn't know it.
+ * stores. The label is never touched (the canvas doesn't know it), except a
+ * frame's. Being put in or taken out of a frame is a change to `frameId`.
  */
 export function diffObject(current: DocObject, fromCanvas: DocObject): ObjectPatch | null {
   if (current.type !== fromCanvas.type) return null;
@@ -277,6 +310,10 @@ export function diffObject(current: DocObject, fromCanvas: DocObject): ObjectPat
       continue;
     }
     if (!deepEqual(rounded(a[key]), rounded(b[key]))) patch[key] = b[key];
+  }
+  // Missing means "in no frame", so taking something out of its frame is `null`.
+  if (current.type !== "frame" && (current.frameId ?? null) !== (fromCanvas.frameId ?? null)) {
+    patch.frameId = fromCanvas.frameId ?? null;
   }
   return Object.keys(patch).length ? (patch as ObjectPatch) : null;
 }

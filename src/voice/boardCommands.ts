@@ -118,6 +118,7 @@ const KINDS: [RegExp, Kind][] = [
     },
   ],
   [/^(?:pictures?|images?|photos?)$/, { singular: "picture", plural: "pictures", is: (o) => o.type === "image" }],
+  [/^frames?$/, { singular: "frame", plural: "frames", is: (o) => o.type === "frame" }],
   [/^(?:equations?|formulas?)$/, { singular: "equation", plural: "equations", is: (o) => o.type === "equation" }],
   [/^(?:texts?|text box(?:es)?|notes?)$/, { singular: "text box", plural: "text boxes", is: (o) => o.type === "text" }],
   [

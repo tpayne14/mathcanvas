@@ -24,6 +24,7 @@ export function styleParts(obj: DocObject): StyleParts {
       return { stroke: true, fill: isBoxKind(obj.kind), width: true };
     case "graph":
     case "image":
+    case "frame":
       return NO_STYLE;
   }
 }

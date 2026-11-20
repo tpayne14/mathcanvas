@@ -5,9 +5,24 @@
 import { convertToExcalidrawElements, FONT_FAMILY, ROUNDNESS } from "@excalidraw/excalidraw";
 import type { ExcalidrawElementSkeleton } from "@excalidraw/excalidraw/data/transform";
 import type { ExcalidrawTextElement } from "@excalidraw/excalidraw/element/types";
-import { isBoxKind, isLineKind, type DocObject, type Equation, type Graph, type Picture } from "../../doc/types";
+import {
+  isBoxKind,
+  isLineKind,
+  type DocObject,
+  type Equation,
+  type Frame,
+  type Graph,
+  type Picture,
+} from "../../doc/types";
 import { measureEquation } from "../../ui/math/equationMarkup";
-import { degreesToRadians, EMBED_SCHEME, type CanvasFiles, type Element, type EmbeddedContent } from "./mapping";
+import {
+  degreesToRadians,
+  EMBED_SCHEME,
+  isFrameElement,
+  type CanvasFiles,
+  type Element,
+  type EmbeddedContent,
+} from "./mapping";
 
 /** Readable, non-handwritten font for canvas text (SPEC: dyslexia-friendly defaults). */
 export const CANVAS_FONT = FONT_FAMILY.Nunito;
@@ -15,12 +30,12 @@ export const CANVAS_FONT = FONT_FAMILY.Nunito;
 /**
  * Excalidraw-only details the document doesn't model (hand-drawn style, groups,
  * arrow bindings, locks). Carried over from the previous element so undo or an
- * outline edit doesn't wipe them.
+ * outline edit doesn't wipe them. The frame an element is in is the document's
+ * (`frameId`), set in buildElements, never carried over.
  */
 const CARRIED = [
   "seed",
   "groupIds",
-  "frameId",
   "link",
   "locked",
   "customData",
@@ -57,7 +72,7 @@ function stamp<T extends Element>(el: T, prev: Element | undefined): T {
 }
 
 /** Only placement details carry over for embedded objects; their content is rebuilt every time. */
-const EMBED_CARRIED = ["seed", "groupIds", "frameId", "locked", "index", "boundElements"] as const;
+const EMBED_CARRIED = ["seed", "groupIds", "locked", "index", "boundElements"] as const;
 
 /**
  * Equations and graphs are Excalidraw "embeddable" elements: Excalidraw positions
@@ -149,7 +164,7 @@ export function pictureMimeType(src: string): string {
 }
 
 /** Placement details, and a crop or flip made on the board, carry over to a picture's rebuilt element. */
-const PICTURE_CARRIED = ["seed", "groupIds", "frameId", "locked", "index", "boundElements", "crop", "scale"] as const;
+const PICTURE_CARRIED = ["seed", "groupIds", "locked", "index", "boundElements", "crop", "scale"] as const;
 
 function imageElement(obj: Picture, prev: Element | undefined, files: CanvasFiles): Element {
   const fileId = pictureFileId(obj, prev, files);
@@ -287,9 +302,55 @@ function skeletonFor(obj: DocObject, prev: Element | undefined, prevText: Excali
   return null;
 }
 
+/** Placement details carry over to a frame's rebuilt element; its look is Excalidraw's own and never changes. */
+const FRAME_CARRIED = ["seed", "groupIds", "locked", "index", "boundElements", "customData"] as const;
+
+/** A frame: a named box drawn by Excalidraw. Its name, written above it, is the object's label. */
+function frameElement(obj: Frame, prev: Element | undefined): Element {
+  const carried: Record<string, unknown> = {};
+  if (prev && isFrameElement(prev)) {
+    const source = prev as unknown as Record<string, unknown>;
+    for (const key of FRAME_CARRIED) if (key in source) carried[key] = source[key];
+  }
+  const el = {
+    id: obj.id,
+    type: "frame",
+    x: obj.position.x,
+    y: obj.position.y,
+    width: obj.size.width,
+    height: obj.size.height,
+    angle: 0,
+    strokeColor: "#bbb",
+    backgroundColor: "transparent",
+    fillStyle: "solid",
+    strokeWidth: 2,
+    strokeStyle: "solid",
+    roughness: 0,
+    opacity: 100,
+    groupIds: [],
+    frameId: null,
+    roundness: null,
+    seed: randomInt(),
+    version: 1,
+    versionNonce: randomInt(),
+    index: null,
+    isDeleted: false,
+    boundElements: null,
+    updated: Date.now(),
+    link: null,
+    locked: false,
+    // Excalidraw writes "Frame" above a frame with no name.
+    name: obj.label.trim() ? obj.label : null,
+    ...carried,
+  };
+  return stamp(el as unknown as Element, prev);
+}
+
 /**
  * The element (plus its bound label text, if any) that draws `obj`.
  * `prev` is the element currently or last drawn for the same object.
+ * Each is put in the frame the document says the object is in, so what's in a
+ * frame moves with it, is cut off at its edges, and stays in it after a reload.
  */
 export function buildElements(
   obj: DocObject,
@@ -297,6 +358,17 @@ export function buildElements(
   prevText: ExcalidrawTextElement | undefined,
   files: CanvasFiles = {},
 ): Element[] {
+  const frameId = obj.type === "frame" ? null : (obj.frameId ?? null);
+  return elementsFor(obj, prev, prevText, files).map((el) => ({ ...el, frameId }) as Element);
+}
+
+function elementsFor(
+  obj: DocObject,
+  prev: Element | undefined,
+  prevText: ExcalidrawTextElement | undefined,
+  files: CanvasFiles,
+): Element[] {
+  if (obj.type === "frame") return [frameElement(obj, prev)];
   if (obj.type === "freehand") return [freedrawElement(obj, prev)];
   if (obj.type === "image") return [imageElement(obj, prev, files)];
   if (obj.type === "equation" || obj.type === "graph") return [embeddableElement(obj, prev)];

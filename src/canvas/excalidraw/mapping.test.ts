@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createFreehand, createShape, createText } from "../../doc/factories";
+import { createFrame, createFreehand, createShape, createText } from "../../doc/factories";
 import type { DocObject, WorkspaceDocument } from "../../doc/types";
 import {
   baselineOf as baselineOfLive,
@@ -103,7 +103,7 @@ describe("elementToObject", () => {
   });
 
   it("returns null for element types the document can't hold", () => {
-    expect(elementToObject(el({ id: "f", type: "frame" }), new Map())).toBeNull();
+    expect(elementToObject(el({ id: "f", type: "iframe" }), new Map())).toBeNull();
   });
 
   it("reads a picture once its file has loaded, and not before", () => {
@@ -231,9 +231,9 @@ describe("diffScene", () => {
   });
 
   it("lists unsupported element types instead of adding them", () => {
-    const elements = [...canvasFor(), el({ id: "fr", type: "frame" })];
+    const elements = [...canvasFor(), el({ id: "fr", type: "iframe" })];
     const result = diffScene(elements, docOf(text, rect), baselineOf(canvasFor()));
-    expect(result.unsupported).toEqual(["frame"]);
+    expect(result.unsupported).toEqual(["iframe"]);
     expect(result.changes).toEqual([]);
   });
 
@@ -280,5 +280,108 @@ describe("selectedObjectIds", () => {
       el({ id: "e", type: "ellipse" }),
     ];
     expect(selectedObjectIds({ t: true, gone: true, e: true }, elements)).toEqual(["r", "e"]);
+  });
+});
+
+describe("frames", () => {
+  const rect = createShape({
+    id: "r1",
+    kind: "rectangle",
+    position: { x: 10, y: 10 },
+    size: { width: 100, height: 50 },
+  });
+  const oval = createShape({ id: "o1", kind: "ellipse", position: { x: 200, y: 10 }, size: { width: 80, height: 80 } });
+  const frame = createFrame({
+    id: "fr",
+    position: { x: -6, y: -6 },
+    size: { width: 302, height: 112 },
+    label: "Frame 1",
+  });
+
+  const rectEl = (fields: Record<string, unknown> = {}) =>
+    el({ id: "r1", type: "rectangle", x: 10, y: 10, width: 100, height: 50, frameId: null, ...fields });
+  const ovalEl = (fields: Record<string, unknown> = {}) =>
+    el({ id: "o1", type: "ellipse", x: 200, y: 10, width: 80, height: 80, frameId: null, ...fields });
+  const frameEl = (fields: Record<string, unknown> = {}) =>
+    el({ id: "fr", type: "frame", x: -6, y: -6, width: 302, height: 112, name: "Frame 1", frameId: null, ...fields });
+
+  it("reads a frame, its name as its label", () => {
+    expect(elementToObject(frameEl(), new Map())).toEqual(frame);
+    // Excalidraw shows "Frame" for a frame with no name: the document names it itself.
+    expect(elementToObject(frameEl({ name: null }), new Map())).toMatchObject({ type: "frame", label: "" });
+    // An AI "magic frame" (from a paste) is kept as a plain frame.
+    expect(elementToObject(frameEl({ type: "magicframe" }), new Map())).toMatchObject({ type: "frame" });
+  });
+
+  it("reads which frame something is in, only while that frame is on the canvas", () => {
+    const live = frameEl();
+    expect(elementToObject(rectEl({ frameId: "fr" }), new Map([["fr", live]]))).toMatchObject({ frameId: "fr" });
+    // Excalidraw can leave a deleted frame's id behind on what was in it.
+    const gone = frameEl({ isDeleted: true });
+    expect(elementToObject(rectEl({ frameId: "fr" }), new Map([["fr", gone]]))).not.toHaveProperty("frameId");
+    expect(elementToObject(rectEl({ frameId: "nowhere" }), new Map())).not.toHaveProperty("frameId");
+  });
+
+  it("reports wrapping in a frame as the frame added and its contents put in it", () => {
+    const before = [rectEl(), ovalEl()];
+    const baseline = baselineOf(before);
+    // "Wrap selection in frame": a new frame on top, and each element's frameId set.
+    const after = [
+      rectEl({ frameId: "fr", version: 900 }),
+      ovalEl({ frameId: "fr", version: 901 }),
+      frameEl({ name: null }),
+    ];
+    const { changes, unsupported } = diffScene(after, docOf(rect, oval), baseline);
+    expect(unsupported).toEqual([]);
+    expect(changes).toEqual([
+      { kind: "update", id: "r1", patch: { frameId: "fr" } },
+      { kind: "update", id: "o1", patch: { frameId: "fr" } },
+      { kind: "add", object: { ...frame, label: "" } },
+    ]);
+  });
+
+  it("reports something taken out of a frame as frameId null", () => {
+    const doc = docOf({ ...rect, frameId: "fr" }, { ...oval, frameId: "fr" }, frame);
+    const before = [rectEl({ frameId: "fr" }), ovalEl({ frameId: "fr" }), frameEl()];
+    const baseline = baselineOf(before);
+    const after = [rectEl({ frameId: null, version: 900 }), before[1]!, before[2]!];
+    expect(diffScene(after, doc, baseline).changes).toEqual([{ kind: "update", id: "r1", patch: { frameId: null } }]);
+  });
+
+  it("reports a frame moved with what's in it, and renamed", () => {
+    const doc = docOf({ ...rect, frameId: "fr" }, oval, frame);
+    const before = [rectEl({ frameId: "fr" }), ovalEl(), frameEl()];
+    const baseline = baselineOf(before);
+    const after = [
+      rectEl({ frameId: "fr", x: 60, version: 900 }),
+      before[1]!,
+      frameEl({ x: 44, name: "Work", version: 901 }),
+    ];
+    expect(diffScene(after, doc, baseline).changes).toEqual([
+      { kind: "update", id: "r1", patch: { position: { x: 60, y: 10 } } },
+      { kind: "update", id: "fr", patch: { position: { x: 44, y: -6 }, label: "Work" } },
+    ]);
+  });
+
+  it("reports a deleted frame, and what was in it let go", () => {
+    const doc = docOf({ ...rect, frameId: "fr" }, oval, frame);
+    const before = [rectEl({ frameId: "fr" }), ovalEl(), frameEl()];
+    const baseline = baselineOf(before);
+    const after = [rectEl({ frameId: null, version: 900 }), before[1]!, frameEl({ isDeleted: true, version: 901 })];
+    expect(diffScene(after, doc, baseline).changes).toEqual([
+      { kind: "update", id: "r1", patch: { frameId: null } },
+      { kind: "delete", id: "fr" },
+    ]);
+  });
+
+  it("compares frames by place, size and name, and other objects by their frame too", () => {
+    expect(diffObject(frame, { ...frame, label: "Work" })).toEqual({ label: "Work" });
+    expect(diffObject({ ...rect, frameId: "fr" }, rect)).toEqual({ frameId: null });
+    expect(diffObject(rect, { ...rect, frameId: "fr" })).toEqual({ frameId: "fr" });
+    expect(diffObject({ ...rect, frameId: "fr" }, { ...rect, frameId: "fr" })).toBeNull();
+  });
+
+  it("selects frames like any other object", () => {
+    expect(selectedObjectIds({ fr: true }, [rectEl(), frameEl()])).toEqual(["fr"]);
   });
 });
