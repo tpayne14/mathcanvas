@@ -1,8 +1,10 @@
 import { describe as group, expect, it } from "vitest";
-import { describe, readAloudText } from "./describe";
-import { createFreehand, createPicture, createShape, createText } from "./factories";
+import { describe, describeInDocument, readAloudText } from "./describe";
+import { createFrame, createFreehand, createPicture, createShape, createText } from "./factories";
+import { frameContents, outlineOrder } from "./frames";
 import { directionName } from "./geometry";
-import { displayName } from "./naming";
+import { displayName, nextAutoLabel } from "./naming";
+import type { DocObject, WorkspaceDocument } from "./types";
 
 group("describe", () => {
   it("describes a text block with its content", () => {
@@ -99,5 +101,58 @@ group("directionName", () => {
     [0, 0, "nowhere"],
   ])("(%d, %d) is %s", (dx, dy, name) => {
     expect(directionName(dx, dy)).toBe(name);
+  });
+});
+
+group("frames", () => {
+  const docOf = (...objects: DocObject[]): WorkspaceDocument => ({
+    schemaVersion: 1,
+    objects: Object.fromEntries(objects.map((o) => [o.id, o])),
+    order: objects.map((o) => o.id),
+  });
+  const frame = createFrame({
+    id: "fr",
+    position: { x: 4, y: 6 },
+    size: { width: 320, height: 180 },
+    label: "Frame 1",
+  });
+  const rect = {
+    ...createShape({ id: "r", kind: "rectangle", position: { x: 20, y: 20 }, label: "Rectangle 1" }),
+    frameId: "fr",
+  };
+  const oval = {
+    ...createShape({ id: "o", kind: "ellipse", position: { x: 200, y: 20 }, label: "Oval 1" }),
+    frameId: "fr",
+  };
+  const note = createText({ id: "t", text: "Notes", position: { x: 500, y: 0 } });
+
+  it("names frames Frame 1, Frame 2, … and describes their box", () => {
+    const doc = docOf(frame);
+    expect(nextAutoLabel(doc, createFrame({ position: { x: 0, y: 0 }, size: { width: 1, height: 1 } }))).toBe(
+      "Frame 2",
+    );
+    expect(displayName({ ...frame, label: "" })).toBe("Frame");
+    expect(describe(frame)).toBe("Frame 320 wide by 180 tall at (4, 6)");
+    expect(readAloudText(frame)).toBe("Frame 1. Frame 320 wide by 180 tall at (4, 6).");
+  });
+
+  it("says what a frame holds, and which frame an object is in", () => {
+    const doc = docOf(rect, note, oval, frame);
+    expect(describeInDocument(doc, frame)).toBe(
+      "Frame 320 wide by 180 tall at (4, 6). Holds 2 objects: Rectangle 1 and Oval 1",
+    );
+    expect(describeInDocument(doc, rect)).toMatch(/^Rectangle 160 wide by 100 tall at \(20, 20\)\. In Frame 1$/);
+    expect(describeInDocument(doc, note)).toBe(describe(note));
+    expect(describeInDocument(docOf(frame), frame)).toMatch(/\. Nothing in it yet$/);
+  });
+
+  it("lists a frame in the outline right before what's in it, where the first of them is", () => {
+    // Stacking order: the frame was put on top by "Wrap selection in frame".
+    const doc = docOf(rect, note, oval, frame);
+    expect(outlineOrder(doc)).toEqual(["fr", "r", "o", "t"]);
+    expect(frameContents(doc, "fr").map((o) => o.id)).toEqual(["r", "o"]);
+    // An object whose frame is missing is listed where it is, in no frame.
+    const stray = { ...note, frameId: "gone" };
+    expect(outlineOrder(docOf(stray, rect))).toEqual(["t", "r"]);
   });
 });

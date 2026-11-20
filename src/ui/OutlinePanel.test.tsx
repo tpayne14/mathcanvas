@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { createShape, createText } from "../doc/factories";
+import { createFrame, createShape, createText } from "../doc/factories";
 import type { ObjectId, WorkspaceDocument } from "../doc/types";
 import { axeViolations } from "../test/axe";
 import { OutlinePanel, type OutlinePanelProps } from "./OutlinePanel";
@@ -86,6 +86,35 @@ describe("OutlinePanel", () => {
 
   it("has no axe violations", async () => {
     const { container } = render(<Harness />);
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("lists a frame just before what's in it, indented under it, and moves through them in that order", async () => {
+    const framed: WorkspaceDocument = {
+      schemaVersion: 1,
+      objects: {
+        ...doc.objects,
+        a: { ...doc.objects.a!, frameId: "f" },
+        c: { ...doc.objects.c!, frameId: "f" },
+        f: createFrame({ id: "f", position: { x: -16, y: -16 }, size: { width: 300, height: 200 }, label: "Frame 1" }),
+      },
+      order: ["a", "b", "c", "f"],
+    };
+    const user = userEvent.setup();
+    const { container } = render(<Harness doc={framed} />);
+    const options = screen.getAllByRole("option");
+    expect(options.map((o) => o.id)).toEqual(["f", "a", "c", "b"].map((id) => `outline-item-${id}`));
+    expect(options[0]).toHaveAccessibleName(/^Frame 1\s*,\s*Frame$/);
+    expect(options[0]).toHaveAccessibleDescription(
+      "Frame 300 wide by 200 tall at (-16, -16). Holds 2 objects: 2x + 3 = 7 and Arrow 1",
+    );
+    expect(options[2]).toHaveAccessibleDescription(/\. In Frame 1$/);
+    expect(options[3]).toHaveAccessibleDescription(/tall at \(10, 20\)$/);
+    options[0]!.focus();
+    await user.keyboard("{ArrowDown}");
+    expect(options[1]).toHaveFocus();
+    await user.keyboard("{End}");
+    expect(options[3]).toHaveFocus();
     expect(await axeViolations(container)).toEqual([]);
   });
 });

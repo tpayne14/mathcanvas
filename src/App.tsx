@@ -8,8 +8,9 @@ import type { ObjectChange } from "./doc/actions";
 import { displayName } from "./doc/naming";
 import type { WorkspaceEvent } from "./doc/store";
 import { DEFAULT_STYLE } from "./doc/factories";
+import { estimatedBounds } from "./doc/frameActions";
 import { combineParts, NO_STYLE, shownStyleOf, styleParts } from "./doc/style";
-import type { Graph, GraphFunction, ObjectId, ObjectStyle } from "./doc/types";
+import type { DocObject, Graph, GraphFunction, ObjectId, ObjectStyle } from "./doc/types";
 import { useWorkspace, workspace as defaultWorkspace, type Workspace } from "./doc/workspace";
 import { loadSavedDocument, startAutosave, useSaveStatus, type MathCanvasDB } from "./persistence/autosave";
 import { downloadDocument, parseDocumentFile } from "./persistence/file";
@@ -41,8 +42,6 @@ import { isPlacementTool, TOOL_INFO, TOOL_STYLE, toolForKey, type AppTool, type 
 
 const UNSUPPORTED_NAMES: Record<string, string> = {
   image: "Pictures",
-  frame: "Frames",
-  magicframe: "Frames",
   embeddable: "Embedded web pages",
   iframe: "Embedded web pages",
 };
@@ -258,6 +257,14 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     setTool(next);
     canvas.current?.setTool(next);
   }, []);
+
+  /** "Put in a new frame" (the details panel): a frame around objects, measured as drawn on the canvas. */
+  const wrapInFrame = (ids: readonly ObjectId[]) => {
+    const current = store.getState().doc;
+    const objects = ids.map((id) => current.objects[id]).filter((o): o is DocObject => Boolean(o));
+    const bounds = canvas.current?.boundsOf(ids) ?? estimatedBounds(objects);
+    if (bounds) actions.wrapInFrame(ids, bounds);
+  };
 
   /** Opens a graph in Interactive graphing, closing anything being typed on the board. */
   const openGraphing = (id: ObjectId) => {
@@ -843,6 +850,8 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
               nameField.current = el;
             }}
             onInteractive={openGraphing}
+            doc={doc}
+            onWrapInFrame={wrapInFrame}
           />
         </div>
       </Sidebar>

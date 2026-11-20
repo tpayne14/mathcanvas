@@ -1,5 +1,6 @@
 import type { Ref } from "react";
 import type { ObjectChange } from "../doc/actions";
+import type { Bounds } from "../doc/geometry";
 import type { ObjectId, ObjectStyle, Point, WorkspaceDocument } from "../doc/types";
 
 /**
@@ -78,6 +79,8 @@ export interface CanvasController {
   objectAt(clientX: number, clientY: number): ObjectId | null;
   /** Where an object is on screen right now (client pixels), even mid-drag; null if it isn't on the board. */
   screenBounds(id: ObjectId): { left: number; top: number; width: number; height: number } | null;
+  /** The box these objects take up as drawn, in canvas units; null if none of them is on the board. */
+  boundsOf(ids: readonly ObjectId[]): Bounds | null;
   /** The color, fill and line width new drawings get. */
   setDrawingStyle(style: Partial<ObjectStyle>): void;
 }

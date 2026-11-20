@@ -200,6 +200,8 @@ function object(value: unknown, path: string, expectedId: string): DocObject {
     rotation: o.rotation === undefined ? 0 : finite(o.rotation, `${path}.rotation`),
     label: o.label === undefined ? "" : string(o.label, `${path}.label`),
     style: style(o.style, `${path}.style`),
+    // Checked against the other objects once they're all read (see keepFramesThatExist).
+    ...(o.frameId === undefined || o.frameId === null ? {} : { frameId: string(o.frameId, `${path}.frameId`) }),
   };
   switch (o.type) {
     case "text":
@@ -283,8 +285,26 @@ function object(value: unknown, path: string, expectedId: string): DocObject {
         alt: o.alt === undefined ? "" : string(o.alt, `${path}.alt`),
       };
     }
+    case "frame": {
+      // A frame is never in a frame, and can't be turned.
+      const { frameId: _inFrame, ...frame } = base;
+      return { ...frame, rotation: 0, type: "frame", size: size(o.size, `${path}.size`) };
+    }
     default:
       fail(`${path}.type`, `"${String(o.type)}" is not an object type we know.`);
+  }
+}
+
+/**
+ * An object stays in its frame only if that frame is in the document. One whose
+ * frame is missing (or isn't a frame) is simply in no frame: nothing else about
+ * it is wrong, so the file still opens.
+ */
+function keepFramesThatExist(objects: Record<string, DocObject>) {
+  for (const [id, obj] of Object.entries(objects)) {
+    if (obj.frameId === undefined || objects[obj.frameId]?.type === "frame") continue;
+    const { frameId: _missing, ...rest } = obj;
+    objects[id] = rest as DocObject;
   }
 }
 
@@ -309,5 +329,6 @@ export function validateDocument(value: unknown): WorkspaceDocument {
   }
   const extra = Object.keys(rawObjects).find((id) => !objects[id]);
   if (extra) fail(`objects["${extra}"]`, "is not listed in the order.");
+  keepFramesThatExist(objects);
   return { schemaVersion: 1, objects, order };
 }

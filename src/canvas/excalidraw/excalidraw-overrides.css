@@ -114,3 +114,12 @@
   background: #ffffff;
   outline: none;
 }
+
+/* A frame's name, written above it. Excalidraw's light grey is hard to read
+   (under 3:1), so it's darker here: well over 4.5:1 on the board in both themes. */
+.mc-excalidraw .excalidraw [id*="-frame-name-"] {
+  color: #495057 !important;
+}
+.mc-excalidraw .excalidraw.theme--dark [id*="-frame-name-"] {
+  color: #ced4da !important;
+}
