@@ -93,7 +93,16 @@ Record results per combination. Mark each item ✅ (works), ⚠️ (works, but c
 - [ ] "Read graph" reads the whole graph's description. Undo and Redo work as buttons and with Ctrl+Z; the mic works, and "add a closed point at 2, 3", "add a line through 0, 2 and 2, 4", "add a line with slope 2 and y-intercept 4" (announced with its equation), "shade above the line" and "done" are carried out and announced.
 - [ ] Escape goes back to Select, then closes the dialog, and focus returns to where it was opened from.
 
-## 6b. Pictures
+## 6b. Solving step by step
+
+- [ ] "Solve step by step" (an equation's details panel, or saying "solve this") opens a dialog named "Solve step by step: 2 x plus 3 equals 7", announces how to use it, and puts focus in the "Next step" box, which reads the equation. Nothing behind it is reachable with Tab or the virtual cursor. On an equation without an equals sign, the button is unavailable and its description says why.
+- [ ] The "Steps" list reads "Start, 2 x plus 3 equals 7", then each step with what it did: "Step 1, 2 x equals 4, Keeps the same answer. Subtract 3 from both sides." A step kept anyway reads "Not the same answer as the step before".
+- [ ] Changing the step and pressing Enter announces the result: a right step ("Yes, that keeps the same answer. You subtracted 3 from both sides."), a wrong one at once, interrupting ("Not quite: … On the left you subtracted 3, but on the right you added 3 …"). Math in these sentences is read as words ("3 halves"), never as LaTeX or "slash".
+- [ ] "Hint" announces a nudge, then (as "Another hint") the move, then (as "Show me the next step") puts the next step in the box with focus there and says so. The last step announces "Solved: x equals 2. Check it in the first equation …".
+- [ ] "Take back the last step", Undo and Redo are announced and put the last step back in the box. "Read steps" reads the equation and every step. Saying "hint" in the box, or "check it", "take it back" and "done" away from it, work and are announced.
+- [ ] Escape (or Done) closes the dialog and focus returns to where it was opened from. On the board, the equation reads with its steps ("2 x plus 3 equals 7. Solving for x in 2 steps. Step 1: …"), and so do the outline and details panel.
+
+## 6c. Pictures
 
 - [ ] A pasted or dropped picture announces "Added Picture 1. Describe it in the details panel so it can be read aloud", and its outline entry reads "Picture 1, Picture", then "…not described yet".
 - [ ] In the details panel, "Description (alt text)" is labeled and its hint read; once applied, the outline and Read aloud say what it shows.

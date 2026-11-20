@@ -1,6 +1,6 @@
 import { describe as group, expect, it } from "vitest";
 import { describe, describeInDocument, readAloudText } from "./describe";
-import { createFrame, createFreehand, createPicture, createShape, createText } from "./factories";
+import { createEquation, createFrame, createFreehand, createPicture, createShape, createText } from "./factories";
 import { frameContents, outlineOrder } from "./frames";
 import { directionName } from "./geometry";
 import { displayName, nextAutoLabel } from "./naming";
@@ -154,5 +154,36 @@ group("frames", () => {
     // An object whose frame is missing is listed where it is, in no frame.
     const stray = { ...note, frameId: "gone" };
     expect(outlineOrder(docOf(stray, rect))).toEqual(["t", "r"]);
+  });
+});
+
+group("an equation solved step by step", () => {
+  it("says its steps, what each did, and the answer", () => {
+    const eq = {
+      ...createEquation({ latex: "2x+3=7", position: { x: 10, y: 20 } }),
+      solving: {
+        variable: "x",
+        steps: [
+          { id: "a", latex: "2x=4" },
+          { id: "b", latex: "x=2" },
+        ],
+      },
+    };
+    expect(describe(eq)).toBe(
+      "Equation at (10, 20): 2 x plus 3 equals 7. Solving for x in 2 steps. Step 1: 2 x equals 4, subtract 3 from both sides. Step 2: x equals 2, divide both sides by 2. Solved: x equals 2",
+    );
+    expect(readAloudText(eq)).toBe(
+      "2 x plus 3 equals 7. Solving for x in 2 steps. Step 1: 2 x equals 4, subtract 3 from both sides. Step 2: x equals 2, divide both sides by 2. Solved: x equals 2.",
+    );
+  });
+
+  it("says a step that changes the answer, and that it isn't solved yet", () => {
+    const eq = {
+      ...createEquation({ latex: "2x+3=7", position: { x: 0, y: 0 } }),
+      solving: { variable: "x", steps: [{ id: "a", latex: "2x=10" }] },
+    };
+    expect(describe(eq)).toMatch(
+      /Step 1: 2 x equals 10, this step doesn't have the same answer as the one before\. Not solved yet$/,
+    );
   });
 });

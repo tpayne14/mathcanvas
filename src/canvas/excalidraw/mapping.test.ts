@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { createFrame, createFreehand, createShape, createText } from "../../doc/factories";
+import { createEquation, createFrame, createFreehand, createShape, createText } from "../../doc/factories";
 import type { DocObject, WorkspaceDocument } from "../../doc/types";
 import {
   baselineOf as baselineOfLive,
   diffObject,
   diffScene,
   elementToObject,
+  objectsMatch,
   selectedObjectIds,
   type Element,
 } from "./mapping";
@@ -383,5 +384,36 @@ describe("frames", () => {
 
   it("selects frames like any other object", () => {
     expect(selectedObjectIds({ fr: true }, [rectEl(), frameEl()])).toEqual(["fr"]);
+  });
+});
+
+describe("equations solved step by step", () => {
+  it("carries an equation's steps in a copy, and redraws when they change", () => {
+    const eq = {
+      ...createEquation({ latex: "2x+3=7", position: { x: 0, y: 0 } }),
+      solving: { variable: "x", steps: [{ id: "a", latex: "2x=4" }] },
+    };
+    const element = el({
+      id: eq.id,
+      type: "embeddable",
+      link: "mathcanvas:equation",
+      customData: {
+        mathcanvas: {
+          type: "equation",
+          latex: eq.latex,
+          fontSize: eq.fontSize,
+          style: eq.style,
+          solving: eq.solving,
+          builtWidth: 100,
+          builtHeight: 50,
+        },
+      },
+    });
+    const copy = elementToObject(element, new Map(), {});
+    expect(copy).toMatchObject({ type: "equation", solving: eq.solving });
+    expect(objectsMatch({ ...eq, position: copy!.position }, copy!)).toBe(true);
+    // A step taken back (by undo) changes nothing the canvas edits, but the canvas must redraw it.
+    const { solving: _, ...unsolved } = eq;
+    expect(objectsMatch({ ...unsolved, position: copy!.position }, copy!)).toBe(false);
   });
 });

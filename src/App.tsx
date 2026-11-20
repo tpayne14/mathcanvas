@@ -10,7 +10,7 @@ import type { WorkspaceEvent } from "./doc/store";
 import { DEFAULT_STYLE } from "./doc/factories";
 import { estimatedBounds } from "./doc/frameActions";
 import { combineParts, NO_STYLE, shownStyleOf, styleParts } from "./doc/style";
-import type { DocObject, Graph, GraphFunction, ObjectId, ObjectStyle } from "./doc/types";
+import type { DocObject, Equation, Graph, GraphFunction, ObjectId, ObjectStyle } from "./doc/types";
 import { useWorkspace, workspace as defaultWorkspace, type Workspace } from "./doc/workspace";
 import { loadSavedDocument, startAutosave, useSaveStatus, type MathCanvasDB } from "./persistence/autosave";
 import { downloadDocument, parseDocumentFile } from "./persistence/file";
@@ -30,6 +30,7 @@ import { setCanvasZoom } from "./ui/canvasZoom";
 import { startEditing, stopEditing } from "./ui/canvasEditing";
 import { GraphEditPanel } from "./ui/GraphEditPanel";
 import { InteractiveGraphing } from "./ui/graphing/InteractiveGraphing";
+import { SolveSteps } from "./ui/solving/SolveSteps";
 import { makeGraphSquare, showGraphAs } from "./ui/math/squareGraph";
 import { centredEdit, type InlineEdit } from "./ui/inlineEdit";
 import { InlineMathEditor, PlacementLayer } from "./ui/Placement";
@@ -158,12 +159,18 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   const [graphAddition, setGraphAddition] = useState<string | undefined>(undefined);
   /** The graph open in Interactive graphing, over everything else. */
   const [graphingId, setGraphingId] = useState<ObjectId | null>(null);
+  /** The equation being solved step by step, over everything else. */
+  const [solvingId, setSolvingId] = useState<ObjectId | null>(null);
   /** The color, fill and line width new drawings get. Fills only go on boxes. */
   const [drawStyle, setDrawStyle] = useState<ObjectStyle>(DEFAULT_STYLE);
   // A graph that disappears while it's being edited (undo, delete) closes its editor.
   const graphEdit = editingGraph && doc.objects[editingGraph]?.type === "graph" ? editingGraph : null;
   // So does one in Interactive graphing.
   const graphing = graphingId && doc.objects[graphingId]?.type === "graph" ? graphingId : null;
+  // And an equation being solved step by step.
+  const solving = solvingId && doc.objects[solvingId]?.type === "equation" ? solvingId : null;
+  /** Something covers the board and sidebar: they're out of reach until it closes. */
+  const covered = Boolean(graphing || solving);
   const [canvasReady, setCanvasReady] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -227,7 +234,8 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "F6") {
-        if (document.querySelector("dialog[open], [data-testid=interactive-graphing]")) return;
+        if (document.querySelector("dialog[open], [data-testid=interactive-graphing], [data-testid=solve-steps]"))
+          return;
         e.preventDefault();
         cycleRegion(e.shiftKey);
         return;
@@ -272,6 +280,22 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     setGraphingId(id);
     actions.select([id]);
   };
+  /** Opens an equation to solve step by step, closing anything being typed on the board. */
+  const openSolving = (id: ObjectId) => {
+    setPlacement(null);
+    setInlineEdit(null);
+    stopEditing();
+    setSolvingId(id);
+    actions.select([id]);
+  };
+
+  const closeSolving = () => {
+    setSolvingId(null);
+    requestAnimationFrame(() => {
+      if (!document.activeElement || document.activeElement === document.body) canvas.current?.focus();
+    });
+  };
+
   const openGraphingRef = useRef(openGraphing);
   useEffect(() => {
     openGraphingRef.current = openGraphing;
@@ -283,7 +307,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1 || e.key === " ") return;
-      if (isTextEntry(e.target) || document.querySelector("dialog[open]")) return;
+      if (isTextEntry(e.target) || document.querySelector("dialog[open], [data-testid=solve-steps]")) return;
       const target = e.target instanceof Element ? e.target : null;
       const inCanvas = Boolean(target?.closest("#canvas-region"));
       if (!inCanvas && !target?.closest("header") && target !== document.body) return;
@@ -381,10 +405,15 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     });
   };
 
-  /** Edits an equation or graph in place: double-click, or Enter while it's selected. */
+  /**
+   * Edits an equation or graph in place: double-click, or Enter while it's
+   * selected. An equation being solved step by step opens its steps (its first
+   * line can still be changed in the details panel).
+   */
   const editOnBoard = (id: ObjectId, addFunction?: string) => {
     const obj = store.getState().doc.objects[id];
     if (obj?.type === "graph") startGraphEdit(id, addFunction);
+    else if (obj?.type === "equation" && obj.solving?.steps.length) openSolving(id);
     else if (obj?.type === "equation") {
       startInlineEdit({
         kind: "formula",
@@ -475,6 +504,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
       editOnBoard: (id, addFunction) => editOnBoard(id, addFunction),
       editDetails: () => focusInSidebar(() => firstField.current ?? nameField.current),
       openGraphing: (id) => openGraphing(id),
+      openSolving: (id) => openSolving(id),
       read: (text) => reader.read(text),
       stopReading: () => reader.stop(),
       openHelp: () => setShortcutsOpen(true),
@@ -554,7 +584,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     !placement &&
     !inlineEdit &&
     !graphEdit &&
-    !graphing
+    !covered
       ? selectedObjects[0]!
       : null;
 
@@ -618,7 +648,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
       <h1 className="sr-only">MathCanvas</h1>
 
       {/* The canvas fills this area; the toolbars float over it, as in Excalidraw. */}
-      <div className="@container relative min-w-0 flex-1" inert={(phone && sidebarOpen) || Boolean(graphing)}>
+      <div className="@container relative min-w-0 flex-1" inert={(phone && sidebarOpen) || covered}>
         <header className="pointer-events-none absolute inset-0 z-10 flex flex-col justify-between gap-2 p-2">
           <div className="flex flex-col gap-2" data-canvas-bar="top">
             <div className="flex flex-wrap items-start justify-between gap-2 @min-[58rem]:flex-nowrap">
@@ -830,7 +860,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
           });
         }}
         cover={phone}
-        inert={Boolean(graphing)}
+        inert={covered}
       >
         <div id="outline-region" tabIndex={-1} className="flex shrink-0 flex-col">
           <OutlinePanel
@@ -860,6 +890,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
               nameField.current = el;
             }}
             onInteractive={openGraphing}
+            onSolve={openSolving}
             doc={doc}
             onWrapInFrame={wrapInFrame}
           />
@@ -877,6 +908,26 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
             supported: reader.supported,
             speaking: reader.speaking,
             read: () => reader.read(textForObjects([doc.objects[graphing]!])),
+            stop: reader.stop,
+          }}
+          history={{
+            canUndo: Boolean(lastPast),
+            canRedo: Boolean(lastFuture),
+            undoLabel: lastPast,
+            redoLabel: lastFuture,
+          }}
+        />
+      ) : null}
+      {solving ? (
+        <SolveSteps
+          key={solving}
+          equation={doc.objects[solving] as Equation}
+          actions={actions}
+          onClose={closeSolving}
+          read={{
+            supported: reader.supported,
+            speaking: reader.speaking,
+            read: (text) => reader.read(text),
             stop: reader.stop,
           }}
           history={{

@@ -542,4 +542,36 @@ describe("number lines", () => {
     actions.resetGraphView(line.id);
     expect(graphOf(state, line.id).viewport).toMatchObject({ xMin: -5, xMax: 25 });
   });
+
+  it("keeps an equation's steps, one undo step each, and takes them back", () => {
+    const { actions, state } = setup();
+    const eq = actions.addEquation({ latex: "2x+3=7", position: { x: 0, y: 0 } });
+    expect(actions.addSolveStep(eq.id, "2x=4", "x")).toBe(true);
+    expect(state().lastEvent).toMatchObject({ label: "Added step 1, 2 x equals 4, to 2 x plus 3 equals 7" });
+    actions.addSolveStep(eq.id, "x=2", "x");
+    const solving = () => {
+      const obj = state().doc.objects[eq.id];
+      return obj?.type === "equation" ? obj.solving : undefined;
+    };
+    expect(solving()?.steps.map((s) => s.latex)).toEqual(["2x=4", "x=2"]);
+    expect(solving()?.variable).toBe("x");
+
+    actions.undo();
+    expect(solving()?.steps.map((s) => s.latex)).toEqual(["2x=4"]);
+    expect(actions.removeSolveStep(eq.id)).toBe(true);
+    // The last one taken back leaves the equation as it was before it was solved.
+    expect(state().doc.objects[eq.id]).not.toHaveProperty("solving");
+    expect(actions.removeSolveStep(eq.id)).toBe(false);
+    actions.undo();
+    expect(solving()?.steps).toHaveLength(1);
+
+    expect(actions.setSolveVariable(eq.id, "y")).toBe(true);
+    expect(solving()?.variable).toBe("y");
+    expect(actions.clearSolveSteps(eq.id)).toBe(true);
+    expect(state().doc.objects[eq.id]).not.toHaveProperty("solving");
+    actions.undo();
+    expect(solving()?.steps).toHaveLength(1);
+    // Only equations have steps, and an empty step isn't one.
+    expect(actions.addSolveStep(eq.id, "  ", "x")).toBe(false);
+  });
 });

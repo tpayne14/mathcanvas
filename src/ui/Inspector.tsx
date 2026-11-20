@@ -31,6 +31,8 @@ export interface InspectorProps {
   registerNameField(el: HTMLElement | null): void;
   /** Opens a graph in Interactive graphing. */
   onInteractive?(id: ObjectId): void;
+  /** Opens an equation to solve step by step. */
+  onSolve?(id: ObjectId): void;
   /** The whole board: what frames hold and which frame an object is in. Without it, frames aren't shown. */
   doc?: WorkspaceDocument;
   /** Puts objects in a new frame around them (it needs the canvas to measure them). */
@@ -59,6 +61,7 @@ export function Inspector({
   registerFirstField,
   registerNameField,
   onInteractive,
+  onSolve,
   doc,
   onWrapInFrame,
 }: InspectorProps) {
@@ -148,7 +151,12 @@ export function Inspector({
       ) : null}
 
       {obj.type === "equation" ? (
-        <EquationEditor equation={obj} actions={actions} registerFirstField={registerFirstField} />
+        <EquationEditor
+          equation={obj}
+          actions={actions}
+          registerFirstField={registerFirstField}
+          onSolve={onSolve ? () => onSolve(obj.id) : undefined}
+        />
       ) : null}
 
       <TextField

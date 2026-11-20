@@ -30,6 +30,8 @@ export interface BoardContext {
   editDetails(): void;
   /** Opens a graph in Interactive graphing. */
   openGraphing(id: ObjectId): void;
+  /** Opens an equation to solve step by step. */
+  openSolving(id: ObjectId): void;
   read(text: string): void;
   stopReading(): void;
   openHelp(): void;
@@ -411,6 +413,10 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
       if (objects.length > 1) return { ok: false, message: "Select just one thing to edit." };
       const obj = objects[0]!;
       actions.select([obj.id]);
+      if (obj.type === "equation" && obj.solving?.steps.length) {
+        ctx.editOnBoard(obj.id);
+        return { ok: true, message: `Solving ${displayName(obj)} step by step`, announce: false };
+      }
       if (obj.type === "equation" || obj.type === "graph") {
         ctx.editOnBoard(obj.id);
         const what = obj.type === "graph" ? "its functions" : "the math";
@@ -456,6 +462,32 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
       }
       ctx.openGraphing(graph.id);
       return { ok: true, message: `Opened ${displayName(graph)} in Interactive graphing`, announce: false };
+    }
+
+    case "solve": {
+      const found = command.target ? resolveTarget(doc, selection, command.target) : { ids: selection };
+      if ("error" in found) return { ok: false, message: found.error };
+      const named = selected(doc, found.ids);
+      const equations = doc.order.map((id) => doc.objects[id]).filter((o) => o?.type === "equation");
+      const equation =
+        named.length === 1
+          ? named[0]
+          : !command.target && !named.length && equations.length === 1
+            ? equations[0]
+            : undefined;
+      if (equation?.type !== "equation") {
+        return {
+          ok: false,
+          message: !equations.length
+            ? "There's no equation to solve. Say “add equation” to write one."
+            : named.length === 1
+              ? `${displayName(named[0]!)} isn't an equation. Select an equation, like “select equation 1”.`
+              : "Select the equation first, like “select equation 1”.",
+        };
+      }
+      actions.select([equation.id]);
+      ctx.openSolving(equation.id);
+      return { ok: true, message: `Solving ${displayName(equation)} step by step`, announce: false };
     }
 
     case "showAs": {
