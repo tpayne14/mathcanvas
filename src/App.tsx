@@ -1,5 +1,6 @@
 import { CircleHelp, CloudOff, Download, FilePlus, FolderOpen, Keyboard, Settings, ShieldCheck } from "lucide-react";
 import { Suspense, useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
+import { flushSync } from "react-dom";
 import { announce } from "./a11y/announcer";
 import { LiveRegions } from "./a11y/LiveRegions";
 import { textForBoard, textForObjects, useReadAloud } from "./audio/useReadAloud";
@@ -9,6 +10,7 @@ import { displayName } from "./doc/naming";
 import type { WorkspaceEvent } from "./doc/store";
 import { DEFAULT_STYLE } from "./doc/factories";
 import { estimatedBounds } from "./doc/frameActions";
+import { canLink, linkOf } from "./doc/links";
 import { combineParts, NO_STYLE, shownStyleOf, styleParts } from "./doc/style";
 import type { DocObject, Equation, Graph, GraphFunction, ObjectId, ObjectStyle } from "./doc/types";
 import { useWorkspace, workspace as defaultWorkspace, type Workspace } from "./doc/workspace";
@@ -31,10 +33,12 @@ import { startEditing, stopEditing } from "./ui/canvasEditing";
 import { GraphEditPanel } from "./ui/GraphEditPanel";
 import { InteractiveGraphing } from "./ui/graphing/InteractiveGraphing";
 import { SolveSteps } from "./ui/solving/SolveSteps";
+import { pasteMathIntoFields } from "./ui/math/pasteMath";
 import { makeGraphSquare, showGraphAs } from "./ui/math/squareGraph";
 import { centredEdit, type InlineEdit } from "./ui/inlineEdit";
 import { InlineMathEditor, PlacementLayer } from "./ui/Placement";
 import { LinkIcon } from "./ui/LinkIcon";
+import { OpenLink } from "./ui/OpenLink";
 import { StyleBar } from "./ui/StyleBar";
 import { VoiceIsland, VoiceStrip } from "./ui/VoiceControls";
 import { runBoardCommand, type BoardContext } from "./voice/boardCommands";
@@ -104,6 +108,10 @@ function cycleRegion(backwards: boolean) {
   }
 }
 
+/** Two taps this close together in time (ms) and place (px) on the same equation or graph are a double-tap. */
+const DOUBLE_TAP_MS = 400;
+const DOUBLE_TAP_SLOP = 30;
+
 export interface AppProps {
   workspace?: Workspace;
   /** Local storage for autosave. Null when the browser has none (e.g. some private modes). */
@@ -143,6 +151,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   const fileInput = useRef<HTMLInputElement>(null);
   const firstField = useRef<HTMLElement | null>(null);
   const nameField = useRef<HTMLElement | null>(null);
+  const linkField = useRef<HTMLElement | null>(null);
   const [tool, setTool] = useState<CanvasTool>("select");
   // Formula and Graph are MathCanvas's own tools: while one is chosen, a layer over
   // the canvas takes the click or drag, then the math is typed right there.
@@ -486,6 +495,134 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     return () => window.removeEventListener("keydown", onKeyDown, true);
   }, [placement, inlineEdit, graphEdit, store]);
 
+  // A double-tap with a finger or pen edits an equation or graph, like a double-click.
+  // A touch screen doesn't reliably send a double-click: on an iPad or Android tablet
+  // Excalidraw cancels the browser's own. And a field only takes focus (and so the
+  // typing) if it's focused while the tap is being handled, so the editor is drawn
+  // and focused right there. The second tap goes no further: it doesn't drag the
+  // object, and the mouse events a browser sends after a tap don't take the focus back.
+  const canvasRegion = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = canvasRegion.current;
+    if (!el || placement || inlineEdit || graphEdit) return;
+    let last: { id: ObjectId; x: number; y: number; time: number } | null = null;
+    let second: { pointerId: number; id: ObjectId } | null = null;
+    const mathAt = (e: PointerEvent) => {
+      const id = canvas.current?.objectAt(e.clientX, e.clientY);
+      const type = id ? store.getState().doc.objects[id]?.type : undefined;
+      return id && (type === "equation" || type === "graph") ? id : null;
+    };
+    const onDown = (e: PointerEvent) => {
+      if (e.pointerType === "mouse" || !e.isPrimary || !canvas.current) {
+        last = null;
+        return;
+      }
+      const id = mathAt(e);
+      const again =
+        id &&
+        last?.id === id &&
+        e.timeStamp - last.time < DOUBLE_TAP_MS &&
+        Math.hypot(e.clientX - last.x, e.clientY - last.y) < DOUBLE_TAP_SLOP;
+      if (again) {
+        e.preventDefault();
+        e.stopPropagation();
+        second = { pointerId: e.pointerId, id };
+        last = null;
+        return;
+      }
+      last = id ? { id, x: e.clientX, y: e.clientY, time: e.timeStamp } : null;
+    };
+    const onUp = (e: PointerEvent) => {
+      if (!second || e.pointerId !== second.pointerId) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const { id } = second;
+      second = null;
+      flushSync(() => editOnBoardRef.current(id));
+    };
+    const onCancel = (e: PointerEvent) => {
+      if (second?.pointerId === e.pointerId) second = null;
+    };
+    el.addEventListener("pointerdown", onDown, true);
+    el.addEventListener("pointerup", onUp, true);
+    el.addEventListener("pointercancel", onCancel, true);
+    return () => {
+      el.removeEventListener("pointerdown", onDown, true);
+      el.removeEventListener("pointerup", onUp, true);
+      el.removeEventListener("pointercancel", onCancel, true);
+    };
+  }, [placement, inlineEdit, graphEdit, store]);
+
+  // An equation or graph copied from the board pastes into a math field as its math.
+  useEffect(() => pasteMathIntoFields(), []);
+
+  // Ctrl + K (⌘ + K) on the board or in the outline: the selection's link, in the
+  // details panel. (Excalidraw's own link editor is hidden: it would edit an
+  // equation's or graph's own link.)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== "k" || !(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
+      if (!(e.target instanceof Element) || !e.target.closest("#canvas-region, #outline-region")) return;
+      if (isTextEntry(e.target)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const { selection, doc: current } = store.getState();
+      const chosen = selection.map((id) => current.objects[id]).filter((o): o is DocObject => Boolean(o));
+      if (chosen.length === 1 && canLink(chosen[0]!)) focusInSidebar(() => linkField.current);
+      else if (chosen.length === 1)
+        announce(`${displayName(chosen[0]!)} can't have a link. Text, shapes, drawings and pictures can.`);
+      else
+        announce(
+          chosen.length
+            ? "Select just one object to link it"
+            : "Select text, a shape, a drawing or a picture to link it",
+        );
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [store, focusInSidebar]);
+
+  // Ctrl + click (⌘ + click) on something that links somewhere opens the link in
+  // a new tab, as in a document; a plain click still selects it, to move or edit.
+  useEffect(() => {
+    const el = canvasRegion.current;
+    if (!el || placement || inlineEdit || graphEdit) return;
+    let pressed: { pointerId: number; link: string } | null = null;
+    const linkAt = (e: MouseEvent) => {
+      const id = canvas.current?.objectAt(e.clientX, e.clientY);
+      const obj = id ? store.getState().doc.objects[id] : undefined;
+      return obj ? linkOf(obj) : null;
+    };
+    const onDown = (e: PointerEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || (e.pointerType === "mouse" && e.button !== 0)) return;
+      const link = linkAt(e);
+      if (!link) return;
+      e.preventDefault();
+      e.stopPropagation();
+      pressed = { pointerId: e.pointerId, link };
+    };
+    const onUp = (e: PointerEvent) => {
+      if (!pressed || e.pointerId !== pressed.pointerId) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const { link } = pressed;
+      pressed = null;
+      window.open(link, "_blank", "noopener,noreferrer");
+    };
+    // Ctrl + click is a right-click on a Mac: no menu over a link.
+    const onMenu = (e: MouseEvent) => {
+      if (e.ctrlKey && linkAt(e)) e.preventDefault();
+    };
+    el.addEventListener("pointerdown", onDown, true);
+    el.addEventListener("pointerup", onUp, true);
+    el.addEventListener("contextmenu", onMenu, true);
+    return () => {
+      el.removeEventListener("pointerdown", onDown, true);
+      el.removeEventListener("pointerup", onUp, true);
+      el.removeEventListener("contextmenu", onMenu, true);
+    };
+  }, [placement, inlineEdit, graphEdit, store]);
+
   // Voice commands said on the board ("add equation", "plot …", "undo") run here,
   // with what only the app can do: open a field, read aloud, show the help.
   const voiceBoard = useRef<BoardContext | null>(null);
@@ -586,6 +723,12 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     !graphEdit &&
     !covered
       ? selectedObjects[0]!
+      : null;
+  // A selected text block, shape, drawing or picture that links somewhere: its Open link button.
+  const linkedTo = selectedObjects.length === 1 ? linkOf(selectedObjects[0]!) : null;
+  const webLinked =
+    linkedTo && tool === "select" && !placement && !inlineEdit && !graphEdit && !covered
+      ? { id: selectedObjects[0]!.id, link: linkedTo }
       : null;
 
   // The style toolbar: for the drawing tool in hand, or for what's selected.
@@ -759,6 +902,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
         </header>
 
         <main
+          ref={canvasRegion}
           id="canvas-region"
           tabIndex={-1}
           aria-labelledby="canvas-heading"
@@ -844,6 +988,9 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
               onOpen={() => focusInSidebar(() => firstField.current ?? nameField.current)}
             />
           ) : null}
+          {webLinked && canvasReady ? (
+            <OpenLink key={webLinked.id} id={webLinked.id} link={webLinked.link} canvas={canvas} />
+          ) : null}
         </main>
       </div>
 
@@ -888,6 +1035,9 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
             }}
             registerNameField={(el) => {
               nameField.current = el;
+            }}
+            registerLinkField={(el) => {
+              linkField.current = el;
             }}
             onInteractive={openGraphing}
             onSolve={openSolving}

@@ -46,6 +46,7 @@ import {
   type Element,
 } from "./mapping";
 import { toExcalidrawWidth } from "./strokeWidths";
+import { canLink, linkOf } from "../../doc/links";
 
 const TO_EXCALIDRAW: Record<CanvasTool, Exclude<ToolType, "image">> = {
   select: "selection",
@@ -178,7 +179,11 @@ class SceneSync {
       const derived = live && this.shown.get(id) !== obj ? elementToObject(live, byId, files) : null;
       // Equations are remeasured once fonts load, and after a resize their box
       // snaps to the scaled math (it was stretched freely while dragged).
-      const forced = obj.type === "equation" && (options.remeasure || (live && equationBoxStale(live, obj.fontSize)));
+      const forced =
+        (obj.type === "equation" && (options.remeasure || (live && equationBoxStale(live, obj.fontSize)))) ||
+        // A link is the document's, but it's on the element: one that's changed (or text
+        // with a web address just typed in it) is drawn again with it.
+        (live && canLink(obj) && (live.link ?? null) !== linkOf(obj));
       if (live && !forced && (this.shown.get(id) === obj || (derived && objectsMatch(obj, derived)))) {
         next.push(live);
         if (text) next.push(text);

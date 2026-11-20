@@ -48,6 +48,19 @@ function baselineOf(elements: Element[]): Map<string, number> {
 }
 
 describe("elementToObject", () => {
+  it("reads a link given on the board, but not the web address written in text, or any other kind of link", () => {
+    const byId = new Map<string, Element>();
+    const linked = (fields: Record<string, unknown>) => elementToObject(el({ id: "e", ...fields }), byId)?.link;
+    expect(linked({ type: "rectangle", link: "https://example.com/" })).toBe("https://example.com/");
+    expect(linked({ type: "freedraw", points: [[0, 0]], link: "example.com" })).toBe("https://example.com/");
+    // Text links to the address written in it anyway: that's not kept as a link of its own.
+    expect(linked({ type: "text", text: "see www.desmos.com", link: "https://www.desmos.com/" })).toBeUndefined();
+    expect(linked({ type: "text", text: "see www.desmos.com", link: "https://example.com/" })).toBe(
+      "https://example.com/",
+    );
+    expect(linked({ type: "rectangle", link: "javascript:alert(1)" })).toBeUndefined();
+  });
+
   it("reads a shape's, line's or arrow's line width as the board's, not as Excalidraw draws it", () => {
     const byId = new Map<string, Element>();
     const thick = (type: string, strokeWidth: number) =>

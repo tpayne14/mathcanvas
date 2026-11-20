@@ -25,6 +25,7 @@ import {
   type EmbeddedContent,
 } from "./mapping";
 import { toExcalidrawWidth } from "./strokeWidths";
+import { canLink, linkOf } from "../../doc/links";
 
 /** Readable, non-handwritten font for canvas text (SPEC: dyslexia-friendly defaults). */
 export const CANVAS_FONT = FONT_FAMILY.Nunito;
@@ -38,7 +39,6 @@ export const CANVAS_FONT = FONT_FAMILY.Nunito;
 const CARRIED = [
   "seed",
   "groupIds",
-  "link",
   "locked",
   "customData",
   "fillStyle",
@@ -357,6 +357,8 @@ function frameElement(obj: Frame, prev: Element | undefined): Element {
  * `prev` is the element currently or last drawn for the same object.
  * Each is put in the frame the document says the object is in, so what's in a
  * frame moves with it, is cut off at its edges, and stays in it after a reload.
+ * Text, shapes, drawings and pictures get the document's link (see links.ts):
+ * Excalidraw draws its link icon beside one and opens the link from it.
  */
 export function buildElements(
   obj: DocObject,
@@ -365,7 +367,10 @@ export function buildElements(
   files: CanvasFiles = {},
 ): Element[] {
   const frameId = obj.type === "frame" ? null : (obj.frameId ?? null);
-  return elementsFor(obj, prev, prevText, files).map((el) => ({ ...el, frameId }) as Element);
+  const link = canLink(obj) ? { link: linkOf(obj) } : {};
+  return elementsFor(obj, prev, prevText, files).map(
+    (el) => ({ ...el, frameId, ...(el.id === obj.id ? link : {}) }) as Element,
+  );
 }
 
 function elementsFor(

@@ -17,6 +17,7 @@ import {
   type Viewport,
   type WorkspaceDocument,
 } from "./types";
+import { canLink, webLink } from "./links";
 
 export class DocumentFormatError extends Error {
   override name = "DocumentFormatError";
@@ -204,6 +205,17 @@ function style(value: unknown, path: string): ObjectStyle {
 /** A picture as a data: URL of a kind browsers show: PNG, JPEG, GIF, WebP, BMP, ICO, AVIF or SVG. */
 export const PICTURE_DATA = /^data:image\/(?:png|jpeg|gif|webp|bmp|x-icon|vnd\.microsoft\.icon|avif|svg\+xml)[;,]/;
 
+/**
+ * An object's link, if it has a web or email address. Any other kind (a
+ * `javascript:` link in a file someone shared) is left out, and the file still
+ * opens. Equations, graphs and frames never have one.
+ */
+function linkField(o: Record<string, unknown>, path: string): { link?: string } {
+  if (o.link === undefined || o.link === null || !canLink({ type: o.type as DocObject["type"] })) return {};
+  const link = webLink(string(o.link, `${path}.link`));
+  return link ? { link } : {};
+}
+
 function object(value: unknown, path: string, expectedId: string): DocObject {
   const o = record(value, path);
   const id = string(o.id, `${path}.id`);
@@ -216,6 +228,7 @@ function object(value: unknown, path: string, expectedId: string): DocObject {
     style: style(o.style, `${path}.style`),
     // Checked against the other objects once they're all read (see keepFramesThatExist).
     ...(o.frameId === undefined || o.frameId === null ? {} : { frameId: string(o.frameId, `${path}.frameId`) }),
+    ...linkField(o, path),
   };
   switch (o.type) {
     case "text":
