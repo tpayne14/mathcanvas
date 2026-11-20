@@ -821,8 +821,13 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
         open={sidebarOpen}
         onToggle={() => {
           setSidebarOpen(!sidebarOpen);
-          // The toggle is a different button open and closed: keep focus on it.
-          requestAnimationFrame(() => document.getElementById("sidebar-toggle")?.focus());
+          // The toggle is a different button open and closed: keep focus on it. Only
+          // if focus was lost with the old button, though: on a busy computer the
+          // student may already have moved on (Tab, a skip link) before this frame.
+          requestAnimationFrame(() => {
+            const active = document.activeElement;
+            if (!active || active === document.body) document.getElementById("sidebar-toggle")?.focus();
+          });
         }}
         cover={phone}
         inert={Boolean(graphing)}
