@@ -11,6 +11,7 @@ import { traceImplicit } from "../../math/implicit";
 import type { PlanePieces as Pieces } from "../../math/pieces";
 import { useCanvasZoom } from "../canvasZoom";
 import { arrowheads } from "./arrowheads";
+import { axisNumbers } from "./axisNumbers";
 import { sameView } from "./graphGestures";
 import { addGrid } from "./graphGrid";
 import { PlanePieces } from "./PlanePieces";
@@ -40,7 +41,8 @@ export interface GraphViewProps {
    */
   pieces?: Pieces;
   piecesHitWidth?: number;
-  highlight?: string | null;
+  /** Pieces to show as picked out (being dragged, or selected). */
+  highlight?: readonly string[];
 }
 
 /** Screen pixels per cell when tracing an equation that isn't solved for x or y. */
@@ -186,11 +188,15 @@ export function GraphView({
     shown.current = plot.viewport;
     saved.current = plot.viewport;
     const { lineWidth, textSize } = plot;
-    // Numbers on the axes only where there's room for them, at a tidy step
-    // (1, 2 or 5 × 10ⁿ) that addGrid works out, with gridlines between them.
+    // Ticks on the axes at a tidy step (1, 2 or 5 × 10ⁿ) that addGrid works out,
+    // with gridlines between them. Their numbers are written by AxisNumbers.
+    // Each axis has an arrow at both ends: it carries on both ways.
+    const arrow = { type: 1, size: 8, highlightSize: 8 };
     const axis = {
       strokeWidth: Math.max(1.5, lineWidth * 0.4),
-      ticks: { label: { fontSize: textSize }, insertTicks: false, minorTicks: 0 },
+      firstArrow: arrow,
+      lastArrow: arrow,
+      ticks: { drawLabels: false, insertTicks: false, minorTicks: 0 },
     };
     const b = JXG.JSXGraph.initBoard(el, {
       boundingbox: [xMin, yMax, xMax, yMin],
@@ -333,6 +339,7 @@ export function GraphView({
         className="pointer-events-none absolute inset-0 h-full w-full"
       />
       <div ref={container} className="mc-graph relative h-full w-full" aria-hidden="true" />
+      <AxisNumbers view={view} textSize={textSize} />
       <PlanePieces
         pieces={pieces ?? graph}
         view={view}
@@ -344,6 +351,61 @@ export function GraphView({
       />
       {id ? <SoundCursor graphId={id} viewport={view} size={lineWidth} /> : null}
     </div>
+  );
+}
+
+/** Lighter, for the numbers of an axis that's out of view (still over 4.5:1 on white). */
+export const PINNED_NUMBER = "#6c757d";
+/** The numbers' color, like the number line's. */
+const NUMBER = "#1e1e1e";
+
+/**
+ * The numbers along a graph's axes (see axisNumbers), drawn over the plot in
+ * board units, each with a white edge so a curve or gridline under it doesn't
+ * blur it. An axis panned out of view keeps its numbers at the graph's edge,
+ * lighter. Purely visual: the outline and details panel give the view in words.
+ */
+function AxisNumbers({ view, textSize }: { view: Viewport; textSize: number }) {
+  const svg = useRef<SVGSVGElement>(null);
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  useEffect(() => {
+    const el = svg.current?.parentElement;
+    if (!el) return;
+    const measure = () => setSize({ width: el.offsetWidth, height: el.offsetHeight });
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  const { numbers, text } = useMemo(() => axisNumbers(view, size, textSize), [view, size, textSize]);
+  return (
+    <svg
+      ref={svg}
+      aria-hidden="true"
+      data-testid="axis-numbers"
+      className="pointer-events-none absolute inset-0 overflow-hidden"
+      width={size.width || undefined}
+      height={size.height || undefined}
+      fontSize={text}
+      strokeWidth={Math.max(2, text * 0.2)}
+      stroke="#ffffff"
+      strokeLinejoin="round"
+      style={{ userSelect: "none", paintOrder: "stroke" }}
+    >
+      {numbers.map((n) => (
+        <text
+          key={`${n.axis}${n.value}`}
+          data-axis-number={n.axis}
+          data-pinned={n.pinned ? "" : undefined}
+          x={n.x}
+          y={n.y}
+          textAnchor={n.anchor}
+          fill={n.pinned ? PINNED_NUMBER : NUMBER}
+        >
+          {n.text}
+        </text>
+      ))}
+    </svg>
   );
 }
 

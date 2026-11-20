@@ -20,7 +20,9 @@ import {
   shiftWithin,
   sideLatex,
   snapPoint,
+  snapToStep,
   snapWhole,
+  startingGap,
   tidy,
 } from "./pieces";
 
@@ -45,6 +47,32 @@ describe("snapping", () => {
     expect(snapWhole(-11, -10.5, 10.5)).toBe(-10);
     expect(snapWhole(0.3, 0.1, 0.9)).toBe(0);
     expect(snapPoint({ x: 3.4, y: -7.7 }, VIEW)).toEqual({ x: 3, y: -8 });
+  });
+
+  it("snaps to the gridlines the graph shows, however far apart, kept on the view", () => {
+    // Zoomed in: gridlines every 0.5 or 0.2.
+    expect(snapToStep(2.3, -5, 5, 0.5)).toBe(2.5);
+    expect(snapToStep(-0.13, -2, 2, 0.2)).toBe(-0.2);
+    expect(snapToStep(0.29, -2, 2, 0.2)).toBe(0.2);
+    // Zoomed out: every 5 or 2, and never past the last gridline on the view.
+    expect(snapToStep(7, -50, 50, 5)).toBe(5);
+    expect(snapToStep(-7.6, -50, 50, 5)).toBe(-10);
+    expect(snapToStep(9.9, -9, 9, 2)).toBe(8);
+    expect(Object.is(snapToStep(-0.1, -5, 5, 0.5), -0)).toBe(false);
+    expect(snapPoint({ x: 3.4, y: -7.7 }, VIEW, { x: 0.5, y: 2 })).toEqual({ x: 3.5, y: -8 });
+  });
+
+  it("starts a new piece's two ends a few gridlines apart: 2 on a new graph, about a tenth of the view", () => {
+    expect(startingGap(1, 20)).toBe(2);
+    expect(startingGap(0.5, 10)).toBe(1);
+    expect(startingGap(0.2, 4)).toBe(0.4);
+    expect(startingGap(5, 100)).toBe(10);
+    // Never fewer than 2 gridlines.
+    expect(startingGap(5, 20)).toBe(10);
+    const grid = { x: 0.5, y: 0.5 };
+    const zoomed = { xMin: -5, xMax: 5, yMin: -5, yMax: 5 };
+    expect(newLinePoints({ x: 1, y: 1 }, zoomed, grid)).toEqual({ a: { x: 1, y: 1 }, b: { x: 2, y: 2 } });
+    expect(newLinePoints({ x: 4.5, y: 0 }, zoomed, grid)).toEqual({ a: { x: 3.5, y: -1 }, b: { x: 4.5, y: 0 } });
   });
 
   it("with snapping off, keeps a value to about a pixel, never finer than 0.01, on the view", () => {
@@ -74,6 +102,11 @@ describe("snapping", () => {
     ];
     expect(shiftWithin(points, 5, 0, VIEW)).toEqual({ dx: 2, dy: 0 });
     expect(shiftWithin(points, -3, -20, VIEW)).toEqual({ dx: -3, dy: -10 });
+    // Kept to the last gridlines on the view: every 0.5 on a view to 8.75.
+    const zoomed = { xMin: -8.75, xMax: 8.75, yMin: -8.75, yMax: 8.75 };
+    expect(shiftWithin(points, 5, 0, zoomed, { x: 0.5, y: 0.5 })).toEqual({ dx: 0.5, dy: 0 });
+    // With no grid (snapping off), right up to the edge.
+    expect(shiftWithin(points, 5, 0, zoomed, null)).toEqual({ dx: 0.75, dy: 0 });
   });
 });
 

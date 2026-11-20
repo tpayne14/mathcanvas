@@ -192,7 +192,7 @@ test.describe("graphs", () => {
   }) => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 60, y: 120 });
-    const label = page.locator(".mc-graph .JXGtext").first();
+    const label = page.locator(".mc-embed [data-axis-number]").first();
     await expect(label).toHaveCSS("font-size", "22px");
     const box = (await page.locator(".excalidraw__embeddable-container").boundingBox())!;
     await page.mouse.dblclick(box.x + box.width * 0.25, box.y + box.height * 0.25);
@@ -202,7 +202,7 @@ test.describe("graphs", () => {
     await expect(numbers.getByRole("button", { name: "Large", exact: true })).toHaveAttribute("aria-pressed", "true");
     await numbers.getByRole("button", { name: "Largest" }).click();
     await expect.poll(() => lastAnnouncement(page)).toBe("Set the numbers on Graph 1 to Largest");
-    await expect(page.locator(".mc-graph .JXGtext").first()).toHaveCSS("font-size", "30px");
+    await expect(page.locator(".mc-embed [data-axis-number]").first()).toHaveCSS("font-size", "30px");
     await panel.getByRole("group", { name: "Lines" }).getByRole("button", { name: "Thickest" }).click();
     await expect(page.locator('.mc-graph path[stroke="#1971c2"]').first()).toHaveAttribute("stroke-width", "8px");
   });
@@ -960,6 +960,35 @@ test.describe("style toolbar", () => {
     expect(await lastAnnouncement(page)).toBe("Undid: Colored Rectangle 1 teal");
     await page.keyboard.press("ControlOrMeta+Z");
     expect(await lastAnnouncement(page)).toBe("Undid: Filled Rectangle 1 light blue");
+  });
+
+  test("lines and shapes are drawn as thick as the pen at the same line width", async ({ page }) => {
+    await openApp(page);
+    const drawn = [
+      { tool: "Pen", from: [100, 40], to: [300, 60] },
+      { tool: "Line", from: [100, 140], to: [300, 140] },
+      { tool: "Rectangle", from: [100, 220], to: [300, 300] },
+    ] as const;
+    for (const { tool, from, to } of drawn) {
+      await page.getByRole("button", { name: tool, exact: true }).click();
+      await page.getByTestId("style-bar").getByRole("button", { name: "Thick", exact: true }).click();
+      await dragOnCanvas(page, [...from], [...to]);
+      await page.keyboard.press("Escape");
+    }
+    await expect.poll(async () => (await sceneElements(page)).length).toBe(3);
+    // Excalidraw inks a pen stroke several times its width across; a line or a shape's edge just its width.
+    expect((await sceneElements(page)).map((e) => [e.type, e.strokeWidth])).toEqual([
+      ["freedraw", 4],
+      ["line", 24],
+      ["rectangle", 24],
+    ]);
+    // Still "thick" to the board, the style bar and the details.
+    await outlineItems(page).last().click();
+    const bar = page.getByRole("group", { name: "Style of Rectangle 1" });
+    await expect(bar.getByRole("button", { name: "Thick", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await bar.getByRole("button", { name: "Thin", exact: true }).click();
+    expect(await lastAnnouncement(page)).toBe("Made the lines of Rectangle 1 thin");
+    await expect.poll(async () => (await sceneElements(page))[2]!.strokeWidth).toBe(2.5);
   });
 });
 

@@ -17,6 +17,7 @@ import type {
   Point,
   WorkspaceDocument,
 } from "../../doc/types";
+import { fromExcalidrawWidth } from "./strokeWidths";
 
 export type Element = ExcalidrawElement;
 
@@ -130,7 +131,8 @@ function styleOf(el: Element): ObjectStyle {
   return {
     stroke: el.strokeColor,
     fill: el.backgroundColor === "transparent" ? null : el.backgroundColor,
-    strokeWidth: el.strokeWidth,
+    // Shapes, lines and arrows are drawn thicker than their line width, to match the pen.
+    strokeWidth: fromExcalidrawWidth(el.type, el.strokeWidth),
   };
 }
 

@@ -13,13 +13,15 @@ import type { WorkspaceActions } from "../../doc/actions";
 import { graphLineWidth, graphTextSize, newId, numberLineRow } from "../../doc/factories";
 import { displayName } from "../../doc/naming";
 import type { Graph, Point, Viewport } from "../../doc/types";
+import type { Grid } from "../../math/pieces";
 import { showsNumberLine } from "../../math/numberLine";
 import { useMediaQuery, useSettings } from "../../settings/settings";
 import { Button } from "../Button";
 import { Island } from "../Island";
 import { GraphSliders } from "../math/GraphSliders";
 import { GraphView } from "../math/GraphView";
-import { numberLineGeometry, numberLineRowsFor } from "../math/numberLineGeometry";
+import { gridSpacing } from "../math/gridSteps";
+import { numberLineGeometry, numberLineRowsFor, numberLineSteps } from "../math/numberLineGeometry";
 import { NumberLineView } from "../math/NumberLineView";
 import { ReadingStrip } from "../ReadingStrip";
 import { VoiceIsland, VoiceStrip } from "../VoiceControls";
@@ -27,6 +29,8 @@ import { placeHeldReadout, placeReadout, readoutText, type Held, type ReadoutPla
 import { graphingTools, isPieceTool } from "./graphingTools";
 import {
   addedLabel,
+  allPieces,
+  anchorsOf,
   findPiece,
   movedLabel,
   movedPiece,
@@ -35,20 +39,22 @@ import {
   partLabel,
   partPoint,
   piecesOf,
-  removedLabel,
+  removedManyLabel,
   restyled,
-  restyleLabel,
+  restyleManyLabel,
+  selectedLabel,
   spokenPiece,
   whereIs,
-  withoutPiece,
+  withoutPieces,
   withPiece,
+  withPieces,
   type GraphingTool,
   type Part,
   type Piece,
   type PieceTool,
   type Pieces,
 } from "./pieceEdits";
-import { PieceMenu } from "./PieceMenu";
+import { PieceMenu, type Spot } from "./PieceMenu";
 import { graphingCommand } from "../../voice/graphingCommands";
 import { setModeCommands, type ModeCommands } from "../../voice/voice";
 
@@ -99,7 +105,25 @@ type Drag =
       readonly free: boolean;
       /** Over the sidebar: letting go removes it. */
       readonly overSidebar: boolean;
+      /** Shift held: a tap adds it to what's selected, or takes it out. */
+      readonly adding: boolean;
+    }
+  | {
+      /** A box dragged across the graph with Select: what's inside it is selected. */
+      readonly kind: "box";
+      readonly pointerId: number;
+      readonly client: { x: number; y: number };
+      readonly from: { x: number; y: number };
+      readonly moved: boolean;
+      readonly free: boolean;
+      /** Shift held: what's in the box is added to what's already selected. */
+      readonly adding: boolean;
+      /** What's in the box so far (ids). */
+      readonly boxed: readonly string[];
     };
+
+/** A single place on screen, as a spot for the options to open beside. */
+const spotAt = (p: { x: number; y: number }): Spot => ({ left: p.x, right: p.x, top: p.y, bottom: p.y });
 
 /** One grab spot: a point, a line's end, the middle of a line, or a region's point. */
 interface Handle {
@@ -142,12 +166,13 @@ function handlesOf(pieces: Pieces, numberLine: boolean): Handle[] {
  * Interactive graphing: the graph enlarged to fill most of the screen, with a
  * sidebar of points, lines, segments and shading (dots, segments and rays on a
  * number line) to drag onto it, or to tap and then tap the graph. Everything
- * snaps to whole numbers. Select moves what's placed (a tap opens its options,
+ * snaps to the gridlines the graph shows (whole numbers, until it's zoomed;
+ * a number line's ticks). Select moves what's placed (a tap opens its options,
  * dragging it back onto the sidebar removes it); Move and zoom moves the view.
  * Every change is saved straight away as its own undo step.
  *
  * Every piece also has a grab spot that takes keyboard focus: arrow keys move
- * it, Enter opens its options, Delete removes it.
+ * it a gridline, Enter opens its options, Delete removes it.
  */
 export function InteractiveGraphing({ graph, actions, dark, onClose, read, history }: InteractiveGraphingProps) {
   const titleId = useId();
@@ -158,7 +183,13 @@ export function InteractiveGraphing({ graph, actions, dark, onClose, read, histo
   const tools = useMemo(() => graphingTools(numberLine), [numberLine]);
   const [tool, setTool] = useState<GraphingTool>("select");
   const [drag, setDrag] = useState<Drag | null>(null);
-  const [menu, setMenu] = useState<{ id: string; anchor: { x: number; y: number }; byKeyboard: boolean } | null>(null);
+  // What's selected (a piece tapped, or several in a box), with its options open beside it.
+  const [menu, setMenu] = useState<{
+    ids: readonly string[];
+    /** Where the selection is on screen: its options open beside it. */
+    anchor: Spot;
+    byKeyboard: boolean;
+  } | null>(null);
   const [liveView, setLiveView] = useState<Viewport | null>(null);
   const [focusRequest, setFocusRequest] = useState<{ id: string; part?: Part } | null>(null);
   const stage = useRef<HTMLDivElement>(null);
@@ -203,10 +234,21 @@ export function InteractiveGraphing({ graph, actions, dark, onClose, read, histo
 
   // ------------------------------------------------------------ where things are
 
+  // A number line always has a row for placed pieces here, so its rows don't change as one is dragged out.
+  const rows = numberLineRowsFor(graph.functions.length, pieces.numberLinePieces.length, true);
+  const geometry = numberLine ? numberLineGeometry(graph, view, plotSize, rows.count) : null;
+  /**
+   * The gridlines the graph shows as it's enlarged here (a number line's
+   * ticks): what pieces snap to, and how far an arrow key moves one.
+   */
+  const grid: Grid = geometry
+    ? { x: numberLineSteps(geometry.perUnit, geometry.labelGap).tick, y: 1 }
+    : gridSpacing(view, plotSize, graphTextSize(graph), scale);
+
   /** A new piece being dragged out, where it would go now. */
   const newcomer =
     drag?.kind === "new" && drag.at
-      ? newPiece(drag.tool, drag.at, graph, view, "new-piece", numberLine, !drag.free)
+      ? newPiece(drag.tool, drag.at, graph, view, "new-piece", numberLine, !drag.free, grid)
       : null;
   /** The draft: what's placed, with what's being dragged where it is now. */
   const draft =
@@ -215,9 +257,6 @@ export function InteractiveGraphing({ graph, actions, dark, onClose, read, histo
       : newcomer
         ? withPiece(pieces, newcomer).pieces
         : pieces;
-
-  const rows = numberLineRowsFor(graph.functions.length, draft.numberLinePieces.length, true);
-  const geometry = numberLine ? numberLineGeometry(graph, view, plotSize, rows.count) : null;
 
   /** Where a point (graph units) is drawn in the plot, in board units from its corner. */
   const toLocal = (p: Point) =>
@@ -256,16 +295,67 @@ export function InteractiveGraphing({ graph, actions, dark, onClose, read, histo
     actions.setPieces(graph.id, change, label, coalesce);
 
   const place = (placedTool: PieceTool, at: Point, focus: boolean, snap = true) => {
-    const piece = newPiece(placedTool, at, graph, view, newId(), numberLine, snap);
+    const piece = newPiece(placedTool, at, graph, view, newId(), numberLine, snap, grid);
     save(withPiece(pieces, piece).change, addedLabel(piece, name));
     setTool("select");
     if (focus) setFocusRequest({ id: piece.value.id });
   };
   const middle = (): Point => ({ x: (view.xMin + view.xMax) / 2, y: (view.yMin + view.yMax) / 2 });
 
-  const remove = (piece: Piece) => {
-    save(withoutPiece(pieces, piece).change, removedLabel(pieces, piece));
+  const remove = (list: readonly Piece[]) => {
+    if (!list.length) return;
+    save(withoutPieces(pieces, list).change, removedManyLabel(pieces, list));
     setMenu(null);
+  };
+
+  /**
+   * The pieces selected, with their options open beside them: one beside where
+   * it was tapped (`at`), several beside all of them. Several are announced by name.
+   */
+  const select = (list: readonly Piece[], at: { x: number; y: number }, byKeyboard: boolean) => {
+    if (!list.length) {
+      setMenu(null);
+      return;
+    }
+    const anchor = list.length > 1 ? (onScreen(list) ?? spotAt(at)) : spotAt(at);
+    setMenu({ ids: list.map((p) => p.value.id), anchor, byKeyboard });
+    if (list.length > 1) announce(`${selectedLabel(pieces, list)}. Delete removes them.`);
+  };
+
+  /** Where pieces are on screen: around all their points and ends, with room for their grab spots. */
+  const onScreen = (list: readonly Piece[]): Spot | null => {
+    const box = plot.current?.getBoundingClientRect();
+    if (!box?.width || !plotSize.width || !list.length) return null;
+    const k = box.width / plotSize.width;
+    const points = list.flatMap(anchorsOf).map((p) => {
+      const local = toLocal(p);
+      return { x: box.left + local.left * k, y: box.top + local.top * k };
+    });
+    const pad = HANDLE / 2;
+    return {
+      left: Math.min(...points.map((p) => p.x)) - pad,
+      right: Math.max(...points.map((p) => p.x)) + pad,
+      top: Math.min(...points.map((p) => p.y)) - pad,
+      bottom: Math.max(...points.map((p) => p.y)) + pad,
+    };
+  };
+  const selected = menu ? menu.ids.map((id) => findPiece(pieces, id)).filter((p): p is Piece => p !== null) : [];
+
+  /** The pieces wholly inside a box on screen, from one corner to the other: all their points and ends. */
+  const inBox = (a: { x: number; y: number }, b: { x: number; y: number }): Piece[] => {
+    const box = plot.current?.getBoundingClientRect();
+    if (!box?.width || !plotSize.width) return [];
+    const k = box.width / plotSize.width;
+    const [left, right] = [Math.min(a.x, b.x), Math.max(a.x, b.x)];
+    const [top, bottom] = [Math.min(a.y, b.y), Math.max(a.y, b.y)];
+    return allPieces(pieces).filter((piece) =>
+      anchorsOf(piece).every((p) => {
+        const local = toLocal(p);
+        const x = box.left + local.left * k;
+        const y = box.top + local.top * k;
+        return x >= left && x <= right && y >= top && y <= bottom;
+      }),
+    );
   };
 
   const chooseTool = (next: GraphingTool, byKeyboard: boolean) => {
@@ -283,7 +373,7 @@ export function InteractiveGraphing({ graph, actions, dark, onClose, read, histo
         ? `${info.label}. Tap the graph to place one.`
         : chosen === "pan"
           ? "Move and zoom. Drag the graph to move its view, pinch or scroll to zoom."
-          : "Select. Drag what's placed to move it, or tap it for its options.",
+          : "Select. Drag what's placed to move it, or tap it for its options. Drag a box around several to change them together.",
     );
   };
 
@@ -291,9 +381,9 @@ export function InteractiveGraphing({ graph, actions, dark, onClose, read, histo
 
   // Listeners outlive the render that made them: they read state, and call
   // these, through here, so a change never starts from pieces as they were.
-  const latest = useRef({ tool, toGraph, pieces, view, drag, place, remove, save });
+  const latest = useRef({ tool, toGraph, pieces, view, grid, drag, place, remove, save, select, selected, inBox });
   useEffect(() => {
-    latest.current = { tool, toGraph, pieces, view, drag, place, remove, save };
+    latest.current = { tool, toGraph, pieces, view, grid, drag, place, remove, save, select, selected, inBox };
   });
 
   /**
@@ -304,12 +394,16 @@ export function InteractiveGraphing({ graph, actions, dark, onClose, read, histo
     const moved = now.moved || Math.hypot(client.x - now.from.x, client.y - now.from.y) > TAP_SLOP;
     const { at, inside } = latest.current.toGraph(client.x, client.y);
     if (now.kind === "new") return { ...now, client, moved, free, at: inside ? at : null };
+    if (now.kind === "box") {
+      const boxed = moved ? latest.current.inBox(now.from, client).map((p) => p.value.id) : [];
+      return { ...now, client, moved, free, boxed };
+    }
     return {
       ...now,
       client,
       moved,
       free,
-      current: movedPiece(now.original, now.part, now.start, at, latest.current.view, !free),
+      current: movedPiece(now.original, now.part, now.start, at, latest.current.view, !free, latest.current.grid),
       overSidebar: overSidebar(client.x, client.y),
     };
   };
@@ -333,18 +427,35 @@ export function InteractiveGraphing({ graph, actions, dark, onClose, read, histo
       // Ctrl pressed or let go at the last moment counts too.
       const free = e.ctrlKey || e.metaKey;
       const now = last.free === free ? last : dragTo(last, last.client, free);
-      const { pieces: all, place: placeNow, remove: removeNow, save: saveNow } = latest.current;
+      const { pieces: all, place: placeNow, remove: removeNow, save: saveNow, select: selectNow } = latest.current;
       if (now.kind === "new") {
         if (now.at) placeNow(now.tool, now.at, false, !now.free);
         return;
       }
+      const before = now.adding ? latest.current.selected : [];
+      if (now.kind === "box") {
+        // A tap on an empty spot selects nothing; a box selects what's in it (added to what was, with Shift).
+        if (!now.moved) return;
+        const boxed = latest.current.inBox(now.from, now.client);
+        const had = new Set(before.map((p) => p.value.id));
+        selectNow([...before, ...boxed.filter((p) => !had.has(p.value.id))], now.client, false);
+        return;
+      }
       if (!now.moved) {
-        // A tap: its options, beside it.
-        setMenu({ id: now.original.value.id, anchor: now.client, byKeyboard: false });
+        // A tap: its options, beside it. With Shift, it joins what's selected, or leaves it.
+        const id = now.original.value.id;
+        if (!now.adding) selectNow([now.original], now.client, false);
+        else if (before.some((p) => p.value.id === id))
+          selectNow(
+            before.filter((p) => p.value.id !== id),
+            now.client,
+            false,
+          );
+        else selectNow([...before, now.original], now.client, false);
         return;
       }
       if (now.overSidebar) {
-        removeNow(now.original);
+        removeNow([now.original]);
         return;
       }
       const changed = JSON.stringify(now.current.value) !== JSON.stringify(now.original.value);
@@ -365,7 +476,9 @@ export function InteractiveGraphing({ graph, actions, dark, onClose, read, histo
       if (e.pointerType === "mouse" && e.button !== 0) return;
       e.preventDefault();
       e.stopPropagation();
-      setMenu(null);
+      // Shift adds to what's selected (or takes from it), so it stays selected for now.
+      const adding = e.shiftKey;
+      if (!adding) setMenu(null);
       const client = { x: e.clientX, y: e.clientY };
       const { at } = where(client.x, client.y);
       const free = e.ctrlKey || e.metaKey;
@@ -376,7 +489,12 @@ export function InteractiveGraphing({ graph, actions, dark, onClose, read, histo
       }
       const target = e.target instanceof Element ? e.target.closest<HTMLElement | SVGElement>("[data-piece]") : null;
       const piece = target ? findPiece(all, target.dataset.piece ?? "") : null;
-      if (!piece) return;
+      if (!piece) {
+        // An empty spot: dragging from here draws a box to select what's in it.
+        setDrag({ kind: "box", pointerId: e.pointerId, client, from: client, moved: false, free, adding, boxed: [] });
+        follow(e.pointerId);
+        return;
+      }
       const part = (target?.dataset.part as Part | undefined) ?? "body";
       setDrag({
         kind: "move",
@@ -390,6 +508,7 @@ export function InteractiveGraphing({ graph, actions, dark, onClose, read, histo
         moved: false,
         free,
         overSidebar: false,
+        adding,
       });
       follow(e.pointerId);
     };
@@ -447,7 +566,7 @@ export function InteractiveGraphing({ graph, actions, dark, onClose, read, histo
     if (step) {
       e.preventDefault();
       const far = e.shiftKey ? 5 : 1;
-      const moved = nudgedPiece(handle.piece, handle.part, step[0] * far, step[1] * far, view);
+      const moved = nudgedPiece(handle.piece, handle.part, step[0] * far, step[1] * far, view, grid);
       if (JSON.stringify(moved.value) === JSON.stringify(handle.piece.value)) {
         announce(`Can't move ${whereIs(handle.piece)} any further that way`);
         return;
@@ -461,7 +580,7 @@ export function InteractiveGraphing({ graph, actions, dark, onClose, read, histo
     }
     if (e.key === "Delete" || e.key === "Backspace") {
       e.preventDefault();
-      remove(handle.piece);
+      remove([handle.piece]);
       requestAnimationFrame(() => sidebar.current?.querySelector<HTMLElement>("[aria-pressed=true]")?.focus());
     }
   };
@@ -469,7 +588,7 @@ export function InteractiveGraphing({ graph, actions, dark, onClose, read, histo
   const closeMenu = () => {
     const open = menu;
     setMenu(null);
-    if (open?.byKeyboard) setFocusRequest({ id: open.id });
+    if (open?.byKeyboard && open.ids[0]) setFocusRequest({ id: open.ids[0] });
   };
 
   // Tool keys, Enter to place in the middle, and Escape: closes the options, then
@@ -496,6 +615,32 @@ export function InteractiveGraphing({ graph, actions, dark, onClose, read, histo
         return;
       }
       const target = e.target instanceof HTMLElement ? e.target : null;
+      const typing = Boolean(target?.closest("input, textarea, math-field, [contenteditable=true]"));
+      // Delete or Backspace removes what's selected (its options are open), all of it.
+      if ((e.key === "Delete" || e.key === "Backspace") && selected.length && !typing && !latest.current.drag) {
+        e.preventDefault();
+        e.stopPropagation();
+        const byKeyboard = menu?.byKeyboard;
+        remove(selected);
+        requestAnimationFrame(() =>
+          (byKeyboard ? sidebar.current?.querySelector<HTMLElement>("[aria-pressed=true]") : plot.current)?.focus(),
+        );
+        return;
+      }
+      // Ctrl + A (⌘ + A) selects every piece, with their shared options.
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "a" && !typing) {
+        e.preventDefault();
+        e.stopPropagation();
+        const everything = allPieces(latest.current.pieces);
+        if (!everything.length) {
+          announce("Nothing is placed on the graph yet");
+          return;
+        }
+        setTool("select");
+        const box = plot.current?.getBoundingClientRect();
+        select(everything, box ? { x: box.left + box.width / 2, y: box.top + box.height / 2 } : { x: 0, y: 0 }, true);
+        return;
+      }
       // Enter on the graph itself puts the chosen piece in the middle.
       if (e.key === "Enter" && target === plot.current && isPieceTool(latest.current.tool)) {
         e.preventDefault();
@@ -593,15 +738,19 @@ export function InteractiveGraphing({ graph, actions, dark, onClose, read, histo
   // ------------------------------------------------------------ drawing
 
   const handles = handlesOf(draft, numberLine);
-  const menuPiece = menu ? findPiece(pieces, menu.id) : null;
   const held = drag?.kind === "move" ? drag.original.value.id : drag?.kind === "new" ? "new-piece" : null;
-  const highlight = held ?? menu?.id ?? null;
+  // Picked out: what's held, or what's selected, and what a box being dragged would select.
+  const highlight = held
+    ? [held]
+    : drag?.kind === "box"
+      ? [...(drag.adding ? selected.map((p) => p.value.id) : []), ...drag.boxed]
+      : selected.map((p) => p.value.id);
   /** What's being dragged, for the coordinates shown beside it (not shading being moved, which has none). */
   const holding: Held | null = !drag?.moved
     ? null
     : drag.kind === "new"
       ? newcomer && { original: newcomer, current: newcomer, part: "body" }
-      : drag.overSidebar || drag.current.list === "shadedRegions"
+      : drag.kind === "box" || drag.overSidebar || drag.current.list === "shadedRegions"
         ? null
         : { original: drag.original, current: drag.current, part: drag.part };
   const bubble =
@@ -609,12 +758,12 @@ export function InteractiveGraphing({ graph, actions, dark, onClose, read, histo
   const hint = holding
     ? drag?.free
       ? "Snapping is off while Ctrl is held: it goes just where you let go."
-      : "Hold Ctrl (⌘ on a Mac) while dragging to place it between whole numbers."
+      : "Hold Ctrl (⌘ on a Mac) while dragging to place it between gridlines."
     : tool === "pan"
       ? "Drag the graph to move its view. Pinch or scroll to zoom."
       : isPieceTool(tool)
         ? `Tap the graph to place a ${tools.find((t) => t.tool === tool)!.label.toLowerCase()}, or drag it from the sidebar.`
-        : "Drag a piece from the sidebar onto the graph. Drag what's placed to move it; tap it for its options.";
+        : "Drag a piece from the sidebar onto the graph. Drag what's placed to move it; tap it for its options, or drag a box around several.";
 
   // The coordinates go beside what's held, never over it, nor under the pointer
   // (see dragReadout.ts): placed here, once their size is known, before they're painted.
@@ -644,7 +793,7 @@ export function InteractiveGraphing({ graph, actions, dark, onClose, read, histo
         return { x: box.left + local.left * k, y: box.top + local.top * k };
       };
       // The graph's own numbers are better left uncovered too, where there's room.
-      const numbers = plot.current?.querySelectorAll(".JXGtext, [data-testid=number-line] text") ?? [];
+      const numbers = plot.current?.querySelectorAll("[data-axis-number], [data-testid=number-line] text") ?? [];
       const avoid = [...numbers].map((n) => n.getBoundingClientRect()).filter((r) => r.width && r.height);
       place = placeHeldReadout(
         holding,
@@ -873,8 +1022,8 @@ export function InteractiveGraphing({ graph, actions, dark, onClose, read, histo
                             if (e.detail !== 0) return;
                             const box = e.currentTarget.getBoundingClientRect();
                             setMenu({
-                              id: h.piece.value.id,
-                              anchor: { x: box.left + box.width / 2, y: box.top + box.height / 2 },
+                              ids: [h.piece.value.id],
+                              anchor: { left: box.left, top: box.top, right: box.right, bottom: box.bottom },
                               byKeyboard: true,
                             });
                           }}
@@ -904,6 +1053,19 @@ export function InteractiveGraphing({ graph, actions, dark, onClose, read, histo
                 ) : null}
               </div>
             </div>
+            {drag?.kind === "box" && drag.moved ? (
+              <div
+                aria-hidden="true"
+                data-testid="graphing-box"
+                className="pointer-events-none fixed z-[35] rounded-sm border-2 border-dashed border-accent bg-accent/10"
+                style={{
+                  left: Math.min(drag.from.x, drag.client.x),
+                  top: Math.min(drag.from.y, drag.client.y),
+                  width: Math.abs(drag.client.x - drag.from.x),
+                  height: Math.abs(drag.client.y - drag.from.y),
+                }}
+              />
+            ) : null}
             {bubble && drag ? (
               <div
                 ref={readout}
@@ -918,19 +1080,26 @@ export function InteractiveGraphing({ graph, actions, dark, onClose, read, histo
         </div>
       </div>
       <p id={keysId} className="sr-only">
-        Arrow keys move it, Shift with an arrow key moves it 5. Enter opens its options. Delete removes it.
+        Arrow keys move it one gridline, Shift with an arrow key 5 gridlines. Enter opens its options. Delete removes
+        it. Control A selects every piece.
       </p>
-      {menu && menuPiece ? (
+      {menu && selected.length ? (
         <PieceMenu
-          piece={menuPiece}
+          selected={selected}
           pieces={pieces}
           anchor={menu.anchor}
           onChange={(change) =>
-            save(withPiece(pieces, restyled(menuPiece, change)).change, restyleLabel(pieces, menuPiece, change))
+            save(
+              withPieces(
+                pieces,
+                selected.map((p) => restyled(p, change)),
+              ).change,
+              restyleManyLabel(pieces, selected, change),
+            )
           }
           onDelete={() => {
             const byKeyboard = menu.byKeyboard;
-            remove(menuPiece);
+            remove(selected);
             if (byKeyboard)
               requestAnimationFrame(() => sidebar.current?.querySelector<HTMLElement>("[aria-pressed=true]")?.focus());
           }}

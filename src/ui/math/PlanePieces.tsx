@@ -7,9 +7,11 @@ import {
   linesOf,
   regionPolygon,
   regionsOf,
+  snapPoint,
   type PlanePieces as Pieces,
 } from "../../math/pieces";
 import { arrowheads } from "./arrowheads";
+import { gridSpacing } from "./gridSteps";
 
 /** Dark ink: the color of points from before points had colors, and of names. */
 export const INK = "#1e1e1e";
@@ -32,20 +34,6 @@ function plotMapping(view: Viewport, width: number, height: number) {
   };
 }
 
-/** A tidy step for snapping a dragged point: about 1/40 of the visible width (…, 0.25, 0.5, 1, 2, 5, …). */
-function snapStep(range: number): number {
-  const raw = range / 40;
-  const power = 10 ** Math.floor(Math.log10(raw));
-  const scaled = raw / power;
-  const nice = scaled < 1.5 ? 1 : scaled < 3.5 ? 2.5 : scaled < 7.5 ? 5 : 10;
-  return nice * power;
-}
-
-const snapTo = (value: number, step: number) => {
-  const snapped = Number((Math.round(value / step) * step).toPrecision(12));
-  return snapped === 0 ? 0 : snapped;
-};
-
 export interface PlanePiecesProps {
   pieces: Pieces;
   view: Viewport;
@@ -53,7 +41,7 @@ export interface PlanePiecesProps {
   textSize: number;
   /**
    * While the graph is being edited, its points (not its lines) can be dragged,
-   * snapped to a tidy step; this is called once one is let go somewhere new.
+   * snapped to the gridlines it shows; this is called once one is let go somewhere new.
    */
   onMovePoint?(pointId: string, x: number, y: number): void;
   /**
@@ -61,8 +49,8 @@ export interface PlanePiecesProps {
    * a band this wide around it, in board units), marked with `data-piece`.
    */
   hitWidth?: number;
-  /** A piece to show as picked out (being dragged or with its menu open). */
-  highlight?: string | null;
+  /** Pieces to show as picked out (being dragged, or selected). */
+  highlight?: readonly string[];
 }
 
 /**
@@ -75,9 +63,9 @@ export function PlanePieces({ pieces, view, lineWidth, textSize, onMovePoint, hi
   const [size, setSize] = useState({ width: 0, height: 0 });
   // A point being dragged in the graph editor: where it is now (snapped).
   const [drag, setDrag] = useState<{ id: string; x: number; y: number } | null>(null);
-  const latest = useRef({ view, onMovePoint, points: pieces.plotPoints });
+  const latest = useRef({ view, onMovePoint, points: pieces.plotPoints, textSize });
   useEffect(() => {
-    latest.current = { view, onMovePoint, points: pieces.plotPoints };
+    latest.current = { view, onMovePoint, points: pieces.plotPoints, textSize };
   });
 
   useEffect(() => {
@@ -103,17 +91,16 @@ export function PlanePieces({ pieces, view, lineWidth, textSize, onMovePoint, hi
       if (!point || (e.pointerType === "mouse" && e.button !== 0)) return;
       e.preventDefault();
       e.stopPropagation();
-      // Holding Ctrl (or ⌘) turns snapping off, for as long as it's held.
+      // Snapped to the gridlines on screen; holding Ctrl (or ⌘) turns snapping off, for as long as it's held.
       const at = (client: { x: number; y: number }, free: boolean) => {
         const box = el.getBoundingClientRect();
         const v = latest.current.view;
         const x = v.xMin + ((client.x - box.left) / box.width) * (v.xMax - v.xMin);
         const y = v.yMax - ((client.y - box.top) / box.height) * (v.yMax - v.yMin);
         if (free) return freePoint({ x, y }, v);
-        return {
-          x: snapTo(x, snapStep(v.xMax - v.xMin)),
-          y: snapTo(y, snapStep(v.yMax - v.yMin)),
-        };
+        const size = { width: el.clientWidth, height: el.clientHeight };
+        const grid = gridSpacing(v, size, latest.current.textSize, size.width ? box.width / size.width : 1);
+        return snapPoint({ x, y }, v, grid);
       };
       let now = { x: point.x, y: point.y };
       let client: { x: number; y: number } | null = null;
@@ -163,6 +150,7 @@ export function PlanePieces({ pieces, view, lineWidth, textSize, onMovePoint, hi
     return <svg ref={svg} aria-hidden="true" className="pointer-events-none absolute inset-0" />;
   }
   const at = plotMapping(view, width, height);
+  const lit = (id: string) => Boolean(highlight?.includes(id));
   const sizes = pieceSizes(lineWidth);
   const lines = linesOf(pieces);
   const dash = `${lineWidth * 2.4} ${lineWidth * 1.8}`;
@@ -180,7 +168,7 @@ export function PlanePieces({ pieces, view, lineWidth, textSize, onMovePoint, hi
         data-part={hitWidth ? "body" : undefined}
         points={polygon.map((p) => `${at.x(p.x)},${at.y(p.y)}`).join(" ")}
         fill={region.color}
-        fillOpacity={highlight === region.id ? PIECE_SHADE * 1.6 : PIECE_SHADE}
+        fillOpacity={lit(region.id) ? PIECE_SHADE * 1.6 : PIECE_SHADE}
         style={hitWidth ? { pointerEvents: "fill" } : undefined}
       />,
     );
@@ -197,7 +185,7 @@ export function PlanePieces({ pieces, view, lineWidth, textSize, onMovePoint, hi
       { x: number; y: number },
       { x: number; y: number },
     ];
-    if (highlight === line.id) {
+    if (lit(line.id)) {
       parts.push(
         <line
           key={`halo-${line.id}`}
@@ -287,7 +275,7 @@ export function PlanePieces({ pieces, view, lineWidth, textSize, onMovePoint, hi
     const filled = point.open === undefined ? Boolean(point.color) : !point.open;
     const cx = at.x(point.x);
     const cy = at.y(point.y);
-    if (highlight === point.id) {
+    if (lit(point.id)) {
       parts.push(
         <circle key={`halo-${point.id}`} cx={cx} cy={cy} r={sizes.point * 2} fill={color} fillOpacity={0.25} />,
       );

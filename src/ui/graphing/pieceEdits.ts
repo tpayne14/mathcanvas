@@ -8,7 +8,7 @@ import type { PiecesChange } from "../../doc/mathActions";
 import type { GraphingCommand } from "../../voice/graphingCommands";
 import { BLACK, colorName } from "../../doc/palette";
 import type { Graph, GraphLine, GraphPoint, GraphRegion, NumberLinePiece, Point, Viewport } from "../../doc/types";
-import { formatNumber, formatPair } from "../../math/format";
+import { formatNumber, formatPair, listPhrase } from "../../math/format";
 import { nextPointName } from "../../math/graph";
 import {
   coloredCount,
@@ -25,8 +25,11 @@ import {
   segmentSpan,
   shiftWithin,
   snapPoint,
-  snapWhole,
+  snapToStep,
+  startingGap,
   tidy,
+  WHOLE,
+  type Grid,
 } from "../../math/pieces";
 
 /** The colors a piece can be: the graph's own function colors, and black. */
@@ -100,12 +103,68 @@ export function withoutPiece(pieces: Pieces, piece: Piece): { pieces: Pieces; ch
   return { pieces: { ...pieces, [piece.list]: next }, change: { [piece.list]: next } };
 }
 
+/** The pieces with several replaced (each in its own list), and the one change to save for them all. */
+export function withPieces(pieces: Pieces, list: readonly Piece[]): { pieces: Pieces; change: PiecesChange } {
+  let next = pieces;
+  let change: PiecesChange = {};
+  for (const piece of list) {
+    const step = withPiece(next, piece);
+    next = step.pieces;
+    change = { ...change, ...step.change };
+  }
+  return { pieces: next, change };
+}
+
+/** The pieces without several, and the one change to save. */
+export function withoutPieces(pieces: Pieces, list: readonly Piece[]): { pieces: Pieces; change: PiecesChange } {
+  let next = pieces;
+  let change: PiecesChange = {};
+  for (const piece of list) {
+    const step = withoutPiece(next, piece);
+    next = step.pieces;
+    change = { ...change, ...step.change };
+  }
+  return { pieces: next, change };
+}
+
+/** Where a piece is marked on the graph: a point, a line's two points, a region's point, a number line's ends. */
+export function anchorsOf(piece: Piece): Point[] {
+  switch (piece.list) {
+    case "plotPoints":
+      return [{ x: piece.value.x, y: piece.value.y }];
+    case "plotLines":
+      return [piece.value.a, piece.value.b];
+    case "shadedRegions":
+      return [piece.value.at];
+    case "numberLinePieces": {
+      const p = piece.value;
+      return p.kind === "segment"
+        ? [
+            { x: p.from, y: 0 },
+            { x: p.to, y: 0 },
+          ]
+        : [{ x: p.at, y: 0 }];
+    }
+  }
+}
+
+/** Every piece on a graph, in the order they're listed. */
+export function allPieces(pieces: Pieces): Piece[] {
+  return [
+    ...pieces.shadedRegions.map((value): Piece => ({ list: "shadedRegions", value })),
+    ...pieces.plotLines.map((value): Piece => ({ list: "plotLines", value })),
+    ...pieces.plotPoints.map((value): Piece => ({ list: "plotPoints", value })),
+    ...pieces.numberLinePieces.map((value): Piece => ({ list: "numberLinePieces", value })),
+  ];
+}
+
 // ---------------------------------------------------------------- new pieces
 
 /**
  * A new piece from a tool, held at `at` (graph units, before snapping). On a
  * number line (`numberLine`) only `at.x` counts. `id` is the new piece's id.
- * Without `snap` (Ctrl held), it goes just where it's held, not to whole numbers.
+ * It snaps to the gridlines the graph shows (`grid`: whole numbers unless it's
+ * zoomed); without `snap` (Ctrl held), it goes just where it's held.
  */
 export function newPiece(
   tool: PieceTool,
@@ -115,15 +174,16 @@ export function newPiece(
   id: string,
   numberLine: boolean,
   snap = true,
+  grid: Grid = WHOLE,
 ): Piece {
   const color = nextPieceColor(coloredCount(g));
-  const x = snap ? snapWhole(at.x, view.xMin, view.xMax) : freeValue(at.x, view.xMin, view.xMax);
+  const x = snap ? snapToStep(at.x, view.xMin, view.xMax, grid.x) : freeValue(at.x, view.xMin, view.xMax);
   switch (tool) {
     case "closedPoint":
     case "openPoint": {
       const open = tool === "openPoint";
       if (numberLine) return { list: "numberLinePieces", value: { id, kind: "point", at: x, open, color } };
-      const p = snap ? snapPoint(at, view) : freePoint(at, view);
+      const p = snap ? snapPoint(at, view, grid) : freePoint(at, view);
       const name = nextPointName(g.plotPoints.map((q) => q.name));
       return { list: "plotPoints", value: { id, name, x: p.x, y: p.y, open, color, hideName: true } };
     }
@@ -131,7 +191,7 @@ export function newPiece(
     case "dashedLine":
     case "segment":
     case "dashedSegment": {
-      const { a, b } = newLinePoints(snap ? snapPoint(at, view) : freePoint(at, view), view);
+      const { a, b } = newLinePoints(snap ? snapPoint(at, view, grid) : freePoint(at, view), view, grid);
       const kind = tool === "line" || tool === "dashedLine" ? "line" : "segment";
       const dashed = tool === "dashedLine" || tool === "dashedSegment";
       return { list: "plotLines", value: { id, kind, a, b, dashed, color } };
@@ -139,9 +199,11 @@ export function newPiece(
     case "shade":
       return { list: "shadedRegions", value: { id, at: roundPoint(at), color } };
     case "lineSegment": {
-      // The finger holds the left end; the right one is 2 along, or 2 back if that's off the line.
-      const high = Math.floor(view.xMax + 1e-9);
-      const [from, to] = x + 2 <= high ? [x, tidy(x + 2)] : [tidy(x - 2), x];
+      // The finger holds the left end; the right one a few gridlines along (2 on a new
+      // number line), or back that far if that's off the line.
+      const gap = startingGap(grid.x, view.xMax - view.xMin);
+      const high = Math.floor(view.xMax / grid.x + 1e-9) * grid.x;
+      const [from, to] = x + gap <= high + 1e-9 ? [x, tidy(x + gap)] : [tidy(x - gap), x];
       return {
         list: "numberLinePieces",
         value: { id, kind: "segment", from, to, fromOpen: false, toOpen: false, color },
@@ -162,16 +224,28 @@ const roundPoint = (p: Point): Point => ({ x: round2(p.x), y: round2(p.y) });
 
 /**
  * A piece with one part dragged from `start` to `now` (graph units, the
- * pointer's own place, not snapped): points snap to whole numbers, a whole line
- * or segment moves by whole steps, and shading moves freely. A move that would
- * put a line's two points (or a segment's two ends) together is left out.
- * Without `snap` (Ctrl held), everything moves freely, to the view's free step.
+ * pointer's own place, not snapped): points snap to the gridlines the graph
+ * shows (`grid`), a whole line or segment moves a gridline at a time, and
+ * shading moves freely. A move that would put a line's two points (or a
+ * segment's two ends) together is left out. Without `snap` (Ctrl held),
+ * everything moves freely, to the view's free step.
  */
-export function movedPiece(piece: Piece, part: Part, start: Point, now: Point, view: Viewport, snap = true): Piece {
+export function movedPiece(
+  piece: Piece,
+  part: Part,
+  start: Point,
+  now: Point,
+  view: Viewport,
+  snap = true,
+  grid: Grid = WHOLE,
+): Piece {
   const steps = snap
-    ? { dx: Math.round(now.x - start.x), dy: Math.round(now.y - start.y) }
+    ? {
+        dx: tidy(Math.round((now.x - start.x) / grid.x) * grid.x),
+        dy: tidy(Math.round((now.y - start.y) / grid.y) * grid.y),
+      }
     : { dx: freeShift(now.x - start.x, view.xMin, view.xMax), dy: freeShift(now.y - start.y, view.yMin, view.yMax) };
-  const place = (p: Point) => (snap ? snapPoint(p, view) : freePoint(p, view));
+  const place = (p: Point) => (snap ? snapPoint(p, view, grid) : freePoint(p, view));
   switch (piece.list) {
     case "plotPoints": {
       const p = place(now);
@@ -185,7 +259,7 @@ export function movedPiece(piece: Piece, part: Part, start: Point, now: Point, v
         if (samePoint(p, other)) return piece;
         return { ...piece, value: { ...line, [part]: p } };
       }
-      const { dx, dy } = shiftWithin([line.a, line.b], steps.dx, steps.dy, view, snap);
+      const { dx, dy } = shiftWithin([line.a, line.b], steps.dx, steps.dy, view, snap ? grid : null);
       const shift = (p: Point) => ({ x: tidy(p.x + dx), y: tidy(p.y + dy) });
       return { ...piece, value: { ...line, a: shift(line.a), b: shift(line.b) } };
     }
@@ -197,7 +271,7 @@ export function movedPiece(piece: Piece, part: Part, start: Point, now: Point, v
     }
     case "numberLinePieces": {
       const placed = piece.value;
-      const x = snap ? snapWhole(now.x, view.xMin, view.xMax) : freeValue(now.x, view.xMin, view.xMax);
+      const x = snap ? snapToStep(now.x, view.xMin, view.xMax, grid.x) : freeValue(now.x, view.xMin, view.xMax);
       if (placed.kind === "point") return { ...piece, value: { ...placed, at: x } };
       if (placed.kind === "ray") return { ...piece, value: { ...placed, at: x } };
       if (part === "from" || part === "to") {
@@ -221,17 +295,27 @@ export function movedPiece(piece: Piece, part: Part, start: Point, now: Point, v
         steps.dx,
         0,
         { ...view, yMin: -1, yMax: 1 },
-        snap,
+        snap ? { x: grid.x, y: 1 } : null,
       );
       return { ...piece, value: { ...placed, from: tidy(placed.from + dx), to: tidy(placed.to + dx) } };
     }
   }
 }
 
-/** A piece moved by whole steps from the keyboard (arrow keys): a point or end, or the whole thing, kept on the view. */
-export function nudgedPiece(piece: Piece, part: Part, dx: number, dy: number, view: Viewport): Piece {
+/**
+ * A piece moved from the keyboard (arrow keys), `dx` and `dy` gridlines (of
+ * `grid`): a point or end, or the whole thing, kept on the view.
+ */
+export function nudgedPiece(
+  piece: Piece,
+  part: Part,
+  dx: number,
+  dy: number,
+  view: Viewport,
+  grid: Grid = WHOLE,
+): Piece {
   const from = partPoint(piece, part);
-  return movedPiece(piece, part, from, { x: from.x + dx, y: from.y + dy }, view);
+  return movedPiece(piece, part, from, { x: from.x + dx * grid.x, y: from.y + dy * grid.y }, view, true, grid);
 }
 
 /** Where a part of a piece is, in graph units (a number line's y is 0). */
@@ -341,6 +425,40 @@ export function removedLabel(pieces: Pieces, piece: Piece): string {
   return `Removed ${pieceName(pieces, piece)}`;
 }
 
+/** What kind of piece it is, in one word or two: "point", "segment", "shaded region". */
+function kindName(piece: Piece): string {
+  switch (piece.list) {
+    case "plotPoints":
+      return "point";
+    case "plotLines":
+      return piece.value.kind;
+    case "shadedRegions":
+      return "shaded region";
+    case "numberLinePieces":
+      return piece.value.kind;
+  }
+}
+
+/** A few pieces at once, in words: "3 points", "2 pieces". */
+export function groupName(list: readonly Piece[]): string {
+  const kinds = new Set(list.map(kindName));
+  return `${list.length} ${kinds.size === 1 ? `${[...kinds][0]}s` : "pieces"}`;
+}
+
+/** Several pieces, by name when there are only a few: "point A, Line 1 and Ray 2", or "6 pieces". */
+export function piecesNamed(pieces: Pieces, list: readonly Piece[]): string {
+  return list.length <= 4 ? listPhrase(list.map((p) => pieceName(pieces, p))) : groupName(list);
+}
+
+export function removedManyLabel(pieces: Pieces, list: readonly Piece[]): string {
+  return list.length === 1 ? removedLabel(pieces, list[0]!) : `Removed ${piecesNamed(pieces, list)}`;
+}
+
+/** What's said when pieces are selected together: "Selected point A and Line 1". */
+export function selectedLabel(pieces: Pieces, list: readonly Piece[]): string {
+  return `Selected ${piecesNamed(pieces, list)}`;
+}
+
 /** A piece with its look or color changed, and what that's called. */
 export type Restyle =
   | { readonly open: boolean }
@@ -369,6 +487,21 @@ export function restyleLabel(pieces: Pieces, piece: Piece, change: Restyle): str
   if ("aOpen" in change) return `Made the first point of ${name} ${change.aOpen ? "open" : "closed"}`;
   if ("bOpen" in change) return `Made the second point of ${name} ${change.bOpen ? "open" : "closed"}`;
   return `${Name} now points ${change.toward}`;
+}
+
+/** Several pieces restyled at once (from their shared options), and what that's called. */
+export function restyleManyLabel(pieces: Pieces, list: readonly Piece[], change: Restyle): string {
+  if (list.length === 1) return restyleLabel(pieces, list[0]!, change);
+  const name = groupName(list);
+  if ("color" in change) return `Made ${name} ${colorName(change.color)}`;
+  if ("open" in change) return `Made ${name} ${change.open ? "open circles" : "closed dots"}`;
+  if ("dashed" in change) return `Made ${name} ${change.dashed ? "dashed" : "solid"}`;
+  if ("kind" in change) return `Made ${name} ${change.kind === "line" ? "whole lines" : "segments"}`;
+  if ("fromOpen" in change) return `Made the left ends of ${name} ${change.fromOpen ? "open" : "closed"}`;
+  if ("toOpen" in change) return `Made the right ends of ${name} ${change.toOpen ? "open" : "closed"}`;
+  if ("aOpen" in change) return `Made the first points of ${name} ${change.aOpen ? "open" : "closed"}`;
+  if ("bOpen" in change) return `Made the second points of ${name} ${change.bOpen ? "open" : "closed"}`;
+  return `${capital(name)} now point ${change.toward}`;
 }
 
 /** A part of a piece in words, for its handle's name: "Point A, closed, at (2, 3)". */

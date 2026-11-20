@@ -1,5 +1,6 @@
 import { graphLineWidth, graphTextSize, numberLineRow } from "../../doc/factories";
 import type { Graph, Viewport } from "../../doc/types";
+import { niceStep } from "../../math/numberLine";
 
 /**
  * How big each part is drawn, in board units, from the graph's line width and
@@ -61,4 +62,18 @@ export function numberLineGeometry(
     /** Where a row's line is down the box. */
     rowY: (index: number) => index * rowHeight + Math.max(0, (rowHeight - above - below) / 2) + above,
   };
+}
+
+/**
+ * How far apart a number line's labeled numbers and its ticks are, for one
+ * drawn `perUnit` board units to 1, with labels at least `labelGap` apart:
+ * labels at a tidy step, ticks at it or a finer one (what pieces snap to).
+ */
+export function numberLineSteps(perUnit: number, labelGap: number): { label: number; tick: number } {
+  if (!(perUnit > 0) || !Number.isFinite(perUnit)) return { label: 1, tick: 1 };
+  const label = niceStep(labelGap / perUnit);
+  const mantissa = Math.round(label / 10 ** Math.floor(Math.log10(label)));
+  // Ticks for each whole number between labels 2 or 5 apart; halves between labels 1 apart, given room.
+  const finer = mantissa === 1 ? label / 2 : label / mantissa;
+  return { label, tick: finer * perUnit >= (mantissa === 1 ? 30 : 10) ? Number(finer.toPrecision(12)) : label };
 }

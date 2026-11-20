@@ -16,10 +16,21 @@ export interface AxisSteps {
   readonly label: number;
   /** Gridlines this far apart: the numbers' step, or an even split of it. */
   readonly line: number;
+  /**
+   * How big the numbers are drawn (board pixels): the graph's number size, or
+   * smaller on a graph too small to fit its numbers at that size.
+   */
+  readonly text: number;
 }
 
 /** Light gridlines at least this many pixels apart on screen. */
 export const GRID_GAP = 14;
+
+/** Light gridlines on a small graph (see axisSteps) at least this many pixels apart on screen. */
+export const SMALL_GRID_GAP = 8;
+
+/** However small a graph is made, its numbers are drawn at least this big (board pixels). */
+export const MIN_TEXT = 9;
 
 /** A number as JSXGraph writes it on an axis, near enough to measure: "-0.45". */
 const written = (n: number) => String(Number(n.toPrecision(6)));
@@ -37,8 +48,25 @@ export function labelGap(step: number, textSize: number): number {
   return textSize * Math.max(2.4, width + 0.6);
 }
 
+/**
+ * Pixels between numbers on a graph too small for the usual room (see
+ * labelGap), per pixel of text size: closer, but still clear of each other.
+ */
+function tightGap(step: number): number {
+  const sample = written(-9 * step);
+  const width = [...sample].reduce((sum, c) => sum + (c === "." ? 0.3 : 0.6), 0);
+  return Math.max(1.6, width + 0.4);
+}
+
 /** The next tidy step up: 1 → 2 → 5 → 10. */
 const nextStep = (step: number) => niceStep(step * 1.01);
+
+/** The biggest tidy step (1, 2 or 5 × 10ⁿ) no bigger than `most`. */
+function tidyAtMost(most: number): number {
+  const power = 10 ** Math.floor(Math.log10(most) + 1e-9);
+  for (const m of [5, 2, 1]) if (m * power <= most * (1 + 1e-9)) return m * power;
+  return power / 2;
+}
 
 /** The first digit of a tidy step: 1, 2 or 5. */
 const leading = (step: number) => Math.round(step / 10 ** Math.floor(Math.log10(step) + 1e-9));
@@ -49,23 +77,68 @@ const leading = (step: number) => Math.round(step / 10 ** Math.floor(Math.log10(
  * board pixel takes (the board's zoom, or how much Interactive graphing
  * enlarges the graph): numbers grow with it, so their step doesn't change, but
  * gridlines fill in between them once they'd be far enough apart on screen.
+ *
+ * `length` is how long the axis is drawn, in board pixels. A graph made small
+ * on the board would otherwise be numbered at a step as wide as itself, with
+ * numbers only at its edges, where there's no room to write them. So the step
+ * always fits twice across, with room for a number to spare: wherever the view
+ * is, at least one number besides 0 is in view (two, with 0 in the middle). On
+ * a graph that small, numbers are drawn smaller if they need to be to fit.
  */
-export function axisSteps(perUnit: number, textSize: number, screenScale = 1): AxisSteps {
-  if (!(perUnit > 0) || !Number.isFinite(perUnit) || !(textSize > 0)) return { label: 1, line: 1 };
+export function axisSteps(perUnit: number, textSize: number, screenScale = 1, length = Infinity): AxisSteps {
+  if (!(perUnit > 0) || !Number.isFinite(perUnit) || !(textSize > 0)) return { label: 1, line: 1, text: textSize };
+  // How far the axis reaches, in graph units, and whether a step fits twice across it, with a number's room to spare.
+  const across = length > 0 ? length / perUnit : Infinity;
+  const room = textSize / perUnit;
+  const fits = (step: number) => step * 2 + room <= across * (1 + 1e-9);
   let label = niceStep((2.4 * textSize) / perUnit);
   while (label * perUnit < labelGap(label, textSize)) label = nextStep(label);
   // A step of 5 only splits into fifths (halves, 2.5, aren't tidy). Where fifths
   // don't fit yet, numbering every 10 instead, split into fifths, keeps the
   // gridlines from spreading out just as zooming in brings the 5s in. Decided
   // in board pixels, so the board's zoom never changes which numbers show.
-  if (leading(label) === 5 && (label / 5) * perUnit < GRID_GAP && ((label * 2) / 5) * perUnit >= GRID_GAP) {
+  if (
+    leading(label) === 5 &&
+    (label / 5) * perUnit < GRID_GAP &&
+    ((label * 2) / 5) * perUnit >= GRID_GAP &&
+    fits(nextStep(label))
+  ) {
     label = nextStep(label);
   }
-  // Split into parts that are tidy steps too: 1 into 5 or 2, 2 into 4 or 2, 5 into 5.
+  let text = textSize;
+  const squeezed = !fits(label) && Number.isFinite(across) && across > 0;
+  if (squeezed) {
+    // Too few steps across: numbered more often, and the numbers made smaller if they'd crowd.
+    label = tidyAtMost(Math.max((across - room) / 2, across / 3));
+    text = Math.max(MIN_TEXT, Math.min(textSize, (label * perUnit) / tightGap(label)));
+  }
+  // Split into parts that are tidy steps too: 1 into 5 or 2, 2 into 4 or 2, 5 into 5. A
+  // small graph's gridlines may be a little closer, rather than only at its few numbers.
   const parts = { 1: [5, 2], 2: [4, 2], 5: [5] }[leading(label) as 1 | 2 | 5] ?? [];
   const scale = screenScale > 0 && Number.isFinite(screenScale) ? screenScale : 1;
-  const split = parts.find((n) => (label / n) * perUnit * scale >= GRID_GAP);
-  return { label, line: split ? Number((label / split).toPrecision(12)) : label };
+  const apart = (least: number) => parts.find((n) => (label / n) * perUnit * scale >= least);
+  const split = apart(GRID_GAP) ?? (squeezed ? apart(SMALL_GRID_GAP) : undefined);
+  return { label, line: split ? Number((label / split).toPrecision(12)) : label, text };
+}
+
+/**
+ * How far apart a graph's gridlines are along x and y (graph units), for a
+ * graph showing `view` in a box `size` board pixels big, shown `screenScale`
+ * times as big on screen: what pieces placed on it snap to.
+ */
+export function gridSpacing(
+  view: { xMin: number; xMax: number; yMin: number; yMax: number },
+  size: { width: number; height: number },
+  textSize: number,
+  screenScale = 1,
+): { x: number; y: number } {
+  const spanX = view.xMax - view.xMin;
+  const spanY = view.yMax - view.yMin;
+  if (!(size.width > 0 && size.height > 0 && spanX > 0 && spanY > 0)) return { x: 1, y: 1 };
+  return {
+    x: axisSteps(size.width / spanX, textSize, screenScale, size.width).line,
+    y: axisSteps(size.height / spanY, textSize, screenScale, size.height).line,
+  };
 }
 
 /**

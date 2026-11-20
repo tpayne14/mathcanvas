@@ -2,11 +2,11 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { NumberLinePiece, Viewport } from "../../doc/types";
 import { formatNumber } from "../../math/format";
 import { parameterValues } from "../../math/graph";
-import { niceStep, parseNumberLine, solveNumberLine, type Interval } from "../../math/numberLine";
+import { parseNumberLine, solveNumberLine, type Interval } from "../../math/numberLine";
 import { numberLinePiecesOf } from "../../math/pieces";
 import { sameView } from "./graphGestures";
 import type { GraphContent } from "./GraphView";
-import { numberLineGeometry, numberLineRowsFor } from "./numberLineGeometry";
+import { numberLineGeometry, numberLineRowsFor, numberLineSteps } from "./numberLineGeometry";
 import { useViewGestures } from "./useViewGestures";
 
 const AXIS = "#1e1e1e";
@@ -25,8 +25,8 @@ export interface NumberLineViewProps {
   piecesRow?: boolean;
   /** Segments and rays catch the pointer, marked with `data-piece` (Interactive graphing). */
   hitPieces?: boolean;
-  /** A piece to show as picked out (being dragged or with its menu open). */
-  highlight?: string | null;
+  /** Pieces to show as picked out (being dragged, or selected). */
+  highlight?: readonly string[];
 }
 
 /** A piece as the stretch of the line it marks, like an answer. */
@@ -55,11 +55,7 @@ const printed = (v: number) => formatNumber(v).replace("-", "−");
 
 /** The ticks and labeled numbers for a view: labels at a tidy step, ticks at it or a finer one. */
 function scale(view: Viewport, perUnit: number, labelGap: number) {
-  const label = niceStep(labelGap / perUnit);
-  const mantissa = Math.round(label / 10 ** Math.floor(Math.log10(label)));
-  // Ticks for each whole number between labels 2 or 5 apart; halves between labels 1 apart, given room.
-  const finer = mantissa === 1 ? label / 2 : label / mantissa;
-  const tick = finer * perUnit >= (mantissa === 1 ? 30 : 10) ? finer : label;
+  const { label, tick } = numberLineSteps(perUnit, labelGap);
   const ticks: { at: number; labeled: boolean }[] = [];
   const first = Math.ceil(view.xMin / tick - 1e-9);
   for (let n = first; n * tick <= view.xMax + 1e-9 * tick && ticks.length < 400; n++) {
@@ -216,7 +212,7 @@ export function NumberLineView({
       const right = i.to > view.xMax;
       const x1 = left ? 1 + head.length : x(i.from);
       const x2 = right ? width - 1 - head.length : x(i.to);
-      if (piece && piece === highlight) {
+      if (piece && highlight?.includes(piece)) {
         parts.push(
           <line
             key={`halo${n}`}
@@ -279,7 +275,7 @@ export function NumberLineView({
       if (drawnEnds.has(key)) continue;
       drawnEnds.add(key);
       const name = printed(e.at);
-      if (e.piece && e.piece === highlight) {
+      if (e.piece && highlight?.includes(e.piece)) {
         parts.push(<circle key={`halo${key}`} cx={x(e.at)} cy={y} r={dot * 2} fill={e.color} fillOpacity={0.25} />);
       }
       parts.push(
