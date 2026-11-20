@@ -624,7 +624,6 @@ export function InteractiveGraphing({ graph, actions, dark, onClose, read, histo
       </header>
       <div className="flex flex-col gap-1 empty:hidden">
         <ReadingStrip />
-        <VoiceStrip />
       </div>
 
       <div className={`flex min-h-0 flex-1 ${phone ? "flex-col-reverse" : "flex-row"}`}>
@@ -669,10 +668,12 @@ export function InteractiveGraphing({ graph, actions, dark, onClose, read, histo
           ))}
         </div>
 
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-surface-2">
+        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-surface-2">
           <p className="px-2 pt-1 text-center text-sm text-muted" aria-hidden="true" data-testid="graphing-hint">
             {hint}
           </p>
+          {/* Voice input's pill floats at the bottom of the graph's area, so the graph never moves for it. */}
+          <VoiceStrip className="absolute inset-x-0 bottom-0 z-10 pb-2" />
           <div ref={stage} className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
             <div
               className="absolute"

@@ -1,5 +1,12 @@
-import { Mic, MicOff } from "lucide-react";
-import { useEffect, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { CircleAlert, Mic, MicOff, X } from "lucide-react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+} from "react";
 import { useSettings } from "../settings/settings";
 import { speechInputSupported } from "../voice/recognition";
 import { micLevel, startVoice, stopVoice, toggleVoice, useVoice, type VoiceResult } from "../voice/voice";
@@ -67,7 +74,14 @@ export function VoiceIsland() {
         onKeyUp={onKeyUp}
         onContextMenu={(e) => e.preventDefault()}
       >
-        {tap ? "Talk" : "Hold to talk"}
+        {/* Pressed, the label turns bold. A hidden bold copy keeps the button that wide all
+            along, so the toolbars around it don't jump when listening starts. */}
+        <span className="inline-grid">
+          <span className="col-start-1 row-start-1">{tap ? "Talk" : "Hold to talk"}</span>
+          <span aria-hidden="true" className="invisible col-start-1 row-start-1 font-bold">
+            {tap ? "Talk" : "Hold to talk"}
+          </span>
+        </span>
       </Button>
     </Island>
   );
@@ -76,11 +90,73 @@ export function VoiceIsland() {
 /** How long a result stays on screen. */
 const RESULT_MS = 8000;
 
+/** While listening, only the latest words heard show, so a long sentence doesn't grow over the board. */
+const HEARD_SHOWN = 80;
+
+function latestWords(text: string): string {
+  if (text.length <= HEARD_SHOWN) return text;
+  const end = text.slice(-HEARD_SHOWN);
+  return `…${end.slice(end.indexOf(" ") + 1)}`;
+}
+
+/** Fields words and math are spoken into. */
+const FIELD = "math-field, textarea, input";
+
 /**
- * What the mic is hearing, then what it did with it. Not a live region: the
- * same news is announced once through the app's announcer.
+ * The pill itself: small and see-through, floating over the board. The box
+ * around it (placed by `className`) takes no room and lets the pointer through.
  */
-export function VoiceStrip() {
+function VoicePill({ className, kind, children }: { className: string; kind?: string; children: ReactNode }) {
+  const pill = useRef<HTMLElement>(null);
+  // Always on screen (very large text can push the toolbars it sits above off the
+  // bottom), and never over the field being spoken into: the pill rises just above it.
+  // Placed again whenever its size changes (a font loading, words wrapping).
+  useLayoutEffect(() => {
+    const el = pill.current;
+    if (!el) return;
+    const place = () => {
+      el.style.translate = "";
+      const p = el.getBoundingClientRect();
+      let lift = Math.max(0, p.bottom - (window.innerHeight - 8));
+      const field = document.activeElement;
+      if (field instanceof HTMLElement && field.matches(FIELD)) {
+        const f = field.getBoundingClientRect();
+        const [top, bottom] = [p.top - lift, p.bottom - lift];
+        const more = bottom - f.top + 8;
+        if (p.left < f.right && f.left < p.right && top < f.bottom && f.top < bottom && top - more >= 8) lift += more;
+      }
+      if (lift) el.style.translate = `0 ${-lift}px`;
+    };
+    place();
+    const resized = new ResizeObserver(place);
+    resized.observe(el);
+    return () => resized.disconnect();
+  });
+  return (
+    <div className={`pointer-events-none flex justify-center px-2 ${className}`}>
+      <section
+        ref={pill}
+        aria-label="Voice input"
+        data-testid="voice-strip"
+        data-keeps-editing=""
+        data-kind={kind}
+        className={`mc-voice-pill pointer-events-auto flex max-w-xl min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 rounded-2xl border bg-bg/90 px-3 py-1 text-sm text-fg shadow-md backdrop-blur-sm ${
+          kind === "error" ? "border-danger/60" : "border-border/40"
+        }`}
+      >
+        {children}
+      </section>
+    </div>
+  );
+}
+
+/**
+ * What the mic is hearing, then what it did with it, in a small pill over the
+ * board: it never moves anything. `className` places it (it's absolutely
+ * positioned there). Not a live region: the same news is announced once
+ * through the app's announcer.
+ */
+export function VoiceStrip({ className = "" }: { className?: string }) {
   const status = useVoice((s) => s.status);
   const heard = useVoice((s) => s.heard);
   const result = useVoice((s) => s.result);
@@ -96,63 +172,78 @@ export function VoiceStrip() {
   const shownResult = result && hidden !== result ? result : null;
 
   if (status === "idle" && !shownResult) return null;
-  const box =
-    "pointer-events-auto mx-auto flex w-full max-w-3xl items-center gap-3 rounded-md border-2 bg-bg px-3 py-2 text-base shadow-lg";
 
   if (status !== "idle") {
+    const listening = status === "listening";
     const label =
       status === "starting" ? "Starting the mic…" : status === "finishing" ? "Working it out…" : "Listening…";
     return (
-      <section
-        aria-label="Voice input"
-        data-testid="voice-strip"
-        data-keeps-editing=""
-        className={`${box} border-accent`}
-      >
-        <Mic size={ICON} aria-hidden="true" className={status === "listening" ? "text-danger" : "text-muted"} />
-        <p className="flex-1">
+      <VoicePill className={className}>
+        {/* Recording: a red dot that slowly pulses (still, with reduced motion). */}
+        <span
+          aria-hidden="true"
+          data-testid="voice-recording"
+          className={`size-2.5 shrink-0 rounded-full ${listening ? "animate-pulse bg-danger ring-4 ring-danger/20" : "bg-muted"}`}
+        />
+        {/* When the pill is narrow, the meter and the hint go to a second line rather than squeeze the words. */}
+        <p className="min-w-[min(8rem,100%)] flex-1">
           <span className="font-semibold">{label}</span>{" "}
-          <span data-testid="voice-heard">{heard || (status === "listening" ? "Speak now." : "")}</span>
+          <span data-testid="voice-heard" className={heard ? "" : "text-muted"}>
+            {heard ? latestWords(heard) : listening ? "Speak now." : ""}
+          </span>
         </p>
-        {status === "listening" && metered ? <MicMeter level={micLevel} /> : null}
-        {status === "listening" ? (
-          <span className="text-sm text-muted">{tap ? "Press the mic again to finish" : "Let go to finish"}</span>
+        {listening && metered ? <MicMeter level={micLevel} compact /> : null}
+        {listening ? (
+          <span className="shrink-0 text-xs text-muted">
+            {tap ? "Press the mic again to finish" : "Let go to finish"}
+          </span>
         ) : null}
-      </section>
+      </VoicePill>
     );
   }
 
   const r = shownResult!;
   return (
-    <section
-      aria-label="Voice input"
-      data-testid="voice-strip"
-      data-keeps-editing=""
-      data-kind={r.kind}
-      className={`${box} ${r.kind === "error" ? "border-danger" : "border-border"}`}
-    >
+    <VoicePill className={className} kind={r.kind}>
       {r.kind === "error" ? (
-        <p className="flex-1 font-semibold text-danger">{r.message}</p>
+        <>
+          <CircleAlert size={16} aria-hidden="true" className="shrink-0 text-danger" />
+          <p className="min-w-[min(8rem,100%)] flex-1 text-danger">{r.message}</p>
+        </>
       ) : (
-        <p className="flex flex-1 flex-wrap items-center gap-x-2">
-          <span>
-            Heard “<span data-testid="voice-heard">{r.heard}</span>”
+        <p className="flex min-w-[min(8rem,100%)] flex-1 flex-wrap items-center gap-x-1.5">
+          <span className="text-muted">
+            Heard “
+            <span data-testid="voice-heard" className="text-fg">
+              {r.heard}
+            </span>
+            ”
           </span>
-          <span aria-hidden="true">→</span>
+          <span aria-hidden="true" className="text-muted">
+            →
+          </span>
           {/* Typed math shows as math; a command says what it did (in words, math included). */}
           {r.kind === "math" && r.latex ? (
             <>
-              <EquationView latex={r.latex} fontSize={20} decorative />
+              <EquationView latex={r.latex} fontSize={17} decorative />
               <span className="sr-only">{r.message}</span>
             </>
           ) : (
-            <span data-testid="voice-message">{r.message}</span>
+            <span data-testid="voice-message" className="font-semibold">
+              {r.message}
+            </span>
           )}
         </p>
       )}
-      <Button variant="ghost" onClick={() => setHidden(r)}>
-        Dismiss
-      </Button>
-    </section>
+      <button
+        type="button"
+        title="Dismiss"
+        onClick={() => setHidden(r)}
+        className="-mr-1.5 ml-auto inline-flex size-[calc(var(--mc-target)_-_0.5rem)] shrink-0 items-center justify-center rounded-full text-muted hover:bg-surface-2 hover:text-fg"
+      >
+        <X size={16} aria-hidden="true" />
+        <span className="sr-only">Dismiss</span>
+      </button>
+    </VoicePill>
   );
 }

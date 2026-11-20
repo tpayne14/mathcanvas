@@ -189,6 +189,71 @@ test.describe("voice input", () => {
     await expect(strip(page)).toContainText("Added a new text box");
     await expectAccessible(page, testInfo, "voice-result");
   });
+
+  test("the voice pill floats over the board: nothing moves when it shows or goes", async ({ page }) => {
+    await fakeRecognition(page);
+    await openApp(page);
+    // The canvas, and the toolbars along its top and bottom.
+    const boxes = () =>
+      Promise.all(
+        ["#canvas-region", ".excalidraw__canvas.interactive", "[data-canvas-bar=top]", "[data-canvas-bar=bottom]"].map(
+          (selector) => page.locator(selector).boundingBox(),
+        ),
+      );
+    const before = await boxes();
+    // Once the words make a new text box, it's selected and its style toolbar joins the top bar.
+    const withoutTopBar = (all: Awaited<ReturnType<typeof boxes>>) => all.filter((_, i) => i !== 2);
+
+    await page.locator("#canvas-region .excalidraw").focus();
+    await page.keyboard.down("Shift");
+    await page.keyboard.down("Space");
+    await expect(strip(page)).toContainText("Listening");
+    await expect(strip(page)).toContainText("Let go to finish");
+    await expect(strip(page).getByTestId("voice-recording")).toBeVisible();
+    expect(await boxes()).toEqual(before);
+    // Only the pill itself takes the pointer, and it stays clear of the toolbars and the zoom buttons.
+    await expect(strip(page).locator("..")).toHaveCSS("pointer-events", "none");
+    await expect(strip(page)).toHaveCSS("pointer-events", "auto");
+    const pill = (await strip(page).boundingBox())!;
+    const [, , top, bottom] = before;
+    expect(pill.y).toBeGreaterThanOrEqual(top!.y + top!.height);
+    expect(pill.y + pill.height).toBeLessThanOrEqual(bottom!.y);
+
+    await say(page, "x squared");
+    await page.keyboard.up("Space");
+    await page.keyboard.up("Shift");
+    await expect(strip(page)).toContainText("Added a new text box");
+    expect(withoutTopBar(await boxes())).toEqual(withoutTopBar(before));
+
+    // Dismiss is a real button, reached from the keyboard.
+    await strip(page).getByRole("button", { name: "Dismiss" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(strip(page)).toHaveCount(0);
+    expect(withoutTopBar(await boxes())).toEqual(withoutTopBar(before));
+  });
+
+  test("in Interactive graphing the graph stays put while the pill shows", async ({ page }) => {
+    await fakeRecognition(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Graph", latex: "y=x^2", x: 40, y: 200 });
+    await page.locator("#canvas-region .excalidraw").focus();
+    await holdShiftSpace(page, () => say(page, "interactive mode"));
+    const graphing = page.getByTestId("interactive-graphing");
+    await expect(graphing).toBeVisible();
+    await expect(graphing.getByTestId("mic")).toHaveAttribute("aria-pressed", "false");
+    const plot = () => graphing.getByTestId("graphing-plot").boundingBox();
+    const before = await plot();
+
+    await holdShiftSpace(page, async () => {
+      await expect(graphing.getByTestId("voice-strip")).toContainText("Listening");
+      // The mic's label turns bold, without making the header wrap differently.
+      expect(await plot()).toEqual(before);
+      await say(page, "add a closed point at 2, 3");
+    });
+    await expect(graphing.getByTestId("voice-strip")).toContainText("Added a closed point at (2, 3)");
+    expect(await plot()).toEqual(before);
+  });
 });
 
 /** Holds Shift + Space, says one thing (the recognizer's guesses, best first), and lets go. */

@@ -61,7 +61,13 @@ export function Sidebar({ open, onToggle, cover, inert, children }: SidebarProps
           </span>
         </button>
       )}
-      <div id="sidebar-content" hidden={!open} className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-4">
+      {/* It scrolls on its own. `relative` keeps the screen-reader-only text in it inside
+          it too; otherwise that text sat far down the page and gave it scroll bars. */}
+      <div
+        id="sidebar-content"
+        hidden={!open}
+        className="relative flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-4"
+      >
         {children}
       </div>
     </aside>
