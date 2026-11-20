@@ -205,7 +205,7 @@ test.describe("Interactive graphing", () => {
     await drag(page, await centreOf(page, '[data-graphing-tool="segment"]'), await at(page, -6, -6));
     await expect
       .poll(() => lastAnnouncement(page))
-      .toBe("Added a solid segment through (-6, -6) and (-4, -4) to Graph 1");
+      .toBe("Added a solid segment between (-6, -6) and (-4, -4) to Graph 1");
     const middle = await centreOf(page, '[data-handle][data-part="body"]');
     const away = await at(page, -5 + 0.6, -5 + 0.3);
     await page.mouse.move(middle.x, middle.y);
