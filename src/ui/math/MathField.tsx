@@ -90,7 +90,8 @@ export function MathField({ label, value, onInput, onCommit, hint, fieldRef }: M
           }}
           aria-labelledby={labelId}
           aria-describedby={hint ? hintId : undefined}
-          className="mc-math-field min-h-(--mc-target) flex-1 rounded-md border-2 border-border bg-bg px-2 text-fg"
+          // min-w-0: long math scrolls inside the field instead of widening the panel it's in.
+          className="mc-math-field min-h-(--mc-target) min-w-0 flex-1 rounded-md border-2 border-border bg-bg px-2 text-fg"
         />
         <Button icon={<Keyboard size={20} />} iconOnly onClick={showKeyboard} title="Show the math keyboard">
           Math keyboard for {label}

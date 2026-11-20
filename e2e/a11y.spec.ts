@@ -206,6 +206,57 @@ test.describe("layout and targets", () => {
     await expect(page.locator("#outline-region")).toBeFocused();
   });
 
+  test("opening the outline never gives the page scroll bars or scrolls it", async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 700 });
+    await openApp(page);
+    // A long name (shortened in the outline) and a graph, whose details are long.
+    await addWithKeyboard(page, { kind: "Text", text: "A sentence much too long to fit on one line of the outline" });
+    await addWithKeyboard(page, { kind: "Graph", latex: "y=ax^2+bx+c" });
+    await outlineItems(page).last().click();
+    await expect(page.locator("#details-region")).toContainText("Graph 1");
+
+    /** How far the page reaches past the window, and anything around the canvas scrolled away from 0. */
+    const shift = () =>
+      page.evaluate(() => {
+        const html = document.documentElement;
+        const scrolled: string[] = [];
+        for (let el: Element | null = document.getElementById("canvas-region"); el; el = el.parentElement) {
+          if (el.scrollTop || el.scrollLeft) scrolled.push(`${el.tagName} ${el.scrollLeft},${el.scrollTop}`);
+        }
+        return { right: html.scrollWidth - html.clientWidth, below: html.scrollHeight - html.clientHeight, scrolled };
+      });
+    const still = { right: 0, below: 0, scrolled: [] };
+    const sidebar = page.locator("#sidebar-content");
+    const scrollsInside = () =>
+      sidebar.evaluate((el) => ({
+        down: el.scrollHeight > el.clientHeight,
+        sideways: el.scrollWidth > el.clientWidth,
+      }));
+
+    expect(await shift()).toEqual(still);
+    expect(await scrollsInside()).toEqual({ down: true, sideways: false });
+
+    // Folded away and opened again with its button.
+    await page.getByRole("button", { name: "Hide outline and details" }).click();
+    await page.getByRole("button", { name: "Show outline and details" }).click();
+    await expect(page.locator("#outline-region")).toBeVisible();
+    expect(await shift()).toEqual(still);
+
+    // With the skip link, which moves focus into it.
+    await page.getByRole("button", { name: "Hide outline and details" }).click();
+    await page.getByRole("link", { name: "Skip to outline" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#outline-region")).toBeFocused();
+    expect(await shift()).toEqual(still);
+
+    // Moving through the outline and the details scrolls only the sidebar.
+    await outlineItems(page).first().focus();
+    await page.keyboard.press("End");
+    await page.locator("#details-region math-field").first().focus();
+    expect(await shift()).toEqual(still);
+    expect(await scrollsInside()).toEqual({ down: true, sideways: false });
+  });
+
   test("tool names can be shown under the icons", async ({ page }) => {
     await openApp(page);
     const rectangle = page.getByRole("button", { name: "Rectangle", exact: true });

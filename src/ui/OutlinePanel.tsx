@@ -220,7 +220,8 @@ export function OutlinePanel({
             onBlur={(e) => {
               if (!e.currentTarget.contains(e.relatedTarget)) setHasFocus(false);
             }}
-            className="flex max-h-[45dvh] flex-col gap-1 overflow-y-auto p-1"
+            // `relative`: the hidden text in items scrolled out of sight stays inside the list.
+            className="relative flex max-h-[45dvh] flex-col gap-1 overflow-y-auto p-1"
           >
             {order.map((id) => {
               const obj = doc.objects[id]!;
@@ -244,7 +245,7 @@ export function OutlinePanel({
                     onSelect(additive ? (isSelected ? selection.filter((s) => s !== id) : [...selection, id]) : [id]);
                   }}
                   onDoubleClick={() => onEdit(id)}
-                  className={`flex min-h-(--mc-target) cursor-pointer items-start gap-2 rounded-md border-2 px-2 py-1.5 ${
+                  className={`flex min-h-(--mc-target) shrink-0 cursor-pointer items-start gap-2 rounded-md border-2 px-2 py-1.5 ${
                     isSelected ? "border-fg bg-selected" : "border-transparent hover:bg-surface-2"
                   } ${inFrame ? "ml-6" : ""}`}
                 >
@@ -254,7 +255,8 @@ export function OutlinePanel({
                   <span className="min-w-0 flex-1">
                     {/* The option's name comes from this visible text (WCAG 2.5.3, label in name). */}
                     <span className="flex items-baseline gap-2">
-                      <span className={`truncate ${isSelected ? "font-bold" : "font-semibold"}`}>
+                      {/* `relative`: the hidden comma stays inside the shortened name, not past the list's edge. */}
+                      <span className={`relative truncate ${isSelected ? "font-bold" : "font-semibold"}`}>
                         {name}
                         {name !== kind ? <span className="sr-only">,</span> : null}
                       </span>

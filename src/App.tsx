@@ -597,7 +597,11 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     );
 
   return (
-    <div className="flex h-dvh overflow-hidden bg-bg text-fg">
+    // The app is exactly the window: the page itself never scrolls. `relative` makes
+    // this box hold everything positioned inside it (screen-reader-only text too),
+    // so nothing pokes out below or to the right and gives the page scroll bars.
+    // `overflow-clip`, unlike hidden, also stops focus moving from scrolling it.
+    <div className="relative flex h-dvh overflow-clip bg-bg text-fg">
       <a
         className="skip-link"
         href="#outline-region"
@@ -681,10 +685,11 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
               </p>
             ) : null}
             <ReadingStrip />
-            <VoiceStrip />
           </div>
 
-          <div className="flex flex-wrap items-end justify-between gap-2" data-canvas-bar="bottom">
+          <div className="relative flex flex-wrap items-end justify-between gap-2" data-canvas-bar="bottom">
+            {/* Voice input's pill floats just above the zoom and undo buttons, taking no room. */}
+            <VoiceStrip className="absolute inset-x-0 bottom-full mb-2" />
             <div className="flex flex-wrap items-end gap-2">
               <ViewIslands
                 canvasReady={canvasReady}

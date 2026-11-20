@@ -124,6 +124,16 @@ body {
     0 0 4px var(--mc-bg);
 }
 
+/* The voice pill over the board is see-through, except in high contrast: solid, with a full-strength border. */
+:root[data-theme="high-contrast"] .mc-voice-pill {
+  border-color: var(--mc-fg);
+  background: var(--mc-bg);
+  backdrop-filter: none;
+}
+:root[data-theme="high-contrast"] .mc-voice-pill[data-kind="error"] {
+  border-color: var(--mc-danger);
+}
+
 .skip-link {
   position: absolute;
   left: 0.5rem;
