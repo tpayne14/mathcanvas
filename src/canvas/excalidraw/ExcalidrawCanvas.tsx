@@ -45,6 +45,7 @@ import {
   selectedObjectIds,
   type Element,
 } from "./mapping";
+import { toExcalidrawWidth } from "./strokeWidths";
 
 const TO_EXCALIDRAW: Record<CanvasTool, Exclude<ToolType, "image">> = {
   select: "selection",
@@ -117,6 +118,13 @@ class SceneSync {
   reportedSelection: ObjectId[] = [];
   reportedTool: CanvasTool | null = null;
   reportedZoom = 1;
+  /**
+   * The line width new drawings take (the board's: thin 1, medium 2, thick 4), and
+   * the Excalidraw tool it was last given to: a shape or line tool draws it thicker
+   * than the pen does, to match it (see strokeWidths).
+   */
+  drawingWidth: number = DEFAULT_STYLE.strokeWidth;
+  widthTool = "";
   /** Set by real pointer/keyboard input; scene changes without it are Excalidraw's own housekeeping. */
   userActive = false;
   /**
@@ -422,6 +430,16 @@ export default function ExcalidrawCanvas(props: CanvasViewProps) {
         s.reportedSelection = selected;
         cb.onSelectionChange(selected);
       }
+      // A new tool draws at the chosen line width as that tool draws it.
+      if (appState.activeTool.type !== s.widthTool) {
+        s.widthTool = appState.activeTool.type;
+        const width = toExcalidrawWidth(appState.activeTool.type, s.drawingWidth);
+        if (appState.currentItemStrokeWidth !== width) {
+          queueMicrotask(() =>
+            api.updateScene({ appState: { currentItemStrokeWidth: width }, captureUpdate: CaptureUpdateAction.NEVER }),
+          );
+        }
+      }
       const tool = FROM_EXCALIDRAW.get(appState.activeTool.type as Exclude<ToolType, "image">) ?? null;
       if (tool && tool !== s.reportedTool) {
         s.reportedTool = tool;
@@ -528,12 +546,15 @@ export default function ExcalidrawCanvas(props: CanvasViewProps) {
       setDrawingStyle: (style) => {
         if (!api) return;
         const s = api.getAppState();
+        const state = sync.current;
+        if (style.strokeWidth !== undefined) state.drawingWidth = style.strokeWidth;
+        state.widthTool = s.activeTool.type;
         api.updateScene({
           appState: {
             currentItemStrokeColor: style.stroke ?? s.currentItemStrokeColor,
             currentItemBackgroundColor:
               style.fill === undefined ? s.currentItemBackgroundColor : (style.fill ?? "transparent"),
-            currentItemStrokeWidth: style.strokeWidth ?? s.currentItemStrokeWidth,
+            currentItemStrokeWidth: toExcalidrawWidth(s.activeTool.type, state.drawingWidth),
           },
           captureUpdate: CaptureUpdateAction.NEVER,
         });

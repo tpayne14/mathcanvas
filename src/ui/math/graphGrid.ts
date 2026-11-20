@@ -4,8 +4,9 @@ import { axisSteps, gridLines, type AxisSteps } from "./gridSteps";
 const GRID = "#c0c0c0";
 
 /**
- * A graph's gridlines and axis numbers, at steps that keep up with zooming
- * (see gridSteps): numbered lines a little darker, light lines between them.
+ * A graph's gridlines and the ticks on its axes, at steps that keep up with
+ * zooming (see gridSteps): numbered lines a little darker, light lines between
+ * them. The numbers themselves are written by AxisNumbers, at the same steps.
  * Drawn here rather than by JSXGraph's grid and tick spacing, which let the
  * space between gridlines grow to several times what's needed before filling
  * in, and let numbers crowd together at some zooms.
@@ -17,11 +18,11 @@ const GRID = "#c0c0c0";
 export function addGrid(board: JXG.Board, textSize: number, screenScale: () => number): () => void {
   let scale = screenScale() || 1;
   const steps = (): { x: AxisSteps; y: AxisSteps } => ({
-    x: axisSteps(board.unitX, textSize, scale),
-    y: axisSteps(board.unitY, textSize, scale),
+    x: axisSteps(board.unitX, textSize, scale, board.canvasWidth),
+    y: axisSteps(board.unitY, textSize, scale, board.canvasHeight),
   });
 
-  // Each axis numbered at its own step (JSXGraph asks for it whenever the view changes).
+  // Each axis ticked at its own step (JSXGraph asks for it whenever the view changes).
   const axes = board.defaultAxes as unknown as Record<"x" | "y", JXG.Axis | undefined>;
   for (const key of ["x", "y"] as const) {
     const ticks = axes[key]?.defaultTicks as unknown as { getDistanceMajorTicks(): number } | undefined;

@@ -101,7 +101,10 @@ export interface GraphingToolInfo {
 }
 
 const INFO: Record<GraphingTool, { label: string; hint: string }> = {
-  select: { label: "Select", hint: "Drag what's placed to move it; tap it for its options" },
+  select: {
+    label: "Select",
+    hint: "Drag what's placed to move it; tap it for its options; drag a box to select several",
+  },
   pan: { label: "Move and zoom", hint: "Drag to move the graph's view; pinch or scroll to zoom" },
   closedPoint: { label: "Closed point", hint: "A filled dot" },
   openPoint: { label: "Open point", hint: "An open circle" },

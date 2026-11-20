@@ -24,6 +24,7 @@ import {
   type Element,
   type EmbeddedContent,
 } from "./mapping";
+import { toExcalidrawWidth } from "./strokeWidths";
 
 /** Readable, non-handwritten font for canvas text (SPEC: dyslexia-friendly defaults). */
 export const CANVAS_FONT = FONT_FAMILY.Nunito;
@@ -282,6 +283,8 @@ function skeletonFor(obj: DocObject, prev: Element | undefined, prevText: Excali
   if (obj.type === "shape" && isBoxKind(obj.kind)) {
     return {
       ...common,
+      // As thick as the pen draws at the same line width.
+      strokeWidth: toExcalidrawWidth(obj.kind, obj.style.strokeWidth),
       type: obj.kind,
       width: obj.size.width,
       height: obj.size.height,
@@ -293,6 +296,7 @@ function skeletonFor(obj: DocObject, prev: Element | undefined, prevText: Excali
   if (obj.type === "shape" && isLineKind(obj.kind)) {
     return {
       ...common,
+      strokeWidth: toExcalidrawWidth(obj.kind, obj.style.strokeWidth),
       type: obj.kind,
       width: obj.size.width,
       height: obj.size.height,

@@ -49,6 +49,50 @@ const lineOf = (
   },
 });
 
+describe("snapping to the gridlines on screen", () => {
+  it("places and moves pieces on the gridlines the graph shows, closer when zoomed in, further when out", () => {
+    const { graph } = setup();
+    const halves = { x: 0.5, y: 0.5 };
+    const zoomed = { xMin: -5, xMax: 5, yMin: -5, yMax: 5 };
+    const point = newPiece("closedPoint", { x: 3.3, y: 3.8 }, graph(), zoomed, "p", false, true, halves);
+    expect(point.value).toMatchObject({ x: 3.5, y: 4 });
+    // A line's second point starts 2 gridlines (here, about a tenth of the view) away.
+    const line = newPiece("line", { x: 1.2, y: -0.9 }, graph(), zoomed, "l", false, true, halves);
+    expect(line.value).toMatchObject({ a: { x: 1, y: -1 }, b: { x: 2, y: 0 } });
+    // Dragged, a point lands on the nearest gridline; a whole line moves a gridline at a time.
+    expect(movedPiece(point, "point", { x: 3.5, y: 4 }, { x: 1.2, y: 0.7 }, zoomed, true, halves).value).toMatchObject({
+      x: 1,
+      y: 0.5,
+    });
+    expect(
+      movedPiece(line, "body", { x: 1.5, y: -0.5 }, { x: 2.3, y: -0.4 }, zoomed, true, halves).value,
+    ).toMatchObject({ a: { x: 2, y: -1 }, b: { x: 3, y: 0 } });
+    // Zoomed out, gridlines every 5.
+    const far = { xMin: -50, xMax: 50, yMin: -50, yMax: 50 };
+    const fives = { x: 5, y: 5 };
+    expect(newPiece("closedPoint", { x: 13, y: -22 }, graph(), far, "q", false, true, fives).value).toMatchObject({
+      x: 15,
+      y: -20,
+    });
+    // An arrow key moves a piece one gridline.
+    expect(nudgedPiece(point, "point", 1, 0, zoomed, halves).value).toMatchObject({ x: 4, y: 4 });
+    expect(nudgedPiece(point, "point", 0, -5, far, fives).value).toMatchObject({ x: 5, y: -20 });
+  });
+
+  it("on a number line, snaps to its ticks, and a new segment starts a few ticks long", () => {
+    const { graph } = setup();
+    const view = { xMin: -3, xMax: 3, yMin: -1, yMax: 1 };
+    const ticks = { x: 0.5, y: 1 };
+    expect(newPiece("closedPoint", { x: 1.3, y: 0 }, graph(), view, "p", true, true, ticks).value).toMatchObject({
+      at: 1.5,
+    });
+    expect(newPiece("lineSegment", { x: -1.1, y: 0 }, graph(), view, "s", true, true, ticks).value).toMatchObject({
+      from: -1,
+      to: 0,
+    });
+  });
+});
+
 describe("placing pieces", () => {
   it("snaps a new point to whole numbers, with the next color and a hidden name", () => {
     const { graph } = setup(["y=x"]);

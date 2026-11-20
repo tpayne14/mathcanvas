@@ -29,7 +29,7 @@ async function grid(plot: Locator) {
       lines: sorted.length,
       closest: Math.min(...gaps),
       widest: Math.max(...gaps),
-      numbers: [...root.querySelectorAll(".JXGtext")].map((t) => t.textContent?.trim()).filter(Boolean),
+      numbers: [...root.querySelectorAll("[data-axis-number]")].map((t) => t.textContent?.trim()).filter(Boolean),
     };
   });
 }
@@ -115,5 +115,67 @@ test.describe("graph gridlines", () => {
       expect(g.widest, `step ${step}`).toBeLessThan(90);
       expect(g.closest, `step ${step}`).toBeGreaterThanOrEqual(13.5);
     }
+  });
+
+  test("each axis has an arrow at both ends: it carries on both ways", async ({ page }) => {
+    const graph = await newGraph(page);
+    await expect(graph.locator(".mc-graph svg line[marker-start][marker-end]")).toHaveCount(2);
+  });
+
+  test("a graph made small on the board keeps its numbers, numbered more often to fit", async ({ page }) => {
+    const graph = await newGraph(page);
+    await expect.poll(async () => (await grid(graph)).numbers).toEqual(["−5", "5", "−5", "5"]);
+    const details = page.locator("#details-region");
+    for (const side of ["180", "120"]) {
+      for (const name of ["Width", "Height"]) {
+        const field = details.getByRole("spinbutton", { name, exact: true });
+        await field.fill(side);
+        await field.press("Enter");
+      }
+      // Before, only ±10 were left, right at the edges, where there was no room: no numbers at all.
+      await expect.poll(async () => (await grid(graph)).numbers, `${side} wide`).toEqual(["−5", "5", "−5", "5"]);
+      const box = (await graph.boundingBox())!;
+      for (const number of await graph.locator("[data-axis-number]").all()) {
+        const at = (await number.boundingBox())!;
+        expect(at.x).toBeGreaterThanOrEqual(box.x);
+        expect(at.x + at.width).toBeLessThanOrEqual(box.x + box.width);
+      }
+    }
+  });
+
+  test("panned away from an axis, its numbers stay along the graph's edge, lighter", async ({ page }) => {
+    const graph = await newGraph(page);
+    const details = page.locator("#details-region");
+    const view = async (name: string, value: string) => {
+      const field = details.getByRole("spinbutton", { name, exact: true });
+      await field.fill(value);
+      await field.press("Enter");
+    };
+    const numbers = (axis: "x" | "y") => graph.locator(`[data-axis-number="${axis}"]`);
+    await expect(numbers("x").first()).toBeVisible();
+    await expect(graph.locator("[data-axis-number][data-pinned]")).toHaveCount(0);
+
+    // The x-axis below the view: its numbers along the bottom edge, in grey.
+    await view("y to", "23");
+    await view("y from", "3");
+    await expect(numbers("x")).toHaveText(["−5", "5"]);
+    const box = (await graph.boundingBox())!;
+    for (const number of await numbers("x").all()) {
+      await expect(number).toHaveAttribute("data-pinned", "");
+      await expect(number).toHaveAttribute("fill", "#6c757d");
+      const at = (await number.boundingBox())!;
+      expect(box.y + box.height - (at.y + at.height)).toBeLessThan(12);
+    }
+    // The y-axis is still in view: its numbers as usual.
+    await expect(numbers("y").first()).not.toHaveAttribute("data-pinned", "");
+
+    // Both axes off to the bottom left: the y-axis's numbers down the left edge too.
+    await view("x to", "24");
+    await view("x from", "4");
+    await expect(numbers("y").first()).toHaveAttribute("data-pinned", "");
+    for (const number of await numbers("y").all()) {
+      expect((await number.boundingBox())!.x - box.x).toBeLessThan(12);
+    }
+    await expect(numbers("x").first()).toHaveAttribute("data-pinned", "");
   });
 });

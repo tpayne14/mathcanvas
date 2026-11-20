@@ -35,20 +35,49 @@ export function coloredCount(
 // ---------------------------------------------------------------- snapping
 
 /**
- * The nearest whole number, kept to the whole numbers the view shows (so a
- * piece dropped by the edge stays on the graph). A view too small to show a
- * whole number just rounds.
+ * How far apart the gridlines a piece snaps to are, along x and y (graph
+ * units): the ones the graph shows (whole numbers on a new graph, closer when
+ * it's zoomed in, further apart when it's zoomed out).
  */
-export function snapWhole(value: number, min: number, max: number): number {
-  const low = Math.ceil(min - 1e-9);
-  const high = Math.floor(max + 1e-9);
-  const nearest = Math.round(value);
-  const snapped = low <= high ? Math.min(high, Math.max(low, nearest)) : nearest;
-  return snapped === 0 ? 0 : snapped;
+export interface Grid {
+  readonly x: number;
+  readonly y: number;
 }
 
-export function snapPoint(p: Point, v: Viewport): Point {
-  return { x: snapWhole(p.x, v.xMin, v.xMax), y: snapWhole(p.y, v.yMin, v.yMax) };
+/** Gridlines at every whole number. */
+export const WHOLE: Grid = { x: 1, y: 1 };
+
+/**
+ * The nearest gridline `step` apart, kept to the gridlines the view shows (so
+ * a piece dropped by the edge stays on the graph). A view too small to show
+ * one just rounds.
+ */
+export function snapToStep(value: number, min: number, max: number, step = 1): number {
+  const low = Math.ceil(min / step - 1e-9);
+  const high = Math.floor(max / step + 1e-9);
+  const nearest = Math.round(value / step);
+  return tidy((low <= high ? Math.min(high, Math.max(low, nearest)) : nearest) * step);
+}
+
+/** The nearest whole number, kept to the whole numbers the view shows. */
+export function snapWhole(value: number, min: number, max: number): number {
+  return snapToStep(value, min, max, 1);
+}
+
+export function snapPoint(p: Point, v: Viewport, grid: Grid = WHOLE): Point {
+  return { x: snapToStep(p.x, v.xMin, v.xMax, grid.x), y: snapToStep(p.y, v.yMin, v.yMax, grid.y) };
+}
+
+/** The last gridline `step` apart at or before `max`. */
+const lastLine = (max: number, step: number) => tidy(Math.floor(max / step + 1e-9) * step);
+
+/**
+ * How far apart a new piece's two ends start, along an axis whose gridlines
+ * are `step` apart and whose view is `span` wide: at least 2 gridlines, and
+ * about a tenth of the view (2 on a new graph), so both can be grabbed.
+ */
+export function startingGap(step: number, span: number): number {
+  return tidy(step * Math.max(2, Math.ceil(span / 10 / step - 1e-9)));
 }
 
 /**
@@ -93,38 +122,43 @@ export const samePoint = (a: Point, b: Point) => a.x === b.x && a.y === b.y;
 
 /**
  * A new line's two points as it's dragged out: the one under the finger, and
- * the other 2 right and 2 up (slope 1). If that one would be off the view, it
- * goes 2 left and 2 down instead, so both can be grabbed.
+ * the other up and to the right of it, a few gridlines away (2 right and 2 up,
+ * slope 1, on a new graph). If that one would be off the view, it goes down
+ * and to the left instead, so both can be grabbed.
  */
-export function newLinePoints(at: Point, v: Viewport): { a: Point; b: Point } {
-  const high = { x: Math.floor(v.xMax + 1e-9), y: Math.floor(v.yMax + 1e-9) };
-  const fits = at.x + 2 <= high.x && at.y + 2 <= high.y;
+export function newLinePoints(at: Point, v: Viewport, grid: Grid = WHOLE): { a: Point; b: Point } {
+  const dx = startingGap(grid.x, v.xMax - v.xMin);
+  const dy = startingGap(grid.y, v.yMax - v.yMin);
+  const fits = at.x + dx <= lastLine(v.xMax, grid.x) + 1e-9 && at.y + dy <= lastLine(v.yMax, grid.y) + 1e-9;
   return fits
-    ? { a: at, b: { x: tidy(at.x + 2), y: tidy(at.y + 2) } }
-    : { a: { x: tidy(at.x - 2), y: tidy(at.y - 2) }, b: at };
+    ? { a: at, b: { x: tidy(at.x + dx), y: tidy(at.y + dy) } }
+    : { a: { x: tidy(at.x - dx), y: tidy(at.y - dy) }, b: at };
 }
 
 /**
  * Moves a whole line or segment by a snapped step, as far as it can go while
  * both its points stay on the view (when they both started there): on the
- * whole numbers the view shows, or anywhere on it when not `whole` (snapping off).
+ * gridlines the view shows (`grid`), or anywhere on it when there's none
+ * (snapping off).
  */
 export function shiftWithin(
   points: readonly Point[],
   dx: number,
   dy: number,
   v: Viewport,
-  whole = true,
+  grid: Grid | null = WHOLE,
 ): { dx: number; dy: number } {
-  const low = whole ? { x: Math.ceil(v.xMin - 1e-9), y: Math.ceil(v.yMin - 1e-9) } : { x: v.xMin, y: v.yMin };
-  const high = whole ? { x: Math.floor(v.xMax + 1e-9), y: Math.floor(v.yMax + 1e-9) } : { x: v.xMax, y: v.yMax };
+  const low = grid
+    ? { x: tidy(Math.ceil(v.xMin / grid.x - 1e-9) * grid.x), y: tidy(Math.ceil(v.yMin / grid.y - 1e-9) * grid.y) }
+    : { x: v.xMin, y: v.yMin };
+  const high = grid ? { x: lastLine(v.xMax, grid.x), y: lastLine(v.yMax, grid.y) } : { x: v.xMax, y: v.yMax };
   const inView = points.every((p) => p.x >= low.x && p.x <= high.x && p.y >= low.y && p.y <= high.y);
   if (!inView) return { dx, dy };
   const xs = points.map((p) => p.x);
   const ys = points.map((p) => p.y);
   return {
-    dx: Math.min(high.x - Math.max(...xs), Math.max(low.x - Math.min(...xs), dx)),
-    dy: Math.min(high.y - Math.max(...ys), Math.max(low.y - Math.min(...ys), dy)),
+    dx: tidy(Math.min(high.x - Math.max(...xs), Math.max(low.x - Math.min(...xs), dx))),
+    dy: tidy(Math.min(high.y - Math.max(...ys), Math.max(low.y - Math.min(...ys), dy))),
   };
 }
 

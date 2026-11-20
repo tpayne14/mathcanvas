@@ -489,6 +489,132 @@ test.describe("Interactive graphing", () => {
     await page.keyboard.press("Escape");
     await expect(mode(page)).toBeHidden();
   });
+
+  test("Select drags a box around several pieces: their shared options change them all, and Backspace removes them", async ({
+    page,
+  }, testInfo) => {
+    await openApp(page);
+    await newGraphInMode(page);
+    for (const [name, x, y] of [
+      ["closedPoint", 2, 3],
+      ["openPoint", 4, 1],
+      ["segment", -8, -8],
+    ] as const) {
+      await tool(page, name).click();
+      const spot = await at(page, x, y);
+      await page.mouse.click(spot.x, spot.y);
+    }
+    await expect(handles(page)).toHaveCount(5);
+
+    // A box around the two points (not the segment): they're picked out as it's dragged.
+    const from = await at(page, 0, 5);
+    const to = await at(page, 6, -1);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 8 });
+    await expect(page.getByTestId("graphing-box")).toBeVisible();
+    await page.mouse.up();
+    await expect(page.getByTestId("graphing-box")).toHaveCount(0);
+    await expect.poll(() => lastAnnouncement(page)).toBe("Selected point A and point B. Delete removes them.");
+    const menu = page.getByRole("dialog", { name: "2 points options" });
+    await expect(menu).toBeVisible();
+    // What they share: closed or open (one of each, so neither is pressed), and color.
+    await expect(menu.getByRole("group")).toHaveCount(2);
+    const look = menu.getByRole("group", { name: "Point" });
+    await expect(look.getByRole("button", { name: "Closed" })).toHaveAttribute("aria-pressed", "false");
+    await expect(look.getByRole("button", { name: "Open" })).toHaveAttribute("aria-pressed", "false");
+    await look.getByRole("button", { name: "Open" }).click();
+    await expect.poll(() => lastAnnouncement(page)).toBe("Made 2 points open circles");
+    await expect(look.getByRole("button", { name: "Open" })).toHaveAttribute("aria-pressed", "true");
+    await menu.getByRole("button", { name: "black" }).click();
+    await expect.poll(() => lastAnnouncement(page)).toBe("Made 2 points black");
+    await expect(mode(page).locator('[data-look="open"][stroke="#1e1e1e"]')).toHaveCount(2);
+    await expectAccessible(page, testInfo, "interactive graphing with several pieces selected");
+
+    // Backspace removes them both, as one step.
+    await page.keyboard.press("Backspace");
+    await expect.poll(() => lastAnnouncement(page)).toBe("Removed point A and point B");
+    await expect(menu).toBeHidden();
+    await expect(handles(page)).toHaveCount(3);
+    await mode(page).getByRole("button", { name: "Undo" }).click();
+    await expect(handles(page)).toHaveCount(5);
+
+    // Shift + tap adds a piece to what's selected.
+    const a = await at(page, 4, 1);
+    await page.mouse.click(a.x, a.y);
+    await expect(page.getByRole("dialog", { name: "Point B options" })).toBeVisible();
+    const segment = await centreOf(page, '[data-handle][data-part="a"]');
+    await page.keyboard.down("Shift");
+    await page.mouse.click(segment.x, segment.y);
+    await page.keyboard.up("Shift");
+    await expect.poll(() => lastAnnouncement(page)).toBe("Selected point B and Segment 1. Delete removes them.");
+    // A point and a segment share only their color.
+    await expect(page.getByRole("dialog", { name: "2 pieces options" }).getByRole("group")).toHaveCount(1);
+
+    // Ctrl + A selects everything; Delete removes it all.
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("ControlOrMeta+a");
+    await expect
+      .poll(() => lastAnnouncement(page))
+      .toBe("Selected Segment 1, point A and point B. Delete removes them.");
+    await page.keyboard.press("Delete");
+    await expect(handles(page)).toHaveCount(0);
+  });
+
+  test("a tapped piece is removed with Delete or Backspace", async ({ page }) => {
+    await openApp(page);
+    await newGraphInMode(page);
+    for (const [x, y] of [
+      [2, 3],
+      [-4, -4],
+    ] as const) {
+      await tool(page, "closedPoint").click();
+      const spot = await at(page, x, y);
+      await page.mouse.click(spot.x, spot.y);
+    }
+    const first = await at(page, 2, 3);
+    await page.mouse.click(first.x, first.y);
+    await expect(page.getByRole("dialog", { name: "Point A options" })).toBeVisible();
+    await page.keyboard.press("Delete");
+    await expect.poll(() => lastAnnouncement(page)).toBe("Removed point A");
+    const second = await at(page, -4, -4);
+    await page.mouse.click(second.x, second.y);
+    await expect(page.getByRole("dialog", { name: "Point B options" })).toBeVisible();
+    await page.keyboard.press("Backspace");
+    await expect.poll(() => lastAnnouncement(page)).toBe("Removed point B");
+    await expect(handles(page)).toHaveCount(0);
+  });
+
+  test("pieces snap to the gridlines the graph shows: closer together when it's zoomed in", async ({ page }) => {
+    await openApp(page);
+    await newGraph(page, "y=x");
+    for (const [name, value] of [
+      ["x from", "-2"],
+      ["x to", "2"],
+      ["y from", "-2"],
+      ["y to", "2"],
+    ] as const) {
+      const field = details(page).getByRole("spinbutton", { name, exact: true });
+      await field.fill(value);
+      await field.press("Enter");
+    }
+    await details(page).getByRole("button", { name: "Interactive graphing" }).click();
+    await expect(mode(page)).toBeVisible();
+    // −2 to 2 enlarged: a gridline every 0.2.
+    const box = (await page.getByTestId("graphing-plot").boundingBox())!;
+    const spot = (x: number, y: number) => ({
+      x: box.x + ((x + 2) / 4) * box.width,
+      y: box.y + ((2 - y) / 4) * box.height,
+    });
+    await drag(page, await centreOf(page, '[data-graphing-tool="closedPoint"]'), spot(0.73, 0.52));
+    await expect.poll(() => lastAnnouncement(page)).toBe("Added a closed point at (0.8, 0.6) to Graph 1");
+    // An arrow key moves it one gridline.
+    await page.locator('[data-handle][data-part="point"]').focus();
+    await page.keyboard.press("ArrowRight");
+    await expect.poll(() => lastAnnouncement(page)).toBe("Moved point A to (1, 0.6)");
+    await page.keyboard.press("Shift+ArrowDown");
+    await expect.poll(() => lastAnnouncement(page)).toBe("Moved point A to (1, -0.4)");
+  });
 });
 
 test.describe("the link icon", () => {

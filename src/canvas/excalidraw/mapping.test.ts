@@ -10,10 +10,14 @@ import {
   selectedObjectIds,
   type Element,
 } from "./mapping";
+import { toExcalidrawWidth } from "./strokeWidths";
 
 let nextVersion = 1;
 
-/** A minimal stand-in for an Excalidraw element; only fields the mapping reads matter. */
+/**
+ * A minimal stand-in for an Excalidraw element; only fields the mapping reads matter.
+ * Its line is medium (2): a shape's or line's drawn as thick as the pen's (see strokeWidths).
+ */
 function el(fields: Record<string, unknown>): Element {
   return {
     x: 0,
@@ -23,7 +27,7 @@ function el(fields: Record<string, unknown>): Element {
     angle: 0,
     strokeColor: "#1e1e1e",
     backgroundColor: "transparent",
-    strokeWidth: 2,
+    strokeWidth: toExcalidrawWidth(String(fields.type), 2),
     isDeleted: false,
     boundElements: null,
     version: nextVersion++,
@@ -44,6 +48,28 @@ function baselineOf(elements: Element[]): Map<string, number> {
 }
 
 describe("elementToObject", () => {
+  it("reads a shape's, line's or arrow's line width as the board's, not as Excalidraw draws it", () => {
+    const byId = new Map<string, Element>();
+    const thick = (type: string, strokeWidth: number) =>
+      elementToObject(
+        el({
+          id: type,
+          type,
+          strokeWidth,
+          points: [
+            [0, 0],
+            [10, 10],
+          ],
+        }),
+        byId,
+      )?.style.strokeWidth;
+    expect(thick("rectangle", 24)).toBe(4);
+    expect(thick("ellipse", 2.5)).toBe(1);
+    expect(thick("arrow", 8)).toBe(2);
+    // A pen stroke's is as it is.
+    expect(thick("freedraw", 4)).toBe(4);
+  });
+
   it("reads a rectangle with its inner text and fill", () => {
     const label = el({ id: "t", type: "text", text: "Are\na", originalText: "Area", containerId: "r", fontSize: 20 });
     const rect = el({
