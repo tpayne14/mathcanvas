@@ -9,8 +9,10 @@ import { holds, parseFunction } from "../../math/functions";
 import { parameterValues } from "../../math/graph";
 import { traceImplicit } from "../../math/implicit";
 import type { PlanePieces as Pieces } from "../../math/pieces";
+import { useCanvasZoom } from "../canvasZoom";
 import { arrowheads } from "./arrowheads";
 import { sameView } from "./graphGestures";
+import { addGrid } from "./graphGrid";
 import { PlanePieces } from "./PlanePieces";
 import { useViewGestures } from "./useViewGestures";
 
@@ -158,6 +160,8 @@ export function GraphView({
   const board = useRef<JXG.Board | null>(null);
   // Shades the inequalities' regions for the view on screen.
   const paint = useRef<() => void>(() => {});
+  // Fills in or thins out the gridlines for the graph's size on screen.
+  const regrid = useRef<() => void>(() => {});
   // What's on screen: the saved view, or where a drag or pinch has it now.
   const shown = useRef<Viewport>(graph.viewport);
   const saved = useRef<Viewport>(graph.viewport);
@@ -182,16 +186,16 @@ export function GraphView({
     shown.current = plot.viewport;
     saved.current = plot.viewport;
     const { lineWidth, textSize } = plot;
-    // Numbers on the axes only where there's room for them: labeled ticks at
-    // least about two numbers' width apart, at a tidy step (1, 2 or 5 × 10ⁿ).
+    // Numbers on the axes only where there's room for them, at a tidy step
+    // (1, 2 or 5 × 10ⁿ) that addGrid works out, with gridlines between them.
     const axis = {
       strokeWidth: Math.max(1.5, lineWidth * 0.4),
-      ticks: { label: { fontSize: textSize }, insertTicks: true, minorTicks: 0, minTicksDistance: textSize * 2.4 },
+      ticks: { label: { fontSize: textSize }, insertTicks: false, minorTicks: 0 },
     };
     const b = JXG.JSXGraph.initBoard(el, {
       boundingbox: [xMin, yMax, xMax, yMin],
       axis: true,
-      grid: true,
+      grid: false,
       keepAspectRatio: false,
       showCopyright: false,
       showNavigation: false,
@@ -205,6 +209,10 @@ export function GraphView({
       defaultAxes: { x: axis, y: axis },
     });
     board.current = b;
+    regrid.current = addGrid(b, textSize, () => {
+      const width = el.offsetWidth;
+      return width ? el.getBoundingClientRect().width / width : Number.NaN;
+    });
     const values = parameterValues(plot.parameters);
     const regions: Region[] = [];
     for (const fn of plot.functions) {
@@ -265,13 +273,30 @@ export function GraphView({
     paint.current = () => paintRegions(shade.current, b, regions);
     paint.current();
     // Points, lines and shading placed on the graph are drawn over it (PlanePieces).
-    b.update();
+    b.fullUpdate();
     return () => {
       board.current = null;
       paint.current = () => {};
+      regrid.current = () => {};
       JXG.JSXGraph.freeBoard(b);
     };
   }, [plot]);
+
+  // The graph's size on screen changes with the board's zoom, and with how much
+  // Interactive graphing enlarges it: checked after each, a frame later.
+  useEffect(() => {
+    let frame = 0;
+    const later = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => regrid.current());
+    };
+    later();
+    const unsubscribe = useCanvasZoom.subscribe(later);
+    return () => {
+      cancelAnimationFrame(frame);
+      unsubscribe();
+    };
+  });
 
   // While editing: drag to move the view, pinch or scroll to zoom. JSXGraph sees
   // each press first and keeps the ones that grab a point, so points still drag.
