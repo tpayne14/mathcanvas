@@ -9,13 +9,15 @@ export interface EquationViewProps {
   color?: string;
   /** Hide from assistive tech when a nearby element already speaks the equation. */
   decorative?: boolean;
+  /** What it's called for screen readers, when its spoken form isn't enough (an equation with its steps). */
+  spoken?: string;
   className?: string;
 }
 
 /** Static, typeset math (no editing). Spoken form is its accessible name. */
-export function EquationView({ latex, fontSize, color, decorative, className = "" }: EquationViewProps) {
+export function EquationView({ latex, fontSize, color, decorative, spoken: name, className = "" }: EquationViewProps) {
   const markup = useMemo(() => safeMarkup(latex), [latex]);
-  const spoken = speakLatex(latex);
+  const spoken = name ?? speakLatex(latex);
   return (
     <span
       className={`mc-equation inline-block whitespace-nowrap ${className}`}

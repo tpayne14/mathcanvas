@@ -119,6 +119,21 @@ describe("export and import", () => {
     for (const id of [rect.id, graph.id, picture.id]) expect(back.objects[id]).toMatchObject({ frameId: frame.id });
   });
 
+  it("round-trips an equation's steps, and turns away steps that aren't", () => {
+    const store = createWorkspaceStore();
+    const actions = createActions(store);
+    const eq = actions.addEquation({ latex: "2x+3=7", position: { x: 0, y: 0 } });
+    actions.addSolveStep(eq.id, "2x=4", "x");
+    const doc = store.getState().doc;
+    expect(parseDocumentFile(serializeDocument(doc))).toEqual(doc);
+
+    const broken = JSON.parse(serializeDocument(doc));
+    broken.document.objects[eq.id].solving.variable = "xy";
+    expect(() => parseDocumentFile(JSON.stringify(broken))).toThrow(DocumentFormatError);
+    broken.document.objects[eq.id].solving = { variable: "x", steps: [{ id: "s" }] };
+    expect(() => parseDocumentFile(JSON.stringify(broken))).toThrow(/steps\[0\]\.latex/);
+  });
+
   it("opens a file whose frame ids point nowhere, leaving those objects in no frame", () => {
     const text = JSON.stringify({
       format: "mathcanvas",

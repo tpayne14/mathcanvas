@@ -82,6 +82,25 @@ export interface Equation extends ObjectBase {
   /** The equation as LaTeX. MathJSON is derived from it when needed. */
   readonly latex: string;
   readonly fontSize: number;
+  /** The steps written solving it step by step, shown under it. Missing: none yet. */
+  readonly solving?: Solving;
+}
+
+/** One step written while solving an equation: the whole equation as it stands after it, as LaTeX. */
+export interface SolveStep {
+  readonly id: string;
+  readonly latex: string;
+}
+
+/**
+ * An equation solved step by step. Each step is kept as the student wrote it;
+ * whether it's right, and what it did, is worked out from the step before when
+ * it's shown, so nothing about a step can go stale.
+ */
+export interface Solving {
+  /** The letter being solved for. */
+  readonly variable: string;
+  readonly steps: readonly SolveStep[];
 }
 
 /** One curve on a graph, e.g. "y=2x+1" or "f(x)=mx+b", as LaTeX. */

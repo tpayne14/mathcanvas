@@ -33,7 +33,7 @@ export const EMBED_SCHEME = "mathcanvas:";
  * canvas (which gets a new id) still knows what it is.
  */
 export type EmbeddedContent =
-  | (Pick<Equation, "type" | "latex" | "fontSize" | "style"> & {
+  | (Pick<Equation, "type" | "latex" | "fontSize" | "style" | "solving"> & {
       /** The box size the equation was measured at (width is missing on older scenes). */
       readonly builtWidth?: number;
       readonly builtHeight: number;
@@ -225,6 +225,7 @@ export function elementToObject(
           style: content.style,
           latex: content.latex,
           fontSize: Math.max(8, Math.round(content.fontSize * scale)),
+          ...(content.solving ? { solving: content.solving } : {}),
         };
       }
       if (content?.type === "graph") {
@@ -319,7 +320,11 @@ export function diffObject(current: DocObject, fromCanvas: DocObject): ObjectPat
 }
 
 export function objectsMatch(current: DocObject, fromCanvas: DocObject): boolean {
-  return current.type === fromCanvas.type && diffObject(current, fromCanvas) === null;
+  if (current.type !== fromCanvas.type || diffObject(current, fromCanvas) !== null) return false;
+  // An equation's steps are shown on the canvas but never changed there.
+  if (current.type === "equation" && fromCanvas.type === "equation")
+    return deepEqual(current.solving ?? null, fromCanvas.solving ?? null);
+  return true;
 }
 
 export interface SceneDiff {

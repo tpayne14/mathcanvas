@@ -30,6 +30,14 @@ import type {
 /** Actions for equations and graphs (SPEC Phase 2). Each is one undoable command. */
 export interface MathActions {
   setLatex(id: ObjectId, latex: string): boolean;
+  /** Adds a step to an equation being solved step by step, solving for `variable`. */
+  addSolveStep(id: ObjectId, latex: string, variable: string): boolean;
+  /** Takes back an equation's last step. */
+  removeSolveStep(id: ObjectId): boolean;
+  /** Takes away all of an equation's steps. */
+  clearSolveSteps(id: ObjectId): boolean;
+  /** Changes the letter an equation is solved for. Its steps stay (they're checked for the new letter). */
+  setSolveVariable(id: ObjectId, variable: string): boolean;
   setGraphFunctions(id: ObjectId, functions: readonly GraphFunction[], label?: string): boolean;
   addGraphFunction(id: ObjectId, latex: string): boolean;
   updateGraphFunction(id: ObjectId, functionId: string, change: Partial<Omit<GraphFunction, "id">>): boolean;
@@ -144,6 +152,45 @@ export function createMathActions({ get, execute, autoLabel }: Context): MathAct
       return execute(
         { type: "update", id, patch: { latex } },
         spoken ? `Changed equation to ${spoken}` : "Cleared the equation",
+      );
+    },
+
+    addSolveStep(id, latex, variable) {
+      const obj = get(id);
+      if (obj?.type !== "equation" || !latex.trim()) return false;
+      const steps = obj.solving?.steps ?? [];
+      const solving = { variable, steps: [...steps, { id: newId(), latex }] };
+      return execute(
+        { type: "update", id, patch: { solving } },
+        `Added step ${steps.length + 1}, ${speakLatex(latex) || "a step"}, to ${displayName(obj)}`,
+      );
+    },
+
+    removeSolveStep(id) {
+      const obj = get(id);
+      const steps = obj?.type === "equation" ? obj.solving?.steps : undefined;
+      if (obj?.type !== "equation" || !steps?.length) return false;
+      const last = steps[steps.length - 1]!;
+      const label = `Took back step ${steps.length}, ${speakLatex(last.latex) || "a step"}, from ${displayName(obj)}`;
+      if (steps.length === 1) return execute({ type: "update", id, patch: {}, clear: ["solving"] }, label);
+      return execute({ type: "update", id, patch: { solving: { ...obj.solving!, steps: steps.slice(0, -1) } } }, label);
+    },
+
+    clearSolveSteps(id) {
+      const obj = get(id);
+      if (obj?.type !== "equation" || !obj.solving) return false;
+      return execute(
+        { type: "update", id, patch: {}, clear: ["solving"] },
+        `Took away the steps from ${displayName(obj)}`,
+      );
+    },
+
+    setSolveVariable(id, variable) {
+      const obj = get(id);
+      if (obj?.type !== "equation" || !obj.solving || obj.solving.variable === variable) return false;
+      return execute(
+        { type: "update", id, patch: { solving: { ...obj.solving, variable } } },
+        `Solving ${displayName(obj)} for ${variable}`,
       );
     },
 

@@ -1,4 +1,5 @@
 import { describeGraph } from "../math/graph";
+import { describeSolving, workedSpeech } from "../math/solving";
 import { speakLatex } from "../math/speech";
 import { directionName, distance, formatPoint, roundForDisplay } from "./geometry";
 import { displayName, typeName } from "./naming";
@@ -74,7 +75,8 @@ function describeUncached(obj: DocObject): string {
     case "equation": {
       const spoken = speakLatex(obj.latex);
       const content = spoken ? `: ${spoken}` : ", empty";
-      return `Equation at ${formatPoint(obj.position)}${style}${rotation}${content}`;
+      const steps = describeSolving(obj.latex, obj.solving);
+      return `Equation at ${formatPoint(obj.position)}${style}${rotation}${content}${steps ? `. ${steps.replace(/\.$/, "")}` : ""}`;
     }
     case "graph":
       return `${describeGraph(obj)}. Placed at ${formatPoint(obj.position)}${rotation}`;
@@ -109,7 +111,7 @@ export function readAloudText(obj: DocObject): string {
     case "text":
       return obj.text.trim() || "Empty text";
     case "equation":
-      return speakLatex(obj.latex) || "Empty equation";
+      return workedSpeech(obj.latex, obj.solving);
     case "graph":
       return `${displayName(obj)}. ${describeGraph(obj)}.`;
     case "image":

@@ -31,6 +31,7 @@ import {
   stopHandingTrack,
   type Listener,
 } from "./recognition";
+import { isHintRequest, isWholeStep, SOLVE_HINT_EVENT } from "./solvingCommands";
 import { bestSpokenMath, spokenToLatex } from "./spokenMath";
 
 export type VoiceStatus = "idle" | "starting" | "listening" | "finishing";
@@ -297,6 +298,13 @@ function deliver(target: Target, phrases: readonly (readonly string[])[]) {
   switch (target.kind) {
     case "math": {
       if (!target.el.isConnected) return fail(words, "The math field closed before you finished speaking.");
+      // Solving step by step, "hint" in the step box asks for one.
+      const hint = commands && target.el.closest("[data-solve-steps]") ? isHintRequest(alternatives) : null;
+      if (hint) {
+        target.el.dispatchEvent(new CustomEvent(SOLVE_HINT_EVENT));
+        show({ kind: "command", heard: hint, message: "Hint" });
+        return;
+      }
       const command = commands ? fieldCommand(alternatives, "math") : null;
       if (command?.kind === "command") {
         const done = runMathFieldCommand(target.el, command.command);
@@ -326,6 +334,8 @@ function deliver(target: Target, phrases: readonly (readonly string[])[]) {
         announce(message);
         return;
       }
+      // Solving step by step, a whole step said aloud takes the place of the one in the box.
+      if (target.el.closest("[data-solve-steps]") && isWholeStep(math.latex)) target.el.executeCommand("deleteAll");
       typeMath(target.el, math.latex);
       const message = `Typed ${speakLatex(math.latex)}`;
       show({ kind: "math", heard: math.heard, latex: math.latex, message });

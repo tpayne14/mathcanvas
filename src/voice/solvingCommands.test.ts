@@ -1,0 +1,46 @@
+import { describe, expect, it } from "vitest";
+import { isHintRequest, isWholeStep, solvingCommand } from "./solvingCommands";
+
+const said = (...alternatives: string[]) => {
+  const result = solvingCommand(alternatives);
+  return result?.kind === "command" ? result.command : result;
+};
+
+describe("voice commands while solving step by step", () => {
+  it.each([
+    ["hint", { kind: "hint" }],
+    ["Give me a hint, please.", { kind: "hint" }],
+    ["I'm stuck", { kind: "hint" }],
+    ["show me the next step", { kind: "hint" }],
+    ["check it", { kind: "check" }],
+    ["is that right?", { kind: "check" }],
+    ["take it back", { kind: "takeBack" }],
+    ["undo", { kind: "undo" }],
+    ["redo", { kind: "redo" }],
+    ["read the steps", { kind: "read" }],
+    ["stop", { kind: "stop" }],
+    ["done", { kind: "done" }],
+    ["2x equals 4", { kind: "step", latex: "2x=4" }],
+    ["x is greater than negative 3", { kind: "step", latex: "x>-3" }],
+  ])("%s", (words, command) => {
+    expect(said(words)).toEqual(command);
+  });
+
+  it("turns away what isn't a step or a command, saying what to say", () => {
+    expect(said("2x plus 4")).toMatchObject({ kind: "error", message: expect.stringContaining("“hint”") });
+    expect(said("banana")).toMatchObject({ kind: "error" });
+  });
+
+  it("uses another guess when the first isn't one", () => {
+    expect(said("hymn", "hint")).toEqual({ kind: "hint" });
+  });
+
+  it("knows a hint asked for in the step box, and a whole step", () => {
+    expect(isHintRequest(["give me a hint"])).toBe("give me a hint");
+    expect(isHintRequest(["x plus 4"])).toBeNull();
+    expect(isWholeStep("2x=4")).toBe(true);
+    expect(isWholeStep("x\\le 3")).toBe(true);
+    expect(isWholeStep("2x+4")).toBe(false);
+    expect(isWholeStep("\\left(x\\right)")).toBe(false);
+  });
+});

@@ -13,6 +13,7 @@ import {
   type Point,
   type ShapeKind,
   type Size,
+  type Solving,
   type Viewport,
   type WorkspaceDocument,
 } from "./types";
@@ -67,6 +68,19 @@ function points(value: unknown, path: string): Point[] {
 function list<T>(value: unknown, path: string, item: (value: unknown, path: string) => T): T[] {
   if (!Array.isArray(value)) fail(path, "should be a list.");
   return value.map((v, i) => item(v, `${path}[${i}]`));
+}
+
+function solving(value: unknown, path: string): Solving {
+  const v = record(value, path);
+  const variable = string(v.variable, `${path}.variable`);
+  if (!/^[a-zA-Z]$/.test(variable)) fail(`${path}.variable`, "should be one letter.");
+  return {
+    variable,
+    steps: list(v.steps, `${path}.steps`, (s, p) => {
+      const step = record(s, p);
+      return { id: string(step.id, `${p}.id`), latex: string(step.latex, `${p}.latex`) };
+    }),
+  };
 }
 
 function viewport(value: unknown, path: string): Viewport {
@@ -237,6 +251,7 @@ function object(value: unknown, path: string, expectedId: string): DocObject {
         type: "equation",
         latex: string(o.latex, `${path}.latex`),
         fontSize: o.fontSize === undefined ? DEFAULT_EQUATION_FONT_SIZE : finite(o.fontSize, `${path}.fontSize`),
+        ...(o.solving === undefined ? {} : { solving: solving(o.solving, `${path}.solving`) }),
       };
     case "graph":
       return {

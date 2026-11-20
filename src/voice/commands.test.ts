@@ -81,6 +81,12 @@ describe("voice commands on the board", () => {
     ["play the graph", { kind: "play", target: null }],
     ["Listen to it.", { kind: "play", target: null }],
     ["play graph 2", { kind: "play", target: { by: "name", name: "graph 2" } }],
+    // Solving step by step
+    ["solve this", { kind: "solve", target: null }],
+    ["Solve it step by step.", { kind: "solve", target: null }],
+    ["solve for x", { kind: "solve", target: null }],
+    ["solve equation 2", { kind: "solve", target: { by: "name", name: "equation 2" } }],
+    ["solve the second equation step by step", { kind: "solve", target: { by: "name", name: "the second equation" } }],
     ["listen to the second graph", { kind: "play", target: { by: "name", name: "the second graph" } }],
   ])("“%s”", (heard, command) => {
     expect(board(heard)).toEqual(command);

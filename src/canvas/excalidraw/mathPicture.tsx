@@ -16,6 +16,7 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { ReactNode } from "react";
 import { showsNumberLine } from "../../math/numberLine";
+import { workedLatex } from "../../math/solving";
 import { EquationView } from "../../ui/math/EquationView";
 import { GraphSliders } from "../../ui/math/GraphSliders";
 import { GraphView } from "../../ui/math/GraphView";
@@ -54,7 +55,12 @@ export async function mathPicture(element: Element, parent: HTMLElement): Promis
       parent,
       { width, height },
       <div className="mc-embed flex h-full w-full items-center justify-center">
-        <EquationView latex={content.latex} fontSize={fontSize} color={content.style.stroke} decorative />
+        <EquationView
+          latex={workedLatex(content.latex, content.solving)}
+          fontSize={fontSize}
+          color={content.style.stroke}
+          decorative
+        />
       </div>,
       (box) => Boolean(box.querySelector(".mc-equation")),
       (box) => equationSvg(box, width, height, fonts),

@@ -2,6 +2,7 @@ import { memo, useMemo } from "react";
 import type { ObjectPatch } from "../../doc/types";
 import { parametersFor } from "../../math/graph";
 import { showsNumberLine } from "../../math/numberLine";
+import { workedLatex, workedSpeech } from "../../math/solving";
 import { useCanvasEditing } from "../../ui/canvasEditing";
 import { EquationView } from "../../ui/math/EquationView";
 import { GraphSliders } from "../../ui/math/GraphSliders";
@@ -58,7 +59,12 @@ function EmbeddedObjectView({ element, theme, onEdit, onSetParameter, onTypePara
         data-object-id={element.id}
         className={`mc-embed flex h-full w-full items-center justify-center ${dark} ${editing ? "invisible" : ""}`}
       >
-        <EquationView latex={content.latex} fontSize={content.fontSize * scale} color={content.style.stroke} />
+        <EquationView
+          latex={workedLatex(content.latex, content.solving)}
+          fontSize={content.fontSize * scale}
+          color={content.style.stroke}
+          spoken={content.solving?.steps.length ? workedSpeech(content.latex, content.solving) : undefined}
+        />
       </div>
     );
   }

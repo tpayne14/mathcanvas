@@ -14,6 +14,7 @@ import {
   type Graph,
   type Picture,
 } from "../../doc/types";
+import { workedLatex } from "../../math/solving";
 import { measureEquation } from "../../ui/math/equationMarkup";
 import {
   degreesToRadians,
@@ -83,12 +84,13 @@ function embeddableElement(obj: Equation | Graph, prev: Element | undefined): El
   let size: { width: number; height: number };
   let content: EmbeddedContent;
   if (obj.type === "equation") {
-    size = measureEquation(obj.latex, obj.fontSize);
+    size = measureEquation(workedLatex(obj.latex, obj.solving), obj.fontSize);
     content = {
       type: "equation",
       latex: obj.latex,
       fontSize: obj.fontSize,
       style: obj.style,
+      ...(obj.solving ? { solving: obj.solving } : {}),
       builtWidth: size.width,
       builtHeight: size.height,
     };

@@ -120,6 +120,20 @@ export function readMath(latex: string): MathJson | null {
   }
 }
 
+/**
+ * LaTeX read as MathJSON just as it was typed: not tidied into the engine's
+ * own form, so 2x + 3 − 3 stays three terms and x ≥ −2 keeps x on the left.
+ * Solving step by step needs to know what the student wrote. Null if it can't be read.
+ */
+export function readMathAsTyped(latex: string): MathJson | null {
+  try {
+    const expr = ce.parse(normalize(latex), { form: "raw" });
+    return expr.isValid ? (expr.json as MathJson) : null;
+  } catch {
+    return null;
+  }
+}
+
 /** An expression compiled to a function of its letters' values (NaN where it isn't defined), or nothing. */
 export function compileNumber(json: MathJson): ((values: Record<string, number>) => number) | undefined {
   const run = compiled(ce.box(json as never));

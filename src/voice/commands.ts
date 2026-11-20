@@ -42,6 +42,8 @@ export type BoardCommand =
   | { readonly kind: "showAs"; readonly display: "plane" | "numberLine" }
   /** Play a graph's sound: the selected graph (`target` null), or a named one. */
   | { readonly kind: "play"; readonly target: SelectTarget | null }
+  /** Solve an equation step by step: the one selected, the only one, or one by name. */
+  | { readonly kind: "solve"; readonly target: SelectTarget | null }
   | { readonly kind: "setParameter"; readonly name: string; readonly value: number };
 
 export type FieldCommand = {
@@ -219,6 +221,25 @@ const BOARD_PHRASES = table<BoardCommand>([
     ],
   ],
   [
+    { kind: "solve", target: null },
+    [
+      "solve",
+      "solve it",
+      "solve this",
+      "solve that",
+      "solve the equation",
+      "solve this equation",
+      "solve step by step",
+      "solve it step by step",
+      "solve this step by step",
+      "solve the equation step by step",
+      "solve this equation step by step",
+      "step by step",
+      "solve for x",
+      "solve it for x",
+    ],
+  ],
+  [
     { kind: "graphing" },
     [
       "interactive mode",
@@ -308,6 +329,7 @@ const SET_PATTERN =
 const SELECT_PATTERN = /^(?:select|choose|pick|go to|find)\s+(.+)$/i;
 const PLAY_PATTERN = /^(?:play|listen to)\s+(.+)$/i;
 const EDIT_PATTERN = /^(?:edit|change|open)\s+(.+)$/i;
+const SOLVE_PATTERN = /^solve\s+(.+?)(?:\s+step by step)?$/i;
 
 type BoardParse =
   | { readonly command: BoardCommand }
@@ -373,6 +395,8 @@ function parseBoard(text: string): BoardParse {
   if (m) return { command: { kind: "select", target: { by: "name", name: m[1]!.trim() } } };
   m = PLAY_PATTERN.exec(text);
   if (m) return { command: { kind: "play", target: { by: "name", name: m[1]!.trim() } } };
+  m = SOLVE_PATTERN.exec(text);
+  if (m) return { command: { kind: "solve", target: { by: "name", name: m[1]!.trim() } } };
   m = EDIT_PATTERN.exec(text);
   if (m) return { command: { kind: "edit", target: { by: "name", name: m[1]!.trim() } } };
   return null;
@@ -488,6 +512,10 @@ export const VOICE_COMMANDS: { readonly where: string; readonly rows: readonly [
         "“make it a number line”, “make it a graph”",
         "Show the selected graph as number lines, or on the coordinate plane",
       ],
+      [
+        "“solve this” (or “solve equation 1”)",
+        "Solve the selected equation step by step: write each step, and it's checked",
+      ],
       ["“read this”, “read the board”, “stop reading”", "Read aloud"],
       [
         "“play the graph” (or “play graph 2”)",
@@ -530,6 +558,19 @@ export const VOICE_COMMANDS: { readonly where: string; readonly rows: readonly [
       ["“shade above the line”, “shade below line 2”, “shade at 0, 5”", "Shade the region between lines"],
       ["“select tool”, “move and zoom”", "Choose a tool"],
       ["“undo”, “redo”, “read the graph”, “done”", "Undo, redo, read it aloud, or leave"],
+    ],
+  },
+  {
+    where: "Solving step by step",
+    rows: [
+      ["The next step, like “2 x equals 4”", "Put in the step box (replacing what's there), to check"],
+      ["“done” (in the step box), “check it”", "Check the step in the box"],
+      [
+        "“hint”, “give me a hint”, “I'm stuck”",
+        "A hint, a bit more each time; the third puts the next step in the box",
+      ],
+      ["“take it back”", "Take back the last step"],
+      ["“undo”, “redo”, “read the steps”, “done”", "Undo, redo, read the steps aloud, or leave"],
     ],
   },
   {

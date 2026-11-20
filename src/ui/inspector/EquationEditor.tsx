@@ -1,17 +1,27 @@
+import { ListChecks } from "lucide-react";
+import { useId } from "react";
 import type { WorkspaceActions } from "../../doc/actions";
 import type { Equation } from "../../doc/types";
 import { latexToMathJson } from "../../math/engine";
+import { cannotSolve, describeSolving } from "../../math/solving";
+import { Button } from "../Button";
 import { MathField } from "../math/MathField";
 
 export function EquationEditor({
   equation,
   actions,
   registerFirstField,
+  onSolve,
 }: {
   equation: Equation;
   actions: WorkspaceActions;
   registerFirstField(el: HTMLElement | null): void;
+  /** Opens it to solve step by step. */
+  onSolve?(): void;
 }) {
+  const solveHintId = useId();
+  const problem = cannotSolve(equation.latex);
+  const steps = equation.solving?.steps.length ?? 0;
   return (
     <div className="flex flex-col gap-3">
       <MathField
@@ -21,6 +31,32 @@ export function EquationEditor({
         hint="Type math, like x^2 or sqrt, or use the math keyboard. Enter or leaving the box applies it."
         fieldRef={registerFirstField}
       />
+      {onSolve ? (
+        <div className="flex flex-col gap-1">
+          <div className="flex flex-wrap gap-2">
+            <Button
+              icon={<ListChecks size={20} />}
+              onClick={onSolve}
+              disabled={Boolean(problem)}
+              aria-describedby={solveHintId}
+              data-solve-open=""
+            >
+              {steps ? "Go on solving step by step" : "Solve step by step"}
+            </Button>
+            {steps ? (
+              <Button variant="danger" onClick={() => actions.clearSolveSteps(equation.id)}>
+                Take away the steps
+              </Button>
+            ) : null}
+          </div>
+          <p id={solveHintId} className="text-sm text-muted">
+            {problem ??
+              (steps
+                ? describeSolving(equation.latex, equation.solving)
+                : "Write each step yourself; MathCanvas checks it and gives hints.")}
+          </p>
+        </div>
+      ) : null}
       <details className="rounded-md border-2 border-border p-2">
         <summary className="min-h-(--mc-target) cursor-pointer content-center font-semibold">
           Show LaTeX and MathJSON
