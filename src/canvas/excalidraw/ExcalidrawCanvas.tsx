@@ -30,6 +30,7 @@ import type { CanvasController, CanvasTool, CanvasViewProps } from "../types";
 import { fingerDistance, Pinch } from "../../ui/pinch";
 import { buildElements, CANVAS_FONT, pictureFileId, pictureMimeType } from "./build";
 import { EmbeddedObject } from "./EmbeddedObject";
+import { useCopyAsPicture } from "./exportImage";
 import "./excalidraw-overrides.css";
 import {
   baselineOf,
@@ -236,6 +237,8 @@ export default function ExcalidrawCanvas(props: CanvasViewProps) {
   useEffect(() => {
     latest.current = props;
   });
+  // "Copy to clipboard as PNG" (and SVG) shows equations and graphs, not grey boxes.
+  useCopyAsPicture(api, wrapper);
 
   // Excalidraw only scrolls and zooms for wheel events aimed at its own canvas.
   // Ones that land on an equation or a graph someone is interacting with are
