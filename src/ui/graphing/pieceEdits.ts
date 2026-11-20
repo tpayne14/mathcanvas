@@ -13,6 +13,9 @@ import { nextPointName } from "../../math/graph";
 import {
   coloredCount,
   endOpen,
+  freePoint,
+  freeShift,
+  freeValue,
   linesOf,
   newLinePoints,
   numberLinePiecesOf,
@@ -23,6 +26,7 @@ import {
   shiftWithin,
   snapPoint,
   snapWhole,
+  tidy,
 } from "../../math/pieces";
 
 /** The colors a piece can be: the graph's own function colors, and black. */
@@ -101,16 +105,25 @@ export function withoutPiece(pieces: Pieces, piece: Piece): { pieces: Pieces; ch
 /**
  * A new piece from a tool, held at `at` (graph units, before snapping). On a
  * number line (`numberLine`) only `at.x` counts. `id` is the new piece's id.
+ * Without `snap` (Ctrl held), it goes just where it's held, not to whole numbers.
  */
-export function newPiece(tool: PieceTool, at: Point, g: Graph, view: Viewport, id: string, numberLine: boolean): Piece {
+export function newPiece(
+  tool: PieceTool,
+  at: Point,
+  g: Graph,
+  view: Viewport,
+  id: string,
+  numberLine: boolean,
+  snap = true,
+): Piece {
   const color = nextPieceColor(coloredCount(g));
-  const x = snapWhole(at.x, view.xMin, view.xMax);
+  const x = snap ? snapWhole(at.x, view.xMin, view.xMax) : freeValue(at.x, view.xMin, view.xMax);
   switch (tool) {
     case "closedPoint":
     case "openPoint": {
       const open = tool === "openPoint";
       if (numberLine) return { list: "numberLinePieces", value: { id, kind: "point", at: x, open, color } };
-      const p = snapPoint(at, view);
+      const p = snap ? snapPoint(at, view) : freePoint(at, view);
       const name = nextPointName(g.plotPoints.map((q) => q.name));
       return { list: "plotPoints", value: { id, name, x: p.x, y: p.y, open, color, hideName: true } };
     }
@@ -118,7 +131,7 @@ export function newPiece(tool: PieceTool, at: Point, g: Graph, view: Viewport, i
     case "dashedLine":
     case "segment":
     case "dashedSegment": {
-      const { a, b } = newLinePoints(snapPoint(at, view), view);
+      const { a, b } = newLinePoints(snap ? snapPoint(at, view) : freePoint(at, view), view);
       const kind = tool === "line" || tool === "dashedLine" ? "line" : "segment";
       const dashed = tool === "dashedLine" || tool === "dashedSegment";
       return { list: "plotLines", value: { id, kind, a, b, dashed, color } };
@@ -128,7 +141,7 @@ export function newPiece(tool: PieceTool, at: Point, g: Graph, view: Viewport, i
     case "lineSegment": {
       // The finger holds the left end; the right one is 2 along, or 2 back if that's off the line.
       const high = Math.floor(view.xMax + 1e-9);
-      const [from, to] = x + 2 <= high ? [x, x + 2] : [x - 2, x];
+      const [from, to] = x + 2 <= high ? [x, tidy(x + 2)] : [tidy(x - 2), x];
       return {
         list: "numberLinePieces",
         value: { id, kind: "segment", from, to, fromOpen: false, toOpen: false, color },
@@ -152,24 +165,28 @@ const roundPoint = (p: Point): Point => ({ x: round2(p.x), y: round2(p.y) });
  * pointer's own place, not snapped): points snap to whole numbers, a whole line
  * or segment moves by whole steps, and shading moves freely. A move that would
  * put a line's two points (or a segment's two ends) together is left out.
+ * Without `snap` (Ctrl held), everything moves freely, to the view's free step.
  */
-export function movedPiece(piece: Piece, part: Part, start: Point, now: Point, view: Viewport): Piece {
-  const steps = { dx: Math.round(now.x - start.x), dy: Math.round(now.y - start.y) };
+export function movedPiece(piece: Piece, part: Part, start: Point, now: Point, view: Viewport, snap = true): Piece {
+  const steps = snap
+    ? { dx: Math.round(now.x - start.x), dy: Math.round(now.y - start.y) }
+    : { dx: freeShift(now.x - start.x, view.xMin, view.xMax), dy: freeShift(now.y - start.y, view.yMin, view.yMax) };
+  const place = (p: Point) => (snap ? snapPoint(p, view) : freePoint(p, view));
   switch (piece.list) {
     case "plotPoints": {
-      const p = snapPoint(now, view);
+      const p = place(now);
       return { ...piece, value: { ...piece.value, x: p.x, y: p.y } };
     }
     case "plotLines": {
       const line = piece.value;
       if (part === "a" || part === "b") {
-        const p = snapPoint(now, view);
+        const p = place(now);
         const other = part === "a" ? line.b : line.a;
         if (samePoint(p, other)) return piece;
         return { ...piece, value: { ...line, [part]: p } };
       }
-      const { dx, dy } = shiftWithin([line.a, line.b], steps.dx, steps.dy, view);
-      const shift = (p: Point) => ({ x: p.x + dx, y: p.y + dy });
+      const { dx, dy } = shiftWithin([line.a, line.b], steps.dx, steps.dy, view, snap);
+      const shift = (p: Point) => ({ x: tidy(p.x + dx), y: tidy(p.y + dy) });
       return { ...piece, value: { ...line, a: shift(line.a), b: shift(line.b) } };
     }
     case "shadedRegions": {
@@ -180,7 +197,7 @@ export function movedPiece(piece: Piece, part: Part, start: Point, now: Point, v
     }
     case "numberLinePieces": {
       const placed = piece.value;
-      const x = snapWhole(now.x, view.xMin, view.xMax);
+      const x = snap ? snapWhole(now.x, view.xMin, view.xMax) : freeValue(now.x, view.xMin, view.xMax);
       if (placed.kind === "point") return { ...piece, value: { ...placed, at: x } };
       if (placed.kind === "ray") return { ...piece, value: { ...placed, at: x } };
       if (part === "from" || part === "to") {
@@ -204,8 +221,9 @@ export function movedPiece(piece: Piece, part: Part, start: Point, now: Point, v
         steps.dx,
         0,
         { ...view, yMin: -1, yMax: 1 },
+        snap,
       );
-      return { ...piece, value: { ...placed, from: placed.from + dx, to: placed.to + dx } };
+      return { ...piece, value: { ...placed, from: tidy(placed.from + dx), to: tidy(placed.to + dx) } };
     }
   }
 }

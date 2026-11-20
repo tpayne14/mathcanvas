@@ -130,6 +130,98 @@ test.describe("Interactive graphing", () => {
     await expect(details(page)).toContainText("Shaded region 1, purple: above Line 1");
   });
 
+  test("the coordinates shown while dragging: only the point held, clear of the line, the grid showing through", async ({
+    page,
+  }) => {
+    await openApp(page);
+    await newGraphInMode(page);
+    await tool(page, "line").click();
+    const start = await at(page, -4, -2);
+    await page.mouse.click(start.x, start.y);
+    await expect.poll(() => lastAnnouncement(page)).toBe("Added a solid line through (-4, -2) and (-2, 0) to Graph 1");
+
+    // Hold its second point and drag it: the readout says just where that point is.
+    const end = await centreOf(page, '[data-handle][data-part="b"]');
+    await page.mouse.move(end.x, end.y);
+    await page.mouse.down();
+    const there = await at(page, 0.4, 3.7);
+    await page.mouse.move(there.x, there.y, { steps: 8 });
+    const readout = page.getByTestId("graphing-bubble");
+    await expect(readout).toHaveText("(0, 4)");
+    const plot = (await page.getByTestId("graphing-plot").boundingBox())!;
+    const box = (await readout.boundingBox())!;
+    // On the graph, and clear of the point held and of the whole line through (-4, -2) and (0, 4).
+    expect(box.x).toBeGreaterThanOrEqual(plot.x);
+    expect(box.y).toBeGreaterThanOrEqual(plot.y);
+    expect(box.x + box.width).toBeLessThanOrEqual(plot.x + plot.width);
+    expect(box.y + box.height).toBeLessThanOrEqual(plot.y + plot.height);
+    const point = await at(page, 0, 4);
+    const from = await at(page, -4, -2);
+    const gap = (p: { x: number; y: number }) =>
+      Math.hypot(
+        Math.max(box.x - p.x, 0, p.x - (box.x + box.width)),
+        Math.max(box.y - p.y, 0, p.y - (box.y + box.height)),
+      );
+    expect(gap(point)).toBeGreaterThan(12);
+    for (let t = -3; t <= 3; t += 0.01) {
+      expect(gap({ x: from.x + (point.x - from.x) * t, y: from.y + (point.y - from.y) * t })).toBeGreaterThan(5);
+    }
+    // No box behind it, so the grid shows through; a halo keeps it readable.
+    const look = await readout.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return { background: style.backgroundColor, halo: style.textShadow };
+    });
+    expect(look.background).toBe("rgba(0, 0, 0, 0)");
+    expect(look.halo).not.toBe("none");
+
+    // Holding Ctrl turns snapping off there and then, and letting go turns it back on.
+    await page.keyboard.down("Control");
+    await expect(readout).not.toHaveText("(0, 4)");
+    await expect(readout).toHaveText(/^\(0\.\d+, 3\.\d+\)$/);
+    await page.keyboard.up("Control");
+    await expect(readout).toHaveText("(0, 4)");
+    await page.keyboard.down("Control");
+    await page.mouse.up();
+    await page.keyboard.up("Control");
+    await expect.poll(() => lastAnnouncement(page)).toMatch(/^Moved Line 1 to \(-4, -2\) and \(0\.\d+, 3\.\d+\)$/);
+    const [x, y] = /\((0\.\d+), (3\.\d+)\)$/
+      .exec(await lastAnnouncement(page))!
+      .slice(1)
+      .map(Number) as [number, number];
+    expect(Math.abs(x - 0.4)).toBeLessThan(0.06);
+    expect(Math.abs(y - 3.7)).toBeLessThan(0.06);
+  });
+
+  test("holding Ctrl places a new piece, or moves a whole line, off the whole numbers", async ({ page }) => {
+    await openApp(page);
+    await newGraphInMode(page);
+    await page.keyboard.down("Control");
+    await drag(page, await centreOf(page, '[data-graphing-tool="closedPoint"]'), await at(page, 3.3, -2.6));
+    await page.keyboard.up("Control");
+    await expect.poll(() => lastAnnouncement(page)).toMatch(/^Added a closed point at \(3\.\d+, -2\.\d+\) to Graph 1$/);
+    await expect(tool(page, "select")).toHaveAttribute("aria-pressed", "true");
+
+    // A segment slid by its middle with Ctrl held moves by just as much as it's dragged.
+    await drag(page, await centreOf(page, '[data-graphing-tool="segment"]'), await at(page, -6, -6));
+    await expect
+      .poll(() => lastAnnouncement(page))
+      .toBe("Added a solid segment through (-6, -6) and (-4, -4) to Graph 1");
+    const middle = await centreOf(page, '[data-handle][data-part="body"]');
+    const away = await at(page, -5 + 0.6, -5 + 0.3);
+    await page.mouse.move(middle.x, middle.y);
+    await page.mouse.down();
+    await page.mouse.move(away.x, away.y, { steps: 8 });
+    // The whole segment moves: the readout says both its points.
+    await expect(page.getByTestId("graphing-bubble")).toHaveText("(-5, -6) and (-3, -4)");
+    await page.keyboard.down("Control");
+    await expect(page.getByTestId("graphing-bubble")).toHaveText(/^\(-5\.\d+, -5\.\d+\) and \(-3\.\d+, -3\.\d+\)$/);
+    await page.mouse.up();
+    await page.keyboard.up("Control");
+    await expect
+      .poll(() => lastAnnouncement(page))
+      .toMatch(/^Moved Segment 1 to \(-5\.\d+, -5\.\d+\) and \(-3\.\d+, -3\.\d+\)$/);
+  });
+
   test("dragging a piece back onto the sidebar removes it, and every change is its own undo step", async ({ page }) => {
     await openApp(page);
     await newGraphInMode(page);

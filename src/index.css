@@ -106,6 +106,24 @@ body {
   background: rgb(29 78 216 / 0.12);
 }
 
+/* Interactive graphing: the coordinates shown while a piece is dragged. No box,
+   so the grid shows through around them; a halo in the page's background color
+   keeps each letter readable where it crosses a grid line, an axis or a curve. */
+.mc-drag-readout {
+  color: var(--mc-fg);
+  background: transparent;
+  text-shadow:
+    -2px -2px 0 var(--mc-bg),
+    0 -2px 0 var(--mc-bg),
+    2px -2px 0 var(--mc-bg),
+    2px 0 0 var(--mc-bg),
+    2px 2px 0 var(--mc-bg),
+    0 2px 0 var(--mc-bg),
+    -2px 2px 0 var(--mc-bg),
+    -2px 0 0 var(--mc-bg),
+    0 0 4px var(--mc-bg);
+}
+
 .skip-link {
   position: absolute;
   left: 0.5rem;
