@@ -6,6 +6,11 @@ import {
   describeLine,
   describeNumberLinePiece,
   describeRegion,
+  endOpen,
+  freePoint,
+  freeShift,
+  freeStep,
+  freeValue,
   lineLatex,
   newLinePoints,
   numberLineLatex,
@@ -16,6 +21,7 @@ import {
   sideLatex,
   snapPoint,
   snapWhole,
+  tidy,
 } from "./pieces";
 
 const VIEW = { xMin: -10, xMax: 10, yMin: -10, yMax: 10 };
@@ -39,6 +45,21 @@ describe("snapping", () => {
     expect(snapWhole(-11, -10.5, 10.5)).toBe(-10);
     expect(snapWhole(0.3, 0.1, 0.9)).toBe(0);
     expect(snapPoint({ x: 3.4, y: -7.7 }, VIEW)).toEqual({ x: 3, y: -8 });
+  });
+
+  it("with snapping off, keeps a value to about a pixel, never finer than 0.01, on the view", () => {
+    expect(freeStep(-10, 10)).toBe(0.01);
+    expect(freeStep(-100, 100)).toBe(0.1);
+    expect(freeStep(0, 2000)).toBe(1);
+    expect(freeStep(0, 0.2)).toBe(0.01);
+    expect(freeValue(3.14159, -10, 10)).toBe(3.14);
+    expect(freeValue(-0.004, -10, 10)).toBe(0);
+    expect(Object.is(freeValue(-0.004, -10, 10), -0)).toBe(false);
+    expect(freeValue(10.7, -10.5, 10.5)).toBe(10.5);
+    expect(freeValue(-57.26, -100, 100)).toBe(-57.3);
+    expect(freePoint({ x: 1.006, y: -9.999 }, VIEW)).toEqual({ x: 1.01, y: -10 });
+    expect(freeShift(0.07, -10, 10) + 3).toBe(3.07);
+    expect(tidy(-10 - 9.99)).toBe(-19.99);
   });
 
   it("starts a new line at slope 1, 2 apart, flipped back near the top or right edge", () => {
@@ -97,6 +118,21 @@ describe("lines", () => {
     expect(describeLine(line([3, 0], [3, 4]), "Line 2")).toBe(
       "Line 2, solid blue, through (3, 0) and (3, 4): vertical, x equals 3",
     );
+  });
+
+  it("says which of a segment's ends are open, once one is (a whole line's points never are)", () => {
+    expect(describeLine(line([0, 2], [2, 4], { kind: "segment", aOpen: true }), "Segment 1")).toMatch(
+      /^Segment 1, solid blue, from \(0, 2\), open, to \(2, 4\), closed, length 2\.83: slope 1/,
+    );
+    expect(describeLine(line([0, 2], [2, 4], { kind: "segment", aOpen: false, bOpen: true }), "Segment 1")).toMatch(
+      /from \(0, 2\), closed, to \(2, 4\), open, length/,
+    );
+    // Saved before ends could be open: both closed, said as before.
+    expect(describeLine(line([0, 2], [2, 4], { kind: "segment" }), "Segment 1")).toMatch(/from \(0, 2\) to \(2, 4\),/);
+    expect(describeLine(line([0, 2], [2, 4], { aOpen: true }), "Line 1")).toMatch(/through \(0, 2\) and \(2, 4\):/);
+    expect(endOpen(line([0, 2], [2, 4], { aOpen: true }), "a")).toBe(false);
+    expect(endOpen(line([0, 2], [2, 4], { kind: "segment", aOpen: true }), "a")).toBe(true);
+    expect(endOpen(line([0, 2], [2, 4], { kind: "segment", aOpen: true }), "b")).toBe(false);
   });
 });
 

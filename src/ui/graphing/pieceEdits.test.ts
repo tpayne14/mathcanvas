@@ -4,6 +4,7 @@ import { numberLineRow } from "../../doc/factories";
 import { createWorkspaceStore } from "../../doc/store";
 import type { Graph, GraphLine } from "../../doc/types";
 import { validateDocument } from "../../doc/validate";
+import { endOpen } from "../../math/pieces";
 import { serializeDocument, parseDocumentFile } from "../../persistence/file";
 import {
   addedLabel,
@@ -11,6 +12,7 @@ import {
   movedPiece,
   newPiece,
   nudgedPiece,
+  partLabel,
   piecesOf,
   restyled,
   restyleLabel,
@@ -63,6 +65,8 @@ describe("placing pieces", () => {
     const line = newPiece("dashedLine", { x: 0.2, y: 0.3 }, graph(), VIEW, "l", false);
     expect(line.value).toMatchObject({ kind: "line", dashed: true, a: { x: 0, y: 0 }, b: { x: 2, y: 2 } });
     expect(addedLabel(line, "Graph 1")).toBe("Added a dashed line through (0, 0) and (2, 2) to Graph 1");
+    const planeSegment = newPiece("segment", { x: 0.2, y: 0.3 }, graph(), VIEW, "g", false);
+    expect(addedLabel(planeSegment, "Graph 1")).toBe("Added a solid segment between (0, 0) and (2, 2) to Graph 1");
     const segment = newPiece("lineSegment", { x: 9.2, y: 0 }, graph(), VIEW, "s", true);
     // Not past the end of the line: it ends at 9 and starts 2 before.
     expect(segment.value).toMatchObject({ kind: "segment", from: 7, to: 9 });
@@ -91,6 +95,50 @@ describe("moving pieces", () => {
     expect(movedPiece(line, "body", { x: 7, y: 1 }, { x: 13.4, y: 2.2 }, VIEW).value).toMatchObject({
       a: { x: 8, y: 1 },
       b: { x: 10, y: 3 },
+    });
+  });
+
+  it("with snapping off (Ctrl held), moves points, ends and whole lines just where they're dragged, kept on the view", () => {
+    const point: Piece = { list: "plotPoints", value: { id: "p", name: "A", x: 1, y: 1 } };
+    expect(movedPiece(point, "point", { x: 1, y: 1 }, { x: 3.2468, y: -4.0031 }, VIEW, false).value).toMatchObject({
+      x: 3.25,
+      y: -4,
+    });
+    expect(movedPiece(point, "point", { x: 1, y: 1 }, { x: 12.3, y: -0.004 }, VIEW, false).value).toMatchObject({
+      x: 10,
+      y: 0,
+    });
+    const line = lineOf([6, 0], [8, 2]);
+    expect(movedPiece(line, "b", { x: 8, y: 2 }, { x: 7.333, y: 2.666 }, VIEW, false).value).toMatchObject({
+      a: { x: 6, y: 0 },
+      b: { x: 7.33, y: 2.67 },
+    });
+    // A whole line moves by just as much (no floating-point dust), and stops at the edge of the view.
+    expect(movedPiece(line, "body", { x: 7, y: 1 }, { x: 7.07, y: -8.99 }, VIEW, false).value).toMatchObject({
+      a: { x: 6.07, y: -9.99 },
+      b: { x: 8.07, y: -7.99 },
+    });
+    expect(movedPiece(line, "body", { x: 7, y: 1 }, { x: 9.5, y: 1 }, VIEW, false).value).toMatchObject({
+      a: { x: 8, y: 0 },
+      b: { x: 10, y: 2 },
+    });
+    const ray: Piece = {
+      list: "numberLinePieces",
+      value: { id: "r", kind: "ray", at: 0, open: false, toward: "right", color: "#1971c2" },
+    };
+    expect(movedPiece(ray, "at", { x: 0, y: 0 }, { x: -2.556, y: 0 }, VIEW, false).value).toMatchObject({ at: -2.56 });
+  });
+
+  it("places a new piece just where it's let go with snapping off", () => {
+    const { graph } = setup();
+    const point = newPiece("closedPoint", { x: 2.414, y: -3.6 }, graph(), VIEW, "p", false, false);
+    expect(point.value).toMatchObject({ x: 2.41, y: -3.6 });
+    expect(addedLabel(point, "Graph 1")).toBe("Added a closed point at (2.41, -3.6) to Graph 1");
+    const line = newPiece("segment", { x: 0.1, y: 0.2 }, graph(), VIEW, "l", false, false);
+    expect(line.value).toMatchObject({ a: { x: 0.1, y: 0.2 }, b: { x: 2.1, y: 2.2 } });
+    expect(newPiece("lineSegment", { x: 9.15, y: 0 }, graph(), VIEW, "s", true, false).value).toMatchObject({
+      from: 7.15,
+      to: 9.15,
     });
   });
 
@@ -206,5 +254,53 @@ describe("saving pieces", () => {
   it("restyles a piece", () => {
     const line = lineOf([0, 0], [2, 2]);
     expect(restyled(line, { kind: "segment" }).value).toMatchObject({ kind: "segment" });
+  });
+
+  it("opens and closes each end of a segment, as its own undo step, and keeps it in the file", () => {
+    const { actions, graph, store } = setup();
+    const segment = lineOf([0, 2], [2, 4], { id: "s", kind: "segment" });
+    actions.setPieces(graph().id, withPiece(piecesOf(graph()), segment).change, "Placed");
+    const pieces = piecesOf(graph());
+    const label = restyleLabel(pieces, segment, { aOpen: true });
+    expect(label).toBe("Made the first point of Segment 1 open");
+    actions.setPieces(graph().id, withPiece(pieces, restyled(segment, { aOpen: true })).change, label);
+    expect(graph().plotLines![0]).toMatchObject({ aOpen: true });
+    expect(store.getState().lastEvent).toMatchObject({ label });
+    expect(restyleLabel(pieces, segment, { bOpen: false })).toBe("Made the second point of Segment 1 closed");
+
+    const now = { list: "plotLines", value: graph().plotLines![0]! } as const;
+    expect(partLabel(piecesOf(graph()), now, "a")).toBe("First point of Segment 1, open, at (0, 2)");
+    expect(partLabel(piecesOf(graph()), now, "b")).toBe("Second point of Segment 1, closed, at (2, 4)");
+    expect(partLabel(piecesOf(graph()), now, "body")).toBe(
+      "Segment 1, solid segment, from (0, 2), open, to (2, 4), closed",
+    );
+    // A whole line's points don't say open or closed.
+    const line = lineOf([0, 0], [2, 2], { aOpen: true });
+    expect(partLabel({ ...pieces, plotLines: [line.value] }, line, "a")).toBe("First point of Line 1, at (0, 0)");
+
+    // Each end keeps its look as it's dragged.
+    expect(movedPiece(now, "a", { x: 0, y: 2 }, { x: -3, y: 1 }, VIEW).value).toMatchObject({
+      a: { x: -3, y: 1 },
+      aOpen: true,
+    });
+
+    const doc = store.getState().doc;
+    expect(parseDocumentFile(serializeDocument(doc))).toEqual(doc);
+    actions.undo();
+    expect(graph().plotLines![0]!.aOpen).toBeUndefined();
+  });
+
+  it("opens files saved before a segment's ends could be open, with both ends closed", () => {
+    const { actions, graph, store } = setup();
+    actions.setPieces(graph().id, { plotLines: [lineOf([0, 2], [2, 4], { kind: "segment" }).value] }, "Placed");
+    const saved = JSON.parse(JSON.stringify(store.getState().doc));
+    const line = saved.objects[graph().id].plotLines[0];
+    expect("aOpen" in line || "bOpen" in line).toBe(false);
+    const loaded = validateDocument(saved).objects[graph().id] as Graph;
+    expect(endOpen(loaded.plotLines![0]!, "a")).toBe(false);
+    expect(endOpen(loaded.plotLines![0]!, "b")).toBe(false);
+
+    line.bOpen = "yes";
+    expect(() => validateDocument(saved)).toThrow(/bOpen should be true or false/);
   });
 });

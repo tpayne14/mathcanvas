@@ -6,6 +6,7 @@ import { STROKE_COLORS } from "./palette";
 import {
   isLineKind,
   type Equation,
+  type Frame,
   type Freehand,
   type Graph,
   type GraphDisplay,
@@ -140,6 +141,19 @@ export function createPicture(init: {
     size: init.size,
     src: init.src,
     alt: init.alt ?? "",
+  };
+}
+
+/** A frame: a named box that holds other objects together. Its contents are marked by their `frameId`. */
+export function createFrame(init: { position: Point; size: Size; label?: string; id?: string }): Frame {
+  return {
+    id: init.id ?? newId(),
+    type: "frame",
+    position: init.position,
+    rotation: 0,
+    label: init.label ?? "",
+    style: DEFAULT_STYLE,
+    size: init.size,
   };
 }
 

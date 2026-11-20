@@ -156,6 +156,29 @@ test.describe("graphs", () => {
       .toBeLessThan(step / 4);
     await page.mouse.up();
     await expect(details(page)).toContainText("Point A at (2, 2), on y equals x");
+
+    // Holding Ctrl turns snapping off: it goes just where it's let go.
+    const from = await centre();
+    const free = { x: from.x + step * 1.37, y: from.y - step * 0.75 };
+    await page.keyboard.down("Control");
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(free.x, free.y, { steps: 6 });
+    await expect
+      .poll(async () => {
+        const now = await centre();
+        return Math.hypot(now.x - free.x, now.y - free.y);
+      })
+      .toBeLessThan(step / 4);
+    await page.mouse.up();
+    await page.keyboard.up("Control");
+    await expect(details(page)).toContainText(/Point A at \(3\.\d+, 2\.\d+\)/);
+    const [x, y] = /Point A at \((3\.\d+), (2\.\d+)\)/
+      .exec(await details(page).innerText())!
+      .slice(1)
+      .map(Number) as [number, number];
+    expect(Math.abs(x - 3.37)).toBeLessThan(0.15);
+    expect(Math.abs(y - 2.75)).toBeLessThan(0.15);
   });
 
   test("an equation that can't be graphed explains why", async ({ page }) => {

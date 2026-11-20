@@ -35,6 +35,16 @@ async function drag(page: Page, from: { x: number; y: number }, to: { x: number;
   await page.mouse.up();
 }
 
+/** Says something with Shift + Space held, to the fake recognizer, and waits for it to be carried out. */
+async function talk(page: Page, words: string) {
+  await page.keyboard.down("Shift");
+  await page.keyboard.down("Space");
+  await say(page, words);
+  await page.keyboard.up("Space");
+  await page.keyboard.up("Shift");
+  await expect(page.getByTestId("mic").last()).toHaveAttribute("aria-pressed", "false");
+}
+
 /** A new graph from the Graph tool, its function typed in the field on the board. */
 async function newGraph(page: Page, latex: string, at = { x: 200, y: 260 }) {
   await page.getByRole("button", { name: "Graph", exact: true }).click();
@@ -120,6 +130,98 @@ test.describe("Interactive graphing", () => {
     await expect(details(page)).toContainText("Shaded region 1, purple: above Line 1");
   });
 
+  test("the coordinates shown while dragging: only the point held, clear of the line, the grid showing through", async ({
+    page,
+  }) => {
+    await openApp(page);
+    await newGraphInMode(page);
+    await tool(page, "line").click();
+    const start = await at(page, -4, -2);
+    await page.mouse.click(start.x, start.y);
+    await expect.poll(() => lastAnnouncement(page)).toBe("Added a solid line through (-4, -2) and (-2, 0) to Graph 1");
+
+    // Hold its second point and drag it: the readout says just where that point is.
+    const end = await centreOf(page, '[data-handle][data-part="b"]');
+    await page.mouse.move(end.x, end.y);
+    await page.mouse.down();
+    const there = await at(page, 0.4, 3.7);
+    await page.mouse.move(there.x, there.y, { steps: 8 });
+    const readout = page.getByTestId("graphing-bubble");
+    await expect(readout).toHaveText("(0, 4)");
+    const plot = (await page.getByTestId("graphing-plot").boundingBox())!;
+    const box = (await readout.boundingBox())!;
+    // On the graph, and clear of the point held and of the whole line through (-4, -2) and (0, 4).
+    expect(box.x).toBeGreaterThanOrEqual(plot.x);
+    expect(box.y).toBeGreaterThanOrEqual(plot.y);
+    expect(box.x + box.width).toBeLessThanOrEqual(plot.x + plot.width);
+    expect(box.y + box.height).toBeLessThanOrEqual(plot.y + plot.height);
+    const point = await at(page, 0, 4);
+    const from = await at(page, -4, -2);
+    const gap = (p: { x: number; y: number }) =>
+      Math.hypot(
+        Math.max(box.x - p.x, 0, p.x - (box.x + box.width)),
+        Math.max(box.y - p.y, 0, p.y - (box.y + box.height)),
+      );
+    expect(gap(point)).toBeGreaterThan(12);
+    for (let t = -3; t <= 3; t += 0.01) {
+      expect(gap({ x: from.x + (point.x - from.x) * t, y: from.y + (point.y - from.y) * t })).toBeGreaterThan(5);
+    }
+    // No box behind it, so the grid shows through; a halo keeps it readable.
+    const look = await readout.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return { background: style.backgroundColor, halo: style.textShadow };
+    });
+    expect(look.background).toBe("rgba(0, 0, 0, 0)");
+    expect(look.halo).not.toBe("none");
+
+    // Holding Ctrl turns snapping off there and then, and letting go turns it back on.
+    await page.keyboard.down("Control");
+    await expect(readout).not.toHaveText("(0, 4)");
+    await expect(readout).toHaveText(/^\(0\.\d+, 3\.\d+\)$/);
+    await page.keyboard.up("Control");
+    await expect(readout).toHaveText("(0, 4)");
+    await page.keyboard.down("Control");
+    await page.mouse.up();
+    await page.keyboard.up("Control");
+    await expect.poll(() => lastAnnouncement(page)).toMatch(/^Moved Line 1 to \(-4, -2\) and \(0\.\d+, 3\.\d+\)$/);
+    const [x, y] = /\((0\.\d+), (3\.\d+)\)$/
+      .exec(await lastAnnouncement(page))!
+      .slice(1)
+      .map(Number) as [number, number];
+    expect(Math.abs(x - 0.4)).toBeLessThan(0.06);
+    expect(Math.abs(y - 3.7)).toBeLessThan(0.06);
+  });
+
+  test("holding Ctrl places a new piece, or moves a whole line, off the whole numbers", async ({ page }) => {
+    await openApp(page);
+    await newGraphInMode(page);
+    await page.keyboard.down("Control");
+    await drag(page, await centreOf(page, '[data-graphing-tool="closedPoint"]'), await at(page, 3.3, -2.6));
+    await page.keyboard.up("Control");
+    await expect.poll(() => lastAnnouncement(page)).toMatch(/^Added a closed point at \(3\.\d+, -2\.\d+\) to Graph 1$/);
+    await expect(tool(page, "select")).toHaveAttribute("aria-pressed", "true");
+
+    // A segment slid by its middle with Ctrl held moves by just as much as it's dragged.
+    await drag(page, await centreOf(page, '[data-graphing-tool="segment"]'), await at(page, -6, -6));
+    await expect
+      .poll(() => lastAnnouncement(page))
+      .toBe("Added a solid segment between (-6, -6) and (-4, -4) to Graph 1");
+    const middle = await centreOf(page, '[data-handle][data-part="body"]');
+    const away = await at(page, -5 + 0.6, -5 + 0.3);
+    await page.mouse.move(middle.x, middle.y);
+    await page.mouse.down();
+    await page.mouse.move(away.x, away.y, { steps: 8 });
+    // The whole segment moves: the readout says both its points.
+    await expect(page.getByTestId("graphing-bubble")).toHaveText("(-5, -6) and (-3, -4)");
+    await page.keyboard.down("Control");
+    await expect(page.getByTestId("graphing-bubble")).toHaveText(/^\(-5\.\d+, -5\.\d+\) and \(-3\.\d+, -3\.\d+\)$/);
+    await page.mouse.up();
+    await page.keyboard.up("Control");
+    await expect
+      .poll(() => lastAnnouncement(page))
+      .toMatch(/^Moved Segment 1 to \(-5\.\d+, -5\.\d+\) and \(-3\.\d+, -3\.\d+\)$/);
+  });
+
   test("dragging a piece back onto the sidebar removes it, and every change is its own undo step", async ({ page }) => {
     await openApp(page);
     await newGraphInMode(page);
@@ -184,6 +286,67 @@ test.describe("Interactive graphing", () => {
     await page.keyboard.press("Escape");
     await expect(mode(page)).toBeHidden();
     await expect(details(page)).toContainText("Line 1, solid red, through (0, 0) and (2, 2)");
+  });
+
+  test("each end of a segment can be open or closed; lines and segments stay what they are", async ({
+    page,
+  }, testInfo) => {
+    await openApp(page);
+    await newGraphInMode(page);
+    const pieces = mode(page).getByTestId("graph-pieces");
+
+    // A segment from the keyboard, in the middle; Enter opens its options.
+    await tool(page, "segment").focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("button", { name: "Segment 1, solid segment, from (0, 0) to (2, 2)" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    const menu = page.getByRole("dialog", { name: "Segment 1 options" });
+    await expect(menu).toBeVisible();
+    // No choice to turn it into a whole line.
+    await expect(menu.getByRole("group", { name: "Goes" })).toHaveCount(0);
+    await expect(menu.getByRole("button", { name: /Across|Between/ })).toHaveCount(0);
+
+    const first = menu.getByRole("group", { name: "First point (0, 0)" });
+    const second = menu.getByRole("group", { name: "Second point (2, 2)" });
+    await expect(first.getByRole("button", { name: "Closed" })).toHaveAttribute("aria-pressed", "true");
+    await first.getByRole("button", { name: "Open" }).click();
+    await expect.poll(() => lastAnnouncement(page)).toBe("Made the first point of Segment 1 open");
+    await expect(first.getByRole("button", { name: "Open" })).toHaveAttribute("aria-pressed", "true");
+    await expect(second.getByRole("button", { name: "Closed" })).toHaveAttribute("aria-pressed", "true");
+    await expect(pieces.locator('[data-line-point][data-end="open"]')).toHaveCount(1);
+    await expect(pieces.locator('[data-line-point][data-end="closed"]')).toHaveCount(1);
+    await expectAccessible(page, testInfo, "segment options");
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
+    await expect(page.getByRole("button", { name: "First point of Segment 1, open, at (0, 0)" })).toHaveCount(1);
+
+    // A whole line's options have neither ends nor a choice to make it a segment.
+    await tool(page, "line").focus();
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter");
+    const lineMenu = page.getByRole("dialog", { name: "Line 1 options" });
+    await expect(lineMenu).toBeVisible();
+    await expect(lineMenu.getByRole("group")).toHaveText([/^Line/, /^Color/]);
+    await page.keyboard.press("Escape");
+
+    // A line's points are drawn as big as a placed point.
+    await tool(page, "closedPoint").focus();
+    await page.keyboard.press("Enter");
+    const point = pieces.locator("[data-point]");
+    const linePoint = pieces.locator("[data-line-point]").first();
+    for (const attribute of ["r", "stroke-width"])
+      expect(await linePoint.getAttribute(attribute)).toBe(await point.getAttribute(attribute));
+
+    // On the board and in the details panel, where the other end can be typed open, and undone.
+    await page.getByRole("button", { name: "Done" }).click();
+    await expect(details(page)).toContainText("Segment 1, solid blue, from (0, 0), open, to (2, 2), closed, length");
+    await expect(page.locator('[data-testid=graph-pieces] [data-line-point][data-end="open"]')).toHaveCount(1);
+    await expect(details(page).getByRole("combobox", { name: "Line 1: first point" })).toHaveCount(0);
+    await details(page).getByRole("combobox", { name: "Segment 1: second point" }).selectOption("open");
+    await expect(details(page)).toContainText("from (0, 0), open, to (2, 2), open, length");
+    await expect(page.locator('[data-testid=graph-pieces] [data-line-point][data-end="open"]')).toHaveCount(2);
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(details(page)).toContainText("from (0, 0), open, to (2, 2), closed, length");
   });
 
   test("Move and zoom moves the view only while it's chosen", async ({ page }) => {
@@ -252,25 +415,68 @@ test.describe("Interactive graphing", () => {
     await fakeRecognition(page);
     await openApp(page);
     await addWithKeyboard(page, { kind: "Graph", x: 100, y: 100 });
-    const talk = async (words: string) => {
-      await page.keyboard.down("Shift");
-      await page.keyboard.down("Space");
-      await say(page, words);
-      await page.keyboard.up("Space");
-      await page.keyboard.up("Shift");
-      await expect(page.getByTestId("mic").last()).toHaveAttribute("aria-pressed", "false");
-    };
     await page.locator("#canvas-region .excalidraw").focus();
-    await talk("interactive mode");
+    await talk(page, "interactive mode");
     await expect(mode(page)).toBeVisible();
-    await talk("add a closed point at 2, 3");
+    await talk(page, "add a closed point at 2, 3");
     await expect(mode(page).getByTestId("voice-strip")).toContainText("Added a closed point at (2, 3) to Graph 1");
-    await talk("add a dashed line through 0, 0 and 2, 4");
-    await talk("shade below the line");
-    await talk("done");
+    await talk(page, "add a dashed line through 0, 0 and 2, 4");
+    await talk(page, "shade below the line");
+    await talk(page, "done");
     await expect(mode(page)).toBeHidden();
     await expect(details(page)).toContainText("Shaded region 1");
     await expect(details(page)).toContainText("below Line 1");
+  });
+
+  test("lines said aloud: by slope and y-intercept, through two points, between two points, or by equation", async ({
+    page,
+  }) => {
+    await fakeRecognition(page);
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Graph", x: 100, y: 100 });
+    await page.locator("#canvas-region .excalidraw").focus();
+    await talk(page, "interactive mode");
+    await expect(mode(page)).toBeVisible();
+    const strip = mode(page).getByTestId("voice-strip");
+
+    // By slope and y-intercept: placed through (0, 4) and a whole-number point 2 across, and its equation said.
+    await talk(page, "add a line with y-intercept of 4 and slope of 2");
+    const bySlope = "Added a solid line through (0, 4) and (2, 8) to Graph 1. That's y equals 2 x plus 4.";
+    await expect(strip).toContainText(bySlope);
+    await expect.poll(() => lastAnnouncement(page)).toBe(bySlope);
+    await expect(handles(page)).toHaveCount(3);
+
+    // Through (or at) two points: a whole line.
+    await talk(page, "add a line at (0, 2) and (2, 4)");
+    await expect(strip).toContainText("Added a solid line through (0, 2) and (2, 4) to Graph 1");
+    // Between two points: a segment.
+    await talk(page, "add a line between negative 3, 1 and 1/2, negative 2");
+    await expect(strip).toContainText("Added a solid segment between (-3, 1) and (0.5, -2) to Graph 1");
+    // By its equation.
+    await talk(page, "add the line y equals negative one half x minus 3");
+    await expect(strip).toContainText("Added a solid line through (0, -3) and (2, -4) to Graph 1.");
+    await expect(handles(page)).toHaveCount(12);
+
+    // What can't be a line is turned away, saying what to say instead, and nothing is added.
+    await talk(page, "add a line through 2, 2 and 2, 2");
+    await expect(strip).toContainText("A line needs two different points, and both were (2, 2).");
+    await expect.poll(() => lastAnnouncement(page, "assertive")).toMatch(/two different points/);
+    await talk(page, "add a line with undefined slope and y-intercept 4");
+    await expect(strip).toContainText("so it has no y-intercept");
+    await expect(handles(page)).toHaveCount(12);
+
+    // Each one is its own undo step, like a line dragged in.
+    await talk(page, "undo");
+    await expect(handles(page)).toHaveCount(9);
+
+    await talk(page, "done");
+    await expect(mode(page)).toBeHidden();
+    await expect(details(page)).toContainText(
+      "Line 1, solid blue, through (0, 4) and (2, 8): slope 2, y-intercept 4, y equals 2 x plus 4",
+    );
+    await expect(details(page)).toContainText("Line 2, solid red, through (0, 2) and (2, 4): slope 1, y-intercept 2");
+    await expect(details(page)).toContainText("Segment 1, solid green, from (-3, 1) to (0.5, -2)");
+    expect(await details(page).innerText()).not.toContain("Line 3");
   });
 
   test("I opens the selected graph from the board", async ({ page }) => {

@@ -1,0 +1,119 @@
+import type { Locator, Page } from "@playwright/test";
+import { expect, test } from "./test";
+import { addWithKeyboard, openApp } from "./helpers";
+
+/**
+ * The gaps between neighboring vertical gridlines in a graph, in pixels on
+ * screen, and the numbers along its axes. Read from the two paths the grid is
+ * drawn with (numbered lines, and the light ones between them).
+ */
+async function grid(plot: Locator) {
+  return plot.evaluate((root) => {
+    const svg = root.querySelector<SVGSVGElement>(".mc-graph svg")!;
+    const scale = svg.getBoundingClientRect().width / svg.clientWidth;
+    const xs = new Set<number>();
+    for (const path of root.querySelectorAll("[data-gridlines]")) {
+      // "M x y L x y M …": each line from a move to a line-to. A vertical one has both ends at the same x.
+      const tokens = (path.getAttribute("d") ?? "").match(/[ML]|-?\d*\.?\d+(?:e[-+]?\d+)?/gi) ?? [];
+      let from: number | null = null;
+      for (let i = 0; i < tokens.length; i++) {
+        if (tokens[i] === "M") from = Number(tokens[i + 1]);
+        else if (tokens[i] === "L" && from !== null && Math.abs(Number(tokens[i + 1]) - from) < 0.01) {
+          xs.add(Math.round(from * scale * 10) / 10);
+        }
+      }
+    }
+    const sorted = [...xs].sort((a, b) => a - b);
+    const gaps = sorted.slice(1).map((x, i) => x - sorted[i]!);
+    return {
+      lines: sorted.length,
+      closest: Math.min(...gaps),
+      widest: Math.max(...gaps),
+      numbers: [...root.querySelectorAll(".JXGtext")].map((t) => t.textContent?.trim()).filter(Boolean),
+    };
+  });
+}
+
+async function newGraph(page: Page) {
+  await openApp(page);
+  await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 100, y: 100 });
+  return page.locator("[data-object-id]").first();
+}
+
+test.describe("graph gridlines", () => {
+  test("a new graph has a gridline at every whole number, numbered every 5", async ({ page }) => {
+    const graph = await newGraph(page);
+    await expect.poll(async () => (await grid(graph)).lines).toBeGreaterThan(15);
+    const g = await grid(graph);
+    // −10 to 10 across 360 pixels.
+    expect(g.closest).toBeCloseTo(18, 0);
+    expect(g.widest).toBeCloseTo(18, 0);
+    expect(g.numbers).toEqual(expect.arrayContaining(["5", "−5"]));
+    expect(g.numbers).not.toContain("1");
+  });
+
+  test("zooming in a little at a time, gridlines fill in before they spread far apart", async ({ page }) => {
+    const graph = await newGraph(page);
+    const container = page.locator(".excalidraw__embeddable-container");
+    let box = (await container.boundingBox())!;
+    await page.mouse.dblclick(box.x + box.width * 0.25, box.y + box.height * 0.25);
+    await expect(page.locator(".mc-embed").first()).toHaveClass(/mc-embed-live/);
+    box = (await container.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    const seen = new Set<string>();
+    // About 8% closer each step, 24 steps: from −10 to 10 down to about −1.5 to 1.5.
+    for (let step = 0; step < 24; step++) {
+      await page.mouse.wheel(0, -40);
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+      const g = await grid(graph);
+      // Never so close they blur together, never far apart: before, the gap grew to 124 pixels.
+      expect(g.closest, `step ${step}`).toBeGreaterThanOrEqual(13.5);
+      expect(g.widest, `step ${step}`).toBeLessThan(40);
+      seen.add(g.numbers.join(" "));
+    }
+    // The numbers changed step on the way in (5s, then 2s, then 1s...).
+    expect(seen.size).toBeGreaterThan(3);
+  });
+
+  test("zooming the board in fills in gridlines; zooming out leaves out ones that would be too close", async ({
+    page,
+  }) => {
+    const graph = await newGraph(page);
+    await page.keyboard.press("Escape");
+    await expect.poll(async () => (await grid(graph)).widest).toBeCloseTo(18, 0);
+    const zoomOut = page.getByRole("button", { name: "Zoom out", exact: true }).last();
+    for (let i = 0; i < 3; i++) await zoomOut.click();
+    // At about half size, whole numbers would be 9 pixels apart: only the numbered 5s are left.
+    await expect.poll(async () => (await grid(graph)).closest).toBeGreaterThan(40);
+    expect((await grid(graph)).numbers).toEqual(expect.arrayContaining(["5", "−5"]));
+    await page
+      .getByRole("button", { name: /Reset zoom/ })
+      .last()
+      .click();
+    const zoomIn = page.getByRole("button", { name: "Zoom in", exact: true }).last();
+    for (let i = 0; i < 2; i++) await zoomIn.click();
+    // About 1.6 times as big: a gridline at every whole number, 28 pixels apart (before, only the 5s, 140 apart).
+    await expect.poll(async () => (await grid(graph)).widest).toBeLessThan(30);
+    expect((await grid(graph)).closest).toBeGreaterThan(25);
+  });
+
+  test("in Interactive graphing, the enlarged graph's gridlines stay close together as it zooms", async ({ page }) => {
+    await newGraph(page);
+    await page.locator("#details-region").getByRole("button", { name: "Interactive graphing" }).click();
+    const plot = page.getByTestId("graphing-plot");
+    await expect(plot).toBeVisible();
+    // Enlarged to fill the screen: still a gridline at every whole number.
+    await expect.poll(async () => (await grid(plot)).lines).toBeGreaterThan(15);
+    await page.locator('[data-graphing-tool="pan"]').click();
+    const box = (await plot.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    for (let step = 0; step < 16; step++) {
+      await page.mouse.wheel(0, -40);
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+      const g = await grid(plot);
+      // Before, up to 270 pixels apart here.
+      expect(g.widest, `step ${step}`).toBeLessThan(90);
+      expect(g.closest, `step ${step}`).toBeGreaterThanOrEqual(13.5);
+    }
+  });
+});

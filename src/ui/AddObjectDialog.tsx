@@ -1,4 +1,5 @@
-import { useId, useState, type FormEvent } from "react";
+import type { MathfieldElement } from "mathlive";
+import { useId, useRef, useState, type FormEvent } from "react";
 import { DEFAULT_BOX_SIZE, DEFAULT_GRAPH_SIZE, DEFAULT_LINE_LENGTH } from "../doc/factories";
 import type { Point, ShapeKind } from "../doc/types";
 import { Button } from "./Button";
@@ -77,6 +78,7 @@ function AddForm({ onAdd, defaultPosition }: Pick<AddObjectDialogProps, "onAdd" 
   const [kind, setKind] = useState<AddKind>("text");
   const [text, setText] = useState("");
   const [latex, setLatex] = useState("");
+  const mathField = useRef<MathfieldElement | null>(null);
   const [x, setX] = useState(String(Math.round(defaultPosition.x)));
   const [y, setY] = useState(String(Math.round(defaultPosition.y)));
   const [width, setWidth] = useState(String(DEFAULT_BOX_SIZE.width));
@@ -123,11 +125,14 @@ function AddForm({ onAdd, defaultPosition }: Pick<AddObjectDialogProps, "onAdd" 
       return;
     }
     const [px, py, w, h, ex, ey] = nums as [number, number, number, number, number, number];
+    // The field itself, not the last render: keys typed just before Enter may
+    // not have reached the state yet on a busy computer, and would be lost.
+    const typed = isMath ? (mathField.current?.value ?? latex) : latex;
     if (kind === "text" && !text.trim()) {
       setError("Type the text you want to add.");
       return;
     }
-    if (kind === "equation" && !latex.trim()) {
+    if (kind === "equation" && !typed.trim()) {
       setError("Type the equation you want to add.");
       return;
     }
@@ -147,7 +152,7 @@ function AddForm({ onAdd, defaultPosition }: Pick<AddObjectDialogProps, "onAdd" 
       kind,
       text,
       src: picture?.src ?? "",
-      latex,
+      latex: typed,
       position: { x: px, y: py },
       size: isLine
         ? { width: ex - px, height: ey - py }
@@ -186,6 +191,9 @@ function AddForm({ onAdd, defaultPosition }: Pick<AddObjectDialogProps, "onAdd" 
           label={kind === "equation" ? "Equation" : "Function (optional)"}
           value={latex}
           onInput={setLatex}
+          fieldRef={(el) => {
+            mathField.current = el;
+          }}
           hint={
             kind === "equation"
               ? "Type math, like x^2 + 3x = 10, or use the math keyboard."

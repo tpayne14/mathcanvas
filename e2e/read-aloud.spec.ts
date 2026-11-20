@@ -41,6 +41,45 @@ test.describe("read aloud", () => {
     await expect(strip).toContainText("Line, slope 2, y-intercept 1");
   });
 
+  test("decimals are read as one number, not as the end of a sentence", async ({ page }) => {
+    const spoken = () => page.evaluate(() => (window as unknown as { __spoken?: string[] }).__spoken ?? []);
+    const readSelected = async () => {
+      await page.evaluate(() => ((window as unknown as { __spoken: string[] }).__spoken = []));
+      await page.getByRole("button", { name: "Read selected" }).click();
+      await expect.poll(spoken).not.toEqual([]);
+      return spoken();
+    };
+    /** Each decimal in what was read is inside one utterance: none is split at its point. */
+    const expectDecimalsWhole = (utterances: string[]) => {
+      let offset = 0;
+      const ranges = utterances.map((u) => [offset, (offset += u.length)] as const);
+      const decimals = [...utterances.join("").matchAll(/-?\d*\.\d+/g)];
+      expect(decimals.length).toBeGreaterThan(2);
+      for (const d of decimals) {
+        const whole = ranges.some(([from, to]) => from <= d.index && d.index + d[0].length <= to);
+        expect(whole, `${d[0]} in ${JSON.stringify(utterances)}`).toBe(true);
+      }
+    };
+
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Text", text: "It is 3.5. Then .5 and -1.75 at (2.5, -1.25) cost $2.50" });
+    await page.evaluate(() => ((window as unknown as { __speechWordMs: number }).__speechWordMs = 400));
+    expect(await readSelected()).toEqual(["It is 3.5. ", "Then .5 and -1.75 at (2.5, -1.25) cost $2.50"]);
+    // The highlight moves over each decimal as one word.
+    await expect(page.getByTestId("reading-strip").locator("mark")).toHaveText("-1.75");
+    await page.getByRole("button", { name: "Stop reading" }).click();
+    await page.evaluate(() => ((window as unknown as { __speechWordMs: number }).__speechWordMs = 150));
+
+    await addWithKeyboard(page, { kind: "Equation", latex: "y=0.5x+1.25" });
+    expect(await readSelected()).toEqual(["y equals 0.5 x plus 1.25"]);
+
+    await addWithKeyboard(page, { kind: "Graph", latex: "y=0.5x+1.25" });
+    expectDecimalsWhole(await readSelected());
+
+    await addWithKeyboard(page, { kind: "Graph", latex: "x>2.5" });
+    expectDecimalsWhole(await readSelected());
+  });
+
   test("the chosen voice is used even if the browser is still loading its voices", async ({ page }) => {
     await fakeSpeech(page, {
       voicesLate: true,

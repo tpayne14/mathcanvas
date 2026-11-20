@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { GraphParameter, Viewport } from "../doc/types";
+import type { GraphLine, GraphParameter, Viewport } from "../doc/types";
 import {
   describePoint,
   exploreStops,
@@ -12,6 +12,7 @@ import {
   pointsAt,
   tidyStep,
   traceFunction,
+  traceLine,
   type Trace,
 } from "./sonify";
 
@@ -140,6 +141,31 @@ describe("exploring point by point", () => {
     ["x^2+y^2=25", 6, "x is 6, the curve isn't here"],
   ])("%s at %s: %s", (latex, at, words) => {
     expect(describePoint(trace(latex), at)).toBe(words);
+  });
+
+  it("says when it's on a segment's open end, which is left out", () => {
+    const segment: GraphLine = {
+      id: "s",
+      kind: "segment",
+      a: { x: 0, y: 0 },
+      b: { x: 2, y: 4 },
+      dashed: false,
+      color: "#1971c2",
+      aOpen: true,
+    };
+    const t = traceLine(segment, { viewport: VIEW, parameters: [] });
+    if ("error" in t) throw new Error(t.error);
+    expect(describePoint(t, 0)).toBe("x is 0, y is 0, on the x-axis, open circle (not included)");
+    expect(describePoint(t, 2)).toBe("x is 2, y is 4");
+    expect(describePoint(t, 3)).toBe("x is 3, y is not defined");
+    // It doesn't touch the x-axis, so there's no tick there.
+    expect(t.crossings).toEqual([]);
+    const upright = traceLine(
+      { ...segment, b: { x: 0, y: 4 }, aOpen: false, bOpen: true },
+      { viewport: VIEW, parameters: [] },
+    );
+    if ("error" in upright) throw new Error(upright.error);
+    expect(describePoint(upright, 4)).toBe("y is 4, x is 0, on the y-axis, open circle (not included)");
   });
 
   it("steps by a tidy amount, about a twentieth of the view", () => {

@@ -8,8 +8,9 @@ import type { ObjectChange } from "./doc/actions";
 import { displayName } from "./doc/naming";
 import type { WorkspaceEvent } from "./doc/store";
 import { DEFAULT_STYLE } from "./doc/factories";
+import { estimatedBounds } from "./doc/frameActions";
 import { combineParts, NO_STYLE, shownStyleOf, styleParts } from "./doc/style";
-import type { Graph, GraphFunction, ObjectId, ObjectStyle } from "./doc/types";
+import type { DocObject, Graph, GraphFunction, ObjectId, ObjectStyle } from "./doc/types";
 import { useWorkspace, workspace as defaultWorkspace, type Workspace } from "./doc/workspace";
 import { loadSavedDocument, startAutosave, useSaveStatus, type MathCanvasDB } from "./persistence/autosave";
 import { downloadDocument, parseDocumentFile } from "./persistence/file";
@@ -41,8 +42,6 @@ import { isPlacementTool, TOOL_INFO, TOOL_STYLE, toolForKey, type AppTool, type 
 
 const UNSUPPORTED_NAMES: Record<string, string> = {
   image: "Pictures",
-  frame: "Frames",
-  magicframe: "Frames",
   embeddable: "Embedded web pages",
   iframe: "Embedded web pages",
 };
@@ -258,6 +257,14 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     setTool(next);
     canvas.current?.setTool(next);
   }, []);
+
+  /** "Put in a new frame" (the details panel): a frame around objects, measured as drawn on the canvas. */
+  const wrapInFrame = (ids: readonly ObjectId[]) => {
+    const current = store.getState().doc;
+    const objects = ids.map((id) => current.objects[id]).filter((o): o is DocObject => Boolean(o));
+    const bounds = canvas.current?.boundsOf(ids) ?? estimatedBounds(objects);
+    if (bounds) actions.wrapInFrame(ids, bounds);
+  };
 
   /** Opens a graph in Interactive graphing, closing anything being typed on the board. */
   const openGraphing = (id: ObjectId) => {
@@ -590,7 +597,11 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     );
 
   return (
-    <div className="flex h-dvh overflow-hidden bg-bg text-fg">
+    // The app is exactly the window: the page itself never scrolls. `relative` makes
+    // this box hold everything positioned inside it (screen-reader-only text too),
+    // so nothing pokes out below or to the right and gives the page scroll bars.
+    // `overflow-clip`, unlike hidden, also stops focus moving from scrolling it.
+    <div className="relative flex h-dvh overflow-clip bg-bg text-fg">
       <a
         className="skip-link"
         href="#outline-region"
@@ -674,10 +685,11 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
               </p>
             ) : null}
             <ReadingStrip />
-            <VoiceStrip />
           </div>
 
-          <div className="flex flex-wrap items-end justify-between gap-2" data-canvas-bar="bottom">
+          <div className="relative flex flex-wrap items-end justify-between gap-2" data-canvas-bar="bottom">
+            {/* Voice input's pill floats just above the zoom and undo buttons, taking no room. */}
+            <VoiceStrip className="absolute inset-x-0 bottom-full mb-2" />
             <div className="flex flex-wrap items-end gap-2">
               <ViewIslands
                 canvasReady={canvasReady}
@@ -809,8 +821,13 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
         open={sidebarOpen}
         onToggle={() => {
           setSidebarOpen(!sidebarOpen);
-          // The toggle is a different button open and closed: keep focus on it.
-          requestAnimationFrame(() => document.getElementById("sidebar-toggle")?.focus());
+          // The toggle is a different button open and closed: keep focus on it. Only
+          // if focus was lost with the old button, though: on a busy computer the
+          // student may already have moved on (Tab, a skip link) before this frame.
+          requestAnimationFrame(() => {
+            const active = document.activeElement;
+            if (!active || active === document.body) document.getElementById("sidebar-toggle")?.focus();
+          });
         }}
         cover={phone}
         inert={Boolean(graphing)}
@@ -843,6 +860,8 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
               nameField.current = el;
             }}
             onInteractive={openGraphing}
+            doc={doc}
+            onWrapInFrame={wrapInFrame}
           />
         </div>
       </Sidebar>

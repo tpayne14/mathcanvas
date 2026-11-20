@@ -364,7 +364,10 @@ function deliver(target: Target, phrases: readonly (readonly string[])[]) {
           return fail(words, "Voice commands are turned off in Settings, so there's nowhere to put words.");
         const outcome = modeCommands(alternatives);
         if (!outcome)
-          return fail(words, "Say something like “add a closed point at 2, 3”, “shade above the line” or “done”.");
+          return fail(
+            words,
+            "Say something like “add a closed point at 2, 3”, “add a line through 0, 2 and 2, 4”, “shade above the line” or “done”.",
+          );
         const heard = outcome.heard ?? words;
         if (!outcome.ok) return fail(heard, outcome.message);
         lastCommandMath = null;

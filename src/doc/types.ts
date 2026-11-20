@@ -37,6 +37,13 @@ interface ObjectBase {
   /** Accessible name chosen by the student or teacher. Empty means "name it from its content". */
   readonly label: string;
   readonly style: ObjectStyle;
+  /**
+   * The frame this object is in, if any. Kept on each object (not as a list on
+   * the frame) because that's how Excalidraw keeps it: dragging something into
+   * or out of a frame changes only that thing, so it's one plain update here
+   * too. Missing: in no frame. A frame is never in a frame.
+   */
+  readonly frameId?: ObjectId;
 }
 
 export interface TextBlock extends ObjectBase {
@@ -108,6 +115,13 @@ export interface GraphLine {
   /** Dashed (like the edge of a < or > inequality) rather than solid. */
   readonly dashed: boolean;
   readonly color: string;
+  /**
+   * A segment's first or second point is an open circle (that point not
+   * included) rather than a filled dot. Missing: closed. A whole line's points
+   * are always closed.
+   */
+  readonly aOpen?: boolean;
+  readonly bOpen?: boolean;
 }
 
 /**
@@ -209,7 +223,19 @@ export interface Picture extends ObjectBase {
   readonly alt: string;
 }
 
-export type DocObject = TextBlock | Shape | Freehand | Equation | Graph | Picture;
+/**
+ * A frame: a named box that holds other objects together (Excalidraw's "Wrap
+ * selection in frame"). What's in it is marked by their `frameId`. Moving it
+ * moves them; deleting it leaves them on the board, as Excalidraw does.
+ * Its `label` is the name written above it on the board.
+ */
+export interface Frame extends ObjectBase {
+  readonly type: "frame";
+  /** Its box on the board (top-left at `position`). */
+  readonly size: Size;
+}
+
+export type DocObject = TextBlock | Shape | Freehand | Equation | Graph | Picture | Frame;
 export type ObjectType = DocObject["type"];
 
 export interface WorkspaceDocument {
@@ -221,13 +247,20 @@ export interface WorkspaceDocument {
 
 type Editable<T> = Partial<Omit<T, "id" | "type">>;
 
-/** Fields a command may change on an object. `id` and `type` never change. */
-export type ObjectPatch = Editable<TextBlock> &
-  Editable<Shape> &
-  Editable<Freehand> &
-  Editable<Equation> &
-  Editable<Graph> &
-  Editable<Picture>;
+/**
+ * Fields a command may change on an object. `id` and `type` never change.
+ * `frameId: null` takes an object out of its frame.
+ */
+export type ObjectPatch = Omit<
+  Editable<TextBlock> &
+    Editable<Shape> &
+    Editable<Freehand> &
+    Editable<Equation> &
+    Editable<Graph> &
+    Editable<Picture> &
+    Editable<Frame>,
+  "frameId"
+> & { readonly frameId?: ObjectId | null };
 
 export function isBoxKind(kind: ShapeKind): kind is BoxKind {
   return (BOX_KINDS as readonly string[]).includes(kind);

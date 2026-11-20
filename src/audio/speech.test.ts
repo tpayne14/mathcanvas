@@ -5,6 +5,7 @@ import {
   chooseVoice,
   chunkText,
   isOnlineVoice,
+  sayBrief,
   speak,
   stopSpeaking,
   syllables,
@@ -34,6 +35,52 @@ describe("chunkText", () => {
     const chunks = chunkText(text, 60);
     expect(chunks[0]!.text).toBe("Parabola opening upward, vertex (0, -4), y-intercept -4, ");
     expect(chunks.map((c) => c.text).join("")).toBe(text);
+  });
+
+  // Each piece is its own utterance, which the voice ends like a sentence:
+  // "x equals 0." then "25" would be read as two sentences.
+  it.each([
+    ["It is 3.5. Next sentence.", ["It is 3.5. ", "Next sentence."]],
+    ["x equals 0.25", ["x equals 0.25"]],
+    ["y equals .5 x. Then .5 is half.", ["y equals .5 x. ", "Then .5 is half."]],
+    [".5 is half of 1.", [".5 is half of 1."]],
+    ["minus 1.75 and -1.75 and -.5 and −2.5", ["minus 1.75 and -1.75 and -.5 and −2.5"]],
+    ["1,234.5 people paid $2.50 or €0.99, about 3.5%.", ["1,234.5 people paid $2.50 or €0.99, about 3.5%."]],
+    ["2.5 0.25 0.125 3.14159 10.0", ["2.5 0.25 0.125 3.14159 10.0"]],
+    ["Version 1.2.3 is out. 1.2.4 is next", ["Version 1.2.3 is out. ", "1.2.4 is next"]],
+    ["Wait... 2.5 more. And...", ["Wait... ", "2.5 more. ", "And..."]],
+    ["Count 1, 2, 3, ... up to 10.5", ["Count 1, 2, 3, ... ", "up to 10.5"]],
+    ["The answer is 2.5", ["The answer is 2.5"]],
+    ["The answer is 2.5.", ["The answer is 2.5."]],
+    ["Is it 2.5? Yes! It is 2.5!", ["Is it 2.5? ", "Yes! ", "It is 2.5!"]],
+    [
+      "passes through (0, 1.25) and (1, 1.75). Vertex (2.5, -1.25).",
+      ["passes through (0, 1.25) and (1, 1.75). ", "Vertex (2.5, -1.25)."],
+    ],
+    [
+      "Dr. Lee said e.g. 0.25 vs. 0.5, i.e. less. Then stop.",
+      ["Dr. Lee said e.g. 0.25 vs. 0.5, i.e. less. ", "Then stop."],
+    ],
+    ["“It is 4.5.” She wrote 4.5.", ["“It is 4.5.” ", "She wrote 4.5."]],
+    ["Text. 1.5\nEquation. x equals 2.5", ["Text. ", "1.5\n", "Equation. ", "x equals 2.5"]],
+  ])("keeps the numbers in %j whole", (text, expected) => {
+    const chunks = chunkText(text);
+    expect(chunks.map((c) => c.text)).toEqual(expected);
+    for (const c of chunks) expect(text.slice(c.offset, c.offset + c.text.length)).toBe(c.text);
+  });
+
+  it("breaks a long sentence at a space, never inside a number", () => {
+    const text = Array.from({ length: 40 }, (_, i) => `x = ${i}.25 or -${i}.5 at (${i}.75, -0.${i})`).join(", ");
+    const chunks = chunkText(text, 60);
+    expect(chunks.map((c) => c.text).join("")).toBe(text);
+    for (const number of text.matchAll(/-?\d*\.\d+/g)) {
+      const start = number.index;
+      const end = start + number[0].length;
+      expect(
+        chunks.some((c) => c.offset <= start && end <= c.offset + c.text.length),
+        number[0],
+      ).toBe(true);
+    }
   });
 });
 
@@ -237,6 +284,85 @@ describe("speak", () => {
     vi.advanceTimersByTime(2000);
     // The estimate stopped: the highlight stays where the voice said it is.
     expect(text.slice(useReading.getState().wordStart, useReading.getState().wordEnd)).toBe("one");
+  });
+
+  it("hands each decimal to the voice whole, and highlights it whole", () => {
+    const { spoken } = fakeSynth(() => [voice("Local", "en-US")]);
+    const text = "It is 3.5. Next, .5 and -1.75 at (2.5, -1.25) cost $2.50 in 1.2.3...";
+    speak(text, { rate: 1, voiceURI: "" });
+    expect(spoken.map((u) => u.text)).toEqual([
+      "It is 3.5. ",
+      "Next, .5 and -1.75 at (2.5, -1.25) cost $2.50 in 1.2.3...",
+    ]);
+
+    // The voice reports each word of each utterance; the strip highlights the same words in the whole text.
+    const highlighted: string[] = [];
+    for (const u of spoken) {
+      for (const word of u.text.matchAll(/\S+/g)) {
+        u.onboundary!({ charIndex: word.index, charLength: word[0].length, name: "word" });
+        highlighted.push(text.slice(useReading.getState().wordStart, useReading.getState().wordEnd));
+      }
+    }
+    expect(highlighted).toEqual(text.match(/\S+/g));
+  });
+
+  it("estimates the highlight a whole decimal at a time for voices that don't report it", () => {
+    vi.useFakeTimers();
+    const { spoken } = fakeSynth(() => WINDOWS_CHROME);
+    const text = "x equals 0.25 and y is 1.5, so the slope is -2.75.";
+    speak(text, { rate: 1, voiceURI: "" });
+    expect(spoken.map((u) => u.text)).toEqual([text]);
+    spoken[0]!.onstart!();
+    const seen: string[] = [];
+    for (let t = 0; t < 6000; t += 20) {
+      const word = text.slice(useReading.getState().wordStart, useReading.getState().wordEnd);
+      if (word !== seen.at(-1)) seen.push(word);
+      vi.advanceTimersByTime(20);
+    }
+    expect(seen).toEqual(text.match(/\S+/g));
+  });
+
+  it("reads the decimals in text, equations, graphs and number lines without breaking them", () => {
+    const { spoken } = fakeSynth(() => [voice("Local", "en-US")]);
+    const read = (objects: Parameters<typeof textForObjects>[0]) => {
+      spoken.length = 0;
+      speak(textForObjects(objects), { rate: 1, voiceURI: "" });
+      return spoken.map((u) => u.text);
+    };
+    const at = { x: 0, y: 0 };
+
+    expect(read([createText({ text: "It costs $2.50. Then 3.5 and .5 and -1.75.", position: at })])).toEqual([
+      "It costs $2.50. ",
+      "Then 3.5 and .5 and -1.75.",
+    ]);
+    expect(read([createEquation({ latex: "y=0.5x+1.25", position: at })])).toEqual(["y equals 0.5 x plus 1.25"]);
+    expect(read([createEquation({ latex: "y=-.5x+.25", position: at })])).toEqual(["y equals minus .5 x plus .25"]);
+
+    const graph = createGraph({ position: at, functions: ["y=0.5x+1.25", "y=x^2-2.25", "x>2.5"] });
+    const numberLine = createGraph({ position: at, functions: ["-1.5\\le x<2.5"] });
+    for (const objects of [[graph], [numberLine], [graph, numberLine]]) {
+      const text = textForObjects(objects);
+      const utterances = read(objects);
+      expect(utterances.join("")).toBe(text);
+      // Every decimal in the description is inside one utterance.
+      let offset = 0;
+      const ranges = utterances.map((u) => [offset, (offset += u.length)] as const);
+      const decimals = [...text.matchAll(/-?\d*\.\d+/g)];
+      expect(decimals.length).toBeGreaterThan(5);
+      for (const d of decimals) {
+        const [start, end] = [d.index, d.index + d[0].length];
+        expect(
+          ranges.some(([from, to]) => from <= start && end <= to),
+          `${d[0]} in ${JSON.stringify(utterances)}`,
+        ).toBe(true);
+      }
+    }
+  });
+
+  it("says a point while exploring a graph as one utterance", () => {
+    const { spoken } = fakeSynth(() => [voice("Local", "en-US")]);
+    sayBrief("x is 2.5, y is 6.25", { rate: 1, voiceURI: "" });
+    expect(spoken.map((u) => u.text)).toEqual(["x is 2.5, y is 6.25"]);
   });
 
   it("carries on with a voice on this device when the online voice can't be reached", () => {

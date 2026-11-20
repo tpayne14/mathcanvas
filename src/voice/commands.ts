@@ -516,7 +516,16 @@ export const VOICE_COMMANDS: { readonly where: string; readonly rows: readonly [
     where: "In Interactive graphing",
     rows: [
       ["“add a closed point at 2, 3”, “open point at negative 1, 4”", "A point (on a number line, just one number)"],
-      ["“add a dashed line through 0, 0 and 2, 2”, “add a segment from 1, 1 to 4, 3”", "A line or segment"],
+      [
+        "“add a line through 0, 2 and 2, 4” (or “at”), “add a dashed line through 0, 0 and 2, 2”",
+        "A whole line through two points",
+      ],
+      ["“add a line between 0, 2 and 2, 4”, “add a segment from 1, 1 to 4, 3”", "A segment between two points"],
+      [
+        "“add a line with slope 2 and y-intercept 4”, “add a line through 1, 3 with slope negative one half”",
+        "A line from its slope (said with digits or words, like “one half” or “2.5”)",
+      ],
+      ["“add the line y equals 2x plus 4”, “add a vertical line at x equals 3”", "A line from its equation"],
       ["“add a segment from negative 2 to 5”, “add an open ray from 3 going left”", "On a number line"],
       ["“shade above the line”, “shade below line 2”, “shade at 0, 5”", "Shade the region between lines"],
       ["“select tool”, “move and zoom”", "Choose a tool"],

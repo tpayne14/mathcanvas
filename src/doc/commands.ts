@@ -59,7 +59,14 @@ const PATCHABLE: Record<DocObject["type"], ReadonlySet<string>> = {
     "textSize",
   ]),
   image: new Set(["position", "rotation", "label", "style", "size", "src", "alt"]),
+  // A frame is a plain box with a name: it can't be turned or colored, as on Excalidraw's canvas.
+  frame: new Set(["position", "label", "size"]),
 };
+
+/** Whether a field can be changed on this kind of object. Anything but a frame can be put in a frame. */
+function patchable(type: DocObject["type"], key: string): boolean {
+  return PATCHABLE[type].has(key) || (key === "frameId" && type !== "frame");
+}
 
 function noChange(doc: WorkspaceDocument): ApplyResult {
   return { doc, inverse: { type: "batch", commands: [] }, changed: false };
@@ -92,9 +99,20 @@ function applyDelete(doc: WorkspaceDocument, cmd: Extract<Command, { type: "dele
     if (targets.has(id)) restored.push({ object: doc.objects[id]!, index });
   });
   for (const id of targets) delete objects[id];
+  // What was in a deleted frame stays on the board, in no frame (as Excalidraw does);
+  // undo puts it back in the frame.
+  const released: Command[] = [];
+  for (const id of doc.order) {
+    const obj = objects[id];
+    if (!obj?.frameId || !targets.has(obj.frameId)) continue;
+    const { frameId, ...rest } = obj;
+    objects[id] = rest as DocObject;
+    released.push({ type: "update", id, patch: { frameId } });
+  }
+  const readd: Command = { type: "add", entries: restored };
   return {
     doc: { ...doc, objects, order: doc.order.filter((id) => !targets.has(id)) },
-    inverse: { type: "add", entries: restored },
+    inverse: released.length ? { type: "batch", commands: [readd, ...released] } : readd,
     changed: true,
   };
 }
@@ -102,23 +120,26 @@ function applyDelete(doc: WorkspaceDocument, cmd: Extract<Command, { type: "dele
 function applyUpdate(doc: WorkspaceDocument, cmd: Extract<Command, { type: "update" }>): ApplyResult {
   const current = doc.objects[cmd.id];
   if (!current) throw new CommandError(`No object with id "${cmd.id}".`);
-  const allowed = PATCHABLE[current.type];
+  // `frameId: null` takes the object out of its frame: the field goes, as missing means "in no frame".
+  const { frameId, ...rest } = cmd.patch;
+  const patch: ObjectPatch = frameId === null ? rest : cmd.patch;
+  const clear = frameId === null ? [...(cmd.clear ?? []), "frameId"] : cmd.clear;
   const fields = current as unknown as Record<string, unknown>;
   const previous: Record<string, unknown> = {};
   // Fields the object didn't have before: undoing removes them again.
   const added: string[] = [];
   let differs = false;
-  for (const [key, value] of Object.entries(cmd.patch)) {
+  for (const [key, value] of Object.entries(patch)) {
     if (value === undefined) continue;
-    if (!allowed.has(key)) throw new CommandError(`A ${current.type} object has no "${key}" to change.`);
+    if (!patchable(current.type, key)) throw new CommandError(`A ${current.type} object has no "${key}" to change.`);
     const before = fields[key];
     if (before === undefined) added.push(key);
     else previous[key] = before;
     if (!deepEqual(before, value)) differs = true;
   }
-  const next = { ...current, ...cmd.patch } as Record<string, unknown>;
-  for (const key of cmd.clear ?? []) {
-    if (!allowed.has(key)) throw new CommandError(`A ${current.type} object has no "${key}" to change.`);
+  const next = { ...current, ...patch } as Record<string, unknown>;
+  for (const key of clear ?? []) {
+    if (!patchable(current.type, key)) throw new CommandError(`A ${current.type} object has no "${key}" to change.`);
     if (fields[key] === undefined) continue;
     previous[key] = fields[key];
     delete next[key];

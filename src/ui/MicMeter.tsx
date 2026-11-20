@@ -8,8 +8,17 @@ const FALL = 0.85;
  * How loud the microphone hears the student, as a bar: muted while it's too
  * quiet to make out (left of the notch), in the accent color once it's loud
  * enough. Screen reader users get the same news in words, so it's hidden.
+ * `compact`: a slimmer bar, for the voice pill over the board.
  */
-export function MicMeter({ level, className = "" }: { level(): number; className?: string }) {
+export function MicMeter({
+  level,
+  compact = false,
+  className = "",
+}: {
+  level(): number;
+  compact?: boolean;
+  className?: string;
+}) {
   const bar = useRef<HTMLSpanElement>(null);
   const read = useRef(level);
   useEffect(() => {
@@ -34,7 +43,9 @@ export function MicMeter({ level, className = "" }: { level(): number; className
     <span
       aria-hidden="true"
       data-testid="mic-meter"
-      className={`relative inline-block h-3 w-24 shrink-0 overflow-hidden rounded-full border-2 border-border bg-bg ${className}`}
+      className={`relative inline-block shrink-0 overflow-hidden rounded-full border-border bg-bg ${
+        compact ? "h-2 w-14 border" : "h-3 w-24 border-2"
+      } ${className}`}
     >
       <span
         ref={bar}

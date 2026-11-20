@@ -51,6 +51,44 @@ export function snapPoint(p: Point, v: Viewport): Point {
   return { x: snapWhole(p.x, v.xMin, v.xMax), y: snapWhole(p.y, v.yMin, v.yMax) };
 }
 
+/**
+ * How finely a piece is placed with snapping turned off (Ctrl held while it's
+ * dragged), for a view from `min` to `max`: about a pixel, never finer than
+ * 0.01, as numbers are written. 0.01 on a view 20 wide, 1 on one 2000 wide.
+ */
+export function freeStep(min: number, max: number): number {
+  const range = max - min;
+  return range > 0 ? Math.max(0.01, 10 ** Math.floor(Math.log10(range / 1000))) : 0.01;
+}
+
+/** A sum without floating-point dust: 0.1 + 0.2 is 0.3. */
+export const tidy = (n: number) => {
+  const t = Number(n.toPrecision(12));
+  return t === 0 ? 0 : t;
+};
+
+/** A distance moved with snapping off: to the view's free step (see freeStep). */
+export function freeShift(distance: number, min: number, max: number): number {
+  const step = freeStep(min, max);
+  return tidy(Math.round(distance / step) * step);
+}
+
+/**
+ * A value with snapping off: just where it was let go, to the view's free step
+ * (see freeStep), kept on the view.
+ */
+export function freeValue(value: number, min: number, max: number): number {
+  const step = freeStep(min, max);
+  const low = Math.ceil(min / step - 1e-9);
+  const high = Math.floor(max / step + 1e-9);
+  const nearest = Math.round(value / step);
+  return tidy((low <= high ? Math.min(high, Math.max(low, nearest)) : nearest) * step);
+}
+
+export function freePoint(p: Point, v: Viewport): Point {
+  return { x: freeValue(p.x, v.xMin, v.xMax), y: freeValue(p.y, v.yMin, v.yMax) };
+}
+
 export const samePoint = (a: Point, b: Point) => a.x === b.x && a.y === b.y;
 
 /**
@@ -61,16 +99,25 @@ export const samePoint = (a: Point, b: Point) => a.x === b.x && a.y === b.y;
 export function newLinePoints(at: Point, v: Viewport): { a: Point; b: Point } {
   const high = { x: Math.floor(v.xMax + 1e-9), y: Math.floor(v.yMax + 1e-9) };
   const fits = at.x + 2 <= high.x && at.y + 2 <= high.y;
-  return fits ? { a: at, b: { x: at.x + 2, y: at.y + 2 } } : { a: { x: at.x - 2, y: at.y - 2 }, b: at };
+  return fits
+    ? { a: at, b: { x: tidy(at.x + 2), y: tidy(at.y + 2) } }
+    : { a: { x: tidy(at.x - 2), y: tidy(at.y - 2) }, b: at };
 }
 
 /**
  * Moves a whole line or segment by a snapped step, as far as it can go while
- * both its points stay on the view (when they both started there).
+ * both its points stay on the view (when they both started there): on the
+ * whole numbers the view shows, or anywhere on it when not `whole` (snapping off).
  */
-export function shiftWithin(points: readonly Point[], dx: number, dy: number, v: Viewport): { dx: number; dy: number } {
-  const low = { x: Math.ceil(v.xMin - 1e-9), y: Math.ceil(v.yMin - 1e-9) };
-  const high = { x: Math.floor(v.xMax + 1e-9), y: Math.floor(v.yMax + 1e-9) };
+export function shiftWithin(
+  points: readonly Point[],
+  dx: number,
+  dy: number,
+  v: Viewport,
+  whole = true,
+): { dx: number; dy: number } {
+  const low = whole ? { x: Math.ceil(v.xMin - 1e-9), y: Math.ceil(v.yMin - 1e-9) } : { x: v.xMin, y: v.yMin };
+  const high = whole ? { x: Math.floor(v.xMax + 1e-9), y: Math.floor(v.yMax + 1e-9) } : { x: v.xMax, y: v.yMax };
   const inView = points.every((p) => p.x >= low.x && p.x <= high.x && p.y >= low.y && p.y <= high.y);
   if (!inView) return { dx, dy };
   const xs = points.map((p) => p.x);
@@ -293,11 +340,27 @@ function lineShape(line: GraphLine): string {
 
 const look = (dashed: boolean, color: string) => `${dashed ? "dashed" : "solid"} ${colorName(color)}`;
 
+/** Whether a segment's first ("a") or second ("b") point is an open circle. A whole line's points never are. */
+export function endOpen(line: Pick<GraphLine, "kind" | "aOpen" | "bOpen">, end: "a" | "b"): boolean {
+  return line.kind === "segment" && Boolean(end === "a" ? line.aOpen : line.bOpen);
+}
+
+/**
+ * Where a segment goes, in words: "from (0, 2) to (2, 4)", with each end's
+ * look once either is open: "from (0, 2), open, to (2, 4), closed".
+ */
+export function segmentSpan(line: GraphLine): string {
+  const { a, b } = line;
+  if (!endOpen(line, "a") && !endOpen(line, "b")) return `from ${formatPair(a.x, a.y)} to ${formatPair(b.x, b.y)}`;
+  const end = (end: "a" | "b") => (endOpen(line, end) ? "open" : "closed");
+  return `from ${formatPair(a.x, a.y)}, ${end("a")}, to ${formatPair(b.x, b.y)}, ${end("b")}`;
+}
+
 export function describeLine(line: GraphLine, name: string): string {
   const { a, b } = line;
   if (line.kind === "segment") {
     const length = formatNumber(Math.hypot(b.x - a.x, b.y - a.y));
-    return `${name}, ${look(line.dashed, line.color)}, from ${formatPair(a.x, a.y)} to ${formatPair(b.x, b.y)}, length ${length}: ${lineShape(line)}`;
+    return `${name}, ${look(line.dashed, line.color)}, ${segmentSpan(line)}, length ${length}: ${lineShape(line)}`;
   }
   return `${name}, ${look(line.dashed, line.color)}, through ${formatPair(a.x, a.y)} and ${formatPair(b.x, b.y)}: ${lineShape(line)}`;
 }
