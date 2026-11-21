@@ -1,0 +1,166 @@
+import { describe, expect, it } from "vitest";
+import { createGeometry } from "../doc/factories";
+import type { Point } from "../doc/types";
+import { addPolygon } from "./geoEdits";
+import { distanceBetween, interiorAngles } from "./geoMeasure";
+import { circleCrossings, snapNewCorner, snapTranslation, snapVertex, type SnapOptions } from "./geoSnap";
+
+let n = 0;
+const ids = () => `s${n++}`;
+const style = { color: "#1971c2", filled: false, dashed: false };
+
+function triangle(corners: Point[]) {
+  const { content } = addPolygon(createGeometry({ position: { x: 0, y: 0 } }), corners, style, ids);
+  const [a, b, c] = content.geoPoints;
+  return { content, a: a!, b: b!, c: c! };
+}
+
+const whole: SnapOptions = { whole: true, capture: 0.2, step: 1, rightWithin: 2, precision: 0.01 };
+const free: SnapOptions = { ...whole, whole: false };
+
+describe("circleCrossings", () => {
+  it("finds where two circles cross", () => {
+    const points = circleCrossings({ x: 0, y: 0 }, 5, { x: 4, y: 0 }, 3);
+    expect(points).toHaveLength(2);
+    for (const p of points) {
+      expect(distanceBetween(p, { x: 0, y: 0 })).toBeCloseTo(5, 9);
+      expect(distanceBetween(p, { x: 4, y: 0 })).toBeCloseTo(3, 9);
+    }
+  });
+
+  it("finds nothing for circles too far apart, or one inside the other", () => {
+    expect(circleCrossings({ x: 0, y: 0 }, 1, { x: 5, y: 0 }, 1)).toEqual([]);
+    expect(circleCrossings({ x: 0, y: 0 }, 5, { x: 1, y: 0 }, 1)).toEqual([]);
+  });
+});
+
+describe("snapVertex with whole-number sides", () => {
+  // A at (0, 0), B at (4.6, 0.3) (not on the grid), C at (4, 3).
+  const { content, b, c } = triangle([
+    { x: 0, y: 0 },
+    { x: 4.6, y: 0.3 },
+    { x: 4, y: 3 },
+  ]);
+
+  it("lands where both its sides are whole numbers, near the pointer", () => {
+    const target = circleCrossings({ x: 0, y: 0 }, 5, b, 3).sort((p, q) => q.y - p.y)[0]!;
+    const pointer = { x: target.x + 0.06, y: target.y - 0.05 };
+    const at = snapVertex(content, c.id, pointer, whole);
+    expect(at.snapped).toBe("both");
+    expect(at.x).toBeCloseTo(target.x, 9);
+    expect(at.y).toBeCloseTo(target.y, 9);
+  });
+
+  it("falls back to one whole side when no place has both close by", () => {
+    // Far from any crossing of whole circles, but close to a whole length from A.
+    const pointer = { x: 3.53, y: 3.53 };
+    const at = snapVertex(content, c.id, pointer, { ...whole, capture: 0.05 });
+    expect(["one", "none"]).toContain(at.snapped);
+    if (at.snapped === "one") {
+      const fromA = distanceBetween(at, { x: 0, y: 0 });
+      const fromB = distanceBetween(at, b);
+      expect(Math.min(Math.abs(fromA - Math.round(fromA)), Math.abs(fromB - Math.round(fromB)))).toBeLessThan(1e-9);
+    }
+  });
+
+  it("goes to a gridline crossing when its neighbors are on crossings", () => {
+    const { content: grid, c: corner } = triangle([
+      { x: 0, y: 0 },
+      { x: 4, y: 0 },
+      { x: 1, y: 2 },
+    ]);
+    const at = snapVertex(grid, corner.id, { x: 2.03, y: 2.96 }, whole);
+    expect(["grid", "both"]).toContain(at.snapped);
+    expect(at).toMatchObject({ x: 2, y: 3 });
+  });
+
+  it("is free (to a hundredth) when nothing is close enough", () => {
+    const at = snapVertex(content, c.id, { x: 3.333, y: 2.777 }, { ...whole, capture: 0.001, rightWithin: 0 });
+    expect(at).toEqual({ x: 3.33, y: 2.78, snapped: "none" });
+  });
+});
+
+describe("snapVertex keeping a 3-4-5 triangle's sides whole", () => {
+  const { content, c } = triangle([
+    { x: 0, y: 0 },
+    { x: 4, y: 0 },
+    { x: 4, y: 3 },
+  ]);
+
+  it("lets it be dragged to other whole-number triangles", () => {
+    const a = { x: 0, y: 0 };
+    const b = { x: 4, y: 0 };
+    for (const [ra, rb] of [
+      [6, 4],
+      [5, 5],
+      [3, 5],
+    ] as const) {
+      const target = circleCrossings(a, ra, b, rb).sort((p, q) => q.y - p.y)[0]!;
+      const at = snapVertex(content, c.id, { x: target.x + 0.06, y: target.y - 0.04 }, whole);
+      expect(at.snapped).toBe("both");
+      expect(distanceBetween(at, a)).toBeCloseTo(ra, 9);
+      expect(distanceBetween(at, b)).toBeCloseTo(rb, 9);
+    }
+  });
+
+  it("prefers a whole side to a gridline crossing that makes none whole", () => {
+    // (5, 5) is a crossing, but neither side from there is whole; 6.4 from A is near.
+    const at = snapVertex(content, c.id, { x: 4.6, y: 4.55 }, { ...whole, capture: 0.5 });
+    expect(at.snapped).not.toBe("grid");
+  });
+});
+
+describe("right angles", () => {
+  const { content, b, c } = triangle([
+    { x: 0, y: 0 },
+    { x: 4, y: 0 },
+    { x: 4, y: 3 },
+  ]);
+
+  it("snap to 90 degrees within 2 degrees, free otherwise", () => {
+    // C dragged a little off: the angle at B is about 88.6 degrees.
+    const at = snapVertex(content, c.id, { x: 4.08, y: 3.2 }, free);
+    expect(at.snapped).toBe("right");
+    expect(at.rightAt).toBe(b.id);
+    const angles = interiorAngles([{ x: 0, y: 0 }, b, at]);
+    expect(angles[1]).toBeCloseTo(90, 9);
+  });
+
+  it("make the angle at the corner itself 90, on the circle through its neighbors", () => {
+    const { content: other, c: top } = triangle([
+      { x: 0, y: 0 },
+      { x: 4, y: 0 },
+      { x: 2, y: 2.05 },
+    ]);
+    const at = snapVertex(other, top.id, { x: 2, y: 2.05 }, free);
+    expect(at.snapped).toBe("right");
+    expect(at.rightAt).toBe(top.id);
+    expect(interiorAngles([{ x: 0, y: 0 }, { x: 4, y: 0 }, at])[2]).toBeCloseTo(90, 9);
+  });
+
+  it("don't snap when turned off", () => {
+    const at = snapVertex(content, c.id, { x: 4.08, y: 3.2 }, { ...free, rightWithin: 0 });
+    expect(at.snapped).toBe("none");
+  });
+});
+
+describe("snapTranslation", () => {
+  it("moves a shape so its first corner lands on a gridline crossing", () => {
+    expect(snapTranslation({ x: 1.2, y: 2 }, 0.9, 0.3, 1)).toEqual({ x: 0.8, y: 0 });
+    expect(snapTranslation({ x: 1, y: 1 }, 0.2, 0.26, 0.5)).toEqual({ x: 0, y: 0.5 });
+  });
+});
+
+describe("snapNewCorner", () => {
+  it("lands on a gridline crossing near the pointer, else makes the side from the last corner whole", () => {
+    expect(snapNewCorner(null, { x: 2.1, y: 3.05 }, whole)).toEqual({ x: 2, y: 3, snapped: "grid" });
+    const at = snapNewCorner({ x: 0, y: 0 }, { x: 3.55, y: 3.55 }, { ...whole, capture: 0.1 });
+    expect(at.snapped).toBe("one");
+    expect(distanceBetween(at, { x: 0, y: 0 })).toBeCloseTo(5, 9);
+    expect(snapNewCorner({ x: 0, y: 0 }, { x: 3.55, y: 3.55 }, { ...free, capture: 0.1 })).toEqual({
+      x: 3.55,
+      y: 3.55,
+      snapped: "none",
+    });
+  });
+});

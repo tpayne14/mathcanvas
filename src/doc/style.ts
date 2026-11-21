@@ -11,7 +11,8 @@ export const NO_STYLE: StyleParts = { stroke: false, fill: false, width: false }
 
 /**
  * Text and equations have a color; lines, arrows and pen strokes add a width;
- * boxes add a fill. A graph's curves are colored in its own editor instead.
+ * boxes add a fill. A graph's curves, and a geometry's shapes, are colored in
+ * their own editors instead.
  */
 export function styleParts(obj: DocObject): StyleParts {
   switch (obj.type) {
@@ -23,6 +24,7 @@ export function styleParts(obj: DocObject): StyleParts {
     case "shape":
       return { stroke: true, fill: isBoxKind(obj.kind), width: true };
     case "graph":
+    case "geometry":
     case "image":
     case "frame":
       return NO_STYLE;

@@ -1,18 +1,13 @@
 import { Check, Trash, X } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect } from "react";
 import { colorName } from "../../doc/palette";
 import { formatPair } from "../../math/format";
 import { endOpen } from "../../math/pieces";
 import { Button } from "../Button";
+import { useBesideSpot, useCloseOnOutsidePress, type Spot } from "../floatingMenu";
 import { groupName, PIECE_COLORS, pieceName, type Piece, type Pieces, type Restyle } from "./pieceEdits";
 
-/** Where the selection is on screen, in pixels: a box (a single spot when it's a point that was tapped). */
-export interface Spot {
-  readonly left: number;
-  readonly top: number;
-  readonly right: number;
-  readonly bottom: number;
-}
+export type { Spot } from "../floatingMenu";
 
 /** One kind of option the selected pieces share, and its choices (`is` says whether a piece has that one). */
 interface Option {
@@ -50,52 +45,19 @@ export function PieceMenu({
   onDelete(): void;
   onClose(): void;
 }) {
-  const menu = useRef<HTMLDivElement>(null);
-  const [at, setAt] = useState({ left: anchor.right + 24, top: anchor.top - 24 });
+  const { menu, at } = useBesideSpot(anchor);
   const single = selected.length === 1 ? selected[0]! : null;
   const name = single ? pieceName(pieces, single) : groupName(selected);
   const title = name.charAt(0).toUpperCase() + name.slice(1);
-
-  // Beside the pieces, kept on screen: to the right, or the left if there's no room,
-  // or else under them or over them; over them only if there's no room anywhere.
-  const { left: aLeft, top: aTop, right: aRight, bottom: aBottom } = anchor;
-  useLayoutEffect(() => {
-    const el = menu.current;
-    if (!el) return;
-    const { offsetWidth: w, offsetHeight: h } = el;
-    const { innerWidth: width, innerHeight: height } = window;
-    // Further from a single spot (the pointer is there); a box already has room around its pieces.
-    const gap = aRight - aLeft < 1 ? 28 : 16;
-    const clamp = (v: number, most: number) => Math.min(most, Math.max(8, v));
-    const middle = { x: (aLeft + aRight) / 2, y: (aTop + aBottom) / 2 };
-    if (aRight + gap + w <= width - 8) setAt({ left: aRight + gap, top: clamp(middle.y - h / 2, height - h - 8) });
-    else if (aLeft - gap - w >= 8) setAt({ left: aLeft - gap - w, top: clamp(middle.y - h / 2, height - h - 8) });
-    else if (aBottom + gap + h <= height - 8)
-      setAt({ left: clamp(middle.x - w / 2, width - w - 8), top: aBottom + gap });
-    else if (aTop - gap - h >= 8) setAt({ left: clamp(middle.x - w / 2, width - w - 8), top: aTop - gap - h });
-    else setAt({ left: clamp(aRight + gap, width - w - 8), top: clamp(middle.y - h / 2, height - h - 8) });
-  }, [aLeft, aTop, aRight, aBottom]);
 
   // Opens with its first choice focused, so the keyboard and screen readers land in it.
   const ids = selected.map((p) => p.value.id).join(" ");
   useEffect(() => {
     menu.current?.querySelector<HTMLElement>("button")?.focus();
-  }, [ids]);
+  }, [ids, menu]);
 
   // Tapping anywhere else closes it (Escape is handled by Interactive graphing, which closes it first).
-  // Not with Shift held: that adds to the selection, or takes from it.
-  const onCloseRef = useRef(onClose);
-  useEffect(() => {
-    onCloseRef.current = onClose;
-  });
-  useEffect(() => {
-    const onDown = (e: PointerEvent) => {
-      if (e.shiftKey) return;
-      if (e.target instanceof Node && !menu.current?.contains(e.target)) onCloseRef.current();
-    };
-    document.addEventListener("pointerdown", onDown, true);
-    return () => document.removeEventListener("pointerdown", onDown, true);
-  }, []);
+  useCloseOnOutsidePress(menu, onClose);
 
   const options: Option[] = [];
   const all = (test: (p: Piece) => boolean) => selected.length > 0 && selected.every(test);

@@ -17,6 +17,7 @@ import { createRoot } from "react-dom/client";
 import type { ReactNode } from "react";
 import { showsNumberLine } from "../../math/numberLine";
 import { workedLatex } from "../../math/solving";
+import { GeometryView } from "../../ui/geometry/GeometryView";
 import { EquationView } from "../../ui/math/EquationView";
 import { GraphSliders } from "../../ui/math/GraphSliders";
 import { GraphView } from "../../ui/math/GraphView";
@@ -66,6 +67,23 @@ export async function mathPicture(element: Element, parent: HTMLElement): Promis
       (box) => equationSvg(box, width, height, fonts),
     );
     return svgDataUrl(width, height, body, (await embeddedFonts(fonts)) + mathLiveCss());
+  }
+
+  if (content.type === "geometry") {
+    // Already one SVG drawing: copied as it is, with the fonts its letters use.
+    const body = await drawnOffScreen(
+      parent,
+      { width, height },
+      <div className="mc-embed relative h-full w-full">
+        <GeometryView geometry={{ ...content, size: { width, height } }} />
+      </div>,
+      (box) => Boolean(box.querySelector('[data-testid="geometry-view"]')),
+      (box) => {
+        const svg = box.querySelector<SVGSVGElement>('[data-testid="geometry-view"]');
+        return svg ? svgCopy(svg, boxOf(svg, box.getBoundingClientRect()), fonts) : "";
+      },
+    );
+    return svgDataUrl(width, height, body, await embeddedFonts(fonts));
   }
 
   const graph = content;

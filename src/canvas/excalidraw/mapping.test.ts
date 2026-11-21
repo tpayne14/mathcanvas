@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { createEquation, createFrame, createFreehand, createShape, createText } from "../../doc/factories";
+import {
+  createEquation,
+  createFrame,
+  createFreehand,
+  createGeometry,
+  createShape,
+  createText,
+  nextFigureStyle,
+} from "../../doc/factories";
+import { addPolygon } from "../../math/geoEdits";
 import type { DocObject, WorkspaceDocument } from "../../doc/types";
 import {
   baselineOf as baselineOfLive,
@@ -454,5 +463,58 @@ describe("equations solved step by step", () => {
     // A step taken back (by undo) changes nothing the canvas edits, but the canvas must redraw it.
     const { solving: _, ...unsolved } = eq;
     expect(objectsMatch({ ...unsolved, position: copy!.position }, copy!)).toBe(false);
+  });
+});
+
+describe("geometry on the board", () => {
+  const base = createGeometry({ position: { x: 40, y: 60 }, id: "geo" });
+  let n = 0;
+  const { content } = addPolygon(
+    base,
+    [
+      { x: 0, y: 0 },
+      { x: 4, y: 0 },
+      { x: 4, y: 3 },
+    ],
+    nextFigureStyle(0),
+    () => `p${n++}`,
+  );
+  const geo = { ...base, ...content };
+  const element = (fields: Record<string, unknown> = {}) =>
+    el({
+      id: geo.id,
+      type: "embeddable",
+      x: 40,
+      y: 60,
+      width: geo.size.width,
+      height: geo.size.height,
+      link: "mathcanvas:geometry",
+      customData: {
+        mathcanvas: {
+          type: "geometry",
+          unit: geo.unit,
+          center: geo.center,
+          background: geo.background,
+          geoPoints: geo.geoPoints,
+          figures: geo.figures,
+          style: geo.style,
+        },
+      },
+      ...fields,
+    });
+
+  it("reads a geometry back from its element, as a copy pasted on the board would be", () => {
+    const read = elementToObject(element(), new Map(), {});
+    expect(read).toEqual({ ...geo, label: "" });
+    expect(objectsMatch(geo, read!)).toBe(true);
+  });
+
+  it("reports a geometry moved or resized on the board, keeping its shapes", () => {
+    const read = elementToObject(element({ x: 100, width: 600 }), new Map(), {})!;
+    expect(diffObject(geo, read)).toEqual({ position: { x: 100, y: 60 }, size: { width: 600, height: 360 } });
+  });
+
+  it("selects a geometry like any other object", () => {
+    expect(selectedObjectIds({ geo: true }, [element()])).toEqual(["geo"]);
   });
 });

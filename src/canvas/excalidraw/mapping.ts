@@ -10,6 +10,7 @@ import { sizeOfPoints } from "../../doc/geometry";
 import type {
   DocObject,
   Equation,
+  Geometry,
   Graph,
   ObjectId,
   ObjectPatch,
@@ -27,7 +28,7 @@ const SUPPORTED = new Set(["text", "rectangle", "ellipse", "diamond", "line", "a
 /** The pictures Excalidraw holds, by file id (its `BinaryFiles`). */
 export type CanvasFiles = Readonly<Record<string, { readonly dataURL: string } | undefined>>;
 
-/** Equations and graphs are Excalidraw "embeddable" elements whose link uses this scheme. */
+/** Equations, graphs and geometry are Excalidraw "embeddable" elements whose link uses this scheme. */
 export const EMBED_SCHEME = "mathcanvas:";
 
 /**
@@ -54,12 +55,13 @@ export type EmbeddedContent =
       | "display"
       | "lineWidth"
       | "textSize"
-    >;
+    >
+  | Pick<Geometry, "type" | "unit" | "center" | "background" | "geoPoints" | "figures" | "style" | "wholeSides">;
 
 export function embeddedContent(el: Element): EmbeddedContent | null {
   if (el.type !== "embeddable" || !el.link?.startsWith(EMBED_SCHEME)) return null;
   const content = (el.customData as { mathcanvas?: EmbeddedContent } | undefined)?.mathcanvas;
-  return content?.type === "equation" || content?.type === "graph" ? content : null;
+  return content?.type === "equation" || content?.type === "graph" || content?.type === "geometry" ? content : null;
 }
 
 type EquationContent = Extract<EmbeddedContent, { type: "equation" }>;
@@ -247,6 +249,20 @@ export function elementToObject(
           ...(content.solving ? { solving: content.solving } : {}),
         };
       }
+      if (content?.type === "geometry") {
+        return {
+          ...base,
+          type: "geometry",
+          style: content.style,
+          size: { width: el.width, height: el.height },
+          unit: content.unit,
+          center: content.center,
+          background: content.background,
+          geoPoints: content.geoPoints,
+          figures: content.figures,
+          ...(content.wholeSides ? { wholeSides: true } : {}),
+        };
+      }
       if (content?.type === "graph") {
         return {
           ...base,
@@ -307,6 +323,18 @@ const CANVAS_FIELDS: Record<DocObject["type"], readonly (keyof ObjectPatch)[]> =
     "display",
     "lineWidth",
     "textSize",
+  ],
+  geometry: [
+    "position",
+    "rotation",
+    "style",
+    "size",
+    "unit",
+    "center",
+    "background",
+    "geoPoints",
+    "figures",
+    "wholeSides",
   ],
   // A picture's description is the document's alone: the canvas never changes it.
   image: ["position", "rotation", "size", "src"],

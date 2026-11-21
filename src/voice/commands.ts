@@ -38,6 +38,10 @@ export type BoardCommand =
   | { readonly kind: "square" }
   /** The selected graph in Interactive graphing, to place points, lines and shading by dragging. */
   | { readonly kind: "graphing" }
+  /** The selected geometry (or the only one) in Geometry mode. */
+  | { readonly kind: "geometryMode" }
+  /** A new, empty geometry in the middle of the view, opened in Geometry mode. */
+  | { readonly kind: "addGeometry" }
   /** The selected graph shown as number lines, or on the coordinate plane. */
   | { readonly kind: "showAs"; readonly display: "plane" | "numberLine" }
   /** Play a graph's sound: the selected graph (`target` null), or a named one. */
@@ -254,6 +258,22 @@ const BOARD_PHRASES = table<BoardCommand>([
       "drag and drop mode",
       "drag mode",
     ],
+  ],
+  [
+    { kind: "geometryMode" },
+    [
+      "geometry mode",
+      "open geometry mode",
+      "open geometry",
+      "start geometry mode",
+      "open the geometry",
+      "edit the shapes",
+      "edit the geometry",
+    ],
+  ],
+  [
+    { kind: "addGeometry" },
+    ["add geometry", "add a geometry", "new geometry", "add geometry object", "add a geometry object"],
   ],
   [{ kind: "zoom", how: "in" }, ["zoom in"]],
   [{ kind: "zoom", how: "out" }, ["zoom out"]],
@@ -508,6 +528,8 @@ export const VOICE_COMMANDS: { readonly where: string; readonly rows: readonly [
         "“interactive mode”",
         "Open the selected graph in Interactive graphing, to place points, lines and shading by dragging",
       ],
+      ["“add geometry”", "A new geometry object, opened in Geometry mode to add shapes"],
+      ["“geometry mode”", "Open the selected geometry in Geometry mode, to add, move and reshape shapes"],
       [
         "“make it a number line”, “make it a graph”",
         "Show the selected graph as number lines, or on the coordinate plane",
@@ -558,6 +580,48 @@ export const VOICE_COMMANDS: { readonly where: string; readonly rows: readonly [
       ["“shade above the line”, “shade below line 2”, “shade at 0, 5”", "Shade the region between lines"],
       ["“select tool”, “move and zoom”", "Choose a tool"],
       ["“undo”, “redo”, “read the graph”, “done”", "Undo, redo, read it aloud, or leave"],
+    ],
+  },
+  {
+    where: "In Geometry mode",
+    rows: [
+      ["“add a triangle”, “add a quadrilateral”, “add a pentagon”, “add a hexagon”", "A shape in the middle"],
+      [
+        "“add a 3 4 5 triangle”, “add a right triangle with legs 3 and 4”, “add a square with side 5”, “add a rectangle 4 by 6”, “add a regular hexagon with side 3”, “add a kite”",
+        "A ready-made shape with whole-number sides, kept what it is",
+      ],
+      ["“more shapes”", "Open the list of ready-made shapes"],
+      ["“polygon”", "Draw a polygon corner by corner with the arrow keys and Enter"],
+      [
+        "“reset the angles”, “reset the sides”, “make it regular”",
+        "Make the selected shape's angles, or sides, the same (both: a regular polygon)",
+      ],
+      ["“snap to whole sides”", "Move the selected shape to the nearest one with whole-number sides"],
+      ["“scale by 2”, “scale by one half”", "Make the selected shape bigger or smaller"],
+      ["“free this shape”", "Let each corner of a kept shape move on its own"],
+      [
+        "“find the midpoint of AB”, “the perpendicular bisector of AB”, “bisect angle B”",
+        "Construct it: it moves with the points it's made from",
+      ],
+      ["“a line through C parallel to AB”, “… perpendicular to AB”", "A line through a point"],
+      ["“measure AC”, “measure angle ABC”", "Read a distance or an angle"],
+      [
+        "“rotate 90 degrees”, “turn it 45 degrees clockwise”, “reflect over the x axis”, “reflect across AB”, “flip it upside down”, “translate by 3, 2”",
+        "Make a turned, flipped or slid copy of the selected shape",
+      ],
+      ["“show coordinates”, “use centimeters”, “no units”", "Write each point's coordinates; set the units"],
+      ["“add a circle with radius 3”, “make the radius 4”", "A circle, or the selected circle's radius"],
+      [
+        "“show the centroid” (circumcenter, incenter, orthocenter), “draw the medians”, “draw the altitudes”, “draw squares on the sides”, “hide the medians”",
+        "Draw a triangle's centers and lines, or take them off",
+      ],
+      ["“dilate by 2”, “dilate by one half from point A”", "A dilated copy of the selected shape"],
+      ["“are they similar”, “compare them”", "Compare the two shapes selected"],
+      ["“make side AB 5”, “set angle B to 90 degrees”", "Type a side's length or an angle: the shape changes to fit"],
+      ["“show side lengths”, “hide the angles”", "Write measurements on the shapes, or take them off"],
+      ["“whole number sides on”, “… off”", "Dragged corners snap to whole-number sides, or go anywhere"],
+      ["“select tool”, “move and zoom”", "Choose a tool"],
+      ["“undo”, “redo”, “read the shapes”, “done”", "Undo, redo, read them aloud, or leave"],
     ],
   },
   {

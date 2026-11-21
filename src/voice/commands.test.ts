@@ -35,6 +35,11 @@ describe("voice commands on the board", () => {
     ["graph y equals one half x minus 4", { kind: "plot", latex: "y=\\frac{1}{2}x-4" }],
     ["graph the line y equals 3x", { kind: "plot", latex: "y=3x" }],
     ["plot the function f of x equals sine of x", { kind: "plot", latex: "f\\left(x\\right)=\\sin\\left(x\\right)" }],
+    // Geometry
+    ["add geometry", { kind: "addGeometry" }],
+    ["new geometry", { kind: "addGeometry" }],
+    ["geometry mode", { kind: "geometryMode" }],
+    ["Open geometry mode.", { kind: "geometryMode" }],
     // Shapes and text
     ["add a rectangle", { kind: "addShape", shape: "rectangle" }],
     ["draw a circle", { kind: "addShape", shape: "ellipse" }],

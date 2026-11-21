@@ -237,6 +237,213 @@ export interface Graph extends ObjectBase {
   readonly textSize?: number;
 }
 
+/** What's drawn behind a geometry object's shapes: nothing, a dot at each whole unit, or unit gridlines. */
+export type GeoBackground = "blank" | "dots" | "grid";
+
+/**
+ * A corner (vertex) or center in a geometry object, in its own units with y
+ * going up, as on a coordinate plane. Figures refer to points by id, so two
+ * figures can share a corner and move together (a triangle glued to a square).
+ */
+export interface GeoPoint {
+  readonly id: string;
+  /** Its letter (A, B, C…, then A1, B1…), shown beside it and used in descriptions. */
+  readonly name: string;
+  readonly x: number;
+  readonly y: number;
+  /**
+   * How it's worked out from other points (a construction), so it moves with
+   * them; `x` and `y` are where that puts it. Missing: it's free.
+   */
+  readonly rule?: PointRule;
+}
+
+/**
+ * How a constructed point follows other points (by id). A midpoint is a point
+ * of its own, drawn and named; the others are guides: they set the direction of
+ * a constructed line or ray, and aren't drawn, named or dragged.
+ */
+export type PointRule =
+  | { readonly kind: "midpoint"; readonly a: string; readonly b: string }
+  /** On the line through `through` square to AB (a, b). */
+  | { readonly kind: "perpendicular"; readonly through: string; readonly a: string; readonly b: string }
+  /** On the line through `through` parallel to AB (a, b). */
+  | { readonly kind: "parallel"; readonly through: string; readonly a: string; readonly b: string }
+  /**
+   * On the ray from `vertex` halving the angle a-vertex-c; `reflex`: the angle
+   * halved is the one more than 180 degrees (inside a concave corner).
+   */
+  | {
+      readonly kind: "bisector";
+      readonly vertex: string;
+      readonly a: string;
+      readonly c: string;
+      readonly reflex?: boolean;
+    }
+  /** A center of triangle abc: where its medians, perpendicular bisectors, angle bisectors or altitudes meet. */
+  | {
+      readonly kind: "center";
+      readonly which: TriangleCenter;
+      readonly a: string;
+      readonly b: string;
+      readonly c: string;
+    }
+  /** The foot of the altitude from `from` to the line through a and b: the nearest point on it. */
+  | { readonly kind: "foot"; readonly from: string; readonly a: string; readonly b: string }
+  /**
+   * A corner of the square drawn on side ab: the one beside a (or b), set out
+   * from the side to its left (`turn` 1) or right (−1).
+   */
+  | { readonly kind: "square"; readonly a: string; readonly b: string; readonly at: "a" | "b"; readonly turn: 1 | -1 };
+
+export const TRIANGLE_CENTERS = ["centroid", "circumcenter", "incenter", "orthocenter"] as const;
+export type TriangleCenter = (typeof TRIANGLE_CENTERS)[number];
+
+/** How a figure is drawn. Colors are always named in descriptions, never the only cue. */
+export interface FigureStyle {
+  readonly color: string;
+  /** Filled with a see-through tint of its color. */
+  readonly filled: boolean;
+  readonly dashed: boolean;
+}
+
+/** Which of a polygon's side lengths (or angles) are written on it: none, all, or only those labeled with text (the unknowns). */
+export type LabelsShown = "none" | "all" | "unknown";
+
+/**
+ * One measurement's own setting, overriding its polygon's: hidden (a puzzle:
+ * "side AB, hidden"), or replaced by text like "x", "?" or "2x+1" (then it no
+ * longer follows the shape).
+ */
+export type LabelOverride = { readonly hidden: true } | { readonly text: string };
+
+/**
+ * What's marked on a polygon. Missing (on a polygon from before marks): none
+ * of its measurements written, equal marks and letters on.
+ */
+export interface FigureMarks {
+  /** Side lengths written on its sides, centered and set outward. */
+  readonly lengths: LabelsShown;
+  /** Angles: an arc (a square at 90 degrees) and the degrees inside each corner. */
+  readonly angles: LabelsShown;
+  /** Each side's own setting, by its index (side 0 runs from corner 0 to corner 1). */
+  readonly sideLabels?: Readonly<Record<string, LabelOverride>>;
+  /** Each angle's own setting, by its corner's index. */
+  readonly angleLabels?: Readonly<Record<string, LabelOverride>>;
+  /** Equal sides get matching tick marks, and (where angles are shown) equal angles matching arcs. */
+  readonly equalMarks: boolean;
+  /** Its corners' letters (A, B, C…) are written beside them. */
+  readonly letters: boolean;
+  /** What its angles add up to is written in its middle ("Angles add up to 360°"). Missing: not. */
+  readonly angleSum?: boolean;
+  /** Its area is written in its middle (a square on a triangle's side). Missing: not. */
+  readonly areaShown?: boolean;
+}
+
+/** The most corners a polygon can have, and the fewest. */
+export const POLYGON_MIN = 3;
+export const POLYGON_MAX = 12;
+
+/**
+ * What a polygon is kept as while its corners are dragged or its measurements
+ * typed (docs/geometry-spec.md, section 4.5): a rectangle stays a rectangle.
+ */
+export const CONSTRAINT_KINDS = [
+  "parallelogram",
+  "rhombus",
+  "rectangle",
+  "square",
+  "kite",
+  "isosceles",
+  "equilateral",
+  "regular",
+  "right",
+] as const;
+export type ConstraintKind = (typeof CONSTRAINT_KINDS)[number];
+
+export interface FigureConstraint {
+  readonly kind: ConstraintKind;
+  /**
+   * The corner (by index) it's about: an isosceles triangle's corner between
+   * its equal sides, a kite's corner between its two shorter equal sides (on
+   * its line of symmetry), a right triangle's right angle. Missing for the rest.
+   */
+  readonly at?: number;
+}
+
+/** A shape in a geometry object, made of its points. */
+export type Figure =
+  | {
+      readonly id: string;
+      readonly type: "polygon";
+      /** Its corners in order, POLYGON_MIN to POLYGON_MAX of them, each a different point. */
+      readonly vertexIds: readonly string[];
+      readonly style: FigureStyle;
+      readonly marks?: FigureMarks;
+      /** What it's kept as when it's reshaped. Missing: nothing, each corner moves on its own. */
+      readonly constraint?: FigureConstraint;
+    }
+  | {
+      readonly id: string;
+      readonly type: "circle";
+      readonly centerId: string;
+      /** In the geometry's units. */
+      readonly radius: number;
+      readonly style: FigureStyle;
+    }
+  | {
+      readonly id: string;
+      /** A point on its own: a midpoint constructed, say. */
+      readonly type: "point";
+      readonly pointId: string;
+      readonly style: FigureStyle;
+    }
+  | {
+      readonly id: string;
+      /** A segment stops at both points, a ray goes on past `bId`, a line goes on both ways. */
+      readonly type: "segment";
+      readonly kind: "segment" | "ray" | "line";
+      readonly aId: string;
+      readonly bId: string;
+      readonly style: FigureStyle;
+    };
+
+/**
+ * A geometry object: polygons, circles and segments to build, measure, label
+ * and reshape, on a blank, dotted or gridded background. Its own units are
+ * square (a unit is as wide as it is tall), so shapes keep their true angles.
+ */
+export interface Geometry extends ObjectBase {
+  readonly type: "geometry";
+  /** Its box on the board (top-left at `position`), in board units. */
+  readonly size: Size;
+  /** Board units per unit of its own: how far it's zoomed in. */
+  readonly unit: number;
+  /** The point (in its own units) at the middle of its box: where its view is. */
+  readonly center: Point;
+  readonly background: GeoBackground;
+  /**
+   * Every corner and center its figures use. (Not `points`, which shapes and
+   * drawings use for plain positions, so a patch can't mix the two up.)
+   */
+  readonly geoPoints: readonly GeoPoint[];
+  /** Its shapes, bottom first. */
+  readonly figures: readonly Figure[];
+  /**
+   * Dragged corners snap to whole-number side lengths ("Sides: whole numbers");
+   * holding Ctrl (⌘) while dragging does the other. Missing: free.
+   */
+  readonly wholeSides?: boolean;
+  /** The unit its lengths are in ("cm"), for perimeters, areas and descriptions. Missing: none. */
+  readonly lengthUnit?: LengthUnit;
+  /** Each point's coordinates are written beside it. Missing: not. */
+  readonly showCoordinates?: boolean;
+}
+
+/** Units a geometry's lengths can be in. */
+export const LENGTH_UNITS = ["mm", "cm", "m", "km", "in", "ft", "yd", "mi"] as const;
+export type LengthUnit = (typeof LENGTH_UNITS)[number];
+
 /** A picture pasted or dropped on the board (or added from a file). */
 export interface Picture extends ObjectBase {
   readonly type: "image";
@@ -260,7 +467,7 @@ export interface Frame extends ObjectBase {
   readonly size: Size;
 }
 
-export type DocObject = TextBlock | Shape | Freehand | Equation | Graph | Picture | Frame;
+export type DocObject = TextBlock | Shape | Freehand | Equation | Graph | Geometry | Picture | Frame;
 export type ObjectType = DocObject["type"];
 
 export interface WorkspaceDocument {
@@ -282,6 +489,7 @@ export type ObjectPatch = Omit<
     Editable<Freehand> &
     Editable<Equation> &
     Editable<Graph> &
+    Editable<Geometry> &
     Editable<Picture> &
     Editable<Frame>,
   "frameId" | "link"

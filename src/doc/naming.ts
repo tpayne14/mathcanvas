@@ -20,6 +20,8 @@ export function typeName(obj: Pick<DocObject, "type"> & { kind?: ShapeKind; disp
       return "Equation";
     case "graph":
       return obj.display === "numberLine" ? "Number line" : "Graph";
+    case "geometry":
+      return "Geometry";
     case "image":
       return "Picture";
     case "frame":

@@ -48,7 +48,17 @@ export interface SettingsValues {
   graphSoundSeconds: number;
   /** Say each point aloud while exploring a graph with the arrow keys. */
   sayPoints: boolean;
+  /**
+   * Which new shapes in Geometry mode have their side lengths and angles written
+   * on them: the ready-made ones from the sidebar (not polygons drawn corner by
+   * corner), all of them, or none.
+   */
+  geometryMeasurements: GeometryMeasurements;
+  /** In Geometry mode, an angle dragged within 2 degrees of 90 becomes exactly 90. */
+  snapRightAngles: boolean;
 }
+
+export type GeometryMeasurements = "ready" | "all" | "none";
 
 export const GRAPH_SOUND_LENGTHS = [
   { value: 2, label: "2 seconds (quick)" },
@@ -77,6 +87,8 @@ export const DEFAULT_SETTINGS: SettingsValues = {
   micSensitivity: "highest",
   graphSoundSeconds: 4,
   sayPoints: true,
+  geometryMeasurements: "ready",
+  snapRightAngles: true,
 };
 
 interface SettingsState extends SettingsValues {

@@ -52,6 +52,25 @@ const equation = (id: string, x: number, y: number) => ({
   fontSize: 32,
 });
 
+/** A geometry with a filled red right triangle on a unit grid. */
+const geometry = (id: string, x: number, y: number) => ({
+  ...base(id, x, y),
+  type: "geometry",
+  size: { width: 480, height: 360 },
+  unit: 40,
+  center: { x: 6, y: 4.5 },
+  background: "grid",
+  geoPoints: [
+    { id: "a", name: "A", x: 2, y: 1 },
+    { id: "b", name: "B", x: 10, y: 1 },
+    { id: "c", name: "C", x: 10, y: 7 },
+  ],
+  figures: [
+    { id: "t", type: "polygon", vertexIds: ["a", "b", "c"], style: { color: "#e03131", filled: true, dashed: false } },
+  ],
+});
+const RED: Color = [0xe0, 0x31, 0x31];
+
 const rectangle = (id: string, x: number, y: number) => ({
   ...base(id, x, y),
   type: "shape",
@@ -224,6 +243,22 @@ test.describe("copy to clipboard as a picture", () => {
     expect(svg).toMatch(/^<svg/);
     expect(svg).not.toContain("mathcanvas:");
     expect(svg.match(/href="data:image\/svg\+xml/g)).toHaveLength(3);
+  });
+
+  test("a geometry copied as PNG shows its shapes, not a grey box", async ({ page }) => {
+    await openBoard(page, [geometry("geo", 200, 160)]);
+    const [geo] = await sceneElements(page);
+    await outlineItems(page).first().click();
+    await expect.poll(() => canvasSelection(page)).toEqual(["geo"]);
+    await page.locator(".excalidraw").focus();
+    await page.keyboard.press("Shift+Alt+KeyC");
+    await expect(page.locator(".Toast")).toContainText("Copied selection to clipboard as PNG");
+    const picture = await clipboardPng(page, [RED, PLACEHOLDER], [inPicture(geo!)]);
+    expect(picture!.width).toBe(Math.round(geo!.width) + 20);
+    // Its outline is red (its fill is only a tint of it), and none of it is grey.
+    const [[red, grey]] = picture!.shares as [[number, number]];
+    expect(red).toBeGreaterThan(0.01);
+    expect(grey).toBeLessThan(0.2);
   });
 
   test("Shift+Alt+C copies the selection as PNG too", async ({ page }) => {

@@ -2,8 +2,23 @@ import { DEFAULT_EQUATION_FONT_SIZE, DEFAULT_FONT_SIZE, DEFAULT_STYLE } from "./
 import { sizeOfPoints } from "./geometry";
 import {
   BOX_KINDS,
+  LENGTH_UNITS,
   LINE_KINDS,
+  POLYGON_MAX,
+  POLYGON_MIN,
   type DocObject,
+  type Figure,
+  type FigureConstraint,
+  type FigureMarks,
+  type FigureStyle,
+  type LabelOverride,
+  type LabelsShown,
+  type LengthUnit,
+  type PointRule,
+  type TriangleCenter,
+  TRIANGLE_CENTERS,
+  type GeoBackground,
+  type GeoPoint,
   type GraphDisplay,
   type GraphLine,
   type GraphPoint,
@@ -18,6 +33,8 @@ import {
   type WorkspaceDocument,
 } from "./types";
 import { canLink, webLink } from "./links";
+import { constraintFits, isConstraintKind } from "../math/geoConstraints";
+import { resolvePoints } from "../math/geoEdits";
 
 export class DocumentFormatError extends Error {
   override name = "DocumentFormatError";
@@ -191,6 +208,184 @@ function numberLinePiece(value: unknown, p: string): NumberLinePiece {
   }
 }
 
+function geoBackground(value: unknown, path: string): GeoBackground {
+  if (value !== "blank" && value !== "dots" && value !== "grid") fail(path, 'should be "blank", "dots" or "grid".');
+  return value;
+}
+
+/**
+ * How a constructed point follows others. One that isn't understood is dropped
+ * (the point stays, free) rather than turning the board away; one naming a
+ * point the geometry doesn't have is dropped when the geometry is resolved.
+ */
+function pointRule(value: unknown): PointRule | undefined {
+  if (value === null || typeof value !== "object") return undefined;
+  const r = value as Record<string, unknown>;
+  const ids = (...keys: string[]) => keys.every((k) => typeof r[k] === "string");
+  switch (r.kind) {
+    case "midpoint":
+      return ids("a", "b") ? { kind: "midpoint", a: r.a as string, b: r.b as string } : undefined;
+    case "perpendicular":
+    case "parallel":
+      return ids("through", "a", "b")
+        ? { kind: r.kind, through: r.through as string, a: r.a as string, b: r.b as string }
+        : undefined;
+    case "bisector":
+      return ids("vertex", "a", "c")
+        ? {
+            kind: "bisector",
+            vertex: r.vertex as string,
+            a: r.a as string,
+            c: r.c as string,
+            ...(r.reflex === true ? { reflex: true } : {}),
+          }
+        : undefined;
+    case "center":
+      return ids("a", "b", "c") && (TRIANGLE_CENTERS as readonly unknown[]).includes(r.which)
+        ? { kind: "center", which: r.which as TriangleCenter, a: r.a as string, b: r.b as string, c: r.c as string }
+        : undefined;
+    case "foot":
+      return ids("from", "a", "b")
+        ? { kind: "foot", from: r.from as string, a: r.a as string, b: r.b as string }
+        : undefined;
+    case "square":
+      return ids("a", "b") && (r.at === "a" || r.at === "b") && (r.turn === 1 || r.turn === -1)
+        ? { kind: "square", a: r.a as string, b: r.b as string, at: r.at, turn: r.turn }
+        : undefined;
+    default:
+      return undefined;
+  }
+}
+
+function geoPoint(value: unknown, p: string): GeoPoint {
+  const g = record(value, p);
+  const rule = pointRule(g.rule);
+  return {
+    ...(rule ? { rule } : {}),
+    id: string(g.id, `${p}.id`),
+    name: string(g.name, `${p}.name`),
+    x: finite(g.x, `${p}.x`),
+    y: finite(g.y, `${p}.y`),
+  };
+}
+
+function figureStyle(value: unknown, p: string): FigureStyle {
+  const s = record(value, p);
+  return {
+    color: color(s.color, `${p}.color`),
+    filled: s.filled === undefined ? false : flag(s.filled, `${p}.filled`),
+    dashed: s.dashed === undefined ? false : flag(s.dashed, `${p}.dashed`),
+  };
+}
+
+function labelsShown(value: unknown, path: string): LabelsShown {
+  if (value !== "none" && value !== "all" && value !== "unknown") fail(path, 'should be "none", "all" or "unknown".');
+  return value;
+}
+
+/** Each measurement's own setting, by side or corner index; ones past the polygon's last are dropped. */
+function labelOverrides(value: unknown, path: string, count: number): Record<string, LabelOverride> {
+  const r = record(value, path);
+  const out: Record<string, LabelOverride> = {};
+  for (const [key, v] of Object.entries(r)) {
+    const index = Number(key);
+    if (!Number.isInteger(index) || index < 0 || index >= count) continue;
+    const o = record(v, `${path}["${key}"]`);
+    if (o.hidden === true) out[key] = { hidden: true };
+    else out[key] = { text: string(o.text, `${path}["${key}"].text`) };
+  }
+  return out;
+}
+
+function figureMarks(value: unknown, path: string, corners: number): FigureMarks {
+  const m = record(value, path);
+  const sideLabels = m.sideLabels === undefined ? {} : labelOverrides(m.sideLabels, `${path}.sideLabels`, corners);
+  const angleLabels = m.angleLabels === undefined ? {} : labelOverrides(m.angleLabels, `${path}.angleLabels`, corners);
+  return {
+    lengths: labelsShown(m.lengths, `${path}.lengths`),
+    angles: labelsShown(m.angles, `${path}.angles`),
+    ...(Object.keys(sideLabels).length ? { sideLabels } : {}),
+    ...(Object.keys(angleLabels).length ? { angleLabels } : {}),
+    equalMarks: m.equalMarks === undefined ? true : flag(m.equalMarks, `${path}.equalMarks`),
+    letters: m.letters === undefined ? true : flag(m.letters, `${path}.letters`),
+    ...(m.angleSum === true ? { angleSum: true } : {}),
+    ...(m.areaShown === true ? { areaShown: true } : {}),
+  };
+}
+
+/**
+ * What a polygon is kept as. One that doesn't fit it (a "square" with three
+ * corners) or isn't known is dropped, leaving the shape free, rather than
+ * turning the whole board away.
+ */
+function figureConstraint(value: unknown, corners: number): FigureConstraint | undefined {
+  if (value === undefined || value === null || typeof value !== "object") return undefined;
+  const c = value as Record<string, unknown>;
+  if (!isConstraintKind(c.kind)) return undefined;
+  const constraint: FigureConstraint = typeof c.at === "number" ? { kind: c.kind, at: c.at } : { kind: c.kind };
+  return constraintFits(constraint, corners) ? constraint : undefined;
+}
+
+/** A figure, whose points must all be among `known` (the geometry's point ids). */
+function figure(value: unknown, p: string, known: ReadonlySet<string>): Figure {
+  const f = record(value, p);
+  const id = string(f.id, `${p}.id`);
+  const style = figureStyle(f.style, `${p}.style`);
+  const pointRef = (v: unknown, path: string) => {
+    const ref = string(v, path);
+    if (!known.has(ref)) fail(path, `refers to a point "${ref}" the geometry doesn't have.`);
+    return ref;
+  };
+  switch (f.type) {
+    case "polygon": {
+      const vertexIds = list(f.vertexIds, `${p}.vertexIds`, pointRef);
+      if (vertexIds.length < POLYGON_MIN || vertexIds.length > POLYGON_MAX)
+        fail(`${p}.vertexIds`, `should list ${POLYGON_MIN} to ${POLYGON_MAX} corners.`);
+      if (new Set(vertexIds).size !== vertexIds.length) fail(`${p}.vertexIds`, "lists a corner twice.");
+      const marks = f.marks === undefined ? undefined : figureMarks(f.marks, `${p}.marks`, vertexIds.length);
+      const constraint = figureConstraint(f.constraint, vertexIds.length);
+      return {
+        id,
+        type: "polygon",
+        vertexIds,
+        style,
+        ...(marks ? { marks } : {}),
+        ...(constraint ? { constraint } : {}),
+      };
+    }
+    case "circle":
+      return {
+        id,
+        type: "circle",
+        centerId: pointRef(f.centerId, `${p}.centerId`),
+        radius: positive(f.radius, `${p}.radius`),
+        style,
+      };
+    case "point":
+      return { id, type: "point", pointId: pointRef(f.pointId, `${p}.pointId`), style };
+    case "segment": {
+      if (f.kind !== "segment" && f.kind !== "ray" && f.kind !== "line")
+        fail(`${p}.kind`, 'should be "segment", "ray" or "line".');
+      const aId = pointRef(f.aId, `${p}.aId`);
+      const bId = pointRef(f.bId, `${p}.bId`);
+      if (aId === bId) fail(p, "needs two different points.");
+      return { id, type: "segment", kind: f.kind, aId, bId, style };
+    }
+    default:
+      fail(`${p}.type`, 'should be "polygon", "circle", "point" or "segment".');
+  }
+}
+
+function geometryContent(o: Json, path: string): { geoPoints: readonly GeoPoint[]; figures: readonly Figure[] } {
+  const geoPoints = list(o.geoPoints, `${path}.geoPoints`, geoPoint);
+  const ids = new Set(geoPoints.map((g) => g.id));
+  if (ids.size !== geoPoints.length) fail(`${path}.geoPoints`, "has two points with the same id.");
+  const figures = list(o.figures, `${path}.figures`, (f, p) => figure(f, p, ids));
+  if (new Set(figures.map((f) => f.id)).size !== figures.length)
+    fail(`${path}.figures`, "has two figures with the same id.");
+  return resolvePoints({ geoPoints, figures });
+}
+
 /** Missing style fields fall back to defaults, so hand-edited files still open. */
 function style(value: unknown, path: string): ObjectStyle {
   if (value === undefined) return DEFAULT_STYLE;
@@ -300,6 +495,21 @@ function object(value: unknown, path: string, expectedId: string): DocObject {
           if (step <= 0) fail(`${p}.step`, "must be more than 0.");
           return { name: string(gp.name, `${p}.name`), value: finite(gp.value, `${p}.value`), min, max, step };
         }),
+      };
+    case "geometry":
+      return {
+        ...base,
+        type: "geometry",
+        size: size(o.size, `${path}.size`),
+        unit: positive(o.unit, `${path}.unit`),
+        center: point(o.center, `${path}.center`),
+        background: o.background === undefined ? "grid" : geoBackground(o.background, `${path}.background`),
+        ...geometryContent(o, path),
+        ...(o.wholeSides === true ? { wholeSides: true } : {}),
+        ...((LENGTH_UNITS as readonly unknown[]).includes(o.lengthUnit)
+          ? { lengthUnit: o.lengthUnit as LengthUnit }
+          : {}),
+        ...(o.showCoordinates === true ? { showCoordinates: true } : {}),
       };
     case "image": {
       // Only a picture carried inside the file: never a link the board would fetch from somewhere.

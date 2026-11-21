@@ -8,6 +8,9 @@ import {
   type Equation,
   type Frame,
   type Freehand,
+  type FigureStyle,
+  type Geometry,
+  type GeoBackground,
   type Graph,
   type GraphDisplay,
   type GraphFunction,
@@ -121,6 +124,47 @@ export const DEFAULT_VIEWPORT: Viewport = { xMin: -10, xMax: 10, yMin: -10, yMax
 
 /** Curve colors in order: blue, red, green, purple, orange (named, never the only cue). */
 export const FUNCTION_COLORS = ["#1971c2", "#e03131", "#2f9e44", "#9c36b5", "#f08c00"] as const;
+
+/** A new geometry object's box on the board: room for shapes, wider than tall like a page. */
+export const DEFAULT_GEOMETRY_SIZE: Size = { width: 480, height: 360 };
+/** Board units per unit of a geometry's own, to start with: a 480 by 360 box shows 12 by 9 units. */
+export const DEFAULT_GEOMETRY_UNIT = 40;
+/** How thick a geometry's shapes are drawn, in board units. */
+export const GEOMETRY_LINE_WIDTH = 4;
+
+/** The look of the next shape in a geometry: the next of the function colors, solid, not filled. */
+export function nextFigureStyle(figures: number): FigureStyle {
+  return { color: nextPieceColor(figures), filled: false, dashed: false };
+}
+
+/**
+ * A new geometry object, its view showing whole units from (0, 0) at its
+ * bottom-left corner, so the shapes placed in it have positive coordinates.
+ */
+export function createGeometry(init: {
+  position: Point;
+  size?: Size;
+  background?: GeoBackground;
+  label?: string;
+  id?: string;
+}): Geometry {
+  const size = init.size ?? DEFAULT_GEOMETRY_SIZE;
+  const unit = DEFAULT_GEOMETRY_UNIT;
+  return {
+    id: init.id ?? newId(),
+    type: "geometry",
+    position: init.position,
+    rotation: 0,
+    label: init.label ?? "",
+    style: DEFAULT_STYLE,
+    size,
+    unit,
+    center: { x: size.width / 2 / unit, y: size.height / 2 / unit },
+    background: init.background ?? "grid",
+    geoPoints: [],
+    figures: [],
+  };
+}
 
 /** A picture, its box `size` on the board. */
 export function createPicture(init: {
