@@ -16,12 +16,17 @@ const SHORTCUTS: [string, string][] = [
   ["Alt + arrow keys (outline)", "Move the object 10 steps (add Shift for 1 step)"],
   ["Arrow keys (canvas, nothing selected)", "Move around the board (add Shift to move further)"],
   ["Enter (canvas, an equation or graph selected)", "Edit it on the board (or double-click or double-tap it)"],
+  ["Enter (canvas, a geometry selected)", "Open it in Geometry mode (or double-click or double-tap it)"],
   ["Ctrl + K (canvas or outline, one object selected)", "Link it to a web address, in its details"],
   ["Ctrl + click (canvas)", "Open what an object links to, in a new tab"],
   ["Shift + Space (hold)", "Talk: say words, math into a math field, or a voice command (Settings can turn this off)"],
   [
     "Interactive graphing",
     "S: Select. M: Move and zoom. 1, 2, 3…: the pieces in the sidebar. Enter on a piece in the sidebar puts one in the middle; Tab to a piece, then arrow keys move it a gridline (Shift: 5 at a time), Enter opens its options, Delete removes it. Ctrl + A selects every piece; Delete or Backspace removes what's selected. Escape: back to Select, then Done.",
+  ],
+  [
+    "Geometry mode",
+    "S: Select. M: Move and zoom. 1–4: Triangle, Quadrilateral, Pentagon, Hexagon. 5: Polygon. Enter on a shape in the sidebar puts one in the middle; Enter on Polygon starts one at a cursor (arrow keys move it, Enter puts a corner there, Enter on the first corner closes it, Backspace takes one back). Tab to a shape, a corner or the middle of a side: arrow keys move it a gridline (Shift: 5), Enter opens the shape's options, Delete removes the shape. With Move and zoom, arrow keys move the view and + and − zoom. Ctrl + A selects every shape. Escape: back to Select, then Done.",
   ],
   [
     "Ctrl (⌘ on a Mac), held while dragging a point or line",
@@ -60,7 +65,7 @@ export function ShortcutsDialog({ open, onClose }: { open: boolean; onClose(): v
                   TOOL_INFO[t].key,
                   `${TOOL_INFO[t].label}: ${TOOL_INFO[t].hint}`,
                 ]),
-                ["I", "Interactive graphing for the selected graph"],
+                ["I", "Interactive graphing for the selected graph, or Geometry mode for the selected geometry"],
               ]}
             />
           </>

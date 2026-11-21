@@ -95,6 +95,16 @@ Record results per combination. Mark each item ✅ (works), ⚠️ (works, but c
 - [ ] "Read graph" reads the whole graph's description. Undo and Redo work as buttons and with Ctrl+Z; the mic works, and "add a closed point at 2, 3", "add a line through 0, 2 and 2, 4", "add a line with slope 2 and y-intercept 4" (announced with its equation), "shade above the line" and "done" are carried out and announced.
 - [ ] Escape goes back to Select, then closes the dialog, and focus returns to where it was opened from.
 
+## 6a-2. Geometry mode
+
+- [ ] The toolbar's "Geometry" tool reads its hint and letter ("Draw a box, then add shapes in Geometry mode (Y)"). Enter on the canvas with it chosen adds "Geometry 1" and opens a dialog named "Geometry: Geometry 1"; the board and sidebar behind it can't be reached with Tab or the virtual cursor.
+- [ ] The sidebar's items read as toggle buttons ("Triangle, not pressed"). Enter on Triangle announces "Added Triangle ABC to Geometry 1" and moves focus to the shape, read as "Triangle ABC, the whole shape" and its sides, angles, kind, perimeter and area.
+- [ ] Tab goes from the shape to each corner ("Vertex A of Triangle ABC at (3, 3), angle 41.41 degrees") and the middle of each side ("Side AB of Triangle ABC, 6 long"). Arrow keys move each one a gridline and announce where it went; Shift moves five.
+- [ ] Enter on a shape, corner or side opens the shape's options with focus in them (color names, Fill, Line, Duplicate, Delete); Escape closes them and goes back to the shape. Delete removes the shape and says so.
+- [ ] Enter on Polygon announces the cursor's place and what to press. Arrow keys say each new place ("(7, 5)"), Enter says each corner ("Corner E at (9, 5). 2 corners."), and on the first corner Enter closes the shape and announces it.
+- [ ] "Read shapes" reads every shape's description (or "Read shape", the selected one's). Undo, Redo, the mic, "add a triangle" and "done" work; Escape goes back to Select, then closes, with focus back where it was.
+- [ ] In the details panel, each shape's corners are number fields named "A: x", "A: y" and so on; typing one moves that corner and announces its new place and angle.
+
 ## 6b. Solving step by step
 
 - [ ] "Solve step by step" (an equation's details panel, or saying "solve this") opens a dialog named "Solve step by step: 2 x plus 3 equals 7", announces how to use it, and puts focus in the "Next step" box, which reads the equation. Nothing behind it is reachable with Tab or the virtual cursor. On an equation without an equals sign, the button is unavailable and its description says why.

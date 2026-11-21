@@ -1,6 +1,7 @@
 import type { Command } from "./commands";
 import { deepEqual } from "./equality";
-import { createEquation, createGraph, createPicture, createShape, createText } from "./factories";
+import { createEquation, createGeometry, createGraph, createPicture, createShape, createText } from "./factories";
+import { createGeometryActions, type GeometryActions } from "./geometryActions";
 import {
   capitalized,
   createFrameActions,
@@ -64,6 +65,7 @@ function verbForPatch(patch: ObjectPatch): string {
   if (keys.every((k) => k === "latex")) return "Edited";
   if (keys.every((k) => k === "plotPoints")) return "Moved points on";
   if (keys.every((k) => k === "viewport")) return "Changed the view of";
+  if (keys.every((k) => k === "center" || k === "unit")) return "Changed the view of";
   if (keys.some((k) => k === "functions" || k === "parameters")) return "Changed";
   if (keys.some((k) => k === "size" || k === "points" || k === "fontSize")) {
     return keys.includes("text") ? "Edited" : "Resized";
@@ -85,11 +87,13 @@ function withAutoLabels(doc: WorkspaceDocument, objects: readonly DocObject[]): 
   });
 }
 
-export interface WorkspaceActions extends MathActions, FrameActions {
+export interface WorkspaceActions extends MathActions, FrameActions, GeometryActions {
   addText(input: { text: string; position: Point; fontSize?: number; label?: string }): DocObject;
   addShape(input: { kind: ShapeKind; position: Point; size?: Size; text?: string; label?: string }): DocObject;
   addEquation(input: { latex: string; position: Point; fontSize?: number; label?: string }): DocObject;
   addGraph(input: { position: Point; functions?: readonly string[]; size?: Size; label?: string }): DocObject;
+  /** A new, empty geometry object, to add shapes to in Geometry mode. */
+  addGeometry(input: { position: Point; size?: Size; label?: string }): DocObject;
   addPicture(input: { position: Point; src: string; size: Size; alt?: string; label?: string }): DocObject;
   /** A picture's description (its alt text), read by screen readers and read-aloud. */
   describePicture(id: ObjectId, alt: string): boolean;
@@ -134,6 +138,11 @@ export function createActions(store: WorkspaceStore): WorkspaceActions {
       autoLabel: (obj) => nextAutoLabel(doc(), obj),
     }),
     ...createFrameActions({ doc, execute }),
+    ...createGeometryActions({
+      get,
+      execute: (command, label, coalesce) =>
+        store.getState().execute(command, label, coalesce ? { coalesce } : undefined),
+    }),
 
     addText(input) {
       const obj = createText(input);
@@ -182,6 +191,12 @@ export function createActions(store: WorkspaceStore): WorkspaceActions {
 
     addGraph(input) {
       const obj = createGraph(input);
+      const [added] = actions.addObjects([obj]);
+      return added ?? obj;
+    },
+
+    addGeometry(input) {
+      const obj = createGeometry(input);
       const [added] = actions.addObjects([obj]);
       return added ?? obj;
     },

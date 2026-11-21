@@ -17,6 +17,7 @@ import { Button } from "./Button";
 import { NumberField, SelectField, TextAreaField, TextField } from "./fields";
 import { EquationEditor } from "./inspector/EquationEditor";
 import { FrameChoice, FrameContents, WrapInFrameButton } from "./inspector/FrameDetails";
+import { GeometryDetails } from "./inspector/GeometryDetails";
 import { GraphEditor } from "./inspector/GraphEditor";
 import { LinkDetails } from "./inspector/LinkDetails";
 
@@ -35,6 +36,8 @@ export interface InspectorProps {
   registerLinkField?(el: HTMLElement | null): void;
   /** Opens a graph in Interactive graphing. */
   onInteractive?(id: ObjectId): void;
+  /** Opens a geometry in Geometry mode. */
+  onGeometry?(id: ObjectId): void;
   /** Opens an equation to solve step by step. */
   onSolve?(id: ObjectId): void;
   /** The whole board: what frames hold and which frame an object is in. Without it, frames aren't shown. */
@@ -66,6 +69,7 @@ export function Inspector({
   registerNameField,
   registerLinkField,
   onInteractive,
+  onGeometry,
   onSolve,
   doc,
   onWrapInFrame,
@@ -116,6 +120,7 @@ export function Inspector({
     obj.type === "shape" ||
     obj.type === "freehand" ||
     obj.type === "graph" ||
+    obj.type === "geometry" ||
     obj.type === "image" ||
     obj.type === "frame";
   const textLike = obj.type === "text" || obj.type === "equation";
@@ -172,7 +177,8 @@ export function Inspector({
         onCommit={(label) => actions.rename(id, label)}
         inputRef={(el) => {
           registerNameField(el);
-          if (!hasText && obj.type !== "equation" && obj.type !== "graph" && obj.type !== "image") {
+          const ownFirst = ["equation", "graph", "geometry", "image"].includes(obj.type);
+          if (!hasText && !ownFirst) {
             registerFirstField(el);
           }
         }}
@@ -262,9 +268,18 @@ export function Inspector({
         />
       ) : null}
 
+      {obj.type === "geometry" ? (
+        <GeometryDetails
+          geometry={obj}
+          actions={actions}
+          registerFirstField={registerFirstField}
+          onGeometry={onGeometry ? () => onGeometry(obj.id) : undefined}
+        />
+      ) : null}
+
       <div
         className="grid grid-cols-2 gap-2"
-        hidden={obj.type === "graph" || obj.type === "image" || obj.type === "frame"}
+        hidden={obj.type === "graph" || obj.type === "geometry" || obj.type === "image" || obj.type === "frame"}
       >
         <SelectField
           label={textLike ? "Color" : "Outline color"}

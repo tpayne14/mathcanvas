@@ -1,4 +1,4 @@
-import { DEFAULT_EQUATION_FONT_SIZE, DEFAULT_GRAPH_SIZE } from "../doc/factories";
+import { DEFAULT_EQUATION_FONT_SIZE, DEFAULT_GEOMETRY_SIZE, DEFAULT_GRAPH_SIZE } from "../doc/factories";
 import type { ObjectId, Point, Size } from "../doc/types";
 import type { PlacementTool } from "./tools";
 
@@ -8,8 +8,14 @@ export type InlineEdit =
   /** `latex`: the function the field opens with (from a voice command), to check before it's placed. */
   | { kind: "graph"; position: Point; size: Size; latex?: string };
 
+/**
+ * What a placement tool puts on the board: math to type there, or a geometry's
+ * box (placed empty, and opened in Geometry mode; nothing is typed).
+ */
+export type Placed = InlineEdit | { kind: "geometry"; position: Point; size: Size };
+
 /** Where a new formula or graph goes when it's placed from the keyboard: the middle of the view. */
-export function centredEdit(tool: PlacementTool, center: Point): InlineEdit {
+export function centredEdit(tool: Exclude<PlacementTool, "geometry">, center: Point): InlineEdit {
   if (tool === "formula") {
     return {
       kind: "formula",
@@ -20,4 +26,11 @@ export function centredEdit(tool: PlacementTool, center: Point): InlineEdit {
   }
   const size = DEFAULT_GRAPH_SIZE;
   return { kind: "graph", position: { x: center.x - size.width / 2, y: center.y - size.height / 2 }, size };
+}
+
+/** What a placement tool puts in the middle of the view, from the keyboard. */
+export function centredPlacement(tool: PlacementTool, center: Point): Placed {
+  if (tool !== "geometry") return centredEdit(tool, center);
+  const size = DEFAULT_GEOMETRY_SIZE;
+  return { kind: "geometry", position: { x: center.x - size.width / 2, y: center.y - size.height / 2 }, size };
 }

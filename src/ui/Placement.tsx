@@ -2,11 +2,11 @@ import type { MathfieldElement } from "mathlive";
 import { Hand } from "lucide-react";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
 import type { CanvasController } from "../canvas";
-import { DEFAULT_EQUATION_FONT_SIZE, DEFAULT_GRAPH_SIZE } from "../doc/factories";
+import { DEFAULT_EQUATION_FONT_SIZE, DEFAULT_GEOMETRY_SIZE, DEFAULT_GRAPH_SIZE } from "../doc/factories";
 import { plainLetters } from "../math/mathlive-setup";
 import { Button } from "./Button";
 import { focusField } from "./focusField";
-import type { InlineEdit } from "./inlineEdit";
+import type { InlineEdit, Placed } from "./inlineEdit";
 import type { PlacementTool } from "./tools";
 
 /** A drag shorter than this (screen pixels) is a click: the graph gets its default size. */
@@ -16,14 +16,14 @@ const DOUBLE_CLICK_MS = 500;
 const MIN_GRAPH = 120;
 
 /**
- * Covers the canvas while the Formula or Graph tool is chosen. A click places a
- * formula; a drag draws a graph's box (a click gives the default size). Scrolling
- * still moves the board.
+ * Covers the canvas while the Formula, Graph or Geometry tool is chosen. A click
+ * places a formula; a drag draws a graph's or a geometry's box (a click gives the
+ * default size). Scrolling still moves the board.
  */
 export function PlacementLayer(props: {
   tool: PlacementTool;
   canvas: RefObject<CanvasController | null>;
-  onPlace(edit: InlineEdit): void;
+  onPlace(placed: Placed): void;
 }) {
   const { tool, canvas, onPlace } = props;
   const layer = useRef<HTMLDivElement>(null);
@@ -78,13 +78,14 @@ export function PlacementLayer(props: {
     const zoom = view.getZoom();
     const dx = e.clientX - drag.x0;
     const dy = e.clientY - drag.y0;
+    const kind = tool;
     if (Math.abs(dx) < CLICK_SLOP && Math.abs(dy) < CLICK_SLOP) {
-      onPlace({ kind: "graph", position: start, size: DEFAULT_GRAPH_SIZE });
+      onPlace({ kind, position: start, size: kind === "geometry" ? DEFAULT_GEOMETRY_SIZE : DEFAULT_GRAPH_SIZE });
       return;
     }
     const corner = view.toScene(Math.min(drag.x0, e.clientX), Math.min(drag.y0, e.clientY));
     onPlace({
-      kind: "graph",
+      kind,
       position: corner,
       size: {
         width: Math.max(MIN_GRAPH, Math.round(Math.abs(dx) / zoom)),
@@ -103,7 +104,7 @@ export function PlacementLayer(props: {
       onPointerUp={up}
       onPointerCancel={() => setDrag(null)}
     >
-      {drag && tool === "graph" ? (
+      {drag && tool !== "formula" ? (
         <div
           aria-hidden="true"
           className="absolute rounded-sm border-2 border-dashed border-accent"

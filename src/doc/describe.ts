@@ -1,3 +1,4 @@
+import { describeGeometry } from "../math/geoDescribe";
 import { describeGraph } from "../math/graph";
 import { describeSolving, workedSpeech } from "../math/solving";
 import { speakLatex } from "../math/speech";
@@ -82,6 +83,8 @@ function describeUncached(obj: DocObject): string {
     }
     case "graph":
       return `${describeGraph(obj)}. Placed at ${formatPoint(obj.position)}${rotation}`;
+    case "geometry":
+      return `${describeGeometry(obj)}. Placed at ${formatPoint(obj.position)}${rotation}`;
     case "frame": {
       const { width, height } = obj.size;
       return `Frame ${roundForDisplay(width)} wide by ${roundForDisplay(height)} tall at ${formatPoint(obj.position)}`;
@@ -116,6 +119,8 @@ export function readAloudText(obj: DocObject): string {
       return workedSpeech(obj.latex, obj.solving);
     case "graph":
       return `${displayName(obj)}. ${describeGraph(obj)}.`;
+    case "geometry":
+      return `${displayName(obj)}. ${describeGeometry(obj)}.`;
     case "image":
       return obj.alt.trim() ? `Picture: ${obj.alt.trim()}` : "A picture that isn't described yet";
     default:

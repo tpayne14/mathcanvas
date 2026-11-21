@@ -30,6 +30,10 @@ export interface BoardContext {
   editDetails(): void;
   /** Opens a graph in Interactive graphing. */
   openGraphing(id: ObjectId): void;
+  /** Opens a geometry in Geometry mode. */
+  openGeometry(id: ObjectId): void;
+  /** Adds an empty geometry in the middle of the view and opens it in Geometry mode. */
+  newGeometry(): void;
   /** Opens an equation to solve step by step. */
   openSolving(id: ObjectId): void;
   read(text: string): void;
@@ -119,6 +123,7 @@ const KINDS: [RegExp, Kind][] = [
       is: (o) => o.type === "graph" && showsNumberLine(o.display, o.functions),
     },
   ],
+  [/^geometr(?:y|ies)$/, { singular: "geometry", plural: "geometries", is: (o) => o.type === "geometry" }],
   [/^(?:pictures?|images?|photos?)$/, { singular: "picture", plural: "pictures", is: (o) => o.type === "image" }],
   [/^frames?$/, { singular: "frame", plural: "frames", is: (o) => o.type === "frame" }],
   [/^(?:equations?|formulas?)$/, { singular: "equation", plural: "equations", is: (o) => o.type === "equation" }],
@@ -447,6 +452,26 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
       }
       return { ok: true, message: lastChange(ctx, `Made ${displayName(graph)} square`), announce: false };
     }
+
+    case "geometryMode": {
+      const only = selection.length === 1 ? doc.objects[selection[0]!] : undefined;
+      const all = doc.order.map((id) => doc.objects[id]).filter((o) => o?.type === "geometry");
+      const geometry = only?.type === "geometry" ? only : all.length === 1 ? all[0] : undefined;
+      if (geometry?.type !== "geometry") {
+        return {
+          ok: false,
+          message: all.length
+            ? "Select the geometry first, like “select geometry 1”."
+            : "There's no geometry yet. Say “add geometry” to start one.",
+        };
+      }
+      ctx.openGeometry(geometry.id);
+      return { ok: true, message: `Opened ${displayName(geometry)} in Geometry mode`, announce: false };
+    }
+
+    case "addGeometry":
+      ctx.newGeometry();
+      return { ok: true, message: "Added a geometry and opened it in Geometry mode", announce: false };
 
     case "graphing": {
       const only = selection.length === 1 ? doc.objects[selection[0]!] : undefined;

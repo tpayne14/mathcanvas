@@ -1,0 +1,107 @@
+import { Trash, Triangle } from "lucide-react";
+import type { WorkspaceActions } from "../../doc/actions";
+import type { GeoBackground, Geometry } from "../../doc/types";
+import { describeFigure, removedLabel } from "../../math/geoDescribe";
+import { removeFigures } from "../../math/geoEdits";
+import { figureName, figurePoints, pointsById } from "../../math/geoMeasure";
+import { Button } from "../Button";
+import { NumberField, SelectField } from "../fields";
+
+const ICON = 20;
+
+const BACKGROUNDS: { value: GeoBackground; label: string }[] = [
+  { value: "grid", label: "Unit grid" },
+  { value: "dots", label: "Dots" },
+  { value: "blank", label: "Blank" },
+];
+
+/**
+ * A geometry's details: Geometry mode, its background, and each shape with its
+ * corners' coordinates to type (y going up), so every shape can be placed and
+ * reshaped without dragging. Each typed value is one undo step.
+ */
+export function GeometryDetails({
+  geometry,
+  actions,
+  registerFirstField,
+  onGeometry,
+}: {
+  geometry: Geometry;
+  actions: WorkspaceActions;
+  registerFirstField(el: HTMLElement | null): void;
+  /** Opens it in Geometry mode. */
+  onGeometry?(): void;
+}) {
+  const byId = pointsById(geometry);
+  return (
+    <div className="flex flex-col gap-4">
+      {onGeometry ? (
+        <Button
+          variant="primary"
+          icon={<Triangle size={ICON} />}
+          onClick={onGeometry}
+          className="self-start"
+          ref={registerFirstField}
+        >
+          Geometry mode
+        </Button>
+      ) : null}
+      <SelectField
+        label="Background"
+        value={geometry.background}
+        options={BACKGROUNDS}
+        onChange={(background) => actions.setGeometryBackground(geometry.id, background)}
+      />
+      {geometry.figures.length ? null : (
+        <p className="text-muted">No shapes yet. Open Geometry mode to add triangles, quadrilaterals and polygons.</p>
+      )}
+      {geometry.figures.map((figure) => {
+        const name = figureName(figure, byId);
+        return (
+          // min-w-0: a fieldset is never narrower than its contents by default.
+          <fieldset
+            key={figure.id}
+            className="flex min-w-0 flex-col gap-3 rounded-md border-2 border-border p-3"
+            data-testid="geometry-figure"
+          >
+            <legend className="px-1 text-lg font-bold">{name}</legend>
+            <p className="text-sm text-muted">{describeFigure(figure, byId)}.</p>
+            {figurePoints(figure, byId).map((p) => (
+              <div key={p.id} role="group" aria-label={`Vertex ${p.name}`} className="grid grid-cols-2 gap-2">
+                <NumberField
+                  label={`${p.name}: x`}
+                  value={p.x}
+                  step={1}
+                  onCommit={(x) => actions.moveGeoPoint(geometry.id, p.id, { x, y: p.y })}
+                />
+                <NumberField
+                  label={`${p.name}: y`}
+                  value={p.y}
+                  step={1}
+                  onCommit={(y) => actions.moveGeoPoint(geometry.id, p.id, { x: p.x, y })}
+                />
+              </div>
+            ))}
+            <Button
+              variant="danger"
+              icon={<Trash size={18} />}
+              className="self-start"
+              onClick={() =>
+                actions.setGeometryContent(
+                  geometry.id,
+                  removeFigures(geometry, [figure.id]),
+                  removedLabel([figure], byId),
+                )
+              }
+            >
+              Delete {name}
+            </Button>
+          </fieldset>
+        );
+      })}
+      <p className="text-sm text-muted">
+        Corners are in the geometry's own units: x grows to the right, y grows upward.
+      </p>
+    </div>
+  );
+}

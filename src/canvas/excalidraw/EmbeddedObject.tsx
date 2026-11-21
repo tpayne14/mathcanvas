@@ -4,6 +4,7 @@ import { parametersFor } from "../../math/graph";
 import { showsNumberLine } from "../../math/numberLine";
 import { workedLatex, workedSpeech } from "../../math/solving";
 import { useCanvasEditing } from "../../ui/canvasEditing";
+import { GeometryView } from "../../ui/geometry/GeometryView";
 import { EquationView } from "../../ui/math/EquationView";
 import { GraphSliders } from "../../ui/math/GraphSliders";
 import { GraphView } from "../../ui/math/GraphView";
@@ -64,6 +65,18 @@ function EmbeddedObjectView({ element, theme, onEdit, onSetParameter, onTypePara
           fontSize={content.fontSize * scale}
           color={content.style.stroke}
           spoken={content.solving?.steps.length ? workedSpeech(content.latex, content.solving) : undefined}
+        />
+      </div>
+    );
+  }
+
+  if (content.type === "geometry") {
+    // Shapes are moved and reshaped in Geometry mode; on the board the box only moves.
+    return (
+      <div data-object-id={element.id} className={`mc-embed mc-embed-inert relative h-full w-full ${dark}`}>
+        <GeometryView
+          geometry={{ ...content, size: { width: element.width, height: element.height } }}
+          emptyHint="Double-click to add shapes"
         />
       </div>
     );

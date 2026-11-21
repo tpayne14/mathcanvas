@@ -12,7 +12,7 @@ import { DEFAULT_STYLE } from "./doc/factories";
 import { estimatedBounds } from "./doc/frameActions";
 import { canLink, linkOf } from "./doc/links";
 import { combineParts, NO_STYLE, shownStyleOf, styleParts } from "./doc/style";
-import type { DocObject, Equation, Graph, GraphFunction, ObjectId, ObjectStyle } from "./doc/types";
+import type { DocObject, Equation, Geometry, Graph, GraphFunction, ObjectId, ObjectStyle } from "./doc/types";
 import { useWorkspace, workspace as defaultWorkspace, type Workspace } from "./doc/workspace";
 import { loadSavedDocument, startAutosave, useSaveStatus, type MathCanvasDB } from "./persistence/autosave";
 import { downloadDocument, parseDocumentFile } from "./persistence/file";
@@ -32,10 +32,11 @@ import { setCanvasZoom } from "./ui/canvasZoom";
 import { startEditing, stopEditing } from "./ui/canvasEditing";
 import { GraphEditPanel } from "./ui/GraphEditPanel";
 import { InteractiveGraphing } from "./ui/graphing/InteractiveGraphing";
+import { GeometryMode } from "./ui/geometry/GeometryMode";
 import { SolveSteps } from "./ui/solving/SolveSteps";
 import { pasteMathIntoFields } from "./ui/math/pasteMath";
 import { makeGraphSquare, showGraphAs } from "./ui/math/squareGraph";
-import { centredEdit, type InlineEdit } from "./ui/inlineEdit";
+import { centredEdit, centredPlacement, type InlineEdit, type Placed } from "./ui/inlineEdit";
 import { InlineMathEditor, PlacementLayer } from "./ui/Placement";
 import { LinkIcon } from "./ui/LinkIcon";
 import { OpenLink } from "./ui/OpenLink";
@@ -170,16 +171,19 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   const [graphingId, setGraphingId] = useState<ObjectId | null>(null);
   /** The equation being solved step by step, over everything else. */
   const [solvingId, setSolvingId] = useState<ObjectId | null>(null);
+  /** The geometry open in Geometry mode, over everything else. */
+  const [geometryId, setGeometryId] = useState<ObjectId | null>(null);
   /** The color, fill and line width new drawings get. Fills only go on boxes. */
   const [drawStyle, setDrawStyle] = useState<ObjectStyle>(DEFAULT_STYLE);
   // A graph that disappears while it's being edited (undo, delete) closes its editor.
   const graphEdit = editingGraph && doc.objects[editingGraph]?.type === "graph" ? editingGraph : null;
   // So does one in Interactive graphing.
   const graphing = graphingId && doc.objects[graphingId]?.type === "graph" ? graphingId : null;
-  // And an equation being solved step by step.
+  // And an equation being solved step by step, and a geometry in Geometry mode.
   const solving = solvingId && doc.objects[solvingId]?.type === "equation" ? solvingId : null;
+  const geometryOpen = geometryId && doc.objects[geometryId]?.type === "geometry" ? geometryId : null;
   /** Something covers the board and sidebar: they're out of reach until it closes. */
-  const covered = Boolean(graphing || solving);
+  const covered = Boolean(graphing || solving || geometryOpen);
   const [canvasReady, setCanvasReady] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -243,7 +247,11 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "F6") {
-        if (document.querySelector("dialog[open], [data-testid=interactive-graphing], [data-testid=solve-steps]"))
+        if (
+          document.querySelector(
+            "dialog[open], [data-testid=interactive-graphing], [data-testid=solve-steps], [data-testid=geometry-mode]",
+          )
+        )
           return;
         e.preventDefault();
         cycleRegion(e.shiftKey);
@@ -298,6 +306,22 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     actions.select([id]);
   };
 
+  /** Opens a geometry in Geometry mode, closing anything being typed on the board. */
+  const openGeometry = (id: ObjectId) => {
+    setPlacement(null);
+    setInlineEdit(null);
+    stopEditing();
+    setGeometryId(id);
+    actions.select([id]);
+  };
+
+  const closeGeometry = () => {
+    setGeometryId(null);
+    requestAnimationFrame(() => {
+      if (!document.activeElement || document.activeElement === document.body) canvas.current?.focus();
+    });
+  };
+
   const closeSolving = () => {
     setSolvingId(null);
     requestAnimationFrame(() => {
@@ -306,8 +330,10 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   };
 
   const openGraphingRef = useRef(openGraphing);
+  const openGeometryRef = useRef(openGeometry);
   useEffect(() => {
     openGraphingRef.current = openGraphing;
+    openGeometryRef.current = openGeometry;
   });
   // Single-letter tool shortcuts (the tool's first letter), on the canvas and the
   // toolbar. Off in Settings for speech-input users (WCAG 2.1.4). Excalidraw's own
@@ -321,14 +347,15 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
       const inCanvas = Boolean(target?.closest("#canvas-region"));
       if (!inCanvas && !target?.closest("header") && target !== document.body) return;
       const letters = useSettings.getState().letterShortcuts;
-      // I: the selected graph in Interactive graphing.
+      // I: the selected graph in Interactive graphing, or the selected geometry in Geometry mode.
       if (letters && inCanvas && e.key.toLowerCase() === "i") {
         const ids = store.getState().selection;
         const only = ids.length === 1 ? store.getState().doc.objects[ids[0]!] : undefined;
         e.preventDefault();
         e.stopPropagation();
         if (only?.type === "graph") openGraphingRef.current(only.id);
-        else announce("Select a graph first, then press I for Interactive graphing.");
+        else if (only?.type === "geometry") openGeometryRef.current(only.id);
+        else announce("Select a graph or a geometry first, then press I to open it enlarged.");
         return;
       }
       const next = letters && canvasReady ? toolForKey(e.key) : undefined;
@@ -386,6 +413,17 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     if (edit.kind === "formula" && edit.id) startEditing(edit.id);
   };
 
+  /** What a placement tool placed: math to type right there, or a new geometry, opened in Geometry mode. */
+  const placeOnBoard = (placed: Placed) => {
+    if (placed.kind !== "geometry") {
+      startInlineEdit(placed);
+      return;
+    }
+    setPlacement(null);
+    const added = actions.addGeometry({ position: placed.position, size: placed.size });
+    openGeometry(added.id);
+  };
+
   /** Opens a graph's functions for editing right beside it on the board, perhaps with one more to check. */
   const startGraphEdit = (id: ObjectId, addFunction?: string) => {
     setPlacement(null);
@@ -422,6 +460,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   const editOnBoard = (id: ObjectId, addFunction?: string) => {
     const obj = store.getState().doc.objects[id];
     if (obj?.type === "graph") startGraphEdit(id, addFunction);
+    else if (obj?.type === "geometry") openGeometry(id);
     else if (obj?.type === "equation" && obj.solving?.steps.length) openSolving(id);
     else if (obj?.type === "equation") {
       startInlineEdit({
@@ -454,8 +493,12 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     if (byKeyboard) requestAnimationFrame(() => canvas.current?.focus());
   };
 
-  // With Formula or Graph chosen, Enter on the canvas types one in the middle of
-  // the view (the keyboard's version of clicking), and Escape puts the tool down.
+  // With Formula, Graph or Geometry chosen, Enter on the canvas places one in the
+  // middle of the view (the keyboard's version of clicking), and Escape puts the tool down.
+  const placeOnBoardRef = useRef(placeOnBoard);
+  useEffect(() => {
+    placeOnBoardRef.current = placeOnBoard;
+  });
   useEffect(() => {
     if (!placement) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -463,7 +506,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
       if (e.key === "Enter" && canvas.current) {
         e.preventDefault();
         e.stopPropagation();
-        startInlineEdit(centredEdit(placement, canvas.current.getViewportCenter()));
+        placeOnBoardRef.current(centredPlacement(placement, canvas.current.getViewportCenter()));
       } else if (e.key === "Escape") {
         setPlacement(null);
         announce("Select tool");
@@ -486,7 +529,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
       if (!(e.target instanceof HTMLElement) || !e.target.classList.contains("excalidraw")) return;
       const ids = store.getState().selection;
       const obj = ids.length === 1 ? store.getState().doc.objects[ids[0]!] : undefined;
-      if (obj?.type !== "equation" && obj?.type !== "graph") return;
+      if (obj?.type !== "equation" && obj?.type !== "graph" && obj?.type !== "geometry") return;
       e.preventDefault();
       e.stopPropagation();
       editOnBoardRef.current(obj.id);
@@ -510,7 +553,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     const mathAt = (e: PointerEvent) => {
       const id = canvas.current?.objectAt(e.clientX, e.clientY);
       const type = id ? store.getState().doc.objects[id]?.type : undefined;
-      return id && (type === "equation" || type === "graph") ? id : null;
+      return id && (type === "equation" || type === "graph" || type === "geometry") ? id : null;
     };
     const onDown = (e: PointerEvent) => {
       if (e.pointerType === "mouse" || !e.isPrimary || !canvas.current) {
@@ -641,6 +684,10 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
       editOnBoard: (id, addFunction) => editOnBoard(id, addFunction),
       editDetails: () => focusInSidebar(() => firstField.current ?? nameField.current),
       openGraphing: (id) => openGraphing(id),
+      openGeometry: (id) => openGeometry(id),
+      newGeometry: () => {
+        if (canvas.current) placeOnBoard(centredPlacement("geometry", canvas.current.getViewportCenter()));
+      },
       openSolving: (id) => openSolving(id),
       read: (text) => reader.read(text),
       stopReading: () => reader.stop(),
@@ -680,9 +727,11 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
           ? actions.addEquation({ latex: request.latex, position })
           : kind === "graph"
             ? actions.addGraph({ position, size, functions: request.latex.trim() ? [request.latex] : [] })
-            : kind === "picture"
-              ? actions.addPicture({ position, size, src: request.src, alt: request.text.trim() })
-              : actions.addShape({ kind, position, size, text: request.text });
+            : kind === "geometry"
+              ? actions.addGeometry({ position, size })
+              : kind === "picture"
+                ? actions.addPicture({ position, size, src: request.src, alt: request.text.trim() })
+                : actions.addShape({ kind, position, size, text: request.text });
     setAddOpen(false);
     // Wait for the dialog to close (and the page to stop being inert) before moving focus.
     requestAnimationFrame(() => {
@@ -713,10 +762,12 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   };
 
   const selectedObjects = selection.map((id) => doc.objects[id]).filter((o) => o !== undefined);
-  // The link icon shows on one selected equation or graph, while nothing is being typed or dragged on the board.
+  // The link icon shows on one selected equation, graph or geometry, while nothing is being typed or dragged on the board.
   const linked =
     selectedObjects.length === 1 &&
-    (selectedObjects[0]!.type === "equation" || selectedObjects[0]!.type === "graph") &&
+    (selectedObjects[0]!.type === "equation" ||
+      selectedObjects[0]!.type === "graph" ||
+      selectedObjects[0]!.type === "geometry") &&
     tool === "select" &&
     !placement &&
     !inlineEdit &&
@@ -909,11 +960,11 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
           aria-describedby="canvas-help"
           className="absolute inset-0"
           onDoubleClickCapture={(e) => {
-            // Double-clicking an equation or graph edits it right there, like text.
+            // Double-clicking an equation or graph edits it right there, like text; a geometry opens in Geometry mode.
             if (placement || inlineEdit || graphEdit || !canvas.current) return;
             const id = canvas.current.objectAt(e.clientX, e.clientY);
             const obj = id ? store.getState().doc.objects[id] : undefined;
-            if (obj?.type !== "equation" && obj?.type !== "graph") return;
+            if (obj?.type !== "equation" && obj?.type !== "graph" && obj?.type !== "geometry") return;
             e.preventDefault();
             e.stopPropagation();
             editOnBoard(obj.id);
@@ -950,7 +1001,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
               }}
             />
           </Suspense>
-          {placement ? <PlacementLayer tool={placement} canvas={canvas} onPlace={startInlineEdit} /> : null}
+          {placement ? <PlacementLayer tool={placement} canvas={canvas} onPlace={placeOnBoard} /> : null}
           {inlineEdit ? (
             <InlineMathEditor
               key={JSON.stringify(inlineEdit.edit.position)}
@@ -1040,6 +1091,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
               linkField.current = el;
             }}
             onInteractive={openGraphing}
+            onGeometry={openGeometry}
             onSolve={openSolving}
             doc={doc}
             onWrapInFrame={wrapInFrame}
@@ -1058,6 +1110,27 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
             supported: reader.supported,
             speaking: reader.speaking,
             read: () => reader.read(textForObjects([doc.objects[graphing]!])),
+            stop: reader.stop,
+          }}
+          history={{
+            canUndo: Boolean(lastPast),
+            canRedo: Boolean(lastFuture),
+            undoLabel: lastPast,
+            redoLabel: lastFuture,
+          }}
+        />
+      ) : null}
+      {geometryOpen ? (
+        <GeometryMode
+          key={geometryOpen}
+          geometry={doc.objects[geometryOpen] as Geometry}
+          actions={actions}
+          dark={resolved.canvasTheme === "dark"}
+          onClose={closeGeometry}
+          read={{
+            supported: reader.supported,
+            speaking: reader.speaking,
+            read: (text) => reader.read(text),
             stop: reader.stop,
           }}
           history={{

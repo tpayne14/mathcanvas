@@ -38,6 +38,10 @@ export type BoardCommand =
   | { readonly kind: "square" }
   /** The selected graph in Interactive graphing, to place points, lines and shading by dragging. */
   | { readonly kind: "graphing" }
+  /** The selected geometry (or the only one) in Geometry mode. */
+  | { readonly kind: "geometryMode" }
+  /** A new, empty geometry in the middle of the view, opened in Geometry mode. */
+  | { readonly kind: "addGeometry" }
   /** The selected graph shown as number lines, or on the coordinate plane. */
   | { readonly kind: "showAs"; readonly display: "plane" | "numberLine" }
   /** Play a graph's sound: the selected graph (`target` null), or a named one. */
@@ -254,6 +258,22 @@ const BOARD_PHRASES = table<BoardCommand>([
       "drag and drop mode",
       "drag mode",
     ],
+  ],
+  [
+    { kind: "geometryMode" },
+    [
+      "geometry mode",
+      "open geometry mode",
+      "open geometry",
+      "start geometry mode",
+      "open the geometry",
+      "edit the shapes",
+      "edit the geometry",
+    ],
+  ],
+  [
+    { kind: "addGeometry" },
+    ["add geometry", "add a geometry", "new geometry", "add geometry object", "add a geometry object"],
   ],
   [{ kind: "zoom", how: "in" }, ["zoom in"]],
   [{ kind: "zoom", how: "out" }, ["zoom out"]],
@@ -508,6 +528,8 @@ export const VOICE_COMMANDS: { readonly where: string; readonly rows: readonly [
         "“interactive mode”",
         "Open the selected graph in Interactive graphing, to place points, lines and shading by dragging",
       ],
+      ["“add geometry”", "A new geometry object, opened in Geometry mode to add shapes"],
+      ["“geometry mode”", "Open the selected geometry in Geometry mode, to add, move and reshape shapes"],
       [
         "“make it a number line”, “make it a graph”",
         "Show the selected graph as number lines, or on the coordinate plane",
@@ -558,6 +580,15 @@ export const VOICE_COMMANDS: { readonly where: string; readonly rows: readonly [
       ["“shade above the line”, “shade below line 2”, “shade at 0, 5”", "Shade the region between lines"],
       ["“select tool”, “move and zoom”", "Choose a tool"],
       ["“undo”, “redo”, “read the graph”, “done”", "Undo, redo, read it aloud, or leave"],
+    ],
+  },
+  {
+    where: "In Geometry mode",
+    rows: [
+      ["“add a triangle”, “add a quadrilateral”, “add a pentagon”, “add a hexagon”", "A shape in the middle"],
+      ["“polygon”", "Draw a polygon corner by corner with the arrow keys and Enter"],
+      ["“select tool”, “move and zoom”", "Choose a tool"],
+      ["“undo”, “redo”, “read the shapes”, “done”", "Undo, redo, read them aloud, or leave"],
     ],
   },
   {

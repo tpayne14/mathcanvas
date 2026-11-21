@@ -1,18 +1,19 @@
 import type { MathfieldElement } from "mathlive";
 import { useId, useRef, useState, type FormEvent } from "react";
-import { DEFAULT_BOX_SIZE, DEFAULT_GRAPH_SIZE, DEFAULT_LINE_LENGTH } from "../doc/factories";
+import { DEFAULT_BOX_SIZE, DEFAULT_GEOMETRY_SIZE, DEFAULT_GRAPH_SIZE, DEFAULT_LINE_LENGTH } from "../doc/factories";
 import type { Point, ShapeKind } from "../doc/types";
 import { Button } from "./Button";
 import { MathField } from "./math/MathField";
 import { Modal } from "./Modal";
 import { boardSize, readPicture } from "./pictures";
 
-export type AddKind = "text" | "equation" | "graph" | "picture" | ShapeKind;
+export type AddKind = "text" | "equation" | "graph" | "geometry" | "picture" | ShapeKind;
 
 const KINDS: { value: AddKind; label: string }[] = [
   { value: "text", label: "Text" },
   { value: "equation", label: "Equation" },
   { value: "graph", label: "Graph" },
+  { value: "geometry", label: "Geometry" },
   { value: "picture", label: "Picture" },
   { value: "rectangle", label: "Rectangle" },
   { value: "ellipse", label: "Oval" },
@@ -108,9 +109,12 @@ function AddForm({ onAdd, defaultPosition }: Pick<AddObjectDialogProps, "onAdd" 
 
   const chooseKind = (next: AddKind) => {
     // Swap in sensible default sizes unless the student already typed their own.
-    const defaults = [DEFAULT_BOX_SIZE, DEFAULT_GRAPH_SIZE].map((s) => [String(s.width), String(s.height)].join());
+    const defaults = [DEFAULT_BOX_SIZE, DEFAULT_GRAPH_SIZE, DEFAULT_GEOMETRY_SIZE].map((s) =>
+      [String(s.width), String(s.height)].join(),
+    );
     if (defaults.includes([width, height].join())) {
-      const size = next === "graph" ? DEFAULT_GRAPH_SIZE : DEFAULT_BOX_SIZE;
+      const size =
+        next === "graph" ? DEFAULT_GRAPH_SIZE : next === "geometry" ? DEFAULT_GEOMETRY_SIZE : DEFAULT_BOX_SIZE;
       setWidth(String(size.width));
       setHeight(String(size.height));
     }
@@ -186,7 +190,9 @@ function AddForm({ onAdd, defaultPosition }: Pick<AddObjectDialogProps, "onAdd" 
         </div>
       </fieldset>
 
-      {isMath ? (
+      {kind === "geometry" ? (
+        <p className="text-muted">An empty geometry object. It opens in Geometry mode to add shapes.</p>
+      ) : isMath ? (
         <MathField
           label={kind === "equation" ? "Equation" : "Function (optional)"}
           value={latex}

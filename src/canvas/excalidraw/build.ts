@@ -11,6 +11,7 @@ import {
   type DocObject,
   type Equation,
   type Frame,
+  type Geometry,
   type Graph,
   type Picture,
 } from "../../doc/types";
@@ -77,11 +78,11 @@ function stamp<T extends Element>(el: T, prev: Element | undefined): T {
 const EMBED_CARRIED = ["seed", "groupIds", "locked", "index", "boundElements"] as const;
 
 /**
- * Equations and graphs are Excalidraw "embeddable" elements: Excalidraw positions
- * a DOM box for them and `renderEmbeddable` fills it with live MathLive or
- * JSXGraph content, so the math stays real DOM rather than pixels.
+ * Equations, graphs and geometry are Excalidraw "embeddable" elements: Excalidraw
+ * positions a DOM box for them and `renderEmbeddable` fills it with live MathLive,
+ * JSXGraph or SVG content, so the math stays real DOM rather than pixels.
  */
-function embeddableElement(obj: Equation | Graph, prev: Element | undefined): Element {
+function embeddableElement(obj: Equation | Graph | Geometry, prev: Element | undefined): Element {
   let size: { width: number; height: number };
   let content: EmbeddedContent;
   if (obj.type === "equation") {
@@ -95,6 +96,10 @@ function embeddableElement(obj: Equation | Graph, prev: Element | undefined): El
       builtWidth: size.width,
       builtHeight: size.height,
     };
+  } else if (obj.type === "geometry") {
+    size = obj.size;
+    const { unit, center, background, geoPoints, figures, style } = obj;
+    content = { type: "geometry", unit, center, background, geoPoints, figures, style };
   } else {
     size = obj.size;
     const { functions, plotPoints, plotLines, shadedRegions, numberLinePieces } = obj;
@@ -382,7 +387,7 @@ function elementsFor(
   if (obj.type === "frame") return [frameElement(obj, prev)];
   if (obj.type === "freehand") return [freedrawElement(obj, prev)];
   if (obj.type === "image") return [imageElement(obj, prev, files)];
-  if (obj.type === "equation" || obj.type === "graph") return [embeddableElement(obj, prev)];
+  if (obj.type === "equation" || obj.type === "graph" || obj.type === "geometry") return [embeddableElement(obj, prev)];
 
   const skeleton = skeletonFor(obj, prev, prevText);
   if (!skeleton) return [];

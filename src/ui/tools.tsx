@@ -10,6 +10,7 @@ import {
   Pencil,
   Radical,
   Square,
+  Triangle,
   Type,
 } from "lucide-react";
 import type { ReactNode } from "react";
@@ -20,10 +21,10 @@ const ICON = 20;
 
 /**
  * A toolbar tool: one of the canvas's own drawing tools, or one MathCanvas
- * handles itself by placing an equation or graph where the student clicks.
+ * handles itself by placing an equation, graph or geometry where the student clicks.
  */
 export type AppTool = CanvasTool | PlacementTool;
-export type PlacementTool = "formula" | "graph";
+export type PlacementTool = "formula" | "graph" | "geometry";
 
 /** What the style toolbar offers while a drawing tool is in hand (none for the others). */
 export const TOOL_STYLE: Partial<Record<CanvasTool, StyleParts>> = {
@@ -37,7 +38,7 @@ export const TOOL_STYLE: Partial<Record<CanvasTool, StyleParts>> = {
 };
 
 export function isPlacementTool(tool: AppTool): tool is PlacementTool {
-  return tool === "formula" || tool === "graph";
+  return tool === "formula" || tool === "graph" || tool === "geometry";
 }
 
 export interface ToolInfo {
@@ -62,6 +63,13 @@ export const TOOL_INFO: Record<AppTool, ToolInfo> = {
   text: { label: "Text", hint: "Type text on the board", icon: <Type size={ICON} />, key: "T" },
   formula: { label: "Formula", hint: "Click and type math", icon: <Radical size={ICON} />, key: "F" },
   graph: { label: "Graph", hint: "Draw a box, then type a function", icon: <ChartSpline size={ICON} />, key: "G" },
+  // G is Graph's, so Geometry takes the other letter it ends with.
+  geometry: {
+    label: "Geometry",
+    hint: "Draw a box, then add shapes in Geometry mode",
+    icon: <Triangle size={ICON} />,
+    key: "Y",
+  },
   eraser: { label: "Eraser", hint: "Erase what you touch", icon: <Eraser size={ICON} />, key: "E" },
 };
 

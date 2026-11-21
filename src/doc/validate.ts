@@ -3,7 +3,13 @@ import { sizeOfPoints } from "./geometry";
 import {
   BOX_KINDS,
   LINE_KINDS,
+  POLYGON_MAX,
+  POLYGON_MIN,
   type DocObject,
+  type Figure,
+  type FigureStyle,
+  type GeoBackground,
+  type GeoPoint,
   type GraphDisplay,
   type GraphLine,
   type GraphPoint,
@@ -191,6 +197,79 @@ function numberLinePiece(value: unknown, p: string): NumberLinePiece {
   }
 }
 
+function geoBackground(value: unknown, path: string): GeoBackground {
+  if (value !== "blank" && value !== "dots" && value !== "grid") fail(path, 'should be "blank", "dots" or "grid".');
+  return value;
+}
+
+function geoPoint(value: unknown, p: string): GeoPoint {
+  const g = record(value, p);
+  return {
+    id: string(g.id, `${p}.id`),
+    name: string(g.name, `${p}.name`),
+    x: finite(g.x, `${p}.x`),
+    y: finite(g.y, `${p}.y`),
+  };
+}
+
+function figureStyle(value: unknown, p: string): FigureStyle {
+  const s = record(value, p);
+  return {
+    color: color(s.color, `${p}.color`),
+    filled: s.filled === undefined ? false : flag(s.filled, `${p}.filled`),
+    dashed: s.dashed === undefined ? false : flag(s.dashed, `${p}.dashed`),
+  };
+}
+
+/** A figure, whose points must all be among `known` (the geometry's point ids). */
+function figure(value: unknown, p: string, known: ReadonlySet<string>): Figure {
+  const f = record(value, p);
+  const id = string(f.id, `${p}.id`);
+  const style = figureStyle(f.style, `${p}.style`);
+  const pointRef = (v: unknown, path: string) => {
+    const ref = string(v, path);
+    if (!known.has(ref)) fail(path, `refers to a point "${ref}" the geometry doesn't have.`);
+    return ref;
+  };
+  switch (f.type) {
+    case "polygon": {
+      const vertexIds = list(f.vertexIds, `${p}.vertexIds`, pointRef);
+      if (vertexIds.length < POLYGON_MIN || vertexIds.length > POLYGON_MAX)
+        fail(`${p}.vertexIds`, `should list ${POLYGON_MIN} to ${POLYGON_MAX} corners.`);
+      if (new Set(vertexIds).size !== vertexIds.length) fail(`${p}.vertexIds`, "lists a corner twice.");
+      return { id, type: "polygon", vertexIds, style };
+    }
+    case "circle":
+      return {
+        id,
+        type: "circle",
+        centerId: pointRef(f.centerId, `${p}.centerId`),
+        radius: positive(f.radius, `${p}.radius`),
+        style,
+      };
+    case "segment": {
+      if (f.kind !== "segment" && f.kind !== "ray" && f.kind !== "line")
+        fail(`${p}.kind`, 'should be "segment", "ray" or "line".');
+      const aId = pointRef(f.aId, `${p}.aId`);
+      const bId = pointRef(f.bId, `${p}.bId`);
+      if (aId === bId) fail(p, "needs two different points.");
+      return { id, type: "segment", kind: f.kind, aId, bId, style };
+    }
+    default:
+      fail(`${p}.type`, 'should be "polygon", "circle" or "segment".');
+  }
+}
+
+function geometryContent(o: Json, path: string): { geoPoints: GeoPoint[]; figures: Figure[] } {
+  const geoPoints = list(o.geoPoints, `${path}.geoPoints`, geoPoint);
+  const ids = new Set(geoPoints.map((g) => g.id));
+  if (ids.size !== geoPoints.length) fail(`${path}.geoPoints`, "has two points with the same id.");
+  const figures = list(o.figures, `${path}.figures`, (f, p) => figure(f, p, ids));
+  if (new Set(figures.map((f) => f.id)).size !== figures.length)
+    fail(`${path}.figures`, "has two figures with the same id.");
+  return { geoPoints, figures };
+}
+
 /** Missing style fields fall back to defaults, so hand-edited files still open. */
 function style(value: unknown, path: string): ObjectStyle {
   if (value === undefined) return DEFAULT_STYLE;
@@ -300,6 +379,16 @@ function object(value: unknown, path: string, expectedId: string): DocObject {
           if (step <= 0) fail(`${p}.step`, "must be more than 0.");
           return { name: string(gp.name, `${p}.name`), value: finite(gp.value, `${p}.value`), min, max, step };
         }),
+      };
+    case "geometry":
+      return {
+        ...base,
+        type: "geometry",
+        size: size(o.size, `${path}.size`),
+        unit: positive(o.unit, `${path}.unit`),
+        center: point(o.center, `${path}.center`),
+        background: o.background === undefined ? "grid" : geoBackground(o.background, `${path}.background`),
+        ...geometryContent(o, path),
       };
     case "image": {
       // Only a picture carried inside the file: never a link the board would fetch from somewhere.

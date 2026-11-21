@@ -237,6 +237,84 @@ export interface Graph extends ObjectBase {
   readonly textSize?: number;
 }
 
+/** What's drawn behind a geometry object's shapes: nothing, a dot at each whole unit, or unit gridlines. */
+export type GeoBackground = "blank" | "dots" | "grid";
+
+/**
+ * A corner (vertex) or center in a geometry object, in its own units with y
+ * going up, as on a coordinate plane. Figures refer to points by id, so two
+ * figures can share a corner and move together (a triangle glued to a square).
+ */
+export interface GeoPoint {
+  readonly id: string;
+  /** Its letter (A, B, C…, then A1, B1…), shown beside it and used in descriptions. */
+  readonly name: string;
+  readonly x: number;
+  readonly y: number;
+}
+
+/** How a figure is drawn. Colors are always named in descriptions, never the only cue. */
+export interface FigureStyle {
+  readonly color: string;
+  /** Filled with a see-through tint of its color. */
+  readonly filled: boolean;
+  readonly dashed: boolean;
+}
+
+/** The most corners a polygon can have, and the fewest. */
+export const POLYGON_MIN = 3;
+export const POLYGON_MAX = 12;
+
+/** A shape in a geometry object, made of its points. */
+export type Figure =
+  | {
+      readonly id: string;
+      readonly type: "polygon";
+      /** Its corners in order, POLYGON_MIN to POLYGON_MAX of them, each a different point. */
+      readonly vertexIds: readonly string[];
+      readonly style: FigureStyle;
+    }
+  | {
+      readonly id: string;
+      readonly type: "circle";
+      readonly centerId: string;
+      /** In the geometry's units. */
+      readonly radius: number;
+      readonly style: FigureStyle;
+    }
+  | {
+      readonly id: string;
+      /** A segment stops at both points, a ray goes on past `bId`, a line goes on both ways. */
+      readonly type: "segment";
+      readonly kind: "segment" | "ray" | "line";
+      readonly aId: string;
+      readonly bId: string;
+      readonly style: FigureStyle;
+    };
+
+/**
+ * A geometry object: polygons, circles and segments to build, measure, label
+ * and reshape, on a blank, dotted or gridded background. Its own units are
+ * square (a unit is as wide as it is tall), so shapes keep their true angles.
+ */
+export interface Geometry extends ObjectBase {
+  readonly type: "geometry";
+  /** Its box on the board (top-left at `position`), in board units. */
+  readonly size: Size;
+  /** Board units per unit of its own: how far it's zoomed in. */
+  readonly unit: number;
+  /** The point (in its own units) at the middle of its box: where its view is. */
+  readonly center: Point;
+  readonly background: GeoBackground;
+  /**
+   * Every corner and center its figures use. (Not `points`, which shapes and
+   * drawings use for plain positions, so a patch can't mix the two up.)
+   */
+  readonly geoPoints: readonly GeoPoint[];
+  /** Its shapes, bottom first. */
+  readonly figures: readonly Figure[];
+}
+
 /** A picture pasted or dropped on the board (or added from a file). */
 export interface Picture extends ObjectBase {
   readonly type: "image";
@@ -260,7 +338,7 @@ export interface Frame extends ObjectBase {
   readonly size: Size;
 }
 
-export type DocObject = TextBlock | Shape | Freehand | Equation | Graph | Picture | Frame;
+export type DocObject = TextBlock | Shape | Freehand | Equation | Graph | Geometry | Picture | Frame;
 export type ObjectType = DocObject["type"];
 
 export interface WorkspaceDocument {
@@ -282,6 +360,7 @@ export type ObjectPatch = Omit<
     Editable<Freehand> &
     Editable<Equation> &
     Editable<Graph> &
+    Editable<Geometry> &
     Editable<Picture> &
     Editable<Frame>,
   "frameId" | "link"
