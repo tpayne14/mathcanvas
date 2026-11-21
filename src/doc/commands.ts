@@ -69,6 +69,7 @@ const PATCHABLE: Record<DocObject["type"], ReadonlySet<string>> = {
     "background",
     "geoPoints",
     "figures",
+    "wholeSides",
   ]),
   image: new Set(["position", "rotation", "label", "style", "size", "src", "alt", "link"]),
   // A frame is a plain box with a name: it can't be turned or colored, as on Excalidraw's canvas.

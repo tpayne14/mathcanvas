@@ -158,7 +158,7 @@ test.describe("Geometry mode", () => {
     await page.keyboard.press("ArrowLeft");
     await expect
       .poll(() => lastAnnouncement(page))
-      .toBe("Moved Vertex A of Triangle ABC at (2, 3), angle 34.85 degrees");
+      .toBe("Moved Vertex A of Triangle ABC at (2, 3), angle 34.85 degrees; sides CA 5.79 and AB 7");
 
     // Enter opens the shape's options beside it; a color applies as one step.
     await page.keyboard.press("Enter");

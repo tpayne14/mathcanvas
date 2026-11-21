@@ -19,6 +19,8 @@ export interface GeometryActions {
   setGeometryBackground(id: ObjectId, background: GeoBackground): boolean;
   /** Moves one corner to typed coordinates. */
   moveGeoPoint(id: ObjectId, pointId: string, to: Point): boolean;
+  /** Dragged corners snap to whole-number side lengths, or go where they're let go. */
+  setWholeSides(id: ObjectId, on: boolean): boolean;
 }
 
 interface Context {
@@ -63,6 +65,19 @@ export function createGeometryActions({ get, execute }: Context): GeometryAction
       return execute(
         { type: "update", id, patch: { background } },
         `Made the background of ${displayName(geo)} ${BACKGROUND_NAMES[background]}`,
+      );
+    },
+
+    setWholeSides(id, on) {
+      const geo = geometry(id);
+      if (!geo || Boolean(geo.wholeSides) === on) return false;
+      const said = on ? `Sides of ${displayName(geo)} snap to whole numbers` : `Sides of ${displayName(geo)} are free`;
+      // Off, the field goes: missing means free.
+      return execute(
+        on
+          ? { type: "update", id, patch: { wholeSides: true } }
+          : { type: "update", id, patch: {}, clear: ["wholeSides"] },
+        said,
       );
     },
 

@@ -7,7 +7,10 @@ import {
   POLYGON_MIN,
   type DocObject,
   type Figure,
+  type FigureMarks,
   type FigureStyle,
+  type LabelOverride,
+  type LabelsShown,
   type GeoBackground,
   type GeoPoint,
   type GraphDisplay,
@@ -221,6 +224,39 @@ function figureStyle(value: unknown, p: string): FigureStyle {
   };
 }
 
+function labelsShown(value: unknown, path: string): LabelsShown {
+  if (value !== "none" && value !== "all" && value !== "unknown") fail(path, 'should be "none", "all" or "unknown".');
+  return value;
+}
+
+/** Each measurement's own setting, by side or corner index; ones past the polygon's last are dropped. */
+function labelOverrides(value: unknown, path: string, count: number): Record<string, LabelOverride> {
+  const r = record(value, path);
+  const out: Record<string, LabelOverride> = {};
+  for (const [key, v] of Object.entries(r)) {
+    const index = Number(key);
+    if (!Number.isInteger(index) || index < 0 || index >= count) continue;
+    const o = record(v, `${path}["${key}"]`);
+    if (o.hidden === true) out[key] = { hidden: true };
+    else out[key] = { text: string(o.text, `${path}["${key}"].text`) };
+  }
+  return out;
+}
+
+function figureMarks(value: unknown, path: string, corners: number): FigureMarks {
+  const m = record(value, path);
+  const sideLabels = m.sideLabels === undefined ? {} : labelOverrides(m.sideLabels, `${path}.sideLabels`, corners);
+  const angleLabels = m.angleLabels === undefined ? {} : labelOverrides(m.angleLabels, `${path}.angleLabels`, corners);
+  return {
+    lengths: labelsShown(m.lengths, `${path}.lengths`),
+    angles: labelsShown(m.angles, `${path}.angles`),
+    ...(Object.keys(sideLabels).length ? { sideLabels } : {}),
+    ...(Object.keys(angleLabels).length ? { angleLabels } : {}),
+    equalMarks: m.equalMarks === undefined ? true : flag(m.equalMarks, `${path}.equalMarks`),
+    letters: m.letters === undefined ? true : flag(m.letters, `${path}.letters`),
+  };
+}
+
 /** A figure, whose points must all be among `known` (the geometry's point ids). */
 function figure(value: unknown, p: string, known: ReadonlySet<string>): Figure {
   const f = record(value, p);
@@ -237,7 +273,8 @@ function figure(value: unknown, p: string, known: ReadonlySet<string>): Figure {
       if (vertexIds.length < POLYGON_MIN || vertexIds.length > POLYGON_MAX)
         fail(`${p}.vertexIds`, `should list ${POLYGON_MIN} to ${POLYGON_MAX} corners.`);
       if (new Set(vertexIds).size !== vertexIds.length) fail(`${p}.vertexIds`, "lists a corner twice.");
-      return { id, type: "polygon", vertexIds, style };
+      const marks = f.marks === undefined ? undefined : figureMarks(f.marks, `${p}.marks`, vertexIds.length);
+      return { id, type: "polygon", vertexIds, style, ...(marks ? { marks } : {}) };
     }
     case "circle":
       return {
@@ -389,6 +426,7 @@ function object(value: unknown, path: string, expectedId: string): DocObject {
         center: point(o.center, `${path}.center`),
         background: o.background === undefined ? "grid" : geoBackground(o.background, `${path}.background`),
         ...geometryContent(o, path),
+        ...(o.wholeSides === true ? { wholeSides: true } : {}),
       };
     case "image": {
       // Only a picture carried inside the file: never a link the board would fetch from somewhere.

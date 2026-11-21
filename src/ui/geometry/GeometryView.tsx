@@ -3,7 +3,10 @@ import { GEOMETRY_LINE_WIDTH } from "../../doc/factories";
 import type { Figure, GeoPoint, Geometry, Point } from "../../doc/types";
 import { centroid, figurePoints, pointsById } from "../../math/geoMeasure";
 import { geoGridStep } from "../../math/geoShapes";
+import { marksOf } from "../../math/geoMarks";
 import { geoFrame } from "./geoFrame";
+import { GeometryMarks } from "./GeometryMarks";
+import { marksLayout } from "./marksLayout";
 
 /** What GeometryView draws: a geometry's view and content (a draft of it while something's dragged). */
 export type GeometryPicture = Pick<Geometry, "size" | "unit" | "center" | "background" | "geoPoints" | "figures">;
@@ -31,6 +34,12 @@ export interface GeometryViewProps {
   draft?: PolygonDraft | null;
   /** Written in the middle while there are no shapes (on the board). */
   emptyHint?: string;
+  /** Hidden measurements show as a faint "+" (in Geometry mode, where they can be brought back). */
+  showHidden?: boolean;
+  /** A ring around a dragged corner that snapped (in the geometry's units), so it's clear where it lands. */
+  ring?: Point | null;
+  /** In Geometry mode: screen pixels per drawing unit, so measurements keep clear of grab spots (see marksLayout). */
+  scale?: number;
 }
 
 const INK = "#1e1e1e";
@@ -237,6 +246,9 @@ export const GeometryView = memo(function GeometryView({
   pressable = false,
   draft = null,
   emptyHint,
+  showHidden = false,
+  ring = null,
+  scale,
 }: GeometryViewProps) {
   const { width, height } = geometry.size;
   const { toBox } = geoFrame(geometry);
@@ -244,9 +256,15 @@ export const GeometryView = memo(function GeometryView({
   const picked = new Set(highlight);
   const letters = letterPlaces(geometry, toBox);
   const colorOf = new Map<string, string>();
+  // A corner's letter is written unless every shape it's a corner of has its letters off.
+  const lettered = new Set<string>();
   for (const f of geometry.figures)
-    for (const p of figurePoints(f, byId)) if (!colorOf.has(p.id)) colorOf.set(p.id, f.style.color);
+    for (const p of figurePoints(f, byId)) {
+      if (!colorOf.has(p.id)) colorOf.set(p.id, f.style.color);
+      if (marksOf(f).letters) lettered.add(p.id);
+    }
   const used = geometry.geoPoints.filter((p) => colorOf.has(p.id));
+  const layout = marksLayout(geometry, scale);
 
   return (
     <svg
@@ -304,6 +322,7 @@ export const GeometryView = memo(function GeometryView({
             });
           })
         : null}
+      <GeometryMarks figures={geometry.figures} layout={layout} showHidden={showHidden} />
       {used.map((p) => {
         const at = toBox(p);
         return (
@@ -318,12 +337,28 @@ export const GeometryView = memo(function GeometryView({
           />
         );
       })}
-      {used.map((p) => (
-        <Letter key={`${p.id}-name`} at={letters.get(p.id) ?? toBox(p)}>
-          {p.name}
-        </Letter>
-      ))}
+      {used
+        .filter((p) => lettered.has(p.id))
+        .map((p) => (
+          <Letter key={`${p.id}-name`} at={letters.get(p.id) ?? toBox(p)}>
+            {p.name}
+          </Letter>
+        ))}
       {draft ? <Draft draft={draft} toBox={toBox} /> : null}
+      {ring ? (
+        <circle
+          data-testid="snap-ring"
+          cx={toBox(ring).x}
+          cy={toBox(ring).y}
+          r={14}
+          fill="none"
+          stroke={INK}
+          strokeOpacity={0.55}
+          strokeWidth={2.5}
+          strokeDasharray="4 3"
+          pointerEvents="none"
+        />
+      ) : null}
       {emptyHint && !geometry.figures.length ? (
         <text x={width / 2} y={height / 2} textAnchor="middle" dominantBaseline="central" fontSize={18} fill="#5c6670">
           {emptyHint}

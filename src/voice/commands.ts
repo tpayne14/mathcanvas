@@ -587,6 +587,9 @@ export const VOICE_COMMANDS: { readonly where: string; readonly rows: readonly [
     rows: [
       ["“add a triangle”, “add a quadrilateral”, “add a pentagon”, “add a hexagon”", "A shape in the middle"],
       ["“polygon”", "Draw a polygon corner by corner with the arrow keys and Enter"],
+      ["“make side AB 5”, “set angle B to 90 degrees”", "Type a side's length or an angle: the shape changes to fit"],
+      ["“show side lengths”, “hide the angles”", "Write measurements on the shapes, or take them off"],
+      ["“whole number sides on”, “… off”", "Dragged corners snap to whole-number sides, or go anywhere"],
       ["“select tool”, “move and zoom”", "Choose a tool"],
       ["“undo”, “redo”, “read the shapes”, “done”", "Undo, redo, read them aloud, or leave"],
     ],

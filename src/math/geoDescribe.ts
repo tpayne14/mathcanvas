@@ -5,7 +5,8 @@
  * numbers without decimals. Pure.
  */
 import { colorName } from "../doc/palette";
-import type { Figure, FigureStyle, GeoPoint, Geometry } from "../doc/types";
+import type { Figure, FigureMarks, FigureStyle, GeoPoint, Geometry, LabelOverride, LabelsShown } from "../doc/types";
+import { angleOverride, marksOf, sideOverride } from "./geoMarks";
 import { listPhrase } from "./format";
 import {
   classifyPolygon,
@@ -45,17 +46,32 @@ export function describeFigure(figure: Figure, byId: ReadonlyMap<string, GeoPoin
       const sides = sideLengths(points);
       const angles = interiorAngles(points);
       const crossing = sidesCross(points);
-      const sideList = listPhrase(sideNames(names).map((s, i) => `${s} ${formatMeasure(sides[i]!)}`));
-      const angleList = listPhrase(names.map((n, i) => `${n} ${degrees(angles[i]!)}`));
+      const marks = marksOf(figure);
+      // A measurement hidden for a puzzle, or labeled with text like "x", isn't read out.
+      const read = (override: LabelOverride | undefined, value: string) =>
+        !override ? value : "hidden" in override ? "hidden" : `labeled ${override.text}`;
+      const sideList = listPhrase(
+        sideNames(names).map((s, i) => `${s} ${read(sideOverride(marks, i), formatMeasure(sides[i]!))}`),
+      );
+      const angleList = listPhrase(names.map((n, i) => `${n} ${read(angleOverride(marks, i), degrees(angles[i]!))}`));
+      const puzzle = Boolean(Object.keys(marks.sideLabels ?? {}).length || Object.keys(marks.angleLabels ?? {}).length);
+      const hidden = [...Object.values(marks.sideLabels ?? {}), ...Object.values(marks.angleLabels ?? {})].some(
+        (o) => "hidden" in o,
+      );
       // A polygon whose sides cross has no clear inside, so no kind, angles inside, or area.
-      const kind = crossing ? ["its sides cross"] : classifyPolygon(points, names);
+      // One with measurements hidden or labeled keeps its kind and totals to itself: they'd give them away.
+      const kind = crossing ? ["its sides cross"] : puzzle ? [] : classifyPolygon(points, names);
       const parts = [
         `sides ${sideList}`,
         ...(crossing ? [] : [`angles ${angleList}`]),
         ...(kind.length ? [kind.join(", ")] : []),
-        crossing
-          ? `perimeter ${formatMeasure(perimeter(points))}`
-          : `perimeter ${formatMeasure(perimeter(points))}, area ${formatMeasure(polygonArea(points))}`,
+        ...(puzzle
+          ? hidden
+            ? ["some measurements are hidden"]
+            : []
+          : crossing
+            ? [`perimeter ${formatMeasure(perimeter(points))}`]
+            : [`perimeter ${formatMeasure(perimeter(points))}, area ${formatMeasure(polygonArea(points))}`]),
       ];
       return `${name}, ${look}: ${parts.join("; ")}`;
     }
@@ -123,7 +139,10 @@ export function describeVertex(geo: Pick<Geometry, "geoPoints" | "figures">, poi
   const of = figures.length ? ` of ${listPhrase(figures.map((f) => figureName(f, byId)))}` : "";
   const angles = figures.flatMap((f) => {
     const a = angleAt(f, byId, pointId);
-    return a === null ? [] : [figures.length > 1 ? `${degrees(a)} in ${figureName(f, byId)}` : degrees(a)];
+    if (a === null) return [];
+    const override = f.type === "polygon" ? angleOverride(marksOf(f), f.vertexIds.indexOf(pointId)) : undefined;
+    const said = !override ? degrees(a) : "hidden" in override ? "hidden" : `labeled ${override.text}`;
+    return [figures.length > 1 ? `${said} in ${figureName(f, byId)}` : said];
   });
   return `Vertex ${point.name}${of} at ${formatCoords(point)}${angles.length ? `, angle ${listPhrase(angles)}` : ""}`;
 }
@@ -134,7 +153,13 @@ export function describeSide(geo: Pick<Geometry, "geoPoints">, figure: Figure, i
   const byId = pointsById(geo);
   const corners = figurePoints(figure, byId);
   const names = sideNames(corners.map((p) => p.name));
-  return `Side ${names[index]} of ${figureName(figure, byId)}, ${formatMeasure(sideLengths(corners)[index] ?? 0)} long`;
+  const override = sideOverride(marksOf(figure), index);
+  const length = !override
+    ? `${formatMeasure(sideLengths(corners)[index] ?? 0)} long`
+    : "hidden" in override
+      ? "its length hidden"
+      : `labeled ${override.text}`;
+  return `Side ${names[index]} of ${figureName(figure, byId)}, ${length}`;
 }
 
 // ---------------------------------------------------------------- what a change did
@@ -156,7 +181,9 @@ export function addedLabel(figure: Figure, geo: Pick<Geometry, "geoPoints">, obj
 
 export function movedVertexLabel(geo: Pick<Geometry, "geoPoints" | "figures">, pointId: string): string {
   const point = pointsById(geo).get(pointId);
-  return point ? `Moved ${describeVertex(geo, pointId)}` : "Moved a vertex";
+  if (!point) return "Moved a vertex";
+  const sides = vertexSidesPhrase(geo, pointId);
+  return `Moved ${describeVertex(geo, pointId)}${sides ? `; ${sides}` : ""}`;
 }
 
 /** Said once a whole figure has moved (`geo` as it is afterwards): where its first corner went. */
@@ -194,4 +221,113 @@ export function restyledLabel(
 
 export function selectedLabel(figures: readonly Figure[], byId: ReadonlyMap<string, GeoPoint>): string {
   return `Selected ${listPhrase(figures.map((f) => figureName(f, byId)))}`;
+}
+
+// ---------------------------------------------------------------- while dragging
+
+/** A measurement as a readout shows it: its value, the text in its place, or "?" when it's hidden. */
+function readoutValue(override: LabelOverride | undefined, value: string): string {
+  return !override ? value : "hidden" in override ? "?" : override.text;
+}
+
+/**
+ * What's written beside a corner while it's dragged: its two sides and its
+ * angle, "AB 5 · BC 4 · ∠B 90°", and "right angle" when an angle was snapped
+ * to 90 (at another corner: "right angle at A").
+ */
+export function vertexReadout(
+  content: Pick<Geometry, "geoPoints" | "figures">,
+  pointId: string,
+  rightAt?: string,
+): string {
+  const byId = pointsById(content);
+  const figure = content.figures.find((f) => f.type === "polygon" && f.vertexIds.includes(pointId));
+  const point = byId.get(pointId);
+  if (!figure || figure.type !== "polygon" || !point) return point ? `${point.name} ${formatCoords(point)}` : "";
+  const corners = figurePoints(figure, byId);
+  const n = corners.length;
+  const i = figure.vertexIds.indexOf(pointId);
+  const prev = corners[(i - 1 + n) % n]!;
+  const next = corners[(i + 1) % n]!;
+  const marks = marksOf(figure);
+  const lengths = sideLengths(corners);
+  const angle = interiorAngles(corners)[i]!;
+  const parts = [
+    `${prev.name}${point.name} ${readoutValue(sideOverride(marks, (i - 1 + n) % n), formatMeasure(lengths[(i - 1 + n) % n]!))}`,
+    `${point.name}${next.name} ${readoutValue(sideOverride(marks, i), formatMeasure(lengths[i]!))}`,
+    `∠${point.name} ${readoutValue(angleOverride(marks, i), `${formatMeasure(angle)}°`)}`,
+  ];
+  if (rightAt) {
+    const at = byId.get(rightAt);
+    parts.push(rightAt === pointId || !at ? "right angle" : `right angle at ${at.name}`);
+  }
+  return parts.join(" · ");
+}
+
+/** What's written while a side slides: the lengths of the two sides either side of it, which change. */
+export function sideReadout(content: Pick<Geometry, "geoPoints">, figure: Figure, index: number): string {
+  if (figure.type !== "polygon") return "";
+  const byId = pointsById(content);
+  const corners = figurePoints(figure, byId);
+  const n = corners.length;
+  const names = sideNames(corners.map((p) => p.name));
+  const lengths = sideLengths(corners);
+  const marks = marksOf(figure);
+  return [(index - 1 + n) % n, (index + 1) % n]
+    .map((k) => `${names[k]} ${readoutValue(sideOverride(marks, k), formatMeasure(lengths[k]!))}`)
+    .join(" · ");
+}
+
+/** A corner's two sides, as said after it moves: "sides AB 7 and BC 5" (hidden ones as hidden). */
+export function vertexSidesPhrase(content: Pick<Geometry, "geoPoints" | "figures">, pointId: string): string {
+  const byId = pointsById(content);
+  const figure = content.figures.find((f) => f.type === "polygon" && f.vertexIds.includes(pointId));
+  if (!figure || figure.type !== "polygon") return "";
+  const corners = figurePoints(figure, byId);
+  const n = corners.length;
+  const i = figure.vertexIds.indexOf(pointId);
+  const names = sideNames(corners.map((p) => p.name));
+  const lengths = sideLengths(corners);
+  const marks = marksOf(figure);
+  const read = (k: number) => {
+    const o = sideOverride(marks, k);
+    return !o ? formatMeasure(lengths[k]!) : "hidden" in o ? "hidden" : `labeled ${o.text}`;
+  };
+  const before = (i - 1 + n) % n;
+  return `sides ${names[before]} ${read(before)} and ${names[i]} ${read(i)}`;
+}
+
+/** What changing marks did, in words: "Showed the side lengths of Triangle ABC", "Hid the angles of 2 shapes". */
+export function marksLabel(
+  figures: readonly Figure[],
+  byId: ReadonlyMap<string, GeoPoint>,
+  change: Partial<FigureMarks>,
+): string {
+  const who = groupName(figures, byId);
+  const shown = (what: string, value: LabelsShown) =>
+    value === "none"
+      ? `Hid the ${what} of ${who}`
+      : value === "all"
+        ? `Showed the ${what} of ${who}`
+        : `Showed only the unknown ${what} of ${who}`;
+  if (change.lengths) return shown("side lengths", change.lengths);
+  if (change.angles) return shown("angles", change.angles);
+  if (change.equalMarks !== undefined)
+    return change.equalMarks ? `Showed equal marks on ${who}` : `Took the equal marks off ${who}`;
+  if (change.letters !== undefined)
+    return change.letters ? `Showed the letters of ${who}` : `Hid the letters of ${who}`;
+  return `Changed the marks on ${who}`;
+}
+
+/** A measurement's name: "side AB of Triangle ABC", "angle B of Triangle ABC". */
+export function measureName(
+  content: Pick<Geometry, "geoPoints">,
+  figure: Figure,
+  which: "side" | "angle",
+  index: number,
+): string {
+  const byId = pointsById(content);
+  const names = figurePoints(figure, byId).map((p) => p.name);
+  const part = which === "side" ? `side ${sideNames(names)[index]}` : `angle ${names[index]}`;
+  return `${part} of ${figureName(figure, byId)}`;
 }

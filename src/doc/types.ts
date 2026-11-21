@@ -261,6 +261,35 @@ export interface FigureStyle {
   readonly dashed: boolean;
 }
 
+/** Which of a polygon's side lengths (or angles) are written on it: none, all, or only those labeled with text (the unknowns). */
+export type LabelsShown = "none" | "all" | "unknown";
+
+/**
+ * One measurement's own setting, overriding its polygon's: hidden (a puzzle:
+ * "side AB, hidden"), or replaced by text like "x", "?" or "2x+1" (then it no
+ * longer follows the shape).
+ */
+export type LabelOverride = { readonly hidden: true } | { readonly text: string };
+
+/**
+ * What's marked on a polygon. Missing (on a polygon from before marks): none
+ * of its measurements written, equal marks and letters on.
+ */
+export interface FigureMarks {
+  /** Side lengths written on its sides, centered and set outward. */
+  readonly lengths: LabelsShown;
+  /** Angles: an arc (a square at 90 degrees) and the degrees inside each corner. */
+  readonly angles: LabelsShown;
+  /** Each side's own setting, by its index (side 0 runs from corner 0 to corner 1). */
+  readonly sideLabels?: Readonly<Record<string, LabelOverride>>;
+  /** Each angle's own setting, by its corner's index. */
+  readonly angleLabels?: Readonly<Record<string, LabelOverride>>;
+  /** Equal sides get matching tick marks, and (where angles are shown) equal angles matching arcs. */
+  readonly equalMarks: boolean;
+  /** Its corners' letters (A, B, C…) are written beside them. */
+  readonly letters: boolean;
+}
+
 /** The most corners a polygon can have, and the fewest. */
 export const POLYGON_MIN = 3;
 export const POLYGON_MAX = 12;
@@ -273,6 +302,7 @@ export type Figure =
       /** Its corners in order, POLYGON_MIN to POLYGON_MAX of them, each a different point. */
       readonly vertexIds: readonly string[];
       readonly style: FigureStyle;
+      readonly marks?: FigureMarks;
     }
   | {
       readonly id: string;
@@ -313,6 +343,11 @@ export interface Geometry extends ObjectBase {
   readonly geoPoints: readonly GeoPoint[];
   /** Its shapes, bottom first. */
   readonly figures: readonly Figure[];
+  /**
+   * Dragged corners snap to whole-number side lengths ("Sides: whole numbers");
+   * holding Ctrl (⌘) while dragging does the other. Missing: free.
+   */
+  readonly wholeSides?: boolean;
 }
 
 /** A picture pasted or dropped on the board (or added from a file). */

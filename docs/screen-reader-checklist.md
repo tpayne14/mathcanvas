@@ -104,6 +104,9 @@ Record results per combination. Mark each item ✅ (works), ⚠️ (works, but c
 - [ ] Enter on Polygon announces the cursor's place and what to press. Arrow keys say each new place ("(7, 5)"), Enter says each corner ("Corner E at (9, 5). 2 corners."), and on the first corner Enter closes the shape and announces it.
 - [ ] "Read shapes" reads every shape's description (or "Read shape", the selected one's). Undo, Redo, the mic, "add a triangle" and "done" work; Escape goes back to Select, then closes, with focus back where it was.
 - [ ] In the details panel, each shape's corners are number fields named "A: x", "A: y" and so on; typing one moves that corner and announces its new place and angle.
+- [ ] A ready-made shape's measurements are buttons after its grab spots, read "Side AB of Triangle ABC, 6 long", "Angle B of Triangle ABC, 55.77 degrees". Enter opens their options with the value selected: typing 5 and Enter announces "Made side AB of Triangle ABC 5 long" and focus returns to the measurement. Typing nonsense reads one sentence saying what to type. Delete hides it ("Hid side AB…") and it reads "hidden" from then on, in the shape's description too.
+- [ ] "Whole sides" reads as a toggle button, and the pill beside it reads "Sides: free" or "Sides: whole numbers". Arrow keys on a corner with Whole sides on announce whole-number sides ("…; sides AB 7 and BC 5").
+- [ ] "Side lengths" and "Angles" in the sidebar read as toggle buttons, pressed when they're written on the shapes, and announce what they did ("Hid the angles of 2 shapes").
 
 ## 6b. Solving step by step
 

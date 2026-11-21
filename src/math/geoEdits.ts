@@ -2,7 +2,8 @@
  * Changes to what's in a geometry object: its points and figures. Pure: each
  * takes the content as it is and returns it changed, for one undo step.
  */
-import type { Figure, FigureStyle, GeoPoint, Geometry, Point } from "../doc/types";
+import type { Figure, FigureMarks, FigureStyle, GeoPoint, Geometry, LabelOverride, Point } from "../doc/types";
+import { marksOf } from "./geoMarks";
 import { figurePointIds } from "./geoMeasure";
 import { nextPointName } from "./graph";
 import { clean } from "./geoShapes";
@@ -27,10 +28,17 @@ export function addPolygon(
   corners: readonly Point[],
   style: FigureStyle,
   newId: () => string,
+  marks?: FigureMarks,
 ): { content: GeoContent; figure: Figure } {
   const names = nextPointNames(content.geoPoints, corners.length);
   const points: GeoPoint[] = corners.map((p, i) => ({ id: newId(), name: names[i]!, x: clean(p.x), y: clean(p.y) }));
-  const figure: Figure = { id: newId(), type: "polygon", vertexIds: points.map((p) => p.id), style };
+  const figure: Figure = {
+    id: newId(),
+    type: "polygon",
+    vertexIds: points.map((p) => p.id),
+    style,
+    ...(marks ? { marks } : {}),
+  };
   return {
     content: { geoPoints: [...content.geoPoints, ...points], figures: [...content.figures, figure] },
     figure,
@@ -174,4 +182,40 @@ export function tidyPoint(at: Point, step: number, pixelsPerUnit: number, captur
 /** A value rounded to the nearest multiple of `precision`. */
 export function roundTo(value: number, precision: number): number {
   return clean(Math.round(value / precision) * precision);
+}
+
+/** What's marked on these polygons changed: only the parts given (other figures have no marks). */
+export function setMarks(content: GeoContent, figureIds: Iterable<string>, change: Partial<FigureMarks>): GeoContent {
+  const wanted = new Set(figureIds);
+  return {
+    ...content,
+    figures: content.figures.map((f) =>
+      wanted.has(f.id) && f.type === "polygon" ? { ...f, marks: { ...marksOf(f), ...change } } : f,
+    ),
+  };
+}
+
+/**
+ * One side's (or angle's) own setting: hidden, text in its place, or (null)
+ * back to following its polygon's.
+ */
+export function setLabel(
+  content: GeoContent,
+  figureId: string,
+  which: "side" | "angle",
+  index: number,
+  override: LabelOverride | null,
+): GeoContent {
+  return {
+    ...content,
+    figures: content.figures.map((f) => {
+      if (f.id !== figureId || f.type !== "polygon") return f;
+      const marks = marksOf(f);
+      const key = which === "side" ? "sideLabels" : "angleLabels";
+      const { [String(index)]: _old, ...rest } = marks[key] ?? {};
+      const labels = override ? { ...rest, [String(index)]: override } : rest;
+      const { [key]: _all, ...others } = marks;
+      return { ...f, marks: Object.keys(labels).length ? { ...others, [key]: labels } : others };
+    }),
+  };
 }

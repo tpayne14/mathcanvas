@@ -24,6 +24,19 @@ describe("voice commands in Geometry mode", () => {
     ["add a four-sided shape", { kind: "shape", shape: "quadrilateral" }],
     ["add another pentagon", { kind: "shape", shape: "pentagon" }],
     ["make a hexagon", { kind: "shape", shape: "hexagon" }],
+    ["make side AB 5", { kind: "sideLength", side: "AB", value: 5 }],
+    ["Make side a b 5.", { kind: "sideLength", side: "AB", value: 5 }],
+    ["set side BC to two point five", { kind: "sideLength", side: "BC", value: 2.5 }],
+    ["make AB equal to 3/2", { kind: "sideLength", side: "AB", value: 1.5 }],
+    ["make side CA five long", { kind: "sideLength", side: "CA", value: 5 }],
+    ["set angle B to 90 degrees", { kind: "angle", corner: "B", value: 90 }],
+    ["make angle a 45", { kind: "angle", corner: "A", value: 45 }],
+    ["set the angle at C to sixty degrees", { kind: "angle", corner: "C", value: 60 }],
+    ["show side lengths", { kind: "marks", what: "lengths", on: true }],
+    ["hide the angles", { kind: "marks", what: "angles", on: false }],
+    ["show the angles", { kind: "marks", what: "angles", on: true }],
+    ["whole number sides on", { kind: "wholeSides", on: true }],
+    ["turn off whole number sides", { kind: "wholeSides", on: false }],
   ])("“%s”", (said, command) => {
     expect(heard(said)).toEqual(command);
   });
@@ -32,6 +45,11 @@ describe("voice commands in Geometry mode", () => {
     const result = geometryCommand(["add a square"]);
     expect(result).toMatchObject({ kind: "error", heard: "add a square" });
     expect(result?.kind === "error" && result.message).toMatch(/add a triangle/);
+  });
+
+  it("turns away a side or angle without a usable number, saying what to say", () => {
+    expect(geometryCommand(["make side AB zero"])).toMatchObject({ kind: "error", message: /make side AB 5/ });
+    expect(geometryCommand(["set angle B to 400"])).toMatchObject({ kind: "error", message: /90 degrees/ });
   });
 
   it("isn't a command for anything else", () => {

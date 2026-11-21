@@ -4,6 +4,7 @@ import {
   TEXT_SCALES,
   useSettings,
   type FontSetting,
+  type GeometryMeasurements,
   type MotionSetting,
   type ThemeSetting,
 } from "../settings/settings";
@@ -179,6 +180,26 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose(): vo
         <p className="text-sm text-muted">
           Graph sounds are made on this device and only play when you press Play or explore a graph.
         </p>
+      </Section>
+
+      <Section title="Geometry">
+        <Choice<GeometryMeasurements>
+          legend="Show measurements on new shapes"
+          name="geometry-measurements"
+          value={settings.geometryMeasurements}
+          onChange={(geometryMeasurements) => settings.update({ geometryMeasurements })}
+          options={[
+            { value: "ready", label: "Ready-made shapes", hint: "Not polygons drawn corner by corner" },
+            { value: "all", label: "All new shapes" },
+            { value: "none", label: "No new shapes" },
+          ]}
+        />
+        <Toggle
+          checked={settings.snapRightAngles}
+          onChange={(snapRightAngles) => settings.update({ snapRightAngles })}
+          label="Snap angles near 90 degrees to right angles"
+          hint="While dragging a corner, an angle within 2 degrees of 90 becomes exactly 90."
+        />
       </Section>
 
       <Section title="Toolbar">

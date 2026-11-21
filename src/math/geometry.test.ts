@@ -419,6 +419,41 @@ describe("a geometry in a saved board", () => {
     expect(read.objects.g).toEqual(geo);
   });
 
+  it("keeps its marks and whole-number sides, dropping a measurement past the polygon's last", () => {
+    const { geo, figure } = withPolygon(rightTriangle, createGeometry({ position: { x: 0, y: 0 }, id: "g" }));
+    const marked = {
+      ...geo,
+      wholeSides: true,
+      figures: [
+        {
+          ...figure,
+          marks: {
+            lengths: "unknown",
+            angles: "all",
+            sideLabels: { 0: { text: "x" }, 7: { hidden: true } },
+            angleLabels: { 1: { hidden: true } },
+            equalMarks: false,
+            letters: true,
+          },
+        },
+      ],
+    };
+    const read = validateDocument(JSON.parse(JSON.stringify(saved(marked)))).objects.g as Geometry;
+    expect(read.wholeSides).toBe(true);
+    expect(read.figures[0]).toMatchObject({
+      marks: {
+        lengths: "unknown",
+        angles: "all",
+        sideLabels: { 0: { text: "x" } },
+        angleLabels: { 1: { hidden: true } },
+        equalMarks: false,
+      },
+    });
+    expect(() =>
+      validateDocument(saved({ ...marked, figures: [{ ...figure, marks: { lengths: "some", angles: "all" } }] })),
+    ).toThrow(/"none", "all" or "unknown"/);
+  });
+
   it("is turned away when a figure uses a point it doesn't have", () => {
     const { geo } = withPolygon(rightTriangle, createGeometry({ position: { x: 0, y: 0 }, id: "g" }));
     const broken = { ...geo, geoPoints: geo.geoPoints.slice(1) };

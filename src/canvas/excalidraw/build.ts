@@ -98,8 +98,17 @@ function embeddableElement(obj: Equation | Graph | Geometry, prev: Element | und
     };
   } else if (obj.type === "geometry") {
     size = obj.size;
-    const { unit, center, background, geoPoints, figures, style } = obj;
-    content = { type: "geometry", unit, center, background, geoPoints, figures, style };
+    const { unit, center, background, geoPoints, figures, style, wholeSides } = obj;
+    content = {
+      type: "geometry",
+      unit,
+      center,
+      background,
+      geoPoints,
+      figures,
+      style,
+      ...(wholeSides ? { wholeSides } : {}),
+    };
   } else {
     size = obj.size;
     const { functions, plotPoints, plotLines, shadedRegions, numberLinePieces } = obj;

@@ -56,7 +56,7 @@ export type EmbeddedContent =
       | "lineWidth"
       | "textSize"
     >
-  | Pick<Geometry, "type" | "unit" | "center" | "background" | "geoPoints" | "figures" | "style">;
+  | Pick<Geometry, "type" | "unit" | "center" | "background" | "geoPoints" | "figures" | "style" | "wholeSides">;
 
 export function embeddedContent(el: Element): EmbeddedContent | null {
   if (el.type !== "embeddable" || !el.link?.startsWith(EMBED_SCHEME)) return null;
@@ -260,6 +260,7 @@ export function elementToObject(
           background: content.background,
           geoPoints: content.geoPoints,
           figures: content.figures,
+          ...(content.wholeSides ? { wholeSides: true } : {}),
         };
       }
       if (content?.type === "graph") {
@@ -323,7 +324,18 @@ const CANVAS_FIELDS: Record<DocObject["type"], readonly (keyof ObjectPatch)[]> =
     "lineWidth",
     "textSize",
   ],
-  geometry: ["position", "rotation", "style", "size", "unit", "center", "background", "geoPoints", "figures"],
+  geometry: [
+    "position",
+    "rotation",
+    "style",
+    "size",
+    "unit",
+    "center",
+    "background",
+    "geoPoints",
+    "figures",
+    "wholeSides",
+  ],
   // A picture's description is the document's alone: the canvas never changes it.
   image: ["position", "rotation", "size", "src"],
   // A frame's label is the name written above it, which can be changed on the canvas.

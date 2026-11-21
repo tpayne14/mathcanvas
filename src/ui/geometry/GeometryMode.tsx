@@ -1,4 +1,4 @@
-import { Check, Redo2, Square, Undo2, Volume2 } from "lucide-react";
+import { Check, Lock, LockOpen, Redo2, Ruler, Square, Undo2, Volume2 } from "lucide-react";
 import {
   useEffect,
   useId,
@@ -28,7 +28,14 @@ import {
   removedLabel,
   restyledLabel,
   selectedLabel,
+  marksLabel,
+  measureName,
+  sideReadout,
+  vertexReadout,
 } from "../../math/geoDescribe";
+import { ALL_MEASUREMENTS, angleOverride, marksOf, sideOverride } from "../../math/geoMarks";
+import { parseAngle, parseLength, setAngle, setSideLength } from "../../math/geoSolve";
+import { snapNewCorner, snapTranslation, snapVertex, type SnapResult } from "../../math/geoSnap";
 import {
   addPolygon,
   duplicateFigures,
@@ -41,12 +48,22 @@ import {
   restyleFigures,
   roundTo,
   sameContent,
+  setLabel,
+  setMarks,
   shiftPoints,
   sideEnds,
-  tidyPoint,
   type GeoContent,
 } from "../../math/geoEdits";
-import { centroid, figureName, figurePoints, formatCoords, pointsById } from "../../math/geoMeasure";
+import {
+  centroid,
+  figureName,
+  figurePoints,
+  formatCoords,
+  formatMeasure,
+  interiorAngles,
+  pointsById,
+  sideLengths,
+} from "../../math/geoMeasure";
 import { geoGridStep, shapeCorners, type ShapeTool } from "../../math/geoShapes";
 import { useMediaQuery, useSettings } from "../../settings/settings";
 import { geometryCommand } from "../../voice/geometryCommands";
@@ -59,7 +76,10 @@ import { VoiceIsland, VoiceStrip } from "../VoiceControls";
 import { FigureMenu } from "./FigureMenu";
 import { GEOMETRY_TOOLS, isShapeTool, type GeometryTool } from "./geometryTools";
 import { geoFrame } from "./geoFrame";
-import { GeometryView, type PolygonDraft } from "./GeometryView";
+import { GeometryView, type GeometryPicture, type PolygonDraft } from "./GeometryView";
+import { LabelEditor } from "./LabelEditor";
+import { marksLayout } from "./marksLayout";
+import { placeReadout, type Shape } from "../graphing/dragReadout";
 
 /** A press that moves less than this (screen pixels) is a tap. */
 const TAP_SLOP = 6;
@@ -69,6 +89,8 @@ const HANDLE = 44;
 const MARGIN = 16;
 /** How close (screen pixels) a polygon's corner must be put to a gridline crossing to land on it. */
 const CAPTURE = 14;
+/** How far (in units) a dragged corner reaches for a place where its sides are whole numbers. */
+const WHOLE_REACH = 0.75;
 /** How far in and out the view zooms: board units per unit. */
 const MIN_UNIT = 4;
 const MAX_UNIT = 400;
@@ -124,6 +146,10 @@ type Drag =
       readonly overSidebar: boolean;
       /** Shift held: a tap adds the shape to what's selected, or takes it out. */
       readonly adding: boolean;
+      /** Ctrl (or ⌘) is held: whole-number sides do the opposite of the setting. */
+      readonly flip: boolean;
+      /** How a dragged corner landed (snapped to whole sides, a right angle…), for its readout. */
+      readonly snap: SnapResult | null;
     }
   | {
       /** A box dragged across an empty part: the shapes wholly inside it are selected. */
@@ -190,30 +216,106 @@ function handlesOf(content: GeoContent): Handle[] {
   return out;
 }
 
+/** A measurement written on a shape, which takes focus and opens its options (LabelEditor). */
+interface LabelSpot {
+  /** "label:side:<figure>:<index>" or "label:angle:<figure>:<index>" (apart from the side's own grab spot). */
+  readonly key: string;
+  readonly figure: Figure;
+  readonly which: "side" | "angle";
+  readonly index: number;
+  /** Where it's written, in the geometry's box. */
+  readonly at: Point;
+  readonly text: string;
+  readonly label: string;
+  readonly hidden: boolean;
+}
+
+/** Every measurement written on the shapes (and each hidden one), a shape's in turn: angle A, side AB, angle B… */
+function labelSpotsOf(shown: GeometryPicture, scale: number): LabelSpot[] {
+  const layout = marksLayout(shown, scale);
+  const byId = pointsById(shown);
+  const out: LabelSpot[] = [];
+  for (const figure of shown.figures) {
+    const marks = layout.get(figure.id);
+    if (!marks || figure.type !== "polygon") continue;
+    const corners = figurePoints(figure, byId);
+    const lengths = sideLengths(corners);
+    const angles = interiorAngles(corners);
+    corners.forEach((_, i) => {
+      for (const which of ["angle", "side"] as const) {
+        const mark = which === "angle" ? marks.angles[i] : marks.sides[i];
+        if (!mark?.label) continue;
+        const name = measureName(shown, figure, which, i);
+        const said =
+          mark.label.kind === "hidden"
+            ? "hidden"
+            : mark.label.kind === "custom"
+              ? `labeled ${mark.label.text}`
+              : which === "side"
+                ? `${formatMeasure(lengths[i]!)} long`
+                : `${formatMeasure(angles[i]!)} degrees`;
+        out.push({
+          key: `label:${which}:${figure.id}:${i}`,
+          figure,
+          which,
+          index: i,
+          at: mark.labelAt,
+          text: mark.label.kind === "hidden" ? "+" : mark.label.text,
+          label: `${name.charAt(0).toUpperCase()}${name.slice(1)}, ${said}`,
+          hidden: mark.label.kind === "hidden",
+        });
+      }
+    });
+  }
+  return out;
+}
+
 /** The shapes a press on `target` is about: a corner's shapes, or the one shape. */
 function figuresOf(content: GeoContent, target: Target): Figure[] {
   if (target.kind === "vertex") return figuresWith(content, target.pointId);
   return content.figures.filter((f) => f.id === target.figureId);
 }
 
+/** How a drag snaps: see geoSnap.ts. */
+interface DragRules {
+  /** Whole-number sides (the setting, flipped while Ctrl is held). */
+  readonly whole: boolean;
+  readonly step: number;
+  /** How close a snap must be to the pointer, in the geometry's units. */
+  readonly capture: number;
+  /** An angle this close to 90 degrees becomes 90 (0: never). */
+  readonly rightWithin: number;
+}
+
 /**
  * What's in the geometry once `target`, pressed at `start`, is dragged to `at`.
- * Free, to a hundredth of a grid step (`precision`): a corner's new place, or
- * how far a side or shape moved (so its lengths stay exactly as they were).
+ * A corner goes where geoSnap.ts says (free, to a hundredth of a grid step,
+ * unless it snaps); a side or a shape moves by a whole number of hundredths, so
+ * its lengths stay exactly as they were, and with whole-number sides so its
+ * first corner lands on a gridline crossing.
  */
-function dragged(original: GeoContent, target: Target, start: Point, at: Point, precision: number): GeoContent {
-  const dx = roundTo(at.x - start.x, precision);
-  const dy = roundTo(at.y - start.y, precision);
+function dragged(
+  original: GeoContent,
+  target: Target,
+  start: Point,
+  at: Point,
+  rules: DragRules,
+): { content: GeoContent; snap: SnapResult | null } {
+  const precision = rules.step / 100;
   if (target.kind === "vertex") {
     const p = original.geoPoints.find((g) => g.id === target.pointId);
-    if (!p) return original;
-    const to = { x: roundTo(p.x + (at.x - start.x), precision), y: roundTo(p.y + (at.y - start.y), precision) };
-    return movePoints(original, new Map([[p.id, to]]));
+    if (!p) return { content: original, snap: null };
+    const pointer = { x: p.x + (at.x - start.x), y: p.y + (at.y - start.y) };
+    const snap = snapVertex(original, p.id, pointer, { ...rules, precision });
+    return { content: movePoints(original, new Map([[p.id, { x: snap.x, y: snap.y }]])), snap };
   }
   const figure = original.figures.find((f) => f.id === target.figureId);
-  if (!figure) return original;
-  if (target.kind === "side") return shiftPoints(original, sideEnds(figure, target.index) ?? [], dx, dy);
-  return shiftPoints(original, pointsOfFigures(original, [figure.id]), dx, dy);
+  if (!figure) return { content: original, snap: null };
+  const ids = target.kind === "side" ? (sideEnds(figure, target.index) ?? []) : pointsOfFigures(original, [figure.id]);
+  let d = { x: roundTo(at.x - start.x, precision), y: roundTo(at.y - start.y, precision) };
+  const first = original.geoPoints.find((g) => g.id === ids[0]);
+  if (rules.whole && first) d = snapTranslation(first, at.x - start.x, at.y - start.y, rules.step);
+  return { content: shiftPoints(original, ids, d.x, d.y), snap: null };
 }
 
 /** What a finished drag did, in words (`after` is the geometry as it is now). */
@@ -241,12 +343,26 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
   const keysId = useId();
   const phone = useMediaQuery("(width < 48rem)");
   const letters = useSettings((s) => s.letterShortcuts);
+  const measureNew = useSettings((s) => s.geometryMeasurements);
+  const rightWithin = useSettings((s) => (s.snapRightAngles ? 2 : 0));
+  /** Ctrl (or ⌘) is held: whole-number sides do the opposite of the setting while it is. */
+  const [ctrl, setCtrl] = useState(false);
   const [tool, setTool] = useState<GeometryTool>("select");
   const [drag, setDrag] = useState<Drag | null>(null);
   const [menu, setMenu] = useState<{ ids: readonly string[]; anchor: Spot; byKeyboard: boolean } | null>(null);
   const [liveView, setLiveView] = useState<View | null>(null);
   const [poly, setPoly] = useState<Poly | null>(null);
   const [focusRequest, setFocusRequest] = useState<string | null>(null);
+  /** A measurement's options, open beside it. */
+  const [labelEdit, setLabelEdit] = useState<{
+    key: string;
+    figureId: string;
+    which: "side" | "angle";
+    index: number;
+    anchor: Spot;
+    byKeyboard: boolean;
+  } | null>(null);
+  const labelKeysId = useId();
   const stage = useRef<HTMLDivElement>(null);
   const plot = useRef<HTMLDivElement>(null);
   const sidebar = useRef<HTMLDivElement>(null);
@@ -261,6 +377,7 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
   const step = geoGridStep(view.unit);
   const span = { width: W / view.unit, height: H / view.unit };
   const frame = geoFrame({ size: geometry.size, ...view });
+  const wholeSaved = Boolean(geometry.wholeSides);
 
   // ------------------------------------------------------------ layout
 
@@ -276,6 +393,12 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
 
   // The geometry as it is on the board, scaled up to fit: the same view and shape.
   const scale = Math.max(0.1, Math.min((stageSize.width - 2 * MARGIN) / W, (stageSize.height - 2 * MARGIN) / H));
+  /**
+   * How far a dragged corner reaches for whole-number sides, in units: whole
+   * numbers are a unit apart at any zoom, so three quarters of one (never less
+   * than CAPTURE pixels) always finds one, and the corner hops between them.
+   */
+  const wholeReach = Math.max(WHOLE_REACH, CAPTURE / (view.unit * scale));
 
   // ------------------------------------------------------------ where things are
 
@@ -295,8 +418,19 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
     const local = frame.toBox(p);
     return { x: box.left + local.x * k, y: box.top + local.y * k };
   };
-  /** A polygon's corner where the pointer is: on a gridline crossing within 14 pixels of one (see tidyPoint). */
-  const tidy = (at: Point) => tidyPoint(at, step, view.unit * scale, CAPTURE);
+  /**
+   * A polygon's corner where the pointer is: on a gridline crossing within 14
+   * pixels of one, or with whole-number sides, a whole number from the corner
+   * before (see snapNewCorner).
+   */
+  const tidy = (at: Point, previous: Point | null, flip: boolean) =>
+    snapNewCorner(previous, at, {
+      whole: wholeSaved !== flip,
+      capture: CAPTURE / (view.unit * scale),
+      step,
+      rightWithin: 0,
+      precision: step / 100,
+    });
   const overSidebar = (x: number, y: number) => {
     const box = sidebar.current?.getBoundingClientRect();
     return Boolean(box && x >= box.left && x <= box.right && y >= box.top && y <= box.bottom);
@@ -311,7 +445,9 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
 
   const place = (shape: ShapeTool, at: Point, focus: boolean) => {
     const corners = shapeCorners(shape, at, span, step);
-    const added = addPolygon(content, corners, nextFigureStyle(content.figures.length), newId);
+    // A ready-made shape has its measurements written on it, unless Settings say not to.
+    const marks = measureNew === "none" ? undefined : ALL_MEASUREMENTS;
+    const added = addPolygon(content, corners, nextFigureStyle(content.figures.length), newId, marks);
     save(added.content, addedLabel(added.figure, added.content, name));
     setTool("select");
     if (focus) setFocusRequest(`body:${added.figure.id}`);
@@ -388,7 +524,9 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
       announce("A polygon needs at least 3 corners. Stopped drawing it.");
       return;
     }
-    const added = addPolygon(content, corners, nextFigureStyle(content.figures.length), newId);
+    // A polygon drawn corner by corner starts with no measurements, unless Settings say all new shapes have them.
+    const marks = measureNew === "all" ? ALL_MEASUREMENTS : undefined;
+    const added = addPolygon(content, corners, nextFigureStyle(content.figures.length), newId, marks);
     save(added.content, addedLabel(added.figure, added.content, name));
     if (byKeyboard) setFocusRequest(`body:${added.figure.id}`);
   };
@@ -493,6 +631,8 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
     tidy,
     addCorner,
     onFirstCorner,
+    wholeSaved,
+    rules: { step, capture: wholeReach, rightWithin },
   });
   useEffect(() => {
     latest.current = {
@@ -514,20 +654,32 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
       tidy,
       addCorner,
       onFirstCorner,
+      wholeSaved,
+      rules: { step, capture: wholeReach, rightWithin },
     };
   });
 
-  const dragTo = (now: Drag, client: Client): Drag => {
+  /**
+   * The drag with the pointer at `client`. `flip`: Ctrl (or ⌘) is held, so
+   * whole-number sides do the opposite of the setting; pressed or let go
+   * mid-drag, it takes effect there and then.
+   */
+  const dragTo = (now: Drag, client: Client, flip?: boolean): Drag => {
     const moved = now.moved || Math.hypot(client.x - now.from.x, client.y - now.from.y) > TAP_SLOP;
     const { at, inside } = latest.current.toUnits(client.x, client.y);
     if (now.kind === "new") return { ...now, client, moved, at: inside ? at : null };
     if (now.kind === "box")
       return { ...now, client, moved, boxed: moved ? latest.current.inBox(now.from, client) : [] };
+    const held = flip ?? now.flip;
+    const rules = { ...latest.current.rules, whole: latest.current.wholeSaved !== held };
+    const result = moved ? dragged(now.original, now.target, now.start, at, rules) : null;
     return {
       ...now,
       client,
       moved,
-      current: moved ? dragged(now.original, now.target, now.start, at, latest.current.step / 100) : now.original,
+      flip: held,
+      current: result?.content ?? now.original,
+      snap: result?.snap ?? null,
       overSidebar: now.target.kind === "body" && overSidebar(client.x, client.y),
     };
   };
@@ -537,7 +689,7 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
     const move = (e: PointerEvent) => {
       if (e.pointerId !== pointerId) return;
       const now = latest.current.drag;
-      if (now) setDrag(dragTo(now, { x: e.clientX, y: e.clientY }));
+      if (now) setDrag(dragTo(now, { x: e.clientX, y: e.clientY }, e.ctrlKey || e.metaKey));
     };
     const up = (e: PointerEvent) => {
       if (e.pointerId !== pointerId) return;
@@ -547,7 +699,7 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
       const last = latest.current.drag;
       setDrag(null);
       if (!last || e.type === "pointercancel") return;
-      const now = dragTo(last, { x: e.clientX, y: e.clientY });
+      const now = dragTo(last, { x: e.clientX, y: e.clientY }, e.ctrlKey || e.metaKey);
       const { content: all, place: placeNow, remove: removeNow, save: saveNow, select: selectNow } = latest.current;
       if (now.kind === "new") {
         if (now.at) placeNow(now.tool, now.at, false);
@@ -671,6 +823,8 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
         panDown(e);
         return;
       }
+      // A measurement written on a shape is a button of its own: pressing it opens its options.
+      if (current === "select" && e.target instanceof Element && e.target.closest("[data-label]")) return;
       if (latest.current.drag) return;
       e.preventDefault();
       e.stopPropagation();
@@ -685,7 +839,9 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
       }
       if (current === "polygon") {
         const now = latest.current.poly ?? { corners: [], hover: null, cursor: null };
-        const corner = latest.current.tidy(at);
+        const previous = now.corners[now.corners.length - 1] ?? null;
+        const snapped = latest.current.tidy(at, previous, e.ctrlKey || e.metaKey);
+        const corner = { x: snapped.x, y: snapped.y };
         latest.current.addCorner({ ...now, cursor: null }, corner, latest.current.onFirstCorner(now, at, false), false);
         return;
       }
@@ -711,6 +867,8 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
         moved: false,
         overSidebar: false,
         adding,
+        flip: e.ctrlKey || e.metaKey,
+        snap: null,
       });
       follow(e.pointerId);
     };
@@ -719,7 +877,9 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
       const now = latest.current.poly;
       if (latest.current.tool !== "polygon" || !now || e.pointerType === "touch") return;
       const { at, inside } = latest.current.toUnits(e.clientX, e.clientY);
-      setPoly({ ...now, hover: inside ? latest.current.tidy(at) : null, cursor: null });
+      const previous = now.corners[now.corners.length - 1] ?? null;
+      const snapped = inside ? latest.current.tidy(at, previous, e.ctrlKey || e.metaKey) : null;
+      setPoly({ ...now, hover: snapped ? { x: snapped.x, y: snapped.y } : null, cursor: null });
     };
     // Scrolling zooms with Move and zoom, around the pointer; the view is saved once the wheel stops.
     let wheelTimer = 0;
@@ -799,7 +959,19 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
         const p = byId.get(target.pointId);
         if (!p) return;
         const d = nudgeOffset(p, arrow[0], arrow[1], step, count);
-        next = movePoints(content, new Map([[p.id, { x: p.x + d.x, y: p.y + d.y }]]));
+        let to = { x: p.x + d.x, y: p.y + d.y };
+        // With whole-number sides (Ctrl held flips it), a place within half a gridline that makes its sides whole wins.
+        if (wholeSaved !== (e.ctrlKey || e.metaKey)) {
+          const snap = snapVertex(content, p.id, to, {
+            whole: true,
+            capture: step / 2,
+            step,
+            rightWithin: 0,
+            precision: step / 100,
+          });
+          to = { x: snap.x, y: snap.y };
+        }
+        next = movePoints(content, new Map([[p.id, to]]));
       } else {
         const figure = content.figures.find((f) => f.id === target.figureId);
         if (!figure) return;
@@ -884,6 +1056,66 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
     return false;
   };
 
+  const closeLabelEdit = () => {
+    const open = labelEdit;
+    setLabelEdit(null);
+    if (open?.byKeyboard) setFocusRequest(open.key);
+  };
+
+  /** A measurement's options, beside it. */
+  const openLabel = (spot: LabelSpot, el: HTMLElement, byKeyboard: boolean) => {
+    setMenu(null);
+    const box = el.getBoundingClientRect();
+    setLabelEdit({
+      key: spot.key,
+      figureId: spot.figure.id,
+      which: spot.which,
+      index: spot.index,
+      anchor: { left: box.left, top: box.top, right: box.right, bottom: box.bottom },
+      byKeyboard,
+    });
+  };
+
+  /** One measurement hidden (a puzzle), text written in its place, or (null) back to its value. */
+  const relabel = (
+    figureId: string,
+    which: "side" | "angle",
+    index: number,
+    override: Parameters<typeof setLabel>[4],
+  ) => {
+    const figure = content.figures.find((f) => f.id === figureId);
+    if (!figure) return;
+    const what = measureName(content, figure, which, index);
+    const said = !override
+      ? `Showed ${what}`
+      : "hidden" in override
+        ? `Hid ${what}`
+        : `Wrote ${override.text} for ${what}`;
+    save(setLabel(content, figureId, which, index, override), said);
+  };
+
+  /**
+   * The side lengths (or angles) of what's selected, or of every shape if
+   * nothing is, written on them or taken off, as one undo step.
+   */
+  const toggleMarks = (kind: "lengths" | "angles") => {
+    const targets = (selected.length ? selected : content.figures).filter((f) => f.type === "polygon");
+    if (!targets.length) {
+      announce("There are no shapes yet");
+      return;
+    }
+    const on = targets.every((f) => marksOf(f)[kind] !== "none");
+    const change = { [kind]: on ? "none" : "all" } as const;
+    save(
+      setMarks(
+        content,
+        targets.map((f) => f.id),
+        change,
+      ),
+      marksLabel(targets, byId, change),
+    );
+  };
+
   const closeMenu = () => {
     const open = menu;
     setMenu(null);
@@ -904,7 +1136,8 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
           setPoly(null);
           setTool("select");
           announce("Stopped drawing the polygon");
-        } else if (menu) closeMenu();
+        } else if (labelEdit) closeLabelEdit();
+        else if (menu) closeMenu();
         else if (latest.current.tool !== "select") chooseTool("select", false);
         else onClose();
         return;
@@ -954,6 +1187,12 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
       }
       if (e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1 || typing) return;
       if (target?.closest("[data-testid=figure-menu]") || !letters) return;
+      if (e.key.toLowerCase() === "l" || e.key.toLowerCase() === "a") {
+        e.preventDefault();
+        e.stopPropagation();
+        toggleMarks(e.key.toLowerCase() === "l" ? "lengths" : "angles");
+        return;
+      }
       const item = GEOMETRY_TOOLS.find((t) => t.key === e.key.toUpperCase());
       if (!item) return;
       e.preventDefault();
@@ -964,6 +1203,27 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
   });
+
+  // Ctrl (or ⌘) held flips whole-number sides: the pill says so, and a drag under way changes there and then.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Control" && e.key !== "Meta") return;
+      const held = e.ctrlKey || e.metaKey;
+      setCtrl(held);
+      const now = latest.current.drag;
+      if (now?.kind === "move" && now.flip !== held) setDrag(dragTo(now, now.client, held));
+    };
+    const onBlur = () => setCtrl(false);
+    window.addEventListener("keydown", onKey, true);
+    window.addEventListener("keyup", onKey, true);
+    window.addEventListener("blur", onBlur);
+    return () => {
+      window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("keyup", onKey, true);
+      window.removeEventListener("blur", onBlur);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reads the latest state through `latest`
+  }, []);
 
   // Starts on Select, and gives focus back where it was when it closes.
   useEffect(() => {
@@ -981,7 +1241,8 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
   // A shape placed from the keyboard is focused, ready for the arrow keys.
   useLayoutEffect(() => {
     if (!focusRequest) return;
-    const spot = plot.current?.querySelector<HTMLElement>(`[data-handle][data-target="${CSS.escape(focusRequest)}"]`);
+    const key = CSS.escape(focusRequest);
+    const spot = plot.current?.querySelector<HTMLElement>(`[data-handle][data-target="${key}"], [data-label="${key}"]`);
     if (spot) {
       spot.focus();
       setFocusRequest(null);
@@ -1027,11 +1288,65 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
         return said(command.tool === "pan" ? "Move and zoom tool" : "Select tool");
       case "shape": {
         const corners = shapeCorners(command.shape, middle(), span, step);
-        const added = addPolygon(content, corners, nextFigureStyle(content.figures.length), newId);
+        const marks = measureNew === "none" ? undefined : ALL_MEASUREMENTS;
+        const added = addPolygon(content, corners, nextFigureStyle(content.figures.length), newId, marks);
         const label = addedLabel(added.figure, added.content, name);
         save(added.content, label);
         return said(label);
       }
+      case "sideLength":
+      case "angle": {
+        // The side by its two corners' letters (either way round), or the corner by its letter.
+        const which = command.kind === "sideLength" ? "side" : "angle";
+        let found: { figure: Figure; index: number } | null = null;
+        for (const f of content.figures) {
+          if (f.type !== "polygon") continue;
+          const names = figurePoints(f, byId).map((p) => p.name);
+          const index = names.findIndex((n, i) => {
+            if (command.kind === "angle") return n === command.corner;
+            const next = names[(i + 1) % names.length]!;
+            return `${n}${next}` === command.side || `${next}${n}` === command.side;
+          });
+          if (index >= 0) {
+            found = { figure: f, index };
+            break;
+          }
+        }
+        if (!found) {
+          const message =
+            command.kind === "angle"
+              ? `There's no corner ${command.corner}. Say an angle by its corner's letter, like “set angle B to 90 degrees”.`
+              : `There's no side ${command.side}. Say a side by its two corners, like “make side AB 5”.`;
+          return { ok: false, message, heard };
+        }
+        const solved =
+          command.kind === "angle"
+            ? setAngle(content, found.figure.id, found.index, command.value)
+            : setSideLength(content, found.figure.id, found.index, command.value);
+        if ("error" in solved) return { ok: false, message: solved.error, heard };
+        const what = measureName(content, found.figure, which, found.index);
+        const label = `Made ${what} ${formatMeasure(command.value)}${which === "side" ? " long" : " degrees"}`;
+        save(solved.content, label);
+        return said(label);
+      }
+      case "marks": {
+        const targets = (selected.length ? selected : content.figures).filter((f) => f.type === "polygon");
+        if (!targets.length) return { ok: false, message: "There are no shapes yet.", heard };
+        const change = { [command.what]: command.on ? "all" : "none" } as const;
+        save(
+          setMarks(
+            content,
+            targets.map((f) => f.id),
+            change,
+          ),
+          marksLabel(targets, byId, change),
+        );
+        return said(marksLabel(targets, byId, change));
+      }
+      case "wholeSides":
+        if (!actions.setWholeSides(geometry.id, command.on))
+          return said(`Sides are already ${command.on ? "whole numbers" : "free"}`);
+        return said(command.on ? "Sides: whole numbers" : "Sides: free");
     }
   };
   useEffect(() => {
@@ -1057,7 +1372,46 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
         })()
       : null;
   const draft: GeoContent = drag?.kind === "move" && drag.moved ? drag.current : newcomer ? newcomer.content : content;
-  const handles = tool === "select" || tool === "pan" ? handlesOf(draft) : [];
+  /**
+   * Each shape's own grab spot (for the keyboard: the shape takes the pointer
+   * anywhere inside it) goes at its middle, or if a measurement or another grab
+   * spot is there, the first place toward a corner or a side that's clear.
+   */
+  const clearBodies = (list: Handle[], labels: readonly LabelSpot[]): Handle[] => {
+    const size = HANDLE / scale;
+    const boxes = [
+      ...labels.map((l) => {
+        const h = 28 / scale;
+        const w = Math.max(h, l.text.length * 10 + 12);
+        return { x: l.at.x, y: l.at.y, w, h };
+      }),
+      ...list.filter((h) => h.target.kind !== "body").map((h) => ({ ...frame.toBox(h.at), w: size, h: size })),
+    ];
+    const clear = (p: { x: number; y: number }) =>
+      boxes.every((b) => Math.abs(p.x - b.x) * 2 >= b.w + size || Math.abs(p.y - b.y) * 2 >= b.h + size);
+    return list.map((h) => {
+      if (h.target.kind !== "body") return h;
+      const t = h.target;
+      const figure = draft.figures.find((f) => f.id === t.figureId);
+      const corners = figure ? figurePoints(figure, pointsById(draft)) : [];
+      const middle = frame.toBox(h.at);
+      if (clear(middle) || !corners.length) return h;
+      const toward = corners.flatMap((p, i) => {
+        const q = corners[(i + 1) % corners.length]!;
+        return [frame.toBox(p), frame.toBox({ x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 })];
+      });
+      for (const share of [0.25, 0.4, 0.55])
+        for (const goal of toward) {
+          const spot = { x: middle.x + (goal.x - middle.x) * share, y: middle.y + (goal.y - middle.y) * share };
+          if (clear(spot)) return { ...h, at: frame.fromBox(spot) };
+        }
+      return h;
+    });
+  };
+  const shown: GeometryPicture = { ...geometry, ...draft, ...view };
+  const labelSpots = tool === "select" ? labelSpotsOf(shown, scale) : [];
+  const handles = tool === "select" || tool === "pan" ? clearBodies(handlesOf(draft), labelSpots) : [];
+  const editing = labelEdit ? content.figures.find((f) => f.id === labelEdit.figureId) : undefined;
   const highlight =
     drag?.kind === "move"
       ? figuresOf(draft, drag.target).map((f) => f.id)
@@ -1076,6 +1430,24 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
           ),
           cursor: Boolean(poly.cursor),
         }
+      : null;
+  /** Whole-number sides now: the setting, flipped while Ctrl (or ⌘) is held. */
+  const wholeNow = wholeSaved !== (drag?.kind === "move" ? drag.flip : ctrl);
+  /** What's written beside what's dragged: a corner's sides and angle, a side's neighbors, a shape's name. */
+  const bubble = (() => {
+    if (drag?.kind !== "move" || !drag.moved || drag.overSidebar) return null;
+    const t = drag.target;
+    if (t.kind === "vertex") return vertexReadout(drag.current, t.pointId, drag.snap?.rightAt);
+    const figure = drag.current.figures.find((f) => f.id === t.figureId);
+    if (!figure) return null;
+    return t.kind === "side"
+      ? sideReadout(drag.current, figure, t.index)
+      : figureName(figure, pointsById(drag.current));
+  })();
+  /** A ring around a dragged corner that snapped, so it's clear where it lands. */
+  const ring =
+    drag?.kind === "move" && drag.moved && drag.target.kind === "vertex" && drag.snap && drag.snap.snapped !== "none"
+      ? { x: drag.snap.x, y: drag.snap.y }
       : null;
   const removing = drag?.kind === "move" && drag.moved && drag.overSidebar;
   const holdingShape = drag?.kind === "move" && drag.moved && drag.target.kind === "body";
@@ -1099,6 +1471,61 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
             : isShapeTool(tool)
               ? `Tap where the ${shapeLabel(tool)} goes, or drag it from the sidebar.`
               : "Drag a shape from the sidebar. Drag a corner to reshape a shape, its middle to move it, or a side's middle to slide it; tap a shape for its options.";
+
+  // The readout goes beside what's held, never over it or under the pointer (see dragReadout.ts).
+  const readout = useRef<HTMLDivElement>(null);
+  const readoutSide = useRef<number | undefined>(undefined);
+  useLayoutEffect(() => {
+    const el = readout.current;
+    const area = stage.current?.getBoundingClientRect();
+    if (!el || drag?.kind !== "move" || !area) {
+      readoutSide.current = undefined;
+      return;
+    }
+    const pts = pointsById(drag.current);
+    const t = drag.target;
+    const figure = t.kind === "vertex" ? undefined : drag.current.figures.find((f) => f.id === t.figureId);
+    const corners = figure ? figurePoints(figure, pts) : [];
+    const anchorPoint =
+      t.kind === "vertex"
+        ? pts.get(t.pointId)
+        : t.kind === "side"
+          ? (() => {
+              const [a, b] = (figure && sideEnds(figure, t.index)) ?? [];
+              const pa = a ? pts.get(a) : undefined;
+              const pb = b ? pts.get(b) : undefined;
+              return pa && pb ? { x: (pa.x + pb.x) / 2, y: (pa.y + pb.y) / 2 } : undefined;
+            })()
+          : centroid(corners);
+    if (!anchorPoint) return;
+    const anchor = toClient(anchorPoint);
+    // Clear of the corner held and the sides that meet it, and of the pointer.
+    const shapes: Shape[] = [
+      { kind: "circle", at: anchor, r: HANDLE / 2 },
+      { kind: "circle", at: drag.client, r: 22 },
+    ];
+    if (t.kind === "vertex") {
+      const owner = drag.current.figures.find((f) => f.type === "polygon" && f.vertexIds.includes(t.pointId));
+      if (owner?.type === "polygon") {
+        const n = owner.vertexIds.length;
+        const i = owner.vertexIds.indexOf(t.pointId);
+        for (const k of [i - 1, i + 1]) {
+          const other = pts.get(owner.vertexIds[(k + n) % n]!);
+          if (other) shapes.push({ kind: "segment", a: anchor, b: toClient(other), r: 4 });
+        }
+      }
+    }
+    const place = placeReadout({
+      size: { width: el.offsetWidth, height: el.offsetHeight },
+      anchor,
+      shapes,
+      bounds: { left: area.left + 4, top: area.top + 4, right: area.right - 4, bottom: area.bottom - 4 },
+      side: readoutSide.current,
+    });
+    readoutSide.current = place.side;
+    el.style.left = `${place.left}px`;
+    el.style.top = `${place.top}px`;
+  });
 
   return (
     <div
@@ -1134,6 +1561,27 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
           >
             Redo
           </Button>
+        </Island>
+        <Island role="group" aria-label="Sides" className="items-center shadow-none">
+          <Button
+            variant="tool"
+            aria-pressed={wholeSaved}
+            icon={wholeSaved ? <Lock size={20} /> : <LockOpen size={20} />}
+            title="Dragged corners snap to whole-number side lengths. Hold Ctrl (⌘ on a Mac) while dragging to switch."
+            onClick={() => actions.setWholeSides(geometry.id, !wholeSaved)}
+            data-testid="whole-sides"
+          >
+            Whole sides
+          </Button>
+          <span
+            data-testid="sides-pill"
+            title="Hold Ctrl (⌘ on a Mac) to switch"
+            className={`mx-1 rounded-full border-2 px-2 py-0.5 text-sm font-semibold whitespace-nowrap ${
+              wholeNow ? "border-accent bg-accent text-accent-fg" : "border-border"
+            }`}
+          >
+            Sides: {wholeNow ? "whole numbers" : "free"}
+          </span>
         </Island>
         <VoiceIsland />
         {read.supported ? (
@@ -1196,6 +1644,46 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
               </Button>
             </div>
           ))}
+          <hr aria-hidden="true" className={phone ? "hidden" : "my-1 border-border"} />
+          {(["lengths", "angles"] as const).map((kind) => {
+            const targets = (selected.length ? selected : content.figures).filter((f) => f.type === "polygon");
+            const on = targets.length > 0 && targets.every((f) => marksOf(f)[kind] !== "none");
+            const label = kind === "lengths" ? "Side lengths" : "Angles";
+            const key = kind === "lengths" ? "L" : "A";
+            return (
+              <Button
+                key={kind}
+                variant="tool"
+                aria-pressed={on}
+                aria-keyshortcuts={letters ? key : undefined}
+                title={`${label}: write them on ${selected.length ? "the shapes selected" : "every shape"}, or take them off${letters ? ` (${key})` : ""}`}
+                data-geometry-marks={kind}
+                icon={
+                  kind === "lengths" ? (
+                    <Ruler size={26} aria-hidden="true" />
+                  ) : (
+                    <svg
+                      width={26}
+                      height={26}
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth={2.5}
+                      strokeLinecap="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M4 20 L20 20 M4 20 L16 6" />
+                      <path d="M11 20 A7 7 0 0 0 9.3 14.4" />
+                    </svg>
+                  )
+                }
+                className={`select-none ${phone ? "flex-col gap-0 px-1.5 text-xs" : "justify-start whitespace-nowrap"}`}
+                onClick={() => toggleMarks(kind)}
+              >
+                {label}
+              </Button>
+            );
+          })}
         </div>
 
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-surface-2">
@@ -1241,10 +1729,13 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
                 }}
               >
                 <GeometryView
-                  geometry={{ ...geometry, ...draft, ...view }}
+                  geometry={shown}
                   highlight={highlight}
                   pressable={tool === "select"}
                   draft={polygonDraft}
+                  ring={ring}
+                  scale={scale}
+                  showHidden
                 />
                 <div
                   className="absolute inset-0 overflow-hidden"
@@ -1253,7 +1744,7 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
                 >
                   {handles.map((h) => {
                     const local = frame.toBox(h.at);
-                    const size = (h.target.kind === "body" ? HANDLE * 1.2 : HANDLE) / scale;
+                    const size = HANDLE / scale;
                     const key = targetKey(h.target);
                     return (
                       <button
@@ -1269,9 +1760,13 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
                           top: local.y - size / 2,
                           width: size,
                           height: size,
-                          pointerEvents: tool === "select" ? "auto" : "none",
-                          cursor: tool === "select" ? (h.target.kind === "body" ? "move" : "grab") : undefined,
+                          // A shape is pressed anywhere inside it (its drawing takes the pointer), so its
+                          // middle's grab spot is for the keyboard only and never covers a measurement.
+                          pointerEvents: tool === "select" && h.target.kind !== "body" ? "auto" : "none",
+                          cursor: tool === "select" ? "grab" : undefined,
                           touchAction: "none",
+                          // A corner is grabbed before a measurement written over it (Tab reaches both).
+                          zIndex: h.target.kind === "vertex" ? 2 : undefined,
                         }}
                         onKeyDown={(e) => onHandleKey(e, h)}
                         onClick={(e) => {
@@ -1294,9 +1789,52 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
                       />
                     );
                   })}
+                  {labelSpots.map((l) => {
+                    // 28 pixels tall (over WCAG's 24), as wide as what's written.
+                    const height = 28 / scale;
+                    const width = Math.max(height, l.text.length * 10 + 12);
+                    return (
+                      <button
+                        key={l.key}
+                        type="button"
+                        data-label={l.key}
+                        aria-label={l.label}
+                        aria-describedby={labelKeysId}
+                        className="mc-graphing-handle absolute rounded-md"
+                        style={{
+                          left: l.at.x - width / 2,
+                          top: l.at.y - height / 2,
+                          width,
+                          height,
+                          pointerEvents: "auto",
+                          cursor: "pointer",
+                          zIndex: 1,
+                        }}
+                        onKeyDown={(e) => {
+                          // Delete hides it (a puzzle); it stays, as a faint "+", to bring back.
+                          if ((e.key === "Delete" || e.key === "Backspace") && !l.hidden) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            relabel(l.figure.id, l.which, l.index, { hidden: true });
+                          }
+                        }}
+                        onClick={(e) => openLabel(l, e.currentTarget, e.detail === 0)}
+                      />
+                    );
+                  })}
                 </div>
               </div>
             </div>
+            {bubble ? (
+              <div
+                ref={readout}
+                aria-hidden="true"
+                data-testid="geometry-readout"
+                className="mc-drag-readout pointer-events-none fixed z-[35] px-1 text-xl font-bold whitespace-nowrap"
+              >
+                {bubble}
+              </div>
+            ) : null}
             {drag?.kind === "box" && drag.moved ? (
               <div
                 aria-hidden="true"
@@ -1313,10 +1851,66 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
           </div>
         </div>
       </div>
+      <p id={labelKeysId} className="sr-only">
+        Enter opens it: type a length or an angle and the shape changes to fit, hide it, or write something else in its
+        place. Delete hides it.
+      </p>
       <p id={keysId} className="sr-only">
         Arrow keys move it one gridline, Shift with an arrow key 5 gridlines. Moving a corner reshapes the shape; moving
         a side slides it. Enter opens the shape's options. Delete removes the shape. Control A selects every shape.
       </p>
+      {labelEdit && editing ? (
+        <LabelEditor
+          key={labelEdit.key}
+          title={(() => {
+            const n = measureName(content, editing, labelEdit.which, labelEdit.index);
+            return n.charAt(0).toUpperCase() + n.slice(1);
+          })()}
+          which={labelEdit.which}
+          value={(() => {
+            const corners = figurePoints(editing, byId);
+            return formatMeasure(
+              labelEdit.which === "side"
+                ? (sideLengths(corners)[labelEdit.index] ?? 0)
+                : (interiorAngles(corners)[labelEdit.index] ?? 0),
+            );
+          })()}
+          override={
+            labelEdit.which === "side"
+              ? sideOverride(marksOf(editing), labelEdit.index)
+              : angleOverride(marksOf(editing), labelEdit.index)
+          }
+          anchor={labelEdit.anchor}
+          onSolve={(typed, keepCenter) => {
+            const read = labelEdit.which === "side" ? parseLength(typed) : parseAngle(typed);
+            if ("error" in read) return read.error;
+            const solved =
+              labelEdit.which === "side"
+                ? setSideLength(content, editing.id, labelEdit.index, read.value, keepCenter)
+                : setAngle(content, editing.id, labelEdit.index, read.value);
+            if ("error" in solved) return solved.error;
+            const what = measureName(content, editing, labelEdit.which, labelEdit.index);
+            const amount =
+              labelEdit.which === "side" ? `${formatMeasure(read.value)} long` : `${formatMeasure(read.value)} degrees`;
+            save(solved.content, `Made ${what} ${amount}`);
+            closeLabelEdit();
+            return null;
+          }}
+          onHide={() => {
+            relabel(editing.id, labelEdit.which, labelEdit.index, { hidden: true });
+            closeLabelEdit();
+          }}
+          onShow={() => {
+            relabel(editing.id, labelEdit.which, labelEdit.index, null);
+            closeLabelEdit();
+          }}
+          onWrite={(text) => {
+            relabel(editing.id, labelEdit.which, labelEdit.index, { text });
+            closeLabelEdit();
+          }}
+          onClose={closeLabelEdit}
+        />
+      ) : null}
       {menu && selected.length ? (
         <FigureMenu
           selected={selected}
@@ -1332,6 +1926,18 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
               restyledLabel(selected, byId, change),
             )
           }
+          onMarks={(change) =>
+            save(
+              setMarks(
+                content,
+                selected.map((f) => f.id),
+                change,
+              ),
+              marksLabel(selected, byId, change),
+            )
+          }
+          wholeSides={wholeSaved}
+          onWholeSides={(on) => actions.setWholeSides(geometry.id, on)}
           onDuplicate={() => {
             const copied = duplicateFigures(
               content,
