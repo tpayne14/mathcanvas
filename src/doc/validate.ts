@@ -7,6 +7,7 @@ import {
   POLYGON_MIN,
   type DocObject,
   type Figure,
+  type FigureConstraint,
   type FigureMarks,
   type FigureStyle,
   type LabelOverride,
@@ -27,6 +28,7 @@ import {
   type WorkspaceDocument,
 } from "./types";
 import { canLink, webLink } from "./links";
+import { constraintFits, isConstraintKind } from "../math/geoConstraints";
 
 export class DocumentFormatError extends Error {
   override name = "DocumentFormatError";
@@ -257,6 +259,19 @@ function figureMarks(value: unknown, path: string, corners: number): FigureMarks
   };
 }
 
+/**
+ * What a polygon is kept as. One that doesn't fit it (a "square" with three
+ * corners) or isn't known is dropped, leaving the shape free, rather than
+ * turning the whole board away.
+ */
+function figureConstraint(value: unknown, corners: number): FigureConstraint | undefined {
+  if (value === undefined || value === null || typeof value !== "object") return undefined;
+  const c = value as Record<string, unknown>;
+  if (!isConstraintKind(c.kind)) return undefined;
+  const constraint: FigureConstraint = typeof c.at === "number" ? { kind: c.kind, at: c.at } : { kind: c.kind };
+  return constraintFits(constraint, corners) ? constraint : undefined;
+}
+
 /** A figure, whose points must all be among `known` (the geometry's point ids). */
 function figure(value: unknown, p: string, known: ReadonlySet<string>): Figure {
   const f = record(value, p);
@@ -274,7 +289,15 @@ function figure(value: unknown, p: string, known: ReadonlySet<string>): Figure {
         fail(`${p}.vertexIds`, `should list ${POLYGON_MIN} to ${POLYGON_MAX} corners.`);
       if (new Set(vertexIds).size !== vertexIds.length) fail(`${p}.vertexIds`, "lists a corner twice.");
       const marks = f.marks === undefined ? undefined : figureMarks(f.marks, `${p}.marks`, vertexIds.length);
-      return { id, type: "polygon", vertexIds, style, ...(marks ? { marks } : {}) };
+      const constraint = figureConstraint(f.constraint, vertexIds.length);
+      return {
+        id,
+        type: "polygon",
+        vertexIds,
+        style,
+        ...(marks ? { marks } : {}),
+        ...(constraint ? { constraint } : {}),
+      };
     }
     case "circle":
       return {

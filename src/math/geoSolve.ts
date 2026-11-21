@@ -5,6 +5,7 @@
  * corner. Pure.
  */
 import type { Point } from "../doc/types";
+import { keptAngle, keptParts, keptSideLength, placeCorners } from "./geoConstraints";
 import { movePoints, type GeoContent } from "./geoEdits";
 import { distanceBetween, figurePoints, pointsById, signedArea } from "./geoMeasure";
 import { parseTypedNumber } from "./format";
@@ -68,6 +69,12 @@ export function setSideLength(
 ): Solved {
   const figure = polygonOf(content, figureId);
   if (!figure) return { error: "That isn't a polygon's side." };
+  // A shape kept as a rectangle, a rhombus… changes the rest to stay one.
+  const kept = keptParts(figure, pointsById(content));
+  if (kept) {
+    const solved = keptSideLength(kept.c, kept.corners, kept.names, index, length, keepCenter);
+    return "error" in solved ? solved : { content: placeCorners(content, figure, solved.corners) };
+  }
   const corners = figurePoints(figure, pointsById(content));
   const n = corners.length;
   const a = corners[index % n]!;
@@ -93,6 +100,11 @@ export function setSideLength(
 export function setAngle(content: GeoContent, figureId: string, index: number, degrees: number): Solved {
   const figure = polygonOf(content, figureId);
   if (!figure) return { error: "That isn't a polygon's corner." };
+  const kept = keptParts(figure, pointsById(content));
+  if (kept) {
+    const solved = keptAngle(kept.c, kept.corners, kept.names, index, degrees);
+    return "error" in solved ? solved : { content: placeCorners(content, figure, solved.corners) };
+  }
   const corners = figurePoints(figure, pointsById(content));
   const n = corners.length;
   const v = corners[index % n]!;

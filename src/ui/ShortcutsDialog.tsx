@@ -26,11 +26,15 @@ const SHORTCUTS: [string, string][] = [
   ],
   [
     "Geometry mode",
-    "S: Select. M: Move and zoom. 1–4: Triangle, Quadrilateral, Pentagon, Hexagon. 5: Polygon. L and A: side lengths and angles written on the shapes selected (or all), or taken off. Enter on a shape in the sidebar puts one in the middle; Enter on Polygon starts one at a cursor (arrow keys move it, Enter puts a corner there, Enter on the first corner closes it, Backspace takes one back). Tab to a shape, a corner or the middle of a side: arrow keys move it a gridline (Shift: 5), Enter opens the shape's options, Delete removes the shape. Tab to a measurement written on a shape: Enter to type a length or an angle (the shape changes to fit), hide it, or write something else in its place; Delete hides it. With Move and zoom, arrow keys move the view and + and − zoom. Ctrl + A selects every shape. Escape: back to Select, then Done.",
+    "S: Select. M: Move and zoom. 1–4: Triangle, Quadrilateral, Pentagon, Hexagon. 5: Polygon. 6: More shapes (ready-made shapes with whole-number sides). L and A: side lengths and angles written on the shapes selected (or all), or taken off. R: Reset angles, E: Reset sides, W: Snap to whole sides, for the shape selected (or the only one). Enter on a shape in the sidebar puts one in the middle; Enter on Polygon starts one at a cursor (arrow keys move it, Enter puts a corner there, Enter on the first corner closes it, Backspace takes one back). Tab to a shape, a corner or the middle of a side: arrow keys move it a gridline (Shift: 5), Enter opens the shape's options, Delete removes the shape. Tab to a measurement written on a shape: Enter to type a length or an angle (the shape changes to fit), hide it, or write something else in its place; Delete hides it. With Move and zoom, arrow keys move the view and + and − zoom. Ctrl + A selects every shape. Escape: back to Select, then Done.",
   ],
   [
     "Ctrl (⌘ on a Mac), held in Geometry mode",
     "Switches whole-number sides on or off while it's held, mid-drag too (and for arrow keys on a corner)",
+  ],
+  [
+    "Ctrl and Alt (⌘ and Option on a Mac), held in Geometry mode",
+    "A corner of a kept shape (a rectangle, a rhombus…) moves on its own, and the shape is freed",
   ],
   [
     "Ctrl (⌘ on a Mac), held while dragging a point or line",

@@ -6,6 +6,7 @@
  */
 import { colorName } from "../doc/palette";
 import type { Figure, FigureMarks, FigureStyle, GeoPoint, Geometry, LabelOverride, LabelsShown } from "../doc/types";
+import { constraintNoun, constraintOf, withArticle } from "./geoConstraints";
 import { angleOverride, marksOf, sideOverride } from "./geoMarks";
 import { listPhrase } from "./format";
 import {
@@ -60,6 +61,7 @@ export function describeFigure(figure: Figure, byId: ReadonlyMap<string, GeoPoin
       );
       // A polygon whose sides cross has no clear inside, so no kind, angles inside, or area.
       // One with measurements hidden or labeled keeps its kind and totals to itself: they'd give them away.
+      const keptAs = constraintOf(figure);
       const kind = crossing ? ["its sides cross"] : puzzle ? [] : classifyPolygon(points, names);
       const parts = [
         `sides ${sideList}`,
@@ -72,6 +74,8 @@ export function describeFigure(figure: Figure, byId: ReadonlyMap<string, GeoPoin
           : crossing
             ? [`perimeter ${formatMeasure(perimeter(points))}`]
             : [`perimeter ${formatMeasure(perimeter(points))}, area ${formatMeasure(polygonArea(points))}`]),
+        // What it's kept as (it'd give a puzzle away too).
+        ...(keptAs && !puzzle ? [`kept ${withArticle(constraintNoun(keptAs, points.length))} as it's reshaped`] : []),
       ];
       return `${name}, ${look}: ${parts.join("; ")}`;
     }
@@ -330,4 +334,54 @@ export function measureName(
   const names = figurePoints(figure, byId).map((p) => p.name);
   const part = which === "side" ? `side ${sideNames(names)[index]}` : `angle ${names[index]}`;
   return `${part} of ${figureName(figure, byId)}`;
+}
+
+// ---------------------------------------------------------------- tidying shapes up
+
+const COUNT_WORDS = ["", "", "both", "all three", "all four"];
+const allOf = (n: number) => COUNT_WORDS[n] ?? `all ${n}`;
+
+/**
+ * What Reset angles or Reset sides did, for one shape (as it is afterwards):
+ * "Reset angles: Quadrilateral ABCD, all four angles 90 degrees, sides 4, 3, 4 and 3".
+ */
+export function resetLabel(
+  what: "angles" | "sides" | "both",
+  geo: Pick<Geometry, "geoPoints">,
+  figures: readonly Figure[],
+): string {
+  const byId = pointsById(geo);
+  const parts = figures.map((f) => {
+    const corners = figurePoints(f, byId);
+    const n = corners.length;
+    const sides = listPhrase(sideLengths(corners).map(formatMeasure));
+    const angles = listPhrase(interiorAngles(corners).map(formatMeasure));
+    const kept = constraintOf(f);
+    const keptAs = kept ? `, kept ${withArticle(constraintNoun(kept, n))}` : "";
+    return what !== "sides"
+      ? `${figureName(f, byId)}, ${allOf(n)} angles ${formatMeasure(interiorAngles(corners)[0] ?? 0)} degrees, sides ${sides}${keptAs}`
+      : `${figureName(f, byId)}, ${allOf(n)} sides ${formatMeasure(sideLengths(corners)[0] ?? 0)}, angles ${angles} degrees${keptAs}`;
+  });
+  return `Reset ${what === "both" ? "angles and sides" : what}: ${parts.join(". ")}`;
+}
+
+/** "Snapped Triangle ABC to whole sides: 6, 8 and 10. That's the closest whole-number right triangle: 6, 8, 10". */
+export function wholeLabel(name: string, sides: readonly number[], note: string): string {
+  return `Snapped ${name} to whole sides: ${listPhrase(sides.map(formatMeasure))}${note ? `. That's ${note}` : ""}`;
+}
+
+/** "Scaled Triangle ABC by 2: sides 6, 8 and 10, all whole numbers". */
+export function scaledLabel(geo: Pick<Geometry, "geoPoints">, figures: readonly Figure[], factor: number): string {
+  const byId = pointsById(geo);
+  const parts = figures.map((f) => {
+    const sides = sideLengths(figurePoints(f, byId));
+    const whole = f.type === "polygon" && sides.every((s) => Math.abs(s - Math.round(s)) < 0.005);
+    return `${figureName(f, byId)}${f.type === "polygon" ? `: sides ${listPhrase(sides.map(formatMeasure))}${whole ? ", all whole numbers" : ""}` : ""}`;
+  });
+  return `Scaled by ${formatMeasure(factor)}: ${parts.join(". ")}`;
+}
+
+/** "Freed Quadrilateral ABCD: its corners move on their own now". */
+export function freedLabel(figures: readonly Figure[], byId: ReadonlyMap<string, GeoPoint>): string {
+  return `Freed ${groupName(figures, byId)}: ${figures.length === 1 ? "its" : "their"} corners move on their own now`;
 }

@@ -1,0 +1,54 @@
+import { describe, expect, it } from "vitest";
+import { createActions } from "./actions";
+import { createWorkspaceStore } from "./store";
+import type { Geometry } from "./types";
+import { constraintHolds, setConstraints } from "../math/geoConstraints";
+import { addPolygon, movePoints } from "../math/geoEdits";
+import { figurePoints, pointsById } from "../math/geoMeasure";
+import { buildPreset } from "../math/geoPresets";
+
+const style = { color: "#1971c2", filled: false, dashed: false };
+
+function setup() {
+  const store = createWorkspaceStore();
+  const actions = createActions(store);
+  const geo = actions.addGeometry({ position: { x: 0, y: 0 } });
+  const get = () => store.getState().doc.objects[geo.id] as Geometry;
+  let n = 0;
+  const built = buildPreset("rectangle", {}) as { corners: { x: number; y: number }[] };
+  const added = addPolygon(get(), built.corners, style, () => `p${n++}`);
+  const content = setConstraints(added.content, [added.figure.id], { kind: "rectangle" });
+  actions.setGeometryContent(geo.id, content, "Added a rectangle");
+  return { store, actions, geo, get, figureId: added.figure.id };
+}
+
+describe("geometry actions and kept shapes", () => {
+  it("move a kept rectangle's other corners when a corner is typed", () => {
+    const { actions, geo, get } = setup();
+    const c = get().geoPoints[2]!;
+    expect(actions.moveGeoPoint(geo.id, c.id, { x: 8, y: 5 })).toBe(true);
+    const figure = get().figures[0]!;
+    expect(figure.type === "polygon" && figure.constraint).toEqual({ kind: "rectangle" });
+    expect(constraintHolds({ kind: "rectangle" }, figurePoints(figure, pointsById(get())))).toBe(true);
+  });
+
+  it("free a shape that a change leaves not what it's kept as, and say so", () => {
+    const { store, actions, geo, get } = setup();
+    const c = get().geoPoints[2]!;
+    const bent = { geoPoints: movePoints(get(), new Map([[c.id, { x: 9, y: 7 }]])).geoPoints, figures: get().figures };
+    expect(actions.setGeometryContent(geo.id, bent, "Moved Vertex C")).toBe(true);
+    expect(get().figures[0]).not.toHaveProperty("constraint");
+    expect(store.getState().lastEvent?.label).toBe("Moved Vertex C. Quadrilateral ABCD is no longer kept a rectangle");
+  });
+
+  it("change the view in the same undo step as the content", () => {
+    const { store, actions, geo, get } = setup();
+    const before = { center: get().center, unit: get().unit };
+    const content = { geoPoints: get().geoPoints, figures: [] };
+    actions.setGeometryContent(geo.id, content, "Cleared", undefined, { center: { x: 1, y: 2 }, unit: 10 });
+    expect(get().unit).toBe(10);
+    store.getState().undo();
+    expect({ center: get().center, unit: get().unit }).toEqual(before);
+    expect(get().figures).toHaveLength(1);
+  });
+});

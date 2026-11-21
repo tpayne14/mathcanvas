@@ -37,14 +37,53 @@ describe("voice commands in Geometry mode", () => {
     ["show the angles", { kind: "marks", what: "angles", on: true }],
     ["whole number sides on", { kind: "wholeSides", on: true }],
     ["turn off whole number sides", { kind: "wholeSides", on: false }],
+    ["add a 3 4 5 triangle", { kind: "preset", id: "right-3-4-5", values: {} }],
+    ["add a 3-4-5 triangle", { kind: "preset", id: "right-3-4-5", values: {} }],
+    ["add a five twelve thirteen triangle", { kind: "preset", id: "right-5-12-13", values: {} }],
+    ["add a 9 12 15 triangle", { kind: "preset", id: "right", values: { legA: 12, legB: 9 } }],
+    ["add a right triangle with legs 3 and 4", { kind: "preset", id: "right", values: { legA: 3, legB: 4 } }],
+    [
+      "add a right triangle with leg 5 and hypotenuse 13",
+      { kind: "preset", id: "right", values: { legA: 5, hyp: 13 } },
+    ],
+    ["add a right triangle", { kind: "preset", id: "right", values: {} }],
+    ["add a square with side 5", { kind: "preset", id: "square", values: { side: 5 } }],
+    ["add a square", { kind: "preset", id: "square", values: {} }],
+    ["add a rectangle 4 by 6", { kind: "preset", id: "rectangle", values: { width: 4, height: 6 } }],
+    ["add a four by six rectangle", { kind: "preset", id: "rectangle", values: { width: 4, height: 6 } }],
+    ["add a regular hexagon with side 3", { kind: "preset", id: "regular-6", values: { side: 3 } }],
+    ["add a regular pentagon", { kind: "preset", id: "regular-5", values: {} }],
+    ["add an octagon", { kind: "preset", id: "regular-8", values: {} }],
+    ["add an equilateral triangle with sides of 4", { kind: "preset", id: "equilateral", values: { side: 4 } }],
+    ["add an isosceles trapezoid", { kind: "preset", id: "isosceles-trapezoid", values: {} }],
+    ["add a kite", { kind: "preset", id: "kite", values: {} }],
+    ["add a rhombus", { kind: "preset", id: "rhombus", values: {} }],
+    ["reset the angles", { kind: "reset", what: "angles" }],
+    ["Reset the sides.", { kind: "reset", what: "sides" }],
+    ["make it regular", { kind: "reset", what: "both" }],
+    ["snap to whole sides", { kind: "wholeSnap" }],
+    ["free this shape", { kind: "free" }],
+    ["scale by 2", { kind: "scale", factor: 2 }],
+    ["scale it by one half", { kind: "scale", factor: 0.5 }],
+    ["make it twice as big", { kind: "scale", factor: 2 }],
+    ["more shapes", { kind: "more" }],
   ])("“%s”", (said, command) => {
     expect(heard(said)).toEqual(command);
   });
 
   it("turns away a shape that isn't there yet, saying which ones are", () => {
-    const result = geometryCommand(["add a square"]);
-    expect(result).toMatchObject({ kind: "error", heard: "add a square" });
-    expect(result?.kind === "error" && result.message).toMatch(/add a triangle/);
+    const result = geometryCommand(["add a circle"]);
+    expect(result).toMatchObject({ kind: "error", heard: "add a circle" });
+    expect(result?.kind === "error" && result.message).toMatch(/more shapes/);
+  });
+
+  it("turns away sizes it can't make out, or a triple that isn't right", () => {
+    expect(geometryCommand(["add a rectangle four by banana"])).toMatchObject({ kind: "error", message: /4 by 6/ });
+    expect(geometryCommand(["add a 3 4 6 triangle"])).toMatchObject({
+      kind: "error",
+      message: /don't make a right triangle/,
+    });
+    expect(geometryCommand(["scale by banana"])).toMatchObject({ kind: "error", message: /scale by 2/ });
   });
 
   it("turns away a side or angle without a usable number, saying what to say", () => {

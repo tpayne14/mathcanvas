@@ -42,7 +42,8 @@ export function useBesideSpot(anchor: Spot) {
 
 /**
  * Pressing anywhere outside `menu` closes it. Not with Shift held: that adds to
- * the selection, or takes from it.
+ * the selection, or takes from it; and not on something marked
+ * `data-keeps-menu` (buttons elsewhere that act on what the menu is for).
  */
 export function useCloseOnOutsidePress(menu: RefObject<HTMLElement | null>, onClose: () => void) {
   const onCloseRef = useRef(onClose);
@@ -52,6 +53,7 @@ export function useCloseOnOutsidePress(menu: RefObject<HTMLElement | null>, onCl
   useEffect(() => {
     const onDown = (e: PointerEvent) => {
       if (e.shiftKey) return;
+      if (e.target instanceof Element && e.target.closest("[data-keeps-menu]")) return;
       if (e.target instanceof Node && !menu.current?.contains(e.target)) onCloseRef.current();
     };
     document.addEventListener("pointerdown", onDown, true);

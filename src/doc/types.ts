@@ -294,6 +294,33 @@ export interface FigureMarks {
 export const POLYGON_MIN = 3;
 export const POLYGON_MAX = 12;
 
+/**
+ * What a polygon is kept as while its corners are dragged or its measurements
+ * typed (docs/geometry-spec.md, section 4.5): a rectangle stays a rectangle.
+ */
+export const CONSTRAINT_KINDS = [
+  "parallelogram",
+  "rhombus",
+  "rectangle",
+  "square",
+  "kite",
+  "isosceles",
+  "equilateral",
+  "regular",
+  "right",
+] as const;
+export type ConstraintKind = (typeof CONSTRAINT_KINDS)[number];
+
+export interface FigureConstraint {
+  readonly kind: ConstraintKind;
+  /**
+   * The corner (by index) it's about: an isosceles triangle's corner between
+   * its equal sides, a kite's corner between its two shorter equal sides (on
+   * its line of symmetry), a right triangle's right angle. Missing for the rest.
+   */
+  readonly at?: number;
+}
+
 /** A shape in a geometry object, made of its points. */
 export type Figure =
   | {
@@ -303,6 +330,8 @@ export type Figure =
       readonly vertexIds: readonly string[];
       readonly style: FigureStyle;
       readonly marks?: FigureMarks;
+      /** What it's kept as when it's reshaped. Missing: nothing, each corner moves on its own. */
+      readonly constraint?: FigureConstraint;
     }
   | {
       readonly id: string;
