@@ -45,6 +45,8 @@ export function figurePointIds(figure: Figure): readonly string[] {
       return figure.vertexIds;
     case "circle":
       return [figure.centerId];
+    case "point":
+      return [figure.pointId];
     case "segment":
       return [figure.aId, figure.bId];
   }
@@ -101,6 +103,14 @@ export function interiorAngles(corners: readonly Point[]): number[] {
     const degrees = (Math.atan2(cross, dot) * 180) / Math.PI;
     return degrees < 0 ? degrees + 360 : degrees;
   });
+}
+
+/** The angle at `v` between the lines to `a` and to `c`, in degrees, from 0 to 180 (0 when either has no length). */
+export function angleBetween(a: Point, v: Point, c: Point): number {
+  const e1 = { x: a.x - v.x, y: a.y - v.y };
+  const e2 = { x: c.x - v.x, y: c.y - v.y };
+  if (Math.hypot(e1.x, e1.y) < 1e-12 || Math.hypot(e2.x, e2.y) < 1e-12) return 0;
+  return (Math.abs(Math.atan2(e1.x * e2.y - e1.y * e2.x, e1.x * e2.x + e1.y * e2.y)) * 180) / Math.PI;
 }
 
 /** The middle of a polygon: its center of area, or the average of its corners when it has no area. */
@@ -198,8 +208,44 @@ export function figureName(figure: Figure, byId: ReadonlyMap<string, GeoPoint>):
       return `${polygonKind(figure.vertexIds.length)} ${letters}`;
     case "circle":
       return `Circle ${letters}`;
+    case "point":
+      return `Point ${letters}`;
     case "segment":
-      return `${figure.kind === "segment" ? "Segment" : figure.kind === "ray" ? "Ray" : "Line"} ${letters}`;
+      return (
+        constructedName(byId.get(figure.aId), byId.get(figure.bId), byId) ??
+        `${figure.kind === "segment" ? "Segment" : figure.kind === "ray" ? "Ray" : "Line"} ${letters}`
+      );
+  }
+}
+
+/**
+ * A constructed line's or ray's name, from the guide point that sets its
+ * direction: "Perpendicular bisector of AB", "Perpendicular to AB through C",
+ * "Parallel to AB through C", "Bisector of angle ABC". Null for any other.
+ */
+export function constructedName(
+  a: GeoPoint | undefined,
+  b: GeoPoint | undefined,
+  byId: ReadonlyMap<string, GeoPoint>,
+): string | null {
+  const rule = b?.rule;
+  if (!rule || !a) return null;
+  const n = (id: string) => byId.get(id)?.name ?? "?";
+  switch (rule.kind) {
+    case "perpendicular": {
+      const bisects =
+        a.rule?.kind === "midpoint" &&
+        ((a.rule.a === rule.a && a.rule.b === rule.b) || (a.rule.a === rule.b && a.rule.b === rule.a));
+      return bisects
+        ? `Perpendicular bisector of ${n(rule.a)}${n(rule.b)}`
+        : `Perpendicular to ${n(rule.a)}${n(rule.b)} through ${n(rule.through)}`;
+    }
+    case "parallel":
+      return `Parallel to ${n(rule.a)}${n(rule.b)} through ${n(rule.through)}`;
+    case "bisector":
+      return `Bisector of angle ${n(rule.a)}${n(rule.vertex)}${n(rule.c)}`;
+    case "midpoint":
+      return null;
   }
 }
 

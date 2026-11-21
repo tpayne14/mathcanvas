@@ -1,8 +1,9 @@
 import { Trash, Triangle } from "lucide-react";
 import type { WorkspaceActions } from "../../doc/actions";
 import type { GeoBackground, Geometry } from "../../doc/types";
-import { describeFigure, removedLabel } from "../../math/geoDescribe";
-import { removeFigures } from "../../math/geoEdits";
+import { describeFigure, describeVertex, removedLabel } from "../../math/geoDescribe";
+import { UNIT_OPTIONS } from "../geometry/units";
+import { isGuide, removeFigures } from "../../math/geoEdits";
 import { figureName, figurePoints, pointsById } from "../../math/geoMeasure";
 import { Button } from "../Button";
 import { NumberField, SelectField } from "../fields";
@@ -52,6 +53,12 @@ export function GeometryDetails({
         options={BACKGROUNDS}
         onChange={(background) => actions.setGeometryBackground(geometry.id, background)}
       />
+      <SelectField
+        label="Units"
+        value={geometry.lengthUnit ?? ""}
+        options={UNIT_OPTIONS}
+        onChange={(unit) => actions.setLengthUnit(geometry.id, unit === "" ? null : unit)}
+      />
       {geometry.figures.length ? null : (
         <p className="text-muted">No shapes yet. Open Geometry mode to add triangles, quadrilaterals and polygons.</p>
       )}
@@ -65,23 +72,30 @@ export function GeometryDetails({
             data-testid="geometry-figure"
           >
             <legend className="px-1 text-lg font-bold">{name}</legend>
-            <p className="text-sm text-muted">{describeFigure(figure, byId)}.</p>
-            {figurePoints(figure, byId).map((p) => (
-              <div key={p.id} role="group" aria-label={`Vertex ${p.name}`} className="grid grid-cols-2 gap-2">
-                <NumberField
-                  label={`${p.name}: x`}
-                  value={p.x}
-                  step={1}
-                  onCommit={(x) => actions.moveGeoPoint(geometry.id, p.id, { x, y: p.y })}
-                />
-                <NumberField
-                  label={`${p.name}: y`}
-                  value={p.y}
-                  step={1}
-                  onCommit={(y) => actions.moveGeoPoint(geometry.id, p.id, { x: p.x, y })}
-                />
-              </div>
-            ))}
+            <p className="text-sm text-muted">{describeFigure(figure, byId, geometry.lengthUnit)}.</p>
+            {figurePoints(figure, byId).map((p) =>
+              // A guide sets a constructed line's direction; a constructed point follows others.
+              isGuide(p) ? null : p.rule ? (
+                <p key={p.id} className="text-sm">
+                  {describeVertex(geometry, p.id)}.
+                </p>
+              ) : (
+                <div key={p.id} role="group" aria-label={`Vertex ${p.name}`} className="grid grid-cols-2 gap-2">
+                  <NumberField
+                    label={`${p.name}: x`}
+                    value={p.x}
+                    step={1}
+                    onCommit={(x) => actions.moveGeoPoint(geometry.id, p.id, { x, y: p.y })}
+                  />
+                  <NumberField
+                    label={`${p.name}: y`}
+                    value={p.y}
+                    step={1}
+                    onCommit={(y) => actions.moveGeoPoint(geometry.id, p.id, { x: p.x, y })}
+                  />
+                </div>
+              ),
+            )}
             <Button
               variant="danger"
               icon={<Trash size={18} />}

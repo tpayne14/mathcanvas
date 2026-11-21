@@ -1,9 +1,13 @@
-import { Hand, MousePointer2 } from "lucide-react";
+import { Hand, MousePointer2, Ruler } from "lucide-react";
 import type { ReactNode } from "react";
+import { CONSTRUCTIONS, type Construction } from "../../math/geoConstruct";
 import { SHAPE_TOOLS, type ShapeTool } from "../../math/geoShapes";
 
-/** What's in Geometry mode's sidebar: Select, Move and zoom, the shapes, and Polygon (corner by corner). */
-export type GeometryTool = "select" | "pan" | ShapeTool | "polygon";
+/**
+ * What's in Geometry mode's sidebar: Select, Move and zoom, the shapes, Polygon
+ * (corner by corner), Measure, and the constructions (chosen from Construct).
+ */
+export type GeometryTool = "select" | "pan" | ShapeTool | "polygon" | "measure" | Construction;
 
 const SIZE = 26;
 
@@ -25,7 +29,14 @@ function icon(children: ReactNode) {
   );
 }
 
-const ICONS: Record<GeometryTool, ReactNode> = {
+const ICONS: Record<Exclude<GeometryTool, Construction>, ReactNode> = {
+  measure: icon(
+    <>
+      <path d="M4 18 L20 6" strokeDasharray="3 3" />
+      <circle cx={4} cy={18} r={2.2} fill="currentColor" />
+      <circle cx={20} cy={6} r={2.2} fill="currentColor" />
+    </>,
+  ),
   select: <MousePointer2 size={SIZE} aria-hidden="true" />,
   pan: <Hand size={SIZE} aria-hidden="true" />,
   triangle: icon(<path d="M3 20 L21 20 L14 5 Z" />),
@@ -44,7 +55,11 @@ const ICONS: Record<GeometryTool, ReactNode> = {
   ),
 };
 
-const INFO: Record<GeometryTool, { label: string; hint: string }> = {
+const INFO: Record<Exclude<GeometryTool, Construction>, { label: string; hint: string }> = {
+  measure: {
+    label: "Measure",
+    hint: "Tap two points for the distance between them, or three for the angle at the middle one",
+  },
   select: {
     label: "Select",
     hint: "Drag a corner to reshape a shape, its middle to move it, or the middle of a side to slide it; tap a shape for its options",
@@ -77,6 +92,30 @@ export const GEOMETRY_TOOLS: readonly GeometryToolInfo[] = [
     ...INFO[tool],
   })),
 ];
+
+/** Measure, after More shapes: 7. */
+export const MEASURE_TOOL: GeometryToolInfo = { tool: "measure", key: "7", icon: ICONS.measure, ...INFO.measure };
+
+/** The Construct button's icon: a side with a line square to it through its middle. */
+export const CONSTRUCT_ICON = icon(
+  <>
+    <path d="M3 18 L21 18" />
+    <path d="M12 21 L12 3" strokeDasharray="3 3" />
+    <circle cx={12} cy={18} r={2.2} fill="currentColor" />
+  </>,
+);
+
+export function isConstruction(tool: GeometryTool): tool is Construction {
+  return CONSTRUCTIONS.some((c) => c.id === tool);
+}
+
+/** A tool's name and what it does, for announcements and hints. */
+export function toolInfo(tool: GeometryTool): { label: string; hint: string } {
+  if (isConstruction(tool)) return CONSTRUCTIONS.find((c) => c.id === tool)!;
+  return INFO[tool];
+}
+
+export const RULER_ICON = <Ruler size={SIZE} aria-hidden="true" />;
 
 export function isShapeTool(tool: GeometryTool): tool is ShapeTool {
   return (SHAPE_TOOLS as readonly string[]).includes(tool);

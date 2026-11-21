@@ -1,5 +1,5 @@
 import { Check, Copy, Lock, LockOpen, Trash, Unlink, X } from "lucide-react";
-import { useEffect, useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
 import { colorName } from "../../doc/palette";
 import type { Figure, FigureMarks, FigureStyle, GeoPoint, LabelsShown } from "../../doc/types";
 import { constraintNoun, constraintOf } from "../../math/geoConstraints";
@@ -34,6 +34,7 @@ export function FigureMenu({
   onDuplicate,
   onDelete,
   onClose,
+  children,
 }: {
   selected: readonly Figure[];
   byId: ReadonlyMap<string, GeoPoint>;
@@ -52,6 +53,8 @@ export function FigureMenu({
   /** Takes the constraint off: each corner moves on its own again. */
   onFree(): void;
   onDuplicate(): void;
+  /** More of its options, folded: measures, turning and flipping, coordinates. */
+  children?: ReactNode;
   onDelete(): void;
   onClose(): void;
 }) {
@@ -116,7 +119,7 @@ export function FigureMenu({
       role="dialog"
       aria-label={`${title} options`}
       data-testid="figure-menu"
-      className="fixed z-[40] flex max-w-[min(22rem,calc(100vw-1rem))] flex-col gap-2 rounded-lg border-2 border-accent bg-bg p-2 text-fg shadow-lg"
+      className="fixed z-[40] flex max-h-[calc(100vh-1rem)] max-w-[min(22rem,calc(100vw-1rem))] flex-col gap-2 overflow-y-auto rounded-lg border-2 border-accent bg-bg p-2 text-fg shadow-lg"
       style={{ left: at.left, top: at.top }}
     >
       <div className="flex items-center justify-between gap-2">
@@ -231,6 +234,7 @@ export function FigureMenu({
       >
         Whole sides
       </Button>
+      {children}
       <div className="flex flex-wrap gap-2">
         <Button icon={<Copy size={18} />} onClick={onDuplicate}>
           Duplicate

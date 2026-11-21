@@ -1,7 +1,9 @@
 import { memo, type ReactNode } from "react";
 import { GEOMETRY_LINE_WIDTH } from "../../doc/factories";
 import type { Figure, GeoPoint, Geometry, Point } from "../../doc/types";
-import { centroid, figurePoints, pointsById } from "../../math/geoMeasure";
+import { angleSum } from "../../math/geoDescribe";
+import { isGuide } from "../../math/geoEdits";
+import { centroid, figurePoints, formatCoords, formatMeasure, pointsById, sidesCross } from "../../math/geoMeasure";
 import { geoGridStep } from "../../math/geoShapes";
 import { marksOf } from "../../math/geoMarks";
 import { geoFrame } from "./geoFrame";
@@ -9,7 +11,8 @@ import { GeometryMarks } from "./GeometryMarks";
 import { marksLayout } from "./marksLayout";
 
 /** What GeometryView draws: a geometry's view and content (a draft of it while something's dragged). */
-export type GeometryPicture = Pick<Geometry, "size" | "unit" | "center" | "background" | "geoPoints" | "figures">;
+export type GeometryPicture = Pick<Geometry, "size" | "unit" | "center" | "background" | "geoPoints" | "figures"> &
+  Partial<Pick<Geometry, "showCoordinates">>;
 
 /** A polygon being drawn corner by corner: its corners so far, and where the next one would go. */
 export interface PolygonDraft {
@@ -40,6 +43,8 @@ export interface GeometryViewProps {
   ring?: Point | null;
   /** In Geometry mode: screen pixels per drawing unit, so measurements keep clear of grab spots (see marksLayout). */
   scale?: number;
+  /** Points picked with a tool (Measure, a construction): ringed, and joined by a dashed line. */
+  picked?: readonly Point[];
 }
 
 const INK = "#1e1e1e";
@@ -186,6 +191,17 @@ function FigureShape({
       </g>
     );
   }
+  if (figure.type === "point") {
+    // The dot itself is drawn with every point's; this is its glow when picked, and what's pressed.
+    const at = corners[0];
+    if (!at) return null;
+    return (
+      <g data-figure-shape={figure.id}>
+        {halo ? <circle cx={at.x} cy={at.y} r={VERTEX_R + 6} fill={color} fillOpacity={0.25} stroke="none" /> : null}
+        <circle cx={at.x} cy={at.y} r={14} fill="transparent" pointerEvents={pressable ? "all" : "none"} {...press} />
+      </g>
+    );
+  }
   const [a, b] = corners;
   if (!a || !b) return null;
   const [start, end] = extended(a, b, figure.kind, size.width, size.height);
@@ -249,6 +265,7 @@ export const GeometryView = memo(function GeometryView({
   showHidden = false,
   ring = null,
   scale,
+  picked: pickedPoints = [],
 }: GeometryViewProps) {
   const { width, height } = geometry.size;
   const { toBox } = geoFrame(geometry);
@@ -263,7 +280,9 @@ export const GeometryView = memo(function GeometryView({
       if (!colorOf.has(p.id)) colorOf.set(p.id, f.style.color);
       if (marksOf(f).letters) lettered.add(p.id);
     }
-  const used = geometry.geoPoints.filter((p) => colorOf.has(p.id));
+  // Guides (which only set a constructed line's direction) aren't drawn.
+  const used = geometry.geoPoints.filter((p) => colorOf.has(p.id) && !isGuide(p));
+  const coords = Boolean(geometry.showCoordinates);
   const layout = marksLayout(geometry, scale);
 
   return (
@@ -338,12 +357,58 @@ export const GeometryView = memo(function GeometryView({
         );
       })}
       {used
-        .filter((p) => lettered.has(p.id))
+        .filter((p) => lettered.has(p.id) || coords)
         .map((p) => (
           <Letter key={`${p.id}-name`} at={letters.get(p.id) ?? toBox(p)}>
-            {p.name}
+            {lettered.has(p.id) ? p.name : ""}
+            {coords ? (
+              <tspan data-testid="point-coordinates" fontWeight={600} fontSize={LABEL_SIZE - 3}>
+                {`${lettered.has(p.id) ? " " : ""}${formatCoords(p)}`}
+              </tspan>
+            ) : null}
           </Letter>
         ))}
+      {geometry.figures.map((f) => {
+        if (f.type !== "polygon" || !marksOf(f).angleSum) return null;
+        const corners = figurePoints(f, byId);
+        if (sidesCross(corners)) return null;
+        const at = toBox(centroid(corners));
+        return (
+          <text
+            key={`${f.id}-sum`}
+            data-testid="angle-sum"
+            x={at.x}
+            y={at.y}
+            fontSize={LABEL_SIZE - 2}
+            fontWeight={700}
+            textAnchor="middle"
+            dominantBaseline="central"
+            fill={INK}
+            stroke="#ffffff"
+            strokeWidth={4}
+            strokeLinejoin="round"
+            paintOrder="stroke"
+          >
+            {`Angle sum ${formatMeasure(angleSum(corners.length))}°`}
+          </text>
+        );
+      })}
+      {pickedPoints.length ? (
+        <g data-testid="tool-picks" pointerEvents="none" stroke={INK} fill="none" strokeWidth={2.5}>
+          {pickedPoints.length > 1 ? (
+            <polyline
+              points={pickedPoints
+                .map(toBox)
+                .map((p) => `${p.x},${p.y}`)
+                .join(" ")}
+              strokeDasharray="8 6"
+            />
+          ) : null}
+          {pickedPoints.map((p, i) => (
+            <circle key={i} cx={toBox(p).x} cy={toBox(p).y} r={13} />
+          ))}
+        </g>
+      ) : null}
       {draft ? <Draft draft={draft} toBox={toBox} /> : null}
       {ring ? (
         <circle

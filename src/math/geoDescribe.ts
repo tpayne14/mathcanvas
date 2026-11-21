@@ -5,14 +5,26 @@
  * numbers without decimals. Pure.
  */
 import { colorName } from "../doc/palette";
-import type { Figure, FigureMarks, FigureStyle, GeoPoint, Geometry, LabelOverride, LabelsShown } from "../doc/types";
+import type {
+  Figure,
+  FigureMarks,
+  FigureStyle,
+  GeoPoint,
+  Geometry,
+  LabelOverride,
+  LabelsShown,
+  LengthUnit,
+  PointRule,
+} from "../doc/types";
 import { constraintNoun, constraintOf, withArticle } from "./geoConstraints";
 import { angleOverride, marksOf, sideOverride } from "./geoMarks";
 import { listPhrase } from "./format";
 import {
+  angleBetween,
   classifyPolygon,
   distanceBetween,
   figureName,
+  figurePointIds,
   figurePoints,
   formatCoords,
   formatMeasure,
@@ -37,7 +49,7 @@ const degrees = (n: number) => `${formatMeasure(n)} degrees`;
  * angles A 53.13 degrees, B 90 degrees and C 36.87 degrees; a right triangle,
  * scalene; perimeter 12, area 6".
  */
-export function describeFigure(figure: Figure, byId: ReadonlyMap<string, GeoPoint>): string {
+export function describeFigure(figure: Figure, byId: ReadonlyMap<string, GeoPoint>, unit?: LengthUnit): string {
   const name = figureName(figure, byId);
   const look = stylePhrase(figure.style);
   const points = figurePoints(figure, byId);
@@ -72,8 +84,10 @@ export function describeFigure(figure: Figure, byId: ReadonlyMap<string, GeoPoin
             ? ["some measurements are hidden"]
             : []
           : crossing
-            ? [`perimeter ${formatMeasure(perimeter(points))}`]
-            : [`perimeter ${formatMeasure(perimeter(points))}, area ${formatMeasure(polygonArea(points))}`]),
+            ? [`perimeter ${lengthText(perimeter(points), unit)}`]
+            : [`perimeter ${lengthText(perimeter(points), unit)}, area ${areaText(polygonArea(points), unit)}`]),
+        // Not in a puzzle: with one angle hidden, the sum would give it away.
+        ...(crossing || puzzle ? [] : [`its angles add up to ${formatMeasure(angleSum(points.length))} degrees`]),
         // What it's kept as (it'd give a puzzle away too).
         ...(keptAs && !puzzle ? [`kept ${withArticle(constraintNoun(keptAs, points.length))} as it's reshaped`] : []),
       ];
@@ -85,9 +99,16 @@ export function describeFigure(figure: Figure, byId: ReadonlyMap<string, GeoPoin
       const at = center ? `center ${center.name} at ${formatCoords(center)}, ` : "";
       return `${name}, ${look}: ${at}radius ${formatMeasure(r)}; circumference ${formatMeasure(2 * Math.PI * r)}, area ${formatMeasure(Math.PI * r * r)}`;
     }
+    case "point": {
+      const p = points[0];
+      if (!p) return `${name}, ${look}`;
+      return `${name}, ${look}: ${pointRole(p, byId)}at ${formatCoords(p)}`;
+    }
     case "segment": {
       const [a, b] = points;
       if (!a || !b) return `${name}, ${look}`;
+      const built = describeConstructed(a, b, byId);
+      if (built) return `${name}, ${look}: ${built}`;
       if (figure.kind === "segment")
         return `${name}, ${look}: from ${a.name} ${formatCoords(a)} to ${b.name} ${formatCoords(b)}, length ${formatMeasure(distanceBetween(a, b))}`;
       if (figure.kind === "ray")
@@ -104,23 +125,84 @@ const BACKGROUNDS: Record<Geometry["background"], string> = {
 };
 
 /** A geometry object in words: how many shapes, then each one. */
-export function describeGeometry(geo: Pick<Geometry, "geoPoints" | "figures" | "background">): string {
+export function describeGeometry(
+  geo: Pick<Geometry, "geoPoints" | "figures" | "background"> & Partial<Pick<Geometry, "lengthUnit">>,
+): string {
   const byId = pointsById(geo);
   const count = geo.figures.length;
   if (!count) return `Geometry with no shapes yet, on ${BACKGROUNDS[geo.background]}`;
   const shapes = `${count} shape${count === 1 ? "" : "s"}`;
-  return `Geometry with ${shapes}, on ${BACKGROUNDS[geo.background]}. ${geo.figures.map((f) => describeFigure(f, byId)).join(". ")}`;
+  const units = geo.lengthUnit ? `, lengths in ${UNIT_WORDS[geo.lengthUnit]}` : "";
+  return `Geometry with ${shapes}, on ${BACKGROUNDS[geo.background]}${units}. ${geo.figures.map((f) => describeFigure(f, byId, geo.lengthUnit)).join(". ")}`;
+}
+
+/** What a polygon's inside angles add up to: (n − 2) × 180 degrees. */
+export function angleSum(corners: number): number {
+  return (corners - 2) * 180;
+}
+
+/** Each unit's name, as it's read. */
+export const UNIT_WORDS: Record<LengthUnit, string> = {
+  mm: "millimeters",
+  cm: "centimeters",
+  m: "meters",
+  km: "kilometers",
+  in: "inches",
+  ft: "feet",
+  yd: "yards",
+  mi: "miles",
+};
+
+/** A length with its unit, if the geometry has one: "12 cm". */
+export function lengthText(n: number, unit?: LengthUnit): string {
+  return unit ? `${formatMeasure(n)} ${unit}` : formatMeasure(n);
+}
+
+/** An area with its unit, as it's said: "6 square cm" (`shown`: "6 cm²", for the screen). */
+export function areaText(n: number, unit?: LengthUnit, shown = false): string {
+  if (!unit) return formatMeasure(n);
+  return shown ? `${formatMeasure(n)} ${unit}²` : `${formatMeasure(n)} square ${unit}`;
+}
+
+/** What a constructed point is, before where it is: "the midpoint of AB, " (empty for a free point). */
+function pointRole(p: GeoPoint, byId: ReadonlyMap<string, GeoPoint>): string {
+  if (p.rule?.kind !== "midpoint") return "";
+  const n = (id: string) => byId.get(id)?.name ?? "?";
+  return `the midpoint of ${n(p.rule.a)}${n(p.rule.b)}, `;
+}
+
+/** The angle a bisector halves, in degrees (more than 180 for a reflex one). */
+function bisectedAngle(rule: Extract<PointRule, { kind: "bisector" }>, byId: ReadonlyMap<string, GeoPoint>): number {
+  const v = byId.get(rule.vertex);
+  const a = byId.get(rule.a);
+  const c = byId.get(rule.c);
+  if (!v || !a || !c) return 0;
+  const one = angleBetween(a, v, c);
+  return rule.reflex ? 360 - one : one;
+}
+
+/** A constructed line or ray in words, after its name and look (null for any other segment). */
+function describeConstructed(a: GeoPoint, b: GeoPoint, byId: ReadonlyMap<string, GeoPoint>): string | null {
+  const rule = b.rule;
+  if (!rule) return null;
+  const n = (id: string) => byId.get(id)?.name ?? "?";
+  switch (rule.kind) {
+    case "perpendicular":
+      return `a line through ${a.name} at ${formatCoords(a)}, square to ${n(rule.a)}${n(rule.b)}`;
+    case "parallel":
+      return `a line through ${a.name} at ${formatCoords(a)}, parallel to ${n(rule.a)}${n(rule.b)}`;
+    case "bisector": {
+      const whole = bisectedAngle(rule, byId);
+      return `a ray from ${a.name} splitting the ${formatMeasure(whole)} degree angle into two of ${formatMeasure(whole / 2)} degrees`;
+    }
+    case "midpoint":
+      return null;
+  }
 }
 
 /** The figures a point is part of. */
 export function figuresWith(geo: Pick<Geometry, "figures">, pointId: string): Figure[] {
-  return geo.figures.filter((f) =>
-    f.type === "polygon"
-      ? f.vertexIds.includes(pointId)
-      : f.type === "circle"
-        ? f.centerId === pointId
-        : f.aId === pointId || f.bId === pointId,
-  );
+  return geo.figures.filter((f) => figurePointIds(f).includes(pointId));
 }
 
 /** A polygon's angle at one of its corners, in degrees, or null if the point isn't one of its corners. */
@@ -140,6 +222,10 @@ export function describeVertex(geo: Pick<Geometry, "geoPoints" | "figures">, poi
   const point = byId.get(pointId);
   if (!point) return "";
   const figures = figuresWith(geo, pointId);
+  if (point.rule?.kind === "midpoint") {
+    const n = (id: string) => byId.get(id)?.name ?? "?";
+    return `Point ${point.name}, the midpoint of ${n(point.rule.a)}${n(point.rule.b)}, at ${formatCoords(point)}; it moves with ${n(point.rule.a)} and ${n(point.rule.b)}`;
+  }
   const of = figures.length ? ` of ${listPhrase(figures.map((f) => figureName(f, byId)))}` : "";
   const angles = figures.flatMap((f) => {
     const a = angleAt(f, byId, pointId);

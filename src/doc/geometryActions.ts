@@ -1,9 +1,9 @@
 import type { Command } from "./commands";
 import { deepEqual } from "./equality";
 import { displayName } from "./naming";
-import type { DocObject, GeoBackground, Geometry, ObjectId, Point } from "./types";
-import { movePoints, type GeoContent } from "../math/geoEdits";
-import { describeVertex } from "../math/geoDescribe";
+import type { DocObject, GeoBackground, Geometry, LengthUnit, ObjectId, Point } from "./types";
+import { movePoints, resolvePoints, type GeoContent } from "../math/geoEdits";
+import { describeVertex, UNIT_WORDS } from "../math/geoDescribe";
 import {
   constraintNoun,
   constraintOf,
@@ -39,6 +39,10 @@ export interface GeometryActions {
   moveGeoPoint(id: ObjectId, pointId: string, to: Point): boolean;
   /** Dragged corners snap to whole-number side lengths, or go where they're let go. */
   setWholeSides(id: ObjectId, on: boolean): boolean;
+  /** The unit its lengths are in (null: none). */
+  setLengthUnit(id: ObjectId, unit: LengthUnit | null): boolean;
+  /** Each point's coordinates written beside it, or not. */
+  setShowCoordinates(id: ObjectId, on: boolean): boolean;
 }
 
 interface Context {
@@ -70,7 +74,7 @@ export function createGeometryActions({ get, execute }: Context): GeometryAction
     setGeometryContent(id, wanted, label, coalesce, view) {
       const geo = geometry(id);
       if (!geo) return false;
-      const { content, freed } = dropBrokenConstraints(wanted);
+      const { content, freed } = dropBrokenConstraints(resolvePoints(wanted));
       const viewChanged =
         view &&
         view.unit > 0 &&
@@ -119,10 +123,36 @@ export function createGeometryActions({ get, execute }: Context): GeometryAction
       );
     },
 
+    setLengthUnit(id, unit) {
+      const geo = geometry(id);
+      if (!geo || (geo.lengthUnit ?? null) === unit) return false;
+      return execute(
+        unit
+          ? { type: "update", id, patch: { lengthUnit: unit } }
+          : { type: "update", id, patch: {}, clear: ["lengthUnit"] },
+        unit
+          ? `Lengths of ${displayName(geo)} are in ${UNIT_WORDS[unit]}`
+          : `Lengths of ${displayName(geo)} have no unit`,
+      );
+    },
+
+    setShowCoordinates(id, on) {
+      const geo = geometry(id);
+      if (!geo || Boolean(geo.showCoordinates) === on) return false;
+      return execute(
+        on
+          ? { type: "update", id, patch: { showCoordinates: true } }
+          : { type: "update", id, patch: {}, clear: ["showCoordinates"] },
+        on
+          ? `Showed the coordinates of the points of ${displayName(geo)}`
+          : `Hid the coordinates of ${displayName(geo)}`,
+      );
+    },
+
     moveGeoPoint(id, pointId, to) {
       const geo = geometry(id);
       const point = geo?.geoPoints.find((p) => p.id === pointId);
-      if (!geo || !point || !Number.isFinite(to.x) || !Number.isFinite(to.y)) return false;
+      if (!geo || !point || point.rule || !Number.isFinite(to.x) || !Number.isFinite(to.y)) return false;
       if (formatMeasure(point.x) === formatMeasure(to.x) && formatMeasure(point.y) === formatMeasure(to.y))
         return false;
       // A corner of a shape kept as a rectangle, a rhombus… moves the others to keep it.

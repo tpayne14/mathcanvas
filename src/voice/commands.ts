@@ -599,6 +599,17 @@ export const VOICE_COMMANDS: { readonly where: string; readonly rows: readonly [
       ["“snap to whole sides”", "Move the selected shape to the nearest one with whole-number sides"],
       ["“scale by 2”, “scale by one half”", "Make the selected shape bigger or smaller"],
       ["“free this shape”", "Let each corner of a kept shape move on its own"],
+      [
+        "“find the midpoint of AB”, “the perpendicular bisector of AB”, “bisect angle B”",
+        "Construct it: it moves with the points it's made from",
+      ],
+      ["“a line through C parallel to AB”, “… perpendicular to AB”", "A line through a point"],
+      ["“measure AC”, “measure angle ABC”", "Read a distance or an angle"],
+      [
+        "“rotate 90 degrees”, “turn it 45 degrees clockwise”, “reflect over the x axis”, “reflect across AB”, “flip it upside down”, “translate by 3, 2”",
+        "Make a turned, flipped or slid copy of the selected shape",
+      ],
+      ["“show coordinates”, “use centimeters”, “no units”", "Write each point's coordinates; set the units"],
       ["“make side AB 5”, “set angle B to 90 degrees”", "Type a side's length or an angle: the shape changes to fit"],
       ["“show side lengths”, “hide the angles”", "Write measurements on the shapes, or take them off"],
       ["“whole number sides on”, “… off”", "Dragged corners snap to whole-number sides, or go anywhere"],

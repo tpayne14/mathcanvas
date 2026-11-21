@@ -378,7 +378,7 @@ describe("describing geometry", () => {
   it("says a figure's sides, angles, kind, perimeter and area", () => {
     const { geo, figure } = withPolygon(rightTriangle);
     expect(describeFigure(figure, pointsById(geo))).toBe(
-      "Triangle ABC, blue: sides AB 4, BC 3 and CA 5; angles A 36.87 degrees, B 90 degrees and C 53.13 degrees; a right triangle, scalene; perimeter 12, area 6",
+      "Triangle ABC, blue: sides AB 4, BC 3 and CA 5; angles A 36.87 degrees, B 90 degrees and C 53.13 degrees; a right triangle, scalene; perimeter 12, area 6; its angles add up to 180 degrees",
     );
   });
 

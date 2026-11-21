@@ -251,7 +251,35 @@ export interface GeoPoint {
   readonly name: string;
   readonly x: number;
   readonly y: number;
+  /**
+   * How it's worked out from other points (a construction), so it moves with
+   * them; `x` and `y` are where that puts it. Missing: it's free.
+   */
+  readonly rule?: PointRule;
 }
+
+/**
+ * How a constructed point follows other points (by id). A midpoint is a point
+ * of its own, drawn and named; the others are guides: they set the direction of
+ * a constructed line or ray, and aren't drawn, named or dragged.
+ */
+export type PointRule =
+  | { readonly kind: "midpoint"; readonly a: string; readonly b: string }
+  /** On the line through `through` square to AB (a, b). */
+  | { readonly kind: "perpendicular"; readonly through: string; readonly a: string; readonly b: string }
+  /** On the line through `through` parallel to AB (a, b). */
+  | { readonly kind: "parallel"; readonly through: string; readonly a: string; readonly b: string }
+  /**
+   * On the ray from `vertex` halving the angle a-vertex-c; `reflex`: the angle
+   * halved is the one more than 180 degrees (inside a concave corner).
+   */
+  | {
+      readonly kind: "bisector";
+      readonly vertex: string;
+      readonly a: string;
+      readonly c: string;
+      readonly reflex?: boolean;
+    };
 
 /** How a figure is drawn. Colors are always named in descriptions, never the only cue. */
 export interface FigureStyle {
@@ -288,6 +316,8 @@ export interface FigureMarks {
   readonly equalMarks: boolean;
   /** Its corners' letters (A, B, C…) are written beside them. */
   readonly letters: boolean;
+  /** What its angles add up to is written in its middle ("Angles add up to 360°"). Missing: not. */
+  readonly angleSum?: boolean;
 }
 
 /** The most corners a polygon can have, and the fewest. */
@@ -343,6 +373,13 @@ export type Figure =
     }
   | {
       readonly id: string;
+      /** A point on its own: a midpoint constructed, say. */
+      readonly type: "point";
+      readonly pointId: string;
+      readonly style: FigureStyle;
+    }
+  | {
+      readonly id: string;
       /** A segment stops at both points, a ray goes on past `bId`, a line goes on both ways. */
       readonly type: "segment";
       readonly kind: "segment" | "ray" | "line";
@@ -377,7 +414,15 @@ export interface Geometry extends ObjectBase {
    * holding Ctrl (⌘) while dragging does the other. Missing: free.
    */
   readonly wholeSides?: boolean;
+  /** The unit its lengths are in ("cm"), for perimeters, areas and descriptions. Missing: none. */
+  readonly lengthUnit?: LengthUnit;
+  /** Each point's coordinates are written beside it. Missing: not. */
+  readonly showCoordinates?: boolean;
 }
+
+/** Units a geometry's lengths can be in. */
+export const LENGTH_UNITS = ["mm", "cm", "m", "km", "in", "ft", "yd", "mi"] as const;
+export type LengthUnit = (typeof LENGTH_UNITS)[number];
 
 /** A picture pasted or dropped on the board (or added from a file). */
 export interface Picture extends ObjectBase {

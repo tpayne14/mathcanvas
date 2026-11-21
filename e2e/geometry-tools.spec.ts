@@ -1,0 +1,154 @@
+import type { Page } from "@playwright/test";
+import { expect, test } from "./test";
+import { expectAccessible, lastAnnouncement, openApp } from "./helpers";
+
+const mode = (page: Page) => page.getByTestId("geometry-mode");
+const handle = (page: Page, label: RegExp) =>
+  page.locator("[data-handle]").and(page.getByRole("button", { name: label }));
+const menu = (page: Page) => page.getByTestId("figure-menu");
+
+/** A new geometry with a 3-4-5 right triangle ABC: A (4, 3), B (8, 3), C (4, 6) in a new geometry's view. */
+async function withTriangle(page: Page) {
+  await openApp(page);
+  await page.getByRole("button", { name: "Geometry", exact: true }).click();
+  await page.mouse.click(420, 420);
+  await expect(mode(page)).toBeVisible();
+  await page.getByTestId("more-shapes-button").click();
+  await page.getByTestId("more-shapes").getByRole("button", { name: "Right triangle 3-4-5" }).click();
+  await expect(handle(page, /^Triangle ABC, the whole shape/)).toHaveCount(1);
+}
+
+/** Chooses a construction from Construct. */
+async function construct(page: Page, name: RegExp) {
+  await page.getByTestId("construct-button").click();
+  await page.getByTestId("construct-menu").getByRole("button", { name }).click();
+}
+
+test.describe("Geometry mode: measuring, constructing and moving shapes", () => {
+  test("a midpoint and a perpendicular bisector follow the side they're made from", async ({ page }, testInfo) => {
+    await withTriangle(page);
+    await construct(page, /^Midpoint/);
+    await expect(page.getByTestId("construct-button")).toHaveText(/Midpoint/);
+    await handle(page, /^Side AB/).click();
+    await expect.poll(() => lastAnnouncement(page)).toBe("Added the midpoint of AB: point D at (6, 3)");
+    await expect(handle(page, /^Point D, the midpoint of AB, at \(6, 3\)/)).toHaveCount(1);
+
+    // From the keyboard: Construct (8), the perpendicular bisector, then Tab to side BC and Enter.
+    await page.getByTestId("geometry-plot").focus();
+    await page.keyboard.press("8");
+    await expect(page.getByTestId("construct-menu")).toBeVisible();
+    await page
+      .getByTestId("construct-menu")
+      .getByRole("button", { name: /^Perpendicular bisector/ })
+      .press("Enter");
+    await handle(page, /^Side BC/).focus();
+    await page.keyboard.press("Enter");
+    await expect
+      .poll(() => lastAnnouncement(page))
+      .toBe("Added the perpendicular bisector of BC, through its midpoint E");
+    await expect(handle(page, /^Perpendicular bisector of BC, the whole line/)).toHaveAccessibleName(
+      /a line through E at \(6, 4\.5\), square to BC/,
+    );
+
+    // B moved: D and E follow.
+    await handle(page, /^Vertex B/).focus();
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowRight");
+    await expect(handle(page, /^Point D, the midpoint of AB/)).toHaveAccessibleName(/at \(7, 3\)/);
+    await expect(handle(page, /^Perpendicular bisector of BC/)).toHaveAccessibleName(/through E at \(7, 4\.5\)/);
+    await expectAccessible(page, testInfo, "constructions");
+  });
+
+  test("an angle bisector, and a line through a point parallel to a side", async ({ page }) => {
+    await withTriangle(page);
+    await construct(page, /^Angle bisector/);
+    await handle(page, /^Vertex A/).click();
+    await expect
+      .poll(() => lastAnnouncement(page))
+      .toBe("Added the bisector of angle CAB: it halves 90 degrees into two of 45");
+    await construct(page, /^Parallel line/);
+    await handle(page, /^Side AB/).click();
+    await expect.poll(() => lastAnnouncement(page)).toBe("Side AB picked. Now tap the point the line goes through.");
+    await handle(page, /^Vertex C/).click();
+    await expect.poll(() => lastAnnouncement(page)).toBe("Added a line through C parallel to AB");
+    await expect(handle(page, /^Parallel to AB through C, the whole line/)).toHaveCount(1);
+  });
+
+  test("Measure reads a distance between any two points, and the angle at the middle of three", async ({ page }) => {
+    await withTriangle(page);
+    await page.locator('[data-geometry-tool="measure"]').click();
+    await handle(page, /^Vertex B/).click();
+    await handle(page, /^Vertex C/).click();
+    await expect(page.getByTestId("geometry-hint")).toHaveText(
+      "BC = 5. Tap a third point for the angle at the second.",
+    );
+    await expect
+      .poll(() => lastAnnouncement(page))
+      .toBe("BC is 5 long. Tap a third point for the angle at the second.");
+    await handle(page, /^Vertex A/).click();
+    await expect.poll(() => lastAnnouncement(page)).toBe("Angle BCA is 53.13 degrees.");
+    await expect(page.getByTestId("tool-picks").locator("circle")).toHaveCount(3);
+  });
+
+  test("turning, flipping and sliding make a copy named with primes, or move the shape itself", async ({ page }) => {
+    await withTriangle(page);
+    const body = handle(page, /^Triangle ABC, the whole shape/);
+    await body.focus();
+    await page.keyboard.press("Enter");
+    await menu(page).getByTestId("transform-section").locator("summary").click();
+    await menu(page).getByRole("button", { name: "Turn 90° left" }).click();
+    await expect
+      .poll(() => lastAnnouncement(page))
+      .toBe("Made Triangle A′B′C′: Triangle ABC turned 90 degrees counterclockwise about its middle");
+    await expect(handle(page, /^Triangle A′B′C′, the whole shape/)).toHaveCount(1);
+    // The copy is selected now, its options still open there; flip it across the y-axis, this time moving it.
+    await expect(menu(page).getByTestId("transform-section")).toHaveAttribute("open", "");
+    await menu(page)
+      .getByLabel(/Make a copy/)
+      .uncheck();
+    await menu(page).getByLabel("Flip across").selectOption({ label: "The y-axis" });
+    await menu(page).getByRole("button", { name: "Flip" }).click();
+    await expect.poll(() => lastAnnouncement(page)).toBe("Triangle A′B′C′ flipped across the y-axis");
+    // Slid by typed amounts.
+    await menu(page).getByLabel("Slide across").fill("20");
+    await menu(page).getByLabel("and up").fill("-1");
+    await menu(page).getByRole("button", { name: "Slide" }).click();
+    await expect.poll(() => lastAnnouncement(page)).toBe("Triangle A′B′C′ slid by (20, -1)");
+    // One undo takes back the slide.
+    await mode(page).getByRole("button", { name: "Undo", exact: true }).click();
+    await expect(handle(page, /^Vertex A′/)).toHaveAccessibleName(/at \(-\d/);
+  });
+
+  test("measures with units, the angle sum on the shape, and coordinates to read and type", async ({
+    page,
+  }, testInfo) => {
+    await withTriangle(page);
+    const body = handle(page, /^Triangle ABC, the whole shape/);
+    await body.focus();
+    await page.keyboard.press("Enter");
+    const measures = menu(page).getByTestId("measures-section");
+    await measures.locator("summary").click();
+    await measures.getByLabel(/Units/).selectOption("cm");
+    await expect(measures.getByTestId("measures")).toHaveText("Perimeter 12 cm · Area 6 cm² · Angles add up to 180°");
+    await measures.getByRole("button", { name: "Show the angle sum" }).click();
+    await expect(page.getByTestId("geometry-plot").getByTestId("angle-sum")).toHaveText("Angle sum 180°");
+    await expect(body).toHaveAccessibleName(/perimeter 12 cm, area 6 square cm; its angles add up to 180 degrees/);
+
+    // Coordinates beside each point, and typed in the shape's options.
+    await mode(page).getByTestId("show-coordinates").click();
+    await expect(page.getByTestId("geometry-plot").getByTestId("point-coordinates")).toHaveText([
+      " (4, 3)",
+      " (8, 3)",
+      " (4, 6)",
+    ]);
+    await body.focus();
+    await page.keyboard.press("Enter");
+    const corners = menu(page).getByTestId("corners-section");
+    await corners.locator("summary").click();
+    await corners.getByLabel("C: y").fill("7");
+    await corners.getByLabel("C: y").press("Enter");
+    await expect.poll(() => lastAnnouncement(page)).toMatch(/^Moved Vertex C of Triangle ABC at \(4, 7\)/);
+    await expect(body).toHaveAccessibleName(/sides AB 4, BC 5\.66 and CA 4/);
+    await expectAccessible(page, testInfo, "measures and coordinates");
+  });
+});
