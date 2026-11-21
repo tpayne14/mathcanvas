@@ -1,0 +1,125 @@
+import type { Page } from "@playwright/test";
+import { expect, test } from "./test";
+import { expectAccessible, lastAnnouncement, openApp } from "./helpers";
+
+const mode = (page: Page) => page.getByTestId("geometry-mode");
+const handle = (page: Page, label: RegExp) =>
+  page.locator("[data-handle]").and(page.getByRole("button", { name: label }));
+const menu = (page: Page) => page.getByTestId("figure-menu");
+
+async function newGeometry(page: Page) {
+  await openApp(page);
+  await page.getByRole("button", { name: "Geometry", exact: true }).click();
+  await page.mouse.click(420, 420);
+  await expect(mode(page)).toBeVisible();
+}
+
+/** A 3-4-5 right triangle ABC from More shapes: A (4, 3), B (8, 3), C (4, 6). */
+async function addTriangle(page: Page) {
+  await page.getByTestId("more-shapes-button").click();
+  await page.getByTestId("more-shapes").getByRole("button", { name: "Right triangle 3-4-5" }).click();
+  await expect(handle(page, /^Triangle ABC, the whole shape/)).toHaveCount(1);
+}
+
+test.describe("Geometry mode: circles, triangle centers, dilations and comparing", () => {
+  test("a circle is placed, its radius dragged, nudged and typed, and its arcs measured", async ({
+    page,
+  }, testInfo) => {
+    await newGeometry(page);
+    await page.locator('[data-geometry-tool="circle"]').click();
+    await page.getByTestId("geometry-plot").click({ position: { x: 300, y: 300 } });
+    await expect.poll(() => lastAnnouncement(page)).toMatch(/^Added Circle A to Geometry 1: radius 3$/);
+    const body = handle(page, /^Circle A, the whole shape/);
+    await expect(body).toHaveAccessibleName(/radius 3; circumference 18\.85, area 28\.27/);
+
+    // From the keyboard: Tab to its edge, then the arrow keys.
+    const edge = handle(page, /^Radius of Circle A/);
+    await edge.focus();
+    await page.keyboard.press("ArrowRight");
+    await expect
+      .poll(() => lastAnnouncement(page))
+      .toBe("Made the radius of Circle A 4: circumference 25.13, area 50.27");
+
+    // Dragged with Whole sides on, the radius lands on a whole number.
+    await page.getByTestId("whole-sides").click();
+    const box = (await edge.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2 + 47, box.y + box.height / 2 + 5, { steps: 6 });
+    await page.mouse.up();
+    await expect(body).toHaveAccessibleName(/radius \d+; /);
+
+    // Typed in its options, with an arc measured.
+    await body.focus();
+    await page.keyboard.press("Enter");
+    const measures = menu(page).getByTestId("measures-section");
+    await measures.locator("summary").click();
+    await measures.getByLabel("Radius").fill("2");
+    await measures.getByLabel("Radius").press("Enter");
+    await expect(body).toHaveAccessibleName(/radius 2; circumference 12\.57, area 12\.57/);
+    await measures.getByLabel(/An arc of/).fill("90");
+    await expect(measures.getByTestId("arc-measures")).toHaveText("Arc length 3.14 · Sector area 3.14");
+    await expectAccessible(page, testInfo, "circle measures");
+  });
+
+  test("a triangle's centers, medians and squares on its sides are toggled on and off", async ({ page }, testInfo) => {
+    await newGeometry(page);
+    await addTriangle(page);
+    await handle(page, /^Triangle ABC, the whole shape/).focus();
+    await page.keyboard.press("Enter");
+    const section = menu(page).getByTestId("triangle-section");
+    await section.locator("summary").click();
+    await section.getByRole("button", { name: "Circumcenter" }).click();
+    await expect
+      .poll(() => lastAnnouncement(page))
+      .toBe(
+        "Added the circumcenter of Triangle ABC: point D at (6, 4.5), where the sides' perpendicular bisectors meet",
+      );
+    await expect(section.getByRole("button", { name: "Circumcenter" })).toHaveAttribute("aria-pressed", "true");
+    await section.getByRole("button", { name: "Medians" }).click();
+    await expect(handle(page, /^Median from A, the whole line/)).toHaveCount(1);
+    await section.getByRole("button", { name: "Squares on the sides" }).click();
+    await expect
+      .poll(() => lastAnnouncement(page))
+      .toBe(
+        "Added squares on the sides of Triangle ABC: 9 + 16 = 25. The squares on the two shorter sides make the square on the longest: it's a right triangle",
+      );
+    await expect(page.getByTestId("geometry-plot").getByTestId("area-label")).toHaveText(["16", "25", "9"]);
+    await expectAccessible(page, testInfo, "triangle extras");
+    // Pressed again: taken off.
+    await section.getByRole("button", { name: "Medians" }).click();
+    await expect.poll(() => lastAnnouncement(page)).toBe("Took the medians off Triangle ABC");
+    await expect(handle(page, /^Median from A/)).toHaveCount(0);
+    // The circumcenter follows the triangle.
+    await handle(page, /^Vertex B/).focus();
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowRight");
+    await expect(handle(page, /^Point D, the circumcenter of triangle ABC/)).toHaveAccessibleName(/at \(7, 4\.5\)/);
+  });
+
+  test("a dilated copy is similar, and comparing two shapes says so", async ({ page }) => {
+    await newGeometry(page);
+    await addTriangle(page);
+    await handle(page, /^Triangle ABC, the whole shape/).focus();
+    await page.keyboard.press("Enter");
+    const transform = menu(page).getByTestId("transform-section");
+    await transform.locator("summary").click();
+    await transform.getByLabel("Dilate by").fill("1/2");
+    await transform.getByLabel("from").selectOption({ label: "Point A" });
+    await transform.getByRole("button", { name: "Dilate" }).click();
+    await expect
+      .poll(() => lastAnnouncement(page))
+      .toBe("Made Triangle A′B′C′: Triangle ABC dilated by a scale factor of 0.5 from point A");
+    // Both selected: Ctrl + A, then compare.
+    await page.getByTestId("geometry-plot").focus();
+    await page.keyboard.press("Control+a");
+    await handle(page, /^Triangle ABC, the whole shape/).focus();
+    await page.keyboard.press("Control+a");
+    await expect(menu(page)).toBeVisible();
+    const compare = menu(page).getByTestId("compare-section");
+    await compare.locator("summary").click();
+    await expect(compare.getByTestId("comparison")).toHaveText(
+      /^Triangle ABC and Triangle A′B′C′ are similar, ratio 1:2: each side of Triangle A′B′C′ is 0\.5 times as long/,
+    );
+  });
+});

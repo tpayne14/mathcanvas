@@ -11,6 +11,7 @@ import type {
   LabelOverride,
   Point,
   PointRule,
+  TriangleCenter,
 } from "../doc/types";
 import { marksOf } from "./geoMarks";
 import { figurePointIds } from "./geoMeasure";
@@ -69,38 +70,43 @@ export function movePoints(content: GeoContent, to: ReadonlyMap<string, Point>):
   });
 }
 
-/** A guide point sets a constructed line's direction: it isn't drawn, named or dragged. A midpoint is a point. */
+/** The rules that only set a constructed line's direction. */
+const GUIDES = new Set<PointRule["kind"]>(["perpendicular", "parallel", "bisector"]);
+
+/**
+ * A guide point sets a constructed line's direction: it isn't drawn, named or
+ * dragged. Other constructed points (midpoints, centers, feet, square corners) are points.
+ */
 export function isGuide(p: Pick<GeoPoint, "rule"> | undefined): boolean {
-  return p?.rule !== undefined && p.rule.kind !== "midpoint";
+  return p?.rule !== undefined && GUIDES.has(p.rule.kind);
 }
+
+/** Each rule's fields that name points, in order. */
+const RULE_POINTS: { [K in PointRule["kind"]]: readonly (keyof Extract<PointRule, { kind: K }>)[] } = {
+  midpoint: ["a", "b"],
+  perpendicular: ["through", "a", "b"],
+  parallel: ["through", "a", "b"],
+  bisector: ["vertex", "a", "c"],
+  center: ["a", "b", "c"],
+  foot: ["from", "a", "b"],
+  square: ["a", "b"],
+};
 
 /** The points a rule is worked out from. */
 export function ruleInputs(rule: PointRule): string[] {
-  switch (rule.kind) {
-    case "midpoint":
-      return [rule.a, rule.b];
-    case "perpendicular":
-    case "parallel":
-      return [rule.through, rule.a, rule.b];
-    case "bisector":
-      return [rule.vertex, rule.a, rule.c];
-  }
+  const r = rule as unknown as Record<string, string>;
+  return (RULE_POINTS[rule.kind] as readonly string[]).map((key) => r[key]!);
 }
 
 /** A rule with its points renamed (`swap` gives each one's new id, or undefined when there's none). */
 export function mapRule(rule: PointRule, swap: (id: string) => string | undefined): PointRule | undefined {
-  const ids = ruleInputs(rule).map(swap);
-  if (ids.some((id) => id === undefined)) return undefined;
-  const [x, y, z] = ids as [string, string, string?];
-  switch (rule.kind) {
-    case "midpoint":
-      return { kind: "midpoint", a: x, b: y };
-    case "perpendicular":
-    case "parallel":
-      return { kind: rule.kind, through: x, a: y, b: z! };
-    case "bisector":
-      return { ...rule, vertex: x, a: y, c: z! };
+  const out: Record<string, unknown> = { ...rule };
+  for (const key of RULE_POINTS[rule.kind] as readonly string[]) {
+    const id = swap((rule as unknown as Record<string, string>)[key]!);
+    if (id === undefined) return undefined;
+    out[key] = id;
   }
+  return out as unknown as PointRule;
 }
 
 const unitOf = (d: Point, fallback: Point): Point => {
@@ -147,7 +153,53 @@ export function rulePlace(rule: PointRule, get: (id: string) => Point): Point {
       );
       return { x: v.x + u.x * l, y: v.y + u.y * l };
     }
+    case "center":
+      return triangleCenter(rule.which, get(rule.a), get(rule.b), get(rule.c));
+    case "foot": {
+      const p = get(rule.from);
+      const a = get(rule.a);
+      const b = get(rule.b);
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const l2 = dx * dx + dy * dy;
+      if (l2 < 1e-24) return a;
+      const t = ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2;
+      return { x: a.x + dx * t, y: a.y + dy * t };
+    }
+    case "square": {
+      const a = get(rule.a);
+      const b = get(rule.b);
+      const base = rule.at === "a" ? a : b;
+      // The side turned a quarter turn, to the left (turn 1) or right.
+      return { x: base.x - rule.turn * (b.y - a.y), y: base.y + rule.turn * (b.x - a.x) };
+    }
   }
+}
+
+/**
+ * Where a triangle's centroid (its medians meet), circumcenter (its sides'
+ * perpendicular bisectors), incenter (its angle bisectors) or orthocenter (its
+ * altitudes) is. A triangle with its corners in a line has only a centroid,
+ * which stands in for the others.
+ */
+export function triangleCenter(which: TriangleCenter, a: Point, b: Point, c: Point): Point {
+  const centroid = { x: (a.x + b.x + c.x) / 3, y: (a.y + b.y + c.y) / 3 };
+  const d = 2 * (a.x * (b.y - c.y) + b.x * (c.y - a.y) + c.x * (a.y - b.y));
+  if (which === "centroid" || Math.abs(d) < 1e-12) return centroid;
+  const sq = (p: Point) => p.x * p.x + p.y * p.y;
+  const circumcenter = {
+    x: (sq(a) * (b.y - c.y) + sq(b) * (c.y - a.y) + sq(c) * (a.y - b.y)) / d,
+    y: (sq(a) * (c.x - b.x) + sq(b) * (a.x - c.x) + sq(c) * (b.x - a.x)) / d,
+  };
+  if (which === "circumcenter") return circumcenter;
+  if (which === "orthocenter")
+    return { x: a.x + b.x + c.x - 2 * circumcenter.x, y: a.y + b.y + c.y - 2 * circumcenter.y };
+  // The incenter: the corners weighted by the sides across from them.
+  const la = Math.hypot(b.x - c.x, b.y - c.y);
+  const lb = Math.hypot(a.x - c.x, a.y - c.y);
+  const lc = Math.hypot(a.x - b.x, a.y - b.y);
+  const sum = la + lb + lc;
+  return { x: (la * a.x + lb * b.x + lc * c.x) / sum, y: (la * a.y + lb * b.y + lc * c.y) / sum };
 }
 
 /**
@@ -361,5 +413,28 @@ export function setLabel(
       const { [key]: _all, ...others } = marks;
       return { ...f, marks: Object.keys(labels).length ? { ...others, [key]: labels } : others };
     }),
+  };
+}
+
+/** A circle about a new center point at `center`, `radius` units round, added on top of the others. */
+export function addCircle(
+  content: GeoContent,
+  center: Point,
+  radius: number,
+  style: FigureStyle,
+  newId: () => string,
+): { content: GeoContent; figure: Figure } {
+  const [name] = nextPointNames(content.geoPoints, 1);
+  const point: GeoPoint = { id: newId(), name: name!, x: clean(center.x), y: clean(center.y) };
+  const figure: Figure = { id: newId(), type: "circle", centerId: point.id, radius: clean(radius), style };
+  return { content: { geoPoints: [...content.geoPoints, point], figures: [...content.figures, figure] }, figure };
+}
+
+/** A circle's radius changed (at least a hundredth). */
+export function setRadius(content: GeoContent, figureId: string, radius: number): GeoContent {
+  const r = clean(Math.max(0.01, radius));
+  return {
+    ...content,
+    figures: content.figures.map((f) => (f.id === figureId && f.type === "circle" ? { ...f, radius: r } : f)),
   };
 }

@@ -3,7 +3,15 @@ import { GEOMETRY_LINE_WIDTH } from "../../doc/factories";
 import type { Figure, GeoPoint, Geometry, Point } from "../../doc/types";
 import { angleSum } from "../../math/geoDescribe";
 import { isGuide } from "../../math/geoEdits";
-import { centroid, figurePoints, formatCoords, formatMeasure, pointsById, sidesCross } from "../../math/geoMeasure";
+import {
+  centroid,
+  figurePoints,
+  formatCoords,
+  formatMeasure,
+  pointsById,
+  polygonArea,
+  sidesCross,
+} from "../../math/geoMeasure";
 import { geoGridStep } from "../../math/geoShapes";
 import { marksOf } from "../../math/geoMarks";
 import { geoFrame } from "./geoFrame";
@@ -368,6 +376,31 @@ export const GeometryView = memo(function GeometryView({
             ) : null}
           </Letter>
         ))}
+      {geometry.figures.map((f) => {
+        // A square on a triangle's side has its area written in it.
+        if (f.type !== "polygon" || !marksOf(f).areaShown) return null;
+        const corners = figurePoints(f, byId);
+        const at = toBox(centroid(corners));
+        return (
+          <text
+            key={`${f.id}-area`}
+            data-testid="area-label"
+            x={at.x}
+            y={at.y}
+            fontSize={LABEL_SIZE + 2}
+            fontWeight={700}
+            textAnchor="middle"
+            dominantBaseline="central"
+            fill={INK}
+            stroke="#ffffff"
+            strokeWidth={4}
+            strokeLinejoin="round"
+            paintOrder="stroke"
+          >
+            {formatMeasure(polygonArea(corners))}
+          </text>
+        );
+      })}
       {geometry.figures.map((f) => {
         if (f.type !== "polygon" || !marksOf(f).angleSum) return null;
         const corners = figurePoints(f, byId);

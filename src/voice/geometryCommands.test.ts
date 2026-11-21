@@ -91,13 +91,26 @@ describe("voice commands in Geometry mode", () => {
     ["show coordinates", { kind: "coordinates", on: true }],
     ["use centimeters", { kind: "units", unit: "cm" }],
     ["no units", { kind: "units", unit: null }],
+    ["add a circle", { kind: "circle" }],
+    ["add a circle with radius 3", { kind: "circle", radius: 3 }],
+    ["draw a circle of radius two point five", { kind: "circle", radius: 2.5 }],
+    ["make the radius 4", { kind: "radius", value: 4 }],
+    ["show the centroid", { kind: "extra", extra: "centroid", on: true }],
+    ["find the circumcenter", { kind: "extra", extra: "circumcenter", on: true }],
+    ["draw the medians", { kind: "extra", extra: "medians", on: true }],
+    ["draw squares on the sides", { kind: "extra", extra: "squares", on: true }],
+    ["hide the altitudes", { kind: "extra", extra: "altitudes", on: false }],
+    ["dilate by 2", { kind: "dilate", factor: 2 }],
+    ["dilate it by one half from point A", { kind: "dilate", factor: 0.5, from: "A" }],
+    ["are they similar", { kind: "compare" }],
+    ["compare them", { kind: "compare" }],
   ])("“%s”", (said, command) => {
     expect(heard(said)).toEqual(command);
   });
 
   it("turns away a shape that isn't there yet, saying which ones are", () => {
-    const result = geometryCommand(["add a circle"]);
-    expect(result).toMatchObject({ kind: "error", heard: "add a circle" });
+    const result = geometryCommand(["add a star"]);
+    expect(result).toMatchObject({ kind: "error", heard: "add a star" });
     expect(result?.kind === "error" && result.message).toMatch(/more shapes/);
   });
 

@@ -610,6 +610,13 @@ export const VOICE_COMMANDS: { readonly where: string; readonly rows: readonly [
         "Make a turned, flipped or slid copy of the selected shape",
       ],
       ["“show coordinates”, “use centimeters”, “no units”", "Write each point's coordinates; set the units"],
+      ["“add a circle with radius 3”, “make the radius 4”", "A circle, or the selected circle's radius"],
+      [
+        "“show the centroid” (circumcenter, incenter, orthocenter), “draw the medians”, “draw the altitudes”, “draw squares on the sides”, “hide the medians”",
+        "Draw a triangle's centers and lines, or take them off",
+      ],
+      ["“dilate by 2”, “dilate by one half from point A”", "A dilated copy of the selected shape"],
+      ["“are they similar”, “compare them”", "Compare the two shapes selected"],
       ["“make side AB 5”, “set angle B to 90 degrees”", "Type a side's length or an angle: the shape changes to fit"],
       ["“show side lengths”, “hide the angles”", "Write measurements on the shapes, or take them off"],
       ["“whole number sides on”, “… off”", "Dragged corners snap to whole-number sides, or go anywhere"],

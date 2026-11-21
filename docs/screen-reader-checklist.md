@@ -116,6 +116,10 @@ Record results per combination. Mark each item ✅ (works), ⚠️ (works, but c
 - [ ] A shape's options have folded sections, "Measures", "Turn, flip or slide" and "Coordinates", each opening with Enter or Space. Measures reads the perimeter, area and angle sum with units; Turn 90° left announces "Made Triangle A′B′C′: …" (the prime read as "prime"); the Coordinates fields are named "A: x", "A: y".
 - [ ] "Coordinates" in the top bar reads as a toggle button (C), and announces "Showed the coordinates of the points of Geometry 1".
 
+- [ ] "Circle" (O) reads as a toggle button; Enter on it adds "Circle A" in the middle and focuses it. Tab reaches "Radius of Circle A, 3 long…", and arrow keys announce "Made the radius of Circle A 4: circumference 25.13, area 50.27".
+- [ ] A triangle's options have "Triangle centers and more": each button reads pressed or not, and announces what it drew ("Added the circumcenter of Triangle ABC: point D at (6, 4.5)…") or took off. "Squares on the sides" reads the sum ("9 + 16 = 25…").
+- [ ] With two shapes selected, "Compare them" opens to a sentence saying whether they're congruent or similar, and why not.
+
 ## 6b. Solving step by step
 
 - [ ] "Solve step by step" (an equation's details panel, or saying "solve this") opens a dialog named "Solve step by step: 2 x plus 3 equals 7", announces how to use it, and puts focus in the "Next step" box, which reads the equation. Nothing behind it is reachable with Tab or the virtual cursor. On an equation without an equals sign, the button is unavailable and its description says why.

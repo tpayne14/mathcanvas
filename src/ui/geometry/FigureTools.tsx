@@ -4,6 +4,8 @@ import { angleSum, areaText, lengthText } from "../../math/geoDescribe";
 import { isGuide } from "../../math/geoEdits";
 import { figureName, figurePoints, formatMeasure, perimeter, polygonArea, sidesCross } from "../../math/geoMeasure";
 import { parseAngle } from "../../math/geoSolve";
+import { TRIANGLE_EXTRAS, type TriangleExtra } from "../../math/geoConstruct";
+import { parseScale } from "../../math/normalize";
 import type { Transform } from "../../math/geoTransform";
 import { parseTypedNumber } from "../../math/format";
 import { Button } from "../Button";
@@ -35,6 +37,7 @@ export function MeasuresSection({
   onUnit,
   angleSumShown,
   onAngleSum,
+  onRadius,
 }: {
   selected: readonly Figure[];
   byId: ReadonlyMap<string, GeoPoint>;
@@ -42,11 +45,19 @@ export function MeasuresSection({
   onUnit(unit: LengthUnit | null): void;
   angleSumShown: boolean;
   onAngleSum(on: boolean): void;
+  /** A circle's radius typed. */
+  onRadius?(figureId: string, radius: number): void;
 }) {
   const unitId = useId();
   const polygons = selected.filter((f) => f.type === "polygon");
+  const circles = selected.filter((f) => f.type === "circle");
   return (
     <Section title="Measures" testId="measures-section">
+      {circles.map((f) =>
+        f.type === "circle" ? (
+          <CircleMeasures key={f.id} circle={f} byId={byId} unit={unit} onRadius={(r) => onRadius?.(f.id, r)} />
+        ) : null,
+      )}
       {polygons.map((f) => {
         const corners = figurePoints(f, byId);
         const crossing = sidesCross(corners);
@@ -108,7 +119,8 @@ export interface LineChoice {
  * Turn, flip or slide: a copy (Make a copy, on to start with) or the shapes
  * themselves, turned by 90, −90 or 180 degrees or any typed angle about their
  * middle or a point; flipped across a line through their middle, an axis, or
- * any side or line; slid by a typed x and y. Each is one undo step.
+ * any side or line; slid by a typed x and y; dilated by a scale factor from
+ * their middle or a point. Each is one undo step.
  */
 export function TransformSection({
   points,
@@ -138,6 +150,28 @@ export function TransformSection({
   const [across, setAcross] = useState(lines[0]?.key ?? "");
   const [dx, setDx] = useState("2");
   const [dy, setDy] = useState("0");
+  const [factor, setFactor] = useState("2");
+  const [from, setFrom] = useState("middle");
+  const dilateIds = { factor: useId(), from: useId() };
+  const dilate = (e: FormEvent) => {
+    e.preventDefault();
+    const read = parseScale(factor);
+    if ("error" in read) {
+      setError(read.error);
+      return;
+    }
+    setError("");
+    const p = points.find((q) => q.id === from);
+    onTransform(
+      {
+        kind: "dilate",
+        factor: read.value,
+        center: p ?? middle,
+        centerName: p ? `point ${p.name}` : "its middle",
+      },
+      copy,
+    );
+  };
   const [error, setError] = useState("");
   const center = (): { at: Point; name: string } => {
     const p = points.find((q) => q.id === about);
@@ -267,6 +301,35 @@ export function TransformSection({
         </div>
         <Button type="submit">Slide</Button>
       </form>
+      <form onSubmit={dilate} className="flex flex-wrap items-end gap-2 border-t-2 border-border pt-2">
+        <div className="flex flex-col gap-1">
+          <label htmlFor={dilateIds.factor} className="text-sm font-semibold">
+            Dilate by
+          </label>
+          <input
+            id={dilateIds.factor}
+            className={INPUT}
+            inputMode="decimal"
+            autoComplete="off"
+            value={factor}
+            onChange={(e) => setFactor(e.target.value)}
+          />
+        </div>
+        <div className="flex min-w-0 flex-col gap-1">
+          <label htmlFor={dilateIds.from} className="text-sm font-semibold">
+            from
+          </label>
+          <select id={dilateIds.from} className={SELECT} value={from} onChange={(e) => setFrom(e.target.value)}>
+            <option value="middle">Its middle</option>
+            {points.map((p) => (
+              <option key={p.id} value={p.id}>
+                Point {p.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        <Button type="submit">Dilate</Button>
+      </form>
       {error ? (
         <p id={ids.error} role="alert" className="text-sm font-semibold text-danger">
           {error}
@@ -307,6 +370,98 @@ export function CornersSection({
         ),
       )}
       <p className="text-sm text-muted">x grows to the right, y grows upward.</p>
+    </Section>
+  );
+}
+
+/**
+ * A circle's measures: its radius to type, its circumference and area, and an
+ * arc of a typed angle with its length and its sector's area.
+ */
+function CircleMeasures({
+  circle,
+  byId,
+  unit,
+  onRadius,
+}: {
+  circle: Extract<Figure, { type: "circle" }>;
+  byId: ReadonlyMap<string, GeoPoint>;
+  unit: LengthUnit | undefined;
+  onRadius(radius: number): void;
+}) {
+  const angleId = useId();
+  const [angle, setAngle] = useState("90");
+  const r = circle.radius;
+  const read = parseAngle(angle);
+  const degrees = "value" in read ? read.value : null;
+  return (
+    <div className="flex flex-col gap-2" data-testid="circle-measures">
+      <p className="text-sm" data-testid="measures">
+        <strong>{figureName(circle, byId)}: </strong>
+        Circumference {lengthText(2 * Math.PI * r, unit)} · Area {areaText(Math.PI * r * r, unit, true)}
+      </p>
+      <NumberField label="Radius" value={r} step={1} min={0.01} onCommit={(v) => v > 0 && onRadius(v)} />
+      <div className="flex flex-col gap-1">
+        <label htmlFor={angleId} className="text-sm font-semibold">
+          An arc of (degrees)
+        </label>
+        <input
+          id={angleId}
+          className={INPUT}
+          inputMode="decimal"
+          autoComplete="off"
+          value={angle}
+          onChange={(e) => setAngle(e.target.value)}
+        />
+      </div>
+      <p className="text-sm" aria-live="polite" data-testid="arc-measures">
+        {degrees === null
+          ? "Type an angle, like 90."
+          : `Arc length ${lengthText((degrees / 360) * 2 * Math.PI * r, unit)} · Sector area ${areaText((degrees / 360) * Math.PI * r * r, unit, true)}`}
+      </p>
+    </div>
+  );
+}
+
+/**
+ * A triangle's extras, each a toggle: its centroid, circumcenter, incenter
+ * and orthocenter, its medians and altitudes, and squares on its sides.
+ */
+export function TriangleSection({
+  has,
+  onToggle,
+}: {
+  /** Which it has now. */
+  has: ReadonlySet<TriangleExtra>;
+  onToggle(extra: TriangleExtra): void;
+}) {
+  return (
+    <Section title="Triangle centers and more" testId="triangle-section">
+      <div className="flex flex-wrap gap-1">
+        {TRIANGLE_EXTRAS.map((x) => (
+          <Button
+            key={x.id}
+            variant="tool"
+            aria-pressed={has.has(x.id)}
+            title={x.hint}
+            data-extra={x.id}
+            onClick={() => onToggle(x.id)}
+          >
+            {x.label}
+          </Button>
+        ))}
+      </div>
+    </Section>
+  );
+}
+
+/** Two shapes compared: similar, congruent, or neither and why. */
+export function CompareSection({ sentence }: { sentence: string }) {
+  return (
+    <Section title="Compare them" testId="compare-section">
+      <p className="text-sm" data-testid="comparison">
+        {sentence}.
+      </p>
     </Section>
   );
 }

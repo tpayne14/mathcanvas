@@ -55,6 +55,11 @@ import {
   constructMidpoint,
   constructPerpendicularBisector,
   constructThrough,
+  addTriangleExtra,
+  extraFigures,
+  removeTriangleExtra,
+  TRIANGLE_EXTRAS,
+  type TriangleExtra,
   measureReading,
   measureShort,
   type Built,
@@ -70,9 +75,11 @@ import {
   snapToWholeSides,
 } from "../../math/normalize";
 import {
+  addCircle,
   addPolygon,
   duplicateFigures,
   isGuide,
+  setRadius,
   movePoints,
   nextPointNames,
   nudgedValue,
@@ -109,11 +116,20 @@ import { Island } from "../Island";
 import { ReadingStrip } from "../ReadingStrip";
 import { VoiceIsland, VoiceStrip } from "../VoiceControls";
 import { DimensionChips } from "./DimensionChips";
-import { CornersSection, MeasuresSection, TransformSection, type LineChoice } from "./FigureTools";
+import {
+  CompareSection,
+  CornersSection,
+  MeasuresSection,
+  TransformSection,
+  TriangleSection,
+  type LineChoice,
+} from "./FigureTools";
+import { compareFigures } from "../../math/geoCompare";
 import { transformFigures, type Transform } from "../../math/geoTransform";
 import { FigureMenu } from "./FigureMenu";
 import { MoreShapes } from "./MoreShapes";
 import {
+  CIRCLE_TOOL,
   CONSTRUCT_ICON,
   GEOMETRY_TOOLS,
   MEASURE_TOOL,
@@ -151,20 +167,22 @@ type View = Pick<Geometry, "center" | "unit">;
 type Target =
   | { readonly kind: "vertex"; readonly pointId: string }
   | { readonly kind: "side"; readonly figureId: string; readonly index: number }
-  | { readonly kind: "body"; readonly figureId: string };
+  | { readonly kind: "body"; readonly figureId: string }
+  /** A circle's edge: dragging it changes the radius. */
+  | { readonly kind: "radius"; readonly figureId: string };
 
 const targetKey = (t: Target) =>
   t.kind === "vertex"
     ? `vertex:${t.pointId}`
     : t.kind === "side"
       ? `side:${t.figureId}:${t.index}`
-      : `body:${t.figureId}`;
+      : `${t.kind}:${t.figureId}`;
 
 function parseTarget(key: string | undefined): Target | null {
   const [kind, id, index] = (key ?? "").split(":");
   if (kind === "vertex" && id) return { kind, pointId: id };
   if (kind === "side" && id && index !== undefined) return { kind, figureId: id, index: Number(index) };
-  if (kind === "body" && id) return { kind, figureId: id };
+  if ((kind === "body" || kind === "radius") && id) return { kind, figureId: id };
   return null;
 }
 
@@ -267,6 +285,12 @@ function handlesOf(content: GeoContent, unit?: LengthUnit): Handle[] {
         seen.add(p.id);
         out.push({ target: { kind: "vertex", pointId: p.id }, at: p, label: describeVertex(content, p.id) });
       }
+      if (figure.type === "circle")
+        out.push({
+          target: { kind: "radius", figureId: figure.id },
+          at: { x: p.x + figure.radius, y: p.y },
+          label: `Radius of ${name}, ${formatMeasure(figure.radius)} long. Arrow keys make it longer or shorter.`,
+        });
       if (figure.type !== "polygon") return;
       const q = corners[(i + 1) % corners.length]!;
       out.push({
@@ -379,6 +403,18 @@ function dragged(
   }
   const figure = original.figures.find((f) => f.id === target.figureId);
   if (!figure || followsOthers(original, figure)) return { content: original, snap: null };
+  if (target.kind === "radius") {
+    // The edge goes where it's dragged: the radius is how far that is from the center (whole, with whole sides).
+    if (figure.type !== "circle") return { content: original, snap: null };
+    const c = original.geoPoints.find((g) => g.id === figure.centerId);
+    if (!c) return { content: original, snap: null };
+    const edge = { x: c.x + figure.radius + (at.x - start.x), y: c.y + (at.y - start.y) };
+    const r = Math.hypot(edge.x - c.x, edge.y - c.y);
+    return {
+      content: setRadius(original, figure.id, rules.whole ? Math.max(1, Math.round(r)) : roundTo(r, precision)),
+      snap: null,
+    };
+  }
   let ids: readonly string[] =
     target.kind === "side" ? (sideEnds(figure, target.index) ?? []) : pointsOfFigures(original, [figure.id]);
   let raw = { x: at.x - start.x, y: at.y - start.y };
@@ -429,6 +465,8 @@ function movedLabel(after: GeoContent, target: Target): string {
   if (target.kind === "vertex") return movedVertexLabel(after, target.pointId);
   const figure = after.figures.find((f) => f.id === target.figureId);
   if (!figure) return "Moved a shape";
+  if (target.kind === "radius" && figure.type === "circle")
+    return `Made the radius of ${figureName(figure, pointsById(after))} ${formatMeasure(figure.radius)}: circumference ${formatMeasure(2 * Math.PI * figure.radius)}, area ${formatMeasure(Math.PI * figure.radius ** 2)}`;
   return target.kind === "side" ? movedSideLabel(after, figure, target.index) : movedFigureLabel(after, figure);
 }
 
@@ -950,6 +988,10 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
       startKeyboardPolygon();
       return;
     }
+    if (byKeyboard && next === "circle") {
+      placeCircle(middle(), true);
+      return;
+    }
     const chosen = tool === next && next !== "select" && next !== "pan" ? "select" : next;
     setTool(chosen);
     setPicks([]);
@@ -957,7 +999,7 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
     if (chosen === "polygon") setPoly({ corners: [], hover: null, cursor: null });
     const info = toolInfo(chosen);
     announce(
-      isShapeTool(chosen)
+      isShapeTool(chosen) || chosen === "circle"
         ? `${info.label}. Tap where it goes.`
         : chosen === "measure" || isConstruction(chosen)
           ? `${info.label}. ${info.hint}. From the keyboard, Tab to a point or the middle of a side and press Enter.`
@@ -967,6 +1009,21 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
               ? "Move and zoom. Drag to move the view, pinch or scroll to zoom."
               : "Select. Drag a corner to reshape a shape, its middle to move it, or the middle of a side to slide it. Tap a shape for its options.",
     );
+  };
+
+  /**
+   * A circle centered at `at`, its radius a whole number about a sixth of the
+   * view across (3 on a new geometry), or a typed `radius`.
+   */
+  const placeCircle = (at: Point, focus: boolean, radius?: number): string => {
+    const r = radius ?? Math.max(step, Math.round(Math.min(span.width, span.height) * 0.3));
+    const center = wholeSaved || !radius ? { x: roundTo(at.x, step), y: roundTo(at.y, step) } : at;
+    const added = addCircle(content, center, r, nextFigureStyle(content.figures.length), newId);
+    const label = `${addedLabel(added.figure, added.content, name)}: radius ${formatMeasure(r)}`;
+    save(added.content, label);
+    setTool("select");
+    if (focus) setFocusRequest(`body:${added.figure.id}`);
+    return label;
   };
 
   // ------------------------------------------------------------ measuring and constructing
@@ -1046,7 +1103,7 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
 
   /** A point or side pressed (or Enter on its grab spot) with Measure or a construction chosen. */
   const pickTarget = (t: Target) => {
-    if (t.kind === "body") return;
+    if (t.kind === "body" || t.kind === "radius") return;
     const pick: ToolPick = t.kind === "vertex" ? { kind: "point", pointId: t.pointId } : t;
     const all = [...picks, pick];
     if (tool === "measure") measureWith(all);
@@ -1101,6 +1158,7 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
     rules: { step, capture: wholeReach, rightWithin },
     picking,
     pick: pickTarget,
+    placeCircle,
   });
   useEffect(() => {
     latest.current = {
@@ -1126,6 +1184,7 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
       rules: { step, capture: wholeReach, rightWithin },
       picking,
       pick: pickTarget,
+      placeCircle,
     };
   });
 
@@ -1313,6 +1372,10 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
       if (!adding) setMenu(null);
       const client = { x: e.clientX, y: e.clientY };
       const { at } = where(client.x, client.y);
+      if (current === "circle") {
+        latest.current.placeCircle(at, false);
+        return;
+      }
       if (isShapeTool(current)) {
         setDrag({ kind: "new", tool: current, pointerId: e.pointerId, at, client, from: client, moved: false });
         follow(e.pointerId);
@@ -1450,6 +1513,16 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
       e.preventDefault();
       const count = e.shiftKey ? 5 : 1;
       let next: GeoContent;
+      if (target.kind === "radius") {
+        const circle = content.figures.find((f) => f.id === target.figureId);
+        if (circle?.type !== "circle") return;
+        // Right or up: longer; left or down: shorter, to the next gridline.
+        const way = arrow[0] + arrow[1] > 0 ? 1 : -1;
+        const r = Math.max(step, nudgedValue(circle.radius, way, step, count));
+        next = setRadius(content, circle.id, r);
+        save(next, movedLabel(next, target), `geo:${geometry.id}:${targetKey(target)}`);
+        return;
+      }
       if (target.kind === "vertex") {
         const p = byId.get(target.pointId);
         if (!p) return;
@@ -1563,6 +1636,11 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
           }
         : { center: from.center, unit: clampUnit(from.unit * (e.key === "-" ? 1 / 1.25 : 1.25)) };
       actions.setGeometryView(geometry.id, next, undefined, `geo-view:${geometry.id}`);
+      return true;
+    }
+    if (e.key === "Enter" && tool === "circle") {
+      e.preventDefault();
+      placeCircle(middle(), true);
       return true;
     }
     if (e.key === "Enter" && isShapeTool(tool)) {
@@ -1743,7 +1821,7 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
         actions.setShowCoordinates(geometry.id, !geometry.showCoordinates);
         return;
       }
-      const item = [...GEOMETRY_TOOLS, MEASURE_TOOL].find((t) => t.key === e.key.toUpperCase());
+      const item = [...GEOMETRY_TOOLS, CIRCLE_TOOL, MEASURE_TOOL].find((t) => t.key === e.key.toUpperCase());
       if (!item) return;
       e.preventDefault();
       e.stopPropagation();
@@ -1877,6 +1955,24 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
     save(out.content, out.label);
     if (copy && menu) setMenu({ ...menu, ids: out.ids });
     return out.label;
+  };
+  /** One of a triangle's extras (a center, its medians…) drawn on it, or taken off if it has it. */
+  const toggleExtra = (figure: Figure, extra: TriangleExtra): string => {
+    const off = removeTriangleExtra(content, figure.id, extra);
+    if (off) {
+      save(off.content, off.label);
+      return off.label;
+    }
+    const built = addTriangleExtra(content, figure.id, extra, {
+      style: nextFigureStyle(content.figures.length),
+      newId,
+    });
+    if ("error" in built) {
+      announce(built.error);
+      return built.error;
+    }
+    save(built.content, built.label);
+    return built.label;
   };
   const sumShown = selected.length > 0 && selected.every((f) => f.type !== "polygon" || Boolean(marksOf(f).angleSum));
 
@@ -2071,6 +2167,65 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
         const label = transform(t, true, targets);
         return label ? said(label) : { ok: false, message: "Select a shape first.", heard };
       }
+      case "circle":
+        return said(placeCircle(middle(), false, command.radius));
+      case "radius": {
+        const circles = (selected.length ? selected : content.figures).filter((f) => f.type === "circle");
+        if (circles.length !== 1)
+          return { ok: false, message: circles.length ? "Select one circle first." : "There's no circle.", heard };
+        const next = setRadius(content, circles[0]!.id, command.value);
+        const label = movedLabel(next, { kind: "radius", figureId: circles[0]!.id });
+        save(next, label);
+        return said(label);
+      }
+      case "extra": {
+        const triangles = (selected.length ? selected : content.figures).filter(
+          (f) => f.type === "polygon" && f.vertexIds.length === 3,
+        );
+        if (triangles.length !== 1)
+          return {
+            ok: false,
+            message: triangles.length ? "Select one triangle first." : "There's no triangle to draw that on.",
+            heard,
+          };
+        const has = extraFigures(content, triangles[0]!.id, command.extra).length > 0;
+        if (has === command.on)
+          return said(
+            `${figureName(triangles[0]!, byId)} ${command.on ? "already has" : "hasn't got"} its ${command.extra}`,
+          );
+        return said(toggleExtra(triangles[0]!, command.extra));
+      }
+      case "dilate": {
+        const targets = selected.length ? selected : (polygonsToTidy() ?? []);
+        if (!targets.length) return { ok: false, message: "Select a shape first.", heard };
+        if (command.factor <= 0 || command.factor > 100)
+          return { ok: false, message: "Dilate by something between 0 and 100.", heard };
+        const point = command.from ? content.geoPoints.find((g) => g.name === command.from && !isGuide(g)) : undefined;
+        if (command.from && !point) return { ok: false, message: `There's no point ${command.from}.`, heard };
+        const pts = pointsOfFigures(
+          content,
+          targets.map((f) => f.id),
+        )
+          .map((id) => byId.get(id)!)
+          .filter((p) => !isGuide(p));
+        const label = transform(
+          {
+            kind: "dilate",
+            factor: command.factor,
+            center: point ?? boxCenter(pts),
+            centerName: point ? `point ${point.name}` : "its middle",
+          },
+          true,
+          targets,
+        );
+        return label ? said(label) : { ok: false, message: "Select a shape first.", heard };
+      }
+      case "compare": {
+        const pair = selected.length === 2 ? selected : content.figures.length === 2 ? content.figures : [];
+        if (pair.length !== 2)
+          return { ok: false, message: "Select two shapes to compare (Shift and tap the second).", heard };
+        return said(`${compareFigures(pair[0]!, pair[1]!, byId).sentence}.`);
+      }
       case "coordinates":
         if (!actions.setShowCoordinates(geometry.id, command.on))
           return said(`Coordinates are already ${command.on ? "shown" : "hidden"}`);
@@ -2169,7 +2324,7 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
     tool === "select" || tool === "pan"
       ? clearBodies(handlesOf(draft, geometry.lengthUnit), labelSpots)
       : picking
-        ? handlesOf(draft, geometry.lengthUnit).filter((h) => h.target.kind !== "body")
+        ? handlesOf(draft, geometry.lengthUnit).filter((h) => h.target.kind !== "body" && h.target.kind !== "radius")
         : [];
   const editing = labelEdit ? content.figures.find((f) => f.id === labelEdit.figureId) : undefined;
   const highlight =
@@ -2204,6 +2359,7 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
     if (t.kind === "vertex") return vertexReadout(drag.current, t.pointId, drag.snap?.rightAt);
     const figure = drag.current.figures.find((f) => f.id === t.figureId);
     if (!figure) return null;
+    if (t.kind === "radius" && figure.type === "circle") return `r = ${formatMeasure(figure.radius)}`;
     return t.kind === "side"
       ? sideReadout(drag.current, figure, t.index)
       : figureName(figure, pointsById(drag.current));
@@ -2222,27 +2378,29 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
       ? drag.target.kind === "body"
         ? "Drop it on the sidebar to delete it."
         : "Only this corner or side moves; the rest of the shape stays put."
-      : tool === "measure"
-        ? pickedPoints.length >= 2
-          ? `${measureShort(pickedPoints, geometry.lengthUnit)}${pickedPoints.length === 2 ? ". Tap a third point for the angle at the second." : ". Tap another point to start again."}`
-          : pickedPoints.length
-            ? `${pickedPoints[0]!.name}: tap another point.`
-            : `${MEASURE_TOOL.hint}.`
-        : isConstruction(tool)
-          ? `${toolInfo(tool).label}: ${toolInfo(tool).hint}.${pickedPoints.length ? ` Picked ${pickedPoints.map((p) => p.name).join(", ")}.` : ""}`
-          : tool === "pan"
-            ? "Drag to move the view. Pinch or scroll to zoom. Arrow keys move it too, and + and − zoom."
-            : tool === "polygon" && poly?.cursor
-              ? "Arrow keys move the cursor; Enter puts a corner there. Enter on the first corner closes the shape; Backspace takes back the last corner."
-              : tool === "polygon"
-                ? poly?.corners.length
-                  ? poly.corners.length >= POLYGON_MIN
-                    ? "Tap the next corner, or tap the first corner (or press Enter) to close the shape. Backspace takes back the last corner."
-                    : "Tap the next corner. Backspace takes back the last one."
-                  : "Tap where the first corner goes."
-                : isShapeTool(tool)
-                  ? `Tap where the ${shapeLabel(tool)} goes, or drag it from the sidebar.`
-                  : "Drag a shape from the sidebar. Drag a corner to reshape a shape, its middle to move it, or a side's middle to slide it; tap a shape for its options.";
+      : tool === "circle"
+        ? "Tap where the circle's center goes. Then drag its edge to change its radius."
+        : tool === "measure"
+          ? pickedPoints.length >= 2
+            ? `${measureShort(pickedPoints, geometry.lengthUnit)}${pickedPoints.length === 2 ? ". Tap a third point for the angle at the second." : ". Tap another point to start again."}`
+            : pickedPoints.length
+              ? `${pickedPoints[0]!.name}: tap another point.`
+              : `${MEASURE_TOOL.hint}.`
+          : isConstruction(tool)
+            ? `${toolInfo(tool).label}: ${toolInfo(tool).hint}.${pickedPoints.length ? ` Picked ${pickedPoints.map((p) => p.name).join(", ")}.` : ""}`
+            : tool === "pan"
+              ? "Drag to move the view. Pinch or scroll to zoom. Arrow keys move it too, and + and − zoom."
+              : tool === "polygon" && poly?.cursor
+                ? "Arrow keys move the cursor; Enter puts a corner there. Enter on the first corner closes the shape; Backspace takes back the last corner."
+                : tool === "polygon"
+                  ? poly?.corners.length
+                    ? poly.corners.length >= POLYGON_MIN
+                      ? "Tap the next corner, or tap the first corner (or press Enter) to close the shape. Backspace takes back the last corner."
+                      : "Tap the next corner. Backspace takes back the last one."
+                    : "Tap where the first corner goes."
+                  : isShapeTool(tool)
+                    ? `Tap where the ${shapeLabel(tool)} goes, or drag it from the sidebar.`
+                    : "Drag a shape from the sidebar. Drag a corner to reshape a shape, its middle to move it, or a side's middle to slide it; tap a shape for its options.";
 
   // The readout goes beside what's held, never over it or under the pointer (see dragReadout.ts).
   const readout = useRef<HTMLDivElement>(null);
@@ -2452,6 +2610,18 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
               </Button>
             </div>
           ))}
+          <Button
+            variant="tool"
+            aria-pressed={tool === "circle"}
+            aria-keyshortcuts={letters ? CIRCLE_TOOL.key : undefined}
+            title={`${CIRCLE_TOOL.label}: ${CIRCLE_TOOL.hint}${letters ? ` (${CIRCLE_TOOL.key})` : ""}`}
+            data-geometry-tool="circle"
+            icon={CIRCLE_TOOL.icon}
+            className={`select-none ${phone ? "flex-col gap-0 px-1.5 text-xs" : "justify-start whitespace-nowrap"}`}
+            onClick={(e) => chooseTool("circle", e.detail === 0)}
+          >
+            Circle
+          </Button>
           <Button
             ref={moreButton}
             variant="tool"
@@ -2831,8 +3001,12 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
           onFree={() => freeShapes(selected)}
           children={
             <>
-              {selected.some((f) => f.type === "polygon") ? (
+              {selected.some((f) => f.type === "polygon" || f.type === "circle") ? (
                 <MeasuresSection
+                  onRadius={(figureId, r) => {
+                    const next = setRadius(content, figureId, r);
+                    save(next, movedLabel(next, { kind: "radius", figureId }));
+                  }}
                   selected={selected}
                   byId={byId}
                   unit={geometry.lengthUnit}
@@ -2849,6 +3023,21 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
                     )
                   }
                 />
+              ) : null}
+              {selected.length === 1 && selected[0]!.type === "polygon" && selected[0]!.vertexIds.length === 3 ? (
+                <TriangleSection
+                  has={
+                    new Set(
+                      TRIANGLE_EXTRAS.filter((x) => extraFigures(content, selected[0]!.id, x.id).length).map(
+                        (x) => x.id,
+                      ),
+                    )
+                  }
+                  onToggle={(extra) => void toggleExtra(selected[0]!, extra)}
+                />
+              ) : null}
+              {selected.length === 2 ? (
+                <CompareSection sentence={compareFigures(selected[0]!, selected[1]!, byId).sentence} />
               ) : null}
               <TransformSection
                 points={visiblePoints}

@@ -279,7 +279,25 @@ export type PointRule =
       readonly a: string;
       readonly c: string;
       readonly reflex?: boolean;
-    };
+    }
+  /** A center of triangle abc: where its medians, perpendicular bisectors, angle bisectors or altitudes meet. */
+  | {
+      readonly kind: "center";
+      readonly which: TriangleCenter;
+      readonly a: string;
+      readonly b: string;
+      readonly c: string;
+    }
+  /** The foot of the altitude from `from` to the line through a and b: the nearest point on it. */
+  | { readonly kind: "foot"; readonly from: string; readonly a: string; readonly b: string }
+  /**
+   * A corner of the square drawn on side ab: the one beside a (or b), set out
+   * from the side to its left (`turn` 1) or right (−1).
+   */
+  | { readonly kind: "square"; readonly a: string; readonly b: string; readonly at: "a" | "b"; readonly turn: 1 | -1 };
+
+export const TRIANGLE_CENTERS = ["centroid", "circumcenter", "incenter", "orthocenter"] as const;
+export type TriangleCenter = (typeof TRIANGLE_CENTERS)[number];
 
 /** How a figure is drawn. Colors are always named in descriptions, never the only cue. */
 export interface FigureStyle {
@@ -318,6 +336,8 @@ export interface FigureMarks {
   readonly letters: boolean;
   /** What its angles add up to is written in its middle ("Angles add up to 360°"). Missing: not. */
   readonly angleSum?: boolean;
+  /** Its area is written in its middle (a square on a triangle's side). Missing: not. */
+  readonly areaShown?: boolean;
 }
 
 /** The most corners a polygon can have, and the fewest. */

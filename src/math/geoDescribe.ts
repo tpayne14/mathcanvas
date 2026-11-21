@@ -15,8 +15,10 @@ import type {
   LabelsShown,
   LengthUnit,
   PointRule,
+  TriangleCenter,
 } from "../doc/types";
 import { constraintNoun, constraintOf, withArticle } from "./geoConstraints";
+import { isGuide, ruleInputs } from "./geoEdits";
 import { angleOverride, marksOf, sideOverride } from "./geoMarks";
 import { listPhrase } from "./format";
 import {
@@ -97,7 +99,7 @@ export function describeFigure(figure: Figure, byId: ReadonlyMap<string, GeoPoin
       const center = points[0];
       const r = figure.radius;
       const at = center ? `center ${center.name} at ${formatCoords(center)}, ` : "";
-      return `${name}, ${look}: ${at}radius ${formatMeasure(r)}; circumference ${formatMeasure(2 * Math.PI * r)}, area ${formatMeasure(Math.PI * r * r)}`;
+      return `${name}, ${look}: ${at}radius ${lengthText(r, unit)}; circumference ${lengthText(2 * Math.PI * r, unit)}, area ${areaText(Math.PI * r * r, unit)}`;
     }
     case "point": {
       const p = points[0];
@@ -164,11 +166,41 @@ export function areaText(n: number, unit?: LengthUnit, shown = false): string {
   return shown ? `${formatMeasure(n)} ${unit}²` : `${formatMeasure(n)} square ${unit}`;
 }
 
+const CENTER_ROLES: Record<TriangleCenter, string> = {
+  centroid: "the centroid of triangle {abc}, where its medians meet",
+  circumcenter:
+    "the circumcenter of triangle {abc}, where its sides' perpendicular bisectors meet, as far from each corner",
+  incenter: "the incenter of triangle {abc}, where its angle bisectors meet, as far from each side",
+  orthocenter: "the orthocenter of triangle {abc}, where its altitudes meet",
+};
+
+/** What a constructed point is, in words: "the midpoint of AB", "the centroid of triangle ABC, where its medians meet". */
+export function ruleRole(rule: PointRule, byId: ReadonlyMap<string, GeoPoint>): string {
+  const n = (id: string) => byId.get(id)?.name ?? "?";
+  switch (rule.kind) {
+    case "midpoint":
+      return `the midpoint of ${n(rule.a)}${n(rule.b)}`;
+    case "center":
+      return CENTER_ROLES[rule.which].replace("{abc}", `${n(rule.a)}${n(rule.b)}${n(rule.c)}`);
+    case "foot":
+      return `the foot of the altitude from ${n(rule.from)} to ${n(rule.a)}${n(rule.b)}`;
+    case "square":
+      return `a corner of the square on ${n(rule.a)}${n(rule.b)}`;
+    case "perpendicular":
+    case "parallel":
+    case "bisector":
+      return "a guide for a constructed line";
+  }
+}
+
+/** The points a constructed point follows, by name: "A and B". */
+function followsPhrase(rule: PointRule, byId: ReadonlyMap<string, GeoPoint>): string {
+  return listPhrase([...new Set(ruleInputs(rule))].map((id) => byId.get(id)?.name ?? "?"));
+}
+
 /** What a constructed point is, before where it is: "the midpoint of AB, " (empty for a free point). */
 function pointRole(p: GeoPoint, byId: ReadonlyMap<string, GeoPoint>): string {
-  if (p.rule?.kind !== "midpoint") return "";
-  const n = (id: string) => byId.get(id)?.name ?? "?";
-  return `the midpoint of ${n(p.rule.a)}${n(p.rule.b)}, `;
+  return p.rule && !isGuide(p) ? `${ruleRole(p.rule, byId)}, ` : "";
 }
 
 /** The angle a bisector halves, in degrees (more than 180 for a reflex one). */
@@ -196,6 +228,15 @@ function describeConstructed(a: GeoPoint, b: GeoPoint, byId: ReadonlyMap<string,
       return `a ray from ${a.name} splitting the ${formatMeasure(whole)} degree angle into two of ${formatMeasure(whole / 2)} degrees`;
     }
     case "midpoint":
+      return a.id !== rule.a && a.id !== rule.b
+        ? `a segment from ${a.name} to ${b.name}, the midpoint of ${n(rule.a)}${n(rule.b)}, ${formatMeasure(distanceBetween(a, b))} long`
+        : null;
+    case "foot":
+      return rule.from === a.id
+        ? `a segment from ${a.name} to ${b.name}, square to ${n(rule.a)}${n(rule.b)}, ${formatMeasure(distanceBetween(a, b))} long`
+        : null;
+    case "center":
+    case "square":
       return null;
   }
 }
@@ -222,11 +263,15 @@ export function describeVertex(geo: Pick<Geometry, "geoPoints" | "figures">, poi
   const point = byId.get(pointId);
   if (!point) return "";
   const figures = figuresWith(geo, pointId);
-  if (point.rule?.kind === "midpoint") {
-    const n = (id: string) => byId.get(id)?.name ?? "?";
-    return `Point ${point.name}, the midpoint of ${n(point.rule.a)}${n(point.rule.b)}, at ${formatCoords(point)}; it moves with ${n(point.rule.a)} and ${n(point.rule.b)}`;
-  }
+  const corner = figures.some((f) => f.type === "polygon");
+  if (point.rule && !isGuide(point) && !corner)
+    return `Point ${point.name}, ${ruleRole(point.rule, byId)}, at ${formatCoords(point)}; it moves with ${followsPhrase(point.rule, byId)}`;
   const of = figures.length ? ` of ${listPhrase(figures.map((f) => figureName(f, byId)))}` : "";
+  // A constructed corner (of a square on a side) says what it follows.
+  const follows =
+    point.rule && !isGuide(point)
+      ? `; ${ruleRole(point.rule, byId)}, it moves with ${followsPhrase(point.rule, byId)}`
+      : "";
   const angles = figures.flatMap((f) => {
     const a = angleAt(f, byId, pointId);
     if (a === null) return [];
@@ -234,7 +279,7 @@ export function describeVertex(geo: Pick<Geometry, "geoPoints" | "figures">, poi
     const said = !override ? degrees(a) : "hidden" in override ? "hidden" : `labeled ${override.text}`;
     return [figures.length > 1 ? `${said} in ${figureName(f, byId)}` : said];
   });
-  return `Vertex ${point.name}${of} at ${formatCoords(point)}${angles.length ? `, angle ${listPhrase(angles)}` : ""}`;
+  return `Vertex ${point.name}${of} at ${formatCoords(point)}${angles.length ? `, angle ${listPhrase(angles)}` : ""}${follows}`;
 }
 
 /** A side in words: "Side AB of Triangle ABC, 5 long". */

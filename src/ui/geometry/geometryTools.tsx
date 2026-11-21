@@ -7,7 +7,7 @@ import { SHAPE_TOOLS, type ShapeTool } from "../../math/geoShapes";
  * What's in Geometry mode's sidebar: Select, Move and zoom, the shapes, Polygon
  * (corner by corner), Measure, and the constructions (chosen from Construct).
  */
-export type GeometryTool = "select" | "pan" | ShapeTool | "polygon" | "measure" | Construction;
+export type GeometryTool = "select" | "pan" | ShapeTool | "polygon" | "circle" | "measure" | Construction;
 
 const SIZE = 26;
 
@@ -30,6 +30,12 @@ function icon(children: ReactNode) {
 }
 
 const ICONS: Record<Exclude<GeometryTool, Construction>, ReactNode> = {
+  circle: icon(
+    <>
+      <circle cx={12} cy={12} r={9} />
+      <circle cx={12} cy={12} r={1.6} fill="currentColor" />
+    </>,
+  ),
   measure: icon(
     <>
       <path d="M4 18 L20 6" strokeDasharray="3 3" />
@@ -56,6 +62,7 @@ const ICONS: Record<Exclude<GeometryTool, Construction>, ReactNode> = {
 };
 
 const INFO: Record<Exclude<GeometryTool, Construction>, { label: string; hint: string }> = {
+  circle: { label: "Circle", hint: "A circle with a whole-number radius, centered where you tap" },
   measure: {
     label: "Measure",
     hint: "Tap two points for the distance between them, or three for the angle at the middle one",
@@ -92,6 +99,9 @@ export const GEOMETRY_TOOLS: readonly GeometryToolInfo[] = [
     ...INFO[tool],
   })),
 ];
+
+/** Circle, after Polygon: O, as the board's Oval. */
+export const CIRCLE_TOOL: GeometryToolInfo = { tool: "circle", key: "O", icon: ICONS.circle, ...INFO.circle };
 
 /** Measure, after More shapes: 7. */
 export const MEASURE_TOOL: GeometryToolInfo = { tool: "measure", key: "7", icon: ICONS.measure, ...INFO.measure };

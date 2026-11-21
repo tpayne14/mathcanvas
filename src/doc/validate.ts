@@ -15,6 +15,8 @@ import {
   type LabelsShown,
   type LengthUnit,
   type PointRule,
+  type TriangleCenter,
+  TRIANGLE_CENTERS,
   type GeoBackground,
   type GeoPoint,
   type GraphDisplay,
@@ -238,6 +240,18 @@ function pointRule(value: unknown): PointRule | undefined {
             ...(r.reflex === true ? { reflex: true } : {}),
           }
         : undefined;
+    case "center":
+      return ids("a", "b", "c") && (TRIANGLE_CENTERS as readonly unknown[]).includes(r.which)
+        ? { kind: "center", which: r.which as TriangleCenter, a: r.a as string, b: r.b as string, c: r.c as string }
+        : undefined;
+    case "foot":
+      return ids("from", "a", "b")
+        ? { kind: "foot", from: r.from as string, a: r.a as string, b: r.b as string }
+        : undefined;
+    case "square":
+      return ids("a", "b") && (r.at === "a" || r.at === "b") && (r.turn === 1 || r.turn === -1)
+        ? { kind: "square", a: r.a as string, b: r.b as string, at: r.at, turn: r.turn }
+        : undefined;
     default:
       return undefined;
   }
@@ -295,6 +309,7 @@ function figureMarks(value: unknown, path: string, corners: number): FigureMarks
     equalMarks: m.equalMarks === undefined ? true : flag(m.equalMarks, `${path}.equalMarks`),
     letters: m.letters === undefined ? true : flag(m.letters, `${path}.letters`),
     ...(m.angleSum === true ? { angleSum: true } : {}),
+    ...(m.areaShown === true ? { areaShown: true } : {}),
   };
 }
 

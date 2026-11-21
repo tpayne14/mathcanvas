@@ -221,7 +221,8 @@ export function figureName(figure: Figure, byId: ReadonlyMap<string, GeoPoint>):
 /**
  * A constructed line's or ray's name, from the guide point that sets its
  * direction: "Perpendicular bisector of AB", "Perpendicular to AB through C",
- * "Parallel to AB through C", "Bisector of angle ABC". Null for any other.
+ * "Parallel to AB through C", "Bisector of angle ABC", "Median from A",
+ * "Altitude from A". Null for any other.
  */
 export function constructedName(
   a: GeoPoint | undefined,
@@ -245,6 +246,12 @@ export function constructedName(
     case "bisector":
       return `Bisector of angle ${n(rule.a)}${n(rule.vertex)}${n(rule.c)}`;
     case "midpoint":
+      // From a corner to the middle of the side across: a median.
+      return rule.a !== a.id && rule.b !== a.id ? `Median from ${a.name}` : null;
+    case "foot":
+      return rule.from === a.id ? `Altitude from ${a.name}` : null;
+    case "center":
+    case "square":
       return null;
   }
 }

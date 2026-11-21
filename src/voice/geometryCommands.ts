@@ -7,6 +7,7 @@
  * away with a hint, since words have nowhere to go while the shapes fill the screen.
  */
 import type { LengthUnit } from "../doc/types";
+import type { TriangleExtra } from "../math/geoConstruct";
 import type { ShapeTool } from "../math/geoShapes";
 import { parseAngle, parseLength } from "../math/geoSolve";
 import { cleanUtterance, spokenNumber, type Resolved } from "./commands";
@@ -62,7 +63,17 @@ export type GeometryCommand =
   /** Coordinates written beside the points, or not. */
   | { readonly kind: "coordinates"; readonly on: boolean }
   /** The geometry's unit (null: none). */
-  | { readonly kind: "units"; readonly unit: LengthUnit | null };
+  | { readonly kind: "units"; readonly unit: LengthUnit | null }
+  /** A circle in the middle, with a radius said or the usual one. */
+  | { readonly kind: "circle"; readonly radius?: number }
+  /** The selected (or only) circle's radius. */
+  | { readonly kind: "radius"; readonly value: number }
+  /** A triangle's center, medians, altitudes or squares on its sides, drawn or taken off. */
+  | { readonly kind: "extra"; readonly extra: TriangleExtra; readonly on: boolean }
+  /** Dilate the shape (a copy) by a factor, from its middle or a point by its letter. */
+  | { readonly kind: "dilate"; readonly factor: number; readonly from?: string }
+  /** Compare the two shapes selected (or the only two). */
+  | { readonly kind: "compare" };
 
 const FIXED: [GeometryCommand, string[]][] = [
   [
@@ -401,6 +412,70 @@ function toolSaid(said: string): { command: GeometryCommand } | { error: string 
   return null;
 }
 
+const EXTRA_WORDS: Record<string, TriangleExtra> = {
+  centroid: "centroid",
+  circumcenter: "circumcenter",
+  circumcentre: "circumcenter",
+  incenter: "incenter",
+  incentre: "incenter",
+  orthocenter: "orthocenter",
+  orthocentre: "orthocenter",
+  medians: "medians",
+  altitudes: "altitudes",
+  heights: "altitudes",
+  "squares on the sides": "squares",
+  "squares on its sides": "squares",
+  "the squares on the sides": "squares",
+  squares: "squares",
+};
+
+/**
+ * Phase 5's commands, said: circles ("add a circle with radius 3", "make the
+ * radius 4"), a triangle's centers and lines ("show the centroid", "draw the
+ * medians", "draw squares on the sides", "hide the altitudes"), dilating
+ * ("dilate by 2 from point A") and comparing ("are they similar").
+ */
+function moreSaid(said: string): { command: GeometryCommand } | { error: string } | null {
+  const command = (c: GeometryCommand) => ({ command: c });
+  let m = /^(?:add|draw|make|put|create)?\s*(?:a |another )?circle(?: (?:with|of) (?:a )?radius(?: of)? (.+))?$/.exec(
+    said,
+  );
+  if (m) {
+    if (!m[1]) return command({ kind: "circle" });
+    const r = length(m[1]);
+    return r === null
+      ? { error: "Say the radius as a number, like “add a circle with radius 3”." }
+      : command({ kind: "circle", radius: r });
+  }
+  m = /^(?:make|set|change) (?:the |its )?radius(?: to| equal to)? (.+)$/.exec(said);
+  if (m) {
+    const r = length(m[1]!);
+    return r === null
+      ? { error: "Say the radius as a number, like “make the radius 4”." }
+      : command({ kind: "radius", value: r });
+  }
+  m = /^(?:show|find|draw|add|construct|mark|show me) (?:the |its |all the )?(.+)$/.exec(said);
+  if (m && EXTRA_WORDS[m[1]!]) return command({ kind: "extra", extra: EXTRA_WORDS[m[1]!]!, on: true });
+  m = /^(?:hide|remove|take off|delete|erase) (?:the |its )?(.+)$/.exec(said);
+  if (m && EXTRA_WORDS[m[1]!]) return command({ kind: "extra", extra: EXTRA_WORDS[m[1]!]!, on: false });
+  m =
+    /^(?:dilate|enlarge)(?: it| this| the shape)?(?: by)?(?: a (?:scale )?factor of)? (.+?)(?: (?:from|about|centered at|with center) (?:the )?(?:point )?([a-z]\d*['′]*))?$/.exec(
+      said,
+    );
+  if (m) {
+    const k = length(m[1]!);
+    if (k === null) return { error: "Say the scale factor, like “dilate by 2” or “dilate by one half from point A”." };
+    return command({ kind: "dilate", factor: k, ...(m[2] ? { from: m[2].toUpperCase().replace(/'/g, "′") } : {}) });
+  }
+  if (
+    /^(?:compare(?: them| the shapes| the two shapes)?|are (?:they|these|the shapes|the two shapes) (?:similar|congruent|the same)|is it similar|is it congruent)$/.test(
+      said,
+    )
+  )
+    return command({ kind: "compare" });
+  return null;
+}
+
 /** A number said, maybe negative: "3", "negative 2", "minus one half", "-2". */
 function signed(words: string): number | null {
   const t = words.trim().replace(/^(?:negative|minus)\s+/, "-");
@@ -547,6 +622,8 @@ function parse(said: string): { command: GeometryCommand } | { error: string } |
   }
   const tool = toolSaid(said);
   if (tool) return tool;
+  const more = moreSaid(said);
+  if (more) return more;
   const scale = /^(?:scale|resize|grow|shrink)(?: it| this| the shape| this shape)? by (?:a factor of )?(.+)$/.exec(
     said,
   );

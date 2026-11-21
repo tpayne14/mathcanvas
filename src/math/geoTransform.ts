@@ -1,6 +1,7 @@
 /**
  * Transformations (docs/geometry-spec.md, section 7): turning a shape about a
- * point, flipping it across a line, and sliding it by a vector. Each makes a
+ * point, flipping it across a line, sliding it by a vector, and dilating it
+ * from a point. Each makes a
  * copy by default, its points named with primes (A′, B′, C′) as a textbook
  * names an image, or moves the shape itself. Pure.
  */
@@ -14,7 +15,9 @@ export type Transform =
   | { readonly kind: "rotate"; readonly degrees: number; readonly about: Point; readonly aboutName: string }
   /** Flipped across the line through `a` and `b`, said as `acrossName` ("the y-axis", "side DE"). */
   | { readonly kind: "reflect"; readonly a: Point; readonly b: Point; readonly acrossName: string }
-  | { readonly kind: "translate"; readonly dx: number; readonly dy: number };
+  | { readonly kind: "translate"; readonly dx: number; readonly dy: number }
+  /** Grown (or shrunk) by `factor` away from (or toward) `center`, said as `centerName`: a dilation. */
+  | { readonly kind: "dilate"; readonly factor: number; readonly center: Point; readonly centerName: string };
 
 /** Where a transformation takes a point. */
 export function applyTransform(t: Transform, p: Point): Point {
@@ -40,6 +43,8 @@ export function applyTransform(t: Transform, p: Point): Point {
     }
     case "translate":
       return { x: p.x + t.dx, y: p.y + t.dy };
+    case "dilate":
+      return { x: t.center.x + (p.x - t.center.x) * t.factor, y: t.center.y + (p.y - t.center.y) * t.factor };
   }
 }
 
@@ -55,6 +60,8 @@ export function transformPhrase(t: Transform): string {
       return `flipped across ${t.acrossName}`;
     case "translate":
       return `slid by ${formatCoords({ x: t.dx, y: t.dy })}`;
+    case "dilate":
+      return `dilated by a scale factor of ${formatMeasure(t.factor)} from ${t.centerName}`;
   }
 }
 
@@ -97,7 +104,17 @@ export function transformFigures(
     const p = byId.get(id);
     if (p && !p.rule) to.set(id, applyTransform(t, p));
   }
-  const next = movePoints(made.content, to);
+  const moved = movePoints(made.content, to);
+  // A dilation grows a circle's radius too.
+  const next =
+    t.kind === "dilate"
+      ? {
+          ...moved,
+          figures: moved.figures.map((f) =>
+            f.type === "circle" && made.ids.includes(f.id) ? { ...f, radius: f.radius * Math.abs(t.factor) } : f,
+          ),
+        }
+      : moved;
   const after = next.figures.filter((f) => made.ids.includes(f.id));
   const phrase = transformPhrase(t);
   const label = copy
