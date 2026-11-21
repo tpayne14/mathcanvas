@@ -50,7 +50,7 @@ test.describe("Geometry mode: presets, resets and whole sides", () => {
     await expect.poll(() => lastAnnouncement(page)).toBe("Added Triangle ABC to Geometry 1: right triangle 3-4-5");
     const body = handle(page, /^Triangle ABC, the whole shape/);
     await expect(body).toHaveAccessibleName(
-      /sides AB 4, BC 5 and CA 3; angles A 90 degrees, B 36.87 degrees and C 53.13 degrees; a right triangle, scalene; perimeter 12, area 6; kept a right triangle as it's reshaped/,
+      /sides AB 4, BC 5 and CA 3; angles A 90 degrees, B 36.87 degrees and C 53.13 degrees; a right triangle, scalene; perimeter 12, area 6; its angles add up to 180 degrees; kept a right triangle as it's reshaped/,
     );
     // Its measurements are written on it, with the square mark at the right angle.
     const plot = page.getByTestId("geometry-plot");
