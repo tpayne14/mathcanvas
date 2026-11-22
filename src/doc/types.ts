@@ -418,6 +418,8 @@ export type Figure =
       readonly aId: string;
       readonly bId: string;
       readonly style: FigureStyle;
+      /** An angle bisector's two halves are marked, each with its arc and degrees. Missing: not. */
+      readonly halves?: boolean;
     };
 
 /**
@@ -442,10 +444,14 @@ export interface Geometry extends ObjectBase {
   /** Its shapes, bottom first. */
   readonly figures: readonly Figure[];
   /**
-   * Dragged corners snap to whole-number side lengths ("Sides: whole numbers");
-   * holding Ctrl (⌘) while dragging does the other. Missing: free.
+   * Dragged corners snap to whole-number side lengths (the Integer sides
+   * switch); holding Ctrl (⌘) while dragging turns every snap off. Missing: off.
    */
   readonly wholeSides?: boolean;
+  /** Dragged corners snap so their angle is a whole number of degrees (Integer angles). Missing: off. */
+  readonly wholeAngles?: boolean;
+  /** Corners snap to gridline crossings close to them (Snap to grid). Missing: on; only `false` is kept. */
+  readonly gridSnap?: boolean;
   /** The unit its lengths are in ("cm"), for perimeters, areas and descriptions. Missing: none. */
   readonly lengthUnit?: LengthUnit;
   /** Each point's coordinates are written beside it. Missing: not. */

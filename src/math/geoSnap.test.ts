@@ -153,7 +153,9 @@ describe("snapTranslation", () => {
 
 describe("snapNewCorner", () => {
   it("lands on a gridline crossing near the pointer, else makes the side from the last corner whole", () => {
-    expect(snapNewCorner(null, { x: 2.1, y: 3.05 }, whole)).toEqual({ x: 2, y: 3, snapped: "grid" });
+    expect(snapNewCorner(null, { x: 2.1, y: 3.05 }, { ...whole, grid: true })).toEqual({ x: 2, y: 3, snapped: "grid" });
+    // With Snap to grid off, the crossing doesn't pull it.
+    expect(snapNewCorner(null, { x: 2.1, y: 3.05 }, free)).toEqual({ x: 2.1, y: 3.05, snapped: "none" });
     const at = snapNewCorner({ x: 0, y: 0 }, { x: 3.55, y: 3.55 }, { ...whole, capture: 0.1 });
     expect(at.snapped).toBe("one");
     expect(distanceBetween(at, { x: 0, y: 0 })).toBeCloseTo(5, 9);
@@ -162,5 +164,59 @@ describe("snapNewCorner", () => {
       y: 3.55,
       snapped: "none",
     });
+  });
+});
+
+describe("snapping switches", () => {
+  const { content, c } = triangle([
+    { x: 0, y: 0 },
+    { x: 4, y: 0 },
+    { x: 1.2, y: 2.3 },
+  ]);
+  const angleAtC = (p: Point) => interiorAngles([{ x: 0, y: 0 }, { x: 4, y: 0 }, p])[2]!;
+
+  it("Snap to grid takes a gridline crossing only when it's close", () => {
+    const grid: SnapOptions = { ...free, grid: true, gridCapture: 0.15, rightWithin: 0 };
+    expect(snapVertex(content, c.id, { x: 2.1, y: 2.95 }, grid)).toMatchObject({ x: 2, y: 3, snapped: "grid" });
+    expect(snapVertex(content, c.id, { x: 2.4, y: 2.6 }, grid).snapped).toBe("none");
+  });
+
+  it("Integer angles puts the corner where its angle is a whole number of degrees", () => {
+    const angles: SnapOptions = { ...free, wholeAngles: true, capture: 0.75, rightWithin: 0 };
+    for (const pointer of [
+      { x: 1.37, y: 2.11 },
+      { x: 2.9, y: 1.4 },
+      { x: -0.6, y: 3.3 },
+    ]) {
+      const at = snapVertex(content, c.id, pointer, angles);
+      expect(at.snapped).toBe("angle");
+      const degrees = angleAtC(at);
+      expect(Math.abs(degrees - Math.round(degrees))).toBeLessThan(1e-6);
+      expect(distanceBetween(at, pointer)).toBeLessThan(0.2);
+    }
+    // Close to 90, it's 90, and said to be a right angle.
+    const right = snapVertex(content, c.id, { x: 2, y: 2.05 }, { ...angles, rightWithin: 2 });
+    expect(angleAtC(right)).toBeCloseTo(90, 6);
+    expect(right.rightAt).toBe(c.id);
+  });
+
+  it("with Integer sides and Integer angles, a place with both wins when there's one near", () => {
+    const both: SnapOptions = { ...free, whole: true, wholeAngles: true, capture: 0.75, rightWithin: 0 };
+    const at = snapVertex(content, c.id, { x: 1.3, y: 2.2 }, both);
+    const side = distanceBetween(at, { x: 0, y: 0 });
+    const other = distanceBetween(at, { x: 4, y: 0 });
+    const degrees = angleAtC(at);
+    expect(Math.abs(degrees - Math.round(degrees))).toBeLessThan(1e-6);
+    expect(Math.min(Math.abs(side - Math.round(side)), Math.abs(other - Math.round(other)))).toBeLessThan(1e-6);
+  });
+
+  it("a corner being drawn turns to a whole angle at the corner before, and is a whole length from it", () => {
+    const options: SnapOptions = { ...free, whole: true, wholeAngles: true, capture: 0.1 };
+    const at = snapNewCorner({ x: 4, y: 0 }, { x: 5.3, y: 2.9 }, options, { x: 0, y: 0 });
+    expect(at.snapped).toBe("both");
+    const length = distanceBetween(at, { x: 4, y: 0 });
+    expect(Math.abs(length - Math.round(length))).toBeLessThan(1e-6);
+    const degrees = interiorAngles([{ x: 0, y: 0 }, { x: 4, y: 0 }, at])[1]!;
+    expect(Math.abs(degrees - Math.round(degrees))).toBeLessThan(1e-6);
   });
 });

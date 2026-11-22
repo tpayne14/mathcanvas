@@ -70,6 +70,8 @@ const PATCHABLE: Record<DocObject["type"], ReadonlySet<string>> = {
     "geoPoints",
     "figures",
     "wholeSides",
+    "wholeAngles",
+    "gridSnap",
     "lengthUnit",
     "showCoordinates",
     "textSize",

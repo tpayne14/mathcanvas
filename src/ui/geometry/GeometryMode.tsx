@@ -1,4 +1,4 @@
-import { Check, Lock, LockOpen, Redo2, Ruler, Shapes, Square, Undo2, Volume2 } from "lucide-react";
+import { Check, Redo2, Ruler, Shapes, Square, Undo2, Volume2 } from "lucide-react";
 import {
   useEffect,
   useId,
@@ -10,6 +10,7 @@ import {
 } from "react";
 import { announce } from "../../a11y/announcer";
 import type { WorkspaceActions } from "../../doc/actions";
+import { snapping } from "../../doc/geometryActions";
 import {
   DEFAULT_GEOMETRY_TEXT_SIZE,
   GEOMETRY_TEXT_SIZES,
@@ -63,13 +64,13 @@ import {
   constructMidpoint,
   constructPerpendicularBisector,
   constructThrough,
+  constructThroughSpot,
   addTriangleExtra,
   extraFigures,
   removeTriangleExtra,
   TRIANGLE_EXTRAS,
   type TriangleExtra,
   measureReading,
-  measureShort,
   type Built,
   type Construction,
 } from "../../math/geoConstruct";
@@ -125,6 +126,7 @@ import { Island } from "../Island";
 import { ReadingStrip } from "../ReadingStrip";
 import { VoiceIsland, VoiceStrip } from "../VoiceControls";
 import { DimensionChips } from "./DimensionChips";
+import { SnapSwitches } from "./SnapSwitches";
 import {
   CompareSection,
   CornersSection,
@@ -155,6 +157,7 @@ import { LabelEditor } from "./LabelEditor";
 import { marksLayout } from "./marksLayout";
 import { textSizeOptions } from "./units";
 import { placeReadout, type Shape } from "../graphing/dragReadout";
+import { takesText } from "../keys";
 
 /** A press that moves less than this (screen pixels) is a tap. */
 const TAP_SLOP = 6;
@@ -240,8 +243,8 @@ type Drag =
       readonly overSidebar: boolean;
       /** Shift held: a tap adds the shape to what's selected, or takes it out. */
       readonly adding: boolean;
-      /** Ctrl (or ⌘) is held: whole-number sides do the opposite of the setting. */
-      readonly flip: boolean;
+      /** Ctrl (or ⌘) is held: nothing snaps. */
+      readonly loose: boolean;
       /** Ctrl (or ⌘) and Alt are held: a kept shape's corner moves on its own, freeing the shape. */
       readonly free: boolean;
       /** How a dragged corner landed (snapped to whole sides, a right angle…), for its readout. */
@@ -265,10 +268,15 @@ interface Poly {
   readonly cursor: Point | null;
 }
 
-/** Something picked with Measure or a construction: a point, or a polygon's side. */
+/**
+ * Something picked with Measure or a construction: a point, a polygon's side,
+ * or (for a parallel or perpendicular line) a spot where nothing is, where a
+ * new point will go.
+ */
 type ToolPick =
   | { readonly kind: "point"; readonly pointId: string }
-  | { readonly kind: "side"; readonly figureId: string; readonly index: number };
+  | { readonly kind: "side"; readonly figureId: string; readonly index: number }
+  | { readonly kind: "spot"; readonly at: Point };
 
 /** One grab spot. */
 interface Handle {
@@ -388,11 +396,17 @@ function figuresOf(content: GeoContent, target: Target): Figure[] {
 
 /** How a drag snaps: see geoSnap.ts. */
 interface DragRules {
-  /** Whole-number sides (the setting, flipped while Ctrl is held). */
+  /** Whole-number sides (Integer sides; off while Ctrl is held, as every snap is). */
   readonly whole: boolean;
+  /** Whole-number angles (Integer angles). */
+  readonly wholeAngles: boolean;
+  /** Gridline crossings close to the pointer (Snap to grid). */
+  readonly grid: boolean;
   readonly step: number;
-  /** How close a snap must be to the pointer, in the geometry's units. */
+  /** How close a whole-number place must be to the pointer, in the geometry's units. */
   readonly capture: number;
+  /** How close a gridline crossing must be to the pointer, in the geometry's units. */
+  readonly gridCapture: number;
   /** An angle this close to 90 degrees becomes 90 (0: never). */
   readonly rightWithin: number;
   /** Ctrl (or ⌘) and Alt held: a kept shape's constraint is ignored (and so dropped). */
@@ -455,7 +469,11 @@ function dragged(
     const l = Math.hypot(raw.x, raw.y);
     const k = l > 1e-12 ? Math.round(l) / l : 0;
     d = { x: clean(raw.x * k), y: clean(raw.y * k) };
-  } else if (rules.whole && first) d = snapTranslation(first, raw.x, raw.y, rules.step);
+  } else if (rules.grid && first) {
+    // With Snap to grid, its first corner lands on a gridline crossing when it comes close to one.
+    const snapped = snapTranslation(first, raw.x, raw.y, rules.step);
+    if (Math.hypot(snapped.x - raw.x, snapped.y - raw.y) <= rules.gridCapture) d = snapped;
+  }
   return { content: shiftPoints(original, ids, d.x, d.y), snap: null };
 }
 
@@ -573,7 +591,10 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
   const step = geoGridStep(view.unit);
   const span = { width: W / view.unit, height: H / view.unit };
   const frame = geoFrame({ size: geometry.size, ...view });
-  const wholeSaved = Boolean(geometry.wholeSides);
+  /** The three snapping switches (Ctrl, held, turns them all off for the moment). */
+  const snapGrid = snapping(geometry, "grid");
+  const snapSides = snapping(geometry, "sides");
+  const snapAngles = snapping(geometry, "angles");
 
   // ------------------------------------------------------------ layout
 
@@ -619,14 +640,21 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
    * pixels of one, or with whole-number sides, a whole number from the corner
    * before (see snapNewCorner).
    */
-  const tidy = (at: Point, previous: Point | null, flip: boolean) =>
-    snapNewCorner(previous, at, {
-      whole: wholeSaved !== flip,
-      capture: CAPTURE / (view.unit * scale),
-      step,
-      rightWithin: 0,
-      precision: step / 100,
-    });
+  const tidy = (at: Point, previous: Point | null, loose: boolean, beforePrevious: Point | null = null) =>
+    snapNewCorner(
+      previous,
+      at,
+      {
+        whole: snapSides && !loose,
+        wholeAngles: snapAngles && !loose,
+        grid: snapGrid && !loose,
+        capture: CAPTURE / (view.unit * scale),
+        step,
+        rightWithin: 0,
+        precision: step / 100,
+      },
+      beforePrevious,
+    );
   const overSidebar = (x: number, y: number) => {
     const box = sidebar.current?.getBoundingClientRect();
     return Boolean(box && x >= box.left && x <= box.right && y >= box.top && y <= box.bottom);
@@ -698,10 +726,10 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
       const corners = figurePoints(f, pointsById(next));
       const out =
         what === "angles"
-          ? resetAngles(corners, { whole: wholeSaved })
+          ? resetAngles(corners, { whole: snapSides })
           : what === "sides"
-            ? resetSides(corners, { whole: wholeSaved })
-            : resetSides(resetAngles(corners), { whole: wholeSaved });
+            ? resetSides(corners, { whole: snapSides })
+            : resetSides(resetAngles(corners), { whole: snapSides });
       next = placeCorners(next, f, out);
       const before = constraintOf(f);
       next = setConstraints(
@@ -1062,7 +1090,7 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
    */
   const placeCircle = (at: Point, focus: boolean, radius?: number): string => {
     const r = radius ?? Math.max(step, Math.round(Math.min(span.width, span.height) * 0.3));
-    const center = wholeSaved || !radius ? { x: roundTo(at.x, step), y: roundTo(at.y, step) } : at;
+    const center = snapGrid || !radius ? { x: roundTo(at.x, step), y: roundTo(at.y, step) } : at;
     const added = addCircle(content, center, r, nextFigureStyle(content.figures.length), newId);
     const label = `${addedLabel(added.figure, added.content, name)}: radius ${formatMeasure(r)}`;
     save(added.content, label);
@@ -1075,6 +1103,7 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
 
   /** The points a pick stands for: a point, or a side's two ends. */
   const endsOf = (pick: ToolPick): string[] => {
+    if (pick.kind === "spot") return [];
     if (pick.kind === "point") return [pick.pointId];
     const figure = content.figures.find((f) => f.id === pick.figureId);
     return (figure && sideEnds(figure, pick.index)) ?? [];
@@ -1124,18 +1153,31 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
       }
       built = constructAngleBisector(content, owner.id, owner.vertexIds.indexOf(last.pointId), make);
     } else {
-      const line = side ? endsOf(side) : points.length >= 3 ? points.slice(0, 2) : null;
-      const through = side ? points[points.length - 1] : points[2];
-      if (!line || !through) {
+      // The point it goes through: a spot tapped where nothing is (a new point goes there), or the last point picked.
+      const spot = [...all].reverse().find((p) => p.kind === "spot");
+      const line = side ? endsOf(side) : points.length >= (spot ? 2 : 3) ? points.slice(0, 2) : null;
+      const through = spot ? null : side ? points[points.length - 1] : points[2];
+      if (!line || (!through && !spot)) {
+        const where = spot ? `A new point at ${formatCoords(spot.at)} picked` : null;
         if (side)
-          return wait(`Side ${endsOf(side).map(nameOf).join("")} picked. Now tap the point the line goes through.`);
+          return wait(
+            `Side ${endsOf(side).map(nameOf).join("")} picked. Now tap the point the line goes through, or anywhere for a new point.`,
+          );
+        if (where)
+          return wait(
+            points.length === 1
+              ? `${where}, and ${nameOf(points[0])}. Tap another point to make the line it's ${kind} to.`
+              : `${where}. Now tap a side, or two points, for the line it's ${kind} to.`,
+          );
         if (points.length === 2)
           return wait(
-            `${nameOf(points[0])}${nameOf(points[1])} makes the line. Now tap the point the new line goes through.`,
+            `${nameOf(points[0])}${nameOf(points[1])} makes the line. Now tap the point the new line goes through, or anywhere for a new point.`,
           );
         return wait(`${nameOf(points[0])} picked. Tap a side, or another point to make a line with it.`);
       }
-      built = constructThrough(content, kind, through, line[0]!, line[1]!, make);
+      built = spot
+        ? constructThroughSpot(content, kind, spot.at, line[0]!, line[1]!, make)
+        : constructThrough(content, kind, through!, line[0]!, line[1]!, make);
     }
     setPicks([]);
     if ("error" in built) {
@@ -1149,10 +1191,29 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
   /** A point or side pressed (or Enter on its grab spot) with Measure or a construction chosen. */
   const pickTarget = (t: Target) => {
     if (t.kind === "body" || t.kind === "radius") return;
-    const pick: ToolPick = t.kind === "vertex" ? { kind: "point", pointId: t.pointId } : t;
-    const all = [...picks, pick];
+    pick(t.kind === "vertex" ? { kind: "point", pointId: t.pointId } : t);
+  };
+  const pick = (next: ToolPick) => {
+    const all = [...picks, next];
     if (tool === "measure") measureWith(all);
     else if (isConstruction(tool)) constructWith(tool, all);
+  };
+
+  /**
+   * A press where there's no point or side, with Measure or a construction:
+   * Measure starts again; a parallel or perpendicular line takes it as the spot
+   * a new point will go (on a gridline crossing near it, with Snap to grid).
+   */
+  const pickNothing = (at: Point, loose: boolean) => {
+    if (tool === "measure") {
+      if (!picks.length) return;
+      setPicks([]);
+      announce("Started again: nothing picked.");
+      return;
+    }
+    if (tool !== "parallel" && tool !== "perpendicular") return;
+    const snapped = tidy(at, null, loose);
+    pick({ kind: "spot", at: { x: snapped.x, y: snapped.y } });
   };
 
   const openConstruct = (byKeyboard: boolean) => {
@@ -1180,6 +1241,15 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
 
   // Listeners outlive the render that made them: they read state, and call
   // these, through here, so a change never starts from the shapes as they were.
+  const dragRules: Omit<DragRules, "free"> = {
+    whole: snapSides,
+    wholeAngles: snapAngles,
+    grid: snapGrid,
+    step,
+    capture: wholeReach,
+    gridCapture: CAPTURE / (view.unit * scale),
+    rightWithin,
+  };
   const latest = useRef({
     tool,
     toUnits,
@@ -1199,10 +1269,10 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
     tidy,
     addCorner,
     onFirstCorner,
-    wholeSaved,
-    rules: { step, capture: wholeReach, rightWithin },
+    rules: dragRules,
     picking,
     pick: pickTarget,
+    pickNothing,
     placeCircle,
   });
   useEffect(() => {
@@ -1225,34 +1295,36 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
       tidy,
       addCorner,
       onFirstCorner,
-      wholeSaved,
-      rules: { step, capture: wholeReach, rightWithin },
+      rules: dragRules,
       picking,
       pick: pickTarget,
+      pickNothing,
       placeCircle,
     };
   });
 
   /**
-   * The drag with the pointer at `client`. `flip`: Ctrl (or ⌘) is held, so
-   * whole-number sides do the opposite of the setting; pressed or let go
-   * mid-drag, it takes effect there and then.
+   * The drag with the pointer at `client`. `loose`: Ctrl (or ⌘) is held, so
+   * nothing snaps; pressed or let go mid-drag, it takes effect there and then.
    */
-  const dragTo = (now: Drag, client: Client, flip?: boolean, free?: boolean): Drag => {
+  const dragTo = (now: Drag, client: Client, loose?: boolean, free?: boolean): Drag => {
     const moved = now.moved || Math.hypot(client.x - now.from.x, client.y - now.from.y) > TAP_SLOP;
     const { at, inside } = latest.current.toUnits(client.x, client.y);
     if (now.kind === "new") return { ...now, client, moved, at: inside ? at : null };
     if (now.kind === "box")
       return { ...now, client, moved, boxed: moved ? latest.current.inBox(now.from, client) : [] };
-    const held = flip ?? now.flip;
+    const held = loose ?? now.loose;
     const freeing = free ?? now.free;
-    const rules = { ...latest.current.rules, whole: latest.current.wholeSaved !== held, free: freeing };
+    const base = latest.current.rules;
+    const rules = held
+      ? { ...base, whole: false, wholeAngles: false, grid: false, rightWithin: 0, free: freeing }
+      : { ...base, free: freeing };
     const result = moved ? dragged(now.original, now.target, now.start, at, rules) : null;
     return {
       ...now,
       client,
       moved,
-      flip: held,
+      loose: held,
       free: freeing,
       current: result?.content ?? now.original,
       snap: result?.snap ?? null,
@@ -1407,6 +1479,7 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
         const spot = e.target instanceof Element ? e.target.closest<HTMLElement>("[data-target]") : null;
         const picked = parseTarget(spot?.dataset.target);
         if (picked) latest.current.pick(picked);
+        else latest.current.pickNothing(where(e.clientX, e.clientY).at, e.ctrlKey || e.metaKey);
         return;
       }
       if (latest.current.drag) return;
@@ -1428,7 +1501,12 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
       if (current === "polygon") {
         const now = latest.current.poly ?? { corners: [], hover: null, cursor: null };
         const previous = now.corners[now.corners.length - 1] ?? null;
-        const snapped = latest.current.tidy(at, previous, e.ctrlKey || e.metaKey);
+        const snapped = latest.current.tidy(
+          at,
+          previous,
+          e.ctrlKey || e.metaKey,
+          now.corners[now.corners.length - 2] ?? null,
+        );
         const corner = { x: snapped.x, y: snapped.y };
         latest.current.addCorner({ ...now, cursor: null }, corner, latest.current.onFirstCorner(now, at, false), false);
         return;
@@ -1455,7 +1533,7 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
         moved: false,
         overSidebar: false,
         adding,
-        flip: e.ctrlKey || e.metaKey,
+        loose: e.ctrlKey || e.metaKey,
         free: freeKeys(e),
         snap: null,
       });
@@ -1467,7 +1545,9 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
       if (latest.current.tool !== "polygon" || !now || e.pointerType === "touch") return;
       const { at, inside } = latest.current.toUnits(e.clientX, e.clientY);
       const previous = now.corners[now.corners.length - 1] ?? null;
-      const snapped = inside ? latest.current.tidy(at, previous, e.ctrlKey || e.metaKey) : null;
+      const snapped = inside
+        ? latest.current.tidy(at, previous, e.ctrlKey || e.metaKey, now.corners[now.corners.length - 2] ?? null)
+        : null;
       setPoly({ ...now, hover: snapped ? { x: snapped.x, y: snapped.y } : null, cursor: null });
     };
     // Scrolling zooms with Move and zoom, around the pointer; the view is saved once the wheel stops.
@@ -1573,10 +1653,11 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
         const d = nudgeOffset(p, arrow[0], arrow[1], step, count);
         let to = { x: p.x + d.x, y: p.y + d.y };
         // A kept shape's corner moves the others to keep it (Ctrl + Alt frees it).
+        const loose = e.ctrlKey || e.metaKey;
         const kept = freeKeys(e)
           ? null
           : dragKeptCorner(content, p.id, to, {
-              whole: wholeSaved !== (e.ctrlKey || e.metaKey),
+              whole: snapSides && !loose,
               capture: step / 2,
               precision: step / 100,
             });
@@ -1584,10 +1665,12 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
           save(kept.content, movedLabel(kept.content, target), `geo:${geometry.id}:${targetKey(target)}`);
           return;
         }
-        // With whole-number sides (Ctrl held flips it), a place within half a gridline that makes its sides whole wins.
-        if (wholeSaved !== (e.ctrlKey || e.metaKey)) {
+        // With Integer sides or angles (not while Ctrl is held), a place within half a gridline that makes
+        // its sides or its angle whole wins.
+        if ((snapSides || snapAngles) && !loose) {
           const snap = snapVertex(content, p.id, to, {
-            whole: true,
+            whole: snapSides,
+            wholeAngles: snapAngles,
             capture: step / 2,
             step,
             rightWithin: 0,
@@ -1733,6 +1816,28 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
     save(setLabel(content, figureId, which, index, override), said);
   };
 
+  /** The angle bisectors among these shapes (rays whose direction halves a corner's angle). */
+  const bisectorsIn = (figures: readonly Figure[]) =>
+    figures.filter((f) => f.type === "segment" && byId.get(f.bId)?.rule?.kind === "bisector");
+
+  /** An angle bisector's two halves marked (each with its arc and degrees), or taken off. */
+  const showHalves = (figures: readonly Figure[], on: boolean): string | null => {
+    const chosen = bisectorsIn(figures);
+    if (!chosen.length) return null;
+    const ids = new Set(chosen.map((f) => f.id));
+    const next = {
+      ...content,
+      figures: content.figures.map((f) => {
+        if (!ids.has(f.id) || f.type !== "segment") return f;
+        const { halves: _old, ...rest } = f;
+        return on ? { ...rest, halves: true } : rest;
+      }),
+    };
+    const label = `${on ? "Showed" : "Took off"} the two halves of the angle split by ${groupName(chosen, byId)}`;
+    if (!sameContent(next, content)) save(next, label);
+    return label;
+  };
+
   /** One angle's arcs (or one side's tick marks) chosen by hand: how many (0: none), or null: automatic. */
   const markByHand = (
     figureId: string,
@@ -1846,14 +1951,9 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
         select(everything, box ? { x: box.left + box.width / 2, y: box.top + box.height / 2 } : { x: 0, y: 0 }, true);
         return;
       }
-      if (e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1 || typing) return;
-      if (
-        target?.closest(
-          "[data-testid=figure-menu], [data-testid=more-shapes], [data-testid=dimension-chips], [data-testid=construct-menu]",
-        ) ||
-        !letters
-      )
-        return;
+      // Letter keys work wherever the focus is (a shape's options, a list of choices…), except where
+      // something is being typed: tapping a shape focuses its options, and S or M must still work then.
+      if (e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1 || takesText(target) || !letters) return;
       if (e.key.toLowerCase() === "l" || e.key.toLowerCase() === "a") {
         e.preventDefault();
         e.stopPropagation();
@@ -1892,14 +1992,14 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
     return () => window.removeEventListener("keydown", onKeyDown, true);
   });
 
-  // Ctrl (or ⌘) held flips whole-number sides: the pill says so, and a drag under way changes there and then.
+  // Ctrl (or ⌘) held turns snapping off: the switches say so, and a drag under way changes there and then.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Control" && e.key !== "Meta" && e.key !== "Alt") return;
       const held = e.ctrlKey || e.metaKey;
       setCtrl(held);
       const now = latest.current.drag;
-      if (now?.kind === "move" && (now.flip !== held || now.free !== freeKeys(e)))
+      if (now?.kind === "move" && (now.loose !== held || now.free !== freeKeys(e)))
         setDrag(dragTo(now, now.client, held, freeKeys(e)));
     };
     const onBlur = () => setCtrl(false);
@@ -2298,9 +2398,28 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
           );
         return said(command.unit ? `Lengths in ${UNIT_WORDS[command.unit]}` : "No units");
       case "wholeSides":
-        if (!actions.setWholeSides(geometry.id, command.on))
-          return said(`Sides are already ${command.on ? "whole numbers" : "free"}`);
-        return said(command.on ? "Sides: whole numbers" : "Sides: free");
+        if (!actions.setSnapping(geometry.id, "sides", command.on))
+          return said(`Integer sides is already ${command.on ? "on" : "off"}`);
+        return said(`Integer sides ${command.on ? "on" : "off"}`);
+      case "halves": {
+        const from = selected.length ? selected : content.figures;
+        const chosen = bisectorsIn(from);
+        if (!chosen.length)
+          return {
+            ok: false,
+            message: "There's no angle bisector to split. Say “bisect angle B” to make one.",
+            heard,
+          };
+        if (chosen.length > 1 && !selected.length)
+          return { ok: false, message: "Select the bisector first: there's more than one.", heard };
+        return said(showHalves(chosen, command.on) ?? "");
+      }
+      case "snapping": {
+        const name = { grid: "Snap to grid", sides: "Integer sides", angles: "Integer angles" }[command.which];
+        if (!actions.setSnapping(geometry.id, command.which, command.on))
+          return said(`${name} is already ${command.on ? "on" : "off"}`);
+        return said(`${name} ${command.on ? "on" : "off"}`);
+      }
       case "textSize": {
         const now = geometryTextSize(geometry);
         const sizes = GEOMETRY_TEXT_SIZES.map((c) => c.value as number);
@@ -2455,12 +2574,16 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
           cursor: Boolean(poly.cursor),
         }
       : null;
-  const pickedPoints = picks
-    .flatMap(endsOf)
-    .map((id) => pointsById(draft).get(id))
-    .filter((p): p is NonNullable<typeof p> => Boolean(p));
+  const pickedPoints: Point[] = picks.flatMap((p) =>
+    p.kind === "spot"
+      ? [p.at]
+      : endsOf(p)
+          .map((id) => pointsById(draft).get(id))
+          .filter((q): q is NonNullable<typeof q> => Boolean(q)),
+  );
   /** Whole-number sides now: the setting, flipped while Ctrl (or ⌘) is held. */
-  const wholeNow = wholeSaved !== (drag?.kind === "move" ? drag.flip : ctrl);
+  /** Ctrl (or ⌘) is held: nothing snaps for now. */
+  const loose = drag?.kind === "move" ? drag.loose : ctrl;
   /** What's written beside what's dragged: a corner's sides and angle, a side's neighbors, a shape's name. */
   const bubble = (() => {
     if (drag?.kind !== "move" || !drag.moved || drag.overSidebar) return null;
@@ -2484,19 +2607,23 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
   const hint = removing
     ? "Let go to delete it."
     : drag?.kind === "move" && drag.moved
-      ? drag.target.kind === "body"
-        ? "Drop it on the sidebar to delete it."
-        : "Only this corner or side moves; the rest of the shape stays put."
+      ? drag.loose
+        ? "Snapping is off while Ctrl is held: it goes just where you let go."
+        : drag.target.kind === "body"
+          ? "Drop it on the sidebar to delete it."
+          : "Only this corner or side moves; the rest of the shape stays put."
       : tool === "circle"
         ? "Tap where the circle's center goes. Then drag its edge to change its radius."
         : tool === "measure"
           ? pickedPoints.length >= 2
-            ? `${measureShort(pickedPoints, geometry.lengthUnit)}${pickedPoints.length === 2 ? ". Tap a third point for the angle at the second." : ". Tap another point to start again."}`
+            ? pickedPoints.length === 2
+              ? "Tap a third point for the angle at the second, or anywhere else to start again."
+              : "Tap another point, or anywhere else, to start again."
             : pickedPoints.length
-              ? `${pickedPoints[0]!.name}: tap another point.`
+              ? "Tap another point."
               : `${MEASURE_TOOL.hint}.`
           : isConstruction(tool)
-            ? `${toolInfo(tool).label}: ${toolInfo(tool).hint}.${pickedPoints.length ? ` Picked ${pickedPoints.map((p) => p.name).join(", ")}.` : ""}`
+            ? `${toolInfo(tool).label}: ${toolInfo(tool).hint}.${pickedPoints.length ? ` Picked ${pickedPoints.map((p) => ("name" in p ? p.name : "a new point")).join(", ")}.` : ""}`
             : tool === "pan"
               ? "Drag to move the view. Pinch or scroll to zoom. Arrow keys move it too, and + and − zoom."
               : tool === "polygon" && poly?.cursor
@@ -2626,27 +2753,13 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
             Redo
           </Button>
         </Island>
-        <Island role="group" aria-label="Sides" className="items-center shadow-none">
-          <Button
-            variant="tool"
-            aria-pressed={wholeSaved}
-            icon={wholeSaved ? <Lock size={20} /> : <LockOpen size={20} />}
-            title="Dragged corners snap to whole-number side lengths. Hold Ctrl (⌘ on a Mac) while dragging to switch."
-            onClick={() => actions.setWholeSides(geometry.id, !wholeSaved)}
-            data-testid="whole-sides"
-          >
-            Whole sides
-          </Button>
-          <span
-            data-testid="sides-pill"
-            title="Hold Ctrl (⌘ on a Mac) to switch"
-            className={`mx-1 rounded-full border-2 px-2 py-0.5 text-sm font-semibold whitespace-nowrap ${
-              wholeNow ? "border-accent bg-accent text-accent-fg" : "border-border"
-            }`}
-          >
-            Sides: {wholeNow ? "whole numbers" : "free"}
-          </span>
-        </Island>
+        <SnapSwitches
+          grid={snapGrid}
+          sides={snapSides}
+          angles={snapAngles}
+          suspended={loose}
+          onChange={(which, on) => actions.setSnapping(geometry.id, which, on)}
+        />
         <Island role="group" aria-label="Coordinates" className="shadow-none">
           <Button
             variant="tool"
@@ -2862,7 +2975,7 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
                         ? "Arrow keys move the view; plus and minus zoom."
                         : ""
                 }`}
-                className={`relative rounded-md bg-white shadow-md outline-none focus-visible:ring-4 focus-visible:ring-focus ${dark ? "mc-embed-dark" : ""} ${
+                className={`relative rounded-md bg-white shadow-md outline-none ${dark ? "mc-embed-dark" : ""} ${
                   tool === "pan" ? "cursor-grab" : tool === "select" ? "" : "cursor-crosshair"
                 }`}
                 style={{
@@ -2882,7 +2995,9 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
                   draft={polygonDraft}
                   ring={ring}
                   scale={scale}
-                  picked={pickedPoints}
+                  picked={tool === "measure" ? undefined : pickedPoints}
+                  measure={tool === "measure" ? pickedPoints : undefined}
+                  kept
                   showHidden
                 />
                 <div
@@ -3125,8 +3240,6 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
               marksLabel(selected, byId, change),
             )
           }
-          wholeSides={wholeSaved}
-          onWholeSides={(on) => actions.setWholeSides(geometry.id, on)}
           onReset={(what) => reset(what, selected)}
           onSnapWhole={() => snapWhole(selected)}
           onScale={(typed) => scaleBy(typed, selected)}
@@ -3156,6 +3269,22 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
                   }
                 />
               ) : null}
+              {bisectorsIn(selected).length ? (
+                <Button
+                  variant="tool"
+                  aria-pressed={bisectorsIn(selected).every((f) => f.type === "segment" && Boolean(f.halves))}
+                  className="self-start"
+                  data-testid="show-halves"
+                  onClick={() =>
+                    void showHalves(
+                      selected,
+                      !bisectorsIn(selected).every((f) => f.type === "segment" && Boolean(f.halves)),
+                    )
+                  }
+                >
+                  Show the two angles
+                </Button>
+              ) : null}
               {selected.length === 1 && selected[0]!.type === "polygon" ? (
                 <HandMarksSection
                   figure={selected[0]!}
@@ -3178,12 +3307,15 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
               {selected.length === 2 ? (
                 <CompareSection sentence={compareFigures(selected[0]!, selected[1]!, byId).sentence} />
               ) : null}
-              <TransformSection
-                points={visiblePoints}
-                lines={lineChoices}
-                middle={selectionMiddle}
-                onTransform={(t, copy) => void transform(t, copy)}
-              />
+              {/* A point on its own isn't turned, flipped or slid: it's moved, or follows what it's made from. */}
+              {selected.some((f) => f.type !== "point") ? (
+                <TransformSection
+                  points={visiblePoints}
+                  lines={lineChoices}
+                  middle={selectionMiddle}
+                  onTransform={(t, copy) => void transform(t, copy)}
+                />
+              ) : null}
               {selected.length === 1 ? (
                 <CornersSection
                   figure={selected[0]!}

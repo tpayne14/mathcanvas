@@ -27,6 +27,10 @@ export type GeometryCommand =
   | { readonly kind: "marks"; readonly what: "lengths" | "angles"; readonly on: boolean }
   /** Whole-number sides on or off. */
   | { readonly kind: "wholeSides"; readonly on: boolean }
+  /** An angle bisector's two halves (each with its arc and degrees) shown or hidden. */
+  | { readonly kind: "halves"; readonly on: boolean }
+  /** One of the snapping switches on or off: gridlines, whole-number sides, whole-number angles. */
+  | { readonly kind: "snapping"; readonly which: "grid" | "sides" | "angles"; readonly on: boolean }
   /** A More shapes preset (geoPresets.ts), with any sizes said. */
   | { readonly kind: "preset"; readonly id: string; readonly values: Readonly<Record<string, number>> }
   /** Reset angles, Reset sides, or both (a regular polygon). */
@@ -307,6 +311,77 @@ for (const { value, label } of GEOMETRY_TEXT_SIZES) {
     ],
   ]);
 }
+FIXED.push(
+  [
+    { kind: "snapping", which: "grid", on: true },
+    [
+      "snap to grid",
+      "snap to the grid",
+      "snap to gridlines",
+      "snap to the gridlines",
+      "grid snapping on",
+      "snap to grid on",
+      "turn on grid snapping",
+      "turn on snap to grid",
+      "turn on snapping to the grid",
+    ],
+  ],
+  [
+    { kind: "snapping", which: "grid", on: false },
+    [
+      "grid snapping off",
+      "snap to grid off",
+      "turn off grid snapping",
+      "turn off snap to grid",
+      "turn off snapping to the grid",
+      "don't snap to the grid",
+      "dont snap to the grid",
+      "stop snapping to the grid",
+    ],
+  ],
+  [{ kind: "snapping", which: "sides", on: true }, ["integer sides on", "turn on integer sides", "integer sides"]],
+  [{ kind: "snapping", which: "sides", on: false }, ["integer sides off", "turn off integer sides"]],
+  [
+    { kind: "snapping", which: "angles", on: true },
+    [
+      "integer angles on",
+      "integer angles",
+      "turn on integer angles",
+      "whole number angles on",
+      "whole angles on",
+      "turn on whole number angles",
+      "snap to whole degrees",
+      "snap the angles",
+    ],
+  ],
+  [
+    { kind: "snapping", which: "angles", on: false },
+    [
+      "integer angles off",
+      "turn off integer angles",
+      "whole number angles off",
+      "whole angles off",
+      "turn off whole number angles",
+    ],
+  ],
+);
+FIXED.push(
+  [
+    { kind: "halves", on: true },
+    [
+      "show the two angles",
+      "show the half angles",
+      "show the halves",
+      "show both angles",
+      "show the two halves",
+      "show the new angles",
+    ],
+  ],
+  [
+    { kind: "halves", on: false },
+    ["hide the two angles", "hide the half angles", "hide the halves", "hide both angles", "hide the two halves"],
+  ],
+);
 const PHRASES = new Map<string, GeometryCommand>();
 for (const [command, phrases] of FIXED) for (const p of phrases) PHRASES.set(p, command);
 

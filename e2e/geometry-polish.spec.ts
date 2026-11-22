@@ -274,3 +274,143 @@ test.describe("Geometry: on the board, sizes, lines, marks and text", () => {
     await expect(pill).toBeHidden({ timeout: 4000 });
   });
 });
+
+test.describe("Geometry: shortcuts, locks, menus, Measure, bisectors and lines through any spot", () => {
+  test("S and M work straight after tapping a shape, while its options have the focus", async ({ page }) => {
+    await openApp(page);
+    await newGeometry(page);
+    await addTriangle(page);
+    // Inside the triangle, clear of its measurements.
+    const p = await at(page, 6.2, 3.8);
+    await page.mouse.click(p.x, p.y);
+    await expect(menu(page)).toBeVisible();
+    await expect(menu(page).locator(":focus")).toHaveCount(1);
+    await page.keyboard.press("m");
+    await expect(page.locator('[data-geometry-tool="pan"]')).toHaveAttribute("aria-pressed", "true");
+    await page.keyboard.press("s");
+    await expect(page.locator('[data-geometry-tool="select"]')).toHaveAttribute("aria-pressed", "true");
+    // With a list of choices focused, a letter is still a tool's shortcut, not a jump to a choice.
+    await page.getByTestId("geometry-text-size").focus();
+    await page.keyboard.press("m");
+    await expect(page.locator('[data-geometry-tool="pan"]')).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId("geometry-text-size")).toHaveValue("18");
+    // The enlarged geometry itself has no focus ring.
+    await expect(plot(page)).not.toHaveClass(/focus-visible:ring/);
+  });
+
+  test("a shape kept as something shows a faint lock saying what, and loses it when it's freed", async ({ page }) => {
+    await openApp(page);
+    await newGeometry(page);
+    await addTriangle(page);
+    const badge = plot(page).getByTestId("kept-badge");
+    await expect(badge).toHaveCount(1);
+    await expect(badge).toHaveText("right triangle");
+    await handle(page, /^Triangle ABC, the whole shape/).focus();
+    await page.keyboard.press("Enter");
+    await menu(page).getByRole("button", { name: "Free this shape" }).click();
+    await expect(badge).toHaveCount(0);
+    // Not on the board.
+    await page.keyboard.press("ControlOrMeta+Z");
+    await expect(badge).toHaveCount(1);
+    await page.getByRole("button", { name: "Done" }).click();
+    await expect(onBoard(page).getByTestId("kept-badge")).toHaveCount(0);
+  });
+
+  test("text written for a measurement has no underline", async ({ page }) => {
+    await openApp(page);
+    await newGeometry(page);
+    await addTriangle(page);
+    await label(page, /^Side AB of Triangle ABC/).click();
+    await page.getByTestId("label-editor").getByLabel("Write instead").fill("x");
+    await page.getByTestId("label-editor").getByRole("button", { name: "Write it" }).click();
+    const written = plot(page).locator("[data-testid=side-length][data-label-kind=custom]");
+    await expect(written.locator("text")).toHaveText("x");
+    await expect(written.locator("line")).toHaveCount(0);
+  });
+
+  test("lines and points have only the options that suit them", async ({ page }) => {
+    await fakeRecognition(page);
+    await openApp(page);
+    await newGeometry(page);
+    await addTriangle(page);
+    await talk(page, "find the midpoint of AB");
+    await talk(page, "draw a line through C parallel to AB");
+    await page.locator('[data-geometry-tool="select"]').click();
+
+    // A line: its color and solid or dashed, but no fill or snapping.
+    await handle(page, /^Parallel to AB through C, the whole line/).focus();
+    await page.keyboard.press("Enter");
+    await expect(menu(page).getByRole("group", { name: "Line" })).toBeVisible();
+    await expect(menu(page).getByRole("group", { name: "Fill" })).toHaveCount(0);
+    await expect(menu(page).getByRole("button", { name: "Whole sides" })).toHaveCount(0);
+    await page.keyboard.press("Escape");
+
+    // A point: its color, but no fill, line, snapping, or turning and flipping.
+    await handle(page, /^Point D, the midpoint of AB/)
+      .first()
+      .focus();
+    await page.keyboard.press("Enter");
+    await expect(menu(page).getByRole("group", { name: "Color" })).toBeVisible();
+    for (const name of ["Fill", "Line"]) await expect(menu(page).getByRole("group", { name })).toHaveCount(0);
+    await expect(menu(page).getByTestId("transform-section")).toHaveCount(0);
+    await expect(menu(page).getByRole("button", { name: "Whole sides" })).toHaveCount(0);
+  });
+
+  test("an angle bisector shows the two angles it makes, and its options hide them", async ({ page }) => {
+    await openApp(page);
+    await newGeometry(page);
+    await addTriangle(page);
+    await page.getByTestId("construct-button").click();
+    await page
+      .getByTestId("construct-menu")
+      .getByRole("button", { name: /^Angle bisector/ })
+      .click();
+    await handle(page, /^Vertex B/).click();
+    await expect.poll(() => lastAnnouncement(page)).toMatch(/^Added the bisector of angle ABC/);
+    // B is 36.87 degrees: two halves of 18.43 (to 2 places).
+    const halves = plot(page).getByTestId("half-angle");
+    await expect(halves).toHaveText(["18.43°", "18.43°"]);
+    await handle(page, /^Bisector of angle ABC, the whole line/).focus();
+    await page.keyboard.press("Enter");
+    const toggle = menu(page).getByTestId("show-halves");
+    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+    await toggle.click();
+    await expect(halves).toHaveCount(0);
+    await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  });
+
+  test("a parallel line can go through any spot: a new point is made there", async ({ page }) => {
+    await openApp(page);
+    await newGeometry(page);
+    await addTriangle(page);
+    await page.getByTestId("construct-button").click();
+    await page
+      .getByTestId("construct-menu")
+      .getByRole("button", { name: /^Parallel line/ })
+      .click();
+    await handle(page, /^Side AB/).click();
+    // Somewhere with nothing there: (2, 7), a gridline crossing.
+    const spot = await at(page, 2, 7);
+    await page.mouse.click(spot.x + 3, spot.y - 2);
+    await expect
+      .poll(() => lastAnnouncement(page))
+      .toBe("Added point D at (2, 7), and a line through D parallel to AB");
+    await expect(handle(page, /^Parallel to AB through D, the whole line/)).toHaveCount(1);
+    await expect(handle(page, /^Vertex D /)).toHaveCount(1);
+
+    // The other way round: the spot first, then the side.
+    await page.getByTestId("construct-button").click();
+    await page
+      .getByTestId("construct-menu")
+      .getByRole("button", { name: /^Perpendicular line/ })
+      .click();
+    const other = await at(page, 10, 1);
+    await page.mouse.click(other.x, other.y);
+    await expect.poll(() => lastAnnouncement(page)).toMatch(/^A new point at \(10, 1\) picked/);
+    await handle(page, /^Side AB/).click();
+    // (The parallel line's direction takes a letter too, though it isn't shown: this one's F.)
+    await expect
+      .poll(() => lastAnnouncement(page))
+      .toBe("Added point F at (10, 1), and a line through F perpendicular to AB");
+  });
+});

@@ -15,6 +15,7 @@ import {
 import { geoGridStep } from "../../math/geoShapes";
 import { marksOf } from "../../math/geoMarks";
 import { geoFrame } from "./geoFrame";
+import { BisectorHalves, KeptBadges, MeasureOverlay } from "./GeometryExtras";
 import { GeometryMarks } from "./GeometryMarks";
 import { marksLayout } from "./marksLayout";
 
@@ -51,8 +52,12 @@ export interface GeometryViewProps {
   ring?: Point | null;
   /** In Geometry mode: screen pixels per drawing unit, so measurements keep clear of grab spots (see marksLayout). */
   scale?: number;
-  /** Points picked with a tool (Measure, a construction): ringed, and joined by a dashed line. */
+  /** Points picked with a construction: ringed, and joined by a dashed line. */
   picked?: readonly Point[];
+  /** Points picked with Measure: joined by marching dashes, with the distance or angle written on them. */
+  measure?: readonly Point[];
+  /** In Geometry mode: a faint lock in the middle of each shape that keeps its shape, saying what it's kept as. */
+  kept?: boolean;
   /**
    * Drawn on the board (or a copy of it), not in Geometry mode: the shapes on
    * their own, with no grid or dots behind them, no box around them, and plain
@@ -294,6 +299,8 @@ export const GeometryView = memo(function GeometryView({
   ring = null,
   scale,
   picked: pickedPoints = [],
+  measure = [],
+  kept = false,
   board = false,
 }: GeometryViewProps) {
   const { width, height } = geometry.size;
@@ -382,6 +389,10 @@ export const GeometryView = memo(function GeometryView({
           })
         : null}
       <GeometryMarks figures={geometry.figures} layout={layout} showHidden={showHidden} textScale={textScale} />
+      <BisectorHalves figures={geometry.figures} byId={byId} toBox={toBox} textScale={textScale} />
+      {kept ? (
+        <KeptBadges figures={geometry.figures} byId={byId} toBox={toBox} scale={scale ?? 1} textSize={textSize} />
+      ) : null}
       {(board ? used.filter((p) => dotted.has(p.id)) : used).map((p) => {
         const at = toBox(p);
         return (
@@ -474,6 +485,7 @@ export const GeometryView = memo(function GeometryView({
           ))}
         </g>
       ) : null}
+      <MeasureOverlay points={measure} toBox={toBox} textScale={textScale} />
       {draft ? <Draft draft={draft} toBox={toBox} /> : null}
       {ring ? (
         <circle

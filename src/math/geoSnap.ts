@@ -1,17 +1,21 @@
 /**
- * Where a dragged corner lands (docs/geometry-spec.md, section 4.2). Free, a
- * corner goes where it's let go (to a hundredth of a gridline), except that an
- * angle within a couple of degrees of 90 becomes 90. With whole-number sides,
- * it goes to the place close to the pointer that makes the most of its two
- * sides whole numbers, the nearest if there are several: where whole-number
- * circles around its neighbors cross (both sides whole), a gridline crossing
- * when its neighbors are on crossings too (whole along gridlines), or along
- * the line from a neighbor (one side whole). Nothing close: free. Pure.
+ * Where a dragged corner lands (docs/geometry-spec.md, section 4.2), by the
+ * geometry's three snapping switches. With none on, a corner goes where it's
+ * let go (to a hundredth of a gridline), except that an angle within a couple
+ * of degrees of 90 becomes 90. Each switch on offers places near the pointer:
+ * - Snap to grid: the nearest gridline crossing, when it's close (a few pixels);
+ * - Integer sides: where whole-number circles around its neighbors cross (both
+ *   sides whole), a gridline crossing when its neighbors are on crossings too
+ *   (whole along gridlines), or along the line from a neighbor (one side whole);
+ * - Integer angles: on the arc where the angle at the corner is a whole number
+ *   of degrees (with Integer sides too, where that arc meets whole-number circles).
+ * The place that keeps the most of what's switched on wins, the nearest if
+ * there are several. Nothing close: free. Pure.
  */
 import type { Figure, GeoPoint, Point } from "../doc/types";
 import type { GeoContent } from "./geoEdits";
 import { roundTo } from "./geoEdits";
-import { distanceBetween, interiorAngles, pointsById } from "./geoMeasure";
+import { angleBetween, distanceBetween, interiorAngles, pointsById } from "./geoMeasure";
 import { clean } from "./geoShapes";
 
 /**
@@ -19,7 +23,7 @@ import { clean } from "./geoShapes";
  * crossing, one side a whole number, an angle made exactly 90 degrees, or
  * just where it was let go.
  */
-export type Snapped = "both" | "grid" | "one" | "right" | "none";
+export type Snapped = "both" | "grid" | "one" | "angle" | "right" | "none";
 
 export interface SnapResult {
   readonly x: number;
@@ -30,10 +34,16 @@ export interface SnapResult {
 }
 
 export interface SnapOptions {
-  /** Whole-number sides (the Whole sides setting, flipped while Ctrl is held). */
+  /** Whole-number sides (the Integer sides switch; off while Ctrl is held). */
   readonly whole: boolean;
-  /** How close (in the geometry's units) a snap must be to the pointer to be taken. */
+  /** Whole-number angles at the corner (the Integer angles switch). Missing: off. */
+  readonly wholeAngles?: boolean;
+  /** Gridline crossings close to the pointer (the Snap to grid switch). Missing: off. */
+  readonly grid?: boolean;
+  /** How close (in the geometry's units) a whole-number place must be to the pointer to be taken. */
   readonly capture: number;
+  /** How close a gridline crossing must be to the pointer to be taken. Missing: `capture`. */
+  readonly gridCapture?: number;
   /** The grid's step, in the geometry's units. */
   readonly step: number;
   /** An angle this close to 90 degrees (or closer) becomes 90. 0: angles never snap. */
@@ -72,6 +82,24 @@ export function circleCrossings(a: Point, ra: number, b: Point, rb: number): Poi
     { x: mx - h * uy, y: my + h * ux },
     { x: mx + h * uy, y: my - h * ux },
   ];
+}
+
+/**
+ * The circle that the arc of places `p` with angle a-p-b `degrees` lies on, on
+ * the same side of the line ab as `side` (the inscribed angle theorem).
+ */
+function angleArc(a: Point, b: Point, side: Point, degrees: number): { center: Point; radius: number } | null {
+  if (degrees <= 0 || degrees >= 180) return null;
+  const chord = distanceBetween(a, b);
+  if (chord < 1e-12) return null;
+  const theta = (degrees * Math.PI) / 180;
+  const radius = chord / (2 * Math.sin(theta));
+  const m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  // The center is out from the chord's middle, toward `side` for an acute angle and away for an obtuse one.
+  const u = { x: -(b.y - a.y) / chord, y: (b.x - a.x) / chord };
+  const toward = (side.x - m.x) * u.x + (side.y - m.y) * u.y >= 0 ? 1 : -1;
+  const out = chord / 2 / Math.tan(theta);
+  return { center: { x: m.x + u.x * out * toward, y: m.y + u.y * out * toward }, radius };
 }
 
 /** Whole-number lengths around `length`: the two either side, and one more each way. */
@@ -167,14 +195,16 @@ export function snapVertex(content: GeoContent, pointId: string, pointer: Point,
     ...(rightAt ? { rightAt } : {}),
   });
 
+  const candidates: { at: Point; kind: Snapped; reach: number }[] = [];
+  const reach = options.capture;
+  const gridReach = options.gridCapture ?? options.capture;
   if (options.whole && neighbors.length) {
-    const candidates: { at: Point; kind: Snapped }[] = [];
     // Both sides whole: where whole-number circles around the two neighbors cross.
     if (neighbors.length === 2) {
       const [a, b] = neighbors as [GeoPoint, GeoPoint];
       for (const ra of wholeNear(distanceBetween(pointer, a)))
         for (const rb of wholeNear(distanceBetween(pointer, b)))
-          for (const at of circleCrossings(a, ra, b, rb)) candidates.push({ at, kind: "both" });
+          for (const at of circleCrossings(a, ra, b, rb)) candidates.push({ at, kind: "both", reach });
     }
     // A gridline crossing, when the neighbors are on crossings too (whole sides along gridlines).
     if (options.step > 0 && neighbors.every((p) => onCrossing(p, options.step))) {
@@ -182,7 +212,7 @@ export function snapVertex(content: GeoContent, pointId: string, pointer: Point,
         x: Math.round(pointer.x / options.step) * options.step,
         y: Math.round(pointer.y / options.step) * options.step,
       };
-      candidates.push({ at, kind: "grid" });
+      candidates.push({ at, kind: "grid", reach });
     }
     // One side whole: along the line from a neighbor through the pointer.
     for (const nb of neighbors) {
@@ -192,26 +222,81 @@ export function snapVertex(content: GeoContent, pointId: string, pointer: Point,
         candidates.push({
           at: { x: nb.x + ((pointer.x - nb.x) / d) * r, y: nb.y + ((pointer.y - nb.y) / d) * r },
           kind: "one",
+          reach,
         });
     }
-    // The most whole sides wins, then the nearest; only within reach of the pointer.
+  }
+  if (options.wholeAngles && neighbors.length === 2) {
+    const [a, b] = neighbors as [GeoPoint, GeoPoint];
+    const now = angleBetween(a, pointer, b);
+    // The nearest whole degree (90 when it's within the right-angle snap of it).
+    const wanted = options.rightWithin > 0 && Math.abs(now - 90) <= options.rightWithin ? [90] : [Math.round(now)];
+    for (const degrees of wanted) {
+      const arc = angleArc(a, b, pointer, degrees);
+      if (!arc) continue;
+      const d = distanceBetween(pointer, arc.center);
+      if (d > 1e-12)
+        candidates.push({
+          at: {
+            x: arc.center.x + ((pointer.x - arc.center.x) / d) * arc.radius,
+            y: arc.center.y + ((pointer.y - arc.center.y) / d) * arc.radius,
+          },
+          kind: "angle",
+          reach,
+        });
+      // With whole sides too: where the arc meets whole-number circles around a neighbor.
+      if (options.whole)
+        for (const nb of [a, b])
+          for (const r of wholeNear(distanceBetween(pointer, nb)))
+            for (const at of circleCrossings(arc.center, arc.radius, nb, r))
+              candidates.push({ at, kind: "angle", reach });
+    }
+  }
+  if (options.grid && options.step > 0) {
+    const at = {
+      x: Math.round(pointer.x / options.step) * options.step,
+      y: Math.round(pointer.y / options.step) * options.step,
+    };
+    candidates.push({ at, kind: "grid", reach: gridReach });
+  }
+  if (candidates.length) {
+    // How much of what's switched on a place keeps: each whole side, a whole angle, a gridline crossing.
     const wholeSides = (at: Point) =>
       neighbors.filter((nb) => {
         const d = distanceBetween(at, nb);
         return Math.abs(d - Math.round(d)) < 1e-9 && Math.round(d) >= 1;
       }).length;
-    let best: { at: Point; kind: Snapped; whole: number; d: number } | null = null;
+    const wholeAngle = (at: Point) => {
+      if (neighbors.length !== 2) return false;
+      const deg = angleBetween(neighbors[0]!, at, neighbors[1]!);
+      return Math.abs(deg - Math.round(deg)) < 1e-6 && deg > 0.5 && deg < 179.5;
+    };
+    const kept = (at: Point) =>
+      (options.whole ? wholeSides(at) : 0) +
+      (options.wholeAngles && wholeAngle(at) ? 1 : 0) +
+      (options.grid && onCrossing(at, options.step) ? 1 : 0);
+    let best: { at: Point; kind: Snapped; score: number; d: number } | null = null;
     for (const c of candidates) {
       const d = distanceBetween(c.at, pointer);
-      if (d > options.capture + 1e-12) continue;
-      const w = wholeSides(c.at);
-      if (!best || w > best.whole || (w === best.whole && d < best.d - 1e-12)) best = { ...c, whole: w, d };
+      if (d > c.reach + 1e-12) continue;
+      const score = kept(c.at);
+      if (!best || score > best.score || (score === best.score && d < best.d - 1e-12)) best = { ...c, score, d };
     }
-    if (best)
-      return done(
-        best.at,
-        best.kind === "grid" ? "grid" : best.whole === 2 ? "both" : best.whole === 1 ? "one" : best.kind,
-      );
+    if (best) {
+      const sides = options.whole ? wholeSides(best.at) : 0;
+      const kind: Snapped =
+        best.kind === "grid"
+          ? "grid"
+          : sides === 2
+            ? "both"
+            : best.kind === "angle"
+              ? "angle"
+              : sides === 1
+                ? "one"
+                : best.kind;
+      const rightAt = kind === "angle" && Math.abs(angleBetween(neighbors[0]!, best.at, neighbors[1]!) - 90) < 1e-6;
+      return done(best.at, kind, rightAt ? pointId : undefined);
+    }
   }
 
   const right = rightAngleSnap(around.figure, byId, pointId, pointer, options.rightWithin);
@@ -230,29 +315,48 @@ export function snapTranslation(first: Point, dx: number, dy: number, step: numb
 }
 
 /**
- * Where a polygon's next corner goes as it's drawn. On a gridline crossing
- * within `capture` of the pointer; or else, with whole-number sides, where the
- * side from the corner before is a whole number long (at least 1), along the
- * pointer's way; or else just where it's put, to a hundredth of a gridline.
+ * Where a polygon's next corner goes as it's drawn. With Snap to grid, on a
+ * gridline crossing close to the pointer. Otherwise: with Integer angles, turned
+ * about the corner before so the angle there (from the corner before that) is a
+ * whole number of degrees; with Integer sides, where the side from the corner
+ * before is a whole number long (at least 1), along the pointer's way; or else
+ * just where it's put, to a hundredth of a gridline.
  */
-export function snapNewCorner(previous: Point | null, pointer: Point, options: SnapOptions): SnapResult {
-  const crossing = {
-    x: Math.round(pointer.x / options.step) * options.step,
-    y: Math.round(pointer.y / options.step) * options.step,
-  };
-  if (distanceBetween(crossing, pointer) <= options.capture)
-    return { x: clean(crossing.x), y: clean(crossing.y), snapped: "grid" };
-  // With whole-number sides, the side from the corner before is always made whole (at most half a unit away).
-  if (options.whole && previous) {
-    const d = distanceBetween(previous, pointer);
-    const r = Math.max(1, Math.round(d));
-    if (d > 1e-12) {
-      const at = {
-        x: previous.x + ((pointer.x - previous.x) / d) * r,
-        y: previous.y + ((pointer.y - previous.y) / d) * r,
-      };
-      return { x: clean(at.x), y: clean(at.y), snapped: "one" };
-    }
+export function snapNewCorner(
+  previous: Point | null,
+  pointer: Point,
+  options: SnapOptions,
+  beforePrevious: Point | null = null,
+): SnapResult {
+  if (options.grid && options.step > 0) {
+    const crossing = {
+      x: Math.round(pointer.x / options.step) * options.step,
+      y: Math.round(pointer.y / options.step) * options.step,
+    };
+    if (distanceBetween(crossing, pointer) <= (options.gridCapture ?? options.capture))
+      return { x: clean(crossing.x), y: clean(crossing.y), snapped: "grid" };
   }
+  let at = pointer;
+  let snapped: Snapped = "none";
+  const d = previous ? distanceBetween(previous, pointer) : 0;
+  if (options.wholeAngles && previous && beforePrevious && d > 1e-12) {
+    // The angle at the corner before, between the side drawn last and this one, a whole number of degrees.
+    const back = Math.atan2(beforePrevious.y - previous.y, beforePrevious.x - previous.x);
+    const toward = Math.atan2(pointer.y - previous.y, pointer.x - previous.x);
+    let turn = toward - back;
+    while (turn <= -Math.PI) turn += 2 * Math.PI;
+    while (turn > Math.PI) turn -= 2 * Math.PI;
+    const degrees = Math.round((Math.abs(turn) * 180) / Math.PI);
+    const heading = back + Math.sign(turn || 1) * ((degrees * Math.PI) / 180);
+    at = { x: previous.x + Math.cos(heading) * d, y: previous.y + Math.sin(heading) * d };
+    snapped = "angle";
+  }
+  // With whole-number sides, the side from the corner before is always made whole (at most half a unit away).
+  if (options.whole && previous && d > 1e-12) {
+    const r = Math.max(1, Math.round(d));
+    at = { x: previous.x + ((at.x - previous.x) / d) * r, y: previous.y + ((at.y - previous.y) / d) * r };
+    snapped = snapped === "angle" ? "both" : "one";
+  }
+  if (snapped !== "none") return { x: clean(at.x), y: clean(at.y), snapped };
   return { x: roundTo(pointer.x, options.precision), y: roundTo(pointer.y, options.precision), snapped: "none" };
 }
