@@ -36,7 +36,7 @@ function Measure({
         dominantBaseline="central"
         fill={INK}
         stroke="#ffffff"
-        strokeWidth={4}
+        strokeWidth={Math.max(3, (4 * size) / LENGTH_SIZE)}
         strokeLinejoin="round"
         paintOrder="stroke"
       >
@@ -69,10 +69,13 @@ export function GeometryMarks({
   figures,
   layout,
   showHidden,
+  textScale = 1,
 }: {
   figures: readonly Figure[];
   layout: ReadonlyMap<string, PolygonMarks>;
   showHidden: boolean;
+  /** How much bigger than usual the measurements are written (the geometry's text size). */
+  textScale?: number;
 }) {
   return (
     <g data-testid="geometry-marks" pointerEvents="none">
@@ -112,7 +115,7 @@ export function GeometryMarks({
                   testId="side-length"
                   at={side.labelAt}
                   label={side.label}
-                  size={LENGTH_SIZE}
+                  size={LENGTH_SIZE * textScale}
                   showHidden={showHidden}
                 />
               ) : null,
@@ -124,7 +127,7 @@ export function GeometryMarks({
                   testId="angle-size"
                   at={angle.labelAt}
                   label={angle.label}
-                  size={ANGLE_SIZE}
+                  size={ANGLE_SIZE * textScale}
                   showHidden={showHidden}
                 />
               ) : null,

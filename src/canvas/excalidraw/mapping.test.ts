@@ -509,6 +509,27 @@ describe("geometry on the board", () => {
     expect(objectsMatch(geo, read!)).toBe(true);
   });
 
+  it("keeps a geometry's text size on the board", () => {
+    const big = { ...geo, textSize: 24 };
+    const drawn = element({
+      customData: {
+        mathcanvas: {
+          type: "geometry",
+          unit: geo.unit,
+          center: geo.center,
+          background: geo.background,
+          geoPoints: geo.geoPoints,
+          figures: geo.figures,
+          style: geo.style,
+          textSize: 24,
+        },
+      },
+    });
+    const read = elementToObject(drawn, new Map(), {})!;
+    expect(read).toMatchObject({ type: "geometry", textSize: 24 });
+    expect(diffObject(big, read)).toBeNull();
+  });
+
   it("reports a geometry moved or resized on the board, keeping its shapes", () => {
     const read = elementToObject(element({ x: 100, width: 600 }), new Map(), {})!;
     expect(diffObject(geo, read)).toEqual({ position: { x: 100, y: 60 }, size: { width: 600, height: 360 } });

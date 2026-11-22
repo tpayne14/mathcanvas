@@ -454,6 +454,31 @@ describe("a geometry in a saved board", () => {
     ).toThrow(/"none", "all" or "unknown"/);
   });
 
+  it("keeps its text size and the arcs and ticks chosen by hand, dropping ones that can't be", () => {
+    const { geo, figure } = withPolygon(rightTriangle, createGeometry({ position: { x: 0, y: 0 }, id: "g" }));
+    const marked = {
+      ...geo,
+      textSize: 24,
+      figures: [
+        {
+          ...figure,
+          marks: {
+            lengths: "none",
+            angles: "none",
+            angleArcs: { 0: 2, 1: 0, 2: 7, 5: 1 },
+            sideTicks: { 1: 1, 2: 1.5 },
+            equalMarks: true,
+            letters: true,
+          },
+        },
+      ],
+    };
+    const read = validateDocument(JSON.parse(JSON.stringify(saved(marked)))).objects.g as Geometry;
+    expect(read.textSize).toBe(24);
+    expect(read.figures[0]).toMatchObject({ marks: { angleArcs: { 0: 2, 1: 0 }, sideTicks: { 1: 1 } } });
+    expect(() => validateDocument(saved({ ...geo, textSize: -3 }))).toThrow(/textSize/);
+  });
+
   it("is turned away when a figure uses a point it doesn't have", () => {
     const { geo } = withPolygon(rightTriangle, createGeometry({ position: { x: 0, y: 0 }, id: "g" }));
     const broken = { ...geo, geoPoints: geo.geoPoints.slice(1) };

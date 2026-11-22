@@ -77,6 +77,7 @@ function EmbeddedObjectView({ element, theme, onEdit, onSetParameter, onTypePara
         <GeometryView
           geometry={{ ...content, size: { width: element.width, height: element.height } }}
           emptyHint="Double-click to add shapes"
+          board
         />
       </div>
     );

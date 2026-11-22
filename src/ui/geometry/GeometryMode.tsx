@@ -10,7 +10,13 @@ import {
 } from "react";
 import { announce } from "../../a11y/announcer";
 import type { WorkspaceActions } from "../../doc/actions";
-import { newId, nextFigureStyle } from "../../doc/factories";
+import {
+  DEFAULT_GEOMETRY_TEXT_SIZE,
+  GEOMETRY_TEXT_SIZES,
+  geometryTextSize,
+  newId,
+  nextFigureStyle,
+} from "../../doc/factories";
 import { displayName } from "../../doc/naming";
 import type { Figure, FigureStyle, Geometry, LengthUnit, Point } from "../../doc/types";
 import { POLYGON_MAX, POLYGON_MIN } from "../../doc/types";
@@ -32,13 +38,15 @@ import {
   measureName,
   UNIT_WORDS,
   freedLabel,
+  handMarkLabel,
   resetLabel,
   scaledLabel,
   wholeLabel,
   sideReadout,
   vertexReadout,
 } from "../../math/geoDescribe";
-import { ALL_MEASUREMENTS, angleOverride, marksOf, sideOverride } from "../../math/geoMarks";
+import { ALL_MEASUREMENTS, angleOverride, handArcs, handTicks, marksOf, sideOverride } from "../../math/geoMarks";
+import { clampUnit, keptInView } from "../../math/geoView";
 import { parseAngle, parseLength, setAngle, setSideLength } from "../../math/geoSolve";
 import { snapNewCorner, snapTranslation, snapVertex, type SnapResult } from "../../math/geoSnap";
 import {
@@ -89,6 +97,7 @@ import {
   restyleFigures,
   roundTo,
   sameContent,
+  setHandMark,
   setLabel,
   setMarks,
   shiftPoints,
@@ -119,6 +128,7 @@ import { DimensionChips } from "./DimensionChips";
 import {
   CompareSection,
   CornersSection,
+  HandMarksSection,
   MeasuresSection,
   TransformSection,
   TriangleSection,
@@ -143,6 +153,7 @@ import { geoFrame } from "./geoFrame";
 import { GeometryView, type GeometryPicture, type PolygonDraft } from "./GeometryView";
 import { LabelEditor } from "./LabelEditor";
 import { marksLayout } from "./marksLayout";
+import { textSizeOptions } from "./units";
 import { placeReadout, type Shape } from "../graphing/dragReadout";
 
 /** A press that moves less than this (screen pixels) is a tap. */
@@ -155,13 +166,25 @@ const MARGIN = 16;
 const CAPTURE = 14;
 /** How far (in units) a dragged corner reaches for a place where its sides are whole numbers. */
 const WHOLE_REACH = 0.75;
-/** How far in and out the view zooms: board units per unit. */
-const MIN_UNIT = 4;
-const MAX_UNIT = 400;
 /** How long a reset shape takes to move to its new shape (ms); none with reduced motion. */
 const TWEEN_MS = 250;
 
 type View = Pick<Geometry, "center" | "unit">;
+
+/** Eased out: quick at first, settling into place. */
+const eased = (progress: number) => 1 - (1 - progress) ** 3;
+
+/** A view part way (`t` from 0 to 1) from one to another: zoomed evenly (by the same factor each step). */
+function tweenedView(from: View, to: View, t: number): View {
+  if (from.unit === to.unit && from.center.x === to.center.x && from.center.y === to.center.y) return to;
+  return {
+    unit: from.unit * (to.unit / from.unit) ** t,
+    center: {
+      x: from.center.x + (to.center.x - from.center.x) * t,
+      y: from.center.y + (to.center.y - from.center.y) * t,
+    },
+  };
+}
 
 /** What a press holds: a corner, the middle of a side, or a whole shape. */
 type Target =
@@ -507,6 +530,7 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
     byKeyboard: boolean;
   } | null>(null);
   const labelKeysId = useId();
+  const textSizeId = useId();
   /** The More shapes flyout, open beside its button. */
   const [more, setMore] = useState<{ anchor: Spot; byKeyboard: boolean } | null>(null);
   /** A ready-made shape's sizes, open beside it just after it's placed. */
@@ -517,8 +541,15 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
     /** Where the shape is on screen. */
     anchor: Spot;
   } | null>(null);
-  /** A reset shape drawn moving from where its points were (`progress` from 0 to 1). */
-  const [tween, setTween] = useState<{ from: ReadonlyMap<string, Point>; progress: number } | null>(null);
+  /**
+   * A reset shape drawn moving from where its points were (`progress` from 0
+   * to 1), and the view zooming from where it was, if the change zoomed it.
+   */
+  const [tween, setTween] = useState<{
+    from: ReadonlyMap<string, Point>;
+    fromView: View;
+    progress: number;
+  } | null>(null);
   const moreButton = useRef<HTMLButtonElement>(null);
   /** Points and sides picked with Measure or a construction, in order. */
   const [picks, setPicks] = useState<readonly ToolPick[]>([]);
@@ -532,7 +563,8 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
   const sidebar = useRef<HTMLDivElement>(null);
   const [stageSize, setStageSize] = useState({ width: 0, height: 0 });
   const name = displayName(geometry);
-  const view: View = liveView ?? { center: geometry.center, unit: geometry.unit };
+  const savedView: View = { center: geometry.center, unit: geometry.unit };
+  const view: View = liveView ?? (tween ? tweenedView(tween.fromView, savedView, eased(tween.progress)) : savedView);
   const content: GeoContent = useMemo(
     () => ({ geoPoints: geometry.geoPoints, figures: geometry.figures }),
     [geometry.geoPoints, geometry.figures],
@@ -626,11 +658,21 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
 
   // ------------------------------------------------------------ tidying shapes up
 
-  /** Draws shapes moving from where their points were to where they are now, briefly. */
+  /** Draws shapes moving from where their points were to where they are now, briefly (and the view zooming with them). */
   const animateFrom = (before: GeoContent) => {
     if (document.documentElement.dataset.motion === "reduce") return;
-    setTween({ from: new Map(before.geoPoints.map((p) => [p.id, { x: p.x, y: p.y }])), progress: 0 });
+    setTween({ from: new Map(before.geoPoints.map((p) => [p.id, { x: p.x, y: p.y }])), fromView: view, progress: 0 });
   };
+
+  /**
+   * Saves a change that makes shapes bigger or smaller (a typed length or
+   * angle, Scale, Reset, a dilation…) with the view zoomed by as much, in the
+   * same undo step, so they take up as much of it as before: never off the
+   * edges, never lost in the middle. "contain": the view only moves (or zooms
+   * out) if some of them would be out of it.
+   */
+  const saveResized = (next: GeoContent, label: string, how: "proportional" | "contain" = "proportional") =>
+    save(next, label, undefined, keptInView(content, next, view, geometry.size, how) ?? undefined);
 
   /** The polygons a tidy-up is for: those selected, or the only shape there is. Null (and said why) for none. */
   const polygonsToTidy = (): Figure[] | null => {
@@ -676,7 +718,7 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
       return message;
     }
     animateFrom(content);
-    save(next, label);
+    saveResized(next, label);
     return label;
   };
 
@@ -701,7 +743,7 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
     if (sameContent(next, content)) announce(message);
     else {
       animateFrom(content);
-      save(next, message);
+      saveResized(next, message);
     }
     return message;
   };
@@ -714,7 +756,7 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
     let next = content;
     for (const f of chosen) next = placeCorners(next, f, scaleCorners(figurePoints(f, pointsById(next)), read.value));
     animateFrom(content);
-    save(next, scaledLabel(next, chosen, read.value));
+    saveResized(next, scaledLabel(next, chosen, read.value));
     return null;
   };
 
@@ -741,7 +783,8 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
 
   /**
    * A ready-made shape from More shapes, centered in the view (zoomed out to
-   * show it if it's bigger than the view), with its measurements written and
+   * show it if it's bigger than the view, or in if it's the only shape and
+   * tiny), with its measurements written and
    * its constraint; a shape with sizes to type opens them beside it.
    */
   const placePreset = (
@@ -764,16 +807,18 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
     const w = Math.max(...xs) - Math.min(...xs);
     const h = Math.max(...ys) - Math.min(...ys);
     const fits = w <= span.width * 0.85 && h <= span.height * 0.85;
-    const unit = Math.max(
-      MIN_UNIT,
-      Math.min(view.unit, (0.75 * W) / Math.max(w, 1e-9), (0.75 * H) / Math.max(h, 1e-9)),
-    );
+    // The only shape, and tiny ("a square with side 0.2"): zoomed in until it takes about as much of the
+    // view as a shape from the sidebar, so it's never a speck.
+    const tiny = !content.figures.length && w < span.width * 0.15 && h < span.height * 0.15;
+    const unit = tiny
+      ? clampUnit(Math.min((0.5 * W) / Math.max(w, 1e-9), (0.6 * H) / Math.max(h, 1e-9)))
+      : clampUnit(Math.min(view.unit, (0.75 * W) / Math.max(w, 1e-9), (0.75 * H) / Math.max(h, 1e-9)));
     const sizes = preset.fields
       .filter((f) => values[f.key] !== undefined && (said ? said[f.key] !== undefined : f.value))
       .map((f) => `${f.label.toLowerCase()} ${formatMeasure(values[f.key]!)}${f.kind === "angle" ? " degrees" : ""}`);
     const what = `${preset.label.replace("…", "").toLowerCase()}${sizes.length ? `, ${sizes.join(", ")}` : ""}`;
     const label = `${addedLabel(added.figure, next, name)}: ${/^\d/.test(what) ? `right triangle ${what}` : what}`;
-    const nextView = fits ? undefined : { center: boxCenter(corners), unit };
+    const nextView = fits && !tiny ? undefined : { center: boxCenter(corners), unit };
     save(next, label, undefined, nextView);
     setTool("select");
     setMore(null);
@@ -814,7 +859,7 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
       .filter((f) => values[f.key] !== undefined)
       .map((f) => `${f.label.toLowerCase()} ${formatMeasure(values[f.key]!)}${f.kind === "angle" ? " degrees" : ""}`)
       .join(", ");
-    save(next, `Made ${figureName(figure, byId)}${sizes ? `: ${sizes}` : ""}`);
+    saveResized(next, `Made ${figureName(figure, byId)}${sizes ? `: ${sizes}` : ""}`);
     closeChips();
     return null;
   };
@@ -1305,7 +1350,6 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
       center: { x: held.x - (there.x - size.width / 2) / unit, y: held.y + (there.y - size.height / 2) / unit },
     };
   };
-  const clampUnit = (u: number) => Math.min(MAX_UNIT, Math.max(MIN_UNIT, u));
 
   const panDown = (e: PointerEvent) => {
     e.preventDefault();
@@ -1689,6 +1733,22 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
     save(setLabel(content, figureId, which, index, override), said);
   };
 
+  /** One angle's arcs (or one side's tick marks) chosen by hand: how many (0: none), or null: automatic. */
+  const markByHand = (
+    figureId: string,
+    which: "side" | "angle",
+    index: number,
+    count: number | null,
+  ): string | null => {
+    const figure = content.figures.find((f) => f.id === figureId);
+    if (!figure) return null;
+    const label = handMarkLabel(content, figure, which, index, count);
+    const next = setHandMark(content, figureId, which, index, count);
+    if (sameContent(next, content)) return label;
+    save(next, label);
+    return label;
+  };
+
   /**
    * The side lengths (or angles) of what's selected, or of every shape if
    * nothing is, written on them or taken off, as one undo step.
@@ -1952,7 +2012,8 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
       newId,
     );
     if (!copy) animateFrom(content);
-    save(out.content, out.label);
+    // A dilation changes their size, so the view zooms with it; a copy turned, flipped or slid is kept in view.
+    saveResized(out.content, out.label, t.kind === "dilate" ? "proportional" : "contain");
     if (copy && menu) setMenu({ ...menu, ids: out.ids });
     return out.label;
   };
@@ -2055,7 +2116,7 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
         if ("error" in solved) return { ok: false, message: solved.error, heard };
         const what = measureName(content, found.figure, which, found.index);
         const label = `Made ${what} ${formatMeasure(command.value)}${which === "side" ? " long" : " degrees"}`;
-        save(solved.content, label);
+        saveResized(solved.content, label);
         return said(label);
       }
       case "marks": {
@@ -2175,7 +2236,7 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
           return { ok: false, message: circles.length ? "Select one circle first." : "There's no circle.", heard };
         const next = setRadius(content, circles[0]!.id, command.value);
         const label = movedLabel(next, { kind: "radius", figureId: circles[0]!.id });
-        save(next, label);
+        saveResized(next, label);
         return said(label);
       }
       case "extra": {
@@ -2240,6 +2301,46 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
         if (!actions.setWholeSides(geometry.id, command.on))
           return said(`Sides are already ${command.on ? "whole numbers" : "free"}`);
         return said(command.on ? "Sides: whole numbers" : "Sides: free");
+      case "textSize": {
+        const now = geometryTextSize(geometry);
+        const sizes = GEOMETRY_TEXT_SIZES.map((c) => c.value as number);
+        const size =
+          command.size === "bigger"
+            ? sizes.find((v) => v > now)
+            : command.size === "smaller"
+              ? [...sizes].reverse().find((v) => v < now)
+              : command.size;
+        const label = (v: number) => GEOMETRY_TEXT_SIZES.find((c) => c.value === v)?.label ?? String(v);
+        if (size === undefined)
+          return {
+            ok: false,
+            message: `The text is already as ${command.size === "bigger" ? "big" : "small"} as it goes.`,
+            heard,
+          };
+        if (!actions.setGeometryTextSize(geometry.id, size)) return said(`The text size is already ${label(size)}`);
+        return said(`Text size: ${label(size)}`);
+      }
+      case "handMark": {
+        // The angle by its corner's letter, or the side by its two corners' letters (either way round).
+        for (const f of content.figures) {
+          if (f.type !== "polygon") continue;
+          const names = figurePoints(f, byId).map((p) => p.name);
+          const index = names.findIndex((n, i) => {
+            if (command.which === "angle") return n === command.name;
+            const next = names[(i + 1) % names.length]!;
+            return `${n}${next}` === command.name || `${next}${n}` === command.name;
+          });
+          if (index >= 0) return said(markByHand(f.id, command.which, index, command.count) ?? "");
+        }
+        return {
+          ok: false,
+          message:
+            command.which === "angle"
+              ? `There's no corner ${command.name}. Say an angle by its corner's letter, like “mark angle B with 2 arcs”.`
+              : `There's no side ${command.name}. Say a side by its two corners, like “put 1 tick on side AB”.`,
+          heard,
+        };
+      }
     }
   };
   useEffect(() => {
@@ -2271,8 +2372,7 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
         ? newcomer.content
         : tween
           ? (() => {
-              // Eased out: quick at first, settling into place.
-              const t = 1 - (1 - tween.progress) ** 3;
+              const t = eased(tween.progress);
               return {
                 ...content,
                 geoPoints: content.geoPoints.map((p) => {
@@ -2282,6 +2382,16 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
               };
             })()
           : content;
+  /** How much bigger than usual the letters and measurements are written. */
+  const textScale = geometryTextSize(geometry) / DEFAULT_GEOMETRY_TEXT_SIZE;
+  /**
+   * A measurement's button, in drawing units: 28 pixels tall (over WCAG's 24) at the usual text size,
+   * taller with bigger text, and as wide as what's written.
+   */
+  const labelBox = (text: string) => {
+    const height = (28 / scale) * Math.max(1, textScale);
+    return { height, width: Math.max(height, text.length * 10 * textScale + 12) };
+  };
   /**
    * Each shape's own grab spot (for the keyboard: the shape takes the pointer
    * anywhere inside it) goes at its middle, or if a measurement or another grab
@@ -2291,8 +2401,7 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
     const size = HANDLE / scale;
     const boxes = [
       ...labels.map((l) => {
-        const h = 28 / scale;
-        const w = Math.max(h, l.text.length * 10 + 12);
+        const { width: w, height: h } = labelBox(l.text);
         return { x: l.at.x, y: l.at.y, w, h };
       }),
       ...list.filter((h) => h.target.kind !== "body").map((h) => ({ ...frame.toBox(h.at), w: size, h: size })),
@@ -2703,6 +2812,25 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
               </Button>
             );
           })}
+          <div className={`flex flex-col gap-0.5 px-1 ${phone ? "justify-center" : "mt-1"}`}>
+            <label htmlFor={textSizeId} className="text-sm font-semibold">
+              Text size
+            </label>
+            <select
+              id={textSizeId}
+              data-testid="geometry-text-size"
+              title="How big the letters and measurements are written"
+              className="min-h-(--mc-target) rounded-md border-2 border-border bg-bg px-2 py-1 text-base text-fg"
+              value={String(geometryTextSize(geometry))}
+              onChange={(e) => actions.setGeometryTextSize(geometry.id, Number(e.target.value))}
+            >
+              {textSizeOptions(geometryTextSize(geometry)).map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
 
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-surface-2">
@@ -2814,9 +2942,7 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
                     );
                   })}
                   {labelSpots.map((l) => {
-                    // 28 pixels tall (over WCAG's 24), as wide as what's written.
-                    const height = 28 / scale;
-                    const width = Math.max(height, l.text.length * 10 + 12);
+                    const { width, height } = labelBox(l.text);
                     return (
                       <button
                         key={l.key}
@@ -2917,7 +3043,7 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
             const what = measureName(content, editing, labelEdit.which, labelEdit.index);
             const amount =
               labelEdit.which === "side" ? `${formatMeasure(read.value)} long` : `${formatMeasure(read.value)} degrees`;
-            save(solved.content, `Made ${what} ${amount}`);
+            saveResized(solved.content, `Made ${what} ${amount}`);
             closeLabelEdit();
             return null;
           }}
@@ -2933,6 +3059,12 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
             relabel(editing.id, labelEdit.which, labelEdit.index, { text });
             closeLabelEdit();
           }}
+          handMark={
+            labelEdit.which === "side"
+              ? handTicks(marksOf(editing), labelEdit.index)
+              : handArcs(marksOf(editing), labelEdit.index)
+          }
+          onHandMark={(count) => void markByHand(editing.id, labelEdit.which, labelEdit.index, count)}
           onClose={closeLabelEdit}
         />
       ) : null}
@@ -3005,7 +3137,7 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
                 <MeasuresSection
                   onRadius={(figureId, r) => {
                     const next = setRadius(content, figureId, r);
-                    save(next, movedLabel(next, { kind: "radius", figureId }));
+                    saveResized(next, movedLabel(next, { kind: "radius", figureId }));
                   }}
                   selected={selected}
                   byId={byId}
@@ -3022,6 +3154,13 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
                       `${on ? "Wrote" : "Took off"} the angle sum of ${groupName(selected, byId)}`,
                     )
                   }
+                />
+              ) : null}
+              {selected.length === 1 && selected[0]!.type === "polygon" ? (
+                <HandMarksSection
+                  figure={selected[0]!}
+                  byId={byId}
+                  onChange={(which, index, count) => void markByHand(selected[0]!.id, which, index, count)}
                 />
               ) : null}
               {selected.length === 1 && selected[0]!.type === "polygon" && selected[0]!.vertexIds.length === 3 ? (

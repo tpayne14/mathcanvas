@@ -156,8 +156,41 @@ describe("estimated word timing", () => {
     expect(syllables("equals")).toBe(2);
     expect(syllables("parabola")).toBe(4);
     expect(syllables("line,")).toBe(1);
-    expect(syllables("10")).toBe(3);
     expect(syllables("(0,")).toBe(2);
+  });
+
+  it("counts numbers, letters said by name and symbols as they're spoken", () => {
+    expect(syllables("10")).toBe(1); // ten
+    expect(syllables("12,")).toBe(1); // twelve
+    expect(syllables("17")).toBe(3); // seventeen
+    expect(syllables("345")).toBe(6); // three hundred forty five
+    expect(syllables("1,250")).toBe(8); // one thousand two hundred fifty
+    expect(syllables("53.13")).toBe(6); // fifty three point one three
+    expect(syllables("-2.75.")).toBe(7); // minus two point seven five
+    expect(syllables("ABC,")).toBe(3); // A B C
+    expect(syllables("AB")).toBe(2);
+    expect(syllables("A1")).toBe(2); // A one
+    expect(syllables("B′")).toBe(2); // B prime
+    expect(syllables("90°")).toBe(4); // ninety degrees
+    expect(syllables("x²")).toBe(3); // x squared
+    expect(syllables("Quadrilateral")).toBe(5);
+    expect(syllables("I")).toBe(1);
+  });
+
+  it("reads clause by clause when asked, so an estimated highlight starts afresh at each", () => {
+    const text = "Triangle ABC, blue: sides AB 4, BC 3 and CA 5; angles A 90 degrees. Next one.";
+    expect(chunkText(text).map((c) => c.text)).toEqual([
+      "Triangle ABC, blue: sides AB 4, BC 3 and CA 5; angles A 90 degrees. ",
+      "Next one.",
+    ]);
+    const clauses = chunkText(text, 200, { clauses: true });
+    expect(clauses.map((c) => c.text)).toEqual([
+      "Triangle ABC, blue: ",
+      "sides AB 4, BC 3 and CA 5; ",
+      "angles A 90 degrees. ",
+      "Next one.",
+    ]);
+    for (const c of clauses) expect(text.slice(c.offset, c.offset + c.text.length)).toBe(c.text);
   });
 
   it("spreads words across the utterance by length, with pauses after punctuation", () => {
@@ -272,6 +305,26 @@ describe("speak", () => {
     expect(word()).toBe("equals");
     vi.advanceTimersByTime(1000);
     expect(["plus", "1."]).toContain(word());
+  });
+
+  it("learns the voice's speed only from sentences read to the end, not ones cut short", () => {
+    vi.useFakeTimers();
+    const { spoken } = fakeSynth(() => WINDOWS_CHROME);
+    const text = "one two three four five six seven eight nine ten.";
+    const word = () => text.slice(useReading.getState().wordStart, useReading.getState().wordEnd);
+    const wordAt = (ms: number) => {
+      spoken.length = 0;
+      speak(text, { rate: 1, voiceURI: "" });
+      spoken[0]!.onstart!();
+      vi.advanceTimersByTime(ms);
+      return word();
+    };
+    const before = wordAt(1000);
+    // Stopped a moment in: as the voice is cancelled, its sentence ends early.
+    stopSpeaking();
+    spoken[0]!.onend!();
+    // Read again: the highlight is where it was the first time, not far ahead.
+    expect(wordAt(1000)).toBe(before);
   });
 
   it("follows the voice's own word positions once it reports them", () => {

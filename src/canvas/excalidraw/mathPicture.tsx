@@ -75,7 +75,7 @@ export async function mathPicture(element: Element, parent: HTMLElement): Promis
       parent,
       { width, height },
       <div className="mc-embed relative h-full w-full">
-        <GeometryView geometry={{ ...content, size: { width, height } }} />
+        <GeometryView geometry={{ ...content, size: { width, height } }} board />
       </div>,
       (box) => Boolean(box.querySelector('[data-testid="geometry-view"]')),
       (box) => {

@@ -1,3 +1,4 @@
+import { DEFAULT_GEOMETRY_TEXT_SIZE, geometryTextSize } from "../../doc/factories";
 import { polygonMarks, marksOf, type PolygonMarks } from "../../math/geoMarks";
 
 /**
@@ -18,7 +19,8 @@ import type { GeometryPicture } from "./GeometryView";
  * (screen pixels per drawing unit) is given in Geometry mode only.
  */
 export function marksLayout(geometry: GeometryPicture, scale?: number): Map<string, PolygonMarks> {
-  const spacing = scale ? { sideOffset: SIDE_GAP / scale, angleOffset: ANGLE_GAP / scale } : {};
+  const textScale = geometryTextSize(geometry) / DEFAULT_GEOMETRY_TEXT_SIZE;
+  const spacing = scale ? { sideOffset: SIDE_GAP / scale, angleOffset: ANGLE_GAP / scale, textScale } : { textScale };
   const { toBox } = geoFrame(geometry);
   const byId = pointsById(geometry);
   const out = new Map<string, PolygonMarks>();

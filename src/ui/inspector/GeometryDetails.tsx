@@ -1,8 +1,9 @@
 import { Trash, Triangle } from "lucide-react";
 import type { WorkspaceActions } from "../../doc/actions";
+import { geometryTextSize } from "../../doc/factories";
 import type { GeoBackground, Geometry } from "../../doc/types";
 import { describeFigure, describeVertex, removedLabel } from "../../math/geoDescribe";
-import { UNIT_OPTIONS } from "../geometry/units";
+import { textSizeOptions, UNIT_OPTIONS } from "../geometry/units";
 import { isGuide, removeFigures } from "../../math/geoEdits";
 import { figureName, figurePoints, pointsById } from "../../math/geoMeasure";
 import { Button } from "../Button";
@@ -17,7 +18,7 @@ const BACKGROUNDS: { value: GeoBackground; label: string }[] = [
 ];
 
 /**
- * A geometry's details: Geometry mode, its background, and each shape with its
+ * A geometry's details: Geometry mode, its background, units and text size, and each shape with its
  * corners' coordinates to type (y going up), so every shape can be placed and
  * reshaped without dragging. Each typed value is one undo step.
  */
@@ -49,6 +50,7 @@ export function GeometryDetails({
       ) : null}
       <SelectField
         label="Background"
+        hint="In Geometry mode. On the board, the shapes are drawn on their own."
         value={geometry.background}
         options={BACKGROUNDS}
         onChange={(background) => actions.setGeometryBackground(geometry.id, background)}
@@ -58,6 +60,13 @@ export function GeometryDetails({
         value={geometry.lengthUnit ?? ""}
         options={UNIT_OPTIONS}
         onChange={(unit) => actions.setLengthUnit(geometry.id, unit === "" ? null : unit)}
+      />
+      <SelectField
+        label="Text size"
+        hint="Its letters and measurements."
+        value={String(geometryTextSize(geometry))}
+        options={textSizeOptions(geometryTextSize(geometry))}
+        onChange={(size) => actions.setGeometryTextSize(geometry.id, Number(size))}
       />
       {geometry.figures.length ? null : (
         <p className="text-muted">No shapes yet. Open Geometry mode to add triangles, quadrilaterals and polygons.</p>

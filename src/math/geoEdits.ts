@@ -416,6 +416,31 @@ export function setLabel(
   };
 }
 
+/**
+ * One angle's arcs (or one side's tick marks) chosen by hand: how many (0 for
+ * none), or (null) back to following its polygon's marks.
+ */
+export function setHandMark(
+  content: GeoContent,
+  figureId: string,
+  which: "side" | "angle",
+  index: number,
+  count: number | null,
+): GeoContent {
+  return {
+    ...content,
+    figures: content.figures.map((f) => {
+      if (f.id !== figureId || f.type !== "polygon") return f;
+      const marks = marksOf(f);
+      const key = which === "side" ? "sideTicks" : "angleArcs";
+      const { [String(index)]: _old, ...rest } = marks[key] ?? {};
+      const chosen = count === null ? rest : { ...rest, [String(index)]: Math.max(0, Math.round(count)) };
+      const { [key]: _all, ...others } = marks;
+      return { ...f, marks: Object.keys(chosen).length ? { ...others, [key]: chosen } : others };
+    }),
+  };
+}
+
 /** A circle about a new center point at `center`, `radius` units round, added on top of the others. */
 export function addCircle(
   content: GeoContent,

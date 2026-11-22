@@ -39,6 +39,12 @@ export interface WorkspaceState {
   execute(command: Command, label: string, options?: { select?: readonly ObjectId[]; coalesce?: string }): boolean;
   undo(): boolean;
   redo(): boolean;
+  /**
+   * Takes back the last change and forgets it, so it can't be redone, said as
+   * `label`: for something added and given up on straight away (an empty
+   * geometry closed unused), so nothing about it is left in the history.
+   */
+  discard(label: string): boolean;
   select(ids: readonly ObjectId[]): void;
   /** Replaces the document without recording history (startup restore). */
   load(doc: WorkspaceDocument): void;
@@ -116,6 +122,23 @@ export function createWorkspaceStore(initial: WorkspaceDocument = emptyDocument(
           selection: pruneSelection(state.selection, result.doc),
           lastEvent: event("undo", entry.label),
           log: appendLog(state.log, { at: Date.now(), kind: "undo", label: entry.label, command: entry.inverse.type }),
+        });
+        return true;
+      },
+
+      discard(label) {
+        const state = get();
+        const entry = state.past[state.past.length - 1];
+        if (!entry) return false;
+        const result = applyCommand(state.doc, entry.inverse);
+        set({
+          doc: result.doc,
+          past: state.past.slice(0, -1),
+          // What could be redone came after it, so it can't be any more.
+          future: [],
+          selection: pruneSelection(state.selection, result.doc),
+          lastEvent: event("do", label),
+          log: appendLog(state.log, { at: Date.now(), kind: "do", label, command: entry.inverse.type }),
         });
         return true;
       },

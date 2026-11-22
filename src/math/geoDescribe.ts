@@ -81,6 +81,8 @@ export function describeFigure(figure: Figure, byId: ReadonlyMap<string, GeoPoin
         `sides ${sideList}`,
         ...(crossing ? [] : [`angles ${angleList}`]),
         ...(kind.length ? [kind.join(", ")] : []),
+        // Marks put on by hand (to show which sides or angles are equal) are part of what it shows.
+        ...handMarksPhrase(marks, names, !crossing),
         ...(puzzle
           ? hidden
             ? ["some measurements are hidden"]
@@ -465,6 +467,54 @@ export function measureName(
   const names = figurePoints(figure, byId).map((p) => p.name);
   const part = which === "side" ? `side ${sideNames(names)[index]}` : `angle ${names[index]}`;
   return `${part} of ${figureName(figure, byId)}`;
+}
+
+/** "1 tick mark", "2 arcs". */
+export function handMarkCount(which: "side" | "angle", count: number): string {
+  const noun = which === "side" ? "tick mark" : "arc";
+  return `${count} ${noun}${count === 1 ? "" : "s"}`;
+}
+
+/**
+ * What choosing one angle's arcs (or one side's ticks) did: "Marked angle B
+ * of Triangle ABC with 2 arcs", "Took the tick marks off side AB of …", or
+ * (null) "Angle B of … is marked as its shape's angles say again".
+ */
+export function handMarkLabel(
+  content: Pick<Geometry, "geoPoints">,
+  figure: Figure,
+  which: "side" | "angle",
+  index: number,
+  count: number | null,
+): string {
+  const what = measureName(content, figure, which, index);
+  if (count === null)
+    return `${what.charAt(0).toUpperCase()}${what.slice(1)} is marked as ${which === "side" ? "its equal sides" : "its shape's angles"} say again`;
+  if (count === 0) return `Took the ${which === "side" ? "tick marks" : "arcs"} off ${what}`;
+  return `Marked ${what} with ${handMarkCount(which, count)}`;
+}
+
+/**
+ * The arcs and ticks chosen by hand on a polygon, in words: "sides AB and CD
+ * marked with 1 tick mark; angles A and C marked with 2 arcs". Empty when none.
+ * A polygon whose sides cross has no angles drawn (`anglesDrawn` false), so no arcs.
+ */
+export function handMarksPhrase(marks: FigureMarks, names: readonly string[], anglesDrawn = true): string[] {
+  const out: string[] = [];
+  const sides = sideNames(names);
+  for (const [which, chosen, labels] of [
+    ["side", marks.sideTicks, sides],
+    ["angle", anglesDrawn ? marks.angleArcs : undefined, names],
+  ] as const) {
+    const byCount = new Map<number, string[]>();
+    for (const [key, count] of Object.entries(chosen ?? {})) {
+      const label = labels[Number(key)];
+      if (count > 0 && label) byCount.set(count, [...(byCount.get(count) ?? []), label]);
+    }
+    for (const [count, list] of [...byCount].sort((a, b) => a[0] - b[0]))
+      out.push(`${which}${list.length > 1 ? "s" : ""} ${listPhrase(list)} marked with ${handMarkCount(which, count)}`);
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------- tidying shapes up

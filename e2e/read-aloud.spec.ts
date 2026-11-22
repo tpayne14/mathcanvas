@@ -65,8 +65,13 @@ test.describe("read aloud", () => {
     await addWithKeyboard(page, { kind: "Text", text: "It is 3.5. Then .5 and -1.75 at (2.5, -1.25) cost $2.50" });
     await page.evaluate(() => ((window as unknown as { __speechWordMs: number }).__speechWordMs = 400));
     expect(await readSelected()).toEqual(["It is 3.5. ", "Then .5 and -1.75 at (2.5, -1.25) cost $2.50"]);
-    // The highlight moves over each decimal as one word.
-    await expect(page.getByTestId("reading-strip").locator("mark")).toHaveText("-1.75");
+    // The highlight moves over each decimal as one word. (Checked every frame: each word is lit for
+    // only 400 ms, and expect's polling slows to once a second, so it could look between two words.)
+    await page.waitForFunction(
+      () => document.querySelector("[data-testid=reading-strip] mark")?.textContent === "-1.75",
+      undefined,
+      { polling: "raf", timeout: 10_000 },
+    );
     await page.getByRole("button", { name: "Stop reading" }).click();
     await page.evaluate(() => ((window as unknown as { __speechWordMs: number }).__speechWordMs = 150));
 

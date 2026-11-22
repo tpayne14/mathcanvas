@@ -1,5 +1,5 @@
 import { memo, type ReactNode } from "react";
-import { GEOMETRY_LINE_WIDTH } from "../../doc/factories";
+import { DEFAULT_GEOMETRY_TEXT_SIZE, GEOMETRY_LINE_WIDTH, geometryTextSize } from "../../doc/factories";
 import type { Figure, GeoPoint, Geometry, Point } from "../../doc/types";
 import { angleSum } from "../../math/geoDescribe";
 import { isGuide } from "../../math/geoEdits";
@@ -20,7 +20,7 @@ import { marksLayout } from "./marksLayout";
 
 /** What GeometryView draws: a geometry's view and content (a draft of it while something's dragged). */
 export type GeometryPicture = Pick<Geometry, "size" | "unit" | "center" | "background" | "geoPoints" | "figures"> &
-  Partial<Pick<Geometry, "showCoordinates">>;
+  Partial<Pick<Geometry, "showCoordinates" | "textSize">>;
 
 /** A polygon being drawn corner by corner: its corners so far, and where the next one would go. */
 export interface PolygonDraft {
@@ -53,13 +53,20 @@ export interface GeometryViewProps {
   scale?: number;
   /** Points picked with a tool (Measure, a construction): ringed, and joined by a dashed line. */
   picked?: readonly Point[];
+  /**
+   * Drawn on the board (or a copy of it), not in Geometry mode: the shapes on
+   * their own, with no grid or dots behind them, no box around them, and plain
+   * corners (only points on their own and circles' centers keep their dots).
+   */
+  board?: boolean;
 }
 
 const INK = "#1e1e1e";
 const VERTEX_R = 5.5;
-const LABEL_SIZE = 18;
-/** How far a corner's letter sits out from the corner, in board units. */
+/** How far a corner's letter sits out from the corner, in board units, at the usual text size. */
 const LABEL_OFFSET = 15;
+/** How wide (screen pixels) a line can be pressed: anywhere along it, not just on its thin stroke. */
+const LINE_HIT = 22;
 
 function Background({ geometry }: { geometry: GeometryPicture }) {
   if (geometry.background === "blank") return null;
@@ -113,18 +120,18 @@ function extended(a: Point, b: Point, kind: "segment" | "ray" | "line", width: n
 }
 
 /** A letter beside a point, with a halo in the page's color so lines under it don't blur it. */
-function Letter({ at, children }: { at: { x: number; y: number }; children: ReactNode }) {
+function Letter({ at, size, children }: { at: { x: number; y: number }; size: number; children: ReactNode }) {
   return (
     <text
       x={at.x}
       y={at.y}
-      fontSize={LABEL_SIZE}
+      fontSize={size}
       fontWeight={700}
       textAnchor="middle"
       dominantBaseline="central"
       fill={INK}
       stroke="#ffffff"
-      strokeWidth={4}
+      strokeWidth={Math.max(3, (4 * size) / DEFAULT_GEOMETRY_TEXT_SIZE)}
       strokeLinejoin="round"
       paintOrder="stroke"
     >
@@ -140,6 +147,8 @@ function FigureShape({
   size,
   picked,
   pressable,
+  board,
+  hitWidth,
 }: {
   figure: Figure;
   byId: ReadonlyMap<string, GeoPoint>;
@@ -147,6 +156,9 @@ function FigureShape({
   size: { width: number; height: number };
   picked: boolean;
   pressable: boolean;
+  board: boolean;
+  /** How wide a line can be pressed, in drawing units. */
+  hitWidth: number;
 }) {
   const { color, filled, dashed } = figure.style;
   const width = picked ? GEOMETRY_LINE_WIDTH + 2 : GEOMETRY_LINE_WIDTH;
@@ -155,7 +167,8 @@ function FigureShape({
     stroke: color,
     strokeWidth: width,
     strokeDasharray: dash,
-    strokeLinejoin: "round" as const,
+    // On the board a corner is a plain, sharp corner (no dot on it); in Geometry mode a dot covers it.
+    strokeLinejoin: board ? ("miter" as const) : ("round" as const),
     strokeLinecap: "round" as const,
   };
   // Selected: a soft glow under a thicker outline (never color alone).
@@ -216,21 +229,28 @@ function FigureShape({
   return (
     <g data-figure-shape={figure.id}>
       {halo ? <line x1={start.x} y1={start.y} x2={end.x} y2={end.y} {...halo} /> : null}
-      <line
-        x1={start.x}
-        y1={start.y}
-        x2={end.x}
-        y2={end.y}
-        {...common}
-        pointerEvents={pressable ? "stroke" : "none"}
-        {...press}
-      />
+      <line x1={start.x} y1={start.y} x2={end.x} y2={end.y} {...common} pointerEvents="none" />
+      {pressable ? (
+        // A line is thin and has no inside: it's pressed anywhere within a finger's width of it.
+        <line
+          data-testid="line-hit"
+          x1={start.x}
+          y1={start.y}
+          x2={end.x}
+          y2={end.y}
+          stroke="transparent"
+          strokeWidth={hitWidth}
+          strokeLinecap="round"
+          pointerEvents="stroke"
+          {...press}
+        />
+      ) : null}
     </g>
   );
 }
 
 /** Where each point's letter goes: out from the middle of the shape it's a corner of. */
-function letterPlaces(geometry: GeometryPicture, toBox: (p: Point) => { x: number; y: number }) {
+function letterPlaces(geometry: GeometryPicture, toBox: (p: Point) => { x: number; y: number }, offset: number) {
   const byId = pointsById(geometry);
   const places = new Map<string, { x: number; y: number }>();
   for (const figure of geometry.figures) {
@@ -251,7 +271,7 @@ function letterPlaces(geometry: GeometryPicture, toBox: (p: Point) => { x: numbe
       const at = boxed[i]!;
       const away = middle ? { x: at.x - middle.x, y: at.y - middle.y } : { x: -1, y: -1 };
       const length = Math.hypot(away.x, away.y) || 1;
-      places.set(p.id, { x: at.x + (away.x / length) * LABEL_OFFSET, y: at.y + (away.y / length) * LABEL_OFFSET });
+      places.set(p.id, { x: at.x + (away.x / length) * offset, y: at.y + (away.y / length) * offset });
     });
   }
   return places;
@@ -274,19 +294,25 @@ export const GeometryView = memo(function GeometryView({
   ring = null,
   scale,
   picked: pickedPoints = [],
+  board = false,
 }: GeometryViewProps) {
   const { width, height } = geometry.size;
   const { toBox } = geoFrame(geometry);
   const byId = pointsById(geometry);
   const picked = new Set(highlight);
-  const letters = letterPlaces(geometry, toBox);
+  const textSize = geometryTextSize(geometry);
+  const textScale = textSize / DEFAULT_GEOMETRY_TEXT_SIZE;
+  const letters = letterPlaces(geometry, toBox, LABEL_OFFSET * textScale);
   const colorOf = new Map<string, string>();
   // A corner's letter is written unless every shape it's a corner of has its letters off.
   const lettered = new Set<string>();
+  // On the board, only points on their own and circles' centers have dots; corners are plain.
+  const dotted = new Set<string>();
   for (const f of geometry.figures)
     for (const p of figurePoints(f, byId)) {
       if (!colorOf.has(p.id)) colorOf.set(p.id, f.style.color);
       if (marksOf(f).letters) lettered.add(p.id);
+      if (f.type === "point" || f.type === "circle") dotted.add(p.id);
     }
   // Guides (which only set a constructed line's direction) aren't drawn.
   const used = geometry.geoPoints.filter((p) => colorOf.has(p.id) && !isGuide(p));
@@ -303,17 +329,21 @@ export const GeometryView = memo(function GeometryView({
       className="mc-geometry block h-full w-full overflow-hidden"
       style={{ fontFamily: "inherit" }}
     >
-      <Background geometry={geometry} />
-      <rect
-        x={0.75}
-        y={0.75}
-        width={width - 1.5}
-        height={height - 1.5}
-        rx={6}
-        fill="none"
-        stroke="#ced4da"
-        strokeWidth={1.5}
-      />
+      {board ? null : <Background geometry={geometry} />}
+      {/* On the board the shapes stand on their own; an empty one keeps its box, so it can be found. */}
+      {board && geometry.figures.length ? null : (
+        <rect
+          data-testid="geometry-box-outline"
+          x={0.75}
+          y={0.75}
+          width={width - 1.5}
+          height={height - 1.5}
+          rx={6}
+          fill="none"
+          stroke="#ced4da"
+          strokeWidth={1.5}
+        />
+      )}
       {geometry.figures.map((f) => (
         <FigureShape
           key={f.id}
@@ -323,6 +353,8 @@ export const GeometryView = memo(function GeometryView({
           size={geometry.size}
           picked={picked.has(f.id)}
           pressable={pressable}
+          board={board}
+          hitWidth={LINE_HIT / (scale ?? 1)}
         />
       ))}
       {pressable
@@ -349,8 +381,8 @@ export const GeometryView = memo(function GeometryView({
             });
           })
         : null}
-      <GeometryMarks figures={geometry.figures} layout={layout} showHidden={showHidden} />
-      {used.map((p) => {
+      <GeometryMarks figures={geometry.figures} layout={layout} showHidden={showHidden} textScale={textScale} />
+      {(board ? used.filter((p) => dotted.has(p.id)) : used).map((p) => {
         const at = toBox(p);
         return (
           <circle
@@ -367,10 +399,10 @@ export const GeometryView = memo(function GeometryView({
       {used
         .filter((p) => lettered.has(p.id) || coords)
         .map((p) => (
-          <Letter key={`${p.id}-name`} at={letters.get(p.id) ?? toBox(p)}>
+          <Letter key={`${p.id}-name`} at={letters.get(p.id) ?? toBox(p)} size={textSize}>
             {lettered.has(p.id) ? p.name : ""}
             {coords ? (
-              <tspan data-testid="point-coordinates" fontWeight={600} fontSize={LABEL_SIZE - 3}>
+              <tspan data-testid="point-coordinates" fontWeight={600} fontSize={textSize - 3 * textScale}>
                 {`${lettered.has(p.id) ? " " : ""}${formatCoords(p)}`}
               </tspan>
             ) : null}
@@ -387,13 +419,13 @@ export const GeometryView = memo(function GeometryView({
             data-testid="area-label"
             x={at.x}
             y={at.y}
-            fontSize={LABEL_SIZE + 2}
+            fontSize={textSize + 2 * textScale}
             fontWeight={700}
             textAnchor="middle"
             dominantBaseline="central"
             fill={INK}
             stroke="#ffffff"
-            strokeWidth={4}
+            strokeWidth={Math.max(3, 4 * textScale)}
             strokeLinejoin="round"
             paintOrder="stroke"
           >
@@ -412,13 +444,13 @@ export const GeometryView = memo(function GeometryView({
             data-testid="angle-sum"
             x={at.x}
             y={at.y}
-            fontSize={LABEL_SIZE - 2}
+            fontSize={textSize - 2 * textScale}
             fontWeight={700}
             textAnchor="middle"
             dominantBaseline="central"
             fill={INK}
             stroke="#ffffff"
-            strokeWidth={4}
+            strokeWidth={Math.max(3, 4 * textScale)}
             strokeLinejoin="round"
             paintOrder="stroke"
           >

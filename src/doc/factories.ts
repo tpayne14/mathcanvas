@@ -131,6 +131,18 @@ export const DEFAULT_GEOMETRY_SIZE: Size = { width: 480, height: 360 };
 export const DEFAULT_GEOMETRY_UNIT = 40;
 /** How thick a geometry's shapes are drawn, in board units. */
 export const GEOMETRY_LINE_WIDTH = 4;
+/** How big a geometry's letters and measurements can be: its "Text size" choices (the letters' size, in board units). */
+export const GEOMETRY_TEXT_SIZES = [
+  { value: 14, label: "Small" },
+  { value: 18, label: "Medium" },
+  { value: 24, label: "Large" },
+  { value: 32, label: "Largest" },
+] as const;
+export const DEFAULT_GEOMETRY_TEXT_SIZE = 18;
+
+export function geometryTextSize(geometry: { readonly textSize?: number }): number {
+  return geometry.textSize ?? DEFAULT_GEOMETRY_TEXT_SIZE;
+}
 
 /** The look of the next shape in a geometry: the next of the function colors, solid, not filled. */
 export function nextFigureStyle(figures: number): FigureStyle {

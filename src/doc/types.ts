@@ -330,6 +330,18 @@ export interface FigureMarks {
   readonly sideLabels?: Readonly<Record<string, LabelOverride>>;
   /** Each angle's own setting, by its corner's index. */
   readonly angleLabels?: Readonly<Record<string, LabelOverride>>;
+  /**
+   * How many arcs each angle is marked with, chosen by hand (0: none), by its
+   * corner's index; shown whether or not the angles are written. Missing for a
+   * corner: as its polygon's angles say (an arc while they're shown, a square at
+   * 90 degrees, matching arcs on equal angles).
+   */
+  readonly angleArcs?: Readonly<Record<string, number>>;
+  /**
+   * How many tick marks each side has, chosen by hand (0: none), by its index.
+   * Missing for a side: ticks only if it's one of a group of equal sides (with equal marks on).
+   */
+  readonly sideTicks?: Readonly<Record<string, number>>;
   /** Equal sides get matching tick marks, and (where angles are shown) equal angles matching arcs. */
   readonly equalMarks: boolean;
   /** Its corners' letters (A, B, C…) are written beside them. */
@@ -438,7 +450,12 @@ export interface Geometry extends ObjectBase {
   readonly lengthUnit?: LengthUnit;
   /** Each point's coordinates are written beside it. Missing: not. */
   readonly showCoordinates?: boolean;
+  /** How big its letters and measurements are written, in board units. Missing: the default. */
+  readonly textSize?: number;
 }
+
+/** The most arcs (or ticks) one angle (or side) can be marked with by hand. */
+export const MAX_HAND_MARKS = 3;
 
 /** Units a geometry's lengths can be in. */
 export const LENGTH_UNITS = ["mm", "cm", "m", "km", "in", "ft", "yd", "mi"] as const;

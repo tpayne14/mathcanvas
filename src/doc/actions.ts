@@ -94,6 +94,13 @@ export interface WorkspaceActions extends MathActions, FrameActions, GeometryAct
   addGraph(input: { position: Point; functions?: readonly string[]; size?: Size; label?: string }): DocObject;
   /** A new, empty geometry object, to add shapes to in Geometry mode. */
   addGeometry(input: { position: Point; size?: Size; label?: string }): DocObject;
+  /**
+   * Takes a geometry with no shapes off the board (Geometry mode was left
+   * without adding any). Added just before (its adding is the last change), it's
+   * as if it was never added; otherwise removing it is an undo step of its own.
+   * False if it has shapes, or isn't there.
+   */
+  dropEmptyGeometry(id: ObjectId): boolean;
   addPicture(input: { position: Point; src: string; size: Size; alt?: string; label?: string }): DocObject;
   /** A picture's description (its alt text), read by screen readers and read-aloud. */
   describePicture(id: ObjectId, alt: string): boolean;
@@ -199,6 +206,16 @@ export function createActions(store: WorkspaceStore): WorkspaceActions {
       const obj = createGeometry(input);
       const [added] = actions.addObjects([obj]);
       return added ?? obj;
+    },
+
+    dropEmptyGeometry(id) {
+      const geo = get(id);
+      if (geo?.type !== "geometry" || geo.figures.length) return false;
+      const label = `Removed ${displayName(geo)}: it had no shapes`;
+      const last = store.getState().past.at(-1)?.command;
+      if (last?.type === "add" && last.entries.length === 1 && last.entries[0]!.object.id === id)
+        return store.getState().discard(label);
+      return execute({ type: "delete", ids: [id] }, label);
     },
 
     addObjects(objects, label) {

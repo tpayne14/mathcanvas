@@ -1,8 +1,17 @@
 import { useId, useState, type FormEvent, type ReactNode } from "react";
-import type { Figure, GeoPoint, LengthUnit, Point } from "../../doc/types";
-import { angleSum, areaText, lengthText } from "../../math/geoDescribe";
+import { MAX_HAND_MARKS, type Figure, type GeoPoint, type LengthUnit, type Point } from "../../doc/types";
+import { angleSum, areaText, handMarkCount, lengthText } from "../../math/geoDescribe";
+import { handArcs, handTicks, marksOf } from "../../math/geoMarks";
 import { isGuide } from "../../math/geoEdits";
-import { figureName, figurePoints, formatMeasure, perimeter, polygonArea, sidesCross } from "../../math/geoMeasure";
+import {
+  figureName,
+  figurePoints,
+  formatMeasure,
+  perimeter,
+  polygonArea,
+  sideNames,
+  sidesCross,
+} from "../../math/geoMeasure";
 import { parseAngle } from "../../math/geoSolve";
 import { TRIANGLE_EXTRAS, type TriangleExtra } from "../../math/geoConstruct";
 import { parseScale } from "../../math/normalize";
@@ -100,6 +109,74 @@ export function MeasuresSection({
             </option>
           ))}
         </select>
+      </div>
+    </Section>
+  );
+}
+
+/** The choices for one angle's arcs (or one side's ticks): automatic (""), none, or 1 to MAX_HAND_MARKS. */
+function handMarkOptions(which: "side" | "angle"): { value: string; label: string }[] {
+  return [
+    { value: "", label: "Automatic" },
+    { value: "0", label: "None" },
+    ...Array.from({ length: MAX_HAND_MARKS }, (_, i) => ({ value: String(i + 1), label: handMarkCount(which, i + 1) })),
+  ];
+}
+
+/**
+ * Arcs and ticks: which angles have arcs and which sides have tick marks, and
+ * how many, chosen one by one (to show which are equal: two sides with one
+ * tick each, two angles with two arcs each). Automatic follows the shape's
+ * Angles and Equal marks. Each choice is one undo step.
+ */
+export function HandMarksSection({
+  figure,
+  byId,
+  onChange,
+}: {
+  figure: Figure;
+  byId: ReadonlyMap<string, GeoPoint>;
+  /** One angle's arcs or one side's ticks: how many (0: none), or null: automatic. */
+  onChange(which: "side" | "angle", index: number, count: number | null): void;
+}) {
+  const id = useId();
+  if (figure.type !== "polygon") return null;
+  const names = figurePoints(figure, byId).map((p) => p.name);
+  const marks = marksOf(figure);
+  const row = (which: "side" | "angle", index: number, label: string, value: number | undefined) => {
+    const selectId = `${id}-${which}-${index}`;
+    return (
+      <div key={selectId} className="flex flex-col gap-1">
+        <label htmlFor={selectId} className="text-sm font-semibold">
+          {label}
+        </label>
+        <select
+          id={selectId}
+          className={SELECT}
+          data-hand-mark={`${which}:${index}`}
+          value={value === undefined ? "" : String(value)}
+          onChange={(e) => onChange(which, index, e.target.value === "" ? null : Number(e.target.value))}
+        >
+          {handMarkOptions(which).map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+      </div>
+    );
+  };
+  return (
+    <Section title="Arcs and ticks" testId="hand-marks-section">
+      <p className="text-sm text-muted">
+        Give equal angles the same number of arcs, and equal sides the same number of tick marks. Automatic follows the
+        shape&apos;s Angles and Equal marks.
+      </p>
+      <div role="group" aria-label="Angle arcs" className="grid grid-cols-2 gap-2">
+        {names.map((n, i) => row("angle", i, `Angle ${n}`, handArcs(marks, i)))}
+      </div>
+      <div role="group" aria-label="Side tick marks" className="grid grid-cols-2 gap-2">
+        {sideNames(names).map((n, i) => row("side", i, `Side ${n}`, handTicks(marks, i)))}
       </div>
     </Section>
   );
