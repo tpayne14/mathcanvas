@@ -104,6 +104,21 @@ describe("voice commands in Geometry mode", () => {
     ["dilate it by one half from point A", { kind: "dilate", factor: 0.5, from: "A" }],
     ["are they similar", { kind: "compare" }],
     ["compare them", { kind: "compare" }],
+    ["mark angle B with 2 arcs", { kind: "handMark", which: "angle", name: "B", count: 2 }],
+    ["put two arcs on angle C", { kind: "handMark", which: "angle", name: "C", count: 2 }],
+    ["give angle A one arc", { kind: "handMark", which: "angle", name: "A", count: 1 }],
+    ["take the arcs off angle B", { kind: "handMark", which: "angle", name: "B", count: 0 }],
+    ["no arcs on angle B", { kind: "handMark", which: "angle", name: "B", count: 0 }],
+    ["automatic arcs on angle B", { kind: "handMark", which: "angle", name: "B", count: null }],
+    ["put 1 tick on side AB", { kind: "handMark", which: "side", name: "AB", count: 1 }],
+    ["put a tick mark on AB", { kind: "handMark", which: "side", name: "AB", count: 1 }],
+    ["give side CD three tick marks", { kind: "handMark", which: "side", name: "CD", count: 3 }],
+    ["mark side a b with to ticks", { kind: "handMark", which: "side", name: "AB", count: 2 }],
+    ["remove the ticks from BC", { kind: "handMark", which: "side", name: "BC", count: 0 }],
+    ["bigger text", { kind: "textSize", size: "bigger" }],
+    ["make the text smaller", { kind: "textSize", size: "smaller" }],
+    ["text size large", { kind: "textSize", size: 24 }],
+    ["make the text largest", { kind: "textSize", size: 32 }],
   ])("“%s”", (said, command) => {
     expect(heard(said)).toEqual(command);
   });

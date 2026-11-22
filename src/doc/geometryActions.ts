@@ -1,5 +1,6 @@
 import type { Command } from "./commands";
 import { deepEqual } from "./equality";
+import { DEFAULT_GEOMETRY_TEXT_SIZE, GEOMETRY_TEXT_SIZES, geometryTextSize } from "./factories";
 import { displayName } from "./naming";
 import type { DocObject, GeoBackground, Geometry, LengthUnit, ObjectId, Point } from "./types";
 import { movePoints, resolvePoints, type GeoContent } from "../math/geoEdits";
@@ -43,6 +44,8 @@ export interface GeometryActions {
   setLengthUnit(id: ObjectId, unit: LengthUnit | null): boolean;
   /** Each point's coordinates written beside it, or not. */
   setShowCoordinates(id: ObjectId, on: boolean): boolean;
+  /** How big its letters and measurements are written, in board units (see GEOMETRY_TEXT_SIZES). */
+  setGeometryTextSize(id: ObjectId, size: number): boolean;
 }
 
 interface Context {
@@ -146,6 +149,19 @@ export function createGeometryActions({ get, execute }: Context): GeometryAction
         on
           ? `Showed the coordinates of the points of ${displayName(geo)}`
           : `Hid the coordinates of ${displayName(geo)}`,
+      );
+    },
+
+    setGeometryTextSize(id, size) {
+      const geo = geometry(id);
+      if (!geo || !(size > 0) || !Number.isFinite(size) || geometryTextSize(geo) === size) return false;
+      const name = GEOMETRY_TEXT_SIZES.find((c) => c.value === size)?.label ?? formatMeasure(size);
+      // The usual size is left out: missing means the default.
+      return execute(
+        size === DEFAULT_GEOMETRY_TEXT_SIZE
+          ? { type: "update", id, patch: {}, clear: ["textSize"] }
+          : { type: "update", id, patch: { textSize: size } },
+        `Set the text size of ${displayName(geo)} to ${name}`,
       );
     },
 

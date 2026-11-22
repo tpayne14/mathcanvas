@@ -2,10 +2,13 @@
  * Voice commands in Geometry mode: adding a shape ("add a triangle", "add a
  * hexagon", "add a right triangle with legs 3 and 4", "add a rectangle 4 by
  * 6"), tidying one up ("reset the angles", "snap to whole sides", "scale by 2"),
- * choosing a tool, undo, redo, reading the shapes, and "done". Like
+ * choosing a tool, marking angles with arcs and sides with ticks ("mark angle
+ * B with 2 arcs"), the text size ("bigger text"), undo, redo, reading the
+ * shapes, and "done". Like
  * the board's commands, each is a whole utterance; anything else is turned
  * away with a hint, since words have nowhere to go while the shapes fill the screen.
  */
+import { GEOMETRY_TEXT_SIZES } from "../doc/factories";
 import type { LengthUnit } from "../doc/types";
 import type { TriangleExtra } from "../math/geoConstruct";
 import type { ShapeTool } from "../math/geoShapes";
@@ -73,7 +76,19 @@ export type GeometryCommand =
   /** Dilate the shape (a copy) by a factor, from its middle or a point by its letter. */
   | { readonly kind: "dilate"; readonly factor: number; readonly from?: string }
   /** Compare the two shapes selected (or the only two). */
-  | { readonly kind: "compare" };
+  | { readonly kind: "compare" }
+  /** The geometry's text size: one of its sizes (in board units), or one step bigger or smaller. */
+  | { readonly kind: "textSize"; readonly size: number | "bigger" | "smaller" }
+  /**
+   * An angle's arcs (by its corner's letter, "B") or a side's tick marks (by its
+   * corners' letters, "AB") chosen by hand: how many (0: none), or null: automatic.
+   */
+  | {
+      readonly kind: "handMark";
+      readonly which: "side" | "angle";
+      readonly name: string;
+      readonly count: number | null;
+    };
 
 const FIXED: [GeometryCommand, string[]][] = [
   [
@@ -257,6 +272,41 @@ const FIXED: [GeometryCommand, string[]][] = [
     ["flip it upside down", "flip upside down", "flip it vertically", "flip vertically", "flip it top to bottom"],
   ],
 ];
+for (const words of [
+  "bigger text",
+  "larger text",
+  "make the text bigger",
+  "make the text larger",
+  "text bigger",
+  "bigger letters",
+  "make the letters bigger",
+  "make the writing bigger",
+  "increase the text size",
+])
+  FIXED.push([{ kind: "textSize", size: "bigger" }, [words]]);
+for (const words of [
+  "smaller text",
+  "make the text smaller",
+  "text smaller",
+  "smaller letters",
+  "make the letters smaller",
+  "make the writing smaller",
+  "decrease the text size",
+])
+  FIXED.push([{ kind: "textSize", size: "smaller" }, [words]]);
+for (const { value, label } of GEOMETRY_TEXT_SIZES) {
+  const name = label.toLowerCase();
+  FIXED.push([
+    { kind: "textSize", size: value },
+    [
+      `text size ${name}`,
+      `make the text ${name}`,
+      `set the text size to ${name}`,
+      `make the text size ${name}`,
+      `${name} text`,
+    ],
+  ]);
+}
 const PHRASES = new Map<string, GeometryCommand>();
 for (const [command, phrases] of FIXED) for (const p of phrases) PHRASES.set(p, command);
 
@@ -409,6 +459,56 @@ function toolSaid(said: string): { command: GeometryCommand } | { error: string 
   }
   m = /^(?:use|units?|lengths? in|measure in|make (?:it|the units?)) ?(?:in )?(\w+)$/.exec(said);
   if (m && UNITS[m[1]!]) return command({ kind: "units", unit: UNITS[m[1]!]! });
+  return null;
+}
+
+/** How many arcs or ticks, as heard ("two" is often heard as "to"). */
+const MARK_COUNTS: Record<string, number> = {
+  no: 0,
+  a: 1,
+  an: 1,
+  one: 1,
+  "1": 1,
+  two: 2,
+  to: 2,
+  too: 2,
+  "2": 2,
+  three: 3,
+  "3": 3,
+};
+const COUNT = String.raw`(no|an?|one|two|to|too|three|[123])`;
+const ARCS = String.raw`(?:arcs?|arks?)`;
+const TICKS = String.raw`(?:tick marks?|ticks?|hash marks?)`;
+const ANGLE_AT = String.raw`(?:the )?angle (?:at )?([a-z]\d*)`;
+const SIDE_OF = String.raw`(?:the )?(?:side )?([a-z]\d*)\s*-?\s*([a-z]\d*)`;
+
+/**
+ * Arcs on an angle or tick marks on a side, chosen by hand: "mark angle B with
+ * 2 arcs", "put 1 tick on side AB", "give AB two tick marks", "take the arcs off
+ * angle B", "no ticks on AB", "automatic arcs on angle B". Null when it isn't one.
+ */
+function handMarkSaid(said: string): { command: GeometryCommand } | null {
+  const mark = (which: "side" | "angle", name: string, count: number | null) => ({
+    command: { kind: "handMark", which, name: name.toUpperCase(), count } as GeometryCommand,
+  });
+  for (const [which, marks, part] of [
+    ["angle", ARCS, ANGLE_AT],
+    ["side", TICKS, SIDE_OF],
+  ] as const) {
+    const name = (m: RegExpExecArray, from: number) => (which === "angle" ? m[from]! : `${m[from]!}${m[from + 1]!}`);
+    // "mark angle B with 2 arcs", "give side AB one tick".
+    let m = new RegExp(`^(?:mark|give) ${part} (?:with )?${COUNT} ${marks}$`).exec(said);
+    if (m) return mark(which, name(m, 1), MARK_COUNTS[m[which === "angle" ? 2 : 3]!]!);
+    // "put 2 arcs on angle B", "1 tick on AB", "no ticks on side AB".
+    m = new RegExp(`^(?:(?:put|add|draw|mark) )?${COUNT} ${marks} (?:on|at|in|to) ${part}$`).exec(said);
+    if (m) return mark(which, name(m, 2), MARK_COUNTS[m[1]!]!);
+    // "take the arcs off angle B", "remove the ticks from AB".
+    m = new RegExp(`^(?:take|remove|erase|delete) (?:the )?${marks} (?:off|from) ${part}$`).exec(said);
+    if (m) return mark(which, name(m, 1), 0);
+    // "automatic arcs on angle B", "reset the ticks on AB".
+    m = new RegExp(`^(?:automatic|auto|reset(?: the)?) ${marks} (?:on|at|for) ${part}$`).exec(said);
+    if (m) return mark(which, name(m, 1), null);
+  }
   return null;
 }
 
@@ -620,6 +720,8 @@ function parse(said: string): { command: GeometryCommand } | { error: string } |
     if (value === null) return { error: "Say how long, like “make side AB 5”." };
     return { command: { kind: "sideLength", side: `${side[1]!.toUpperCase()}${side[2]!.toUpperCase()}`, value } };
   }
+  const hand = handMarkSaid(said);
+  if (hand) return hand;
   const tool = toolSaid(said);
   if (tool) return tool;
   const more = moreSaid(said);

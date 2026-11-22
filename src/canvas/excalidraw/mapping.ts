@@ -56,7 +56,10 @@ export type EmbeddedContent =
       | "lineWidth"
       | "textSize"
     >
-  | Pick<Geometry, "type" | "unit" | "center" | "background" | "geoPoints" | "figures" | "style" | "wholeSides">;
+  | Pick<
+      Geometry,
+      "type" | "unit" | "center" | "background" | "geoPoints" | "figures" | "style" | "wholeSides" | "textSize"
+    >;
 
 export function embeddedContent(el: Element): EmbeddedContent | null {
   if (el.type !== "embeddable" || !el.link?.startsWith(EMBED_SCHEME)) return null;
@@ -261,6 +264,7 @@ export function elementToObject(
           geoPoints: content.geoPoints,
           figures: content.figures,
           ...(content.wholeSides ? { wholeSides: true } : {}),
+          ...(content.textSize ? { textSize: content.textSize } : {}),
         };
       }
       if (content?.type === "graph") {
@@ -335,6 +339,7 @@ const CANVAS_FIELDS: Record<DocObject["type"], readonly (keyof ObjectPatch)[]> =
     "geoPoints",
     "figures",
     "wholeSides",
+    "textSize",
   ],
   // A picture's description is the document's alone: the canvas never changes it.
   image: ["position", "rotation", "size", "src"],

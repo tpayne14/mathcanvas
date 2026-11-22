@@ -87,8 +87,13 @@ export function VoiceIsland() {
   );
 }
 
-/** How long a result stays on screen. */
-const RESULT_MS = 8000;
+/** How long a result stays on screen, fading away at the end: long enough to read, longer for a problem. */
+const RESULT_MS = 5000;
+const ERROR_MS = 8000;
+/** How long it takes to fade away (at once with reduced motion). */
+const FADE_MS = 700;
+/** Once the pointer or the focus leaves it, how long it stays before fading. */
+const AFTER_HOLD_MS = 1500;
 
 /** While listening, only the latest words heard show, so a long sentence doesn't grow over the board. */
 const HEARD_SHOWN = 80;
@@ -106,7 +111,21 @@ const FIELD = "math-field, textarea, input";
  * The pill itself: small and see-through, floating over the board. The box
  * around it (placed by `className`) takes no room and lets the pointer through.
  */
-function VoicePill({ className, kind, children }: { className: string; kind?: string; children: ReactNode }) {
+function VoicePill({
+  className,
+  kind,
+  fading = false,
+  onHold,
+  children,
+}: {
+  className: string;
+  kind?: string;
+  /** Fading away: its time is up. */
+  fading?: boolean;
+  /** The pointer or the focus came onto it (true) or left it (false): it stays while they're on it. */
+  onHold?(held: boolean): void;
+  children: ReactNode;
+}) {
   const pill = useRef<HTMLElement>(null);
   // Always on screen (very large text can push the toolbars it sits above off the
   // bottom), and never over the field being spoken into: the pill rises just above it.
@@ -132,6 +151,30 @@ function VoicePill({ className, kind, children }: { className: string; kind?: st
     resized.observe(el);
     return () => resized.disconnect();
   });
+  // It stays while the pointer is over it or the focus in it (to read it, or reach Dismiss).
+  const holdRef = useRef(onHold);
+  useLayoutEffect(() => {
+    holdRef.current = onHold;
+  });
+  useEffect(() => {
+    const el = pill.current;
+    if (!el) return;
+    const on = () => holdRef.current?.(true);
+    const off = () => holdRef.current?.(false);
+    const blur = (e: FocusEvent) => {
+      if (!el.contains(e.relatedTarget as Node | null)) off();
+    };
+    el.addEventListener("pointerenter", on);
+    el.addEventListener("pointerleave", off);
+    el.addEventListener("focusin", on);
+    el.addEventListener("focusout", blur);
+    return () => {
+      el.removeEventListener("pointerenter", on);
+      el.removeEventListener("pointerleave", off);
+      el.removeEventListener("focusin", on);
+      el.removeEventListener("focusout", blur);
+    };
+  }, []);
   return (
     <div className={`pointer-events-none flex justify-center px-2 ${className}`}>
       <section
@@ -140,9 +183,11 @@ function VoicePill({ className, kind, children }: { className: string; kind?: st
         data-testid="voice-strip"
         data-keeps-editing=""
         data-kind={kind}
+        data-fading={fading ? "" : undefined}
         className={`mc-voice-pill pointer-events-auto flex max-w-xl min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 rounded-2xl border bg-bg/90 px-3 py-1 text-sm text-fg shadow-md backdrop-blur-sm ${
           kind === "error" ? "border-danger/60" : "border-border/40"
         }`}
+        style={{ opacity: fading ? 0 : 1, transition: `opacity ${FADE_MS}ms ease-in` }}
       >
         {children}
       </section>
@@ -162,13 +207,34 @@ export function VoiceStrip({ className = "" }: { className?: string }) {
   const result = useVoice((s) => s.result);
   const metered = useVoice((s) => s.metered);
   const tap = useSettings((s) => s.voiceTap);
-  // The result that was dismissed or timed out; a new one shows again.
+  // The result that was dismissed or timed out, and the one fading away; a new one shows again.
   const [hidden, setHidden] = useState<VoiceResult | null>(null);
+  const [fading, setFading] = useState<VoiceResult | null>(null);
+  // The pointer or the focus is on it: it stays until they leave, then a moment more.
+  const [held, setHeld] = useState(false);
+  const [releasedAt, setReleasedAt] = useState(0);
+  // A new result starts its own time (the pointer may have been left on the old one).
+  const [heldFor, setHeldFor] = useState(result);
+  if (heldFor !== result) {
+    setHeldFor(result);
+    setHeld(false);
+  }
   useEffect(() => {
-    if (!result) return;
-    const timer = window.setTimeout(() => setHidden(result), RESULT_MS);
-    return () => window.clearTimeout(timer);
-  }, [result]);
+    if (!result || held) return;
+    const shownAt = result.at ?? Date.now();
+    const end = Math.max(shownAt + (result.kind === "error" ? ERROR_MS : RESULT_MS), releasedAt + AFTER_HOLD_MS);
+    const fade = window.setTimeout(() => setFading(result), Math.max(0, end - FADE_MS - Date.now()));
+    const gone = window.setTimeout(() => setHidden(result), Math.max(0, end - Date.now()));
+    return () => {
+      window.clearTimeout(fade);
+      window.clearTimeout(gone);
+    };
+  }, [result, held, releasedAt]);
+  const hold = (on: boolean) => {
+    setHeld(on);
+    if (on) setFading(null);
+    else setReleasedAt(Date.now());
+  };
   const shownResult = result && hidden !== result ? result : null;
 
   if (status === "idle" && !shownResult) return null;
@@ -204,7 +270,7 @@ export function VoiceStrip({ className = "" }: { className?: string }) {
 
   const r = shownResult!;
   return (
-    <VoicePill className={className} kind={r.kind}>
+    <VoicePill className={className} kind={r.kind} fading={fading === r && !held} onHold={hold}>
       {r.kind === "error" ? (
         <>
           <CircleAlert size={16} aria-hidden="true" className="shrink-0 text-danger" />

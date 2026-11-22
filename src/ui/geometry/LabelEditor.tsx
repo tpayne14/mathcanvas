@@ -1,6 +1,6 @@
 import { Eye, EyeOff, X } from "lucide-react";
 import { useEffect, useId, useState, type FormEvent } from "react";
-import type { LabelOverride } from "../../doc/types";
+import { MAX_HAND_MARKS, type LabelOverride } from "../../doc/types";
 import { Button } from "../Button";
 import { useBesideSpot, useCloseOnOutsidePress, type Spot } from "../floatingMenu";
 
@@ -10,8 +10,9 @@ const INPUT =
 /**
  * A measurement's own options, beside it (docs/geometry-spec.md, sections 4.3
  * and 5): type a side's length or an angle and the shape changes to make it so;
- * hide it (a puzzle: "side AB, hidden"); or write text like "x" or "2x+1" in
- * its place. Escape, × or pressing elsewhere closes it.
+ * hide it (a puzzle: "side AB, hidden"); write text like "x" or "2x+1" in
+ * its place; or choose how many arcs the angle (or tick marks the side) has.
+ * Escape, × or pressing elsewhere closes it.
  */
 export function LabelEditor({
   title,
@@ -23,6 +24,8 @@ export function LabelEditor({
   onHide,
   onShow,
   onWrite,
+  handMark,
+  onHandMark,
   onClose,
 }: {
   /** "Side AB of Triangle ABC", "Angle B of Triangle ABC". */
@@ -37,6 +40,10 @@ export function LabelEditor({
   onHide(): void;
   onShow(): void;
   onWrite(text: string): void;
+  /** The arcs (or tick marks) chosen for it by hand; undefined: automatic. */
+  handMark: number | undefined;
+  /** Chooses how many (0: none), or null: automatic. */
+  onHandMark(count: number | null): void;
   onClose(): void;
 }) {
   const { menu, at } = useBesideSpot(anchor);
@@ -140,6 +147,29 @@ export function LabelEditor({
         </div>
         <Button type="submit">Write it</Button>
       </form>
+      <div role="group" aria-label={side ? "Tick marks" : "Arcs"} className="flex flex-wrap items-center gap-1">
+        <span aria-hidden="true" className="min-w-16 text-sm text-muted">
+          {side ? "Ticks" : "Arcs"}
+        </span>
+        {[null, 0, ...Array.from({ length: MAX_HAND_MARKS }, (_, i) => i + 1)].map((count) => (
+          <Button
+            key={String(count)}
+            variant="tool"
+            aria-pressed={handMark === (count ?? undefined)}
+            aria-label={count ? `${count} ${side ? "tick mark" : "arc"}${count === 1 ? "" : "s"}` : undefined}
+            title={
+              count === null
+                ? side
+                  ? "Tick marks only if it's as long as another side (with equal marks on)"
+                  : "An arc while the angles are shown, a square at 90 degrees"
+                : undefined
+            }
+            onClick={() => onHandMark(count)}
+          >
+            {count === null ? "Auto" : count === 0 ? "None" : String(count)}
+          </Button>
+        ))}
+      </div>
       {override ? (
         <Button icon={<Eye size={18} />} onClick={onShow} className="self-start">
           Show the {side ? "length" : "angle"}

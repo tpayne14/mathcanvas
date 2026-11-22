@@ -98,7 +98,7 @@ function embeddableElement(obj: Equation | Graph | Geometry, prev: Element | und
     };
   } else if (obj.type === "geometry") {
     size = obj.size;
-    const { unit, center, background, geoPoints, figures, style, wholeSides } = obj;
+    const { unit, center, background, geoPoints, figures, style, wholeSides, textSize } = obj;
     content = {
       type: "geometry",
       unit,
@@ -108,6 +108,7 @@ function embeddableElement(obj: Equation | Graph | Geometry, prev: Element | und
       figures,
       style,
       ...(wholeSides ? { wholeSides } : {}),
+      ...(textSize ? { textSize } : {}),
     };
   } else {
     size = obj.size;

@@ -317,6 +317,8 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
 
   const closeGeometry = () => {
     setGeometryId(null);
+    // Left with no shapes in it, it isn't kept on the board.
+    if (geometryOpen && actions.dropEmptyGeometry(geometryOpen)) actions.select([]);
     requestAnimationFrame(() => {
       if (!document.activeElement || document.activeElement === document.body) canvas.current?.focus();
     });

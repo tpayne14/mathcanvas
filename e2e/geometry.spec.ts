@@ -311,14 +311,15 @@ test.describe("Geometry mode", () => {
     await by.press("Enter");
     await expect.poll(() => lastAnnouncement(page)).toMatch(/^Moved Vertex B of Triangle ABC at \(7, 2.5\)/);
 
-    // The background can be dots, a grid or blank.
+    // The background can be dots, a grid or blank: in Geometry mode (on the board, the shapes stand on their own).
     await details(page).getByLabel("Background").selectOption("dots");
     await expect.poll(() => lastAnnouncement(page)).toBe("Made the background of Geometry 1 dots");
-    await expect(page.locator("[data-object-id] [data-testid=geometry-dots]")).toHaveCount(1);
+    await expect(page.locator("[data-object-id] [data-testid=geometry-dots]")).toHaveCount(0);
 
     // "Geometry mode" opens it again.
     await details(page).getByRole("button", { name: "Geometry mode" }).click();
     await expect(mode(page)).toBeVisible();
+    await expect(mode(page).getByTestId("geometry-dots")).toHaveCount(1);
     await page.getByRole("button", { name: "Done" }).click();
 
     // With it selected on the board, I opens it too.

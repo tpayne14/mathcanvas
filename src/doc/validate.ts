@@ -4,6 +4,7 @@ import {
   BOX_KINDS,
   LENGTH_UNITS,
   LINE_KINDS,
+  MAX_HAND_MARKS,
   POLYGON_MAX,
   POLYGON_MIN,
   type DocObject,
@@ -297,15 +298,31 @@ function labelOverrides(value: unknown, path: string, count: number): Record<str
   return out;
 }
 
+/** Arcs (or ticks) chosen by hand, by corner (or side) index: whole numbers 0 to MAX_HAND_MARKS; others are dropped. */
+function handMarks(value: unknown, path: string, count: number): Record<string, number> {
+  const r = record(value, path);
+  const out: Record<string, number> = {};
+  for (const [key, v] of Object.entries(r)) {
+    const index = Number(key);
+    if (!Number.isInteger(index) || index < 0 || index >= count) continue;
+    if (typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= MAX_HAND_MARKS) out[key] = v;
+  }
+  return out;
+}
+
 function figureMarks(value: unknown, path: string, corners: number): FigureMarks {
   const m = record(value, path);
   const sideLabels = m.sideLabels === undefined ? {} : labelOverrides(m.sideLabels, `${path}.sideLabels`, corners);
   const angleLabels = m.angleLabels === undefined ? {} : labelOverrides(m.angleLabels, `${path}.angleLabels`, corners);
+  const angleArcs = m.angleArcs === undefined ? {} : handMarks(m.angleArcs, `${path}.angleArcs`, corners);
+  const sideTicks = m.sideTicks === undefined ? {} : handMarks(m.sideTicks, `${path}.sideTicks`, corners);
   return {
     lengths: labelsShown(m.lengths, `${path}.lengths`),
     angles: labelsShown(m.angles, `${path}.angles`),
     ...(Object.keys(sideLabels).length ? { sideLabels } : {}),
     ...(Object.keys(angleLabels).length ? { angleLabels } : {}),
+    ...(Object.keys(angleArcs).length ? { angleArcs } : {}),
+    ...(Object.keys(sideTicks).length ? { sideTicks } : {}),
     equalMarks: m.equalMarks === undefined ? true : flag(m.equalMarks, `${path}.equalMarks`),
     letters: m.letters === undefined ? true : flag(m.letters, `${path}.letters`),
     ...(m.angleSum === true ? { angleSum: true } : {}),
@@ -510,6 +527,7 @@ function object(value: unknown, path: string, expectedId: string): DocObject {
           ? { lengthUnit: o.lengthUnit as LengthUnit }
           : {}),
         ...(o.showCoordinates === true ? { showCoordinates: true } : {}),
+        ...(o.textSize === undefined ? {} : { textSize: positive(o.textSize, `${path}.textSize`) }),
       };
     case "image": {
       // Only a picture carried inside the file: never a link the board would fetch from somewhere.

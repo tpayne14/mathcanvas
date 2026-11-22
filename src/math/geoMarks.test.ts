@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { createGeometry } from "../doc/factories";
 import type { Point } from "../doc/types";
-import { describeFigure, describeSide, describeVertex, sideReadout, vertexReadout } from "./geoDescribe";
-import { addPolygon, setLabel, setMarks } from "./geoEdits";
+import { describeFigure, describeSide, describeVertex, handMarkLabel, sideReadout, vertexReadout } from "./geoDescribe";
+import { addPolygon, setHandMark, setLabel, setMarks } from "./geoEdits";
 import { ALL_MEASUREMENTS, marksOf, measureLabel, NO_MEASUREMENTS, polygonMarks } from "./geoMarks";
 import { pointsById } from "./geoMeasure";
 
@@ -172,5 +172,62 @@ describe("readouts while dragging", () => {
     const b = puzzle.geoPoints.at(-2)!;
     expect(vertexReadout(puzzle, b.id)).toBe("AB 4 · BC ? · ∠B x");
     expect(sideReadout(puzzle, puzzle.figures.at(-1)!, 0)).toBe("CA 5 · BC ?");
+  });
+});
+
+describe("arcs and ticks chosen by hand", () => {
+  const geo = createGeometry({ position: { x: 0, y: 0 } });
+  const marksAt = (marks: ReturnType<typeof marksOf>, corners = square) => polygonMarks(drawn(corners), corners, marks);
+
+  it("puts exactly that many arcs on an angle, or none, whatever the angles are set to", () => {
+    const marks = { ...NO_MEASUREMENTS, angleArcs: { 0: 2, 2: 1 } };
+    const angles = marksAt(marks).angles;
+    // Angles aren't written, but the arcs chosen show (and no square at these right angles).
+    expect(angles.map((a) => a.arcs.length)).toEqual([2, 0, 1, 0]);
+    expect(angles.every((a) => a.square === null && a.label === null)).toBe(true);
+    // With angles shown: a corner set to none has no square or arc, the others are as usual.
+    const shown = marksAt({ ...ALL_MEASUREMENTS, angleArcs: { 1: 0 } }).angles;
+    expect(shown[1]!.square).toBeNull();
+    expect(shown[1]!.arcs).toEqual([]);
+    expect(shown[1]!.label).toEqual({ kind: "value", text: "90°" });
+    expect(shown[0]!.square).not.toBeNull();
+  });
+
+  it("puts that many ticks on a side, or none, instead of the equal-side ticks", () => {
+    // A square's sides are all equal: one tick each, automatically.
+    expect(marksAt(ALL_MEASUREMENTS).sides.map((side) => side.ticks.length)).toEqual([1, 1, 1, 1]);
+    const chosen = marksAt({ ...ALL_MEASUREMENTS, sideTicks: { 0: 3, 1: 0 } });
+    expect(chosen.sides.map((side) => side.ticks.length)).toEqual([3, 0, 1, 1]);
+    // With equal marks off, only the chosen ones.
+    const off = marksAt({ ...ALL_MEASUREMENTS, equalMarks: false, sideTicks: { 2: 2 } }, rightTriangle);
+    expect(off.sides.map((side) => side.ticks.length)).toEqual([0, 0, 2]);
+  });
+
+  it("is set one by one, back to automatic with null, and said in descriptions and announcements", () => {
+    const { content, figure } = addPolygon(geo, rightTriangle, style, ids, NO_MEASUREMENTS);
+    let next = setHandMark(content, figure.id, "angle", 0, 2);
+    next = setHandMark(next, figure.id, "angle", 2, 2);
+    next = setHandMark(next, figure.id, "side", 1, 1);
+    const f = next.figures.at(-1)!;
+    expect(marksOf(f)).toMatchObject({ angleArcs: { 0: 2, 2: 2 }, sideTicks: { 1: 1 } });
+    expect(describeFigure(f, pointsById(next))).toContain(
+      "side BC marked with 1 tick mark; angles A and C marked with 2 arcs",
+    );
+    expect(handMarkLabel(next, f, "angle", 0, 2)).toMatch(/^Marked angle A of Triangle \w+ with 2 arcs$/);
+    expect(handMarkLabel(next, f, "side", 1, 0)).toMatch(/^Took the tick marks off side BC of /);
+    const back = setHandMark(
+      setHandMark(setHandMark(next, figure.id, "angle", 0, null), figure.id, "angle", 2, null),
+      figure.id,
+      "side",
+      1,
+      null,
+    );
+    expect(marksOf(back.figures.at(-1)!)).toEqual(NO_MEASUREMENTS);
+  });
+
+  it("sets labels further out when the text is bigger", () => {
+    const usual = polygonMarks(drawn(rightTriangle), rightTriangle, ALL_MEASUREMENTS);
+    const big = polygonMarks(drawn(rightTriangle), rightTriangle, ALL_MEASUREMENTS, { textScale: 2 });
+    expect(big.sides[0]!.labelAt.y - 300).toBeCloseTo(2 * (usual.sides[0]!.labelAt.y - 300));
   });
 });

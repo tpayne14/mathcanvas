@@ -44,6 +44,8 @@ export interface VoiceResult {
   readonly latex?: string;
   /** What happened, in a sentence. */
   readonly message: string;
+  /** When it was shown (Date.now()), so it fades away on time however often the strip showing it is drawn. */
+  readonly at?: number;
 }
 
 export interface VoiceState {
@@ -269,7 +271,7 @@ interface Session {
 let session: Session | null = null;
 
 function show(result: VoiceResult) {
-  useVoice.setState({ status: "idle", heard: "", result });
+  useVoice.setState({ status: "idle", heard: "", result: { ...result, at: Date.now() } });
 }
 
 function fail(heard: string, message: string) {

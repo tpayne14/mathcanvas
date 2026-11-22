@@ -50,6 +50,10 @@ export function measureLabel(
 
 export const sideOverride = (marks: FigureMarks, index: number) => marks.sideLabels?.[String(index)];
 export const angleOverride = (marks: FigureMarks, index: number) => marks.angleLabels?.[String(index)];
+/** How many tick marks side `index` has been given by hand (0: none), or undefined: as its polygon's equal marks say. */
+export const handTicks = (marks: FigureMarks, index: number): number | undefined => marks.sideTicks?.[String(index)];
+/** How many arcs the angle at corner `index` has been given by hand (0: none), or undefined: as its polygon's angles say. */
+export const handArcs = (marks: FigureMarks, index: number): number | undefined => marks.angleArcs?.[String(index)];
 
 /** How far a side's length is set out from it, and an angle's arc's smallest and largest radius, in drawing units. */
 export const SIDE_LABEL_OFFSET = 20;
@@ -106,6 +110,8 @@ export interface MarksSpacing {
   readonly sideOffset?: number;
   /** How far an angle's degrees are from its corner (at least). */
   readonly angleOffset?: number;
+  /** How much bigger than usual the measurements are written (1: the usual size), so they're set out further. */
+  readonly textScale?: number;
 }
 
 export function polygonMarks(
@@ -114,7 +120,8 @@ export function polygonMarks(
   marks: FigureMarks,
   spacing: MarksSpacing = {},
 ): PolygonMarks {
-  const sideOffset = Math.max(SIDE_LABEL_OFFSET, spacing.sideOffset ?? 0);
+  const textScale = spacing.textScale ?? 1;
+  const sideOffset = Math.max(SIDE_LABEL_OFFSET * textScale, spacing.sideOffset ?? 0);
   const n = corners.length;
   const lengths = sideLengths(measured);
   const angles = interiorAngles(measured);
@@ -129,7 +136,8 @@ export function polygonMarks(
     const d = unitVector(a, b);
     const out = turn > 0 ? { x: d.y, y: -d.x } : { x: -d.y, y: d.x };
     const middle = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-    const count = tickCount.get(i) ?? 0;
+    // Ticks chosen by hand win; otherwise equal sides get matching ones.
+    const count = handTicks(marks, i) ?? tickCount.get(i) ?? 0;
     const ticks = Array.from({ length: count }, (_, k): [Point, Point] => {
       const along = (k - (count - 1) / 2) * MARK_SPACING;
       const c = { x: middle.x + d.x * along, y: middle.y + d.y * along };
@@ -147,11 +155,13 @@ export function polygonMarks(
     };
   });
 
-  if (sidesCross(measured) || marks.angles === "none") return { sides, angles: [] };
+  // Arcs chosen by hand show even while the angles aren't written.
+  const handMarked = Object.values(marks.angleArcs ?? {}).some((k) => k > 0);
+  if (sidesCross(measured) || (marks.angles === "none" && !handMarked)) return { sides, angles: [] };
 
   // Equal angles (not right angles, which have their square) get matching arcs.
   const arcCount = new Map<number, number>();
-  if (marks.equalMarks) {
+  if (marks.equalMarks && marks.angles !== "none") {
     const curved = angles.map((a) => (Math.abs(a - 90) < ANGLE_TOLERANCE ? Number.NaN : a));
     // Every angle has an arc, so equal ones get two (or three, for a second group) to stand out.
     equalGroups(curved, ANGLE_TOLERANCE).forEach((group, g) => group.forEach((i) => arcCount.set(i, g + 2)));
@@ -170,8 +180,12 @@ export function polygonMarks(
     const start = Math.atan2(from.y - v.y, from.x - v.x);
     const sweep = (theta * Math.PI) / 180;
     const middle = start + sweep / 2;
-    const right = Math.abs(theta - 90) < ANGLE_TOLERANCE;
-    const count = right ? 0 : (arcCount.get(i) ?? 1);
+    // By hand: exactly that many arcs (none at all for 0). Otherwise, only while the angles are shown:
+    // a square at 90 degrees, else one arc (more for equal angles).
+    const byHand = handArcs(marks, i);
+    const auto = byHand === undefined && marks.angles !== "none";
+    const right = auto && Math.abs(theta - 90) < ANGLE_TOLERANCE;
+    const count = byHand ?? (!auto || right ? 0 : (arcCount.get(i) ?? 1));
     const arcs = Array.from({ length: count }, (_, k) => {
       const r = radius + k * MARK_SPACING;
       const steps = Math.max(4, Math.ceil(theta / 6));
@@ -191,7 +205,10 @@ export function polygonMarks(
         { x: v.x + u2.x * s, y: v.y + u2.y * s },
       ];
     }
-    const out = Math.max(radius + (count > 1 ? (count - 1) * MARK_SPACING : 0) + 17, spacing.angleOffset ?? 0);
+    const out = Math.max(
+      radius + (count > 1 ? (count - 1) * MARK_SPACING : 0) + 17 * textScale,
+      spacing.angleOffset ?? 0,
+    );
     return {
       index: i,
       arcs,

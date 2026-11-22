@@ -177,6 +177,20 @@ function sentences(text: string): { text: string; offset: number }[] {
   return pieces;
 }
 
+/** A sentence broken after each semicolon or colon (with the spaces after it), keeping offsets. */
+function clausesOf(sentence: { text: string; offset: number }): { text: string; offset: number }[] {
+  const out: { text: string; offset: number }[] = [];
+  let start = 0;
+  for (const match of sentence.text.matchAll(/[;:]\s+/g)) {
+    const stop = match.index + match[0].length;
+    if (stop >= sentence.text.length) break;
+    out.push({ text: sentence.text.slice(start, stop), offset: sentence.offset + start });
+    start = stop;
+  }
+  out.push({ text: sentence.text.slice(start), offset: sentence.offset + start });
+  return out;
+}
+
 /**
  * Splits text into sentence-sized pieces with their offsets. Long utterances
  * are cut off by some browsers (Chrome's online voices stop after about 15
@@ -184,10 +198,19 @@ function sentences(text: string): { text: string; offset: number }[] {
  * its own, ending like a sentence, so pieces never break inside a number: "3."
  * then "5" would be read as two sentences. A sentence that is too long is
  * broken after a comma, colon or semicolon if it has one, else at a space.
+ *
+ * With `clauses`, every sentence is also broken after each semicolon and
+ * colon: for voices that don't say which word they're on, each piece starts
+ * the estimated highlight afresh, in step with the voice, so it can't drift far.
  */
-export function chunkText(text: string, maxLength = 200): { text: string; offset: number }[] {
+export function chunkText(
+  text: string,
+  maxLength = 200,
+  options: { clauses?: boolean } = {},
+): { text: string; offset: number }[] {
   const chunks: { text: string; offset: number }[] = [];
-  for (const sentence of sentences(text)) {
+  const pieces = options.clauses ? sentences(text).flatMap(clausesOf) : sentences(text);
+  for (const sentence of pieces) {
     let piece = sentence.text;
     let offset = sentence.offset;
     while (piece.length > maxLength) {
@@ -210,22 +233,97 @@ function wordEndAt(text: string, start: number): number {
   return start + (match ? match[0].length : 0);
 }
 
-/** A rough syllable count, for timing words when the voice doesn't report them. */
-export function syllables(word: string): number {
-  const w = word.toLowerCase();
-  // Digits are read as number words: about one and a half syllables each.
-  const digits = (w.match(/\d/g) ?? []).length;
-  const minus = /(^|[^a-z0-9])-\d/.test(w) ? 3 : 0; // "negative"
-  const letters = w.replace(/[^a-z]/g, "");
-  let count = 0;
-  if (letters.length === 1)
-    count = letters === "w" ? 3 : 1; // a lone letter is said by name
-  else if (letters) {
-    count = (letters.match(/[aeiouy]+/g) ?? []).length;
-    if (/[^aeiou]e$/.test(letters) && !/[^aeiou]le$/.test(letters) && count > 1) count--;
-    count = Math.max(1, count);
+/** Syllables in each digit's name, 0 to 9 ("zero", "one", … "seven" …). */
+const DIGIT_SYLLABLES = [2, 1, 1, 1, 1, 1, 1, 2, 1, 1];
+/** Syllables in 10 to 19 ("ten", "eleven", "twelve", "thirteen" …). */
+const TEEN_SYLLABLES = [1, 3, 1, 2, 2, 2, 2, 3, 2, 2];
+/** Syllables in 20, 30 … 90 ("twenty" … "seventy" …). */
+const TENS_SYLLABLES = [0, 0, 2, 2, 2, 2, 2, 3, 2, 2];
+
+/** Syllables in a whole number said as words: 12 "twelve" (1), 345 "three hundred forty five" (6). */
+function wholeNumberSyllables(n: number): number {
+  if (n < 10) return DIGIT_SYLLABLES[n]!;
+  if (n < 20) return TEEN_SYLLABLES[n - 10]!;
+  if (n < 100) return TENS_SYLLABLES[Math.floor(n / 10)]! + (n % 10 ? DIGIT_SYLLABLES[n % 10]! : 0);
+  for (const [size, word] of [
+    [1e9, 2], // "billion"
+    [1e6, 2], // "million"
+    [1e3, 2], // "thousand"
+    [100, 2], // "hundred"
+  ] as const) {
+    if (n >= size) {
+      const rest = n % size;
+      return wholeNumberSyllables(Math.floor(n / size)) + word + (rest ? wholeNumberSyllables(rest) : 0);
+    }
   }
-  return count + Math.ceil(digits * 1.5) + minus || 1;
+  return 1;
+}
+
+/**
+ * Syllables in a number as it's read: "53.13" fifty-three point one three,
+ * "1,250" one thousand two hundred fifty. Long digit strings are read digit
+ * by digit, as voices do.
+ */
+function numberSyllables(digits: string): number {
+  const [whole = "", decimals = ""] = digits.replace(/,/g, "").split(".");
+  const value = Number(whole || "0");
+  const wholePart = !whole
+    ? 0
+    : whole.length > 12
+      ? [...whole].reduce((sum, d) => sum + DIGIT_SYLLABLES[Number(d)]!, 0)
+      : wholeNumberSyllables(value);
+  const decimalPart = decimals ? 1 + [...decimals].reduce((sum, d) => sum + DIGIT_SYLLABLES[Number(d)]!, 0) : 0;
+  return wholePart + decimalPart;
+}
+
+/** Symbols voices read as words, and how many syllables those words take. */
+const SYMBOL_SYLLABLES: Record<string, number> = {
+  "°": 2, // degrees
+  "=": 2, // equals
+  "+": 1, // plus
+  "−": 2, // minus
+  "×": 1, // times
+  "÷": 3, // divided by
+  "%": 2, // percent
+  π: 1, // pi
+  "√": 3, // square root
+  "²": 2, // squared
+  "³": 1, // cubed
+  "<": 4, // less than
+  ">": 4, // greater than
+  "≤": 6, // less than or equal to
+  "≥": 6, // greater than or equal to
+  "≠": 4, // not equal to
+  "∠": 2, // angle
+  "&": 1, // and
+  $: 2, // dollars
+};
+
+/**
+ * A rough syllable count, for timing words when the voice doesn't report
+ * them: numbers, symbols, and letters on their own or in capitals (a shape's
+ * corners, "ABC") are counted as they're said.
+ */
+export function syllables(word: string): number {
+  let count = 0;
+  for (const symbol of word) count += SYMBOL_SYLLABLES[symbol] ?? 0;
+  // A minus sign before a number is read "minus" (or "negative").
+  if (/(^|[^\w])[-−]\d/.test(word)) count += 2;
+  for (const number of word.match(/\d[\d,]*(?:\.\d+)?|\.\d+/g) ?? []) count += numberSyllables(number);
+  for (const part of word.match(/[A-Za-z]+/g) ?? []) {
+    if (part.length === 1 || (part.length <= 5 && part === part.toUpperCase() && !/^(?:I|A)$/.test(part))) {
+      // Said letter by letter, each by its name: "W" is "double you", the rest one syllable.
+      for (const letter of part.toLowerCase()) count += letter === "w" ? 3 : 1;
+      continue;
+    }
+    const w = part.toLowerCase();
+    let n = (w.match(/[aeiouy]+/g) ?? []).length;
+    if (/[^aeiou]e$/.test(w) && !/[^aeiou]le$/.test(w) && n > 1) n--;
+    count += Math.max(1, n);
+  }
+  // A prime (A′) is read "prime".
+  count += (word.match(/′/g) ?? []).length;
+  return count || 1;
 }
 
 export interface TimedWord {
@@ -245,11 +343,14 @@ export interface TimedWord {
  */
 export function wordTimeline(text: string): { words: TimedWord[]; units: number } {
   const raw: { start: number; end: number; weight: number }[] = [];
-  for (const match of text.matchAll(/\S+/g)) {
+  const all = [...text.matchAll(/\S+/g)];
+  all.forEach((match, i) => {
     const word = match[0];
-    const pause = /[.!?]$/.test(word) ? 2.5 : /[,;:)]$/.test(word) ? 1.5 : 0;
+    // The utterance ends with its last word: no pause is spoken after it.
+    const last = i === all.length - 1;
+    const pause = last ? 0 : /[.!?]$/.test(word) ? 2.5 : /[,;:)]$/.test(word) ? 1.5 : 0;
     raw.push({ start: match.index, end: match.index + word.length, weight: syllables(word) + 0.3 + pause });
-  }
+  });
   const units = raw.reduce((sum, w) => sum + w.weight, 0);
   let at = 0;
   const words = raw.map((w) => {
@@ -326,9 +427,10 @@ export interface SpeakOptions {
 /** Reads `text` aloud, replacing anything already being read. Returns false if it can't. */
 export function speak(text: string, options: SpeakOptions): boolean {
   if (!speechSupported() || !text.trim()) return false;
+  // A new session first: what was being read ends as it's cancelled, and that's no longer this reading's.
+  const mine = ++session;
   window.speechSynthesis.cancel();
   stopClock();
-  const mine = ++session;
   useReading.setState({ text, speaking: true, wordStart: 0, wordEnd: 0 });
   const voices = window.speechSynthesis.getVoices();
   if (voices.length) speakWith(mine, text, options, voices);
@@ -351,8 +453,11 @@ function speakWith(
   const voice = chooseVoice(voices, options.voiceURI);
   const voiceKey = voice?.voiceURI ?? "";
   const online = voice ? isOnlineVoice(voice) : false;
-  // Shorter pieces for online voices: Chrome cuts them off after about 15 seconds.
-  const chunks = chunkText(text.slice(from), online ? Math.round(160 * Math.min(1, options.rate)) : 200).map((c) => ({
+  // Shorter pieces for online voices: Chrome cuts them off after about 15 seconds. A voice that
+  // doesn't say which word it's on (or hasn't yet) reads clause by clause, so the estimate keeps in step.
+  const chunks = chunkText(text.slice(from), online ? Math.round(160 * Math.min(1, options.rate)) : 200, {
+    clauses: !reportsWords.has(voiceKey),
+  }).map((c) => ({
     text: c.text,
     offset: c.offset + from,
   }));
@@ -388,9 +493,11 @@ function speakWith(
     };
     utterance.onend = () => {
       if (clock) {
-        // Learn how fast this voice really speaks, so the next sentence lines up better.
+        // Learn how fast this voice really speaks, so the next sentence lines up better: only from a
+        // sentence read to its end (one cut short by Stop, or by reading something else, would teach
+        // it that the voice is far faster than it is, and the highlight would run ahead from then on).
         const measured = (clock.elapsed() * options.rate) / timeline.units;
-        if (timeline.units >= 4 && measured > 40 && measured < 1000) {
+        if (mine === session && timeline.units >= 4 && measured > 40 && measured < 1000) {
           unitMs.set(voiceKey, ((unitMs.get(voiceKey) ?? DEFAULT_UNIT_MS) + measured) / 2);
         }
         clock.stop();
