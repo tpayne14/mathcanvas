@@ -8,19 +8,11 @@
  */
 import fc, { type JsonValue } from "fast-check";
 import { describe, expect, it } from "vitest";
-import {
-  createEquation,
-  createFrame,
-  createFreehand,
-  createGeometry,
-  createGraph,
-  createPicture,
-  createShape,
-  createText,
-} from "./factories";
-import type { DocObject, WorkspaceDocument } from "./types";
+import { createText } from "./factories";
+import type { WorkspaceDocument } from "./types";
 import { DocumentFormatError, PICTURE_DATA, validateDocument } from "./validate";
 import { parseDocumentFile, serializeDocument } from "../persistence/file";
+import { sampleDocument } from "../test/documents";
 
 // Set FUZZ_RUNS to fuzz harder locally, e.g. FUZZ_RUNS=20000 npx vitest run src/doc/validate.fuzz.test.ts.
 const RUNS = Number(import.meta.env.FUZZ_RUNS ?? 300);
@@ -46,46 +38,6 @@ function expectClean(doc: WorkspaceDocument) {
     if (obj.type === "image") expect(obj.src).toMatch(PICTURE_DATA);
     if ("link" in obj && obj.link !== undefined) expect(obj.link).toMatch(/^(https?|mailto):/i);
   }
-}
-
-/** One valid object of every type, to mutate. */
-function sampleObjects(): DocObject[] {
-  const at = { x: 10, y: 20 };
-  return [
-    { ...createText({ text: "Solve for x", position: at, id: "t" }), link: "https://example.com/" },
-    createShape({ kind: "rectangle", position: at, size: { width: 40, height: 30 }, id: "s" }),
-    createShape({
-      kind: "arrow",
-      position: at,
-      points: [
-        { x: 0, y: 0 },
-        { x: 30, y: 10 },
-      ],
-      id: "a",
-    }),
-    createFreehand({
-      position: at,
-      points: [
-        { x: 0, y: 0 },
-        { x: 1, y: 2 },
-      ],
-      id: "f",
-    }),
-    createEquation({ latex: "2x+3=7", position: at, id: "e" }),
-    createGraph({ position: at, functions: ["y=2x+1"], id: "g" }),
-    createGeometry({ position: at, id: "geo" }),
-    createPicture({ position: at, src: "data:image/png;base64,AAAA", size: { width: 5, height: 5 }, id: "p" }),
-    createFrame({ position: at, size: { width: 200, height: 200 }, id: "fr" }),
-  ];
-}
-
-function sampleDocument(): WorkspaceDocument {
-  const objects = sampleObjects();
-  return {
-    schemaVersion: 1,
-    objects: Object.fromEntries(objects.map((o) => [o.id, o])),
-    order: objects.map((o) => o.id),
-  };
 }
 
 /** Replaces the value at a path inside a JSON tree (a copy), or adds the key if it's missing. */

@@ -1,0 +1,182 @@
+/**
+ * The bridge between the plain document and its Yjs form (docs/yjs-plan.md,
+ * section 2). Nothing in the app uses it yet (step 1 of section 9).
+ *
+ * The shape of a board's Y.Doc:
+ * - `meta`, a Y.Map: `schemaVersion: 1`.
+ * - `objects`, a Y.Map holding one Y.Map per object, keyed by its id. Each
+ *   top-level field is one key holding plain JSON, replaced whole. A geometry's
+ *   `geoPoints` and `figures` are kept together under one key, `geoContent`, so
+ *   a figure never names a point that isn't there.
+ * - Each object's `z` key: its place in the stacking order, a fractional index
+ *   (`fractional-indexing`). It isn't a field of DocObject; `order` is the ids
+ *   sorted by `z`, then by id.
+ *
+ * Every object read back goes through validateObject, so nothing unchecked
+ * reaches the views.
+ */
+import { generateKeyBetween, generateNKeysBetween } from "fractional-indexing";
+import * as Y from "yjs";
+import type { DocObject, ObjectId, WorkspaceDocument } from "./types";
+import { DocumentFormatError, keepFramesThatExist, validateObject } from "./validate";
+
+/** The transaction origin of a whole document written by toYDoc (not something to undo). */
+export const LOAD_ORIGIN = Symbol("mathcanvas load");
+
+/** Keys in an object's Y.Map that aren't fields of DocObject. */
+export const Z_KEY = "z";
+export const GEO_CONTENT_KEY = "geoContent";
+
+export function metaOf(ydoc: Y.Doc): Y.Map<unknown> {
+  return ydoc.getMap("meta");
+}
+
+export function objectsOf(ydoc: Y.Doc): Y.Map<unknown> {
+  return ydoc.getMap("objects");
+}
+
+/** Whether `key` is a fractional index that `fractional-indexing` accepts. */
+export function isOrderKey(key: unknown): key is string {
+  if (typeof key !== "string") return false;
+  try {
+    generateKeyBetween(key, null);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** A lone half of a UTF-16 surrogate pair. */
+const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+
+/**
+ * Text as Yjs can encode it. Yjs writes strings as UTF-8, which turns a lone
+ * surrogate into U+FFFD in the update but not in the Y.Doc that wrote it, so
+ * the two would differ. Replacing it before writing keeps every copy the same.
+ */
+export function wellFormedText(text: string): string {
+  return text.replace(LONE_SURROGATE, "\uFFFD");
+}
+
+/** A JSON value with every string (keys too) well formed; the same reference if nothing changes. */
+export function wellFormed(value: unknown): unknown {
+  if (typeof value === "string") return wellFormedText(value);
+  if (Array.isArray(value)) {
+    const items = value.map(wellFormed);
+    return items.some((item, i) => item !== value[i]) ? items : value;
+  }
+  if (typeof value === "object" && value !== null) {
+    let changed = false;
+    const entries = Object.entries(value).map(([k, v]) => {
+      const entry = [wellFormedText(k), wellFormed(v)] as const;
+      if (entry[0] !== k || entry[1] !== v) changed = true;
+      return entry;
+    });
+    return changed ? Object.fromEntries(entries) : value;
+  }
+  return value;
+}
+
+/**
+ * An object's fields as its Y.Map stores them: `undefined` fields are left out
+ * (Yjs would keep them as keys), a geometry's `geoPoints` and `figures` become
+ * one `geoContent` value, and text is made well formed (wellFormedText).
+ * Everything else is stored as it is: Yjs keeps nested arrays, `-0` and nested
+ * `undefined` as they were, in memory and through an encoded update.
+ */
+export function objectEntries(obj: DocObject): [string, unknown][] {
+  const entries: [string, unknown][] = [];
+  for (const [key, value] of Object.entries(obj)) {
+    if (value === undefined) continue;
+    if (obj.type === "geometry" && (key === "geoPoints" || key === "figures")) continue;
+    entries.push([key, wellFormed(value)]);
+  }
+  if (obj.type === "geometry")
+    entries.push([GEO_CONTENT_KEY, wellFormed({ geoPoints: obj.geoPoints, figures: obj.figures })]);
+  return entries;
+}
+
+/**
+ * Writes the whole document into `ydoc` in one transaction (origin
+ * LOAD_ORIGIN), replacing any objects it held. Stacking order becomes evenly
+ * spread `z` keys in document order.
+ */
+export function toYDoc(doc: WorkspaceDocument, ydoc: Y.Doc = new Y.Doc()): Y.Doc {
+  const keys = generateNKeysBetween(null, null, doc.order.length);
+  ydoc.transact(() => {
+    metaOf(ydoc).set("schemaVersion", doc.schemaVersion);
+    const objects = objectsOf(ydoc);
+    objects.clear();
+    doc.order.forEach((id, i) => {
+      const obj = doc.objects[id];
+      if (!obj) throw new Error(`The document's order lists "${id}", but there is no such object.`);
+      objects.set(wellFormedText(id), new Y.Map<unknown>([...objectEntries(obj), [Z_KEY, keys[i]!]]));
+    });
+  }, LOAD_ORIGIN);
+  return ydoc;
+}
+
+/**
+ * An object's Y.Map read into a plain record for validateObject: `z` dropped,
+ * `geoContent` spread back into `geoPoints` and `figures` (and only from there).
+ * A null-prototype record, so a key like "__proto__" is only ever a key.
+ */
+function plainFields(ymap: Y.Map<unknown>): Record<string, unknown> {
+  const fields: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
+  for (const [key, value] of ymap.entries()) {
+    if (key === Z_KEY || key === GEO_CONTENT_KEY || key === "geoPoints" || key === "figures") continue;
+    fields[key] = value;
+  }
+  const geo = ymap.get(GEO_CONTENT_KEY);
+  if (typeof geo === "object" && geo !== null && !Array.isArray(geo)) {
+    const { geoPoints, figures } = geo as Record<string, unknown>;
+    fields.geoPoints = geoPoints;
+    fields.figures = figures;
+  }
+  return fields;
+}
+
+/** Stacking order: by `z` (a missing or malformed one last), then by id. Plain code-unit order, as fractional indexes need. */
+export function compareOrder(a: { id: string; z: string | null }, b: { id: string; z: string | null }): number {
+  if (a.z !== b.z) {
+    if (a.z === null) return 1;
+    if (b.z === null) return -1;
+    return a.z < b.z ? -1 : 1;
+  }
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+}
+
+/**
+ * Reads the document back out of `ydoc`. Each object is validated on its own;
+ * one that fails is left out and passed to `onInvalid`, so one bad object can't
+ * stop a board opening. Frames are then resolved as validateDocument does: an
+ * object whose frame is missing is in no frame. Throws DocumentFormatError only
+ * if the Y.Doc isn't a version 1 board at all.
+ */
+export function fromYDoc(
+  ydoc: Y.Doc,
+  onInvalid?: (id: ObjectId, error: DocumentFormatError) => void,
+): WorkspaceDocument {
+  const version = metaOf(ydoc).get("schemaVersion");
+  if (version !== 1) {
+    throw new DocumentFormatError(
+      `The board uses format version ${JSON.stringify(version) ?? "(none)"}, but this app reads version 1.`,
+    );
+  }
+  const read: { id: string; z: string | null; obj: DocObject }[] = [];
+  for (const [id, value] of objectsOf(ydoc).entries()) {
+    try {
+      if (!(value instanceof Y.Map)) throw new DocumentFormatError(`objects["${id}"] should be an object.`);
+      const z = value.get(Z_KEY);
+      read.push({ id, z: isOrderKey(z) ? z : null, obj: validateObject(plainFields(value), id) });
+    } catch (error) {
+      if (!(error instanceof DocumentFormatError)) throw error;
+      onInvalid?.(id, error);
+    }
+  }
+  read.sort(compareOrder);
+  // A Map, then Object.fromEntries, so ids like "__proto__" are only ever ids.
+  const objects = new Map(read.map(({ id, obj }) => [id, obj]));
+  keepFramesThatExist(objects);
+  return { schemaVersion: 1, objects: Object.fromEntries(objects), order: read.map(({ id }) => id) };
+}

@@ -34,7 +34,7 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 
 ## In progress
 
-- **0.4, step 1 of 7 ([plan](../yjs-plan.md), section 9):** Add `yjs` 13.6.33 and `fractional-indexing` 4.0.0 (pinned), `toYDoc`/`fromYDoc` and an exported `validateObject`, with property tests that any valid document round-trips. Not used by the app yet. Claimed 23 November 2026 by the project manager ([session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)).
+Nothing yet.
 
 ---
 
@@ -55,6 +55,7 @@ In order. Each step leaves the branch working.
 
 Latest first. Keep the last 15; the git history has the rest.
 
+- **23 November 2026:** 0.4, step 1 of 7: `yjs` 13.6.33 and `fractional-indexing` 4.0.0 added (MIT, CC0), with `toYDoc`/`fromYDoc` in `src/doc/ydoc.ts` and `validateObject`; any valid document round-trips (property tests), bad objects are left out and reported. It found that half an emoji didn't survive Yjs's encoding, now fixed and in the plan. Not used by the app yet.
 - **23 November 2026:** 0.2: base components, part 4: `Dialog` (native `<dialog>` with `showModal()`, focus kept in and returned, Escape and Close go through `onClose`, a `cannotClose` reason, backdrop click off by default) and `Drawer` (non-modal, as in the prototype: a named landmark, focus moves in and back without trapping), with 33 tests; a `--mc-scrim` token for the dialog's dim. The base components section 9 lists are all built.
 - **23 November 2026:** 0.1, section 8.2: equation markup is sanitized with DOMPurify 3.4.17 (pinned, a direct dependency) against an allowlist of exactly what MathLive produces, in one function every HTML-setting path uses; 53 tests, including XSS and mutation-XSS cases and property tests. Trusted Types waits for 1.0. One graphing e2e test (`graphing.spec.ts:195`, holding Ctrl to place a piece) failed once under load and passed 3 of 3 alone: watch it in CI.
 - **23 November 2026:** 0.2: base components, part 3: `Field` (a labelled input; hint and error linked to it, the error in words with an icon) and `Menu` (the WAI-ARIA menu button pattern, with one-letter type-ahead and no timer), with unit and axe tests. Its review found that the prototype's Aa menu holds settings (switches, button sizes), which can't sit in a `role="menu"`: in Phase 1 it becomes a popover built from `Switch` and `SegmentedControl`.

@@ -563,11 +563,22 @@ function object(value: unknown, path: string, expectedId: string): DocObject {
 }
 
 /**
+ * Checks one untrusted object, stored under `id`, and returns it clean (with
+ * defaults filled and derived fields recomputed), or throws DocumentFormatError.
+ * Its `frameId` isn't checked against the other objects: that's
+ * keepFramesThatExist's job once they're all read. Used for objects read one
+ * at a time out of a Y.Doc (docs/yjs-plan.md, section 2).
+ */
+export function validateObject(value: unknown, id: string): DocObject {
+  return object(value, `objects["${id}"]`, id);
+}
+
+/**
  * An object stays in its frame only if that frame is in the document. One whose
  * frame is missing (or isn't a frame) is simply in no frame: nothing else about
- * it is wrong, so the file still opens.
+ * it is wrong, so the file still opens. Changes `objects` in place.
  */
-function keepFramesThatExist(objects: Map<string, DocObject>) {
+export function keepFramesThatExist(objects: Map<string, DocObject>) {
   for (const [id, obj] of objects) {
     if (obj.frameId === undefined || objects.get(obj.frameId)?.type === "frame") continue;
     const { frameId: _missing, ...rest } = obj;
@@ -593,7 +604,7 @@ export function validateDocument(value: unknown): WorkspaceDocument {
   const objects = new Map<string, DocObject>();
   for (const id of order) {
     if (!Object.hasOwn(rawObjects, id)) fail(`order lists "${id}"`, "but there is no such object.");
-    objects.set(id, object(rawObjects[id], `objects["${id}"]`, id));
+    objects.set(id, validateObject(rawObjects[id], id));
   }
   const extra = Object.keys(rawObjects).find((id) => !objects.has(id));
   if (extra) fail(`objects["${extra}"]`, "is not listed in the order.");
