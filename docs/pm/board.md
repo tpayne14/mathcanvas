@@ -35,6 +35,7 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 ## In progress
 
 - **0.4, step 2 of 7 ([plan](../yjs-plan.md), section 9):** `writeDiff` and the `z` keys for stacking order, with property tests that it matches `applyCommand` for random commands. The store is unchanged. Claimed 23 November 2026 by the project manager ([session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)).
+- **Review `npm audit`'s warnings** for katex, lodash-es, minimatch and nanoid: which reach the app, and whether a pinned upgrade fixes them without breaking anything. Claimed 23 November 2026 by the project manager ([session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)).
 
 ---
 
@@ -47,8 +48,6 @@ In order. Each step leaves the branch working.
 3. **0.4, step 5 of 7 ([plan](../yjs-plan.md), section 9):** Save Yjs updates through Dexie version 2: validated on load, bad rows set aside, the page-close backup kept, two tabs' changes merge.
 4. **0.4, step 6 of 7 ([plan](../yjs-plan.md), section 9):** Move today's saved boards over once, and compact the updates, with tests for an old database, bad data and compaction.
 5. **0.4, step 7 of 7 ([plan](../yjs-plan.md), section 9):** Tidy up, mark 0.4 Done in the roadmap and on the teacher page, and republish it.
-
-6. **Review `npm audit`'s warnings** for katex, lodash-es, minimatch and nanoid: which reach the app, and whether a pinned upgrade fixes them without breaking anything.
 
 ---
 
