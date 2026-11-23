@@ -35,7 +35,6 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 ## In progress
 
 - **0.2: Base components, part 4:** dialog and drawer (focus moves in, is kept there, and returns when it closes). Claimed 23 November 2026 by the project manager ([session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)).
-- **0.1, section 8.2: Sanitize equation markup** with DOMPurify, as the owner-approved security design names it (the app already ships it through Excalidraw; make it a direct, pinned dependency) where `src/ui/math/EquationView.tsx` and `equationMarkup.ts` set MathLive's output as HTML, with tests that script and event attributes never reach the page. Trusted Types waits for the new canvas. Claimed 23 November 2026 by the project manager ([session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)).
 
 ---
 
@@ -57,6 +56,7 @@ In order. Each step leaves the branch working.
 
 Latest first. Keep the last 15; the git history has the rest.
 
+- **23 November 2026:** 0.1, section 8.2: equation markup is sanitized with DOMPurify 3.4.17 (pinned, a direct dependency) against an allowlist of exactly what MathLive produces, in one function every HTML-setting path uses; 53 tests, including XSS and mutation-XSS cases and property tests. Trusted Types waits for 1.0. One graphing e2e test (`graphing.spec.ts:195`, holding Ctrl to place a piece) failed once under load and passed 3 of 3 alone: watch it in CI.
 - **23 November 2026:** 0.2: base components, part 3: `Field` (a labelled input; hint and error linked to it, the error in words with an icon) and `Menu` (the WAI-ARIA menu button pattern, with one-letter type-ahead and no timer), with unit and axe tests. Its review found that the prototype's Aa menu holds settings (switches, button sizes), which can't sit in a `role="menu"`: in Phase 1 it becomes a popover built from `Switch` and `SegmentedControl`.
 - **23 November 2026:** 0.2: base components, part 2: `SegmentedControl` (a radio group, as section 9 says: arrow keys move and choose, the chosen one has a check mark and bold text) and `Switch` (a `role="switch"` button whose whole row is the target, showing On or Off in words), with 30 unit and axe tests.
 - **23 November 2026:** 0.4: the plan for moving the document to Yjs is written ([`yjs-plan.md`](../yjs-plan.md)); its seven build steps are in Up next, and 0.4 is In progress on the roadmap and the teacher page.
