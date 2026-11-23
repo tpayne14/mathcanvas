@@ -33,7 +33,6 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 
 ## In progress
 
-- **0.3: Fix the prototype's keyboard gaps before the tests,** found while writing the session plan: Tab from an object goes into its bar instead of to the next object (plain Tab reaches only the first object); the graph's dots are marked as sliders but can't be reached or moved with the keyboard; the command box says to hold Shift + Space to speak, which does nothing (remove the hint, since the microphone isn't built). Then update the keyboard notes in `prototype-testing.md` and republish the prototype. Claimed 23 November 2026 by the project manager ([session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)).
 
 ---
 
@@ -41,10 +40,11 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 
 In order. Each step leaves the branch working.
 
-1. **0.2: Base components, part 2:** segmented control and switch.
-2. **0.2: Base components, part 3:** field and menu.
-3. **0.2: Base components, part 4:** dialog and drawer (focus moves in, is kept there, and returns when it closes).
-4. **0.4: Plan the move to Yjs.** A short design: how the document and the command log map onto Yjs, undo, saving through IndexedDB, and opening boards saved by today's app. Then build it in steps.
+1. **0.3: Keep the prototype's graph dots on the graph.** A dot can be dragged or moved by keyboard past the graph's edge, out of sight (the slope dot when m + b is more than 5). Limit it, or widen the view.
+2. **0.2: Base components, part 2:** segmented control and switch.
+3. **0.2: Base components, part 3:** field and menu.
+4. **0.2: Base components, part 4:** dialog and drawer (focus moves in, is kept there, and returns when it closes).
+5. **0.4: Plan the move to Yjs.** A short design: how the document and the command log map onto Yjs, undo, saving through IndexedDB, and opening boards saved by today's app. Then build it in steps.
 
 ---
 
@@ -52,6 +52,7 @@ In order. Each step leaves the branch working.
 
 Latest first. Keep the last 15; the git history has the rest.
 
+- **23 November 2026:** 0.3: the prototype's keyboard gaps are fixed and it's republished: Tab and Shift + Tab go through the board's objects in reading order, each followed by its bar (one stop, arrow keys inside); the graph's dots are keyboard sliders; the Shift + Space hint is gone. The session plan matches.
 - **23 November 2026:** 0.2: base components, part 1: `Button`, `ToggleButton`, `ToolButton` and `ButtonGroup` in `src/ui/base/`, tokens only, the words-or-icon rule enforced by their types, `aria-disabled` so unavailable buttons stay focusable, with 31 unit and axe tests. Not used by the current UI yet. There are no spacing tokens yet, so padding inside buttons uses Tailwind's spacing scale; add tokens if the design system needs them.
 - **23 November 2026:** 0.3: the session plan for testing the prototype is written ([`prototype-testing.md`](../prototype-testing.md)): 18 student tasks checked against the prototype, a teacher session, privacy and consent, what only pretends, a notes sheet, and how to pass findings back.
 - **23 November 2026:** 0.1, section 8.4: the board-file checks are fuzzed (fast-check 4.10.2, MIT, a dev dependency); two faults it found are fixed.

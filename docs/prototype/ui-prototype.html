@@ -557,6 +557,21 @@
     fill: var(--accent);
     stroke-width: 4;
   }
+  /* The focus ring around a dot, kept the same width on screen however the board is zoomed. */
+  .h-focus {
+    display: none;
+    fill: none;
+    stroke: var(--focus);
+    stroke-width: 3;
+    vector-effect: non-scaling-stroke;
+    pointer-events: none;
+  }
+  #app.hc .h-focus {
+    stroke-width: 4;
+  }
+  .handle:focus-visible .h-focus {
+    display: inline;
+  }
   .g-rise {
     stroke: var(--term-c);
     stroke-width: 2;
@@ -1459,7 +1474,12 @@
   <div class="main">
     <nav class="dock" id="dock" aria-label="Tools"></nav>
     <div class="stage" id="stage">
-      <div class="world" id="world" role="region" aria-label="Board. Tab to an object, Enter to edit it."></div>
+      <div
+        class="world"
+        id="world"
+        role="region"
+        aria-label="Board. Tab goes through the objects, each followed by its tools. Enter edits."
+      ></div>
       <div class="focus-top" id="focus-top" hidden>
         <button class="btn primary focus-exit" id="focus-exit">
           <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>Done
@@ -1471,7 +1491,7 @@
         <button id="zoom-fit"><span id="zoom-pct">100%</span></button>
         <button id="zoom-in" aria-label="Zoom in">+</button>
       </div>
-      <div class="ctxbar" id="ctxbar" role="toolbar" hidden></div>
+      <div class="ctxbar" id="ctxbar" role="toolbar" tabindex="-1" hidden></div>
       <div class="menu" id="menu" hidden></div>
       <section class="try" id="try" aria-labelledby="try-title">
         <button class="try-toggle" id="try-toggle" aria-expanded="true" aria-controls="try-body">
@@ -1534,7 +1554,7 @@
         />
       </div>
       <ul id="pal-list" role="listbox" aria-label="Things you can do"></ul>
-      <p class="pal-foot">Enter runs it · ↑ ↓ to choose · Esc to close · hold Shift + Space to say it instead</p>
+      <p class="pal-foot">Enter runs it · ↑ ↓ to choose · Esc to close</p>
     </div>
   </div>
 
@@ -2072,8 +2092,8 @@
           <path class="g-rise" aria-hidden="true"/>
           <text class="rise-label" aria-hidden="true"></text>
           <g class="g-handles">
-            <g class="handle" data-h="b" role="slider" aria-label="y-intercept" aria-valuemin="-5" aria-valuemax="5"><circle class="h-hit" r="20"/><circle class="h-ring" r="9"/></g>
-            <g class="handle" data-h="m" role="slider" aria-label="Slope" aria-valuemin="-6" aria-valuemax="6"><circle class="h-hit" r="20"/><circle class="h-ring" r="9"/></g>
+            <g class="handle" data-h="b" role="slider" aria-label="y-intercept dot" aria-orientation="vertical" aria-valuemin="-5" aria-valuemax="5"><circle class="h-hit" r="20"/><circle class="h-ring" r="9"/><circle class="h-focus" r="14.5"/></g>
+            <g class="handle" data-h="m" role="slider" aria-label="Slope dot" aria-orientation="vertical" aria-valuemin="-6" aria-valuemax="6"><circle class="h-hit" r="20"/><circle class="h-ring" r="9"/><circle class="h-focus" r="14.5"/></g>
           </g>
         </svg>`;
       o.el.querySelectorAll(".handle").forEach((h) => wireGraphHandle(o, h));
@@ -2151,13 +2171,27 @@
         h.addEventListener("pointerup", up);
         h.addEventListener("pointercancel", up);
       });
+      // The keyboard moves a dot in the same steps as dragging: the y-intercept by 1, the slope by ½.
+      // Page Up and Page Down move it two steps; Home and End go to the lowest and highest.
       h.addEventListener("keydown", (e) => {
-        const d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key];
-        if (!d) return;
+        const [min, max, step] = which === "b" ? [-5, 5, 1] : [-6, 6, 0.5];
+        const now = which === "b" ? o.b : o.m;
+        const to = {
+          ArrowUp: now + step,
+          ArrowRight: now + step,
+          ArrowDown: now - step,
+          ArrowLeft: now - step,
+          PageUp: now + 2 * step,
+          PageDown: now - 2 * step,
+          Home: min,
+          End: max,
+        }[e.key];
+        if (to === undefined) return;
         e.preventDefault();
         e.stopPropagation();
-        if (which === "b") setLine(o, o.m, clamp(o.b + d, -5, 5), true);
-        else setLine(o, clamp(o.m + d * 0.5, -6, 6), o.b, true);
+        const v = clamp(to, min, max);
+        if (which === "b") setLine(o, o.m, v, true);
+        else setLine(o, v, o.b, true);
         markTask("drag");
       });
     }
@@ -2227,7 +2261,7 @@
           <g aria-hidden="true">${[0, 1, 2].map((i) => `<text class="geo-side" data-s="${i}" text-anchor="middle"></text>`).join("")}</g>
           <g aria-hidden="true">${[0, 1, 2].map((i) => `<text class="geo-angle" data-a="${i}" text-anchor="middle"></text>`).join("")}</g>
           <g aria-hidden="true">${[0, 1, 2].map((i) => `<text class="geo-label" data-l="${i}" text-anchor="middle"></text>`).join("")}</g>
-          ${[0, 1, 2].map((i) => `<g class="handle" data-v="${i}" role="button" tabindex="-1"><circle class="h-hit" r="16"/><circle class="h-ring" r="7"/></g>`).join("")}
+          ${[0, 1, 2].map((i) => `<g class="handle" data-v="${i}" role="button" tabindex="-1"><circle class="h-hit" r="16"/><circle class="h-ring" r="7"/><circle class="h-focus" r="12.5"/></g>`).join("")}
         </svg>
         <div class="geo-caption"></div>`;
       o.el.querySelectorAll(".handle").forEach((h) => wireGeoHandle(o, h));
@@ -2813,9 +2847,6 @@
       } else if (e.key === "Delete" || e.key === "Backspace") {
         e.preventDefault();
         removeObj(id);
-      } else if (e.key === "Tab" && !e.shiftKey && !bar.hidden) {
-        e.preventDefault();
-        bar.querySelector("button").focus();
       }
     });
     world.addEventListener("click", (e) => {
@@ -2837,6 +2868,114 @@
         obj(id).el.focus();
       }
     });
+
+    // ---------- Tab order on the board ----------
+    // Tab walks the board in reading order: rows from the top, and left to right within a row. Each
+    // object is one stop. The selected object is followed by what's inside it (a graph's dots, the
+    // steps under an equation) and then by its contextual bar, which is one stop of its own: arrow
+    // keys, Home and End move along it, as in any toolbar. After the last object Tab goes on to zoom
+    // and the rest of the page, and Shift + Tab walks back the same way, landing on an object's bar
+    // first. While the triangle is being edited, only Done, the triangle, its corners and its bar are
+    // on the way. Tab while typing in an object finishes, as Enter does.
+    const TABBABLE = "a[href], button, input, textarea, select, [tabindex]";
+    const tabbable = (el) => el.matches(TABBABLE) && !el.disabled && el.tabIndex >= 0 && el.getClientRects().length > 0;
+    // Groups things whose spans overlap (rows by height, then columns by width), in order.
+    function bands(items, start, end) {
+      const groups = [];
+      for (const it of [...items].sort((a, b) => start(a) - start(b))) {
+        const g = groups[groups.length - 1];
+        if (g && start(it) < g.end) {
+          g.items.push(it);
+          g.end = Math.max(g.end, end(it));
+        } else groups.push({ end: end(it), items: [it] });
+      }
+      return groups.map((g) => g.items);
+    }
+    function readingOrder() {
+      const items = state.objects
+        .filter((o) => !state.focus || o.id === state.focus)
+        .map((o) => {
+          const st = world.querySelector(`.steps[data-for="${o.id}"]`);
+          const h = o.el.offsetHeight + (st ? st.offsetHeight + 8 : 0);
+          return { o, top: o.y, bottom: o.y + h, left: o.x, right: o.x + o.el.offsetWidth };
+        });
+      return bands(
+        items,
+        (i) => i.top,
+        (i) => i.bottom,
+      ).flatMap((row) =>
+        bands(
+          row,
+          (i) => i.left,
+          (i) => i.right,
+        ).flatMap((col) => col.sort((a, b) => a.top - b.top).map((i) => i.o)),
+      );
+    }
+    function boardStops() {
+      const stops = [];
+      if (state.focus) stops.push({ el: $("#focus-exit"), o: obj(state.focus) });
+      for (const o of readingOrder()) {
+        stops.push({ el: o.el, o });
+        const inner = [...o.el.querySelectorAll(TABBABLE)];
+        const st = world.querySelector(`.steps[data-for="${o.id}"]`);
+        if (st) inner.push(...st.querySelectorAll(TABBABLE));
+        for (const el of inner) if (tabbable(el)) stops.push({ el, o });
+        if (o.id === state.sel && !bar.hidden) stops.push({ el: bar, o });
+      }
+      return stops;
+    }
+    // The last thing Tab reaches before the board, and the first after it.
+    function besideBoard(after) {
+      const focusTop = $("#focus-top");
+      const all = [...document.querySelectorAll(TABBABLE)].filter(
+        (el) =>
+          !world.contains(el) &&
+          !bar.contains(el) &&
+          !focusTop.contains(el) &&
+          tabbable(el) &&
+          world.compareDocumentPosition(el) &
+            (after ? Node.DOCUMENT_POSITION_FOLLOWING : Node.DOCUMENT_POSITION_PRECEDING),
+      );
+      return after ? all[0] : all[all.length - 1];
+    }
+    function focusStop(s) {
+      if (s.el === bar) bar.querySelector("button").focus();
+      else s.el.focus();
+    }
+    document.addEventListener(
+      "keydown",
+      (e) => {
+        if (e.key !== "Tab" || e.ctrlKey || e.metaKey || e.altKey || !palette.hidden || !menu.hidden) return;
+        const a = document.activeElement;
+        if (!a || a === document.body) return;
+        const back = e.shiftKey;
+        if (state.editing && a.matches("input, textarea") && a.closest(`.obj[data-id="${state.editing}"]`)) {
+          e.preventDefault();
+          obj(state.editing).el.focus();
+          return;
+        }
+        const stops = boardStops();
+        let i = stops.findIndex((s) => s.el === a || (s.el === bar && bar.contains(a)));
+        if (i < 0) {
+          if (!back && a === besideBoard(false)) i = -1;
+          else if (back && a === besideBoard(true)) i = stops.length;
+          else return;
+        }
+        const t = stops[i + (back ? -1 : 1)];
+        const out = t ? null : besideBoard(!back);
+        if (!t && !out) return;
+        e.preventDefault();
+        if (out) return out.focus();
+        // Walking back into another object: select it, so its bar is there, and land on its last stop.
+        if (back && t.o.id !== state.sel) {
+          select(t.o.id);
+          const own = boardStops().filter((s) => s.o === t.o);
+          return focusStop(own[own.length - 1]);
+        }
+        focusStop(t);
+      },
+      true,
+    );
 
     // ---------- The one contextual bar ----------
     function actionsFor(o) {
@@ -2920,6 +3059,8 @@
         const b = document.createElement("button");
         b.innerHTML = `${icon(a.icon)}<span>${esc(a.label)}</span>`;
         if (a.primary) b.className = "primary";
+        // The bar is one Tab stop, right after its object; arrow keys move along it (see "Tab order").
+        b.tabIndex = -1;
         if (a.pressed !== undefined) b.setAttribute("aria-pressed", String(a.pressed));
         if (a.more) {
           b.setAttribute("aria-haspopup", "true");
@@ -2964,7 +3105,10 @@
       if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
         e.preventDefault();
         btns[(i + (e.key === "ArrowRight" ? 1 : -1) + btns.length) % btns.length].focus();
-      } else if (e.key === "Escape" || (e.key === "Tab" && e.shiftKey && i === 0)) {
+      } else if (e.key === "Home" || e.key === "End") {
+        e.preventDefault();
+        btns[e.key === "Home" ? 0 : btns.length - 1].focus();
+      } else if (e.key === "Escape") {
         e.preventDefault();
         e.stopPropagation();
         const o = obj(state.sel);
