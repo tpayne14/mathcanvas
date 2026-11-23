@@ -22,4 +22,4 @@ The owner's decisions are logged in the Decisions section of `docs/roadmap.md` (
 
 ## Security and privacy
 
-Anything that touches accounts, classes or student data follows the decided design in the appendix of `docs/roadmap.md`: end-to-end encryption, a display name as the only thing stored about a student, standards and audited libraries only, never home-made cryptography.
+Anything that touches accounts, classes or student data follows the decided design in the appendix of `docs/roadmap.md`: end-to-end encryption, a display name as the only thing stored about a student, standards and audited libraries only, never home-made cryptography. The full design, with the threat model, keys and recovery, is `docs/security-design.md`. Keep it current when that design changes, and don't write code that handles keys until its review (section 11) is done.
