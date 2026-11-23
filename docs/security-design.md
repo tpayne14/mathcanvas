@@ -1,6 +1,6 @@
 # Security and privacy design
 
-Roadmap item 0.1. **Status:** written 23 November 2026, waiting for review (see "Review" at the end). None of this is built yet. Classes arrive in Phase 3, and no code that handles keys is written until this design has been reviewed.
+Roadmap item 0.1. **Status:** written 23 November 2026, and approved by the owner the same day, with their answers to its questions (section 10). Waiting for review by an independent cryptographer (section 11). None of this is built yet. Classes arrive in Phase 3, and no code that handles keys is written until this design has been reviewed.
 
 It builds on the decisions in the [roadmap's appendix](roadmap.md#appendix-security-and-privacy-design-01): end-to-end encryption, a display name as the only thing stored about a student, and published standards and audited libraries only, never cryptography of our own. It adds what the appendix left open: the threat model, how keys reach the right people, how people get back in after losing a device, and which MLS library to use.
 
@@ -10,7 +10,7 @@ It builds on the decisions in the [roadmap's appendix](roadmap.md#appendix-secur
 - **The server is never trusted with content.** It stores and passes along ciphertext, keeps each space's MLS messages in order, and deletes on schedule. Breaking into it gets ciphertext and a little metadata.
 - **No device is let in on the server's word.** A student's device is vouched for by their teacher's device; a teacher's device by the teacher's other devices or their school's admin. A printed QR card carries what a student's device needs to check that it's really talking to its teacher.
 - **Getting back in:** a student who loses a device or card gets a new card, and all their work comes back. A teacher gets back in with a passkey, another of their devices, a personal recovery code, or the school recovery key. If every one of those is lost, the data can't be recovered.
-- **Library:** OpenMLS, compiled to WebAssembly. Of the MLS libraries that run in a browser, it's the only one with a published independent audit.
+- **Library:** OpenMLS, compiled to WebAssembly (decided 23 November 2026). Of the MLS libraries that run in a browser, it's the only one with a published independent audit.
 - **The biggest risks** are the app's own code (a server that sends altered code could leak keys) and untrusted content that manages to run code in the page. Both have work items below, and two things in today's app must change before keys ever live in it (section 8).
 
 ---
@@ -138,6 +138,17 @@ A code is short so that it can be typed, which makes it weaker than a card. So:
 
 Cards are the default. Codes are for when cards aren't to hand.
 
+### A student signs in on a shared iPad cart
+
+Decided 23 November 2026. Where students don't sign in to the device itself, a one-time card doesn't fit, because a different student picks up each iPad every period. So, on devices the teacher marks as shared:
+
+- The teacher prints a **cart card** for the student. It holds the same things as a join card, but its secret isn't used up.
+- Signing in works like a card join (above), except the card stays valid, and the teacher's device admits the iPad by itself, since the card proves who it is. A teacher device has to be online, as for joining.
+- Signing out, or the end of the period, removes the iPad from the student's spaces and wipes everything on it.
+- A lost cart card works like a lost key until the teacher cancels it, which takes one click and stops it at once.
+
+Managed Chromebooks, where each student signs in to their own profile, don't need cart cards.
+
 ### A teacher adds a device
 
 - **From another of their devices.** The new device shows a QR code holding its public key. The old device scans it, vouches for it, and passes it the identity key sealed to that public key. A code scanned off a screen is a channel the server can't touch.
@@ -164,7 +175,7 @@ Every use of the school recovery key is shown to the teacher on any device they 
 
 - **A student leaves the class.** The teacher removes them: their devices leave every space and the keys change. The student's own work goes with them as an export, if the school allows.
 - **An aide or co-teacher leaves.** Removed the same way, from the staff space, the class space and every student's space.
-- **A teacher leaves the school.** The admin proposes removing all of the teacher's devices. The admin's key is listed in each group as an external sender (RFC 9420, section 12.1.8.1), so the proposal is valid without the admin being a member, and any member's device commits it the next time it's online. Before leaving, the teacher hands their classes over by adding the new teacher. Whether the school recovery key may be used for a handover when that isn't possible is a question for the owner (section 10).
+- **A teacher leaves the school.** The admin proposes removing all of the teacher's devices. The admin's key is listed in each group as an external sender (RFC 9420, section 12.1.8.1), so the proposal is valid without the admin being a member, and any member's device commits it the next time it's online. Before leaving, the teacher hands their classes over by adding the new teacher. When that isn't possible (they left suddenly, or are on long leave), the admin uses the school recovery key to add the new teacher, as in "Getting back in" above (decided 23 November 2026). It's announced to the class's spaces and logged, because the school owns the records.
 - **A device signs out.** It leaves its spaces, then deletes its keys and copies. A lost device can't be made to delete anything, but removing it stops it reading anything new.
 
 ### Deleting
@@ -184,7 +195,7 @@ Deleting a record deletes its ciphertext on the server and every wrapping of its
 | T7  | Crafted content runs code in the page                                               | Section 8: sanitized markup, Trusted Types, no `'unsafe-eval'` in any page that holds keys. MLS state kept in a worker, so keys can't be copied out. The board-file checker is fuzzed                                                                                                     | Code running in the page could still ask the worker to decrypt what's open                                                                          |
 | T8  | A malicious dependency                                                              | Exact pinned versions (already the rule) and `npm ci`; every dependency update reviewed; as few dependencies as possible near keys; the Rust side pinned and checked with `cargo audit`                                                                                                   | Review can miss things                                                                                                                              |
 | T9  | Someone uses a shared or unlocked device                                            | Signing out wipes keys and copies; the teacher can remove any device; managed Chromebook profiles                                                                                                                                                                                         | Anything on an unlocked, signed-in device is readable, like a notebook                                                                              |
-| T10 | A QR card is lost or stolen                                                         | Cards work once, and a reissued card cancels the old one. A stranger's join shows on the teacher's screen, and the real student's card then fails, which prompts the teacher to check                                                                                                     | If the stranger joins first, they see that student's space until the teacher removes them                                                           |
+| T10 | A QR card is lost or stolen                                                         | Cards work once, and a reissued card cancels the old one. A stranger's join shows on the teacher's screen, and the real student's card then fails, which prompts the teacher to check                                                                                                     | If the stranger joins first, they see that student's space until the teacher removes them. A lost cart card works until the teacher cancels it      |
 | T11 | Malware or a malicious browser extension                                            | Out of scope. Managed devices limit extensions                                                                                                                                                                                                                                            | —                                                                                                                                                   |
 | T12 | A classmate reads another student's work or the roster                              | Separate spaces; the roster is staff-only; random IDs, not names, in the class space. Work shown "without names" (4.3) is re-encrypted into the class space by the teacher's device with the name removed                                                                                 | —                                                                                                                                                   |
 | T13 | A former member keeps reading                                                       | Removal changes the space's keys, and records get new keys on their next save                                                                                                                                                                                                             | They keep what they could already read                                                                                                              |
@@ -209,11 +220,11 @@ Today everything stays on the device, so none of this is urgent yet. It must be 
 
 ## 9. Libraries
 
-### MLS: OpenMLS, compiled to WebAssembly (recommended)
+### MLS: OpenMLS, compiled to WebAssembly (decided)
 
 | Library           | Language   | Independent audit                                                                                                                                                                                                                            | In the browser                                                         | Verdict                        |
 | ----------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ------------------------------ |
-| OpenMLS           | Rust       | Yes. SRLabs, October 2025 to March 2026, paid for by Germany's Sovereign Tech Agency. Eight findings, one rated High. All were fixed in the 0.8 and 0.7 lines except one Low, still in progress when the results were published in May 2026. | Builds for WebAssembly                                                 | **Recommended**                |
+| OpenMLS           | Rust       | Yes. SRLabs, October 2025 to March 2026, paid for by Germany's Sovereign Tech Agency. Eight findings, one rated High. All were fixed in the 0.8 and 0.7 lines except one Low, still in progress when the results were published in May 2026. | Builds for WebAssembly                                                 | **Chosen** (23 November 2026)  |
 | mls-rs (AWS Labs) | Rust       | No. Its README says it "has not yet received a full security audit by a 3rd party"                                                                                                                                                           | Builds for WebAssembly; its Web Crypto provider is marked experimental | Second choice, if it's audited |
 | ts-mls            | TypeScript | No. Its listing says it "has not undergone a formal security audit"                                                                                                                                                                          | Runs natively                                                          | Not audited                    |
 
@@ -237,15 +248,15 @@ Conditions on using OpenMLS:
 
 ## 10. Open questions
 
-**For the owner:**
+**Answered by the owner on 23 November 2026,** and logged in the roadmap's Decisions:
 
-1. **Approve OpenMLS** as the MLS library.
-2. **Handing over a class when its teacher can't** (they left suddenly, or are on long leave): may the admin use the school recovery key to add the new teacher? Recommended: yes, announced to the class's spaces and logged, because the school owns the records.
-3. **Shared iPad carts,** where students don't sign in to the device: one-time cards don't fit a device a different student picks up each period. Recommended: reusable cart cards, for devices the teacher marks as shared, which sign the student in for the session and wipe the device when they finish. A lost cart card works like a lost key until the teacher cancels it, which takes one click. Managed Chromebooks, where each student signs in to their own profile, don't need this.
+1. **OpenMLS** is the MLS library.
+2. **The school recovery key can hand a class over** when its teacher can't, announced to the class's spaces and logged.
+3. **Shared iPad carts** use reusable cart cards (section 6).
 
 **For the reviewing cryptographer:**
 
-1. The card join: an HMAC over the device's public keys with the card's secret, and the teacher's fingerprint on the card.
+1. The card join: an HMAC over the device's public keys with the card's secret, and the teacher's fingerprint on the card. Also the cart card, whose secret is reused and whose sign-ins are admitted without the teacher.
 2. The code join: SPAKE2 (RFC 9382) with part of the code, as Magic Wormhole does, or a picture check on both screens.
 3. Re-wrapping record keys at each epoch with a key from MLS's exporter, or a history-sharing mechanism if MLS gets a standard one.
 4. How the vouching is carried: as an MLS credential type, or as a leaf node extension.
@@ -256,9 +267,18 @@ Conditions on using OpenMLS:
 
 Phase 0 is done when this design has been reviewed. That means:
 
-- [ ] The owner has read it and answered the questions above.
+- [x] The owner has read it and answered the questions above (23 November 2026).
 - [ ] An independent cryptographer has reviewed sections 4 to 7 and the questions above, before any code that handles keys is written. SRLabs, which audited OpenMLS, is one option; other firms that review cryptographic designs include NCC Group, Trail of Bits and Cure53.
 - [ ] What the review changes is made here and in the roadmap's appendix.
+
+### Getting the review
+
+It's a **design review**: a cryptographer reads this document and answers the questions in section 10. It's not a code audit, since there's no key-handling code yet, so it's far smaller and cheaper than the full audit in 3.0. It's needed before Phase 3's key code is written, not before Phases 1 and 2.
+
+- **Ask two or three for a fixed-price quote,** timeboxed at about 5 to 10 days of a senior cryptographer's time. Send this document, the roadmap's appendix and the questions in section 10. Candidates: SRLabs (who audited OpenMLS), Radically Open Security (a not-for-profit consultancy), Least Authority, NCC Group's cryptography services, Trail of Bits, or an independent applied cryptographer.
+- **Rough cost, as of November 2026:** published rates run from about €600 a day for an independent consultant to $20,000 or more per engineer-week at the best-known firms, so a design review might cost from about $5,000 to $50,000. These are estimates from public figures, not quotes. Ask about reduced rates for open-source work; some consultants offer them.
+- **Free or funded routes are long shots for MathCanvas, but cost nothing to ask about:** the Open Technology Fund's Security Lab (free audits, but for internet-freedom projects), NLnet's grants (whose grantees can get audits from Radically Open Security, mainly for European projects), and OSTIF (sponsor-funded audits of widely used open-source code).
+- **For scale,** the full audit before the pilot (3.0) is larger: OSTIF reports an average of $74,000 per audit in one sponsored program.
 
 This is the design, not the audit. The full independent audit and penetration test (3.0) still come before any pilot, then yearly and after big changes. Review this document every year, and whenever what MathCanvas collects changes.
 
@@ -268,4 +288,5 @@ This is the design, not the audit. The full independent audit and penetration te
 - OpenMLS documentation on WebAssembly builds: [docs.rs, openmls 0.8.0](https://docs.rs/openmls/=0.8.0/).
 - mls-rs: [repository and README](https://github.com/awslabs/mls-rs). ts-mls: [package README](https://cdn.jsdelivr.net/npm/ts-mls@1.6.2/README.md).
 - RFC 9420 (MLS), RFC 9180 (HPKE), RFC 9382 (SPAKE2), RFC 5869 (HKDF), NIST SP 800-38D (GCM), W3C WebAuthn Level 3 (the PRF extension).
+- Review options and costs: [OTF Security Lab](https://guide.opentech.fund/our-labs/red-team-lab), [NLnet's audit support](https://nlnet.nl/NGI0/review/), [OSTIF's audit costs](https://ostif.org/wp-content/uploads/2024/01/Amazon-Web-Services-AWS-Security-Audit-Impact-Report-.pdf), [Defuse on timeboxed audits](https://defuse.ca/software-security-auditing.htm).
 - Passkey PRF support in 2026: [Corbado's overview](https://www.corbado.com/blog/passkeys-prf-webauthn) and [credential manager comparison](https://www.corbado.com/blog/webauthn-l3-credential-manager-support).
