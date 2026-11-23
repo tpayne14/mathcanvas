@@ -33,6 +33,7 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 
 ## In progress
 
+- **0.3: Fix the prototype's keyboard gaps before the tests,** found while writing the session plan: Tab from an object goes into its bar instead of to the next object (plain Tab reaches only the first object); the graph's dots are marked as sliders but can't be reached or moved with the keyboard; the command box says to hold Shift + Space to speak, which does nothing (remove the hint, since the microphone isn't built). Then update the keyboard notes in `prototype-testing.md` and republish the prototype. Claimed 23 November 2026 by the project manager ([session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)).
 - **0.2: Base components, part 1** (button, toggle button, tool button). Claimed 23 November 2026 by the project manager ([session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)).
 
 ---
@@ -41,11 +42,10 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 
 In order. Each step leaves the branch working.
 
-1. **0.3: Fix the prototype's keyboard gaps before the tests,** found while writing the session plan: Tab from an object goes into its bar instead of to the next object (plain Tab reaches only the first object); the graph's dots are marked as sliders but can't be reached or moved with the keyboard; the command box says to hold Shift + Space to speak, which does nothing (remove the hint, since the microphone isn't built). Then update the keyboard notes in `prototype-testing.md` and republish the prototype.
-2. **0.2: Base components, part 2:** segmented control and switch.
-3. **0.2: Base components, part 3:** field and menu.
-4. **0.2: Base components, part 4:** dialog and drawer (focus moves in, is kept there, and returns when it closes).
-5. **0.4: Plan the move to Yjs.** A short design: how the document and the command log map onto Yjs, undo, saving through IndexedDB, and opening boards saved by today's app. Then build it in steps.
+1. **0.2: Base components, part 2:** segmented control and switch.
+2. **0.2: Base components, part 3:** field and menu.
+3. **0.2: Base components, part 4:** dialog and drawer (focus moves in, is kept there, and returns when it closes).
+4. **0.4: Plan the move to Yjs.** A short design: how the document and the command log map onto Yjs, undo, saving through IndexedDB, and opening boards saved by today's app. Then build it in steps.
 
 ---
 
