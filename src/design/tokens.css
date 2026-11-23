@@ -33,6 +33,7 @@
   --mc-toast-bg: #16181d; /* short messages that come and go */
   --mc-toast-fg: #ffffff;
   --mc-shadow: 0 1px 2px rgb(16 24 40 / 0.08), 0 8px 24px rgb(16 24 40 / 0.12); /* things floating over the board */
+  --mc-scrim: rgb(0 0 0 / 0.38); /* the dim behind a dialog, in every theme (the prototype's command box) */
 
   /* Type. Settings → Text size sets the scale, 1 to 2, and everything in rem grows with it. */
   --mc-font: "Atkinson Hyperlegible", system-ui, sans-serif;

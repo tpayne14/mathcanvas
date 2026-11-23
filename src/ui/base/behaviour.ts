@@ -72,3 +72,56 @@ export function setRef<T>(ref: Ref<T> | undefined, value: T | null) {
   if (typeof ref === "function") ref(value);
   else if (ref) ref.current = value;
 }
+
+/** What Tab can reach, as the browser decides it, near enough without layout (jsdom has none). */
+const FOCUSABLE = [
+  "a[href]",
+  "area[href]",
+  "button:not([disabled])",
+  "input:not([disabled]):not([type=hidden])",
+  "select:not([disabled])",
+  "textarea:not([disabled])",
+  "iframe",
+  "audio[controls]",
+  "video[controls]",
+  "summary",
+  "[contenteditable]:not([contenteditable=false])",
+  "math-field",
+  "[tabindex]",
+].join(",");
+
+/** The elements inside `root` that Tab reaches, in order: not tabindex="-1", hidden or inert. */
+export function focusableIn(root: Element): HTMLElement[] {
+  return [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+    (el) => !(Number(el.getAttribute("tabindex")) < 0) && !el.closest("[hidden],[inert]"),
+  );
+}
+
+let scrollLocks = 0;
+let scrollBefore = "";
+
+/**
+ * Stops the page scrolling behind a dialog (`overflow: hidden` on <body>) until the returned function is
+ * called. Counted, so a dialog opened over another (or over a drawer) doesn't unlock it when it closes.
+ */
+export function lockScroll(): () => void {
+  if (scrollLocks === 0) {
+    scrollBefore = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+  }
+  scrollLocks += 1;
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    scrollLocks -= 1;
+    if (scrollLocks === 0) document.body.style.overflow = scrollBefore;
+  };
+}
+
+/** Focuses `el` if it's still on the page; true if it did. */
+export function focusIfConnected(el: HTMLElement | null | undefined) {
+  if (!el?.isConnected) return false;
+  el.focus();
+  return true;
+}

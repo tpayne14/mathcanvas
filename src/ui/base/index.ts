@@ -7,3 +7,5 @@ export { SegmentedControl, type SegmentedControlProps, type SegmentedOption } fr
 export { Switch, type SwitchProps } from "./Switch";
 export { Field, type FieldProps } from "./Field";
 export { Menu, type MenuItem, type MenuProps } from "./Menu";
+export { Dialog, type DialogProps } from "./Dialog";
+export { Drawer, type DrawerProps } from "./Drawer";

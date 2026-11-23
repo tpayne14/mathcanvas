@@ -96,14 +96,15 @@ Every color is a role, not a hue: components use `--mc-accent`, never `#1d4ed8`.
 
 ## 6. Shape and depth
 
-| Token               | Value  | Used for                                                                                           |
-| ------------------- | ------ | -------------------------------------------------------------------------------------------------- |
-| `--mc-radius-sm`    | 6px    | Small marks: key hints, tags                                                                       |
-| `--mc-radius`       | 0.7rem | Buttons, fields and bars                                                                           |
-| `--mc-radius-lg`    | 1rem   | Panels, dialogs and cards                                                                          |
-| `--mc-radius-full`  | round  | Chips and switches                                                                                 |
-| `--mc-border-width` | 1.5px  | The edge of a control                                                                              |
-| `--mc-shadow`       | soft   | Only what floats over the board: the contextual bar, menus, zoom, messages. None in high contrast. |
+| Token               | Value        | Used for                                                                                           |
+| ------------------- | ------------ | -------------------------------------------------------------------------------------------------- |
+| `--mc-radius-sm`    | 6px          | Small marks: key hints, tags                                                                       |
+| `--mc-radius`       | 0.7rem       | Buttons, fields and bars                                                                           |
+| `--mc-radius-lg`    | 1rem         | Panels, dialogs and cards                                                                          |
+| `--mc-radius-full`  | round        | Chips and switches                                                                                 |
+| `--mc-border-width` | 1.5px        | The edge of a control                                                                              |
+| `--mc-shadow`       | soft         | Only what floats over the board: the contextual bar, menus, zoom, messages. None in high contrast. |
+| `--mc-scrim`        | black at 38% | The dim behind a dialog, the same in every theme.                                                  |
 
 Dividers between areas are 1px in `line`.
 
