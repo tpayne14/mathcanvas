@@ -9,6 +9,12 @@ Until the redesign is finished (roadmap Phase 1, the new UI, merged into `main`)
 - **If a push is rejected** because another session pushed first: `git fetch origin redesign && git merge --no-edit origin/redesign`, then push again. Never force-push `redesign` or rewrite its history.
 - **`main` stays the test link** for students and teachers. Work reaches it only through a pull request from `redesign`, when the owner asks for one.
 
+## The project manager and its board
+
+A project manager session (**MathCanvas project manager**) checks in every hour and keeps development moving, as `docs/pm/playbook.md` says. It asks the owner only for decisions and about blockers. Its board, `docs/pm/board.md`, says what's in progress, what's next and what's waiting on the owner.
+
+Every session, not only the project manager, reads the board before starting work, claims what it takes on under "In progress" (with the date and its session link) and pushes that first, and moves it to "Done" when finished. Don't take work another session claimed in the last 6 hours. If the owner answers a question on the board, record the answer as the playbook says.
+
 ## Keep the roadmap current
 
 `docs/roadmap.md` is MathCanvas's roadmap. It has two companions, and all three are updated with every development:

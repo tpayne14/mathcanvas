@@ -42,6 +42,7 @@ Made by the owner. Build to them, and ask before reopening one.
 | 23 Nov 2026 | **Reusable cards for shared iPad carts**                      | On devices the teacher marks as shared, a reusable card signs a student in for the session and the device is wiped when they finish. The teacher can cancel a card in one click.                                         |
 | 23 Nov 2026 | **Button size is a setting**                                  | Compact (36 px), Standard (44), Large (56) or Largest (64), in Settings. The current UI keeps Compact as its default; the new UI never goes below 44 px (`docs/design-system.md`).                                       |
 | 23 Nov 2026 | **One branch for the redesign**                               | Every Claude session works on the shared `redesign` branch until Phase 1 is merged into `main`. `main` stays the test link and gets the redesign by pull request when the owner asks (`CLAUDE.md`).                      |
+| 23 Nov 2026 | **A project manager keeps development moving**                | A Claude session checks in every hour, works through the roadmap on `redesign`, and asks the owner only for decisions and about blockers. Its playbook and board are in `docs/pm/`.                                      |
 
 **Still open:**
 
