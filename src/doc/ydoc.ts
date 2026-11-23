@@ -1,6 +1,6 @@
 /**
  * The bridge between the plain document and its Yjs form (docs/yjs-plan.md,
- * section 2). Nothing in the app uses it yet (step 1 of section 9).
+ * section 2). The store (`store.ts`) keeps its document in a Y.Doc of this shape.
  *
  * The shape of a board's Y.Doc:
  * - `meta`, a Y.Map: `schemaVersion: 1`.
@@ -136,6 +136,17 @@ function plainFields(ymap: Y.Map<unknown>): Record<string, unknown> {
   return fields;
 }
 
+/**
+ * One entry of `objects` read and validated: the object (before frames are
+ * resolved: its `frameId` may name a frame that isn't there) and its `z` (null
+ * if missing or malformed). Throws DocumentFormatError if it isn't a valid object.
+ */
+export function readObject(value: unknown, id: ObjectId): { obj: DocObject; z: string | null } {
+  if (!(value instanceof Y.Map)) throw new DocumentFormatError(`objects["${id}"] should be an object.`);
+  const z: unknown = value.get(Z_KEY);
+  return { obj: validateObject(plainFields(value as Y.Map<unknown>), id), z: isOrderKey(z) ? z : null };
+}
+
 /** Stacking order: by `z` (a missing or malformed one last), then by id. Plain code-unit order, as fractional indexes need. */
 export function compareOrder(a: { id: string; z: string | null }, b: { id: string; z: string | null }): number {
   if (a.z !== b.z) {
@@ -166,9 +177,7 @@ export function fromYDoc(
   const read: { id: string; z: string | null; obj: DocObject }[] = [];
   for (const [id, value] of objectsOf(ydoc).entries()) {
     try {
-      if (!(value instanceof Y.Map)) throw new DocumentFormatError(`objects["${id}"] should be an object.`);
-      const z = value.get(Z_KEY);
-      read.push({ id, z: isOrderKey(z) ? z : null, obj: validateObject(plainFields(value), id) });
+      read.push({ id, ...readObject(value, id) });
     } catch (error) {
       if (!(error instanceof DocumentFormatError)) throw error;
       onInvalid?.(id, error);

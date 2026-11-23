@@ -1,10 +1,10 @@
 /**
  * Writes a command's change into a board's Y.Doc (docs/yjs-plan.md, sections
- * 2 and 3; step 2 of section 9). Nothing in the app uses it yet: step 3 makes
- * the store call it after applyCommand.
+ * 2 and 3). The store (`store.ts`) calls it after applyCommand, with its own
+ * origin, so each command is one undo step.
  *
  * Only what changed is written, in one transaction, so one command is one Yjs
- * update (and, in step 3, one undo step):
+ * update and one undo step:
  * - an object whose reference is unchanged is skipped;
  * - a new object gets a new Y.Map, a deleted one's Y.Map is removed;
  * - a changed object gets only its changed top-level keys set or deleted

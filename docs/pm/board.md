@@ -34,7 +34,7 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 
 ## In progress
 
-- **0.4, step 3 of 7 ([plan](../yjs-plan.md), section 9):** Run the store on the `Y.Doc` with `Y.UndoManager`: all store, action and e2e tests pass, and a 500-object board is timed. Claimed 23 November 2026 by the project manager ([session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)).
+Nothing yet.
 
 ---
 
@@ -53,6 +53,7 @@ In order. Each step leaves the branch working.
 
 Latest first. Keep the last 15; the git history has the rest.
 
+- **23 November 2026:** 0.4, step 3 of 7: the app's store runs on a `Y.Doc` with `Y.UndoManager` (only your own changes are undone; slider bursts still merge; the 200-step cap holds). A move, undo or redo takes about 1–2 ms on a 500-object board; the bundle grew 27 KB gzipped. Opening a file identical to the board no longer makes an empty undo step. All 210 e2e tests pass.
 - **23 November 2026:** `npm audit`: 19 warnings down to 5 (typescript-eslint 8.74.0; overrides for lodash-es 4.18.1 and Excalidraw's nanoid 3.3.20). None reachable from the app. The 5 left are in Excalidraw's hidden Mermaid dialog and wait for an Excalidraw release on mermaid 12; keep that dialog unreachable. Details in `security-design.md`, section 9.
 - **23 November 2026:** 0.4, step 2 of 7: `writeDiff` in `src/doc/ydiff.ts` writes only what a command changed, in one transaction (moving one object writes one key; moving a picture doesn't rewrite it), and keeps order with the fewest new `z` keys; property tests match it to `applyCommand` over random command sequences, with generators in `src/test/commands.ts` for step 3. Not used by the app yet.
 - **23 November 2026:** 0.4, step 1 of 7: `yjs` 13.6.33 and `fractional-indexing` 4.0.0 added (MIT, CC0), with `toYDoc`/`fromYDoc` in `src/doc/ydoc.ts` and `validateObject`; any valid document round-trips (property tests), bad objects are left out and reported. It found that half an emoji didn't survive Yjs's encoding, now fixed and in the plan. Not used by the app yet.

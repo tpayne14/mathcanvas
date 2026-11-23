@@ -749,7 +749,9 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     try {
       const next = parseDocumentFile(await file.text());
       setFileError("");
-      actions.replaceDocument(next, `Opened ${file.name}`);
+      // A file the same as the board changes nothing, so there's no undo step to speak of.
+      if (!actions.replaceDocument(next, `Opened ${file.name}`))
+        announce(`Opened ${file.name}. It's the same as the board`);
       requestAnimationFrame(() => canvas.current?.fitToContent());
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);

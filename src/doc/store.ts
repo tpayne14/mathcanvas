@@ -1,10 +1,31 @@
+/**
+ * The workspace store: the document, the selection and undo history
+ * (docs/yjs-plan.md, section 3).
+ *
+ * The document lives in a Y.Doc. `execute` works out a command's result with
+ * applyCommand (the one tested place for what a command does), then writes the
+ * difference into the Y.Doc with writeDiff in one transaction with this
+ * store's own origin, so one command is one Yjs update and one undo step.
+ * Undo and redo go through a Y.UndoManager that tracks only that origin.
+ *
+ * The plain `doc` every view reads is rebuilt from the Y.Doc after each
+ * transaction (this store's, or anyone else's), for the objects that changed
+ * only, and every object read back is validated. Objects that didn't change,
+ * and objects that read back equal to what was expected, keep their
+ * references, so the canvas still skips them.
+ */
+import * as Y from "yjs";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import { applyCommand, type Command } from "./commands";
-import { emptyDocument, type ObjectId, type WorkspaceDocument } from "./types";
+import { deepEqual } from "./equality";
+import { emptyDocument, type DocObject, type ObjectId, type WorkspaceDocument } from "./types";
+import { DocumentFormatError } from "./validate";
+import { writeDiff } from "./ydiff";
+import { compareOrder, LOAD_ORIGIN, objectsOf, readObject, toYDoc } from "./ydoc";
 
 export interface HistoryEntry {
+  /** The command (for a merged burst, the latest one). */
   readonly command: Command;
-  readonly inverse: Command;
   /** Human-readable, e.g. "Moved Rectangle 1". Spoken after do, undo and redo. */
   readonly label: string;
   /** Entries with the same key made in quick succession merge into one undo step (e.g. a slider). */
@@ -23,17 +44,22 @@ export interface LogEntry {
   readonly at: number;
   readonly kind: WorkspaceEvent["kind"];
   readonly label: string;
+  /** The type of the command that was run (for an undo, of the command that takes it back). */
   readonly command: Command["type"];
 }
 
 export interface WorkspaceState {
   readonly doc: WorkspaceDocument;
   readonly selection: readonly ObjectId[];
+  /** Undo steps, oldest first, in step with the UndoManager's undo stack. */
   readonly past: readonly HistoryEntry[];
+  /** Redo steps, the next one to redo last, in step with its redo stack. */
   readonly future: readonly HistoryEntry[];
   readonly lastEvent: WorkspaceEvent | null;
   /** Recent commands, newest last. In memory only. */
   readonly log: readonly LogEntry[];
+  /** The board's Y.Doc, which `doc` is read from. The same one for the store's whole life. */
+  readonly ydoc: Y.Doc;
 
   /** Applies a command and records it for undo. Returns false if it changed nothing. */
   execute(command: Command, label: string, options?: { select?: readonly ObjectId[]; coalesce?: string }): boolean;
@@ -57,6 +83,13 @@ export const LOG_LIMIT = 500;
 /** How close together (ms) two edits with the same coalesce key must be to merge. */
 export const COALESCE_MS = 1500;
 
+/** Keys of a stack item's `meta`. */
+const ENTRY = "entry";
+/** The document before the step: what undoing it should give back, so its objects keep their references. */
+const BEFORE = "before";
+/** The type of the command that takes the step back, for the log. */
+const UNDO_TYPE = "undoType";
+
 function pruneSelection(selection: readonly ObjectId[], doc: WorkspaceDocument): readonly ObjectId[] {
   const kept = selection.filter((id) => doc.objects[id]);
   return kept.length === selection.length ? selection : kept;
@@ -67,10 +100,198 @@ function appendLog(log: readonly LogEntry[], entry: LogEntry): readonly LogEntry
   return next.length > LOG_LIMIT ? next.slice(next.length - LOG_LIMIT) : next;
 }
 
+/** `objects[id]`, only if it's the record's own entry (so "constructor" is only ever an id). */
+function own(objects: Readonly<Record<ObjectId, DocObject>>, id: ObjectId): DocObject | undefined {
+  return Object.hasOwn(objects, id) ? objects[id] : undefined;
+}
+
+function sameIds(a: readonly ObjectId[], b: readonly ObjectId[]): boolean {
+  return a.length === b.length && a.every((id, i) => id === b[i]);
+}
+
+/** Whether every object of `a` is the same reference in `b`, and nothing else is in `b`. */
+function sameObjects(a: Readonly<Record<ObjectId, DocObject>>, b: Readonly<Record<ObjectId, DocObject>>): boolean {
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((id) => own(b, id) === a[id]);
+}
+
+/** What one undo step remembers. */
+interface StepMeta {
+  entry: HistoryEntry;
+  before: WorkspaceDocument;
+  undoType: Command["type"];
+}
+
 export function createWorkspaceStore(initial: WorkspaceDocument = emptyDocument()): WorkspaceStore {
-  return createStore<WorkspaceState>()((set, get) => {
+  const ydoc = new Y.Doc();
+  const objects = objectsOf(ydoc);
+  /** This store's own changes: the only ones its UndoManager records. */
+  const localOrigin = { store: "local" };
+  // captureTimeout is never reached: steps merge only when execute doesn't call stopCapturing.
+  const undoManager = new Y.UndoManager(objects, {
+    trackedOrigins: new Set([localOrigin]),
+    captureTimeout: Number.POSITIVE_INFINITY,
+  });
+
+  /** Each object as read from the Y.Doc and validated, before frames are resolved, with its `z`. */
+  const read = new Map<ObjectId, { obj: DocObject; z: string | null }>();
+  /** Ids whose Y.Map changed (or appeared or went) since the plain document was last rebuilt. */
+  const dirty = new Set<ObjectId>();
+  let orderDirty = false;
+  /** True while the store itself is changing the Y.Doc: it rebuilds `doc` when it's done, in the same `set`. */
+  let busy = false;
+  /** The step execute is writing: put on the stack item the UndoManager adds or updates. */
+  let pending: StepMeta | null = null;
+
+  objects.observeDeep((events) => {
+    for (const event of events) {
+      if (!(event instanceof Y.YMapEvent)) continue;
+      if (event.target === objects) {
+        for (const id of event.keysChanged) dirty.add(id);
+        orderDirty = true;
+      } else {
+        const id = event.path[0];
+        if (typeof id !== "string") continue;
+        dirty.add(id);
+        if (event.keysChanged.has("z")) orderDirty = true;
+      }
+    }
+    // Someone else's change (later: storage, other people): show it now.
+    if (!busy) {
+      const state = store.getState();
+      const doc = rebuild(state.doc);
+      if (doc !== state.doc) store.setState({ doc, selection: pruneSelection(state.selection, doc) });
+    }
+  });
+
+  undoManager.on("stack-item-added", ({ stackItem }) => {
+    // Undo and redo move a step from one stack to the other: it keeps what it remembers.
+    const moved = undoManager.currStackItem;
+    if (moved) {
+      for (const [key, value] of moved.meta) stackItem.meta.set(key, value);
+    } else if (pending) {
+      stackItem.meta.set(ENTRY, pending.entry);
+      stackItem.meta.set(BEFORE, pending.before);
+      stackItem.meta.set(UNDO_TYPE, pending.undoType);
+      pending = null;
+    }
+  });
+  undoManager.on("stack-item-updated", ({ stackItem }) => {
+    // A coalesced edit merged into the last step: it keeps the step's `before`, with the latest command and label.
+    if (!pending) return;
+    stackItem.meta.set(ENTRY, pending.entry);
+    pending = null;
+  });
+
+  /**
+   * The plain document after the Y.Doc changed: only the objects that changed
+   * (and those in a frame that changed) are read again. Each is validated; one
+   * that fails is left out. An object that reads back equal to the one in
+   * `expected` (or else in `previous`) keeps that reference, and so does the
+   * whole document when nothing in it differs.
+   */
+  function rebuild(previous: WorkspaceDocument, expected?: WorkspaceDocument): WorkspaceDocument {
+    if (dirty.size === 0 && !orderDirty) return previous;
+    let framesChanged = false;
+    for (const id of dirty) {
+      if (read.get(id)?.obj.type === "frame") framesChanged = true;
+      const value = objects.get(id);
+      read.delete(id);
+      if (value === undefined) continue;
+      try {
+        const entry = readObject(value, id);
+        read.set(id, entry);
+        if (entry.obj.type === "frame") framesChanged = true;
+      } catch (error) {
+        if (!(error instanceof DocumentFormatError)) throw error;
+        console.warn(`An object on the board couldn't be read and was left out (${id}).`, error);
+      }
+    }
+    // A frame that came or went changes whether what names it is in it.
+    const affected = new Set(dirty);
+    if (framesChanged) {
+      for (const [id, { obj }] of read) if (obj.frameId !== undefined && dirty.has(obj.frameId)) affected.add(id);
+    }
+    dirty.clear();
+
+    // A Map, then Object.fromEntries, so ids like "__proto__" are only ever ids.
+    const next = new Map(Object.entries(previous.objects));
+    for (const id of affected) {
+      const entry = read.get(id);
+      if (!entry) {
+        next.delete(id);
+        continue;
+      }
+      let obj = entry.obj;
+      if (obj.frameId !== undefined && read.get(obj.frameId)?.obj.type !== "frame") {
+        const { frameId: _missing, ...rest } = obj;
+        obj = rest as DocObject;
+      }
+      const hoped = expected && own(expected.objects, id);
+      const was = own(previous.objects, id);
+      if (hoped && (hoped === obj || deepEqual(hoped, obj))) obj = hoped;
+      else if (was && deepEqual(was, obj)) obj = was;
+      next.set(id, obj);
+    }
+
+    let order = previous.order;
+    if (orderDirty) {
+      const sorted = [...read].map(([id, { z }]) => ({ id, z })).sort(compareOrder);
+      const ids = sorted.map(({ id }) => id);
+      if (expected && sameIds(ids, expected.order)) order = expected.order;
+      else if (!sameIds(ids, previous.order)) order = ids;
+      orderDirty = false;
+    }
+
+    const objectsRecord = Object.fromEntries(next) as Record<ObjectId, DocObject>;
+    if (expected && order === expected.order && sameObjects(objectsRecord, expected.objects)) return expected;
+    if (order === previous.order && sameObjects(objectsRecord, previous.objects)) return previous;
+    return { schemaVersion: 1, objects: objectsRecord, order };
+  }
+
+  /** Runs `change` on the Y.Doc, then rebuilds the document once, sharing references with `expected`. */
+  function changing(change: () => void, expected?: WorkspaceDocument): WorkspaceDocument {
+    busy = true;
+    try {
+      change();
+    } finally {
+      busy = false;
+    }
+    return rebuild(store.getState().doc, expected);
+  }
+
+  const history = () => ({
+    past: undoManager.undoStack.map((item) => item.meta.get(ENTRY) as HistoryEntry),
+    future: undoManager.redoStack.map((item) => item.meta.get(ENTRY) as HistoryEntry),
+  });
+
+  /** Drops the oldest undo steps past the cap, letting Yjs forget what they kept. */
+  function capHistory() {
+    const extra = undoManager.undoStack.length - HISTORY_LIMIT;
+    if (extra <= 0) return;
+    const kept = undoManager.undoStack.slice(extra);
+    const redo = undoManager.redoStack;
+    // UndoManager.clear is the public way to release a stack item's deleted content for garbage collection.
+    undoManager.undoStack = undoManager.undoStack.slice(0, extra);
+    undoManager.redoStack = [];
+    undoManager.clear(true, false);
+    undoManager.undoStack = kept;
+    undoManager.redoStack = redo;
+  }
+
+  const store = createStore<WorkspaceState>()((set, get) => {
     let seq = 0;
     const event = (kind: WorkspaceEvent["kind"], label: string): WorkspaceEvent => ({ seq: ++seq, kind, label });
+
+    /** Takes back the last step through the UndoManager; returns its entry and the new document. */
+    function takeBack(): { entry: HistoryEntry; undoType: Command["type"]; doc: WorkspaceDocument } | null {
+      const item = undoManager.undoStack.at(-1);
+      if (!item) return null;
+      const entry = item.meta.get(ENTRY) as HistoryEntry;
+      const undoType = (item.meta.get(UNDO_TYPE) as Command["type"] | undefined) ?? entry.command.type;
+      const doc = changing(() => undoManager.undo(), item.meta.get(BEFORE) as WorkspaceDocument | undefined);
+      return { entry, undoType, doc };
+    }
 
     return {
       doc: initial,
@@ -79,6 +300,7 @@ export function createWorkspaceStore(initial: WorkspaceDocument = emptyDocument(
       future: [],
       lastEvent: null,
       log: [],
+      ydoc,
 
       execute(command, label, options) {
         const state = get();
@@ -92,18 +314,27 @@ export function createWorkspaceStore(initial: WorkspaceDocument = emptyDocument(
           last.at !== undefined &&
           now - last.at < COALESCE_MS &&
           state.future.length === 0;
-        // A merged entry keeps the first inverse (back to before the burst) and the
-        // latest command, which is safe because coalesced edits set absolute values.
-        const entry: HistoryEntry = merge
-          ? { command, inverse: last.inverse, label, coalesce: options.coalesce, at: now }
-          : { command, inverse: result.inverse, label, coalesce: options?.coalesce, at: now };
-        const past = merge ? [...state.past.slice(0, -1), entry] : [...state.past, entry];
+        // Without this the UndoManager adds the change to the last step: what coalescing wants, and only that.
+        if (!merge) undoManager.stopCapturing();
+        pending = {
+          entry: { command, label, coalesce: options?.coalesce, at: now },
+          before: state.doc,
+          undoType: result.inverse.type,
+        };
+        const doc = changing(() => writeDiff(ydoc, state.doc, result.doc, localOrigin), result.doc);
+        // Nothing reached the Y.Doc (a change that stores the same): no step.
+        const recorded = pending === null;
+        pending = null;
+        if (!recorded) {
+          if (doc !== state.doc) set({ doc, selection: pruneSelection(state.selection, doc) });
+          return false;
+        }
+        capHistory();
         const selection = options?.select ?? state.selection;
         set({
-          doc: result.doc,
-          past: past.length > HISTORY_LIMIT ? past.slice(past.length - HISTORY_LIMIT) : past,
-          future: [],
-          selection: pruneSelection(selection, result.doc),
+          doc,
+          ...history(),
+          selection: pruneSelection(selection, doc),
           lastEvent: event("do", label),
           log: appendLog(state.log, { at: Date.now(), kind: "do", label, command: command.type }),
         });
@@ -112,49 +343,46 @@ export function createWorkspaceStore(initial: WorkspaceDocument = emptyDocument(
 
       undo() {
         const state = get();
-        const entry = state.past[state.past.length - 1];
-        if (!entry) return false;
-        const result = applyCommand(state.doc, entry.inverse);
+        const undone = takeBack();
+        if (!undone) return false;
+        const { entry, undoType, doc } = undone;
         set({
-          doc: result.doc,
-          past: state.past.slice(0, -1),
-          future: [...state.future, entry],
-          selection: pruneSelection(state.selection, result.doc),
+          doc,
+          ...history(),
+          selection: pruneSelection(state.selection, doc),
           lastEvent: event("undo", entry.label),
-          log: appendLog(state.log, { at: Date.now(), kind: "undo", label: entry.label, command: entry.inverse.type }),
+          log: appendLog(state.log, { at: Date.now(), kind: "undo", label: entry.label, command: undoType }),
         });
         return true;
       },
 
       discard(label) {
         const state = get();
-        const entry = state.past[state.past.length - 1];
-        if (!entry) return false;
-        const result = applyCommand(state.doc, entry.inverse);
+        const undone = takeBack();
+        if (!undone) return false;
+        // What could be redone came after it, so it can't be any more.
+        undoManager.clear(false, true);
+        const { undoType, doc } = undone;
         set({
-          doc: result.doc,
-          past: state.past.slice(0, -1),
-          // What could be redone came after it, so it can't be any more.
-          future: [],
-          selection: pruneSelection(state.selection, result.doc),
+          doc,
+          ...history(),
+          selection: pruneSelection(state.selection, doc),
           lastEvent: event("do", label),
-          log: appendLog(state.log, { at: Date.now(), kind: "do", label, command: entry.inverse.type }),
+          log: appendLog(state.log, { at: Date.now(), kind: "do", label, command: undoType }),
         });
         return true;
       },
 
       redo() {
         const state = get();
-        const entry = state.future[state.future.length - 1];
-        if (!entry) return false;
-        const result = applyCommand(state.doc, entry.command);
+        const item = undoManager.redoStack.at(-1);
+        if (!item) return false;
+        const entry = item.meta.get(ENTRY) as HistoryEntry;
+        const doc = changing(() => undoManager.redo());
         set({
-          doc: result.doc,
-          // The redo may produce a different inverse than the first run if
-          // the document shifted, so keep the fresh one.
-          past: [...state.past, { ...entry, inverse: result.inverse }],
-          future: state.future.slice(0, -1),
-          selection: pruneSelection(state.selection, result.doc),
+          doc,
+          ...history(),
+          selection: pruneSelection(state.selection, doc),
           lastEvent: event("redo", entry.label),
           log: appendLog(state.log, { at: Date.now(), kind: "redo", label: entry.label, command: entry.command.type }),
         });
@@ -169,8 +397,28 @@ export function createWorkspaceStore(initial: WorkspaceDocument = emptyDocument(
       },
 
       load(doc) {
-        set({ doc, selection: [], past: [], future: [], lastEvent: event("load", "Loaded your saved work") });
+        const state = get();
+        // Written with its own origin, which the UndoManager doesn't record.
+        const loaded = changing(() => writeDiff(ydoc, state.doc, doc, LOAD_ORIGIN), doc);
+        undoManager.clear();
+        set({
+          doc: loaded,
+          selection: [],
+          ...history(),
+          lastEvent: event("load", "Loaded your saved work"),
+        });
       },
     };
   });
+
+  // The starting document, written with the load origin, so it isn't a step to undo.
+  busy = true;
+  try {
+    toYDoc(initial, ydoc);
+  } finally {
+    busy = false;
+  }
+  const start = rebuild(emptyDocument(), initial);
+  store.setState({ doc: start.order.length === 0 && initial.order.length === 0 ? initial : start });
+  return store;
 }
