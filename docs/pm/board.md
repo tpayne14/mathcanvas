@@ -17,7 +17,7 @@ Decisions and blockers only the owner can clear. Each says what it holds up.
   1. **Start 1.0 now, and hold the rest of Phase 1 (1.1 to 1.7) until the tests.** _Recommended:_ development keeps moving, and nothing is built that the tests are likely to change.
   2. Wait for the tests before any Phase 1 code.
   3. Start all of Phase 1 now.
-- **Holds up:** soon, everything. The Phase 0 work queued on 23 November went faster than planned: only the last two steps of the move to Yjs (0.4) are left, about a day. After that, nothing in Phase 0 can be built without you (the review and the tests are yours), so development stops until this is answered. (Updated 23 November 2026.)
+- **Holds up:** all development, from the evening of 23 November 2026. Phase 0's work that doesn't need the owner is done (0.2, 0.4 and 0.6 Done; 0.1 and 0.3 wait on the review and the tests). One e2e reliability fix is the last item.
 - **Asked:** 23 November 2026. **Notified:** 23 November 2026, in the setup session's summary.
 
 ### Not holding anything up yet
