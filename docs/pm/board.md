@@ -34,7 +34,6 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 ## In progress
 
 - **0.2: Base components, part 2:** segmented control and switch. Claimed 23 November 2026 by the project manager ([session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)).
-- **0.4: Plan the move to Yjs.** A short design: how the document and the command log map onto Yjs, undo, saving through IndexedDB, and opening boards saved by today's app. Then build it in steps. Claimed 23 November 2026 by the project manager ([session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)).
 
 ---
 
@@ -45,7 +44,13 @@ In order. Each step leaves the branch working.
 1. **0.2: Base components, part 3:** field and menu.
 2. **0.2: Base components, part 4:** dialog and drawer (focus moves in, is kept there, and returns when it closes).
 3. **0.1, section 8.2: Sanitize equation markup** with DOMPurify, as the owner-approved security design names it (the app already ships it through Excalidraw; make it a direct, pinned dependency) where `src/ui/math/EquationView.tsx` and `equationMarkup.ts` set MathLive's output as HTML, with tests that script and event attributes never reach the page. Trusted Types waits for the new canvas.
-4. **0.4: Build the move to Yjs,** in the steps the plan sets out (the plan adds them here).
+4. **0.4, step 1 of 7 ([plan](../yjs-plan.md), section 9):** Add `yjs` 13.6.33 and `fractional-indexing` 4.0.0 (pinned), `toYDoc`/`fromYDoc` and an exported `validateObject`, with property tests that any valid document round-trips. Not used by the app yet.
+5. **0.4, step 2 of 7 ([plan](../yjs-plan.md), section 9):** `writeDiff` and the `z` keys for stacking order, with property tests that it matches `applyCommand` for random commands. The store is unchanged.
+6. **0.4, step 3 of 7 ([plan](../yjs-plan.md), section 9):** Run the store on the `Y.Doc` with `Y.UndoManager`: all store, action and e2e tests pass, and a 500-object board is timed.
+7. **0.4, step 4 of 7 ([plan](../yjs-plan.md), section 9):** Two-document tests: each person undoes only their own changes, edits converge, and moving one object at once never duplicates it.
+8. **0.4, step 5 of 7 ([plan](../yjs-plan.md), section 9):** Save Yjs updates through Dexie version 2: validated on load, bad rows set aside, the page-close backup kept, two tabs' changes merge.
+9. **0.4, step 6 of 7 ([plan](../yjs-plan.md), section 9):** Move today's saved boards over once, and compact the updates, with tests for an old database, bad data and compaction.
+10. **0.4, step 7 of 7 ([plan](../yjs-plan.md), section 9):** Tidy up, mark 0.4 Done in the roadmap and on the teacher page, and republish it.
 
 ---
 
@@ -53,6 +58,7 @@ In order. Each step leaves the branch working.
 
 Latest first. Keep the last 15; the git history has the rest.
 
+- **23 November 2026:** 0.4: the plan for moving the document to Yjs is written ([`yjs-plan.md`](../yjs-plan.md)); its seven build steps are in Up next, and 0.4 is In progress on the roadmap and the teacher page.
 - **23 November 2026:** 0.3: the prototype's graph dots stop at the edge of the graph, by keyboard and dragging, and their slider ranges say so; republished.
 - **23 November 2026:** 0.3: the prototype's keyboard gaps are fixed and it's republished: Tab and Shift + Tab go through the board's objects in reading order, each followed by its bar (one stop, arrow keys inside); the graph's dots are keyboard sliders; the Shift + Space hint is gone. The session plan matches.
 - **23 November 2026:** 0.2: base components, part 1: `Button`, `ToggleButton`, `ToolButton` and `ButtonGroup` in `src/ui/base/`, tokens only, the words-or-icon rule enforced by their types, `aria-disabled` so unavailable buttons stay focusable, with 31 unit and axe tests. Not used by the current UI yet. There are no spacing tokens yet, so padding inside buttons uses Tailwind's spacing scale; add tokens if the design system needs them.
