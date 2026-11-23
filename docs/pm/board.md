@@ -34,7 +34,7 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 
 ## In progress
 
-- **0.4, step 6 of 7 ([plan](../yjs-plan.md), section 9):** Compact the saved updates (today's boards already move over in step 5), with tests for two tabs compacting at once and a moved board. Claimed 23 November 2026 by the project manager ([session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)).
+Nothing yet.
 
 ---
 
@@ -50,6 +50,7 @@ In order. Each step leaves the branch working.
 
 Latest first. Keep the last 15; the git history has the rest.
 
+- **23 November 2026:** 0.4, step 6 of 7: saved updates are compacted into one row per board on load and past 100 rows (deleted content, like old pictures, is dropped); two tabs compacting at once lose nothing. Fixed a step 5 bug where a row another tab added during load could be missed. `z` re-keying is documented, not done (it would break undo). All 211 e2e tests pass.
 - **23 November 2026:** 0.4, step 5 of 7: boards save as Yjs updates in Dexie version 2 (400 ms batches; bad rows set aside; a per-tab page-close backup in localStorage). Two open tabs now see each other's saved changes within about half a second, and each undoes only its own. Boards saved by today's app move over on first load (the old row is kept). All 211 e2e tests pass, including a new two-tab test.
 - **23 November 2026:** 0.2 is Done on the roadmap and the teacher page: every token, rule and base component it lists is built (spacing follows the design system's 4px Tailwind steps, so no new tokens were needed).
 - **23 November 2026:** 0.4, step 4 of 7: 18 tests with two or three stores exchanging changes (random edits, undo and redo apart, then merged in any order, always converge and stay valid). They found and fixed 3 store bugs: undo could skip a step and speak the wrong label; undoing a delete after someone edited the object made it vanish everywhere; an object that turned invalid kept its place in the order. A second e2e test (`a midpoint and a perpendicular bisector follow the side…`) failed once under load and passed 15 of 15 alone: watch it with `graphing.spec.ts:195` in CI.

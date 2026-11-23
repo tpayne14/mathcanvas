@@ -59,6 +59,31 @@ test.describe("saving, export and import", () => {
 
     await page.getByRole("button", { name: "Undo" }).click();
     await expect(outlineItems(page)).toHaveCount(0);
+
+    // Redone, then reloaded twice: each load compacts the saved rows into one, and the board comes back the same.
+    await page.getByRole("button", { name: "Redo" }).click();
+    await expect(outlineItems(page)).toHaveCount(2);
+    await expect(page.getByTestId("save-status")).toHaveAttribute("data-status", "saved");
+    for (let i = 0; i < 2; i++) {
+      await page.reload();
+      await expect(outlineItems(page)).toHaveCount(2);
+      await expect(outlineItems(page).first()).toHaveAccessibleName(outlineName("x^2 = 9, Text"));
+    }
+    // The load's compaction finishes just after the board shows.
+    const rows = () =>
+      page.evaluate(
+        () =>
+          new Promise<number>((resolve, reject) => {
+            const open = indexedDB.open("mathcanvas");
+            open.onerror = () => reject(open.error);
+            open.onsuccess = () => {
+              const count = open.result.transaction("updates").objectStore("updates").count();
+              count.onsuccess = () => resolve(count.result);
+              count.onerror = () => reject(count.error);
+            };
+          }),
+      );
+    await expect.poll(rows).toBe(1);
   });
 
   test("a file that isn't a MathCanvas board shows a clear error", async ({ page }) => {

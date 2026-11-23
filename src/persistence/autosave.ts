@@ -13,6 +13,9 @@
  * landed it tells the others on a BroadcastChannel, and they read the new rows,
  * so changes reach every open tab and all of them converge. Everything stays in
  * this browser: nothing is sent anywhere.
+ *
+ * After each load, and when a board passes 100 rows, its rows are compacted:
+ * replaced, in one transaction, by one row with their state (`compactBoard`).
  */
 import Dexie, { type Table } from "dexie";
 import * as Y from "yjs";
@@ -20,7 +23,7 @@ import { create } from "zustand";
 import type { WorkspaceStore } from "../doc/store";
 import type { WorkspaceDocument } from "../doc/types";
 import { DocumentFormatError, validateDocument } from "../doc/validate";
-import { fromYDoc, toYDoc } from "../doc/ydoc";
+import { fromYDoc, metaOf, toYDoc } from "../doc/ydoc";
 import { fromBase64, openUpdate, sealUpdate, toBase64 } from "./bytes";
 
 /** A whole document as version 1 saved it (one row, `current`). Read only to move it into `updates`. */
@@ -195,7 +198,11 @@ async function readVersion1(db: MathCanvasDB): Promise<{ doc: WorkspaceDocument;
 }
 
 export interface LoadResult {
-  /** The highest `seq` this load read or wrote: autosave reads other tabs' rows after it. */
+  /**
+   * The highest `seq` this load read: autosave reads every row after it. Not
+   * the catch-up row's own `seq`, since another tab may have added a row
+   * between the read and that write, and it must still be read in.
+   */
   readonly lastSeq: number;
   /** Rows that couldn't be read and were moved to `setAside`. */
   readonly setAside: number;
@@ -203,6 +210,8 @@ export interface LoadResult {
   readonly leftOut: number;
   /** Whether version 1's saved board (or its backup) was moved into `updates`. */
   readonly moved: boolean;
+  /** How many rows the compaction after loading replaced with one (0 if it didn't run). */
+  readonly compacted: number;
 }
 
 /**
@@ -284,7 +293,7 @@ export async function loadSavedBoard(store: WorkspaceStore, db: MathCanvasDB, bo
 
   const catchUp = Y.encodeStateAsUpdate(store.getState().ydoc, storedVector);
   const now = Date.now();
-  let lastSeq = rows.reduce((max, row) => Math.max(max, row.seq ?? 0), 0);
+  const lastSeq = rows.reduce((max, row) => Math.max(max, row.seq ?? 0), 0);
   await db.transaction("rw", [db.updates, db.setAside, db.documents], async () => {
     for (const { row, reason } of bad) {
       await db.setAside.add({
@@ -297,7 +306,7 @@ export async function loadSavedBoard(store: WorkspaceStore, db: MathCanvasDB, bo
       });
       if (row.seq !== undefined) await db.updates.delete(row.seq);
     }
-    lastSeq = Math.max(lastSeq, await db.updates.add({ board, bytes: sealUpdate(catchUp), savedAt: now }));
+    await db.updates.add({ board, bytes: sealUpdate(catchUp), savedAt: now });
     // Version 1's row is kept, under another id, so it isn't read again.
     const old = version1?.stored;
     if (old) {
@@ -308,7 +317,72 @@ export async function loadSavedBoard(store: WorkspaceStore, db: MathCanvasDB, bo
   for (const { key } of backups) removeKey(key);
   if (rows.length === 0) removeKey(LEGACY_BACKUP_KEY);
   if (bad.length > 0) console.warn(`${bad.length} saved change(s) could not be read and were set aside.`);
-  return { lastSeq, setAside: bad.length, leftOut, moved: version1 !== null };
+  let compacted = 0;
+  try {
+    compacted = (await compactBoard(db, board))?.replaced ?? 0;
+  } catch (error) {
+    // The rows are as they were: the next load tries again.
+    console.warn("Could not compact the saved board.", error);
+  }
+  return { lastSeq, setAside: bad.length, leftOut, moved: version1 !== null, compacted };
+}
+
+// --- Compacting ----------------------------------------------------------------
+
+/** A board with more rows than this is compacted after the next save. */
+export const COMPACT_AFTER = 100;
+
+export interface CompactResult {
+  /** How many rows were replaced. */
+  readonly replaced: number;
+  /** The new row's `seq`: higher than every row it replaced. */
+  readonly seq: number;
+}
+
+/**
+ * Replaces every row of a board with one row holding their state, in one
+ * read-write transaction, so no other tab can add or delete a row in between
+ * (IndexedDB runs read-write transactions on one table one at a time).
+ *
+ * The rows are applied to a scratch Y.Doc (`gc` on, as by default), and the new
+ * row is its `Y.encodeStateAsUpdate`: every item every row made, with the
+ * content of deleted ones dropped (an old picture's data), but their ids kept,
+ * so updates from tabs still open that build on them still apply. The new row
+ * is added (a new, higher `seq`) before the old ones are deleted, so a tab
+ * reading rows after the last `seq` it saw always finds either the old rows or
+ * the new one, never neither. Applying it again in a tab that already has it
+ * changes nothing.
+ *
+ * Nothing is compacted (null) if the board has fewer than two rows, or if any
+ * row can't be read or the rows aren't a board this app reads: those are left
+ * for the next load to set aside.
+ */
+export async function compactBoard(db: MathCanvasDB, board = BOARD): Promise<CompactResult | null> {
+  return db.transaction("rw", db.updates, async () => {
+    const rows = await db.updates.where("board").equals(board).sortBy("seq");
+    if (rows.length < 2) return null;
+    const scratch = new Y.Doc();
+    try {
+      for (const row of rows) {
+        const bytes = openUpdate(row.bytes);
+        if (!bytes) return null;
+        Y.decodeUpdate(bytes);
+        Y.applyUpdate(scratch, bytes, STORAGE_ORIGIN);
+      }
+    } catch {
+      return null;
+    }
+    // Not a version 1 board: loading sets these rows aside. (An object that
+    // doesn't read as valid is kept as it is: loading leaves it out.)
+    if (metaOf(scratch).get("schemaVersion") !== 1) return null;
+    const seq = await db.updates.add({
+      board,
+      bytes: sealUpdate(Y.encodeStateAsUpdate(scratch)),
+      savedAt: Date.now(),
+    });
+    await db.updates.bulkDelete(rows.map((row) => row.seq!));
+    return { replaced: rows.length, seq };
+  });
 }
 
 // --- Saving ----------------------------------------------------------------------
@@ -319,6 +393,8 @@ export interface AutosaveOptions {
   readonly board?: string;
   /** Rows up to this `seq` are already in the store (from loadSavedBoard). */
   readonly after?: number;
+  /** Compact the board after a save once it has more rows than this. */
+  readonly compactAfter?: number;
 }
 
 /** Tells other tabs (and other stores in this one) that a board has new rows. */
@@ -336,7 +412,7 @@ export function startAutosave(
   db: MathCanvasDB,
   options: AutosaveOptions = {},
 ): () => Promise<void> {
-  const { delayMs = 400, board = BOARD } = options;
+  const { delayMs = 400, board = BOARD, compactAfter = COMPACT_AFTER } = options;
   const ydoc = store.getState().ydoc;
   const backupKey = `${backupPrefix(db, board)}${Math.random().toString(36).slice(2)}`;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -351,13 +427,27 @@ export function startAutosave(
 
   const channel = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel(channelName(db));
 
-  /** Writes what's pending as one row. Saves run one after another, so rows keep their order. */
+  /**
+   * Writes what's pending as one row, then compacts the board if it has passed
+   * `compactAfter` rows. Saves run one after another, so rows keep their order.
+   */
   let saving: Promise<void> = Promise.resolve();
   const flush = () => {
     clearTimeout(timer);
     timer = undefined;
-    saving = saving.then(write);
+    saving = saving.then(write).then(compactIfLong);
     return saving;
+  };
+  /** Whether a row was written since the last look at the board's length. */
+  let wrote = false;
+  const compactIfLong = async () => {
+    if (!wrote) return;
+    wrote = false;
+    try {
+      if ((await db.updates.where("board").equals(board).count()) > compactAfter) await compactBoard(db, board);
+    } catch (error) {
+      console.warn("Could not compact the saved board.", error);
+    }
   };
   const write = async () => {
     if (pending.length === 0) return;
@@ -367,6 +457,7 @@ export function startAutosave(
     try {
       const seq = await db.updates.add({ board, bytes: sealUpdate(merged), savedAt: Date.now() });
       own.add(seq);
+      wrote = true;
       writing.delete(merged);
       if (writing.size === 0 && pending.length === 0) removeKey(backupKey);
       try {
