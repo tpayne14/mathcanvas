@@ -34,7 +34,7 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 
 ## In progress
 
-Nothing yet.
+- **0.4, step 5 of 7 ([plan](../yjs-plan.md), section 9):** Save Yjs updates through Dexie version 2: validated on load, bad rows set aside, the page-close backup kept, two tabs' changes merge. Claimed 23 November 2026 by the project manager ([session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)).
 
 ---
 
@@ -42,9 +42,10 @@ Nothing yet.
 
 In order. Each step leaves the branch working.
 
-1. **0.4, step 5 of 7 ([plan](../yjs-plan.md), section 9):** Save Yjs updates through Dexie version 2: validated on load, bad rows set aside, the page-close backup kept, two tabs' changes merge.
-2. **0.4, step 6 of 7 ([plan](../yjs-plan.md), section 9):** Move today's saved boards over once, and compact the updates, with tests for an old database, bad data and compaction.
-3. **0.4, step 7 of 7 ([plan](../yjs-plan.md), section 9):** Tidy up, mark 0.4 Done in the roadmap and on the teacher page, and republish it.
+1. **0.4, step 6 of 7 ([plan](../yjs-plan.md), section 9):** Move today's saved boards over once, and compact the updates, with tests for an old database, bad data and compaction.
+2. **0.4, step 7 of 7 ([plan](../yjs-plan.md), section 9):** Tidy up, mark 0.4 Done in the roadmap and on the teacher page, and republish it.
+
+3. **0.2: Spacing tokens, then mark 0.2 Done.** The base components pad with Tailwind's spacing scale because there are no spacing tokens. Add a small `--mc-space-*` scale to `tokens.css` and the design system, use it in `src/ui/base/`, match the prototype, and mark 0.2 Done on the roadmap and the teacher page.
 
 ---
 
