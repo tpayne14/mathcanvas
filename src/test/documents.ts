@@ -195,9 +195,22 @@ const geoContent = fc
     return { geoPoints, figures };
   });
 
-/** One random valid object of any type with this id (frameId set later). */
-function anyObject(id: string): fc.Arbitrary<DocObject> {
-  return fc.oneof(
+/** The type each of objectKinds' arbitraries makes, in the same order. */
+const KIND_TYPES: readonly DocObject["type"][] = [
+  "text",
+  "shape",
+  "shape",
+  "freehand",
+  "equation",
+  "graph",
+  "geometry",
+  "image",
+  "frame",
+];
+
+/** Random objects with this id, one arbitrary per kind (frameId set later). */
+function objectKinds(id: string): fc.Arbitrary<DocObject>[] {
+  return [
     fc
       .tuple(common, text, fc.constantFrom(16, 28, 40))
       .map(([c, t, fontSize]) =>
@@ -242,7 +255,17 @@ function anyObject(id: string): fc.Arbitrary<DocObject> {
       ...withCommon(createFrame({ id, position: c.position, size: s, label: c.label }), c),
       rotation: 0,
     })),
-  );
+  ];
+}
+
+/**
+ * One random object with this id, of any type or of `type`, in no frame. Not
+ * yet in the clean form validateObject makes (derived sizes and constructed
+ * points aren't worked out).
+ */
+export function anyObject(id: string, type?: DocObject["type"]): fc.Arbitrary<DocObject> {
+  const kinds = objectKinds(id);
+  return fc.oneof(...(type ? kinds.filter((_, i) => KIND_TYPES[i] === type) : kinds));
 }
 
 /**
@@ -255,7 +278,7 @@ export function validDocument(maxObjects = 12): fc.Arbitrary<WorkspaceDocument> 
     .uniqueArray(pieceId, { maxLength: maxObjects })
     .chain((ids) =>
       fc.tuple(
-        fc.tuple(...ids.map(anyObject)),
+        fc.tuple(...ids.map((id) => anyObject(id))),
         fc.array(fc.nat(), { minLength: ids.length, maxLength: ids.length }),
         fc.shuffledSubarray(ids, { minLength: ids.length, maxLength: ids.length }),
       ),

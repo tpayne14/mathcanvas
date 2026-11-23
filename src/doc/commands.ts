@@ -82,7 +82,7 @@ const PATCHABLE: Record<DocObject["type"], ReadonlySet<string>> = {
 };
 
 /** Whether a field can be changed on this kind of object. Anything but a frame can be put in a frame. */
-function patchable(type: DocObject["type"], key: string): boolean {
+export function patchable(type: DocObject["type"], key: string): boolean {
   return PATCHABLE[type].has(key) || (key === "frameId" && type !== "frame");
 }
 

@@ -34,7 +34,6 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 
 ## In progress
 
-- **0.4, step 2 of 7 ([plan](../yjs-plan.md), section 9):** `writeDiff` and the `z` keys for stacking order, with property tests that it matches `applyCommand` for random commands. The store is unchanged. Claimed 23 November 2026 by the project manager ([session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)).
 - **Review `npm audit`'s warnings** for katex, lodash-es, minimatch and nanoid: which reach the app, and whether a pinned upgrade fixes them without breaking anything. Claimed 23 November 2026 by the project manager ([session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)).
 
 ---
@@ -55,6 +54,7 @@ In order. Each step leaves the branch working.
 
 Latest first. Keep the last 15; the git history has the rest.
 
+- **23 November 2026:** 0.4, step 2 of 7: `writeDiff` in `src/doc/ydiff.ts` writes only what a command changed, in one transaction (moving one object writes one key; moving a picture doesn't rewrite it), and keeps order with the fewest new `z` keys; property tests match it to `applyCommand` over random command sequences, with generators in `src/test/commands.ts` for step 3. Not used by the app yet.
 - **23 November 2026:** 0.4, step 1 of 7: `yjs` 13.6.33 and `fractional-indexing` 4.0.0 added (MIT, CC0), with `toYDoc`/`fromYDoc` in `src/doc/ydoc.ts` and `validateObject`; any valid document round-trips (property tests), bad objects are left out and reported. It found that half an emoji didn't survive Yjs's encoding, now fixed and in the plan. Not used by the app yet.
 - **23 November 2026:** 0.2: base components, part 4: `Dialog` (native `<dialog>` with `showModal()`, focus kept in and returned, Escape and Close go through `onClose`, a `cannotClose` reason, backdrop click off by default) and `Drawer` (non-modal, as in the prototype: a named landmark, focus moves in and back without trapping), with 33 tests; a `--mc-scrim` token for the dialog's dim. The base components section 9 lists are all built.
 - **23 November 2026:** 0.1, section 8.2: equation markup is sanitized with DOMPurify 3.4.17 (pinned, a direct dependency) against an allowlist of exactly what MathLive produces, in one function every HTML-setting path uses; 53 tests, including XSS and mutation-XSS cases and property tests. Trusted Types waits for 1.0. One graphing e2e test (`graphing.spec.ts:195`, holding Ctrl to place a piece) failed once under load and passed 3 of 3 alone: watch it in CI.
