@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "description": "Accessible math workspace: an Excalidraw-based whiteboard with a screen-reader-first outline view.",
+  "license": "AGPL-3.0-or-later",
   "engines": {
     "node": ">=22"
   },

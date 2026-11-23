@@ -1,5 +1,14 @@
 # Notes for Claude Code
 
+## Work on the `redesign` branch
+
+Until the redesign is finished (roadmap Phase 1, the new UI, merged into `main`), every Claude session works on the shared `redesign` branch. This is the owner's standing instruction, decided on 23 November 2026, and it replaces the per-session `claude/…` branch a session is told to use:
+
+- **Start from it:** `git fetch origin redesign && git checkout -B redesign origin/redesign`.
+- **Commit and push there:** `git push origin redesign`. This is standing permission to push to it.
+- **If a push is rejected** because another session pushed first: `git fetch origin redesign && git merge --no-edit origin/redesign`, then push again. Never force-push `redesign` or rewrite its history.
+- **`main` stays the test link** for students and teachers. Work reaches it only through a pull request from `redesign`, when the owner asks for one.
+
 ## Keep the roadmap current
 
 `docs/roadmap.md` is MathCanvas's roadmap. It has two companions, and all three are updated with every development:
