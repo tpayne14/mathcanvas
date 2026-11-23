@@ -34,7 +34,8 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 
 ## In progress
 
-Nothing yet.
+- **0.2: Base components, part 3:** field and menu. Claimed 23 November 2026 by the project manager ([session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)).
+- **0.1, section 8.2: Sanitize equation markup** with DOMPurify, as the owner-approved security design names it (the app already ships it through Excalidraw; make it a direct, pinned dependency) where `src/ui/math/EquationView.tsx` and `equationMarkup.ts` set MathLive's output as HTML, with tests that script and event attributes never reach the page. Trusted Types waits for the new canvas. Claimed 23 November 2026 by the project manager ([session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)).
 
 ---
 
@@ -42,16 +43,14 @@ Nothing yet.
 
 In order. Each step leaves the branch working.
 
-1. **0.2: Base components, part 3:** field and menu.
-2. **0.2: Base components, part 4:** dialog and drawer (focus moves in, is kept there, and returns when it closes).
-3. **0.1, section 8.2: Sanitize equation markup** with DOMPurify, as the owner-approved security design names it (the app already ships it through Excalidraw; make it a direct, pinned dependency) where `src/ui/math/EquationView.tsx` and `equationMarkup.ts` set MathLive's output as HTML, with tests that script and event attributes never reach the page. Trusted Types waits for the new canvas.
-4. **0.4, step 1 of 7 ([plan](../yjs-plan.md), section 9):** Add `yjs` 13.6.33 and `fractional-indexing` 4.0.0 (pinned), `toYDoc`/`fromYDoc` and an exported `validateObject`, with property tests that any valid document round-trips. Not used by the app yet.
-5. **0.4, step 2 of 7 ([plan](../yjs-plan.md), section 9):** `writeDiff` and the `z` keys for stacking order, with property tests that it matches `applyCommand` for random commands. The store is unchanged.
-6. **0.4, step 3 of 7 ([plan](../yjs-plan.md), section 9):** Run the store on the `Y.Doc` with `Y.UndoManager`: all store, action and e2e tests pass, and a 500-object board is timed.
-7. **0.4, step 4 of 7 ([plan](../yjs-plan.md), section 9):** Two-document tests: each person undoes only their own changes, edits converge, and moving one object at once never duplicates it.
-8. **0.4, step 5 of 7 ([plan](../yjs-plan.md), section 9):** Save Yjs updates through Dexie version 2: validated on load, bad rows set aside, the page-close backup kept, two tabs' changes merge.
-9. **0.4, step 6 of 7 ([plan](../yjs-plan.md), section 9):** Move today's saved boards over once, and compact the updates, with tests for an old database, bad data and compaction.
-10. **0.4, step 7 of 7 ([plan](../yjs-plan.md), section 9):** Tidy up, mark 0.4 Done in the roadmap and on the teacher page, and republish it.
+1. **0.2: Base components, part 4:** dialog and drawer (focus moves in, is kept there, and returns when it closes).
+2. **0.4, step 1 of 7 ([plan](../yjs-plan.md), section 9):** Add `yjs` 13.6.33 and `fractional-indexing` 4.0.0 (pinned), `toYDoc`/`fromYDoc` and an exported `validateObject`, with property tests that any valid document round-trips. Not used by the app yet.
+3. **0.4, step 2 of 7 ([plan](../yjs-plan.md), section 9):** `writeDiff` and the `z` keys for stacking order, with property tests that it matches `applyCommand` for random commands. The store is unchanged.
+4. **0.4, step 3 of 7 ([plan](../yjs-plan.md), section 9):** Run the store on the `Y.Doc` with `Y.UndoManager`: all store, action and e2e tests pass, and a 500-object board is timed.
+5. **0.4, step 4 of 7 ([plan](../yjs-plan.md), section 9):** Two-document tests: each person undoes only their own changes, edits converge, and moving one object at once never duplicates it.
+6. **0.4, step 5 of 7 ([plan](../yjs-plan.md), section 9):** Save Yjs updates through Dexie version 2: validated on load, bad rows set aside, the page-close backup kept, two tabs' changes merge.
+7. **0.4, step 6 of 7 ([plan](../yjs-plan.md), section 9):** Move today's saved boards over once, and compact the updates, with tests for an old database, bad data and compaction.
+8. **0.4, step 7 of 7 ([plan](../yjs-plan.md), section 9):** Tidy up, mark 0.4 Done in the roadmap and on the teacher page, and republish it.
 
 ---
 
