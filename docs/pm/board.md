@@ -44,6 +44,8 @@ In order. Each step leaves the branch working.
 
 1. **0.2: Base components, part 3:** field and menu.
 2. **0.2: Base components, part 4:** dialog and drawer (focus moves in, is kept there, and returns when it closes).
+3. **0.1, section 8.2: Sanitize equation markup** with DOMPurify, as the owner-approved security design names it (the app already ships it through Excalidraw; make it a direct, pinned dependency) where `src/ui/math/EquationView.tsx` and `equationMarkup.ts` set MathLive's output as HTML, with tests that script and event attributes never reach the page. Trusted Types waits for the new canvas.
+4. **0.4: Build the move to Yjs,** in the steps the plan sets out (the plan adds them here).
 
 ---
 
