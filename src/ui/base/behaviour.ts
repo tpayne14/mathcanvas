@@ -1,4 +1,4 @@
-import type { MouseEvent, MouseEventHandler, ReactNode } from "react";
+import type { MouseEvent, MouseEventHandler, ReactNode, Ref } from "react";
 
 /**
  * The words-or-icon rule (design system principle 2), as types: a button has words (children), with an
@@ -65,4 +65,10 @@ export function stepIndex(count: number, from: number, step: 1 | -1, canUse: (in
     if (canUse(index)) return index;
   }
   return from;
+}
+
+/** Sets a ref given as a prop (React 19: a callback or an object) as well as the component's own. */
+export function setRef<T>(ref: Ref<T> | undefined, value: T | null) {
+  if (typeof ref === "function") ref(value);
+  else if (ref) ref.current = value;
 }
