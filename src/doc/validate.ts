@@ -47,6 +47,15 @@ function fail(path: string, problem: string): never {
   throw new DocumentFormatError(`${path} ${problem}`);
 }
 
+/** A value for an error message. Never throws, whatever the file held. */
+function shown(value: unknown): string {
+  try {
+    return JSON.stringify(value) ?? typeof value;
+  } catch {
+    return typeof value;
+  }
+}
+
 function isRecord(value: unknown): value is Json {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -549,7 +558,7 @@ function object(value: unknown, path: string, expectedId: string): DocObject {
       return { ...frame, rotation: 0, type: "frame", size: size(o.size, `${path}.size`) };
     }
     default:
-      fail(`${path}.type`, `"${String(o.type)}" is not an object type we know.`);
+      fail(`${path}.type`, `${shown(o.type)} is not an object type we know.`);
   }
 }
 
@@ -558,11 +567,11 @@ function object(value: unknown, path: string, expectedId: string): DocObject {
  * frame is missing (or isn't a frame) is simply in no frame: nothing else about
  * it is wrong, so the file still opens.
  */
-function keepFramesThatExist(objects: Record<string, DocObject>) {
-  for (const [id, obj] of Object.entries(objects)) {
-    if (obj.frameId === undefined || objects[obj.frameId]?.type === "frame") continue;
+function keepFramesThatExist(objects: Map<string, DocObject>) {
+  for (const [id, obj] of objects) {
+    if (obj.frameId === undefined || objects.get(obj.frameId)?.type === "frame") continue;
     const { frameId: _missing, ...rest } = obj;
-    objects[id] = rest as DocObject;
+    objects.set(id, rest as DocObject);
   }
 }
 
@@ -573,20 +582,21 @@ function keepFramesThatExist(objects: Record<string, DocObject>) {
 export function validateDocument(value: unknown): WorkspaceDocument {
   const doc = record(value, "The document");
   if (doc.schemaVersion !== 1) {
-    fail("The document", `uses format version ${String(doc.schemaVersion)}, but this app reads version 1.`);
+    fail("The document", `uses format version ${shown(doc.schemaVersion)}, but this app reads version 1.`);
   }
   const rawObjects = record(doc.objects, "The document's objects");
   if (!Array.isArray(doc.order)) fail("The document's order", "should be a list.");
   const order = doc.order.map((id, i) => string(id, `order[${i}]`));
   if (new Set(order).size !== order.length) fail("The document's order", "lists an object twice.");
 
-  const objects: Record<string, DocObject> = {};
+  // A Map, then Object.fromEntries, so ids like "__proto__" or "constructor" are only ever ids.
+  const objects = new Map<string, DocObject>();
   for (const id of order) {
     if (!Object.hasOwn(rawObjects, id)) fail(`order lists "${id}"`, "but there is no such object.");
-    objects[id] = object(rawObjects[id], `objects["${id}"]`, id);
+    objects.set(id, object(rawObjects[id], `objects["${id}"]`, id));
   }
-  const extra = Object.keys(rawObjects).find((id) => !objects[id]);
+  const extra = Object.keys(rawObjects).find((id) => !objects.has(id));
   if (extra) fail(`objects["${extra}"]`, "is not listed in the order.");
   keepFramesThatExist(objects);
-  return { schemaVersion: 1, objects, order };
+  return { schemaVersion: 1, objects: Object.fromEntries(objects), order };
 }

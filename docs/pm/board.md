@@ -45,8 +45,7 @@ In order. Each step leaves the branch working.
 1. **0.2: Base components, part 2:** segmented control and switch.
 2. **0.2: Base components, part 3:** field and menu.
 3. **0.2: Base components, part 4:** dialog and drawer (focus moves in, is kept there, and returns when it closes).
-4. **0.1, section 8.4: Fuzz the board-file checks** in `src/doc/validate.ts` with property-based tests.
-5. **0.4: Plan the move to Yjs.** A short design: how the document and the command log map onto Yjs, undo, saving through IndexedDB, and opening boards saved by today's app. Then build it in steps.
+4. **0.4: Plan the move to Yjs.** A short design: how the document and the command log map onto Yjs, undo, saving through IndexedDB, and opening boards saved by today's app. Then build it in steps.
 
 ---
 
@@ -54,6 +53,7 @@ In order. Each step leaves the branch working.
 
 Latest first. Keep the last 15; the git history has the rest.
 
+- **23 November 2026:** 0.1, section 8.4: the board-file checks are fuzzed (fast-check 4.10.2, MIT, a dev dependency); two faults it found are fixed.
 - **23 November 2026:** 0.1, section 8.3: the CI workflow's GitHub Actions are pinned by full commit, with the tag in a comment.
 - **23 November 2026:** 0.1: the request for the cryptographer's review is written ([`security-review-request.md`](../security-review-request.md)): who to ask, what to attach and the email; linked from the design and the roadmap.
 - **23 November 2026:** The project manager is set up: this board, [its playbook](playbook.md), and a check-in every hour.
