@@ -34,7 +34,7 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 
 ## In progress
 
-Nothing yet.
+- **0.4, step 6 of 7 ([plan](../yjs-plan.md), section 9):** Compact the saved updates (today's boards already move over in step 5), with tests for two tabs compacting at once and a moved board. Claimed 23 November 2026 by the project manager ([session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)).
 
 ---
 
@@ -42,8 +42,7 @@ Nothing yet.
 
 In order. Each step leaves the branch working.
 
-1. **0.4, step 6 of 7 ([plan](../yjs-plan.md), section 9):** Compact the saved updates (today's boards already move over in step 5), with tests for two tabs compacting at once and a moved board.
-2. **0.4, step 7 of 7 ([plan](../yjs-plan.md), section 9):** Tidy up, mark 0.4 Done in the roadmap and on the teacher page, and republish it.
+1. **0.4, step 7 of 7 ([plan](../yjs-plan.md), section 9):** Tidy up, mark 0.4 Done in the roadmap and on the teacher page, and republish it.
 
 ---
 
