@@ -1,0 +1,763 @@
+<title>MathCanvas Roadmap</title>
+<meta name="claude:viewport-fit-sides" content="cover" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link
+  rel="stylesheet"
+  href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=STIX+Two+Text:ital,wght@1,500&display=swap"
+/>
+<!--
+  The teacher-facing roadmap (docs/roadmap-teachers.html), published as a claude.ai Artifact.
+  It follows docs/roadmap.md in plain words. Update it with every development: statuses,
+  "What MathCanvas can do today" and the date, then republish to the same URL (see CLAUDE.md).
+  It's an HTML fragment: the Artifact host adds the doctype, <html> and <body>.
+-->
+<style>
+  /* Layout: one readable column on graph paper; a number line shows where we are, then each
+     phase in order, then the privacy promises. */
+  :root {
+    --paper: #f6f8fc;
+    --card: #ffffff;
+    --ink: #141a26;
+    --muted: #4a5467;
+    --rule: #d9e0ea;
+    --grid: #e6ebf3;
+    --accent: #1d4ed8;
+    --accent-soft: #e3ebff;
+    --done: #166534;
+    --done-bg: #e2f5e7;
+    --font: "Atkinson Hyperlegible", system-ui, sans-serif;
+    --num: "STIX Two Text", "Cambria Math", Georgia, serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --paper: #0f131a;
+      --card: #171c25;
+      --ink: #eef2f8;
+      --muted: #b3bccb;
+      --rule: #2e3644;
+      --grid: #19202a;
+      --accent: #8ab4ff;
+      --accent-soft: #1c2c4d;
+      --done: #86efac;
+      --done-bg: #12301c;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --paper: #0f131a;
+    --card: #171c25;
+    --ink: #eef2f8;
+    --muted: #b3bccb;
+    --rule: #2e3644;
+    --grid: #19202a;
+    --accent: #8ab4ff;
+    --accent-soft: #1c2c4d;
+    --done: #86efac;
+    --done-bg: #12301c;
+    color-scheme: dark;
+  }
+
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font);
+    font-size: 17px;
+    line-height: 1.55;
+  }
+  .wrap {
+    max-width: 62rem;
+    margin: 0 auto;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  a {
+    color: var(--accent);
+  }
+  :focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+    line-height: 1.2;
+  }
+  p,
+  li {
+    max-width: 68ch;
+  }
+
+  /* Hero on graph paper */
+  .hero {
+    margin-top: calc(-1 * env(safe-area-inset-top, 0px));
+    padding-top: calc(env(safe-area-inset-top, 0px) + 2.5rem);
+    padding-bottom: 2rem;
+    background-color: var(--paper);
+    background-image:
+      linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size: 24px 24px;
+    border-bottom: 1px solid var(--rule);
+  }
+  .eyebrow {
+    font-size: 0.8rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-weight: 700;
+    margin: 0;
+  }
+  h1 {
+    font-size: clamp(2rem, 5vw, 3rem);
+    margin: 0.3rem 0 0.8rem;
+  }
+  .lede {
+    font-size: 1.15rem;
+    margin: 0 0 1rem;
+  }
+  .updated {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.8rem;
+    background: var(--card);
+    border: 1px solid var(--rule);
+    border-radius: 0.7rem;
+    padding: 0.55rem 0.9rem;
+    font-size: 0.95rem;
+  }
+  .updated b {
+    white-space: nowrap;
+  }
+
+  /* The number line */
+  .line-wrap {
+    overflow-x: auto;
+    margin-top: 1.6rem;
+    background: var(--card);
+    border: 1px solid var(--rule);
+    border-radius: 1rem;
+    padding: 0.5rem 0.5rem 0.2rem;
+  }
+  .line-wrap svg {
+    display: block;
+    min-width: 680px;
+    width: 100%;
+    height: auto;
+  }
+  .nl-axis {
+    stroke: var(--muted);
+    stroke-width: 2.5;
+  }
+  .nl-arrow {
+    fill: var(--muted);
+  }
+  .nl-tick {
+    stroke: var(--muted);
+    stroke-width: 2.5;
+  }
+  .nl-done {
+    stroke: var(--accent);
+    stroke-width: 9;
+    stroke-linecap: round;
+  }
+  .nl-dot {
+    fill: var(--accent);
+  }
+  .nl-open {
+    fill: var(--card);
+    stroke: var(--muted);
+    stroke-width: 2.5;
+  }
+  .nl-num {
+    font-family: var(--num);
+    font-style: italic;
+    font-size: 26px;
+    fill: var(--ink);
+  }
+  .nl-name {
+    font-family: var(--font);
+    font-size: 14px;
+    fill: var(--muted);
+  }
+  .nl-here {
+    font-family: var(--font);
+    font-size: 14px;
+    font-weight: 700;
+    fill: var(--accent);
+  }
+
+  /* Status chips: the word always says it; color only helps */
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.9rem;
+    font-size: 0.9rem;
+    color: var(--muted);
+    align-items: center;
+  }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    border-radius: 99px;
+    padding: 0.12rem 0.65rem;
+    font-size: 0.85rem;
+    font-weight: 700;
+    white-space: nowrap;
+    border: 1.5px solid var(--rule);
+    color: var(--muted);
+    background: var(--card);
+  }
+  .chip::before {
+    content: "";
+    width: 0.6rem;
+    height: 0.6rem;
+    border-radius: 50%;
+    border: 2px solid currentColor;
+    box-sizing: border-box;
+  }
+  .chip.done {
+    color: var(--done);
+    background: var(--done-bg);
+    border-color: transparent;
+  }
+  .chip.done::before {
+    background: currentColor;
+  }
+  .chip.now {
+    color: var(--accent);
+    background: var(--accent-soft);
+    border-color: transparent;
+  }
+  .chip.now::before {
+    background: linear-gradient(90deg, currentColor 50%, transparent 50%);
+  }
+  .chip.next {
+    color: var(--ink);
+    border-color: var(--ink);
+  }
+  .chip.planned {
+    border-style: dashed;
+  }
+
+  section {
+    padding: 2.5rem 0 0.5rem;
+  }
+  h2 {
+    font-size: 1.7rem;
+    margin: 0 0 0.4rem;
+  }
+  .section-intro {
+    color: var(--muted);
+    margin: 0 0 1.4rem;
+  }
+
+  /* Today */
+  .today {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(15.5rem, 1fr));
+    gap: 0.6rem;
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+  .today li {
+    display: flex;
+    gap: 0.6rem;
+    align-items: flex-start;
+    padding: 0.7rem 0.85rem;
+    background: var(--card);
+    border: 1px solid var(--rule);
+    border-radius: 0.8rem;
+    line-height: 1.4;
+  }
+  .today li::before {
+    content: "✓";
+    color: var(--done);
+    font-weight: 700;
+    flex: none;
+  }
+
+  /* Phases */
+  .phases {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    position: relative;
+  }
+  .phase {
+    display: grid;
+    grid-template-columns: 4.2rem minmax(0, 1fr);
+    gap: 0 1.2rem;
+    position: relative;
+    padding-bottom: 1.8rem;
+  }
+  .phase::before {
+    content: "";
+    position: absolute;
+    left: 2.1rem;
+    top: 4.2rem;
+    bottom: 0.3rem;
+    border-left: 2px dashed var(--rule);
+  }
+  .phase:last-child::before {
+    display: none;
+  }
+  .marker {
+    width: 4.2rem;
+    height: 4.2rem;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: var(--card);
+    border: 2.5px solid var(--rule);
+    font-family: var(--num);
+    font-style: italic;
+    font-size: 2rem;
+    line-height: 1;
+  }
+  .phase.is-now .marker {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+  .phase.is-next .marker {
+    border-color: var(--ink);
+  }
+  .phase-body {
+    background: var(--card);
+    border: 1px solid var(--rule);
+    border-radius: 1rem;
+    padding: 1.1rem 1.3rem 1.2rem;
+    min-width: 0;
+  }
+  .phase.is-now .phase-body {
+    border-color: var(--accent);
+    border-width: 2px;
+  }
+  .phase-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.4rem 0.8rem;
+  }
+  .phase h3 {
+    font-size: 1.3rem;
+    margin: 0;
+  }
+  .for-you {
+    margin: 0.4rem 0 0.6rem;
+    color: var(--muted);
+  }
+  .phase ul {
+    margin: 0;
+    padding-left: 1.2rem;
+  }
+  .phase ul li {
+    margin: 0.25rem 0;
+  }
+  .items {
+    list-style: none;
+    padding: 0 !important;
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+  }
+  .items li {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.3rem 0.8rem;
+    padding: 0.5rem 0;
+    border-top: 1px solid var(--rule);
+    margin: 0 !important;
+  }
+  .try-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-top: 0.9rem;
+    padding: 0.55rem 1rem;
+    border-radius: 0.7rem;
+    background: var(--accent);
+    color: var(--card);
+    font-weight: 700;
+    text-decoration: none;
+    min-height: 44px;
+    box-sizing: border-box;
+  }
+
+  /* Privacy */
+  .promises {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+    gap: 0.8rem;
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+  .promises li {
+    background: var(--card);
+    border: 1px solid var(--rule);
+    border-radius: 0.9rem;
+    padding: 1rem 1.1rem;
+  }
+  .promises h3 {
+    font-size: 1.1rem;
+    margin: 0 0 0.3rem;
+  }
+  .promises p {
+    margin: 0;
+    color: var(--muted);
+  }
+  .lockbox {
+    margin-top: 1rem;
+    background: var(--accent-soft);
+    border-radius: 1rem;
+    padding: 1.1rem 1.3rem;
+  }
+  .lockbox p {
+    margin: 0.3rem 0;
+  }
+  details {
+    margin-top: 0.8rem;
+  }
+  summary {
+    cursor: pointer;
+    font-weight: 700;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+  }
+  details ul {
+    margin: 0.3rem 0 0;
+    padding-left: 1.2rem;
+  }
+
+  footer {
+    margin-top: 2.5rem;
+    padding: 1.5rem 0 3rem;
+    border-top: 1px solid var(--rule);
+    color: var(--muted);
+    font-size: 0.95rem;
+  }
+
+  @media (max-width: 560px) {
+    body {
+      font-size: 16px;
+    }
+    .phase {
+      grid-template-columns: 2.8rem minmax(0, 1fr);
+      gap: 0 0.7rem;
+    }
+    .marker {
+      width: 2.8rem;
+      height: 2.8rem;
+      font-size: 1.4rem;
+    }
+    .phase::before {
+      left: 1.4rem;
+      top: 2.8rem;
+    }
+    .phase-body {
+      padding: 0.9rem 1rem 1rem;
+    }
+  }
+</style>
+
+<header class="hero">
+  <div class="wrap">
+    <p class="eyebrow">For teachers</p>
+    <h1>Where MathCanvas is going</h1>
+    <p class="lede">
+      MathCanvas is a math whiteboard built first for students who find it hard to write, draw or read math. This page
+      shows what it can do now, what's being built next, and how your students' privacy is protected.
+    </p>
+    <p class="updated">
+      <b>Last updated 23 November 2026.</b>
+      <span>This page is updated with every development.</span>
+    </p>
+
+    <div
+      class="line-wrap"
+      role="img"
+      aria-label="A number line of the seven phases, 0 to 6. We are in phase 0, Groundwork."
+    >
+      <svg viewBox="0 0 900 150" aria-hidden="true">
+        <line class="nl-axis" x1="30" y1="62" x2="872" y2="62" />
+        <path class="nl-arrow" d="M888 62 L868 52 L868 72 Z" />
+        <line class="nl-done" x1="70" y1="62" x2="104" y2="62" />
+        <g>
+          <line class="nl-tick" x1="70" y1="50" x2="70" y2="74" />
+          <line class="nl-tick" x1="196" y1="50" x2="196" y2="74" />
+          <line class="nl-tick" x1="322" y1="50" x2="322" y2="74" />
+          <line class="nl-tick" x1="448" y1="50" x2="448" y2="74" />
+          <line class="nl-tick" x1="574" y1="50" x2="574" y2="74" />
+          <line class="nl-tick" x1="700" y1="50" x2="700" y2="74" />
+          <line class="nl-tick" x1="826" y1="50" x2="826" y2="74" />
+        </g>
+        <circle class="nl-dot" cx="70" cy="62" r="11" />
+        <circle class="nl-open" cx="196" cy="62" r="7" />
+        <text class="nl-here" x="70" y="30" text-anchor="middle">We are here</text>
+        <g text-anchor="middle">
+          <text class="nl-num" x="70" y="104">0</text>
+          <text class="nl-num" x="196" y="104">1</text>
+          <text class="nl-num" x="322" y="104">2</text>
+          <text class="nl-num" x="448" y="104">3</text>
+          <text class="nl-num" x="574" y="104">4</text>
+          <text class="nl-num" x="700" y="104">5</text>
+          <text class="nl-num" x="826" y="104">6</text>
+          <text class="nl-name" x="70" y="128">Groundwork</text>
+          <text class="nl-name" x="196" y="128">New design</text>
+          <text class="nl-name" x="322" y="128">Supports + Algebra</text>
+          <text class="nl-name" x="448" y="128">Your class</text>
+          <text class="nl-name" x="574" y="128">Live lessons</text>
+          <text class="nl-name" x="700" y="128">Every course</text>
+          <text class="nl-name" x="826" y="128">Reach</text>
+        </g>
+      </svg>
+    </div>
+
+    <div class="legend" aria-label="What the labels mean">
+      <span class="chip done">Done</span>
+      <span class="chip now">In progress</span>
+      <span class="chip next">Next</span>
+      <span class="chip planned">Planned</span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section aria-labelledby="today-h">
+    <h2 id="today-h">What MathCanvas can do today</h2>
+    <p class="section-intro">Open it in a browser and start. No account, and the work stays on the device.</p>
+    <ul class="today">
+      <li>Type, speak or draw math</li>
+      <li>Equations read aloud, with each word highlighted</li>
+      <li>Graphs with sliders, described in words and played as sound</li>
+      <li>Inequalities shaded on graphs and shown on number lines</li>
+      <li>Geometry: build, measure, turn and flip shapes without drawing precisely</li>
+      <li>Solve linear equations step by step, with hints</li>
+      <li>Voice commands, like “graph y equals 2x plus 1”</li>
+      <li>High contrast, a dyslexia-friendly font and larger buttons</li>
+      <li>Works with a keyboard alone and with a screen reader</li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="road-h">
+    <h2 id="road-h">The road ahead</h2>
+    <p class="section-intro">
+      Each phase ends with testing by real teachers and students, and what they say can change the order of everything
+      after it.
+    </p>
+    <ol class="phases">
+      <li class="phase is-now">
+        <div class="marker" aria-hidden="true">0</div>
+        <div class="phase-body">
+          <div class="phase-top">
+            <h3>Phase 0: Groundwork</h3>
+            <span class="chip now">In progress</span>
+          </div>
+          <p class="for-you">Behind the scenes. Nothing changes in the app yet.</p>
+          <ul class="items">
+            <li>
+              <span>Privacy and security design: end-to-end encryption</span><span class="chip done">Decided</span>
+            </li>
+            <li><span>A clickable prototype of the new design</span><span class="chip now">In progress</span></li>
+            <li><span>Colors, themes and sizes for the new design</span><span class="chip planned">Planned</span></li>
+            <li><span>Boards that can sync between devices</span><span class="chip planned">Planned</span></li>
+            <li><span>Choosing the drawing canvas</span><span class="chip planned">Planned</span></li>
+          </ul>
+          <a class="try-link" href="https://claude.ai/artifact/GGC7wwHPSYTxHm3QDhzZ3D">Try the prototype →</a>
+        </div>
+      </li>
+
+      <li class="phase is-next">
+        <div class="marker" aria-hidden="true">1</div>
+        <div class="phase-body">
+          <div class="phase-top">
+            <h3>Phase 1: A cleaner, simpler MathCanvas</h3>
+            <span class="chip next">Next</span>
+          </div>
+          <p class="for-you">Everything is edited right where it is on the board.</p>
+          <ul>
+            <li>Click anything and its tools appear right beside it. No panels to hunt through.</li>
+            <li>Shapes zoom up in place to be edited, then back out. Points on a graph drag right on the board.</li>
+            <li>Solving steps are written down the board under the equation, like on paper.</li>
+            <li>A “What do you want to do?” box that students can type or speak into.</li>
+            <li>Tools sorted by course, and a simpler student view beside a teacher view.</li>
+          </ul>
+        </div>
+      </li>
+
+      <li class="phase">
+        <div class="marker" aria-hidden="true">2</div>
+        <div class="phase-body">
+          <div class="phase-top">
+            <h3>Phase 2: Supports for every learner, and Algebra 1 in depth</h3>
+            <span class="chip planned">Planned</span>
+          </div>
+          <p class="for-you">The best tool there is for Algebra 1 with accommodations, before going broad.</p>
+          <ul>
+            <li>Accommodation profiles: read-aloud, hints, calculator, text size and extra time, saved together.</li>
+            <li>Switch access, eye-gaze-friendly buttons and braille output (Nemeth and UEB).</li>
+            <li>Focus mode (one step at a time), color-coded terms, and hints in three levels.</li>
+            <li>Systems and quadratics step by step, tables linked to graphs, and algebra tiles.</li>
+            <li>Multi-page lessons, templates, worksheet import and PDF export.</li>
+          </ul>
+        </div>
+      </li>
+
+      <li class="phase">
+        <div class="marker" aria-hidden="true">3</div>
+        <div class="phase-body">
+          <div class="phase-top">
+            <h3>Phase 3: Your class in MathCanvas</h3>
+            <span class="chip planned">Planned</span>
+          </div>
+          <p class="for-you">Assign work, see it come back, and give feedback.</p>
+          <ul>
+            <li>Students join with a class code or a printed QR card. No student emails or passwords.</li>
+            <li>Assign boards and lessons, each with the student's own accommodations.</li>
+            <li>Answers checked automatically, with partial credit for steps.</li>
+            <li>Leave comments, stickers or a voice note on a student's work.</li>
+            <li>Replay how a student got to their answer, step by step.</li>
+            <li>Starts with a pilot at one or two schools, after an independent security audit.</li>
+          </ul>
+        </div>
+      </li>
+
+      <li class="phase">
+        <div class="marker" aria-hidden="true">4</div>
+        <div class="phase-body">
+          <div class="phase-top">
+            <h3>Phase 4: Live lessons</h3>
+            <span class="chip planned">Planned</span>
+          </div>
+          <ul>
+            <li>See every student's board, live.</li>
+            <li>Present your board to the class.</li>
+            <li>An “I'm stuck” button, locking screens, and showing a student's work without their name.</li>
+            <li>Quick checks, group boards, and a mode for aides who write for a student.</li>
+          </ul>
+        </div>
+      </li>
+
+      <li class="phase">
+        <div class="marker" aria-hidden="true">5</div>
+        <div class="phase-body">
+          <div class="phase-top">
+            <h3>Phase 5: Every math class</h3>
+            <span class="chip planned">Planned</span>
+          </div>
+          <ul>
+            <li>Statistics and probability, with charts that are described and can be heard.</li>
+            <li>Elementary and middle-school tools: base-ten blocks, fraction bars, ten-frames and more.</li>
+            <li>Precalculus, trigonometry and calculus.</li>
+            <li>The rest of geometry, including a proof builder that needs no writing.</li>
+            <li>A graphing calculator with limits you set for tests, and a problem bank by standard.</li>
+          </ul>
+        </div>
+      </li>
+
+      <li class="phase">
+        <div class="marker" aria-hidden="true">6</div>
+        <div class="phase-body">
+          <div class="phase-top">
+            <h3>Phase 6: Reaching more students</h3>
+            <span class="chip planned">Planned</span>
+          </div>
+          <ul>
+            <li>Spanish, then other languages.</li>
+            <li>Tactile graphics for swell paper and embossers.</li>
+            <li>Google Classroom, Canvas, Schoology and Clever.</li>
+            <li>Progress reports for IEP meetings.</li>
+            <li>
+              An optional AI tutor that asks questions instead of giving answers. It stays off unless your district
+              turns it on.
+            </li>
+          </ul>
+        </div>
+      </li>
+    </ol>
+  </section>
+
+  <section aria-labelledby="privacy-h">
+    <h2 id="privacy-h">Your students' privacy</h2>
+    <p class="section-intro">These promises hold for every phase above.</p>
+    <ul class="promises">
+      <li>
+        <h3>Only a name</h3>
+        <p>Students join with a code or a QR card. No email, password, birthday or photo.</p>
+      </li>
+      <li>
+        <h3>Readable only by your class</h3>
+        <p>
+          Names and work are encrypted on the student's device. Only the student and their teachers hold the keys. Not
+          even MathCanvas can read them.
+        </p>
+      </li>
+      <li>
+        <h3>No ads, no tracking</h3>
+        <p>Nothing is sold, shared or used to train AI.</p>
+      </li>
+      <li>
+        <h3>Settings, not labels</h3>
+        <p>MathCanvas stores “read-aloud on”, never a diagnosis or the words “has an IEP”.</p>
+      </li>
+      <li>
+        <h3>Deleted on schedule</h3>
+        <p>
+          Everything is deleted at the end of the school year unless you keep it. Delete a student or a class in one
+          click. Families can download their child's work.
+        </p>
+      </li>
+      <li>
+        <h3>Works without an account</h3>
+        <p>MathCanvas keeps working on its own, offline, saving only on the device.</p>
+      </li>
+    </ul>
+
+    <div class="lockbox">
+      <p>
+        <b>How the encryption works, in short:</b> think of every student's work as a locked box. The student and their
+        teachers have keys. MathCanvas only carries the box, and can't open it. Anyone who broke into MathCanvas's
+        servers would find only locked boxes.
+      </p>
+      <p>
+        It's built only from published, widely reviewed security standards, like the ones behind secure messaging apps,
+        and it will be checked by independent security experts before any school uses class features.
+      </p>
+      <details>
+        <summary>For your school's IT and privacy team</summary>
+        <ul>
+          <li>
+            End-to-end encryption: AES-256-GCM for content; keys shared with HPKE (RFC 9180); class membership and key
+            rotation with Messaging Layer Security (RFC 9420); a hybrid post-quantum key exchange once audited browser
+            support is ready.
+          </li>
+          <li>
+            Teacher sign-in with passkeys (WebAuthn/FIDO2) or school Google or Microsoft sign-in. No student passwords.
+          </li>
+          <li>TLS 1.3, a strict Content-Security-Policy, no third-party scripts, open-source client.</li>
+          <li>
+            An independent security audit and penetration test before any pilot; a data-privacy agreement for your
+            district; FERPA and COPPA built in from the start.
+          </li>
+        </ul>
+      </details>
+    </div>
+  </section>
+
+  <footer>
+    <p>
+      <b>Last updated 23 November 2026.</b> This page is updated with every development: when something is finished,
+      changed or moved, it changes here too. If something here looks out of date, please tell the person who shared it
+      with you.
+    </p>
+  </footer>
+</main>

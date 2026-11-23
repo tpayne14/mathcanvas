@@ -2,7 +2,18 @@
 
 MathCanvas should give every math class, from counting to calculus, what it needs, and it should be built first for students who find it hard to write, draw or read math. This roadmap puts in order the ideas from the November 2026 brainstorm. Each phase ends with testing by real teachers and students, and what they say can reorder everything after it.
 
-Sizes are rough: **S** is days, **M** is a couple of weeks, **L** is a month or more.
+Sizes are rough: **S** is days, **M** is a couple of weeks, **L** is a month or more. Statuses are **Done**, **In progress**, **Next** and **Planned**.
+
+**Last updated:** 23 November 2026. **Where we are:** Phase 0. The security design is decided (end-to-end encryption, see the appendix) and the first UI prototype is up for testing.
+
+### Keeping this roadmap current
+
+This roadmap has two companions, and all three are updated with every development:
+
+- **[The teacher page](https://claude.ai/artifact/UJRHxAXYuovsUPzeN93r8L)** (`docs/roadmap-teachers.html`) explains the roadmap in plain words for teachers.
+- **[The UI prototype](https://claude.ai/artifact/GGC7wwHPSYTxHm3QDhzZ3D)** (`docs/prototype/ui-prototype.html`) is a clickable sketch of the Phase 1 design.
+
+When an item starts, finishes, changes or moves, update its status here and on the teacher page in the same change, update both "Last updated" dates, and republish the teacher page to the same link. When something lands in the app, add it to the teacher page's "What MathCanvas can do today". `CLAUDE.md` says the same, so coding sessions keep to it.
 
 ---
 
@@ -30,15 +41,15 @@ These apply to every phase.
 
 ## Phase 0: Decisions and foundations
 
-Nothing in this phase is visible to students, but every later phase depends on it.
+**Status: In progress.** Nothing in this phase is visible to students, but every later phase depends on it.
 
-| #   | Item                                                                                                                                                                             | Size         | Why now                                                                                                                                                |
-| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 0.1 | **Write the privacy architecture** (see the appendix): what's stored, where, who can read it, end-to-end encryption choice, retention, threat model.                             | M            | Every teacher feature is built on it, and it's very hard to change after launch.                                                                       |
-| 0.2 | **Design system:** colors, themes (light, dark, high contrast, dyslexia font), spacing, sizes (44 px minimum targets), and accessible base components.                           | M            | The new UI and every new feature use it.                                                                                                               |
-| 0.3 | **Prototype the new UI** in Figma or on paper: the contextual bar, focus in place, the command box, course workspaces. Test it with 3–5 special-education teachers and students. | M            | It's cheaper to change a prototype than code.                                                                                                          |
-| 0.4 | **Make the document syncable:** move the command log and document to a CRDT (Yjs or Automerge). Keep local saving through IndexedDB.                                             | L            | Live class, sharing and offline sync all need it. Doing it before the UI rewrite avoids doing it twice.                                                |
-| 0.5 | **Decide the canvas:** keep Excalidraw behind the adapter, or move to our own SVG canvas.                                                                                        | S (decision) | Editing in place is easier on a canvas we own. Excalidraw's hidden UI and embed limits already cause workarounds (see the README's known limitations). |
+| #   | Item                                                                                                                                                                                                       | Size         | Status                                                                                                                                                | Why now                                                                                                                                                |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 0.1 | **Security and privacy design** (see the appendix): what's stored, where, who can read it, the encryption, retention, threat model.                                                                        | M            | **Decided:** end-to-end encryption. Still to write: the full threat model and the key-recovery details.                                               | Every teacher feature is built on it, and it's very hard to change after launch.                                                                       |
+| 0.2 | **Design system:** colors, themes (light, dark, high contrast, dyslexia font), spacing, sizes (44 px minimum targets), and accessible base components.                                                     | M            | Planned                                                                                                                                               | The new UI and every new feature use it.                                                                                                               |
+| 0.3 | **Prototype the new UI:** the contextual bar, focus in place, steps on the board, the command box, course workspaces, teacher and student modes. Test it with 3–5 special-education teachers and students. | M            | **In progress:** [first clickable prototype](https://claude.ai/artifact/GGC7wwHPSYTxHm3QDhzZ3D) is up; testing with teachers and students not started | It's cheaper to change a prototype than code.                                                                                                          |
+| 0.4 | **Make the document syncable:** move the command log and document to a CRDT (Yjs or Automerge). Keep local saving through IndexedDB.                                                                       | L            | Planned                                                                                                                                               | Live class, sharing and offline sync all need it. Doing it before the UI rewrite avoids doing it twice.                                                |
+| 0.5 | **Decide the canvas:** keep Excalidraw behind the adapter, or move to our own SVG canvas.                                                                                                                  | S (decision) | Planned                                                                                                                                               | Editing in place is easier on a canvas we own. Excalidraw's hidden UI and embed limits already cause workarounds (see the README's known limitations). |
 
 **Done when:** the privacy design is written down and reviewed, and the prototype has been tested with real users.
 
@@ -46,7 +57,7 @@ Nothing in this phase is visible to students, but every later phase depends on i
 
 ## Phase 1: The new UI, built around editing in place
 
-The redesign comes before many new features, so they're built once, in the new UI.
+**Status: Next.** The redesign comes before many new features, so they're built once, in the new UI.
 
 | #   | Item                                                                                                                                                                                                                                                                               | Size |
 | --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
@@ -65,7 +76,7 @@ The redesign comes before many new features, so they're built once, in the new U
 
 ## Phase 2: Student supports and Algebra 1 in depth (no server needed)
 
-Make MathCanvas the best tool there is for Algebra 1 with accommodations, before going broad.
+**Status: Planned.** Make MathCanvas the best tool there is for Algebra 1 with accommodations, before going broad.
 
 **Accessibility and learning supports**
 
@@ -104,24 +115,26 @@ Make MathCanvas the best tool there is for Algebra 1 with accommodations, before
 
 ## Phase 3: Classroom v1 (the server, built for privacy)
 
-Before any real student data goes in, the compliance items (3.0) must be finished.
+**Status: Planned.** Before any real student data goes in, the compliance and security items (3.0) must be finished.
 
-| #   | Item                                                                                                                                                                                                                                                                                      | Size |
-| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
-| 3.0 | **Before the pilot:** a privacy policy in plain language; a data-privacy agreement template (SDPC/state DPAs); FERPA "school official" terms; the COPPA school-consent approach; a security review and a penetration test; signing the Student Privacy Pledge; an incident-response plan. | L    |
-| 3.1 | **Teacher accounts** (email or Google/Microsoft sign-in). **Classes** with a join code. **Student join** by code or printed QR card, with a teacher-chosen display name. Nothing else is stored about the student.                                                                        | L    |
-| 3.2 | **Share and assign:** a teacher sends a board or lesson to a class or to particular students. Each student can have their own accommodation profile.                                                                                                                                      | L    |
-| 3.3 | **Submit and return.** **Feedback** placed on the student's board as comments, stickers or a voice note (the teacher's own voice; students' voices are never recorded).                                                                                                                   | M    |
-| 3.4 | **Auto-checked answers, checked in the browser.** The Compute Engine accepts equivalent forms. Partial credit comes from the step checker. The server never needs to read the math.                                                                                                       | M    |
-| 3.5 | **Replay a student's work** from the command log, so the teacher can see how the student got there.                                                                                                                                                                                       | M    |
-| 3.6 | **Retention and deletion:** automatic deletion at year end, one-click delete for a student or class, export for students and parents, and audit logs of teacher access.                                                                                                                   | M    |
-| 3.7 | **Pilot** with one or two schools, ideally in a special-education program.                                                                                                                                                                                                                | —    |
+| #   | Item                                                                                                                                                                                                                                                                                                                                                                                                                                        | Size |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
+| 3.0 | **Before the pilot:** a privacy policy in plain language; a data-privacy agreement template (SDPC/state DPAs); FERPA "school official" terms; the COPPA school-consent approach; an **independent audit of the cryptography and the whole app**, plus a penetration test; meeting OWASP ASVS level 2 (level 3 for anything that handles keys); an incident-response plan; working toward 1EdTech's TrustEd Apps data-privacy certification. | L    |
+| 3.1 | **Teacher accounts** with passkeys, or Google/Microsoft school sign-in with multi-factor authentication. **Classes** with a join code. **Student join** by code or printed QR card, with a teacher-chosen display name. Nothing else is stored about the student. The encryption keys are set up here (see the appendix).                                                                                                                   | L    |
+| 3.2 | **Share and assign:** a teacher sends a board or lesson to a class or to particular students. Each student can have their own accommodation profile.                                                                                                                                                                                                                                                                                        | L    |
+| 3.3 | **Submit and return.** **Feedback** placed on the student's board as comments, stickers or a voice note (the teacher's own voice; students' voices are never recorded).                                                                                                                                                                                                                                                                     | M    |
+| 3.4 | **Auto-checked answers, checked in the browser.** The Compute Engine accepts equivalent forms. Partial credit comes from the step checker. The server never needs to read the math.                                                                                                                                                                                                                                                         | M    |
+| 3.5 | **Replay a student's work** from the command log, so the teacher can see how the student got there.                                                                                                                                                                                                                                                                                                                                         | M    |
+| 3.6 | **Retention and deletion:** automatic deletion at year end, one-click delete for a student or class, export for students and parents, and audit logs of teacher access.                                                                                                                                                                                                                                                                     | M    |
+| 3.7 | **Pilot** with one or two schools, ideally in a special-education program.                                                                                                                                                                                                                                                                                                                                                                  | —    |
 
 **Done when:** a teacher can run a whole unit with assignments, feedback and replay, a school's privacy officer signs off on the agreement, and the pilot's feedback has been taken in.
 
 ---
 
 ## Phase 4: Live class
+
+**Status: Planned.** Live updates travel end-to-end encrypted too: the server passes along changes it can't read.
 
 | #   | Item                                                                                                                | Size |
 | --- | ------------------------------------------------------------------------------------------------------------------- | ---- |
@@ -135,7 +148,7 @@ Before any real student data goes in, the compliance items (3.0) must be finishe
 
 ## Phase 5: Every math class
 
-The order inside this phase should follow what pilot teachers ask for most.
+**Status: Planned.** The order inside this phase should follow what pilot teachers ask for most.
 
 | #   | Area                                                                                             | Highlights                                                                                                                                                                    | Size |
 | --- | ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
@@ -151,6 +164,8 @@ The order inside this phase should follow what pilot teachers ask for most.
 
 ## Phase 6: Reach
 
+**Status: Planned.**
+
 | #   | Item                                                                                                                                                                                                                        | Size |
 | --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
 | 6.1 | **Spanish** for the interface, read-aloud and spoken math, then other languages.                                                                                                                                            | L    |
@@ -162,26 +177,57 @@ The order inside this phase should follow what pilot teachers ask for most.
 
 ---
 
-## Appendix: privacy architecture (proposal for 0.1)
+## Appendix: security and privacy design (0.1)
+
+**Decided (23 November 2026): end-to-end encryption.** Student names, work and accommodation settings are encrypted on the device before they leave it. The server stores and passes along only ciphertext. Only a student's own devices and the class's staff (the teacher, and any co-teacher or aide they add) hold the keys. MathCanvas, its hosting providers and anyone who breaks into the server can't read them.
+
+The rule for every choice below: **use published, widely reviewed standards and audited libraries, and never invent our own cryptography.**
 
 ### What the server stores
 
-| Data                                                        | Stored?            | Notes                                                                                                          |
-| ----------------------------------------------------------- | ------------------ | -------------------------------------------------------------------------------------------------------------- |
-| Teacher name, email, school                                 | Yes                | Needed for sign-in and the school agreement.                                                                   |
-| Student display name                                        | Yes, **encrypted** | Encrypted in the browser with the class key (below), so the server only ever holds ciphertext.                 |
-| Student boards and submitted work                           | Yes, **encrypted** | Same. Auto-checking runs in the browser, so the server doesn't need to read work.                              |
-| Accommodation profiles                                      | Yes, **encrypted** | Settings only, never a diagnosis.                                                                              |
-| Class membership, timestamps                                | Yes                | An opaque random ID per student; needed to send work to the right place.                                       |
-| Student email, birthday, photo, voice, location, IP history | **Never**          | IP addresses are not logged beyond what's needed to block abuse, and those logs are kept for days, not months. |
-| Analytics, tracking, advertising                            | **Never**          | The strict Content-Security-Policy stays.                                                                      |
+| Data                                                        | Stored?                       | Who can read it                                                                                                |
+| ----------------------------------------------------------- | ----------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Teacher name, email, school                                 | Yes                           | The teacher and MathCanvas (needed for sign-in and the school agreement).                                      |
+| Student display name                                        | Yes, **end-to-end encrypted** | The class's staff. Each student sees only their own name; classmates don't see the roster.                     |
+| Student boards and submitted work                           | Yes, **end-to-end encrypted** | The student and the class's staff. Auto-checking runs in the browser, so the server never needs to read work.  |
+| Lessons and assignments the teacher sends                   | Yes, **end-to-end encrypted** | Everyone in the class.                                                                                         |
+| Accommodation profiles                                      | Yes, **end-to-end encrypted** | The student and the class's staff. Settings only, never a diagnosis.                                           |
+| Class membership, timestamps, sizes                         | Yes, not encrypted            | MathCanvas. Opaque random IDs, needed to deliver work; kept as coarse as possible and deleted on schedule.     |
+| Student email, birthday, photo, voice, location, IP history | **Never**                     | IP addresses are not logged beyond what's needed to block abuse, and those logs are kept for days, not months. |
+| Analytics, tracking, advertising                            | **Never**                     | The strict Content-Security-Policy stays.                                                                      |
 
-### End-to-end encryption (recommended)
+### How it's built
 
-- Each class has a **class key** made on the teacher's device. Student devices get it from the join code or QR card. A school admin can hold a recovery copy.
-- Names, work and profiles are encrypted before they leave the device. A breach of the server leaks no student names or work.
-- **Trade-offs:** if the teacher loses every copy of the key, the class's data can't be recovered (this is why the school recovery copy exists). Search and reports must run in the teacher's browser. It's more work to build.
-- **Simpler fallback, if end-to-end proves too costly:** encrypt everything at rest on the server, keep the same "names only" rule, restrict and log staff access, and still never store the "never" rows above.
+| Job                                | Standard                                                                                 | Notes                                                                                                                                                                                                                                                                  |
+| ---------------------------------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Encrypting content                 | AES-256-GCM through the browser's Web Crypto API                                         | Every board, submission and profile has its own random key ("envelope encryption", as password managers and encrypted drives use).                                                                                                                                     |
+| Sharing keys with the right people | HPKE (RFC 9180), X25519                                                                  | Each content key is wrapped once for each person allowed to read it. Move to a hybrid post-quantum scheme (X25519 + ML-KEM-768, FIPS 203) once an audited browser implementation is ready.                                                                             |
+| Class membership and key rotation  | MLS, Messaging Layer Security (RFC 9420)                                                 | The IETF standard for group end-to-end encryption. When someone leaves a class, keys rotate so they can't read anything new (forward secrecy, post-compromise security). Use an audited implementation, for example OpenMLS compiled to WebAssembly; choose it in 0.1. |
+| Live collaboration (Phase 4)       | Encrypted CRDT updates, each signed by the device that made it (Ed25519)                 | The server relays changes it can't read; devices merge them.                                                                                                                                                                                                           |
+| Teacher sign-in                    | Passkeys (WebAuthn / FIDO2), or school Google/Microsoft sign-in with MFA                 | No passwords to phish. The passkey's PRF extension unlocks the teacher's keys on a new device. Follows NIST SP 800-63B.                                                                                                                                                |
+| Student sign-in                    | A device key made when the student joins with the class code or QR card                  | No passwords. The card's secret works once; a lost card is re-issued by the teacher, and the teacher's keys re-share the student's work to the new device.                                                                                                             |
+| Transport and page                 | TLS 1.3, HSTS, the strict Content-Security-Policy we already have, Subresource Integrity | No third-party scripts.                                                                                                                                                                                                                                                |
+
+### Recovery
+
+- A teacher's keys are protected by their passkey and backed up with a **school recovery key**, held by the school's admin (printed, or in the school's password manager).
+- A student's work can always be recovered through their teachers' keys.
+- If every copy is lost, the data can't be recovered. That's the cost of nobody else being able to read it, and sign-up says so plainly.
+
+### Known limits, and what we do about them
+
+- **The web app's code comes from our server.** A compromised server could send code that leaks keys. To limit this: open-source the client, make builds reproducible, publish a hash of every release in a public log, and adopt browser standards for signed web apps as they ship.
+- **Metadata isn't hidden.** The server knows that an anonymous ID in a class submitted something at a certain time. It keeps as little of this as it can and deletes it on schedule.
+- **MathCanvas can't look at a student's board** to help with support, or scan it for safety concerns. Teachers can always see their students' work, just as with paper; a teacher can share a board with support on purpose.
+- **Search and reports run in the teacher's browser**, not on the server. It's more work to build, and it's the price of the server knowing nothing.
+
+### Assurance before any school uses it
+
+- A written threat model (part of 0.1).
+- An independent audit of the cryptography and the whole app, and a penetration test, before the Phase 3 pilot, then yearly and after big changes.
+- OWASP ASVS level 2, and level 3 for anything that handles keys.
+- A published security contact (`security.txt`) and a vulnerability-disclosure policy.
+- An incident-response plan that tells schools quickly, within what state laws and our agreements require.
 
 ### Other commitments
 

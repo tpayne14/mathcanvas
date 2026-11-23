@@ -1,0 +1,3273 @@
+<title>MathCanvas UI Prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link
+  rel="stylesheet"
+  href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=STIX+Two+Text:ital@0;1&display=swap"
+/>
+<!--
+  MathCanvas UI prototype (roadmap item 0.3). A clickable sketch of the Phase 1 shell:
+  editing in place, one contextual bar, focus in place for Geometry, solving written on
+  the board, the "What do you want to do?" box, course workspaces and teacher/student modes.
+  It is a throwaway prototype for testing with teachers and students, not app code.
+  It's an HTML fragment: the Artifact host adds the doctype, <html> and <body>.
+-->
+<style>
+  /* Layout: a whiteboard filling the screen; tools dock on the left, one command box on top,
+     and a single contextual bar that follows whatever is selected. Colors follow src/index.css. */
+  :root {
+    --bg: #ffffff;
+    --surface: #f6f7f9;
+    --surface-2: #e7eaef;
+    --fg: #16181d;
+    --muted: #474d5c;
+    --border: #5f6675;
+    --line: #d3d8e0;
+    --gridline: #e6e9ef;
+    --dot: #d9dde5;
+    --accent: #1d4ed8;
+    --accent-fg: #ffffff;
+    --accent-soft: #dbe7ff;
+    --focus: #1d4ed8;
+    --term-x: #1d4ed8;
+    --term-c: #a2470a;
+    --ok: #166534;
+    --ok-bg: #e2f5e7;
+    --warn: #7a4300;
+    --warn-bg: #fcefd2;
+    --toast-bg: #16181d;
+    --toast-fg: #ffffff;
+    --shadow: 0 1px 2px rgb(16 24 40 / 0.08), 0 8px 24px rgb(16 24 40 / 0.12);
+    --font: "Atkinson Hyperlegible", system-ui, sans-serif;
+    --math: "STIX Two Text", "Cambria Math", "Times New Roman", serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #111317;
+      --surface: #1a1d23;
+      --surface-2: #272b35;
+      --fg: #f2f4f7;
+      --muted: #b9bfcb;
+      --border: #8f97a8;
+      --line: #343a46;
+      --gridline: #232832;
+      --dot: #2a2f3a;
+      --accent: #8ab4ff;
+      --accent-fg: #0b1220;
+      --accent-soft: #213a63;
+      --focus: #8ab4ff;
+      --term-x: #8ab4ff;
+      --term-c: #fdba74;
+      --ok: #86efac;
+      --ok-bg: #12301c;
+      --warn: #fcd34d;
+      --warn-bg: #33290b;
+      --toast-bg: #f2f4f7;
+      --toast-fg: #111317;
+      --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 10px 28px rgb(0 0 0 / 0.5);
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #111317;
+    --surface: #1a1d23;
+    --surface-2: #272b35;
+    --fg: #f2f4f7;
+    --muted: #b9bfcb;
+    --border: #8f97a8;
+    --line: #343a46;
+    --gridline: #232832;
+    --dot: #2a2f3a;
+    --accent: #8ab4ff;
+    --accent-fg: #0b1220;
+    --accent-soft: #213a63;
+    --focus: #8ab4ff;
+    --term-x: #8ab4ff;
+    --term-c: #fdba74;
+    --ok: #86efac;
+    --ok-bg: #12301c;
+    --warn: #fcd34d;
+    --warn-bg: #33290b;
+    --toast-bg: #f2f4f7;
+    --toast-fg: #111317;
+    --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 10px 28px rgb(0 0 0 / 0.5);
+    color-scheme: dark;
+  }
+  /* The app's high-contrast theme, switched on from the Aa menu. */
+  #app.hc {
+    --bg: #000000;
+    --surface: #000000;
+    --surface-2: #1a1a1a;
+    --fg: #ffffff;
+    --muted: #ffffff;
+    --border: #ffffff;
+    --line: #ffffff;
+    --gridline: #3a3a3a;
+    --dot: #333333;
+    --accent: #ffff00;
+    --accent-fg: #000000;
+    --accent-soft: #00307a;
+    --focus: #ffff00;
+    --term-x: #ffff00;
+    --term-c: #7fffd4;
+    --ok: #7cfc00;
+    --ok-bg: #000000;
+    --warn: #ffc040;
+    --warn-bg: #000000;
+    --toast-bg: #ffffff;
+    --toast-fg: #000000;
+    color-scheme: dark;
+  }
+
+  [hidden] {
+    display: none !important;
+  }
+  html,
+  body {
+    height: 100%;
+  }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font);
+    overflow: hidden;
+  }
+  #app {
+    --ui: 1;
+    height: 100%;
+    display: grid;
+    grid-template-rows: auto 1fr;
+    font-size: calc(16px * var(--ui));
+    background: var(--bg);
+    color: var(--fg);
+  }
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+    color: inherit;
+  }
+  button {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+  }
+  .sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  svg.i {
+    width: 1.35em;
+    height: 1.35em;
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  /* ---------- Top bar ---------- */
+  .top {
+    display: flex;
+    align-items: center;
+    gap: 0.5em;
+    padding-block: 0.45em;
+    padding-left: max(12px, env(safe-area-inset-left, 0px));
+    padding-right: max(12px, env(safe-area-inset-right, 0px));
+    border-bottom: 1px solid var(--line);
+    background: var(--bg);
+    min-width: 0;
+    position: relative;
+    z-index: 25;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 0.55em;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .brand-mark {
+    width: 1.9em;
+    height: 1.9em;
+    border-radius: 0.5em;
+    background: var(--accent);
+    color: var(--accent-fg);
+    display: grid;
+    place-items: center;
+    font-family: var(--math);
+    font-style: italic;
+    font-size: 1.05em;
+  }
+  .board-name {
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+    max-width: 16em;
+  }
+  .proto-tag {
+    font-size: 0.7em;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    border: 1px solid var(--border);
+    border-radius: 99px;
+    padding: 0.15em 0.6em;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .cmd {
+    flex: 1 1 16em;
+    max-width: 30em;
+    margin-inline: auto;
+    display: flex;
+    align-items: center;
+    gap: 0.6em;
+    min-height: 2.75em;
+    padding: 0 0.9em;
+    border: 1.5px solid var(--border);
+    border-radius: 0.8em;
+    background: var(--surface);
+    color: var(--muted);
+    text-align: left;
+    min-width: 0;
+  }
+  .cmd span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .cmd kbd {
+    margin-left: auto;
+    font-family: var(--font);
+    font-size: 0.8em;
+    border: 1px solid var(--border);
+    border-radius: 0.35em;
+    padding: 0.05em 0.45em;
+  }
+  .tb {
+    display: flex;
+    align-items: center;
+    gap: 0.35em;
+  }
+  .tb-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4em;
+    min-height: 2.75em;
+    min-width: 2.75em;
+    padding: 0 0.7em;
+    border: 1.5px solid transparent;
+    border-radius: 0.7em;
+    background: transparent;
+    white-space: nowrap;
+  }
+  .tb-btn:hover {
+    background: var(--surface-2);
+  }
+  .tb-btn[aria-pressed="true"],
+  .tb-btn[aria-expanded="true"] {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+  }
+  .seg {
+    display: inline-flex;
+    border: 1.5px solid var(--border);
+    border-radius: 0.7em;
+    overflow: hidden;
+  }
+  .seg button {
+    border: 0;
+    background: transparent;
+    padding: 0 0.8em;
+    min-height: 2.6em;
+  }
+  .seg button[aria-pressed="true"] {
+    background: var(--accent);
+    color: var(--accent-fg);
+  }
+  .ws {
+    min-height: 2.75em;
+    border: 1.5px solid var(--border);
+    border-radius: 0.7em;
+    background: var(--bg);
+    padding: 0 0.6em;
+  }
+  .teacher-only {
+    display: none !important;
+  }
+  #app.teacher .teacher-only {
+    display: inline-flex !important;
+  }
+
+  /* ---------- Main area ---------- */
+  .main {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    min-height: 0;
+    position: relative;
+  }
+  .dock {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2em;
+    padding: 0.5em 0.4em;
+    border-right: 1px solid var(--line);
+    background: var(--bg);
+    overflow-y: auto;
+    z-index: 5;
+  }
+  .dock-label {
+    font-size: 0.66em;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    text-align: center;
+    padding: 0.5em 0 0.2em;
+  }
+  .tool {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.25em;
+    width: 5.4em;
+    min-height: 3.6em;
+    padding: 0.45em 0.2em;
+    border: 1.5px solid transparent;
+    border-radius: 0.7em;
+    background: transparent;
+    font-size: 0.82em;
+    line-height: 1.15;
+    text-align: center;
+  }
+  .tool svg.i {
+    width: 1.75em;
+    height: 1.75em;
+  }
+  .tool:hover {
+    background: var(--surface-2);
+  }
+  .tool[aria-pressed="true"] {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+  }
+  .tool .soon {
+    font-size: 0.78em;
+    color: var(--muted);
+  }
+
+  .stage {
+    position: relative;
+    overflow: hidden;
+    background-color: var(--bg);
+    background-image: radial-gradient(var(--dot) 1.3px, transparent 1.4px);
+    background-size: 24px 24px;
+    touch-action: none;
+    min-width: 0;
+  }
+  .stage.placing {
+    cursor: crosshair;
+  }
+  .world {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1280px;
+    height: 760px;
+    transform-origin: 0 0;
+  }
+
+  /* ---------- Objects on the board ---------- */
+  .obj {
+    position: absolute;
+    border-radius: 12px;
+    padding: 6px 10px;
+    transition:
+      opacity 0.3s,
+      filter 0.3s;
+  }
+  .obj:hover {
+    box-shadow: 0 0 0 1.5px var(--line);
+  }
+  .obj.selected {
+    box-shadow: 0 0 0 2.5px var(--accent);
+  }
+  .obj:focus {
+    outline: none;
+  }
+  .obj:focus-visible {
+    box-shadow:
+      0 0 0 2.5px var(--accent),
+      0 0 0 7px color-mix(in srgb, var(--accent) 30%, transparent);
+  }
+  .obj-text {
+    font-size: 22px;
+    line-height: 1.35;
+  }
+  .obj-text textarea {
+    width: 100%;
+    border: 2px solid var(--accent);
+    border-radius: 8px;
+    background: var(--bg);
+    resize: none;
+    font-size: inherit;
+    line-height: inherit;
+    padding: 2px 6px;
+    box-sizing: border-box;
+  }
+  .math {
+    font-family: var(--math);
+    font-size: 44px;
+    white-space: nowrap;
+    line-height: 1.25;
+  }
+  .math.sm {
+    font-size: 30px;
+  }
+  .math i {
+    font-style: italic;
+  }
+  .math .op {
+    margin: 0 0.25em;
+  }
+  .math-input {
+    font-family: var(--math);
+    font-size: 44px;
+    border: 2px solid var(--accent);
+    border-radius: 8px;
+    background: var(--bg);
+    padding: 0 8px;
+    width: 8.5em;
+  }
+  #app.color-terms .term.tx {
+    color: var(--term-x);
+    text-decoration: underline solid 2px;
+    text-underline-offset: 7px;
+  }
+  #app.color-terms .term.tc {
+    color: var(--term-c);
+    text-decoration: underline dotted 2.5px;
+    text-underline-offset: 7px;
+  }
+  .reading {
+    background: color-mix(in srgb, var(--accent) 16%, transparent);
+  }
+
+  .obj-graph,
+  .obj-geo {
+    background: var(--bg);
+    border: 1px solid var(--line);
+    padding: 8px;
+  }
+  .g-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 0 4px 6px;
+  }
+  .g-fn {
+    font-family: var(--math);
+    font-size: 26px;
+    border-radius: 8px;
+    padding: 0 6px;
+  }
+  .g-fn i {
+    font-style: italic;
+  }
+  .g-head input {
+    font-family: var(--math);
+    font-size: 24px;
+    width: 9em;
+    border: 2px solid var(--accent);
+    border-radius: 8px;
+    background: var(--bg);
+    padding: 0 6px;
+  }
+  .g-msg {
+    font-size: 14px;
+    color: var(--warn);
+    background: var(--warn-bg);
+    border-radius: 8px;
+    padding: 4px 8px;
+    max-width: 340px;
+  }
+  .g-hint {
+    font-size: 14px;
+    color: var(--muted);
+    margin-left: auto;
+  }
+  .obj-graph:not(.selected) .g-hint,
+  .obj-graph:not(.selected) .g-handles,
+  .obj-graph:not(.selected) .g-rise {
+    display: none;
+  }
+  svg.board-svg {
+    display: block;
+    overflow: visible;
+  }
+  .obj-graph svg.board-svg {
+    overflow: hidden;
+  }
+  .gl {
+    stroke: var(--gridline);
+    stroke-width: 1;
+  }
+  .axis {
+    stroke: var(--border);
+    stroke-width: 1.5;
+  }
+  .ax-num {
+    font-family: var(--font);
+    font-size: 11px;
+    fill: var(--muted);
+  }
+  .g-line {
+    stroke: var(--accent);
+    stroke-width: 4;
+    stroke-linecap: round;
+  }
+  .h-ring {
+    fill: var(--bg);
+    stroke: var(--accent);
+    stroke-width: 3;
+  }
+  .h-hit {
+    fill: transparent;
+  }
+  .handle {
+    cursor: grab;
+  }
+  .handle:focus {
+    outline: none;
+  }
+  .handle:focus-visible .h-ring,
+  .handle.dragging .h-ring {
+    fill: var(--accent);
+    stroke-width: 4;
+  }
+  .g-rise {
+    stroke: var(--term-c);
+    stroke-width: 2;
+    stroke-dasharray: 5 4;
+    fill: none;
+  }
+  .rise-label {
+    font-family: var(--font);
+    font-size: 12px;
+    fill: var(--term-c);
+    paint-order: stroke;
+    stroke: var(--bg);
+    stroke-width: 4px;
+  }
+
+  .geo-poly {
+    fill: color-mix(in srgb, var(--accent) 14%, transparent);
+    stroke: var(--accent);
+    stroke-width: 3;
+    stroke-linejoin: round;
+  }
+  .geo-dot {
+    fill: var(--dot);
+  }
+  .geo-label,
+  .geo-side,
+  .geo-angle {
+    font-family: var(--font);
+    paint-order: stroke;
+    stroke: var(--bg);
+    stroke-width: 4px;
+    fill: var(--fg);
+  }
+  .geo-label {
+    font-size: 15px;
+    font-weight: 700;
+  }
+  .geo-side {
+    font-size: 13px;
+  }
+  .geo-angle {
+    font-size: 11px;
+    fill: var(--muted);
+  }
+  .geo-right {
+    fill: none;
+    stroke: var(--fg);
+    stroke-width: 1.5;
+  }
+  .obj-geo:not(.focused) .handle {
+    display: none;
+  }
+  .obj-geo.no-angles .geo-angle {
+    display: none;
+  }
+  .geo-caption {
+    font-size: 14px;
+    color: var(--muted);
+    padding: 4px 4px 0;
+  }
+
+  /* Focus in place: the rest of the board steps back */
+  #app.focusing .obj:not(.focused),
+  #app.focusing .steps {
+    opacity: 0.18;
+    filter: grayscale(0.6);
+    pointer-events: none;
+  }
+  .focus-pill {
+    position: absolute;
+    left: 12px;
+    top: 12px;
+    z-index: 21;
+    display: none;
+    align-items: center;
+    gap: 0.5em;
+    padding: 0.4em 0.8em;
+    border-radius: 99px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 0.9em;
+  }
+  #app.focusing .focus-pill {
+    display: inline-flex;
+  }
+
+  /* Solving, written on the board under the equation */
+  .steps {
+    position: absolute;
+    width: 450px;
+    padding: 10px 14px 14px;
+    border-left: 3px solid var(--accent);
+    background: color-mix(in srgb, var(--surface) 85%, transparent);
+    border-radius: 0 12px 12px 0;
+    font-size: 16px;
+  }
+  .steps-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    color: var(--muted);
+    font-size: 14px;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+  }
+  .step-list {
+    list-style: none;
+    margin: 4px 0 0;
+    padding: 0;
+  }
+  .step-list li {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    padding: 6px 0;
+    border-top: 1px dashed var(--line);
+  }
+  .fb {
+    font-size: 15px;
+    border-radius: 99px;
+    padding: 3px 10px;
+    background: var(--ok-bg);
+    color: var(--ok);
+  }
+  .step-entry {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding-top: 8px;
+    border-top: 1px dashed var(--line);
+  }
+  .step-input {
+    font-size: 30px;
+    width: 9em;
+  }
+  .note {
+    margin-top: 8px;
+    border-radius: 10px;
+    padding: 8px 12px;
+    font-size: 16px;
+    line-height: 1.4;
+  }
+  .note.warn {
+    background: var(--warn-bg);
+    color: var(--warn);
+  }
+  .note.hint {
+    background: var(--accent-soft);
+    color: var(--fg);
+  }
+  .note.ok {
+    background: var(--ok-bg);
+    color: var(--ok);
+  }
+  .btn {
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: 10px;
+    border: 1.5px solid var(--border);
+    background: var(--bg);
+    font-size: 16px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .btn.primary {
+    background: var(--accent);
+    color: var(--accent-fg);
+    border-color: var(--accent);
+  }
+  .icon-btn {
+    min-width: 36px;
+    min-height: 36px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    display: inline-grid;
+    place-items: center;
+  }
+  .icon-btn:hover {
+    background: var(--surface-2);
+  }
+
+  /* ---------- The one contextual bar ---------- */
+  .ctxbar {
+    position: absolute;
+    z-index: 22;
+    display: flex;
+    align-items: stretch;
+    gap: 0.2em;
+    padding: 0.3em;
+    background: var(--bg);
+    border: 1.5px solid var(--border);
+    border-radius: 0.9em;
+    box-shadow: var(--shadow);
+    white-space: nowrap;
+    max-width: calc(100% - 16px);
+    overflow-x: auto;
+  }
+  .ctxbar button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4em;
+    min-height: 2.75em;
+    padding: 0 0.75em;
+    border: 0;
+    border-radius: 0.6em;
+    background: transparent;
+  }
+  .ctxbar button:hover {
+    background: var(--surface-2);
+  }
+  .ctxbar button.primary {
+    background: var(--accent);
+    color: var(--accent-fg);
+  }
+  .ctxbar button[aria-pressed="true"] {
+    background: var(--accent-soft);
+  }
+  .ctxbar .sep {
+    width: 1px;
+    background: var(--line);
+    margin: 0.35em 0.1em;
+    flex: none;
+  }
+  .menu {
+    position: absolute;
+    z-index: 23;
+    min-width: 13em;
+    padding: 0.3em;
+    background: var(--bg);
+    border: 1.5px solid var(--border);
+    border-radius: 0.8em;
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+  }
+  .menu button {
+    display: flex;
+    align-items: center;
+    gap: 0.55em;
+    min-height: 2.75em;
+    padding: 0 0.75em;
+    border: 0;
+    border-radius: 0.55em;
+    background: transparent;
+    text-align: left;
+  }
+  .menu button:hover,
+  .menu button:focus-visible {
+    background: var(--surface-2);
+  }
+  .menu label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1em;
+    min-height: 2.75em;
+    padding: 0 0.75em;
+  }
+  .menu .row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5em;
+    padding: 0 0.3em 0 0.75em;
+    min-height: 2.75em;
+  }
+  .menu .row button {
+    min-width: 2.75em;
+    justify-content: center;
+    border: 1.5px solid var(--border);
+  }
+  .switch {
+    appearance: none;
+    width: 2.6em;
+    height: 1.5em;
+    border-radius: 99px;
+    background: var(--surface-2);
+    border: 1.5px solid var(--border);
+    position: relative;
+    margin: 0;
+    flex: none;
+    cursor: pointer;
+  }
+  .switch::after {
+    content: "";
+    position: absolute;
+    top: 0.12em;
+    left: 0.15em;
+    width: 1.05em;
+    height: 1.05em;
+    border-radius: 50%;
+    background: var(--border);
+    transition: transform 0.15s;
+  }
+  .switch:checked {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+  .switch:checked::after {
+    transform: translateX(1.05em);
+    background: var(--accent-fg);
+  }
+
+  /* ---------- Drawers, toast, things to try, palette ---------- */
+  .drawer {
+    position: absolute;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    width: min(24em, 100%);
+    box-sizing: border-box;
+    background: var(--bg);
+    border-left: 1px solid var(--line);
+    box-shadow: var(--shadow);
+    z-index: 30;
+    overflow: auto;
+    padding: 1em 1em 1.5em;
+  }
+  .drawer h2 {
+    font-size: 1.2em;
+    margin: 0;
+    text-wrap: balance;
+  }
+  .drawer-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.5em;
+  }
+  .drawer p {
+    color: var(--muted);
+    line-height: 1.45;
+    margin: 0.5em 0 0.9em;
+  }
+  .tag {
+    display: inline-block;
+    font-size: 0.72em;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    border: 1px solid var(--border);
+    border-radius: 99px;
+    padding: 0.1em 0.55em;
+    color: var(--muted);
+    vertical-align: middle;
+  }
+  .lock-note {
+    display: flex;
+    gap: 0.6em;
+    align-items: flex-start;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 0.7em;
+    padding: 0.7em 0.8em;
+    font-size: 0.92em;
+    line-height: 1.4;
+    margin: 0.8em 0;
+  }
+  .row-btns {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4em;
+    margin-bottom: 1em;
+  }
+  .row-btns .btn {
+    font-size: 0.92em;
+  }
+  .students {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6em;
+  }
+  .stu {
+    border: 1px solid var(--line);
+    border-radius: 0.7em;
+    padding: 0.6em;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4em;
+    min-width: 0;
+    background: var(--bg);
+    text-align: left;
+  }
+  .stu:hover {
+    border-color: var(--border);
+  }
+  .stu-name {
+    font-weight: 700;
+  }
+  .stu .math {
+    font-size: 1.15em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    background: var(--surface);
+    border-radius: 0.4em;
+    padding: 0.2em 0.4em;
+  }
+  .chip {
+    align-self: flex-start;
+    font-size: 0.78em;
+    border-radius: 99px;
+    padding: 0.1em 0.55em;
+    border: 1px solid var(--line);
+    color: var(--muted);
+  }
+  .chip.ok {
+    background: var(--ok-bg);
+    color: var(--ok);
+    border-color: transparent;
+  }
+  .chip.warn {
+    background: var(--warn-bg);
+    color: var(--warn);
+    border-color: transparent;
+  }
+  .list-items {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4em;
+  }
+  .list-items button {
+    width: 100%;
+    text-align: left;
+    border: 1px solid var(--line);
+    border-radius: 0.7em;
+    background: var(--bg);
+    padding: 0.6em 0.75em;
+    line-height: 1.4;
+  }
+  .list-items button[aria-current="true"] {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+  .list-items b {
+    display: block;
+  }
+
+  .toast {
+    position: absolute;
+    left: 50%;
+    bottom: 16px;
+    transform: translateX(-50%);
+    z-index: 40;
+    display: flex;
+    align-items: center;
+    gap: 0.8em;
+    width: max-content;
+    max-width: calc(100% - 32px);
+    box-sizing: border-box;
+    padding: 0.7em 1em;
+    border-radius: 0.8em;
+    background: var(--toast-bg);
+    color: var(--toast-fg);
+    box-shadow: var(--shadow);
+    line-height: 1.4;
+  }
+  .toast button {
+    background: transparent;
+    color: inherit;
+    border: 1.5px solid currentColor;
+    border-radius: 0.5em;
+    min-height: 2.2em;
+    padding: 0 0.7em;
+    flex: none;
+  }
+
+  .try {
+    position: absolute;
+    right: 12px;
+    bottom: 12px;
+    z-index: 15;
+    width: min(22em, calc(100% - 24px));
+    background: var(--bg);
+    border: 1.5px solid var(--border);
+    border-radius: 0.9em;
+    box-shadow: var(--shadow);
+  }
+  .try-toggle {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 0.6em;
+    min-height: 2.9em;
+    padding: 0 0.9em;
+    border: 0;
+    background: transparent;
+    font-weight: 700;
+    text-align: left;
+  }
+  .try-count {
+    margin-left: auto;
+    font-weight: 400;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .try ol {
+    list-style: none;
+    margin: 0;
+    padding: 0 0.9em 0.8em;
+    display: flex;
+    flex-direction: column;
+    gap: 0.45em;
+    font-size: 0.92em;
+    line-height: 1.35;
+  }
+  .try li {
+    display: grid;
+    grid-template-columns: 1.5em 1fr;
+    gap: 0.4em;
+    align-items: start;
+  }
+  .tick {
+    width: 1.2em;
+    height: 1.2em;
+    border-radius: 50%;
+    border: 1.5px solid var(--border);
+    display: grid;
+    place-items: center;
+    font-size: 0.8em;
+    margin-top: 0.05em;
+  }
+  .try li.done .tick {
+    background: var(--ok);
+    border-color: var(--ok);
+    color: var(--bg);
+  }
+  .try li.done .tick::after {
+    content: "✓";
+  }
+  .try kbd {
+    font-family: var(--font);
+    border: 1px solid var(--border);
+    border-radius: 0.3em;
+    padding: 0 0.3em;
+  }
+
+  .palette {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    background: rgb(0 0 0 / 0.38);
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding-top: 11vh;
+  }
+  .pal-box {
+    width: min(38em, calc(100% - 32px));
+    background: var(--bg);
+    color: var(--fg);
+    border: 1.5px solid var(--border);
+    border-radius: 1em;
+    box-shadow: var(--shadow);
+    overflow: hidden;
+    font-size: calc(16px * var(--ui));
+  }
+  .pal-box:focus-within {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+  }
+  .pal-input-row {
+    display: flex;
+    align-items: center;
+    gap: 0.6em;
+    padding: 0 1em;
+    border-bottom: 1px solid var(--line);
+  }
+  #pal-input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: none;
+    background: transparent;
+    padding: 0.95em 0;
+    font-size: 1.15em;
+  }
+  #pal-list {
+    list-style: none;
+    margin: 0;
+    padding: 0.3em;
+    max-height: 50vh;
+    overflow: auto;
+  }
+  #pal-list li {
+    display: flex;
+    align-items: center;
+    gap: 0.7em;
+    padding: 0.7em 0.8em;
+    border-radius: 0.6em;
+    cursor: pointer;
+  }
+  #pal-list li[aria-selected="true"] {
+    background: var(--accent-soft);
+  }
+  #pal-list .kind {
+    margin-left: auto;
+    font-size: 0.8em;
+    color: var(--muted);
+  }
+  .pal-empty {
+    color: var(--muted);
+  }
+  .pal-foot {
+    margin: 0;
+    padding: 0.6em 1em;
+    border-top: 1px solid var(--line);
+    font-size: 0.82em;
+    color: var(--muted);
+  }
+
+  /* ---------- Narrow screens: dock along the bottom, bar above it ---------- */
+  @media (max-width: 760px) {
+    .top {
+      flex-wrap: wrap;
+    }
+    .board-name,
+    .proto-tag,
+    .tb-label {
+      display: none;
+    }
+    .cmd {
+      order: 9;
+      flex-basis: 100%;
+      max-width: none;
+    }
+    .tb {
+      margin-left: auto;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      row-gap: 0.35em;
+      min-width: 0;
+    }
+    .ws {
+      max-width: 8em;
+    }
+    .main {
+      grid-template-columns: 1fr;
+      grid-template-rows: 1fr auto;
+    }
+    .dock {
+      order: 2;
+      flex-direction: row;
+      overflow-x: auto;
+      overflow-y: hidden;
+      border-right: 0;
+      border-top: 1px solid var(--line);
+    }
+    .dock-label {
+      display: none;
+    }
+    .tool {
+      flex: none;
+      width: 4.8em;
+    }
+    .ctxbar {
+      left: 8px !important;
+      right: 8px;
+      top: auto !important;
+      bottom: 8px;
+    }
+    .try {
+      bottom: auto;
+      top: 12px;
+      right: 12px;
+    }
+    .focus-pill {
+      display: none !important;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .obj,
+    .switch::after {
+      transition: none;
+    }
+  }
+</style>
+
+<div id="app">
+  <header class="top">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">x</span>
+      <span>MathCanvas</span>
+    </div>
+    <span class="board-name">Lesson 4 · Solving equations</span>
+    <span class="proto-tag">Prototype</span>
+    <button class="cmd" id="cmd-btn" aria-haspopup="dialog">
+      <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="11" cy="11" r="7" />
+        <path d="M20 20l-3.5-3.5" />
+      </svg>
+      <span>What do you want to do?</span>
+      <kbd aria-hidden="true">/</kbd>
+    </button>
+    <div class="tb">
+      <label class="sr" for="ws">Course workspace</label>
+      <select class="ws" id="ws">
+        <option value="elementary">Elementary</option>
+        <option value="algebra" selected>Algebra</option>
+        <option value="geometry">Geometry</option>
+        <option value="statistics">Statistics</option>
+      </select>
+      <button class="tb-btn" id="read-btn" title="Read aloud">
+        <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 9v6h4l5 4V5L8 9z" />
+          <path d="M16.5 8.5a5 5 0 010 7" />
+        </svg>
+        <span class="tb-label">Read aloud</span>
+      </button>
+      <button class="tb-btn" id="mic-btn" aria-label="Hold to talk" title="Hold to talk">
+        <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="9" y="3" width="6" height="11" rx="3" />
+          <path d="M5 11a7 7 0 0014 0M12 18v3" />
+        </svg>
+      </button>
+      <button class="tb-btn" id="list-btn" aria-expanded="false" title="Board as a list">
+        <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" />
+        </svg>
+        <span class="tb-label">List</span>
+      </button>
+      <button class="tb-btn teacher-only" id="class-btn" aria-expanded="false">
+        <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="9" cy="8" r="3.5" />
+          <path d="M2.5 20a6.5 6.5 0 0113 0M16 4.5a3.5 3.5 0 010 7M18 14a6.5 6.5 0 013.5 6" />
+        </svg>
+        <span class="tb-label">Class</span>
+      </button>
+      <button class="tb-btn" id="look-btn" aria-expanded="false" aria-haspopup="true" title="Text size and contrast">
+        <span aria-hidden="true" style="font-weight: 700">Aa</span><span class="sr">Text size and contrast</span>
+      </button>
+      <div class="seg" role="group" aria-label="Mode">
+        <button id="mode-student" aria-pressed="true">Student</button>
+        <button id="mode-teacher" aria-pressed="false">Teacher</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="main">
+    <nav class="dock" id="dock" aria-label="Tools"></nav>
+    <div class="stage" id="stage">
+      <div class="world" id="world" role="region" aria-label="Board. Tab to an object, Enter to edit it."></div>
+      <div class="focus-pill" id="focus-pill">Editing the triangle · <kbd>Esc</kbd> to go back</div>
+      <div class="ctxbar" id="ctxbar" role="toolbar" hidden></div>
+      <div class="menu" id="menu" hidden></div>
+      <section class="try" id="try" aria-labelledby="try-title">
+        <button class="try-toggle" id="try-toggle" aria-expanded="true" aria-controls="try-body">
+          <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9 11l3 3 8-8" />
+            <path d="M20 12v7a2 2 0 01-2 2H6a2 2 0 01-2-2V5a2 2 0 012-2h9" />
+          </svg>
+          <span id="try-title">Things to try</span>
+          <span class="try-count" id="try-count">0 of 6</span>
+        </button>
+        <ol id="try-body">
+          <li data-task="steps">
+            <span class="tick" aria-hidden="true"></span
+            ><span>Click <b>2x + 5 = 13</b> and solve it step by step, right on the board.</span>
+          </li>
+          <li data-task="drag">
+            <span class="tick" aria-hidden="true"></span
+            ><span>Click the graph, then drag one of its dots to change the line.</span>
+          </li>
+          <li data-task="focus">
+            <span class="tick" aria-hidden="true"></span
+            ><span>Click the triangle, choose <b>Edit shape</b> and drag a corner.</span>
+          </li>
+          <li data-task="cmd">
+            <span class="tick" aria-hidden="true"></span
+            ><span>Press <kbd>/</kbd> and type <b>graph y = 3x − 2</b>.</span>
+          </li>
+          <li data-task="kbd">
+            <span class="tick" aria-hidden="true"></span
+            ><span
+              >Keyboard only: <kbd>Tab</kbd> to an object, <kbd>Enter</kbd> to edit, <kbd>Esc</kbd> to finish.</span
+            >
+          </li>
+          <li data-task="teacher">
+            <span class="tick" aria-hidden="true"></span><span>Switch to <b>Teacher</b> and open <b>Class</b>.</span>
+          </li>
+        </ol>
+      </section>
+      <div class="toast" id="toast" hidden></div>
+    </div>
+    <aside class="drawer" id="drawer" hidden aria-labelledby="drawer-title"></aside>
+  </div>
+
+  <div class="palette" id="palette" hidden>
+    <div class="pal-box" role="dialog" aria-modal="true" aria-label="What do you want to do?">
+      <div class="pal-input-row">
+        <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="11" cy="11" r="7" />
+          <path d="M20 20l-3.5-3.5" />
+        </svg>
+        <input
+          id="pal-input"
+          role="combobox"
+          aria-expanded="true"
+          aria-controls="pal-list"
+          aria-autocomplete="list"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="Type or say it: graph y = 3x − 2, solve, add text…"
+        />
+      </div>
+      <ul id="pal-list" role="listbox" aria-label="Things you can do"></ul>
+      <p class="pal-foot">Enter runs it · ↑ ↓ to choose · Esc to close · hold Shift + Space to say it instead</p>
+    </div>
+  </div>
+
+  <div class="sr" id="live" aria-live="polite"></div>
+</div>
+
+<script>
+  (() => {
+    "use strict";
+
+    // ---------- Small helpers ----------
+    const $ = (s, r = document) => r.querySelector(s);
+    const app = $("#app");
+    const stage = $("#stage");
+    const world = $("#world");
+    const bar = $("#ctxbar");
+    const menu = $("#menu");
+    const drawer = $("#drawer");
+    const toastEl = $("#toast");
+    const live = $("#live");
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const narrow = () => matchMedia("(max-width: 760px)").matches;
+    const esc = (s) =>
+      String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+    const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+    const close = (a, b) => Math.abs(a - b) < 1e-9;
+    const fmt = (n) => {
+      const r = Math.round(n * 1000) / 1000;
+      return (r < 0 ? "−" : "") + String(Math.abs(r));
+    };
+
+    const ICON = {
+      select: '<path d="M5 3l13 7-6 1.5L9.5 18z"/>',
+      pen: '<path d="M4 20l4-1L19 8l-3-3L5 16z"/><path d="M14 7l3 3"/>',
+      text: '<path d="M5 6V4h14v2M12 4v16M9 20h6"/>',
+      math: '<path d="M3 13h3l3 7 5-16h7"/>',
+      graph: '<path d="M4 4v16h16"/><path d="M7 16c3-1 4-9 7-10s3 5 6 3"/>',
+      table: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 10h17M3.5 15h17M10 4.5v15"/>',
+      tiles:
+        '<rect x="3.5" y="3.5" width="9" height="9" rx="1"/><rect x="14" y="3.5" width="3" height="9" rx="1"/><rect x="14" y="14" width="3" height="3" rx="1"/><rect x="3.5" y="14" width="9" height="3" rx="1"/>',
+      shape: '<path d="M12 4l8.5 15h-17z"/>',
+      measure: '<path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/>',
+      construct: '<circle cx="12" cy="5" r="2"/><path d="M11 7L6 20M13 7l5 13M8 15h8"/>',
+      numline: '<path d="M2 12h20M6 9v6M12 9v6M18 9v6"/>',
+      fraction: '<rect x="3.5" y="5" width="17" height="5" rx="1"/><path d="M3.5 14h8v5h-8zM12.5 14h8v5h-8z"/>',
+      blocks:
+        '<rect x="3.5" y="10" width="7" height="10" rx="1"/><path d="M3.5 13.3h7M3.5 16.6h7"/><rect x="13" y="16" width="3.5" height="4" rx=".7"/><rect x="18" y="16" width="3" height="4" rx=".7"/>',
+      chart: '<path d="M5 20V11M12 20V5M19 20v-6M3 20h18"/>',
+      spinner: '<circle cx="12" cy="12" r="8.5"/><path d="M12 12l4-5M12 3.5v17M3.5 12h17"/>',
+      edit: '<path d="M4 20l4-1L19 8l-3-3L5 16z"/>',
+      solve: '<path d="M5 6h14M5 12h10M5 18h6"/><path d="M15 17l2 2 4-4"/>',
+      read: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 010 7"/>',
+      color: '<path d="M4 18h6M14 18h6" stroke-width="3"/><path d="M6 14l3-9 3 9M16 14v-9"/>',
+      more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
+      listen: '<path d="M3 12h2l2-6 3 12 3-9 2 6 2-3h4"/>',
+      describe: '<path d="M4 6h16M4 10h16M4 14h10M4 18h7"/>',
+      focus: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+      flip: '<path d="M12 3v18"/><path d="M9 7L3 17h6zM15 7l6 10h-6z"/>',
+      angle: '<path d="M4 19h16M4 19L15 6"/><path d="M10 19a6 6 0 00-1.8-4.3"/>',
+      grid: '<path d="M4 4h16v16H4zM9.3 4v16M14.6 4v16M4 9.3h16M4 14.6h16"/>',
+      done: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+      copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 00-1-1H5a1 1 0 00-1 1v10a1 1 0 001 1h3"/>',
+      trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+      details: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/>',
+      bigger: '<path d="M4 18l5-12 5 12M5.7 14h6.6M18 8v6M15 11h6"/>',
+      smaller: '<path d="M4 18l5-12 5 12M5.7 14h6.6M15 11h6"/>',
+      lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>',
+      close: '<path d="M6 6l12 12M18 6L6 18"/>',
+      hint: '<path d="M9 18h6M10 21h4M12 3a6 6 0 00-3.5 10.9c.5.4.8 1 .9 1.6L9.5 16h5l.1-.5c.1-.6.4-1.2.9-1.6A6 6 0 0012 3z"/>',
+      plus: '<path d="M12 5v14M5 12h14"/>',
+      class:
+        '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0113 0M16 4.5a3.5 3.5 0 010 7M18 14a6.5 6.5 0 013.5 6"/>',
+      mode: '<path d="M4 12h16M14 6l6 6-6 6"/>',
+    };
+    const icon = (name) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICON[name] || ""}</svg>`;
+
+    // ---------- Announcements: spoken by screen readers and shown on screen ----------
+    let toastTimer = 0;
+    function say(msg, action) {
+      live.textContent = "";
+      requestAnimationFrame(() => (live.textContent = msg));
+      toastEl.innerHTML = `<span>${esc(msg)}</span>`;
+      if (action) {
+        const b = document.createElement("button");
+        b.textContent = action.label;
+        b.addEventListener("click", () => {
+          action.run();
+          toastEl.hidden = true;
+        });
+        toastEl.appendChild(b);
+      }
+      toastEl.hidden = false;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => (toastEl.hidden = true), action ? 7000 : 4200);
+    }
+    function speak(text) {
+      try {
+        if (!("speechSynthesis" in window)) return;
+        speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.rate = 0.95;
+        speechSynthesis.speak(u);
+      } catch (e) {
+        /* Speech isn't available here; the text is still shown. */
+      }
+    }
+
+    // ---------- Linear math: reading, checking and naming steps ----------
+    function tokenize(src) {
+      const s = src.replace(/[−–]/g, "-").replace(/[×·]/g, "*").replace(/÷/g, "/").replace(/\s+/g, "");
+      const out = [];
+      let i = 0;
+      while (i < s.length) {
+        const c = s[i];
+        if (/[0-9.]/.test(c)) {
+          let j = i;
+          while (j < s.length && /[0-9.]/.test(s[j])) j++;
+          const v = Number(s.slice(i, j));
+          if (Number.isNaN(v)) throw new Error("number");
+          out.push({ t: "n", v });
+          i = j;
+        } else if (c === "x" || c === "X") {
+          out.push({ t: "x" });
+          i++;
+        } else if ("+-*/()=".includes(c)) {
+          out.push({ t: c });
+          i++;
+        } else throw new Error("char");
+      }
+      return out;
+    }
+    const L = {
+      add: (p, q) => ({ a: p.a + q.a, b: p.b + q.b }),
+      neg: (p) => ({ a: -p.a, b: -p.b }),
+      mul(p, q) {
+        if (p.a && q.a) throw new Error("not linear");
+        return { a: p.a * q.b + q.a * p.b, b: p.b * q.b };
+      },
+      div(p, q) {
+        if (q.a || !q.b) throw new Error("divide");
+        return { a: p.a / q.b, b: p.b / q.b };
+      },
+    };
+    function parseSide(tokens) {
+      let p = 0;
+      const peek = () => tokens[p];
+      const eat = (t) => (peek() && peek().t === t ? (p++, true) : false);
+      function expr() {
+        let v = term();
+        for (;;) {
+          if (eat("+")) v = L.add(v, term());
+          else if (eat("-")) v = L.add(v, L.neg(term()));
+          else return v;
+        }
+      }
+      function term() {
+        let v = unary();
+        for (;;) {
+          const k = peek();
+          if (!k) return v;
+          if (k.t === "*") (p++, (v = L.mul(v, unary())));
+          else if (k.t === "/") (p++, (v = L.div(v, unary())));
+          else if (k.t === "n" || k.t === "x" || k.t === "(") v = L.mul(v, unary());
+          else return v;
+        }
+      }
+      function unary() {
+        if (eat("-")) return L.neg(unary());
+        if (eat("+")) return unary();
+        return factor();
+      }
+      function factor() {
+        const k = peek();
+        if (!k) throw new Error("end");
+        if (k.t === "n") return (p++, { a: 0, b: k.v });
+        if (k.t === "x") return (p++, { a: 1, b: 0 });
+        if (k.t === "(") {
+          p++;
+          const v = expr();
+          if (!eat(")")) throw new Error(")");
+          return v;
+        }
+        throw new Error("unexpected");
+      }
+      const v = expr();
+      if (p !== tokens.length) throw new Error("extra");
+      return v;
+    }
+    function parseEquation(src) {
+      const parts = src.split("=");
+      if (parts.length !== 2 || !parts[0].trim() || !parts[1].trim()) throw new Error("not an equation");
+      return { L: parseSide(tokenize(parts[0])), R: parseSide(tokenize(parts[1])) };
+    }
+    function parseExpr(src) {
+      return parseSide(tokenize(src));
+    }
+    function solutionOf(eq) {
+      const a = eq.L.a - eq.R.a;
+      const b = eq.L.b - eq.R.b;
+      if (Math.abs(a) < 1e-12) return Math.abs(b) < 1e-12 ? { kind: "all" } : { kind: "none" };
+      return { kind: "one", x: -b / a };
+    }
+    const sameSolution = (s, t) => s.kind === t.kind && (s.kind !== "one" || Math.abs(s.x - t.x) < 1e-9);
+    const solutionText = (s) =>
+      s.kind === "one" ? `x = ${fmt(s.x)}` : s.kind === "all" ? "every number works" : "no number works";
+    const isSolved = (eq) =>
+      (close(eq.L.a, 1) && close(eq.L.b, 0) && close(eq.R.a, 0)) ||
+      (close(eq.R.a, 1) && close(eq.R.b, 0) && close(eq.L.a, 0));
+    function linearText(a, b) {
+      let s = "";
+      if (!close(a, 0)) s = close(a, 1) ? "x" : close(a, -1) ? "−x" : fmt(a) + "x";
+      if (!close(b, 0) || !s) {
+        if (s) s += b < 0 ? " − " + fmt(-b) : " + " + fmt(b);
+        else s = fmt(b);
+      }
+      return s;
+    }
+    function nameMove(prev, cur) {
+      const dL = { a: cur.L.a - prev.L.a, b: cur.L.b - prev.L.b };
+      const dR = { a: cur.R.a - prev.R.a, b: cur.R.b - prev.R.b };
+      if (close(dL.a, 0) && close(dL.b, 0) && close(dR.a, 0) && close(dR.b, 0)) return "You simplified.";
+      if (close(dL.a, dR.a) && close(dL.b, dR.b)) {
+        const added = linearText(dL.a, dL.b);
+        const negated = linearText(-dL.a, -dL.b);
+        const subtracting = (close(dL.a, 0) && dL.b < 0) || (close(dL.b, 0) && dL.a < 0);
+        return subtracting ? `You subtracted ${negated} from both sides.` : `You added ${added} to both sides.`;
+      }
+      const pairs = [
+        [prev.L.a, cur.L.a],
+        [prev.L.b, cur.L.b],
+        [prev.R.a, cur.R.a],
+        [prev.R.b, cur.R.b],
+      ];
+      const ref = pairs.find(([p]) => !close(p, 0));
+      if (ref) {
+        const k = ref[1] / ref[0];
+        if (pairs.every(([p, c]) => close(p * k, c))) {
+          if (close(k, -1)) return "You changed the sign of every term.";
+          return Math.abs(k) < 1
+            ? `You divided both sides by ${fmt(1 / k)}.`
+            : `You multiplied both sides by ${fmt(k)}.`;
+        }
+      }
+      if (close(cur.L.a, prev.R.a) && close(cur.L.b, prev.R.b) && close(cur.R.a, prev.L.a) && close(cur.R.b, prev.L.b))
+        return "You swapped the two sides.";
+      return "Same answer as the line before.";
+    }
+    function hintsFor(eq) {
+      const { L: l, R: r } = eq;
+      if (!close(l.a, 0) && !close(r.a, 0))
+        return [
+          "x is on both sides. Gather the x terms on one side first.",
+          `Subtract ${linearText(r.a, 0)} from both sides.`,
+          `That leaves ${linearText(l.a - r.a, l.b)} = ${linearText(0, r.b)}.`,
+        ];
+      const side = close(l.a, 0) ? r : l;
+      const other = close(l.a, 0) ? l : r;
+      if (!close(side.b, 0)) {
+        const move = side.b > 0 ? `Subtract ${fmt(side.b)} from both sides.` : `Add ${fmt(-side.b)} to both sides.`;
+        return [
+          "What's being done to x? Undo the adding or subtracting first.",
+          move,
+          `That leaves ${linearText(side.a, 0)} = ${fmt(other.b - side.b)}.`,
+        ];
+      }
+      if (!close(side.a, 1))
+        return [
+          `x is being multiplied by ${fmt(side.a)}. How do you undo multiplying?`,
+          `Divide both sides by ${fmt(side.a)}.`,
+          `That leaves x = ${fmt(other.b / side.a)}.`,
+        ];
+      return ["x is already by itself.", "Read off the answer.", "You're done."];
+    }
+
+    // Pretty math: terms split at + and −, x in italics, terms tagged for color-coding.
+    function mathHTML(src) {
+      const s = src.replace(/[−–]/g, "-").replace(/\s+/g, "");
+      return s.split("=").map(sideHTML).join('<span class="op">=</span>');
+    }
+    function sideHTML(side) {
+      const terms = [];
+      let depth = 0;
+      let cur = "";
+      let sign = "";
+      for (const c of side) {
+        if (c === "(") depth++;
+        if (c === ")") depth--;
+        if ((c === "+" || c === "-") && depth === 0 && cur !== "" && !/[*/(]$/.test(cur)) {
+          terms.push({ sign, body: cur });
+          sign = c;
+          cur = "";
+          continue;
+        }
+        cur += c;
+      }
+      terms.push({ sign, body: cur });
+      return terms
+        .map((t) => {
+          const op = t.sign ? `<span class="op">${t.sign === "-" ? "−" : "+"}</span>` : "";
+          const cls = /x/i.test(t.body) ? "term tx" : "term tc";
+          const body = esc(t.body).replace(/-/g, "−").replace(/\*/g, "·").replace(/x/gi, "<i>x</i>");
+          return `${op}<span class="${cls}">${body}</span>`;
+        })
+        .join("");
+    }
+    const spoken = (src) =>
+      src
+        .replace(/[−–]/g, "-")
+        .replace(/=/g, " equals ")
+        .replace(/\+/g, " plus ")
+        .replace(/-/g, " minus ")
+        .replace(/\*/g, " times ")
+        .replace(/\//g, " divided by ")
+        .replace(/x/gi, " x ")
+        .replace(/\s+/g, " ")
+        .trim();
+
+    // ---------- The board ----------
+    const WORLD_W = 1280;
+    const WORLD_H = 760;
+    const GRAPH = { W: 360, H: 264, u: 24, ox: 180, oy: 132 };
+    const GEO = { W: 300, H: 260, u: 20 };
+    let nextId = 10;
+    let placeCount = 0;
+
+    const state = {
+      objects: [
+        { id: "t1", type: "text", x: 60, y: 40, w: 420, text: "Lesson 4. Solve for x, and show each step.", size: 22 },
+        { id: "e1", type: "eq", x: 60, y: 112, src: "2x + 5 = 13" },
+        { id: "g1", type: "graph", x: 540, y: 30, m: 2, b: 1 },
+        {
+          id: "k1",
+          type: "geo",
+          x: 950,
+          y: 30,
+          pts: [
+            [3, 10],
+            [12, 10],
+            [6, 3],
+          ],
+        },
+        {
+          id: "t2",
+          type: "text",
+          x: 540,
+          y: 420,
+          w: 380,
+          text: "Exit ticket: write an equation whose answer is x = 3.",
+          size: 20,
+        },
+      ],
+      sel: null,
+      editing: null,
+      focus: null,
+      tool: "select",
+      ws: "algebra",
+      mode: "student",
+      steps: {},
+      snap: true,
+      angles: true,
+      deleted: null,
+    };
+    let view = { s: 1, tx: 0, ty: 0 };
+    let prevView = null;
+
+    const obj = (id) => state.objects.find((o) => o.id === id);
+    const TYPE_NAME = { text: "text", eq: "equation", graph: "graph", geo: "geometry" };
+
+    function describe(o) {
+      if (o.type === "text") return `Text: ${o.text}`;
+      if (o.type === "eq")
+        return `Equation: ${spoken(o.src)}${state.steps[o.id] ? ", being solved step by step below" : ""}`;
+      if (o.type === "graph") return graphDescription(o);
+      return geoDescription(o);
+    }
+
+    function applyView(animate) {
+      world.style.transition = animate && !reduced ? "transform .45s cubic-bezier(.2,.8,.2,1)" : "none";
+      world.style.transform = `translate(${view.tx}px, ${view.ty}px) scale(${view.s})`;
+      if (animate && !reduced) {
+        bar.hidden = true;
+        setTimeout(showBar, 470);
+      } else showBar();
+    }
+    function fitView(animate) {
+      const r = stage.getBoundingClientRect();
+      const pad = 20;
+      let s = Math.min(1.1, (r.width - pad * 2) / WORLD_W, (r.height - pad - 44) / WORLD_H);
+      if (narrow()) s = Math.max(s, 0.5);
+      view = { s, tx: Math.max(pad, (r.width - WORLD_W * s) / 2), ty: narrow() ? pad : 44 };
+      applyView(animate);
+    }
+    function focusView(o) {
+      const r = stage.getBoundingClientRect();
+      const top = narrow() ? 16 : 70;
+      const bottom = narrow() ? 76 : 24;
+      const w = o.el.offsetWidth;
+      const h = o.el.offsetHeight;
+      const s = Math.min(3, (r.width - 32) / w, (r.height - top - bottom) / h);
+      view = { s, tx: (r.width - w * s) / 2 - o.x * s, ty: top + (r.height - top - bottom - h * s) / 2 - o.y * s };
+    }
+    function toWorld(clientX, clientY) {
+      const r = stage.getBoundingClientRect();
+      return { x: (clientX - r.left - view.tx) / view.s, y: (clientY - r.top - view.ty) / view.s };
+    }
+
+    function makeObj(o) {
+      const d = document.createElement("div");
+      d.className = `obj obj-${o.type}`;
+      d.dataset.id = o.id;
+      d.tabIndex = 0;
+      d.setAttribute("role", "group");
+      d.setAttribute("aria-roledescription", TYPE_NAME[o.type]);
+      world.appendChild(d);
+      o.el = d;
+      place(o);
+      renderObj(o);
+      return d;
+    }
+    function place(o) {
+      o.el.style.left = o.x + "px";
+      o.el.style.top = o.y + "px";
+      const st = world.querySelector(`.steps[data-for="${o.id}"]`);
+      if (st) {
+        st.style.left = o.x + "px";
+        st.style.top = o.y + o.el.offsetHeight + 8 + "px";
+      }
+    }
+    function renderObj(o) {
+      const d = o.el;
+      d.setAttribute("aria-label", describe(o));
+      d.classList.toggle("selected", state.sel === o.id);
+      if (o.type === "text") {
+        d.style.width = o.w + "px";
+        d.style.fontSize = o.size + "px";
+        if (state.editing === o.id) {
+          d.innerHTML = `<label class="sr" for="f-${o.id}">Text</label><textarea id="f-${o.id}" rows="2">${esc(o.text)}</textarea>`;
+          wireField(o, d.querySelector("textarea"));
+        } else d.innerHTML = `<div>${esc(o.text)}</div>`;
+      } else if (o.type === "eq") {
+        if (state.editing === o.id) {
+          d.innerHTML = `<label class="sr" for="f-${o.id}">Equation</label><input id="f-${o.id}" class="math-input" value="${esc(o.src)}" autocomplete="off" spellcheck="false" placeholder="2x + 5 = 13">`;
+          wireField(o, d.querySelector("input"));
+        } else d.innerHTML = `<div class="math">${mathHTML(o.src || " ")}</div>`;
+      } else if (o.type === "graph") {
+        if (!d.firstChild) buildGraph(o);
+        updateGraph(o);
+      } else if (o.type === "geo") {
+        if (!d.firstChild) buildGeo(o);
+        updateGeo(o);
+      }
+    }
+
+    // ---------- Graph: y = mx + b, its dots dragged right on the board ----------
+    function buildGraph(o) {
+      const { W, H, u, ox, oy } = GRAPH;
+      let grid = "";
+      for (let i = -7; i <= 7; i++) grid += `<line class="gl" x1="${ox + i * u}" y1="0" x2="${ox + i * u}" y2="${H}"/>`;
+      for (let j = -5; j <= 5; j++) grid += `<line class="gl" x1="0" y1="${oy - j * u}" x2="${W}" y2="${oy - j * u}"/>`;
+      grid += `<line class="axis" x1="0" y1="${oy}" x2="${W}" y2="${oy}"/><line class="axis" x1="${ox}" y1="0" x2="${ox}" y2="${H}"/>`;
+      for (let i = -6; i <= 6; i += 2)
+        if (i) grid += `<text class="ax-num" x="${ox + i * u}" y="${oy + 15}" text-anchor="middle">${fmt(i)}</text>`;
+      for (let j = -4; j <= 4; j += 2)
+        if (j) grid += `<text class="ax-num" x="${ox - 6}" y="${oy - j * u + 4}" text-anchor="end">${fmt(j)}</text>`;
+      o.el.innerHTML = `
+        <div class="g-head"><span class="g-fn"></span><span class="g-hint">Drag a dot</span></div>
+        <svg class="board-svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
+          <g aria-hidden="true">${grid}</g>
+          <line class="g-line" aria-hidden="true"/>
+          <path class="g-rise" aria-hidden="true"/>
+          <text class="rise-label" aria-hidden="true"></text>
+          <g class="g-handles">
+            <g class="handle" data-h="b" role="slider" aria-label="y-intercept" aria-valuemin="-5" aria-valuemax="5"><circle class="h-hit" r="20"/><circle class="h-ring" r="9"/></g>
+            <g class="handle" data-h="m" role="slider" aria-label="Slope" aria-valuemin="-6" aria-valuemax="6"><circle class="h-hit" r="20"/><circle class="h-ring" r="9"/></g>
+          </g>
+        </svg>`;
+      o.el.querySelectorAll(".handle").forEach((h) => wireGraphHandle(o, h));
+    }
+    function updateGraph(o) {
+      const { W, u, ox, oy } = GRAPH;
+      const d = o.el;
+      const Y = (y) => oy - y * u;
+      const line = d.querySelector(".g-line");
+      line.setAttribute("x1", 0);
+      line.setAttribute("y1", Y(o.m * (-ox / u) + o.b));
+      line.setAttribute("x2", W);
+      line.setAttribute("y2", Y(o.m * ((W - ox) / u) + o.b));
+      const fnEl = d.querySelector(".g-fn");
+      if (fnEl && !fnEl.querySelector("input"))
+        fnEl.innerHTML = `<i>y</i> = ${esc(linearText(o.m, o.b)).replace(/x/g, "<i>x</i>")}`;
+      const hb = d.querySelector('[data-h="b"]');
+      const hm = d.querySelector('[data-h="m"]');
+      hb.setAttribute("transform", `translate(${ox} ${Y(o.b)})`);
+      hm.setAttribute("transform", `translate(${ox + u} ${Y(o.m + o.b)})`);
+      hb.setAttribute("aria-valuenow", o.b);
+      hb.setAttribute("aria-valuetext", `crosses the y-axis at ${fmt(o.b)}`);
+      hm.setAttribute("aria-valuenow", o.m);
+      hm.setAttribute("aria-valuetext", `slope ${fmt(o.m)}`);
+      const tab = state.sel === o.id ? "0" : "-1";
+      hb.setAttribute("tabindex", tab);
+      hm.setAttribute("tabindex", tab);
+      d.querySelector(".g-rise").setAttribute("d", `M${ox} ${Y(o.b)} H${ox + u} V${Y(o.m + o.b)}`);
+      const rl = d.querySelector(".rise-label");
+      rl.setAttribute("x", ox + u + 8);
+      rl.setAttribute("y", (Y(o.b) + Y(o.m + o.b)) / 2 + 4);
+      rl.textContent = close(o.m, 0) ? "flat" : `${o.m > 0 ? "up" : "down"} ${fmt(Math.abs(o.m))}`;
+      d.setAttribute("aria-label", graphDescription(o));
+    }
+    function graphDescription(o) {
+      const eq = `y = ${linearText(o.m, o.b)}`;
+      if (close(o.m, 0)) return `Graph of ${eq}: a flat line through (0, ${fmt(o.b)}).`;
+      return `Graph of ${eq}: a line with slope ${fmt(o.m)}. It goes ${o.m > 0 ? "up" : "down"} ${fmt(Math.abs(o.m))} for every 1 to the right, and crosses the y-axis at (0, ${fmt(o.b)}) and the x-axis at (${fmt(-o.b / o.m)}, 0).`;
+    }
+    function setLine(o, m, b, announce) {
+      o.m = m;
+      o.b = b;
+      updateGraph(o);
+      if (announce) say(`y = ${linearText(m, b)}`);
+    }
+    function svgPoint(svg, e) {
+      const pt = svg.createSVGPoint();
+      pt.x = e.clientX;
+      pt.y = e.clientY;
+      return pt.matrixTransform(svg.getScreenCTM().inverse());
+    }
+    function wireGraphHandle(o, h) {
+      const svg = o.el.querySelector("svg");
+      const which = h.dataset.h;
+      h.addEventListener("pointerdown", (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        h.setPointerCapture(e.pointerId);
+        h.classList.add("dragging");
+        const move = (ev) => {
+          const p = svgPoint(svg, ev);
+          const yv = (GRAPH.oy - p.y) / GRAPH.u;
+          if (which === "b") setLine(o, o.m, clamp(Math.round(yv), -5, 5));
+          else setLine(o, clamp(Math.round((yv - o.b) * 2) / 2, -6, 6), o.b);
+        };
+        const up = () => {
+          h.classList.remove("dragging");
+          h.removeEventListener("pointermove", move);
+          h.removeEventListener("pointerup", up);
+          h.removeEventListener("pointercancel", up);
+          say(`y = ${linearText(o.m, o.b)}`);
+          markTask("drag");
+        };
+        h.addEventListener("pointermove", move);
+        h.addEventListener("pointerup", up);
+        h.addEventListener("pointercancel", up);
+      });
+      h.addEventListener("keydown", (e) => {
+        const d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key];
+        if (!d) return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (which === "b") setLine(o, o.m, clamp(o.b + d, -5, 5), true);
+        else setLine(o, clamp(o.m + d * 0.5, -6, 6), o.b, true);
+        markTask("drag");
+      });
+    }
+    function editGraphFn(o, viaKey) {
+      const fn = o.el.querySelector(".g-fn");
+      state.editing = o.id;
+      bar.hidden = true;
+      fn.innerHTML = `<label class="sr" for="f-${o.id}">Function</label><input id="f-${o.id}" value="y = ${esc(linearText(o.m, o.b))}" autocomplete="off" spellcheck="false">`;
+      const inp = fn.querySelector("input");
+      const finish = (commit, fromBlur) => {
+        if (state.editing !== o.id) return;
+        let msg = "";
+        if (commit) {
+          try {
+            const v = parseExpr(inp.value.replace(/^\s*y\s*=/i, ""));
+            o.m = v.a;
+            o.b = v.b;
+          } catch (err) {
+            msg = "This prototype draws lines only, like y = 3x − 2. The real app graphs any equation.";
+            if (!fromBlur) {
+              showGraphMsg(o, msg);
+              inp.focus();
+              return;
+            }
+          }
+        }
+        state.editing = null;
+        showGraphMsg(o, msg);
+        if (msg) setTimeout(() => showGraphMsg(o, ""), 4000);
+        fn.innerHTML = "";
+        updateGraph(o);
+        o.el.focus();
+        showBar();
+      };
+      inp.addEventListener("keydown", (e) => {
+        e.stopPropagation();
+        if (e.key === "Enter") finish(true);
+        if (e.key === "Escape") finish(false);
+      });
+      inp.addEventListener("blur", () => setTimeout(() => finish(true, true), 0));
+      inp.focus();
+      inp.select();
+      if (viaKey) markTask("kbd");
+    }
+    function showGraphMsg(o, text) {
+      let m = o.el.querySelector(".g-msg");
+      if (!text) return m && m.remove();
+      if (!m) {
+        m = document.createElement("div");
+        m.className = "g-msg";
+        o.el.querySelector(".g-head").after(m);
+      }
+      m.textContent = text;
+    }
+
+    // ---------- Geometry: a triangle that zooms up in place to be edited ----------
+    function buildGeo(o) {
+      const { W, H, u } = GEO;
+      let dots = "";
+      for (let i = 1; i < W / u; i++)
+        for (let j = 1; j < H / u; j++) dots += `<circle class="geo-dot" cx="${i * u}" cy="${j * u}" r="1.4"/>`;
+      o.el.innerHTML = `
+        <svg class="board-svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
+          <g aria-hidden="true">${dots}</g>
+          <polygon class="geo-poly" aria-hidden="true"/>
+          <path class="geo-right" aria-hidden="true"/>
+          <g aria-hidden="true">${[0, 1, 2].map((i) => `<text class="geo-side" data-s="${i}" text-anchor="middle"></text>`).join("")}</g>
+          <g aria-hidden="true">${[0, 1, 2].map((i) => `<text class="geo-angle" data-a="${i}" text-anchor="middle"></text>`).join("")}</g>
+          <g aria-hidden="true">${[0, 1, 2].map((i) => `<text class="geo-label" data-l="${i}" text-anchor="middle"></text>`).join("")}</g>
+          ${[0, 1, 2].map((i) => `<g class="handle" data-v="${i}" role="button" tabindex="-1"><circle class="h-hit" r="16"/><circle class="h-ring" r="7"/></g>`).join("")}
+        </svg>
+        <div class="geo-caption"></div>`;
+      o.el.querySelectorAll(".handle").forEach((h) => wireGeoHandle(o, h));
+    }
+    function geoMeasures(o) {
+      const P = o.pts;
+      const dist = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+      const sides = [dist(P[0], P[1]), dist(P[1], P[2]), dist(P[2], P[0])]; // AB, BC, CA
+      const [c, a, b] = sides;
+      const ang = (opp, s1, s2) =>
+        (Math.acos(clamp((s1 * s1 + s2 * s2 - opp * opp) / (2 * s1 * s2), -1, 1)) * 180) / Math.PI;
+      const angles = [ang(a, b, c), ang(b, a, c), ang(c, a, b)]; // A, B, C
+      return { sides, angles };
+    }
+    const round1 = (n) => (Math.abs(n - Math.round(n)) < 0.05 ? String(Math.round(n)) : n.toFixed(1));
+    function geoKind(m) {
+      const right = m.angles.some((a) => Math.abs(a - 90) < 0.5);
+      const obtuse = m.angles.some((a) => a > 90.5);
+      const [s1, s2, s3] = m.sides;
+      const eq = (p, q) => Math.abs(p - q) < 0.05;
+      const sideKind =
+        eq(s1, s2) && eq(s2, s3) ? "equilateral" : eq(s1, s2) || eq(s2, s3) || eq(s1, s3) ? "isosceles" : "scalene";
+      return `${right ? "right" : obtuse ? "obtuse" : "acute"} ${sideKind} triangle`;
+    }
+    function geoDescription(o) {
+      const m = geoMeasures(o);
+      const n = ["AB", "BC", "CA"];
+      const kind = geoKind(m);
+      return `Triangle ABC, ${/^[aeiou]/.test(kind) ? "an" : "a"} ${kind}. Sides ${m.sides.map((s, i) => `${n[i]} ${round1(s)}`).join(", ")}. Angles A ${Math.round(m.angles[0])}°, B ${Math.round(m.angles[1])}°, C ${Math.round(m.angles[2])}°.`;
+    }
+    function updateGeo(o) {
+      const { u } = GEO;
+      const d = o.el;
+      const P = o.pts.map(([x, y]) => [x * u, y * u]);
+      const cx = (P[0][0] + P[1][0] + P[2][0]) / 3;
+      const cy = (P[0][1] + P[1][1] + P[2][1]) / 3;
+      const m = geoMeasures(o);
+      d.querySelector(".geo-poly").setAttribute("points", P.map((p) => p.join(",")).join(" "));
+      const names = ["A", "B", "C"];
+      const out = (p, k) => {
+        const dx = p[0] - cx;
+        const dy = p[1] - cy;
+        const l = Math.hypot(dx, dy) || 1;
+        return [p[0] + (dx / l) * k, p[1] + (dy / l) * k];
+      };
+      for (let i = 0; i < 3; i++) {
+        const p = P[i];
+        const q = P[(i + 1) % 3];
+        const mid = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+        const sp = out(mid, 14);
+        const st = d.querySelector(`[data-s="${i}"]`);
+        st.setAttribute("x", sp[0]);
+        st.setAttribute("y", sp[1] + 4);
+        st.textContent = round1(m.sides[i]);
+        const lp = out(p, 17);
+        const lt = d.querySelector(`[data-l="${i}"]`);
+        lt.setAttribute("x", lp[0]);
+        lt.setAttribute("y", lp[1] + 5);
+        lt.textContent = names[i];
+        const ap = out(p, -24);
+        const at = d.querySelector(`[data-a="${i}"]`);
+        at.setAttribute("x", ap[0]);
+        at.setAttribute("y", ap[1] + 4);
+        at.textContent = Math.round(m.angles[i]) + "°";
+        const h = d.querySelector(`[data-v="${i}"]`);
+        h.setAttribute("transform", `translate(${p[0]} ${p[1]})`);
+        h.setAttribute("tabindex", state.focus === o.id ? "0" : "-1");
+        h.setAttribute(
+          "aria-label",
+          `Corner ${names[i]} at (${o.pts[i][0]}, ${13 - o.pts[i][1]}). Arrow keys move it.`,
+        );
+      }
+      // Right-angle mark
+      const ri = m.angles.findIndex((a) => Math.abs(a - 90) < 0.5);
+      const ra = d.querySelector(".geo-right");
+      if (ri >= 0) {
+        const p = P[ri];
+        const q1 = P[(ri + 1) % 3];
+        const q2 = P[(ri + 2) % 3];
+        const unit = (q) => {
+          const l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+          return [((q[0] - p[0]) / l) * 12, ((q[1] - p[1]) / l) * 12];
+        };
+        const a1 = unit(q1);
+        const a2 = unit(q2);
+        ra.setAttribute("d", `M${p[0] + a1[0]} ${p[1] + a1[1]} l${a2[0]} ${a2[1]} l${-a1[0]} ${-a1[1]}`);
+      } else ra.setAttribute("d", "");
+      d.classList.toggle("no-angles", !state.angles);
+      d.querySelector(".geo-caption").textContent = `Triangle ABC · ${geoKind(m)}`;
+      d.setAttribute("aria-label", geoDescription(o));
+    }
+    function moveCorner(o, i, x, y) {
+      const nx = clamp(state.snap ? Math.round(x) : Math.round(x * 10) / 10, 0.5, GEO.W / GEO.u - 0.5);
+      const ny = clamp(state.snap ? Math.round(y) : Math.round(y * 10) / 10, 0.5, GEO.H / GEO.u - 0.5);
+      const pts = o.pts.map((p) => p.slice());
+      pts[i] = [nx, ny];
+      const area =
+        Math.abs(
+          (pts[1][0] - pts[0][0]) * (pts[2][1] - pts[0][1]) - (pts[2][0] - pts[0][0]) * (pts[1][1] - pts[0][1]),
+        ) / 2;
+      if (area < 0.5) return false;
+      o.pts = pts;
+      updateGeo(o);
+      return true;
+    }
+    function wireGeoHandle(o, h) {
+      const svg = o.el.querySelector("svg");
+      const i = Number(h.dataset.v);
+      h.addEventListener("pointerdown", (e) => {
+        if (state.focus !== o.id) return;
+        e.stopPropagation();
+        e.preventDefault();
+        h.setPointerCapture(e.pointerId);
+        h.classList.add("dragging");
+        const move = (ev) => {
+          const p = svgPoint(svg, ev);
+          moveCorner(o, i, p.x / GEO.u, p.y / GEO.u);
+        };
+        const up = () => {
+          h.classList.remove("dragging");
+          h.removeEventListener("pointermove", move);
+          h.removeEventListener("pointerup", up);
+          h.removeEventListener("pointercancel", up);
+          say(geoDescription(o));
+          markTask("focus");
+        };
+        h.addEventListener("pointermove", move);
+        h.addEventListener("pointerup", up);
+        h.addEventListener("pointercancel", up);
+      });
+      h.addEventListener("keydown", (e) => {
+        const d = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key];
+        if (!d || state.focus !== o.id) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const [x, y] = o.pts[i];
+        if (moveCorner(o, i, x + d[0], y + d[1])) {
+          say(`Corner ${"ABC"[i]} at (${o.pts[i][0]}, ${13 - o.pts[i][1]}). ${geoDescription(o)}`);
+          markTask("focus");
+        }
+      });
+    }
+    function enterFocus(id) {
+      const o = obj(id);
+      if (!o) return;
+      if (state.focus) exitFocus(true);
+      closeMenu();
+      prevView = { ...view };
+      state.focus = id;
+      setTryOpen(false);
+      select(id, false);
+      app.classList.add("focusing");
+      o.el.classList.add("focused");
+      focusView(o);
+      applyView(true);
+      updateGeo(o);
+      say(
+        "Editing the triangle right where it is. Drag a corner, or Tab to one and use the arrow keys. Esc or Done goes back.",
+      );
+      setTimeout(() => o.el.querySelector(".handle").focus(), reduced ? 0 : 480);
+    }
+    function exitFocus(silent) {
+      const o = obj(state.focus);
+      state.focus = null;
+      app.classList.remove("focusing");
+      if (!o) return;
+      o.el.classList.remove("focused");
+      updateGeo(o);
+      if (prevView) view = prevView;
+      applyView(true);
+      if (!silent) {
+        o.el.focus();
+        say("Back to the board.");
+      }
+    }
+
+    // ---------- Solving, written down the board under the equation ----------
+    function startSteps(id) {
+      const o = obj(id);
+      let eq;
+      try {
+        eq = parseEquation(o.src);
+      } catch (e) {
+        say("Steps work on equations in x, like 2x + 5 = 13.");
+        return;
+      }
+      state.steps[id] = { lines: [{ src: o.src, eq }], hint: 0, msg: null, solved: false };
+      renderSteps(o, true);
+      renderObj(o);
+      say("Steps opened under the equation. Type the next step.");
+    }
+    function renderSteps(o, focusInput, keepValue) {
+      const st = state.steps[o.id];
+      let el = world.querySelector(`.steps[data-for="${o.id}"]`);
+      if (!st) {
+        if (el) el.remove();
+        return;
+      }
+      if (!el) {
+        el = document.createElement("section");
+        el.className = "steps";
+        el.dataset.for = o.id;
+        el.setAttribute("aria-label", "Solving step by step");
+        world.appendChild(el);
+      }
+      const last = st.lines[st.lines.length - 1];
+      const hints = hintsFor(last.eq);
+      el.innerHTML = `
+        <div class="steps-head"><span>Step by step</span>
+          <button class="icon-btn" data-act="close-steps" data-for="${o.id}" aria-label="Close the steps">${icon("close")}</button></div>
+        <ol class="step-list">${st.lines
+          .slice(1)
+          .map(
+            (l) => `<li><span class="math sm">${mathHTML(l.src)}</span><span class="fb">✓ ${esc(l.note)}</span></li>`,
+          )
+          .join("")}</ol>
+        ${
+          st.solved
+            ? `<div class="note ok"><b>Solved: ${esc(solutionText(solutionOf(last.eq)))}.</b> ${esc(checkLine(o))}</div>`
+            : `<div class="step-entry">
+                 <label class="sr" for="step-${o.id}">Next step</label>
+                 <input id="step-${o.id}" class="math-input step-input" placeholder="Next step" autocomplete="off" spellcheck="false">
+                 <button class="btn primary" data-act="check" data-for="${o.id}">${icon("done")}Check</button>
+                 <button class="btn" data-act="hint" data-for="${o.id}">${icon("hint")}Hint${st.hint ? ` ${st.hint} of 3` : ""}</button>
+               </div>
+               ${st.msg ? `<div class="note warn" role="status">${esc(st.msg)}</div>` : ""}
+               ${st.hint ? `<div class="note hint">${esc(hints[st.hint - 1])}</div>` : ""}`
+        }`;
+      place(o);
+      const inp = el.querySelector(".step-input");
+      if (inp) {
+        if (keepValue) inp.value = keepValue;
+        inp.addEventListener("keydown", (e) => {
+          e.stopPropagation();
+          if (e.key === "Enter") checkStep(o.id);
+          if (e.key === "Escape") o.el.focus();
+        });
+        if (focusInput) inp.focus();
+      }
+    }
+    function checkLine(o) {
+      const s = solutionOf(state.steps[o.id].lines[0].eq);
+      if (s.kind !== "one") return "";
+      const left = o.src
+        .split("=")[0]
+        .replace(/x/gi, `(${fmt(s.x)})`)
+        .trim();
+      return `Check: ${left} = ${o.src.split("=")[1].trim()} ✓`;
+    }
+    function checkStep(id) {
+      const o = obj(id);
+      const st = state.steps[id];
+      const inp = world.querySelector(`#step-${id}`);
+      const src = inp.value.trim();
+      if (!src) return;
+      const prev = st.lines[st.lines.length - 1].eq;
+      let eq;
+      try {
+        eq = parseEquation(src);
+      } catch (e) {
+        st.msg = "MathCanvas couldn't read that as an equation yet. Try something like 2x = 8.";
+        renderSteps(o, true, src);
+        say(st.msg);
+        return;
+      }
+      const before = solutionOf(prev);
+      const now = solutionOf(eq);
+      if (!sameSolution(before, now)) {
+        st.msg = `Let's check this one. The line before has the answer ${solutionText(before)}, but this line has ${solutionText(now)}. Look at what you did to each side.`;
+        renderSteps(o, true, src);
+        say(st.msg);
+        return;
+      }
+      const note = nameMove(prev, eq);
+      st.lines.push({ src, eq, note });
+      st.msg = null;
+      st.hint = 0;
+      if (isSolved(eq)) {
+        st.solved = true;
+        renderSteps(o, false);
+        markTask("steps");
+        say(`Solved: ${solutionText(now)}. ${checkLine(o)}`);
+        o.el.focus();
+      } else {
+        renderSteps(o, true);
+        say(`Right. ${note}`);
+      }
+    }
+
+    // ---------- Selection, editing, moving ----------
+    function select(id, showTheBar = true) {
+      if (state.sel === id) {
+        if (showTheBar) showBar();
+        return;
+      }
+      state.sel = id;
+      closeMenu();
+      for (const o of state.objects) {
+        o.el.classList.toggle("selected", o.id === id);
+        if (o.type === "graph") updateGraph(o);
+      }
+      syncList();
+      if (showTheBar) showBar();
+      else bar.hidden = true;
+    }
+    function deselect() {
+      if (state.focus) return;
+      state.sel = null;
+      for (const o of state.objects) {
+        o.el.classList.remove("selected");
+        if (o.type === "graph") updateGraph(o);
+      }
+      closeMenu();
+      bar.hidden = true;
+      syncList();
+    }
+    function edit(id, viaKey) {
+      const o = obj(id);
+      if (!o) return;
+      if (o.type === "geo") {
+        enterFocus(id);
+        if (viaKey) markTask("kbd");
+        return;
+      }
+      if (o.type === "graph") return editGraphFn(o, viaKey);
+      state.editing = id;
+      closeMenu();
+      bar.hidden = true;
+      renderObj(o);
+      const f = o.el.querySelector("input, textarea");
+      f.focus();
+      f.select();
+      if (viaKey) markTask("kbd");
+    }
+    function wireField(o, f) {
+      const finish = (commit) => {
+        if (state.editing !== o.id) return;
+        const v = f.value.trim();
+        state.editing = null;
+        if (commit && v) {
+          const changed = o.type === "eq" ? o.src !== v : o.text !== v;
+          if (o.type === "eq") o.src = v;
+          else o.text = v;
+          if (changed && state.steps[o.id]) {
+            delete state.steps[o.id];
+            renderSteps(o);
+          }
+        }
+        if (o.isNew && !(o.type === "eq" ? o.src : o.text)) {
+          removeObj(o.id, true);
+          return;
+        }
+        o.isNew = false;
+        renderObj(o);
+        place(o);
+        o.el.focus();
+        showBar();
+        syncList();
+      };
+      f.addEventListener("keydown", (e) => {
+        e.stopPropagation();
+        if (e.key === "Enter" && !(f.tagName === "TEXTAREA" && e.shiftKey)) {
+          e.preventDefault();
+          finish(true);
+        }
+        if (e.key === "Escape") finish(false);
+      });
+      f.addEventListener("blur", () => setTimeout(() => finish(true), 0));
+    }
+    function addObject(type, x, y, src) {
+      const o =
+        type === "eq"
+          ? { id: "o" + nextId++, type, x, y, src: src || "", isNew: !src }
+          : { id: "o" + nextId++, type: "text", x, y, w: 320, text: "", size: 22, isNew: true };
+      state.objects.push(o);
+      makeObj(o);
+      syncList();
+      return o;
+    }
+    function freeSpot() {
+      placeCount++;
+      return { x: 540 + ((placeCount * 30) % 300), y: 520 + ((placeCount * 40) % 160) };
+    }
+    function removeObj(id, silent) {
+      const i = state.objects.findIndex((o) => o.id === id);
+      if (i < 0) return;
+      const o = state.objects[i];
+      state.objects.splice(i, 1);
+      o.el.remove();
+      const st = world.querySelector(`.steps[data-for="${id}"]`);
+      if (st) st.remove();
+      if (state.sel === id) {
+        state.sel = null;
+        bar.hidden = true;
+      }
+      syncList();
+      if (!silent) {
+        state.deleted = { o, i };
+        say(`Deleted the ${TYPE_NAME[o.type]}.`, { label: "Undo", run: undoDelete });
+      }
+    }
+    function undoDelete() {
+      const d = state.deleted;
+      if (!d) return;
+      state.deleted = null;
+      state.objects.splice(d.i, 0, d.o);
+      d.o.el = null;
+      makeObj(d.o);
+      if (state.steps[d.o.id]) renderSteps(d.o);
+      select(d.o.id);
+      d.o.el.focus();
+      say(`The ${TYPE_NAME[d.o.type]} is back.`);
+    }
+    function duplicate(id) {
+      const o = obj(id);
+      const c = JSON.parse(JSON.stringify({ ...o, el: undefined }));
+      c.id = "o" + nextId++;
+      c.x += 28;
+      c.y += 28;
+      state.objects.push(c);
+      makeObj(c);
+      select(c.id);
+      c.el.focus();
+      say(`Copied the ${TYPE_NAME[o.type]}.`);
+    }
+
+    // Pointer: press an object to select it, drag to move it; drag empty board to pan.
+    stage.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      const t = e.target;
+      if (t.closest(".ctxbar, .menu, .try, .toast, .steps, input, textarea, button, .handle")) return;
+      closeMenu();
+      const objEl = t.closest(".obj");
+      if (state.tool === "text" || state.tool === "math") {
+        if (objEl) return;
+        e.preventDefault();
+        const p = toWorld(e.clientX, e.clientY);
+        const o = addObject(state.tool === "math" ? "eq" : "text", p.x - 10, p.y - 30);
+        setTool("select");
+        select(o.id, false);
+        edit(o.id);
+        return;
+      }
+      if (state.focus) {
+        if (!objEl || objEl.dataset.id !== state.focus) exitFocus();
+        return;
+      }
+      if (objEl) {
+        const o = obj(objEl.dataset.id);
+        select(o.id, false);
+        const sx = e.clientX;
+        const sy = e.clientY;
+        const ox = o.x;
+        const oy = o.y;
+        let moved = false;
+        objEl.setPointerCapture(e.pointerId);
+        const move = (ev) => {
+          const dx = (ev.clientX - sx) / view.s;
+          const dy = (ev.clientY - sy) / view.s;
+          if (!moved && Math.hypot(dx, dy) < 4) return;
+          if (!moved) {
+            closeMenu();
+            bar.hidden = true;
+          }
+          moved = true;
+          o.x = Math.round(ox + dx);
+          o.y = Math.round(oy + dy);
+          place(o);
+        };
+        const up = () => {
+          objEl.removeEventListener("pointermove", move);
+          objEl.removeEventListener("pointerup", up);
+          showBar();
+          if (moved) say(`Moved the ${TYPE_NAME[o.type]}.`);
+        };
+        objEl.addEventListener("pointermove", move);
+        objEl.addEventListener("pointerup", up);
+        return;
+      }
+      // Empty board: deselect and pan.
+      deselect();
+      const sx = e.clientX;
+      const sy = e.clientY;
+      const tx = view.tx;
+      const ty = view.ty;
+      stage.setPointerCapture(e.pointerId);
+      const move = (ev) => {
+        view.tx = tx + ev.clientX - sx;
+        view.ty = ty + ev.clientY - sy;
+        world.style.transition = "none";
+        world.style.transform = `translate(${view.tx}px, ${view.ty}px) scale(${view.s})`;
+      };
+      const up = () => {
+        stage.removeEventListener("pointermove", move);
+        stage.removeEventListener("pointerup", up);
+      };
+      stage.addEventListener("pointermove", move);
+      stage.addEventListener("pointerup", up);
+    });
+    world.addEventListener("dblclick", (e) => {
+      const objEl = e.target.closest(".obj");
+      if (objEl && !e.target.closest("input, textarea, .handle")) edit(objEl.dataset.id);
+    });
+    world.addEventListener("focusin", (e) => {
+      const objEl = e.target.closest(".obj");
+      if (objEl && e.target === objEl && !state.focus) select(objEl.dataset.id);
+    });
+    world.addEventListener("keydown", (e) => {
+      const objEl = e.target.closest(".obj");
+      if (!objEl || e.target !== objEl) return;
+      const id = objEl.dataset.id;
+      if (e.key === "Enter") {
+        e.preventDefault();
+        edit(id, true);
+      } else if (e.key === "Delete" || e.key === "Backspace") {
+        e.preventDefault();
+        removeObj(id);
+      } else if (e.key === "Tab" && !e.shiftKey && !bar.hidden) {
+        e.preventDefault();
+        bar.querySelector("button").focus();
+      }
+    });
+    world.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-act]");
+      if (!b) return;
+      const id = b.dataset.for;
+      if (b.dataset.act === "check") checkStep(id);
+      if (b.dataset.act === "hint") {
+        const st = state.steps[id];
+        const keep = world.querySelector(`#step-${id}`).value;
+        st.hint = Math.min(3, st.hint + 1);
+        renderSteps(obj(id), true, keep);
+        say(hintsFor(st.lines[st.lines.length - 1].eq)[st.hint - 1]);
+      }
+      if (b.dataset.act === "close-steps") {
+        delete state.steps[id];
+        renderSteps(obj(id));
+        renderObj(obj(id));
+        obj(id).el.focus();
+      }
+    });
+
+    // ---------- The one contextual bar ----------
+    function actionsFor(o) {
+      const colorOn = app.classList.contains("color-terms");
+      if (state.focus === o.id)
+        return [
+          {
+            label: "Snap to grid",
+            icon: "grid",
+            pressed: state.snap,
+            run: () => (
+              (state.snap = !state.snap),
+              showBar(),
+              say(state.snap ? "Corners snap to the grid." : "Corners move freely.")
+            ),
+          },
+          {
+            label: "Angles",
+            icon: "angle",
+            pressed: state.angles,
+            run: () => ((state.angles = !state.angles), updateGeo(o), showBar()),
+          },
+          {
+            label: "Flip",
+            icon: "flip",
+            run: () => (
+              (o.pts = o.pts.map(([x, y]) => [GEO.W / GEO.u - x, y])),
+              updateGeo(o),
+              say("Flipped left to right.")
+            ),
+          },
+          { label: "Describe", icon: "describe", run: () => readOut(geoDescription(o)) },
+          { sep: true },
+          { label: "Done", icon: "done", primary: true, run: () => exitFocus() },
+        ];
+      if (o.type === "eq")
+        return [
+          { label: "Edit", icon: "edit", run: () => edit(o.id) },
+          { label: "Solve step by step", icon: "solve", run: () => startSteps(o.id), hidden: !!state.steps[o.id] },
+          { label: "Read aloud", icon: "read", run: () => readObj(o) },
+          { label: "Color terms", icon: "color", pressed: colorOn, run: toggleColor },
+          { sep: true },
+          { label: "More", icon: "more", more: true },
+        ];
+      if (o.type === "graph")
+        return [
+          { label: "Edit function", icon: "edit", run: () => editGraphFn(o) },
+          { label: "Listen", icon: "listen", run: () => listen(o) },
+          { label: "Describe", icon: "describe", run: () => readOut(graphDescription(o)) },
+          { sep: true },
+          { label: "More", icon: "more", more: true },
+        ];
+      if (o.type === "geo")
+        return [
+          { label: "Edit shape", icon: "focus", primary: true, run: () => enterFocus(o.id) },
+          { label: "Describe", icon: "describe", run: () => readOut(geoDescription(o)) },
+          { sep: true },
+          { label: "More", icon: "more", more: true },
+        ];
+      return [
+        { label: "Edit", icon: "edit", run: () => edit(o.id) },
+        { label: "Read aloud", icon: "read", run: () => readObj(o) },
+        { label: "Bigger", icon: "bigger", run: () => resizeText(o, 2) },
+        { label: "Smaller", icon: "smaller", run: () => resizeText(o, -2) },
+        { sep: true },
+        { label: "More", icon: "more", more: true },
+      ];
+    }
+    function showBar() {
+      const o = obj(state.sel);
+      if (!o || (state.editing && state.editing === o.id)) {
+        bar.hidden = true;
+        return;
+      }
+      bar.setAttribute("aria-label", `${TYPE_NAME[o.type]} tools`);
+      bar.innerHTML = "";
+      for (const a of actionsFor(o)) {
+        if (a.hidden) continue;
+        if (a.sep) {
+          bar.insertAdjacentHTML("beforeend", '<span class="sep" aria-hidden="true"></span>');
+          continue;
+        }
+        const b = document.createElement("button");
+        b.innerHTML = `${icon(a.icon)}<span>${esc(a.label)}</span>`;
+        if (a.primary) b.className = "primary";
+        if (a.pressed !== undefined) b.setAttribute("aria-pressed", String(a.pressed));
+        if (a.more) {
+          b.setAttribute("aria-haspopup", "true");
+          b.setAttribute("aria-expanded", "false");
+          b.addEventListener("click", () => openMore(o, b));
+        } else b.addEventListener("click", () => a.run());
+        bar.appendChild(b);
+      }
+      bar.hidden = false;
+      positionBar();
+    }
+    function positionBar() {
+      if (bar.hidden || narrow()) return;
+      const o = obj(state.sel);
+      if (!o) return;
+      const sr = stage.getBoundingClientRect();
+      const bw = bar.offsetWidth;
+      const bh = bar.offsetHeight;
+      if (state.focus) {
+        bar.style.left = Math.max(8, (sr.width - bw) / 2) + "px";
+        bar.style.top = "12px";
+        return;
+      }
+      const r = o.el.getBoundingClientRect();
+      let left = r.left - sr.left + r.width / 2 - bw / 2;
+      left = clamp(left, 8, Math.max(8, sr.width - bw - 8));
+      let top = r.top - sr.top - bh - 10;
+      if (top < 8) top = Math.min(r.bottom - sr.top + 10, sr.height - bh - 8);
+      bar.style.left = left + "px";
+      bar.style.top = top + "px";
+    }
+    bar.addEventListener("keydown", (e) => {
+      const btns = [...bar.querySelectorAll("button")];
+      const i = btns.indexOf(document.activeElement);
+      if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+        e.preventDefault();
+        btns[(i + (e.key === "ArrowRight" ? 1 : -1) + btns.length) % btns.length].focus();
+      } else if (e.key === "Escape" || (e.key === "Tab" && e.shiftKey && i === 0)) {
+        e.preventDefault();
+        e.stopPropagation();
+        const o = obj(state.sel);
+        if (state.focus) exitFocus();
+        else if (o) o.el.focus();
+      }
+    });
+
+    function openMore(o, btn) {
+      if (!menu.hidden) return closeMenu();
+      const items = [
+        { label: "Exact values", icon: "details", run: () => openList(o.id) },
+        { label: "Duplicate", icon: "copy", run: () => duplicate(o.id) },
+        { label: "Delete", icon: "trash", run: () => removeObj(o.id) },
+      ];
+      if (o.type === "graph")
+        items.unshift({
+          label: "Make square",
+          icon: "grid",
+          run: () => say("Make square evens out the graph's x and y so circles look round."),
+        });
+      menu.innerHTML = "";
+      menu.setAttribute("role", "menu");
+      for (const it of items) {
+        const b = document.createElement("button");
+        b.setAttribute("role", "menuitem");
+        b.innerHTML = `${icon(it.icon)}<span>${esc(it.label)}</span>`;
+        b.addEventListener("click", () => {
+          closeMenu();
+          it.run();
+        });
+        menu.appendChild(b);
+      }
+      menu.hidden = false;
+      btn.setAttribute("aria-expanded", "true");
+      const sr = stage.getBoundingClientRect();
+      const br = btn.getBoundingClientRect();
+      menu.style.left = clamp(br.right - sr.left - menu.offsetWidth, 8, sr.width - menu.offsetWidth - 8) + "px";
+      const below = br.bottom - sr.top + 6;
+      menu.style.top = (below + menu.offsetHeight > sr.height ? br.top - sr.top - menu.offsetHeight - 6 : below) + "px";
+      menu.querySelector("button").focus();
+      menu.onkeydown = (e) => {
+        const bs = [...menu.querySelectorAll("button")];
+        const i = bs.indexOf(document.activeElement);
+        if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+          e.preventDefault();
+          bs[(i + (e.key === "ArrowDown" ? 1 : -1) + bs.length) % bs.length].focus();
+        }
+        if (e.key === "Escape") {
+          e.stopPropagation();
+          closeMenu();
+          btn.focus();
+        }
+      };
+    }
+    function closeMenu() {
+      if (menu.hidden) return;
+      menu.hidden = true;
+      bar.querySelectorAll('[aria-expanded="true"]').forEach((b) => b.setAttribute("aria-expanded", "false"));
+    }
+
+    // ---------- Actions ----------
+    function readOut(text) {
+      say(text);
+      speak(text);
+    }
+    function readObj(o) {
+      o.el.classList.add("reading");
+      setTimeout(() => o.el.classList.remove("reading"), 2200);
+      readOut(o.type === "eq" ? spoken(o.src) : describe(o));
+    }
+    function toggleColor() {
+      const on = app.classList.toggle("color-terms");
+      showBar();
+      say(
+        on
+          ? "Terms with x are blue and underlined. Numbers are orange with a dotted underline."
+          : "Terms are plain again.",
+      );
+    }
+    function resizeText(o, d) {
+      o.size = clamp(o.size + d, 14, 48);
+      renderObj(o);
+      positionBar();
+    }
+    let audioCtx = null;
+    function listen(o) {
+      try {
+        audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+        const t = audioCtx.currentTime + 0.05;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        const n = 64;
+        const curve = new Float32Array(n);
+        for (let i = 0; i < n; i++) {
+          const x = -7 + (14 * i) / (n - 1);
+          const y = clamp(o.m * x + o.b, -6, 6);
+          curve[i] = 440 * Math.pow(2, y / 6);
+        }
+        osc.type = "triangle";
+        osc.frequency.setValueCurveAtTime(curve, t, 2);
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.exponentialRampToValueAtTime(0.18, t + 0.05);
+        gain.gain.setValueAtTime(0.18, t + 1.9);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + 2);
+        osc.connect(gain).connect(audioCtx.destination);
+        osc.start(t);
+        osc.stop(t + 2.05);
+        say("Playing the line from left to right: higher pitch means higher up.");
+      } catch (e) {
+        say("Sound isn't available in this browser.");
+      }
+    }
+    function readBoard() {
+      const o = obj(state.sel);
+      if (o) return readObj(o);
+      const text = state.objects.map(describe).join(". ");
+      readOut(text);
+    }
+
+    // ---------- Tools dock and workspaces ----------
+    const TOOLS = {
+      select: { label: "Select", icon: "select", works: true },
+      pen: { label: "Pen", icon: "pen" },
+      text: { label: "Text", icon: "text", works: true },
+      math: { label: "Math", icon: "math", works: true },
+      graph: { label: "Graph", icon: "graph" },
+      table: { label: "Table", icon: "table", phase: 2 },
+      tiles: { label: "Algebra tiles", icon: "tiles", phase: 2 },
+      shape: { label: "Shapes", icon: "shape" },
+      measure: { label: "Measure", icon: "measure" },
+      construct: { label: "Construct", icon: "construct" },
+      numline: { label: "Number line", icon: "numline" },
+      fraction: { label: "Fraction bars", icon: "fraction", phase: 5 },
+      blocks: { label: "Base-ten blocks", icon: "blocks", phase: 5 },
+      data: { label: "Data table", icon: "table", phase: 5 },
+      chart: { label: "Chart", icon: "chart", phase: 5 },
+      spinner: { label: "Spinner", icon: "spinner", phase: 5 },
+    };
+    const WORKSPACES = {
+      elementary: { name: "Elementary", tools: ["numline", "fraction", "blocks"] },
+      algebra: { name: "Algebra", tools: ["graph", "table", "tiles"] },
+      geometry: { name: "Geometry", tools: ["shape", "measure", "construct"] },
+      statistics: { name: "Statistics", tools: ["data", "chart", "spinner"] },
+    };
+    function renderDock() {
+      const dock = $("#dock");
+      const ws = WORKSPACES[state.ws];
+      const btn = (k) => {
+        const t = TOOLS[k];
+        return `<button class="tool" data-tool="${k}" aria-pressed="${state.tool === k}">${icon(t.icon)}<span>${esc(t.label)}</span></button>`;
+      };
+      dock.innerHTML =
+        ["select", "pen", "text", "math"].map(btn).join("") +
+        `<div class="dock-label">${esc(ws.name)}</div>` +
+        ws.tools.map(btn).join("");
+    }
+    function setTool(k) {
+      state.tool = k;
+      stage.classList.toggle("placing", k === "text" || k === "math");
+      renderDock();
+    }
+    $("#dock").addEventListener("click", (e) => {
+      const b = e.target.closest(".tool");
+      if (!b) return;
+      const k = b.dataset.tool;
+      const t = TOOLS[k];
+      if (t.works) {
+        setTool(k);
+        if (k === "text" || k === "math")
+          say(`Click on the board to place ${k === "math" ? "an equation" : "text"} and type it right there.`);
+        return;
+      }
+      if (k === "graph") {
+        const g = state.objects.find((o) => o.type === "graph");
+        if (g) {
+          select(g.id);
+          g.el.focus();
+        }
+        return say("In the real app, Graph draws a new graph where you click. Try dragging the dots on this one.");
+      }
+      if (k === "pen") return say("The pen draws as it does today. Drawing over a graph stays on top of it.");
+      say(
+        t.phase
+          ? `${t.label} comes in phase ${t.phase} of the roadmap. It will be placed where you click, like everything else.`
+          : `${t.label} works as it does in today's Geometry mode, from this dock.`,
+      );
+    });
+    $("#ws").addEventListener("change", (e) => {
+      state.ws = e.target.value;
+      renderDock();
+      say(`${WORKSPACES[state.ws].name} workspace: the dock shows ${WORKSPACES[state.ws].name.toLowerCase()} tools.`);
+    });
+
+    // ---------- Drawers: board as a list, and the teacher's class view ----------
+    let drawerKind = null;
+    let drawerOpener = null;
+    function openDrawer(kind, opener) {
+      drawerKind = kind;
+      drawerOpener = opener;
+      drawer.hidden = false;
+      $("#list-btn").setAttribute("aria-expanded", String(kind === "list"));
+      $("#class-btn").setAttribute("aria-expanded", String(kind === "class"));
+      if (kind === "list") renderList();
+      else renderClass();
+      drawer.querySelector("h2").focus();
+    }
+    function closeDrawer() {
+      drawer.hidden = true;
+      drawerKind = null;
+      $("#list-btn").setAttribute("aria-expanded", "false");
+      $("#class-btn").setAttribute("aria-expanded", "false");
+      if (drawerOpener) drawerOpener.focus();
+    }
+    function openList(id) {
+      openDrawer("list", $("#list-btn"));
+      if (id) {
+        const b = drawer.querySelector(`[data-pick="${id}"]`);
+        if (b) b.focus();
+      }
+    }
+    function renderList() {
+      drawer.innerHTML = `
+        <div class="drawer-head"><h2 id="drawer-title" tabindex="-1">Board as a list</h2>
+          <button class="icon-btn" data-close aria-label="Close">${icon("close")}</button></div>
+        <p>The same board, as a list. Screen readers, switch users and anyone who wants exact values can do everything from here.</p>
+        <ul class="list-items">${state.objects
+          .map(
+            (o) =>
+              `<li><button data-pick="${o.id}" aria-current="${state.sel === o.id}"><b>${esc(TYPE_NAME[o.type][0].toUpperCase() + TYPE_NAME[o.type].slice(1))}</b>${esc(describe(o))}</button></li>`,
+          )
+          .join("")}</ul>`;
+    }
+    function syncList() {
+      if (drawerKind === "list") renderList();
+    }
+    const CLASS = [
+      { n: "Ava", s: "Working", w: "2x = 8" },
+      { n: "Ben", s: "Stuck", w: "2x + 5 = 13" },
+      { n: "Carlos", s: "Done", w: "x = 4" },
+      { n: "Dee", s: "Check a step", w: "2x = 18" },
+      { n: "Eli", s: "Done", w: "x = 4" },
+      { n: "Fatima", s: "Working", w: "2x + 5 − 5 = 13 − 5" },
+    ];
+    function renderClass() {
+      const chip = (s) =>
+        `<span class="chip ${s === "Done" ? "ok" : s === "Working" ? "" : "warn"}">${s === "Done" ? "✓ " : s === "Stuck" ? "✋ " : ""}${esc(s)}</span>`;
+      drawer.innerHTML = `
+        <div class="drawer-head"><h2 id="drawer-title" tabindex="-1">Period 3 · Algebra 1 <span class="tag">Example class</span></h2>
+          <button class="icon-btn" data-close aria-label="Close">${icon("close")}</button></div>
+        <div class="lock-note">${icon("lock")}<span>Names and work are encrypted on this device. Only you and each student hold the keys; MathCanvas's servers can't read them.</span></div>
+        <div class="row-btns">
+          <button class="btn" data-demo="Every student's screen is paused until you unlock it.">${icon("lock")}Lock screens</button>
+          <button class="btn" data-demo="Shows a student's board to the class with their name hidden.">Show work, no names</button>
+          <button class="btn" data-demo="Asks everyone one question; answers appear together, without names.">Quick check</button>
+        </div>
+        <div class="students">${CLASS.map(
+          (
+            c,
+          ) => `<button class="stu" data-demo="Opens ${esc(c.n)}'s board beside yours, live. You can leave a comment or a sticker on it.">
+            <span class="stu-name">${esc(c.n)}</span><span class="math">${mathHTML(c.w)}</span>${chip(c.s)}</button>`,
+        ).join("")}</div>`;
+      markTask("teacher");
+    }
+    drawer.addEventListener("click", (e) => {
+      if (e.target.closest("[data-close]")) return closeDrawer();
+      const pick = e.target.closest("[data-pick]");
+      if (pick) {
+        const o = obj(pick.dataset.pick);
+        select(o.id);
+        o.el.focus();
+        return;
+      }
+      const demo = e.target.closest("[data-demo]");
+      if (demo) say(demo.dataset.demo);
+    });
+    drawer.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        closeDrawer();
+      }
+    });
+    $("#list-btn").addEventListener("click", (e) =>
+      drawerKind === "list" ? closeDrawer() : openDrawer("list", e.currentTarget),
+    );
+    $("#class-btn").addEventListener("click", (e) =>
+      drawerKind === "class" ? closeDrawer() : openDrawer("class", e.currentTarget),
+    );
+
+    function setMode(mode) {
+      state.mode = mode;
+      app.classList.toggle("teacher", mode === "teacher");
+      $("#mode-student").setAttribute("aria-pressed", String(mode === "student"));
+      $("#mode-teacher").setAttribute("aria-pressed", String(mode === "teacher"));
+      if (mode === "student" && drawerKind === "class") closeDrawer();
+      say(
+        mode === "teacher"
+          ? "Teacher mode: Class opens your class view."
+          : "Student mode: just the board and its tools.",
+      );
+    }
+    $("#mode-student").addEventListener("click", () => setMode("student"));
+    $("#mode-teacher").addEventListener("click", () => setMode("teacher"));
+
+    // ---------- Top bar: read aloud, mic, text size and contrast ----------
+    $("#read-btn").addEventListener("click", readBoard);
+    $("#mic-btn").addEventListener("click", () => {
+      openPalette();
+      say(
+        "Voice works as it does today: hold the mic and say a command, like “graph y equals 3x minus 2”. Here, type it instead.",
+      );
+    });
+    const lookBtn = $("#look-btn");
+    let lookMenu = null;
+    lookBtn.addEventListener("click", () => {
+      if (lookMenu) return closeLook();
+      lookMenu = document.createElement("div");
+      lookMenu.className = "menu";
+      lookMenu.style.position = "fixed";
+      lookMenu.innerHTML = `
+        <div class="row"><span>Text size</span><span>
+          <button id="ui-smaller" aria-label="Smaller text">A−</button>
+          <button id="ui-bigger" aria-label="Bigger text">A+</button></span></div>
+        <label>High contrast <input type="checkbox" class="switch" id="hc-switch" ${app.classList.contains("hc") ? "checked" : ""}></label>
+        <label>Color-coded terms <input type="checkbox" class="switch" id="ct-switch" ${app.classList.contains("color-terms") ? "checked" : ""}></label>`;
+      document.body.appendChild(lookMenu);
+      const r = lookBtn.getBoundingClientRect();
+      lookMenu.style.top = r.bottom + 6 + "px";
+      lookMenu.style.left =
+        Math.max(8, Math.min(r.right - lookMenu.offsetWidth, innerWidth - lookMenu.offsetWidth - 8)) + "px";
+      lookBtn.setAttribute("aria-expanded", "true");
+      const scale = (d) => {
+        const v = clamp(Number(getComputedStyle(app).getPropertyValue("--ui")) + d, 0.85, 1.6);
+        app.style.setProperty("--ui", v.toFixed(2));
+        renderDock();
+        positionBar();
+        say(`Interface text ${Math.round(v * 100)}%.`);
+      };
+      lookMenu.querySelector("#ui-smaller").addEventListener("click", () => scale(-0.15));
+      lookMenu.querySelector("#ui-bigger").addEventListener("click", () => scale(0.15));
+      lookMenu.querySelector("#hc-switch").addEventListener("change", (e) => {
+        app.classList.toggle("hc", e.target.checked);
+        say(e.target.checked ? "High contrast on." : "High contrast off.");
+      });
+      lookMenu.querySelector("#ct-switch").addEventListener("change", (e) => {
+        if (e.target.checked !== app.classList.contains("color-terms")) toggleColor();
+      });
+      lookMenu.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          closeLook();
+          lookBtn.focus();
+        }
+      });
+      lookMenu.querySelector("button").focus();
+    });
+    function closeLook() {
+      if (!lookMenu) return;
+      lookMenu.remove();
+      lookMenu = null;
+      lookBtn.setAttribute("aria-expanded", "false");
+    }
+    document.addEventListener("pointerdown", (e) => {
+      if (lookMenu && !lookMenu.contains(e.target) && !lookBtn.contains(e.target)) closeLook();
+    });
+
+    // ---------- "What do you want to do?" ----------
+    const palette = $("#palette");
+    const palInput = $("#pal-input");
+    const palList = $("#pal-list");
+    let palItems = [];
+    let palActive = 0;
+    let palOpener = null;
+    function firstOf(type) {
+      return state.objects.find((o) => o.type === type);
+    }
+    function staticCommands() {
+      const eq = (state.sel && obj(state.sel).type === "eq" && obj(state.sel)) || firstOf("eq");
+      const geo = firstOf("geo");
+      return [
+        eq && {
+          label: `Solve ${eq.src} step by step`,
+          kind: "Equation",
+          run: () => (select(eq.id), startSteps(eq.id)),
+        },
+        {
+          label: "Add an equation",
+          kind: "Board",
+          run: () => {
+            const p = freeSpot();
+            const o = addObject("eq", p.x, p.y);
+            select(o.id, false);
+            edit(o.id);
+          },
+        },
+        {
+          label: "Add text",
+          kind: "Board",
+          run: () => {
+            const p = freeSpot();
+            const o = addObject("text", p.x, p.y);
+            select(o.id, false);
+            edit(o.id);
+          },
+        },
+        geo && { label: "Edit the triangle", kind: "Geometry", run: () => enterFocus(geo.id) },
+        { label: "Read the board aloud", kind: "Read aloud", run: () => (deselect(), readBoard()) },
+        { label: "Show the board as a list", kind: "View", run: () => openList() },
+        { label: "Color-code terms", kind: "Look", run: toggleColor },
+        {
+          label: "Make the text bigger",
+          kind: "Look",
+          run: () => {
+            app.style.setProperty("--ui", "1.3");
+            renderDock();
+            say("Interface text 130%.");
+          },
+        },
+        { label: "Turn high contrast on or off", kind: "Look", run: () => app.classList.toggle("hc") },
+        {
+          label: state.mode === "teacher" ? "Switch to Student mode" : "Switch to Teacher mode",
+          kind: "Mode",
+          run: () => setMode(state.mode === "teacher" ? "student" : "teacher"),
+        },
+        ...Object.entries(WORKSPACES).map(([k, w]) => ({
+          label: `Use the ${w.name} workspace`,
+          kind: "Workspace",
+          run: () => (($("#ws").value = k), $("#ws").dispatchEvent(new Event("change"))),
+        })),
+      ].filter(Boolean);
+    }
+    function commandsFor(q) {
+      const out = [];
+      const query = q.trim();
+      const g = query.match(/^(graph|plot|draw)\s+(.+)$/i);
+      if (g) {
+        try {
+          const v = parseExpr(g[2].replace(/^\s*y\s*=/i, ""));
+          const graph = firstOf("graph");
+          out.push({
+            label: `Graph y = ${linearText(v.a, v.b)}`,
+            kind: "Graph",
+            run: () => {
+              setLine(graph, v.a, v.b);
+              select(graph.id);
+              graph.el.focus();
+              say(`Graphed y = ${linearText(v.a, v.b)}.`);
+              markTask("cmd");
+            },
+          });
+        } catch (e) {
+          out.push({
+            label: `Graph “${g[2]}”: this prototype draws lines only, like y = 3x − 2`,
+            kind: "Graph",
+            disabled: true,
+          });
+        }
+      } else if (query.includes("=") && /x/i.test(query)) {
+        try {
+          parseEquation(query);
+          out.push({
+            label: `Add the equation ${query}`,
+            kind: "Equation",
+            run: () => {
+              const p = freeSpot();
+              const o = addObject("eq", p.x, p.y, query);
+              select(o.id);
+              o.el.focus();
+              say(`Added ${query}.`);
+            },
+          });
+          out.push({
+            label: `Solve ${query} step by step`,
+            kind: "Equation",
+            run: () => {
+              const p = freeSpot();
+              const o = addObject("eq", p.x, p.y, query);
+              select(o.id);
+              startSteps(o.id);
+            },
+          });
+        } catch (e) {
+          /* not an equation the prototype reads */
+        }
+      }
+      const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+      for (const c of staticCommands())
+        if (words.every((w) => c.label.toLowerCase().includes(w) || c.kind.toLowerCase().includes(w))) out.push(c);
+      return out;
+    }
+    function renderPalette() {
+      palItems = commandsFor(palInput.value);
+      palActive = Math.min(palActive, Math.max(0, palItems.length - 1));
+      palList.innerHTML = palItems.length
+        ? palItems
+            .map(
+              (c, i) =>
+                `<li role="option" id="pal-${i}" aria-selected="${i === palActive}" ${c.disabled ? 'aria-disabled="true"' : ""}><span>${esc(c.label)}</span><span class="kind">${esc(c.kind)}</span></li>`,
+            )
+            .join("")
+        : '<li class="pal-empty" role="option" aria-disabled="true" aria-selected="false">Nothing matches yet. Try “graph y = 3x − 2” or “solve”.</li>';
+      if (palItems.length) palInput.setAttribute("aria-activedescendant", `pal-${palActive}`);
+      else palInput.removeAttribute("aria-activedescendant");
+    }
+    function openPalette() {
+      palOpener = document.activeElement;
+      closeMenu();
+      closeLook();
+      palette.hidden = false;
+      palInput.value = "";
+      palActive = 0;
+      renderPalette();
+      palInput.focus();
+    }
+    function closePalette(restore = true) {
+      palette.hidden = true;
+      if (restore && palOpener && palOpener.focus) palOpener.focus();
+    }
+    function runPalette(i) {
+      const c = palItems[i];
+      if (!c || c.disabled) return;
+      closePalette(false);
+      c.run();
+    }
+    palInput.addEventListener("input", () => {
+      palActive = 0;
+      renderPalette();
+    });
+    palInput.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        if (!palItems.length) return;
+        palActive = (palActive + (e.key === "ArrowDown" ? 1 : -1) + palItems.length) % palItems.length;
+        renderPalette();
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        runPalette(palActive);
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        closePalette();
+      } else if (e.key === "Tab") e.preventDefault();
+    });
+    palList.addEventListener("click", (e) => {
+      const li = e.target.closest("[role=option]");
+      if (li && li.id) runPalette(Number(li.id.slice(4)));
+    });
+    palette.addEventListener("pointerdown", (e) => {
+      if (e.target === palette) closePalette();
+    });
+    $("#cmd-btn").addEventListener("click", openPalette);
+
+    // ---------- Keyboard everywhere ----------
+    document.addEventListener("keydown", (e) => {
+      const inField = e.target.matches("input, textarea, select");
+      if ((e.key === "/" && !inField) || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k")) {
+        e.preventDefault();
+        if (palette.hidden) openPalette();
+        return;
+      }
+      if (e.key === "Escape" && !inField) {
+        if (lookMenu) return (closeLook(), lookBtn.focus());
+        if (!menu.hidden) return closeMenu();
+        if (state.focus) return exitFocus();
+        if (state.sel) {
+          const o = obj(state.sel);
+          deselect();
+          if (o) o.el.blur();
+        }
+      }
+    });
+
+    // ---------- Things to try ----------
+    const done = new Set();
+    function markTask(t) {
+      if (done.has(t)) return;
+      done.add(t);
+      const li = document.querySelector(`[data-task="${t}"]`);
+      if (li) {
+        li.classList.add("done");
+        li.querySelector(".tick").setAttribute("aria-hidden", "false");
+        li.querySelector(".tick").setAttribute("aria-label", "Done");
+        li.querySelector(".tick").setAttribute("role", "img");
+      }
+      $("#try-count").textContent = `${done.size} of 6`;
+    }
+    const tryToggle = $("#try-toggle");
+    function setTryOpen(open) {
+      tryToggle.setAttribute("aria-expanded", String(open));
+      $("#try-body").hidden = !open;
+    }
+    tryToggle.addEventListener("click", () => setTryOpen(tryToggle.getAttribute("aria-expanded") !== "true"));
+
+    // ---------- Start ----------
+    renderDock();
+    for (const o of state.objects) makeObj(o);
+    fitView(false);
+    if (narrow()) setTryOpen(false);
+    let resizeTimer = 0;
+    new ResizeObserver(() => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        if (state.focus) {
+          focusView(obj(state.focus));
+          applyView(false);
+        } else fitView(false);
+      }, 60);
+    }).observe(stage);
+    if (document.fonts) document.fonts.ready.then(() => (state.objects.forEach(place), positionBar()));
+  })();
+</script>
