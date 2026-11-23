@@ -513,7 +513,7 @@
           <text class="nl-num" x="826" y="104">6</text>
           <text class="nl-name" x="70" y="128">Groundwork</text>
           <text class="nl-name" x="196" y="128">New design</text>
-          <text class="nl-name" x="322" y="128">Supports + Algebra</text>
+          <text class="nl-name" x="322" y="128">Motor supports + Algebra</text>
           <text class="nl-name" x="448" y="128">Your class</text>
           <text class="nl-name" x="574" y="128">Live lessons</text>
           <text class="nl-name" x="700" y="128">Every course</text>
@@ -570,7 +570,10 @@
             <li><span>A clickable prototype of the new design</span><span class="chip now">In progress</span></li>
             <li><span>Colors, themes and sizes for the new design</span><span class="chip planned">Planned</span></li>
             <li><span>Boards that can sync between devices</span><span class="chip planned">Planned</span></li>
-            <li><span>Choosing the drawing canvas</span><span class="chip planned">Planned</span></li>
+            <li>
+              <span>Choosing the drawing canvas: MathCanvas will have its own</span
+              ><span class="chip done">Decided</span>
+            </li>
           </ul>
           <a class="try-link" href="https://claude.ai/artifact/GGC7wwHPSYTxHm3QDhzZ3D">Try the prototype →</a>
         </div>
@@ -593,7 +596,9 @@
             <li>Solving steps are written down the board under the equation, like on paper.</li>
             <li>A “What do you want to do?” box that students can type or speak into.</li>
             <li>Tools sorted by course, and a simpler student view beside a teacher view.</li>
-            <li>Works on phones and tablets held either way up, with pinch to zoom.</li>
+            <li>
+              Built for school Chromebooks and iPads first, and works on phones held either way up, with pinch to zoom.
+            </li>
           </ul>
         </div>
       </li>
@@ -602,16 +607,21 @@
         <div class="marker" aria-hidden="true">2</div>
         <div class="phase-body">
           <div class="phase-top">
-            <h3>Phase 2: Supports for every learner, and Algebra 1 in depth</h3>
+            <h3>Phase 2: Supports for writing and movement, and Algebra 1 in depth</h3>
             <span class="chip planned">Planned</span>
           </div>
-          <p class="for-you">The best tool there is for Algebra 1 with accommodations, before going broad.</p>
+          <p class="for-you">First, students who find writing or fine movement hard. Other supports follow.</p>
           <ul>
-            <li>Accommodation profiles: read-aloud, hints, calculator, text size and extra time, saved together.</li>
-            <li>Switch access, eye-gaze-friendly buttons and braille output (Nemeth and UEB).</li>
-            <li>Focus mode (one step at a time), color-coded terms, and hints in three levels.</li>
-            <li>Systems and quadratics step by step, tables linked to graphs, and algebra tiles.</li>
+            <li>Switch access, and eye gaze or head pointers: rest on a button to press it.</li>
+            <li>A big-key math keyboard with one-tap fractions, exponents and roots.</li>
+            <li>Nothing that needs a precise drag, a double-tap or quick timing, and more done by voice.</li>
+            <li>Accommodation profiles: switch, voice, read-aloud, hints, text size and extra time, saved together.</li>
+            <li>Systems and quadratics step by step, tables linked to graphs, and algebra tiles placed by tapping.</li>
             <li>Multi-page lessons, templates, worksheet import and PDF export.</li>
+            <li>
+              Later: braille output, focus mode, color-coded terms and hints in three levels, for vision, reading and
+              dyscalculia needs.
+            </li>
           </ul>
         </div>
       </li>
@@ -626,6 +636,7 @@
           <p class="for-you">Assign work, see it come back, and give feedback.</p>
           <ul>
             <li>Students join with a class code or a printed QR card. No student emails or passwords.</li>
+            <li>School and district admin accounts, and a data-privacy agreement your district signs.</li>
             <li>Assign boards and lessons, each with the student's own accommodations.</li>
             <li>Answers checked automatically, with partial credit for steps.</li>
             <li>Leave comments, stickers or a voice note on a student's work.</li>
@@ -690,9 +701,21 @@
     </ol>
   </section>
 
+  <section aria-labelledby="cost-h">
+    <h2 id="cost-h">What it costs</h2>
+    <p class="section-intro">
+      Free for individual teachers and students, with some limits. Schools and districts can get a license for every
+      teacher and class, with admin accounts and a signed data-privacy agreement. MathCanvas is paid for by school
+      licenses, never by students' data or ads.
+    </p>
+  </section>
+
   <section aria-labelledby="privacy-h">
     <h2 id="privacy-h">Your students' privacy</h2>
-    <p class="section-intro">These promises hold for every phase above.</p>
+    <p class="section-intro">
+      These promises hold for every phase above. MathCanvas starts in the US, but it's built to the strictest
+      student-privacy rules: the toughest US state laws and Europe's GDPR.
+    </p>
     <ul class="promises">
       <li>
         <h3>Only a name</h3>
@@ -747,7 +770,12 @@
           <li>
             Teacher sign-in with passkeys (WebAuthn/FIDO2) or school Google or Microsoft sign-in. No student passwords.
           </li>
-          <li>TLS 1.3, a strict Content-Security-Policy, no third-party scripts, open-source client.</li>
+          <li>TLS 1.3, a strict Content-Security-Policy, no third-party scripts. Open source under the AGPL.</li>
+          <li>
+            Hosted in the US on Cloudflare. Built to the GDPR and the strictest US state student-privacy laws (such as
+            California's SOPIPA, New York's Education Law 2-d and Illinois's SOPPA). Schools are told of a breach within
+            72 hours.
+          </li>
           <li>
             An independent security audit and penetration test before any pilot; a data-privacy agreement for your
             district; FERPA and COPPA built in from the start.

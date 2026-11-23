@@ -108,6 +108,8 @@ Input layer ──► Command layer ──► Document store ──► Views
 | Scope creep | Ship Phase 1+2 and test with users before Phase 3+ |
 
 ## 11. Open questions for the owner
+Answered on 23 November 2026: see the Decisions section of [docs/roadmap.md](docs/roadmap.md). In short: Algebra 1 first, motor and writing needs first, school licenses with free limited individual use, and live collaboration in Phase 4.
+
 - Which grade levels and math topics first (e.g. Algebra 1, graphing lines)?
 - Free forever, or school licensing later?
 - Which disabilities to prioritize first (writing/motor vs. vision vs. dyslexia)?

@@ -16,6 +16,10 @@ When a change starts, finishes, changes or moves a roadmap item, in the same cha
 
 Both HTML files are fragments: the Artifact host adds the doctype, `<html>` and `<body>`. To open one locally, wrap it in a page first.
 
+## Decisions
+
+The owner's decisions are logged in the Decisions section of `docs/roadmap.md` (our own canvas, motor and writing needs first, AGPL, Yjs, Cloudflare, US-only but built to the strictest rules, and more). Build to them, and ask before reopening one. Log new decisions there.
+
 ## Security and privacy
 
 Anything that touches accounts, classes or student data follows the decided design in the appendix of `docs/roadmap.md`: end-to-end encryption, a display name as the only thing stored about a student, standards and audited libraries only, never home-made cryptography.
