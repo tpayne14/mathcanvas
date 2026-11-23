@@ -34,7 +34,7 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 
 ## In progress
 
-Nothing yet.
+- **0.4, step 1 of 7 ([plan](../yjs-plan.md), section 9):** Add `yjs` 13.6.33 and `fractional-indexing` 4.0.0 (pinned), `toYDoc`/`fromYDoc` and an exported `validateObject`, with property tests that any valid document round-trips. Not used by the app yet. Claimed 23 November 2026 by the project manager ([session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)).
 
 ---
 
@@ -42,13 +42,12 @@ Nothing yet.
 
 In order. Each step leaves the branch working.
 
-1. **0.4, step 1 of 7 ([plan](../yjs-plan.md), section 9):** Add `yjs` 13.6.33 and `fractional-indexing` 4.0.0 (pinned), `toYDoc`/`fromYDoc` and an exported `validateObject`, with property tests that any valid document round-trips. Not used by the app yet.
-2. **0.4, step 2 of 7 ([plan](../yjs-plan.md), section 9):** `writeDiff` and the `z` keys for stacking order, with property tests that it matches `applyCommand` for random commands. The store is unchanged.
-3. **0.4, step 3 of 7 ([plan](../yjs-plan.md), section 9):** Run the store on the `Y.Doc` with `Y.UndoManager`: all store, action and e2e tests pass, and a 500-object board is timed.
-4. **0.4, step 4 of 7 ([plan](../yjs-plan.md), section 9):** Two-document tests: each person undoes only their own changes, edits converge, and moving one object at once never duplicates it.
-5. **0.4, step 5 of 7 ([plan](../yjs-plan.md), section 9):** Save Yjs updates through Dexie version 2: validated on load, bad rows set aside, the page-close backup kept, two tabs' changes merge.
-6. **0.4, step 6 of 7 ([plan](../yjs-plan.md), section 9):** Move today's saved boards over once, and compact the updates, with tests for an old database, bad data and compaction.
-7. **0.4, step 7 of 7 ([plan](../yjs-plan.md), section 9):** Tidy up, mark 0.4 Done in the roadmap and on the teacher page, and republish it.
+1. **0.4, step 2 of 7 ([plan](../yjs-plan.md), section 9):** `writeDiff` and the `z` keys for stacking order, with property tests that it matches `applyCommand` for random commands. The store is unchanged.
+2. **0.4, step 3 of 7 ([plan](../yjs-plan.md), section 9):** Run the store on the `Y.Doc` with `Y.UndoManager`: all store, action and e2e tests pass, and a 500-object board is timed.
+3. **0.4, step 4 of 7 ([plan](../yjs-plan.md), section 9):** Two-document tests: each person undoes only their own changes, edits converge, and moving one object at once never duplicates it.
+4. **0.4, step 5 of 7 ([plan](../yjs-plan.md), section 9):** Save Yjs updates through Dexie version 2: validated on load, bad rows set aside, the page-close backup kept, two tabs' changes merge.
+5. **0.4, step 6 of 7 ([plan](../yjs-plan.md), section 9):** Move today's saved boards over once, and compact the updates, with tests for an old database, bad data and compaction.
+6. **0.4, step 7 of 7 ([plan](../yjs-plan.md), section 9):** Tidy up, mark 0.4 Done in the roadmap and on the teacher page, and republish it.
 
 ---
 
