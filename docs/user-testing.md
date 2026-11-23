@@ -1,6 +1,6 @@
 # User testing after Phase 2
 
-SPEC.md section 9 calls for sessions with real students and special-ed teachers after Phase 2, before any Phase 3 (voice) work. What they find outranks the spec. This guide is for whoever runs those sessions.
+SPEC.md section 9 calls for sessions with real students and special-ed teachers after Phase 2, before any Phase 3 (voice) work. What they find outranks the spec. This guide is for whoever runs those sessions. For testing the prototype of the new UI (roadmap 0.3), see [`prototype-testing.md`](prototype-testing.md).
 
 ## Goals
 

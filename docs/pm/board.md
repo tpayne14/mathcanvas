@@ -25,7 +25,7 @@ Decisions and blockers only the owner can clear. Each says what it holds up.
 The owner's own items, from the roadmap. They're listed so nothing is forgotten; the project manager won't send notifications about them until they hold up work.
 
 - **The cryptographer's review of the security design (0.1):** needed before any code that handles keys (Phase 3). The email asking two or three reviewers for a fixed-price quote, who to ask and what to attach are ready in [`security-review-request.md`](../security-review-request.md), for the owner to send when they choose.
-- **Testing the prototype with teachers and students (0.3):** needed to finish Phase 0, and before Phase 1's UI. The project manager is writing a session plan (below).
+- **Testing the prototype with teachers and students (0.3):** needed to finish Phase 0, and before Phase 1's UI. The session plan is ready: [`prototype-testing.md`](../prototype-testing.md). Before the first session, check the prototype opens for someone not signed in to Claude (it says how). The project manager is first fixing the keyboard gaps it found (Up next).
 - **The final name:** before the teacher page is shared widely.
 - **The free tier's limits:** before Phase 3.
 
@@ -33,7 +33,6 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 
 ## In progress
 
-- **0.3: A session plan for testing the prototype.** Claimed 23 November 2026 by the project manager ([session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)).
 - **0.2: Base components, part 1** (button, toggle button, tool button). Claimed 23 November 2026 by the project manager ([session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)).
 
 ---
@@ -42,10 +41,11 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 
 In order. Each step leaves the branch working.
 
-1. **0.2: Base components, part 2:** segmented control and switch.
-2. **0.2: Base components, part 3:** field and menu.
-3. **0.2: Base components, part 4:** dialog and drawer (focus moves in, is kept there, and returns when it closes).
-4. **0.4: Plan the move to Yjs.** A short design: how the document and the command log map onto Yjs, undo, saving through IndexedDB, and opening boards saved by today's app. Then build it in steps.
+1. **0.3: Fix the prototype's keyboard gaps before the tests,** found while writing the session plan: Tab from an object goes into its bar instead of to the next object (plain Tab reaches only the first object); the graph's dots are marked as sliders but can't be reached or moved with the keyboard; the command box says to hold Shift + Space to speak, which does nothing (remove the hint, since the microphone isn't built). Then update the keyboard notes in `prototype-testing.md` and republish the prototype.
+2. **0.2: Base components, part 2:** segmented control and switch.
+3. **0.2: Base components, part 3:** field and menu.
+4. **0.2: Base components, part 4:** dialog and drawer (focus moves in, is kept there, and returns when it closes).
+5. **0.4: Plan the move to Yjs.** A short design: how the document and the command log map onto Yjs, undo, saving through IndexedDB, and opening boards saved by today's app. Then build it in steps.
 
 ---
 
@@ -53,6 +53,7 @@ In order. Each step leaves the branch working.
 
 Latest first. Keep the last 15; the git history has the rest.
 
+- **23 November 2026:** 0.3: the session plan for testing the prototype is written ([`prototype-testing.md`](../prototype-testing.md)): 18 student tasks checked against the prototype, a teacher session, privacy and consent, what only pretends, a notes sheet, and how to pass findings back.
 - **23 November 2026:** 0.1, section 8.4: the board-file checks are fuzzed (fast-check 4.10.2, MIT, a dev dependency); two faults it found are fixed.
 - **23 November 2026:** 0.1, section 8.3: the CI workflow's GitHub Actions are pinned by full commit, with the tag in a comment.
 - **23 November 2026:** 0.1: the request for the cryptographer's review is written ([`security-review-request.md`](../security-review-request.md)): who to ask, what to attach and the email; linked from the design and the roadmap.
