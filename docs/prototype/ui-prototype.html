@@ -625,23 +625,68 @@
     filter: grayscale(0.6);
     pointer-events: none;
   }
-  .focus-pill {
+  /* While a shape is edited in place, Done always sits in this corner, at every size. */
+  .focus-top {
     position: absolute;
     left: 12px;
     top: 12px;
-    z-index: 21;
-    display: none;
+    z-index: 24;
+    display: flex;
     align-items: center;
-    gap: 0.5em;
-    padding: 0.4em 0.8em;
-    border-radius: 99px;
-    background: var(--surface);
-    border: 1px solid var(--line);
-    color: var(--muted);
-    font-size: 0.9em;
+    gap: 0.75em;
   }
-  #app.focusing .focus-pill {
-    display: inline-flex;
+  .focus-exit {
+    min-height: 2.9em;
+    padding: 0 1.1em;
+    font-size: 1.05em;
+    font-weight: 700;
+    box-shadow: var(--shadow);
+  }
+  .focus-what {
+    color: var(--muted);
+    font-size: 0.92em;
+    background: var(--bg);
+    border-radius: 0.5em;
+    padding: 0.2em 0.5em;
+  }
+  .focus-what kbd {
+    font-family: var(--font);
+    border: 1px solid var(--border);
+    border-radius: 0.3em;
+    padding: 0 0.3em;
+  }
+  #app.focusing .try,
+  #app.focusing .zoom {
+    display: none;
+  }
+
+  /* Zoom: also pinch with two fingers, or Ctrl + scroll */
+  .zoom {
+    position: absolute;
+    left: 12px;
+    bottom: 12px;
+    z-index: 14;
+    display: flex;
+    background: var(--bg);
+    border: 1.5px solid var(--border);
+    border-radius: 0.8em;
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+  .zoom button {
+    min-width: 2.75em;
+    min-height: 2.75em;
+    border: 0;
+    background: transparent;
+    font-size: 1em;
+    font-variant-numeric: tabular-nums;
+  }
+  .zoom button:hover {
+    background: var(--surface-2);
+  }
+  .zoom #zoom-fit {
+    min-width: 3.6em;
+    border-inline: 1px solid var(--line);
   }
 
   /* Solving, written on the board under the equation */
@@ -1041,6 +1086,9 @@
     border-radius: 0.9em;
     box-shadow: var(--shadow);
   }
+  .try.collapsed {
+    width: auto;
+  }
   .try-toggle {
     width: 100%;
     display: flex;
@@ -1174,30 +1222,73 @@
     color: var(--muted);
   }
 
-  /* ---------- Narrow screens: dock along the bottom, bar above it ---------- */
-  @media (max-width: 760px) {
-    .top {
-      flex-wrap: wrap;
-    }
+  /* ---------- Small screens ---------- */
+  .row-break {
+    display: none;
+  }
+  /* Phones either way up: fewer words in the chrome. */
+  @media (max-width: 760px), (max-height: 520px) {
+    .brand-name,
     .board-name,
     .proto-tag,
-    .tb-label {
+    .tb-label,
+    .cmd kbd,
+    .focus-what {
       display: none;
-    }
-    .cmd {
-      order: 9;
-      flex-basis: 100%;
-      max-width: none;
-    }
-    .tb {
-      margin-left: auto;
-      flex-wrap: wrap;
-      justify-content: flex-end;
-      row-gap: 0.35em;
-      min-width: 0;
     }
     .ws {
       max-width: 8em;
+    }
+    .seg button {
+      padding: 0 0.6em;
+    }
+  }
+
+  /* Portrait phones: the top bar in two rows, tools along the bottom, the bar above them. */
+  @media (max-width: 760px) and (min-height: 521px) {
+    .top {
+      flex-wrap: wrap;
+      row-gap: 0.4em;
+    }
+    .tb {
+      display: contents;
+    }
+    .brand {
+      order: 1;
+    }
+    .ws {
+      order: 2;
+      margin-left: auto;
+    }
+    .seg {
+      order: 3;
+    }
+    .row-break {
+      display: block;
+      order: 4;
+      flex-basis: 100%;
+      height: 0;
+    }
+    .cmd {
+      order: 5;
+      flex: 1 1 0;
+      min-width: 0;
+      margin: 0;
+    }
+    #read-btn {
+      order: 6;
+    }
+    #mic-btn {
+      order: 7;
+    }
+    #list-btn {
+      order: 8;
+    }
+    #class-btn {
+      order: 9;
+    }
+    #look-btn {
+      order: 10;
     }
     .main {
       grid-template-columns: 1fr;
@@ -1224,13 +1315,56 @@
       top: auto !important;
       bottom: 8px;
     }
+    .toast {
+      bottom: 76px;
+    }
     .try {
       bottom: auto;
       top: 12px;
       right: 12px;
     }
-    .focus-pill {
-      display: none !important;
+    .zoom {
+      bottom: auto;
+      top: 12px;
+    }
+  }
+
+  /* Short screens (a phone held sideways): one slim row on top, tools as a column of icons. */
+  @media (max-height: 520px) {
+    .top {
+      padding-block: 0.25em;
+      gap: 0.3em;
+    }
+    .tb {
+      gap: 0.15em;
+    }
+    .cmd {
+      flex: 1 1 4em;
+      margin-inline: 0.2em;
+    }
+    .dock {
+      padding: 0.3em;
+      gap: 0.1em;
+    }
+    .dock-label {
+      display: none;
+    }
+    .tool {
+      width: 2.9em;
+      min-height: 2.75em;
+      padding: 0.3em;
+      justify-content: center;
+    }
+    .tool .tool-label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+    }
+    .toast {
+      bottom: 12px;
     }
   }
   @media (prefers-reduced-motion: reduce) {
@@ -1245,10 +1379,11 @@
   <header class="top">
     <div class="brand">
       <span class="brand-mark" aria-hidden="true">x</span>
-      <span>MathCanvas</span>
+      <span class="brand-name">MathCanvas</span>
     </div>
     <span class="board-name">Lesson 4 · Solving equations</span>
     <span class="proto-tag">Prototype</span>
+    <span class="row-break" aria-hidden="true"></span>
     <button class="cmd" id="cmd-btn" aria-haspopup="dialog">
       <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
         <circle cx="11" cy="11" r="7" />
@@ -1305,7 +1440,17 @@
     <nav class="dock" id="dock" aria-label="Tools"></nav>
     <div class="stage" id="stage">
       <div class="world" id="world" role="region" aria-label="Board. Tab to an object, Enter to edit it."></div>
-      <div class="focus-pill" id="focus-pill">Editing the triangle · <kbd>Esc</kbd> to go back</div>
+      <div class="focus-top" id="focus-top" hidden>
+        <button class="btn primary focus-exit" id="focus-exit">
+          <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>Done
+        </button>
+        <span class="focus-what">Editing the triangle · <kbd>Esc</kbd> also goes back</span>
+      </div>
+      <div class="zoom" id="zoom" role="group" aria-label="Zoom">
+        <button id="zoom-out" aria-label="Zoom out">−</button>
+        <button id="zoom-fit"><span id="zoom-pct">100%</span></button>
+        <button id="zoom-in" aria-label="Zoom in">+</button>
+      </div>
       <div class="ctxbar" id="ctxbar" role="toolbar" hidden></div>
       <div class="menu" id="menu" hidden></div>
       <section class="try" id="try" aria-labelledby="try-title">
@@ -1391,7 +1536,9 @@
     const toastEl = $("#toast");
     const live = $("#live");
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const narrow = () => matchMedia("(max-width: 760px)").matches;
+    // Portrait phone: tools along the bottom and the bar above them. Compact: any phone, either way up.
+    const narrow = () => matchMedia("(max-width: 760px) and (min-height: 521px)").matches;
+    const compact = () => matchMedia("(max-width: 760px), (max-height: 520px)").matches;
     const esc = (s) =>
       String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
     const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -1749,27 +1896,75 @@
     function applyView(animate) {
       world.style.transition = animate && !reduced ? "transform .45s cubic-bezier(.2,.8,.2,1)" : "none";
       world.style.transform = `translate(${view.tx}px, ${view.ty}px) scale(${view.s})`;
+      updateZoom();
       if (animate && !reduced) {
         bar.hidden = true;
         setTimeout(showBar, 470);
       } else showBar();
     }
+    // Fit what's on the board (not the whole page area), never so small it can't be read on a phone.
+    function contentBox() {
+      let x0 = Infinity;
+      let y0 = Infinity;
+      let x1 = -Infinity;
+      let y1 = -Infinity;
+      const add = (x, y, w, h) => {
+        x0 = Math.min(x0, x);
+        y0 = Math.min(y0, y);
+        x1 = Math.max(x1, x + w);
+        y1 = Math.max(y1, y + h);
+      };
+      for (const o of state.objects) add(o.x, o.y, o.el.offsetWidth, o.el.offsetHeight);
+      world
+        .querySelectorAll(".steps")
+        .forEach((st) => add(st.offsetLeft, st.offsetTop, st.offsetWidth, st.offsetHeight));
+      if (x0 === Infinity) return { x: 0, y: 0, w: WORLD_W, h: WORLD_H };
+      return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+    }
     function fitView(animate) {
       const r = stage.getBoundingClientRect();
-      const pad = 20;
-      let s = Math.min(1.1, (r.width - pad * 2) / WORLD_W, (r.height - pad - 44) / WORLD_H);
-      if (narrow()) s = Math.max(s, 0.5);
-      view = { s, tx: Math.max(pad, (r.width - WORLD_W * s) / 2), ty: narrow() ? pad : 44 };
+      const b = contentBox();
+      const pad = compact() ? 16 : 24;
+      const top = compact() ? pad : 64; // room for the bar above the top object
+      let s = Math.min(1.1, (r.width - pad * 2) / b.w, (r.height - top - pad) / b.h);
+      if (compact()) s = Math.max(s, 0.5);
+      const tx = b.w * s <= r.width - pad * 2 ? (r.width - b.w * s) / 2 - b.x * s : pad - b.x * s;
+      view = { s, tx, ty: top - b.y * s };
       applyView(animate);
     }
     function focusView(o) {
       const r = stage.getBoundingClientRect();
-      const top = narrow() ? 16 : 70;
-      const bottom = narrow() ? 76 : 24;
+      const top = 72; // the Done corner, and the bar on bigger screens
+      const bottom = narrow() ? 80 : 20;
+      const side = compact() ? 40 : 32;
       const w = o.el.offsetWidth;
       const h = o.el.offsetHeight;
-      const s = Math.min(3, (r.width - 32) / w, (r.height - top - bottom) / h);
+      const s = Math.min(3, (r.width - side * 2) / w, (r.height - top - bottom) / h);
       view = { s, tx: (r.width - w * s) / 2 - o.x * s, ty: top + (r.height - top - bottom - h * s) / 2 - o.y * s };
+    }
+    // Moves the board without rebuilding the bar, for panning, pinching and zooming.
+    function setTransform() {
+      world.style.transition = "none";
+      world.style.transform = `translate(${view.tx}px, ${view.ty}px) scale(${view.s})`;
+      positionBar();
+      updateZoom();
+    }
+    function zoomTo(s, cx, cy) {
+      const r = stage.getBoundingClientRect();
+      if (cx === undefined) {
+        cx = r.width / 2;
+        cy = r.height / 2;
+      }
+      s = clamp(s, 0.25, 3);
+      view.tx = cx - ((cx - view.tx) * s) / view.s;
+      view.ty = cy - ((cy - view.ty) * s) / view.s;
+      view.s = s;
+      setTransform();
+    }
+    function updateZoom() {
+      const pct = Math.round(view.s * 100) + "%";
+      $("#zoom-pct").textContent = pct;
+      $("#zoom-fit").setAttribute("aria-label", `Fit the board to the screen. Now ${pct}.`);
     }
     function toWorld(clientX, clientY) {
       const r = stage.getBoundingClientRect();
@@ -2150,12 +2345,15 @@
       setTryOpen(false);
       select(id, false);
       app.classList.add("focusing");
+      $("#focus-top").hidden = false;
       o.el.classList.add("focused");
       focusView(o);
       applyView(true);
       updateGeo(o);
       say(
-        "Editing the triangle right where it is. Drag a corner, or Tab to one and use the arrow keys. Esc or Done goes back.",
+        compact()
+          ? "Editing the triangle. Drag a corner. Tap Done, top left, to go back."
+          : "Editing the triangle right where it is. Drag a corner, or Tab to one and use the arrow keys. Done, top left, or Esc goes back.",
       );
       setTimeout(() => o.el.querySelector(".handle").focus(), reduced ? 0 : 480);
     }
@@ -2163,6 +2361,7 @@
       const o = obj(state.focus);
       state.focus = null;
       app.classList.remove("focusing");
+      $("#focus-top").hidden = true;
       if (!o) return;
       o.el.classList.remove("focused");
       updateGeo(o);
@@ -2173,6 +2372,8 @@
         say("Back to the board.");
       }
     }
+
+    $("#focus-exit").addEventListener("click", () => exitFocus());
 
     // ---------- Solving, written down the board under the equation ----------
     function startSteps(id) {
@@ -2428,7 +2629,14 @@
     stage.addEventListener("pointerdown", (e) => {
       if (e.button !== 0) return;
       const t = e.target;
-      if (t.closest(".ctxbar, .menu, .try, .toast, .steps, input, textarea, button, .handle")) return;
+      if (t.closest(".ctxbar, .menu, .try, .toast, .steps, .zoom, .focus-top, input, textarea, button, .handle"))
+        return;
+      // A second finger while the board is being moved: pinch to zoom.
+      if (gesture.pts.size && e.pointerType !== "mouse" && !state.focus) {
+        e.preventDefault();
+        startGesture(e);
+        return;
+      }
       closeMenu();
       const objEl = t.closest(".obj");
       if (state.tool === "text" || state.tool === "math") {
@@ -2477,25 +2685,80 @@
         objEl.addEventListener("pointerup", up);
         return;
       }
-      // Empty board: deselect and pan.
+      // Empty board: deselect, then pan with one finger or pinch with two.
       deselect();
-      const sx = e.clientX;
-      const sy = e.clientY;
-      const tx = view.tx;
-      const ty = view.ty;
-      stage.setPointerCapture(e.pointerId);
-      const move = (ev) => {
-        view.tx = tx + ev.clientX - sx;
-        view.ty = ty + ev.clientY - sy;
-        world.style.transition = "none";
-        world.style.transform = `translate(${view.tx}px, ${view.ty}px) scale(${view.s})`;
-      };
-      const up = () => {
-        stage.removeEventListener("pointermove", move);
-        stage.removeEventListener("pointerup", up);
-      };
-      stage.addEventListener("pointermove", move);
-      stage.addEventListener("pointerup", up);
+      startGesture(e);
+    });
+    const gesture = { pts: new Map(), mode: null };
+    function startGesture(e) {
+      gesture.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      try {
+        stage.setPointerCapture(e.pointerId);
+      } catch (err) {
+        /* the pointer is already gone */
+      }
+      resetGesture();
+    }
+    function resetGesture() {
+      const pts = [...gesture.pts.values()];
+      const r = stage.getBoundingClientRect();
+      gesture.v0 = { ...view };
+      if (pts.length >= 2) {
+        const [a, b] = pts;
+        gesture.mode = "pinch";
+        gesture.d0 = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+        gesture.m0 = { x: (a.x + b.x) / 2 - r.left, y: (a.y + b.y) / 2 - r.top };
+      } else if (pts.length === 1) {
+        gesture.mode = "pan";
+        gesture.p0 = { ...pts[0] };
+      } else gesture.mode = null;
+    }
+    stage.addEventListener("pointermove", (e) => {
+      if (!gesture.pts.has(e.pointerId)) return;
+      gesture.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const pts = [...gesture.pts.values()];
+      const v0 = gesture.v0;
+      if (gesture.mode === "pan") {
+        view.tx = v0.tx + pts[0].x - gesture.p0.x;
+        view.ty = v0.ty + pts[0].y - gesture.p0.y;
+      } else if (gesture.mode === "pinch" && pts.length >= 2) {
+        const r = stage.getBoundingClientRect();
+        const [a, b] = pts;
+        const d = Math.hypot(a.x - b.x, a.y - b.y);
+        const m = { x: (a.x + b.x) / 2 - r.left, y: (a.y + b.y) / 2 - r.top };
+        const s = clamp((v0.s * d) / gesture.d0, 0.25, 3);
+        view.s = s;
+        view.tx = m.x - ((gesture.m0.x - v0.tx) * s) / v0.s;
+        view.ty = m.y - ((gesture.m0.y - v0.ty) * s) / v0.s;
+      } else return;
+      setTransform();
+    });
+    const endGesture = (e) => {
+      if (gesture.pts.delete(e.pointerId)) resetGesture();
+    };
+    stage.addEventListener("pointerup", endGesture);
+    stage.addEventListener("pointercancel", endGesture);
+    // Scroll to move the board; Ctrl + scroll (or a trackpad pinch) to zoom.
+    stage.addEventListener(
+      "wheel",
+      (e) => {
+        if (state.focus || e.target.closest(".drawer, .menu, .try")) return;
+        e.preventDefault();
+        const r = stage.getBoundingClientRect();
+        if (e.ctrlKey || e.metaKey) zoomTo(view.s * Math.exp(-e.deltaY * 0.01), e.clientX - r.left, e.clientY - r.top);
+        else {
+          view.tx -= e.deltaX;
+          view.ty -= e.deltaY;
+          setTransform();
+        }
+      },
+      { passive: false },
+    );
+    $("#zoom-in").addEventListener("click", () => zoomTo(view.s * 1.25));
+    $("#zoom-out").addEventListener("click", () => zoomTo(view.s / 1.25));
+    $("#zoom-fit").addEventListener("click", () => {
+      fitView(true);
+      say(`Fitted the board to the screen, ${Math.round(view.s * 100)}%.`);
     });
     world.addEventListener("dblclick", (e) => {
       const objEl = e.target.closest(".obj");
@@ -2571,8 +2834,6 @@
             ),
           },
           { label: "Describe", icon: "describe", run: () => readOut(geoDescription(o)) },
-          { sep: true },
-          { label: "Done", icon: "done", primary: true, run: () => exitFocus() },
         ];
       if (o.type === "eq")
         return [
@@ -2643,8 +2904,15 @@
       const bw = bar.offsetWidth;
       const bh = bar.offsetHeight;
       if (state.focus) {
-        bar.style.left = Math.max(8, (sr.width - bw) / 2) + "px";
-        bar.style.top = "12px";
+        const ft = $("#focus-top").getBoundingClientRect();
+        let left = Math.max(ft.right - sr.left + 12, (sr.width - bw) / 2);
+        let top = 12;
+        if (left + bw > sr.width - 8) {
+          left = Math.max(8, sr.width - bw - 8);
+          if (left < ft.right - sr.left + 8) top = ft.bottom - sr.top + 8;
+        }
+        bar.style.left = left + "px";
+        bar.style.top = top + "px";
         return;
       }
       const r = o.el.getBoundingClientRect();
@@ -2812,7 +3080,7 @@
       const ws = WORKSPACES[state.ws];
       const btn = (k) => {
         const t = TOOLS[k];
-        return `<button class="tool" data-tool="${k}" aria-pressed="${state.tool === k}">${icon(t.icon)}<span>${esc(t.label)}</span></button>`;
+        return `<button class="tool" data-tool="${k}" aria-pressed="${state.tool === k}" title="${esc(t.label)}">${icon(t.icon)}<span class="tool-label">${esc(t.label)}</span></button>`;
       };
       dock.innerHTML =
         ["select", "pen", "text", "math"].map(btn).join("") +
@@ -3250,6 +3518,7 @@
     function setTryOpen(open) {
       tryToggle.setAttribute("aria-expanded", String(open));
       $("#try-body").hidden = !open;
+      $("#try").classList.toggle("collapsed", !open);
     }
     tryToggle.addEventListener("click", () => setTryOpen(tryToggle.getAttribute("aria-expanded") !== "true"));
 
@@ -3257,15 +3526,22 @@
     renderDock();
     for (const o of state.objects) makeObj(o);
     fitView(false);
-    if (narrow()) setTryOpen(false);
+    if (compact()) setTryOpen(false);
+    // Refit when the screen turns or changes width; a phone's address bar sliding away
+    // (height only) leaves the board where the student put it.
     let resizeTimer = 0;
+    let lastWidth = stage.getBoundingClientRect().width;
     new ResizeObserver(() => {
       clearTimeout(resizeTimer);
       resizeTimer = setTimeout(() => {
+        const w = stage.getBoundingClientRect().width;
+        const turned = Math.abs(w - lastWidth) > 1;
+        lastWidth = w;
         if (state.focus) {
           focusView(obj(state.focus));
           applyView(false);
-        } else fitView(false);
+        } else if (turned) fitView(false);
+        else positionBar();
       }, 60);
     }).observe(stage);
     if (document.fonts) document.fonts.ready.then(() => (state.objects.forEach(place), positionBar()));
