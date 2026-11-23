@@ -34,7 +34,6 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 ## In progress
 
 - **0.3: Fix the prototype's keyboard gaps before the tests,** found while writing the session plan: Tab from an object goes into its bar instead of to the next object (plain Tab reaches only the first object); the graph's dots are marked as sliders but can't be reached or moved with the keyboard; the command box says to hold Shift + Space to speak, which does nothing (remove the hint, since the microphone isn't built). Then update the keyboard notes in `prototype-testing.md` and republish the prototype. Claimed 23 November 2026 by the project manager ([session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)).
-- **0.2: Base components, part 1** (button, toggle button, tool button). Claimed 23 November 2026 by the project manager ([session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)).
 
 ---
 
@@ -53,6 +52,7 @@ In order. Each step leaves the branch working.
 
 Latest first. Keep the last 15; the git history has the rest.
 
+- **23 November 2026:** 0.2: base components, part 1: `Button`, `ToggleButton`, `ToolButton` and `ButtonGroup` in `src/ui/base/`, tokens only, the words-or-icon rule enforced by their types, `aria-disabled` so unavailable buttons stay focusable, with 31 unit and axe tests. Not used by the current UI yet. There are no spacing tokens yet, so padding inside buttons uses Tailwind's spacing scale; add tokens if the design system needs them.
 - **23 November 2026:** 0.3: the session plan for testing the prototype is written ([`prototype-testing.md`](../prototype-testing.md)): 18 student tasks checked against the prototype, a teacher session, privacy and consent, what only pretends, a notes sheet, and how to pass findings back.
 - **23 November 2026:** 0.1, section 8.4: the board-file checks are fuzzed (fast-check 4.10.2, MIT, a dev dependency); two faults it found are fixed.
 - **23 November 2026:** 0.1, section 8.3: the CI workflow's GitHub Actions are pinned by full commit, with the tag in a comment.
