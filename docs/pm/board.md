@@ -24,7 +24,7 @@ Decisions and blockers only the owner can clear. Each says what it holds up.
 
 The owner's own items, from the roadmap. They're listed so nothing is forgotten; the project manager won't send notifications about them until they hold up work.
 
-- **The cryptographer's review of the security design (0.1):** needed before any code that handles keys (Phase 3). The project manager is drafting the request for quotes (below).
+- **The cryptographer's review of the security design (0.1):** needed before any code that handles keys (Phase 3). The email asking two or three reviewers for a fixed-price quote, who to ask and what to attach are ready in [`security-review-request.md`](../security-review-request.md), for the owner to send when they choose.
 - **Testing the prototype with teachers and students (0.3):** needed to finish Phase 0, and before Phase 1's UI. The project manager is writing a session plan (below).
 - **The final name:** before the teacher page is shared widely.
 - **The free tier's limits:** before Phase 3.
@@ -33,7 +33,7 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 
 ## In progress
 
-- **0.1: The request for the cryptographer's review.** Claimed 23 November 2026 by the project manager ([session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)).
+Nothing yet.
 
 ---
 
@@ -56,4 +56,5 @@ In order. Each step leaves the branch working.
 
 Latest first. Keep the last 15; the git history has the rest.
 
+- **23 November 2026:** 0.1: the request for the cryptographer's review is written ([`security-review-request.md`](../security-review-request.md)): who to ask, what to attach and the email; linked from the design and the roadmap.
 - **23 November 2026:** The project manager is set up: this board, [its playbook](playbook.md), and a check-in every hour.

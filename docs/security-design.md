@@ -273,6 +273,8 @@ Phase 0 is done when this design has been reviewed. That means:
 
 ### Getting the review
 
+The email to send for quotes, and what to attach, is ready in [`security-review-request.md`](security-review-request.md).
+
 It's a **design review**: a cryptographer reads this document and answers the questions in section 10. It's not a code audit, since there's no key-handling code yet, so it's far smaller and cheaper than the full audit in 3.0. It's needed before Phase 3's key code is written, not before Phases 1 and 2.
 
 - **Ask two or three for a fixed-price quote,** timeboxed at about 5 to 10 days of a senior cryptographer's time. Send this document, the roadmap's appendix and the questions in section 10. Candidates: SRLabs (who audited OpenMLS), Radically Open Security (a not-for-profit consultancy), Least Authority, NCC Group's cryptography services, Trail of Bits, or an independent applied cryptographer.
