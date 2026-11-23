@@ -3,6 +3,20 @@
  * design token (src/design/tokens.css), read through its CSS variable or its Tailwind color (bg-surface…).
  */
 
+/** Motion for hover and press: --mc-duration-fast. Reduce motion makes it instant (index.css, data-motion). */
+export const TRANSITION =
+  "transition-[background-color,border-color,box-shadow] duration-(--mc-duration-fast) ease-(--mc-ease)";
+
+/**
+ * Focus: a ring of --mc-focus-width in `focus`, --mc-focus-offset outside. Also set globally in index.css;
+ * repeated here so the components carry it wherever they're used. Never removed.
+ */
+export const FOCUS_RING =
+  "focus-visible:outline-(length:--mc-focus-width) focus-visible:outline-offset-(--mc-focus-offset) focus-visible:outline-focus focus-visible:outline-solid";
+
+/** Unavailable: 50% opacity with aria-disabled (section 7); the control stays focusable. */
+export const UNAVAILABLE = "aria-disabled:cursor-not-allowed aria-disabled:opacity-50";
+
 /**
  * Shape, motion and the focus ring: what every base button has. Each adds its own size (TARGET or larger),
  * gap and text size, so no two classes set the same property.
@@ -11,12 +25,9 @@ export const BUTTON_BASE = [
   "inline-flex items-center justify-center",
   "rounded-(--mc-radius) border-(length:--mc-border-width) border-solid",
   "font-sans leading-tight",
-  "transition-[background-color,border-color,box-shadow] duration-(--mc-duration-fast) ease-(--mc-ease)",
-  // Focus: a ring of --mc-focus-width in `focus`, --mc-focus-offset outside. Also set globally in index.css;
-  // repeated here so the components carry it wherever they're used. Never removed.
-  "focus-visible:outline-(length:--mc-focus-width) focus-visible:outline-offset-(--mc-focus-offset) focus-visible:outline-focus focus-visible:outline-solid",
-  // Unavailable: 50% opacity with aria-disabled (section 7); the button stays focusable.
-  "aria-disabled:cursor-not-allowed aria-disabled:opacity-50",
+  TRANSITION,
+  FOCUS_RING,
+  UNAVAILABLE,
 ].join(" ");
 
 /** At least --mc-size-target (44px, or 56/64px at Large/Largest Button size) both ways. */

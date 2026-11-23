@@ -3,3 +3,5 @@ export { Button, type ButtonProps, type ButtonVariant } from "./Button";
 export { ButtonGroup, type ButtonGroupProps } from "./ButtonGroup";
 export { ToggleButton, type ToggleButtonProps, type ToggleButtonVariant } from "./ToggleButton";
 export { ToolButton, type ToolButtonProps } from "./ToolButton";
+export { SegmentedControl, type SegmentedControlProps, type SegmentedOption } from "./SegmentedControl";
+export { Switch, type SwitchProps } from "./Switch";

@@ -53,3 +53,16 @@ export function guardedClick(
 export function isUnavailable(disabled: boolean | undefined, ariaDisabled: boolean | "true" | "false" | undefined) {
   return Boolean(disabled) || ariaDisabled === true || ariaDisabled === "true";
 }
+
+/**
+ * The index `step` places from `from` (wrapping round), skipping indexes `canUse` rejects; `from` itself
+ * if none other can be used. With `from` of -1 and a step of 1 it finds the first usable index, and with
+ * `from` of `count` and a step of -1 the last.
+ */
+export function stepIndex(count: number, from: number, step: 1 | -1, canUse: (index: number) => boolean) {
+  for (let i = 1; i <= count; i++) {
+    const index = (((from + step * i) % count) + count) % count;
+    if (canUse(index)) return index;
+  }
+  return from;
+}

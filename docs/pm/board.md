@@ -34,7 +34,7 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 
 ## In progress
 
-- **0.2: Base components, part 2:** segmented control and switch. Claimed 23 November 2026 by the project manager ([session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)).
+Nothing yet.
 
 ---
 
@@ -59,6 +59,7 @@ In order. Each step leaves the branch working.
 
 Latest first. Keep the last 15; the git history has the rest.
 
+- **23 November 2026:** 0.2: base components, part 2: `SegmentedControl` (a radio group, as section 9 says: arrow keys move and choose, the chosen one has a check mark and bold text) and `Switch` (a `role="switch"` button whose whole row is the target, showing On or Off in words), with 30 unit and axe tests.
 - **23 November 2026:** 0.4: the plan for moving the document to Yjs is written ([`yjs-plan.md`](../yjs-plan.md)); its seven build steps are in Up next, and 0.4 is In progress on the roadmap and the teacher page.
 - **23 November 2026:** 0.3: the prototype's graph dots stop at the edge of the graph, by keyboard and dragging, and their slider ranges say so; republished.
 - **23 November 2026:** 0.3: the prototype's keyboard gaps are fixed and it's republished: Tab and Shift + Tab go through the board's objects in reading order, each followed by its bar (one stop, arrow keys inside); the graph's dots are keyboard sliders; the Shift + Space hint is gone. The session plan matches.
