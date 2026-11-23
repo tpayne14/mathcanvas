@@ -21,7 +21,7 @@ import { deepEqual } from "./equality";
 import { emptyDocument, type DocObject, type ObjectId, type WorkspaceDocument } from "./types";
 import { DocumentFormatError } from "./validate";
 import { writeDiff } from "./ydiff";
-import { compareOrder, LOAD_ORIGIN, objectsOf, readObject, toYDoc } from "./ydoc";
+import { compareOrder, LOAD_ORIGIN, objectEntries, objectsOf, readObject, toYDoc } from "./ydoc";
 
 export interface HistoryEntry {
   /** The command (for a merged burst, the latest one). */
@@ -87,6 +87,14 @@ export const COALESCE_MS = 1500;
 const ENTRY = "entry";
 /** The document before the step: what undoing it should give back, so its objects keep their references. */
 const BEFORE = "before";
+/** The document after the step: what redoing it should give back. */
+const AFTER = "after";
+
+/**
+ * The origin of a repair after undo or redo (see `repair` in the store): not a
+ * step of its own, so the UndoManager doesn't record it.
+ */
+export const REPAIR_ORIGIN = Symbol("mathcanvas repair");
 /** The type of the command that takes the step back, for the log. */
 const UNDO_TYPE = "undoType";
 
@@ -115,10 +123,13 @@ function sameObjects(a: Readonly<Record<ObjectId, DocObject>>, b: Readonly<Recor
   return keys.length === Object.keys(b).length && keys.every((id) => own(b, id) === a[id]);
 }
 
+type StackItem = NonNullable<ReturnType<Y.UndoManager["undo"]>>;
+
 /** What one undo step remembers. */
 interface StepMeta {
   entry: HistoryEntry;
   before: WorkspaceDocument;
+  after: WorkspaceDocument;
   undoType: Command["type"];
 }
 
@@ -172,6 +183,7 @@ export function createWorkspaceStore(initial: WorkspaceDocument = emptyDocument(
     } else if (pending) {
       stackItem.meta.set(ENTRY, pending.entry);
       stackItem.meta.set(BEFORE, pending.before);
+      stackItem.meta.set(AFTER, pending.after);
       stackItem.meta.set(UNDO_TYPE, pending.undoType);
       pending = null;
     }
@@ -180,6 +192,7 @@ export function createWorkspaceStore(initial: WorkspaceDocument = emptyDocument(
     // A coalesced edit merged into the last step: it keeps the step's `before`, with the latest command and label.
     if (!pending) return;
     stackItem.meta.set(ENTRY, pending.entry);
+    stackItem.meta.set(AFTER, pending.after);
     pending = null;
   });
 
@@ -194,18 +207,22 @@ export function createWorkspaceStore(initial: WorkspaceDocument = emptyDocument(
     if (dirty.size === 0 && !orderDirty) return previous;
     let framesChanged = false;
     for (const id of dirty) {
-      if (read.get(id)?.obj.type === "frame") framesChanged = true;
+      const had = read.get(id);
+      if (had?.obj.type === "frame") framesChanged = true;
       const value = objects.get(id);
       read.delete(id);
-      if (value === undefined) continue;
-      try {
-        const entry = readObject(value, id);
-        read.set(id, entry);
-        if (entry.obj.type === "frame") framesChanged = true;
-      } catch (error) {
-        if (!(error instanceof DocumentFormatError)) throw error;
-        console.warn(`An object on the board couldn't be read and was left out (${id}).`, error);
+      if (value !== undefined) {
+        try {
+          const entry = readObject(value, id);
+          read.set(id, entry);
+          if (entry.obj.type === "frame") framesChanged = true;
+        } catch (error) {
+          if (!(error instanceof DocumentFormatError)) throw error;
+          console.warn(`An object on the board couldn't be read and was left out (${id}).`, error);
+        }
       }
+      // An object that stopped (or started) reading as valid leaves (or joins) the order, though no `z` changed.
+      if ((had === undefined) !== !read.has(id)) orderDirty = true;
     }
     // A frame that came or went changes whether what names it is in it.
     const affected = new Set(dirty);
@@ -260,6 +277,67 @@ export function createWorkspaceStore(initial: WorkspaceDocument = emptyDocument(
     return rebuild(store.getState().doc, expected);
   }
 
+  /**
+   * Undoes (or redoes) the latest step that still changes something, and
+   * returns it. A step whose every change someone else has since overwritten
+   * or deleted has nothing left to do: it's dropped. Y.UndoManager does that
+   * itself, but would carry on into the next step in the same call without
+   * saying which it undid; one step at a time, the store knows which it was.
+   */
+  function popStep(kind: "undo" | "redo"): StackItem | null {
+    const key = kind === "undo" ? "undoStack" : "redoStack";
+    while (undoManager[key].length > 0) {
+      const all = undoManager[key];
+      const item = all.at(-1)!;
+      undoManager[key] = [item];
+      let done: StackItem | null;
+      busy = true;
+      try {
+        done = kind === "undo" ? undoManager.undo() : undoManager.redo();
+      } finally {
+        busy = false;
+        undoManager[key] = [...all.slice(0, -1), ...undoManager[key]];
+      }
+      if (done) return item;
+    }
+    return null;
+  }
+
+  /**
+   * After an undo or redo: an object it brought back whose Y.Map doesn't read
+   * as valid gets its missing fields back from `snapshot` (the document the
+   * step was undone or redone to). That happens when someone else changed the
+   * object while it was deleted here: their change went into the deleted
+   * Y.Map, and Y.UndoManager won't bring back a field another person changed
+   * after it, so the field comes back missing. Only missing keys are written,
+   * so nothing anyone else changed is overwritten.
+   */
+  function repair(snapshot: WorkspaceDocument | undefined) {
+    if (!snapshot) return;
+    const fixes: [Y.Map<unknown>, DocObject][] = [];
+    for (const id of dirty) {
+      const value = objects.get(id);
+      const wanted = own(snapshot.objects, id);
+      if (!(value instanceof Y.Map) || !wanted) continue;
+      try {
+        readObject(value, id);
+      } catch (error) {
+        if (!(error instanceof DocumentFormatError)) throw error;
+        fixes.push([value as Y.Map<unknown>, wanted]);
+      }
+    }
+    if (fixes.length === 0) return;
+    busy = true;
+    try {
+      ydoc.transact(() => {
+        for (const [ymap, wanted] of fixes)
+          for (const [key, value] of objectEntries(wanted)) if (!ymap.has(key)) ymap.set(key, value);
+      }, REPAIR_ORIGIN);
+    } finally {
+      busy = false;
+    }
+  }
+
   const history = () => ({
     past: undoManager.undoStack.map((item) => item.meta.get(ENTRY) as HistoryEntry),
     future: undoManager.redoStack.map((item) => item.meta.get(ENTRY) as HistoryEntry),
@@ -283,14 +361,28 @@ export function createWorkspaceStore(initial: WorkspaceDocument = emptyDocument(
     let seq = 0;
     const event = (kind: WorkspaceEvent["kind"], label: string): WorkspaceEvent => ({ seq: ++seq, kind, label });
 
-    /** Takes back the last step through the UndoManager; returns its entry and the new document. */
+    /**
+     * Takes back the last step that still changes something through the
+     * UndoManager; returns its entry and the new document. Null if none did
+     * (steps with nothing left to undo are dropped all the same).
+     */
     function takeBack(): { entry: HistoryEntry; undoType: Command["type"]; doc: WorkspaceDocument } | null {
-      const item = undoManager.undoStack.at(-1);
+      const item = popStep("undo");
       if (!item) return null;
       const entry = item.meta.get(ENTRY) as HistoryEntry;
       const undoType = (item.meta.get(UNDO_TYPE) as Command["type"] | undefined) ?? entry.command.type;
-      const doc = changing(() => undoManager.undo(), item.meta.get(BEFORE) as WorkspaceDocument | undefined);
+      const before = item.meta.get(BEFORE) as WorkspaceDocument | undefined;
+      repair(before);
+      const doc = rebuild(get().doc, before);
       return { entry, undoType, doc };
+    }
+
+    /** After an undo or redo that found nothing left to do: the dropped steps leave the history. */
+    function nothingLeft(): false {
+      const state = get();
+      const { past, future } = history();
+      if (past.length !== state.past.length || future.length !== state.future.length) set({ past, future });
+      return false;
     }
 
     return {
@@ -319,6 +411,7 @@ export function createWorkspaceStore(initial: WorkspaceDocument = emptyDocument(
         pending = {
           entry: { command, label, coalesce: options?.coalesce, at: now },
           before: state.doc,
+          after: result.doc,
           undoType: result.inverse.type,
         };
         const doc = changing(() => writeDiff(ydoc, state.doc, result.doc, localOrigin), result.doc);
@@ -344,7 +437,7 @@ export function createWorkspaceStore(initial: WorkspaceDocument = emptyDocument(
       undo() {
         const state = get();
         const undone = takeBack();
-        if (!undone) return false;
+        if (!undone) return nothingLeft();
         const { entry, undoType, doc } = undone;
         set({
           doc,
@@ -359,7 +452,7 @@ export function createWorkspaceStore(initial: WorkspaceDocument = emptyDocument(
       discard(label) {
         const state = get();
         const undone = takeBack();
-        if (!undone) return false;
+        if (!undone) return nothingLeft();
         // What could be redone came after it, so it can't be any more.
         undoManager.clear(false, true);
         const { undoType, doc } = undone;
@@ -375,10 +468,12 @@ export function createWorkspaceStore(initial: WorkspaceDocument = emptyDocument(
 
       redo() {
         const state = get();
-        const item = undoManager.redoStack.at(-1);
-        if (!item) return false;
+        const item = popStep("redo");
+        if (!item) return nothingLeft();
         const entry = item.meta.get(ENTRY) as HistoryEntry;
-        const doc = changing(() => undoManager.redo());
+        const after = item.meta.get(AFTER) as WorkspaceDocument | undefined;
+        repair(after);
+        const doc = rebuild(state.doc, after);
         set({
           doc,
           ...history(),
