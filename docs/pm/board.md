@@ -33,7 +33,7 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 
 ## In progress
 
-Nothing yet.
+- **0.3: A session plan for testing the prototype.** Claimed 23 November 2026 by the project manager ([session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)).
 
 ---
 
