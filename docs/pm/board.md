@@ -33,6 +33,9 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 
 ## In progress
 
+- **0.2: Base components, part 2:** segmented control and switch. Claimed 23 November 2026 by the project manager ([session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)).
+- **0.4: Plan the move to Yjs.** A short design: how the document and the command log map onto Yjs, undo, saving through IndexedDB, and opening boards saved by today's app. Then build it in steps. Claimed 23 November 2026 by the project manager ([session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)).
+
 ---
 
 ## Up next
