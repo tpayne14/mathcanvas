@@ -33,7 +33,7 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 
 ## In progress
 
-Nothing yet.
+- **0.1: The request for the cryptographer's review.** Claimed 23 November 2026 by the project manager ([session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)).
 
 ---
 
@@ -41,15 +41,14 @@ Nothing yet.
 
 In order. Each step leaves the branch working.
 
-1. **0.1: The request for the cryptographer's review.** A short email the owner can send to two or three reviewers for a fixed-price quote, and a list of what to attach, following "Getting the review" in [`security-design.md`](../security-design.md) (section 11). Then it moves to the owner's list.
-2. **0.3: A session plan for testing the prototype.** Tasks to read to teachers and students, what to watch for, and consent and privacy, adapted from [`user-testing.md`](../user-testing.md) for [the prototype](https://claude.ai/artifact/GGC7wwHPSYTxHm3QDhzZ3D). For the owner to run.
-3. **0.2: Base components, part 1: button, toggle button and tool button,** in `src/ui/base/`, as section 9 of [`design-system.md`](../design-system.md) says: tokens only, at least `--mc-size-target`, words with an icon only if it helps, `aria-pressed` for toggles. Each with unit tests and an axe check. Not used by the current UI yet.
-4. **0.2: Base components, part 2:** segmented control and switch.
-5. **0.2: Base components, part 3:** field and menu.
-6. **0.2: Base components, part 4:** dialog and drawer (focus moves in, is kept there, and returns when it closes).
-7. **0.1, section 8.3: Pin the GitHub Actions by full commit** in `.github/workflows/ci.yml`.
-8. **0.1, section 8.4: Fuzz the board-file checks** in `src/doc/validate.ts` with property-based tests.
-9. **0.4: Plan the move to Yjs.** A short design: how the document and the command log map onto Yjs, undo, saving through IndexedDB, and opening boards saved by today's app. Then build it in steps.
+1. **0.3: A session plan for testing the prototype.** Tasks to read to teachers and students, what to watch for, and consent and privacy, adapted from [`user-testing.md`](../user-testing.md) for [the prototype](https://claude.ai/artifact/GGC7wwHPSYTxHm3QDhzZ3D). For the owner to run.
+2. **0.2: Base components, part 1: button, toggle button and tool button,** in `src/ui/base/`, as section 9 of [`design-system.md`](../design-system.md) says: tokens only, at least `--mc-size-target`, words with an icon only if it helps, `aria-pressed` for toggles. Each with unit tests and an axe check. Not used by the current UI yet.
+3. **0.2: Base components, part 2:** segmented control and switch.
+4. **0.2: Base components, part 3:** field and menu.
+5. **0.2: Base components, part 4:** dialog and drawer (focus moves in, is kept there, and returns when it closes).
+6. **0.1, section 8.3: Pin the GitHub Actions by full commit** in `.github/workflows/ci.yml`.
+7. **0.1, section 8.4: Fuzz the board-file checks** in `src/doc/validate.ts` with property-based tests.
+8. **0.4: Plan the move to Yjs.** A short design: how the document and the command log map onto Yjs, undo, saving through IndexedDB, and opening boards saved by today's app. Then build it in steps.
 
 ---
 
