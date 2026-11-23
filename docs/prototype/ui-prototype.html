@@ -2115,6 +2115,12 @@
       hb.setAttribute("transform", `translate(${ox} ${Y(o.b)})`);
       hm.setAttribute("transform", `translate(${ox + u} ${Y(o.m + o.b)})`);
       hb.setAttribute("aria-valuenow", o.b);
+      const [bMin, bMax] = dotRange(o, "b");
+      const [mMin, mMax] = dotRange(o, "m");
+      hb.setAttribute("aria-valuemin", bMin);
+      hb.setAttribute("aria-valuemax", bMax);
+      hm.setAttribute("aria-valuemin", mMin);
+      hm.setAttribute("aria-valuemax", mMax);
       hb.setAttribute("aria-valuetext", `crosses the y-axis at ${fmt(o.b)}`);
       hm.setAttribute("aria-valuenow", o.m);
       hm.setAttribute("aria-valuetext", `slope ${fmt(o.m)}`);
@@ -2132,6 +2138,13 @@
       const eq = `y = ${linearText(o.m, o.b)}`;
       if (close(o.m, 0)) return `Graph of ${eq}: a flat line through (0, ${fmt(o.b)}).`;
       return `Graph of ${eq}: a line with slope ${fmt(o.m)}. It goes ${o.m > 0 ? "up" : "down"} ${fmt(Math.abs(o.m))} for every 1 to the right, and crosses the y-axis at (0, ${fmt(o.b)}) and the x-axis at (${fmt(-o.b / o.m)}, 0).`;
+    }
+    // How far each dot can go and stay on the graph, which shows y from −5.5 to 5.5. The slope dot
+    // sits at x = 1, so it's at m + b, and each dot's range depends on where the other one is.
+    function dotRange(o, which) {
+      return which === "b"
+        ? [Math.max(-5, -5 - o.m), Math.min(5, 5 - o.m)]
+        : [Math.max(-6, -5 - o.b), Math.min(6, 5 - o.b)];
     }
     function setLine(o, m, b, announce) {
       o.m = m;
@@ -2156,8 +2169,9 @@
         const move = (ev) => {
           const p = svgPoint(svg, ev);
           const yv = (GRAPH.oy - p.y) / GRAPH.u;
-          if (which === "b") setLine(o, o.m, clamp(Math.round(yv), -5, 5));
-          else setLine(o, clamp(Math.round((yv - o.b) * 2) / 2, -6, 6), o.b);
+          const [min, max] = dotRange(o, which);
+          if (which === "b") setLine(o, o.m, clamp(Math.round(yv), min, max));
+          else setLine(o, clamp(Math.round((yv - o.b) * 2) / 2, min, max), o.b);
         };
         const up = () => {
           h.classList.remove("dragging");
@@ -2174,7 +2188,8 @@
       // The keyboard moves a dot in the same steps as dragging: the y-intercept by 1, the slope by ½.
       // Page Up and Page Down move it two steps; Home and End go to the lowest and highest.
       h.addEventListener("keydown", (e) => {
-        const [min, max, step] = which === "b" ? [-5, 5, 1] : [-6, 6, 0.5];
+        const [min, max] = dotRange(o, which);
+        const step = which === "b" ? 1 : 0.5;
         const now = which === "b" ? o.b : o.m;
         const to = {
           ArrowUp: now + step,

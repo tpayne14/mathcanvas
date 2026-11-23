@@ -25,7 +25,7 @@ Decisions and blockers only the owner can clear. Each says what it holds up.
 The owner's own items, from the roadmap. They're listed so nothing is forgotten; the project manager won't send notifications about them until they hold up work.
 
 - **The cryptographer's review of the security design (0.1):** needed before any code that handles keys (Phase 3). The email asking two or three reviewers for a fixed-price quote, who to ask and what to attach are ready in [`security-review-request.md`](../security-review-request.md), for the owner to send when they choose.
-- **Testing the prototype with teachers and students (0.3):** needed to finish Phase 0, and before Phase 1's UI. The session plan is ready: [`prototype-testing.md`](../prototype-testing.md). Before the first session, check the prototype opens for someone not signed in to Claude (it says how). The project manager is first fixing the keyboard gaps it found (Up next).
+- **Testing the prototype with teachers and students (0.3):** needed to finish Phase 0, and before Phase 1's UI. The session plan is ready: [`prototype-testing.md`](../prototype-testing.md). The prototype is private right now (checked 23 November 2026), so teachers and students can't open it: before the first session, share it by link from its Share menu. The project manager is first fixing the keyboard gaps it found (Up next).
 - **The final name:** before the teacher page is shared widely.
 - **The free tier's limits:** before Phase 3.
 
@@ -39,11 +39,10 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 
 In order. Each step leaves the branch working.
 
-1. **0.3: Keep the prototype's graph dots on the graph.** A dot can be dragged or moved by keyboard past the graph's edge, out of sight (the slope dot when m + b is more than 5). Limit it, or widen the view.
-2. **0.2: Base components, part 2:** segmented control and switch.
-3. **0.2: Base components, part 3:** field and menu.
-4. **0.2: Base components, part 4:** dialog and drawer (focus moves in, is kept there, and returns when it closes).
-5. **0.4: Plan the move to Yjs.** A short design: how the document and the command log map onto Yjs, undo, saving through IndexedDB, and opening boards saved by today's app. Then build it in steps.
+1. **0.2: Base components, part 2:** segmented control and switch.
+2. **0.2: Base components, part 3:** field and menu.
+3. **0.2: Base components, part 4:** dialog and drawer (focus moves in, is kept there, and returns when it closes).
+4. **0.4: Plan the move to Yjs.** A short design: how the document and the command log map onto Yjs, undo, saving through IndexedDB, and opening boards saved by today's app. Then build it in steps.
 
 ---
 
@@ -51,6 +50,7 @@ In order. Each step leaves the branch working.
 
 Latest first. Keep the last 15; the git history has the rest.
 
+- **23 November 2026:** 0.3: the prototype's graph dots stop at the edge of the graph, by keyboard and dragging, and their slider ranges say so; republished.
 - **23 November 2026:** 0.3: the prototype's keyboard gaps are fixed and it's republished: Tab and Shift + Tab go through the board's objects in reading order, each followed by its bar (one stop, arrow keys inside); the graph's dots are keyboard sliders; the Shift + Space hint is gone. The session plan matches.
 - **23 November 2026:** 0.2: base components, part 1: `Button`, `ToggleButton`, `ToolButton` and `ButtonGroup` in `src/ui/base/`, tokens only, the words-or-icon rule enforced by their types, `aria-disabled` so unavailable buttons stay focusable, with 31 unit and axe tests. Not used by the current UI yet. There are no spacing tokens yet, so padding inside buttons uses Tailwind's spacing scale; add tokens if the design system needs them.
 - **23 November 2026:** 0.3: the session plan for testing the prototype is written ([`prototype-testing.md`](../prototype-testing.md)): 18 student tasks checked against the prototype, a teacher session, privacy and consent, what only pretends, a notes sheet, and how to pass findings back.
