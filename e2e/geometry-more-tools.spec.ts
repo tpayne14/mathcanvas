@@ -40,8 +40,8 @@ test.describe("Geometry mode: circles, triangle centers, dilations and comparing
       .poll(() => lastAnnouncement(page))
       .toBe("Made the radius of Circle A 4: circumference 25.13, area 50.27");
 
-    // Dragged with Whole sides on, the radius lands on a whole number.
-    await page.getByTestId("whole-sides").click();
+    // Dragged with Integer sides on, the radius lands on a whole number.
+    await page.getByTestId("snap-sides").click();
     const box = (await edge.boundingBox())!;
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.mouse.down();

@@ -68,7 +68,9 @@ test.describe("Geometry mode: measuring, constructing and moving shapes", () => 
       .toBe("Added the bisector of angle CAB: it halves 90 degrees into two of 45");
     await construct(page, /^Parallel line/);
     await handle(page, /^Side AB/).click();
-    await expect.poll(() => lastAnnouncement(page)).toBe("Side AB picked. Now tap the point the line goes through.");
+    await expect
+      .poll(() => lastAnnouncement(page))
+      .toBe("Side AB picked. Now tap the point the line goes through, or anywhere for a new point.");
     await handle(page, /^Vertex C/).click();
     await expect.poll(() => lastAnnouncement(page)).toBe("Added a line through C parallel to AB");
     await expect(handle(page, /^Parallel to AB through C, the whole line/)).toHaveCount(1);
@@ -79,15 +81,29 @@ test.describe("Geometry mode: measuring, constructing and moving shapes", () => 
     await page.locator('[data-geometry-tool="measure"]').click();
     await handle(page, /^Vertex B/).click();
     await handle(page, /^Vertex C/).click();
-    await expect(page.getByTestId("geometry-hint")).toHaveText(
-      "BC = 5. Tap a third point for the angle at the second.",
-    );
+    // The reading is written on the shapes, where a side's length would be, along marching dashes.
+    const overlay = page.getByTestId("measure-overlay");
+    await expect(overlay.getByTestId("measure-value")).toHaveText("5");
+    await expect(overlay.getByTestId("measure-line")).toHaveClass(/mc-ants/);
     await expect
       .poll(() => lastAnnouncement(page))
       .toBe("BC is 5 long. Tap a third point for the angle at the second.");
     await handle(page, /^Vertex A/).click();
     await expect.poll(() => lastAnnouncement(page)).toBe("Angle BCA is 53.13 degrees.");
-    await expect(page.getByTestId("tool-picks").locator("circle")).toHaveCount(3);
+    await expect(overlay.locator("circle")).toHaveCount(3);
+    await expect(overlay.getByTestId("measure-arc")).toHaveCount(1);
+    await expect(overlay.getByTestId("measure-value")).toHaveText("53.13°");
+
+    // Tapping where there's nothing starts again.
+    await page.getByTestId("geometry-plot").click({ position: { x: 20, y: 20 } });
+    await expect.poll(() => lastAnnouncement(page)).toBe("Started again: nothing picked.");
+    await expect(overlay).toHaveCount(0);
+    // And choosing another tool takes the reading away.
+    await handle(page, /^Vertex A/).click();
+    await handle(page, /^Vertex B/).click();
+    await expect(overlay.getByTestId("measure-value")).toHaveText("4");
+    await page.keyboard.press("s");
+    await expect(overlay).toHaveCount(0);
   });
 
   test("turning, flipping and sliding make a copy named with primes, or move the shape itself", async ({ page }) => {

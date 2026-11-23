@@ -55,6 +55,7 @@ import {
   type Pieces,
 } from "./pieceEdits";
 import { PieceMenu, type Spot } from "./PieceMenu";
+import { takesText } from "../keys";
 import { graphingCommand } from "../../voice/graphingCommands";
 import { setModeCommands, type ModeCommands } from "../../voice/voice";
 
@@ -647,8 +648,10 @@ export function InteractiveGraphing({ graph, actions, dark, onClose, read, histo
         latest.current.place(latest.current.tool, middle(), true);
         return;
       }
+      // Letter keys work wherever the focus is (a piece's options too: tapping a piece focuses them),
+      // except where something is being typed.
       if (e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1) return;
-      if (target?.closest("input, textarea, math-field, [contenteditable=true], [data-testid=piece-menu]")) return;
+      if (takesText(target)) return;
       if (!letters) return;
       const item = tools.find((t) => t.key === e.key.toUpperCase());
       if (!item) return;

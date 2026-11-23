@@ -1,4 +1,4 @@
-import { Check, Copy, Lock, LockOpen, Trash, Unlink, X } from "lucide-react";
+import { Check, Copy, Trash, Unlink, X } from "lucide-react";
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
 import { colorName } from "../../doc/palette";
 import type { Figure, FigureMarks, FigureStyle, GeoPoint, LabelsShown } from "../../doc/types";
@@ -13,7 +13,7 @@ import { PIECE_COLORS } from "../graphing/pieceEdits";
  * The options for the shapes selected (one tapped, or several in a box),
  * beside them, never over them: their color, filled or not, solid or dashed,
  * which side lengths and angles are written on them, equal marks, letters,
- * the geometry's Whole sides, what a shape is kept as (with Free this shape),
+ * what a shape is kept as (with Free this shape),
  * Reset angles, Reset sides, Snap to whole sides, Scale by, Duplicate and
  * Delete. Several selected show only
  * what they share, and each choice applies to them all as one undo step; a
@@ -25,8 +25,6 @@ export function FigureMenu({
   anchor,
   onChange,
   onMarks,
-  wholeSides,
-  onWholeSides,
   onReset,
   onSnapWhole,
   onScale,
@@ -41,9 +39,6 @@ export function FigureMenu({
   anchor: Spot;
   onChange(change: Partial<FigureStyle>): void;
   onMarks(change: Partial<FigureMarks>): void;
-  /** The geometry's Whole sides setting (it's the geometry's, not each shape's). */
-  wholeSides: boolean;
-  onWholeSides(on: boolean): void;
   /** Reset angles (equal angles) or Reset sides (equal sides). */
   onReset(what: "angles" | "sides"): void;
   /** Snap to whole sides: the nearest shape whose sides are all whole numbers. */
@@ -99,6 +94,8 @@ export function FigureMenu({
     { label: "On", apply: () => onMarks({ [key]: true }), is: (f: Figure) => marksOf(f)[key] },
   ];
   const polygons = selected.every((f) => f.type === "polygon");
+  const fillable = selected.every((f) => f.type === "polygon" || f.type === "circle");
+  const lined = selected.every((f) => f.type !== "point");
   const kept = selected.map((f) => {
     const c = constraintOf(f);
     return c && f.type === "polygon" ? constraintNoun(c, f.vertexIds.length) : null;
@@ -152,14 +149,19 @@ export function FigureMenu({
           </button>
         ))}
       </div>
-      {group("Fill", [
-        style("None", { filled: false }, (f) => !f.style.filled),
-        style("Filled", { filled: true }, (f) => f.style.filled),
-      ])}
-      {group("Line", [
-        style("Solid", { dashed: false }, (f) => !f.style.dashed),
-        style("Dashed", { dashed: true }, (f) => f.style.dashed),
-      ])}
+      {/* Only a shape with an inside can be filled, and a point has no line to dash. */}
+      {fillable
+        ? group("Fill", [
+            style("None", { filled: false }, (f) => !f.style.filled),
+            style("Filled", { filled: true }, (f) => f.style.filled),
+          ])
+        : null}
+      {lined
+        ? group("Line", [
+            style("Solid", { dashed: false }, (f) => !f.style.dashed),
+            style("Dashed", { dashed: true }, (f) => f.style.dashed),
+          ])
+        : null}
       {polygons ? (
         <>
           {group("Lengths", shown("lengths"))}
@@ -225,15 +227,6 @@ export function FigureMenu({
           ) : null}
         </>
       ) : null}
-      <Button
-        variant="tool"
-        aria-pressed={wholeSides}
-        icon={wholeSides ? <Lock size={18} /> : <LockOpen size={18} />}
-        onClick={() => onWholeSides(!wholeSides)}
-        className="self-start"
-      >
-        Whole sides
-      </Button>
       {children}
       <div className="flex flex-wrap gap-2">
         <Button icon={<Copy size={18} />} onClick={onDuplicate}>

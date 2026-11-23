@@ -386,7 +386,7 @@ function figure(value: unknown, p: string, known: ReadonlySet<string>): Figure {
       const aId = pointRef(f.aId, `${p}.aId`);
       const bId = pointRef(f.bId, `${p}.bId`);
       if (aId === bId) fail(p, "needs two different points.");
-      return { id, type: "segment", kind: f.kind, aId, bId, style };
+      return { id, type: "segment", kind: f.kind, aId, bId, style, ...(f.halves === true ? { halves: true } : {}) };
     }
     default:
       fail(`${p}.type`, 'should be "polygon", "circle", "point" or "segment".');
@@ -523,6 +523,8 @@ function object(value: unknown, path: string, expectedId: string): DocObject {
         background: o.background === undefined ? "grid" : geoBackground(o.background, `${path}.background`),
         ...geometryContent(o, path),
         ...(o.wholeSides === true ? { wholeSides: true } : {}),
+        ...(o.wholeAngles === true ? { wholeAngles: true } : {}),
+        ...(o.gridSnap === false ? { gridSnap: false } : {}),
         ...((LENGTH_UNITS as readonly unknown[]).includes(o.lengthUnit)
           ? { lengthUnit: o.lengthUnit as LengthUnit }
           : {}),

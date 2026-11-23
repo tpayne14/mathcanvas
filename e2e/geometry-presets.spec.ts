@@ -60,8 +60,8 @@ test.describe("Geometry mode: presets, resets and whole sides", () => {
     );
     await expect(plot.getByTestId("right-angle")).toHaveCount(1);
 
-    // With Whole sides on, B slides along its leg to whole numbers, and the angle at A stays 90.
-    await page.getByTestId("whole-sides").click();
+    // With Integer sides on, B slides along its leg to whole numbers, and the angle at A stays 90.
+    await page.getByTestId("snap-sides").click();
     const b = handle(page, /^Vertex B/);
     const from = await middle(b);
     await drag(page, from, { x: from.x + 120, y: from.y + 20 });

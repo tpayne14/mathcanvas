@@ -7,7 +7,6 @@ import {
   constructPerpendicularBisector,
   constructThrough,
   measureReading,
-  measureShort,
   type Built,
 } from "./geoConstruct";
 import { describeFigure, describeGeometry, describeVertex } from "./geoDescribe";
@@ -140,7 +139,7 @@ describe("measuring", () => {
     expect(measureReading([p("A", 0, 0), p("C", 3, 4)])).toBe("AC is 5 long.");
     expect(measureReading([p("A", 0, 0), p("C", 3, 4)], "cm")).toBe("AC is 5 cm long.");
     expect(measureReading([p("A", 4, 0), p("B", 0, 0), p("C", 0, 3)])).toBe("Angle ABC is 90 degrees.");
-    expect(measureShort([p("A", 4, 0), p("B", 0, 0), p("C", 3, 3)])).toBe("∠ABC = 45°");
+    expect(measureReading([p("A", 4, 0), p("B", 0, 0), p("C", 3, 3)])).toBe("Angle ABC is 45 degrees.");
   });
 });
 

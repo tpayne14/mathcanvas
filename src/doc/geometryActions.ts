@@ -40,6 +40,8 @@ export interface GeometryActions {
   moveGeoPoint(id: ObjectId, pointId: string, to: Point): boolean;
   /** Dragged corners snap to whole-number side lengths, or go where they're let go. */
   setWholeSides(id: ObjectId, on: boolean): boolean;
+  /** One of the three snapping switches: gridline crossings, whole-number sides, whole-number angles. */
+  setSnapping(id: ObjectId, which: SnapSwitch, on: boolean): boolean;
   /** The unit its lengths are in (null: none). */
   setLengthUnit(id: ObjectId, unit: LengthUnit | null): boolean;
   /** Each point's coordinates written beside it, or not. */
@@ -67,13 +69,25 @@ function freedPhrase(content: GeoContent, freed: readonly Figure[]): string {
 
 const BACKGROUND_NAMES: Record<GeoBackground, string> = { blank: "blank", dots: "dots", grid: "a grid" };
 
+/** The three snapping switches in Geometry mode's top bar. */
+export type SnapSwitch = "grid" | "sides" | "angles";
+
+/** Whether a snapping switch is on for a geometry. */
+export function snapping(geo: Pick<Geometry, "gridSnap" | "wholeSides" | "wholeAngles">, which: SnapSwitch): boolean {
+  return which === "grid"
+    ? geo.gridSnap !== false
+    : which === "sides"
+      ? Boolean(geo.wholeSides)
+      : Boolean(geo.wholeAngles);
+}
+
 export function createGeometryActions({ get, execute }: Context): GeometryActions {
   const geometry = (id: ObjectId) => {
     const obj = get(id);
     return obj?.type === "geometry" ? obj : undefined;
   };
 
-  return {
+  const actions: GeometryActions = {
     setGeometryContent(id, wanted, label, coalesce, view) {
       const geo = geometry(id);
       if (!geo) return false;
@@ -114,14 +128,25 @@ export function createGeometryActions({ get, execute }: Context): GeometryAction
     },
 
     setWholeSides(id, on) {
+      return actions.setSnapping(id, "sides", on);
+    },
+
+    setSnapping(id, which, on) {
       const geo = geometry(id);
-      if (!geo || Boolean(geo.wholeSides) === on) return false;
-      const said = on ? `Sides of ${displayName(geo)} snap to whole numbers` : `Sides of ${displayName(geo)} are free`;
-      // Off, the field goes: missing means free.
+      if (!geo || snapping(geo, which) === on) return false;
+      const name = displayName(geo);
+      const said = {
+        grid: on ? `Corners of ${name} snap to the grid` : `Corners of ${name} don't snap to the grid`,
+        sides: on ? `Sides of ${name} snap to whole numbers` : `Sides of ${name} are free`,
+        angles: on ? `Angles of ${name} snap to whole degrees` : `Angles of ${name} are free`,
+      }[which];
+      // Each is kept only when it isn't the usual: grid snapping off, whole sides or angles on.
+      const key = which === "grid" ? "gridSnap" : which === "sides" ? "wholeSides" : "wholeAngles";
+      const usual = which === "grid" ? on : !on;
       return execute(
-        on
-          ? { type: "update", id, patch: { wholeSides: true } }
-          : { type: "update", id, patch: {}, clear: ["wholeSides"] },
+        usual
+          ? { type: "update", id, patch: {}, clear: [key] }
+          : { type: "update", id, patch: { [key]: which !== "grid" } },
         said,
       );
     },
@@ -191,4 +216,5 @@ export function createGeometryActions({ get, execute }: Context): GeometryAction
       );
     },
   };
+  return actions;
 }

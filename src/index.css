@@ -151,6 +151,16 @@ body {
   top: 0.5rem;
 }
 
+/* The Measure tool's line and arc: dashes that march along them (still with reduced motion, below). */
+@keyframes mc-ants {
+  to {
+    stroke-dashoffset: -14;
+  }
+}
+.mc-ants {
+  animation: mc-ants 0.7s linear infinite;
+}
+
 :root[data-motion="reduce"] *,
 :root[data-motion="reduce"] *::before,
 :root[data-motion="reduce"] *::after {

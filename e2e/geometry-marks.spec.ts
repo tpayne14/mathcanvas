@@ -96,10 +96,9 @@ test.describe("Geometry: whole numbers and marks", () => {
     await expect(page.getByTestId("geometry-plot").getByTestId("angle-arc")).toHaveCount(2);
     await expectAccessible(page, testInfo, "geometry with measurements");
 
-    // With Whole sides on, a dragged corner keeps both its sides whole numbers.
-    await page.getByTestId("whole-sides").click();
-    await expect(page.getByTestId("whole-sides")).toHaveAttribute("aria-pressed", "true");
-    await expect(page.getByTestId("sides-pill")).toHaveText("Sides: whole numbers");
+    // With Integer sides on, a dragged corner keeps both its sides whole numbers.
+    await page.getByTestId("snap-sides").click();
+    await expect(page.getByTestId("snap-sides")).toHaveAttribute("aria-checked", "true");
     for (const [x, y] of [
       [5.6, 5.3],
       [3.2, 4.4],
@@ -113,46 +112,60 @@ test.describe("Geometry: whole numbers and marks", () => {
     await expect(handle(page, /^Side AB /)).toHaveAccessibleName("Side AB of Triangle ABC, 4 long");
   });
 
-  test("holding Ctrl makes sides whole while it's held, and letting go frees them again", async ({ page }) => {
+  test("the snapping switches keep sides or angles whole, and holding Ctrl turns snapping off", async ({ page }) => {
     await openApp(page);
     await newGeometry(page);
     await tool(page, "quadrilateral").focus();
     await page.keyboard.press("Enter");
     // A ready-made shape has its measurements written on it.
     await expect.poll(() => written(page, "side-length")).toEqual(["5", "4", "3", "4"]);
-    await expect(page.getByTestId("sides-pill")).toHaveText("Sides: free");
+    const grid = page.getByTestId("snap-grid");
+    const sides = page.getByTestId("snap-sides");
+    const angles = page.getByTestId("snap-angles");
+    await expect(grid).toHaveAccessibleName("Snap to grid");
+    await expect(grid).toHaveAttribute("aria-checked", "true");
+    await expect(sides).toHaveAttribute("aria-checked", "false");
+    await expect(angles).toHaveAttribute("aria-checked", "false");
 
-    // Free: the corner goes where it's let go, and its sides come out as they may.
+    // With no snapping, the corner goes where it's let go, and its sides come out as they may.
+    await grid.click();
+    await expect.poll(() => lastAnnouncement(page)).toBe("Corners of Geometry 1 don't snap to the grid");
     const c = await middle(handle(page, /^Vertex C /));
     await drag(page, c, { x: c.x + 37, y: c.y - 29 });
     await expect.poll(() => lastAnnouncement(page)).toMatch(/^Moved Vertex C /);
     expect((await sidesSaid(page)).some((side) => !Number.isInteger(side))).toBe(true);
 
-    // Ctrl held: whole numbers, and the pill says so while it's held.
-    const from = await middle(handle(page, /^Vertex C /));
+    // Integer sides: whole numbers.
+    await sides.click();
+    await expect.poll(() => lastAnnouncement(page)).toBe("Sides of Geometry 1 snap to whole numbers");
+    let from = await middle(handle(page, /^Vertex C /));
     await page.mouse.move(from.x, from.y);
-    await page.keyboard.down("Control");
-    await expect(page.getByTestId("sides-pill")).toHaveText("Sides: whole numbers");
     await page.mouse.down();
     await page.mouse.move(from.x + 30, from.y - 40, { steps: 8 });
     // While it's dragged, its sides and angle are written beside it.
     await expect(page.getByTestId("geometry-readout")).toHaveText(/^BC \d+ · CD \d+ · ∠C [\d.]+°/);
-    await page.mouse.up();
+    // Ctrl held: snapping is off for the moment, and the switches and the hint say so.
+    await page.keyboard.down("Control");
+    await expect(page.getByTestId("snap-switches")).toHaveAccessibleName("Snapping, off while Ctrl is held");
+    await expect(page.getByTestId("geometry-hint")).toHaveText(/^Snapping is off while Ctrl is held/);
     await page.keyboard.up("Control");
+    await expect(page.getByTestId("snap-switches")).toHaveAccessibleName("Snapping");
+    await page.mouse.move(from.x + 31, from.y - 41, { steps: 2 });
+    await page.mouse.up();
     await expect.poll(() => lastAnnouncement(page)).toMatch(/^Moved Vertex C /);
     for (const side of await sidesSaid(page)) expect(Number.isInteger(side)).toBe(true);
-    await expect(page.getByTestId("sides-pill")).toHaveText("Sides: free");
 
-    // Ctrl with Whole sides on frees the corner instead.
-    await page.getByTestId("whole-sides").click();
-    await expect.poll(() => lastAnnouncement(page)).toBe("Sides of Geometry 1 snap to whole numbers");
-    await page.keyboard.down("Control");
-    await expect(page.getByTestId("sides-pill")).toHaveText("Sides: free");
-    await page.keyboard.up("Control");
-    await expect(page.getByTestId("sides-pill")).toHaveText("Sides: whole numbers");
+    // Integer angles (sides off): the angle at the corner is a whole number of degrees.
+    await sides.click();
+    await angles.click();
+    await expect.poll(() => lastAnnouncement(page)).toBe("Angles of Geometry 1 snap to whole degrees");
+    from = await middle(handle(page, /^Vertex C /));
+    await drag(page, from, { x: from.x - 23, y: from.y + 17 });
+    await expect.poll(() => lastAnnouncement(page)).toMatch(/^Moved Vertex C .*, angle \d+ degrees;/);
     // One undo takes the setting back.
     await mode(page).getByRole("button", { name: "Undo" }).click();
-    await expect(page.getByTestId("whole-sides")).toHaveAttribute("aria-pressed", "false");
+    await mode(page).getByRole("button", { name: "Undo" }).click();
+    await expect(angles).toHaveAttribute("aria-checked", "false");
   });
 
   test("Angles off takes every arc away at once; one measurement hides on its own, and comes back", async ({
@@ -280,7 +293,11 @@ test.describe("Geometry: whole numbers and marks", () => {
     await talk(page, "hide the angles");
     await expect(page.getByTestId("geometry-plot").getByTestId("angle-arc")).toHaveCount(0);
     await talk(page, "whole number sides on");
-    await expect(page.getByTestId("sides-pill")).toHaveText("Sides: whole numbers");
+    await expect(page.getByTestId("snap-sides")).toHaveAttribute("aria-checked", "true");
+    await talk(page, "integer angles on");
+    await expect(page.getByTestId("snap-angles")).toHaveAttribute("aria-checked", "true");
+    await talk(page, "turn off grid snapping");
+    await expect(page.getByTestId("snap-grid")).toHaveAttribute("aria-checked", "false");
     await talk(page, "make side XY 5");
     await expect(strip).toContainText("There's no side XY");
   });

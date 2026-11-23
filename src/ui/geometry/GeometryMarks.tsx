@@ -23,7 +23,6 @@ function Measure({
   if (label.kind === "hidden" && !showHidden) return null;
   const text = label.kind === "hidden" ? "+" : label.text;
   const custom = label.kind === "custom";
-  const width = text.length * size * 0.55;
   return (
     <g data-testid={testId} data-label-kind={label.kind} opacity={label.kind === "hidden" ? 0.4 : 1}>
       <text
@@ -42,18 +41,6 @@ function Measure({
       >
         {text}
       </text>
-      {custom ? (
-        // Text put in a measurement's place is underlined, dotted: it doesn't follow the shape.
-        <line
-          x1={at.x - width / 2}
-          x2={at.x + width / 2}
-          y1={at.y + size * 0.62}
-          y2={at.y + size * 0.62}
-          stroke={INK}
-          strokeWidth={1.5}
-          strokeDasharray="2 2.5"
-        />
-      ) : null}
     </g>
   );
 }

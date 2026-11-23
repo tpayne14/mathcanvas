@@ -5,9 +5,18 @@
  * points have rules (see PointRule), worked out again whenever anything moves.
  * Also the Measure tool's readings. Pure.
  */
-import type { Figure, FigureStyle, GeoPoint, PointRule, TriangleCenter } from "../doc/types";
+import type { Figure, FigureStyle, GeoPoint, Point, PointRule, TriangleCenter } from "../doc/types";
 import { nextPointNames, removeFigures, resolvePoints, type GeoContent } from "./geoEdits";
-import { angleBetween, distanceBetween, formatMeasure, interiorAngles, pointsById, signedArea } from "./geoMeasure";
+import {
+  angleBetween,
+  distanceBetween,
+  formatCoords,
+  formatMeasure,
+  interiorAngles,
+  pointsById,
+  signedArea,
+} from "./geoMeasure";
+import { clean } from "./geoShapes";
 
 export type Construction = "midpoint" | "perpendicularBisector" | "angleBisector" | "parallel" | "perpendicular";
 
@@ -22,12 +31,12 @@ export const CONSTRUCTIONS: readonly { id: Construction; label: string; hint: st
   {
     id: "parallel",
     label: "Parallel line",
-    hint: "Tap a side (or two points), then the point it goes through",
+    hint: "Tap a side (or two points), then the point it goes through, or anywhere for a new point there",
   },
   {
     id: "perpendicular",
     label: "Perpendicular line",
-    hint: "Tap a side (or two points), then the point it goes through",
+    hint: "Tap a side (or two points), then the point it goes through, or anywhere for a new point there",
   },
 ];
 
@@ -160,7 +169,13 @@ export function constructAngleBisector(content: GeoContent, figureId: string, in
     ...(angle > 180 ? { reflex: true } : {}),
   };
   if (existing(content, rule)) return { error: `Angle ${a.name}${v.name}${c.name} already has its bisector.` };
-  const made = guidedLine(content, ids[1], rule, "ray", make);
+  const ray = guidedLine(content, ids[1], rule, "ray", make);
+  // Its two halves are marked to start with (each with its arc and degrees); its options can take them off.
+  const marked = { ...ray.figure, ...(ray.figure.type === "segment" ? { halves: true } : {}) } as Figure;
+  const made = {
+    content: { ...ray.content, figures: ray.content.figures.map((f) => (f.id === marked.id ? marked : f)) },
+    figure: marked,
+  };
   return {
     ...made,
     label: `Added the bisector of angle ${a.name}${v.name}${c.name}: it halves ${formatMeasure(angle)} degrees into two of ${formatMeasure(angle / 2)}`,
@@ -199,6 +214,31 @@ export function constructThrough(
   };
 }
 
+/**
+ * A line through a new point at `at` (where nothing was), parallel or square
+ * to the line through A and B: the point is a point of its own, named with
+ * the next letter, and free to move (the line follows it).
+ */
+export function constructThroughSpot(
+  content: GeoContent,
+  kind: "parallel" | "perpendicular",
+  at: Point,
+  aId: string,
+  bId: string,
+  make: Make,
+): Built {
+  const [name] = nextPointNames(content.geoPoints, 1);
+  const point: GeoPoint = { id: make.newId(), name: name!, x: clean(at.x), y: clean(at.y) };
+  const dot: Figure = { id: make.newId(), type: "point", pointId: point.id, style: make.style };
+  const withPoint = { geoPoints: [...content.geoPoints, point], figures: [...content.figures, dot] };
+  const built = constructThrough(withPoint, kind, point.id, aId, bId, make);
+  if ("error" in built) return built;
+  return {
+    ...built,
+    label: `Added point ${point.name} at ${formatCoords(point)}, and ${built.label.charAt(6).toLowerCase()}${built.label.slice(7)}`,
+  };
+}
+
 // ---------------------------------------------------------------- measuring
 
 /**
@@ -212,14 +252,6 @@ export function measureReading(points: readonly GeoPoint[], unit?: string): stri
   if (!b) return `${a.name}: tap another point to measure the distance to it.`;
   if (!c) return `${a.name}${b.name} is ${formatMeasure(distanceBetween(a, b))}${unit ? ` ${unit}` : ""} long.`;
   return `Angle ${a.name}${b.name}${c.name} is ${formatMeasure(angleBetween(a, b, c))} degrees.`;
-}
-
-/** The same reading, short, for the screen: "AC = 5", "∠ABC = 90°". */
-export function measureShort(points: readonly GeoPoint[], unit?: string): string {
-  const [a, b, c] = points;
-  if (!a || !b) return "";
-  if (!c) return `${a.name}${b.name} = ${formatMeasure(distanceBetween(a, b))}${unit ? ` ${unit}` : ""}`;
-  return `∠${a.name}${b.name}${c.name} = ${formatMeasure(angleBetween(a, b, c))}°`;
 }
 
 // ---------------------------------------------------------------- triangle extras
