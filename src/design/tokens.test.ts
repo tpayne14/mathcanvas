@@ -95,16 +95,27 @@ describe("design tokens", () => {
 
   const rem = (value: string | undefined) => Number(/^([\d.]+)rem$/.exec(value ?? "")?.[1] ?? NaN) * 16;
 
-  it("makes nothing in the new UI smaller than 44px to press, and keeps 8px between targets", () => {
-    for (const props of [light, new Map([...light, ...rules.get(':root[data-targets="large"]')!])]) {
-      expect(rem(props.get("--mc-size-target"))).toBeGreaterThanOrEqual(44);
-      expect(rem(props.get("--mc-size-target-key"))).toBeGreaterThanOrEqual(48);
-      expect(rem(props.get("--mc-size-gap"))).toBeGreaterThanOrEqual(8);
-    }
+  const SIZES: [string, number, number, number][] = [
+    // Button size, the current UI's buttons, the new UI's targets, and the space between them, in pixels.
+    ["compact", 36, 44, 8],
+    ["standard", 44, 44, 8],
+    ["large", 56, 56, 12],
+    ["largest", 64, 64, 16],
+  ];
+
+  it.each(SIZES)("sizes buttons for the %s setting", (size, current, target, gap) => {
+    const own = size === "compact" ? new Map<string, string>() : rules.get(`:root[data-targets="${size}"]`)!;
+    expect(own, `a :root[data-targets="${size}"] rule`).toBeDefined();
+    const props = new Map([...light, ...own]);
+    expect(rem(props.get("--mc-target"))).toBe(current);
+    // The new UI: never under 44px, Done and the main action at least 48px, and space between targets.
+    expect(rem(props.get("--mc-size-target"))).toBe(target);
+    expect(rem(props.get("--mc-size-target-key"))).toBeGreaterThanOrEqual(Math.max(48, target));
+    expect(rem(props.get("--mc-size-gap"))).toBe(gap);
   });
 
-  it("makes large targets at least 64px, for eye gaze and head pointers (roadmap 2.3)", () => {
-    expect(rem(rules.get(':root[data-targets="large"]')!.get("--mc-size-target"))).toBeGreaterThanOrEqual(64);
+  it("makes Largest at least 64px, for eye gaze and head pointers (roadmap 2.3)", () => {
+    expect(rem(rules.get(':root[data-targets="largest"]')!.get("--mc-size-target"))).toBeGreaterThanOrEqual(64);
   });
 });
 

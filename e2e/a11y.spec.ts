@@ -123,13 +123,15 @@ test.describe("axe: no serious or critical violations", () => {
 test.describe("layout and targets", () => {
   for (const [setting, size] of [
     ["compact", 36],
-    ["large", 44],
+    ["standard", 44],
+    ["large", 56],
+    ["largest", 64],
   ] as const) {
     test(`every visible button and option is at least ${size} by ${size} pixels (${setting})`, async ({ page }) => {
       await page.addInitScript(
-        (large) =>
-          localStorage.setItem("mathcanvas-settings", JSON.stringify({ state: { largeTargets: large }, version: 1 })),
-        setting === "large",
+        (buttonSize) =>
+          localStorage.setItem("mathcanvas-settings", JSON.stringify({ state: { buttonSize }, version: 3 })),
+        setting,
       );
       await openApp(page);
       await addWithKeyboard(page, { kind: "Text", text: "hello" });
@@ -152,6 +154,31 @@ test.describe("layout and targets", () => {
       expect(small).toEqual([]);
     });
   }
+
+  test("Larger buttons, saved before button sizes, becomes the Standard size", async ({ page }) => {
+    await page.addInitScript(() =>
+      localStorage.setItem("mathcanvas-settings", JSON.stringify({ state: { largeTargets: true }, version: 2 })),
+    );
+    await openApp(page);
+    await expect(page.locator("html")).toHaveAttribute("data-targets", "standard");
+    await chooseFromMenu(page, "Settings");
+    await expect(page.getByRole("radio", { name: /^Standard/ })).toBeChecked();
+    await page.getByRole("radio", { name: /^Largest/ }).check();
+    await expect(page.locator("html")).toHaveAttribute("data-targets", "largest");
+  });
+
+  test("the largest buttons fit a phone-sized screen without sideways scrolling", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.addInitScript(() =>
+      localStorage.setItem("mathcanvas-settings", JSON.stringify({ state: { buttonSize: "largest" }, version: 3 })),
+    );
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Rectangle", text: "A long label to wrap" });
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+  });
 
   for (const width of [1280, 375]) {
     test(`text at 200% reflows without sideways scrolling at ${width}px`, async ({ page }) => {

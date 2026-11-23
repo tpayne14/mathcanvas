@@ -10,6 +10,21 @@ export type ResolvedTheme = "light" | "dark" | "high-contrast";
 
 export const TEXT_SCALES = [1, 1.25, 1.5, 1.75, 2] as const;
 
+/**
+ * How big buttons and fields are (src/design/tokens.css). Compact is the current UI's
+ * default, as the owner chose; the new UI never goes below Standard (docs/design-system.md).
+ */
+export type ButtonSize = "compact" | "standard" | "large" | "largest";
+
+export const BUTTON_SIZES: readonly { value: ButtonSize; label: string; hint: string }[] = [
+  { value: "compact", label: "Compact", hint: "36 pixels, like Excalidraw's" },
+  { value: "standard", label: "Standard", hint: "44 pixels, easier on touch screens" },
+  { value: "large", label: "Large", hint: "56 pixels, for a shaky hand" },
+  { value: "largest", label: "Largest", hint: "64 pixels, for eye gaze or a head pointer" },
+];
+
+const isButtonSize = (value: unknown): value is ButtonSize => BUTTON_SIZES.some((s) => s.value === value);
+
 export interface SettingsValues {
   theme: ThemeSetting;
   font: FontSetting;
@@ -27,8 +42,8 @@ export interface SettingsValues {
   letterShortcuts: boolean;
   /** The outline and details sidebar is open (on wide screens). */
   sidebarOpen: boolean;
-  /** 44px buttons and fields instead of the compact 36px, for touch and motor needs. */
-  largeTargets: boolean;
+  /** How big buttons and fields are: 36, 44, 56 or 64 pixels, for touch and motor needs. */
+  buttonSize: ButtonSize;
   /**
    * Once a stylus is used, only it draws: fingers move and zoom the board, so a
    * hand resting on the screen leaves no marks. Off, fingers always draw too.
@@ -77,7 +92,7 @@ export const DEFAULT_SETTINGS: SettingsValues = {
   showToolNames: false,
   letterShortcuts: true,
   sidebarOpen: true,
-  largeTargets: false,
+  buttonSize: "compact",
   stylusOnly: false,
   voiceShortcut: true,
   voiceTap: false,
@@ -106,19 +121,24 @@ export const useSettings = create<SettingsState>()(
     }),
     {
       name: "mathcanvas-settings",
-      version: 2,
+      version: 3,
       storage: createJSONStorage(() => localStorage),
-      // Version 1 started Mic sensitivity at Normal, which few laptops heard well.
-      // Whoever still has it there gets the new default; any other choice is kept.
-      migrate: (persisted, version) => {
-        const values = (persisted ?? {}) as Partial<SettingsValues>;
-        if (version < 2 && values.micSensitivity === "normal") return { ...values, micSensitivity: "highest" };
-        return values;
-      },
+      migrate: migrateSettings,
       partialize: ({ update: _update, reset: _reset, ...values }): SettingsValues => values,
     },
   ),
 );
+
+/** Brings settings saved by an earlier version up to date. */
+export function migrateSettings(persisted: unknown, version: number): Partial<SettingsValues> {
+  const { largeTargets, ...values } = (persisted ?? {}) as Partial<SettingsValues> & { largeTargets?: boolean };
+  // Version 1 started Mic sensitivity at Normal, which few laptops heard well.
+  // Whoever still has it there gets the new default; any other choice is kept.
+  if (version < 2 && values.micSensitivity === "normal") values.micSensitivity = "highest";
+  // Version 2 had an on/off "Larger buttons" (44 pixels), which is now the Standard button size.
+  if (version < 3 && largeTargets) values.buttonSize = "standard";
+  return values;
+}
 
 export function useMediaQuery(query: string): boolean {
   return useSyncExternalStore(
@@ -139,12 +159,12 @@ export interface ResolvedSettings {
   reducedMotion: boolean;
   font: FontSetting;
   textScale: number;
-  largeTargets: boolean;
+  buttonSize: ButtonSize;
 }
 
 /** Settings with "system" choices resolved against the operating system's preferences. */
 export function useResolvedSettings(): ResolvedSettings {
-  const { theme, motion, font, textScale, largeTargets } = useSettings();
+  const { theme, motion, font, textScale, buttonSize } = useSettings();
   const prefersDark = useMediaQuery("(prefers-color-scheme: dark)");
   const prefersMoreContrast = useMediaQuery("(prefers-contrast: more)");
   const prefersReducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
@@ -157,7 +177,7 @@ export function useResolvedSettings(): ResolvedSettings {
     reducedMotion: motion === "reduce" || (motion === "system" && prefersReducedMotion),
     font,
     textScale,
-    largeTargets,
+    buttonSize: isButtonSize(buttonSize) ? buttonSize : DEFAULT_SETTINGS.buttonSize,
   };
 }
 
@@ -168,8 +188,8 @@ export function useApplySettings(resolved: ResolvedSettings): void {
     root.dataset.theme = resolved.theme;
     root.dataset.font = resolved.font;
     root.dataset.motion = resolved.reducedMotion ? "reduce" : "full";
-    root.dataset.targets = resolved.largeTargets ? "large" : "compact";
+    root.dataset.targets = resolved.buttonSize;
     root.style.setProperty("--mc-text-scale", String(resolved.textScale));
     root.style.colorScheme = resolved.theme === "light" ? "light" : "dark";
-  }, [resolved.theme, resolved.font, resolved.reducedMotion, resolved.textScale, resolved.largeTargets]);
+  }, [resolved.theme, resolved.font, resolved.reducedMotion, resolved.textScale, resolved.buttonSize]);
 }

@@ -1,6 +1,6 @@
 # Design system
 
-Roadmap item 0.2. **Status:** in progress, started 23 November 2026. The tokens, the rules and their automatic checks are done, and the prototype follows them. Next: the base components (section 9).
+Roadmap item 0.2. **Status:** in progress, started 23 November 2026. The tokens, the rules and their automatic checks are done, and the prototype follows them. Button size is a setting with four sizes. Next: the base components (section 9).
 
 The design system is what Phase 1's new UI, and every feature after it, is built from: colors, themes, type, sizes, spacing, shape, motion and the base components. It's built first for students who find writing and fine movement hard (Guiding rule 3 in the roadmap), on school Chromebooks and iPads first.
 
@@ -25,13 +25,13 @@ Change a value in `tokens.css` and the prototype together, and this document whe
 
 ## 2. Themes and personal settings
 
-| Setting        | Choices                                                         | How it works                                                                                                     |
-| -------------- | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| Theme          | System (follows the device), Light, Dark, High contrast         | `data-theme` on the page; each theme sets every color itself                                                     |
-| Font           | Atkinson Hyperlegible (default), OpenDyslexic, the device's own | `data-font`                                                                                                      |
-| Text size      | 100% to 200%                                                    | `--mc-text-scale`. Sizes are in rem, so targets grow with the text                                               |
-| Larger buttons | Off, on                                                         | `data-targets="large"`: 44px buttons in the current UI; in the new UI, 64px targets with 16px between them (2.3) |
-| Reduce motion  | System, on, off                                                 | `data-motion="reduce"` stops all animation                                                                       |
+| Setting       | Choices                                                         | How it works                                                                                                                                                        |
+| ------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Theme         | System (follows the device), Light, Dark, High contrast         | `data-theme` on the page; each theme sets every color itself                                                                                                        |
+| Font          | Atkinson Hyperlegible (default), OpenDyslexic, the device's own | `data-font`                                                                                                                                                         |
+| Text size     | 100% to 200%                                                    | `--mc-text-scale`. Sizes are in rem, so targets grow with the text                                                                                                  |
+| Button size   | Compact, Standard, Large, Largest                               | `data-targets`: 36, 44, 56 or 64px in the current UI. The new UI starts at 44px, so Compact and Standard are the same there; Largest is the large-target mode (2.3) |
+| Reduce motion | System, on, off                                                 | `data-motion="reduce"` stops all animation                                                                                                                          |
 
 High contrast is white and yellow on black, with 7:1 contrast for all text, solid edges instead of shadows and a 4px focus ring.
 
@@ -79,12 +79,12 @@ Every color is a role, not a hue: components use `--mc-accent`, never `#1d4ed8`.
 
 ## 5. Sizes and spacing
 
-| Token                  | Standard | Larger buttons | Used for                                                       |
-| ---------------------- | -------- | -------------- | -------------------------------------------------------------- |
-| `--mc-size-target`     | 44px     | 64px           | The smallest thing anyone presses or types in (SPEC section 7) |
-| `--mc-size-target-key` | 48px     | 64px           | Done, and the main action in a bar                             |
-| `--mc-size-gap`        | 8px      | 16px           | The least space between two separate targets                   |
-| `--mc-size-icon`       | 1.35em   | 1.35em         | Icons, beside or above their names                             |
+| Token                  | Compact and Standard | Large | Largest | Used for                                                       |
+| ---------------------- | -------------------- | ----- | ------- | -------------------------------------------------------------- |
+| `--mc-size-target`     | 44px                 | 56px  | 64px    | The smallest thing anyone presses or types in (SPEC section 7) |
+| `--mc-size-target-key` | 48px                 | 56px  | 64px    | Done, and the main action in a bar                             |
+| `--mc-size-gap`        | 8px                  | 12px  | 16px    | The least space between two separate targets                   |
+| `--mc-size-icon`       | 1.35em               |       |         | Icons, beside or above their names                             |
 
 - **All in rem,** so at 150% text a standard target is 66px.
 - **Separate targets never touch.** At least 8px apart, so a hand that shakes doesn't press the neighbor. On a phone held sideways, where height is short, 4px is allowed.
@@ -92,7 +92,7 @@ Every color is a role, not a hue: components use `--mc-accent`, never `#1d4ed8`.
 - **Controls that sit on the board,** like the step box, Check and Hint under an equation being solved, are 44px at 100% zoom and must stay at least 44px on screen when the board is zoomed out. The prototype doesn't do that yet (on a phone, where the board fits at about 50%, they're half size), so solving on the board (1.5) has to: by keeping their screen size, or by zooming the board to 100% when solving starts.
 - **Objects on the board** are as big as their content. The board as a list (the outline) is the way to reach them without pointing.
 - **Spacing** uses Tailwind's 4px steps: 4, 8, 12, 16, 24 and 32px for nearly everything.
-- **The current UI is the exception.** Its buttons are 36px by default (`--mc-target`), as the owner chose earlier (README), and 44px with Larger buttons. The new UI uses `--mc-size-target`, and `--mc-target` goes with the current UI (1.8).
+- **Settings → Button size** chooses the column (Compact, Standard, Large or Largest). The current UI uses `--mc-target`: 36, 44, 56 or 64px, with Compact its default, as the owner chose (README). The new UI uses `--mc-size-target` and never goes below 44px, and `--mc-target` goes with the current UI (1.8). The prototype has the same choice in its Aa menu (Standard, Large, Largest).
 
 ## 6. Shape and depth
 
@@ -159,7 +159,7 @@ The prototype shows each of these. **Next in 0.2:** build them as React componen
   - every text and background pairing reaches 4.5:1 in light and dark, and 7:1 in high contrast;
   - control edges and the focus ring reach 3:1 against every background they sit on;
   - every theme sets every color itself;
-  - targets are at least 44px (64px with Larger buttons) and 8px apart;
+  - every button size gives the sizes in section 5: 44px or more in the new UI (64px at Largest), with 8 to 16px between targets;
   - the prototype's colors match the tokens.
 - **The prototype was checked against these rules on 23 November 2026,** at desktop size, on a phone and on a phone held sideways, measuring every button, label and gap. Fixed: the Student / Teacher switch was 42px tall; tool names were 13px and the dock's course label about 11px; tools on a phone held sideways were 38 × 36px; buttons in the top bar and dock were 2–6px apart; a pressed button in the contextual bar showed only a pale fill; the graph's numbers and the triangle's angles were 11–13px; close buttons were 36px and a message's Undo 35px; and tags, chips and footnotes were 11–13px. The cost: on a phone held sideways, the tool column now scrolls for its last tool.
 - **Still to add,** with the base components: an end-to-end check that measures every target in the new shell, as the current UI's tests already do for its buttons, and an axe scan of each component in every theme.

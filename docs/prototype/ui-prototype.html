@@ -137,6 +137,9 @@
   }
   #app {
     --ui: 1;
+    /* Button size (Aa menu): Standard 44px, Large 56px, Largest 64px, and the space between targets. */
+    --tgt: 1;
+    --gap: 0.5em;
     height: 100%;
     display: grid;
     grid-template-rows: auto 1fr;
@@ -181,7 +184,7 @@
   .top {
     display: flex;
     align-items: center;
-    gap: 0.5em;
+    gap: var(--gap);
     padding-block: 0.45em;
     padding-left: max(12px, env(safe-area-inset-left, 0px));
     padding-right: max(12px, env(safe-area-inset-right, 0px));
@@ -235,7 +238,7 @@
     display: flex;
     align-items: center;
     gap: 0.6em;
-    min-height: 2.75em;
+    min-height: calc(2.75em * var(--tgt));
     padding: 0 0.9em;
     border: 1.5px solid var(--border);
     border-radius: 0.8em;
@@ -260,15 +263,15 @@
   .tb {
     display: flex;
     align-items: center;
-    gap: 0.5em;
+    gap: var(--gap);
   }
   .tb-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 0.4em;
-    min-height: 2.75em;
-    min-width: 2.75em;
+    min-height: calc(2.75em * var(--tgt));
+    min-width: calc(2.75em * var(--tgt));
     padding: 0 0.7em;
     border: 1.5px solid transparent;
     border-radius: 0.7em;
@@ -293,14 +296,14 @@
     border: 0;
     background: transparent;
     padding: 0 0.8em;
-    min-height: 2.75em;
+    min-height: calc(2.75em * var(--tgt));
   }
   .seg button[aria-pressed="true"] {
     background: var(--accent);
     color: var(--accent-fg);
   }
   .ws {
-    min-height: 2.75em;
+    min-height: calc(2.75em * var(--tgt));
     border: 1.5px solid var(--border);
     border-radius: 0.7em;
     background: var(--bg);
@@ -323,7 +326,7 @@
   .dock {
     display: flex;
     flex-direction: column;
-    gap: 0.5em;
+    gap: var(--gap);
     padding: 0.5em 0.4em;
     border-right: 1px solid var(--line);
     background: var(--bg);
@@ -342,8 +345,8 @@
     flex-direction: column;
     align-items: center;
     gap: 0.25em;
-    width: 5.4em;
-    min-height: 3.6em;
+    width: calc(5.4em * var(--tgt));
+    min-height: calc(3.6em * var(--tgt));
     padding: 0.45em 0.2em;
     border: 1.5px solid transparent;
     border-radius: 0.7em;
@@ -633,7 +636,7 @@
     gap: 0.75em;
   }
   .focus-exit {
-    min-height: 2.9em;
+    min-height: calc(2.9em * var(--tgt));
     padding: 0 1.1em;
     font-size: 1.05em;
     font-weight: 700;
@@ -671,8 +674,8 @@
     overflow: hidden;
   }
   .zoom button {
-    min-width: 2.75em;
-    min-height: 2.75em;
+    min-width: calc(2.75em * var(--tgt));
+    min-height: calc(2.75em * var(--tgt));
     border: 0;
     background: transparent;
     font-size: 1em;
@@ -682,7 +685,7 @@
     background: var(--surface-2);
   }
   .zoom #zoom-fit {
-    min-width: 3.6em;
+    min-width: calc(3.6em * var(--tgt));
     border-inline: 1px solid var(--line);
   }
 
@@ -736,7 +739,7 @@
   .step-input {
     font-size: 30px;
     width: 9em;
-    min-height: 44px;
+    min-height: calc(44px * var(--tgt));
   }
   .note {
     margin-top: 8px;
@@ -758,7 +761,7 @@
     color: var(--ok);
   }
   .btn {
-    min-height: 44px;
+    min-height: calc(44px * var(--tgt));
     padding: 0 14px;
     border-radius: 10px;
     border: 1.5px solid var(--border);
@@ -774,8 +777,8 @@
     border-color: var(--accent);
   }
   .icon-btn {
-    min-width: 44px;
-    min-height: 44px;
+    min-width: calc(44px * var(--tgt));
+    min-height: calc(44px * var(--tgt));
     border: 0;
     border-radius: 8px;
     background: transparent;
@@ -792,7 +795,7 @@
     z-index: 22;
     display: flex;
     align-items: stretch;
-    gap: 0.5em;
+    gap: var(--gap);
     padding: 0.3em;
     background: var(--bg);
     border: 1.5px solid var(--border);
@@ -806,7 +809,7 @@
     display: inline-flex;
     align-items: center;
     gap: 0.4em;
-    min-height: 2.75em;
+    min-height: calc(2.75em * var(--tgt));
     padding: 0 0.75em;
     border: 0;
     border-radius: 0.6em;
@@ -846,7 +849,7 @@
     display: flex;
     align-items: center;
     gap: 0.55em;
-    min-height: 2.75em;
+    min-height: calc(2.75em * var(--tgt));
     padding: 0 0.75em;
     border: 0;
     border-radius: 0.55em;
@@ -862,7 +865,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 1em;
-    min-height: 2.75em;
+    min-height: calc(2.75em * var(--tgt));
     padding: 0 0.75em;
   }
   .menu .row {
@@ -871,12 +874,29 @@
     justify-content: space-between;
     gap: 0.5em;
     padding: 0 0.3em 0 0.75em;
-    min-height: 2.75em;
+    min-height: calc(2.75em * var(--tgt));
   }
   .menu .row button {
-    min-width: 2.75em;
+    min-width: calc(2.75em * var(--tgt));
     justify-content: center;
     border: 1.5px solid var(--border);
+  }
+  .menu .sizes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--gap);
+    padding: 0 0.3em 0.4em 0.75em;
+  }
+  .menu .sizes button {
+    justify-content: center;
+    padding: 0 0.7em;
+    border: 1.5px solid var(--border);
+  }
+  .menu .sizes button[aria-pressed="true"] {
+    background: var(--accent);
+    color: var(--accent-fg);
+    border-color: var(--accent);
+    font-weight: 700;
   }
   .switch {
     appearance: none;
@@ -967,7 +987,7 @@
   .row-btns {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5em;
+    gap: var(--gap);
     margin-bottom: 1em;
   }
   .row-btns .btn {
@@ -1027,7 +1047,7 @@
     margin: 0;
     display: flex;
     flex-direction: column;
-    gap: 0.5em;
+    gap: var(--gap);
   }
   .list-items button {
     width: 100%;
@@ -1070,7 +1090,7 @@
     color: inherit;
     border: 1.5px solid currentColor;
     border-radius: 0.5em;
-    min-height: 2.75em;
+    min-height: calc(2.75em * var(--tgt));
     padding: 0 0.7em;
     flex: none;
   }
@@ -1094,7 +1114,7 @@
     display: flex;
     align-items: center;
     gap: 0.6em;
-    min-height: 2.9em;
+    min-height: calc(2.9em * var(--tgt));
     padding: 0 0.9em;
     border: 0;
     background: transparent;
@@ -1272,7 +1292,7 @@
     .cmd {
       order: 5;
       flex: 1 1 0;
-      min-width: 0;
+      min-width: calc(2.75em * var(--tgt));
       margin: 0;
     }
     #read-btn {
@@ -1350,8 +1370,8 @@
       display: none;
     }
     .tool {
-      width: 3.2em;
-      min-height: 3.2em;
+      width: calc(3.2em * var(--tgt));
+      min-height: calc(3.2em * var(--tgt));
       padding: 0.3em;
       justify-content: center;
     }
@@ -1925,12 +1945,27 @@
       const r = stage.getBoundingClientRect();
       const b = contentBox();
       const pad = compact() ? 16 : 24;
-      const top = compact() ? pad : 64; // room for the bar above the top object
+      // Room for the bar above the top object; on a portrait phone, for the zoom buttons and
+      // "Things to try" at the top.
+      const top = narrow() ? cornersBottom() + 12 : compact() ? pad : 64;
       let s = Math.min(1.1, (r.width - pad * 2) / b.w, (r.height - top - pad) / b.h);
       if (compact()) s = Math.max(s, 0.5);
       const tx = b.w * s <= r.width - pad * 2 ? (r.width - b.w * s) / 2 - b.x * s : pad - b.x * s;
       view = { s, tx, ty: top - b.y * s };
       applyView(animate);
+      // The zoom percentage just changed width, so check the corners again.
+      if (narrow()) cornersBottom();
+    }
+    // On a portrait phone, zoom sits top left and "Things to try" top right. When big buttons make them
+    // meet, "Things to try" moves down under zoom. Returns how far down the stage they reach.
+    function cornersBottom() {
+      const tryEl = $("#try");
+      const sr = stage.getBoundingClientRect();
+      tryEl.style.top = "";
+      const zr = $("#zoom").getBoundingClientRect();
+      if (tryEl.getBoundingClientRect().left < zr.right + 4) tryEl.style.top = zr.bottom - sr.top + 8 + "px";
+      const tr = tryEl.getBoundingClientRect();
+      return (tryEl.classList.contains("collapsed") ? Math.max(zr.bottom, tr.bottom) : zr.bottom) - sr.top;
     }
     function focusView(o) {
       const r = stage.getBoundingClientRect();
@@ -3244,6 +3279,23 @@
     });
     const lookBtn = $("#look-btn");
     let lookMenu = null;
+    // Button size, as in the app's Settings: every target and the space between them grow together.
+    const BUTTON_SIZES = [
+      { name: "Standard", px: 44, gap: "0.5em" },
+      { name: "Large", px: 56, gap: "0.75em" },
+      { name: "Largest", px: 64, gap: "1em" },
+    ];
+    let buttonSize = "Standard";
+    function setButtonSize(name) {
+      const size = BUTTON_SIZES.find((b) => b.name === name);
+      buttonSize = size.name;
+      app.style.setProperty("--tgt", String(size.px / 44));
+      app.style.setProperty("--gap", size.gap);
+      renderDock();
+      if (narrow()) fitView(true);
+      else positionBar();
+      say(`${size.name} buttons, ${size.px} pixels.`);
+    }
     lookBtn.addEventListener("click", () => {
       if (lookMenu) return closeLook();
       lookMenu = document.createElement("div");
@@ -3253,6 +3305,10 @@
         <div class="row"><span>Text size</span><span>
           <button id="ui-smaller" aria-label="Smaller text">A−</button>
           <button id="ui-bigger" aria-label="Bigger text">A+</button></span></div>
+        <div class="row" id="size-label"><span>Button size</span></div>
+        <div class="sizes" role="group" aria-labelledby="size-label">${BUTTON_SIZES.map(
+          (b) => `<button data-size="${b.name}" aria-pressed="${b.name === buttonSize}">${b.name}</button>`,
+        ).join("")}</div>
         <label>High contrast <input type="checkbox" class="switch" id="hc-switch" ${app.classList.contains("hc") ? "checked" : ""}></label>
         <label>Color-coded terms <input type="checkbox" class="switch" id="ct-switch" ${app.classList.contains("color-terms") ? "checked" : ""}></label>`;
       document.body.appendChild(lookMenu);
@@ -3270,6 +3326,12 @@
       };
       lookMenu.querySelector("#ui-smaller").addEventListener("click", () => scale(-0.15));
       lookMenu.querySelector("#ui-bigger").addEventListener("click", () => scale(0.15));
+      lookMenu.querySelectorAll("[data-size]").forEach((b) =>
+        b.addEventListener("click", () => {
+          setButtonSize(b.dataset.size);
+          lookMenu.querySelectorAll("[data-size]").forEach((o) => o.setAttribute("aria-pressed", String(o === b)));
+        }),
+      );
       lookMenu.querySelector("#hc-switch").addEventListener("change", (e) => {
         app.classList.toggle("hc", e.target.checked);
         say(e.target.checked ? "High contrast on." : "High contrast off.");
@@ -3348,6 +3410,11 @@
           },
         },
         { label: "Turn high contrast on or off", kind: "Look", run: () => app.classList.toggle("hc") },
+        {
+          label: "Make the buttons bigger",
+          kind: "Look",
+          run: () => setButtonSize(buttonSize === "Standard" ? "Large" : "Largest"),
+        },
         {
           label: state.mode === "teacher" ? "Switch to Student mode" : "Switch to Teacher mode",
           kind: "Mode",
@@ -3519,14 +3586,15 @@
       tryToggle.setAttribute("aria-expanded", String(open));
       $("#try-body").hidden = !open;
       $("#try").classList.toggle("collapsed", !open);
+      if (narrow()) cornersBottom();
     }
     tryToggle.addEventListener("click", () => setTryOpen(tryToggle.getAttribute("aria-expanded") !== "true"));
 
     // ---------- Start ----------
     renderDock();
     for (const o of state.objects) makeObj(o);
-    fitView(false);
     if (compact()) setTryOpen(false);
+    fitView(false);
     // Refit when the screen turns or changes width; a phone's address bar sliding away
     // (height only) leaves the board where the student put it.
     let resizeTimer = 0;
@@ -3544,6 +3612,11 @@
         else positionBar();
       }, 60);
     }).observe(stage);
-    if (document.fonts) document.fonts.ready.then(() => (state.objects.forEach(place), positionBar()));
+    if (document.fonts)
+      document.fonts.ready.then(() => {
+        state.objects.forEach(place);
+        if (narrow()) fitView(false);
+        else positionBar();
+      });
   })();
 </script>

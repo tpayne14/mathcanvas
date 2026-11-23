@@ -49,8 +49,8 @@
   --mc-size-target-key: 3rem; /* 48px: Done, and the main action in a bar */
   --mc-size-gap: 0.5rem; /* 8px: the least space between two separate targets */
   --mc-size-icon: 1.35em; /* icons, beside or above their name */
-  /* The current UI's buttons: compact like Excalidraw's, by the owner's earlier choice (README). The new UI
-     uses --mc-size-target instead, and this goes when the current UI does (1.8). */
+  /* The current UI's buttons, set by Settings → Button size: Compact (36px, like Excalidraw's) by the owner's
+     choice, up to Largest (64px). The new UI uses --mc-size-target instead, and this goes with the current UI (1.8). */
   --mc-target: 2.25rem;
 
   /* Shape */
@@ -136,10 +136,22 @@
   color-scheme: dark;
 }
 
-/* Settings → Larger buttons. In the new UI, this is Phase 2.3's large-target mode, for eye gaze, head
-   pointers and dwell clicking: 64px targets with more space between them. */
-:root[data-targets="large"] {
+/* Settings → Button size (src/settings/settings.ts). Compact, the default above, is the current UI's 36px;
+   the new UI never goes below Standard's 44px. Largest is Phase 2.3's large-target mode, for eye gaze, head
+   pointers and dwell clicking. */
+:root[data-targets="standard"] {
   --mc-target: 2.75rem;
+}
+
+:root[data-targets="large"] {
+  --mc-target: 3.5rem;
+  --mc-size-target: 3.5rem;
+  --mc-size-target-key: 3.5rem;
+  --mc-size-gap: 0.75rem;
+}
+
+:root[data-targets="largest"] {
+  --mc-target: 4rem;
   --mc-size-target: 4rem;
   --mc-size-target-key: 4rem;
   --mc-size-gap: 1rem;

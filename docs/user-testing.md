@@ -26,7 +26,7 @@ SPEC.md section 9 calls for sessions with real students and special-ed teachers 
 
 **Set up for each student** (with them, not for them, where you can):
 
-- Theme, text size and font in **☰ → Settings**. For touch screens or students who find small targets hard, turn on **Larger buttons**.
+- Theme, text size and font in **☰ → Settings**. For touch screens or students who find small targets hard, choose a bigger **Button size**: Standard (44 px), Large (56 px) or Largest (64 px).
 - Read-aloud speed and voice in **Settings → Reading aloud** (press **Try it**).
 - For voice input, with the student sitting as they will for the session: **Settings → Voice input → Test the microphone**. Mic sensitivity starts at Highest. If the bar stays short of the notch while they talk, choose another microphone; if other voices in the room come through, lower it. Note the sensitivity and microphone used.
 - A screen reader, switch or other assistive technology, if they use one. Note which one and its version.
