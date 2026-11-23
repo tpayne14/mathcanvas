@@ -34,7 +34,7 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 
 ## In progress
 
-- **0.4, step 5 of 7 ([plan](../yjs-plan.md), section 9):** Save Yjs updates through Dexie version 2: validated on load, bad rows set aside, the page-close backup kept, two tabs' changes merge. Claimed 23 November 2026 by the project manager ([session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)).
+Nothing yet.
 
 ---
 
@@ -42,7 +42,7 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 
 In order. Each step leaves the branch working.
 
-1. **0.4, step 6 of 7 ([plan](../yjs-plan.md), section 9):** Move today's saved boards over once, and compact the updates, with tests for an old database, bad data and compaction.
+1. **0.4, step 6 of 7 ([plan](../yjs-plan.md), section 9):** Compact the saved updates (today's boards already move over in step 5), with tests for two tabs compacting at once and a moved board.
 2. **0.4, step 7 of 7 ([plan](../yjs-plan.md), section 9):** Tidy up, mark 0.4 Done in the roadmap and on the teacher page, and republish it.
 
 ---
@@ -51,6 +51,7 @@ In order. Each step leaves the branch working.
 
 Latest first. Keep the last 15; the git history has the rest.
 
+- **23 November 2026:** 0.4, step 5 of 7: boards save as Yjs updates in Dexie version 2 (400 ms batches; bad rows set aside; a per-tab page-close backup in localStorage). Two open tabs now see each other's saved changes within about half a second, and each undoes only its own. Boards saved by today's app move over on first load (the old row is kept). All 211 e2e tests pass, including a new two-tab test.
 - **23 November 2026:** 0.2 is Done on the roadmap and the teacher page: every token, rule and base component it lists is built (spacing follows the design system's 4px Tailwind steps, so no new tokens were needed).
 - **23 November 2026:** 0.4, step 4 of 7: 18 tests with two or three stores exchanging changes (random edits, undo and redo apart, then merged in any order, always converge and stay valid). They found and fixed 3 store bugs: undo could skip a step and speak the wrong label; undoing a delete after someone edited the object made it vanish everywhere; an object that turned invalid kept its place in the order. A second e2e test (`a midpoint and a perpendicular bisector follow the side…`) failed once under load and passed 15 of 15 alone: watch it with `graphing.spec.ts:195` in CI.
 - **23 November 2026:** 0.4, step 3 of 7: the app's store runs on a `Y.Doc` with `Y.UndoManager` (only your own changes are undone; slider bursts still merge; the 200-step cap holds). A move, undo or redo takes about 1–2 ms on a 500-object board; the bundle grew 27 KB gzipped. Opening a file identical to the board no longer makes an empty undo step. All 210 e2e tests pass.

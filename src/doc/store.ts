@@ -74,6 +74,12 @@ export interface WorkspaceState {
   select(ids: readonly ObjectId[]): void;
   /** Replaces the document without recording history (startup restore). */
   load(doc: WorkspaceDocument): void;
+  /**
+   * Takes saved Yjs state into the store's own Y.Doc with `origin` (startup
+   * restore from storage), so later updates refer to the same Yjs items. Not
+   * recorded as a step; clears the history, and says so if the board isn't empty.
+   */
+  restore(update: Uint8Array, origin: unknown): void;
 }
 
 export type WorkspaceStore = StoreApi<WorkspaceState>;
@@ -501,6 +507,18 @@ export function createWorkspaceStore(initial: WorkspaceDocument = emptyDocument(
           selection: [],
           ...history(),
           lastEvent: event("load", "Loaded your saved work"),
+        });
+      },
+
+      restore(update, origin) {
+        const state = get();
+        const doc = changing(() => Y.applyUpdate(ydoc, update, origin));
+        undoManager.clear();
+        set({
+          doc,
+          selection: pruneSelection(state.selection, doc),
+          ...history(),
+          lastEvent: doc.order.length > 0 ? event("load", "Loaded your saved work") : state.lastEvent,
         });
       },
     };

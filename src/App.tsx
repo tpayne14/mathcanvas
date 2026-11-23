@@ -14,7 +14,7 @@ import { canLink, linkOf } from "./doc/links";
 import { combineParts, NO_STYLE, shownStyleOf, styleParts } from "./doc/style";
 import type { DocObject, Equation, Geometry, Graph, GraphFunction, ObjectId, ObjectStyle } from "./doc/types";
 import { useWorkspace, workspace as defaultWorkspace, type Workspace } from "./doc/workspace";
-import { loadSavedDocument, startAutosave, useSaveStatus, type MathCanvasDB } from "./persistence/autosave";
+import { loadSavedBoard, startAutosave, useSaveStatus, type MathCanvasDB } from "./persistence/autosave";
 import { downloadDocument, parseDocumentFile } from "./persistence/file";
 import { useApplySettings, useMediaQuery, useResolvedSettings, useSettings } from "./settings/settings";
 import { AddObjectDialog, type AddRequest } from "./ui/AddObjectDialog";
@@ -210,8 +210,9 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   const [focusRequest, setFocusRequest] = useState<{ id: ObjectId; seq: number } | null>(null);
   const [fileError, setFileError] = useState("");
 
-  // Restore saved work, then keep saving. Autosave starts only after loading so
-  // an empty board never overwrites what was saved.
+  // Restore saved work into the store's Y.Doc, then keep saving and take in
+  // other tabs' changes. Loading saves anything made before it finished, so
+  // autosave starts after it, reading other tabs' rows from where it left off.
   useEffect(() => {
     if (!db) {
       useSaveStatus.setState({ status: "unavailable" });
@@ -219,13 +220,14 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     }
     let stop: (() => void) | undefined;
     let cancelled = false;
-    loadSavedDocument(db)
-      .then((saved) => {
-        if (!cancelled && saved && saved.order.length) store.getState().load(saved);
+    let after: number | undefined;
+    loadSavedBoard(store, db)
+      .then((loaded) => {
+        after = loaded.lastSeq;
       })
       .catch((error) => console.warn("Could not read saved work.", error))
       .finally(() => {
-        if (!cancelled) stop = startAutosave(store, db);
+        if (!cancelled) stop = startAutosave(store, db, { after });
       });
     return () => {
       cancelled = true;

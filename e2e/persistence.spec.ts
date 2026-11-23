@@ -16,6 +16,24 @@ test.describe("saving, export and import", () => {
     await expect.poll(async () => (await sceneElements(page)).filter((e) => !e.containerId).length).toBe(2);
   });
 
+  test("two tabs on the same board see each other's changes", async ({ page, context }) => {
+    await openApp(page);
+    const other = await context.newPage();
+    await openApp(other);
+    await addWithKeyboard(page, { kind: "Text", text: "from the first tab" });
+    await expect(outlineItems(other)).toHaveCount(1);
+    await expect(outlineItems(other).first()).toHaveAccessibleName(outlineName("from the first tab, Text"));
+    await addWithKeyboard(other, { kind: "Rectangle", text: "from the second" });
+    await expect(outlineItems(page)).toHaveCount(2);
+    // The canvas in the first tab draws it too, and undo there doesn't take back the other tab's change.
+    await expect.poll(async () => (await sceneElements(page)).length).toBe(3); // text, rectangle, its label
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(outlineItems(page)).toHaveCount(1);
+    await expect(outlineItems(other)).toHaveCount(1);
+    await expect(outlineItems(other).first()).toHaveAccessibleName(outlineName("Rectangle 1, Rectangle"));
+    await other.close();
+  });
+
   test("export then import round-trips the board, and import can be undone", async ({ page }, testInfo) => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Text", text: "x^2 = 9" });
