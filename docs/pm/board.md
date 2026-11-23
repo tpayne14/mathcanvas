@@ -39,10 +39,8 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 
 In order. Each step leaves the branch working.
 
-1. **0.2: Base components, part 2:** segmented control and switch.
-2. **0.2: Base components, part 3:** field and menu.
-3. **0.2: Base components, part 4:** dialog and drawer (focus moves in, is kept there, and returns when it closes).
-4. **0.4: Plan the move to Yjs.** A short design: how the document and the command log map onto Yjs, undo, saving through IndexedDB, and opening boards saved by today's app. Then build it in steps.
+1. **0.2: Base components, part 3:** field and menu.
+2. **0.2: Base components, part 4:** dialog and drawer (focus moves in, is kept there, and returns when it closes).
 
 ---
 
