@@ -14,7 +14,9 @@
 -->
 <style>
   /* Layout: a whiteboard filling the screen; tools dock on the left, one command box on top,
-     and a single contextual bar that follows whatever is selected. Colors follow src/index.css. */
+     and a single contextual bar that follows whatever is selected. Colors, sizes and spacing follow
+     the design system (docs/design-system.md, src/design/tokens.css); src/design/tokens.test.ts checks
+     that the colors match. */
   :root {
     --bg: #ffffff;
     --surface: #f6f7f9;
@@ -217,7 +219,7 @@
     max-width: 16em;
   }
   .proto-tag {
-    font-size: 0.7em;
+    font-size: 0.875em;
     letter-spacing: 0.07em;
     text-transform: uppercase;
     border: 1px solid var(--border);
@@ -250,7 +252,7 @@
   .cmd kbd {
     margin-left: auto;
     font-family: var(--font);
-    font-size: 0.8em;
+    font-size: 0.875em;
     border: 1px solid var(--border);
     border-radius: 0.35em;
     padding: 0.05em 0.45em;
@@ -258,7 +260,7 @@
   .tb {
     display: flex;
     align-items: center;
-    gap: 0.35em;
+    gap: 0.5em;
   }
   .tb-btn {
     display: inline-flex;
@@ -291,7 +293,7 @@
     border: 0;
     background: transparent;
     padding: 0 0.8em;
-    min-height: 2.6em;
+    min-height: 2.75em;
   }
   .seg button[aria-pressed="true"] {
     background: var(--accent);
@@ -321,7 +323,7 @@
   .dock {
     display: flex;
     flex-direction: column;
-    gap: 0.2em;
+    gap: 0.5em;
     padding: 0.5em 0.4em;
     border-right: 1px solid var(--line);
     background: var(--bg);
@@ -329,9 +331,8 @@
     z-index: 5;
   }
   .dock-label {
-    font-size: 0.66em;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
+    font-size: 0.875em;
+    font-weight: 700;
     color: var(--muted);
     text-align: center;
     padding: 0.5em 0 0.2em;
@@ -347,7 +348,7 @@
     border: 1.5px solid transparent;
     border-radius: 0.7em;
     background: transparent;
-    font-size: 0.82em;
+    font-size: 0.875em;
     line-height: 1.15;
     text-align: center;
   }
@@ -361,10 +362,6 @@
   .tool[aria-pressed="true"] {
     background: var(--accent-soft);
     border-color: var(--accent);
-  }
-  .tool .soon {
-    font-size: 0.78em;
-    color: var(--muted);
   }
 
   .stage {
@@ -530,7 +527,7 @@
   }
   .ax-num {
     font-family: var(--font);
-    font-size: 11px;
+    font-size: 14px;
     fill: var(--muted);
   }
   .g-line {
@@ -565,7 +562,7 @@
   }
   .rise-label {
     font-family: var(--font);
-    font-size: 12px;
+    font-size: 14px;
     fill: var(--term-c);
     paint-order: stroke;
     stroke: var(--bg);
@@ -595,10 +592,10 @@
     font-weight: 700;
   }
   .geo-side {
-    font-size: 13px;
+    font-size: 14px;
   }
   .geo-angle {
-    font-size: 11px;
+    font-size: 14px;
     fill: var(--muted);
   }
   .geo-right {
@@ -739,6 +736,7 @@
   .step-input {
     font-size: 30px;
     width: 9em;
+    min-height: 44px;
   }
   .note {
     margin-top: 8px;
@@ -776,8 +774,8 @@
     border-color: var(--accent);
   }
   .icon-btn {
-    min-width: 36px;
-    min-height: 36px;
+    min-width: 44px;
+    min-height: 44px;
     border: 0;
     border-radius: 8px;
     background: transparent;
@@ -794,7 +792,7 @@
     z-index: 22;
     display: flex;
     align-items: stretch;
-    gap: 0.2em;
+    gap: 0.5em;
     padding: 0.3em;
     background: var(--bg);
     border: 1.5px solid var(--border);
@@ -823,6 +821,8 @@
   }
   .ctxbar button[aria-pressed="true"] {
     background: var(--accent-soft);
+    box-shadow: inset 0 0 0 2px var(--accent);
+    font-weight: 700;
   }
   .ctxbar .sep {
     width: 1px;
@@ -943,7 +943,7 @@
   }
   .tag {
     display: inline-block;
-    font-size: 0.72em;
+    font-size: 0.875em;
     letter-spacing: 0.07em;
     text-transform: uppercase;
     border: 1px solid var(--border);
@@ -967,7 +967,7 @@
   .row-btns {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.4em;
+    gap: 0.5em;
     margin-bottom: 1em;
   }
   .row-btns .btn {
@@ -1005,7 +1005,7 @@
   }
   .chip {
     align-self: flex-start;
-    font-size: 0.78em;
+    font-size: 0.875em;
     border-radius: 99px;
     padding: 0.1em 0.55em;
     border: 1px solid var(--line);
@@ -1027,7 +1027,7 @@
     margin: 0;
     display: flex;
     flex-direction: column;
-    gap: 0.4em;
+    gap: 0.5em;
   }
   .list-items button {
     width: 100%;
@@ -1070,7 +1070,7 @@
     color: inherit;
     border: 1.5px solid currentColor;
     border-radius: 0.5em;
-    min-height: 2.2em;
+    min-height: 2.75em;
     padding: 0 0.7em;
     flex: none;
   }
@@ -1208,7 +1208,7 @@
   }
   #pal-list .kind {
     margin-left: auto;
-    font-size: 0.8em;
+    font-size: 0.875em;
     color: var(--muted);
   }
   .pal-empty {
@@ -1218,7 +1218,7 @@
     margin: 0;
     padding: 0.6em 1em;
     border-top: 1px solid var(--line);
-    font-size: 0.82em;
+    font-size: 0.875em;
     color: var(--muted);
   }
 
@@ -1248,7 +1248,7 @@
   @media (max-width: 760px) and (min-height: 521px) {
     .top {
       flex-wrap: wrap;
-      row-gap: 0.4em;
+      row-gap: 0.5em;
     }
     .tb {
       display: contents;
@@ -1336,7 +1336,7 @@
       gap: 0.3em;
     }
     .tb {
-      gap: 0.15em;
+      gap: 0.25em;
     }
     .cmd {
       flex: 1 1 4em;
@@ -1344,14 +1344,14 @@
     }
     .dock {
       padding: 0.3em;
-      gap: 0.1em;
+      gap: 0.25em;
     }
     .dock-label {
       display: none;
     }
     .tool {
-      width: 2.9em;
-      min-height: 2.75em;
+      width: 3.2em;
+      min-height: 3.2em;
       padding: 0.3em;
       justify-content: center;
     }

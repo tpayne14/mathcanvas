@@ -1,9 +1,8 @@
 @import "tailwindcss";
 
-/*
- * Color tokens. Every theme is checked for WCAG contrast: body text at least
- * 4.5:1 (light, dark) and 7:1 (high contrast); borders and focus rings at least 3:1.
- */
+@import "./design/tokens.css";
+
+/* The design tokens (src/design/tokens.css) as Tailwind colors: bg-surface, text-muted, border-border… */
 @theme inline {
   --color-bg: var(--mc-bg);
   --color-surface: var(--mc-surface);
@@ -11,72 +10,21 @@
   --color-fg: var(--mc-fg);
   --color-muted: var(--mc-muted);
   --color-border: var(--mc-border);
+  --color-line: var(--mc-line);
   --color-accent: var(--mc-accent);
   --color-accent-fg: var(--mc-accent-fg);
   --color-selected: var(--mc-selected);
   --color-focus: var(--mc-focus);
   --color-danger: var(--mc-danger);
+  --color-ok: var(--mc-ok);
+  --color-ok-bg: var(--mc-ok-bg);
+  --color-warn: var(--mc-warn);
+  --color-warn-bg: var(--mc-warn-bg);
+  --color-term-x: var(--mc-term-x);
+  --color-term-c: var(--mc-term-c);
+  --color-toast-bg: var(--mc-toast-bg);
+  --color-toast-fg: var(--mc-toast-fg);
   --font-sans: var(--mc-font);
-}
-
-:root {
-  --mc-bg: #ffffff;
-  --mc-surface: #f6f7f9;
-  --mc-surface-2: #e7eaef;
-  --mc-fg: #16181d;
-  --mc-muted: #474d5c;
-  --mc-border: #5f6675;
-  --mc-accent: #1d4ed8;
-  --mc-accent-fg: #ffffff;
-  --mc-selected: #dbe7ff;
-  --mc-focus: #1d4ed8;
-  --mc-danger: #b42318;
-  --mc-font: "Atkinson Hyperlegible", system-ui, sans-serif;
-  --mc-text-scale: 1;
-  /* Button and field size: compact like Excalidraw (36px), or 44px with "Larger buttons". */
-  --mc-target: 2.25rem;
-  font-size: calc(100% * var(--mc-text-scale));
-  color-scheme: light;
-}
-
-:root[data-theme="dark"] {
-  --mc-bg: #111317;
-  --mc-surface: #1a1d23;
-  --mc-surface-2: #272b35;
-  --mc-fg: #f2f4f7;
-  --mc-muted: #b9bfcb;
-  --mc-border: #8f97a8;
-  --mc-accent: #8ab4ff;
-  --mc-accent-fg: #0b1220;
-  --mc-selected: #213a63;
-  --mc-focus: #8ab4ff;
-  --mc-danger: #ff9b8f;
-}
-
-:root[data-theme="high-contrast"] {
-  --mc-bg: #000000;
-  --mc-surface: #000000;
-  --mc-surface-2: #1a1a1a;
-  --mc-fg: #ffffff;
-  --mc-muted: #ffffff;
-  --mc-border: #ffffff;
-  --mc-accent: #ffff00;
-  --mc-accent-fg: #000000;
-  --mc-selected: #00307a;
-  --mc-focus: #ffff00;
-  --mc-danger: #ff8080;
-}
-
-:root[data-targets="large"] {
-  --mc-target: 2.75rem;
-}
-
-:root[data-font="opendyslexic"] {
-  --mc-font: "OpenDyslexic", "Atkinson Hyperlegible", system-ui, sans-serif;
-}
-
-:root[data-font="system"] {
-  --mc-font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
 body {
@@ -84,17 +32,13 @@ body {
   background: var(--mc-bg);
   color: var(--mc-fg);
   font-family: var(--mc-font);
-  line-height: 1.5;
+  line-height: var(--mc-leading);
 }
 
 /* A thick focus ring that is visible on every background, including the canvas. */
 :focus-visible {
-  outline: 3px solid var(--mc-focus);
-  outline-offset: 2px;
-}
-
-:root[data-theme="high-contrast"] :focus-visible {
-  outline-width: 4px;
+  outline: var(--mc-focus-width) solid var(--mc-focus);
+  outline-offset: var(--mc-focus-offset);
 }
 
 /* Interactive graphing: each piece's grab spot sits in the enlarged graph,
