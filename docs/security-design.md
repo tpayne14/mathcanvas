@@ -103,6 +103,8 @@ A record (a board, submission, profile or lesson) is encrypted with its own reco
 
 Changes made live (syncing in 0.4, live class in Phase 4) travel as Yjs updates. Each is encrypted with its record's key and signed by the device that made it, so who did what is always known. Aide and scribe mode (4.5) and replay (3.7) rely on that.
 
+On the device, boards are saved as Yjs updates and compacted to one row per board on each load (0.4, done 23 November 2026; `docs/yjs-plan.md`, section 4), so a device keeps only the current state, not each change. Replay (3.7) must therefore come from the signed updates the server holds, or a log kept for it, never from local rows. Local rows aren't encrypted yet (section 8, item 5); every saved byte passes through one place (`src/persistence/bytes.ts`) so encryption can be added there.
+
 ### Who vouches for a device
 
 MLS needs something to say "this device really belongs to this person". The server mustn't be what says so, or a dishonest server could add a device of its own. In MathCanvas:
