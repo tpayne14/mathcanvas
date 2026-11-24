@@ -4,7 +4,7 @@ MathCanvas should give every math class, from counting to calculus, what it need
 
 Sizes are rough: **S** is days, **M** is a couple of weeks, **L** is a month or more. Statuses are **Done**, **In progress**, **Next** and **Planned**.
 
-**Last updated:** 23 November 2026. **Where we are:** Phase 0. The big decisions are made (see Decisions below), the first UI prototype is up for testing and has had its first round of feedback, and the full security and privacy design is written ([`docs/security-design.md`](security-design.md)), approved by the owner, and waiting for an independent cryptographer's review. The design system (0.2) and the license (0.6) are done, the board runs on Yjs (0.4), and all redesign work happens on the shared `redesign` branch.
+**Last updated:** 24 November 2026. **Where we are:** Phase 0. The big decisions are made (see Decisions below), the first UI prototype is up for testing and has had its first round of feedback, and the full security and privacy design is written ([`docs/security-design.md`](security-design.md)), approved by the owner, and waiting for an independent cryptographer's review. The design system (0.2) and the license (0.6) are done, the board runs on Yjs (0.4), and the new canvas (1.0) has started, and all redesign work happens on the shared `redesign` branch.
 
 ### Keeping this roadmap current
 
@@ -43,6 +43,7 @@ Made by the owner. Build to them, and ask before reopening one.
 | 23 Nov 2026 | **Button size is a setting**                                  | Compact (36 px), Standard (44), Large (56) or Largest (64), in Settings. The current UI keeps Compact as its default; the new UI never goes below 44 px (`docs/design-system.md`).                                       |
 | 23 Nov 2026 | **One branch for the redesign**                               | Every Claude session works on the shared `redesign` branch until Phase 1 is merged into `main`. `main` stays the test link and gets the redesign by pull request when the owner asks (`CLAUDE.md`).                      |
 | 23 Nov 2026 | **A project manager keeps development moving**                | A Claude session checks in every hour, works through the roadmap on `redesign`, and asks the owner only for decisions and about blockers. Its playbook and board are in `docs/pm/`.                                      |
+| 24 Nov 2026 | **Start the new canvas before the prototype tests**           | The canvas (1.0) is built now; the rest of Phase 1 (1.1 to 1.7) waits for the prototype tests (0.3), since they could change it and the canvas underneath is unlikely to change.                                         |
 
 **Still open:**
 
@@ -98,7 +99,7 @@ These apply to every phase.
 
 ## Phase 1: The new UI, built around editing in place
 
-**Status: Next.** The redesign comes before many new features, so they're built once, in the new UI.
+**Status: Next, with 1.0 in progress.** The redesign comes before many new features, so they're built once, in the new UI. The canvas (1.0) started on 24 November 2026, by the owner's decision; 1.1 to 1.7 wait for the prototype tests (0.3).
 
 | #   | Item                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Size |
 | --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |

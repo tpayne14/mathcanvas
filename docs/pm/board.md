@@ -2,23 +2,13 @@
 
 Kept by the project manager, as [its playbook](playbook.md) says. Any session that takes on work claims it under "In progress" first, so two sessions don't do the same thing.
 
-**Last updated:** 23 November 2026.
+**Last updated:** 24 November 2026.
 
 ---
 
 ## Waiting on the owner
 
 Decisions and blockers only the owner can clear. Each says what it holds up.
-
-### D1. Start the new canvas (1.0) before the prototype has been tested?
-
-- **The question:** the roadmap puts the new UI (Phase 1) after the prototype tests (0.3), because a prototype is cheaper to change than code. But 1.0, the canvas underneath the UI (pan and zoom, pen, shapes, selection, equations and graphs as SVG objects), is unlikely to change with what teachers say. May the project manager start it now?
-- **Options:**
-  1. **Start 1.0 now, and hold the rest of Phase 1 (1.1 to 1.7) until the tests.** _Recommended:_ development keeps moving, and nothing is built that the tests are likely to change.
-  2. Wait for the tests before any Phase 1 code.
-  3. Start all of Phase 1 now.
-- **Holds up:** all development, from the evening of 23 November 2026. Phase 0's work that doesn't need the owner is done (0.2, 0.4 and 0.6 Done; 0.1 and 0.3 wait on the review and the tests). One e2e reliability fix is the last item.
-- **Asked:** 23 November 2026. **Notified:** 23 November 2026, in the setup session's summary.
 
 ### Not holding anything up yet
 
@@ -35,6 +25,7 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 ## In progress
 
 - **Make two e2e tests reliable under load:** `graphing.spec.ts:195` (holding Ctrl places a new piece) and the geometry test "a midpoint and a perpendicular bisector follow the side they're made from". Each failed once in a full run and passed alone. Find the race (a timing assumption, an animation, a missing wait) and fix it in the test or the app; never skip or weaken them. Claimed 23 November 2026 by the project manager ([session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)).
+- **1.0: Plan the new canvas.** A short design, like the Yjs plan: SVG structure and how objects render; pan and pinch zoom; pen, shapes, text and selection; equations, graphs and geometry as real objects; how it reads the store and writes commands; keyboard, screen reader and the design system; what's kept from today's Excalidraw adapter and tests; and the build split into steps of one to two hours, each leaving the app working (the new canvas can sit behind a setting until 1.8 removes Excalidraw). Then the steps go here. Claimed 24 November 2026 by the project manager ([session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)).
 
 ---
 
@@ -42,7 +33,7 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 
 In order. Each step leaves the branch working.
 
-Nothing that doesn't need the owner: see D1.
+The canvas plan adds its steps here.
 
 ---
 
@@ -50,6 +41,7 @@ Nothing that doesn't need the owner: see D1.
 
 Latest first. Keep the last 15; the git history has the rest.
 
+- **24 November 2026:** The owner answered D1: start the new canvas (1.0) now, and hold 1.1 to 1.7 until the prototype tests. Logged in the roadmap's Decisions.
 - **23 November 2026:** 0.4, step 7 of 7: 0.4 is Done on the roadmap and the teacher page (as groundwork: syncing between devices comes with classes); the security design notes that local rows are compacted, so replay can't come from them.
 - **23 November 2026:** 0.4, step 6 of 7: saved updates are compacted into one row per board on load and past 100 rows (deleted content, like old pictures, is dropped); two tabs compacting at once lose nothing. Fixed a step 5 bug where a row another tab added during load could be missed. `z` re-keying is documented, not done (it would break undo). All 211 e2e tests pass.
 - **23 November 2026:** 0.4, step 5 of 7: boards save as Yjs updates in Dexie version 2 (400 ms batches; bad rows set aside; a per-tab page-close backup in localStorage). Two open tabs now see each other's saved changes within about half a second, and each undoes only its own. Boards saved by today's app move over on first load (the old row is kept). All 211 e2e tests pass, including a new two-tab test.
