@@ -1,0 +1,135 @@
+import type { Point } from "../../doc/types";
+
+/**
+ * The new board's view (docs/canvas-plan.md, section 2): a point at (x, y) in canvas units is drawn
+ * at (x * s + tx, y * s + ty) pixels from the board's top left corner. Pure functions only, so the
+ * zoom and pan math is tested without a browser; SvgCanvas keeps the current view and draws it.
+ */
+export interface Viewport {
+  readonly tx: number;
+  readonly ty: number;
+  /** The zoom: 1 is 100%. */
+  readonly s: number;
+}
+
+export interface ScreenPoint {
+  readonly x: number;
+  readonly y: number;
+}
+
+/** Today's limits, the same as the Excalidraw board's (10% to 3000%), until the prototype tests decide. */
+export const MIN_ZOOM = 0.1;
+export const MAX_ZOOM = 30;
+/** How far one press of Zoom in or Zoom out goes. */
+export const ZOOM_STEP = 1.25;
+/** Screen pixels per arrow key press; Shift moves four times as far. */
+export const PAN_STEP = 60;
+/**
+ * How much one pixel of Ctrl + scroll zooms: a mouse wheel's notch (100 pixels) zooms by about
+ * 18%, and a trackpad pinch, which sends many small steps, follows the fingers smoothly.
+ */
+export const WHEEL_ZOOM_PER_PIXEL = 0.002;
+/** A wheel step in lines (Firefox's mouse wheels) is this many pixels. */
+export const WHEEL_LINE_PX = 16;
+/** One wheel event never zooms by more than this factor, however big its delta. */
+const WHEEL_ZOOM_MAX_FACTOR = 2;
+
+export const INITIAL_VIEWPORT: Viewport = { tx: 0, ty: 0, s: 1 };
+
+export function clampZoom(zoom: number): number {
+  if (!Number.isFinite(zoom)) return 1;
+  return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom));
+}
+
+/** A point on the board (pixels from its top left corner) in canvas units. */
+export function toScene(view: Viewport, point: ScreenPoint): Point {
+  return { x: (point.x - view.tx) / view.s, y: (point.y - view.ty) / view.s };
+}
+
+/** Where a point in canvas units is drawn, in pixels from the board's top left corner. */
+export function toScreen(view: Viewport, point: Point): ScreenPoint {
+  return { x: point.x * view.s + view.tx, y: point.y * view.s + view.ty };
+}
+
+/**
+ * Zooms to `zoom` (clamped to the limits), keeping the canvas point under `around` (board pixels)
+ * where it is, then moves everything by `shift` screen pixels.
+ */
+export function zoomAround(
+  view: Viewport,
+  zoom: number,
+  around: ScreenPoint,
+  shift: ScreenPoint = { x: 0, y: 0 },
+): Viewport {
+  const s = clampZoom(zoom);
+  const anchor = toScene(view, around);
+  return { s, tx: around.x + shift.x - anchor.x * s, ty: around.y + shift.y - anchor.y * s };
+}
+
+/**
+ * Moves the view by (dx, dy) screen pixels, as if scrolling: a positive dx shows more of what's to
+ * the right, so the drawing slides left.
+ */
+export function panBy(view: Viewport, dx: number, dy: number): Viewport {
+  return { ...view, tx: view.tx - dx, ty: view.ty - dy };
+}
+
+/** Moves the drawing with a pointer dragged by (dx, dy) screen pixels: it follows the pointer. */
+export function dragBy(view: Viewport, dx: number, dy: number): Viewport {
+  return { ...view, tx: view.tx + dx, ty: view.ty + dy };
+}
+
+/** The middle of a board this big, in canvas units. */
+export function viewportCenter(view: Viewport, width: number, height: number): Point {
+  return toScene(view, { x: width / 2, y: height / 2 });
+}
+
+export interface WheelInput {
+  readonly deltaX: number;
+  readonly deltaY: number;
+  /** 0: pixels, 1: lines, 2: pages (WheelEvent.deltaMode). */
+  readonly deltaMode: number;
+  readonly ctrlKey: boolean;
+  readonly metaKey: boolean;
+  readonly shiftKey: boolean;
+}
+
+/**
+ * What a wheel event does to the view. Ctrl or ⌘ + scroll, and a trackpad pinch (which browsers
+ * send as Ctrl + scroll), zoom around the pointer; scrolling pans, and Shift + scroll with a plain
+ * mouse wheel pans sideways. `around` is the pointer in board pixels; `page` is the board's height,
+ * for wheels that scroll by the page.
+ */
+export function applyWheel(view: Viewport, wheel: WheelInput, around: ScreenPoint, page: number): Viewport {
+  const unit = wheel.deltaMode === 1 ? WHEEL_LINE_PX : wheel.deltaMode === 2 ? Math.max(1, page) : 1;
+  let dx = wheel.deltaX * unit;
+  let dy = wheel.deltaY * unit;
+  if (wheel.ctrlKey || wheel.metaKey) {
+    const factor = Math.min(
+      WHEEL_ZOOM_MAX_FACTOR,
+      Math.max(1 / WHEEL_ZOOM_MAX_FACTOR, Math.exp(-dy * WHEEL_ZOOM_PER_PIXEL)),
+    );
+    return zoomAround(view, view.s * factor, around);
+  }
+  if (wheel.shiftKey && dx === 0) [dx, dy] = [dy, 0];
+  return panBy(view, dx, dy);
+}
+
+/**
+ * Two fingers on the board: the canvas point that was between them when the second landed stays
+ * between them, and the zoom follows how far apart they are (`scale`, from Pinch, which is 1 until
+ * the fingers clearly pinch, so a two-finger pan doesn't shimmer).
+ */
+export function pinchView(startZoom: number, anchor: Point, middle: ScreenPoint, scale: number): Viewport {
+  const s = clampZoom(startZoom * scale);
+  return { s, tx: middle.x - anchor.x * s, ty: middle.y - anchor.y * s };
+}
+
+/** The `transform` attribute that draws canvas units at this view. */
+export function viewTransform(view: Viewport): string {
+  return `translate(${view.tx} ${view.ty}) scale(${view.s})`;
+}
+
+export function sameView(a: Viewport, b: Viewport): boolean {
+  return a.tx === b.tx && a.ty === b.ty && a.s === b.s;
+}

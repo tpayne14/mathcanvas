@@ -84,7 +84,7 @@ function isTextEntry(target: EventTarget | null): boolean {
  */
 const REGIONS: { container: string; targets: string[] }[] = [
   { container: "header", targets: ["header button:not([disabled])"] },
-  { container: "#canvas-region", targets: ["#canvas-region .excalidraw"] },
+  { container: "#canvas-region", targets: ["#canvas-region .excalidraw", "#canvas-region .mc-board"] },
   {
     container: "#outline-region, #sidebar-toggle",
     targets: ['#outline [tabindex="0"]', "#outline-heading", "#sidebar-toggle"],

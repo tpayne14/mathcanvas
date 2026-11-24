@@ -1,5 +1,13 @@
-import { describe, expect, it } from "vitest";
-import { BUTTON_SIZES, DEFAULT_SETTINGS, migrateSettings } from "./settings";
+import { afterEach, describe, expect, it } from "vitest";
+import {
+  applyCanvasSwitch,
+  BUTTON_SIZES,
+  canvasFromSearch,
+  DEFAULT_SETTINGS,
+  migrateSettings,
+  resolveCanvas,
+  useSettings,
+} from "./settings";
 
 describe("settings", () => {
   it("offers four button sizes, compact by default", () => {
@@ -26,5 +34,41 @@ describe("settings", () => {
   it("leaves current settings alone", () => {
     expect(migrateSettings({ buttonSize: "largest" }, 3)).toEqual({ buttonSize: "largest" });
     expect(migrateSettings(undefined, 3)).toEqual({});
+  });
+});
+
+describe("the hidden canvas setting", () => {
+  afterEach(() => useSettings.setState(DEFAULT_SETTINGS));
+
+  it("keeps Excalidraw unless the new board was chosen, including for settings saved before it existed", () => {
+    expect(DEFAULT_SETTINGS.canvas).toBe("excalidraw");
+    // Version 3 settings have no canvas; nothing is migrated, so the default (Excalidraw) fills it in.
+    expect(migrateSettings({ theme: "dark" }, 3)).toEqual({ theme: "dark" });
+    expect(resolveCanvas(undefined)).toBe("excalidraw");
+    expect(resolveCanvas("tldraw")).toBe("excalidraw");
+    expect(resolveCanvas("svg")).toBe("svg");
+  });
+
+  it("reads ?canvas= from the address, ignoring anything it doesn't name", () => {
+    expect(canvasFromSearch("?canvas=svg")).toBe("svg");
+    expect(canvasFromSearch("?x=1&canvas=excalidraw")).toBe("excalidraw");
+    expect(canvasFromSearch("?canvas=SVG")).toBeNull();
+    expect(canvasFromSearch("?canvas=")).toBeNull();
+    expect(canvasFromSearch("")).toBeNull();
+  });
+
+  it("switches boards with ?canvas= and keeps the choice, even through Reset", () => {
+    applyCanvasSwitch("");
+    expect(useSettings.getState().canvas).toBe("excalidraw");
+    applyCanvasSwitch("?canvas=svg");
+    expect(useSettings.getState().canvas).toBe("svg");
+    expect(JSON.parse(localStorage.getItem("mathcanvas-settings")!).state.canvas).toBe("svg");
+    applyCanvasSwitch("?canvas=nonsense");
+    expect(useSettings.getState().canvas).toBe("svg");
+    useSettings.getState().update({ theme: "dark" });
+    useSettings.getState().reset();
+    expect(useSettings.getState()).toMatchObject({ theme: "system", canvas: "svg" });
+    applyCanvasSwitch("?canvas=excalidraw");
+    expect(useSettings.getState().canvas).toBe("excalidraw");
   });
 });

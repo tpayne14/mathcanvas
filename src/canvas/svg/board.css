@@ -1,0 +1,45 @@
+/* MathCanvas's own board (docs/canvas-plan.md, section 2). Tokens only (src/design/tokens.css). */
+
+.mc-board {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--mc-bg);
+  /* Every touch gesture on the board is the board's: one finger pans, two pan and pinch. */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.mc-board[data-tool="hand"] {
+  cursor: grab;
+}
+
+.mc-board[data-panning] {
+  cursor: grabbing;
+}
+
+/* The board fills its region, so its focus ring is drawn just inside its edge, where it can't be cut off. */
+.mc-board:focus-visible {
+  outline: var(--mc-focus-width) solid var(--mc-focus);
+  outline-offset: calc(-1 * var(--mc-focus-width));
+}
+
+.mc-board-svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* Equation glyphs and graph sliders (step 5), placed with the same transform as the drawing. */
+.mc-board-html {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+}

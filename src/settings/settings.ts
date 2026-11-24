@@ -7,6 +7,12 @@ export type ThemeSetting = "system" | "light" | "dark" | "high-contrast";
 export type FontSetting = "hyperlegible" | "opendyslexic" | "system";
 export type MotionSetting = "system" | "reduce" | "full";
 export type ResolvedTheme = "light" | "dark" | "high-contrast";
+/**
+ * Which board draws the document: Excalidraw (everyone, until 1.8) or MathCanvas's own SVG
+ * board (docs/canvas-plan.md). Hidden: not in Settings, set by opening the app with `?canvas=`.
+ */
+export type CanvasSetting = "excalidraw" | "svg";
+export const CANVAS_SETTINGS: readonly CanvasSetting[] = ["excalidraw", "svg"];
 
 export const TEXT_SCALES = [1, 1.25, 1.5, 1.75, 2] as const;
 
@@ -71,6 +77,8 @@ export interface SettingsValues {
   geometryMeasurements: GeometryMeasurements;
   /** In Geometry mode, an angle dragged within 2 degrees of 90 becomes exactly 90. */
   snapRightAngles: boolean;
+  /** The board in use (hidden; see CanvasSetting). */
+  canvas: CanvasSetting;
 }
 
 export type GeometryMeasurements = "ready" | "all" | "none";
@@ -104,6 +112,7 @@ export const DEFAULT_SETTINGS: SettingsValues = {
   sayPoints: true,
   geometryMeasurements: "ready",
   snapRightAngles: true,
+  canvas: "excalidraw",
 };
 
 interface SettingsState extends SettingsValues {
@@ -117,7 +126,8 @@ export const useSettings = create<SettingsState>()(
     (set) => ({
       ...DEFAULT_SETTINGS,
       update: (values) => set(values),
-      reset: () => set(DEFAULT_SETTINGS),
+      // The board choice is hidden from Settings, so resetting the settings there doesn't change it.
+      reset: () => set((s) => ({ ...DEFAULT_SETTINGS, canvas: s.canvas })),
     }),
     {
       name: "mathcanvas-settings",
@@ -128,6 +138,30 @@ export const useSettings = create<SettingsState>()(
     },
   ),
 );
+
+/**
+ * The board to draw with. A saved value this version doesn't know (or none, saved before the
+ * setting existed) means Excalidraw, so nothing changes for anyone who didn't opt in.
+ */
+export function resolveCanvas(value: unknown): CanvasSetting {
+  return value === "svg" ? "svg" : "excalidraw";
+}
+
+/** The board a `?canvas=` in the page's address asks for, if it names one. */
+export function canvasFromSearch(search: string): CanvasSetting | null {
+  const value = new URLSearchParams(search).get("canvas");
+  return CANVAS_SETTINGS.find((c) => c === value) ?? null;
+}
+
+/**
+ * Opening the app with `?canvas=svg` (or `?canvas=excalidraw`) chooses that board and keeps the choice
+ * in this browser, so the owner and the tests can try the new board on the test link. Called once,
+ * before the first render.
+ */
+export function applyCanvasSwitch(search: string): void {
+  const chosen = canvasFromSearch(search);
+  if (chosen && useSettings.getState().canvas !== chosen) useSettings.getState().update({ canvas: chosen });
+}
 
 /** Brings settings saved by an earlier version up to date. */
 export function migrateSettings(persisted: unknown, version: number): Partial<SettingsValues> {

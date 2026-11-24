@@ -8,6 +8,7 @@ import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { workspace } from "./doc/workspace";
 import { MathCanvasDB } from "./persistence/autosave";
+import { applyCanvasSwitch } from "./settings/settings";
 
 function openDatabase(): MathCanvasDB | null {
   try {
@@ -21,6 +22,9 @@ if (import.meta.env.VITE_E2E) {
   // Read-only hook for the Playwright suite (only in `vite build --mode e2e`).
   (window as unknown as { __mathcanvas: unknown }).__mathcanvas = { workspace };
 }
+
+// `?canvas=svg` tries MathCanvas's own board (docs/canvas-plan.md); `?canvas=excalidraw` goes back.
+applyCanvasSwitch(window.location.search);
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
