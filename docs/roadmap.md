@@ -99,7 +99,7 @@ These apply to every phase.
 
 ## Phase 1: The new UI, built around editing in place
 
-**Status: Next, with 1.0 in progress.** The redesign comes before many new features, so they're built once, in the new UI. The canvas (1.0) started on 24 November 2026, by the owner's decision; 1.1 to 1.7 wait for the prototype tests (0.3).
+**Status: Next, with 1.0 in progress.** The redesign comes before many new features, so they're built once, in the new UI. The canvas (1.0) started on 24 November 2026, by the owner's decision, and its plan is [`docs/canvas-plan.md`](canvas-plan.md); 1.1 to 1.7 wait for the prototype tests (0.3).
 
 | #   | Item                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Size |
 | --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |

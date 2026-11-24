@@ -10,6 +10,15 @@ Kept by the project manager, as [its playbook](playbook.md) says. Any session th
 
 Decisions and blockers only the owner can clear. Each says what it holds up.
 
+### D2. Should arrows stay joined to the shapes they point at?
+
+- **The question:** today, inside one session, an arrow drawn to a shape follows it when the shape moves (Excalidraw does this), but the board file never saves it, so after a reload the arrow stays where it was. The new canvas drops Excalidraw in 1.8. Should MathCanvas keep arrows joined to shapes, and save it?
+  1. **Yes, and save it in the board file.** _Recommended:_ diagrams (flowcharts, function machines, labelled parts) stay tidy when a student moves things, which helps students who find precise dragging hard, and it survives a reload. It's a small addition to the document format.
+  2. Drop it: arrows always stay where they're drawn, as they already do after a reload.
+  3. Decide after the prototype tests.
+- **Holds up:** nothing in 1.0. It's needed before 1.8, when Excalidraw is removed.
+- **Asked:** 24 November 2026. **Notified:** 24 November 2026.
+
 ### Not holding anything up yet
 
 The owner's own items, from the roadmap. They're listed so nothing is forgotten; the project manager won't send notifications about them until they hold up work.
@@ -25,7 +34,6 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 ## In progress
 
 - **Make two e2e tests reliable under load:** `graphing.spec.ts:195` (holding Ctrl places a new piece) and the geometry test "a midpoint and a perpendicular bisector follow the side they're made from". Each failed once in a full run and passed alone. Find the race (a timing assumption, an animation, a missing wait) and fix it in the test or the app; never skip or weaken them. Claimed 23 November 2026 by the project manager ([session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)).
-- **1.0: Plan the new canvas.** A short design, like the Yjs plan: SVG structure and how objects render; pan and pinch zoom; pen, shapes, text and selection; equations, graphs and geometry as real objects; how it reads the store and writes commands; keyboard, screen reader and the design system; what's kept from today's Excalidraw adapter and tests; and the build split into steps of one to two hours, each leaving the app working (the new canvas can sit behind a setting until 1.8 removes Excalidraw). Then the steps go here. Claimed 24 November 2026 by the project manager ([session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)).
 
 ---
 
@@ -33,7 +41,23 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 
 In order. Each step leaves the branch working.
 
-The canvas plan adds its steps here.
+1. **1.0, step 1 of 17 ([plan](../canvas-plan.md), section 9):** The empty board behind a setting.
+2. **1.0, step 2 of 17 ([plan](../canvas-plan.md), section 9):** Functions evaluated without generating code.
+3. **1.0, step 3 of 17 ([plan](../canvas-plan.md), section 9):** `'unsafe-eval'` dropped.
+4. **1.0, step 4 of 17 ([plan](../canvas-plan.md), section 9):** Drawn objects.
+5. **1.0, step 5 of 17 ([plan](../canvas-plan.md), section 9):** Equations, geometry and graphs on the board.
+6. **1.0, step 6 of 17 ([plan](../canvas-plan.md), section 9):** Tests run on both boards.
+7. **1.0, step 7 of 17 ([plan](../canvas-plan.md), section 9):** Objects in the accessibility tree.
+8. **1.0, step 8 of 17 ([plan](../canvas-plan.md), section 9):** Selecting with the pointer.
+9. **1.0, step 9 of 17 ([plan](../canvas-plan.md), section 9):** Moving.
+10. **1.0, step 10 of 17 ([plan](../canvas-plan.md), section 9):** Resizing and rotating.
+11. **1.0, step 11 of 17 ([plan](../canvas-plan.md), section 9):** Shapes.
+12. **1.0, step 12 of 17 ([plan](../canvas-plan.md), section 9):** The pen.
+13. **1.0, step 13 of 17 ([plan](../canvas-plan.md), section 9):** Text.
+14. **1.0, step 14 of 17 ([plan](../canvas-plan.md), section 9):** The editors in place.
+15. **1.0, step 15 of 17 ([plan](../canvas-plan.md), section 9):** Graphs in our own SVG.
+16. **1.0, step 16 of 17 ([plan](../canvas-plan.md), section 9):** Trusted Types on the new board, and speed.
+17. **1.0, step 17 of 17 ([plan](../canvas-plan.md), section 9):** Finish 1.0.
 
 ---
 
@@ -41,6 +65,7 @@ The canvas plan adds its steps here.
 
 Latest first. Keep the last 15; the git history has the rest.
 
+- **24 November 2026:** 1.0: the plan for the new canvas is written ([`canvas-plan.md`](../canvas-plan.md)): one SVG behind a setting until 1.8, the same canvas interfaces so the rest of the app doesn't change, equations in an HTML layer (for iPads), a small evaluator so `'unsafe-eval'` can go, graphs drawn in our own SVG, and `perfect-freehand` 1.2.0 (MIT) for the pen. Its 17 steps are in Up next. Trusted Types go on for the new board in 1.0 and the whole page in 1.8, when Excalidraw goes.
 - **24 November 2026:** The owner answered D1: start the new canvas (1.0) now, and hold 1.1 to 1.7 until the prototype tests. Logged in the roadmap's Decisions.
 - **23 November 2026:** 0.4, step 7 of 7: 0.4 is Done on the roadmap and the teacher page (as groundwork: syncing between devices comes with classes); the security design notes that local rows are compacted, so replay can't come from them.
 - **23 November 2026:** 0.4, step 6 of 7: saved updates are compacted into one row per board on load and past 100 rows (deleted content, like old pictures, is dropped); two tabs compacting at once lose nothing. Fixed a step 5 bug where a row another tab added during load could be missed. `z` re-keying is documented, not done (it would break undo). All 211 e2e tests pass.
