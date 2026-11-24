@@ -34,6 +34,8 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 ## In progress
 
 - **Make two e2e tests reliable under load:** `graphing.spec.ts:195` (holding Ctrl places a new piece) and the geometry test "a midpoint and a perpendicular bisector follow the side they're made from". Each failed once in a full run and passed alone. Find the race (a timing assumption, an animation, a missing wait) and fix it in the test or the app; never skip or weaken them. Claimed 23 November 2026 by the project manager ([session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)).
+- **1.0, step 1 of 17 ([plan](../canvas-plan.md), section 9):** The empty board behind a setting. Claimed 24 November 2026 by the project manager ([session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)).
+- **1.0, step 2 of 17 ([plan](../canvas-plan.md), section 9):** Functions evaluated without generating code. Claimed 24 November 2026 by the project manager ([session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)).
 
 ---
 
@@ -41,23 +43,21 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 
 In order. Each step leaves the branch working.
 
-1. **1.0, step 1 of 17 ([plan](../canvas-plan.md), section 9):** The empty board behind a setting.
-2. **1.0, step 2 of 17 ([plan](../canvas-plan.md), section 9):** Functions evaluated without generating code.
-3. **1.0, step 3 of 17 ([plan](../canvas-plan.md), section 9):** `'unsafe-eval'` dropped.
-4. **1.0, step 4 of 17 ([plan](../canvas-plan.md), section 9):** Drawn objects.
-5. **1.0, step 5 of 17 ([plan](../canvas-plan.md), section 9):** Equations, geometry and graphs on the board.
-6. **1.0, step 6 of 17 ([plan](../canvas-plan.md), section 9):** Tests run on both boards.
-7. **1.0, step 7 of 17 ([plan](../canvas-plan.md), section 9):** Objects in the accessibility tree.
-8. **1.0, step 8 of 17 ([plan](../canvas-plan.md), section 9):** Selecting with the pointer.
-9. **1.0, step 9 of 17 ([plan](../canvas-plan.md), section 9):** Moving.
-10. **1.0, step 10 of 17 ([plan](../canvas-plan.md), section 9):** Resizing and rotating.
-11. **1.0, step 11 of 17 ([plan](../canvas-plan.md), section 9):** Shapes.
-12. **1.0, step 12 of 17 ([plan](../canvas-plan.md), section 9):** The pen.
-13. **1.0, step 13 of 17 ([plan](../canvas-plan.md), section 9):** Text.
-14. **1.0, step 14 of 17 ([plan](../canvas-plan.md), section 9):** The editors in place.
-15. **1.0, step 15 of 17 ([plan](../canvas-plan.md), section 9):** Graphs in our own SVG.
-16. **1.0, step 16 of 17 ([plan](../canvas-plan.md), section 9):** Trusted Types on the new board, and speed.
-17. **1.0, step 17 of 17 ([plan](../canvas-plan.md), section 9):** Finish 1.0.
+1. **1.0, step 3 of 17 ([plan](../canvas-plan.md), section 9):** `'unsafe-eval'` dropped.
+2. **1.0, step 4 of 17 ([plan](../canvas-plan.md), section 9):** Drawn objects.
+3. **1.0, step 5 of 17 ([plan](../canvas-plan.md), section 9):** Equations, geometry and graphs on the board.
+4. **1.0, step 6 of 17 ([plan](../canvas-plan.md), section 9):** Tests run on both boards.
+5. **1.0, step 7 of 17 ([plan](../canvas-plan.md), section 9):** Objects in the accessibility tree.
+6. **1.0, step 8 of 17 ([plan](../canvas-plan.md), section 9):** Selecting with the pointer.
+7. **1.0, step 9 of 17 ([plan](../canvas-plan.md), section 9):** Moving.
+8. **1.0, step 10 of 17 ([plan](../canvas-plan.md), section 9):** Resizing and rotating.
+9. **1.0, step 11 of 17 ([plan](../canvas-plan.md), section 9):** Shapes.
+10. **1.0, step 12 of 17 ([plan](../canvas-plan.md), section 9):** The pen.
+11. **1.0, step 13 of 17 ([plan](../canvas-plan.md), section 9):** Text.
+12. **1.0, step 14 of 17 ([plan](../canvas-plan.md), section 9):** The editors in place.
+13. **1.0, step 15 of 17 ([plan](../canvas-plan.md), section 9):** Graphs in our own SVG.
+14. **1.0, step 16 of 17 ([plan](../canvas-plan.md), section 9):** Trusted Types on the new board, and speed.
+15. **1.0, step 17 of 17 ([plan](../canvas-plan.md), section 9):** Finish 1.0.
 
 ---
 
