@@ -21,7 +21,7 @@ defaults:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
@@ -33,15 +33,32 @@ jobs:
       - run: npm run format:check
       - run: npm run typecheck
       - run: npm test
+
+  e2e:
+    # One job per board, side by side: every test on Excalidraw (chromium), and every test not tagged @excalidraw on
+    # MathCanvas's own board (svg-board; docs/canvas-plan.md, step 6). Both in one job outran its time limit.
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [chromium, svg-board]
+    name: e2e (${{ matrix.project }})
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
       - run: npx playwright install --with-deps chromium
       # Includes the axe-core scans (any serious or critical violation fails the build) and runs under the hosted
-      # app's Content-Security-Policy from public/_headers. Both boards: every test on Excalidraw (chromium), and
-      # every test not tagged @excalidraw on MathCanvas's own board (svg-board; docs/canvas-plan.md, step 6).
-      - run: npm run test:e2e -- --project=chromium --project=svg-board
+      # app's Content-Security-Policy from public/_headers.
+      - run: npm run test:e2e -- --project=${{ matrix.project }}
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         if: failure()
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.project }}
           path: playwright-report
           retention-days: 14
 
@@ -49,7 +66,7 @@ jobs:
     # Publishes to Cloudflare Pages once every check passes. main is the test link; other branches get preview links.
     # Skipped until the repository has the CLOUDFLARE_ACCOUNT_ID variable and CLOUDFLARE_API_TOKEN secret
     # (docs/hosting.md).
-    needs: check
+    needs: [check, e2e]
     if: vars.CLOUDFLARE_ACCOUNT_ID != ''
     runs-on: ubuntu-latest
     timeout-minutes: 10
