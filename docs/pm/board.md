@@ -24,7 +24,7 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 
 ## In progress
 
-- **1.0, step 11 of 17 ([plan](../canvas-plan.md), section 9):** Shapes. Claimed 27 November 2026 by the project manager ([session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)).
+- **1.0, step 14 of 17 ([plan](../canvas-plan.md), section 9):** The editors in place. Claimed 27 November 2026 by the project manager ([session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)).
 
 ---
 
@@ -32,14 +32,11 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 
 In order. Each step leaves the branch working.
 
-1. **1.0, step 12 of 17 ([plan](../canvas-plan.md), section 9):** The pen.
-2. **1.0, step 13 of 17 ([plan](../canvas-plan.md), section 9):** Text.
-3. **1.0, step 14 of 17 ([plan](../canvas-plan.md), section 9):** The editors in place.
-4. **1.0, step 15 of 17 ([plan](../canvas-plan.md), section 9):** Graphs in our own SVG.
-5. **1.0, step 16 of 17 ([plan](../canvas-plan.md), section 9):** Trusted Types on the new board, and speed.
-6. **1.0, step 17 of 17 ([plan](../canvas-plan.md), section 9):** Finish 1.0.
-7. **1.0: Arrows joined to shapes (owner's decision, 27 November 2026).** Add start and end bindings to arrows and lines in the document (validated, fuzzed, migrated), keep a bound arrow's ends on its shapes when they move, resize or are deleted, on the new canvas; before 1.8.
-8. **Flaky e2e test:** `frames.spec.ts` "equations and pictures can be put in a frame from the details panel, and copied with it" (Excalidraw only) failed twice in full local runs (pasting gave 1 frame, not 2) and passes 6 of 6 alone. Find the race; it goes with Excalidraw in 1.8 if not sooner.
+1. **1.0, step 15 of 17 ([plan](../canvas-plan.md), section 9):** Graphs in our own SVG.
+2. **1.0, step 16 of 17 ([plan](../canvas-plan.md), section 9):** Trusted Types on the new board, and speed.
+3. **1.0, step 17 of 17 ([plan](../canvas-plan.md), section 9):** Finish 1.0.
+4. **1.0: Arrows joined to shapes (owner's decision, 27 November 2026).** Add start and end bindings to arrows and lines in the document (validated, fuzzed, migrated), keep a bound arrow's ends on its shapes when they move, resize or are deleted, on the new canvas; before 1.8.
+5. **Flaky e2e test:** `frames.spec.ts` "equations and pictures can be put in a frame from the details panel, and copied with it" (Excalidraw only) failed twice in full local runs (pasting gave 1 frame, not 2) and passes 6 of 6 alone. Find the race; it goes with Excalidraw in 1.8 if not sooner.
 
 ---
 
