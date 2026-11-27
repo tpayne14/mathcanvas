@@ -704,10 +704,12 @@ test.describe("the SVG board", () => {
       // The ring is drawn around the focused object, outside it, and it's selected.
       await expect(ring).toBeVisible();
       const [r, o] = [await ring.boundingBox(), await drawnBox(page, id)];
-      expect(r!.x).toBeLessThan(o!.x);
-      expect(r!.y).toBeLessThan(o!.y);
-      expect(r!.x + r!.width).toBeGreaterThan(o!.x + o!.width);
-      expect(r!.y + r!.height).toBeGreaterThan(o!.y + o!.height);
+      // Text is measured by its font's full height in WebKit, a few pixels taller than the lines the ring goes round.
+      const slack = id === "text" ? 6 : 0;
+      expect(r!.x, id).toBeLessThan(o!.x + slack);
+      expect(r!.y, id).toBeLessThan(o!.y + slack);
+      expect(r!.x + r!.width, id).toBeGreaterThan(o!.x + o!.width - slack);
+      expect(r!.y + r!.height, id).toBeGreaterThan(o!.y + o!.height - slack);
     }
     expect(seen).toEqual(READING);
     const selected = page.locator('[role="option"][aria-selected="true"]');
