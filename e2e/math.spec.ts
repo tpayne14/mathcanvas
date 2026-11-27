@@ -588,41 +588,36 @@ test.describe("editing math on the board", () => {
     expect(await width("b")).toBeCloseTo(await width("m"), 0);
   });
 
-  // Resizes with the board's handles: step 10.
-  test(
-    "resizing an equation on the board scales its math to fit inside the box",
-    { tag: ["@excalidraw", "@needs-step-10"] },
-    async ({ page }) => {
-      await openApp(page);
-      await addWithKeyboard(page, { kind: "Equation", latex: "x+1=2", x: 300, y: 200 });
-      const container = mathOnBoard(page).first();
-      const start = (await container.boundingBox())!;
-      await page.mouse.click(start.x + start.width * 0.15, start.y + start.height * 0.2);
-      // Drag the bottom-right handle much further down than across.
-      const handle = { x: start.x + start.width + 4, y: start.y + start.height + 4 };
-      await page.mouse.move(handle.x, handle.y);
-      await page.mouse.down();
-      await page.mouse.move(handle.x + 20, handle.y + 100, { steps: 5 });
-      await page.mouse.move(handle.x + 40, handle.y + 220, { steps: 5 });
-      // While dragging, the math fits inside the stretched box.
-      const during = (await container.boundingBox())!;
-      const mathDuring = (await container.locator(".mc-equation").boundingBox())!;
-      expect(mathDuring.width).toBeLessThanOrEqual(during.width + 1);
-      expect(mathDuring.height).toBeLessThanOrEqual(during.height + 1);
-      await page.mouse.up();
+  test("resizing an equation on the board scales its math to fit inside the box", async ({ page }) => {
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Equation", latex: "x+1=2", x: 300, y: 200 });
+    const container = mathOnBoard(page).first();
+    const start = (await container.boundingBox())!;
+    await page.mouse.click(start.x + start.width * 0.15, start.y + start.height * 0.2);
+    // Drag the bottom-right handle much further down than across.
+    const handle = { x: start.x + start.width + 4, y: start.y + start.height + 4 };
+    await page.mouse.move(handle.x, handle.y);
+    await page.mouse.down();
+    await page.mouse.move(handle.x + 20, handle.y + 100, { steps: 5 });
+    await page.mouse.move(handle.x + 40, handle.y + 220, { steps: 5 });
+    // While dragging, the math fits inside the stretched box.
+    const during = (await container.boundingBox())!;
+    const mathDuring = (await container.locator(".mc-equation").boundingBox())!;
+    expect(mathDuring.width).toBeLessThanOrEqual(during.width + 1);
+    expect(mathDuring.height).toBeLessThanOrEqual(during.height + 1);
+    await page.mouse.up();
 
-      // Then the box snaps to the math, keeping the math's proportions.
-      await expect.poll(async () => (await container.boundingBox())!.height).toBeLessThan(during.height - 50);
-      const after = (await container.boundingBox())!;
-      const math = (await container.locator(".mc-equation").boundingBox())!;
-      expect(after.width).toBeGreaterThan(start.width * 1.2);
-      expect(after.width / after.height).toBeCloseTo(start.width / start.height, 0);
-      expect(math.width).toBeLessThanOrEqual(after.width + 1);
-      expect(math.height).toBeLessThanOrEqual(after.height + 1);
-      // Scaled by the smaller stretch (across), not the larger (down).
-      expect(after.width).toBeLessThan(during.width + 2);
-    },
-  );
+    // Then the box snaps to the math, keeping the math's proportions.
+    await expect.poll(async () => (await container.boundingBox())!.height).toBeLessThan(during.height - 50);
+    const after = (await container.boundingBox())!;
+    const math = (await container.locator(".mc-equation").boundingBox())!;
+    expect(after.width).toBeGreaterThan(start.width * 1.2);
+    expect(after.width / after.height).toBeCloseTo(start.width / start.height, 0);
+    expect(math.width).toBeLessThanOrEqual(after.width + 1);
+    expect(math.height).toBeLessThanOrEqual(after.height + 1);
+    // Scaled by the smaller stretch (across), not the larger (down).
+    expect(after.width).toBeLessThan(during.width + 2);
+  });
 
   // Edits a graph in place on the board: step 14.
   test(

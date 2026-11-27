@@ -1,11 +1,12 @@
 import { useEffect, useImperativeHandle, useRef, useState } from "react";
-import type { ObjectId, ObjectPatch, ObjectStyle } from "../../doc/types";
+import { objectOf, type DocObject, type ObjectId, type ObjectPatch, type ObjectStyle } from "../../doc/types";
 import { fingerDistance, Pinch } from "../../ui/pinch";
-import type { CanvasController, CanvasTool, CanvasViewProps } from "../types";
+import type { CanvasChange, CanvasController, CanvasTool, CanvasViewProps } from "../types";
 import "./board.css";
-import { boundsOfObjects, placedBox } from "./drawing";
+import { boundsOfObjects, localBox, placedBox, rotationCenter } from "./drawing";
 import { besideBoard, boardStops, cachedReadingOrder, focusRingCorners, pixels, type Stop } from "./focus";
 import { arrowDelta, moveChanges, movingIds } from "./moving";
+import { handleLayout, resizeBy, resizeChange, rotationTo, type Corner, type Resize } from "./resizing";
 import { addToSelection, boxBetween, clickSelection, objectsInBox } from "./selection";
 import { MathLayer } from "./MathLayer";
 import { Objects } from "./ObjectView";
@@ -54,6 +55,17 @@ const PAN_KEYS: Record<string, readonly [number, number]> = {
 /** Tools with which a drag on the empty board pans it. The drawing tools draw instead (later steps). */
 const PANNING_TOOLS: ReadonlySet<CanvasTool> = new Set(["select", "hand"]);
 
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+/** The Button size's target (`--mc-size-target`) in pixels, at least 44 (jsdom has no styles: 44). */
+function targetSize(el: Element): number {
+  const value = getComputedStyle(el).getPropertyValue("--mc-size-target").trim();
+  const n = parseFloat(value);
+  if (!Number.isFinite(n)) return 44;
+  const px = value.endsWith("rem") ? n * parseFloat(getComputedStyle(document.documentElement).fontSize || "16") : n;
+  return Math.max(44, px);
+}
+
 const wheelInput = (event: WheelEvent): WheelInput => ({
   deltaX: event.deltaX,
   deltaY: event.deltaY,
@@ -70,6 +82,9 @@ export default function SvgCanvas(props: CanvasViewProps) {
   const htmlLayer = useRef<HTMLDivElement>(null);
   const ring = useRef<SVGPolygonElement>(null);
   const outlines = useRef<SVGGElement>(null);
+  const handles = useRef<SVGGElement>(null);
+  /** Puts back a resize or turn's preview once the changed document draws (set by the gesture effect). */
+  const clearHandlePreview = useRef(() => {});
   const selectBox = useRef<SVGRectElement>(null);
   // Callbacks change identity every render; read the latest ones from a ref.
   const latest = useRef(props);
@@ -130,19 +145,53 @@ export default function SvgCanvas(props: CanvasViewProps) {
     if (!group) return;
     const { document: doc, selection } = latest.current;
     const view = state.current.view;
-    const ids = selection.filter((id) => doc.objects[id]);
+    const ids = selection.filter((id) => objectOf(doc, id));
     while (group.childElementCount > ids.length) group.lastElementChild!.remove();
     ids.forEach((id, i) => {
       let el = group.children[i] as SVGPolygonElement | undefined;
       if (!el) {
-        el = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
+        el = document.createElementNS(SVG_NS, "polygon");
         el.setAttribute("class", "mc-selection-outline");
         group.append(el);
       }
       el.dataset.selectedId = id;
-      const corners = focusRingCorners(doc.objects[id]!, view, 1);
+      const corners = focusRingCorners(objectOf(doc, id)!, view, 1);
       el.setAttribute("points", corners.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" "));
     });
+    drawHandles.current(ids.length === 1 ? objectOf(doc, ids[0]!)! : null);
+  });
+
+  /**
+   * The resize and rotation handles of the one selected object (step 10), in screen pixels: a target of
+   * `--mc-size-target` (the Button size's) round a small visible dot, at its corners or, when it's too
+   * small on screen for them to sit 8 px apart, one below it; and one above it to turn it.
+   */
+  const drawHandles = useRef((obj: DocObject | null) => {
+    const group = handles.current;
+    if (!group) return;
+    group.replaceChildren();
+    if (!obj || !board.current) return;
+    const target = targetSize(board.current);
+    const layout = handleLayout(obj, state.current.view, target);
+    const add = (name: string, at: ScreenPoint, label: string) => {
+      const g = document.createElementNS(SVG_NS, "g");
+      g.setAttribute("class", "mc-handle");
+      g.dataset.boardHandle = name;
+      g.dataset.objectHandle = obj.id;
+      g.setAttribute("transform", `translate(${at.x.toFixed(1)} ${at.y.toFixed(1)})`);
+      const hit = document.createElementNS(SVG_NS, "circle");
+      hit.setAttribute("class", "mc-handle-target");
+      hit.setAttribute("r", String(target / 2));
+      const dot = document.createElementNS(SVG_NS, "circle");
+      dot.setAttribute("class", name === "rotate" ? "mc-handle-dot mc-handle-rotate" : "mc-handle-dot");
+      const title = document.createElementNS(SVG_NS, "title");
+      title.textContent = label;
+      g.append(title, hit, dot);
+      group.append(g);
+    };
+    layout.corners?.forEach((at, i) => add(String(i), at, "Drag to resize"));
+    if (layout.single) add("single", layout.single, "Drag to resize");
+    if (layout.rotate) add("rotate", layout.rotate, "Drag to turn");
   });
 
   /**
@@ -257,6 +306,67 @@ export default function SvgCanvas(props: CanvasViewProps) {
       moving?: { ids: ObjectId[]; dx: number; dy: number };
     } | null = null;
     let box: { id: number; start: ScreenPoint } | null = null;
+    // A drag on a resize or rotation handle (step 10), with what it shows so far.
+    let handle: {
+      id: number;
+      object: ObjectId;
+      kind: "resize" | "rotate";
+      corner: Corner;
+      resize?: Resize;
+      rotation?: number;
+    } | null = null;
+    // What a handle drag's preview changed, to put back unless the drawing changed it since.
+    let undo: {
+      el: Element;
+      attr?: string;
+      style?: keyof CSSStyleDeclaration & string;
+      set: string;
+      was: string | null;
+    }[] = [];
+    const showAttr = (el: Element | null, attr: string, value: string) => {
+      if (!el) return;
+      undo.push({ el, attr, set: value, was: el.getAttribute(attr) });
+      el.setAttribute(attr, value);
+    };
+    const showStyle = (
+      el: HTMLElement | null,
+      style: "left" | "top" | "width" | "height" | "transform",
+      value: string,
+    ) => {
+      if (!el) return;
+      undo.push({ el, style, set: value, was: el.style[style] });
+      el.style[style] = value;
+    };
+    /** Puts back what the preview changed, unless the board has drawn something new there since. */
+    const clearPreview = () => {
+      for (const u of undo.reverse()) {
+        if (u.attr) {
+          if (u.el.getAttribute(u.attr) !== u.set) continue;
+          if (u.was === null) u.el.removeAttribute(u.attr);
+          else u.el.setAttribute(u.attr, u.was);
+        } else if (u.style) {
+          const st = (u.el as HTMLElement).style;
+          if (st[u.style as "left"] !== u.set) continue;
+          st[u.style as "left"] = u.was ?? "";
+        }
+      }
+      undo = [];
+      delete el.dataset.handling;
+    };
+    clearHandlePreview.current = clearPreview;
+    /** Shows a resize or turn on the object's drawing and its HTML, without touching the document. */
+    const previewHandle = (
+      obj: DocObject,
+      transform: string,
+      html?: Partial<Record<"left" | "top" | "width" | "height" | "transform", string>>,
+    ) => {
+      clearPreview();
+      el.dataset.handling = "";
+      const sel = `[data-object-id="${CSS.escape(obj.id)}"]`;
+      showAttr(el.querySelector(`.mc-objects > ${sel} > g[transform]`), "transform", transform);
+      const box = el.querySelector<HTMLElement>(`.mc-board-html > ${sel}`);
+      for (const [k, v] of Object.entries(html ?? {})) showStyle(box, k as "left", v!);
+    };
     let pinch: { zoom: number; scale: Pinch; anchor: { x: number; y: number } } | null = null;
 
     const setPanning = (on: boolean) => {
@@ -313,6 +423,8 @@ export default function SvgCanvas(props: CanvasViewProps) {
           press = null;
           box = null;
           drawBox(null, null);
+          handle = null;
+          clearPreview();
           const { middle, distance } = twoFingers();
           const m = vp.local(middle.x, middle.y);
           pinch = { zoom: s.view.s, scale: new Pinch(distance), anchor: toScene(s.view, m) };
@@ -330,6 +442,20 @@ export default function SvgCanvas(props: CanvasViewProps) {
         }
       };
       if (!middleButton && s.tool === "select") {
+        // A resize or rotation handle of the selected object (step 10).
+        const grip =
+          e.target instanceof Element ? e.target.closest<SVGGElement>(".mc-handles [data-board-handle]") : null;
+        if (grip) {
+          const name = grip.dataset.boardHandle!;
+          handle = {
+            id: e.pointerId,
+            object: grip.dataset.objectHandle!,
+            kind: name === "rotate" ? "rotate" : "resize",
+            corner: (name === "single" ? 2 : Number(name) || 0) as Corner,
+          };
+          capture();
+          return;
+        }
         // Select picks what's under the pointer (its hit area, objects.tsx), topmost first.
         const object = objectUnder(e.target);
         if (object) {
@@ -365,6 +491,36 @@ export default function SvgCanvas(props: CanvasViewProps) {
         drawBox(box.start, { x: e.clientX, y: e.clientY });
         return;
       }
+      if (handle && e.pointerId === handle.id) {
+        const obj = objectOf(latest.current.document, handle.object);
+        if (!obj) return;
+        const scene = toScene(s.view, vp.local(e.clientX, e.clientY));
+        const fmt = (n: number) => Number(n.toFixed(3));
+        if (handle.kind === "rotate") {
+          handle.rotation = rotationTo(obj, scene, e.altKey);
+          const c = rotationCenter(obj);
+          previewHandle(
+            obj,
+            `translate(${fmt(obj.position.x)} ${fmt(obj.position.y)}) rotate(${handle.rotation} ${fmt(c.x)} ${fmt(c.y)})`,
+            { transform: `rotate(${handle.rotation}deg)` },
+          );
+        } else {
+          const r = resizeBy(obj, handle.corner, scene, e.shiftKey);
+          handle.resize = r;
+          const b = localBox(obj);
+          previewHandle(
+            obj,
+            `translate(${fmt(r.position.x)} ${fmt(r.position.y)}) rotate(${obj.rotation} ${fmt(r.center.x)} ${fmt(r.center.y)}) scale(${fmt(r.sx)} ${fmt(r.sy)})`,
+            {
+              left: `${r.position.x + b.minX * r.sx}px`,
+              top: `${r.position.y + b.minY * r.sy}px`,
+              width: `${(b.maxX - b.minX) * r.sx}px`,
+              height: `${(b.maxY - b.minY) * r.sy}px`,
+            },
+          );
+        }
+        return;
+      }
       if (press && e.pointerId === press.id) {
         // Dragging a selected object moves the selection (and what's in any frame in it), previewed live.
         const at = { x: e.clientX, y: e.clientY };
@@ -395,6 +551,24 @@ export default function SvgCanvas(props: CanvasViewProps) {
         return;
       }
       const at = { x: e.clientX, y: e.clientY };
+      if (handle?.id === e.pointerId) {
+        const done = handle;
+        handle = null;
+        const obj = objectOf(latest.current.document, done.object);
+        let change: CanvasChange | null = null;
+        if (obj && e.type === "pointerup") {
+          if (done.kind === "rotate" && done.rotation !== undefined && done.rotation !== obj.rotation) {
+            change = { kind: "update", id: obj.id, patch: { rotation: done.rotation } };
+          } else if (done.resize) change = resizeChange(obj, done.resize);
+        }
+        // One change for the whole drag, one undo step ("Resized Oval", "Rotated Oval").
+        if (change) {
+          latest.current.onChanges([change]);
+          // Cleared when the changed document draws; this catches a change the app didn't take.
+          setTimeout(clearPreview, 500);
+        } else clearPreview();
+        return;
+      }
       if (press?.id === e.pointerId) {
         const move = press.moving;
         if (move) {
@@ -629,8 +803,17 @@ export default function SvgCanvas(props: CanvasViewProps) {
   // The selection's outline follows the selection and the objects in it.
   useEffect(() => {
     preview.current.clear();
+    clearHandlePreview.current();
     drawSelection.current();
   }, [props.document, props.selection]);
+
+  // The handles are as big as the Button size's target: redrawn when that setting (data-targets) changes.
+  useEffect(() => {
+    if (typeof MutationObserver === "undefined") return;
+    const observer = new MutationObserver(() => drawSelection.current());
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-targets"] });
+    return () => observer.disconnect();
+  }, []);
 
   useImperativeHandle(ref, (): CanvasController => {
     const s = state.current;
@@ -741,6 +924,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
         </g>
         <g className="mc-selection" aria-hidden="true">
           <g ref={outlines} />
+          <g ref={handles} className="mc-handles" />
           <rect ref={selectBox} className="mc-select-box" visibility="hidden" />
           <polygon ref={ring} className="mc-focus-ring" visibility="hidden" />
         </g>

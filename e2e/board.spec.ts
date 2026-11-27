@@ -443,6 +443,82 @@ test.describe("the SVG board", () => {
     await expect.poll(() => position("pic")).toEqual({ x: 600, y: 200 });
   });
 
+  test("resize handles keep their size at every Button size and zoom; resize and rotate are one step each", async ({
+    page,
+  }) => {
+    await openEveryType(page);
+    await expect.poll(async () => (await view(page)).tx).not.toBe(0);
+    const size = (id: string) =>
+      page.evaluate((id) => {
+        type O = { position: { x: number; y: number }; size?: { width: number; height: number }; rotation: number };
+        type State = { doc: { objects: Record<string, O> } };
+        const hook = (window as unknown as { __mathcanvas: { workspace: { store: { getState(): State } } } })
+          .__mathcanvas;
+        return hook.workspace.store.getState().doc.objects[id]!;
+      }, id);
+    await page.locator('.mc-objects > [data-object-id="oval"]').focus();
+    const targets = page.locator(".mc-handles .mc-handle-target");
+    const radius = async () => Number(await targets.first().getAttribute("r"));
+
+    // Compact (44), Large (56) and Largest (64): the handles grow with the setting, never under 44.
+    for (const [targets_, r] of [
+      ["compact", 22],
+      ["large", 28],
+      ["largest", 32],
+    ] as const) {
+      await page.evaluate((t) => (document.documentElement.dataset.targets = t), targets_);
+      await page.locator(".mc-board").focus();
+      await page.locator('.mc-objects > [data-object-id="oval"]').focus();
+      await expect.poll(radius).toBe(r);
+    }
+    await page.evaluate(() => (document.documentElement.dataset.targets = "compact"));
+
+    // At 25% the 100 by 60 oval is too small on screen for corner handles: one below it. At 400%, four.
+    await zoomPercent(page).click();
+    for (let i = 0; i < 8; i++) await page.getByRole("button", { name: "Zoom out" }).click();
+    await page.locator('.mc-objects > [data-object-id="oval"]').focus();
+    await expect(page.locator('.mc-handles [data-board-handle="single"]')).toHaveCount(1);
+    for (let i = 0; i < 14; i++) await page.getByRole("button", { name: "Zoom in" }).click();
+    await page.locator('.mc-objects > [data-object-id="oval"]').focus();
+    await expect(page.locator('.mc-handles [data-board-handle="2"]')).toHaveCount(1);
+    expect(await radius()).toBe(22);
+
+    // At 100% (focusing the oval brings it into view), drag the bottom-right corner: one step, "Resized Oval".
+    await zoomPercent(page).click();
+    await page.locator(".mc-board").focus();
+    await page.locator('.mc-objects > [data-object-id="oval"]').focus();
+    await expect(page.locator('.mc-handles [data-board-handle="2"]')).toHaveCount(1);
+    const before = await size("oval");
+    const corner = (await page.locator('.mc-handles [data-board-handle="2"] .mc-handle-target').boundingBox())!;
+    const c = { x: corner.x + corner.width / 2, y: corner.y + corner.height / 2 };
+    await page.mouse.move(c.x, c.y);
+    await page.mouse.down();
+    await page.mouse.move(c.x + 30, c.y + 20, { steps: 5 });
+    await page.mouse.up();
+    await expect.poll(async () => (await size("oval")).size!.width).toBeGreaterThan(before.size!.width + 10);
+    expect(await lastAnnouncement(page)).toMatch(/^Resized Oval/);
+    await page.keyboard.press("ControlOrMeta+Z");
+    await expect.poll(async () => (await size("oval")).size).toEqual(before.size);
+
+    // Drag the rotation handle a quarter turn: one step, "Rotated Oval". (Panned down first, so the handle
+    // above the oval is on the board.)
+    const middleOfBoard = await boardMiddle(page);
+    await page.mouse.move(middleOfBoard.x, middleOfBoard.y);
+    await page.mouse.wheel(0, -200);
+    await page.locator('.mc-objects > [data-object-id="oval"]').focus();
+    const handle = (await page.locator('.mc-handles [data-board-handle="rotate"] .mc-handle-target').boundingBox())!;
+    const oval = (await page.locator('.mc-objects > [data-object-id="oval"] ellipse').boundingBox())!;
+    const middle = { x: oval.x + oval.width / 2, y: oval.y + oval.height / 2 };
+    await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(middle.x + 100, middle.y + 1, { steps: 6 });
+    await page.mouse.up();
+    await expect.poll(async () => (await size("oval")).rotation).toBe(90);
+    expect(await lastAnnouncement(page)).toMatch(/^Rotated Oval/);
+    await page.keyboard.press("ControlOrMeta+Z");
+    await expect.poll(async () => (await size("oval")).rotation).toBe(0);
+  });
+
   // Step 7: the objects in the accessibility tree and the keyboard. Reading order for EVERY_TYPE: the first
   // row runs from the frame's top to its bottom (the arrow and the picture start inside it); in it the frame
   // and its rectangle, then the oval, the diamond and the arrow (overlapping across, so top down), then the

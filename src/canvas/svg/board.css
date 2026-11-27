@@ -151,3 +151,56 @@
     stroke: Highlight;
   }
 }
+
+/* Resize and rotation handles (step 10): a target as big as the Button size's (--mc-size-target), invisible,
+   round a small dot in the accent with the background's edge, so it shows on any drawing. The rotation dot
+   is hollow, so the two kinds differ by more than place. Hidden while one is dragged, and with other tools. */
+.mc-handles {
+  pointer-events: auto;
+}
+
+.mc-handle-target {
+  fill: transparent;
+  cursor: nwse-resize;
+}
+
+.mc-handle[data-board-handle="1"] .mc-handle-target,
+.mc-handle[data-board-handle="3"] .mc-handle-target {
+  cursor: nesw-resize;
+}
+
+.mc-handle[data-board-handle="rotate"] .mc-handle-target {
+  cursor: grab;
+}
+
+.mc-handle-dot {
+  r: calc(var(--mc-focus-width) * 2.5);
+  fill: var(--mc-accent);
+  stroke: var(--mc-bg);
+  stroke-width: var(--mc-border-width);
+  pointer-events: none;
+}
+
+.mc-handle-dot.mc-handle-rotate {
+  fill: var(--mc-bg);
+  stroke: var(--mc-accent);
+  stroke-width: var(--mc-focus-width);
+}
+
+.mc-board:not([data-tool="select"]) .mc-handles,
+.mc-board[data-handling] .mc-handles,
+.mc-board[data-handling] .mc-selection-outline,
+.mc-board[data-moving] .mc-handles {
+  visibility: hidden;
+}
+
+@media (forced-colors: active) {
+  .mc-handle-dot {
+    fill: Highlight;
+    stroke: Canvas;
+  }
+  .mc-handle-dot.mc-handle-rotate {
+    fill: Canvas;
+    stroke: Highlight;
+  }
+}

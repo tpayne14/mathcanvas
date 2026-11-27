@@ -471,3 +471,65 @@ describe("moving (step 9)", () => {
     );
   });
 });
+
+describe("resizing and rotating (step 10)", () => {
+  const pointer = (type: "pointerDown" | "pointerMove" | "pointerUp", target: Element, x: number, y: number) =>
+    fireEvent[type](target, { pointerId: 1, pointerType: "mouse", button: 0, clientX: x, clientY: y });
+  const select = (target: Element, x: number, y: number) => {
+    pointer("pointerDown", target, x, y);
+    pointer("pointerUp", target, x, y);
+  };
+
+  it("shows handles on the one selected object: corners when they fit, one below when they don't", () => {
+    const { group, container } = renderBoard();
+    const handles = () =>
+      [...container.querySelectorAll<SVGGElement>(".mc-handles [data-board-handle]")].map((h) => h.dataset.boardHandle);
+    // The oval is 80 by 60 at 100%: room for 44 px handles 8 px apart.
+    select(group("oval").querySelector("ellipse")!, 290, 50);
+    expect(handles()).toEqual(["0", "1", "2", "3", "rotate"]);
+    expect(container.querySelector(".mc-handle-target")).toHaveAttribute("r", "22");
+    // The rectangle is only 40 high: one handle below it.
+    select(group("rect").querySelector("rect")!, 50, 50);
+    expect(handles()).toEqual(["single", "rotate"]);
+    // A frame doesn't turn; none with two selected.
+    select(group("frame").querySelector("[data-part=hit]")!, 400, 400);
+    expect(handles()).toEqual(["0", "1", "2", "3"]);
+    fireEvent.pointerDown(group("oval").querySelector("ellipse")!, {
+      pointerId: 1,
+      pointerType: "mouse",
+      button: 0,
+      clientX: 290,
+      clientY: 50,
+      shiftKey: true,
+    });
+    expect(handles()).toEqual([]);
+  });
+
+  it("dragging a corner previews the new size, then reports it once", () => {
+    const { group, container, onChanges } = renderBoard();
+    select(group("oval").querySelector("ellipse")!, 290, 50);
+    const corner = container.querySelector('[data-board-handle="2"] .mc-handle-target')!;
+    // The bottom-right corner (330, 80) to (370, 110): 120 by 90.
+    pointer("pointerDown", corner, 330, 80);
+    pointer("pointerMove", corner, 370, 110);
+    expect(group("oval").querySelector(":scope > g")!.getAttribute("transform")).toContain("scale(1.5 1.5)");
+    expect(onChanges).not.toHaveBeenCalled();
+    pointer("pointerUp", corner, 370, 110);
+    expect(onChanges).toHaveBeenCalledTimes(1);
+    expect(onChanges).toHaveBeenCalledWith([
+      { kind: "update", id: "oval", patch: { size: { width: 120, height: 90 }, position: { x: 250, y: 20 } } },
+    ]);
+  });
+
+  it("dragging the rotation handle turns it in 15° steps, reported once", () => {
+    const { group, container, onChanges } = renderBoard();
+    select(group("oval").querySelector("ellipse")!, 290, 50);
+    const turn = container.querySelector('[data-board-handle="rotate"] .mc-handle-target')!;
+    // The middle is (290, 50); a pointer straight to its right is 90°.
+    pointer("pointerDown", turn, 290, -50);
+    pointer("pointerMove", turn, 400, 52);
+    expect(group("oval").querySelector(":scope > g")!.getAttribute("transform")).toContain("rotate(90 ");
+    pointer("pointerUp", turn, 400, 52);
+    expect(onChanges).toHaveBeenCalledWith([{ kind: "update", id: "oval", patch: { rotation: 90 } }]);
+  });
+});

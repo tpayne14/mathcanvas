@@ -1,0 +1,173 @@
+import type { ObjectChange } from "../../doc/actions";
+import { isLineKind, type DocObject, type Point } from "../../doc/types";
+import { equationSize, localBox, rotatePoint, rotationCenter } from "./drawing";
+import { toScreen, type ScreenPoint, type Viewport } from "./viewport";
+
+/**
+ * Resizing and rotating on the new board (docs/canvas-plan.md, section 3, step 10): the pure parts. A
+ * selected object has a handle at each corner of its box (turned with it) and one above it to turn it;
+ * when it's too small on screen for the corner handles to sit 8 px apart, it has one handle below it
+ * instead, which resizes from the bottom right. Every handle is at least the Button size's target.
+ */
+
+/** Corners in order round the box: top left, top right, bottom right, bottom left. */
+export type Corner = 0 | 1 | 2 | 3;
+
+/** The gap the design system keeps between targets, in screen pixels. */
+export const HANDLE_GAP = 8;
+/** Steps rotation snaps to, unless Alt is held. */
+export const ROTATION_SNAP = 15;
+/** The smallest a box can be resized to, in canvas units. */
+export const MIN_SIZE = 4;
+
+export interface HandleLayout {
+  /** The four corner handles' middles, or null when they wouldn't fit apart (see `single`). */
+  corners: [ScreenPoint, ScreenPoint, ScreenPoint, ScreenPoint] | null;
+  /** The one handle below a small object (resizing from its bottom right), or null. */
+  single: ScreenPoint | null;
+  /** The rotation handle above the object, or null for a frame (frames don't turn). */
+  rotate: ScreenPoint | null;
+}
+
+/** The object's box corners on screen, turned with it. */
+export function screenCorners(obj: DocObject, view: Viewport): ScreenPoint[] {
+  const b = localBox(obj);
+  const c = rotationCenter(obj);
+  return [
+    { x: b.minX, y: b.minY },
+    { x: b.maxX, y: b.minY },
+    { x: b.maxX, y: b.maxY },
+    { x: b.minX, y: b.maxY },
+  ].map((p) => {
+    const r = rotatePoint(p, c, obj.rotation);
+    return toScreen(view, { x: obj.position.x + r.x, y: obj.position.y + r.y });
+  });
+}
+
+/**
+ * Where a selected object's handles go on screen, for handles `target` pixels across: on its corners
+ * when each side is long enough on screen for neighbouring handles to sit HANDLE_GAP apart, else one
+ * below it; the rotation handle a gap above its top edge's middle, turned with it.
+ */
+export function handleLayout(obj: DocObject, view: Viewport, target: number): HandleLayout {
+  const [tl, tr, br, bl] = screenCorners(obj, view) as [ScreenPoint, ScreenPoint, ScreenPoint, ScreenPoint];
+  const across = Math.hypot(tr.x - tl.x, tr.y - tl.y);
+  const down = Math.hypot(bl.x - tl.x, bl.y - tl.y);
+  const fits = across >= target + HANDLE_GAP && down >= target + HANDLE_GAP;
+  // "Up" and "down" on the object, turned with it.
+  const a = (obj.rotation * Math.PI) / 180;
+  const up = { x: Math.sin(a), y: -Math.cos(a) };
+  const away = target + HANDLE_GAP;
+  const topMiddle = { x: (tl.x + tr.x) / 2, y: (tl.y + tr.y) / 2 };
+  const bottomMiddle = { x: (bl.x + br.x) / 2, y: (bl.y + br.y) / 2 };
+  // A corner handle reaches target / 2 past the box, so the rotation handle clears it by the gap.
+  const reach = fits ? target / 2 + away : away;
+  return {
+    corners: fits ? [tl, tr, br, bl] : null,
+    single: fits ? null : { x: bottomMiddle.x - up.x * away, y: bottomMiddle.y - up.y * away },
+    rotate: obj.type === "frame" ? null : { x: topMiddle.x + up.x * reach, y: topMiddle.y + up.y * reach },
+  };
+}
+
+/** A point on the board in the object's own (unturned) units, relative to its position. */
+function toLocal(obj: DocObject, p: Point): Point {
+  return rotatePoint({ x: p.x - obj.position.x, y: p.y - obj.position.y }, rotationCenter(obj), -obj.rotation);
+}
+
+/** What a resize drag gives: how much the drawing is stretched, and where it then sits and turns. */
+export interface Resize {
+  sx: number;
+  sy: number;
+  /** The new position, and the middle it turns about (relative to that position). */
+  position: Point;
+  center: Point;
+  /** The dragged box's middle on the board, which stays put however the object turns. */
+  middle: Point;
+}
+
+/**
+ * Resizing by dragging corner `corner` to `pointer` (canvas units): the opposite corner stays where it
+ * is on the board. `keepShape` (Shift) stretches both ways by the larger amount. A side with no length
+ * (a flat line) keeps none.
+ */
+export function resizeBy(obj: DocObject, corner: Corner, pointer: Point, keepShape: boolean): Resize {
+  const b = localBox(obj);
+  const xs = [b.minX, b.maxX, b.maxX, b.minX];
+  const ys = [b.minY, b.minY, b.maxY, b.maxY];
+  const opposite = ((corner + 2) % 4) as Corner;
+  const anchor = { x: xs[opposite]!, y: ys[opposite]! };
+  const at = toLocal(obj, pointer);
+  const ow = b.maxX - b.minX;
+  const oh = b.maxY - b.minY;
+  let sx = ow ? Math.max(MIN_SIZE, Math.abs(at.x - anchor.x)) / ow : 1;
+  let sy = oh ? Math.max(MIN_SIZE, Math.abs(at.y - anchor.y)) / oh : 1;
+  if (keepShape && ow && oh) sx = sy = Math.max(sx, sy);
+  const w = ow * sx;
+  const h = oh * sy;
+  // The new box, from the fixed corner toward the corner being dragged, in the old box's units.
+  const left = xs[corner]! >= anchor.x ? anchor.x : anchor.x - w;
+  const top = ys[corner]! >= anchor.y ? anchor.y : anchor.y - h;
+  const middleLocal = { x: left + w / 2, y: top + h / 2 };
+  const turned = rotatePoint(middleLocal, rotationCenter(obj), obj.rotation);
+  const middle = { x: obj.position.x + turned.x, y: obj.position.y + turned.y };
+  // The drawing is scaled about its own (0, 0), as scalePoints scales a line's points.
+  const center = { x: (b.minX * sx + b.maxX * sx) / 2, y: (b.minY * sy + b.maxY * sy) / 2 };
+  return { sx, sy, position: { x: middle.x - center.x, y: middle.y - center.y }, center, middle };
+}
+
+const tidy = (n: number) => Math.round(n * 100) / 100;
+const tidyPoint = (p: Point) => ({ x: tidy(p.x), y: tidy(p.y) });
+
+/**
+ * The change a finished resize makes, each type its own way: boxes take the new size; lines, arrows and
+ * pen strokes scale their points; text and equations scale their font by the smaller stretch (keeping
+ * their proportions), centered where the box was dragged to.
+ */
+export function resizeChange(obj: DocObject, r: Resize): ObjectChange | null {
+  const update = (patch: Record<string, unknown>): ObjectChange => ({ kind: "update", id: obj.id, patch });
+  switch (obj.type) {
+    case "text":
+    case "equation": {
+      const scale = Math.min(r.sx, r.sy);
+      const fontSize = Math.max(8, Math.round(obj.fontSize * scale));
+      if (fontSize === obj.fontSize) return null;
+      const scaled = { ...obj, fontSize };
+      const b = localBox(scaled);
+      const size =
+        obj.type === "equation"
+          ? equationSize(scaled as typeof obj)
+          : { width: b.maxX - b.minX, height: b.maxY - b.minY };
+      return update({
+        fontSize,
+        position: tidyPoint({ x: r.middle.x - size.width / 2, y: r.middle.y - size.height / 2 }),
+      });
+    }
+    case "freehand":
+    case "shape": {
+      if (obj.type === "shape" && !isLineKind(obj.kind)) {
+        return update({ size: sized(obj.size, r), position: tidyPoint(r.position) });
+      }
+      const points = obj.points.map((p) => ({ x: tidy(p.x * r.sx), y: tidy(p.y * r.sy) }));
+      return update({ size: sized(obj.size, r), points, position: tidyPoint(r.position) });
+    }
+    default:
+      return update({ size: sized(obj.size, r), position: tidyPoint(r.position) });
+  }
+}
+
+const sized = (size: { width: number; height: number }, r: Resize) => ({
+  width: tidy(size.width * r.sx),
+  height: tidy(size.height * r.sy),
+});
+
+/**
+ * The rotation a drag of the rotation handle to `pointer` gives: the handle points from the object's
+ * middle to the pointer, snapped to 15° steps unless `free` (Alt), in 0 to 360.
+ */
+export function rotationTo(obj: DocObject, pointer: Point, free: boolean): number {
+  const c = rotationCenter(obj);
+  const middle = { x: obj.position.x + c.x, y: obj.position.y + c.y };
+  const degrees = (Math.atan2(pointer.y - middle.y, pointer.x - middle.x) * 180) / Math.PI + 90;
+  const snapped = free ? Math.round(degrees * 10) / 10 : Math.round(degrees / ROTATION_SNAP) * ROTATION_SNAP;
+  return ((snapped % 360) + 360) % 360;
+}
