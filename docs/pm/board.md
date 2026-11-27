@@ -2,22 +2,13 @@
 
 Kept by the project manager, as [its playbook](playbook.md) says. Any session that takes on work claims it under "In progress" first, so two sessions don't do the same thing.
 
-**Last updated:** 24 November 2026.
+**Last updated:** 27 November 2026.
 
 ---
 
 ## Waiting on the owner
 
 Decisions and blockers only the owner can clear. Each says what it holds up.
-
-### D2. Should arrows stay joined to the shapes they point at?
-
-- **The question:** today, inside one session, an arrow drawn to a shape follows it when the shape moves (Excalidraw does this), but the board file never saves it, so after a reload the arrow stays where it was. The new canvas drops Excalidraw in 1.8. Should MathCanvas keep arrows joined to shapes, and save it?
-  1. **Yes, and save it in the board file.** _Recommended:_ diagrams (flowcharts, function machines, labelled parts) stay tidy when a student moves things, which helps students who find precise dragging hard, and it survives a reload. It's a small addition to the document format.
-  2. Drop it: arrows always stay where they're drawn, as they already do after a reload.
-  3. Decide after the prototype tests.
-- **Holds up:** nothing in 1.0. It's needed before 1.8, when Excalidraw is removed.
-- **Asked:** 24 November 2026. **Notified:** 24 November 2026.
 
 ### Not holding anything up yet
 
@@ -57,6 +48,7 @@ In order. Each step leaves the branch working.
 12. **1.0, step 15 of 17 ([plan](../canvas-plan.md), section 9):** Graphs in our own SVG.
 13. **1.0, step 16 of 17 ([plan](../canvas-plan.md), section 9):** Trusted Types on the new board, and speed.
 14. **1.0, step 17 of 17 ([plan](../canvas-plan.md), section 9):** Finish 1.0.
+15. **1.0: Arrows joined to shapes (owner's decision, 27 November 2026).** Add start and end bindings to arrows and lines in the document (validated, fuzzed, migrated), keep a bound arrow's ends on its shapes when they move, resize or are deleted, on the new canvas; before 1.8.
 
 ---
 
@@ -64,6 +56,7 @@ In order. Each step leaves the branch working.
 
 Latest first. Keep the last 15; the git history has the rest.
 
+- **27 November 2026:** The owner answered D2: arrows stay joined to shapes and the board file saves it. Logged in the roadmap's Decisions; the work is in Up next. (Development was paused 24 to 27 November by the weekly usage limit.)
 - **24 November 2026:** 1.0, step 1 of 17: the new SVG board, empty, behind a hidden `canvas` setting (`?canvas=svg`), with pan (drag, two fingers, scroll, arrow keys) and zoom (Ctrl + scroll, pinch, buttons), 10% to 3000%. Excalidraw stays the default. 24 unit tests and 9 e2e tests.
 - **24 November 2026:** 1.0: the plan for the new canvas is written ([`canvas-plan.md`](../canvas-plan.md)): one SVG behind a setting until 1.8, the same canvas interfaces so the rest of the app doesn't change, equations in an HTML layer (for iPads), a small evaluator so `'unsafe-eval'` can go, graphs drawn in our own SVG, and `perfect-freehand` 1.2.0 (MIT) for the pen. Its 17 steps are in Up next. Trusted Types go on for the new board in 1.0 and the whole page in 1.8, when Excalidraw goes.
 - **24 November 2026:** The owner answered D1: start the new canvas (1.0) now, and hold 1.1 to 1.7 until the prototype tests. Logged in the roadmap's Decisions.

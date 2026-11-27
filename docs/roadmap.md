@@ -44,6 +44,7 @@ Made by the owner. Build to them, and ask before reopening one.
 | 23 Nov 2026 | **One branch for the redesign**                               | Every Claude session works on the shared `redesign` branch until Phase 1 is merged into `main`. `main` stays the test link and gets the redesign by pull request when the owner asks (`CLAUDE.md`).                      |
 | 23 Nov 2026 | **A project manager keeps development moving**                | A Claude session checks in every hour, works through the roadmap on `redesign`, and asks the owner only for decisions and about blockers. Its playbook and board are in `docs/pm/`.                                      |
 | 24 Nov 2026 | **Start the new canvas before the prototype tests**           | The canvas (1.0) is built now; the rest of Phase 1 (1.1 to 1.7) waits for the prototype tests (0.3), since they could change it and the canvas underneath is unlikely to change.                                         |
+| 27 Nov 2026 | **Arrows stay joined to shapes, and the board file saves it** | An arrow drawn to a shape follows it when the shape moves, and stays joined after a reload. Built on the new canvas, before Excalidraw goes in 1.8.                                                                      |
 
 **Still open:**
 
