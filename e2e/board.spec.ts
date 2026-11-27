@@ -690,6 +690,32 @@ test.describe("the SVG board", () => {
     await expect(page.locator(".mc-board")).toBeFocused();
   });
 
+  test("with Reduce motion, nothing on the board animates: focusing an object off screen jumps to it", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await openEveryType(page);
+    const middle = await boardMiddle(page);
+    await page.mouse.move(middle.x, middle.y);
+    await page.mouse.wheel(4000, 3000);
+    await expect.poll(async () => (await view(page)).tx).toBeLessThan(-2000);
+    await page.locator('.mc-objects > [data-object-id="pic"]').focus();
+    // In view on the next frame, with nothing animating on the way.
+    await expect.poll(async () => (await view(page)).tx).toBeGreaterThan(-2000);
+    const animating = await page.evaluate(() =>
+      document
+        .getAnimations()
+        // The app's Reduce motion rule leaves only 0.01 ms transitions, which are instant.
+        .filter((a) => Number(a.effect?.getTiming().duration) > 1)
+        .filter((a) => (a.effect as KeyframeEffect | null)?.target?.closest?.(".mc-board"))
+        .map((a) => {
+          const target = (a.effect as KeyframeEffect).target as Element;
+          return `${(a as CSSTransition).transitionProperty ?? (a as CSSAnimation).animationName} ${target.outerHTML.slice(0, 80)}`;
+        }),
+    );
+    expect(animating).toEqual([]);
+  });
+
   for (const theme of ["light", "dark", "high-contrast"] as const) {
     test(`axe: an object focused on the board, ${theme} theme`, async ({ page }, testInfo) => {
       await page.goto("/");
@@ -701,6 +727,23 @@ test.describe("the SVG board", () => {
       await expect(page.locator(".mc-focus-ring")).toBeVisible();
       const width = await page.locator(".mc-focus-ring").evaluate((r) => getComputedStyle(r).strokeWidth);
       expect(width).toBe(theme === "high-contrast" ? "4px" : "3px");
+      // The selection's outline and handles are in the theme's accent, which has the contrast the tokens test checks.
+      const accent = await page.evaluate(() =>
+        getComputedStyle(document.documentElement).getPropertyValue("--mc-accent").trim(),
+      );
+      const outline = page.locator(".mc-selection-outline").first();
+      await expect(outline).toBeVisible();
+      const stroke = await outline.evaluate((el) => getComputedStyle(el).stroke);
+      const toRgb = await page.evaluate((c) => {
+        const probe = document.createElement("span");
+        probe.style.color = c;
+        document.body.append(probe);
+        const rgb = getComputedStyle(probe).color;
+        probe.remove();
+        return rgb;
+      }, accent);
+      expect(stroke).toBe(toRgb);
+      await expect(page.locator(".mc-handles .mc-handle-dot").first()).toBeVisible();
       await expectAccessible(page, testInfo, `svg-board-focused-${theme}`);
     });
 
