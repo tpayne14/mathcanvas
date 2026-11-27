@@ -10,16 +10,6 @@ Kept by the project manager, as [its playbook](playbook.md) says. Any session th
 
 Decisions and blockers only the owner can clear. Each says what it holds up.
 
-### D3. Trusted Types and MathLive's editor (asked 27 November 2026)
-
-**Question:** MathLive's math editor writes markup that the equation sanitizer removes (an editable keyboard field, roles and ARIA attributes, its own layout), so with Trusted Types on, every math field stops working; how should Trusted Types handle it?
-
-1. **A second, editor-only allowlist (recommended).** The `default` policy (what MathLive's editor writes through) gets its own allowlist with exactly the elements and attributes the editor uses, still with no scripts, event handlers or links; equations keep the strict one. Everything else in the page stays locked down, which is the point of Trusted Types. It changes section 8, item 2 of the security design, so the cryptographer's review would look at it too.
-2. **No Trusted Types until 1.8.** Keep today's protection (every equation through the sanitizer, no `'unsafe-eval'`) and decide again when Excalidraw goes. Simplest, but nothing stops other code from writing HTML.
-3. **Draw the editor's math ourselves.** Replace MathLive's editor on the board: a large job, months not days.
-
-**Holds up:** turning Trusted Types on for the new board (step 16's first half). The policy code is in and tested, and the speed half of step 16 and everything after it go on meanwhile.
-
 ### D4. Bring the last Excalidraw-only features to the new board now? (asked 27 November 2026)
 
 **Question:** May the new board get the features only Excalidraw has today (copy as picture, pictures pasted or dropped, frames drawn on the board, its clipboard: the 9 tests tagged `@needs-1.8`) now, ahead of 1.1 to 1.7, which wait for the prototype tests?
@@ -52,7 +42,7 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 
 In order. Each step leaves the branch working.
 
-Nothing unblocked: 1.0's last step waits for D3, the rest of Phase 1 for the prototype tests (D1) or D4.
+1. **1.0, step 16, Trusted Types (owner's answer to D3: option 1).** A second allowlist, for what MathLive's editor writes, in the `default` policy: only the elements and attributes the editor uses, no scripts, event handlers or links; equations keep the strict one. Then require Trusted Types on the new board, run the whole suite, and update section 8, item 2 of the security design for the review. Then step 17 marks 1.0 Done.
 
 ---
 
@@ -60,6 +50,7 @@ Nothing unblocked: 1.0's last step waits for D3, the rest of Phase 1 for the pro
 
 Latest first. Keep the last 15; the git history has the rest.
 
+- **27 November 2026:** The owner answered D3: option 1, a second allowlist for MathLive's editor. Logged in the roadmap's Decisions; the work is in Up next.
 - **27 November 2026:** Fixed the flaky frames test: it copied before Excalidraw had the frame selected (the outline's selection reaches it a moment later); it now waits for that, and passes 12 of 12 under parallel load. CI runs `board.spec.ts` in WebKit too.
 - **27 November 2026:** Arrows joined to shapes (the owner's decision D2): a line's or arrow's ends can be joined to shapes, saved in the board file and checked on load; when a joined shape moves, is resized or is deleted, the ends follow in the same undo step, from the board, the outline or the details panel. On the new board, an arrow drawn from or to a shape is joined to it, and the outline says what it joins.
 - **27 November 2026:** 1.0, step 16, speed half: a 500-object board pans and zooms within two frames (about 30 ms) and draws an arrow-key move in about 60 ms; `board.spec.ts` keeps it within loose bounds.
