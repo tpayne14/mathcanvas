@@ -126,3 +126,28 @@
 .mc-board[data-theme="dark"] .mc-board-math {
   filter: invert(93%) hue-rotate(180deg);
 }
+
+/* The selection (step 8): an accent outline just around each selected object, and the Shift + drag box. Color
+   isn't the only cue: the details panel and outline say what's selected, and the outline is a line, not a tint. */
+.mc-selection-outline {
+  fill: none;
+  stroke: var(--mc-accent);
+  stroke-width: var(--mc-border-width);
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.mc-select-box {
+  fill: color-mix(in srgb, var(--mc-accent) 8%, transparent);
+  stroke: var(--mc-accent);
+  stroke-width: var(--mc-border-width);
+  stroke-dasharray: 6 4;
+  pointer-events: none;
+}
+
+@media (forced-colors: active) {
+  .mc-selection-outline,
+  .mc-select-box {
+    stroke: Highlight;
+  }
+}

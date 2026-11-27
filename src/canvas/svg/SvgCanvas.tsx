@@ -5,6 +5,7 @@ import type { CanvasController, CanvasTool, CanvasViewProps } from "../types";
 import "./board.css";
 import { boundsOfObjects, placedBox } from "./drawing";
 import { besideBoard, boardStops, cachedReadingOrder, focusRingCorners, pixels, type Stop } from "./focus";
+import { addToSelection, boxBetween, clickSelection, objectsInBox } from "./selection";
 import { MathLayer } from "./MathLayer";
 import { Objects } from "./ObjectView";
 import {
@@ -34,8 +35,9 @@ import {
  * board pans and zooms. Step 4: it draws the document's objects (ObjectView), one `<g>` each in
  * `doc.order`, and fits, finds and scrolls to them. Step 7: each object is a Tab stop, in reading order
  * (readingOrder.ts), with a focus ring; focus selects, and Enter, Escape and Delete work on the focused
- * object (section 4). Selecting with the pointer and drawing come in the later steps; until then
- * `objectAt` answers as an empty board would (see the controller below).
+ * object (section 4). Step 8: Select picks objects by their hit areas (a click, Shift + click, a Shift + drag
+ * box), Ctrl + A, Escape and Delete work on the board, and the selection is outlined. Moving and drawing
+ * come in the later steps.
  *
  * The view is kept in a ref, not React state: a pan or zoom writes the `transform` attributes once per
  * animation frame and renders nothing; only the zoom percentage (through `onZoomChange`) is redrawn.
@@ -66,6 +68,8 @@ export default function SvgCanvas(props: CanvasViewProps) {
   const viewLayer = useRef<SVGGElement>(null);
   const htmlLayer = useRef<HTMLDivElement>(null);
   const ring = useRef<SVGPolygonElement>(null);
+  const outlines = useRef<SVGGElement>(null);
+  const selectBox = useRef<SVGRectElement>(null);
   // Callbacks change identity every render; read the latest ones from a ref.
   const latest = useRef(props);
   useEffect(() => {
@@ -116,6 +120,30 @@ export default function SvgCanvas(props: CanvasViewProps) {
     el.setAttribute("visibility", "visible");
   });
 
+  /**
+   * Draws the selection's outline (step 8): an accent line just around each selected object, in screen
+   * pixels, turned with it, inside the focus ring's gap. Redrawn on every pan, zoom, edit and selection.
+   */
+  const drawSelection = useRef(() => {
+    const group = outlines.current;
+    if (!group) return;
+    const { document: doc, selection } = latest.current;
+    const view = state.current.view;
+    const ids = selection.filter((id) => doc.objects[id]);
+    while (group.childElementCount > ids.length) group.lastElementChild!.remove();
+    ids.forEach((id, i) => {
+      let el = group.children[i] as SVGPolygonElement | undefined;
+      if (!el) {
+        el = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
+        el.setAttribute("class", "mc-selection-outline");
+        group.append(el);
+      }
+      el.dataset.selectedId = id;
+      const corners = focusRingCorners(doc.objects[id]!, view, 1);
+      el.setAttribute("points", corners.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" "));
+    });
+  });
+
   // The view as one object, shared by the gestures and the controller.
   const viewport = useRef<{
     set(next: Viewport): void;
@@ -136,6 +164,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
         }
         s.drawn = view;
         if (s.focused) drawRing.current();
+        drawSelection.current();
       }
       if (view.s !== s.reportedZoom) {
         s.reportedZoom = view.s;
@@ -179,7 +208,10 @@ export default function SvgCanvas(props: CanvasViewProps) {
     if (!el || !vp) return;
     const s = state.current;
     const touches = new Map<number, ScreenPoint>();
-    let drag: { id: number; last: ScreenPoint } | null = null;
+    let drag: { id: number; last: ScreenPoint; start: ScreenPoint } | null = null;
+    // A press on an object with Select (step 8), or a Shift + drag box on the empty board, until the pointer comes up.
+    let press: { id: number; object: ObjectId; shift: boolean; start: ScreenPoint } | null = null;
+    let box: { id: number; start: ScreenPoint } | null = null;
     let pinch: { zoom: number; scale: Pinch; anchor: { x: number; y: number } } | null = null;
 
     const setPanning = (on: boolean) => {
@@ -191,8 +223,33 @@ export default function SvgCanvas(props: CanvasViewProps) {
       return { middle: { x: (a!.x + b!.x) / 2, y: (a!.y + b!.y) / 2 }, distance: fingerDistance(a!, b!) };
     };
     const startDrag = (id: number, at: ScreenPoint) => {
-      drag = { id, last: at };
+      drag = { id, last: at, start: at };
       setPanning(true);
+    };
+
+    /** The object a pointer event landed on, by its group in the drawing (the math layer ignores the pointer). */
+    const objectUnder = (target: EventTarget | null): ObjectId | null => {
+      const group = target instanceof Element ? target.closest(".mc-objects > [data-object-id]") : null;
+      return group?.getAttribute("data-object-id") ?? null;
+    };
+    /** Past this many screen pixels a press is a drag, not a click (docs/canvas-plan.md, section 3). */
+    const moved = (a: ScreenPoint, b: ScreenPoint) => Math.hypot(b.x - a.x, b.y - a.y) >= 4;
+    /** Shows the selection box between two points on screen, or hides it. */
+    const drawBox = (a: ScreenPoint | null, b: ScreenPoint | null) => {
+      const rect = selectBox.current;
+      if (!rect) return;
+      if (!a || !b) {
+        rect.setAttribute("visibility", "hidden");
+        return;
+      }
+      const p = vp.local(a.x, a.y);
+      const q = vp.local(b.x, b.y);
+      const r = boxBetween(p, q);
+      rect.setAttribute("x", String(r.minX));
+      rect.setAttribute("y", String(r.minY));
+      rect.setAttribute("width", String(r.maxX - r.minX));
+      rect.setAttribute("height", String(r.maxY - r.minY));
+      rect.setAttribute("visibility", "visible");
     };
 
     const down = (e: PointerEvent) => {
@@ -208,6 +265,9 @@ export default function SvgCanvas(props: CanvasViewProps) {
         if (touches.size === 2) {
           // A second finger: the two pan and pinch together, with any tool.
           drag = null;
+          press = null;
+          box = null;
+          drawBox(null, null);
           const { middle, distance } = twoFingers();
           const m = vp.local(middle.x, middle.y);
           pinch = { zoom: s.view.s, scale: new Pinch(distance), anchor: toScene(s.view, m) };
@@ -216,14 +276,34 @@ export default function SvgCanvas(props: CanvasViewProps) {
         }
         if (touches.size > 2) return;
       }
-      // Shift + drag will draw a selection box (step 8), so it doesn't pan.
-      if (!middleButton && (e.shiftKey || !PANNING_TOOLS.has(s.tool))) return;
-      try {
-        // Keeps the drag when the pointer leaves the board. Synthetic events have no pointer to capture.
-        el.setPointerCapture?.(e.pointerId);
-      } catch {
-        // The drag still works while the pointer stays over the board.
+      const capture = () => {
+        try {
+          // Keeps the gesture when the pointer leaves the board. Synthetic events have no pointer to capture.
+          el.setPointerCapture?.(e.pointerId);
+        } catch {
+          // It still works while the pointer stays over the board.
+        }
+      };
+      if (!middleButton && s.tool === "select") {
+        // Select picks what's under the pointer (its hit area, objects.tsx), topmost first.
+        const object = objectUnder(e.target);
+        if (object) {
+          const { selection } = latest.current;
+          const next = clickSelection(selection, object, e.shiftKey);
+          if (next !== selection) latest.current.onSelectionChange(next);
+          press = { id: e.pointerId, object, shift: e.shiftKey, start: at };
+          capture();
+          return;
+        }
+        if (e.shiftKey) {
+          // Shift + drag on the empty board draws a selection box.
+          box = { id: e.pointerId, start: at };
+          capture();
+          return;
+        }
       }
+      if (!middleButton && !PANNING_TOOLS.has(s.tool)) return;
+      capture();
       startDrag(e.pointerId, at);
     };
 
@@ -235,6 +315,10 @@ export default function SvgCanvas(props: CanvasViewProps) {
           vp.set(pinchView(pinch.zoom, pinch.anchor, vp.local(middle.x, middle.y), pinch.scale.scale(distance)));
           return;
         }
+      }
+      if (box && e.pointerId === box.id) {
+        drawBox(box.start, { x: e.clientX, y: e.clientY });
+        return;
       }
       if (!drag || e.pointerId !== drag.id) return;
       vp.set(dragBy(s.view, e.clientX - drag.last.x, e.clientY - drag.last.y));
@@ -251,7 +335,40 @@ export default function SvgCanvas(props: CanvasViewProps) {
         else setPanning(false);
         return;
       }
+      const at = { x: e.clientX, y: e.clientY };
+      if (press?.id === e.pointerId) {
+        // A click (not a drag) on an object in a larger selection makes it the only one.
+        if (!moved(press.start, at)) {
+          const { selection } = latest.current;
+          const next = clickSelection(selection, press.object, press.shift, true);
+          if (!press.shift && next.join() !== selection.join()) latest.current.onSelectionChange(next);
+        }
+        press = null;
+        return;
+      }
+      if (box?.id === e.pointerId) {
+        drawBox(null, null);
+        if (moved(box.start, at)) {
+          const a = vp.local(box.start.x, box.start.y);
+          const b = vp.local(at.x, at.y);
+          const picked = objectsInBox(latest.current.document, boxBetween(toScene(s.view, a), toScene(s.view, b)));
+          const { selection } = latest.current;
+          const next = addToSelection(selection, picked);
+          if (next !== selection) latest.current.onSelectionChange(next);
+        }
+        box = null;
+        return;
+      }
       if (drag?.id === e.pointerId) {
+        // A click on the empty board with Select (no drag) clears the selection, as on the Excalidraw board.
+        if (
+          s.tool === "select" &&
+          e.type === "pointerup" &&
+          !moved(drag.start, at) &&
+          latest.current.selection.length
+        ) {
+          latest.current.onSelectionChange([]);
+        }
         drag = null;
         setPanning(false);
       }
@@ -308,8 +425,27 @@ export default function SvgCanvas(props: CanvasViewProps) {
         objectKey(e, own.getAttribute("data-object-id")!);
         return;
       }
+      if (e.target !== el || e.altKey) return;
+      const { document: doc, selection } = latest.current;
+      // Ctrl + A selects everything; Escape clears the selection; Delete removes it (step 8).
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a" && !e.shiftKey) {
+        e.preventDefault();
+        if (doc.order.length) latest.current.onSelectionChange([...doc.order]);
+        return;
+      }
+      if (e.ctrlKey || e.metaKey) return;
+      if (e.key === "Escape" && selection.length) {
+        e.preventDefault();
+        latest.current.onSelectionChange([]);
+        return;
+      }
+      if ((e.key === "Delete" || e.key === "Backspace") && selection.length) {
+        e.preventDefault();
+        latest.current.onChanges(selection.filter((id) => doc.objects[id]).map((id) => ({ kind: "delete", id })));
+        return;
+      }
       const delta = PAN_KEYS[e.key];
-      if (!delta || e.target !== el || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (!delta) return;
       e.preventDefault();
       const times = e.shiftKey ? 4 : 1;
       vp.set(panBy(s.view, delta[0] * times, delta[1] * times));
@@ -407,6 +543,11 @@ export default function SvgCanvas(props: CanvasViewProps) {
     if (state.current.focused) drawRing.current();
   }, [props.document]);
 
+  // The selection's outline follows the selection and the objects in it.
+  useEffect(() => {
+    drawSelection.current();
+  }, [props.document, props.selection]);
+
   useImperativeHandle(ref, (): CanvasController => {
     const s = state.current;
     const vp = () => viewport.current;
@@ -468,7 +609,22 @@ export default function SvgCanvas(props: CanvasViewProps) {
         if (!isInView(s.view, box, width, height)) v.set(centeredOn(s.view, box, width, height));
       },
       // Step 8, with hit areas and selection: until then no object is found under the pointer.
-      objectAt: () => null,
+      // The topmost object whose hit area (objects.tsx) is under the point; the math layer ignores the pointer.
+      objectAt: (clientX, clientY) => {
+        let hits: Element[];
+        try {
+          hits = document.elementsFromPoint(clientX, clientY);
+        } catch {
+          return null; // jsdom has no layout
+        }
+        if (!board.current) return null;
+        for (const hit of hits) {
+          if (!board.current.contains(hit)) continue;
+          const group = hit.closest(".mc-objects > [data-object-id]");
+          if (group) return group.getAttribute("data-object-id");
+        }
+        return null;
+      },
       screenBounds: (id) => {
         const [obj] = objectsOf([id]);
         if (!obj) return null;
@@ -499,8 +655,10 @@ export default function SvgCanvas(props: CanvasViewProps) {
             <Objects doc={props.document} />
           </g>
         </g>
-        <g className="mc-selection">
-          <polygon ref={ring} className="mc-focus-ring" visibility="hidden" aria-hidden="true" />
+        <g className="mc-selection" aria-hidden="true">
+          <g ref={outlines} />
+          <rect ref={selectBox} className="mc-select-box" visibility="hidden" />
+          <polygon ref={ring} className="mc-focus-ring" visibility="hidden" />
         </g>
       </svg>
       <div className="mc-board-html" ref={htmlLayer}>

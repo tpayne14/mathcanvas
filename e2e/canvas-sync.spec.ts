@@ -1,7 +1,9 @@
 import { expect, test } from "./test";
 import {
   addWithKeyboard,
-  canvasSelection,
+  boardObjects,
+  boardSelection,
+  boardToPage,
   dragOnCanvas,
   drawnObjects,
   focusBoard,
@@ -41,27 +43,30 @@ test.describe("canvas and outline stay in sync", () => {
     await expect(outlineItems(page).first()).toHaveAccessibleName(outlineName("Freehand drawing 1, Freehand drawing"));
   });
 
-  // Reads and makes the board's own selection: step 8.
-  test(
-    "selecting in the outline selects on the canvas, and the other way round",
-    { tag: ["@excalidraw", "@needs-step-8"] },
-    async ({ page }) => {
-      await openApp(page);
-      await addWithKeyboard(page, { kind: "Rectangle", x: 0, y: 0 });
-      await addWithKeyboard(page, { kind: "Oval", x: 300, y: 0 });
-      const [rect, ellipse] = await sceneElements(page);
+  test("selecting in the outline selects on the canvas, and the other way round", async ({ page }) => {
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Rectangle", x: 0, y: 0 });
+    await addWithKeyboard(page, { kind: "Oval", x: 300, y: 0 });
+    const [rect, ellipse] = await boardObjects(page);
 
-      await outlineItems(page).first().click();
-      await expect.poll(() => canvasSelection(page)).toEqual([rect!.id]);
+    await outlineItems(page).first().click();
+    await expect.poll(() => boardSelection(page)).toEqual([rect!.id]);
 
-      await outlineItems(page).nth(1).click();
-      await expect.poll(() => canvasSelection(page)).toEqual([ellipse!.id]);
+    await outlineItems(page).nth(1).click();
+    await expect.poll(() => boardSelection(page)).toEqual([ellipse!.id]);
 
-      // Click empty canvas: selection clears everywhere.
-      await dragOnCanvas(page, [5, 5], [6, 6]);
-      await expect(outlineItems(page).nth(1)).toHaveAttribute("aria-selected", "false");
-    },
-  );
+    // Click empty canvas: selection clears everywhere.
+    await dragOnCanvas(page, [5, 5], [6, 6]);
+    await expect(outlineItems(page).nth(1)).toHaveAttribute("aria-selected", "false");
+    await expect.poll(() => boardSelection(page)).toEqual([]);
+
+    // Click a shape's edge on the canvas: the outline selects it too.
+    const r = rect as { position: { x: number; y: number }; size: { height: number } };
+    const edge = await boardToPage(page, r.position.x, r.position.y + r.size.height / 2);
+    await page.mouse.click(edge.x, edge.y);
+    await expect(outlineItems(page).first()).toHaveAttribute("aria-selected", "true");
+    await expect.poll(() => boardSelection(page)).toEqual([rect!.id]);
+  });
 
   // Moves a shape by dragging: step 9.
   test(
@@ -96,20 +101,15 @@ test.describe("canvas and outline stay in sync", () => {
     await expect.poll(async () => (await drawnObjects(page))[0]!.width).toBe(320);
   });
 
-  // Delete with the board focused and an object selected from the outline: step 8.
-  test(
-    "deleting on the canvas removes the object from the outline",
-    { tag: ["@excalidraw", "@needs-step-8"] },
-    async ({ page }) => {
-      await openApp(page);
-      await addWithKeyboard(page, { kind: "Diamond" });
-      await outlineItems(page).first().click();
-      await focusBoard(page);
-      await page.keyboard.press("Delete");
-      await expect(outlineItems(page)).toHaveCount(0);
-      await expect(page.getByText("Nothing on the board yet.")).toBeVisible();
-    },
-  );
+  test("deleting on the canvas removes the object from the outline", async ({ page }) => {
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Diamond" });
+    await outlineItems(page).first().click();
+    await focusBoard(page);
+    await page.keyboard.press("Delete");
+    await expect(outlineItems(page)).toHaveCount(0);
+    await expect(page.getByText("Nothing on the board yet.")).toBeVisible();
+  });
 
   // Types into a shape on the board: step 13.
   test(

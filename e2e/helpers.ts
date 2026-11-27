@@ -144,7 +144,14 @@ export async function drawnObjects(page: Page): Promise<DrawnObject[]> {
       groups.map((g) => {
         const drawing = g.querySelector<SVGGElement>(":scope > g[transform]");
         const transform = drawing?.getAttribute("transform") ?? "";
-        const { width, height } = drawing?.getBBox() ?? { width: 0, height: 0 };
+        // What's drawn, not the invisible hit areas the pointer picks it by.
+        const boxes = [...(drawing?.children ?? [])]
+          .filter((c): c is SVGGraphicsElement => c instanceof SVGGraphicsElement && c.dataset.part !== "hit")
+          .map((c) => c.getBBox());
+        const left = Math.min(...boxes.map((b) => b.x));
+        const top = Math.min(...boxes.map((b) => b.y));
+        const width = boxes.length ? Math.max(...boxes.map((b) => b.x + b.width)) - left : 0;
+        const height = boxes.length ? Math.max(...boxes.map((b) => b.y + b.height)) - top : 0;
         const [, x, y] = /translate\((-?[\d.e-]+)[ ,]+(-?[\d.e-]+)\)/.exec(transform) ?? [];
         const lines = [...g.querySelectorAll('.mc-text:not([data-part="name"]) tspan')].map((t) => t.textContent ?? "");
         const id = g.getAttribute("data-object-id")!;
@@ -197,6 +204,17 @@ export async function canvasSelection(page: Page): Promise<string[]> {
     ).__excalidrawAPI;
     return Object.keys(api.getAppState().selectedElementIds);
   });
+}
+
+/**
+ * What the board itself shows as selected, on either board: Excalidraw's selection, or the new board's
+ * selection outlines. Unlike `selectedIds`, this proves the board shows it.
+ */
+export async function boardSelection(page: Page): Promise<string[]> {
+  if ((await boardKind(page)) === "excalidraw") return canvasSelection(page);
+  return page
+    .locator("#canvas-region .mc-selection-outline")
+    .evaluateAll((els) => els.map((el) => (el as SVGElement).dataset.selectedId ?? ""));
 }
 
 export function outlineItems(page: Page) {

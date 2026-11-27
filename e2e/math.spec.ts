@@ -3,6 +3,7 @@ import { expect, test } from "./test";
 import {
   addWithKeyboard,
   boardElement,
+  boardKind,
   boardView,
   canvasSelection,
   chooseFromMenu,
@@ -1082,50 +1083,52 @@ test.describe("style toolbar", () => {
     },
   );
 
-  // Selects on the board and reads Excalidraw's colors: step 8.
-  test(
-    "with something selected it restyles that, and More colors has the full palette",
-    { tag: ["@excalidraw", "@needs-step-8"] },
-    async ({ page }) => {
-      await openApp(page);
-      await addWithKeyboard(page, { kind: "Rectangle" });
-      const bar = page.getByRole("group", { name: "Style of Rectangle 1" });
-      await expect(bar).toBeVisible();
-      await expect(bar.getByRole("button", { name: "No fill" })).toHaveAttribute("aria-pressed", "true");
+  test("with something selected it restyles that, and More colors has the full palette", async ({ page }) => {
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Rectangle" });
+    const bar = page.getByRole("group", { name: "Style of Rectangle 1" });
+    await expect(bar).toBeVisible();
+    await expect(bar.getByRole("button", { name: "No fill" })).toHaveAttribute("aria-pressed", "true");
 
-      await bar.getByRole("button", { name: "Light blue", exact: true }).click();
-      expect(await lastAnnouncement(page)).toBe("Filled Rectangle 1 light blue");
+    await bar.getByRole("button", { name: "Light blue", exact: true }).click();
+    expect(await lastAnnouncement(page)).toBe("Filled Rectangle 1 light blue");
 
-      // The palette: black and white, then a row per shade with the twelve hues across.
-      const more = bar.getByRole("button", { name: "More colors", exact: true });
-      await more.click();
-      const palette = page.getByRole("group", { name: "Colors", exact: true });
-      await expect(palette.getByRole("button")).toHaveCount(62);
-      await expect(palette.getByRole("button", { name: "Black" })).toBeFocused();
-      for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowDown");
-      for (let i = 0; i < 8; i++) await page.keyboard.press("ArrowRight");
-      await expect(palette.getByRole("button", { name: "Teal", exact: true })).toBeFocused();
-      await page.keyboard.press("Enter");
-      await expect(palette).toBeHidden();
-      expect(await lastAnnouncement(page)).toBe("Colored Rectangle 1 teal");
-      await expect(bar.getByRole("button", { name: "More colors, teal chosen" })).toBeFocused();
+    // The palette: black and white, then a row per shade with the twelve hues across.
+    const more = bar.getByRole("button", { name: "More colors", exact: true });
+    await more.click();
+    const palette = page.getByRole("group", { name: "Colors", exact: true });
+    await expect(palette.getByRole("button")).toHaveCount(62);
+    await expect(palette.getByRole("button", { name: "Black" })).toBeFocused();
+    for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowDown");
+    for (let i = 0; i < 8; i++) await page.keyboard.press("ArrowRight");
+    await expect(palette.getByRole("button", { name: "Teal", exact: true })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(palette).toBeHidden();
+    expect(await lastAnnouncement(page)).toBe("Colored Rectangle 1 teal");
+    await expect(bar.getByRole("button", { name: "More colors, teal chosen" })).toBeFocused();
+    // The board draws the new colors.
+    if ((await boardKind(page)) === "svg") {
+      const outline = page.locator(".mc-objects > [data-object-type=shape] > g > rect").first();
+      await expect(outline).toHaveAttribute("stroke", "#099268");
+      await expect(outline).toHaveAttribute("fill", "#a5d8ff");
+    } else {
       const [rect] = await sceneElements(page);
       expect(rect).toMatchObject({ strokeColor: "#099268", backgroundColor: "#a5d8ff" });
+    }
 
-      // Escape closes it without choosing.
-      await page.keyboard.press("Enter");
-      await expect(palette).toBeVisible();
-      await page.keyboard.press("Escape");
-      await expect(palette).toBeHidden();
+    // Escape closes it without choosing.
+    await page.keyboard.press("Enter");
+    await expect(palette).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(palette).toBeHidden();
 
-      // Each change is its own undo step.
-      await outlineItems(page).first().focus();
-      await page.keyboard.press("ControlOrMeta+Z");
-      expect(await lastAnnouncement(page)).toBe("Undid: Colored Rectangle 1 teal");
-      await page.keyboard.press("ControlOrMeta+Z");
-      expect(await lastAnnouncement(page)).toBe("Undid: Filled Rectangle 1 light blue");
-    },
-  );
+    // Each change is its own undo step.
+    await outlineItems(page).first().focus();
+    await page.keyboard.press("ControlOrMeta+Z");
+    expect(await lastAnnouncement(page)).toBe("Undid: Colored Rectangle 1 teal");
+    await page.keyboard.press("ControlOrMeta+Z");
+    expect(await lastAnnouncement(page)).toBe("Undid: Filled Rectangle 1 light blue");
+  });
 
   // Draws shapes and reads the drawn widths: step 11.
   test(

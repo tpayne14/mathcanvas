@@ -1,4 +1,4 @@
-import { act, render } from "@testing-library/react";
+import { act, fireEvent, render } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createRef, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -289,5 +289,108 @@ describe("the focus ring", () => {
     // A square turned 45° about its middle: its first corner is straight above the middle.
     expect(turned[0]!.x).toBeCloseTo(50);
     expect(turned[0]!.y).toBeCloseTo(50 - 54 * Math.SQRT2);
+  });
+});
+
+describe("selecting with the pointer (step 8)", () => {
+  // The view starts at 100% with canvas (0, 0) at the board's corner, which is the page's corner here.
+  const press = (target: Element, x: number, y: number, options: { shiftKey?: boolean } = {}) =>
+    fireEvent.pointerDown(target, {
+      pointerId: 1,
+      pointerType: "mouse",
+      button: 0,
+      clientX: x,
+      clientY: y,
+      ...options,
+    });
+  const moveTo = (target: Element, x: number, y: number) =>
+    fireEvent.pointerMove(target, { pointerId: 1, pointerType: "mouse", clientX: x, clientY: y });
+  const release = (target: Element, x: number, y: number) =>
+    fireEvent.pointerUp(target, { pointerId: 1, pointerType: "mouse", button: 0, clientX: x, clientY: y });
+  const click = (target: Element, x: number, y: number, options: { shiftKey?: boolean } = {}) => {
+    press(target, x, y, options);
+    release(target, x, y);
+  };
+  const outlined = (container: HTMLElement) =>
+    [...container.querySelectorAll<SVGElement>(".mc-selection-outline")].map((el) => el.dataset.selectedId);
+
+  it("a click selects, Shift + click adds and takes out, and a click on the empty board clears", () => {
+    const { group, state, boardEl, container } = renderBoard();
+    const hit = (id: string) => group(id).querySelector("[data-part=hit], rect, ellipse")!;
+    click(hit("rect"), 50, 50);
+    expect(state.selection).toEqual(["rect"]);
+    expect(outlined(container)).toEqual(["rect"]);
+    click(hit("oval"), 280, 50, { shiftKey: true });
+    expect(state.selection).toEqual(["rect", "oval"]);
+    expect(outlined(container)).toEqual(["rect", "oval"]);
+    click(hit("rect"), 50, 50, { shiftKey: true });
+    expect(state.selection).toEqual(["oval"]);
+    click(hit("eq"), 40, 320);
+    expect(state.selection).toEqual(["eq"]);
+    // The board takes the focus, so its keys work; the click doesn't pan it.
+    expect(boardEl).toHaveFocus();
+    click(boardEl, 760, 560);
+    expect(state.selection).toEqual([]);
+    expect(outlined(container)).toEqual([]);
+  });
+
+  it("a plain click on an object in a larger selection keeps it until the pointer comes up without moving", () => {
+    const { group, state, onSelectionChange } = renderBoard();
+    const rect = group("rect").querySelector("rect")!;
+    click(rect, 50, 50);
+    click(group("oval").querySelector("ellipse")!, 280, 50, { shiftKey: true });
+    onSelectionChange.mockClear();
+    press(rect, 50, 50);
+    // Still both, so step 9 can move them together.
+    expect(state.selection).toEqual(["rect", "oval"]);
+    release(rect, 50, 50);
+    expect(state.selection).toEqual(["rect"]);
+    expect(onSelectionChange).toHaveBeenCalledTimes(1);
+  });
+
+  it("Shift + drag on the empty board draws a box that adds what's wholly inside it", () => {
+    const { boardEl, state, container } = renderBoard();
+    const box = container.querySelector<SVGRectElement>(".mc-select-box")!;
+    press(boardEl, 5, 5, { shiftKey: true });
+    moveTo(boardEl, 200, 60);
+    expect(box).toHaveAttribute("visibility", "visible");
+    expect(box).toHaveAttribute("width", "195");
+    // Not yet wholly around the rectangle (20 to 120 across, 30 to 70 down): nothing on release would pick it.
+    moveTo(boardEl, 360, 110);
+    release(boardEl, 360, 110);
+    expect(box).toHaveAttribute("visibility", "hidden");
+    expect(state.selection).toEqual(["oval", "rect"]);
+    // Dragged the other way, and adding: the frame and the text in it.
+    press(boardEl, 760, 560, { shiftKey: true });
+    moveTo(boardEl, 390, 280);
+    release(boardEl, 390, 280);
+    expect(state.selection).toEqual(["oval", "rect", "frame", "note"]);
+    // A Shift + click on the empty board picks nothing.
+    click(boardEl, 760, 20, { shiftKey: true });
+    expect(state.selection).toEqual(["oval", "rect", "frame", "note"]);
+  });
+
+  it("Ctrl + A selects everything, Escape clears, and Delete removes the selection, with the board focused", async () => {
+    const { user, boardEl, state, onChanges } = renderBoard();
+    act(() => boardEl.focus());
+    await user.keyboard("{Control>}a{/Control}");
+    expect(state.selection).toEqual(["frame", "note", "oval", "eq", "rect"]);
+    await user.keyboard("{Escape}");
+    expect(state.selection).toEqual([]);
+    await user.keyboard("{Control>}a{/Control}");
+    await user.keyboard("{Delete}");
+    expect(onChanges).toHaveBeenLastCalledWith(
+      ["frame", "note", "oval", "eq", "rect"].map((id) => ({ kind: "delete", id })),
+    );
+    expect(state.selection).toEqual([]);
+  });
+
+  it("finds the topmost object under a point by its hit area", () => {
+    const { controller, container } = renderBoard();
+    const g = container.querySelector('.mc-objects > [data-object-id="oval"] ellipse')!;
+    const spy = vi.spyOn(document, "elementsFromPoint").mockReturnValue([g, container.querySelector(".mc-board")!]);
+    expect(controller().objectAt(280, 50)).toBe("oval");
+    spy.mockReturnValue([container.querySelector(".mc-board")!]);
+    expect(controller().objectAt(780, 580)).toBeNull();
   });
 });

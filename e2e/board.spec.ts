@@ -20,6 +20,24 @@ async function view(page: Page): Promise<{ tx: number; ty: number; s: number }> 
   return { tx: tx!, ty: ty!, s: s! };
 }
 
+/** Where an object's drawing is on the page, without the invisible hit areas the pointer picks it by. */
+async function drawnBox(page: Page, id: string) {
+  return page.locator(`.mc-objects > [data-object-id="${id}"] > g`).evaluate((g) => {
+    const rects = [...g.children]
+      .filter((c) => (c as SVGElement).dataset.part !== "hit" && c.tagName !== "clipPath")
+      .map((c) => c.getBoundingClientRect())
+      .filter((b) => b.width || b.height);
+    const x = Math.min(...rects.map((b) => b.left));
+    const y = Math.min(...rects.map((b) => b.top));
+    return {
+      x,
+      y,
+      width: Math.max(...rects.map((b) => b.right)) - x,
+      height: Math.max(...rects.map((b) => b.bottom)) - y,
+    };
+  });
+}
+
 const zoomPercent = (page: Page) => page.getByRole("button", { name: /^Reset zoom/ });
 
 async function boardMiddle(page: Page) {
@@ -330,6 +348,60 @@ test.describe("the SVG board", () => {
     await expect(layer.locator('[data-object-id="graph"] input[data-parameter-value="m"]')).toHaveValue("1");
   });
 
+  test("Select picks objects by pointer: click, Shift + click, a Shift + drag box, Ctrl + A, Escape", async ({
+    page,
+  }, testInfo) => {
+    await openEveryType(page);
+    const board = (await page.locator(".mc-board").boundingBox())!;
+    await expect.poll(async () => (await view(page)).tx).not.toBe(0);
+    const v = await view(page);
+    const at = (x: number, y: number) => ({ x: board.x + v.tx + x * v.s, y: board.y + v.ty + y * v.s });
+    const outlined = () =>
+      page
+        .locator(".mc-selection-outline")
+        .evaluateAll((els) => els.map((el) => (el as SVGElement).dataset.selectedId));
+    const selected = page.locator("#outline-region [aria-selected=true]");
+
+    // The middle of the unfilled oval (360, 60, 100 by 60) picks it; so does the line, near but not on it.
+    let p = at(410, 90);
+    await page.mouse.click(p.x, p.y);
+    await expect.poll(outlined).toEqual(["oval"]);
+    await expect(selected).toHaveCount(1);
+    p = at(440, 280);
+    await page.mouse.click(p.x, p.y + 5);
+    await expect.poll(outlined).toEqual(["line"]);
+    // Shift + click adds the picture; a click on the empty board clears.
+    p = at(630, 220);
+    await page.keyboard.down("Shift");
+    await page.mouse.click(p.x, p.y);
+    await page.keyboard.up("Shift");
+    await expect.poll(outlined).toEqual(["line", "pic"]);
+    await expect(selected).toHaveCount(2);
+    p = at(700, 20);
+    await page.mouse.click(p.x, p.y);
+    await expect.poll(outlined).toEqual([]);
+
+    // Shift + drag a box around the pen stroke and the text (40 to 300 across, 300 to 370 down).
+    const a = at(30, 290);
+    const b = at(330, 380);
+    await page.keyboard.down("Shift");
+    await page.mouse.move(a.x, a.y);
+    await page.mouse.down();
+    await page.mouse.move(b.x, b.y, { steps: 5 });
+    await expect(page.locator(".mc-select-box")).toBeVisible();
+    await page.mouse.up();
+    await page.keyboard.up("Shift");
+    await expect.poll(outlined).toEqual(["pen", "text"]);
+    await expect(page.locator(".mc-select-box")).toBeHidden();
+
+    // Ctrl + A on the board picks everything; Escape clears it.
+    await page.keyboard.press("ControlOrMeta+A");
+    await expect.poll(async () => (await outlined()).length).toBe(EVERY_TYPE.length);
+    await page.keyboard.press("Escape");
+    await expect.poll(outlined).toEqual([]);
+    await expectAccessible(page, testInfo, "svg-board-selected");
+  });
+
   // Step 7: the objects in the accessibility tree and the keyboard. Reading order for EVERY_TYPE: the first
   // row runs from the frame's top to its bottom (the arrow and the picture start inside it); in it the frame
   // and its rectangle, then the oval, the diamond and the arrow (overlapping across, so top down), then the
@@ -351,7 +423,7 @@ test.describe("the SVG board", () => {
       seen.push(await focusedId());
       // The ring is drawn around the focused object, outside it, and it's selected.
       await expect(ring).toBeVisible();
-      const [r, o] = [await ring.boundingBox(), await page.locator(`[data-object-id="${id}"]`).boundingBox()];
+      const [r, o] = [await ring.boundingBox(), await drawnBox(page, id)];
       expect(r!.x).toBeLessThan(o!.x);
       expect(r!.y).toBeLessThan(o!.y);
       expect(r!.x + r!.width).toBeGreaterThan(o!.x + o!.width);

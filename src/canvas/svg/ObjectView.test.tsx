@@ -138,7 +138,7 @@ describe("objects on the SVG board", () => {
 
   it("draws lines plain and arrows with a head, at their widths", () => {
     const { group } = renderBoard(everyType());
-    const line = group("line").querySelectorAll("polyline");
+    const line = group("line").querySelectorAll("polyline:not([data-part=hit])");
     expect(line).toHaveLength(1);
     expect(line[0]).toHaveAttribute("points", "0,0 160,0");
     expect(line[0]).toHaveAttribute("stroke-width", "24");

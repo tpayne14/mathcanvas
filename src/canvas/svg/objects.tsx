@@ -88,18 +88,22 @@ function drawShape(obj: Shape): ReactNode {
   };
   const fill = obj.style.fill ?? "none";
   const { width, height } = obj.size;
+  // Picked anywhere inside, even unfilled (step 8).
+  const inside = { pointerEvents: "visible" as const };
   let body: ReactNode;
   switch (obj.kind) {
     case "rectangle": {
       const r = cornerRadius(width, height);
-      body = <rect width={width} height={height} rx={r} ry={r} fill={fill} {...paint} />;
+      body = <rect width={width} height={height} rx={r} ry={r} fill={fill} {...paint} {...inside} />;
       break;
     }
     case "ellipse":
-      body = <ellipse cx={width / 2} cy={height / 2} rx={width / 2} ry={height / 2} fill={fill} {...paint} />;
+      body = (
+        <ellipse cx={width / 2} cy={height / 2} rx={width / 2} ry={height / 2} fill={fill} {...paint} {...inside} />
+      );
       break;
     case "diamond":
-      body = <polygon points={diamondPoints(width, height)} fill={fill} {...paint} />;
+      body = <polygon points={diamondPoints(width, height)} fill={fill} {...paint} {...inside} />;
       break;
     case "line":
     case "arrow": {
@@ -182,6 +186,60 @@ function drawGeometry(obj: Geometry): ReactNode {
  * pointer use.
  */
 export function drawObject(obj: DocObject): ReactNode {
+  return (
+    <>
+      {drawing(obj)}
+      {hitArea(obj)}
+    </>
+  );
+}
+
+/** How wide, in screen pixels, a line, pen stroke or frame edge can be picked (docs/canvas-plan.md, section 2). */
+export const HIT_WIDTH = 16;
+
+/**
+ * What the pointer picks an object by (step 8), invisible: lines, arrows and pen strokes along their
+ * points, at least HIT_WIDTH screen pixels wide at every zoom; a frame along its edge (its name is picked
+ * as drawn), so what's inside it can be picked through it; text, equations, graphs, geometry and
+ * pictures anywhere in their box. Shapes are picked anywhere inside, filled or not (`pointer-events`
+ * on the shape itself).
+ */
+function hitArea(obj: DocObject): ReactNode {
+  const line = {
+    "data-part": "hit",
+    fill: "none",
+    stroke: "transparent",
+    strokeWidth: HIT_WIDTH,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+    vectorEffect: "non-scaling-stroke",
+    pointerEvents: "stroke",
+  };
+  switch (obj.type) {
+    case "shape":
+      return isLineKind(obj.kind) ? <polyline points={pointsAttribute(obj.points)} {...line} /> : null;
+    case "freehand":
+      return <polyline points={pointsAttribute(obj.points)} {...line} />;
+    case "frame":
+      return <rect width={obj.size.width} height={obj.size.height} rx={FRAME_RADIUS} ry={FRAME_RADIUS} {...line} />;
+    default: {
+      const b = localBox(obj);
+      return (
+        <rect
+          data-part="hit"
+          x={b.minX}
+          y={b.minY}
+          width={b.maxX - b.minX}
+          height={b.maxY - b.minY}
+          fill="none"
+          pointerEvents="all"
+        />
+      );
+    }
+  }
+}
+
+function drawing(obj: DocObject): ReactNode {
   switch (obj.type) {
     case "text":
       return drawText(obj);
