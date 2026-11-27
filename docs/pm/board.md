@@ -24,7 +24,6 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 
 ## In progress
 
-- **1.0, step 2 of 17 ([plan](../canvas-plan.md), section 9):** Functions evaluated without generating code. Claimed 24 November 2026 by the project manager ([session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)).
 - **1.0, step 4 of 17 ([plan](../canvas-plan.md), section 9):** Drawn objects. Claimed 24 November 2026 by the project manager ([session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)).
 
 ---
@@ -55,6 +54,7 @@ In order. Each step leaves the branch working.
 
 Latest first. Keep the last 15; the git history has the rest.
 
+- **27 November 2026:** 1.0, step 2 of 17: graph functions are evaluated without generating code (`src/math/evaluate.ts`), matching the Compute Engine's `compile` on 279 tests and random expressions, as fast or faster, and building a function 35 times faster. The engine itself, JSXGraph and Excalidraw still try generated code in places, which step 3 checks before dropping `'unsafe-eval'`.
 - **27 November 2026:** The two unreliable e2e tests were real timing bugs in the app, now fixed: on a slow device a graph piece could land where the pointer was a moment earlier, and picking a geometry construction by keyboard could steal focus back late, so arrow keys moved the wrong thing. Both tests pass 50 of 50 under load.
 - **27 November 2026:** The owner answered D2: arrows stay joined to shapes and the board file saves it. Logged in the roadmap's Decisions; the work is in Up next. (Development was paused 24 to 27 November by the weekly usage limit.)
 - **24 November 2026:** 1.0, step 1 of 17: the new SVG board, empty, behind a hidden `canvas` setting (`?canvas=svg`), with pan (drag, two fingers, scroll, arrow keys) and zoom (Ctrl + scroll, pinch, buttons), 10% to 3000%. Excalidraw stays the default. 24 unit tests and 9 e2e tests.
