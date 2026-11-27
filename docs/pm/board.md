@@ -15,9 +15,11 @@ Decisions and blockers only the owner can clear. Each says what it holds up.
 **Question:** May the new board get the features only Excalidraw has today (copy as picture, pictures pasted or dropped, frames drawn on the board, its clipboard: the 9 tests tagged `@needs-1.8`) now, ahead of 1.1 to 1.7, which wait for the prototype tests?
 
 1. **Yes, the board-only part of 1.8 now (recommended).** None of it depends on the new shell or on what the prototype tests might change, and it's the last work that can go on until the tests. Removing Excalidraw itself still waits for 1.8's turn.
-2. **No, keep the roadmap's order.** Building stops after the flaky-test fix until the prototype tests (0.3) or an answer to D3.
+2. **No, keep the roadmap's order.** Building stops until the prototype tests (0.3).
 
-**Holds up:** all building after the flaky-test fix (everything else is waiting on the owner).
+**Holds up:** all building: 1.0 is done (27 November 2026), and everything else is waiting on the owner.
+
+**Notified:** 27 November 2026 (development stopped).
 
 ### Not holding anything up yet
 
