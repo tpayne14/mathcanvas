@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { Suspense } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { emptyDocument } from "../doc/types";
@@ -33,6 +33,7 @@ describe("choosing the canvas", () => {
       </Suspense>,
     );
     expect(await screen.findByRole("group", { name: "Board" })).toBeInTheDocument();
-    expect(onReady).toHaveBeenCalled();
+    // onReady runs in an effect after the board mounts, which can land after it first appears.
+    await waitFor(() => expect(onReady).toHaveBeenCalled());
   });
 });
