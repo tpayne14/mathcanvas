@@ -133,3 +133,39 @@ export function viewTransform(view: Viewport): string {
 export function sameView(a: Viewport, b: Viewport): boolean {
   return a.tx === b.tx && a.ty === b.ty && a.s === b.s;
 }
+
+/** A box in canvas units (the same shape as src/doc/geometry.ts's Bounds). */
+export interface CanvasBox {
+  readonly minX: number;
+  readonly minY: number;
+  readonly maxX: number;
+  readonly maxY: number;
+}
+
+/** How much of the board a fitted drawing fills, leaving a margin around it. */
+export const FIT_MARGIN = 0.9;
+
+/**
+ * The view that shows all of `box` in the middle of a board this big, as large as fits with a margin but
+ * never past 100% (as "Fit to content" does on the Excalidraw board), within the zoom limits.
+ */
+export function fitView(box: CanvasBox, width: number, height: number): Viewport {
+  const w = Math.max(box.maxX - box.minX, 1);
+  const h = Math.max(box.maxY - box.minY, 1);
+  const s = clampZoom(Math.min(1, (Math.min(width / w, height / h) || 1) * FIT_MARGIN));
+  return centeredOn({ tx: 0, ty: 0, s }, box, width, height);
+}
+
+/** The view at the same zoom with the middle of `box` in the middle of a board this big. */
+export function centeredOn(view: Viewport, box: CanvasBox, width: number, height: number): Viewport {
+  const cx = (box.minX + box.maxX) / 2;
+  const cy = (box.minY + box.maxY) / 2;
+  return { s: view.s, tx: width / 2 - cx * view.s, ty: height / 2 - cy * view.s };
+}
+
+/** Whether all of `box` is on a board this big at this view. */
+export function isInView(view: Viewport, box: CanvasBox, width: number, height: number): boolean {
+  const a = toScreen(view, { x: box.minX, y: box.minY });
+  const b = toScreen(view, { x: box.maxX, y: box.maxY });
+  return a.x >= 0 && a.y >= 0 && b.x <= width && b.y <= height;
+}

@@ -3,8 +3,13 @@ import type { ObjectStyle } from "../../doc/types";
 import { fingerDistance, Pinch } from "../../ui/pinch";
 import type { CanvasController, CanvasTool, CanvasViewProps } from "../types";
 import "./board.css";
+import { boundsOfObjects, placedBox } from "./drawing";
+import { Objects } from "./ObjectView";
 import {
   applyWheel,
+  centeredOn,
+  fitView,
+  isInView,
   dragBy,
   INITIAL_VIEWPORT,
   PAN_STEP,
@@ -23,9 +28,10 @@ import {
 } from "./viewport";
 
 /**
- * MathCanvas's own board (roadmap 1.0, docs/canvas-plan.md), chosen with `?canvas=svg`. Step 1: an
- * empty board that pans and zooms. Objects, selection and drawing come in the later steps; until then
- * the controller methods that need them answer as an empty board would (see the controller below).
+ * MathCanvas's own board (roadmap 1.0, docs/canvas-plan.md), chosen with `?canvas=svg`. Step 1: the
+ * board pans and zooms. Step 4: it draws the document's objects (ObjectView), one `<g>` each in
+ * `doc.order`, and fits, finds and scrolls to them. Selection and drawing come in the later steps; until
+ * then `objectAt` answers as an empty board would (see the controller below).
  *
  * The view is kept in a ref, not React state: a pan or zoom writes the `transform` attributes once per
  * animation frame and renders nothing; only the zoom percentage (through `onZoomChange`) is redrawn.
@@ -253,6 +259,10 @@ export default function SvgCanvas(props: CanvasViewProps) {
       v.set(zoomAround(s.view, zoom, at, shift));
     };
     const origin = () => vp()?.local(0, 0) ?? { x: 0, y: 0 };
+    const objectsOf = (ids: readonly string[]) => {
+      const { objects } = latest.current.document;
+      return ids.flatMap((id) => (objects[id] ? [objects[id]] : []));
+    };
     return {
       setTool: (tool) => {
         s.tool = tool;
@@ -282,13 +292,39 @@ export default function SvgCanvas(props: CanvasViewProps) {
       },
       getZoom: () => s.view.s,
       forwardWheel: (event) => vp()?.wheel(event),
-      // Not yet: nothing is drawn on this board until step 4, so there is nothing to fit, find or
-      // scroll to. These answer as an empty board does (Excalidraw's also does nothing on an empty scene).
-      fitToContent: () => {},
-      scrollToObjects: () => {},
+      // Nothing animates yet, so Reduce motion has nothing to stop: fitting and scrolling are instant.
+      fitToContent: () => {
+        const v = vp();
+        const { document: doc } = latest.current;
+        const box = boundsOfObjects(objectsOf(doc.order));
+        if (!v || !box) return;
+        const { width, height } = v.size();
+        v.set(fitView(box, width, height));
+      },
+      scrollToObjects: (ids) => {
+        const v = vp();
+        const box = boundsOfObjects(objectsOf(ids));
+        if (!v || !box) return;
+        const { width, height } = v.size();
+        if (!isInView(s.view, box, width, height)) v.set(centeredOn(s.view, box, width, height));
+      },
+      // Step 8, with hit areas and selection: until then no object is found under the pointer.
       objectAt: () => null,
-      screenBounds: () => null,
-      boundsOf: () => null,
+      screenBounds: (id) => {
+        const [obj] = objectsOf([id]);
+        if (!obj) return null;
+        // The object's box unrotated, as the Excalidraw board reports it.
+        const box = placedBox(obj);
+        const o = origin();
+        const a = toScreen(s.view, { x: box.minX, y: box.minY });
+        return {
+          left: a.x - o.x,
+          top: a.y - o.y,
+          width: (box.maxX - box.minX) * s.view.s,
+          height: (box.maxY - box.minY) * s.view.s,
+        };
+      },
+      boundsOf: (ids) => boundsOfObjects(objectsOf(ids)),
       // Kept for the shape and pen tools (steps 11 and 12).
       setDrawingStyle: (style) => {
         s.drawingStyle = { ...s.drawingStyle, ...style };
@@ -297,9 +333,13 @@ export default function SvgCanvas(props: CanvasViewProps) {
   }, []);
 
   return (
-    <div ref={board} className="mc-board" tabIndex={-1} data-tool="select">
+    <div ref={board} className="mc-board" tabIndex={-1} data-tool="select" data-theme={props.theme}>
       <svg className="mc-board-svg" role="group" aria-label="Board">
-        <g className="mc-view" ref={viewLayer} transform={viewTransform(INITIAL_VIEWPORT)} />
+        <g className="mc-view" ref={viewLayer} transform={viewTransform(INITIAL_VIEWPORT)}>
+          <g className="mc-objects">
+            <Objects doc={props.document} />
+          </g>
+        </g>
         <g className="mc-selection" />
       </svg>
       <div className="mc-board-html" ref={htmlLayer} aria-hidden="true" />

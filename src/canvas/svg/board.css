@@ -43,3 +43,15 @@
   transform-origin: 0 0;
   pointer-events: none;
 }
+
+/* Text on the board is in the student's font setting (data-font on <html> sets --mc-font). */
+.mc-board .mc-text {
+  font-family: var(--mc-font);
+  white-space: pre;
+}
+
+/* The dark theme darkens the drawing with the inversion the Excalidraw board and its embeds use
+   (mc-embed-dark), so the document's palette colors look as they do there. The chrome uses tokens. */
+.mc-board[data-theme="dark"] .mc-objects {
+  filter: invert(93%) hue-rotate(180deg);
+}

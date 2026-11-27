@@ -2,7 +2,11 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
   applyWheel,
+  centeredOn,
   clampZoom,
+  FIT_MARGIN,
+  fitView,
+  isInView,
   dragBy,
   INITIAL_VIEWPORT,
   MAX_ZOOM,
@@ -138,5 +142,27 @@ describe("the board's viewport", () => {
       }),
     );
     expect(pinchView(1, { x: 0, y: 0 }, { x: 0, y: 0 }, 2).s).toBe(2);
+  });
+});
+
+describe("fitting and scrolling to objects", () => {
+  it("fits a big drawing in the middle with a margin, and never zooms a small one past 100%", () => {
+    const big = fitView({ minX: 0, minY: 0, maxX: 2000, maxY: 500 }, 800, 600);
+    expect(big.s).toBeCloseTo(0.4 * FIT_MARGIN);
+    expect(toScreen(big, { x: 1000, y: 250 })).toEqual({ x: 400, y: 300 });
+    const small = fitView({ minX: 10, minY: 10, maxX: 20, maxY: 20 }, 800, 600);
+    expect(small.s).toBe(1);
+    expect(toScreen(small, { x: 15, y: 15 })).toEqual({ x: 400, y: 300 });
+    expect(fitView({ minX: 0, minY: 0, maxX: 1e9, maxY: 1 }, 800, 600).s).toBe(MIN_ZOOM);
+  });
+
+  it("centers on a box at the same zoom, and knows when a box is all in view", () => {
+    const view = { tx: -100, ty: 0, s: 2 };
+    const box = { minX: 500, minY: 500, maxX: 520, maxY: 540 };
+    expect(isInView(view, box, 800, 600)).toBe(false);
+    const centered = centeredOn(view, box, 800, 600);
+    expect(centered.s).toBe(2);
+    expect(toScreen(centered, { x: 510, y: 520 })).toEqual({ x: 400, y: 300 });
+    expect(isInView(centered, box, 800, 600)).toBe(true);
   });
 });

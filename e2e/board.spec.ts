@@ -2,7 +2,10 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
 import { expectAccessible } from "./helpers";
 
-/** MathCanvas's own board (docs/canvas-plan.md), opened with ?canvas=svg. Step 1: the empty board, pan and zoom. */
+/**
+ * MathCanvas's own board (docs/canvas-plan.md), opened with ?canvas=svg. Step 1: the empty board, pan and
+ * zoom. Step 4: a saved board's objects drawn on it.
+ */
 
 async function openBoard(page: Page) {
   await page.goto("/?canvas=svg");
@@ -22,6 +25,85 @@ const zoomPercent = (page: Page) => page.getByRole("button", { name: /^Reset zoo
 async function boardMiddle(page: Page) {
   const box = (await page.locator(".mc-board").boundingBox())!;
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+const PNG =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==";
+const STYLE = { stroke: "#1e1e1e", fill: null, strokeWidth: 2 };
+const base = (id: string, x: number, y: number) => ({ id, position: { x, y }, rotation: 0, label: "", style: STYLE });
+
+/** A saved board with one of every type the board draws in step 4, bottom first. */
+const EVERY_TYPE = [
+  { ...base("frame", 20, 40), type: "frame", label: "Group work", size: { width: 300, height: 200 } },
+  {
+    ...base("rect", 40, 60),
+    type: "shape",
+    kind: "rectangle",
+    size: { width: 120, height: 80 },
+    points: [],
+    text: "box",
+    style: { ...STYLE, fill: "#a5d8ff" },
+    frameId: "frame",
+  },
+  { ...base("oval", 360, 60), type: "shape", kind: "ellipse", size: { width: 100, height: 60 }, points: [], text: "" },
+  {
+    ...base("diamond", 500, 60),
+    type: "shape",
+    kind: "diamond",
+    size: { width: 80, height: 80 },
+    points: [],
+    text: "",
+  },
+  {
+    ...base("arrow", 360, 200),
+    type: "shape",
+    kind: "arrow",
+    size: { width: 160, height: 0 },
+    points: [
+      { x: 0, y: 0 },
+      { x: 160, y: 0 },
+    ],
+    text: "",
+  },
+  {
+    ...base("line", 360, 260),
+    type: "shape",
+    kind: "line",
+    size: { width: 160, height: 40 },
+    points: [
+      { x: 0, y: 0 },
+      { x: 160, y: 40 },
+    ],
+    text: "",
+  },
+  {
+    ...base("pen", 40, 300),
+    type: "freehand",
+    size: { width: 120, height: 30 },
+    points: [
+      { x: 0, y: 0 },
+      { x: 40, y: 30 },
+      { x: 80, y: 0 },
+      { x: 120, y: 30 },
+    ],
+  },
+  { ...base("text", 200, 300), type: "text", text: "Hello\nboard", fontSize: 28 },
+  { ...base("pic", 600, 200), type: "image", size: { width: 60, height: 40 }, src: PNG, alt: "A red square" },
+];
+
+async function openEveryType(page: Page) {
+  await openBoard(page);
+  const document = {
+    schemaVersion: 1,
+    objects: Object.fromEntries(EVERY_TYPE.map((o) => [o.id, o])),
+    order: EVERY_TYPE.map((o) => o.id),
+  };
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "every-type.mathcanvas.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify({ format: "mathcanvas", schemaVersion: 1, document })),
+  });
+  await expect(page.locator(".mc-objects > [data-object-id]")).toHaveCount(EVERY_TYPE.length);
 }
 
 test.describe("the SVG board", () => {
@@ -117,7 +199,69 @@ test.describe("the SVG board", () => {
     expect((local.y - v.ty) / v.s).toBeCloseTo(local.y, 3);
   });
 
+  test("draws a saved board's objects in order, each visible where it belongs", async ({ page }) => {
+    await openEveryType(page);
+    const groups = page.locator(".mc-objects > [data-object-id]");
+    expect(await groups.evaluateAll((gs) => gs.map((g) => g.getAttribute("data-object-id")))).toEqual(
+      EVERY_TYPE.map((o) => o.id),
+    );
+    for (const { id } of EVERY_TYPE) await expect(page.locator(`[data-object-id="${id}"]`)).toBeVisible();
+
+    // Opening a file fits it in view (now that the board can). Each object is drawn at its place: canvas
+    // point (x, y) is at (tx + x s, ty + y s) on the board.
+    const board = (await page.locator(".mc-board").boundingBox())!;
+    await expect.poll(async () => (await view(page)).tx).not.toBe(0);
+    const v = await view(page);
+    expect(v.s).toBeLessThanOrEqual(1);
+    const oval = (await page.locator('[data-object-id="oval"]').boundingBox())!;
+    // Less half its outline, which is drawn 8 units thick for Medium.
+    expect(oval.x - board.x).toBeCloseTo(v.tx + (360 - 4) * v.s, 0);
+    expect(oval.width).toBeCloseTo((100 + 8) * v.s, 0);
+    // The rectangle is on top of its frame where it's drawn: its fill is what's under its middle.
+    const hit = await page.evaluate(
+      ({ x, y }) => document.elementFromPoint(x, y)?.closest("[data-object-id]")?.getAttribute("data-object-id"),
+      { x: board.x + v.tx + 100 * v.s, y: board.y + v.ty + 100 * v.s },
+    );
+    expect(hit).toBe("rect");
+    await expect(page.locator('[data-object-id="arrow"] [data-part="arrowhead"]')).toBeVisible();
+    await expect(page.locator('[data-object-id="frame"] [data-part="name"]')).toHaveText("Group work");
+    await expect(page.locator('[data-object-id="text"] tspan')).toHaveText(["Hello", "board"]);
+    // Board text is in the student's font setting (Atkinson Hyperlegible by default), not Excalidraw's Nunito.
+    const font = await page.locator('[data-object-id="text"] text').evaluate((t) => getComputedStyle(t).fontFamily);
+    expect(font).toContain("Atkinson Hyperlegible");
+    const picture = (await page.locator('[data-object-id="pic"] image').boundingBox())!;
+    expect(picture.width).toBeCloseTo(60 * v.s, 0);
+
+    // Fit all brings everything into view, at most at 100%.
+    await page.mouse.move(board.x + board.width / 2, board.y + board.height / 2);
+    await page.mouse.wheel(3000, 2000);
+    await expect.poll(async () => (await view(page)).tx).toBeCloseTo(v.tx - 3000);
+    await page.getByRole("button", { name: /^Fit all/ }).click();
+    await expect.poll(async () => (await view(page)).s).toBeLessThanOrEqual(1);
+    await expect
+      .poll(async () => {
+        const all = (await page.locator(".mc-objects").boundingBox())!;
+        return (
+          all.x >= board.x &&
+          all.y >= board.y &&
+          all.x + all.width <= board.x + board.width + 1 &&
+          all.y + all.height <= board.y + board.height + 1
+        );
+      })
+      .toBe(true);
+  });
+
   for (const theme of ["light", "dark", "high-contrast"] as const) {
+    test(`axe: the board with every drawn type, ${theme} theme`, async ({ page }, testInfo) => {
+      await page.goto("/");
+      await page.evaluate((t) => {
+        localStorage.setItem("mathcanvas-settings", JSON.stringify({ state: { theme: t, canvas: "svg" }, version: 3 }));
+      }, theme);
+      await openEveryType(page);
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      await expectAccessible(page, testInfo, `svg-board-objects-${theme}`);
+    });
+
     test(`axe: the empty board, ${theme} theme`, async ({ page }, testInfo) => {
       await page.goto("/");
       await page.evaluate((t) => {

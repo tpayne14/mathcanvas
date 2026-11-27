@@ -173,7 +173,7 @@ describe("the SVG board", () => {
     expect(c.getViewportCenter()).toEqual({ x: 460, y: 60 });
   });
 
-  it("answers as an empty board for what needs objects (until the later steps)", () => {
+  it("answers as an empty board does when there are no objects", () => {
     const c = renderBoard().controller();
     expect(c.objectAt(200, 200)).toBeNull();
     expect(c.screenBounds("a")).toBeNull();

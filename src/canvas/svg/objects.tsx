@@ -1,0 +1,180 @@
+import type { ReactNode } from "react";
+import { PICTURE_DATA } from "../../doc/validate";
+import { isLineKind, type DocObject, type Frame, type Picture, type Shape, type TextBlock } from "../../doc/types";
+import {
+  arrowheadPoints,
+  clipIdFor,
+  cornerRadius,
+  diamondPoints,
+  drawnStrokeWidth,
+  freehandPath,
+  LABEL_FONT_SIZE,
+  LINE_HEIGHT,
+  localBox,
+  midpointAlong,
+  pointsAttribute,
+  textLines,
+} from "./drawing";
+
+/**
+ * What each document object draws as on the new board (docs/canvas-plan.md, section 2 and step 4), in its
+ * own units from (0, 0); ObjectView places it. Colors are the object's own, from the document; the board
+ * darkens the whole drawing for the dark theme (board.css), as the Excalidraw board does.
+ */
+
+/** A frame's edge and name, as the Excalidraw board draws them (build.ts: its fixed gray edge). */
+const FRAME_EDGE = "#bbbbbb";
+const FRAME_NAME = "#999999";
+const FRAME_NAME_SIZE = 14;
+const FRAME_RADIUS = 8;
+/** Excalidraw writes this above a frame with no name. */
+const UNNAMED_FRAME = "Frame";
+
+/** Lines of text, each a `<tspan>`, starting `top` units down and centered on `x` when `anchor` is middle. */
+function lines(text: string, fontSize: number, x: number, top: number, anchor: "start" | "middle") {
+  const step = fontSize * LINE_HEIGHT;
+  return textLines(text).map((line, i) => (
+    <tspan key={i} x={x} y={top + step * (i + 0.5)} textAnchor={anchor}>
+      {/* An empty line still takes its space, so the lines after it stay where they were typed. */}
+      {line || " "}
+    </tspan>
+  ));
+}
+
+function drawText(obj: TextBlock): ReactNode {
+  return (
+    <text className="mc-text" fontSize={obj.fontSize} fill={obj.style.stroke} dominantBaseline="central">
+      {lines(obj.text, obj.fontSize, 0, 0, "start")}
+    </text>
+  );
+}
+
+/** Text written in a shape (centered in its box) or on a line or arrow (centered at its middle). */
+function shapeLabel(obj: Shape): ReactNode {
+  if (!obj.text) return null;
+  const middle = isLineKind(obj.kind) ? midpointAlong(obj.points) : { x: obj.size.width / 2, y: obj.size.height / 2 };
+  const height = textLines(obj.text).length * LABEL_FONT_SIZE * LINE_HEIGHT;
+  return (
+    <text
+      className="mc-text"
+      data-part="label"
+      fontSize={LABEL_FONT_SIZE}
+      fill={obj.style.stroke}
+      dominantBaseline="central"
+    >
+      {lines(obj.text, LABEL_FONT_SIZE, middle.x, middle.y - height / 2, "middle")}
+    </text>
+  );
+}
+
+function drawShape(obj: Shape): ReactNode {
+  const strokeWidth = drawnStrokeWidth(obj.kind, obj.style.strokeWidth);
+  const paint = {
+    stroke: obj.style.stroke,
+    strokeWidth,
+    strokeLinejoin: "round" as const,
+    strokeLinecap: "round" as const,
+  };
+  const fill = obj.style.fill ?? "none";
+  const { width, height } = obj.size;
+  let body: ReactNode;
+  switch (obj.kind) {
+    case "rectangle": {
+      const r = cornerRadius(width, height);
+      body = <rect width={width} height={height} rx={r} ry={r} fill={fill} {...paint} />;
+      break;
+    }
+    case "ellipse":
+      body = <ellipse cx={width / 2} cy={height / 2} rx={width / 2} ry={height / 2} fill={fill} {...paint} />;
+      break;
+    case "diamond":
+      body = <polygon points={diamondPoints(width, height)} fill={fill} {...paint} />;
+      break;
+    case "line":
+    case "arrow": {
+      const head = obj.kind === "arrow" ? arrowheadPoints(obj.points) : null;
+      body = (
+        <>
+          <polyline points={pointsAttribute(obj.points)} fill="none" {...paint} />
+          {head && <polyline data-part="arrowhead" points={pointsAttribute(head)} fill="none" {...paint} />}
+        </>
+      );
+      break;
+    }
+  }
+  return (
+    <>
+      {body}
+      {shapeLabel(obj)}
+    </>
+  );
+}
+
+function drawFreehand(obj: Extract<DocObject, { type: "freehand" }>): ReactNode {
+  return (
+    <>
+      {obj.style.fill && obj.points.length > 2 && (
+        <polygon data-part="fill" points={pointsAttribute(obj.points)} fill={obj.style.fill} stroke="none" />
+      )}
+      <path d={freehandPath(obj.points, obj.style.strokeWidth)} fill={obj.style.stroke} stroke="none" />
+    </>
+  );
+}
+
+function drawPicture(obj: Picture): ReactNode {
+  const { width, height } = obj.size;
+  // Only pictures kept in the file are drawn (validate.ts lets nothing else in); never a web address.
+  if (!PICTURE_DATA.test(obj.src)) return <rect width={width} height={height} fill="none" />;
+  return <image href={obj.src} width={width} height={height} preserveAspectRatio="none" />;
+}
+
+/**
+ * A frame's edge and name, and the clip path that cuts what's in it off at its edges (ObjectView applies
+ * it to each object in the frame, by id, so moving the frame never redraws them).
+ */
+function drawFrame(obj: Frame): ReactNode {
+  const { width, height } = obj.size;
+  return (
+    <>
+      <clipPath id={clipIdFor(obj.id)}>
+        <rect width={width} height={height} rx={FRAME_RADIUS} ry={FRAME_RADIUS} />
+      </clipPath>
+      <rect
+        data-part="edge"
+        width={width}
+        height={height}
+        rx={FRAME_RADIUS}
+        ry={FRAME_RADIUS}
+        fill="none"
+        stroke={FRAME_EDGE}
+        strokeWidth={2}
+        vectorEffect="non-scaling-stroke"
+      />
+      <text className="mc-text" data-part="name" x={0} y={-6} fontSize={FRAME_NAME_SIZE} fill={FRAME_NAME}>
+        {obj.label.trim() || UNNAMED_FRAME}
+      </text>
+    </>
+  );
+}
+
+/** The drawing of one object. Equations, graphs and geometry are their box only until step 5 fills them. */
+export function drawObject(obj: DocObject): ReactNode {
+  switch (obj.type) {
+    case "text":
+      return drawText(obj);
+    case "shape":
+      return drawShape(obj);
+    case "freehand":
+      return drawFreehand(obj);
+    case "image":
+      return drawPicture(obj);
+    case "frame":
+      return drawFrame(obj);
+    case "equation":
+    case "graph":
+    case "geometry": {
+      const b = localBox(obj);
+      return <rect data-part="box" width={b.maxX - b.minX} height={b.maxY - b.minY} fill="none" />;
+    }
+  }
+}
