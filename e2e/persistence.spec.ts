@@ -1,6 +1,14 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "./test";
-import { addWithKeyboard, chooseFromMenu, openApp, outlineItems, outlineName, drawnObjects } from "./helpers";
+import {
+  addWithKeyboard,
+  chooseFromMenu,
+  drawnObjects,
+  mathOnBoard,
+  openApp,
+  outlineItems,
+  outlineName,
+} from "./helpers";
 
 test.describe("saving, export and import", () => {
   test("work is saved on the device and comes back after a reload", async ({ page }) => {
@@ -106,8 +114,7 @@ test.describe("saving, export and import", () => {
     await expect(page.getByRole("alert")).toHaveText("Couldn't open notes.json. This file isn't a MathCanvas file.");
   });
 
-  // Needs equations and graphs drawn on the board: step 5.
-  test("nothing is requested from other servers", { tag: ["@excalidraw", "@needs-step-5"] }, async ({ page }) => {
+  test("nothing is requested from other servers", async ({ page }) => {
     const isExternal = (href: string) => {
       const url = new URL(href);
       return !["localhost", "127.0.0.1"].includes(url.hostname) && url.protocol.startsWith("http");
@@ -129,7 +136,7 @@ test.describe("saving, export and import", () => {
     await addWithKeyboard(page, { kind: "Equation", latex: "\\sqrt{x}+\\frac{1}{2}" });
     await page.getByRole("button", { name: "Math keyboard for Equation" }).click();
     await addWithKeyboard(page, { kind: "Graph", latex: "y=mx+b" });
-    await expect(page.locator(".excalidraw__embeddable-container .ML__latex").first()).toBeVisible();
+    await expect(mathOnBoard(page).locator(".ML__latex").first()).toBeVisible();
     await chooseFromMenu(page, "Settings");
     await page.getByRole("radio", { name: /OpenDyslexic/ }).check();
     await page.waitForLoadState("networkidle");

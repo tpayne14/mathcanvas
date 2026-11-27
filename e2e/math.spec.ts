@@ -7,8 +7,11 @@ import {
   canvasSelection,
   chooseFromMenu,
   dragOnCanvas,
+  drawnObjects,
+  equationsOnBoard,
   focusBoard,
   lastAnnouncement,
+  mathOnBoard,
   openApp,
   outlineItems,
   outlineName,
@@ -21,59 +24,49 @@ function details(page: Page) {
 }
 
 test.describe("equations", () => {
-  // Reads the equation drawn on the board: step 5.
-  test(
-    "type an equation, see it typeset on the canvas, edit it and undo",
-    { tag: ["@excalidraw", "@needs-step-5"] },
-    async ({ page }) => {
-      await openApp(page);
-      await addWithKeyboard(page, { kind: "Equation", latex: "x^2+3x=10" });
+  test("type an equation, see it typeset on the canvas, edit it and undo", async ({ page }) => {
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Equation", latex: "x^2+3x=10" });
 
-      await expect(outlineItems(page).first()).toHaveAccessibleName(
-        outlineName("x squared plus 3 x equals 10, Equation"),
-      );
-      expect(await lastAnnouncement(page)).toBe("Added equation x squared plus 3 x equals 10");
+    await expect(outlineItems(page).first()).toHaveAccessibleName(
+      outlineName("x squared plus 3 x equals 10, Equation"),
+    );
+    expect(await lastAnnouncement(page)).toBe("Added equation x squared plus 3 x equals 10");
 
-      // On the canvas it is live DOM math with its spoken form as the name.
-      const embed = page.locator(".excalidraw__embeddable-container").getByRole("img");
-      await expect(embed).toHaveAccessibleName("x squared plus 3 x equals 10");
-      await expect(embed.locator(".ML__latex")).toBeVisible();
+    // On the canvas it is live DOM math with its spoken form as the name.
+    const embed = equationsOnBoard(page);
+    await expect(embed).toHaveAccessibleName("x squared plus 3 x equals 10");
+    await expect(mathOnBoard(page).locator(".ML__latex")).toBeVisible();
 
-      // LaTeX and MathJSON are shown on request.
-      await page.getByText("Show LaTeX and MathJSON").click();
-      await expect(page.getByTestId("latex-source")).toHaveText("x^2+3x=10");
-      await expect(page.getByTestId("mathjson-source")).toContainText('"Power","x",2');
+    // LaTeX and MathJSON are shown on request.
+    await page.getByText("Show LaTeX and MathJSON").click();
+    await expect(page.getByTestId("latex-source")).toHaveText("x^2+3x=10");
+    await expect(page.getByTestId("mathjson-source")).toContainText('"Power","x",2');
 
-      // Edit in the details panel; Enter applies it as one undoable step.
-      await typeMath(page, page.locator("#details-region math-field"), "x=2");
-      await page.keyboard.press("Enter");
-      await expect(embed).toHaveAccessibleName("x equals 2");
-      await expect(details(page)).toContainText("Equation at");
-      await page.keyboard.press("Escape");
-      await page.locator("#outline-region").getByRole("option").first().focus();
-      await page.keyboard.press("ControlOrMeta+Z");
-      await expect(embed).toHaveAccessibleName("x squared plus 3 x equals 10");
-    },
-  );
+    // Edit in the details panel; Enter applies it as one undoable step.
+    await typeMath(page, page.locator("#details-region math-field"), "x=2");
+    await page.keyboard.press("Enter");
+    await expect(embed).toHaveAccessibleName("x equals 2");
+    await expect(details(page)).toContainText("Equation at");
+    await page.keyboard.press("Escape");
+    await page.locator("#outline-region").getByRole("option").first().focus();
+    await page.keyboard.press("ControlOrMeta+Z");
+    await expect(embed).toHaveAccessibleName("x squared plus 3 x equals 10");
+  });
 
-  // Reads Excalidraw's measured box; equations are measured on the board in step 5.
-  test(
-    "resizing an equation's text size changes its box on the canvas",
-    { tag: ["@excalidraw", "@needs-step-5"] },
-    async ({ page }) => {
-      await openApp(page);
-      await addWithKeyboard(page, { kind: "Equation", latex: "a+b" });
-      await expect.poll(async () => (await sceneElements(page)).length).toBe(1);
-      const before = (await sceneElements(page))[0]!.height;
-      await page.getByRole("combobox", { name: "Equation size" }).selectOption("64");
-      await expect.poll(async () => (await sceneElements(page))[0]!.height).toBeGreaterThan(before * 1.5);
-    },
-  );
+  // Reads the equation's measured box as the board draws it.
+  test("resizing an equation's text size changes its box on the canvas", async ({ page }) => {
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Equation", latex: "a+b" });
+    await expect.poll(async () => (await drawnObjects(page)).length).toBe(1);
+    const before = (await drawnObjects(page))[0]!.height;
+    await page.getByRole("combobox", { name: "Equation size" }).selectOption("64");
+    await expect.poll(async () => (await drawnObjects(page))[0]!.height).toBeGreaterThan(before * 1.5);
+  });
 });
 
 test.describe("graphs", () => {
-  // Reads the graph drawn on the board: step 5.
-  test("describes a typed line the way SPEC.md does", { tag: ["@excalidraw", "@needs-step-5"] }, async ({ page }) => {
+  test("describes a typed line the way SPEC.md does", async ({ page }) => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Graph", latex: "y=2x+1" });
     await expect(outlineItems(page).first()).toHaveAccessibleName(outlineName("Graph 1, Graph"));
@@ -81,8 +74,8 @@ test.describe("graphs", () => {
       "y equals 2 x plus 1: Line, slope 2, y-intercept 1, passes through (0, 1) and (1, 3)",
     );
     // The canvas draws it with JSXGraph, hidden from screen readers (the outline describes it).
-    await expect(page.locator(".excalidraw__embeddable-container .mc-graph svg").first()).toBeVisible();
-    await expect(page.locator(".excalidraw__embeddable-container .mc-graph")).toHaveAttribute("aria-hidden", "true");
+    await expect(mathOnBoard(page).locator(".mc-graph svg").first()).toBeVisible();
+    await expect(mathOnBoard(page).locator(".mc-graph")).toHaveAttribute("aria-hidden", "true");
   });
 
   test("letters become sliders that work from the keyboard, and a burst of moves undoes in one step", async ({
@@ -146,7 +139,7 @@ test.describe("graphs", () => {
       await page.getByRole("button", { name: "Add point" }).click();
       await expect(details(page)).toContainText("Point A at (0, 0)");
 
-      const graphBox = (await page.locator(".excalidraw__embeddable-container").boundingBox())!;
+      const graphBox = (await mathOnBoard(page).boundingBox())!;
       // A graph takes the pointer (beyond its sliders) only while it's being edited.
       await page.mouse.dblclick(graphBox.x + graphBox.width * 0.25, graphBox.y + graphBox.height * 0.25);
       await expect(page.getByTestId("graph-edit")).toBeVisible();
@@ -206,16 +199,16 @@ test.describe("graphs", () => {
     await expect(page.locator("#details-region")).toContainText("Graph one inequality at a time");
   });
 
-  // Reads the graph drawn on the board: step 5.
+  // Double-clicks the graph to edit it in place on the board: step 14.
   test(
     "a graph's lines and numbers are thick and big, and the editor makes them thicker or bigger",
-    { tag: ["@excalidraw", "@needs-step-5"] },
+    { tag: ["@excalidraw", "@needs-step-14"] },
     async ({ page }) => {
       await openApp(page);
       await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 60, y: 120 });
       const label = page.locator(".mc-embed [data-axis-number]").first();
       await expect(label).toHaveCSS("font-size", "22px");
-      const box = (await page.locator(".excalidraw__embeddable-container").boundingBox())!;
+      const box = (await mathOnBoard(page).boundingBox())!;
       await page.mouse.dblclick(box.x + box.width * 0.25, box.y + box.height * 0.25);
       const panel = page.getByTestId("graph-edit");
       await panel.getByRole("button", { name: "Lines and numbers" }).click();
@@ -229,36 +222,31 @@ test.describe("graphs", () => {
     },
   );
 
-  // Reads the number line drawn on the board: step 5.
-  test(
-    "an inequality in one variable makes a number line, with closed dots and open circles",
-    { tag: ["@excalidraw", "@needs-step-5"] },
-    async ({ page }) => {
-      await openApp(page);
-      await addWithKeyboard(page, { kind: "Graph", latex: "-2<=x<5" });
-      await expect(outlineItems(page).first()).toHaveAccessibleName(outlineName("Number line 1, Number line"));
-      await outlineItems(page).first().click();
-      await expect(details(page)).toContainText(
-        "x is between -2 and 5, including -2 but not 5. Closed dot at -2 and open circle at 5, shaded between -2 and 5",
-      );
-      const line = page.getByTestId("number-line");
-      await expect(line.locator('circle[data-end="closed"]')).toHaveAttribute("data-at", "-2");
-      await expect(line.locator('circle[data-end="open"]')).toHaveAttribute("data-at", "5");
-      await expect(line.locator("[data-arrow]")).toHaveCount(0);
-      // Wide and short, a row for its one line.
-      const [box] = await sceneElements(page);
-      expect(Math.round(box!.width)).toBeGreaterThan(Math.round(box!.height) * 4);
-    },
-  );
+  test("an inequality in one variable makes a number line, with closed dots and open circles", async ({ page }) => {
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Graph", latex: "-2<=x<5" });
+    await expect(outlineItems(page).first()).toHaveAccessibleName(outlineName("Number line 1, Number line"));
+    await outlineItems(page).first().click();
+    await expect(details(page)).toContainText(
+      "x is between -2 and 5, including -2 but not 5. Closed dot at -2 and open circle at 5, shaded between -2 and 5",
+    );
+    const line = page.getByTestId("number-line");
+    await expect(line.locator('circle[data-end="closed"]')).toHaveAttribute("data-at", "-2");
+    await expect(line.locator('circle[data-end="open"]')).toHaveAttribute("data-at", "5");
+    await expect(line.locator("[data-arrow]")).toHaveCount(0);
+    // Wide and short, a row for its one line.
+    const [box] = await drawnObjects(page);
+    expect(Math.round(box!.width)).toBeGreaterThan(Math.round(box!.height) * 4);
+  });
 
-  // Reads the number line drawn on the board: step 5.
+  // Double-clicks the graph to edit it in place on the board: step 14.
   test(
     "a number line takes compound and absolute value inequalities, a row each, and moves sideways",
-    { tag: ["@excalidraw", "@needs-step-5"] },
+    { tag: ["@excalidraw", "@needs-step-14"] },
     async ({ page }) => {
       await openApp(page);
       await addWithKeyboard(page, { kind: "Graph", latex: "x>3", x: 60, y: 200 });
-      const container = page.locator(".excalidraw__embeddable-container");
+      const container = mathOnBoard(page);
       const before = (await container.boundingBox())!;
       let box = before;
       await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2);
@@ -309,54 +297,44 @@ test.describe("graphs", () => {
     },
   );
 
-  // Reads the graph drawn on the board: step 5.
-  test(
-    "an inequality is shaded on its side of a dashed or solid boundary",
-    { tag: ["@excalidraw", "@needs-step-5"] },
-    async ({ page }) => {
-      await openApp(page);
-      await addWithKeyboard(page, { kind: "Graph", latex: "y<x" });
-      await outlineItems(page).first().click();
-      await expect(details(page)).toContainText(
-        "y is less than x: Shaded below the boundary, which is dashed: not included. Boundary: Line, slope 1",
-      );
-      // Shaded in the bottom right, below y = x, and not in the top left.
-      const alphaAt = (fx: number, fy: number) =>
-        page
-          .getByTestId("graph-shading")
-          .evaluate(
-            (canvas: HTMLCanvasElement, [x, y]) =>
-              canvas.getContext("2d")!.getImageData(Math.floor(canvas.width * x!), Math.floor(canvas.height * y!), 1, 1)
-                .data[3],
-            [fx, fy],
-          );
-      await expect.poll(() => alphaAt(0.9, 0.9)).toBeGreaterThan(0);
-      expect(await alphaAt(0.1, 0.1)).toBe(0);
-    },
-  );
+  test("an inequality is shaded on its side of a dashed or solid boundary", async ({ page }) => {
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Graph", latex: "y<x" });
+    await outlineItems(page).first().click();
+    await expect(details(page)).toContainText(
+      "y is less than x: Shaded below the boundary, which is dashed: not included. Boundary: Line, slope 1",
+    );
+    // Shaded in the bottom right, below y = x, and not in the top left.
+    const alphaAt = (fx: number, fy: number) =>
+      page
+        .getByTestId("graph-shading")
+        .evaluate(
+          (canvas: HTMLCanvasElement, [x, y]) =>
+            canvas.getContext("2d")!.getImageData(Math.floor(canvas.width * x!), Math.floor(canvas.height * y!), 1, 1)
+              .data[3],
+          [fx, fy],
+        );
+    await expect.poll(() => alphaAt(0.9, 0.9)).toBeGreaterThan(0);
+    expect(await alphaAt(0.1, 0.1)).toBe(0);
+  });
 
-  // Reads the graph drawn on the board: step 5.
-  test(
-    "a curve that carries on past the edge of its graph gets arrows there",
-    { tag: ["@excalidraw", "@needs-step-5"] },
-    async ({ page }) => {
-      await openApp(page);
-      await addWithKeyboard(page, { kind: "Graph", latex: "y=x^2" });
-      // Two filled arrowheads, in the curve's color, as one path.
-      const arrows = page.locator('.mc-graph path[fill="#1971c2"]');
-      await expect(arrows).toHaveCount(1);
-      expect((await arrows.getAttribute("d"))!.match(/M/g)).toHaveLength(2);
-    },
-  );
+  test("a curve that carries on past the edge of its graph gets arrows there", async ({ page }) => {
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Graph", latex: "y=x^2" });
+    // Two filled arrowheads, in the curve's color, as one path.
+    const arrows = page.locator('.mc-graph path[fill="#1971c2"]');
+    await expect(arrows).toHaveCount(1);
+    expect((await arrows.getAttribute("d"))!.match(/M/g)).toHaveLength(2);
+  });
 
-  // Reads the graph's sliders on the board: step 5.
+  // Double-clicks the graph to edit it in place on the board: step 14.
   test(
     "any letter works as a slider, even after being typed before a bracket, and dx is d times x",
-    { tag: ["@excalidraw", "@needs-step-5"] },
+    { tag: ["@excalidraw", "@needs-step-14"] },
     async ({ page }) => {
       await openApp(page);
       await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 100, y: 100 });
-      const graph = (await page.locator(".excalidraw__embeddable-container").boundingBox())!;
+      const graph = (await mathOnBoard(page).boundingBox())!;
       await page.mouse.dblclick(graph.x + graph.width * 0.25, graph.y + graph.height * 0.25);
       const panel = page.getByRole("group", { name: "Edit Graph 1" });
       const field = panel.getByTestId("graph-function").first();
@@ -416,7 +394,7 @@ test.describe("formula and graph tools", () => {
       await expect(tool(page, "Select")).toHaveAttribute("aria-pressed", "true");
       // It lands where it was clicked.
       const [eq] = await sceneElements(page);
-      const onScreen = (await page.locator(".excalidraw__embeddable-container").first().boundingBox())!;
+      const onScreen = (await mathOnBoard(page).first().boundingBox())!;
       expect(Math.abs(onScreen.x - (layer.x + 300))).toBeLessThan(5);
       expect(eq!.type).toBe("embeddable");
 
@@ -489,15 +467,15 @@ test.describe("scrolling the board over math", () => {
           .scrollY,
     );
 
-  // Needs a graph drawn on the board: step 5.
+  // Double-clicks the graph to edit it in place on the board: step 14.
   test(
     "a touchpad or wheel keeps moving the board when a graph passes under the pointer",
-    { tag: ["@excalidraw", "@needs-step-5"] },
+    { tag: ["@excalidraw", "@needs-step-14"] },
     async ({ page }) => {
       await openApp(page);
       await addWithKeyboard(page, { kind: "Graph", latex: "y=x" });
       await page.keyboard.press("Escape");
-      const graph = (await page.locator(".excalidraw__embeddable-container").boundingBox())!;
+      const graph = (await mathOnBoard(page).boundingBox())!;
       // Right on the graph's axis, where JSXGraph's lines would otherwise catch the wheel.
       const x = graph.x + graph.width / 2;
       const y = graph.y + graph.height / 2;
@@ -515,7 +493,7 @@ test.describe("scrolling the board over math", () => {
     async ({ page }) => {
       await openApp(page);
       await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 100, y: 100 });
-      const container = page.locator(".excalidraw__embeddable-container");
+      const container = mathOnBoard(page);
       let graph = (await container.boundingBox())!;
       await page.mouse.dblclick(graph.x + graph.width * 0.25, graph.y + graph.height * 0.25);
       await expect(page.locator(".mc-embed").first()).toHaveClass(/mc-embed-live/);
@@ -535,87 +513,79 @@ test.describe("scrolling the board over math", () => {
 });
 
 test.describe("editing math on the board", () => {
-  // Reads the graph's sliders on the board: step 5.
-  test(
-    "a graph's letters get sliders right under it, usable without clicking into it",
-    { tag: ["@excalidraw", "@needs-step-5"] },
-    async ({ page }) => {
-      await openApp(page);
-      await addWithKeyboard(page, { kind: "Graph", latex: "y=mx+b", x: 100, y: 100 });
-      const strip = page.getByTestId("graph-sliders");
-      await expect(strip.locator('input[data-parameter-value="m"]')).toHaveValue("1");
-      await expect(strip.locator('input[data-parameter-value="b"]')).toHaveValue("1");
-      // A pointer shortcut only: screen readers and Tab use the sliders in the details panel.
-      await expect(strip).toHaveAttribute("aria-hidden", "true");
+  test("a graph's letters get sliders right under it, usable without clicking into it", async ({ page }) => {
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Graph", latex: "y=mx+b", x: 100, y: 100 });
+    const strip = page.getByTestId("graph-sliders");
+    await expect(strip.locator('input[data-parameter-value="m"]')).toHaveValue("1");
+    await expect(strip.locator('input[data-parameter-value="b"]')).toHaveValue("1");
+    // A pointer shortcut only: screen readers and Tab use the sliders in the details panel.
+    await expect(strip).toHaveAttribute("aria-hidden", "true");
 
-      const m = strip.locator('input[data-parameter="m"]');
-      const box = (await m.boundingBox())!;
-      // The thumb sits at 55% for 1 on a slider from -10 to 10. Drag it all the way right.
-      await page.mouse.move(box.x + box.width * 0.55, box.y + box.height / 2);
-      await page.mouse.down();
-      await page.mouse.move(box.x + box.width * 0.8, box.y + box.height / 2, { steps: 4 });
-      await page.mouse.move(box.x + box.width + 30, box.y + box.height / 2, { steps: 4 });
-      await page.mouse.up();
-      await expect(strip.locator('input[data-parameter-value="m"]')).toHaveValue("10");
-      expect(await lastAnnouncement(page)).toBe("Set m to 10 on Graph 1");
-      await outlineItems(page).first().click();
-      await expect(details(page)).toContainText("Line, slope 10, y-intercept 1");
+    const m = strip.locator('input[data-parameter="m"]');
+    const box = (await m.boundingBox())!;
+    // The thumb sits at 55% for 1 on a slider from -10 to 10. Drag it all the way right.
+    await page.mouse.move(box.x + box.width * 0.55, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.8, box.y + box.height / 2, { steps: 4 });
+    await page.mouse.move(box.x + box.width + 30, box.y + box.height / 2, { steps: 4 });
+    await page.mouse.up();
+    await expect(strip.locator('input[data-parameter-value="m"]')).toHaveValue("10");
+    expect(await lastAnnouncement(page)).toBe("Set m to 10 on Graph 1");
+    await outlineItems(page).first().click();
+    await expect(details(page)).toContainText("Line, slope 10, y-intercept 1");
 
-      // The whole drag is one undo step.
-      await page.keyboard.press("ControlOrMeta+Z");
-      await expect(strip.locator('input[data-parameter-value="m"]')).toHaveValue("1");
-    },
-  );
+    // The whole drag is one undo step.
+    await page.keyboard.press("ControlOrMeta+Z");
+    await expect(strip.locator('input[data-parameter-value="m"]')).toHaveValue("1");
+  });
 
-  // Reads the graph's sliders on the board: step 5.
-  test(
-    "graph sliders keep a fixed length set by the graph's width, and their values can be typed",
-    { tag: ["@excalidraw", "@needs-step-5"] },
-    async ({ page }) => {
-      await openApp(page);
-      await addWithKeyboard(page, { kind: "Graph", latex: "y=mx+b", x: 100, y: 100 });
-      const strip = page.getByTestId("graph-sliders");
-      const track = (name: string) => strip.locator(`input[data-parameter="${name}"]`);
-      const width = async (name: string) => (await track(name).boundingBox())!.width;
-      const before = await width("m");
-      expect(await width("b")).toBeCloseTo(before, 0);
+  test("graph sliders keep a fixed length set by the graph's width, and their values can be typed", async ({
+    page,
+  }) => {
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Graph", latex: "y=mx+b", x: 100, y: 100 });
+    const strip = page.getByTestId("graph-sliders");
+    const track = (name: string) => strip.locator(`input[data-parameter="${name}"]`);
+    const width = async (name: string) => (await track(name).boundingBox())!.width;
+    const before = await width("m");
+    expect(await width("b")).toBeCloseTo(before, 0);
 
-      // Click the value beside a slider and type an exact one.
-      const value = strip.locator('input[data-parameter-value="m"]');
-      await value.click();
-      await expect(value).toBeFocused();
-      await page.keyboard.type("-7.25");
-      await page.keyboard.press("Enter");
-      await expect(value).toHaveValue("-7.25");
-      await expect(boardElement(page)).toBeFocused();
-      expect(await lastAnnouncement(page)).toBe("Set m to -7.25 on Graph 1");
-      // A longer value doesn't change the track's length.
-      expect(await width("m")).toBeCloseTo(before, 0);
+    // Click the value beside a slider and type an exact one.
+    const value = strip.locator('input[data-parameter-value="m"]');
+    await value.click();
+    await expect(value).toBeFocused();
+    await page.keyboard.type("-7.25");
+    await page.keyboard.press("Enter");
+    await expect(value).toHaveValue("-7.25");
+    await expect(boardElement(page)).toBeFocused();
+    expect(await lastAnnouncement(page)).toBe("Set m to -7.25 on Graph 1");
+    // A longer value doesn't change the track's length.
+    expect(await width("m")).toBeCloseTo(before, 0);
 
-      // A value past the end widens the slider; a fraction works; Escape cancels.
-      await value.click();
-      await page.keyboard.type("25");
-      await page.keyboard.press("Enter");
-      expect(await lastAnnouncement(page)).toBe("Set m to 25 on Graph 1; its slider now goes up to 25");
-      await expect(track("m")).toHaveAttribute("max", "25");
-      await strip.locator('input[data-parameter-value="b"]').click();
-      await page.keyboard.type("1/2");
-      await page.keyboard.press("Enter");
-      await expect(strip.locator('input[data-parameter-value="b"]')).toHaveValue("0.5");
-      await value.click();
-      await page.keyboard.type("3");
-      await page.keyboard.press("Escape");
-      await expect(value).toHaveValue("25");
+    // A value past the end widens the slider; a fraction works; Escape cancels.
+    await value.click();
+    await page.keyboard.type("25");
+    await page.keyboard.press("Enter");
+    expect(await lastAnnouncement(page)).toBe("Set m to 25 on Graph 1; its slider now goes up to 25");
+    await expect(track("m")).toHaveAttribute("max", "25");
+    await strip.locator('input[data-parameter-value="b"]').click();
+    await page.keyboard.type("1/2");
+    await page.keyboard.press("Enter");
+    await expect(strip.locator('input[data-parameter-value="b"]')).toHaveValue("0.5");
+    await value.click();
+    await page.keyboard.type("3");
+    await page.keyboard.press("Escape");
+    await expect(value).toHaveValue("25");
 
-      // Tracks grow with the graph: twice as wide, each track gains the extra width.
-      await outlineItems(page).first().click();
-      const graphWidth = page.getByRole("spinbutton", { name: "Width" });
-      await graphWidth.fill("720");
-      await graphWidth.press("Enter");
-      await expect.poll(() => width("m")).toBeGreaterThan(before + 350);
-      expect(await width("b")).toBeCloseTo(await width("m"), 0);
-    },
-  );
+    // Tracks grow with the graph: twice as wide, each track gains the extra width.
+    await outlineItems(page).first().click();
+    const graphWidth = page.getByRole("spinbutton", { name: "Width" });
+    await graphWidth.fill("720");
+    await graphWidth.press("Enter");
+    await expect.poll(() => width("m")).toBeGreaterThan(before + 350);
+    expect(await width("b")).toBeCloseTo(await width("m"), 0);
+  });
 
   // Resizes with the board's handles: step 10.
   test(
@@ -624,7 +594,7 @@ test.describe("editing math on the board", () => {
     async ({ page }) => {
       await openApp(page);
       await addWithKeyboard(page, { kind: "Equation", latex: "x+1=2", x: 300, y: 200 });
-      const container = page.locator(".excalidraw__embeddable-container").first();
+      const container = mathOnBoard(page).first();
       const start = (await container.boundingBox())!;
       await page.mouse.click(start.x + start.width * 0.15, start.y + start.height * 0.2);
       // Drag the bottom-right handle much further down than across.
@@ -660,7 +630,7 @@ test.describe("editing math on the board", () => {
     async ({ page }) => {
       await openApp(page);
       await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 100, y: 100 });
-      const graph = (await page.locator(".excalidraw__embeddable-container").boundingBox())!;
+      const graph = (await mathOnBoard(page).boundingBox())!;
       await page.mouse.dblclick(graph.x + graph.width * 0.25, graph.y + graph.height * 0.25);
       const panel = page.getByRole("group", { name: "Edit Graph 1" });
       await expect(panel).toBeVisible();
@@ -700,7 +670,7 @@ test.describe("editing math on the board", () => {
       const height = page.getByRole("spinbutton", { name: "Height" });
       await height.fill("520");
       await height.press("Enter");
-      const container = page.locator(".excalidraw__embeddable-container");
+      const container = mathOnBoard(page);
       await expect.poll(async () => Math.round((await container.boundingBox())!.height)).toBe(520);
       let graph = (await container.boundingBox())!;
       await page.mouse.dblclick(graph.x + graph.width * 0.25, graph.y + graph.height * 0.25);
@@ -748,7 +718,7 @@ test.describe("editing math on the board", () => {
       await outlineItems(page).first().click();
       await expect(details(page)).toContainText("x squared plus y squared equals 25: Circle, center (0, 0), radius 5");
 
-      const graph = (await page.locator(".excalidraw__embeddable-container").boundingBox())!;
+      const graph = (await mathOnBoard(page).boundingBox())!;
       await page.mouse.dblclick(graph.x + graph.width * 0.25, graph.y + graph.height * 0.25);
       const panel = page.getByRole("group", { name: "Edit Graph 1" });
       await panel.getByRole("button", { name: "Add function" }).click();
@@ -779,7 +749,7 @@ test.describe("editing math on the board", () => {
       await width.press("Enter");
       await height.fill("245");
       await height.press("Enter");
-      const container = page.locator(".excalidraw__embeddable-container");
+      const container = mathOnBoard(page);
       await expect.poll(async () => Math.round((await container.boundingBox())!.height)).toBe(245);
 
       const graph = (await container.boundingBox())!;
@@ -817,7 +787,7 @@ test.describe("editing math on the board", () => {
       await openApp(page);
       await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 200, y: 150 });
       await addWithKeyboard(page, { kind: "Equation", latex: "x+1=2", x: 700, y: 200 });
-      const containers = page.locator(".excalidraw__embeddable-container");
+      const containers = mathOnBoard(page);
       const graph = (await containers.first().boundingBox())!;
       const middle = { x: graph.x + graph.width / 2, y: graph.y + graph.height / 2 };
 
@@ -895,7 +865,7 @@ test.describe("editing math on the board", () => {
     async ({ page }) => {
       await openApp(page);
       await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 300, y: 300 });
-      const graph = (await page.locator(".excalidraw__embeddable-container").boundingBox())!;
+      const graph = (await mathOnBoard(page).boundingBox())!;
       await page.mouse.dblclick(graph.x + graph.width * 0.25, graph.y + graph.height * 0.25);
       const panel = page.getByRole("group", { name: "Edit Graph 1" });
       const fields = panel.getByTestId("graph-function");
@@ -931,7 +901,7 @@ test.describe("editing math on the board", () => {
       const height = page.getByRole("spinbutton", { name: "Height" });
       await height.fill("250");
       await height.press("Enter");
-      const container = page.locator(".excalidraw__embeddable-container");
+      const container = mathOnBoard(page);
       await expect.poll(async () => Math.round((await container.boundingBox())!.height)).toBe(250);
       const graph = (await container.boundingBox())!;
       await page.mouse.dblclick(graph.x + graph.width * 0.25, graph.y + graph.height * 0.25);
@@ -965,7 +935,7 @@ test.describe("editing math on the board", () => {
     async ({ page }) => {
       await openApp(page);
       await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 100, y: 100 });
-      const graph = (await page.locator(".excalidraw__embeddable-container").boundingBox())!;
+      const graph = (await mathOnBoard(page).boundingBox())!;
       await page.mouse.dblclick(graph.x + graph.width * 0.25, graph.y + graph.height * 0.25);
       const panel = page.getByRole("group", { name: "Edit Graph 1" });
       const view = panel.getByRole("button", { name: "View", exact: true });
@@ -1019,7 +989,7 @@ test.describe("copying math", () => {
       await addWithKeyboard(page, { kind: "Graph", x: 500, y: 150 });
       /** Where the two formulas and the graph are on screen now (editing the graph can move the board). */
       const measure = () =>
-        page.locator(".excalidraw__embeddable-container").evaluateAll((els) =>
+        mathOnBoard(page).evaluateAll((els) =>
           els.map((e) => {
             const r = e.getBoundingClientRect();
             return { x: r.x + r.width / 2, y: r.y + r.height / 2, left: r.x, top: r.y, width: r.width };
@@ -1200,7 +1170,7 @@ test.describe("drawing over graphs", () => {
     async ({ page }) => {
       await openApp(page);
       await addWithKeyboard(page, { kind: "Graph", latex: "y=x^2", x: 100, y: 100 });
-      const graph = (await page.locator(".excalidraw__embeddable-container").boundingBox())!;
+      const graph = (await mathOnBoard(page).boundingBox())!;
       await page.keyboard.press("Escape");
       const canvas = boardElement(page);
       await canvas.focus();
@@ -1333,7 +1303,7 @@ test.describe("touch screens", () => {
         }
       };
 
-      const graph = (await page.locator(".excalidraw__embeddable-container").first().boundingBox())!;
+      const graph = (await mathOnBoard(page).first().boundingBox())!;
       await doubleTap(graph.x + graph.width * 0.3, graph.y + graph.height * 0.3);
       const panel = page.getByTestId("graph-edit");
       const fn = panel.locator("math-field").first();
@@ -1346,7 +1316,7 @@ test.describe("touch screens", () => {
       await expect(panel).toBeHidden();
       await expect(page.locator("#outline-region")).toContainText("y equals x plus 1");
 
-      const formula = (await page.locator(".excalidraw__embeddable-container").last().boundingBox())!;
+      const formula = (await mathOnBoard(page).last().boundingBox())!;
       await doubleTap(formula.x + formula.width / 2, formula.y + formula.height / 2);
       const field = page.getByTestId("inline-math");
       await expect(field).toBeFocused();
@@ -1402,7 +1372,7 @@ test.describe("touch screens", () => {
     async ({ page }) => {
       await openApp(page);
       await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 100, y: 100 });
-      const container = page.locator(".excalidraw__embeddable-container");
+      const container = mathOnBoard(page);
       let graph = (await container.boundingBox())!;
       await page.mouse.dblclick(graph.x + graph.width * 0.25, graph.y + graph.height * 0.25);
       const panel = page.getByRole("group", { name: "Edit Graph 1" });

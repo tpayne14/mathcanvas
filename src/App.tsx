@@ -530,7 +530,8 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     if (placement || inlineEdit || graphEdit) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== "Enter" || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (!(e.target instanceof HTMLElement) || !e.target.classList.contains("excalidraw")) return;
+      // The board itself: Excalidraw's, or MathCanvas's own (docs/canvas-plan.md).
+      if (!(e.target instanceof HTMLElement) || !e.target.matches(".excalidraw, .mc-board")) return;
       const ids = store.getState().selection;
       const obj = ids.length === 1 ? store.getState().doc.objects[ids[0]!] : undefined;
       if (obj?.type !== "equation" && obj?.type !== "graph" && obj?.type !== "geometry") return;

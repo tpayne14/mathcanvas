@@ -1,6 +1,15 @@
 import type { ReactNode } from "react";
 import { PICTURE_DATA } from "../../doc/validate";
-import { isLineKind, type DocObject, type Frame, type Picture, type Shape, type TextBlock } from "../../doc/types";
+import {
+  isLineKind,
+  type DocObject,
+  type Frame,
+  type Geometry,
+  type Picture,
+  type Shape,
+  type TextBlock,
+} from "../../doc/types";
+import { GeometryView } from "../../ui/geometry/GeometryView";
 import {
   arrowheadPoints,
   clipIdFor,
@@ -159,7 +168,19 @@ function drawFrame(obj: Frame): ReactNode {
   );
 }
 
-/** The drawing of one object. Equations, graphs and geometry are their box only until step 5 fills them. */
+/**
+ * Geometry is drawn as on the Excalidraw board (`GeometryView` with `board`), nested in the object's own
+ * group, so it stacks with everything else and turns with its box. An empty one keeps its outline.
+ */
+function drawGeometry(obj: Geometry): ReactNode {
+  return <GeometryView geometry={obj} emptyHint="Double-click to add shapes" board nested />;
+}
+
+/**
+ * The drawing of one object. An equation's glyphs and a graph (its plot and sliders) are HTML, drawn in the
+ * board's HTML layer (MathLayer.tsx); here they're their box, which the focus, the ring and, later, the
+ * pointer use.
+ */
 export function drawObject(obj: DocObject): ReactNode {
   switch (obj.type) {
     case "text":
@@ -172,9 +193,10 @@ export function drawObject(obj: DocObject): ReactNode {
       return drawPicture(obj);
     case "frame":
       return drawFrame(obj);
+    case "geometry":
+      return drawGeometry(obj);
     case "equation":
-    case "graph":
-    case "geometry": {
+    case "graph": {
       const b = localBox(obj);
       return <rect data-part="box" width={b.maxX - b.minX} height={b.maxY - b.minY} fill="none" />;
     }

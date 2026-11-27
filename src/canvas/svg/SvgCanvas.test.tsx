@@ -7,6 +7,11 @@ import type { CanvasController, CanvasViewProps } from "../types";
 import SvgCanvas from "./SvgCanvas";
 import { MAX_ZOOM, MIN_ZOOM, ZOOM_STEP } from "./viewport";
 
+// MathLive's element setup needs a real browser; the math layer only uses its markup.
+vi.mock("../../math/mathlive-setup", () => ({ plainLetters: () => {} }));
+// JSXGraph needs layout jsdom doesn't have; the e2e tests check the plot itself.
+vi.mock("../../ui/math/GraphView", () => ({ GraphView: () => <div data-testid="graph-plot" /> }));
+
 /** The board as if it were laid out 800 by 600 pixels, its corner at (100, 50) on screen. */
 const RECT = { left: 100, top: 50, width: 800, height: 600, right: 900, bottom: 650, x: 100, y: 50 };
 
@@ -39,7 +44,8 @@ describe("the SVG board", () => {
   it("draws an empty, named board and says it's ready", async () => {
     const { container, props } = renderBoard();
     expect(container.querySelector("svg[role=group]")).toHaveAccessibleName("Board");
-    expect(container.querySelector(".mc-board-html")).toHaveAttribute("aria-hidden", "true");
+    // The HTML layer holds equations and graphs (step 5); with none, it's empty.
+    expect(container.querySelector(".mc-board-html")).toBeEmptyDOMElement();
     expect(props.onReady).toHaveBeenCalled();
     expect(props.onZoomChange).toHaveBeenCalledWith(1);
     expect(await axeViolations(container)).toEqual([]);

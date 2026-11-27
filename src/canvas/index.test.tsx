@@ -5,6 +5,9 @@ import { emptyDocument } from "../doc/types";
 import { DEFAULT_SETTINGS, useSettings } from "../settings/settings";
 import { Canvas, canvasFor } from "./index";
 
+// MathLive's element setup needs a real browser; the math layer only uses its markup.
+vi.mock("../math/mathlive-setup", () => ({ plainLetters: () => {} }));
+
 describe("choosing the canvas", () => {
   afterEach(() => useSettings.setState(DEFAULT_SETTINGS));
 
@@ -32,7 +35,8 @@ describe("choosing the canvas", () => {
         />
       </Suspense>,
     );
-    expect(await screen.findByRole("group", { name: "Board" })).toBeInTheDocument();
+    // The new board loads MathLive and JSXGraph for its math layer, which takes a while in jsdom.
+    expect(await screen.findByRole("group", { name: "Board" }, { timeout: 10_000 })).toBeInTheDocument();
     // onReady runs in an effect after the board mounts, which can land after it first appears.
     await waitFor(() => expect(onReady).toHaveBeenCalled());
   });

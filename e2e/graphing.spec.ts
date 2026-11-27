@@ -6,6 +6,7 @@ import {
   fakeRecognition,
   focusBoard,
   lastAnnouncement,
+  mathOnBoard,
   openApp,
   outlineItems,
   say,
@@ -68,73 +69,68 @@ async function newGraphInMode(page: Page, latex = "") {
 }
 
 test.describe("Interactive graphing", () => {
-  // Reads the pieces on the graph drawn on the board: step 5.
-  test(
-    "drag points and lines onto an enlarged graph, snapped to whole numbers, and shade between lines",
-    { tag: ["@excalidraw", "@needs-step-5"] },
-    async ({ page }, testInfo) => {
-      await openApp(page);
-      await newGraphInMode(page, "y=x");
-      await expect(page.getByRole("heading", { name: "Interactive graphing: Graph 1" })).toBeVisible();
-      // The graph fills most of the screen.
-      const plot = (await page.getByTestId("graphing-plot").boundingBox())!;
-      expect(plot.height).toBeGreaterThan(600);
+  test("drag points and lines onto an enlarged graph, snapped to whole numbers, and shade between lines", async ({
+    page,
+  }, testInfo) => {
+    await openApp(page);
+    await newGraphInMode(page, "y=x");
+    await expect(page.getByRole("heading", { name: "Interactive graphing: Graph 1" })).toBeVisible();
+    // The graph fills most of the screen.
+    const plot = (await page.getByTestId("graphing-plot").boundingBox())!;
+    expect(plot.height).toBeGreaterThan(600);
 
-      // Dragged out of the sidebar, a closed point snaps to (3, 4).
-      await drag(page, await centreOf(page, '[data-graphing-tool="closedPoint"]'), await at(page, 3.3, 3.8));
-      await expect.poll(() => lastAnnouncement(page)).toBe("Added a closed point at (3, 4) to Graph 1");
-      // The tool goes back to Select once it's placed.
-      await expect(tool(page, "select")).toHaveAttribute("aria-pressed", "true");
+    // Dragged out of the sidebar, a closed point snaps to (3, 4).
+    await drag(page, await centreOf(page, '[data-graphing-tool="closedPoint"]'), await at(page, 3.3, 3.8));
+    await expect.poll(() => lastAnnouncement(page)).toBe("Added a closed point at (3, 4) to Graph 1");
+    // The tool goes back to Select once it's placed.
+    await expect(tool(page, "select")).toHaveAttribute("aria-pressed", "true");
 
-      // Tap a tool, then tap the graph: a dashed line, its points 2 apart at slope 1.
-      await tool(page, "dashedLine").click();
-      await expect(tool(page, "dashedLine")).toHaveAttribute("aria-pressed", "true");
-      const start = await at(page, -4, -2);
-      await page.mouse.click(start.x, start.y);
-      await expect
-        .poll(() => lastAnnouncement(page))
-        .toBe("Added a dashed line through (-4, -2) and (-2, 0) to Graph 1");
-      // A second tap doesn't add another: the tool is off again.
-      await page.mouse.click((await at(page, 5, -5)).x, (await at(page, 5, -5)).y);
-      await expect(page.locator("[data-graphing-tool]").first()).toHaveAttribute("aria-pressed", "true");
+    // Tap a tool, then tap the graph: a dashed line, its points 2 apart at slope 1.
+    await tool(page, "dashedLine").click();
+    await expect(tool(page, "dashedLine")).toHaveAttribute("aria-pressed", "true");
+    const start = await at(page, -4, -2);
+    await page.mouse.click(start.x, start.y);
+    await expect.poll(() => lastAnnouncement(page)).toBe("Added a dashed line through (-4, -2) and (-2, 0) to Graph 1");
+    // A second tap doesn't add another: the tool is off again.
+    await page.mouse.click((await at(page, 5, -5)).x, (await at(page, 5, -5)).y);
+    await expect(page.locator("[data-graphing-tool]").first()).toHaveAttribute("aria-pressed", "true");
 
-      // Its second point moves on its own, changing the slope.
-      await drag(page, await centreOf(page, '[data-handle][data-part="b"]'), await at(page, 0, 4));
-      await expect.poll(() => lastAnnouncement(page)).toBe("Moved Line 1 to (-4, -2) and (0, 4)");
+    // Its second point moves on its own, changing the slope.
+    await drag(page, await centreOf(page, '[data-handle][data-part="b"]'), await at(page, 0, 4));
+    await expect.poll(() => lastAnnouncement(page)).toBe("Moved Line 1 to (-4, -2) and (0, 4)");
 
-      // Shade above it.
-      await tool(page, "shade").click();
-      const above = await at(page, -7, 6);
-      await page.mouse.click(above.x, above.y);
-      await expect.poll(() => lastAnnouncement(page)).toMatch(/^Shaded a region around \(-7, 6\)/);
+    // Shade above it.
+    await tool(page, "shade").click();
+    const above = await at(page, -7, 6);
+    await page.mouse.click(above.x, above.y);
+    await expect.poll(() => lastAnnouncement(page)).toMatch(/^Shaded a region around \(-7, 6\)/);
 
-      // Tap the point for its options: make it open.
-      const point = await centreOf(page, '[data-handle][data-part="point"]');
-      await page.mouse.click(point.x, point.y);
-      const menu = page.getByRole("dialog", { name: "Point A options" });
-      await expect(menu).toBeVisible();
-      await menu.getByRole("button", { name: "Open", exact: true }).click();
-      await expect.poll(() => lastAnnouncement(page)).toBe("Made point A an open circle");
-      await expectAccessible(page, testInfo, "interactive graphing with a menu");
-      await page.keyboard.press("Escape");
-      await expect(menu).toBeHidden();
+    // Tap the point for its options: make it open.
+    const point = await centreOf(page, '[data-handle][data-part="point"]');
+    await page.mouse.click(point.x, point.y);
+    const menu = page.getByRole("dialog", { name: "Point A options" });
+    await expect(menu).toBeVisible();
+    await menu.getByRole("button", { name: "Open", exact: true }).click();
+    await expect.poll(() => lastAnnouncement(page)).toBe("Made point A an open circle");
+    await expectAccessible(page, testInfo, "interactive graphing with a menu");
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
 
-      // Done: everything is on the board's graph, and described.
-      await page.getByRole("button", { name: "Done" }).click();
-      await expect(mode(page)).toBeHidden();
-      await expect(details(page)).toContainText("Point A at (3, 4), open circle");
-      // Each new piece takes the next color: red, green, purple after the function's blue.
-      await expect(details(page)).toContainText("Line 1, dashed green, through (-4, -2) and (0, 4): slope ");
-      await expect(details(page)).toContainText("Shaded region 1, purple: above Line 1, not including the line");
-      await expect(page.locator("[data-testid=graph-pieces] [data-line]")).toHaveCount(1);
-      await expect(page.locator("[data-testid=graph-pieces] [data-region]")).toHaveCount(1);
+    // Done: everything is on the board's graph, and described.
+    await page.getByRole("button", { name: "Done" }).click();
+    await expect(mode(page)).toBeHidden();
+    await expect(details(page)).toContainText("Point A at (3, 4), open circle");
+    // Each new piece takes the next color: red, green, purple after the function's blue.
+    await expect(details(page)).toContainText("Line 1, dashed green, through (-4, -2) and (0, 4): slope ");
+    await expect(details(page)).toContainText("Shaded region 1, purple: above Line 1, not including the line");
+    await expect(page.locator("[data-testid=graph-pieces] [data-line]")).toHaveCount(1);
+    await expect(page.locator("[data-testid=graph-pieces] [data-region]")).toHaveCount(1);
 
-      // Saved, so it's there after a reload.
-      await page.reload();
-      await outlineItems(page).first().click();
-      await expect(details(page)).toContainText("Shaded region 1, purple: above Line 1");
-    },
-  );
+    // Saved, so it's there after a reload.
+    await page.reload();
+    await outlineItems(page).first().click();
+    await expect(details(page)).toContainText("Shaded region 1, purple: above Line 1");
+  });
 
   test("the coordinates shown while dragging: only the point held, clear of the line, the grid showing through", async ({
     page,
@@ -294,69 +290,66 @@ test.describe("Interactive graphing", () => {
     await expect(details(page)).toContainText("Line 1, solid red, through (0, 0) and (2, 2)");
   });
 
-  // Reads the pieces on the graph drawn on the board: step 5.
-  test(
-    "each end of a segment can be open or closed; lines and segments stay what they are",
-    { tag: ["@excalidraw", "@needs-step-5"] },
-    async ({ page }, testInfo) => {
-      await openApp(page);
-      await newGraphInMode(page);
-      const pieces = mode(page).getByTestId("graph-pieces");
+  test("each end of a segment can be open or closed; lines and segments stay what they are", async ({
+    page,
+  }, testInfo) => {
+    await openApp(page);
+    await newGraphInMode(page);
+    const pieces = mode(page).getByTestId("graph-pieces");
 
-      // A segment from the keyboard, in the middle; Enter opens its options.
-      await tool(page, "segment").focus();
-      await page.keyboard.press("Enter");
-      await expect(page.getByRole("button", { name: "Segment 1, solid segment, from (0, 0) to (2, 2)" })).toBeFocused();
-      await page.keyboard.press("Enter");
-      const menu = page.getByRole("dialog", { name: "Segment 1 options" });
-      await expect(menu).toBeVisible();
-      // No choice to turn it into a whole line.
-      await expect(menu.getByRole("group", { name: "Goes" })).toHaveCount(0);
-      await expect(menu.getByRole("button", { name: /Across|Between/ })).toHaveCount(0);
+    // A segment from the keyboard, in the middle; Enter opens its options.
+    await tool(page, "segment").focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("button", { name: "Segment 1, solid segment, from (0, 0) to (2, 2)" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    const menu = page.getByRole("dialog", { name: "Segment 1 options" });
+    await expect(menu).toBeVisible();
+    // No choice to turn it into a whole line.
+    await expect(menu.getByRole("group", { name: "Goes" })).toHaveCount(0);
+    await expect(menu.getByRole("button", { name: /Across|Between/ })).toHaveCount(0);
 
-      const first = menu.getByRole("group", { name: "First point (0, 0)" });
-      const second = menu.getByRole("group", { name: "Second point (2, 2)" });
-      await expect(first.getByRole("button", { name: "Closed" })).toHaveAttribute("aria-pressed", "true");
-      await first.getByRole("button", { name: "Open" }).click();
-      await expect.poll(() => lastAnnouncement(page)).toBe("Made the first point of Segment 1 open");
-      await expect(first.getByRole("button", { name: "Open" })).toHaveAttribute("aria-pressed", "true");
-      await expect(second.getByRole("button", { name: "Closed" })).toHaveAttribute("aria-pressed", "true");
-      await expect(pieces.locator('[data-line-point][data-end="open"]')).toHaveCount(1);
-      await expect(pieces.locator('[data-line-point][data-end="closed"]')).toHaveCount(1);
-      await expectAccessible(page, testInfo, "segment options");
-      await page.keyboard.press("Escape");
-      await expect(menu).toBeHidden();
-      await expect(page.getByRole("button", { name: "First point of Segment 1, open, at (0, 0)" })).toHaveCount(1);
+    const first = menu.getByRole("group", { name: "First point (0, 0)" });
+    const second = menu.getByRole("group", { name: "Second point (2, 2)" });
+    await expect(first.getByRole("button", { name: "Closed" })).toHaveAttribute("aria-pressed", "true");
+    await first.getByRole("button", { name: "Open" }).click();
+    await expect.poll(() => lastAnnouncement(page)).toBe("Made the first point of Segment 1 open");
+    await expect(first.getByRole("button", { name: "Open" })).toHaveAttribute("aria-pressed", "true");
+    await expect(second.getByRole("button", { name: "Closed" })).toHaveAttribute("aria-pressed", "true");
+    await expect(pieces.locator('[data-line-point][data-end="open"]')).toHaveCount(1);
+    await expect(pieces.locator('[data-line-point][data-end="closed"]')).toHaveCount(1);
+    await expectAccessible(page, testInfo, "segment options");
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
+    await expect(page.getByRole("button", { name: "First point of Segment 1, open, at (0, 0)" })).toHaveCount(1);
 
-      // A whole line's options have neither ends nor a choice to make it a segment.
-      await tool(page, "line").focus();
-      await page.keyboard.press("Enter");
-      await page.keyboard.press("Enter");
-      const lineMenu = page.getByRole("dialog", { name: "Line 1 options" });
-      await expect(lineMenu).toBeVisible();
-      await expect(lineMenu.getByRole("group")).toHaveText([/^Line/, /^Color/]);
-      await page.keyboard.press("Escape");
+    // A whole line's options have neither ends nor a choice to make it a segment.
+    await tool(page, "line").focus();
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter");
+    const lineMenu = page.getByRole("dialog", { name: "Line 1 options" });
+    await expect(lineMenu).toBeVisible();
+    await expect(lineMenu.getByRole("group")).toHaveText([/^Line/, /^Color/]);
+    await page.keyboard.press("Escape");
 
-      // A line's points are drawn as big as a placed point.
-      await tool(page, "closedPoint").focus();
-      await page.keyboard.press("Enter");
-      const point = pieces.locator("[data-point]");
-      const linePoint = pieces.locator("[data-line-point]").first();
-      for (const attribute of ["r", "stroke-width"])
-        expect(await linePoint.getAttribute(attribute)).toBe(await point.getAttribute(attribute));
+    // A line's points are drawn as big as a placed point.
+    await tool(page, "closedPoint").focus();
+    await page.keyboard.press("Enter");
+    const point = pieces.locator("[data-point]");
+    const linePoint = pieces.locator("[data-line-point]").first();
+    for (const attribute of ["r", "stroke-width"])
+      expect(await linePoint.getAttribute(attribute)).toBe(await point.getAttribute(attribute));
 
-      // On the board and in the details panel, where the other end can be typed open, and undone.
-      await page.getByRole("button", { name: "Done" }).click();
-      await expect(details(page)).toContainText("Segment 1, solid blue, from (0, 0), open, to (2, 2), closed, length");
-      await expect(page.locator('[data-testid=graph-pieces] [data-line-point][data-end="open"]')).toHaveCount(1);
-      await expect(details(page).getByRole("combobox", { name: "Line 1: first point" })).toHaveCount(0);
-      await details(page).getByRole("combobox", { name: "Segment 1: second point" }).selectOption("open");
-      await expect(details(page)).toContainText("from (0, 0), open, to (2, 2), open, length");
-      await expect(page.locator('[data-testid=graph-pieces] [data-line-point][data-end="open"]')).toHaveCount(2);
-      await page.getByRole("button", { name: "Undo" }).click();
-      await expect(details(page)).toContainText("from (0, 0), open, to (2, 2), closed, length");
-    },
-  );
+    // On the board and in the details panel, where the other end can be typed open, and undone.
+    await page.getByRole("button", { name: "Done" }).click();
+    await expect(details(page)).toContainText("Segment 1, solid blue, from (0, 0), open, to (2, 2), closed, length");
+    await expect(page.locator('[data-testid=graph-pieces] [data-line-point][data-end="open"]')).toHaveCount(1);
+    await expect(details(page).getByRole("combobox", { name: "Line 1: first point" })).toHaveCount(0);
+    await details(page).getByRole("combobox", { name: "Segment 1: second point" }).selectOption("open");
+    await expect(details(page)).toContainText("from (0, 0), open, to (2, 2), open, length");
+    await expect(page.locator('[data-testid=graph-pieces] [data-line-point][data-end="open"]')).toHaveCount(2);
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(details(page)).toContainText("from (0, 0), open, to (2, 2), closed, length");
+  });
 
   test("Move and zoom moves the view only while it's chosen", async ({ page }) => {
     await openApp(page);
@@ -375,37 +368,32 @@ test.describe("Interactive graphing", () => {
     expect(await details(page).innerText()).not.toContain("x from -10 to 10");
   });
 
-  // Reads the number line drawn on the board: step 5.
-  test(
-    "on a number line: dots, segments and rays on a row of their own",
-    { tag: ["@excalidraw", "@needs-step-5"] },
-    async ({ page }) => {
-      await openApp(page);
-      await newGraph(page, "x>3");
-      const before = (await page.locator(".excalidraw__embeddable-container").boundingBox())!.height;
-      await details(page).getByRole("button", { name: "Interactive graphing" }).click();
-      await expect(page.getByRole("heading", { name: "Interactive graphing: Number line 1" })).toBeVisible();
-      await expect(tool(page, "shade")).toHaveCount(0);
+  test("on a number line: dots, segments and rays on a row of their own", async ({ page }) => {
+    await openApp(page);
+    await newGraph(page, "x>3");
+    const before = (await mathOnBoard(page).boundingBox())!.height;
+    await details(page).getByRole("button", { name: "Interactive graphing" }).click();
+    await expect(page.getByRole("heading", { name: "Interactive graphing: Number line 1" })).toBeVisible();
+    await expect(tool(page, "shade")).toHaveCount(0);
 
-      await tool(page, "ray").focus();
-      await page.keyboard.press("Enter");
-      await page.keyboard.press("ArrowLeft");
-      await page.keyboard.press("Enter");
-      const menu = page.getByRole("dialog", { name: "Ray 1 options" });
-      await menu.getByRole("button", { name: "Open", exact: true }).click();
-      await menu.getByRole("button", { name: "Left", exact: true }).click();
-      await page.keyboard.press("Escape");
-      await page.getByRole("button", { name: "Done" }).click();
+    await tool(page, "ray").focus();
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("Enter");
+    const menu = page.getByRole("dialog", { name: "Ray 1 options" });
+    await menu.getByRole("button", { name: "Open", exact: true }).click();
+    await menu.getByRole("button", { name: "Left", exact: true }).click();
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Done" }).click();
 
-      await expect(details(page)).toContainText(
-        "Ray 1, red: open circle at -1 and a ray to the left, meaning x is less than",
-      );
-      // The board's number line grew a row for it.
-      const after = (await page.locator(".excalidraw__embeddable-container").boundingBox())!.height;
-      expect(after).toBeGreaterThan(before + 40);
-      await expect(page.locator('[data-testid=number-line] [data-row="1"] [data-end="open"]')).toHaveCount(1);
-    },
-  );
+    await expect(details(page)).toContainText(
+      "Ray 1, red: open circle at -1 and a ray to the left, meaning x is less than",
+    );
+    // The board's number line grew a row for it.
+    const after = (await mathOnBoard(page).boundingBox())!.height;
+    expect(after).toBeGreaterThan(before + 40);
+    await expect(page.locator('[data-testid=number-line] [data-row="1"] [data-end="open"]')).toHaveCount(1);
+  });
 
   test("everything can be typed in the details panel instead", async ({ page }) => {
     await openApp(page);
@@ -654,7 +642,7 @@ test.describe("the link icon", () => {
 
       await outlineItems(page).first().click();
       await expect(icon).toHaveAccessibleName("Details of Graph 1");
-      const graph = (await page.locator(".excalidraw__embeddable-container").first().boundingBox())!;
+      const graph = (await mathOnBoard(page).first().boundingBox())!;
       const box = (await icon.boundingBox())!;
       // Just past the graph's top-right corner.
       expect(box.x).toBeGreaterThan(graph.x + graph.width);

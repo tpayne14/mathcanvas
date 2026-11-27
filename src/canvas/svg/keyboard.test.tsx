@@ -12,6 +12,11 @@ import { focusRingCorners } from "./focus";
 import { readingOrder } from "./readingOrder";
 import SvgCanvas from "./SvgCanvas";
 
+// MathLive's element setup needs a real browser; the math layer only uses its markup.
+vi.mock("../../math/mathlive-setup", () => ({ plainLetters: () => {} }));
+// JSXGraph needs layout jsdom doesn't have; the e2e tests check the plot itself.
+vi.mock("../../ui/math/GraphView", () => ({ GraphView: () => <div data-testid="graph-plot" /> }));
+
 /**
  * The board's objects in the accessibility tree, and its keyboard model (docs/canvas-plan.md, section 4,
  * step 7): names and descriptions, Tab in reading order, focus selects, Enter, Escape and Delete.

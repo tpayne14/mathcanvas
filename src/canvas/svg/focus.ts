@@ -94,7 +94,8 @@ export function cachedReadingOrder(doc: WorkspaceDocument): ObjectId[] {
 
 /**
  * The board's Tab stops: each object in reading order, followed by what's inside it that takes the
- * focus (a graph's sliders, in step 5's HTML layer, marked with the object's `data-object-id` too).
+ * focus, marked with the object's `data-object-id` too. (A graph's sliders on the board aren't: like the
+ * Excalidraw board's, they're a pointer shortcut, and the keyboard uses the ones in the details panel.)
  */
 export function boardStops(board: Element, doc: WorkspaceDocument): Stop[] {
   const stops: Stop[] = [];

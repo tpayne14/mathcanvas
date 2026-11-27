@@ -63,45 +63,42 @@ async function talk(page: Page, words: string) {
 }
 
 test.describe("Geometry: on the board, sizes, lines, marks and text", () => {
-  // Reads the geometry drawn on the board: step 5.
-  test(
-    "a geometry left with no shapes isn't kept; on the board, shapes have no grid, box or corner dots",
-    { tag: ["@excalidraw", "@needs-step-5"] },
-    async ({ page }) => {
-      await openApp(page);
-      await newGeometry(page);
-      await page.keyboard.press("Escape");
-      await expect(mode(page)).toBeHidden();
-      await expect.poll(() => lastAnnouncement(page)).toBe("Removed Geometry 1: it had no shapes");
-      // As if it was never added: nothing to undo.
-      expect(await geometries(page)).toEqual({ geometries: [], history: 0 });
-      await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
+  test("a geometry left with no shapes isn't kept; on the board, shapes have no grid, box or corner dots", async ({
+    page,
+  }) => {
+    await openApp(page);
+    await newGeometry(page);
+    await page.keyboard.press("Escape");
+    await expect(mode(page)).toBeHidden();
+    await expect.poll(() => lastAnnouncement(page)).toBe("Removed Geometry 1: it had no shapes");
+    // As if it was never added: nothing to undo.
+    expect(await geometries(page)).toEqual({ geometries: [], history: 0 });
+    await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
 
-      await newGeometry(page);
-      await addTriangle(page);
-      await page.getByRole("button", { name: "Done" }).click();
-      await expect(mode(page)).toBeHidden();
-      await expect(onBoard(page)).toHaveCount(1);
-      await expect(onBoard(page).getByTestId("geometry-grid")).toHaveCount(0);
-      await expect(onBoard(page).getByTestId("geometry-dots")).toHaveCount(0);
-      await expect(onBoard(page).getByTestId("geometry-box-outline")).toHaveCount(0);
-      // Plain corners: no dot on any of them, but still their letters and measurements.
-      await expect(onBoard(page).locator("circle")).toHaveCount(0);
-      await expect(onBoard(page).locator("text", { hasText: /^[ABC]$/ })).toHaveCount(3);
-      await expect(onBoard(page).getByTestId("side-length")).toHaveCount(3);
+    await newGeometry(page);
+    await addTriangle(page);
+    await page.getByRole("button", { name: "Done" }).click();
+    await expect(mode(page)).toBeHidden();
+    await expect(onBoard(page)).toHaveCount(1);
+    await expect(onBoard(page).getByTestId("geometry-grid")).toHaveCount(0);
+    await expect(onBoard(page).getByTestId("geometry-dots")).toHaveCount(0);
+    await expect(onBoard(page).getByTestId("geometry-box-outline")).toHaveCount(0);
+    // Plain corners: no dot on any of them, but still their letters and measurements.
+    await expect(onBoard(page).locator("circle")).toHaveCount(0);
+    await expect(onBoard(page).locator("text", { hasText: /^[ABC]$/ })).toHaveCount(3);
+    await expect(onBoard(page).getByTestId("side-length")).toHaveCount(3);
 
-      // Emptied in Geometry mode and left, it's removed, as an undo step of its own.
-      await page.getByRole("button", { name: "Geometry mode" }).click();
-      await expect(mode(page)).toBeVisible();
-      await handle(page, /^Triangle ABC, the whole shape/).focus();
-      await page.keyboard.press("Delete");
-      await page.getByRole("button", { name: "Done" }).click();
-      await expect.poll(() => lastAnnouncement(page)).toBe("Removed Geometry 1: it had no shapes");
-      await expect(onBoard(page)).toHaveCount(0);
-      await page.keyboard.press("ControlOrMeta+Z");
-      await expect(onBoard(page)).toHaveCount(1);
-    },
-  );
+    // Emptied in Geometry mode and left, it's removed, as an undo step of its own.
+    await page.getByRole("button", { name: "Geometry mode" }).click();
+    await expect(mode(page)).toBeVisible();
+    await handle(page, /^Triangle ABC, the whole shape/).focus();
+    await page.keyboard.press("Delete");
+    await page.getByRole("button", { name: "Done" }).click();
+    await expect.poll(() => lastAnnouncement(page)).toBe("Removed Geometry 1: it had no shapes");
+    await expect(onBoard(page)).toHaveCount(0);
+    await page.keyboard.press("ControlOrMeta+Z");
+    await expect(onBoard(page)).toHaveCount(1);
+  });
 
   test("a constructed line is selected by pressing anywhere along it, not only at its point", async ({ page }) => {
     await fakeRecognition(page);
@@ -229,38 +226,33 @@ test.describe("Geometry: on the board, sizes, lines, marks and text", () => {
     expect(b.x - a.x).toBeLessThan(box.width * 0.6);
   });
 
-  // Reads the geometry drawn on the board: step 5.
-  test(
-    "the text size is chosen in Geometry mode, in the details and by voice",
-    { tag: ["@excalidraw", "@needs-step-5"] },
-    async ({ page }) => {
-      await fakeRecognition(page);
-      await openApp(page);
-      await newGeometry(page);
-      await addTriangle(page);
-      const letter = plot(page).locator("text", { hasText: /^A$/ });
-      const length = plot(page).getByTestId("side-length").locator("text").first();
-      await expect(letter).toHaveAttribute("font-size", "18");
-      await expect(length).toHaveAttribute("font-size", "16");
+  test("the text size is chosen in Geometry mode, in the details and by voice", async ({ page }) => {
+    await fakeRecognition(page);
+    await openApp(page);
+    await newGeometry(page);
+    await addTriangle(page);
+    const letter = plot(page).locator("text", { hasText: /^A$/ });
+    const length = plot(page).getByTestId("side-length").locator("text").first();
+    await expect(letter).toHaveAttribute("font-size", "18");
+    await expect(length).toHaveAttribute("font-size", "16");
 
-      await page.getByTestId("geometry-text-size").selectOption({ label: "Largest" });
-      await expect.poll(() => lastAnnouncement(page)).toBe("Set the text size of Geometry 1 to Largest");
-      await expect(letter).toHaveAttribute("font-size", "32");
-      expect(Number(await length.getAttribute("font-size"))).toBeCloseTo((16 * 32) / 18);
+    await page.getByTestId("geometry-text-size").selectOption({ label: "Largest" });
+    await expect.poll(() => lastAnnouncement(page)).toBe("Set the text size of Geometry 1 to Largest");
+    await expect(letter).toHaveAttribute("font-size", "32");
+    expect(Number(await length.getAttribute("font-size"))).toBeCloseTo((16 * 32) / 18);
 
-      await talk(page, "smaller text");
-      await expect(page.getByTestId("geometry-text-size")).toHaveValue("24");
-      await expect(letter).toHaveAttribute("font-size", "24");
+    await talk(page, "smaller text");
+    await expect(page.getByTestId("geometry-text-size")).toHaveValue("24");
+    await expect(letter).toHaveAttribute("font-size", "24");
 
-      // On the board, and in its details.
-      await page.getByRole("button", { name: "Done" }).click();
-      await expect(onBoard(page).locator("text", { hasText: /^A$/ })).toHaveAttribute("font-size", "24");
-      const details = page.getByRole("combobox", { name: "Text size" });
-      await expect(details).toHaveValue("24");
-      await details.selectOption({ label: "Small" });
-      await expect(onBoard(page).locator("text", { hasText: /^A$/ })).toHaveAttribute("font-size", "14");
-    },
-  );
+    // On the board, and in its details.
+    await page.getByRole("button", { name: "Done" }).click();
+    await expect(onBoard(page).locator("text", { hasText: /^A$/ })).toHaveAttribute("font-size", "24");
+    const details = page.getByRole("combobox", { name: "Text size" });
+    await expect(details).toHaveValue("24");
+    await details.selectOption({ label: "Small" });
+    await expect(onBoard(page).locator("text", { hasText: /^A$/ })).toHaveAttribute("font-size", "14");
+  });
 
   test("what the mic heard and did fades away by itself, and stays while it's pointed at", async ({ page }) => {
     await fakeRecognition(page);

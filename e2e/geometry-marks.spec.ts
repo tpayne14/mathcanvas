@@ -168,63 +168,60 @@ test.describe("Geometry: whole numbers and marks", () => {
     await expect(angles).toHaveAttribute("aria-checked", "false");
   });
 
-  // Reads the geometry drawn on the board: step 5.
-  test(
-    "Angles off takes every arc away at once; one measurement hides on its own, and comes back",
-    { tag: ["@excalidraw", "@needs-step-5"] },
-    async ({ page }) => {
-      await openApp(page);
-      await newGeometry(page);
-      await tool(page, "triangle").focus();
-      await page.keyboard.press("Enter");
-      const plot = page.getByTestId("geometry-plot");
-      await expect(plot.getByTestId("angle-arc")).toHaveCount(3);
+  test("Angles off takes every arc away at once; one measurement hides on its own, and comes back", async ({
+    page,
+  }) => {
+    await openApp(page);
+    await newGeometry(page);
+    await tool(page, "triangle").focus();
+    await page.keyboard.press("Enter");
+    const plot = page.getByTestId("geometry-plot");
+    await expect(plot.getByTestId("angle-arc")).toHaveCount(3);
 
-      await marksToggle(page, "angles").click();
-      await expect.poll(() => lastAnnouncement(page)).toBe("Hid the angles of Triangle ABC");
-      await expect(plot.getByTestId("angle-arc")).toHaveCount(0);
-      await expect(plot.getByTestId("angle-size")).toHaveCount(0);
-      await expect.poll(() => written(page, "side-length")).toEqual(["6", "4", "5"]);
+    await marksToggle(page, "angles").click();
+    await expect.poll(() => lastAnnouncement(page)).toBe("Hid the angles of Triangle ABC");
+    await expect(plot.getByTestId("angle-arc")).toHaveCount(0);
+    await expect(plot.getByTestId("angle-size")).toHaveCount(0);
+    await expect.poll(() => written(page, "side-length")).toEqual(["6", "4", "5"]);
 
-      // A single length: its options, then Hide. It stays in Geometry mode as a faint "+" to bring back.
-      await label(page, /^Side AB /).click();
-      await expect(editor(page)).toBeVisible();
-      await editor(page).getByRole("button", { name: "Hide the length" }).click();
-      await expect.poll(() => lastAnnouncement(page)).toBe("Hid side AB of Triangle ABC");
-      await expect.poll(() => written(page, "side-length")).toEqual(["+", "4", "5"]);
-      await expect(handle(page, /^Triangle ABC, the whole shape/)).toHaveAccessibleName(
-        /sides AB hidden, BC 4 and CA 5; .*some measurements are hidden/,
-      );
-      // On the board, a hidden length isn't written at all.
-      await page.getByRole("button", { name: "Done" }).click();
-      await expect(page.locator("[data-object-id] [data-testid=side-length]")).toHaveCount(2);
-      await focusBoard(page);
-      await page.keyboard.press("i");
-      await expect(mode(page)).toBeVisible();
+    // A single length: its options, then Hide. It stays in Geometry mode as a faint "+" to bring back.
+    await label(page, /^Side AB /).click();
+    await expect(editor(page)).toBeVisible();
+    await editor(page).getByRole("button", { name: "Hide the length" }).click();
+    await expect.poll(() => lastAnnouncement(page)).toBe("Hid side AB of Triangle ABC");
+    await expect.poll(() => written(page, "side-length")).toEqual(["+", "4", "5"]);
+    await expect(handle(page, /^Triangle ABC, the whole shape/)).toHaveAccessibleName(
+      /sides AB hidden, BC 4 and CA 5; .*some measurements are hidden/,
+    );
+    // On the board, a hidden length isn't written at all.
+    await page.getByRole("button", { name: "Done" }).click();
+    await expect(page.locator("[data-object-id] [data-testid=side-length]")).toHaveCount(2);
+    await focusBoard(page);
+    await page.keyboard.press("i");
+    await expect(mode(page)).toBeVisible();
 
-      // Back again from the keyboard: Enter on it, then Show.
-      await label(page, /^Side AB /).focus();
-      await page.keyboard.press("Enter");
-      await editor(page).getByRole("button", { name: "Show the length" }).click();
-      await expect.poll(() => lastAnnouncement(page)).toBe("Showed side AB of Triangle ABC");
-      await expect(label(page, /^Side AB /)).toBeFocused();
-      // Delete hides it too.
-      await page.keyboard.press("Delete");
-      await expect.poll(() => lastAnnouncement(page)).toBe("Hid side AB of Triangle ABC");
-      await mode(page).getByRole("button", { name: "Undo" }).click();
-      await expect.poll(() => written(page, "side-length")).toEqual(["6", "4", "5"]);
+    // Back again from the keyboard: Enter on it, then Show.
+    await label(page, /^Side AB /).focus();
+    await page.keyboard.press("Enter");
+    await editor(page).getByRole("button", { name: "Show the length" }).click();
+    await expect.poll(() => lastAnnouncement(page)).toBe("Showed side AB of Triangle ABC");
+    await expect(label(page, /^Side AB /)).toBeFocused();
+    // Delete hides it too.
+    await page.keyboard.press("Delete");
+    await expect.poll(() => lastAnnouncement(page)).toBe("Hid side AB of Triangle ABC");
+    await mode(page).getByRole("button", { name: "Undo" }).click();
+    await expect.poll(() => written(page, "side-length")).toEqual(["6", "4", "5"]);
 
-      // The shape's options choose which are written: none, all, or only the unknowns.
-      await handle(page, /^Triangle ABC, the whole shape/).focus();
-      await page.keyboard.press("Enter");
-      const menu = page.getByTestId("figure-menu");
-      await menu.getByRole("group", { name: "Lengths" }).getByRole("button", { name: "None" }).click();
-      await expect.poll(() => lastAnnouncement(page)).toBe("Hid the side lengths of Triangle ABC");
-      await expect.poll(() => written(page, "side-length")).toEqual([]);
-      await menu.getByRole("group", { name: "Letters" }).getByRole("button", { name: "Off" }).click();
-      await expect(plot.locator("text", { hasText: /^A$/ })).toHaveCount(0);
-    },
-  );
+    // The shape's options choose which are written: none, all, or only the unknowns.
+    await handle(page, /^Triangle ABC, the whole shape/).focus();
+    await page.keyboard.press("Enter");
+    const menu = page.getByTestId("figure-menu");
+    await menu.getByRole("group", { name: "Lengths" }).getByRole("button", { name: "None" }).click();
+    await expect.poll(() => lastAnnouncement(page)).toBe("Hid the side lengths of Triangle ABC");
+    await expect.poll(() => written(page, "side-length")).toEqual([]);
+    await menu.getByRole("group", { name: "Letters" }).getByRole("button", { name: "Off" }).click();
+    await expect(plot.locator("text", { hasText: /^A$/ })).toHaveCount(0);
+  });
 
   test("typing a side's length or an angle reshapes the shape; text can stand in for a measurement", async ({
     page,

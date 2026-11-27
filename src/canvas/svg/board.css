@@ -77,3 +77,52 @@
     stroke: Highlight;
   }
 }
+
+/* Equations and graphs in the HTML layer (MathLayer.tsx), each at its object's box. Like the Excalidraw board's
+   embeds, they ignore the pointer, so it reaches the board beneath; only a graph's sliders take it. */
+.mc-board-math {
+  position: absolute;
+  pointer-events: none;
+}
+
+.mc-board-math[data-math="equation"] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mc-board-graph {
+  display: flex;
+  flex-direction: column;
+}
+
+.mc-board-plot {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.mc-board-plot > * {
+  position: absolute;
+  inset: 0;
+}
+
+/* JSXGraph turns pointer events back on for its lines and labels, which would catch what's meant for the board. */
+.mc-board-plot,
+.mc-board-plot * {
+  pointer-events: none !important;
+}
+
+/* A graph's plot is see-through, as on the Excalidraw board, so strokes under it show. */
+.mc-board-plot .mc-graph.jxgbox {
+  background-color: transparent;
+}
+
+.mc-board-graph .mc-graph-sliders input {
+  pointer-events: auto;
+}
+
+/* The dark theme darkens equations and graphs as it does the drawing (and as mc-embed-dark does). */
+.mc-board[data-theme="dark"] .mc-board-math {
+  filter: invert(93%) hue-rotate(180deg);
+}

@@ -8,6 +8,7 @@ import {
   fakeSpeech,
   focusBoard,
   lastAnnouncement,
+  mathOnBoard,
   openApp,
   outlineItems,
   outlineName,
@@ -68,7 +69,7 @@ test.describe("voice input", () => {
       await fakeRecognition(page);
       await openApp(page);
       await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 100, y: 100 });
-      const graph = (await page.locator(".excalidraw__embeddable-container").boundingBox())!;
+      const graph = (await mathOnBoard(page).boundingBox())!;
       await page.mouse.dblclick(graph.x + graph.width * 0.25, graph.y + graph.height * 0.25);
       const panel = page.getByRole("group", { name: "Edit Graph 1" });
       await panel.getByRole("button", { name: "Add function" }).click();
@@ -351,35 +352,30 @@ test.describe("voice commands", () => {
     expect(await lastAnnouncement(page)).toMatch(/^Undid: /);
   });
 
-  // Reads the graph's sliders on the board: step 5.
-  test(
-    "select, set a slider, delete and undo by voice",
-    { tag: ["@excalidraw", "@needs-step-5"] },
-    async ({ page }) => {
-      await fakeRecognition(page);
-      await openApp(page);
-      await addWithKeyboard(page, { kind: "Graph", latex: "y=mx+b", x: 100, y: 100 });
-      await addWithKeyboard(page, { kind: "Text", text: "The slope is m", x: 600, y: 100 });
+  test("select, set a slider, delete and undo by voice", async ({ page }) => {
+    await fakeRecognition(page);
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Graph", latex: "y=mx+b", x: 100, y: 100 });
+    await addWithKeyboard(page, { kind: "Text", text: "The slope is m", x: 600, y: 100 });
 
-      await talk(page, "select the graph");
-      await talk(page, "set m to negative two");
-      await expect(page.getByTestId("graph-sliders").locator('input[data-parameter-value="m"]')).toHaveValue("-2");
-      expect(await lastAnnouncement(page)).toBe("Set m to -2 on Graph 1");
+    await talk(page, "select the graph");
+    await talk(page, "set m to negative two");
+    await expect(page.getByTestId("graph-sliders").locator('input[data-parameter-value="m"]')).toHaveValue("-2");
+    expect(await lastAnnouncement(page)).toBe("Set m to -2 on Graph 1");
 
-      await talk(page, "set q to 3");
-      await expect(strip(page)).toHaveAttribute("data-kind", "error");
-      await expect(strip(page)).toContainText("Graph 1 has no slider called q. Its sliders are b, m.");
+    await talk(page, "set q to 3");
+    await expect(strip(page)).toHaveAttribute("data-kind", "error");
+    await expect(strip(page)).toContainText("Graph 1 has no slider called q. Its sliders are b, m.");
 
-      await talk(page, "next");
-      await expect(strip(page)).toContainText("Selected The slope is m");
-      await talk(page, "delete this");
-      await expect(outlineItems(page)).toHaveCount(1);
-      await talk(page, "undo");
-      await expect(outlineItems(page)).toHaveCount(2);
-      await talk(page, "redo");
-      await expect(outlineItems(page)).toHaveCount(1);
-    },
-  );
+    await talk(page, "next");
+    await expect(strip(page)).toContainText("Selected The slope is m");
+    await talk(page, "delete this");
+    await expect(outlineItems(page)).toHaveCount(1);
+    await talk(page, "undo");
+    await expect(outlineItems(page)).toHaveCount(2);
+    await talk(page, "redo");
+    await expect(outlineItems(page)).toHaveCount(1);
+  });
 
   test("“play the graph” plays the selected graph's sound, and “stop” stops it", async ({ page }) => {
     await fakeSpeech(page);

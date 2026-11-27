@@ -20,12 +20,14 @@ import {
   diamondPoints,
   drawnBounds,
   drawnStrokeWidth,
+  equationSize,
   freehandPath,
   localBox,
   midpointAlong,
   objectTransform,
   placedBox,
   rotatePoint,
+  setEquationMeasure,
 } from "./drawing";
 
 const close = (a: { x: number; y: number }, b: { x: number; y: number }) => {
@@ -71,11 +73,16 @@ describe("drawing geometry for the SVG board", () => {
     expect(placedBox({ ...box, rotation: 90 })).toEqual({ minX: 10, minY: 20, maxX: 110, maxY: 60 });
   });
 
-  it("estimates text and equations as the document does, and unions many objects", () => {
+  it("estimates text as the document does, sizes equations as typeset, and unions many objects", () => {
     const text = createText({ text: "two\nlines", position: { x: 5, y: 5 }, fontSize: 20 });
     expect(drawnBounds(text)).toEqual(estimatedBounds([text]));
     const eq = createEquation({ latex: "x^2", position: { x: 100, y: 0 } });
-    expect(drawnBounds(eq)).toEqual(estimatedBounds([eq]));
+    // An equation's box is its measured size (MathLayer.tsx sets MathLive's measuring; here, the estimate).
+    const { width, height } = equationSize(eq);
+    expect(width).toBeGreaterThan(0);
+    expect(drawnBounds(eq)).toEqual({ minX: 100, minY: 0, maxX: 100 + width, maxY: height });
+    setEquationMeasure(() => ({ width: 40, height: 30 }));
+    expect(drawnBounds(eq)).toEqual({ minX: 100, minY: 0, maxX: 140, maxY: 30 });
     const pic = createPicture({
       position: { x: -50, y: 300 },
       size: { width: 20, height: 10 },

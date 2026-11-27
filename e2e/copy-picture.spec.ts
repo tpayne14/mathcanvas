@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
-import { canvasSelection, openApp, outlineItems, sceneElements } from "./helpers";
+import { canvasSelection, mathOnBoard, openApp, outlineItems, sceneElements } from "./helpers";
 
 type Color = readonly [number, number, number];
 
@@ -178,7 +178,7 @@ test.describe("copy to clipboard as a picture", () => {
       await outlineItems(page).first().click();
       await expect.poll(() => canvasSelection(page)).toEqual(["g"]);
 
-      const box = (await page.locator(".excalidraw__embeddable-container").boundingBox())!;
+      const box = (await mathOnBoard(page).boundingBox())!;
       await fromContextMenu(page, { x: box.x + box.width / 2, y: box.y + box.height / 3 }, "Copy to clipboard as PNG");
       await expect(page.locator(".Toast")).toContainText("Copied selection to clipboard as PNG");
 

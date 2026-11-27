@@ -1,7 +1,8 @@
 import { getStroke } from "perfect-freehand";
 import { estimatedBounds } from "../../doc/frameActions";
 import { boundsOfPoints, type Bounds } from "../../doc/geometry";
-import type { DocObject, Point, WorkspaceDocument } from "../../doc/types";
+import type { DocObject, Equation, Point, WorkspaceDocument } from "../../doc/types";
+import { workedLatex } from "../../math/solving";
 import { toExcalidrawWidth } from "../excalidraw/strokeWidths";
 
 /**
@@ -32,11 +33,53 @@ export function drawnStrokeWidth(kind: string, width: number): number {
   return toExcalidrawWidth(kind, width);
 }
 
-/** An object's box before rotation, relative to its `position`. Text and equations are estimated. */
+type Measure = (latex: string, fontSize: number) => { width: number; height: number };
+
+/** Until the math layer brings in MathLive's measuring (MathLayer.tsx), an equation's box is estimated. */
+let measureEquation: Measure = (latex, fontSize) => {
+  const padding = Math.round(fontSize * 0.3);
+  return { width: Math.max(1, latex.length) * fontSize * 0.6 + padding * 2, height: fontSize * 1.6 + padding * 2 };
+};
+
+/**
+ * Sets how equations are measured. MathLayer.tsx sets `measureEquation` from equationMarkup.ts, so this
+ * module's pure geometry doesn't load MathLive itself.
+ */
+export function setEquationMeasure(measure: Measure): void {
+  measureEquation = measure;
+  equationSizes.clear();
+}
+
+const equationSizes = new Map<string, { width: number; height: number }>();
+
+/**
+ * An equation's box: its typeset size (with its worked steps) plus padding, measured as the Excalidraw
+ * board measures it (`measureEquation`), so its glyphs, focus ring and bounds agree on both boards. Kept
+ * per LaTeX and size, since measuring lays the markup out in the page.
+ */
+export function equationSize(obj: Equation): { width: number; height: number } {
+  const latex = workedLatex(obj.latex, obj.solving);
+  const key = `${obj.fontSize}|${latex}`;
+  let size = equationSizes.get(key);
+  if (!size) {
+    size = measureEquation(latex, obj.fontSize);
+    // Not kept until the math fonts have loaded, since a fallback font measures a different size.
+    if (typeof document === "undefined" || !document.fonts || document.fonts.status === "loaded") {
+      if (equationSizes.size > 2000) equationSizes.clear();
+      equationSizes.set(key, size);
+    }
+  }
+  return size;
+}
+
+/** An object's box before rotation, relative to its `position`. Text is estimated until step 13. */
 export function localBox(obj: DocObject): Bounds {
   switch (obj.type) {
-    case "text":
     case "equation": {
+      const { width, height } = equationSize(obj);
+      return { minX: 0, minY: 0, maxX: width, maxY: height };
+    }
+    case "text": {
       const b = estimatedBounds([obj])!;
       return { minX: 0, minY: 0, maxX: b.maxX - obj.position.x, maxY: b.maxY - obj.position.y };
     }

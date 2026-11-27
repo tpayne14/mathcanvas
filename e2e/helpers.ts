@@ -41,6 +41,24 @@ export function boardElement(page: Page): Locator {
   return page.locator("#canvas-region .excalidraw, #canvas-region .mc-board");
 }
 
+/**
+ * Equations, graphs and geometry as the board shows them, bottom first, on either board: Excalidraw's embed
+ * boxes, or on the new board the math layer's equations and graphs and geometry's own groups.
+ */
+export function mathOnBoard(page: Page): Locator {
+  return page.locator(
+    ".excalidraw__embeddable-container, .mc-board-html > [data-object-id], .mc-objects > [data-object-type=geometry]",
+  );
+}
+
+/**
+ * What a screen reader finds for each equation on the board: Excalidraw's live math (an image named by its
+ * spoken form), or the new board's equation group (named the same way, its glyphs drawn in the math layer).
+ */
+export function equationsOnBoard(page: Page): Locator {
+  return page.locator(".excalidraw__embeddable-container [role=img], .mc-objects > [data-object-type=equation]");
+}
+
 /** Puts the keyboard focus on the board, as F6 does. */
 export async function focusBoard(page: Page) {
   await boardElement(page).focus();
@@ -112,7 +130,7 @@ export interface DrawnObject {
 
 /**
  * What the board draws, bottom first, on either board: Excalidraw's elements (a shape's label, a separate element
- * there, counts as the shape's text), or the SVG board's `[data-object-id]` groups. Unlike `boardObjects`, this
+ * there, counts as the shape's text), or the SVG board's object groups (`.mc-objects > [data-object-id]`). Unlike `boardObjects`, this
  * proves the board itself shows the change.
  */
 export async function drawnObjects(page: Page): Promise<DrawnObject[]> {
@@ -122,7 +140,7 @@ export async function drawnObjects(page: Page): Promise<DrawnObject[]> {
     return o ? (o.type === "shape" ? o.kind : o.type) : fallback;
   };
   if ((await boardKind(page)) === "svg") {
-    const drawn = await page.locator("#canvas-region .mc-board [data-object-id]").evaluateAll((groups) =>
+    const drawn = await page.locator("#canvas-region .mc-objects > [data-object-id]").evaluateAll((groups) =>
       groups.map((g) => {
         const drawing = g.querySelector<SVGGElement>(":scope > g[transform]");
         const transform = drawing?.getAttribute("transform") ?? "";

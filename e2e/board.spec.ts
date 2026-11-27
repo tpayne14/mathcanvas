@@ -1,10 +1,10 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
-import { expectAccessible } from "./helpers";
+import { expectAccessible, focusBoard } from "./helpers";
 
 /**
  * MathCanvas's own board (docs/canvas-plan.md), opened with ?canvas=svg. Step 1: the empty board, pan and
- * zoom. Step 4: a saved board's objects drawn on it.
+ * zoom. Step 4: a saved board's objects drawn on it. Step 5: equations, graphs and geometry on it.
  */
 
 async function openBoard(page: Page) {
@@ -91,20 +91,46 @@ const EVERY_TYPE = [
   { ...base("pic", 600, 200), type: "image", size: { width: 60, height: 40 }, src: PNG, alt: "A red square" },
 ];
 
-async function openEveryType(page: Page) {
+/** Equations, graphs and geometry (step 5): an equation, a graph with a slider, and an empty geometry. */
+const MATH = [
+  { ...base("eq", 40, 40), type: "equation", latex: "x^2+1=5", fontSize: 32 },
+  {
+    ...base("graph", 300, 40),
+    type: "graph",
+    size: { width: 360, height: 360 },
+    functions: [{ id: "f1", latex: "y=mx", color: "#1971c2" }],
+    plotPoints: [],
+    parameters: [{ name: "m", value: 1, min: -10, max: 10, step: 0.1 }],
+    viewport: { xMin: -10, xMax: 10, yMin: -10, yMax: 10 },
+  },
+  {
+    ...base("geo", 40, 200),
+    type: "geometry",
+    size: { width: 200, height: 150 },
+    unit: 40,
+    center: { x: 2.5, y: 1.875 },
+    background: "grid",
+    geoPoints: [],
+    figures: [],
+  },
+];
+
+async function openSaved(page: Page, objects: readonly { id: string }[]) {
   await openBoard(page);
   const document = {
     schemaVersion: 1,
-    objects: Object.fromEntries(EVERY_TYPE.map((o) => [o.id, o])),
-    order: EVERY_TYPE.map((o) => o.id),
+    objects: Object.fromEntries(objects.map((o) => [o.id, o])),
+    order: objects.map((o) => o.id),
   };
   await page.locator('input[type="file"]').setInputFiles({
     name: "every-type.mathcanvas.json",
     mimeType: "application/json",
     buffer: Buffer.from(JSON.stringify({ format: "mathcanvas", schemaVersion: 1, document })),
   });
-  await expect(page.locator(".mc-objects > [data-object-id]")).toHaveCount(EVERY_TYPE.length);
+  await expect(page.locator(".mc-objects > [data-object-id]")).toHaveCount(objects.length);
 }
+
+const openEveryType = (page: Page) => openSaved(page, EVERY_TYPE);
 
 test.describe("the SVG board", () => {
   test("opens with ?canvas=svg instead of Excalidraw, and keeps the choice", async ({ page }) => {
@@ -249,6 +275,59 @@ test.describe("the SVG board", () => {
         );
       })
       .toBe(true);
+  });
+
+  test("equations, graphs and geometry show at their place after panning and zooming", async ({ page }) => {
+    await openSaved(page, MATH);
+    const layer = page.locator(".mc-board-html");
+    const glyphs = layer.locator('[data-object-id="eq"] .ML__latex');
+    const plot = layer.locator('[data-object-id="graph"] .mc-graph svg').first();
+    const slider = layer.locator('[data-object-id="graph"] input[data-parameter="m"]');
+    await expect(glyphs).toBeVisible();
+    await expect(plot).toBeVisible();
+    await expect(slider).toBeVisible();
+    await expect(page.locator('[data-object-id="geo"] [data-testid="geometry-view"]')).toBeVisible();
+    // The math is hidden from screen readers; each object's group in the SVG has its name.
+    await expect(page.locator('.mc-objects > [data-object-id="eq"]')).toHaveAccessibleName(/x squared plus 1 equals 5/);
+
+    /** Each object's HTML (or nested drawing) sits on its SVG group's box, to the pixel. */
+    async function expectInPlace() {
+      for (const [id, part] of [
+        ["eq", layer.locator('[data-object-id="eq"]')],
+        ["graph", layer.locator('[data-object-id="graph"]')],
+        ["geo", page.locator('[data-object-id="geo"] [data-testid="geometry-view"]')],
+      ] as const) {
+        const box = id === "geo" ? null : page.locator(`.mc-objects > [data-object-id="${id}"] [data-part="box"]`);
+        const target = (await (box ?? page.locator(`.mc-objects > [data-object-id="${id}"] > g`)).boundingBox())!;
+        const drawn = (await part.boundingBox())!;
+        for (const k of ["x", "y", "width", "height"] as const)
+          expect(drawn[k], `${id} ${k}`).toBeCloseTo(target[k], 0);
+      }
+    }
+    await expectInPlace();
+    const before = (await glyphs.boundingBox())!;
+
+    // Pan by scrolling, then zoom in around the middle with Ctrl + scroll.
+    const middle = await boardMiddle(page);
+    await page.mouse.move(middle.x, middle.y);
+    await page.mouse.wheel(120, 80);
+    await expect.poll(async () => (await glyphs.boundingBox())!.x).toBeCloseTo(before.x - 120, 0);
+    await expectInPlace();
+    const s = (await view(page)).s;
+    await page.keyboard.down("Control");
+    await page.mouse.wheel(0, -300);
+    await page.keyboard.up("Control");
+    await expect.poll(async () => (await view(page)).s).toBeGreaterThan(s * 1.2);
+    await expect.poll(async () => (await glyphs.boundingBox())!.width).toBeGreaterThan(before.width * 1.2);
+    await expectInPlace();
+
+    // The slider still works on the zoomed board, and moving it is one undoable change.
+    const track = (await slider.boundingBox())!;
+    await page.mouse.click(track.x + track.width - 2, track.y + track.height / 2);
+    await expect(layer.locator('[data-object-id="graph"] input[data-parameter-value="m"]')).toHaveValue("10");
+    await focusBoard(page);
+    await page.keyboard.press("ControlOrMeta+Z");
+    await expect(layer.locator('[data-object-id="graph"] input[data-parameter-value="m"]')).toHaveValue("1");
   });
 
   // Step 7: the objects in the accessibility tree and the keyboard. Reading order for EVERY_TYPE: the first

@@ -1,10 +1,11 @@
-import { useEffect, useImperativeHandle, useRef } from "react";
-import type { ObjectId, ObjectStyle } from "../../doc/types";
+import { useEffect, useImperativeHandle, useRef, useState } from "react";
+import type { ObjectId, ObjectPatch, ObjectStyle } from "../../doc/types";
 import { fingerDistance, Pinch } from "../../ui/pinch";
 import type { CanvasController, CanvasTool, CanvasViewProps } from "../types";
 import "./board.css";
 import { boundsOfObjects, placedBox } from "./drawing";
 import { besideBoard, boardStops, cachedReadingOrder, focusRingCorners, pixels, type Stop } from "./focus";
+import { MathLayer } from "./MathLayer";
 import { Objects } from "./ObjectView";
 import {
   applyWheel,
@@ -70,6 +71,12 @@ export default function SvgCanvas(props: CanvasViewProps) {
   useEffect(() => {
     latest.current = props;
   });
+  // The math layer's callbacks, the same every render so its objects aren't drawn again for nothing.
+  const [mathCallbacks] = useState(() => ({
+    onEdit: (id: ObjectId, patch: ObjectPatch) => latest.current.onChanges([{ kind: "update", id, patch }]),
+    onSetParameter: (id: ObjectId, name: string, value: number) => latest.current.onSetParameter?.(id, name, value),
+    onTypeParameter: (id: ObjectId, name: string, value: number) => latest.current.onTypeParameter?.(id, name, value),
+  }));
 
   // The view and what's been drawn and reported of it. `view` is always current, so the controller's
   // conversions straight after a zoom see it; the DOM catches up on the next frame.
@@ -191,6 +198,8 @@ export default function SvgCanvas(props: CanvasViewProps) {
     const down = (e: PointerEvent) => {
       const middleButton = e.pointerType === "mouse" && e.button === 1;
       if (e.pointerType === "mouse" && e.button !== 0 && !middleButton) return;
+      // A graph's slider or its typed value (the math layer) takes its own pointer, as on the Excalidraw board.
+      if (!middleButton && e.target instanceof Element && e.target.closest(".mc-board-html input")) return;
       el.focus({ preventScroll: true });
       e.preventDefault();
       const at = { x: e.clientX, y: e.clientY };
@@ -494,7 +503,9 @@ export default function SvgCanvas(props: CanvasViewProps) {
           <polygon ref={ring} className="mc-focus-ring" visibility="hidden" aria-hidden="true" />
         </g>
       </svg>
-      <div className="mc-board-html" ref={htmlLayer} aria-hidden="true" />
+      <div className="mc-board-html" ref={htmlLayer}>
+        <MathLayer doc={props.document} {...mathCallbacks} />
+      </div>
     </div>
   );
 }

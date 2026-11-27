@@ -1,4 +1,4 @@
-import { render } from "@testing-library/react";
+import { fireEvent, render } from "@testing-library/react";
 import { createRef } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { applyCommand } from "../../doc/commands";
@@ -12,12 +12,17 @@ import {
   createShape,
   createText,
 } from "../../doc/factories";
-import { emptyDocument, type DocObject, type WorkspaceDocument } from "../../doc/types";
+import { emptyDocument, type DocObject, type Geometry, type WorkspaceDocument } from "../../doc/types";
 import { axeViolations } from "../../test/axe";
 import type { CanvasController, CanvasViewProps } from "../types";
 import { ARROWHEAD_SIZE, drawnBounds, freehandPath } from "./drawing";
 import { drawObject } from "./objects";
 import SvgCanvas from "./SvgCanvas";
+
+// MathLive's element setup needs a real browser; the math layer only uses its markup.
+vi.mock("../../math/mathlive-setup", () => ({ plainLetters: () => {} }));
+// JSXGraph needs layout jsdom doesn't have; the e2e tests check the plot itself.
+vi.mock("../../ui/math/GraphView", () => ({ GraphView: () => <div data-testid="graph-plot" /> }));
 
 // Counts how often each object is drawn, to show an edit draws only the object it changed.
 vi.mock("./objects", async (importOriginal) => {
@@ -188,11 +193,43 @@ describe("objects on the SVG board", () => {
     expect(container.querySelector('image[href^="http"]')).toBeNull();
   });
 
-  it("holds equations, graphs and geometry in their box until step 5 draws them", () => {
-    const { group } = renderBoard(everyType());
-    expect(group("graph").querySelector('[data-part="box"]')).toHaveAttribute("width", "360");
-    expect(group("geo")).toHaveAttribute("data-object-type", "geometry");
-    expect(group("eq").querySelector('[data-part="box"]')).toBeInTheDocument();
+  it("draws equations and graphs in the HTML layer at their box, and geometry in its group", () => {
+    const doc = everyType();
+    const graph = { ...doc.objects.graph!, parameters: [{ name: "a", value: 2, min: -5, max: 5, step: 0.5 }] };
+    const onSetParameter = vi.fn();
+    const { group, container } = renderBoard(
+      { ...doc, objects: { ...doc.objects, graph, eq: { ...doc.objects.eq!, rotation: 90 } } },
+      { onSetParameter },
+    );
+    const layer = container.querySelector<HTMLElement>(".mc-board-html")!;
+    const html = (id: string) => layer.querySelector<HTMLElement>(`[data-object-id="${id}"]`)!;
+
+    // The equation's glyphs fill its box (its SVG group's), turned about the middle, hidden from screen readers.
+    const eq = html("eq");
+    const box = drawnBounds({ ...doc.objects.eq!, rotation: 0 });
+    expect(eq.style.left).toBe("700px");
+    expect(eq.style.top).toBe("0px");
+    expect(eq.style.width).toBe(`${box.maxX - box.minX}px`);
+    expect(eq.style.transform).toBe("rotate(90deg)");
+    expect(eq.querySelector(".mc-equation")).toHaveAttribute("aria-hidden", "true");
+    expect(group("eq").querySelector('[data-part="box"]')).toHaveAttribute("width", String(box.maxX - box.minX));
+
+    // The graph's plot is hidden from screen readers, and its sliders are real inputs that report moves.
+    const g = html("graph");
+    expect(g.style.left).toBe("700px");
+    expect(g.style.width).toBe("360px");
+    expect(g.querySelector(".mc-board-plot")).toHaveAttribute("aria-hidden", "true");
+    const slider = g.querySelector<HTMLInputElement>('input[type="range"]')!;
+    expect(slider).toHaveValue("2");
+    fireEvent.change(slider, { target: { value: "3" } });
+    expect(onSetParameter).toHaveBeenCalledWith("graph", "a", 3);
+
+    // Geometry is drawn as on the Excalidraw board, nested in its own group; nothing of it in the layer.
+    const geo = doc.objects.geo as Geometry;
+    expect(group("geo").querySelector("svg.mc-geometry")).toHaveAttribute("width", String(geo.size.width));
+    expect(html("geo")).toBeNull();
+    // Only equations and graphs are in the layer.
+    expect([...layer.children].map((el) => el.getAttribute("data-object-id"))).toEqual(["eq", "graph"]);
   });
 
   it("draws only the object an edit changed, and moves it in the stack when the order changes", () => {
