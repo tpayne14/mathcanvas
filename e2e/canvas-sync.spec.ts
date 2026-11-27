@@ -29,8 +29,7 @@ test.describe("canvas and outline stay in sync", () => {
     await expect(page.getByRole("button", { name: "Select", exact: true })).toHaveAttribute("aria-pressed", "true");
   });
 
-  // Draws with the pen: step 12.
-  test("freehand drawing becomes an object", { tag: ["@excalidraw", "@needs-step-12"] }, async ({ page }) => {
+  test("freehand drawing becomes an object", async ({ page }) => {
     await openApp(page);
     await page.getByRole("button", { name: "Pen" }).click();
     await dragOnCanvas(page, [120, 120], [260, 200]);

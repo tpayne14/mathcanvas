@@ -98,6 +98,7 @@ function renderBoard(doc: WorkspaceDocument = board(), overrides: Partial<Canvas
     focusedId,
     boardEl,
     ring,
+    view: () => result.container.querySelector<SVGGElement>(".mc-view")!,
     state,
     onSelectionChange,
     onChanges,
@@ -596,5 +597,78 @@ describe("drawing shapes (step 11)", () => {
     pointer("pointerMove", boardEl, 150, 520);
     expect(container.querySelector(".mc-draft")).toBeNull();
     expect(onChanges).not.toHaveBeenCalled();
+  });
+});
+
+describe("the pen (step 12)", () => {
+  const at = (
+    type: "pointerDown" | "pointerMove" | "pointerUp",
+    target: Element,
+    pointerType: string,
+    id: number,
+    x: number,
+    y: number,
+  ) => fireEvent[type](target, { pointerId: id, pointerType, button: 0, clientX: x, clientY: y });
+
+  it("draws a live stroke, added when it lifts; the pen stays chosen", () => {
+    const onToolChange = vi.fn();
+    const { boardEl, controller, onChanges, container } = renderBoard(undefined, { onToolChange });
+    act(() => controller().setTool("freehand"));
+    at("pointerDown", boardEl, "mouse", 1, 600, 400);
+    at("pointerMove", boardEl, "mouse", 1, 620, 410);
+    at("pointerMove", boardEl, "mouse", 1, 640, 430);
+    expect(container.querySelector(".mc-draft path")).toBeInTheDocument();
+    expect(onChanges).not.toHaveBeenCalled();
+    at("pointerUp", boardEl, "mouse", 1, 640, 430);
+    expect(container.querySelector(".mc-draft")).toBeNull();
+    expect(onChanges).toHaveBeenCalledWith([
+      expect.objectContaining({
+        kind: "add",
+        object: expect.objectContaining({
+          type: "freehand",
+          position: { x: 600, y: 400 },
+          points: [
+            { x: 0, y: 0 },
+            { x: 20, y: 10 },
+            { x: 40, y: 30 },
+          ],
+        }),
+      }),
+    ]);
+    expect(onToolChange).toHaveBeenLastCalledWith("freehand");
+    expect(boardEl.dataset.tool).toBe("freehand");
+  });
+
+  it("a second finger cancels the stroke; after a stylus, a finger pans with Only a stylus draws", () => {
+    const { boardEl, controller, onChanges, view } = renderBoard(undefined, { stylusOnly: true });
+    act(() => controller().setTool("freehand"));
+    at("pointerDown", boardEl, "touch", 1, 300, 300);
+    at("pointerMove", boardEl, "touch", 1, 330, 320);
+    at("pointerDown", boardEl, "touch", 2, 500, 300);
+    at("pointerUp", boardEl, "touch", 2, 500, 300);
+    at("pointerUp", boardEl, "touch", 1, 330, 320);
+    expect(onChanges).not.toHaveBeenCalled();
+
+    // Before any stylus, a finger draws.
+    at("pointerDown", boardEl, "touch", 3, 100, 100);
+    at("pointerMove", boardEl, "touch", 3, 150, 120);
+    at("pointerUp", boardEl, "touch", 3, 150, 120);
+    expect(onChanges).toHaveBeenCalledTimes(1);
+    // A stylus draws, and from then on a finger moves the board.
+    at("pointerDown", boardEl, "pen", 4, 200, 200);
+    at("pointerMove", boardEl, "pen", 4, 240, 220);
+    at("pointerUp", boardEl, "pen", 4, 240, 220);
+    expect(onChanges).toHaveBeenCalledTimes(2);
+    const before = view().getAttribute("transform");
+    at("pointerDown", boardEl, "touch", 5, 400, 400);
+    at("pointerMove", boardEl, "touch", 5, 450, 430);
+    at("pointerUp", boardEl, "touch", 5, 450, 430);
+    expect(onChanges).toHaveBeenCalledTimes(2);
+    return new Promise<void>((done) =>
+      requestAnimationFrame(() => {
+        expect(view().getAttribute("transform")).not.toBe(before);
+        done();
+      }),
+    );
   });
 });

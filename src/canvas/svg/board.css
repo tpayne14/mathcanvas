@@ -212,7 +212,8 @@
   [data-tool="ellipse"],
   [data-tool="diamond"],
   [data-tool="line"],
-  [data-tool="arrow"]
+  [data-tool="arrow"],
+  [data-tool="freehand"]
 ) {
   cursor: crosshair;
 }

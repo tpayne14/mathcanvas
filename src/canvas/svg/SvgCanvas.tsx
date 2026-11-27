@@ -13,6 +13,7 @@ import "./board.css";
 import { boundsOfObjects, localBox, placedBox, rotationCenter } from "./drawing";
 import { besideBoard, boardStops, cachedReadingOrder, focusRingCorners, pixels, type Stop } from "./focus";
 import { arrowDelta, moveChanges, movingIds } from "./moving";
+import { addPoint, fingerPans, strokeFrom } from "./pen";
 import { isLineTool, shapeFromDrag, shapeKindFor } from "./shapes";
 import { handleLayout, resizeBy, resizeChange, rotationTo, type Corner, type Resize } from "./resizing";
 import { addToSelection, boxBetween, clickSelection, objectsInBox } from "./selection";
@@ -322,6 +323,9 @@ export default function SvgCanvas(props: CanvasViewProps) {
     // A shape being drawn (step 11): where it started, and a line's start after one tap (the second ends it).
     let drawing: { id: number; start: Point; startScreen: ScreenPoint } | null = null;
     let lineStart: Point | null = null;
+    // A pen stroke being drawn (step 12), and whether a stylus has drawn on this board yet.
+    let stroke: { id: number; origin: Point; points: readonly Point[] } | null = null;
+    let stylusSeen = false;
     const drawingStyle = () => s.drawingStyle;
     /** Adds the drawn shape, selected, and goes back to Select, as the Excalidraw board does. */
     const finishShape = (start: Point, end: Point | null) => {
@@ -461,6 +465,11 @@ export default function SvgCanvas(props: CanvasViewProps) {
           drawBox(null, null);
           handle = null;
           clearPreview();
+          // A second finger landing cancels the stroke and pinches instead.
+          if (stroke) {
+            stroke = null;
+            setDraft(null);
+          }
           const { middle, distance } = twoFingers();
           const m = vp.local(middle.x, middle.y);
           pinch = { zoom: s.view.s, scale: new Pinch(distance), anchor: toScene(s.view, m) };
@@ -477,6 +486,20 @@ export default function SvgCanvas(props: CanvasViewProps) {
           // It still works while the pointer stays over the board.
         }
       };
+      if (!middleButton && s.tool === "freehand") {
+        if (e.pointerType === "pen") stylusSeen = true;
+        if (fingerPans(e.pointerType, Boolean(latest.current.stylusOnly), stylusSeen)) {
+          // Once a stylus has drawn, with "Only a stylus draws" on, a finger moves the board.
+          capture();
+          startDrag(e.pointerId, at);
+          return;
+        }
+        const origin = toScene(s.view, vp.local(at.x, at.y));
+        stroke = { id: e.pointerId, origin, points: [{ x: 0, y: 0 }] };
+        setDraft(strokeFrom(origin, stroke.points, s.drawingStyle, "draft"));
+        capture();
+        return;
+      }
       if (!middleButton && shapeKindFor(s.tool)) {
         // A shape tool draws wherever it's pressed, over objects too.
         drawing = { id: e.pointerId, start: lineStart ?? toScene(s.view, vp.local(at.x, at.y)), startScreen: at };
@@ -531,6 +554,19 @@ export default function SvgCanvas(props: CanvasViewProps) {
       }
       if (box && e.pointerId === box.id) {
         drawBox(box.start, { x: e.clientX, y: e.clientY });
+        return;
+      }
+      if (stroke && e.pointerId === stroke.id) {
+        // Every point the browser saw since the last frame, for a smooth line.
+        const events = typeof e.getCoalescedEvents === "function" ? e.getCoalescedEvents() : [];
+        let points = stroke.points;
+        for (const ev of events.length ? events : [e]) {
+          points = addPoint(points, stroke.origin, toScene(s.view, vp.local(ev.clientX, ev.clientY)));
+        }
+        if (points !== stroke.points) {
+          stroke.points = points;
+          setDraft(strokeFrom(stroke.origin, points, s.drawingStyle, "draft"));
+        }
         return;
       }
       if (drawing && e.pointerId === drawing.id) {
@@ -609,6 +645,16 @@ export default function SvgCanvas(props: CanvasViewProps) {
         return;
       }
       const at = { x: e.clientX, y: e.clientY };
+      if (stroke?.id === e.pointerId) {
+        const done = stroke;
+        stroke = null;
+        setDraft(null);
+        // Added when the pen lifts, one undo step ("Drew Freehand drawing 1"); the pen stays chosen.
+        if (e.type === "pointerup") {
+          latest.current.onChanges([{ kind: "add", object: strokeFrom(done.origin, done.points, s.drawingStyle) }]);
+        }
+        return;
+      }
       if (drawing?.id === e.pointerId) {
         const { start, startScreen } = drawing;
         drawing = null;

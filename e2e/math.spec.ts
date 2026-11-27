@@ -4,6 +4,8 @@ import {
   addWithKeyboard,
   boardElement,
   boardKind,
+  boardObjects,
+  boardSelection,
   boardView,
   canvasSelection,
   chooseFromMenu,
@@ -1048,25 +1050,31 @@ test.describe("copying math", () => {
 });
 
 test.describe("style toolbar", () => {
-  // Draws with the pen: step 12.
-  test(
-    "the Pen gets colors and line widths under the tools, and draws with them",
-    { tag: ["@excalidraw", "@needs-step-12"] },
-    async ({ page }) => {
-      await openApp(page);
-      await expect(page.getByTestId("style-bar")).toHaveCount(0);
-      await page.getByRole("button", { name: "Pen", exact: true }).click();
-      const bar = page.getByRole("group", { name: "Pen style" });
-      await expect(bar).toBeVisible();
-      await expect(bar.getByRole("button", { name: "Black", exact: true })).toHaveAttribute("aria-pressed", "true");
-      await expect(bar.getByRole("button", { name: "Medium", exact: true })).toHaveAttribute("aria-pressed", "true");
-      // A pen stroke has no fill.
-      await expect(bar.getByRole("button", { name: "No fill" })).toHaveCount(0);
+  test("the Pen gets colors and line widths under the tools, and draws with them", async ({ page }) => {
+    await openApp(page);
+    await expect(page.getByTestId("style-bar")).toHaveCount(0);
+    await page.getByRole("button", { name: "Pen", exact: true }).click();
+    const bar = page.getByRole("group", { name: "Pen style" });
+    await expect(bar).toBeVisible();
+    await expect(bar.getByRole("button", { name: "Black", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(bar.getByRole("button", { name: "Medium", exact: true })).toHaveAttribute("aria-pressed", "true");
+    // A pen stroke has no fill.
+    await expect(bar.getByRole("button", { name: "No fill" })).toHaveCount(0);
 
-      await bar.getByRole("button", { name: "Red", exact: true }).click();
-      await bar.getByRole("button", { name: "Thick", exact: true }).click();
-      await expect(bar.getByRole("button", { name: "Red", exact: true })).toHaveAttribute("aria-pressed", "true");
-      await dragOnCanvas(page, [300, 200], [450, 260]);
+    await bar.getByRole("button", { name: "Red", exact: true }).click();
+    await bar.getByRole("button", { name: "Thick", exact: true }).click();
+    await expect(bar.getByRole("button", { name: "Red", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await dragOnCanvas(page, [300, 200], [450, 260]);
+    if ((await boardKind(page)) === "svg") {
+      // The new board draws it in red with no fill, Thick, as the board file keeps it.
+      await expect.poll(async () => (await boardObjects(page)).length).toBe(1);
+      const [stroke] = await boardObjects(page);
+      expect(stroke).toMatchObject({ type: "freehand", style: { stroke: "#e03131", fill: null } });
+      await expect(page.locator(".mc-objects > [data-object-type=freehand] path").first()).toHaveAttribute(
+        "fill",
+        "#e03131",
+      );
+    } else {
       await expect.poll(async () => (await sceneElements(page)).length).toBe(1);
       const [stroke] = await sceneElements(page);
       expect(stroke).toMatchObject({
@@ -1075,8 +1083,8 @@ test.describe("style toolbar", () => {
         strokeWidth: 4,
         backgroundColor: "transparent",
       });
-    },
-  );
+    }
+  });
 
   test("with something selected it restyles that, and More colors has the full palette", async ({ page }) => {
     await openApp(page);
@@ -1125,23 +1133,26 @@ test.describe("style toolbar", () => {
     expect(await lastAnnouncement(page)).toBe("Undid: Filled Rectangle 1 light blue");
   });
 
-  // Draws with the pen too, and reads Excalidraw's widths: step 12.
-  test(
-    "lines and shapes are drawn as thick as the pen at the same line width",
-    { tag: ["@excalidraw", "@needs-step-12"] },
-    async ({ page }) => {
-      await openApp(page);
-      const drawn = [
-        { tool: "Pen", from: [100, 40], to: [300, 60] },
-        { tool: "Line", from: [100, 140], to: [300, 140] },
-        { tool: "Rectangle", from: [100, 220], to: [300, 300] },
-      ] as const;
-      for (const { tool, from, to } of drawn) {
-        await page.getByRole("button", { name: tool, exact: true }).click();
-        await page.getByTestId("style-bar").getByRole("button", { name: "Thick", exact: true }).click();
-        await dragOnCanvas(page, [...from], [...to]);
-        await page.keyboard.press("Escape");
-      }
+  test("lines and shapes are drawn as thick as the pen at the same line width", async ({ page }) => {
+    await openApp(page);
+    const drawn = [
+      { tool: "Pen", from: [100, 40], to: [300, 60] },
+      { tool: "Line", from: [100, 140], to: [300, 140] },
+      { tool: "Rectangle", from: [100, 220], to: [300, 300] },
+    ] as const;
+    for (const { tool, from, to } of drawn) {
+      await page.getByRole("button", { name: tool, exact: true }).click();
+      await page.getByTestId("style-bar").getByRole("button", { name: "Thick", exact: true }).click();
+      await dragOnCanvas(page, [...from], [...to]);
+      await page.keyboard.press("Escape");
+    }
+    if ((await boardKind(page)) === "svg") {
+      // The new board draws a line and a shape's edge as wide as the pen stroke's outline.
+      await expect.poll(async () => (await boardObjects(page)).length).toBe(3);
+      const objects = page.locator(".mc-objects > [data-object-id]");
+      await expect(objects.nth(1).locator("polyline:not([data-part=hit])")).toHaveAttribute("stroke-width", "24");
+      await expect(objects.nth(2).locator("rect:not([data-part=hit])")).toHaveAttribute("stroke-width", "24");
+    } else {
       await expect.poll(async () => (await sceneElements(page)).length).toBe(3);
       // Excalidraw inks a pen stroke several times its width across; a line or a shape's edge just its width.
       expect((await sceneElements(page)).map((e) => [e.type, e.strokeWidth])).toEqual([
@@ -1149,120 +1160,121 @@ test.describe("style toolbar", () => {
         ["line", 24],
         ["rectangle", 24],
       ]);
-      // Still "thick" to the board, the style bar and the details.
-      await outlineItems(page).last().click();
-      const bar = page.getByRole("group", { name: "Style of Rectangle 1" });
-      await expect(bar.getByRole("button", { name: "Thick", exact: true })).toHaveAttribute("aria-pressed", "true");
-      await bar.getByRole("button", { name: "Thin", exact: true }).click();
-      expect(await lastAnnouncement(page)).toBe("Made the lines of Rectangle 1 thin");
-      await expect.poll(async () => (await sceneElements(page))[2]!.strokeWidth).toBe(2.5);
-    },
-  );
+    }
+    // Still "thick" to the board, the style bar and the details.
+    await outlineItems(page).last().click();
+    const bar = page.getByRole("group", { name: "Style of Rectangle 1" });
+    await expect(bar.getByRole("button", { name: "Thick", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await bar.getByRole("button", { name: "Thin", exact: true }).click();
+    expect(await lastAnnouncement(page)).toBe("Made the lines of Rectangle 1 thin");
+    if ((await boardKind(page)) === "svg") {
+      await expect(
+        page.locator(".mc-objects > [data-object-id]").nth(2).locator("rect:not([data-part=hit])"),
+      ).toHaveAttribute("stroke-width", "2.5");
+    } else await expect.poll(async () => (await sceneElements(page))[2]!.strokeWidth).toBe(2.5);
+  });
 });
 
 test.describe("drawing over graphs", () => {
-  // Draws with the pen over a graph: step 12.
-  test(
-    "pen strokes over a graph show on top of it, and can be selected with it",
-    { tag: ["@excalidraw", "@needs-step-12"] },
-    async ({ page }) => {
-      await openApp(page);
-      await addWithKeyboard(page, { kind: "Graph", latex: "y=x^2", x: 100, y: 100 });
-      const graph = (await mathOnBoard(page).boundingBox())!;
-      await page.keyboard.press("Escape");
-      const canvas = boardElement(page);
-      await canvas.focus();
-      await page.keyboard.press("p");
-      await page.mouse.move(graph.x - 30, graph.y + 60);
-      await page.mouse.down();
-      for (let i = 1; i <= 20; i++) await page.mouse.move(graph.x - 30 + i * 18, graph.y + 60 + i * 8);
-      await page.mouse.up();
-      expect((await sceneElements(page)).map((e) => e.type)).toEqual(["embeddable", "freedraw"]);
+  test("pen strokes over a graph show on top of it, and can be selected with it", async ({ page }) => {
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Graph", latex: "y=x^2", x: 100, y: 100 });
+    const graph = (await mathOnBoard(page).boundingBox())!;
+    await page.keyboard.press("Escape");
+    const canvas = boardElement(page);
+    await canvas.focus();
+    await page.keyboard.press("p");
+    await page.mouse.move(graph.x - 30, graph.y + 60);
+    await page.mouse.down();
+    for (let i = 1; i <= 20; i++) await page.mouse.move(graph.x - 30 + i * 18, graph.y + 60 + i * 8);
+    await page.mouse.up();
+    const svg = (await boardKind(page)) === "svg";
+    await expect.poll(async () => (await boardObjects(page)).map((o) => o.type)).toEqual(["graph", "freehand"]);
 
-      // Excalidraw always puts a graph above the canvas, so nothing between its plot
-      // and the canvas may be opaque, or it would hide what's drawn over it.
-      const opaque = await page.evaluate(() => {
-        const found: string[] = [];
-        let el: Element | null = document.querySelector(".excalidraw__embeddable-container svg");
-        while (el && !el.classList.contains("excalidraw__embeddable-container")) {
-          const cs = getComputedStyle(el);
-          if (cs.backgroundColor !== "rgba(0, 0, 0, 0)" || cs.backgroundImage !== "none")
-            found.push(el.className.toString());
-          el = el.parentElement;
-        }
-        return found;
-      });
-      expect(opaque).toEqual([]);
+    // Excalidraw always puts a graph above the canvas, so nothing between its plot
+    // and the canvas may be opaque, or it would hide what's drawn over it.
+    const opaque = await page.evaluate(() => {
+      const found: string[] = [];
+      // On either board, from the plot up to its box over the drawing.
+      let el: Element | null = document.querySelector(
+        ".excalidraw__embeddable-container svg, .mc-board-html > [data-math=graph] svg",
+      );
+      while (el && !el.matches(".excalidraw__embeddable-container, .mc-board-html")) {
+        const cs = getComputedStyle(el);
+        if (cs.backgroundColor !== "rgba(0, 0, 0, 0)" || cs.backgroundImage !== "none")
+          found.push(el.className.toString());
+        el = el.parentElement;
+      }
+      return found;
+    });
+    expect(opaque).toEqual([]);
 
-      // Both are their own objects, and a selection box takes them together.
-      await canvas.focus();
-      await page.keyboard.press("s");
-      await page.mouse.move(graph.x - 60, graph.y - 30);
-      await page.mouse.down();
-      await page.mouse.move(graph.x + graph.width / 2, graph.y + graph.height / 2, { steps: 5 });
-      await page.mouse.move(graph.x + graph.width + 40, graph.y + graph.height + 40, { steps: 5 });
-      await page.mouse.up();
-      await expect.poll(async () => (await canvasSelection(page)).length).toBe(2);
-    },
-  );
+    // Both are their own objects, and a selection box takes them together.
+    await canvas.focus();
+    await page.keyboard.press("s");
+    // A selection box is a drag on Excalidraw; on the new board a drag pans, and Shift + drag draws the box.
+    if (svg) await page.keyboard.down("Shift");
+    await page.mouse.move(graph.x - 60, graph.y - 30);
+    await page.mouse.down();
+    await page.mouse.move(graph.x + graph.width / 2, graph.y + graph.height / 2, { steps: 5 });
+    await page.mouse.move(graph.x + graph.width + 40, graph.y + graph.height + 40, { steps: 5 });
+    await page.mouse.up();
+    if (svg) await page.keyboard.up("Shift");
+    await expect.poll(async () => (await boardSelection(page)).length).toBe(2);
+  });
 });
 
 test.describe("touch screens", () => {
   test.use({ hasTouch: true });
 
-  // The pen and "Only a stylus draws": step 12.
-  test(
-    "fingers keep drawing after a stylus was used, unless only a stylus should draw",
-    { tag: ["@excalidraw", "@needs-step-12"] },
-    async ({ page }) => {
-      await openApp(page);
-      const canvas = boardElement(page);
-      await canvas.focus();
-      await page.keyboard.press("p");
-      const cdp = await page.context().newCDPSession(page);
-      const strokes = async () => (await sceneElements(page)).filter((e) => e.type === "freedraw").length;
+  test("fingers keep drawing after a stylus was used, unless only a stylus should draw", async ({ page }) => {
+    await openApp(page);
+    const canvas = boardElement(page);
+    await canvas.focus();
+    await page.keyboard.press("p");
+    const cdp = await page.context().newCDPSession(page);
+    const strokes = async () => (await boardObjects(page)).filter((o) => o.type === "freehand").length;
 
-      // A stylus stroke: Excalidraw would now stop fingers drawing ("pen mode").
-      const pen = async (type: "mousePressed" | "mouseMoved" | "mouseReleased", x: number, y: number) =>
-        cdp.send("Input.dispatchMouseEvent", {
-          type,
-          x,
-          y,
-          button: "left",
-          buttons: type === "mouseReleased" ? 0 : 1,
-          pointerType: "pen",
-          clickCount: 1,
+    // A stylus stroke: Excalidraw would now stop fingers drawing ("pen mode").
+    const pen = async (type: "mousePressed" | "mouseMoved" | "mouseReleased", x: number, y: number) =>
+      cdp.send("Input.dispatchMouseEvent", {
+        type,
+        x,
+        y,
+        button: "left",
+        buttons: type === "mouseReleased" ? 0 : 1,
+        pointerType: "pen",
+        clickCount: 1,
+      });
+    await pen("mousePressed", 300, 300);
+    for (let i = 1; i <= 10; i++) await pen("mouseMoved", 300 + i * 10, 300 + i * 4);
+    await pen("mouseReleased", 400, 340);
+    await expect.poll(strokes).toBe(1);
+
+    const finger = async (x: number, y: number) => {
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+      for (let i = 1; i <= 10; i++) {
+        await cdp.send("Input.dispatchTouchEvent", {
+          type: "touchMove",
+          touchPoints: [{ x: x + i * 10, y: y + i * 5 }],
         });
-      await pen("mousePressed", 300, 300);
-      for (let i = 1; i <= 10; i++) await pen("mouseMoved", 300 + i * 10, 300 + i * 4);
-      await pen("mouseReleased", 400, 340);
-      await expect.poll(strokes).toBe(1);
+      }
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    };
+    await finger(300, 450);
+    await expect.poll(strokes).toBe(2);
 
-      const finger = async (x: number, y: number) => {
-        await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
-        for (let i = 1; i <= 10; i++) {
-          await cdp.send("Input.dispatchTouchEvent", {
-            type: "touchMove",
-            touchPoints: [{ x: x + i * 10, y: y + i * 5 }],
-          });
-        }
-        await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-      };
-      await finger(300, 450);
-      await expect.poll(strokes).toBe(2);
-
-      // With "Only a stylus draws" on, a finger no longer draws.
-      await chooseFromMenu(page, "Settings");
-      const settings = page.getByRole("dialog", { name: "Settings" });
-      await settings.getByRole("checkbox", { name: "Only a stylus draws" }).check();
-      await settings.getByRole("button", { name: "Done" }).click();
-      await canvas.focus();
-      await page.keyboard.press("p");
-      await finger(300, 600);
-      await page.waitForTimeout(300);
-      expect(await strokes()).toBe(2);
-    },
-  );
+    // With "Only a stylus draws" on, a finger no longer draws.
+    await chooseFromMenu(page, "Settings");
+    const settings = page.getByRole("dialog", { name: "Settings" });
+    await settings.getByRole("checkbox", { name: "Only a stylus draws" }).check();
+    await settings.getByRole("button", { name: "Done" }).click();
+    await canvas.focus();
+    await page.keyboard.press("p");
+    await finger(300, 600);
+    await page.waitForTimeout(300);
+    expect(await strokes()).toBe(2);
+  });
 
   test("a tap with the Graph tool opens a field that takes typing straight away", async ({ page }) => {
     await openApp(page);
