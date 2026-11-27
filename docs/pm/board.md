@@ -10,6 +10,16 @@ Kept by the project manager, as [its playbook](playbook.md) says. Any session th
 
 Decisions and blockers only the owner can clear. Each says what it holds up.
 
+### D3. Trusted Types and MathLive's editor (asked 27 November 2026)
+
+**Question:** MathLive's math editor writes markup that the equation sanitizer removes (an editable keyboard field, roles and ARIA attributes, its own layout), so with Trusted Types on, every math field stops working; how should Trusted Types handle it?
+
+1. **A second, editor-only allowlist (recommended).** The `default` policy (what MathLive's editor writes through) gets its own allowlist with exactly the elements and attributes the editor uses, still with no scripts, event handlers or links; equations keep the strict one. Everything else in the page stays locked down, which is the point of Trusted Types. It changes section 8, item 2 of the security design, so the cryptographer's review would look at it too.
+2. **No Trusted Types until 1.8.** Keep today's protection (every equation through the sanitizer, no `'unsafe-eval'`) and decide again when Excalidraw goes. Simplest, but nothing stops other code from writing HTML.
+3. **Draw the editor's math ourselves.** Replace MathLive's editor on the board: a large job, months not days.
+
+**Holds up:** turning Trusted Types on for the new board (step 16's first half). The policy code is in and tested, and the speed half of step 16 and everything after it go on meanwhile.
+
 ### Not holding anything up yet
 
 The owner's own items, from the roadmap. They're listed so nothing is forgotten; the project manager won't send notifications about them until they hold up work.
@@ -42,6 +52,7 @@ In order. Each step leaves the branch working.
 
 Latest first. Keep the last 15; the git history has the rest.
 
+- **27 November 2026:** 1.0, step 16, Trusted Types half: the policy module is in and tested; turned on, MathLive's editor broke, so it's installed but not required until the owner answers D3.
 - **27 November 2026:** 1.0, step 15 of 17: graphs on the new board are our own SVG, not JSXGraph: curves sampled per pixel and split at jumps and gaps (`src/math/plot.ts`), grid, axes, dashed boundaries and edge arrows as SVG, looking the same as on the Excalidraw board. All 456 e2e and 2018 unit tests pass.
 - **27 November 2026:** 1.0, step 14 of 17: the editors in place on the new board. Double-click and Enter open the equation, graph and geometry editors; a graph being edited plots as typed, takes the pointer and has a border; Ctrl + click opens a link. All 23 tests that waited on this run on both boards; only 9 Excalidraw-only tests (for 1.8) are left out of the new board. 455 e2e and 2010 unit tests pass.
 - **27 November 2026:** 1.0, step 13 of 17: text on the new board. The Text tool places text with a tap; Enter or a double-click edits a text or a shape's text in place, in a field that moves with the board; text in shapes wraps to them. Both tests that waited on this run on both boards; 430 e2e and 2010 unit tests pass.

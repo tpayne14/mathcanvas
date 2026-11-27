@@ -1,6 +1,7 @@
 import createDOMPurify, { type Config, type DOMPurify } from "dompurify";
 import { convertLatexToMarkup } from "mathlive";
 import "../../math/mathlive-setup";
+import { trustedMath } from "../../security/trustedTypes";
 
 /*
  * Equations come from boards, and boards may come from an imported file or,
@@ -130,6 +131,19 @@ export function sanitizeMathMarkup(html: string): string {
   return instance.sanitize(html, CONFIG);
 }
 
+/**
+ * As sanitizeMathMarkup, and how many elements or attributes it removed (DOMPurify's own count), so the
+ * Trusted Types default policy can tell what other code writes that the allowlist doesn't let through.
+ */
+export function sanitizeMathMarkupCounting(html: string): { html: string; removed: number } {
+  const instance = getPurifier();
+  if (!instance) return { html: "", removed: 0 };
+  const clean = instance.sanitize(html, CONFIG);
+  // DOMPurify parses into a <body> it then lists as removed; that isn't anything taken out of the markup.
+  const removed = instance.removed.filter((r) => !("element" in r) || r.element.nodeName !== "BODY").length;
+  return { html: clean, removed };
+}
+
 /** MathLive's markup for some LaTeX, sanitized. Empty if it can't be typeset. */
 export function safeMarkup(latex: string): string {
   try {
@@ -151,7 +165,8 @@ export function measureEquation(latex: string, fontSize: number): { width: numbe
   const probe = document.createElement("span");
   probe.className = "mc-equation";
   probe.style.cssText = `position:absolute;left:-10000px;top:0;visibility:hidden;white-space:nowrap;font-size:${fontSize}px`;
-  probe.innerHTML = safeMarkup(latex) || "&nbsp;";
+  // Through the Trusted Types policy where the page has one (security/trustedTypes.ts).
+  probe.innerHTML = trustedMath(safeMarkup(latex) || "&nbsp;");
   document.body.append(probe);
   const rect = probe.getBoundingClientRect();
   probe.remove();
