@@ -18,7 +18,7 @@ import * as Y from "yjs";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import { applyCommand, type Command } from "./commands";
 import { deepEqual } from "./equality";
-import { emptyDocument, type DocObject, type ObjectId, type WorkspaceDocument } from "./types";
+import { type DocObject, emptyDocument, type ObjectId, objectOf, type WorkspaceDocument } from "./types";
 import { DocumentFormatError } from "./validate";
 import { writeDiff } from "./ydiff";
 import { compareOrder, LOAD_ORIGIN, objectEntries, objectsOf, readObject, toYDoc } from "./ydoc";
@@ -105,7 +105,7 @@ export const REPAIR_ORIGIN = Symbol("mathcanvas repair");
 const UNDO_TYPE = "undoType";
 
 function pruneSelection(selection: readonly ObjectId[], doc: WorkspaceDocument): readonly ObjectId[] {
-  const kept = selection.filter((id) => doc.objects[id]);
+  const kept = selection.filter((id) => objectOf(doc, id));
   return kept.length === selection.length ? selection : kept;
 }
 

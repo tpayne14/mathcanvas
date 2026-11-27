@@ -17,7 +17,7 @@
  */
 import { generateKeyBetween, generateNKeysBetween } from "fractional-indexing";
 import * as Y from "yjs";
-import type { DocObject, ObjectId, WorkspaceDocument } from "./types";
+import { type DocObject, type ObjectId, objectOf, type WorkspaceDocument } from "./types";
 import { DocumentFormatError, keepFramesThatExist, validateObject } from "./validate";
 
 /** The transaction origin of a whole document written by toYDoc (not something to undo). */
@@ -108,7 +108,7 @@ export function toYDoc(doc: WorkspaceDocument, ydoc: Y.Doc = new Y.Doc()): Y.Doc
     const objects = objectsOf(ydoc);
     objects.clear();
     doc.order.forEach((id, i) => {
-      const obj = doc.objects[id];
+      const obj = objectOf(doc, id);
       if (!obj) throw new Error(`The document's order lists "${id}", but there is no such object.`);
       objects.set(wellFormedText(id), new Y.Map<unknown>([...objectEntries(obj), [Z_KEY, keys[i]!]]));
     });

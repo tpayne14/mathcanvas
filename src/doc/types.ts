@@ -529,3 +529,20 @@ export function isLineKind(kind: ShapeKind): kind is LineKind {
 export function emptyDocument(): WorkspaceDocument {
   return { schemaVersion: 1, objects: {}, order: [] };
 }
+
+/**
+ * The object with this id, if the document has one. Objects are kept in a plain record, so `objects[id]`
+ * would find what every object inherits for ids like "valueOf" or "constructor"; ids can be any string
+ * (a file from elsewhere, another device), so they're only ever looked up as the record's own entries.
+ */
+export function objectOf(doc: Pick<WorkspaceDocument, "objects">, id: ObjectId): DocObject | undefined {
+  return Object.hasOwn(doc.objects, id) ? doc.objects[id] : undefined;
+}
+
+/**
+ * Puts an object into a record by its id, as an own entry even for "__proto__" (which plain assignment
+ * would take as the record's prototype).
+ */
+export function setObject(objects: Record<ObjectId, DocObject>, id: ObjectId, object: DocObject): void {
+  Object.defineProperty(objects, id, { value: object, enumerable: true, writable: true, configurable: true });
+}

@@ -28,6 +28,35 @@ describe("applyCommand", () => {
     expect(next.objects.c).toBe(c);
   });
 
+  // Ids can be any string (a file from elsewhere, another device): ones an object inherits from its prototype
+  // are only ever ids. Found by the store's fuzz test (seed 19), where undoing a delete of "valueOf" failed.
+  it.each(["valueOf", "constructor", "toString", "hasOwnProperty", "__proto__"])(
+    "adds, updates, deletes and undoes an object with the id %s",
+    (id) => {
+      const empty: WorkspaceDocument = emptyDocument();
+      const obj = createText({ text: "hi", position: { x: 0, y: 0 }, id });
+      const added = applyCommand(empty, { type: "add", entries: [{ object: obj }] });
+      expect(added.changed).toBe(true);
+      expect(Object.getPrototypeOf(added.doc.objects)).toBe(Object.prototype);
+      expect(Object.keys(added.doc.objects)).toEqual([id]);
+      expect(added.doc.objects[id]).toBe(obj);
+      expect(() => applyCommand(added.doc, { type: "add", entries: [{ object: obj }] })).toThrow(CommandError);
+      const moved = applyCommand(added.doc, { type: "update", id, patch: { position: { x: 5, y: 5 } } });
+      expect(moved.doc.objects[id]?.position).toEqual({ x: 5, y: 5 });
+      const deleted = applyCommand(moved.doc, { type: "delete", ids: [id] });
+      expect(deleted.doc.order).toEqual([]);
+      expect(Object.hasOwn(deleted.doc.objects, id)).toBe(false);
+      // Undoing the delete puts it back; nothing on an empty board has that id.
+      const back = applyCommand(deleted.doc, deleted.inverse);
+      expect(back.doc.objects[id]?.position).toEqual({ x: 5, y: 5 });
+      expect(applyCommand(empty, { type: "delete", ids: [id] }).changed).toBe(false);
+      expect(() => applyCommand(empty, { type: "update", id, patch: { position: { x: 1, y: 1 } } })).toThrow(
+        CommandError,
+      );
+      expect(({} as Record<string, unknown>).text).toBeUndefined();
+    },
+  );
+
   it("refuses to add a duplicate id", () => {
     expect(() => applyCommand(docWith(a), { type: "add", entries: [{ object: a }] })).toThrow(CommandError);
   });

@@ -20,9 +20,10 @@ import { colorName, widthName } from "./palette";
 import { styleParts } from "./style";
 import type { WorkspaceStore } from "./store";
 import {
-  isLineKind,
   type DocObject,
+  isLineKind,
   type ObjectId,
+  objectOf,
   type ObjectPatch,
   type ObjectStyle,
   type Point,
@@ -133,7 +134,7 @@ export interface WorkspaceActions extends MathActions, FrameActions, GeometryAct
 
 export function createActions(store: WorkspaceStore): WorkspaceActions {
   const doc = () => store.getState().doc;
-  const get = (id: ObjectId) => doc().objects[id];
+  const get = (id: ObjectId) => objectOf(doc(), id);
   const execute = (command: Command, label: string, select?: readonly ObjectId[]) =>
     store.getState().execute(command, label, select ? { select } : undefined);
 
@@ -388,14 +389,14 @@ export function createActions(store: WorkspaceStore): WorkspaceActions {
         current,
         withoutCopiedFrameNames(
           current,
-          changes.flatMap((c) => (c.kind === "add" && !current.objects[c.object.id] ? [c.object] : [])),
+          changes.flatMap((c) => (c.kind === "add" && !objectOf(current, c.object.id) ? [c.object] : [])),
         ),
       );
       const updates = changes.filter(
-        (c): c is Extract<ObjectChange, { kind: "update" }> => c.kind === "update" && Boolean(current.objects[c.id]),
+        (c): c is Extract<ObjectChange, { kind: "update" }> => c.kind === "update" && Boolean(objectOf(current, c.id)),
       );
       const deletes = changes.filter(
-        (c): c is Extract<ObjectChange, { kind: "delete" }> => c.kind === "delete" && Boolean(current.objects[c.id]),
+        (c): c is Extract<ObjectChange, { kind: "delete" }> => c.kind === "delete" && Boolean(objectOf(current, c.id)),
       );
       const reorder = [...changes].reverse().find((c) => c.kind === "reorder");
 
@@ -430,10 +431,10 @@ export function createActions(store: WorkspaceStore): WorkspaceActions {
               ? pictureAdded(added)
               : `Drew ${displayName(added)}`;
       } else if (deletes.length === 1 && total === 1) {
-        label = `Deleted ${displayName(current.objects[deletes[0]!.id]!)}`;
+        label = `Deleted ${displayName(objectOf(current, deletes[0]!.id)!)}`;
       } else if (updates.length === 1 && total === 1) {
         const u = updates[0]!;
-        label = `${verbForPatch(u.patch)} ${displayName(current.objects[u.id]!)}`;
+        label = `${verbForPatch(u.patch)} ${displayName(objectOf(current, u.id)!)}`;
       } else if (updates.length === total && updates.every((u) => verbForPatch(u.patch) === "Moved")) {
         label = `Moved ${plural(total, "object")}`;
       } else if (adds.length === total) {

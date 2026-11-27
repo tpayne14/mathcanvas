@@ -1,5 +1,5 @@
 import { deepEqual } from "./equality";
-import type { DocObject, ObjectId, ObjectPatch, WorkspaceDocument } from "./types";
+import { objectOf, setObject, type DocObject, type ObjectId, type ObjectPatch, type WorkspaceDocument } from "./types";
 
 /**
  * Every change to the document is a Command: plain data that can be applied,
@@ -95,8 +95,8 @@ function applyAdd(doc: WorkspaceDocument, cmd: Extract<Command, { type: "add" }>
   const objects = { ...doc.objects };
   const order = [...doc.order];
   for (const { object, index } of cmd.entries) {
-    if (objects[object.id]) throw new CommandError(`An object with id "${object.id}" already exists.`);
-    objects[object.id] = object;
+    if (objectOf({ objects }, object.id)) throw new CommandError(`An object with id "${object.id}" already exists.`);
+    setObject(objects, object.id, object);
     const at = index === undefined ? order.length : Math.max(0, Math.min(index, order.length));
     order.splice(at, 0, object.id);
   }
@@ -108,23 +108,23 @@ function applyAdd(doc: WorkspaceDocument, cmd: Extract<Command, { type: "add" }>
 }
 
 function applyDelete(doc: WorkspaceDocument, cmd: Extract<Command, { type: "delete" }>): ApplyResult {
-  const targets = new Set(cmd.ids.filter((id) => doc.objects[id]));
+  const targets = new Set(cmd.ids.filter((id) => objectOf(doc, id)));
   if (targets.size === 0) return noChange(doc);
   const objects = { ...doc.objects };
   // Record original positions so undo puts each object back at its old depth.
   const restored: { object: DocObject; index: number }[] = [];
   doc.order.forEach((id, index) => {
-    if (targets.has(id)) restored.push({ object: doc.objects[id]!, index });
+    if (targets.has(id)) restored.push({ object: objectOf(doc, id)!, index });
   });
   for (const id of targets) delete objects[id];
   // What was in a deleted frame stays on the board, in no frame (as Excalidraw does);
   // undo puts it back in the frame.
   const released: Command[] = [];
   for (const id of doc.order) {
-    const obj = objects[id];
+    const obj = objectOf({ objects }, id);
     if (!obj?.frameId || !targets.has(obj.frameId)) continue;
     const { frameId, ...rest } = obj;
-    objects[id] = rest as DocObject;
+    setObject(objects, id, rest as DocObject);
     released.push({ type: "update", id, patch: { frameId } });
   }
   const readd: Command = { type: "add", entries: restored };
@@ -136,7 +136,7 @@ function applyDelete(doc: WorkspaceDocument, cmd: Extract<Command, { type: "dele
 }
 
 function applyUpdate(doc: WorkspaceDocument, cmd: Extract<Command, { type: "update" }>): ApplyResult {
-  const current = doc.objects[cmd.id];
+  const current = objectOf(doc, cmd.id);
   if (!current) throw new CommandError(`No object with id "${cmd.id}".`);
   // `frameId: null` takes the object out of its frame: the field goes, as missing means "in no frame".
   // `link: null` likewise takes its link away.
@@ -182,7 +182,7 @@ function applySetOrder(doc: WorkspaceDocument, cmd: Extract<Command, { type: "se
   const isPermutation =
     unique.size === cmd.order.length &&
     cmd.order.length === doc.order.length &&
-    cmd.order.every((id) => doc.objects[id]);
+    cmd.order.every((id) => objectOf(doc, id));
   if (!isPermutation) throw new CommandError("The new order must list every object exactly once.");
   if (deepEqual(cmd.order, doc.order)) return noChange(doc);
   return {

@@ -17,7 +17,7 @@
 import { generateNKeysBetween } from "fractional-indexing";
 import * as Y from "yjs";
 import { deepEqual } from "./equality";
-import type { DocObject, ObjectId, WorkspaceDocument } from "./types";
+import { type DocObject, type ObjectId, objectOf, type WorkspaceDocument } from "./types";
 import { isOrderKey, objectEntries, objectsOf, wellFormedText, Z_KEY } from "./ydoc";
 
 /** `objects[id]`, only if it's the record's own entry (so "constructor" is only ever an id). */
@@ -139,7 +139,7 @@ export function writeDiff(ydoc: Y.Doc, before: WorkspaceDocument, after: Workspa
     for (const id of deleted) objects.delete(wellFormedText(id));
     for (const [id, was, obj] of changed) writeChangedFields(mapOf(id)!, was, obj);
     for (const id of created) {
-      const obj = after.objects[id]!;
+      const obj = objectOf(after, id)!;
       objects.set(wellFormedText(id), new Y.Map<unknown>([...objectEntries(obj), [Z_KEY, zFor.get(id)]]));
     }
     for (const [id, z] of zFor) {
