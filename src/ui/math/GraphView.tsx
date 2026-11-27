@@ -14,6 +14,7 @@ import { arrowheads } from "./arrowheads";
 import { axisNumbers } from "./axisNumbers";
 import { sameView } from "./graphGestures";
 import { addGrid } from "./graphGrid";
+import { GraphPlot } from "./GraphPlot";
 import { PlanePieces } from "./PlanePieces";
 import { useViewGestures } from "./useViewGestures";
 
@@ -47,6 +48,11 @@ export interface GraphViewProps {
   piecesHitWidth?: number;
   /** Pieces to show as picked out (being dragged, or selected). */
   highlight?: readonly string[];
+  /**
+   * Draw the plane as our own SVG (GraphPlot, docs/canvas-plan.md step 15) instead of with JSXGraph: on
+   * MathCanvas's own board. The Excalidraw board and Interactive graphing keep JSXGraph until 1.8.
+   */
+  svg?: boolean;
 }
 
 /** Screen pixels per cell when tracing an equation that isn't solved for x or y. */
@@ -72,14 +78,32 @@ function rgbOf(hex: string): [number, number, number] {
  * its color, laid over each other where they overlap.
  */
 function paintRegions(canvas: HTMLCanvasElement | null, board: JXG.Board, regions: readonly Region[]) {
+  const [left, top, right, bottom] = board.getBoundingBox() as [number, number, number, number];
+  paintRegionsIn(
+    canvas,
+    { xMin: left, xMax: right, yMin: bottom, yMax: top },
+    board.canvasWidth,
+    board.canvasHeight,
+    regions,
+  );
+}
+
+/** Shades the regions for a view shown `pixelsWide` by `pixelsHigh` (JSXGraph's board, or the SVG plot's box). */
+function paintRegionsIn(
+  canvas: HTMLCanvasElement | null,
+  view: Viewport,
+  pixelsWide: number,
+  pixelsHigh: number,
+  regions: readonly Region[],
+) {
   const context = canvas?.getContext("2d");
   if (!canvas || !context) return;
-  const width = Math.max(1, Math.round(board.canvasWidth / SHADE_CELL));
-  const height = Math.max(1, Math.round(board.canvasHeight / SHADE_CELL));
+  const width = Math.max(1, Math.round(pixelsWide / SHADE_CELL));
+  const height = Math.max(1, Math.round(pixelsHigh / SHADE_CELL));
   canvas.width = width;
   canvas.height = height;
   if (!regions.length) return;
-  const [left, top, right, bottom] = board.getBoundingBox() as [number, number, number, number];
+  const [left, top, right, bottom] = [view.xMin, view.yMax, view.xMax, view.yMin];
   const image = context.createImageData(width, height);
   const data = image.data;
   for (let j = 0; j < height; j++) {
@@ -105,6 +129,18 @@ function paintRegions(canvas: HTMLCanvasElement | null, board: JXG.Board, region
     }
   }
   context.putImageData(image, 0, 0);
+}
+
+/** Each inequality's region, in its color: where it holds. */
+function regionsOf(graph: Pick<GraphContent, "functions" | "parameters">): Region[] {
+  const values = parameterValues(graph.parameters);
+  return graph.functions.flatMap((fn) => {
+    const parsed = parseFunction(fn.latex);
+    if (!parsed.ok || !parsed.inequality) return [];
+    const level = parsed.level(values);
+    const inequality = parsed.inequality;
+    return [{ holds: (x: number, y: number) => holds(inequality, level(x, y)), color: rgbOf(fn.color) }];
+  });
 }
 
 /**
@@ -159,6 +195,7 @@ export function GraphView({
   pieces,
   piecesHitWidth,
   highlight,
+  svg = false,
 }: GraphViewProps) {
   const outer = useRef<HTMLDivElement>(null);
   const container = useRef<HTMLDivElement>(null);
@@ -185,9 +222,37 @@ export function GraphView({
     [graph.functions, graph.parameters, graph.viewport, lineWidth, textSize],
   );
 
+  // The SVG plot's size in board pixels, and how big it is on screen (the board's zoom).
+  const [box, setBox] = useState({ width: 0, height: 0, scale: 1 });
   useEffect(() => {
     const el = container.current;
-    if (!el) return;
+    if (!svg || !el) return;
+    const measure = () => {
+      const width = el.offsetWidth;
+      const height = el.offsetHeight;
+      const scale = width ? el.getBoundingClientRect().width / width : 1;
+      setBox((b) =>
+        b.width === width && b.height === height && Math.abs(b.scale - scale) < 1e-3 ? b : { width, height, scale },
+      );
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    let frame = 0;
+    const unsubscribe = useCanvasZoom.subscribe(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(measure);
+    });
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+      unsubscribe();
+    };
+  }, [svg]);
+
+  useEffect(() => {
+    const el = container.current;
+    if (!el || svg) return;
     const { xMin, xMax, yMin, yMax } = plot.viewport;
     shown.current = plot.viewport;
     saved.current = plot.viewport;
@@ -290,7 +355,7 @@ export function GraphView({
       regrid.current = () => {};
       JXG.JSXGraph.freeBoard(b);
     };
-  }, [plot]);
+  }, [plot, svg]);
 
   // The graph's size on screen changes with the board's zoom, and with how much
   // Interactive graphing enlarges it: checked after each, a frame later.
@@ -332,6 +397,13 @@ export function GraphView({
   });
   // Until the view a gesture ended on is saved (and drawn afresh), pieces stay where it left them.
   const view = live && live.over === graph.viewport ? live.view : graph.viewport;
+  // The SVG plot follows a gesture as it goes, and the saved view after (as the pieces do).
+  const liveView = view;
+  const regions = useMemo(() => (svg ? regionsOf(plot) : []), [svg, plot]);
+  useEffect(() => {
+    if (!svg) return;
+    paintRegionsIn(shade.current, liveView, box.width, box.height, regions);
+  }, [svg, liveView, box.width, box.height, regions]);
 
   // See-through, so pen strokes and shapes drawn over the graph show (see excalidraw-overrides.css).
   return (
@@ -342,7 +414,20 @@ export function GraphView({
         data-testid="graph-shading"
         className="pointer-events-none absolute inset-0 h-full w-full"
       />
-      <div ref={container} className="mc-graph relative h-full w-full" aria-hidden="true" />
+      <div ref={container} className="mc-graph relative h-full w-full" aria-hidden="true">
+        {svg ? (
+          <GraphPlot
+            functions={plot.functions}
+            parameters={plot.parameters}
+            view={liveView}
+            width={box.width}
+            height={box.height}
+            lineWidth={lineWidth}
+            textSize={textSize}
+            screenScale={box.scale}
+          />
+        ) : null}
+      </div>
       <AxisNumbers view={view} textSize={textSize} />
       <PlanePieces
         pieces={pieces ?? graph}

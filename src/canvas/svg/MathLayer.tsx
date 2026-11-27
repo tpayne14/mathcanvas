@@ -17,7 +17,7 @@ setEquationMeasure(measureEquation);
 /**
  * The board's HTML layer (docs/canvas-plan.md, section 2 and step 5): equation glyphs and graphs, each at
  * its object's box, in a `div` that SvgCanvas moves with the same transform as the drawing. Equations are
- * MathLive's HTML, which WebKit misplaces inside a transformed `foreignObject`; graphs are JSXGraph's DOM
+ * MathLive's HTML, which WebKit misplaces inside a transformed `foreignObject`; graphs are drawn as our own SVG (GraphPlot, step 15)
  * and their sliders real range inputs. Each object's `<g>` in the SVG keeps the focus, the name and the
  * ring; what's here is hidden from screen readers. A graph's sliders are a pointer shortcut, as on the
  * Excalidraw board (GraphSliders): screen readers and the keyboard use the ones in the details panel.
@@ -99,6 +99,7 @@ function GraphBox({ obj, onEdit, onSetParameter, onTypeParameter }: { obj: Graph
           <GraphView
             graph={graph}
             id={obj.id}
+            svg
             interactive={editing}
             onViewChange={(viewport) => onEdit(obj.id, { viewport })}
             onMovePoint={(pointId, x, y) =>

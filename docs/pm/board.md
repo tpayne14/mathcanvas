@@ -24,7 +24,7 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 
 ## In progress
 
-- **1.0, step 15 of 17 ([plan](../canvas-plan.md), section 9):** Graphs in our own SVG. Claimed 27 November 2026 by the project manager ([session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)).
+- **1.0, step 16 of 17 ([plan](../canvas-plan.md), section 9):** Trusted Types on the new board, and speed. Claimed 27 November 2026 by the project manager ([session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)).
 
 ---
 
@@ -32,10 +32,9 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 
 In order. Each step leaves the branch working.
 
-1. **1.0, step 16 of 17 ([plan](../canvas-plan.md), section 9):** Trusted Types on the new board, and speed.
-2. **1.0, step 17 of 17 ([plan](../canvas-plan.md), section 9):** Finish 1.0.
-3. **1.0: Arrows joined to shapes (owner's decision, 27 November 2026).** Add start and end bindings to arrows and lines in the document (validated, fuzzed, migrated), keep a bound arrow's ends on its shapes when they move, resize or are deleted, on the new canvas; before 1.8.
-4. **Flaky e2e test:** `frames.spec.ts` "equations and pictures can be put in a frame from the details panel, and copied with it" (Excalidraw only) failed three times in full local runs (pasting gave 1 frame, not 2) and passes 6 of 6 alone. Find the race; it goes with Excalidraw in 1.8 if not sooner.
+1. **1.0, step 17 of 17 ([plan](../canvas-plan.md), section 9):** Finish 1.0.
+2. **1.0: Arrows joined to shapes (owner's decision, 27 November 2026).** Add start and end bindings to arrows and lines in the document (validated, fuzzed, migrated), keep a bound arrow's ends on its shapes when they move, resize or are deleted, on the new canvas; before 1.8.
+3. **Flaky e2e test:** `frames.spec.ts` "equations and pictures can be put in a frame from the details panel, and copied with it" (Excalidraw only) failed three times in full local runs (pasting gave 1 frame, not 2) and passes 6 of 6 alone. Find the race; it goes with Excalidraw in 1.8 if not sooner.
 
 ---
 
@@ -43,6 +42,7 @@ In order. Each step leaves the branch working.
 
 Latest first. Keep the last 15; the git history has the rest.
 
+- **27 November 2026:** 1.0, step 15 of 17: graphs on the new board are our own SVG, not JSXGraph: curves sampled per pixel and split at jumps and gaps (`src/math/plot.ts`), grid, axes, dashed boundaries and edge arrows as SVG, looking the same as on the Excalidraw board. All 456 e2e and 2018 unit tests pass.
 - **27 November 2026:** 1.0, step 14 of 17: the editors in place on the new board. Double-click and Enter open the equation, graph and geometry editors; a graph being edited plots as typed, takes the pointer and has a border; Ctrl + click opens a link. All 23 tests that waited on this run on both boards; only 9 Excalidraw-only tests (for 1.8) are left out of the new board. 455 e2e and 2010 unit tests pass.
 - **27 November 2026:** 1.0, step 13 of 17: text on the new board. The Text tool places text with a tap; Enter or a double-click edits a text or a shape's text in place, in a field that moves with the board; text in shapes wraps to them. Both tests that waited on this run on both boards; 430 e2e and 2010 unit tests pass.
 - **27 November 2026:** 1.0, step 12 of 17: the pen on the new board: a smooth live stroke from every coalesced pointer event, added when it lifts; "Only a stylus draws" lets fingers move the board once a stylus has drawn; a second finger cancels and pinches. The five tests that waited on this run on both boards; all 429 e2e and 2003 unit tests pass. Real pen pressure isn't used yet, since the board file keeps none (noted in the plan).
