@@ -62,8 +62,9 @@ function renderBoard(doc: WorkspaceDocument = board(), overrides: Partial<Canvas
           selection={selection}
           theme="light"
           reducedMotion={false}
-          onChanges={(changes: readonly ObjectChange[]) => {
-            onChanges(changes);
+          onChanges={(changes: readonly ObjectChange[], options?: { coalesce?: string }) => {
+            if (options) onChanges(changes, options);
+            else onChanges(changes);
             const gone = new Set(changes.flatMap((c) => (c.kind === "delete" ? [c.id] : [])));
             setCurrent((d) => ({
               ...d,
@@ -392,5 +393,81 @@ describe("selecting with the pointer (step 8)", () => {
     expect(controller().objectAt(280, 50)).toBe("oval");
     spy.mockReturnValue([container.querySelector(".mc-board")!]);
     expect(controller().objectAt(780, 580)).toBeNull();
+  });
+});
+
+describe("moving (step 9)", () => {
+  const pointer = (type: "pointerDown" | "pointerMove" | "pointerUp", target: Element, x: number, y: number) =>
+    fireEvent[type](target, { pointerId: 1, pointerType: "mouse", button: 0, clientX: x, clientY: y });
+
+  it("dragging a selected object previews the move, then reports it once, with the selection and a frame's contents", () => {
+    const { group, state, onChanges, container } = renderBoard();
+    const oval = group("oval").querySelector("ellipse")!;
+    pointer("pointerDown", oval, 280, 50);
+    pointer("pointerUp", oval, 280, 50);
+    expect(state.selection).toEqual(["oval"]);
+    fireEvent.pointerDown(group("frame").querySelector("[data-part=hit]")!, {
+      pointerId: 1,
+      pointerType: "mouse",
+      button: 0,
+      clientX: 400,
+      clientY: 400,
+      shiftKey: true,
+    });
+    pointer("pointerUp", group("frame"), 400, 400);
+    expect(state.selection).toEqual(["oval", "frame"]);
+
+    // Under 4 px it's still a click: nothing moves.
+    pointer("pointerDown", oval, 280, 50);
+    pointer("pointerMove", oval, 282, 51);
+    expect(group("oval")).not.toHaveAttribute("transform");
+    pointer("pointerMove", oval, 310, 90);
+    // The preview moves the groups (the frame's text with it), not the document.
+    for (const id of ["oval", "frame", "note"]) expect(group(id)).toHaveAttribute("transform", "translate(30 40)");
+    expect(group("rect")).not.toHaveAttribute("transform");
+    expect(container.querySelector(".mc-selection > g")).toHaveAttribute("transform", "translate(30 40)");
+    expect(onChanges).not.toHaveBeenCalled();
+    pointer("pointerUp", oval, 310, 90);
+    expect(onChanges).toHaveBeenCalledTimes(1);
+    expect(onChanges).toHaveBeenCalledWith([
+      { kind: "update", id: "frame", patch: { position: { x: 430, y: 340 } } },
+      { kind: "update", id: "note", patch: { position: { x: 450, y: 370 } } },
+      { kind: "update", id: "oval", patch: { position: { x: 280, y: 60 } } },
+    ]);
+    // The selection stays as it was.
+    expect(state.selection).toEqual(["oval", "frame"]);
+  });
+
+  it("dragging an object that isn't selected after a Shift + click doesn't move anything", () => {
+    const { group, onChanges } = renderBoard();
+    const rect = group("rect").querySelector("rect")!;
+    pointer("pointerDown", rect, 50, 50);
+    pointer("pointerUp", rect, 50, 50);
+    fireEvent.pointerDown(rect, {
+      pointerId: 1,
+      pointerType: "mouse",
+      button: 0,
+      clientX: 50,
+      clientY: 50,
+      shiftKey: true,
+    });
+    pointer("pointerMove", rect, 150, 150);
+    pointer("pointerUp", rect, 150, 150);
+    expect(onChanges).not.toHaveBeenCalled();
+  });
+
+  it("arrow keys move the focused object 10 units, Shift 1, coalesced into one step per run", async () => {
+    const { user, group, onChanges } = renderBoard();
+    act(() => group("rect").focus());
+    await user.keyboard("{ArrowRight}");
+    expect(onChanges).toHaveBeenLastCalledWith(
+      [{ kind: "update", id: "rect", patch: { position: { x: 30, y: 30 } } }],
+      { coalesce: "arrow-move:rect" },
+    );
+    await user.keyboard("{Shift>}{ArrowUp}{/Shift}");
+    expect(onChanges).toHaveBeenLastCalledWith(
+      [{ kind: "update", id: "rect", patch: { position: { x: 20, y: 29 } } }],
+      { coalesce: "arrow-move:rect" },
+    );
   });
 });

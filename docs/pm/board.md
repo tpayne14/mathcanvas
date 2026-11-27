@@ -24,7 +24,7 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 
 ## In progress
 
-- **1.0, step 9 of 17 ([plan](../canvas-plan.md), section 9):** Moving. Claimed 27 November 2026 by the project manager ([session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)).
+- **1.0, step 10 of 17 ([plan](../canvas-plan.md), section 9):** Resizing and rotating. Claimed 27 November 2026 by the project manager ([session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)).
 
 ---
 
@@ -32,15 +32,14 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 
 In order. Each step leaves the branch working.
 
-1. **1.0, step 10 of 17 ([plan](../canvas-plan.md), section 9):** Resizing and rotating.
-2. **1.0, step 11 of 17 ([plan](../canvas-plan.md), section 9):** Shapes.
-3. **1.0, step 12 of 17 ([plan](../canvas-plan.md), section 9):** The pen.
-4. **1.0, step 13 of 17 ([plan](../canvas-plan.md), section 9):** Text.
-5. **1.0, step 14 of 17 ([plan](../canvas-plan.md), section 9):** The editors in place.
-6. **1.0, step 15 of 17 ([plan](../canvas-plan.md), section 9):** Graphs in our own SVG.
-7. **1.0, step 16 of 17 ([plan](../canvas-plan.md), section 9):** Trusted Types on the new board, and speed.
-8. **1.0, step 17 of 17 ([plan](../canvas-plan.md), section 9):** Finish 1.0.
-9. **1.0: Arrows joined to shapes (owner's decision, 27 November 2026).** Add start and end bindings to arrows and lines in the document (validated, fuzzed, migrated), keep a bound arrow's ends on its shapes when they move, resize or are deleted, on the new canvas; before 1.8.
+1. **1.0, step 11 of 17 ([plan](../canvas-plan.md), section 9):** Shapes.
+2. **1.0, step 12 of 17 ([plan](../canvas-plan.md), section 9):** The pen.
+3. **1.0, step 13 of 17 ([plan](../canvas-plan.md), section 9):** Text.
+4. **1.0, step 14 of 17 ([plan](../canvas-plan.md), section 9):** The editors in place.
+5. **1.0, step 15 of 17 ([plan](../canvas-plan.md), section 9):** Graphs in our own SVG.
+6. **1.0, step 16 of 17 ([plan](../canvas-plan.md), section 9):** Trusted Types on the new board, and speed.
+7. **1.0, step 17 of 17 ([plan](../canvas-plan.md), section 9):** Finish 1.0.
+8. **1.0: Arrows joined to shapes (owner's decision, 27 November 2026).** Add start and end bindings to arrows and lines in the document (validated, fuzzed, migrated), keep a bound arrow's ends on its shapes when they move, resize or are deleted, on the new canvas; before 1.8.
 
 ---
 
@@ -48,6 +47,7 @@ In order. Each step leaves the branch working.
 
 Latest first. Keep the last 15; the git history has the rest.
 
+- **27 November 2026:** 1.0, step 9 of 17: moving on the new board. Dragging a selected object moves the selection (and a frame's contents) with a live preview, as one undo step; arrow keys move the focused object 10 units (Shift, 1), a run of presses one undo step. All 416 e2e tests pass.
 - **27 November 2026:** Fixed a bug the store's fuzz test found, which twice crashed CI by running out of memory while it shrank the failure: an object whose id is a name every JavaScript object inherits (`valueOf`, `constructor`, `__proto__`…) broke adding, deleting and undoing, and `__proto__` could replace a record's prototype. Ids can come from files and other devices, so the document layer now only looks up and stores objects as their own entries (`objectOf`, `setObject`), with a regression test for each such id.
 - **27 November 2026:** 1.0, step 8 of 17: selecting with the pointer on the new board: click, Shift + click, a Shift + drag box, Ctrl + A, Escape and Delete, with an accent outline. Thin lines, pen strokes and frame edges can be picked 16 screen pixels wide, and unfilled shapes anywhere inside. The three tests that waited on this run on both boards; all 415 e2e tests pass.
 - **27 November 2026:** 1.0, step 5 of 17: equations, graphs (with their sliders) and geometry show on the new board, in place at every pan and zoom; Enter edits the selected one, as on Excalidraw. 27 of the 32 tests that waited on this now run on both boards; the 5 that edit a graph in place wait for step 14. All 409 e2e tests pass (228 on Excalidraw, 181 on the new board). CI now runs each board's e2e tests in its own job, after running both in one job outran its time limit.

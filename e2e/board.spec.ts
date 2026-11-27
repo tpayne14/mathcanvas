@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
-import { expectAccessible, focusBoard } from "./helpers";
+import { expectAccessible, focusBoard, lastAnnouncement } from "./helpers";
 
 /**
  * MathCanvas's own board (docs/canvas-plan.md), opened with ?canvas=svg. Step 1: the empty board, pan and
@@ -400,6 +400,47 @@ test.describe("the SVG board", () => {
     await page.keyboard.press("Escape");
     await expect.poll(outlined).toEqual([]);
     await expectAccessible(page, testInfo, "svg-board-selected");
+  });
+
+  test("dragging moves the selection in one undoable step; arrow keys move the focused object", async ({ page }) => {
+    await openEveryType(page);
+    await expect.poll(async () => (await view(page)).tx).not.toBe(0);
+    const v = await view(page);
+    const board = (await page.locator(".mc-board").boundingBox())!;
+    const at = (x: number, y: number) => ({ x: board.x + v.tx + x * v.s, y: board.y + v.ty + y * v.s });
+    const position = (id: string) =>
+      page.evaluate((id) => {
+        type State = { doc: { objects: Record<string, { position: { x: number; y: number } }> } };
+        const hook = (window as unknown as { __mathcanvas: { workspace: { store: { getState(): State } } } })
+          .__mathcanvas;
+        return hook.workspace.store.getState().doc.objects[id]!.position;
+      }, id);
+
+    // Drag the oval (360, 60) by 100 board units across and 50 down.
+    const from = at(410, 90);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x + 50 * v.s, from.y + 25 * v.s, { steps: 4 });
+    await page.mouse.move(from.x + 100 * v.s, from.y + 50 * v.s, { steps: 4 });
+    // The preview moves it on the board before anything is saved.
+    expect(await position("oval")).toEqual({ x: 360, y: 60 });
+    await page.mouse.up();
+    await expect.poll(() => position("oval")).toEqual({ x: 460, y: 110 });
+    expect(await lastAnnouncement(page)).toBe("Moved Oval");
+    await expect(page.locator('.mc-objects > [data-object-id="oval"]')).not.toHaveAttribute("transform");
+    await page.keyboard.press("ControlOrMeta+Z");
+    await expect.poll(() => position("oval")).toEqual({ x: 360, y: 60 });
+
+    // Arrow keys move the focused object: 10 units, 1 with Shift, one undo step for the run.
+    await page.locator('.mc-objects > [data-object-id="pic"]').focus();
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("Shift+ArrowDown");
+    await expect.poll(() => position("pic")).toEqual({ x: 620, y: 201 });
+    expect(await lastAnnouncement(page)).toMatch(/^Moved /);
+    await expect(page.locator('.mc-objects > [data-object-id="pic"]')).toBeFocused();
+    await page.keyboard.press("ControlOrMeta+Z");
+    await expect.poll(() => position("pic")).toEqual({ x: 600, y: 200 });
   });
 
   // Step 7: the objects in the accessibility tree and the keyboard. Reading order for EVERY_TYPE: the first

@@ -380,7 +380,10 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
 
   const focusInCanvas = () => Boolean(document.activeElement?.closest("#canvas-region"));
 
-  const onCanvasChanges = useCallback((changes: readonly ObjectChange[]) => actions.applyChanges(changes), [actions]);
+  const onCanvasChanges = useCallback(
+    (changes: readonly ObjectChange[], options?: { coalesce?: string }) => actions.applyChanges(changes, options),
+    [actions],
+  );
 
   const onCanvasSelection = useCallback(
     (ids: readonly ObjectId[], options?: { quiet?: boolean }) => {

@@ -124,7 +124,8 @@ export interface WorkspaceActions extends MathActions, FrameActions, GeometryAct
   restyle(ids: readonly ObjectId[], style: Partial<ObjectStyle>): boolean;
   setFontSize(id: ObjectId, fontSize: number): boolean;
   remove(ids: readonly ObjectId[]): boolean;
-  applyChanges(changes: readonly ObjectChange[]): boolean;
+  /** Edits reported by the canvas, as one step; `coalesce` merges a run of them (arrow-key moves) into one. */
+  applyChanges(changes: readonly ObjectChange[], options?: { coalesce?: string }): boolean;
   replaceDocument(doc: WorkspaceDocument, label: string): boolean;
   clear(): boolean;
   undo(): boolean;
@@ -382,7 +383,7 @@ export function createActions(store: WorkspaceStore): WorkspaceActions {
       return execute({ type: "delete", ids: targets.map((o) => o.id) }, label);
     },
 
-    applyChanges(changes) {
+    applyChanges(changes, options) {
       const current = doc();
       // Views may report against a slightly older document; drop what no longer applies.
       const adds = withAutoLabels(
@@ -444,6 +445,7 @@ export function createActions(store: WorkspaceStore): WorkspaceActions {
       } else {
         label = `Changed ${plural(total, "object")}`;
       }
+      if (options?.coalesce) return store.getState().execute({ type: "batch", commands }, label, options);
       return execute({ type: "batch", commands }, label);
     },
 

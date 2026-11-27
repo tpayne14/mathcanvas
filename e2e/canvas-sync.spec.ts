@@ -68,10 +68,10 @@ test.describe("canvas and outline stay in sync", () => {
     await expect.poll(() => boardSelection(page)).toEqual([rect!.id]);
   });
 
-  // Moves a shape by dragging: step 9.
+  // Draws the rectangle with the Rectangle tool first: step 11. (Moving itself is in board.spec.ts.)
   test(
     "dragging on the canvas is one undoable step, and undo moves it back",
-    { tag: ["@excalidraw", "@needs-step-9"] },
+    { tag: ["@excalidraw", "@needs-step-11"] },
     async ({ page }) => {
       await openApp(page);
       await page.getByRole("button", { name: "Rectangle" }).click();

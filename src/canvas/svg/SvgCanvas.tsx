@@ -5,6 +5,7 @@ import type { CanvasController, CanvasTool, CanvasViewProps } from "../types";
 import "./board.css";
 import { boundsOfObjects, placedBox } from "./drawing";
 import { besideBoard, boardStops, cachedReadingOrder, focusRingCorners, pixels, type Stop } from "./focus";
+import { arrowDelta, moveChanges, movingIds } from "./moving";
 import { addToSelection, boxBetween, clickSelection, objectsInBox } from "./selection";
 import { MathLayer } from "./MathLayer";
 import { Objects } from "./ObjectView";
@@ -144,6 +145,43 @@ export default function SvgCanvas(props: CanvasViewProps) {
     });
   });
 
+  /**
+   * A move's live preview (step 9): the moving objects' groups, their HTML in the math layer and their
+   * outlines and ring shifted by (dx, dy) canvas units, without touching the document; cleared when the
+   * moved document is drawn (or straight away if nothing changed).
+   */
+  const preview = useRef({
+    ids: [] as ObjectId[],
+    show(ids: readonly ObjectId[], dx: number, dy: number) {
+      const root = board.current;
+      if (!root) return;
+      this.ids = [...ids];
+      const s = state.current.view.s;
+      for (const id of ids) {
+        const sel = `[data-object-id="${CSS.escape(id)}"]`;
+        root.querySelector(`.mc-objects > ${sel}`)?.setAttribute("transform", `translate(${dx} ${dy})`);
+        const html = root.querySelector<HTMLElement>(`.mc-board-html > ${sel}`);
+        if (html) html.style.translate = `${dx}px ${dy}px`;
+      }
+      const shift = `translate(${dx * s} ${dy * s})`;
+      outlines.current?.setAttribute("transform", shift);
+      if (state.current.focused && ids.includes(state.current.focused)) ring.current?.setAttribute("transform", shift);
+    },
+    clear() {
+      const root = board.current;
+      if (!root || !this.ids.length) return;
+      for (const id of this.ids) {
+        const sel = `[data-object-id="${CSS.escape(id)}"]`;
+        root.querySelector(`.mc-objects > ${sel}`)?.removeAttribute("transform");
+        const html = root.querySelector<HTMLElement>(`.mc-board-html > ${sel}`);
+        if (html) html.style.translate = "";
+      }
+      outlines.current?.removeAttribute("transform");
+      ring.current?.removeAttribute("transform");
+      this.ids = [];
+    },
+  });
+
   // The view as one object, shared by the gestures and the controller.
   const viewport = useRef<{
     set(next: Viewport): void;
@@ -210,7 +248,14 @@ export default function SvgCanvas(props: CanvasViewProps) {
     const touches = new Map<number, ScreenPoint>();
     let drag: { id: number; last: ScreenPoint; start: ScreenPoint } | null = null;
     // A press on an object with Select (step 8), or a Shift + drag box on the empty board, until the pointer comes up.
-    let press: { id: number; object: ObjectId; shift: boolean; start: ScreenPoint } | null = null;
+    let press: {
+      id: number;
+      object: ObjectId;
+      shift: boolean;
+      start: ScreenPoint;
+      /** Once it's past 4 px with the object selected: what moves, and by how much so far (canvas units). */
+      moving?: { ids: ObjectId[]; dx: number; dy: number };
+    } | null = null;
     let box: { id: number; start: ScreenPoint } | null = null;
     let pinch: { zoom: number; scale: Pinch; anchor: { x: number; y: number } } | null = null;
 
@@ -320,6 +365,20 @@ export default function SvgCanvas(props: CanvasViewProps) {
         drawBox(box.start, { x: e.clientX, y: e.clientY });
         return;
       }
+      if (press && e.pointerId === press.id) {
+        // Dragging a selected object moves the selection (and what's in any frame in it), previewed live.
+        const at = { x: e.clientX, y: e.clientY };
+        const { document: doc, selection } = latest.current;
+        if (!press.moving) {
+          if (!moved(press.start, at) || !selection.includes(press.object)) return;
+          press.moving = { ids: movingIds(doc, selection), dx: 0, dy: 0 };
+          el.dataset.moving = "";
+        }
+        press.moving.dx = (at.x - press.start.x) / s.view.s;
+        press.moving.dy = (at.y - press.start.y) / s.view.s;
+        preview.current.show(press.moving.ids, press.moving.dx, press.moving.dy);
+        return;
+      }
       if (!drag || e.pointerId !== drag.id) return;
       vp.set(dragBy(s.view, e.clientX - drag.last.x, e.clientY - drag.last.y));
       drag.last = { x: e.clientX, y: e.clientY };
@@ -337,6 +396,20 @@ export default function SvgCanvas(props: CanvasViewProps) {
       }
       const at = { x: e.clientX, y: e.clientY };
       if (press?.id === e.pointerId) {
+        const move = press.moving;
+        if (move) {
+          // The whole drag is one change, so one undo step ("Moved Rectangle 1").
+          delete el.dataset.moving;
+          press = null;
+          const changes =
+            e.type === "pointerup" ? moveChanges(latest.current.document, move.ids, move.dx, move.dy) : [];
+          if (changes.length) {
+            latest.current.onChanges(changes);
+            // Cleared when the moved document draws; this catches a change the app didn't take.
+            setTimeout(() => preview.current.clear(), 500);
+          } else preview.current.clear();
+          return;
+        }
         // A click (not a drag) on an object in a larger selection makes it the only one.
         if (!moved(press.start, at)) {
           const { selection } = latest.current;
@@ -383,6 +456,16 @@ export default function SvgCanvas(props: CanvasViewProps) {
     const objectKey = (e: KeyboardEvent, id: ObjectId) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const { document: doc, selection } = latest.current;
+      // Arrow keys move the focused object (and the selection, if it's in it) 10 units, Shift 1, and
+      // a run of presses is one undo step (step 9).
+      const step = arrowDelta(e.key, e.shiftKey);
+      if (step) {
+        e.preventDefault();
+        const ids = movingIds(doc, selection.includes(id) ? selection : [id]);
+        const changes = moveChanges(doc, ids, step.dx, step.dy);
+        if (changes.length) latest.current.onChanges(changes, { coalesce: `arrow-move:${ids.join(",")}` });
+        return;
+      }
       if (e.key === "Enter" && !e.shiftKey) {
         // Edits it, as Enter in the outline does. Equations, graphs and geometry open in place in step 14.
         e.preventDefault();
@@ -545,6 +628,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
 
   // The selection's outline follows the selection and the objects in it.
   useEffect(() => {
+    preview.current.clear();
     drawSelection.current();
   }, [props.document, props.selection]);
 

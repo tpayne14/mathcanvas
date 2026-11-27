@@ -167,6 +167,28 @@ describe("the store on a Y.Doc", () => {
     expect(m()).toBe(3);
   });
 
+  it("merges a run of canvas changes with the same key (arrow-key moves) into one step", () => {
+    vi.useFakeTimers();
+    const store = createWorkspaceStore();
+    const actions = createActions(store);
+    const rect = actions.addShape({ kind: "rectangle", position: { x: 0, y: 0 } });
+    const move = (x: number) =>
+      actions.applyChanges([{ kind: "update", id: rect.id, patch: { position: { x, y: 0 } } }], {
+        coalesce: `arrow-move:${rect.id}`,
+      });
+    move(10);
+    move(20);
+    move(30);
+    expect(store.getState().past).toHaveLength(2);
+    expect(store.getState().past.at(-1)?.label).toBe("Moved Rectangle 1");
+    actions.undo();
+    expect(store.getState().doc.objects[rect.id]?.position).toEqual({ x: 0, y: 0 });
+    // A drag (no key) is a step of its own.
+    actions.redo();
+    actions.applyChanges([{ kind: "update", id: rect.id, patch: { position: { x: 99, y: 0 } } }]);
+    expect(store.getState().past).toHaveLength(3);
+  });
+
   it("caps history at the oldest steps, and everything kept can still be undone", () => {
     const store = createWorkspaceStore();
     const actions = createActions(store);

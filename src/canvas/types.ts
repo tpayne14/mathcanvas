@@ -33,8 +33,11 @@ export interface CanvasViewProps {
   readonly reducedMotion: boolean;
   /** Once a stylus is used, only it draws (fingers move the board). Off: fingers always draw. */
   readonly stylusOnly?: boolean;
-  /** Edits made on the canvas, reported once each gesture finishes. */
-  onChanges(changes: readonly CanvasChange[]): void;
+  /**
+   * Edits made on the canvas, reported once each gesture finishes. `coalesce`: edits with the same key close
+   * together are one undo step (a run of arrow-key moves).
+   */
+  onChanges(changes: readonly CanvasChange[], options?: { coalesce?: string }): void;
   /** `quiet`: a re-sync after an edit, not a new choice by the student (don't announce it). */
   onSelectionChange(ids: readonly ObjectId[], options?: { quiet?: boolean }): void;
   onToolChange(tool: CanvasTool): void;
