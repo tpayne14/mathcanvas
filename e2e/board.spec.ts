@@ -548,6 +548,76 @@ test.describe("the SVG board", () => {
     await expect(page.locator(".mc-draft")).toHaveCount(0);
   });
 
+  test("a 500-object board pans, zooms and edits quickly", async ({ page }, testInfo) => {
+    // Step 16: rectangles, ovals, lines, pen strokes and text, 100 of each, in a 25 by 20 grid.
+    const kinds = ["rect", "oval", "line", "pen", "text"] as const;
+    const objects = Array.from({ length: 500 }, (_, i) => {
+      const at = base(`o${i}`, (i % 25) * 80, Math.floor(i / 25) * 80);
+      const kind = kinds[i % 5]!;
+      if (kind === "text") return { ...at, type: "text", text: `Note ${i}`, fontSize: 20 };
+      if (kind === "pen") {
+        const points = Array.from({ length: 20 }, (_, j) => ({ x: j * 3, y: (j % 4) * 5 }));
+        return { ...at, type: "freehand", size: { width: 57, height: 15 }, points };
+      }
+      if (kind === "line") {
+        const points = [
+          { x: 0, y: 0 },
+          { x: 60, y: 40 },
+        ];
+        return { ...at, type: "shape", kind: "line", size: { width: 60, height: 40 }, points, text: "" };
+      }
+      const shape = kind === "rect" ? "rectangle" : "ellipse";
+      return { ...at, type: "shape", kind: shape, size: { width: 60, height: 40 }, points: [], text: "" };
+    });
+    const opened = Date.now();
+    await openSaved(page, objects);
+    const load = Date.now() - opened;
+
+    /** How long `act` takes until the board has drawn the next two frames after it. */
+    const timed = (act: string) =>
+      page.evaluate(async (act) => {
+        const board = document.querySelector<HTMLElement>(".mc-board")!;
+        const box = board.getBoundingClientRect();
+        const at = { clientX: box.left + box.width / 2, clientY: box.top + box.height / 2 };
+        const frame = () => new Promise((r) => requestAnimationFrame(r));
+        const start = performance.now();
+        if (act === "pan")
+          board.dispatchEvent(new WheelEvent("wheel", { ...at, deltaX: 40, deltaY: 30, bubbles: true }));
+        if (act === "zoom") {
+          board.dispatchEvent(
+            new WheelEvent("wheel", { ...at, deltaY: -60, ctrlKey: true, bubbles: true, cancelable: true }),
+          );
+        }
+        await frame();
+        await frame();
+        return performance.now() - start;
+      }, act);
+    const panTimes: number[] = [];
+    const zoomTimes: number[] = [];
+    for (let i = 0; i < 10; i++) panTimes.push(await timed("pan"));
+    for (let i = 0; i < 10; i++) zoomTimes.push(await timed("zoom"));
+
+    // An edit: move one object with an arrow key, until the board shows it moved.
+    const target = page.locator('.mc-objects > [data-object-id="o250"]');
+    await target.focus();
+    const editTimes: number[] = [];
+    for (let i = 0; i < 5; i++) {
+      const before = await target.locator(":scope > g").getAttribute("transform");
+      const start = Date.now();
+      await page.keyboard.press("ArrowRight");
+      await expect(target.locator(":scope > g")).not.toHaveAttribute("transform", before!);
+      editTimes.push(Date.now() - start);
+    }
+    const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)]!;
+    const report = `500 objects: open ${load} ms; pan ${median(panTimes).toFixed(0)} ms, zoom ${median(zoomTimes).toFixed(0)} ms (median, to the second frame after); arrow-key move ${median(editTimes)} ms (median, until drawn)`;
+    console.log(report);
+    await testInfo.attach("timings", { body: report, contentType: "text/plain" });
+    // Loose bounds: a slow machine is fine, a slow design isn't.
+    expect(median(panTimes)).toBeLessThan(100);
+    expect(median(zoomTimes)).toBeLessThan(100);
+    expect(median(editTimes)).toBeLessThan(500);
+  });
+
   // Step 7: the objects in the accessibility tree and the keyboard. Reading order for EVERY_TYPE: the first
   // row runs from the frame's top to its bottom (the arrow and the picture start inside it); in it the frame
   // and its rectangle, then the oval, the diamond and the arrow (overlapping across, so top down), then the

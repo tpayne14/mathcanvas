@@ -52,6 +52,7 @@ In order. Each step leaves the branch working.
 
 Latest first. Keep the last 15; the git history has the rest.
 
+- **27 November 2026:** 1.0, step 16, speed half: a 500-object board pans and zooms within two frames (about 30 ms) and draws an arrow-key move in about 60 ms; `board.spec.ts` keeps it within loose bounds.
 - **27 November 2026:** 1.0, step 16, Trusted Types half: the policy module is in and tested; turned on, MathLive's editor broke, so it's installed but not required until the owner answers D3.
 - **27 November 2026:** 1.0, step 15 of 17: graphs on the new board are our own SVG, not JSXGraph: curves sampled per pixel and split at jumps and gaps (`src/math/plot.ts`), grid, axes, dashed boundaries and edge arrows as SVG, looking the same as on the Excalidraw board. All 456 e2e and 2018 unit tests pass.
 - **27 November 2026:** 1.0, step 14 of 17: the editors in place on the new board. Double-click and Enter open the equation, graph and geometry editors; a graph being edited plots as typed, takes the pointer and has a border; Ctrl + click opens a link. All 23 tests that waited on this run on both boards; only 9 Excalidraw-only tests (for 1.8) are left out of the new board. 455 e2e and 2010 unit tests pass.
