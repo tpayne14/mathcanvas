@@ -36,13 +36,14 @@ jobs:
 
   e2e:
     # One job per board, side by side: every test on Excalidraw (chromium), and every test not tagged @excalidraw on
-    # MathCanvas's own board (svg-board; docs/canvas-plan.md, step 6). Both in one job outran its time limit.
+    # MathCanvas's own board (svg-board; docs/canvas-plan.md, step 6), and board.spec.ts on the new board in WebKit
+    # (webkit-board, step 17). All in one job outran its time limit.
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        project: [chromium, svg-board]
+        project: [chromium, svg-board, webkit-board]
     name: e2e (${{ matrix.project }})
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
@@ -51,10 +52,12 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps ${{ matrix.project == 'webkit-board' && 'webkit' || 'chromium' }}
       # Includes the axe-core scans (any serious or critical violation fails the build) and runs under the hosted
       # app's Content-Security-Policy from public/_headers.
       - run: npm run test:e2e -- --project=${{ matrix.project }}
+        env:
+          PW_WEBKIT: ${{ matrix.project == 'webkit-board' && '1' || '' }}
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         if: failure()
         with:

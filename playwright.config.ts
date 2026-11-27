@@ -32,6 +32,17 @@ export default defineConfig<BoardOptions>({
     // MathCanvas's own board (docs/canvas-plan.md): every page opened with ?canvas=svg, and every test not tagged
     // @excalidraw (Excalidraw itself, or a board feature a later step of the plan builds; the second tag names it).
     { name: "svg-board", use: { ...chromium, board: "svg" }, grepInvert: /@excalidraw/ },
+    // The new board in Safari's engine (iPads come first): board.spec.ts only. Only with PW_WEBKIT set, as in CI,
+    // which can download WebKit (`npx playwright install --with-deps webkit`); this container can't.
+    ...(process.env.PW_WEBKIT
+      ? [
+          {
+            name: "webkit-board",
+            use: { ...devices["Desktop Safari"], viewport: { width: 1400, height: 900 }, board: "svg" as const },
+            testMatch: /(^|[/])board\.spec\.ts$/,
+          },
+        ]
+      : []),
   ],
   // Tests run against a production build. `--mode e2e` only adds a read-only test hook.
   webServer: {
