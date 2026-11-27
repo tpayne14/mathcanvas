@@ -52,33 +52,28 @@ test.describe("graph gridlines", () => {
     expect(g.numbers).not.toContain("1");
   });
 
-  // Double-clicks the graph to edit it in place on the board: step 14.
-  test(
-    "zooming in a little at a time, gridlines fill in before they spread far apart",
-    { tag: ["@excalidraw", "@needs-step-14"] },
-    async ({ page }) => {
-      const graph = await newGraph(page);
-      const container = mathOnBoard(page);
-      let box = (await container.boundingBox())!;
-      await page.mouse.dblclick(box.x + box.width * 0.25, box.y + box.height * 0.25);
-      await expect(page.locator(".mc-embed").first()).toHaveClass(/mc-embed-live/);
-      box = (await container.boundingBox())!;
-      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-      const seen = new Set<string>();
-      // About 8% closer each step, 24 steps: from −10 to 10 down to about −1.5 to 1.5.
-      for (let step = 0; step < 24; step++) {
-        await page.mouse.wheel(0, -40);
-        await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-        const g = await grid(graph);
-        // Never so close they blur together, never far apart: before, the gap grew to 124 pixels.
-        expect(g.closest, `step ${step}`).toBeGreaterThanOrEqual(13.5);
-        expect(g.widest, `step ${step}`).toBeLessThan(40);
-        seen.add(g.numbers.join(" "));
-      }
-      // The numbers changed step on the way in (5s, then 2s, then 1s...).
-      expect(seen.size).toBeGreaterThan(3);
-    },
-  );
+  test("zooming in a little at a time, gridlines fill in before they spread far apart", async ({ page }) => {
+    const graph = await newGraph(page);
+    const container = mathOnBoard(page);
+    let box = (await container.boundingBox())!;
+    await page.mouse.dblclick(box.x + box.width * 0.25, box.y + box.height * 0.25);
+    await expect(page.locator(".mc-embed").first()).toHaveClass(/mc-embed-live/);
+    box = (await container.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    const seen = new Set<string>();
+    // About 8% closer each step, 24 steps: from −10 to 10 down to about −1.5 to 1.5.
+    for (let step = 0; step < 24; step++) {
+      await page.mouse.wheel(0, -40);
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+      const g = await grid(graph);
+      // Never so close they blur together, never far apart: before, the gap grew to 124 pixels.
+      expect(g.closest, `step ${step}`).toBeGreaterThanOrEqual(13.5);
+      expect(g.widest, `step ${step}`).toBeLessThan(40);
+      seen.add(g.numbers.join(" "));
+    }
+    // The numbers changed step on the way in (5s, then 2s, then 1s...).
+    expect(seen.size).toBeGreaterThan(3);
+  });
 
   test("zooming the board in fills in gridlines; zooming out leaves out ones that would be too close", async ({
     page,

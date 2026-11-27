@@ -263,3 +263,34 @@
 .mc-board[data-theme="dark"] .mc-text-editor {
   filter: invert(93%) hue-rotate(180deg);
 }
+
+/* A graph edited in place (step 14) takes the pointer, so its points drag and its plane moves and zooms; the
+   board leaves its pointer and wheel alone. It gets an accent border and a faint tint, as on the Excalidraw board. */
+.mc-board-math.mc-embed-live,
+.mc-board-math.mc-embed-live .mc-board-plot,
+.mc-board-math.mc-embed-live .mc-board-plot * {
+  pointer-events: auto !important;
+}
+
+.mc-board-math.mc-embed-live .mc-graph-live {
+  touch-action: none;
+  cursor: grab;
+}
+
+.mc-board-math.mc-embed-editing {
+  background-color: color-mix(in srgb, var(--mc-accent) 6%, transparent);
+  border-radius: 8px;
+}
+
+.mc-board-math.mc-embed-editing::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: var(--mc-focus-width) solid var(--mc-accent);
+  border-radius: 8px;
+  pointer-events: none;
+}
+
+.mc-board-math.invisible {
+  visibility: hidden;
+}

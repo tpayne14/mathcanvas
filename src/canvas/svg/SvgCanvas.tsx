@@ -546,6 +546,9 @@ export default function SvgCanvas(props: CanvasViewProps) {
       const group = target instanceof Element ? target.closest(".mc-objects > [data-object-id]") : null;
       return group?.getAttribute("data-object-id") ?? null;
     };
+    /** Whether an event is on a graph being edited in place, which handles it itself (step 14). */
+    const inLiveMath = (target: EventTarget | null) =>
+      target instanceof Element && Boolean(target.closest(".mc-board-html .mc-embed-live"));
     /** The topmost object whose hit area is under a point on screen (as the controller's `objectAt`). */
     const objectAtPoint = (x: number, y: number): ObjectId | null => {
       let hits: Element[] = [];
@@ -586,6 +589,8 @@ export default function SvgCanvas(props: CanvasViewProps) {
       // A graph's slider or its typed value (the math layer) takes its own pointer, as on the Excalidraw board.
       if (!middleButton && e.target instanceof Element && e.target.closest(".mc-board-html :is(input, textarea)"))
         return;
+      // A graph being edited in place takes its own pointer (step 14), as on the Excalidraw board.
+      if (inLiveMath(e.target)) return;
       // A press elsewhere while text is being edited finishes it, and does nothing more (step 13).
       if (editing.current) {
         e.preventDefault();
@@ -669,6 +674,13 @@ export default function SvgCanvas(props: CanvasViewProps) {
         }
         // Select picks what's under the pointer (its hit area, objects.tsx), topmost first.
         const object = objectUnder(e.target);
+        // Ctrl or ⌘ + click on an object with a link opens it in a new tab (step 14), as on the Excalidraw board.
+        const linked = object && (e.ctrlKey || e.metaKey) ? objectOf(latest.current.document, object) : undefined;
+        const link = linked && "link" in linked ? linked.link : undefined;
+        if (link) {
+          window.open(link, "_blank", "noopener,noreferrer");
+          return;
+        }
         if (object) {
           const { selection } = latest.current;
           const next = clickSelection(selection, object, e.shiftKey);
@@ -893,6 +905,8 @@ export default function SvgCanvas(props: CanvasViewProps) {
     };
 
     const wheel = (e: WheelEvent) => {
+      // Over a graph being edited, the wheel zooms its plane, not the board.
+      if (inLiveMath(e.target)) return;
       e.preventDefault();
       vp.wheel(e);
     };

@@ -61,39 +61,34 @@ test.describe("voice input", () => {
     await expect(page.locator("#outline-region")).toContainText("Line, slope 2, y-intercept 1");
   });
 
-  // Edits a graph in place on the board: step 14.
-  test(
-    "the mic button types spoken math at the cursor of a graph being edited",
-    { tag: ["@excalidraw", "@needs-step-14"] },
-    async ({ page }) => {
-      await fakeRecognition(page);
-      await openApp(page);
-      await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 100, y: 100 });
-      const graph = (await mathOnBoard(page).boundingBox())!;
-      await page.mouse.dblclick(graph.x + graph.width * 0.25, graph.y + graph.height * 0.25);
-      const panel = page.getByRole("group", { name: "Edit Graph 1" });
-      await panel.getByRole("button", { name: "Add function" }).click();
-      const second = panel.getByTestId("graph-function").nth(1);
-      await expect(second).toBeFocused();
+  test("the mic button types spoken math at the cursor of a graph being edited", async ({ page }) => {
+    await fakeRecognition(page);
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 100, y: 100 });
+    const graph = (await mathOnBoard(page).boundingBox())!;
+    await page.mouse.dblclick(graph.x + graph.width * 0.25, graph.y + graph.height * 0.25);
+    const panel = page.getByRole("group", { name: "Edit Graph 1" });
+    await panel.getByRole("button", { name: "Add function" }).click();
+    const second = panel.getByTestId("graph-function").nth(1);
+    await expect(second).toBeFocused();
 
-      // Pressing the mic doesn't take focus from the field; the recognizer's
-      // first guess that reads as math is used.
-      await holdMic(page, async () => {
-        await expect(mic(page)).toHaveAttribute("aria-pressed", "true");
-        await say(
-          page,
-          "why equals a the quantity x minus h squared plus kay",
-          "y equals a the quantity x minus h squared plus k",
-        );
-      });
-      await expect(second).toHaveJSProperty("value", "y=a\\left(x-h\\right)^2+k");
-      await expect(second).toBeFocused();
-      // Plotted as typed: its letters get sliders.
-      for (const name of ["a", "h", "k"]) {
-        await expect(page.getByTestId("graph-sliders").locator(`input[data-parameter="${name}"]`)).toBeVisible();
-      }
-    },
-  );
+    // Pressing the mic doesn't take focus from the field; the recognizer's
+    // first guess that reads as math is used.
+    await holdMic(page, async () => {
+      await expect(mic(page)).toHaveAttribute("aria-pressed", "true");
+      await say(
+        page,
+        "why equals a the quantity x minus h squared plus kay",
+        "y equals a the quantity x minus h squared plus k",
+      );
+    });
+    await expect(second).toHaveJSProperty("value", "y=a\\left(x-h\\right)^2+k");
+    await expect(second).toBeFocused();
+    // Plotted as typed: its letters get sliders.
+    for (const name of ["a", "h", "k"]) {
+      await expect(page.getByTestId("graph-sliders").locator(`input[data-parameter="${name}"]`)).toBeVisible();
+    }
+  });
 
   test("words go to the text being edited, the selected text, or a new text box", async ({ page }) => {
     await fakeRecognition(page);

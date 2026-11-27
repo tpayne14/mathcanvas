@@ -620,43 +620,38 @@ test.describe("Interactive graphing", () => {
 });
 
 test.describe("the link icon", () => {
-  // Link icons that follow their objects: step 14.
-  test(
-    "shows only beside a selected equation or graph, and opens its details",
-    { tag: ["@excalidraw", "@needs-step-14"] },
-    async ({ page }) => {
-      await openApp(page);
-      await newGraph(page, "y=x");
-      await page.getByRole("button", { name: "Formula", exact: true }).click();
-      await page.mouse.click(700, 300);
-      await expect(page.getByTestId("inline-math")).toBeFocused();
-      await page.keyboard.type("a+b");
-      await page.keyboard.press("Enter");
-      const icon = page.getByTestId("link-icon");
-      await expect(icon).toBeVisible();
-      await expect(icon).toHaveAccessibleName("Details of a plus b");
+  test("shows only beside a selected equation or graph, and opens its details", async ({ page }) => {
+    await openApp(page);
+    await newGraph(page, "y=x");
+    await page.getByRole("button", { name: "Formula", exact: true }).click();
+    await page.mouse.click(700, 300);
+    await expect(page.getByTestId("inline-math")).toBeFocused();
+    await page.keyboard.type("a+b");
+    await page.keyboard.press("Enter");
+    const icon = page.getByTestId("link-icon");
+    await expect(icon).toBeVisible();
+    await expect(icon).toHaveAccessibleName("Details of a plus b");
 
-      // Nothing selected: no icon on either.
-      await page.mouse.click(700, 650);
-      await expect(icon).toHaveCount(0);
+    // Nothing selected: no icon on either.
+    await page.mouse.click(700, 650);
+    await expect(icon).toHaveCount(0);
 
-      await outlineItems(page).first().click();
-      await expect(icon).toHaveAccessibleName("Details of Graph 1");
-      const graph = (await mathOnBoard(page).first().boundingBox())!;
-      const box = (await icon.boundingBox())!;
-      // Just past the graph's top-right corner.
-      expect(box.x).toBeGreaterThan(graph.x + graph.width);
-      expect(box.x).toBeLessThan(graph.x + graph.width + 40);
-      await icon.click();
-      await expect(details(page).locator("math-field").first()).toBeFocused();
+    await outlineItems(page).first().click();
+    await expect(icon).toHaveAccessibleName("Details of Graph 1");
+    const graph = (await mathOnBoard(page).first().boundingBox())!;
+    const box = (await icon.boundingBox())!;
+    // Just past the graph's top-right corner.
+    expect(box.x).toBeGreaterThan(graph.x + graph.width);
+    expect(box.x).toBeLessThan(graph.x + graph.width + 40);
+    await icon.click();
+    await expect(details(page).locator("math-field").first()).toBeFocused();
 
-      // Hidden while the graph is being edited on the board.
-      await page.mouse.dblclick(graph.x + graph.width / 2, graph.y + graph.height / 2);
-      await expect(page.getByTestId("graph-edit")).toBeVisible();
-      await expect(icon).toHaveCount(0);
-      await typeMath(page, page.getByTestId("graph-function").first(), "y=2x");
-      await page.keyboard.press("Enter");
-      await expect(icon).toBeVisible();
-    },
-  );
+    // Hidden while the graph is being edited on the board.
+    await page.mouse.dblclick(graph.x + graph.width / 2, graph.y + graph.height / 2);
+    await expect(page.getByTestId("graph-edit")).toBeVisible();
+    await expect(icon).toHaveCount(0);
+    await typeMath(page, page.getByTestId("graph-function").first(), "y=2x");
+    await page.keyboard.press("Enter");
+    await expect(icon).toBeVisible();
+  });
 });
