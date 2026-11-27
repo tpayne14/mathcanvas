@@ -52,7 +52,7 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 
 In order. Each step leaves the branch working.
 
-1. **Flaky e2e test:** `frames.spec.ts` "equations and pictures can be put in a frame from the details panel, and copied with it" (Excalidraw only) failed three times in full local runs (pasting gave 1 frame, not 2) and passes 6 of 6 alone. Find the race; it goes with Excalidraw in 1.8 if not sooner.
+Nothing unblocked: 1.0's last step waits for D3, the rest of Phase 1 for the prototype tests (D1) or D4.
 
 ---
 
@@ -60,6 +60,7 @@ In order. Each step leaves the branch working.
 
 Latest first. Keep the last 15; the git history has the rest.
 
+- **27 November 2026:** Fixed the flaky frames test: it copied before Excalidraw had the frame selected (the outline's selection reaches it a moment later); it now waits for that, and passes 12 of 12 under parallel load. CI runs `board.spec.ts` in WebKit too.
 - **27 November 2026:** Arrows joined to shapes (the owner's decision D2): a line's or arrow's ends can be joined to shapes, saved in the board file and checked on load; when a joined shape moves, is resized or is deleted, the ends follow in the same undo step, from the board, the outline or the details panel. On the new board, an arrow drawn from or to a shape is joined to it, and the outline says what it joins.
 - **27 November 2026:** 1.0, step 16, speed half: a 500-object board pans and zooms within two frames (about 30 ms) and draws an arrow-key move in about 60 ms; `board.spec.ts` keeps it within loose bounds.
 - **27 November 2026:** 1.0, step 16, Trusted Types half: the policy module is in and tested; turned on, MathLive's editor broke, so it's installed but not required until the owner answers D3.

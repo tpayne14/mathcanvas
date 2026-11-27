@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
 import {
   addWithKeyboard,
+  boardSelection,
   dragOnCanvas,
   expectAccessible,
   focusBoard,
@@ -273,6 +274,8 @@ test.describe("frames", () => {
 
       // Copy and paste the frame on the canvas: a second frame, with copies of what's in it.
       await outlineItems(page).first().click();
+      // Copy only once the board has the frame selected too (the outline's selection reaches it a moment later).
+      await expect.poll(() => boardSelection(page)).toContain(frame!.id);
       await focusBoard(page);
       await page.keyboard.press("ControlOrMeta+C");
       // Excalidraw pastes where the pointer is, and only while it's over the board.
