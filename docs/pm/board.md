@@ -24,7 +24,6 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 
 ## In progress
 
-- **Make two e2e tests reliable under load:** `graphing.spec.ts:195` (holding Ctrl places a new piece) and the geometry test "a midpoint and a perpendicular bisector follow the side they're made from". Each failed once in a full run and passed alone. Find the race (a timing assumption, an animation, a missing wait) and fix it in the test or the app; never skip or weaken them. Claimed 23 November 2026 by the project manager ([session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)).
 - **1.0, step 2 of 17 ([plan](../canvas-plan.md), section 9):** Functions evaluated without generating code. Claimed 24 November 2026 by the project manager ([session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)).
 - **1.0, step 4 of 17 ([plan](../canvas-plan.md), section 9):** Drawn objects. Claimed 24 November 2026 by the project manager ([session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)).
 
@@ -56,6 +55,7 @@ In order. Each step leaves the branch working.
 
 Latest first. Keep the last 15; the git history has the rest.
 
+- **27 November 2026:** The two unreliable e2e tests were real timing bugs in the app, now fixed: on a slow device a graph piece could land where the pointer was a moment earlier, and picking a geometry construction by keyboard could steal focus back late, so arrow keys moved the wrong thing. Both tests pass 50 of 50 under load.
 - **27 November 2026:** The owner answered D2: arrows stay joined to shapes and the board file saves it. Logged in the roadmap's Decisions; the work is in Up next. (Development was paused 24 to 27 November by the weekly usage limit.)
 - **24 November 2026:** 1.0, step 1 of 17: the new SVG board, empty, behind a hidden `canvas` setting (`?canvas=svg`), with pan (drag, two fingers, scroll, arrow keys) and zoom (Ctrl + scroll, pinch, buttons), 10% to 3000%. Excalidraw stays the default. 24 unit tests and 9 e2e tests.
 - **24 November 2026:** 1.0: the plan for the new canvas is written ([`canvas-plan.md`](../canvas-plan.md)): one SVG behind a setting until 1.8, the same canvas interfaces so the rest of the app doesn't change, equations in an HTML layer (for iPads), a small evaluator so `'unsafe-eval'` can go, graphs drawn in our own SVG, and `perfect-freehand` 1.2.0 (MIT) for the pen. Its 17 steps are in Up next. Trusted Types go on for the new board in 1.0 and the whole page in 1.8, when Excalidraw goes.

@@ -125,3 +125,15 @@ export function focusIfConnected(el: HTMLElement | null | undefined) {
   el.focus();
   return true;
 }
+
+/**
+ * Focuses `target()` on the next frame, once what it names is on the page, but only if focus is nowhere then (it
+ * fell to <body> when a menu closed, say). On a busy device that frame can come late, after Tab or a tap has already
+ * put focus somewhere on purpose: taking it back from there would send the next key to the wrong thing.
+ */
+export function focusNextFrameIfLost(target: () => HTMLElement | null | undefined) {
+  requestAnimationFrame(() => {
+    const now = document.activeElement;
+    if (!now || now === document.body) target()?.focus();
+  });
+}

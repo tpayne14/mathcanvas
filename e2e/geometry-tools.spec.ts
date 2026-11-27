@@ -41,6 +41,8 @@ test.describe("Geometry mode: measuring, constructing and moving shapes", () => 
       .getByTestId("construct-menu")
       .getByRole("button", { name: /^Perpendicular bisector/ })
       .press("Enter");
+    // Focus goes on to the first point to pick.
+    await expect(handle(page, /^Vertex A/)).toBeFocused();
     await handle(page, /^Side BC/).focus();
     await page.keyboard.press("Enter");
     await expect
