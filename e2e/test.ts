@@ -63,6 +63,18 @@ export const test = base.extend<BoardOptions & { securityPolicyGuard: void }>({
       page.goto = (url, options) => goto(withBoard(url, board), options);
     }
     await use(page);
+    // On the new board Trusted Types are required, and MathLive's editor writes through the default policy's
+    // allowlist (the owner's decision D3): nothing it writes should need anything removed.
+    if (board === "svg" && !page.isClosed()) {
+      const report = await page
+        .evaluate(
+          () =>
+            (window as unknown as { __mathcanvas?: { trustedTypes?: { samples: string[] } } }).__mathcanvas
+              ?.trustedTypes,
+        )
+        .catch(() => undefined);
+      expect(report?.samples ?? [], "markup the editor's allowlist had to remove").toEqual([]);
+    }
   },
   securityPolicyGuard: [
     async ({ page }, use) => {

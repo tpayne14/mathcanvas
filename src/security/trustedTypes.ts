@@ -1,15 +1,15 @@
-import { sanitizeMathMarkup, sanitizeMathMarkupCounting } from "../ui/math/equationMarkup";
+import { sanitizeEditorMarkupCounting, sanitizeMathMarkup } from "../ui/math/equationMarkup";
 
 /**
  * Trusted Types on MathCanvas's own board (docs/canvas-plan.md, step 16; security design, section 8, item 2).
  * With `require-trusted-types-for 'script'`, the browser refuses a plain string in an HTML sink
- * (`innerHTML` and the like) or a script sink; only what a policy made is let in. There is one policy here,
- * and it only ever calls `sanitizeMathMarkup`, the one place equation markup is made safe:
+ * (`innerHTML` and the like) or a script sink; only what a policy made is let in. There are two policies here,
+ * each only ever calling a DOMPurify allowlist:
  *
  * - `mathcanvas`, which EquationView and measureEquation set their markup through (`trustedMath`);
- * - `default`, the same, for code that writes HTML without asking (MathLive's own editor). What reaches
- *   it, and anything the allowlist removes from it, is counted (`trustedTypesReport`), because the editor
- *   writes more than the static markup the allowlist was made for (section 8, question 1 of the plan).
+ * - `default`, for code that writes HTML without asking (MathLive's own editor), through the editor's
+ *   allowlist (`sanitizeEditorMarkup`, the owner's decision D3). What reaches it, and anything that
+ *   allowlist removes, is counted (`trustedTypesReport`).
  *
  * Neither makes scripts or script URLs, so nothing can run code through a sink. The page's policy turns it
  * on with a `<meta>` Content-Security-Policy (`enforceTrustedTypes`), which can only add restrictions.
@@ -42,11 +42,11 @@ export function installTrustedTypes(): void {
   policy = tt.createPolicy("mathcanvas", { createHTML: (input) => sanitizeMathMarkup(input) });
   tt.createPolicy("default", {
     createHTML: (input) => {
-      const { html, removed } = sanitizeMathMarkupCounting(input);
+      const { html, removed } = sanitizeEditorMarkupCounting(input);
       trustedTypesReport.defaultWrites++;
-      if (removed > 0) {
+      if (removed.length > 0) {
         trustedTypesReport.stripped++;
-        if (trustedTypesReport.samples.length < 20) trustedTypesReport.samples.push(input.slice(0, 300));
+        if (trustedTypesReport.samples.length < 20) trustedTypesReport.samples.push(removed.join(", "));
       }
       return html;
     },

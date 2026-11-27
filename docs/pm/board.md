@@ -34,7 +34,7 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 
 ## In progress
 
-- **1.0, step 17 of 17 ([plan](../canvas-plan.md), section 9):** Finish 1.0 (all but marking it Done, which waits for D3: Trusted Types are part of 1.0). Claimed 27 November 2026 by the project manager ([session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)).
+_Nothing claimed._
 
 ---
 
@@ -42,7 +42,7 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 
 In order. Each step leaves the branch working.
 
-1. **1.0, step 16, Trusted Types (owner's answer to D3: option 1).** A second allowlist, for what MathLive's editor writes, in the `default` policy: only the elements and attributes the editor uses, no scripts, event handlers or links; equations keep the strict one. Then require Trusted Types on the new board, run the whole suite, and update section 8, item 2 of the security design for the review. Then step 17 marks 1.0 Done.
+_Nothing unblocked: 1.1 to 1.7 wait for the prototype tests (0.3), and D4 waits on the owner._
 
 ---
 
@@ -50,6 +50,7 @@ In order. Each step leaves the branch working.
 
 Latest first. Keep the last 15; the git history has the rest.
 
+- **27 November 2026:** 1.0 is done. Trusted Types are required on the new board (the owner's answer to D3): equations keep the strict allowlist, and MathLive's editor gets a second one with exactly what it writes, no scripts, event handlers or links; every e2e test on the new board fails if that allowlist removes anything. Security design section 8, item 2 updated for the review. 1.0 marked Done on the roadmap and the teacher page. 462 e2e and 2031 unit tests pass.
 - **27 November 2026:** The owner answered D3: option 1, a second allowlist for MathLive's editor. Logged in the roadmap's Decisions; the work is in Up next.
 - **27 November 2026:** Fixed the flaky frames test: it copied before Excalidraw had the frame selected (the outline's selection reaches it a moment later); it now waits for that, and passes 12 of 12 under parallel load. CI runs `board.spec.ts` in WebKit too.
 - **27 November 2026:** Arrows joined to shapes (the owner's decision D2): a line's or arrow's ends can be joined to shapes, saved in the board file and checked on load; when a joined shape moves, is resized or is deleted, the ends follow in the same undo step, from the board, the outline or the details panel. On the new board, an arrow drawn from or to a shape is joined to it, and the outline says what it joins.

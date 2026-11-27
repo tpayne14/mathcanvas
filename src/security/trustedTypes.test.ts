@@ -28,20 +28,40 @@ describe("Trusted Types", () => {
     expect(trustedMath('<span>x</span><img src=x onerror="alert(1)">')).toBe("<span>x</span>");
   });
 
-  it("makes one sanitizing policy, also the default, which counts what it had to remove", async () => {
+  it("makes the strict equation policy and the editor's default policy, which counts what it removed", async () => {
     const policies = fakeTrustedTypes();
     const { installTrustedTypes, trustedMath, trustedTypesReport } = await import("./trustedTypes");
     installTrustedTypes();
     installTrustedTypes();
     expect([...policies.keys()]).toEqual(["mathcanvas", "default"]);
     expect(trustedMath("<span>x</span><script>alert(1)</script>")).toBe("<span>x</span>");
-    expect(policies.get("default")!.createHTML("<span>ok</span>")).toBe("<span>ok</span>");
+    // Equations' own markup never gets the editor's attributes.
+    expect(trustedMath('<span contenteditable="true" role="textbox">a</span>')).toBe("<span>a</span>");
+    const editor = policies.get("default")!;
+    const field = '<span contenteditable="true" role="textbox" aria-multiline="false" class="ML__content">a</span>';
+    expect(editor.createHTML(field)).toBe(field);
     expect(trustedTypesReport).toMatchObject({ defaultWrites: 1, stripped: 0 });
-    expect(policies.get("default")!.createHTML('<span contenteditable="true" role="textbox">a</span>')).toBe(
-      "<span>a</span>",
+    expect(editor.createHTML('<div onclick="alert(1)" class="MLK__keycap app-button">a</div>')).toBe(
+      '<div class="MLK__keycap">a</div>',
     );
     expect(trustedTypesReport.stripped).toBe(1);
-    expect(trustedTypesReport.samples[0]).toContain("contenteditable");
+    expect(trustedTypesReport.samples[0]).toContain("onclick");
+    expect(trustedTypesReport.samples[0]).toContain("app-button");
+  });
+
+  it("the editor's allowlist keeps its icons but no links, scripts, frames or outside references", async () => {
+    const { sanitizeEditorMarkup } = await import("../ui/math/equationMarkup");
+    const icon = '<svg><use xlink:href="#svg-arrow"></use></svg>';
+    expect(sanitizeEditorMarkup(icon)).toBe(icon);
+    expect(sanitizeEditorMarkup('<svg><use href="https://evil.example/x.svg#a"></use></svg>')).toBe(
+      "<svg><use></use></svg>",
+    );
+    expect(sanitizeEditorMarkup('<a href="javascript:alert(1)">k</a><iframe src="x"></iframe><script>1</script>')).toBe(
+      "k",
+    );
+    expect(sanitizeEditorMarkup('<div style="position:fixed;color:red" data-x="1">k</div>')).toBe(
+      '<div style="color:red">k</div>',
+    );
   });
 
   it("enforcing adds a meta policy that requires them and names the allowed policies", async () => {
