@@ -20,6 +20,15 @@ Decisions and blockers only the owner can clear. Each says what it holds up.
 
 **Holds up:** turning Trusted Types on for the new board (step 16's first half). The policy code is in and tested, and the speed half of step 16 and everything after it go on meanwhile.
 
+### D4. Bring the last Excalidraw-only features to the new board now? (asked 27 November 2026)
+
+**Question:** May the new board get the features only Excalidraw has today (copy as picture, pictures pasted or dropped, frames drawn on the board, its clipboard: the 9 tests tagged `@needs-1.8`) now, ahead of 1.1 to 1.7, which wait for the prototype tests?
+
+1. **Yes, the board-only part of 1.8 now (recommended).** None of it depends on the new shell or on what the prototype tests might change, and it's the last work that can go on until the tests. Removing Excalidraw itself still waits for 1.8's turn.
+2. **No, keep the roadmap's order.** Building stops after the flaky-test fix until the prototype tests (0.3) or an answer to D3.
+
+**Holds up:** all building after the flaky-test fix (everything else is waiting on the owner).
+
 ### Not holding anything up yet
 
 The owner's own items, from the roadmap. They're listed so nothing is forgotten; the project manager won't send notifications about them until they hold up work.
@@ -29,6 +38,7 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 - **Sharing the teacher page:** it's private too (checked 23 November 2026), so share it by link from its Share menu before sending it to teachers.
 - **The final name:** before the teacher page is shared widely.
 - **The free tier's limits:** before Phase 3.
+- **Trying the new board on an iPad:** open the test link with `?canvas=svg` and pan a full board, draw, select, move and type. In CI's WebKit (no GPU) a 500-object board pans in about 150 ms against 30 ms in Chrome, which may only be the missing GPU ([canvas plan](../canvas-plan.md), section 8). Best before 1.8.
 
 ---
 
