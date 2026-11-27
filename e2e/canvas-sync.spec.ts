@@ -15,24 +15,19 @@ import {
 } from "./helpers";
 
 test.describe("canvas and outline stay in sync", () => {
-  // Draws with the Rectangle tool: step 11.
-  test(
-    "a shape drawn with the mouse appears in the outline, selected",
-    { tag: ["@excalidraw", "@needs-step-11"] },
-    async ({ page }) => {
-      await openApp(page);
-      await page.getByRole("button", { name: "Rectangle" }).click();
-      await expect(page.getByRole("button", { name: "Rectangle" })).toHaveAttribute("aria-pressed", "true");
-      await dragOnCanvas(page, [100, 100], [300, 220]);
+  test("a shape drawn with the mouse appears in the outline, selected", async ({ page }) => {
+    await openApp(page);
+    await page.getByRole("button", { name: "Rectangle" }).click();
+    await expect(page.getByRole("button", { name: "Rectangle" })).toHaveAttribute("aria-pressed", "true");
+    await dragOnCanvas(page, [100, 100], [300, 220]);
 
-      await expect(outlineItems(page)).toHaveCount(1);
-      await expect(outlineItems(page).first()).toHaveAccessibleName(outlineName("Rectangle 1, Rectangle"));
-      await expect(outlineItems(page).first()).toHaveAttribute("aria-selected", "true");
-      expect(await lastAnnouncement(page)).toBe("Drew Rectangle 1");
-      // Excalidraw drops back to the select tool after drawing; the toolbar follows.
-      await expect(page.getByRole("button", { name: "Select", exact: true })).toHaveAttribute("aria-pressed", "true");
-    },
-  );
+    await expect(outlineItems(page)).toHaveCount(1);
+    await expect(outlineItems(page).first()).toHaveAccessibleName(outlineName("Rectangle 1, Rectangle"));
+    await expect(outlineItems(page).first()).toHaveAttribute("aria-selected", "true");
+    expect(await lastAnnouncement(page)).toBe("Drew Rectangle 1");
+    // Excalidraw drops back to the select tool after drawing; the toolbar follows.
+    await expect(page.getByRole("button", { name: "Select", exact: true })).toHaveAttribute("aria-pressed", "true");
+  });
 
   // Draws with the pen: step 12.
   test("freehand drawing becomes an object", { tag: ["@excalidraw", "@needs-step-12"] }, async ({ page }) => {
@@ -68,29 +63,24 @@ test.describe("canvas and outline stay in sync", () => {
     await expect.poll(() => boardSelection(page)).toEqual([rect!.id]);
   });
 
-  // Draws the rectangle with the Rectangle tool first: step 11. (Moving itself is in board.spec.ts.)
-  test(
-    "dragging on the canvas is one undoable step, and undo moves it back",
-    { tag: ["@excalidraw", "@needs-step-11"] },
-    async ({ page }) => {
-      await openApp(page);
-      await page.getByRole("button", { name: "Rectangle" }).click();
-      await dragOnCanvas(page, [100, 100], [300, 220]);
-      await expect(outlineItems(page)).toHaveCount(1);
-      const before = (await sceneElements(page))[0]!;
+  test("dragging on the canvas is one undoable step, and undo moves it back", async ({ page }) => {
+    await openApp(page);
+    await page.getByRole("button", { name: "Rectangle" }).click();
+    await dragOnCanvas(page, [100, 100], [300, 220]);
+    await expect(outlineItems(page)).toHaveCount(1);
+    const before = (await drawnObjects(page))[0]!;
 
-      // Grab the rectangle by its edge and move it.
-      await dragOnCanvas(page, [200, 100], [400, 300]);
-      await expect.poll(async () => (await sceneElements(page))[0]!.x).not.toBe(before.x);
-      expect(await lastAnnouncement(page)).toBe("Moved Rectangle 1");
-      await expect(page.getByTestId("details-description")).not.toContainText(`at (${Math.round(before.x)},`);
+    // Grab the rectangle by its edge and move it.
+    await dragOnCanvas(page, [200, 100], [400, 300]);
+    await expect.poll(async () => (await drawnObjects(page))[0]!.x).not.toBe(before.x);
+    expect(await lastAnnouncement(page)).toBe("Moved Rectangle 1");
+    await expect(page.getByTestId("details-description")).not.toContainText(`at (${Math.round(before.x)},`);
 
-      await focusBoard(page);
-      await page.keyboard.press("ControlOrMeta+Z");
-      await expect.poll(async () => (await sceneElements(page))[0]!.x).toBe(before.x);
-      expect(await lastAnnouncement(page)).toBe("Undid: Moved Rectangle 1");
-    },
-  );
+    await focusBoard(page);
+    await page.keyboard.press("ControlOrMeta+Z");
+    await expect.poll(async () => (await drawnObjects(page))[0]!.x).toBe(before.x);
+    expect(await lastAnnouncement(page)).toBe("Undid: Moved Rectangle 1");
+  });
 
   test("changing size in the details panel resizes the shape on the canvas", async ({ page }) => {
     await openApp(page);

@@ -1,15 +1,24 @@
 import { useEffect, useImperativeHandle, useRef, useState } from "react";
-import { objectOf, type DocObject, type ObjectId, type ObjectPatch, type ObjectStyle } from "../../doc/types";
+import {
+  objectOf,
+  type DocObject,
+  type ObjectId,
+  type ObjectPatch,
+  type ObjectStyle,
+  type Point,
+} from "../../doc/types";
 import { fingerDistance, Pinch } from "../../ui/pinch";
 import type { CanvasChange, CanvasController, CanvasTool, CanvasViewProps } from "../types";
 import "./board.css";
 import { boundsOfObjects, localBox, placedBox, rotationCenter } from "./drawing";
 import { besideBoard, boardStops, cachedReadingOrder, focusRingCorners, pixels, type Stop } from "./focus";
 import { arrowDelta, moveChanges, movingIds } from "./moving";
+import { isLineTool, shapeFromDrag, shapeKindFor } from "./shapes";
 import { handleLayout, resizeBy, resizeChange, rotationTo, type Corner, type Resize } from "./resizing";
 import { addToSelection, boxBetween, clickSelection, objectsInBox } from "./selection";
 import { MathLayer } from "./MathLayer";
 import { Objects } from "./ObjectView";
+import { drawObject } from "./objects";
 import {
   applyWheel,
   centeredOn,
@@ -85,6 +94,8 @@ export default function SvgCanvas(props: CanvasViewProps) {
   const handles = useRef<SVGGElement>(null);
   /** Puts back a resize or turn's preview once the changed document draws (set by the gesture effect). */
   const clearHandlePreview = useRef(() => {});
+  /** Drops a shape being drawn (Escape, another tool); set by the gesture effect. */
+  const cancelDrawing = useRef(() => {});
   const selectBox = useRef<SVGRectElement>(null);
   // Callbacks change identity every render; read the latest ones from a ref.
   const latest = useRef(props);
@@ -92,6 +103,8 @@ export default function SvgCanvas(props: CanvasViewProps) {
     latest.current = props;
   });
   // The math layer's callbacks, the same every render so its objects aren't drawn again for nothing.
+  // The shape being drawn (step 11), shown in canvas units over the drawing until it's added.
+  const [draft, setDraft] = useState<DocObject | null>(null);
   const [mathCallbacks] = useState(() => ({
     onEdit: (id: ObjectId, patch: ObjectPatch) => latest.current.onChanges([{ kind: "update", id, patch }]),
     onSetParameter: (id: ObjectId, name: string, value: number) => latest.current.onSetParameter?.(id, name, value),
@@ -306,6 +319,29 @@ export default function SvgCanvas(props: CanvasViewProps) {
       moving?: { ids: ObjectId[]; dx: number; dy: number };
     } | null = null;
     let box: { id: number; start: ScreenPoint } | null = null;
+    // A shape being drawn (step 11): where it started, and a line's start after one tap (the second ends it).
+    let drawing: { id: number; start: Point; startScreen: ScreenPoint } | null = null;
+    let lineStart: Point | null = null;
+    const drawingStyle = () => s.drawingStyle;
+    /** Adds the drawn shape, selected, and goes back to Select, as the Excalidraw board does. */
+    const finishShape = (start: Point, end: Point | null) => {
+      const kind = shapeKindFor(s.tool);
+      setDraft(null);
+      lineStart = null;
+      if (!kind) return;
+      const shape = shapeFromDrag(kind, start, end, drawingStyle());
+      // Back on Select first, so "Drew Rectangle 1" is what's said last.
+      s.tool = "select";
+      el.dataset.tool = "select";
+      latest.current.onToolChange("select");
+      latest.current.onChanges([{ kind: "add", object: shape }]);
+      latest.current.onSelectionChange([shape.id], { quiet: true });
+    };
+    cancelDrawing.current = () => {
+      drawing = null;
+      lineStart = null;
+      setDraft(null);
+    };
     // A drag on a resize or rotation handle (step 10), with what it shows so far.
     let handle: {
       id: number;
@@ -441,6 +477,12 @@ export default function SvgCanvas(props: CanvasViewProps) {
           // It still works while the pointer stays over the board.
         }
       };
+      if (!middleButton && shapeKindFor(s.tool)) {
+        // A shape tool draws wherever it's pressed, over objects too.
+        drawing = { id: e.pointerId, start: lineStart ?? toScene(s.view, vp.local(at.x, at.y)), startScreen: at };
+        capture();
+        return;
+      }
       if (!middleButton && s.tool === "select") {
         // A resize or rotation handle of the selected object (step 10).
         const grip =
@@ -489,6 +531,22 @@ export default function SvgCanvas(props: CanvasViewProps) {
       }
       if (box && e.pointerId === box.id) {
         drawBox(box.start, { x: e.clientX, y: e.clientY });
+        return;
+      }
+      if (drawing && e.pointerId === drawing.id) {
+        const kind = shapeKindFor(s.tool);
+        if (!kind || (!lineStart && !moved(drawing.startScreen, { x: e.clientX, y: e.clientY }))) return;
+        setDraft(
+          shapeFromDrag(kind, drawing.start, toScene(s.view, vp.local(e.clientX, e.clientY)), drawingStyle(), "draft"),
+        );
+        return;
+      }
+      if (lineStart && !drawing && isLineTool(s.tool)) {
+        // After a line's first tap it follows the pointer to where the second tap will end it.
+        const kind = shapeKindFor(s.tool)!;
+        setDraft(
+          shapeFromDrag(kind, lineStart, toScene(s.view, vp.local(e.clientX, e.clientY)), drawingStyle(), "draft"),
+        );
         return;
       }
       if (handle && e.pointerId === handle.id) {
@@ -551,6 +609,21 @@ export default function SvgCanvas(props: CanvasViewProps) {
         return;
       }
       const at = { x: e.clientX, y: e.clientY };
+      if (drawing?.id === e.pointerId) {
+        const { start, startScreen } = drawing;
+        drawing = null;
+        if (e.type !== "pointerup") {
+          cancelDrawing.current();
+          return;
+        }
+        const end = toScene(s.view, vp.local(at.x, at.y));
+        if (moved(startScreen, at) || lineStart) finishShape(start, end);
+        else if (isLineTool(s.tool)) {
+          // One tap: the line starts here, and the next tap ends it.
+          lineStart = start;
+        } else finishShape(start, null);
+        return;
+      }
       if (handle?.id === e.pointerId) {
         const done = handle;
         handle = null;
@@ -691,6 +764,8 @@ export default function SvgCanvas(props: CanvasViewProps) {
         return;
       }
       if (e.ctrlKey || e.metaKey) return;
+      // Escape drops a shape being drawn (a line waiting for its second tap).
+      if (e.key === "Escape") cancelDrawing.current();
       if (e.key === "Escape" && selection.length) {
         e.preventDefault();
         latest.current.onSelectionChange([]);
@@ -832,8 +907,12 @@ export default function SvgCanvas(props: CanvasViewProps) {
     };
     return {
       setTool: (tool) => {
+        const changed = tool !== s.tool;
         s.tool = tool;
         if (board.current) board.current.dataset.tool = tool;
+        cancelDrawing.current();
+        // The board says which tool it's on, as the Excalidraw board does, so the toolbar follows.
+        if (changed) latest.current.onToolChange(tool);
       },
       zoomIn: () => zoomTo(s.view.s * ZOOM_STEP),
       zoomOut: () => zoomTo(s.view.s / ZOOM_STEP),
@@ -907,7 +986,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
         };
       },
       boundsOf: (ids) => boundsOfObjects(objectsOf(ids)),
-      // Kept for the shape and pen tools (steps 11 and 12).
+      // New shapes (step 11) and, in step 12, pen strokes take it.
       setDrawingStyle: (style) => {
         s.drawingStyle = { ...s.drawingStyle, ...style };
       },
@@ -921,6 +1000,11 @@ export default function SvgCanvas(props: CanvasViewProps) {
           <g className="mc-objects">
             <Objects doc={props.document} />
           </g>
+          {draft ? (
+            <g className="mc-draft" aria-hidden="true" transform={`translate(${draft.position.x} ${draft.position.y})`}>
+              {drawObject(draft)}
+            </g>
+          ) : null}
         </g>
         <g className="mc-selection" aria-hidden="true">
           <g ref={outlines} />

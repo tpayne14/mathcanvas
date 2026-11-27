@@ -519,6 +519,35 @@ test.describe("the SVG board", () => {
     await expect.poll(async () => (await size("oval")).rotation).toBe(0);
   });
 
+  test("a shape tool places a shape with a tap, and a line with two taps", async ({ page }) => {
+    await openBoard(page);
+    const middle = await boardMiddle(page);
+    const objects = () =>
+      page.evaluate(() => {
+        type O = { kind?: string; points?: { x: number; y: number }[] };
+        type State = { doc: { order: string[]; objects: Record<string, O> } };
+        const hook = (window as unknown as { __mathcanvas: { workspace: { store: { getState(): State } } } })
+          .__mathcanvas;
+        const { doc } = hook.workspace.store.getState();
+        return doc.order.map((id) => doc.objects[id]!);
+      });
+    await page.getByRole("button", { name: "Diamond", exact: true }).click();
+    await page.mouse.click(middle.x - 200, middle.y);
+    await expect.poll(async () => (await objects()).map((o) => o.kind)).toEqual(["diamond"]);
+    expect(await lastAnnouncement(page)).toBe("Drew Diamond 1");
+    await expect(page.getByRole("button", { name: "Select", exact: true })).toHaveAttribute("aria-pressed", "true");
+
+    await page.getByRole("button", { name: "Arrow", exact: true }).click();
+    await page.mouse.click(middle.x, middle.y);
+    await page.mouse.move(middle.x + 60, middle.y + 20, { steps: 3 });
+    await expect(page.locator(".mc-draft")).toBeVisible();
+    await page.mouse.click(middle.x + 120, middle.y + 40);
+    await expect.poll(async () => (await objects()).map((o) => o.kind)).toEqual(["diamond", "arrow"]);
+    const [, arrow] = await objects();
+    expect(arrow!.points![1]!.x).toBeCloseTo(120 / (await view(page)).s, 0);
+    await expect(page.locator(".mc-draft")).toHaveCount(0);
+  });
+
   // Step 7: the objects in the accessibility tree and the keyboard. Reading order for EVERY_TYPE: the first
   // row runs from the frame's top to its bottom (the arrow and the picture start inside it); in it the frame
   // and its rectangle, then the oval, the diamond and the arrow (overlapping across, so top down), then the

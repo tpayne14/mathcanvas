@@ -1125,10 +1125,10 @@ test.describe("style toolbar", () => {
     expect(await lastAnnouncement(page)).toBe("Undid: Filled Rectangle 1 light blue");
   });
 
-  // Draws shapes and reads the drawn widths: step 11.
+  // Draws with the pen too, and reads Excalidraw's widths: step 12.
   test(
     "lines and shapes are drawn as thick as the pen at the same line width",
-    { tag: ["@excalidraw", "@needs-step-11"] },
+    { tag: ["@excalidraw", "@needs-step-12"] },
     async ({ page }) => {
       await openApp(page);
       const drawn = [

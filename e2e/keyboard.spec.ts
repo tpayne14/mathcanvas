@@ -156,34 +156,29 @@ test.describe("keyboard-only use", () => {
 });
 
 test.describe("tool shortcuts", () => {
-  // Tool shortcuts on the board: step 11.
-  test(
-    "a tool's first letter picks it, on the canvas and the toolbar",
-    { tag: ["@excalidraw", "@needs-step-11"] },
-    async ({ page }) => {
-      await openApp(page);
-      const tool = (name: string) => page.getByRole("button", { name, exact: true });
-      await focusBoard(page);
-      await page.keyboard.press("r");
-      await expect(tool("Rectangle")).toHaveAttribute("aria-pressed", "true");
-      await page.keyboard.press("o");
-      await expect(tool("Oval")).toHaveAttribute("aria-pressed", "true");
-      expect(await lastAnnouncement(page)).toBe("Oval tool");
-      await page.keyboard.press("m");
-      await expect(tool("Move")).toHaveAttribute("aria-pressed", "true");
-      // Excalidraw's own letters (H for its hand tool, 9 for pictures) do nothing.
-      await page.keyboard.press("h");
-      await page.keyboard.press("9");
-      await expect(tool("Move")).toHaveAttribute("aria-pressed", "true");
+  test("a tool's first letter picks it, on the canvas and the toolbar", async ({ page }) => {
+    await openApp(page);
+    const tool = (name: string) => page.getByRole("button", { name, exact: true });
+    await focusBoard(page);
+    await page.keyboard.press("r");
+    await expect(tool("Rectangle")).toHaveAttribute("aria-pressed", "true");
+    await page.keyboard.press("o");
+    await expect(tool("Oval")).toHaveAttribute("aria-pressed", "true");
+    expect(await lastAnnouncement(page)).toBe("Oval tool");
+    await page.keyboard.press("m");
+    await expect(tool("Move")).toHaveAttribute("aria-pressed", "true");
+    // Excalidraw's own letters (H for its hand tool, 9 for pictures) do nothing.
+    await page.keyboard.press("h");
+    await page.keyboard.press("9");
+    await expect(tool("Move")).toHaveAttribute("aria-pressed", "true");
 
-      await tool("Pen").focus();
-      await page.keyboard.press("t");
-      await expect(tool("Text")).toHaveAttribute("aria-pressed", "true");
-      expect(await lastAnnouncement(page)).toBe("Text tool");
-      await page.keyboard.press("?");
-      await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeVisible();
-    },
-  );
+    await tool("Pen").focus();
+    await page.keyboard.press("t");
+    await expect(tool("Text")).toHaveAttribute("aria-pressed", "true");
+    expect(await lastAnnouncement(page)).toBe("Text tool");
+    await page.keyboard.press("?");
+    await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeVisible();
+  });
 
   test("letter shortcuts can be turned off for speech input", async ({ page }) => {
     await openApp(page);

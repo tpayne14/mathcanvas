@@ -533,3 +533,68 @@ describe("resizing and rotating (step 10)", () => {
     expect(onChanges).toHaveBeenCalledWith([{ kind: "update", id: "oval", patch: { rotation: 90 } }]);
   });
 });
+
+describe("drawing shapes (step 11)", () => {
+  const pointer = (type: "pointerDown" | "pointerMove" | "pointerUp", target: Element, x: number, y: number) =>
+    fireEvent[type](target, { pointerId: 1, pointerType: "mouse", button: 0, clientX: x, clientY: y });
+
+  it("a drag draws the shape, previewed, then adds it selected and goes back to Select", () => {
+    const onToolChange = vi.fn();
+    const { boardEl, controller, onChanges, state, container } = renderBoard(undefined, { onToolChange });
+    act(() => controller().setTool("rectangle"));
+    expect(onToolChange).toHaveBeenLastCalledWith("rectangle");
+    pointer("pointerDown", boardEl, 600, 400);
+    pointer("pointerMove", boardEl, 700, 480);
+    expect(container.querySelector(".mc-draft rect")).toHaveAttribute("width", "100");
+    expect(onChanges).not.toHaveBeenCalled();
+    pointer("pointerUp", boardEl, 700, 480);
+    expect(container.querySelector(".mc-draft")).toBeNull();
+    const [[changes]] = onChanges.mock.calls as [[{ kind: string; object: { id: string; position: unknown } }[]]];
+    expect(changes).toHaveLength(1);
+    expect(changes[0]).toMatchObject({ kind: "add", object: { kind: "rectangle", position: { x: 600, y: 400 } } });
+    expect(state.selection).toEqual([changes[0]!.object.id]);
+    expect(onToolChange).toHaveBeenLastCalledWith("select");
+    expect(boardEl.dataset.tool).toBe("select");
+  });
+
+  it("a tap places a shape; a line takes two taps; Escape drops a line that's started", async () => {
+    const { boardEl, controller, onChanges, container, user } = renderBoard(undefined, { onToolChange: vi.fn() });
+    act(() => controller().setTool("ellipse"));
+    pointer("pointerDown", boardEl, 600, 400);
+    pointer("pointerUp", boardEl, 600, 400);
+    expect(onChanges).toHaveBeenLastCalledWith([
+      expect.objectContaining({
+        kind: "add",
+        object: expect.objectContaining({ kind: "ellipse", position: { x: 520, y: 350 } }),
+      }),
+    ]);
+    act(() => controller().setTool("arrow"));
+    pointer("pointerDown", boardEl, 600, 400);
+    pointer("pointerUp", boardEl, 600, 400);
+    pointer("pointerMove", boardEl, 650, 420);
+    expect(container.querySelector(".mc-draft polyline")).toHaveAttribute("points", "0,0 50,20");
+    pointer("pointerDown", boardEl, 700, 450);
+    pointer("pointerUp", boardEl, 700, 450);
+    expect(onChanges).toHaveBeenLastCalledWith([
+      expect.objectContaining({
+        object: expect.objectContaining({
+          kind: "arrow",
+          position: { x: 600, y: 400 },
+          points: [
+            { x: 0, y: 0 },
+            { x: 100, y: 50 },
+          ],
+        }),
+      }),
+    ]);
+    onChanges.mockClear();
+    act(() => controller().setTool("line"));
+    pointer("pointerDown", boardEl, 100, 500);
+    pointer("pointerUp", boardEl, 100, 500);
+    act(() => boardEl.focus());
+    await user.keyboard("{Escape}");
+    pointer("pointerMove", boardEl, 150, 520);
+    expect(container.querySelector(".mc-draft")).toBeNull();
+    expect(onChanges).not.toHaveBeenCalled();
+  });
+});
