@@ -25,6 +25,7 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 ## In progress
 
 - **1.0, step 3 of 17 ([plan](../canvas-plan.md), section 9):** `'unsafe-eval'` dropped. Claimed 27 November 2026 by the project manager ([session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)).
+- **1.0, step 7 of 17 ([plan](../canvas-plan.md), section 9):** Objects in the accessibility tree. Claimed 27 November 2026 by the project manager ([session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)).
 
 ---
 
@@ -34,18 +35,17 @@ In order. Each step leaves the branch working.
 
 1. **1.0, step 5 of 17 ([plan](../canvas-plan.md), section 9):** Equations, geometry and graphs on the board.
 2. **1.0, step 6 of 17 ([plan](../canvas-plan.md), section 9):** Tests run on both boards.
-3. **1.0, step 7 of 17 ([plan](../canvas-plan.md), section 9):** Objects in the accessibility tree.
-4. **1.0, step 8 of 17 ([plan](../canvas-plan.md), section 9):** Selecting with the pointer.
-5. **1.0, step 9 of 17 ([plan](../canvas-plan.md), section 9):** Moving.
-6. **1.0, step 10 of 17 ([plan](../canvas-plan.md), section 9):** Resizing and rotating.
-7. **1.0, step 11 of 17 ([plan](../canvas-plan.md), section 9):** Shapes.
-8. **1.0, step 12 of 17 ([plan](../canvas-plan.md), section 9):** The pen.
-9. **1.0, step 13 of 17 ([plan](../canvas-plan.md), section 9):** Text.
-10. **1.0, step 14 of 17 ([plan](../canvas-plan.md), section 9):** The editors in place.
-11. **1.0, step 15 of 17 ([plan](../canvas-plan.md), section 9):** Graphs in our own SVG.
-12. **1.0, step 16 of 17 ([plan](../canvas-plan.md), section 9):** Trusted Types on the new board, and speed.
-13. **1.0, step 17 of 17 ([plan](../canvas-plan.md), section 9):** Finish 1.0.
-14. **1.0: Arrows joined to shapes (owner's decision, 27 November 2026).** Add start and end bindings to arrows and lines in the document (validated, fuzzed, migrated), keep a bound arrow's ends on its shapes when they move, resize or are deleted, on the new canvas; before 1.8.
+3. **1.0, step 8 of 17 ([plan](../canvas-plan.md), section 9):** Selecting with the pointer.
+4. **1.0, step 9 of 17 ([plan](../canvas-plan.md), section 9):** Moving.
+5. **1.0, step 10 of 17 ([plan](../canvas-plan.md), section 9):** Resizing and rotating.
+6. **1.0, step 11 of 17 ([plan](../canvas-plan.md), section 9):** Shapes.
+7. **1.0, step 12 of 17 ([plan](../canvas-plan.md), section 9):** The pen.
+8. **1.0, step 13 of 17 ([plan](../canvas-plan.md), section 9):** Text.
+9. **1.0, step 14 of 17 ([plan](../canvas-plan.md), section 9):** The editors in place.
+10. **1.0, step 15 of 17 ([plan](../canvas-plan.md), section 9):** Graphs in our own SVG.
+11. **1.0, step 16 of 17 ([plan](../canvas-plan.md), section 9):** Trusted Types on the new board, and speed.
+12. **1.0, step 17 of 17 ([plan](../canvas-plan.md), section 9):** Finish 1.0.
+13. **1.0: Arrows joined to shapes (owner's decision, 27 November 2026).** Add start and end bindings to arrows and lines in the document (validated, fuzzed, migrated), keep a bound arrow's ends on its shapes when they move, resize or are deleted, on the new canvas; before 1.8.
 
 ---
 
