@@ -251,7 +251,92 @@ test.describe("the SVG board", () => {
       .toBe(true);
   });
 
+  // Step 7: the objects in the accessibility tree and the keyboard. Reading order for EVERY_TYPE: the first
+  // row runs from the frame's top to its bottom (the arrow and the picture start inside it); in it the frame
+  // and its rectangle, then the oval, the diamond and the arrow (overlapping across, so top down), then the
+  // picture. The line is a row of its own; the pen and the text, side by side, the last.
+  const READING = ["frame", "rect", "oval", "diamond", "arrow", "pic", "line", "pen", "text"];
+
+  test("Tab and Shift + Tab walk the objects in reading order; focus selects; Delete and undo", async ({ page }) => {
+    await openEveryType(page);
+    const focusedId = () => page.evaluate(() => document.activeElement?.getAttribute("data-object-id") ?? null);
+    const ring = page.locator(".mc-focus-ring");
+    await expect(ring).toBeHidden();
+
+    await page.locator("header button").first().focus();
+    await page.keyboard.press("F6");
+    await expect(page.locator(".mc-board")).toBeFocused();
+    const seen: (string | null)[] = [];
+    for (const id of READING) {
+      await page.keyboard.press("Tab");
+      seen.push(await focusedId());
+      // The ring is drawn around the focused object, outside it, and it's selected.
+      await expect(ring).toBeVisible();
+      const [r, o] = [await ring.boundingBox(), await page.locator(`[data-object-id="${id}"]`).boundingBox()];
+      expect(r!.x).toBeLessThan(o!.x);
+      expect(r!.y).toBeLessThan(o!.y);
+      expect(r!.x + r!.width).toBeGreaterThan(o!.x + o!.width);
+      expect(r!.y + r!.height).toBeGreaterThan(o!.y + o!.height);
+    }
+    expect(seen).toEqual(READING);
+    const selected = page.locator('[role="option"][aria-selected="true"]');
+    await expect(selected).toHaveCount(1);
+    await expect(page.getByTestId("announcer-polite")).toHaveText(/^Selected Text|^Selected Hello/);
+
+    // Names and descriptions are the outline's.
+    const frame = page.locator('.mc-objects > [data-object-id="frame"]');
+    await expect(frame).toHaveAccessibleName("Group work");
+    await expect(frame).toHaveAccessibleDescription(/^Frame 300 wide by 200 tall at .*Holds 1 object: Rectangle$/);
+    await expect(page.locator('.mc-objects > [data-object-id="pic"]')).toHaveAccessibleDescription(
+      /^Picture .*showing “A red square”$/,
+    );
+    await expect(page.getByRole("group", { name: "Group work" })).toHaveAttribute("aria-roledescription", "frame");
+
+    // After the last object, Tab leaves the board; Shift + Tab comes back to it and walks back.
+    await page.keyboard.press("Tab");
+    expect(await page.evaluate(() => Boolean(document.activeElement?.closest(".mc-board")))).toBe(false);
+    await expect(ring).toBeHidden();
+    const back: (string | null)[] = [];
+    for (let i = 0; i < READING.length; i++) {
+      await page.keyboard.press("Shift+Tab");
+      back.push(await focusedId());
+    }
+    expect(back).toEqual([...READING].reverse());
+
+    // Delete removes the focused object and lands on the next one; undo brings it back.
+    await page.keyboard.press("Tab"); // rect
+    await page.keyboard.press("Tab"); // oval
+    expect(await focusedId()).toBe("oval");
+    await page.keyboard.press("Delete");
+    await expect(page.locator('[data-object-id="oval"]')).toHaveCount(0);
+    await expect(page.getByTestId("announcer-polite")).toHaveText(/^Deleted Oval/);
+    expect(await focusedId()).toBe("diamond");
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(page.locator('.mc-objects > [data-object-id="oval"]')).toHaveCount(1);
+    await page.keyboard.press("Shift+Tab");
+    expect(await focusedId()).toBe("oval");
+
+    // Escape clears the selection, then goes back to the board.
+    await page.keyboard.press("Escape");
+    await expect(selected).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".mc-board")).toBeFocused();
+  });
+
   for (const theme of ["light", "dark", "high-contrast"] as const) {
+    test(`axe: an object focused on the board, ${theme} theme`, async ({ page }, testInfo) => {
+      await page.goto("/");
+      await page.evaluate((t) => {
+        localStorage.setItem("mathcanvas-settings", JSON.stringify({ state: { theme: t, canvas: "svg" }, version: 3 }));
+      }, theme);
+      await openEveryType(page);
+      await page.locator('.mc-objects > [data-object-id="frame"]').focus();
+      await expect(page.locator(".mc-focus-ring")).toBeVisible();
+      const width = await page.locator(".mc-focus-ring").evaluate((r) => getComputedStyle(r).strokeWidth);
+      expect(width).toBe(theme === "high-contrast" ? "4px" : "3px");
+      await expectAccessible(page, testInfo, `svg-board-focused-${theme}`);
+    });
+
     test(`axe: the board with every drawn type, ${theme} theme`, async ({ page }, testInfo) => {
       await page.goto("/");
       await page.evaluate((t) => {

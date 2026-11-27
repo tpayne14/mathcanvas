@@ -55,3 +55,25 @@
 .mc-board[data-theme="dark"] .mc-objects {
   filter: invert(93%) hue-rotate(180deg);
 }
+
+/* Each object is a Tab stop (step 7). Its focus ring is drawn by the board in screen pixels (.mc-focus-ring),
+   the same width and gap at every zoom and turned with the object, instead of the outline, which an SVG
+   group would draw scaled with the board and unturned. */
+.mc-objects > [data-object-id]:focus,
+.mc-objects > [data-object-id]:focus-visible {
+  outline: none;
+}
+
+.mc-focus-ring {
+  fill: none;
+  stroke: var(--mc-focus);
+  stroke-width: var(--mc-focus-width);
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+@media (forced-colors: active) {
+  .mc-focus-ring {
+    stroke: Highlight;
+  }
+}

@@ -1,9 +1,10 @@
 import { useEffect, useImperativeHandle, useRef } from "react";
-import type { ObjectStyle } from "../../doc/types";
+import type { ObjectId, ObjectStyle } from "../../doc/types";
 import { fingerDistance, Pinch } from "../../ui/pinch";
 import type { CanvasController, CanvasTool, CanvasViewProps } from "../types";
 import "./board.css";
 import { boundsOfObjects, placedBox } from "./drawing";
+import { besideBoard, boardStops, cachedReadingOrder, focusRingCorners, pixels, type Stop } from "./focus";
 import { Objects } from "./ObjectView";
 import {
   applyWheel,
@@ -30,8 +31,10 @@ import {
 /**
  * MathCanvas's own board (roadmap 1.0, docs/canvas-plan.md), chosen with `?canvas=svg`. Step 1: the
  * board pans and zooms. Step 4: it draws the document's objects (ObjectView), one `<g>` each in
- * `doc.order`, and fits, finds and scrolls to them. Selection and drawing come in the later steps; until
- * then `objectAt` answers as an empty board would (see the controller below).
+ * `doc.order`, and fits, finds and scrolls to them. Step 7: each object is a Tab stop, in reading order
+ * (readingOrder.ts), with a focus ring; focus selects, and Enter, Escape and Delete work on the focused
+ * object (section 4). Selecting with the pointer and drawing come in the later steps; until then
+ * `objectAt` answers as an empty board would (see the controller below).
  *
  * The view is kept in a ref, not React state: a pan or zoom writes the `transform` attributes once per
  * animation frame and renders nothing; only the zoom percentage (through `onZoomChange`) is redrawn.
@@ -61,6 +64,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
   const board = useRef<HTMLDivElement>(null);
   const viewLayer = useRef<SVGGElement>(null);
   const htmlLayer = useRef<HTMLDivElement>(null);
+  const ring = useRef<SVGPolygonElement>(null);
   // Callbacks change identity every render; read the latest ones from a ref.
   const latest = useRef(props);
   useEffect(() => {
@@ -77,6 +81,32 @@ export default function SvgCanvas(props: CanvasViewProps) {
     tool: "select" as CanvasTool,
     /** The drawing style new objects will take (used from step 11, when shapes are drawn). */
     drawingStyle: {} as Partial<ObjectStyle>,
+    /** The object that has the keyboard focus (itself or something inside it), if any. */
+    focused: null as ObjectId | null,
+    /** The next focus selects without announcing it (the object next to one just deleted). */
+    quietFocus: false,
+  });
+
+  /**
+   * Draws the focus ring around the focused object, in screen pixels, or hides it. The ring is the
+   * design system's: `--mc-focus-width` wide in `focus`, `--mc-focus-offset` outside the object, at
+   * every zoom, turned with the object.
+   */
+  const drawRing = useRef(() => {
+    const el = ring.current;
+    const s = state.current;
+    const obj = s.focused ? latest.current.document.objects[s.focused] : undefined;
+    if (!el) return;
+    if (!obj || !board.current) {
+      el.setAttribute("visibility", "hidden");
+      return;
+    }
+    const style = getComputedStyle(board.current);
+    const width = pixels(style.getPropertyValue("--mc-focus-width"), 3);
+    const offset = pixels(style.getPropertyValue("--mc-focus-offset"), 2);
+    const corners = focusRingCorners(obj, s.view, offset + width / 2);
+    el.setAttribute("points", corners.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" "));
+    el.setAttribute("visibility", "visible");
   });
 
   // The view as one object, shared by the gestures and the controller.
@@ -98,6 +128,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
           htmlLayer.current.style.transform = `translate(${view.tx}px, ${view.ty}px) scale(${view.s})`;
         }
         s.drawn = view;
+        if (s.focused) drawRing.current();
       }
       if (view.s !== s.reportedZoom) {
         s.reportedZoom = view.s;
@@ -222,8 +253,52 @@ export default function SvgCanvas(props: CanvasViewProps) {
       vp.wheel(e);
     };
 
-    // Arrow keys pan when the board itself has the focus (not an object on it, from step 7).
+    // Enter, Escape and Delete on a focused object (docs/canvas-plan.md, section 4).
+    const objectKey = (e: KeyboardEvent, id: ObjectId) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const { document: doc, selection } = latest.current;
+      if (e.key === "Enter" && !e.shiftKey) {
+        // Edits it, as Enter in the outline does. Equations, graphs and geometry open in place in step 14.
+        e.preventDefault();
+        latest.current.onEditRequest?.(id);
+      } else if (e.key === "Escape") {
+        // Clears the selection first; with nothing selected, goes back to the board.
+        e.preventDefault();
+        if (selection.length) latest.current.onSelectionChange([]);
+        else el.focus({ preventScroll: true });
+      } else if (e.key === "Delete" || e.key === "Backspace") {
+        // Removes the selection (or the focused object, if it isn't selected), then lands on the next
+        // object in reading order (or the one before), quietly, so the deletion is what's said.
+        e.preventDefault();
+        const targets = selection.includes(id) ? selection.filter((t) => doc.objects[t]) : [id];
+        const doomed = new Set(targets);
+        const order = cachedReadingOrder(doc);
+        const at = order.indexOf(id);
+        const next =
+          order.slice(at + 1).find((o) => !doomed.has(o)) ??
+          order
+            .slice(0, at)
+            .reverse()
+            .find((o) => !doomed.has(o));
+        const nextEl = next
+          ? el.querySelector<SVGGElement>(`.mc-objects > [data-object-id="${CSS.escape(next)}"]`)
+          : null;
+        if (nextEl) {
+          s.quietFocus = true;
+          nextEl.focus({ preventScroll: true });
+          s.quietFocus = false;
+        } else el.focus({ preventScroll: true });
+        latest.current.onChanges(targets.map((t) => ({ kind: "delete", id: t })));
+      }
+    };
+
+    // Arrow keys pan when the board itself has the focus (not an object on it: they move it in step 9).
     const key = (e: KeyboardEvent) => {
+      const own = e.target instanceof Element ? e.target.closest(".mc-objects > [data-object-id]") : null;
+      if (own && e.target === own) {
+        objectKey(e, own.getAttribute("data-object-id")!);
+        return;
+      }
       const delta = PAN_KEYS[e.key];
       if (!delta || e.target !== el || e.ctrlKey || e.metaKey || e.altKey) return;
       e.preventDefault();
@@ -231,6 +306,73 @@ export default function SvgCanvas(props: CanvasViewProps) {
       vp.set(panBy(s.view, delta[0] * times, delta[1] * times));
     };
 
+    // Focus selects (quietly when it's already the selection), shows the ring and brings the object
+    // into view, instantly, so Reduce motion has nothing to stop.
+    const focusIn = (e: FocusEvent) => {
+      const part = e.target instanceof Element ? e.target.closest("[data-object-id]") : null;
+      const id = part?.getAttribute("data-object-id") ?? null;
+      const { document: doc, selection } = latest.current;
+      s.focused = id && doc.objects[id] ? id : null;
+      drawRing.current();
+      if (!s.focused) return;
+      const obj = doc.objects[s.focused]!;
+      const { width, height } = vp.size();
+      const box = boundsOfObjects([obj])!;
+      if (!isInView(s.view, box, width, height)) vp.set(centeredOn(s.view, box, width, height));
+      if (selection.length !== 1 || selection[0] !== s.focused) {
+        latest.current.onSelectionChange([s.focused], s.quietFocus ? { quiet: true } : undefined);
+      }
+    };
+    const focusOut = (e: FocusEvent) => {
+      const to = e.relatedTarget instanceof Element ? e.relatedTarget : null;
+      if (to && el.contains(to)) return; // focusIn sets the next one
+      const left = e.target instanceof Element ? e.target : null;
+      s.focused = null;
+      drawRing.current();
+      // An object removed while it had the focus (undo, the outline, another device): the focus stays on
+      // the board rather than falling back to the page.
+      if (left?.closest("[data-object-id]")) {
+        requestAnimationFrame(() => {
+          if (!left.isConnected && (!document.activeElement || document.activeElement === document.body)) {
+            el.focus({ preventScroll: true });
+          }
+        });
+      }
+    };
+
+    // Tab and Shift + Tab walk the objects in reading order, each followed by what's inside it, and then
+    // leave the board; Tab into the board lands on the first object, Shift + Tab on the last stop.
+    // Caught for the whole page, as the prototype does, since the objects are in stacking order in the DOM.
+    const tab = (e: KeyboardEvent) => {
+      if (e.key !== "Tab" || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
+      const active = document.activeElement;
+      if (!active || active === document.body || document.querySelector("dialog[open]")) return;
+      const back = e.shiftKey;
+      const inBoard = el.contains(active);
+      if (!inBoard && !el.isConnected) return;
+      let stops: Stop[] | null = null;
+      let i: number;
+      if (active === el) {
+        if (back) return; // the browser goes on to what's before the board
+        i = -1;
+      } else if (inBoard) {
+        stops = boardStops(el, latest.current.document);
+        i = stops.findIndex((stop) => stop.el === active);
+        if (i < 0) return;
+      } else if (!back && active === besideBoard(el, false)) i = -1;
+      else if (back && active === besideBoard(el, true)) i = Number.POSITIVE_INFINITY;
+      else return;
+      stops ??= boardStops(el, latest.current.document);
+      if (i === Number.POSITIVE_INFINITY) i = stops.length;
+      const target = stops[i + (back ? -1 : 1)]?.el ?? besideBoard(el, !back);
+      if (!target) return;
+      e.preventDefault();
+      target.focus({ preventScroll: el.contains(target) });
+    };
+
+    el.addEventListener("focusin", focusIn);
+    el.addEventListener("focusout", focusOut);
+    document.addEventListener("keydown", tab, true);
     el.addEventListener("pointerdown", down);
     el.addEventListener("pointermove", move);
     el.addEventListener("pointerup", up);
@@ -238,6 +380,9 @@ export default function SvgCanvas(props: CanvasViewProps) {
     el.addEventListener("wheel", wheel, { passive: false });
     el.addEventListener("keydown", key);
     return () => {
+      el.removeEventListener("focusin", focusIn);
+      el.removeEventListener("focusout", focusOut);
+      document.removeEventListener("keydown", tab, true);
       el.removeEventListener("pointerdown", down);
       el.removeEventListener("pointermove", move);
       el.removeEventListener("pointerup", up);
@@ -247,6 +392,11 @@ export default function SvgCanvas(props: CanvasViewProps) {
       setPanning(false);
     };
   }, []);
+
+  // The focused object moved, changed or went: the ring follows it.
+  useEffect(() => {
+    if (state.current.focused) drawRing.current();
+  }, [props.document]);
 
   useImperativeHandle(ref, (): CanvasController => {
     const s = state.current;
@@ -340,7 +490,9 @@ export default function SvgCanvas(props: CanvasViewProps) {
             <Objects doc={props.document} />
           </g>
         </g>
-        <g className="mc-selection" />
+        <g className="mc-selection">
+          <polygon ref={ring} className="mc-focus-ring" visibility="hidden" aria-hidden="true" />
+        </g>
       </svg>
       <div className="mc-board-html" ref={htmlLayer} aria-hidden="true" />
     </div>

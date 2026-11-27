@@ -25,7 +25,9 @@ import {
 /** A frame's edge and name, as the Excalidraw board draws them (build.ts: its fixed gray edge). */
 const FRAME_EDGE = "#bbbbbb";
 const FRAME_NAME = "#999999";
-const FRAME_NAME_SIZE = 14;
+export const FRAME_NAME_SIZE = 14;
+/** The gap between a frame's name and its top edge (the name's baseline). */
+export const FRAME_NAME_GAP = 6;
 const FRAME_RADIUS = 8;
 /** Excalidraw writes this above a frame with no name. */
 const UNNAMED_FRAME = "Frame";
@@ -150,7 +152,7 @@ function drawFrame(obj: Frame): ReactNode {
         strokeWidth={2}
         vectorEffect="non-scaling-stroke"
       />
-      <text className="mc-text" data-part="name" x={0} y={-6} fontSize={FRAME_NAME_SIZE} fill={FRAME_NAME}>
+      <text className="mc-text" data-part="name" x={0} y={-FRAME_NAME_GAP} fontSize={FRAME_NAME_SIZE} fill={FRAME_NAME}>
         {obj.label.trim() || UNNAMED_FRAME}
       </text>
     </>

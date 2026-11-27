@@ -190,11 +190,16 @@ export function textLines(text: string): string[] {
 }
 
 /**
- * An id usable in `url(#…)` for the clip path of a frame. Object ids can be any string in a saved file,
- * so anything but letters, digits, - and _ is spelled out as its code.
+ * An element id made from an object's id, usable in `url(#…)` and `aria-describedby`. Object ids can be
+ * any string in a saved file, so anything but letters, digits, - and _ is spelled out as its code.
  */
+export function elementIdFor(prefix: string, objectId: string): string {
+  return `${prefix}-${objectId.replace(/[^A-Za-z0-9_-]/g, (c) => `_${c.codePointAt(0)!.toString(16)}_`)}`;
+}
+
+/** The id of a frame's clip path. */
 export function clipIdFor(frameId: string): string {
-  return `mc-clip-${frameId.replace(/[^A-Za-z0-9_-]/g, (c) => `_${c.codePointAt(0)!.toString(16)}_`)}`;
+  return elementIdFor("mc-clip", frameId);
 }
 
 /** The frame an object is cut off by: its own frame's id, when that frame is on the board. */
