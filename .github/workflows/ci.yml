@@ -35,8 +35,9 @@ jobs:
       - run: npm test
       - run: npx playwright install --with-deps chromium
       # Includes the axe-core scans (any serious or critical violation fails the build) and runs under the hosted
-      # app's Content-Security-Policy from public/_headers.
-      - run: npm run test:e2e
+      # app's Content-Security-Policy from public/_headers. Both boards: every test on Excalidraw (chromium), and
+      # every test not tagged @excalidraw on MathCanvas's own board (svg-board; docs/canvas-plan.md, step 6).
+      - run: npm run test:e2e -- --project=chromium --project=svg-board
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         if: failure()
         with:

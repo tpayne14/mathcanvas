@@ -1,5 +1,5 @@
 import { expect, test } from "./test";
-import { addWithKeyboard, chooseFromMenu, expectAccessible, openApp, outlineItems } from "./helpers";
+import { addWithKeyboard, chooseFromMenu, expectAccessible, focusBoard, openApp, outlineItems } from "./helpers";
 
 const THEMES = ["light", "dark", "high-contrast"] as const;
 
@@ -46,24 +46,29 @@ test.describe("axe: no serious or critical violations", () => {
       await expectAccessible(page, testInfo, `graph-${theme}`);
     });
 
-    test(`editing a graph on the board, and the style toolbar, ${theme} theme`, async ({ page }, testInfo) => {
-      await openApp(page);
-      await setTheme(page, theme);
-      await openApp(page);
-      await addWithKeyboard(page, { kind: "Graph", latex: "y=mx+b", x: 300, y: 0 });
-      // Editing the graph on the board, and the style toolbar with its palette open.
-      const graph = (await page.locator(".excalidraw__embeddable-container").boundingBox())!;
-      await page.mouse.dblclick(graph.x + graph.width * 0.25, graph.y + graph.height * 0.25);
-      await expect(page.getByTestId("graph-edit")).toBeVisible();
-      await page.getByTestId("graph-edit").getByRole("button", { name: "View", exact: true }).click();
-      await expect(page.getByRole("textbox", { name: "x from" })).toBeVisible();
-      await expectAccessible(page, testInfo, `graph-edit-${theme}`);
-      await page.keyboard.press("Escape");
-      await page.getByRole("button", { name: "Pen", exact: true }).click();
-      await page.getByRole("button", { name: "More colors", exact: true }).click();
-      await expect(page.getByTestId("more-colors")).toBeVisible();
-      await expectAccessible(page, testInfo, `style-bar-${theme}`);
-    });
+    // Edits a graph in place on the board: step 14.
+    test(
+      `editing a graph on the board, and the style toolbar, ${theme} theme`,
+      { tag: ["@excalidraw", "@needs-step-14"] },
+      async ({ page }, testInfo) => {
+        await openApp(page);
+        await setTheme(page, theme);
+        await openApp(page);
+        await addWithKeyboard(page, { kind: "Graph", latex: "y=mx+b", x: 300, y: 0 });
+        // Editing the graph on the board, and the style toolbar with its palette open.
+        const graph = (await page.locator(".excalidraw__embeddable-container").boundingBox())!;
+        await page.mouse.dblclick(graph.x + graph.width * 0.25, graph.y + graph.height * 0.25);
+        await expect(page.getByTestId("graph-edit")).toBeVisible();
+        await page.getByTestId("graph-edit").getByRole("button", { name: "View", exact: true }).click();
+        await expect(page.getByRole("textbox", { name: "x from" })).toBeVisible();
+        await expectAccessible(page, testInfo, `graph-edit-${theme}`);
+        await page.keyboard.press("Escape");
+        await page.getByRole("button", { name: "Pen", exact: true }).click();
+        await page.getByRole("button", { name: "More colors", exact: true }).click();
+        await expect(page.getByTestId("more-colors")).toBeVisible();
+        await expectAccessible(page, testInfo, `style-bar-${theme}`);
+      },
+    );
   }
 
   test("math keyboard open in the Add dialog", async ({ page }, testInfo) => {
@@ -220,7 +225,7 @@ test.describe("layout and targets", () => {
     await page.reload();
     await expect(show).toBeVisible();
     // F6 from the canvas reaches the folded sidebar's button.
-    await page.locator("#canvas-region .excalidraw").focus();
+    await focusBoard(page);
     await page.keyboard.press("F6");
     await expect(show).toBeFocused();
     await page.keyboard.press("Enter");

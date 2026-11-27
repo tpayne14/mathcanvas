@@ -17,22 +17,27 @@ test.describe("hosting headers (public/_headers)", () => {
     expect(asset.headers()["cache-control"]).toBe("public, max-age=31536000, immutable");
   });
 
-  test("fonts load from this site, so the blocked esm.sh fallback is never needed", async ({ page }) => {
-    await openApp(page);
-    await addWithKeyboard(page, { kind: "Text", text: "Solve for x" });
-    await addWithKeyboard(page, { kind: "Equation", latex: "\\frac{1}{2}" });
-    await expect(page.locator(".excalidraw__embeddable-container .ML__latex")).toBeVisible();
-    const fonts = await page.evaluate(async () => {
-      await document.fonts.ready;
-      const faces = [...document.fonts].filter((face) => face.status !== "unloaded");
-      return {
-        failed: faces.filter((face) => face.status === "error").map((face) => face.family),
-        loaded: faces.filter((face) => face.status === "loaded").map((face) => face.family.replace(/"/g, "")),
-      };
-    });
-    expect(fonts.failed).toEqual([]);
-    expect(fonts.loaded).toEqual(expect.arrayContaining(["Nunito", "Atkinson Hyperlegible"]));
-  });
+  // Needs an equation drawn on the board: step 5.
+  test(
+    "fonts load from this site, so the blocked esm.sh fallback is never needed",
+    { tag: ["@excalidraw", "@needs-step-5"] },
+    async ({ page }) => {
+      await openApp(page);
+      await addWithKeyboard(page, { kind: "Text", text: "Solve for x" });
+      await addWithKeyboard(page, { kind: "Equation", latex: "\\frac{1}{2}" });
+      await expect(page.locator(".excalidraw__embeddable-container .ML__latex")).toBeVisible();
+      const fonts = await page.evaluate(async () => {
+        await document.fonts.ready;
+        const faces = [...document.fonts].filter((face) => face.status !== "unloaded");
+        return {
+          failed: faces.filter((face) => face.status === "error").map((face) => face.family),
+          loaded: faces.filter((face) => face.status === "loaded").map((face) => face.family.replace(/"/g, "")),
+        };
+      });
+      expect(fonts.failed).toEqual([]);
+      expect(fonts.loaded).toEqual(expect.arrayContaining(["Nunito", "Atkinson Hyperlegible"]));
+    },
+  );
 
   // Unguarded: these deliberately break the policy to show it's enforced.
   unguarded("the browser refuses inline scripts and requests to other servers", async ({ page }) => {

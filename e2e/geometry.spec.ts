@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./test";
-import { expectAccessible, lastAnnouncement, openApp, outlineItems } from "./helpers";
+import { expectAccessible, focusBoard, lastAnnouncement, openApp, outlineItems } from "./helpers";
 
 const mode = (page: Page) => page.getByTestId("geometry-mode");
 const tool = (page: Page, name: string) => page.locator(`[data-geometry-tool="${name}"]`);
@@ -41,94 +41,97 @@ async function newGeometry(page: Page) {
 }
 
 test.describe("Geometry mode", () => {
-  test("drag shapes onto an enlarged grid, reshape them by a corner, slide a side, move them, and undo", async ({
-    page,
-  }, testInfo) => {
-    await openApp(page);
-    await newGeometry(page);
-    // The geometry fills most of the screen, and the board behind it is out of reach.
-    const plot = (await page.getByTestId("geometry-plot").boundingBox())!;
-    expect(plot.height).toBeGreaterThan(600);
-    await expect(page.locator("#canvas-region").locator("xpath=ancestor::*[@inert]")).toHaveCount(1);
+  // Reads the geometry drawn on the board: step 5.
+  test(
+    "drag shapes onto an enlarged grid, reshape them by a corner, slide a side, move them, and undo",
+    { tag: ["@excalidraw", "@needs-step-5"] },
+    async ({ page }, testInfo) => {
+      await openApp(page);
+      await newGeometry(page);
+      // The geometry fills most of the screen, and the board behind it is out of reach.
+      const plot = (await page.getByTestId("geometry-plot").boundingBox())!;
+      expect(plot.height).toBeGreaterThan(600);
+      await expect(page.locator("#canvas-region").locator("xpath=ancestor::*[@inert]")).toHaveCount(1);
 
-    // Dragged out of the sidebar, a triangle with whole sides lands where it's let go.
-    await drag(page, await middle(tool(page, "triangle")), await at(page, 4, 4));
-    await expect.poll(() => lastAnnouncement(page)).toBe("Added Triangle ABC to Geometry 1");
-    // The item turns off again once it's placed.
-    await expect(tool(page, "select")).toHaveAttribute("aria-pressed", "true");
-    await expect(handle(page, /^Triangle ABC, the whole shape/)).toHaveAccessibleName(
-      /sides AB 6, BC 4 and CA 5; angles A 41.41 degrees, B 55.77 degrees and C 82.82 degrees; an acute triangle, scalene; perimeter 15, area 9.92/,
-    );
-    // Its first corner is on a gridline crossing, so its bottom side lies along a gridline.
-    await expect(handle(page, /^Vertex A /)).toHaveAccessibleName(
-      "Vertex A of Triangle ABC at (1, 2), angle 41.41 degrees",
-    );
+      // Dragged out of the sidebar, a triangle with whole sides lands where it's let go.
+      await drag(page, await middle(tool(page, "triangle")), await at(page, 4, 4));
+      await expect.poll(() => lastAnnouncement(page)).toBe("Added Triangle ABC to Geometry 1");
+      // The item turns off again once it's placed.
+      await expect(tool(page, "select")).toHaveAttribute("aria-pressed", "true");
+      await expect(handle(page, /^Triangle ABC, the whole shape/)).toHaveAccessibleName(
+        /sides AB 6, BC 4 and CA 5; angles A 41.41 degrees, B 55.77 degrees and C 82.82 degrees; an acute triangle, scalene; perimeter 15, area 9.92/,
+      );
+      // Its first corner is on a gridline crossing, so its bottom side lies along a gridline.
+      await expect(handle(page, /^Vertex A /)).toHaveAccessibleName(
+        "Vertex A of Triangle ABC at (1, 2), angle 41.41 degrees",
+      );
 
-    // Tapped and then tapped on the grid, a quadrilateral goes there too.
-    await tool(page, "quadrilateral").click();
-    await expect(tool(page, "quadrilateral")).toHaveAttribute("aria-pressed", "true");
-    const q = await at(page, 9, 6);
-    await page.mouse.click(q.x, q.y);
-    await expect.poll(() => lastAnnouncement(page)).toBe("Added Quadrilateral DEFG to Geometry 1");
-    await expect(handle(page, /^Quadrilateral DEFG, the whole shape/)).toHaveAccessibleName(
-      /sides DE 5, EF 4, FG 3 and GD 4/,
-    );
+      // Tapped and then tapped on the grid, a quadrilateral goes there too.
+      await tool(page, "quadrilateral").click();
+      await expect(tool(page, "quadrilateral")).toHaveAttribute("aria-pressed", "true");
+      const q = await at(page, 9, 6);
+      await page.mouse.click(q.x, q.y);
+      await expect.poll(() => lastAnnouncement(page)).toBe("Added Quadrilateral DEFG to Geometry 1");
+      await expect(handle(page, /^Quadrilateral DEFG, the whole shape/)).toHaveAccessibleName(
+        /sides DE 5, EF 4, FG 3 and GD 4/,
+      );
 
-    await expectAccessible(page, testInfo, "geometry mode");
+      await expectAccessible(page, testInfo, "geometry mode");
 
-    // Dragging a corner moves only that corner (freely: to wherever it's let go).
-    await drag(page, await middle(handle(page, /^Vertex B /)), await at(page, 8, 2));
-    await expect.poll(() => lastAnnouncement(page)).toMatch(/^Moved Vertex B of Triangle ABC at \(/);
-    const [bx, by] = numbersIn(await lastAnnouncement(page));
-    expect(bx).toBeCloseTo(8, 1);
-    expect(by).toBeCloseTo(2, 1);
-    await expect(handle(page, /^Vertex A /)).toHaveAccessibleName(/at \(1, 2\)/);
-    await expect(handle(page, /^Vertex C /)).toHaveAccessibleName(/at \(4.75, 5.31\)/);
-    const sideAB = (await handle(page, /^Side AB /).getAttribute("aria-label"))!;
-    expect(numbersIn(sideAB)[0]).toBeCloseTo(7, 1);
+      // Dragging a corner moves only that corner (freely: to wherever it's let go).
+      await drag(page, await middle(handle(page, /^Vertex B /)), await at(page, 8, 2));
+      await expect.poll(() => lastAnnouncement(page)).toMatch(/^Moved Vertex B of Triangle ABC at \(/);
+      const [bx, by] = numbersIn(await lastAnnouncement(page));
+      expect(bx).toBeCloseTo(8, 1);
+      expect(by).toBeCloseTo(2, 1);
+      await expect(handle(page, /^Vertex A /)).toHaveAccessibleName(/at \(1, 2\)/);
+      await expect(handle(page, /^Vertex C /)).toHaveAccessibleName(/at \(4.75, 5.31\)/);
+      const sideAB = (await handle(page, /^Side AB /).getAttribute("aria-label"))!;
+      expect(numbersIn(sideAB)[0]).toBeCloseTo(7, 1);
 
-    // Dragging the middle of a side slides it: both its ends move together, so it keeps its length.
-    const side = await middle(handle(page, /^Side AB /));
-    await drag(page, side, { x: side.x, y: side.y + plot.height / 9 });
-    await expect.poll(() => lastAnnouncement(page)).toMatch(/^Moved side AB of Triangle ABC: A at \(/);
-    const [ax, ay] = numbersIn((await handle(page, /^Vertex A /).getAttribute("aria-label"))!);
-    expect(ax).toBeCloseTo(1, 1);
-    expect(ay).toBeCloseTo(1, 1);
-    await expect(handle(page, /^Side AB /)).toHaveAccessibleName(sideAB);
-    await expect(handle(page, /^Vertex C /)).toHaveAccessibleName(/at \(4.75, 5.31\)/);
-    const slid = (await handle(page, /^Vertex A /).getAttribute("aria-label"))!;
+      // Dragging the middle of a side slides it: both its ends move together, so it keeps its length.
+      const side = await middle(handle(page, /^Side AB /));
+      await drag(page, side, { x: side.x, y: side.y + plot.height / 9 });
+      await expect.poll(() => lastAnnouncement(page)).toMatch(/^Moved side AB of Triangle ABC: A at \(/);
+      const [ax, ay] = numbersIn((await handle(page, /^Vertex A /).getAttribute("aria-label"))!);
+      expect(ax).toBeCloseTo(1, 1);
+      expect(ay).toBeCloseTo(1, 1);
+      await expect(handle(page, /^Side AB /)).toHaveAccessibleName(sideAB);
+      await expect(handle(page, /^Vertex C /)).toHaveAccessibleName(/at \(4.75, 5.31\)/);
+      const slid = (await handle(page, /^Vertex A /).getAttribute("aria-label"))!;
 
-    // Dragging the shape itself moves all of it, keeping every length.
-    const body = await middle(handle(page, /^Triangle ABC, the whole shape/));
-    await drag(page, body, { x: body.x + plot.width / 12, y: body.y });
-    await expect.poll(() => lastAnnouncement(page)).toMatch(/^Moved Triangle ABC, A now at \(/);
-    await expect(handle(page, /^Side AB /)).toHaveAccessibleName(sideAB);
-    await expect(handle(page, /^Vertex C /)).toHaveAccessibleName(/at \(5.7\d, 5.31\)/);
+      // Dragging the shape itself moves all of it, keeping every length.
+      const body = await middle(handle(page, /^Triangle ABC, the whole shape/));
+      await drag(page, body, { x: body.x + plot.width / 12, y: body.y });
+      await expect.poll(() => lastAnnouncement(page)).toMatch(/^Moved Triangle ABC, A now at \(/);
+      await expect(handle(page, /^Side AB /)).toHaveAccessibleName(sideAB);
+      await expect(handle(page, /^Vertex C /)).toHaveAccessibleName(/at \(5.7\d, 5.31\)/);
 
-    // Each change was its own undo step.
-    await mode(page).getByRole("button", { name: "Undo" }).click();
-    await expect(handle(page, /^Vertex A /)).toHaveAccessibleName(slid);
-    await mode(page).getByRole("button", { name: "Undo" }).click();
-    await expect(handle(page, /^Vertex A /)).toHaveAccessibleName(/at \(1, 2\)/);
-    await mode(page).getByRole("button", { name: "Redo" }).click();
-    await expect(handle(page, /^Vertex A /)).toHaveAccessibleName(slid);
+      // Each change was its own undo step.
+      await mode(page).getByRole("button", { name: "Undo" }).click();
+      await expect(handle(page, /^Vertex A /)).toHaveAccessibleName(slid);
+      await mode(page).getByRole("button", { name: "Undo" }).click();
+      await expect(handle(page, /^Vertex A /)).toHaveAccessibleName(/at \(1, 2\)/);
+      await mode(page).getByRole("button", { name: "Redo" }).click();
+      await expect(handle(page, /^Vertex A /)).toHaveAccessibleName(slid);
 
-    // Done: back on the board, where the outline and details describe it.
-    await page.getByRole("button", { name: "Done" }).click();
-    await expect(mode(page)).toHaveCount(0);
-    await expect(outlineItems(page)).toHaveCount(1);
-    await expect(outlineItems(page).first()).toContainText(
-      "Geometry with 2 shapes, on a unit grid. Triangle ABC, blue",
-    );
-    await expect(page.locator("[data-object-id] [data-testid=geometry-view]")).toBeVisible();
-  });
+      // Done: back on the board, where the outline and details describe it.
+      await page.getByRole("button", { name: "Done" }).click();
+      await expect(mode(page)).toHaveCount(0);
+      await expect(outlineItems(page)).toHaveCount(1);
+      await expect(outlineItems(page).first()).toContainText(
+        "Geometry with 2 shapes, on a unit grid. Triangle ABC, blue",
+      );
+      await expect(page.locator("[data-object-id] [data-testid=geometry-view]")).toBeVisible();
+    },
+  );
 
   test("everything works from the keyboard: placing, nudging, options, a polygon corner by corner, deleting", async ({
     page,
   }) => {
     await openApp(page);
     // Y chooses the Geometry tool, and Enter on the canvas puts one in the middle and opens it.
-    await page.locator("#canvas-region .excalidraw").focus();
+    await focusBoard(page);
     await page.keyboard.press("y");
     await page.keyboard.press("Enter");
     await expect(mode(page)).toBeVisible();
@@ -323,7 +326,7 @@ test.describe("Geometry mode", () => {
     await page.getByRole("button", { name: "Done" }).click();
 
     // With it selected on the board, I opens it too.
-    await page.locator("#canvas-region .excalidraw").focus();
+    await focusBoard(page);
     await page.keyboard.press("i");
     await expect(mode(page)).toBeVisible();
     await page.keyboard.press("Escape");

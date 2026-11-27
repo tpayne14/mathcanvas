@@ -24,7 +24,7 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 
 ## In progress
 
-- **1.0, step 6 of 17 ([plan](../canvas-plan.md), section 9):** Tests run on both boards. Claimed 27 November 2026 by the project manager ([session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)).
+- **1.0, step 5 of 17 ([plan](../canvas-plan.md), section 9):** Equations, geometry and graphs on the board. Claimed 27 November 2026 by the project manager ([session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)).
 
 ---
 
@@ -32,18 +32,17 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 
 In order. Each step leaves the branch working.
 
-1. **1.0, step 5 of 17 ([plan](../canvas-plan.md), section 9):** Equations, geometry and graphs on the board.
-2. **1.0, step 8 of 17 ([plan](../canvas-plan.md), section 9):** Selecting with the pointer.
-3. **1.0, step 9 of 17 ([plan](../canvas-plan.md), section 9):** Moving.
-4. **1.0, step 10 of 17 ([plan](../canvas-plan.md), section 9):** Resizing and rotating.
-5. **1.0, step 11 of 17 ([plan](../canvas-plan.md), section 9):** Shapes.
-6. **1.0, step 12 of 17 ([plan](../canvas-plan.md), section 9):** The pen.
-7. **1.0, step 13 of 17 ([plan](../canvas-plan.md), section 9):** Text.
-8. **1.0, step 14 of 17 ([plan](../canvas-plan.md), section 9):** The editors in place.
-9. **1.0, step 15 of 17 ([plan](../canvas-plan.md), section 9):** Graphs in our own SVG.
-10. **1.0, step 16 of 17 ([plan](../canvas-plan.md), section 9):** Trusted Types on the new board, and speed.
-11. **1.0, step 17 of 17 ([plan](../canvas-plan.md), section 9):** Finish 1.0.
-12. **1.0: Arrows joined to shapes (owner's decision, 27 November 2026).** Add start and end bindings to arrows and lines in the document (validated, fuzzed, migrated), keep a bound arrow's ends on its shapes when they move, resize or are deleted, on the new canvas; before 1.8.
+1. **1.0, step 8 of 17 ([plan](../canvas-plan.md), section 9):** Selecting with the pointer.
+2. **1.0, step 9 of 17 ([plan](../canvas-plan.md), section 9):** Moving.
+3. **1.0, step 10 of 17 ([plan](../canvas-plan.md), section 9):** Resizing and rotating.
+4. **1.0, step 11 of 17 ([plan](../canvas-plan.md), section 9):** Shapes.
+5. **1.0, step 12 of 17 ([plan](../canvas-plan.md), section 9):** The pen.
+6. **1.0, step 13 of 17 ([plan](../canvas-plan.md), section 9):** Text.
+7. **1.0, step 14 of 17 ([plan](../canvas-plan.md), section 9):** The editors in place.
+8. **1.0, step 15 of 17 ([plan](../canvas-plan.md), section 9):** Graphs in our own SVG.
+9. **1.0, step 16 of 17 ([plan](../canvas-plan.md), section 9):** Trusted Types on the new board, and speed.
+10. **1.0, step 17 of 17 ([plan](../canvas-plan.md), section 9):** Finish 1.0.
+11. **1.0: Arrows joined to shapes (owner's decision, 27 November 2026).** Add start and end bindings to arrows and lines in the document (validated, fuzzed, migrated), keep a bound arrow's ends on its shapes when they move, resize or are deleted, on the new canvas; before 1.8.
 
 ---
 
@@ -51,6 +50,7 @@ In order. Each step leaves the branch working.
 
 Latest first. Keep the last 15; the git history has the rest.
 
+- **27 November 2026:** 1.0, step 6 of 17: the end-to-end tests run on both boards. CI runs every test on Excalidraw (228) and every test not tagged `@excalidraw` on the new board (152); each tagged test names the step that will clear it (`@needs-step-5` to `@needs-1.8`). Board-neutral helpers read the document and what each board draws.
 - **27 November 2026:** 1.0, step 7 of 17: every object on the new board is in the accessibility tree (a named group with its description), Tab and Shift + Tab walk them in reading order (rows, then columns, top down), focus selects with a visible ring, and Enter, Escape and Delete work. 13 keyboard tests, 8 reading-order tests, and an axe check in every theme. `keyboard.spec.ts` runs on both boards once step 6 lands.
 - **27 November 2026:** The owner asked the project manager to work alone, one item at a time, once the two running helpers finish; the playbook says so.
 - **27 November 2026:** 1.0, step 3 of 17: `'unsafe-eval'` is gone from the Content-Security-Policy (security design 8.1). JSXGraph now interprets instead of compiling (its own `jc.compile` option); two harmless caught attempts inside Excalidraw (pica's WebAssembly check, font subsetting when copying as SVG) are allowed by name in the e2e guard until 1.8. All 224 e2e tests pass.

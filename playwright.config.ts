@@ -1,10 +1,22 @@
 import { defineConfig, devices } from "@playwright/test";
+import type { BoardOptions } from "./e2e/test";
 
 // PW_PORT lets several checkouts run their own build at once; PW_CHROMIUM points at a Chromium already on the machine.
 const PORT = Number(process.env.PW_PORT) || 4173;
 const CHROMIUM = process.env.PW_CHROMIUM || undefined;
 
-export default defineConfig({
+const chromium = {
+  ...devices["Desktop Chrome"],
+  viewport: { width: 1400, height: 900 },
+  // A fake microphone (it beeps), allowed without asking, for voice input.
+  permissions: ["microphone"],
+  launchOptions: {
+    executablePath: CHROMIUM,
+    args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"],
+  },
+};
+
+export default defineConfig<BoardOptions>({
   testDir: "e2e",
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
@@ -15,19 +27,11 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   projects: [
-    {
-      name: "chromium",
-      use: {
-        ...devices["Desktop Chrome"],
-        viewport: { width: 1400, height: 900 },
-        // A fake microphone (it beeps), allowed without asking, for voice input.
-        permissions: ["microphone"],
-        launchOptions: {
-          executablePath: CHROMIUM,
-          args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"],
-        },
-      },
-    },
+    // Excalidraw, the board everyone has until 1.8: every test.
+    { name: "chromium", use: chromium },
+    // MathCanvas's own board (docs/canvas-plan.md): every page opened with ?canvas=svg, and every test not tagged
+    // @excalidraw (Excalidraw itself, or a board feature a later step of the plan builds; the second tag names it).
+    { name: "svg-board", use: { ...chromium, board: "svg" }, grepInvert: /@excalidraw/ },
   ],
   // Tests run against a production build. `--mode e2e` only adds a read-only test hook.
   webServer: {

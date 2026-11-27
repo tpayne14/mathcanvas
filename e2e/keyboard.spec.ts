@@ -1,12 +1,14 @@
 import { expect, test } from "./test";
 import {
   addWithKeyboard,
+  boardElement,
   chooseFromMenu,
+  drawnObjects,
+  focusBoard,
   lastAnnouncement,
   openApp,
   outlineItems,
   outlineName,
-  sceneElements,
 } from "./helpers";
 
 test.describe("keyboard-only use", () => {
@@ -39,7 +41,7 @@ test.describe("keyboard-only use", () => {
     await page.keyboard.type("y = 3x - 2");
     await page.keyboard.press("ControlOrMeta+Enter");
     await expect(outlineItems(page).first()).toHaveAccessibleName(outlineName("y = 3x - 2, Text"));
-    await expect.poll(async () => (await sceneElements(page)).find((e) => e.type === "text")?.text).toBe("y = 3x - 2");
+    await expect.poll(async () => (await drawnObjects(page)).find((e) => e.type === "text")?.text).toBe("y = 3x - 2");
 
     // Typed coordinates are the non-drag way to move things.
     const x = page.getByRole("spinbutton", { name: "X", exact: true });
@@ -47,7 +49,7 @@ test.describe("keyboard-only use", () => {
     await page.keyboard.press("ControlOrMeta+A");
     await page.keyboard.type("150");
     await page.keyboard.press("Enter");
-    await expect.poll(async () => (await sceneElements(page)).find((e) => e.type === "text")?.x).toBe(150);
+    await expect.poll(async () => (await drawnObjects(page)).find((e) => e.type === "text")?.x).toBe(150);
 
     // Alt+arrow nudges from the outline.
     await outlineItems(page).nth(1).focus();
@@ -55,7 +57,7 @@ test.describe("keyboard-only use", () => {
     await page.keyboard.press("Escape"); // …then clear it
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Alt+ArrowRight");
-    await expect.poll(async () => (await sceneElements(page)).find((e) => e.type === "rectangle")?.x).toBe(310);
+    await expect.poll(async () => (await drawnObjects(page)).find((e) => e.type === "rectangle")?.x).toBe(310);
     expect(await lastAnnouncement(page)).toBe("Moved Rectangle 1 to (310, 200)");
 
     // Delete, then undo and redo with the keyboard.
@@ -66,7 +68,7 @@ test.describe("keyboard-only use", () => {
     await page.keyboard.press("ControlOrMeta+Z");
     await expect(outlineItems(page)).toHaveCount(2);
     expect(await lastAnnouncement(page)).toBe("Undid: Deleted Rectangle 1");
-    await expect.poll(async () => (await sceneElements(page)).length).toBe(2);
+    await expect.poll(async () => (await drawnObjects(page)).length).toBe(2);
     await page.keyboard.press("ControlOrMeta+Y");
     await expect(outlineItems(page)).toHaveCount(1);
     expect(await lastAnnouncement(page)).toBe("Redid: Deleted Rectangle 1");
@@ -90,7 +92,7 @@ test.describe("keyboard-only use", () => {
     await addWithKeyboard(page, { kind: "Diamond" });
     await page.getByRole("button", { name: "Add object" }).focus();
     await page.keyboard.press("F6");
-    await expect(page.locator("#canvas-region .excalidraw")).toBeFocused();
+    await expect(boardElement(page)).toBeFocused();
     await page.keyboard.press("F6");
     await expect(outlineItems(page).first()).toBeFocused();
     await page.keyboard.press("F6");
@@ -154,36 +156,41 @@ test.describe("keyboard-only use", () => {
 });
 
 test.describe("tool shortcuts", () => {
-  test("a tool's first letter picks it, on the canvas and the toolbar", async ({ page }) => {
-    await openApp(page);
-    const tool = (name: string) => page.getByRole("button", { name, exact: true });
-    await page.locator("#canvas-region .excalidraw").focus();
-    await page.keyboard.press("r");
-    await expect(tool("Rectangle")).toHaveAttribute("aria-pressed", "true");
-    await page.keyboard.press("o");
-    await expect(tool("Oval")).toHaveAttribute("aria-pressed", "true");
-    expect(await lastAnnouncement(page)).toBe("Oval tool");
-    await page.keyboard.press("m");
-    await expect(tool("Move")).toHaveAttribute("aria-pressed", "true");
-    // Excalidraw's own letters (H for its hand tool, 9 for pictures) do nothing.
-    await page.keyboard.press("h");
-    await page.keyboard.press("9");
-    await expect(tool("Move")).toHaveAttribute("aria-pressed", "true");
+  // Tool shortcuts on the board: step 11.
+  test(
+    "a tool's first letter picks it, on the canvas and the toolbar",
+    { tag: ["@excalidraw", "@needs-step-11"] },
+    async ({ page }) => {
+      await openApp(page);
+      const tool = (name: string) => page.getByRole("button", { name, exact: true });
+      await focusBoard(page);
+      await page.keyboard.press("r");
+      await expect(tool("Rectangle")).toHaveAttribute("aria-pressed", "true");
+      await page.keyboard.press("o");
+      await expect(tool("Oval")).toHaveAttribute("aria-pressed", "true");
+      expect(await lastAnnouncement(page)).toBe("Oval tool");
+      await page.keyboard.press("m");
+      await expect(tool("Move")).toHaveAttribute("aria-pressed", "true");
+      // Excalidraw's own letters (H for its hand tool, 9 for pictures) do nothing.
+      await page.keyboard.press("h");
+      await page.keyboard.press("9");
+      await expect(tool("Move")).toHaveAttribute("aria-pressed", "true");
 
-    await tool("Pen").focus();
-    await page.keyboard.press("t");
-    await expect(tool("Text")).toHaveAttribute("aria-pressed", "true");
-    expect(await lastAnnouncement(page)).toBe("Text tool");
-    await page.keyboard.press("?");
-    await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeVisible();
-  });
+      await tool("Pen").focus();
+      await page.keyboard.press("t");
+      await expect(tool("Text")).toHaveAttribute("aria-pressed", "true");
+      expect(await lastAnnouncement(page)).toBe("Text tool");
+      await page.keyboard.press("?");
+      await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeVisible();
+    },
+  );
 
   test("letter shortcuts can be turned off for speech input", async ({ page }) => {
     await openApp(page);
     await chooseFromMenu(page, "Settings");
     await page.getByRole("checkbox", { name: /Single-letter tool shortcuts/ }).uncheck();
     await page.keyboard.press("Escape");
-    await page.locator("#canvas-region .excalidraw").focus();
+    await focusBoard(page);
     await page.keyboard.press("r");
     await page.keyboard.press("p");
     await expect(page.getByRole("button", { name: "Select", exact: true })).toHaveAttribute("aria-pressed", "true");

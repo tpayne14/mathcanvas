@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "./test";
-import { addWithKeyboard, chooseFromMenu, openApp, outlineItems, outlineName, sceneElements } from "./helpers";
+import { addWithKeyboard, chooseFromMenu, openApp, outlineItems, outlineName, drawnObjects } from "./helpers";
 
 test.describe("saving, export and import", () => {
   test("work is saved on the device and comes back after a reload", async ({ page }) => {
@@ -13,7 +13,7 @@ test.describe("saving, export and import", () => {
     await expect(outlineItems(page)).toHaveCount(2);
     await expect(page.getByRole("button", { name: "Rectangle" })).toBeEnabled();
     // The canvas shows the restored objects too (not just the outline).
-    await expect.poll(async () => (await sceneElements(page)).filter((e) => !e.containerId).length).toBe(2);
+    await expect.poll(async () => (await drawnObjects(page)).length).toBe(2);
   });
 
   test("two tabs on the same board see each other's changes", async ({ page, context }) => {
@@ -26,7 +26,12 @@ test.describe("saving, export and import", () => {
     await addWithKeyboard(other, { kind: "Rectangle", text: "from the second" });
     await expect(outlineItems(page)).toHaveCount(2);
     // The canvas in the first tab draws it too, and undo there doesn't take back the other tab's change.
-    await expect.poll(async () => (await sceneElements(page)).length).toBe(3); // text, rectangle, its label
+    await expect
+      .poll(async () => (await drawnObjects(page)).map((o) => [o.type, o.text]))
+      .toEqual([
+        ["text", "from the first tab"],
+        ["rectangle", "from the second"],
+      ]);
     await page.getByRole("button", { name: "Undo" }).click();
     await expect(outlineItems(page)).toHaveCount(1);
     await expect(outlineItems(other)).toHaveCount(1);
@@ -55,7 +60,12 @@ test.describe("saving, export and import", () => {
     await page.locator('input[type="file"]').setInputFiles(path);
     await expect(outlineItems(page)).toHaveCount(2);
     await expect(outlineItems(page).first()).toHaveAccessibleName(outlineName("x^2 = 9, Text"));
-    await expect.poll(async () => (await sceneElements(page)).length).toBe(3); // text, rectangle, its label
+    await expect
+      .poll(async () => (await drawnObjects(page)).map((o) => [o.type, o.text]))
+      .toEqual([
+        ["text", "x^2 = 9"],
+        ["rectangle", "box"],
+      ]);
 
     await page.getByRole("button", { name: "Undo" }).click();
     await expect(outlineItems(page)).toHaveCount(0);
@@ -96,7 +106,8 @@ test.describe("saving, export and import", () => {
     await expect(page.getByRole("alert")).toHaveText("Couldn't open notes.json. This file isn't a MathCanvas file.");
   });
 
-  test("nothing is requested from other servers", async ({ page }) => {
+  // Needs equations and graphs drawn on the board: step 5.
+  test("nothing is requested from other servers", { tag: ["@excalidraw", "@needs-step-5"] }, async ({ page }) => {
     const isExternal = (href: string) => {
       const url = new URL(href);
       return !["localhost", "127.0.0.1"].includes(url.hostname) && url.protocol.startsWith("http");

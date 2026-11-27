@@ -32,11 +32,38 @@ const EXCALIDRAW_FONT_SUBSETTING = [
 /** Violations a library catches and recovers from, each explained above. */
 const EXPECTED = [EXCALIDRAW_FONT_FALLBACK, PICA_WASM_CHECK, ...EXCALIDRAW_FONT_SUBSETTING];
 
+/** The board a project opens the app with: Excalidraw, or MathCanvas's own (docs/canvas-plan.md, step 6). */
+export type Board = "excalidraw" | "svg";
+
+export interface BoardOptions {
+  board: Board;
+}
+
+/** Adds `canvas=svg` to an address in this app, unless it already names a board. */
+export function withBoard(url: string, board: Board): string {
+  if (board === "excalidraw") return url;
+  const parsed = new URL(url, "http://app.invalid");
+  if (parsed.origin !== "http://app.invalid" || parsed.searchParams.has("canvas")) return url;
+  parsed.searchParams.set("canvas", board);
+  return parsed.pathname + parsed.search + parsed.hash;
+}
+
 /**
  * Playwright's `test`, plus a guard that runs in every test: the preview server sends the hosted app's
  * Content-Security-Policy (public/_headers), and anything the page tries that the policy blocks fails the test.
+ * The `svg-board` project (playwright.config.ts) sets `board` to "svg": every `page.goto` then opens the app with
+ * `?canvas=svg`, which chooses MathCanvas's own board and keeps it through reloads. Tests tagged `@excalidraw` don't
+ * run there (see the tags in docs/canvas-plan.md, step 6).
  */
-export const test = base.extend<{ securityPolicyGuard: void }>({
+export const test = base.extend<BoardOptions & { securityPolicyGuard: void }>({
+  board: ["excalidraw", { option: true }],
+  page: async ({ page, board }, use) => {
+    if (board !== "excalidraw") {
+      const goto = page.goto.bind(page);
+      page.goto = (url, options) => goto(withBoard(url, board), options);
+    }
+    await use(page);
+  },
   securityPolicyGuard: [
     async ({ page }, use) => {
       const violations: string[] = [];
