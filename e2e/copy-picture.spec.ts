@@ -243,6 +243,9 @@ test.describe("copy to clipboard as a picture", () => {
     expect(svg).toMatch(/^<svg/);
     expect(svg).not.toContain("mathcanvas:");
     expect(svg.match(/href="data:image\/svg\+xml/g)).toHaveLength(3);
+    // Its fonts are inside it too. Shrinking them to the letters used needs eval, which the policy blocks
+    // (e2e/test.ts), so Excalidraw embeds each whole font file instead.
+    expect(svg).toMatch(/@font-face\s*\{[^}]*src:\s*url\(data:font\/woff2;base64,/);
   });
 
   test("a geometry copied as PNG shows its shapes, not a grey box", async ({ page }) => {

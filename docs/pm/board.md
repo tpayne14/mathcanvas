@@ -24,7 +24,6 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 
 ## In progress
 
-- **1.0, step 3 of 17 ([plan](../canvas-plan.md), section 9):** `'unsafe-eval'` dropped. Claimed 27 November 2026 by the project manager ([session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)).
 - **1.0, step 7 of 17 ([plan](../canvas-plan.md), section 9):** Objects in the accessibility tree. Claimed 27 November 2026 by the project manager ([session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)).
 
 ---
@@ -53,6 +52,7 @@ In order. Each step leaves the branch working.
 
 Latest first. Keep the last 15; the git history has the rest.
 
+- **27 November 2026:** 1.0, step 3 of 17: `'unsafe-eval'` is gone from the Content-Security-Policy (security design 8.1). JSXGraph now interprets instead of compiling (its own `jc.compile` option); two harmless caught attempts inside Excalidraw (pica's WebAssembly check, font subsetting when copying as SVG) are allowed by name in the e2e guard until 1.8. All 224 e2e tests pass.
 - **27 November 2026:** 1.0, step 4 of 17: the new board draws shapes, lines and arrows, pen strokes (`perfect-freehand` 1.2.0, MIT), text in the student's font, frames and pictures, one SVG group per object in order, redrawing only what changed; fit, scroll and bounds work. Equations, graphs and geometry are empty boxes until step 5. 224 e2e tests pass.
 - **27 November 2026:** 1.0, step 2 of 17: graph functions are evaluated without generating code (`src/math/evaluate.ts`), matching the Compute Engine's `compile` on 279 tests and random expressions, as fast or faster, and building a function 35 times faster. The engine itself, JSXGraph and Excalidraw still try generated code in places, which step 3 checks before dropping `'unsafe-eval'`.
 - **27 November 2026:** The two unreliable e2e tests were real timing bugs in the app, now fixed: on a slow device a graph piece could land where the pointer was a moment earlier, and picking a geometry construction by keyboard could steal focus back late, so arrow keys moved the wrong thing. Both tests pass 50 of 50 under load.

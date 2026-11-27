@@ -17,6 +17,10 @@ import { addGrid } from "./graphGrid";
 import { PlanePieces } from "./PlanePieces";
 import { useViewGestures } from "./useViewGestures";
 
+// A function graph's x coordinate is the JessieCode string "x" inside JSXGraph, which it compiles with `eval` unless
+// this is off. The page's Content-Security-Policy has no 'unsafe-eval', so JessieCode interprets it instead.
+(JXG.Options as { jc: { compile: boolean } }).jc.compile = false;
+
 export type GraphContent = Pick<Graph, "functions" | "plotPoints" | "parameters" | "viewport"> &
   Partial<Pick<Graph, "display" | "lineWidth" | "textSize" | "plotLines" | "shadedRegions" | "numberLinePieces">>;
 
