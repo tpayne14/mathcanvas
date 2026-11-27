@@ -161,12 +161,15 @@ describe("fromYDoc with bad data", () => {
     const doc = fromYDoc(boardWithBadObjects(), (id, error) => reported.push([id, error]));
     expect(reported.map(([id]) => id).sort()).toEqual(["geo", "junk", "p", "s", "wrongId"]);
     for (const [, error] of reported) expect(error).toBeInstanceOf(DocumentFormatError);
-    expect(doc.order).toEqual(["t", "a", "f", "e", "g", "fr"]);
+    expect(doc.order).toEqual(["t", "a", "j", "f", "e", "g", "fr"]);
     expect(validateDocument(json(doc))).toEqual(json(doc));
+    // The joined line keeps its join to the text, and lets go of the rectangle that couldn't be read.
+    expect(doc.objects.j).toMatchObject({ to: "t" });
+    expect(doc.objects.j).not.toHaveProperty("from");
   });
 
   it("works without a callback", () => {
-    expect(fromYDoc(boardWithBadObjects()).order).toHaveLength(6);
+    expect(fromYDoc(boardWithBadObjects()).order).toHaveLength(7);
   });
 
   it("drops unknown keys and a stray geoPoints key; keeps only what validation accepts", () => {

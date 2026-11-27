@@ -7,7 +7,7 @@ import { displayName, typeName } from "./naming";
 import { colorName } from "./palette";
 import { framePhrase } from "./frames";
 import { linkName, linkOf } from "./links";
-import { isLineKind, type DocObject, type Shape, type WorkspaceDocument } from "./types";
+import { isLineKind, objectOf, type DocObject, type Shape, type WorkspaceDocument } from "./types";
 
 function rotationPhrase(rotation: number): string {
   const deg = Math.round(((rotation % 360) + 360) % 360);
@@ -103,8 +103,19 @@ function describeUncached(obj: DocObject): string {
  * is in ("…. In Frame 1"). Used by the outline and the details panel.
  */
 export function describeInDocument(doc: WorkspaceDocument, obj: DocObject, contents?: readonly DocObject[]): string {
-  const phrase = framePhrase(doc, obj, contents);
-  return phrase ? `${describe(obj)}. ${phrase}` : describe(obj);
+  const phrases = [describe(obj), joinPhrase(doc, obj), framePhrase(doc, obj, contents)].filter(Boolean);
+  return phrases.join(". ");
+}
+
+/** What a line's ends are joined to ("Joins Rectangle 1 to Text 1", "Joined at its start to Oval 1"), if anything. */
+function joinPhrase(doc: WorkspaceDocument, obj: DocObject): string {
+  if (obj.type !== "shape") return "";
+  const from = obj.from ? objectOf(doc, obj.from) : undefined;
+  const to = obj.to ? objectOf(doc, obj.to) : undefined;
+  if (from && to) return `Joins ${displayName(from)} to ${displayName(to)}`;
+  if (from) return `Joined at its start to ${displayName(from)}`;
+  if (to) return `Joined at its end to ${displayName(to)}`;
+  return "";
 }
 
 /**

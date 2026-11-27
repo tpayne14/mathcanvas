@@ -1,7 +1,9 @@
 import { useEffect, useImperativeHandle, useRef, useState } from "react";
 import { createText, DEFAULT_FONT_SIZE, DEFAULT_STYLE } from "../../doc/factories";
 import { displayName } from "../../doc/naming";
+import { snapEnds } from "../../doc/bindings";
 import {
+  isLineKind,
   objectOf,
   type DocObject,
   type ObjectId,
@@ -452,7 +454,22 @@ export default function SvgCanvas(props: CanvasViewProps) {
       setDraft(null);
       lineStart = null;
       if (!kind) return;
-      const shape = shapeFromDrag(kind, start, end, drawingStyle());
+      let shape = shapeFromDrag(kind, start, end, drawingStyle());
+      // A line or arrow drawn from or to a shape is joined to it, its end put on the shape's edge (bindings.ts).
+      if (isLineTool(s.tool) && end) {
+        const doc = latest.current.document;
+        const joinAt = (p: Point) => {
+          const r = el.getBoundingClientRect();
+          const on = toScreen(s.view, p);
+          const id = objectAtPoint(r.left + on.x, r.top + on.y);
+          const target = id ? objectOf(doc, id) : undefined;
+          return target && !(target.type === "shape" && isLineKind(target.kind)) ? target.id : undefined;
+        };
+        const from = joinAt(start);
+        const to = joinAt(end);
+        if ((from || to) && from !== to)
+          shape = snapEnds(doc, { ...shape, ...(from ? { from } : {}), ...(to ? { to } : {}) });
+      }
       // Back on Select first, so "Drew Rectangle 1" is what's said last.
       s.tool = "select";
       el.dataset.tool = "select";

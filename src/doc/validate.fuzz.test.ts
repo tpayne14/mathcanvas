@@ -37,6 +37,16 @@ function expectClean(doc: WorkspaceDocument) {
   for (const obj of Object.values(doc.objects)) {
     if (obj.type === "image") expect(obj.src).toMatch(PICTURE_DATA);
     if ("link" in obj && obj.link !== undefined) expect(obj.link).toMatch(/^(https?|mailto):/i);
+    // A line's ends are only ever joined to another object on the board that has an edge.
+    if (obj.type === "shape") {
+      for (const end of [obj.from, obj.to]) {
+        if (end === undefined) continue;
+        const target = Object.hasOwn(doc.objects, end) ? doc.objects[end] : undefined;
+        expect(target).toBeDefined();
+        expect(end).not.toBe(obj.id);
+        expect(target!.type === "shape" && (target!.kind === "line" || target!.kind === "arrow")).toBe(false);
+      }
+    }
   }
 }
 

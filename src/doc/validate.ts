@@ -472,6 +472,9 @@ function object(value: unknown, path: string, expectedId: string): DocObject {
         size: isLine ? sizeOfPoints(pts) : size(o.size, `${path}.size`),
         points: pts,
         text: o.text === undefined ? "" : string(o.text, `${path}.text`),
+        // What a line's ends are joined to, checked against the other objects once they're all read.
+        ...(isLine && typeof o.from === "string" ? { from: o.from } : {}),
+        ...(isLine && typeof o.to === "string" ? { to: o.to } : {}),
       };
     }
     case "freehand": {
@@ -587,6 +590,30 @@ export function keepFramesThatExist(objects: Map<string, DocObject>) {
 }
 
 /**
+ * Drops what a line's ends are joined to where that's not on the board: a missing object, the line itself, or
+ * another line or arrow (an end is joined only to something with an edge).
+ */
+export function keepBindingsThatExist(objects: Map<string, DocObject>) {
+  const joinable = (self: string, id: string | undefined) => {
+    const target = id === undefined ? undefined : objects.get(id);
+    return (
+      id !== self &&
+      target !== undefined &&
+      !(target.type === "shape" && (LINE_KINDS as readonly string[]).includes(target.kind))
+    );
+  };
+  for (const [id, obj] of objects) {
+    if (obj.type !== "shape" || (obj.from === undefined && obj.to === undefined)) continue;
+    const { from, to, ...rest } = obj;
+    objects.set(id, {
+      ...rest,
+      ...(joinable(id, from) ? { from } : {}),
+      ...(joinable(id, to) ? { to } : {}),
+    } as DocObject);
+  }
+}
+
+/**
  * Checks untrusted data (an imported file, or what was in storage) and returns
  * a clean document. Throws DocumentFormatError with a readable message.
  */
@@ -609,5 +636,6 @@ export function validateDocument(value: unknown): WorkspaceDocument {
   const extra = Object.keys(rawObjects).find((id) => !objects.has(id));
   if (extra) fail(`objects["${extra}"]`, "is not listed in the order.");
   keepFramesThatExist(objects);
+  keepBindingsThatExist(objects);
   return { schemaVersion: 1, objects: Object.fromEntries(objects), order };
 }

@@ -18,7 +18,7 @@
 import { generateKeyBetween, generateNKeysBetween } from "fractional-indexing";
 import * as Y from "yjs";
 import { type DocObject, type ObjectId, objectOf, type WorkspaceDocument } from "./types";
-import { DocumentFormatError, keepFramesThatExist, validateObject } from "./validate";
+import { DocumentFormatError, keepFramesThatExist, keepBindingsThatExist, validateObject } from "./validate";
 
 /** The transaction origin of a whole document written by toYDoc (not something to undo). */
 export const LOAD_ORIGIN = Symbol("mathcanvas load");
@@ -187,5 +187,6 @@ export function fromYDoc(
   // A Map, then Object.fromEntries, so ids like "__proto__" are only ever ids.
   const objects = new Map(read.map(({ id, obj }) => [id, obj]));
   keepFramesThatExist(objects);
+  keepBindingsThatExist(objects);
   return { schemaVersion: 1, objects: Object.fromEntries(objects), order: read.map(({ id }) => id) };
 }

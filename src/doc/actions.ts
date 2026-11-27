@@ -13,6 +13,7 @@ import {
 } from "./frameActions";
 import { frameContents } from "./frames";
 import { canLink, linkName, webLink } from "./links";
+import { withBindings } from "./bindings";
 import { formatPoint, roundForDisplay, scalePoints } from "./geometry";
 import { createMathActions, type MathActions } from "./mathActions";
 import { displayName, nextAutoLabel } from "./naming";
@@ -136,8 +137,9 @@ export interface WorkspaceActions extends MathActions, FrameActions, GeometryAct
 export function createActions(store: WorkspaceStore): WorkspaceActions {
   const doc = () => store.getState().doc;
   const get = (id: ObjectId) => objectOf(doc(), id);
+  // Every change carries what joined arrows and lines need to follow it (bindings.ts), in the same undo step.
   const execute = (command: Command, label: string, select?: readonly ObjectId[]) =>
-    store.getState().execute(command, label, select ? { select } : undefined);
+    store.getState().execute(withBindings(doc(), command), label, select ? { select } : undefined);
 
   const actions: WorkspaceActions = {
     ...createMathActions({
@@ -150,7 +152,7 @@ export function createActions(store: WorkspaceStore): WorkspaceActions {
     ...createGeometryActions({
       get,
       execute: (command, label, coalesce) =>
-        store.getState().execute(command, label, coalesce ? { coalesce } : undefined),
+        store.getState().execute(withBindings(doc(), command), label, coalesce ? { coalesce } : undefined),
     }),
 
     addText(input) {
@@ -445,7 +447,9 @@ export function createActions(store: WorkspaceStore): WorkspaceActions {
       } else {
         label = `Changed ${plural(total, "object")}`;
       }
-      if (options?.coalesce) return store.getState().execute({ type: "batch", commands }, label, options);
+      if (options?.coalesce) {
+        return store.getState().execute(withBindings(current, { type: "batch", commands }), label, options);
+      }
       return execute({ type: "batch", commands }, label);
     },
 

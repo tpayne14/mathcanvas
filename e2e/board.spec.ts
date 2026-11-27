@@ -618,6 +618,70 @@ test.describe("the SVG board", () => {
     expect(median(editTimes)).toBeLessThan(500);
   });
 
+  test("an arrow drawn from one shape to another is joined to them, and follows when one moves", async ({ page }) => {
+    // The owner's decision of 27 November 2026: arrows stay joined to shapes, and the board file keeps it.
+    const two = [
+      {
+        ...base("left", 100, 100),
+        type: "shape",
+        kind: "rectangle",
+        size: { width: 100, height: 60 },
+        points: [],
+        text: "",
+      },
+      {
+        ...base("right", 400, 100),
+        type: "shape",
+        kind: "ellipse",
+        size: { width: 100, height: 60 },
+        points: [],
+        text: "",
+      },
+    ];
+    await openSaved(page, two);
+    await expect.poll(async () => (await view(page)).tx).not.toBe(0);
+    const v = await view(page);
+    const board = (await page.locator(".mc-board").boundingBox())!;
+    const at = (x: number, y: number) => ({ x: board.x + v.tx + x * v.s, y: board.y + v.ty + y * v.s });
+    const objects = () =>
+      page.evaluate(() => {
+        type O = { id: string; type: string; from?: string; to?: string; position: { x: number; y: number } };
+        type State = { doc: { order: string[]; objects: Record<string, O> } };
+        const hook = (window as unknown as { __mathcanvas: { workspace: { store: { getState(): State } } } })
+          .__mathcanvas;
+        const { doc } = hook.workspace.store.getState();
+        return doc.order.map((id) => doc.objects[id]!);
+      });
+
+    await page.getByRole("button", { name: "Arrow", exact: true }).click();
+    const a = at(150, 130);
+    const b = at(450, 130);
+    await page.mouse.move(a.x, a.y);
+    await page.mouse.down();
+    await page.mouse.move(b.x, b.y, { steps: 6 });
+    await page.mouse.up();
+    await expect.poll(async () => (await objects()).length).toBe(3);
+    const arrow = (await objects())[2]!;
+    expect(arrow).toMatchObject({ type: "shape", from: "left", to: "right" });
+    // Its ends are on the shapes' edges, not their middles.
+    expect(arrow.position.x).toBeCloseTo(208, 0);
+    await expect(page.locator("#outline-region [role=option]").last()).toHaveAccessibleDescription(
+      /Joins Rectangle to Oval/,
+    );
+
+    // Moving the oval down by arrow keys takes the arrow's end with it, and undo puts both back in one step.
+    await page.locator('.mc-objects > [data-object-id="right"]').focus();
+    for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowDown");
+    await expect.poll(async () => (await objects())[1]!.position.y).toBe(150);
+    const followed = (await objects())[2]!;
+    expect(followed.from).toBe("left");
+    expect(followed.to).toBe("right");
+    expect(followed.position.y).toBeGreaterThan(130);
+    await page.keyboard.press("ControlOrMeta+Z");
+    await expect.poll(async () => (await objects())[1]!.position.y).toBe(100);
+    expect((await objects())[2]!.position).toEqual(arrow.position);
+  });
+
   // Step 7: the objects in the accessibility tree and the keyboard. Reading order for EVERY_TYPE: the first
   // row runs from the frame's top to its bottom (the arrow and the picture start inside it); in it the frame
   // and its rectangle, then the oval, the diamond and the arrow (overlapping across, so top down), then the

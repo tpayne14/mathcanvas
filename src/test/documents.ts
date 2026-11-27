@@ -41,6 +41,20 @@ export function sampleObjects(): DocObject[] {
       ],
       id: "a",
     }),
+    // A line joined at both ends (from the rectangle to the text), so the fuzz tests change what it's joined to.
+    {
+      ...createShape({
+        kind: "line",
+        position: at,
+        points: [
+          { x: 0, y: 0 },
+          { x: 20, y: 0 },
+        ],
+        id: "j",
+      }),
+      from: "s",
+      to: "t",
+    },
     createFreehand({
       position: at,
       points: [

@@ -93,8 +93,13 @@ test.describe("graph gridlines", () => {
     const zoomIn = page.getByRole("button", { name: "Zoom in", exact: true }).last();
     for (let i = 0; i < 2; i++) await zoomIn.click();
     // About 1.6 times as big: a gridline at every whole number, 28 pixels apart (before, only the 5s, 140 apart).
-    await expect.poll(async () => (await grid(graph)).widest).toBeLessThan(30);
-    expect((await grid(graph)).closest).toBeGreaterThan(25);
+    // Read together, once the graph has redrawn for the new zoom (a frame after it).
+    await expect
+      .poll(async () => {
+        const g = await grid(graph);
+        return g.widest < 30 && g.closest > 25;
+      })
+      .toBe(true);
   });
 
   test("in Interactive graphing, the enlarged graph's gridlines stay close together as it zooms", async ({ page }) => {
