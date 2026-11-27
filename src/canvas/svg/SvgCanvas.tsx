@@ -1,4 +1,6 @@
 import { useEffect, useImperativeHandle, useRef, useState } from "react";
+import { createText, DEFAULT_FONT_SIZE, DEFAULT_STYLE } from "../../doc/factories";
+import { displayName } from "../../doc/naming";
 import {
   objectOf,
   type DocObject,
@@ -10,7 +12,15 @@ import {
 import { fingerDistance, Pinch } from "../../ui/pinch";
 import type { CanvasChange, CanvasController, CanvasTool, CanvasViewProps } from "../types";
 import "./board.css";
-import { boundsOfObjects, localBox, placedBox, rotationCenter } from "./drawing";
+import {
+  boundsOfObjects,
+  LABEL_FONT_SIZE,
+  localBox,
+  midpointAlong,
+  placedBox,
+  rotatePoint,
+  rotationCenter,
+} from "./drawing";
 import { besideBoard, boardStops, cachedReadingOrder, focusRingCorners, pixels, type Stop } from "./focus";
 import { arrowDelta, moveChanges, movingIds } from "./moving";
 import { addPoint, fingerPans, strokeFrom } from "./pen";
@@ -18,8 +28,9 @@ import { isLineTool, shapeFromDrag, shapeKindFor } from "./shapes";
 import { handleLayout, resizeBy, resizeChange, rotationTo, type Corner, type Resize } from "./resizing";
 import { addToSelection, boxBetween, clickSelection, objectsInBox } from "./selection";
 import { MathLayer } from "./MathLayer";
+import { TextEditor, type TextEdit } from "./TextEditor";
 import { Objects } from "./ObjectView";
-import { drawObject } from "./objects";
+import { drawObject, labelWidth } from "./objects";
 import {
   applyWheel,
   centeredOn,
@@ -104,6 +115,114 @@ export default function SvgCanvas(props: CanvasViewProps) {
     latest.current = props;
   });
   // The math layer's callbacks, the same every render so its objects aren't drawn again for nothing.
+  // Text being edited in place (step 13), and the object it's for.
+  const [textEdit, setTextEdit] = useState<TextEdit | null>(null);
+  const editing = useRef<TextEdit | null>(null);
+  /** Starts editing a text object's text or a shape's, in place (Enter, a double-click), or new text at a point. */
+  const startTextEdit = useRef((id: ObjectId | null, at?: Point) => {
+    const { document: doc } = latest.current;
+    let edit: TextEdit | null = null;
+    const obj = id ? objectOf(doc, id) : undefined;
+    if (!id && at) {
+      const style = state.current.drawingStyle;
+      edit = {
+        id: null,
+        kind: "text",
+        at,
+        fontSize: DEFAULT_FONT_SIZE,
+        color: style.stroke ?? DEFAULT_STYLE.stroke,
+        rotation: 0,
+        value: "",
+        name: "New text",
+      };
+    } else if (obj?.type === "text") {
+      edit = {
+        id: obj.id,
+        kind: "text",
+        at: obj.position,
+        fontSize: obj.fontSize,
+        color: obj.style.stroke,
+        rotation: obj.rotation,
+        value: obj.text,
+        name: `Text of ${displayName(obj)}`,
+      };
+    } else if (obj?.type === "shape") {
+      const line = obj.kind === "line" || obj.kind === "arrow";
+      const local = line ? midpointAlong(obj.points) : { x: obj.size.width / 2, y: obj.size.height / 2 };
+      const turned = rotatePoint(local, rotationCenter(obj), obj.rotation);
+      edit = {
+        id: obj.id,
+        kind: "label",
+        at: { x: obj.position.x + turned.x, y: obj.position.y + turned.y },
+        fontSize: LABEL_FONT_SIZE,
+        color: obj.style.stroke,
+        width: line ? Math.max(120, obj.size.width) : labelWidth(obj.kind, obj.size.width),
+        rotation: obj.rotation,
+        value: obj.text,
+        name: `Text in ${displayName(obj)}`,
+      };
+    }
+    if (!edit) return false;
+    editing.current = edit;
+    setTextEdit(edit);
+    return true;
+  });
+  /** Finishes the edit: new text is added (selected, back on Select), a change made, emptied text removed. */
+  const finishTextEdit = useRef((value: string) => {
+    const edit = editing.current;
+    if (!edit) return;
+    editing.current = null;
+    setTextEdit(null);
+    const { document: doc } = latest.current;
+    const s = state.current;
+    let focusId: ObjectId | null = edit.id;
+    if (!edit.id) {
+      if (value.trim()) {
+        const text = {
+          ...createText({ text: value, position: edit.at }),
+          style: { ...DEFAULT_STYLE, ...s.drawingStyle, fill: null },
+        };
+        s.tool = "select";
+        if (board.current) board.current.dataset.tool = "select";
+        latest.current.onToolChange("select");
+        latest.current.onChanges([{ kind: "add", object: text }]);
+        latest.current.onSelectionChange([text.id], { quiet: true });
+        focusId = text.id;
+      }
+    } else {
+      const obj = objectOf(doc, edit.id);
+      if (obj?.type === "text" && !value.trim()) {
+        latest.current.onChanges([{ kind: "delete", id: obj.id }]);
+        focusId = null;
+      } else if (obj && "text" in obj && obj.text !== value) {
+        latest.current.onChanges([{ kind: "update", id: obj.id, patch: { text: value } }]);
+      }
+    }
+    // Back to the board, on what was edited, so its keys go on working.
+    requestAnimationFrame(() => {
+      const root = board.current;
+      if (
+        !root ||
+        (document.activeElement && document.activeElement !== document.body && !root.contains(document.activeElement))
+      )
+        return;
+      const target = focusId
+        ? root.querySelector<SVGGElement>(`.mc-objects > [data-object-id="${CSS.escape(focusId)}"]`)
+        : null;
+      (target ?? root).focus({ preventScroll: true });
+    });
+  });
+  // The text being edited isn't drawn under its field.
+  useEffect(() => {
+    const root = board.current;
+    if (!root) return;
+    root.querySelectorAll(".mc-objects > [data-editing]").forEach((g) => g.removeAttribute("data-editing"));
+    if (textEdit?.id)
+      root
+        .querySelector(`.mc-objects > [data-object-id="${CSS.escape(textEdit.id)}"]`)
+        ?.setAttribute("data-editing", "");
+  }, [textEdit, props.document]);
+
   // The shape being drawn (step 11), shown in canvas units over the drawing until it's added.
   const [draft, setDraft] = useState<DocObject | null>(null);
   const [mathCallbacks] = useState(() => ({
@@ -427,6 +546,20 @@ export default function SvgCanvas(props: CanvasViewProps) {
       const group = target instanceof Element ? target.closest(".mc-objects > [data-object-id]") : null;
       return group?.getAttribute("data-object-id") ?? null;
     };
+    /** The topmost object whose hit area is under a point on screen (as the controller's `objectAt`). */
+    const objectAtPoint = (x: number, y: number): ObjectId | null => {
+      let hits: Element[] = [];
+      try {
+        hits = document.elementsFromPoint(x, y);
+      } catch {
+        return null;
+      }
+      for (const hit of hits) {
+        const id = el.contains(hit) ? objectUnder(hit) : null;
+        if (id) return id;
+      }
+      return null;
+    };
     /** Past this many screen pixels a press is a drag, not a click (docs/canvas-plan.md, section 3). */
     const moved = (a: ScreenPoint, b: ScreenPoint) => Math.hypot(b.x - a.x, b.y - a.y) >= 4;
     /** Shows the selection box between two points on screen, or hides it. */
@@ -451,7 +584,14 @@ export default function SvgCanvas(props: CanvasViewProps) {
       const middleButton = e.pointerType === "mouse" && e.button === 1;
       if (e.pointerType === "mouse" && e.button !== 0 && !middleButton) return;
       // A graph's slider or its typed value (the math layer) takes its own pointer, as on the Excalidraw board.
-      if (!middleButton && e.target instanceof Element && e.target.closest(".mc-board-html input")) return;
+      if (!middleButton && e.target instanceof Element && e.target.closest(".mc-board-html :is(input, textarea)"))
+        return;
+      // A press elsewhere while text is being edited finishes it, and does nothing more (step 13).
+      if (editing.current) {
+        e.preventDefault();
+        (document.activeElement as HTMLElement | null)?.blur?.();
+        return;
+      }
       el.focus({ preventScroll: true });
       e.preventDefault();
       const at = { x: e.clientX, y: e.clientY };
@@ -486,6 +626,12 @@ export default function SvgCanvas(props: CanvasViewProps) {
           // It still works while the pointer stays over the board.
         }
       };
+      if (!middleButton && s.tool === "text") {
+        // The Text tool: a tap places a text box there to type into (step 13).
+        drawing = { id: e.pointerId, start: toScene(s.view, vp.local(at.x, at.y)), startScreen: at };
+        capture();
+        return;
+      }
       if (!middleButton && s.tool === "freehand") {
         if (e.pointerType === "pen") stylusSeen = true;
         if (fingerPans(e.pointerType, Boolean(latest.current.stylusOnly), stylusSeen)) {
@@ -655,6 +801,12 @@ export default function SvgCanvas(props: CanvasViewProps) {
         }
         return;
       }
+      if (drawing?.id === e.pointerId && s.tool === "text") {
+        const { start } = drawing;
+        drawing = null;
+        if (e.type === "pointerup") startTextEdit.current(null, start);
+        return;
+      }
       if (drawing?.id === e.pointerId) {
         const { start, startScreen } = drawing;
         drawing = null;
@@ -760,9 +912,10 @@ export default function SvgCanvas(props: CanvasViewProps) {
         return;
       }
       if (e.key === "Enter" && !e.shiftKey) {
-        // Edits it, as Enter in the outline does. Equations, graphs and geometry open in place in step 14.
+        // Text and a shape's text are edited in place (step 13); anything else as Enter in the outline does
+        // (equations, graphs and geometry open in place in step 14).
         e.preventDefault();
-        latest.current.onEditRequest?.(id);
+        if (!startTextEdit.current(id)) latest.current.onEditRequest?.(id);
       } else if (e.key === "Escape") {
         // Clears the selection first; with nothing selected, goes back to the board.
         e.preventDefault();
@@ -803,6 +956,14 @@ export default function SvgCanvas(props: CanvasViewProps) {
       }
       if (e.target !== el || e.altKey) return;
       const { document: doc, selection } = latest.current;
+      // Enter with one text or shape selected edits its text in place (step 13); math is the app's.
+      if (e.key === "Enter" && !e.shiftKey && !e.ctrlKey && !e.metaKey && selection.length === 1) {
+        const only = objectOf(doc, selection[0]!);
+        if ((only?.type === "text" || only?.type === "shape") && startTextEdit.current(only.id)) {
+          e.preventDefault();
+          return;
+        }
+      }
       // Ctrl + A selects everything; Escape clears the selection; Delete removes it (step 8).
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a" && !e.shiftKey) {
         e.preventDefault();
@@ -902,6 +1063,13 @@ export default function SvgCanvas(props: CanvasViewProps) {
     el.addEventListener("pointercancel", up);
     el.addEventListener("wheel", wheel, { passive: false });
     el.addEventListener("keydown", key);
+    // A double-click on text or a shape edits its text in place (step 13).
+    const doubleClick = (e: MouseEvent) => {
+      // Found by where it is: the press before it captured the pointer, so the event lands on the board.
+      const id = objectUnder(e.target) ?? objectAtPoint(e.clientX, e.clientY);
+      if (id && s.tool === "select" && startTextEdit.current(id)) e.preventDefault();
+    };
+    el.addEventListener("dblclick", doubleClick);
     return () => {
       el.removeEventListener("focusin", focusIn);
       el.removeEventListener("focusout", focusOut);
@@ -912,6 +1080,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
       el.removeEventListener("pointercancel", up);
       el.removeEventListener("wheel", wheel);
       el.removeEventListener("keydown", key);
+      el.removeEventListener("dblclick", doubleClick);
       setPanning(false);
     };
   }, []);
@@ -1061,6 +1230,9 @@ export default function SvgCanvas(props: CanvasViewProps) {
       </svg>
       <div className="mc-board-html" ref={htmlLayer}>
         <MathLayer doc={props.document} {...mathCallbacks} />
+        {textEdit ? (
+          <TextEditor key={textEdit.id ?? "new"} edit={textEdit} onFinish={(v) => finishTextEdit.current(v)} />
+        ) : null}
       </div>
     </div>
   );

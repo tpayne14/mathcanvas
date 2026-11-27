@@ -221,3 +221,45 @@
 .mc-draft {
   pointer-events: none;
 }
+
+/* Text edited in place (step 13): a borderless field in the board's font, sized to what's typed, over the
+   text it edits, which isn't drawn meanwhile. Its focus ring is the design system's. */
+.mc-text-editor {
+  position: absolute;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-family: var(--mc-font);
+  white-space: pre;
+  resize: none;
+  overflow: hidden;
+  field-sizing: content;
+  min-width: 1ch;
+  pointer-events: auto;
+  outline: none;
+  caret-color: currentColor;
+}
+
+.mc-text-editor[data-kind="label"] {
+  white-space: pre-wrap;
+}
+
+.mc-text-editor:focus-visible {
+  outline: var(--mc-focus-width) solid var(--mc-focus);
+  outline-offset: var(--mc-focus-offset);
+}
+
+.mc-objects > [data-editing] .mc-text {
+  visibility: hidden;
+}
+
+/* The Text tool places text with a tap. */
+.mc-board[data-tool="text"] {
+  cursor: text;
+}
+
+/* In the dark theme the field's ink is darkened as the drawing is, so it matches what it will be. */
+.mc-board[data-theme="dark"] .mc-text-editor {
+  filter: invert(93%) hue-rotate(180deg);
+}

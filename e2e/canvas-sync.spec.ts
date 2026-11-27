@@ -11,7 +11,6 @@ import {
   openApp,
   outlineItems,
   outlineName,
-  sceneElements,
 } from "./helpers";
 
 test.describe("canvas and outline stay in sync", () => {
@@ -100,29 +99,21 @@ test.describe("canvas and outline stay in sync", () => {
     await expect(page.getByText("Nothing on the board yet.")).toBeVisible();
   });
 
-  // Types into a shape on the board: step 13.
-  test(
-    "text typed into a shape on the canvas is read out in the outline",
-    { tag: ["@excalidraw", "@needs-step-13"] },
-    async ({ page }) => {
-      await openApp(page);
-      await addWithKeyboard(page, { kind: "Rectangle", x: 100, y: 100 });
-      const rect = (await sceneElements(page))[0]!;
-      const box = await page.locator(".excalidraw__canvas.interactive").boundingBox();
-      const zoomAndScroll = await page.evaluate(() => {
-        const s = (
-          window as unknown as {
-            __excalidrawAPI: { getAppState(): { scrollX: number; scrollY: number; zoom: { value: number } } };
-          }
-        ).__excalidrawAPI.getAppState();
-        return { scrollX: s.scrollX, scrollY: s.scrollY, zoom: s.zoom.value };
-      });
-      const cx = (rect.x + rect.width / 2 + zoomAndScroll.scrollX) * zoomAndScroll.zoom;
-      const cy = (rect.y + rect.height / 2 + zoomAndScroll.scrollY) * zoomAndScroll.zoom;
-      await page.mouse.dblclick(box!.x + cx, box!.y + cy);
-      await page.keyboard.type("Area");
-      await page.keyboard.press("Escape");
-      await expect(outlineItems(page).first()).toHaveAccessibleDescription(/with text “Area”/);
-    },
-  );
+  test("text typed into a shape on the canvas is read out in the outline", async ({ page }) => {
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Rectangle", x: 100, y: 100 });
+    const [rect] = (await boardObjects(page)) as unknown as {
+      position: { x: number; y: number };
+      size: { width: number; height: number };
+    }[];
+    const middle = await boardToPage(
+      page,
+      rect!.position.x + rect!.size.width / 2,
+      rect!.position.y + rect!.size.height / 2,
+    );
+    await page.mouse.dblclick(middle.x, middle.y);
+    await page.keyboard.type("Area");
+    await page.keyboard.press("Escape");
+    await expect(outlineItems(page).first()).toHaveAccessibleDescription(/with text “Area”/);
+  });
 });

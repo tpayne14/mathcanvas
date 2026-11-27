@@ -672,3 +672,61 @@ describe("the pen (step 12)", () => {
     );
   });
 });
+
+describe("text (step 13)", () => {
+  const tap = (target: Element, x: number, y: number) => {
+    fireEvent.pointerDown(target, { pointerId: 1, pointerType: "mouse", button: 0, clientX: x, clientY: y });
+    fireEvent.pointerUp(target, { pointerId: 1, pointerType: "mouse", button: 0, clientX: x, clientY: y });
+  };
+
+  it("the Text tool places a field where it's tapped; Escape adds the text, selected, back on Select", async () => {
+    const onToolChange = vi.fn();
+    const { boardEl, controller, onChanges, state, user, getByRole } = renderBoard(undefined, { onToolChange });
+    act(() => controller().setTool("text"));
+    tap(boardEl, 600, 450);
+    const field = getByRole("textbox", { name: "New text" });
+    expect(field).toHaveFocus();
+    expect(field.style.left).toBe("600px");
+    await user.keyboard("Area{Enter}of a circle{Escape}");
+    expect(onChanges).toHaveBeenCalledWith([
+      expect.objectContaining({
+        kind: "add",
+        object: expect.objectContaining({ type: "text", text: "Area\nof a circle", position: { x: 600, y: 450 } }),
+      }),
+    ]);
+    expect(state.selection).toHaveLength(1);
+    expect(onToolChange).toHaveBeenLastCalledWith("select");
+    expect(boardEl.querySelector(".mc-text-editor")).toBeNull();
+  });
+
+  it("an empty new text adds nothing", async () => {
+    const { boardEl, controller, onChanges, user } = renderBoard(undefined, { onToolChange: vi.fn() });
+    act(() => controller().setTool("text"));
+    tap(boardEl, 600, 450);
+    await user.keyboard("{Escape}");
+    expect(onChanges).not.toHaveBeenCalled();
+  });
+
+  it("Enter on a focused shape edits its text, by keyboard alone; a click elsewhere finishes", async () => {
+    const { group, user, onChanges, getByRole, boardEl, onEditRequest } = renderBoard();
+    act(() => group("rect").focus());
+    await user.keyboard("{Enter}");
+    const field = getByRole("textbox", { name: "Text in Rectangle" });
+    expect(group("rect")).toHaveAttribute("data-editing");
+    await user.keyboard("Area");
+    tap(boardEl, 760, 560);
+    expect(onChanges).toHaveBeenCalledWith([{ kind: "update", id: "rect", patch: { text: "Area" } }]);
+    expect(field).not.toBeInTheDocument();
+    expect(onEditRequest).not.toHaveBeenCalled();
+  });
+
+  it("a double-click edits text; emptied, it's removed", async () => {
+    const { group, user, onChanges, getByRole } = renderBoard();
+    fireEvent.dblClick(group("note").querySelector("[data-part=hit]")!);
+    const field = getByRole("textbox", { name: "Text of In the frame" });
+    expect(field).toHaveValue("In the frame");
+    await user.clear(field);
+    await user.keyboard("{Escape}");
+    expect(onChanges).toHaveBeenCalledWith([{ kind: "delete", id: "note" }]);
+  });
+});

@@ -1,6 +1,9 @@
 import { expect, test } from "./test";
 import {
   addWithKeyboard,
+  boardElement,
+  boardKind,
+  boardObjects,
   expectAccessible,
   focusBoard,
   lastAnnouncement,
@@ -17,27 +20,24 @@ test.describe("links", () => {
     );
   });
 
-  // Places text with the Text tool: step 13.
-  test(
-    "a web address typed in text makes it a link, shown beside it and said in its description",
-    { tag: ["@excalidraw", "@needs-step-13"] },
-    async ({ page }) => {
-      await openApp(page);
-      await page.getByRole("button", { name: "Text", exact: true }).click();
-      const canvas = (await page.locator(".excalidraw__canvas.interactive").boundingBox())!;
-      await page.mouse.click(canvas.x + 200, canvas.y + 300);
-      await page.keyboard.type("Graphs at www.desmos.com.");
-      await page.keyboard.press("Escape");
-      await expect.poll(async () => (await sceneElements(page)).map((e) => e.type)).toEqual(["text"]);
+  test("a web address typed in text makes it a link, shown beside it and said in its description", async ({ page }) => {
+    await openApp(page);
+    await page.getByRole("button", { name: "Text", exact: true }).click();
+    const canvas = (await boardElement(page).boundingBox())!;
+    await page.mouse.click(canvas.x + 200, canvas.y + 300);
+    await page.keyboard.type("Graphs at www.desmos.com.");
+    await page.keyboard.press("Escape");
+    await expect.poll(async () => (await boardObjects(page)).map((o) => o.type)).toEqual(["text"]);
+    if ((await boardKind(page)) === "excalidraw") {
       await expect.poll(async () => (await sceneElements(page))[0]!.link).toBe("https://www.desmos.com/");
-      await expect(page.getByTestId("details-description")).toContainText("Links to desmos.com");
-      // Selected, it shows where it goes; that opens it in a new tab.
-      const beside = page.getByTestId("board-link");
-      await expect(beside).toHaveText("desmos.com");
-      const [tab] = await Promise.all([page.context().waitForEvent("page"), beside.click()]);
-      await expect(tab).toHaveURL("https://www.desmos.com/");
-    },
-  );
+    }
+    await expect(page.getByTestId("details-description")).toContainText("Links to desmos.com");
+    // Selected, it shows where it goes; that opens it in a new tab.
+    const beside = page.getByTestId("board-link");
+    await expect(beside).toHaveText("desmos.com");
+    const [tab] = await Promise.all([page.context().waitForEvent("page"), beside.click()]);
+    await expect(tab).toHaveURL("https://www.desmos.com/");
+  });
 
   // Ctrl + click on an object, and link icons on the board: steps 8 and 14.
   test(
