@@ -44,7 +44,7 @@ _Nothing claimed._
 
 In order. Each step leaves the branch working.
 
-1. **Sync: a shape left out after a rare merge.** The random three-store sync test (`sync.test.ts`) still finds, about once in 25,000 runs, a shape that merges into one with no `size`, so it's left out of the board. Find which commands do it and keep it whole, as `shapeContent` does for kind and points; then stress the test again (75,000 runs). The test no longer shrinks a failure, so it can't run CI out of memory meanwhile.
+1. **Sync: a shape left out after a rare merge.** The random three-store sync test (`sync.test.ts`) still finds, about once in 25,000 runs, a shape that merges into one with no `size`, so it's left out of the board. It didn't come back in 75,000 more runs: it depends on the Yjs client ids, which are random, so a seed doesn't replay it. First make the test's client ids come from the seed (`src/test/network.ts`), so a failure replays; then find which commands do it, keep that object whole as `shapeContent` does for kind and points, and stress the test again. The test no longer shrinks a failure, so it can't run CI out of memory meanwhile.
 
 After that, nothing unblocked: 1.1 to 1.7 wait for the prototype tests (0.3), and D4 waits on the owner.
 
