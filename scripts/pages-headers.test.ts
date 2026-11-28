@@ -73,6 +73,10 @@ describe("public/_headers", () => {
     expect(scriptSrc).not.toContain("'unsafe-inline'");
   });
 
+  it("lets no script turn text into code (no 'unsafe-eval')", () => {
+    expect(page.get("content-security-policy") ?? "").not.toMatch(/unsafe-eval/);
+  });
+
   it("keeps test links out of search results", () => {
     expect(page.get("x-robots-tag")).toBe("noindex");
   });

@@ -1,0 +1,252 @@
+import { getStroke } from "perfect-freehand";
+import { estimatedBounds } from "../../doc/frameActions";
+import { boundsOfPoints, type Bounds } from "../../doc/geometry";
+import type { DocObject, Equation, Point, WorkspaceDocument } from "../../doc/types";
+import { workedLatex } from "../../math/solving";
+import { toExcalidrawWidth } from "./strokeWidths";
+
+/**
+ * Pure geometry for drawing document objects on the new board (docs/canvas-plan.md, step 4). It follows
+ * the Excalidraw board's rules (build.ts and Excalidraw's own renderer) so objects are the same size, in
+ * the same place and as thick on both boards: positions are the object's `position`, rotation turns about
+ * the middle of its box, shapes are drawn as thick as the pen at the same line width, and pen strokes are
+ * outlined by `perfect-freehand` with Excalidraw's settings.
+ */
+
+/** Board text's line height, in font sizes (Excalidraw's for its board font). */
+export const LINE_HEIGHT = 1.25;
+/** The size of the text written inside a shape or on an arrow (Excalidraw's default). */
+export const LABEL_FONT_SIZE = 20;
+/** The longest an arrowhead's sides are, and their angle to the line (Excalidraw's "arrow" head). */
+export const ARROWHEAD_SIZE = 25;
+export const ARROWHEAD_ANGLE = 20;
+/** A rounded rectangle's corner: a quarter of its shorter side, at most this (Excalidraw's adaptive radius). */
+export const MAX_CORNER_RADIUS = 32;
+/** A pen stroke's outline is this many times its line width across (Excalidraw's freedraw). */
+export const PEN_SIZE_PER_WIDTH = 4.25;
+
+/**
+ * How thick a shape's outline, a line or an arrow is drawn for the board's line width: thicker than the
+ * width itself, to match the pen (strokeWidths.ts, shared with the Excalidraw board until 1.8).
+ */
+export function drawnStrokeWidth(kind: string, width: number): number {
+  return toExcalidrawWidth(kind, width);
+}
+
+type Measure = (latex: string, fontSize: number) => { width: number; height: number };
+
+/** Until the math layer brings in MathLive's measuring (MathLayer.tsx), an equation's box is estimated. */
+let measureEquation: Measure = (latex, fontSize) => {
+  const padding = Math.round(fontSize * 0.3);
+  return { width: Math.max(1, latex.length) * fontSize * 0.6 + padding * 2, height: fontSize * 1.6 + padding * 2 };
+};
+
+/**
+ * Sets how equations are measured. MathLayer.tsx sets `measureEquation` from equationMarkup.ts, so this
+ * module's pure geometry doesn't load MathLive itself.
+ */
+export function setEquationMeasure(measure: Measure): void {
+  measureEquation = measure;
+  equationSizes.clear();
+}
+
+const equationSizes = new Map<string, { width: number; height: number }>();
+
+/**
+ * An equation's box: its typeset size (with its worked steps) plus padding, measured as the Excalidraw
+ * board measures it (`measureEquation`), so its glyphs, focus ring and bounds agree on both boards. Kept
+ * per LaTeX and size, since measuring lays the markup out in the page.
+ */
+export function equationSize(obj: Equation): { width: number; height: number } {
+  const latex = workedLatex(obj.latex, obj.solving);
+  const key = `${obj.fontSize}|${latex}`;
+  let size = equationSizes.get(key);
+  if (!size) {
+    size = measureEquation(latex, obj.fontSize);
+    // Not kept until the math fonts have loaded, since a fallback font measures a different size.
+    if (typeof document === "undefined" || !document.fonts || document.fonts.status === "loaded") {
+      if (equationSizes.size > 2000) equationSizes.clear();
+      equationSizes.set(key, size);
+    }
+  }
+  return size;
+}
+
+/** An object's box before rotation, relative to its `position`. Text is estimated until step 13. */
+export function localBox(obj: DocObject): Bounds {
+  switch (obj.type) {
+    case "equation": {
+      const { width, height } = equationSize(obj);
+      return { minX: 0, minY: 0, maxX: width, maxY: height };
+    }
+    case "text": {
+      const b = estimatedBounds([obj])!;
+      return { minX: 0, minY: 0, maxX: b.maxX - obj.position.x, maxY: b.maxY - obj.position.y };
+    }
+    case "freehand":
+    case "shape":
+      if (obj.points.length) return boundsOfPoints(obj.points);
+      return { minX: 0, minY: 0, maxX: obj.size.width, maxY: obj.size.height };
+    default:
+      return { minX: 0, minY: 0, maxX: obj.size.width, maxY: obj.size.height };
+  }
+}
+
+/** The point an object turns about, relative to its `position`: the middle of its box. */
+export function rotationCenter(obj: DocObject): Point {
+  const b = localBox(obj);
+  return { x: (b.minX + b.maxX) / 2, y: (b.minY + b.maxY) / 2 };
+}
+
+const tidy = (n: number) => Number(n.toFixed(3));
+
+/** The `transform` that places an object's own drawing (made from (0, 0)) on the board. */
+export function objectTransform(obj: DocObject): string {
+  const move = `translate(${tidy(obj.position.x)} ${tidy(obj.position.y)})`;
+  if (!obj.rotation) return move;
+  const c = rotationCenter(obj);
+  return `${move} rotate(${tidy(obj.rotation)} ${tidy(c.x)} ${tidy(c.y)})`;
+}
+
+/** Turns a point about a center by `degrees` clockwise on screen (y down). */
+export function rotatePoint(p: Point, center: Point, degrees: number): Point {
+  if (!degrees) return p;
+  const a = (degrees * Math.PI) / 180;
+  const [cos, sin] = [Math.cos(a), Math.sin(a)];
+  const dx = p.x - center.x;
+  const dy = p.y - center.y;
+  return { x: center.x + dx * cos - dy * sin, y: center.y + dx * sin + dy * cos };
+}
+
+/** The object's box as it sits on the board, unrotated, in canvas units (Excalidraw's element box). */
+export function placedBox(obj: DocObject): Bounds {
+  const b = localBox(obj);
+  const { x, y } = obj.position;
+  return { minX: x + b.minX, minY: y + b.minY, maxX: x + b.maxX, maxY: y + b.maxY };
+}
+
+/** The box an object takes up as drawn, rotation included, in canvas units. */
+export function drawnBounds(obj: DocObject): Bounds {
+  const b = localBox(obj);
+  const c = rotationCenter(obj);
+  const corners = [
+    { x: b.minX, y: b.minY },
+    { x: b.maxX, y: b.minY },
+    { x: b.maxX, y: b.maxY },
+    { x: b.minX, y: b.maxY },
+  ].map((p) => rotatePoint(p, c, obj.rotation));
+  const r = boundsOfPoints(corners);
+  const { x, y } = obj.position;
+  return { minX: x + r.minX, minY: y + r.minY, maxX: x + r.maxX, maxY: y + r.maxY };
+}
+
+/** The box all these objects take up as drawn; null for none. */
+export function boundsOfObjects(objects: readonly DocObject[]): Bounds | null {
+  if (objects.length === 0) return null;
+  const all = objects.map(drawnBounds);
+  return {
+    minX: Math.min(...all.map((b) => b.minX)),
+    minY: Math.min(...all.map((b) => b.minY)),
+    maxX: Math.max(...all.map((b) => b.maxX)),
+    maxY: Math.max(...all.map((b) => b.maxY)),
+  };
+}
+
+/** A rectangle's corner radius, as Excalidraw rounds it. */
+export function cornerRadius(width: number, height: number): number {
+  const side = Math.min(Math.abs(width), Math.abs(height));
+  return Math.min(MAX_CORNER_RADIUS, side * 0.25);
+}
+
+/** A diamond with its corners at the middles of a width by height box's sides. */
+export function diamondPoints(width: number, height: number): string {
+  const [w, h] = [tidy(width), tidy(height)];
+  return `${tidy(w / 2)},0 ${w},${tidy(h / 2)} ${tidy(w / 2)},${h} 0,${tidy(h / 2)}`;
+}
+
+export function pointsAttribute(points: readonly Point[]): string {
+  return points.map((p) => `${tidy(p.x)},${tidy(p.y)}`).join(" ");
+}
+
+/**
+ * An arrowhead's two sides at the last point of a line: [one side's end, the tip, the other side's end],
+ * or null when there's no last segment to point along. As Excalidraw draws its "arrow" head: sides
+ * ARROWHEAD_SIZE long (at most half the last segment), ARROWHEAD_ANGLE degrees from the line.
+ */
+export function arrowheadPoints(points: readonly Point[]): [Point, Point, Point] | null {
+  if (points.length < 2) return null;
+  const tip = points[points.length - 1]!;
+  const before = points[points.length - 2]!;
+  const length = Math.hypot(tip.x - before.x, tip.y - before.y);
+  if (length === 0) return null;
+  const size = Math.min(ARROWHEAD_SIZE, length * 0.5);
+  const back = { x: tip.x - ((tip.x - before.x) / length) * size, y: tip.y - ((tip.y - before.y) / length) * size };
+  return [rotatePoint(back, tip, -ARROWHEAD_ANGLE), tip, rotatePoint(back, tip, ARROWHEAD_ANGLE)];
+}
+
+/** The point halfway along a line's length, where its text is written. */
+export function midpointAlong(points: readonly Point[]): Point {
+  if (points.length === 0) return { x: 0, y: 0 };
+  const lengths = points.slice(1).map((p, i) => Math.hypot(p.x - points[i]!.x, p.y - points[i]!.y));
+  let rest = lengths.reduce((a, b) => a + b, 0) / 2;
+  for (let i = 0; i < lengths.length; i++) {
+    const l = lengths[i]!;
+    if (rest <= l && l > 0) {
+      const [a, b] = [points[i]!, points[i + 1]!];
+      return { x: a.x + ((b.x - a.x) * rest) / l, y: a.y + ((b.y - a.y) * rest) / l };
+    }
+    rest -= l;
+  }
+  return points[points.length - 1]!;
+}
+
+/**
+ * A pen stroke as a filled outline path, as Excalidraw draws it: `perfect-freehand` with simulated
+ * pressure (the document keeps no pressures), the stroke finished.
+ */
+export function freehandPath(points: readonly Point[], width: number): string {
+  const input = points.length ? points.map((p) => [p.x, p.y]) : [[0, 0]];
+  const outline = getStroke(input, {
+    simulatePressure: true,
+    size: width * PEN_SIZE_PER_WIDTH,
+    thinning: 0.6,
+    smoothing: 0.5,
+    streamline: 0.5,
+    easing: (t) => Math.sin((t * Math.PI) / 2),
+    last: true,
+  });
+  if (outline.length === 0) return "";
+  // Quadratic curves through the midpoints between outline points, closed (Excalidraw's getSvgPathFromStroke).
+  const mid = (a: number[], b: number[]) => [(a[0]! + b[0]!) / 2, (a[1]! + b[1]!) / 2];
+  const fmt = (p: number[]) => `${tidy(p[0]!)} ${tidy(p[1]!)}`;
+  const parts = [`M ${fmt(outline[0]!)} Q`];
+  outline.forEach((p, i) => {
+    const next = outline[(i + 1) % outline.length]!;
+    parts.push(fmt(p), fmt(mid(p, next)));
+  });
+  return `${parts.join(" ")} Z`;
+}
+
+/** Text's lines, each drawn as its own `<tspan>`. */
+export function textLines(text: string): string[] {
+  return text.split(/\r?\n/);
+}
+
+/**
+ * An element id made from an object's id, usable in `url(#…)` and `aria-describedby`. Object ids can be
+ * any string in a saved file, so anything but letters, digits, - and _ is spelled out as its code.
+ */
+export function elementIdFor(prefix: string, objectId: string): string {
+  return `${prefix}-${objectId.replace(/[^A-Za-z0-9_-]/g, (c) => `_${c.codePointAt(0)!.toString(16)}_`)}`;
+}
+
+/** The id of a frame's clip path. */
+export function clipIdFor(frameId: string): string {
+  return elementIdFor("mc-clip", frameId);
+}
+
+/** The frame an object is cut off by: its own frame's id, when that frame is on the board. */
+export function clipFrameOf(doc: WorkspaceDocument, obj: DocObject): string | undefined {
+  if (obj.type === "frame" || !obj.frameId) return undefined;
+  return doc.objects[obj.frameId]?.type === "frame" ? obj.frameId : undefined;
+}

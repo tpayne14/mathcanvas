@@ -1,5 +1,20 @@
 # Notes for Claude Code
 
+## Work on the `redesign` branch
+
+Until the redesign is finished (roadmap Phase 1, the new UI, merged into `main`), every Claude session works on the shared `redesign` branch. This is the owner's standing instruction, decided on 23 November 2026, and it replaces the per-session `claude/…` branch a session is told to use:
+
+- **Start from it:** `git fetch origin redesign && git checkout -B redesign origin/redesign`.
+- **Commit and push there:** `git push origin redesign`. This is standing permission to push to it.
+- **If a push is rejected** because another session pushed first: `git fetch origin redesign && git merge --no-edit origin/redesign`, then push again. Never force-push `redesign` or rewrite its history.
+- **`main` stays the test link** for students and teachers. Work reaches it only through a pull request from `redesign`, when the owner asks for one.
+
+## The project manager and its board
+
+A project manager session (**MathCanvas project manager**) checks in every hour and keeps development moving, as `docs/pm/playbook.md` says. It asks the owner only for decisions and about blockers. Its board, `docs/pm/board.md`, says what's in progress, what's next and what's waiting on the owner.
+
+Every session, not only the project manager, reads the board before starting work, claims what it takes on under "In progress" (with the date and its session link) and pushes that first, and moves it to "Done" when finished. Don't take work another session claimed in the last 6 hours. If the owner answers a question on the board, record the answer as the playbook says.
+
 ## Keep the roadmap current
 
 `docs/roadmap.md` is MathCanvas's roadmap. It has two companions, and all three are updated with every development:
@@ -20,6 +35,10 @@ Both HTML files are fragments: the Artifact host adds the doctype, `<html>` and 
 
 The owner's decisions are logged in the Decisions section of `docs/roadmap.md` (our own canvas, motor and writing needs first, AGPL, Yjs, Cloudflare, US-only but built to the strictest rules, and more). Build to them, and ask before reopening one. Log new decisions there.
 
+## Design
+
+UI work follows the design system: the rules in `docs/design-system.md` and the values in `src/design/tokens.css` (targets at least 44 px and 8 px apart, color never the only cue, nothing under 14 px). Use the tokens, not literal colors or sizes. When a value changes, change the prototype's to match: `src/design/tokens.test.ts` checks contrast in every theme and that the prototype's colors match.
+
 ## Security and privacy
 
-Anything that touches accounts, classes or student data follows the decided design in the appendix of `docs/roadmap.md`: end-to-end encryption, a display name as the only thing stored about a student, standards and audited libraries only, never home-made cryptography.
+Anything that touches accounts, classes or student data follows the decided design in the appendix of `docs/roadmap.md`: end-to-end encryption, a display name as the only thing stored about a student, standards and audited libraries only, never home-made cryptography. The full design, with the threat model, keys and recovery, is `docs/security-design.md`. Keep it current when that design changes, and don't write code that handles keys until its review (section 11) is done.

@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import "../../math/mathlive-setup";
 import { speakLatex } from "../../math/speech";
+import { trustedMath } from "../../security/trustedTypes";
 import { safeMarkup } from "./equationMarkup";
 
 export interface EquationViewProps {
@@ -23,7 +24,7 @@ export function EquationView({ latex, fontSize, color, decorative, spoken: name,
       className={`mc-equation inline-block whitespace-nowrap ${className}`}
       style={{ fontSize, color }}
       {...(decorative ? { "aria-hidden": true } : { role: "img", "aria-label": spoken || "Empty equation" })}
-      dangerouslySetInnerHTML={{ __html: markup || "&nbsp;" }}
+      dangerouslySetInnerHTML={{ __html: trustedMath(markup || "&nbsp;") }}
     />
   );
 }

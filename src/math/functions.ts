@@ -1,4 +1,5 @@
-import { ComputeEngine, compile, type Expression } from "@cortex-js/compute-engine";
+import { ComputeEngine, type Expression } from "@cortex-js/compute-engine";
+import { evaluator, type Evaluate } from "./evaluate";
 
 /**
  * Graphs get their own Compute Engine, with every single letter but e and i
@@ -84,24 +85,18 @@ function normalize(latex: string): string {
     .replace(/^\s*[a-zA-Z]\s*(?:\\left)?\(\s*x\s*(?:\\right)?\)\s*=/, "y=");
 }
 
-type Run = (values: Record<string, number>) => unknown;
+type Run = Evaluate;
 
-/** Compiles to real code, or nothing: the step-by-step fallback is far too slow to plot. */
+/**
+ * An expression as plain closures, or nothing if it uses something that can't
+ * be evaluated (src/math/evaluate.ts). Not the Compute Engine's `compile`: that
+ * generates code, which needs `'unsafe-eval'` in the page's security policy.
+ */
 function compiled(expr: Expression): Run | undefined {
   try {
-    const result = compile(expr);
-    return result.success && typeof result.run === "function" ? (result.run as Run) : undefined;
+    return evaluator(expr);
   } catch {
     return undefined;
-  }
-}
-
-function numberFrom(run: Run, values: Record<string, number>): number {
-  try {
-    const value = run(values);
-    return typeof value === "number" ? value : Number.NaN;
-  } catch {
-    return Number.NaN;
   }
 }
 
@@ -136,8 +131,7 @@ export function readMathAsTyped(latex: string): MathJson | null {
 
 /** An expression compiled to a function of its letters' values (NaN where it isn't defined), or nothing. */
 export function compileNumber(json: MathJson): ((values: Record<string, number>) => number) | undefined {
-  const run = compiled(ce.box(json as never));
-  return run && ((values) => numberFrom(run, values));
+  return compiled(ce.box(json as never));
 }
 
 function parseUncached(latex: string): ParsedFunction {
@@ -182,7 +176,7 @@ function parseUncached(latex: string): ParsedFunction {
     return (x: number, y: number) => {
       args.x = x;
       args.y = y;
-      return numberFrom(difference, args);
+      return difference(args);
     };
   };
 
@@ -204,7 +198,7 @@ function parseUncached(latex: string): ParsedFunction {
       parameters,
       level,
       inequality,
-      evaluate: (at, values) => numberFrom(run, { ...values, [other]: at }),
+      evaluate: (at, values) => run({ ...values, [other]: at }),
     };
   }
   return { ok: true, kind: "implicit", parameters, level, inequality };

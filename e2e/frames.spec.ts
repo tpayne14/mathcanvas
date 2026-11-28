@@ -2,16 +2,41 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
 import {
   addWithKeyboard,
+  boardKind,
+  boardObjects,
+  boardSelection,
+  boardToPage,
   dragOnCanvas,
   expectAccessible,
+  focusBoard,
   lastAnnouncement,
   openApp,
   outlineItems,
   outlineName,
 } from "./helpers";
 
-/** Elements on the canvas with what frames need: their type, frame and name. */
+/**
+ * What's on the board with what frames need: its type (Excalidraw's: a shape's kind, "embeddable" for math),
+ * frame and name, on either board.
+ */
 async function frameScene(page: Page) {
+  if ((await boardKind(page)) === "svg") {
+    return (await boardObjects(page)).map((o) => {
+      const size = "size" in o ? o.size : { width: 0, height: 0 };
+      return {
+        id: o.id,
+        type:
+          o.type === "shape" ? o.kind : o.type === "equation" || o.type === "graph" ? "embeddable" : (o.type as string),
+        frameId: o.frameId ?? null,
+        name: o.type === "frame" ? o.label : null,
+        containerId: null,
+        x: o.position.x,
+        y: o.position.y,
+        width: size.width,
+        height: size.height,
+      };
+    });
+  }
   return page.evaluate(() => {
     const api = (
       window as unknown as {
@@ -45,22 +70,11 @@ async function frameScene(page: Page) {
 }
 
 /** Where a point on the board (canvas units) is on screen. */
-async function toScreen(page: Page, x: number, y: number) {
-  const box = (await page.locator(".excalidraw__canvas.interactive").boundingBox())!;
-  const s = await page.evaluate(() => {
-    const state = (
-      window as unknown as {
-        __excalidrawAPI: { getAppState(): { scrollX: number; scrollY: number; zoom: { value: number } } };
-      }
-    ).__excalidrawAPI.getAppState();
-    return { scrollX: state.scrollX, scrollY: state.scrollY, zoom: state.zoom.value };
-  });
-  return { x: box.x + (x + s.scrollX) * s.zoom, y: box.y + (y + s.scrollY) * s.zoom };
-}
+const toScreen = boardToPage;
 
 /** Drops a picture (a 200 × 120 orange rectangle) in the middle of the board. */
 async function dropPicture(page: Page) {
-  const canvas = page.locator("canvas.excalidraw__canvas.interactive");
+  const canvas = page.locator("canvas.excalidraw__canvas.interactive, #canvas-region .mc-board");
   const box = (await canvas.boundingBox())!;
   await canvas.evaluate(
     (el, { x, y }) => {
@@ -86,15 +100,26 @@ async function dropPicture(page: Page) {
 
 const frames = async (page: Page) => (await frameScene(page)).filter((e) => e.type === "frame");
 
-/** The frame's name, written above it on the board. */
+/** The frame's name, written above it on the board (either board). */
 function frameName(page: Page, name: string) {
-  return page.locator(".excalidraw").getByText(name, { exact: true });
+  return page
+    .locator('#canvas-region .excalidraw, #canvas-region .mc-objects [data-part="name"]')
+    .getByText(name, { exact: true })
+    .or(page.locator('#canvas-region .mc-objects text[data-part="name"]', { hasText: new RegExp(`^${name}$`) }));
+}
+
+/** An item on the board's right-click menu: Excalidraw's, or the new board's. */
+function menuItem(page: Page, name: string) {
+  return page
+    .locator(".context-menu")
+    .getByText(name, { exact: true })
+    .or(page.getByRole("menuitem", { name, exact: true }));
 }
 
 async function wrapOnCanvas(page: Page, at: { x: number; y: number }) {
   const point = await toScreen(page, at.x, at.y);
   await page.mouse.click(point.x, point.y, { button: "right" });
-  await page.locator(".context-menu").getByText("Wrap selection in frame", { exact: true }).click();
+  await menuItem(page, "Wrap selection in frame").click();
 }
 
 const shotDir = process.env.FRAME_SHOTS;
@@ -111,7 +136,11 @@ test.describe("frames", () => {
     await expect(outlineItems(page)).toHaveCount(2);
 
     // Select both with a box drawn around them, then "Wrap selection in frame" from the right-click menu.
+    // (On the new board a plain drag pans: Shift + drag draws the box.)
+    const svg = (await boardKind(page)) === "svg";
+    if (svg) await page.keyboard.down("Shift");
     await dragOnCanvas(page, [60, 60], [500, 260]);
+    if (svg) await page.keyboard.up("Shift");
     await expect(outlineItems(page).nth(1)).toHaveAttribute("aria-selected", "true");
     const [rect] = await frameScene(page);
     await wrapOnCanvas(page, { x: rect!.x + 4, y: rect!.y + rect!.height / 2 });
@@ -136,7 +165,7 @@ test.describe("frames", () => {
     await expectAccessible(page, testInfo, "frame");
 
     // One undo step takes the frame away, and redo brings it back.
-    await page.locator("#canvas-region .excalidraw").focus();
+    await focusBoard(page);
     await page.keyboard.press("ControlOrMeta+Z");
     await expect.poll(async () => (await frames(page)).length).toBe(0);
     await expect(outlineItems(page)).toHaveCount(2);
@@ -202,7 +231,7 @@ test.describe("frames", () => {
     // "Remove all elements from frame" from the right-click menu on the frame.
     const label = (await frameName(page, "Problem 1").boundingBox())!;
     await page.mouse.click(label.x + 10, label.y + label.height / 2, { button: "right" });
-    await page.locator(".context-menu").getByText("Remove all elements from frame", { exact: true }).click();
+    await menuItem(page, "Remove all elements from frame").click();
     // Now in no frame, the shapes are listed in stacking order again, the frame (on top) last.
     await expect(outlineItems(page).last()).toHaveAccessibleDescription(/\. Nothing in it yet$/);
     expect(await lastAnnouncement(page)).toBe("Took 2 objects out of Problem 1");
@@ -211,7 +240,7 @@ test.describe("frames", () => {
 
     // Deleting the frame leaves what was in it on the board.
     await outlineItems(page).first().click();
-    await page.locator("#canvas-region .excalidraw").focus();
+    await focusBoard(page);
     await page.keyboard.press("Delete");
     await expect.poll(async () => (await frames(page)).length).toBe(0);
     await expect(outlineItems(page)).toHaveCount(2);
@@ -263,7 +292,9 @@ test.describe("frames", () => {
 
     // Copy and paste the frame on the canvas: a second frame, with copies of what's in it.
     await outlineItems(page).first().click();
-    await page.locator("#canvas-region .excalidraw").focus();
+    // Copy only once the board has the frame selected too (the outline's selection reaches it a moment later).
+    await expect.poll(() => boardSelection(page)).toContain(frame!.id);
+    await focusBoard(page);
     await page.keyboard.press("ControlOrMeta+C");
     // Excalidraw pastes where the pointer is, and only while it's over the board.
     const empty = await toScreen(page, 800, 150);

@@ -1,0 +1,320 @@
+/* MathCanvas's own board (docs/canvas-plan.md, section 2). Tokens only (src/design/tokens.css). */
+
+.mc-board {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--mc-bg);
+  /* Every touch gesture on the board is the board's: one finger pans, two pan and pinch. */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.mc-board[data-tool="hand"] {
+  cursor: grab;
+}
+
+.mc-board[data-panning] {
+  cursor: grabbing;
+}
+
+/* The board fills its region, so its focus ring is drawn just inside its edge, where it can't be cut off. */
+.mc-board:focus-visible {
+  outline: var(--mc-focus-width) solid var(--mc-focus);
+  outline-offset: calc(-1 * var(--mc-focus-width));
+}
+
+.mc-board-svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* Equation glyphs and graph sliders (step 5), placed with the same transform as the drawing. */
+.mc-board-html {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+
+/* Text on the board is in the student's font setting (data-font on <html> sets --mc-font). */
+.mc-board .mc-text {
+  font-family: var(--mc-font);
+  white-space: pre;
+}
+
+/* The dark theme darkens the drawing with the inversion the Excalidraw board and its embeds use
+   (mc-embed-dark), so the document's palette colors look as they do there. The chrome uses tokens. */
+.mc-board[data-theme="dark"] .mc-objects,
+.mc-board[data-theme="dark"] .mc-draft {
+  filter: invert(93%) hue-rotate(180deg);
+}
+
+/* Each object is a Tab stop (step 7). Its focus ring is drawn by the board in screen pixels (.mc-focus-ring),
+   the same width and gap at every zoom and turned with the object, instead of the outline, which an SVG
+   group would draw scaled with the board and unturned. */
+.mc-objects > [data-object-id]:focus,
+.mc-objects > [data-object-id]:focus-visible {
+  outline: none;
+}
+
+.mc-focus-ring {
+  fill: none;
+  stroke: var(--mc-focus);
+  stroke-width: var(--mc-focus-width);
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+@media (forced-colors: active) {
+  .mc-focus-ring {
+    stroke: Highlight;
+  }
+}
+
+/* Equations and graphs in the HTML layer (MathLayer.tsx), each at its object's box. Like the Excalidraw board's
+   embeds, they ignore the pointer, so it reaches the board beneath; only a graph's sliders take it. */
+.mc-board-math {
+  position: absolute;
+  pointer-events: none;
+}
+
+.mc-board-math[data-math="equation"] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mc-board-graph {
+  display: flex;
+  flex-direction: column;
+}
+
+.mc-board-plot {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.mc-board-plot > * {
+  position: absolute;
+  inset: 0;
+}
+
+/* JSXGraph turns pointer events back on for its lines and labels, which would catch what's meant for the board. */
+.mc-board-plot,
+.mc-board-plot * {
+  pointer-events: none !important;
+}
+
+/* A graph's plot is see-through, as on the Excalidraw board, so strokes under it show. */
+.mc-board-plot .mc-graph.jxgbox {
+  background-color: transparent;
+}
+
+.mc-board-graph .mc-graph-sliders input {
+  pointer-events: auto;
+}
+
+/* The dark theme darkens equations and graphs as it does the drawing (and as mc-embed-dark does). */
+.mc-board[data-theme="dark"] .mc-board-math {
+  filter: invert(93%) hue-rotate(180deg);
+}
+
+/* The selection (step 8): an accent outline just around each selected object, and the Shift + drag box. Color
+   isn't the only cue: the details panel and outline say what's selected, and the outline is a line, not a tint. */
+.mc-selection-outline {
+  fill: none;
+  stroke: var(--mc-accent);
+  stroke-width: var(--mc-border-width);
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.mc-select-box {
+  fill: color-mix(in srgb, var(--mc-accent) 8%, transparent);
+  stroke: var(--mc-accent);
+  stroke-width: var(--mc-border-width);
+  stroke-dasharray: 6 4;
+  pointer-events: none;
+}
+
+@media (forced-colors: active) {
+  .mc-selection-outline,
+  .mc-select-box {
+    stroke: Highlight;
+  }
+}
+
+/* Resize and rotation handles (step 10): a target as big as the Button size's (--mc-size-target), invisible,
+   round a small dot in the accent with the background's edge, so it shows on any drawing. The rotation dot
+   is hollow, so the two kinds differ by more than place. Hidden while one is dragged, and with other tools. */
+.mc-handles {
+  pointer-events: auto;
+}
+
+.mc-handle-target {
+  fill: transparent;
+  cursor: nwse-resize;
+}
+
+.mc-handle[data-board-handle="1"] .mc-handle-target,
+.mc-handle[data-board-handle="3"] .mc-handle-target {
+  cursor: nesw-resize;
+}
+
+.mc-handle[data-board-handle="rotate"] .mc-handle-target {
+  cursor: grab;
+}
+
+.mc-handle-dot {
+  r: calc(var(--mc-focus-width) * 2.5);
+  fill: var(--mc-accent);
+  stroke: var(--mc-bg);
+  stroke-width: var(--mc-border-width);
+  pointer-events: none;
+}
+
+.mc-handle-dot.mc-handle-rotate {
+  fill: var(--mc-bg);
+  stroke: var(--mc-accent);
+  stroke-width: var(--mc-focus-width);
+}
+
+.mc-board:not([data-tool="select"]) .mc-handles,
+.mc-board[data-handling] .mc-handles,
+.mc-board[data-handling] .mc-selection-outline,
+.mc-board[data-moving] .mc-handles {
+  visibility: hidden;
+}
+
+@media (forced-colors: active) {
+  .mc-handle-dot {
+    fill: Highlight;
+    stroke: Canvas;
+  }
+  .mc-handle-dot.mc-handle-rotate {
+    fill: Canvas;
+    stroke: Highlight;
+  }
+}
+
+/* The shape tools draw (step 11): a crosshair, and the shape being drawn shown as it will be. */
+.mc-board:is(
+  [data-tool="rectangle"],
+  [data-tool="ellipse"],
+  [data-tool="diamond"],
+  [data-tool="line"],
+  [data-tool="arrow"],
+  [data-tool="freehand"]
+) {
+  cursor: crosshair;
+}
+
+.mc-draft {
+  pointer-events: none;
+}
+
+/* Text edited in place (step 13): a borderless field in the board's font, sized to what's typed, over the
+   text it edits, which isn't drawn meanwhile. Its focus ring is the design system's. */
+.mc-text-editor {
+  position: absolute;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-family: var(--mc-font);
+  white-space: pre;
+  resize: none;
+  overflow: hidden;
+  field-sizing: content;
+  min-width: 1ch;
+  pointer-events: auto;
+  outline: none;
+  caret-color: currentColor;
+}
+
+.mc-text-editor[data-kind="label"] {
+  white-space: pre-wrap;
+}
+
+.mc-text-editor:focus-visible {
+  outline: var(--mc-focus-width) solid var(--mc-focus);
+  outline-offset: var(--mc-focus-offset);
+}
+
+.mc-objects > [data-editing] .mc-text {
+  visibility: hidden;
+}
+
+/* The Text tool places text with a tap. */
+.mc-board[data-tool="text"] {
+  cursor: text;
+}
+
+/* In the dark theme the field's ink is darkened as the drawing is, so it matches what it will be. */
+.mc-board[data-theme="dark"] .mc-text-editor {
+  filter: invert(93%) hue-rotate(180deg);
+}
+
+/* A graph edited in place (step 14) takes the pointer, so its points drag and its plane moves and zooms; the
+   board leaves its pointer and wheel alone. It gets an accent border and a faint tint, as on the Excalidraw board. */
+.mc-board-math.mc-embed-live,
+.mc-board-math.mc-embed-live .mc-board-plot,
+.mc-board-math.mc-embed-live .mc-board-plot * {
+  pointer-events: auto !important;
+}
+
+.mc-board-math.mc-embed-live .mc-graph-live {
+  touch-action: none;
+  cursor: grab;
+}
+
+.mc-board-math.mc-embed-editing {
+  background-color: color-mix(in srgb, var(--mc-accent) 6%, transparent);
+  border-radius: 8px;
+}
+
+.mc-board-math.mc-embed-editing::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: var(--mc-focus-width) solid var(--mc-accent);
+  border-radius: 8px;
+  pointer-events: none;
+}
+
+.mc-board-math.invisible {
+  visibility: hidden;
+}
+
+/* What a copy as picture said, for a moment, at the bottom of the board (also announced). */
+.mc-board-notice {
+  position: absolute;
+  left: 50%;
+  bottom: var(--mc-size-gap);
+  translate: -50% 0;
+  z-index: var(--mc-z-drawer);
+  max-width: calc(100% - 2 * var(--mc-size-gap));
+  padding: var(--mc-size-gap) calc(2 * var(--mc-size-gap));
+  border: var(--mc-border-width) solid var(--mc-border);
+  border-radius: var(--mc-radius);
+  background: var(--mc-bg);
+  color: var(--mc-fg);
+  box-shadow: var(--mc-shadow);
+  font-family: var(--mc-font);
+  font-size: var(--mc-text-base);
+  pointer-events: none;
+}
+
+/* What the Eraser has touched, until it lifts and it goes (1.8). */
+.mc-objects > [data-erasing] {
+  opacity: 0.3;
+}

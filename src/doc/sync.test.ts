@@ -1,0 +1,474 @@
+/**
+ * Two (or three) stores exchanging Yjs updates (docs/yjs-plan.md, section 9,
+ * step 4): edits converge, each person undoes only their own changes, and
+ * moving one object at once never duplicates it.
+ */
+import fc from "fast-check";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import * as Y from "yjs";
+import { createActions } from "./actions";
+import { createFrame, createGeometry, createPicture, createShape } from "./factories";
+import type { WorkspaceStore } from "./store";
+import type { DocObject, Figure, GeoPoint, Geometry, Shape, WorkspaceDocument } from "./types";
+import { validateObject } from "./validate";
+import { fromYDoc, objectsOf } from "./ydoc";
+import { anyCommand } from "../test/commands";
+import { documentOf, validDocument } from "../test/documents";
+import { Network, type Message } from "../test/network";
+
+const RUNS = Number(import.meta.env.FUZZ_RUNS ?? 100);
+
+const json = (value: unknown) => JSON.parse(JSON.stringify(value)) as unknown;
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+const shapes = (n: number) =>
+  Array.from({ length: n }, (_, i) => createShape({ kind: "rectangle", position: { x: i * 100, y: 0 }, id: `s${i}` }));
+
+/** Checks that every store shows the same, sound document, and the one a fresh read of its Y.Doc gives. */
+function expectConverged(stores: readonly WorkspaceStore[]): WorkspaceDocument {
+  const first = stores[0]!.getState().doc;
+  for (const store of stores) {
+    const { doc, ydoc } = store.getState();
+    expect(json(doc)).toEqual(json(first));
+    // The store rebuilds only what changed; reading the whole Y.Doc again gives the same.
+    expect(json(doc)).toEqual(json(fromYDoc(ydoc)));
+    expect(new Set(doc.order).size).toBe(doc.order.length);
+    expect([...doc.order].sort()).toEqual(Object.keys(doc.objects).sort());
+    for (const id of doc.order) {
+      const obj = doc.objects[id]!;
+      expect(json(validateObject(obj, id))).toEqual(json(obj));
+      if (obj.frameId !== undefined) expect(doc.objects[obj.frameId]?.type).toBe("frame");
+    }
+  }
+  return first;
+}
+
+const position = (store: WorkspaceStore, id: string) => store.getState().doc.objects[id]?.position;
+
+/** Two stores on one board of three rectangles. */
+function pair(objects: readonly DocObject[] = shapes(3)) {
+  const net = new Network();
+  const a = net.join(documentOf(objects));
+  const b = net.join();
+  return { net, a, b, actionsA: createActions(a), actionsB: createActions(b) };
+}
+
+describe("the test network", () => {
+  it("starts every store on the same board, with nothing to undo", () => {
+    const { a, b } = pair();
+    expectConverged([a, b]);
+    expect(b.getState().doc.order).toEqual(["s0", "s1", "s2"]);
+    expect(b.getState().past).toHaveLength(0);
+  });
+
+  it("delivers at once, held back, merged, and to a store that comes back online", () => {
+    const { net, a, b, actionsA, actionsB } = pair();
+    actionsA.moveTo("s0", { x: 1, y: 1 });
+    expect(position(b, "s0")).toEqual({ x: 1, y: 1 });
+
+    net.hold();
+    actionsA.moveTo("s0", { x: 2, y: 2 });
+    actionsA.moveTo("s1", { x: 3, y: 3 });
+    expect(position(b, "s0")).toEqual({ x: 1, y: 1 });
+    net.deliver({ merge: true });
+    expect(position(b, "s0")).toEqual({ x: 2, y: 2 });
+    expect(position(b, "s1")).toEqual({ x: 3, y: 3 });
+
+    net.release();
+    net.offline(b);
+    actionsB.moveTo("s2", { x: 4, y: 4 });
+    expect(position(a, "s2")).toEqual({ x: 200, y: 0 });
+    net.online(b);
+    expect(position(a, "s2")).toEqual({ x: 4, y: 4 });
+    expect(net.waiting).toHaveLength(0);
+  });
+});
+
+describe("edits converge", () => {
+  it("three stores running random commands, undos and redos offline, then exchanging updates in any order, end the same", () => {
+    // Each step: which store, then a command (2..9), an undo (0), a redo (1), or some updates delivered (10).
+    const op = fc.tuple(fc.nat(2), fc.nat(10));
+    fc.assert(
+      fc.property(
+        validDocument(8),
+        fc.array(op, { minLength: 1, maxLength: 16 }),
+        // Client ids from the seed, so a failure replays (they decide which concurrent change wins).
+        fc.uniqueArray(fc.integer({ min: 1, max: 2 ** 32 - 1 }), { minLength: 3, maxLength: 3 }),
+        fc.gen(),
+        (start, ops, ids, g) => {
+          const net = new Network();
+          const stores = [net.join(start, ids[0]), net.join(undefined, ids[1]), net.join(undefined, ids[2])];
+          net.hold();
+          const shuffle = (messages: readonly Message[]) =>
+            g(() => fc.shuffledSubarray([...messages], { minLength: messages.length, maxLength: messages.length }));
+          for (const [who, kind] of ops) {
+            const state = stores[who]!.getState();
+            if (kind === 0) state.undo();
+            else if (kind === 1) state.redo();
+            else if (kind === 10) net.deliver({ choose: (messages) => g(() => fc.shuffledSubarray([...messages])) });
+            else {
+              // A command made for this store's own board, as it is now.
+              const command = g(() => anyCommand(state.doc));
+              state.execute(command, "step");
+            }
+          }
+          net.deliver({ choose: shuffle });
+          expect(net.waiting).toHaveLength(0);
+          const doc = expectConverged(stores);
+          // Nothing was left out: every object in the Y.Doc read back as valid.
+          expect(doc.order).toHaveLength(objectsOf(stores[0]!.getState().ydoc).size);
+        },
+      ),
+      // No shrinking: shrinking a failure here (fc.gen's history) ran CI out of memory. The seed is still reported.
+      { numRuns: RUNS, endOnFailure: true },
+    );
+  });
+
+  it("two stores editing different fields of one object offline both land", () => {
+    const { net, a, b, actionsA, actionsB } = pair();
+    net.hold();
+    actionsA.moveTo("s1", { x: 5, y: 5 });
+    actionsB.setStyle("s1", { stroke: "#e03131" });
+    net.release();
+    const doc = expectConverged([a, b]);
+    expect(doc.objects.s1).toMatchObject({ position: { x: 5, y: 5 }, style: { stroke: "#e03131" } });
+  });
+
+  it("two stores changing the same field offline end with one of the two values, the same on both", () => {
+    const { net, a, b, actionsA, actionsB } = pair();
+    net.hold();
+    actionsA.moveTo("s1", { x: 5, y: 5 });
+    actionsB.moveTo("s1", { x: 9, y: 9 });
+    net.deliver({ choose: (messages) => [...messages].reverse() });
+    const doc = expectConverged([a, b]);
+    expect([
+      { x: 5, y: 5 },
+      { x: 9, y: 9 },
+    ]).toContainEqual(doc.objects.s1?.position);
+  });
+});
+
+describe("moving one object at once", () => {
+  it("never duplicates it: it ends in one of the two places, the same on both", () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 2, max: 8 }), fc.nat(), fc.nat(), fc.nat(), fc.boolean(), (n, m, p, q, reverse) => {
+        const { net, a, b } = pair(shapes(n));
+        const id = `s${m % n}`;
+        const place = (store: WorkspaceStore, to: number) => {
+          const order = store.getState().doc.order.filter((other) => other !== id);
+          order.splice(to % n, 0, id);
+          store.getState().execute({ type: "setOrder", order }, "Moved");
+          return order;
+        };
+        net.hold();
+        const orderA = place(a, p);
+        const orderB = place(b, q);
+        net.deliver({ choose: (messages) => (reverse ? [...messages].reverse() : messages) });
+        const doc = expectConverged([a, b]);
+        expect(doc.order.filter((other) => other === id)).toHaveLength(1);
+        expect([orderA, orderB]).toContainEqual(doc.order);
+      }),
+      { numRuns: RUNS },
+    );
+  });
+
+  it("a move and a delete of the same object leave it gone, with no id left in the order", () => {
+    const { net, a, b, actionsA } = pair();
+    net.hold();
+    actionsA.applyChanges([{ kind: "reorder", order: ["s1", "s0", "s2"] }]);
+    b.getState().execute({ type: "delete", ids: ["s1"] }, "Removed");
+    net.release();
+    const doc = expectConverged([a, b]);
+    expect(doc.order).toEqual(["s0", "s2"]);
+  });
+});
+
+describe("one deletes an object while the other edits it", () => {
+  it("the delete wins on both (an edit inside a deleted Y.Map is dropped), and undoing the delete brings back the object as it was", () => {
+    const { net, a, b, actionsA, actionsB } = pair();
+    net.hold();
+    actionsA.remove(["s1"]);
+    actionsB.moveTo("s1", { x: 7, y: 7 });
+    actionsB.setStyle("s1", { stroke: "#e03131" });
+    net.deliver({ choose: (messages) => [...messages].reverse() });
+    let doc = expectConverged([a, b]);
+    expect(doc.objects.s1).toBeUndefined();
+    // B's edits are still B's steps, but there's nothing of them left to undo.
+    expect(b.getState().past).toHaveLength(2);
+    expect(actionsB.undo()).toBe(false);
+    expect(b.getState().past).toHaveLength(0);
+
+    net.release();
+    actionsA.undo();
+    doc = expectConverged([a, b]);
+    // A's undo restores what A deleted: B's edits, made after, aren't part of it.
+    expect(doc.objects.s1?.position).toEqual({ x: 100, y: 0 });
+    expect(doc.order).toEqual(["s0", "s1", "s2"]);
+  });
+
+  it("redoing an add after the other moved it while it was undone brings it back whole", () => {
+    const { net, a, b, actionsA, actionsB } = pair();
+    const added = actionsA.addShape({ kind: "ellipse", position: { x: 50, y: 50 } });
+    net.hold();
+    actionsA.undo();
+    actionsB.moveTo(added.id, { x: 60, y: 60 });
+    net.release();
+    expect(expectConverged([a, b]).objects[added.id]).toBeUndefined();
+    expect(actionsA.redo()).toBe(true);
+    const doc = expectConverged([a, b]);
+    expect(doc.objects[added.id]?.position).toEqual({ x: 50, y: 50 });
+    expect(doc.order).toHaveLength(4);
+  });
+
+  it("a frame deleted while something is put in it leaves that thing in no frame", () => {
+    const frame = createFrame({ position: { x: 0, y: 0 }, size: { width: 500, height: 500 }, id: "fr" });
+    const { net, a, b, actionsA } = pair([...shapes(2), frame]);
+    net.hold();
+    actionsA.remove(["fr"]);
+    b.getState().execute({ type: "update", id: "s0", patch: { frameId: "fr" } }, "Put in frame");
+    expect(b.getState().doc.objects.s0?.frameId).toBe("fr");
+    net.deliver({ choose: (messages) => [...messages].reverse() });
+    const doc = expectConverged([a, b]);
+    expect(doc.objects.fr).toBeUndefined();
+    expect(doc.objects.s0).not.toHaveProperty("frameId");
+  });
+});
+
+describe("each person undoes only their own changes", () => {
+  it("different objects, then one object's different fields, then the same field; undo, then redo", () => {
+    const { a, b, actionsA, actionsB } = pair();
+    actionsA.moveTo("s0", { x: 1, y: 1 });
+    actionsB.moveTo("s1", { x: 2, y: 2 });
+    actionsA.moveTo("s2", { x: 3, y: 3 });
+    actionsB.setStyle("s2", { stroke: "#e03131" });
+    expect(a.getState().past).toHaveLength(2);
+    expect(b.getState().past).toHaveLength(2);
+
+    // A undoes its move of s2: B's color on s2 stays, and so does B's move of s1.
+    expect(actionsA.undo()).toBe(true);
+    expect(a.getState().lastEvent).toMatchObject({ kind: "undo", label: expect.stringContaining("(3, 3)") });
+    let doc = expectConverged([a, b]);
+    expect(doc.objects.s2).toMatchObject({ position: { x: 200, y: 0 }, style: { stroke: "#e03131" } });
+    expect(doc.objects.s1?.position).toEqual({ x: 2, y: 2 });
+    expect(doc.objects.s0?.position).toEqual({ x: 1, y: 1 });
+    expect(actionsA.undo()).toBe(true);
+    doc = expectConverged([a, b]);
+    expect(doc.objects.s0?.position).toEqual({ x: 0, y: 0 });
+    expect(doc.objects.s1?.position).toEqual({ x: 2, y: 2 });
+    expect(actionsA.undo()).toBe(false);
+    // B's history is untouched by A's undos.
+    expect(b.getState().past).toHaveLength(2);
+    expect(b.getState().future).toHaveLength(0);
+
+    expect(actionsA.redo()).toBe(true);
+    expect(actionsA.redo()).toBe(true);
+    doc = expectConverged([a, b]);
+    expect(doc.objects.s0?.position).toEqual({ x: 1, y: 1 });
+    expect(doc.objects.s2).toMatchObject({ position: { x: 3, y: 3 }, style: { stroke: "#e03131" } });
+
+    // The same field: A moves s1 (B moved it before), and B's undo leaves A's move.
+    actionsA.moveTo("s1", { x: 8, y: 8 });
+    expect(actionsB.undo()).toBe(true); // B's color on s2
+    expect(actionsB.undo()).toBe(false); // B's move of s1 was overwritten by A's: nothing of it to undo
+    doc = expectConverged([a, b]);
+    expect(doc.objects.s1?.position).toEqual({ x: 8, y: 8 });
+    expect(doc.objects.s2?.style).not.toMatchObject({ stroke: "#e03131" });
+    expect(actionsA.undo()).toBe(true);
+    // A's undo gives back the value A overwrote: B's (B can't undo it any more, so it stays).
+    expect(expectConverged([a, b]).objects.s1?.position).toEqual({ x: 2, y: 2 });
+  });
+
+  it("A's undo of a field B changed after it leaves B's value, and an Undo press undoes one step and says which", () => {
+    const { a, b, actionsA, actionsB } = pair();
+    actionsA.moveTo("s0", { x: 1, y: 1 });
+    actionsA.moveTo("s1", { x: 5, y: 5 });
+    actionsB.moveTo("s1", { x: 9, y: 9 }); // merged on top of A's move
+    expect(a.getState().past.map((entry) => entry.label)).toEqual([
+      "Moved Rectangle to (1, 1)",
+      "Moved Rectangle to (5, 5)",
+    ]);
+
+    // A's move of s1 has nothing left to undo (B's value is there now). Undo
+    // drops that step and undoes the one before it, and says so.
+    expect(actionsA.undo()).toBe(true);
+    expect(a.getState().lastEvent).toMatchObject({ kind: "undo", label: "Moved Rectangle to (1, 1)" });
+    const doc = expectConverged([a, b]);
+    expect(doc.objects.s1?.position).toEqual({ x: 9, y: 9 });
+    expect(doc.objects.s0?.position).toEqual({ x: 0, y: 0 });
+    expect(a.getState().past).toHaveLength(0);
+    expect(a.getState().future.map((entry) => entry.label)).toEqual(["Moved Rectangle to (1, 1)"]);
+
+    expect(actionsA.redo()).toBe(true);
+    expect(a.getState().lastEvent).toMatchObject({ kind: "redo", label: "Moved Rectangle to (1, 1)" });
+    expect(expectConverged([a, b]).objects.s0?.position).toEqual({ x: 1, y: 1 });
+  });
+
+  it("an offline undo and a concurrent change to the same field: one wins, the same on both", () => {
+    const { net, a, b, actionsA, actionsB } = pair();
+    actionsA.moveTo("s1", { x: 5, y: 5 });
+    net.hold();
+    actionsB.moveTo("s1", { x: 9, y: 9 });
+    actionsA.undo(); // offline: A sees its own move taken back
+    expect(position(a, "s1")).toEqual({ x: 100, y: 0 });
+    net.deliver({ choose: (messages) => [...messages].reverse() });
+    // A's undo and B's move are concurrent writes of one key: Yjs picks one (by client id), the same on both.
+    expect([
+      { x: 100, y: 0 },
+      { x: 9, y: 9 },
+    ]).toContainEqual(expectConverged([a, b]).objects.s1?.position);
+  });
+});
+
+describe("remote changes and the canvas", () => {
+  it("keep the other objects' references, and leave past, future and lastEvent alone", () => {
+    const { b, actionsA, actionsB } = pair();
+    actionsB.moveTo("s2", { x: 1, y: 1 });
+    actionsB.undo();
+    actionsB.moveTo("s0", { x: 2, y: 2 });
+    actionsB.undo();
+    const before = b.getState();
+    expect(before.future).toHaveLength(1);
+    actionsA.moveTo("s1", { x: 3, y: 3 });
+    const after = b.getState();
+    expect(after.doc.objects.s1?.position).toEqual({ x: 3, y: 3 });
+    expect(after.doc.objects.s0).toBe(before.doc.objects.s0);
+    expect(after.doc.objects.s2).toBe(before.doc.objects.s2);
+    expect(after.doc.order).toBe(before.doc.order);
+    expect(after.past).toBe(before.past);
+    expect(after.future).toBe(before.future);
+    expect(after.lastEvent).toBe(before.lastEvent);
+    expect(after.log).toBe(before.log);
+    // Someone else's edit doesn't take away what this store can redo.
+    expect(actionsB.redo()).toBe(true);
+    expect(position(b, "s0")).toEqual({ x: 2, y: 2 });
+  });
+
+  it("drop a removed object from the selection", () => {
+    const { a, b, actionsA } = pair();
+    b.getState().select(["s0", "s1"]);
+    actionsA.remove(["s1"]);
+    expect(b.getState().selection).toEqual(["s0"]);
+    expect(a.getState().doc.objects.s1).toBeUndefined();
+  });
+});
+
+describe("geometry under concurrent edits", () => {
+  const style = { color: "#1e1e1e", filled: false, dashed: false };
+  const pt = (id: string, x: number, y: number): GeoPoint => ({ id, name: id.toUpperCase(), x, y });
+  const triangle = (id: string, ids: string[]): Figure => ({ id, type: "polygon", vertexIds: ids, style });
+  const geometry = (): Geometry => ({
+    ...createGeometry({ position: { x: 0, y: 0 }, id: "geo" }),
+    geoPoints: [pt("a", 0, 0), pt("b", 4, 0), pt("c", 0, 3)],
+    figures: [triangle("t", ["a", "b", "c"])],
+  });
+
+  it("points and figures stay consistent: one side's whole content wins, and other fields both land", () => {
+    for (const reverse of [false, true]) {
+      const { net, a, b } = pair([validateObject(geometry(), "geo")]);
+      net.hold();
+      // A deletes point c and with it the triangle; B adds a point d and a second triangle using c.
+      a.getState().execute(
+        { type: "update", id: "geo", patch: { geoPoints: [pt("a", 0, 0), pt("b", 4, 0)], figures: [] } },
+        "Deleted C",
+      );
+      b.getState().execute(
+        {
+          type: "update",
+          id: "geo",
+          patch: {
+            geoPoints: [pt("a", 0, 0), pt("b", 4, 0), pt("c", 0, 3), pt("d", 4, 3)],
+            figures: [triangle("t", ["a", "b", "c"]), triangle("u", ["b", "c", "d"])],
+            showCoordinates: true,
+          },
+        },
+        "Added D",
+      );
+      a.getState().execute({ type: "update", id: "geo", patch: { lengthUnit: "cm" } }, "Unit");
+      net.deliver({ choose: (messages) => (reverse ? [...messages].reverse() : messages) });
+      const geo = expectConverged([a, b]).objects.geo as Geometry;
+      const ids = new Set(geo.geoPoints.map((p) => p.id));
+      for (const figure of geo.figures)
+        if (figure.type === "polygon") for (const v of figure.vertexIds) expect(ids).toContain(v);
+      expect([2, 4]).toContain(geo.geoPoints.length);
+      expect(geo).toMatchObject({ showCoordinates: true, lengthUnit: "cm" });
+    }
+  });
+});
+
+describe("a shape's kind and points", () => {
+  it("stay together: a box turned into an arrow on one side and changed on the other never loses the arrow's points", () => {
+    for (const reverse of [false, true]) {
+      const { net, a, b } = pair(shapes(1));
+      net.hold();
+      a.getState().execute(
+        {
+          type: "update",
+          id: "s0",
+          patch: {
+            kind: "arrow",
+            points: [
+              { x: 0, y: 0 },
+              { x: 80, y: 40 },
+            ],
+          },
+        },
+        "Arrow",
+      );
+      b.getState().execute({ type: "update", id: "s0", patch: { kind: "ellipse", label: "B" } }, "Oval");
+      net.deliver({ choose: (messages) => (reverse ? [...messages].reverse() : messages) });
+      const doc = expectConverged([a, b]);
+      // One side's kind and points win together, and the object is never left out.
+      expect(doc.order).toEqual(["s0"]);
+      const s0 = doc.objects.s0 as Shape;
+      expect(s0.kind === "arrow" ? s0.points.length : 0).toBe(s0.kind === "arrow" ? 2 : 0);
+      expect(s0.label).toBe("B");
+    }
+  });
+});
+
+describe("invalid data from someone else", () => {
+  it("doesn't crash the receiver: the object is left out (with a warning) until a valid value arrives", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const picture = createPicture({
+      position: { x: 0, y: 0 },
+      src: "data:image/png;base64,AAAA",
+      size: { width: 5, height: 5 },
+      id: "pic",
+    });
+    const { a, b, actionsB } = pair([...shapes(2), picture]);
+    b.getState().select(["pic", "s0"]);
+    // Someone writes straight into their Y.Doc, past every command and check.
+    const bad = a.getState().ydoc.getMap("objects").get("pic") as Y.Map<unknown>;
+    bad.set("src", "javascript:alert(1)");
+
+    for (const store of [a, b]) {
+      const { doc } = store.getState();
+      expect(doc.objects.pic).toBeUndefined();
+      expect(doc.order).toEqual(["s0", "s1"]);
+    }
+    expect(warn).toHaveBeenCalled();
+    expect(b.getState().selection).toEqual(["s0"]);
+    expectConverged([a, b]);
+    // The bad value is still in both Y.Docs: an update can't be half-accepted.
+    expect((b.getState().ydoc.getMap("objects").get("pic") as Y.Map<unknown>).get("src")).toBe("javascript:alert(1)");
+
+    // The receiver keeps working, and the object comes back once it's valid again.
+    actionsB.moveTo("s0", { x: 1, y: 1 });
+    bad.set("src", "data:image/png;base64,BBBB");
+    const doc = expectConverged([a, b]);
+    expect(doc.objects.pic).toMatchObject({ src: "data:image/png;base64,BBBB" });
+    expect(doc.order).toEqual(["s0", "s1", "pic"]);
+  });
+
+  it("a junk value where an object should be is left out too", () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { a, b } = pair();
+    a.getState().ydoc.getMap("objects").set("junk", { type: "shape", position: "nowhere" });
+    a.getState().ydoc.getMap("objects").set("s1", 42);
+    for (const store of [a, b]) expect(store.getState().doc.order).toEqual(["s0", "s2"]);
+    expectConverged([a, b]);
+  });
+});

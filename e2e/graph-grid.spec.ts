@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./test";
-import { addWithKeyboard, openApp } from "./helpers";
+import { addWithKeyboard, mathOnBoard, openApp } from "./helpers";
 
 /**
  * The gaps between neighboring vertical gridlines in a graph, in pixels on
@@ -37,7 +37,7 @@ async function grid(plot: Locator) {
 async function newGraph(page: Page) {
   await openApp(page);
   await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 100, y: 100 });
-  return page.locator("[data-object-id]").first();
+  return mathOnBoard(page).first();
 }
 
 test.describe("graph gridlines", () => {
@@ -54,7 +54,7 @@ test.describe("graph gridlines", () => {
 
   test("zooming in a little at a time, gridlines fill in before they spread far apart", async ({ page }) => {
     const graph = await newGraph(page);
-    const container = page.locator(".excalidraw__embeddable-container");
+    const container = mathOnBoard(page);
     let box = (await container.boundingBox())!;
     await page.mouse.dblclick(box.x + box.width * 0.25, box.y + box.height * 0.25);
     await expect(page.locator(".mc-embed").first()).toHaveClass(/mc-embed-live/);
@@ -93,8 +93,13 @@ test.describe("graph gridlines", () => {
     const zoomIn = page.getByRole("button", { name: "Zoom in", exact: true }).last();
     for (let i = 0; i < 2; i++) await zoomIn.click();
     // About 1.6 times as big: a gridline at every whole number, 28 pixels apart (before, only the 5s, 140 apart).
-    await expect.poll(async () => (await grid(graph)).widest).toBeLessThan(30);
-    expect((await grid(graph)).closest).toBeGreaterThan(25);
+    // Read together, once the graph has redrawn for the new zoom (a frame after it).
+    await expect
+      .poll(async () => {
+        const g = await grid(graph);
+        return g.widest < 30 && g.closest > 25;
+      })
+      .toBe(true);
   });
 
   test("in Interactive graphing, the enlarged graph's gridlines stay close together as it zooms", async ({ page }) => {

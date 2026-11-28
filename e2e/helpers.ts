@@ -1,7 +1,11 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, type TestInfo } from "@playwright/test";
+import type { DocObject, ObjectId } from "../src/doc/types";
 
-/** A slice of an Excalidraw element, as read through the e2e test hook. */
+/**
+ * A slice of an Excalidraw element, as read through Excalidraw's e2e test hook. Excalidraw only: tests of the app
+ * read the document with `boardObjects` instead, which works on both boards.
+ */
 export interface SceneElement {
   id: string;
   type: string;
@@ -26,6 +30,152 @@ export async function openApp(page: Page) {
   await expect(page.getByRole("button", { name: "Rectangle" })).toBeEnabled({ timeout: 30_000 });
 }
 
+/** The board the page shows: Excalidraw, or MathCanvas's own (`?canvas=svg`). */
+export async function boardKind(page: Page): Promise<"excalidraw" | "svg"> {
+  await expect(page.locator("#canvas-region").locator(".excalidraw, .mc-board").first()).toBeAttached();
+  return (await page.locator("#canvas-region .mc-board").count()) ? "svg" : "excalidraw";
+}
+
+/** The board's focusable element, on either board (F6 lands here). */
+export function boardElement(page: Page): Locator {
+  return page.locator("#canvas-region .excalidraw, #canvas-region .mc-board");
+}
+
+/**
+ * Equations, graphs and geometry as the board shows them, bottom first, on either board: Excalidraw's embed
+ * boxes, or on the new board the math layer's equations and graphs and geometry's own groups.
+ */
+export function mathOnBoard(page: Page): Locator {
+  return page.locator(
+    ".excalidraw__embeddable-container, .mc-board-html > [data-object-id], .mc-objects > [data-object-type=geometry]",
+  );
+}
+
+/**
+ * What a screen reader finds for each equation on the board: Excalidraw's live math (an image named by its
+ * spoken form), or the new board's equation group (named the same way, its glyphs drawn in the math layer).
+ */
+export function equationsOnBoard(page: Page): Locator {
+  return page.locator(".excalidraw__embeddable-container [role=img], .mc-objects > [data-object-type=equation]");
+}
+
+/** Puts the keyboard focus on the board, as F6 does. */
+export async function focusBoard(page: Page) {
+  await boardElement(page).focus();
+}
+
+/**
+ * The document's objects in `doc.order` (bottom first), read through the store's read-only e2e hook
+ * (`window.__mathcanvas`, `vite build --mode e2e` only). Board-neutral: it's what either board draws.
+ */
+export async function boardObjects(page: Page): Promise<DocObject[]> {
+  return page.evaluate(() => {
+    type State = { doc: { order: string[]; objects: Record<string, unknown> } };
+    const hook = (window as unknown as { __mathcanvas: { workspace: { store: { getState(): State } } } }).__mathcanvas;
+    const { doc } = hook.workspace.store.getState();
+    return doc.order.map((id) => doc.objects[id]) as DocObject[];
+  });
+}
+
+/** The selected object ids in the document's store (what the outline, the details panel and either board show). */
+export async function selectedIds(page: Page): Promise<ObjectId[]> {
+  return page.evaluate(() => {
+    type State = { selection: string[] };
+    const hook = (window as unknown as { __mathcanvas: { workspace: { store: { getState(): State } } } }).__mathcanvas;
+    return [...hook.workspace.store.getState().selection];
+  });
+}
+
+/**
+ * Where the board's view is, on either board, as Excalidraw keeps it: a point (x, y) on the board is drawn at
+ * ((x + scrollX) × zoom, (y + scrollY) × zoom) from the board's top-left corner, `left` and `top` on the page.
+ */
+export async function boardView(
+  page: Page,
+): Promise<{ scrollX: number; scrollY: number; zoom: number; left: number; top: number }> {
+  if ((await boardKind(page)) === "svg") {
+    const box = (await page.locator("#canvas-region .mc-board").boundingBox())!;
+    const transform = (await page.locator("#canvas-region .mc-view").getAttribute("transform")) ?? "";
+    const [tx, ty, s] = (transform.match(/-?[\d.]+(?:e-?\d+)?/g) ?? []).map(Number);
+    return { scrollX: tx! / s!, scrollY: ty! / s!, zoom: s!, left: box.x, top: box.y };
+  }
+  const box = (await page.locator(".excalidraw__canvas.interactive").boundingBox())!;
+  const state = await page.evaluate(() => {
+    type AppState = { scrollX: number; scrollY: number; zoom: { value: number } };
+    return (window as unknown as { __excalidrawAPI: { getAppState(): AppState } }).__excalidrawAPI.getAppState();
+  });
+  return { scrollX: state.scrollX, scrollY: state.scrollY, zoom: state.zoom.value, left: box.x, top: box.y };
+}
+
+/** Where a point on the board is on the page, on either board. */
+export async function boardToPage(page: Page, x: number, y: number): Promise<{ x: number; y: number }> {
+  const v = await boardView(page);
+  return { x: v.left + (x + v.scrollX) * v.zoom, y: v.top + (y + v.scrollY) * v.zoom };
+}
+
+/** One object as the board draws it, read from the board itself (Excalidraw's scene, or the SVG board's DOM). */
+export interface DrawnObject {
+  id: string;
+  /** The object's type, or a shape's kind: "text", "rectangle", "arrow", "freehand", "equation", "image", "frame"… */
+  type: string;
+  /** Where it's drawn: its position in the document (a box's top-left corner, a line's first point). */
+  x: number;
+  y: number;
+  /** The size of its drawing (SVG: the drawing's own box, without the outline's thickness). */
+  width: number;
+  height: number;
+  /** The text drawn in it (a text, or the label of a shape), "" for none. */
+  text: string;
+}
+
+/**
+ * What the board draws, bottom first, on either board: Excalidraw's elements (a shape's label, a separate element
+ * there, counts as the shape's text), or the SVG board's object groups (`.mc-objects > [data-object-id]`). Unlike `boardObjects`, this
+ * proves the board itself shows the change.
+ */
+export async function drawnObjects(page: Page): Promise<DrawnObject[]> {
+  const objects = new Map((await boardObjects(page)).map((o) => [o.id, o]));
+  const typeOf = (id: string, fallback: string) => {
+    const o = objects.get(id);
+    return o ? (o.type === "shape" ? o.kind : o.type) : fallback;
+  };
+  if ((await boardKind(page)) === "svg") {
+    const drawn = await page.locator("#canvas-region .mc-objects > [data-object-id]").evaluateAll((groups) =>
+      groups.map((g) => {
+        const drawing = g.querySelector<SVGGElement>(":scope > g[transform]");
+        const transform = drawing?.getAttribute("transform") ?? "";
+        // What's drawn, not the invisible hit areas the pointer picks it by.
+        const boxes = [...(drawing?.children ?? [])]
+          .filter((c): c is SVGGraphicsElement => c instanceof SVGGraphicsElement && c.dataset.part !== "hit")
+          .map((c) => c.getBBox());
+        const left = Math.min(...boxes.map((b) => b.x));
+        const top = Math.min(...boxes.map((b) => b.y));
+        const width = boxes.length ? Math.max(...boxes.map((b) => b.x + b.width)) - left : 0;
+        const height = boxes.length ? Math.max(...boxes.map((b) => b.y + b.height)) - top : 0;
+        const [, x, y] = /translate\((-?[\d.e-]+)[ ,]+(-?[\d.e-]+)\)/.exec(transform) ?? [];
+        const lines = [...g.querySelectorAll('.mc-text:not([data-part="name"]) tspan')].map((t) => t.textContent ?? "");
+        const id = g.getAttribute("data-object-id")!;
+        return { id, x: Number(x ?? 0), y: Number(y ?? 0), width, height, text: lines.join("\n") };
+      }),
+    );
+    return drawn.map((d) => ({ ...d, type: typeOf(d.id, "") }));
+  }
+  const elements = await sceneElements(page);
+  const labels = new Map(elements.filter((e) => e.containerId).map((e) => [e.containerId!, e.text ?? ""]));
+  const types: Record<string, string> = { freedraw: "freehand" };
+  return elements
+    .filter((e) => !e.containerId)
+    .map((e) => ({
+      id: e.id,
+      type: typeOf(e.id, types[e.type] ?? e.type),
+      x: e.x,
+      y: e.y,
+      width: e.width,
+      height: e.height,
+      text: e.text ?? labels.get(e.id) ?? "",
+    }));
+}
+
 export async function sceneElements(page: Page): Promise<SceneElement[]> {
   return page.evaluate(() => {
     const api = (window as unknown as { __excalidrawAPI: { getSceneElements(): SceneElement[] } }).__excalidrawAPI;
@@ -46,6 +196,7 @@ export async function sceneElements(page: Page): Promise<SceneElement[]> {
   });
 }
 
+/** Excalidraw's own selection (its element ids). Excalidraw only; `selectedIds` reads the app's. */
 export async function canvasSelection(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const api = (
@@ -53,6 +204,17 @@ export async function canvasSelection(page: Page): Promise<string[]> {
     ).__excalidrawAPI;
     return Object.keys(api.getAppState().selectedElementIds);
   });
+}
+
+/**
+ * What the board itself shows as selected, on either board: Excalidraw's selection, or the new board's
+ * selection outlines. Unlike `selectedIds`, this proves the board shows it.
+ */
+export async function boardSelection(page: Page): Promise<string[]> {
+  if ((await boardKind(page)) === "excalidraw") return canvasSelection(page);
+  return page
+    .locator("#canvas-region .mc-selection-outline")
+    .evaluateAll((els) => els.map((el) => (el as SVGElement).dataset.selectedId ?? ""));
 }
 
 export function outlineItems(page: Page) {
@@ -72,11 +234,12 @@ export async function chooseFromMenu(page: Page, item: string) {
 }
 
 /**
- * Drags on the canvas in screen pixels, measured from the canvas's top-left
+ * Drags on the board in screen pixels, measured from the board's top-left
  * corner but below the floating toolbars (which take up to two rows there).
+ * Works on either board: `#canvas-region` is where both are.
  */
 export async function dragOnCanvas(page: Page, from: [number, number], to: [number, number]) {
-  const canvas = await page.locator(".excalidraw__canvas.interactive").boundingBox();
+  const canvas = await page.locator("#canvas-region").boundingBox();
   if (!canvas) throw new Error("Canvas not visible");
   const box = { x: canvas.x, y: canvas.y + CANVAS_TOP };
   await page.mouse.move(box.x + from[0], box.y + from[1]);

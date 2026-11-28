@@ -14,7 +14,7 @@ import { canLink, linkOf } from "./doc/links";
 import { combineParts, NO_STYLE, shownStyleOf, styleParts } from "./doc/style";
 import type { DocObject, Equation, Geometry, Graph, GraphFunction, ObjectId, ObjectStyle } from "./doc/types";
 import { useWorkspace, workspace as defaultWorkspace, type Workspace } from "./doc/workspace";
-import { loadSavedDocument, startAutosave, useSaveStatus, type MathCanvasDB } from "./persistence/autosave";
+import { loadSavedBoard, startAutosave, useSaveStatus, type MathCanvasDB } from "./persistence/autosave";
 import { downloadDocument, parseDocumentFile } from "./persistence/file";
 import { useApplySettings, useMediaQuery, useResolvedSettings, useSettings } from "./settings/settings";
 import { AddObjectDialog, type AddRequest } from "./ui/AddObjectDialog";
@@ -84,7 +84,7 @@ function isTextEntry(target: EventTarget | null): boolean {
  */
 const REGIONS: { container: string; targets: string[] }[] = [
   { container: "header", targets: ["header button:not([disabled])"] },
-  { container: "#canvas-region", targets: ["#canvas-region .excalidraw"] },
+  { container: "#canvas-region", targets: ["#canvas-region .mc-board"] },
   {
     container: "#outline-region, #sidebar-toggle",
     targets: ['#outline [tabindex="0"]', "#outline-heading", "#sidebar-toggle"],
@@ -210,8 +210,9 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   const [focusRequest, setFocusRequest] = useState<{ id: ObjectId; seq: number } | null>(null);
   const [fileError, setFileError] = useState("");
 
-  // Restore saved work, then keep saving. Autosave starts only after loading so
-  // an empty board never overwrites what was saved.
+  // Restore saved work into the store's Y.Doc, then keep saving and take in
+  // other tabs' changes. Loading saves anything made before it finished, so
+  // autosave starts after it, reading other tabs' rows from where it left off.
   useEffect(() => {
     if (!db) {
       useSaveStatus.setState({ status: "unavailable" });
@@ -219,13 +220,14 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     }
     let stop: (() => void) | undefined;
     let cancelled = false;
-    loadSavedDocument(db)
-      .then((saved) => {
-        if (!cancelled && saved && saved.order.length) store.getState().load(saved);
+    let after: number | undefined;
+    loadSavedBoard(store, db)
+      .then((loaded) => {
+        after = loaded.lastSeq;
       })
       .catch((error) => console.warn("Could not read saved work.", error))
       .finally(() => {
-        if (!cancelled) stop = startAutosave(store, db);
+        if (!cancelled) stop = startAutosave(store, db, { after });
       });
     return () => {
       cancelled = true;
@@ -378,7 +380,10 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
 
   const focusInCanvas = () => Boolean(document.activeElement?.closest("#canvas-region"));
 
-  const onCanvasChanges = useCallback((changes: readonly ObjectChange[]) => actions.applyChanges(changes), [actions]);
+  const onCanvasChanges = useCallback(
+    (changes: readonly ObjectChange[], options?: { coalesce?: string }) => actions.applyChanges(changes, options),
+    [actions],
+  );
 
   const onCanvasSelection = useCallback(
     (ids: readonly ObjectId[], options?: { quiet?: boolean }) => {
@@ -528,7 +533,8 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     if (placement || inlineEdit || graphEdit) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== "Enter" || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (!(e.target instanceof HTMLElement) || !e.target.classList.contains("excalidraw")) return;
+      // The board itself.
+      if (!(e.target instanceof HTMLElement) || !e.target.matches(".mc-board")) return;
       const ids = store.getState().selection;
       const obj = ids.length === 1 ? store.getState().doc.objects[ids[0]!] : undefined;
       if (obj?.type !== "equation" && obj?.type !== "graph" && obj?.type !== "geometry") return;
@@ -749,7 +755,9 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     try {
       const next = parseDocumentFile(await file.text());
       setFileError("");
-      actions.replaceDocument(next, `Opened ${file.name}`);
+      // A file the same as the board changes nothing, so there's no undo step to speak of.
+      if (!actions.replaceDocument(next, `Opened ${file.name}`))
+        announce(`Opened ${file.name}. It's the same as the board`);
       requestAnimationFrame(() => canvas.current?.fitToContent());
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -1000,6 +1008,12 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
               onEditRequest={(id) => {
                 actions.select([id]);
                 focusInSidebar(() => firstField.current ?? nameField.current);
+              }}
+              onWrapInFrame={wrapInFrame}
+              onEmptyFrame={(frameId) => {
+                const current = store.getState().doc;
+                const inside = current.order.filter((id) => current.objects[id]?.frameId === frameId);
+                if (inside.length) actions.putInFrame(inside, null);
               }}
             />
           </Suspense>

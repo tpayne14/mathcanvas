@@ -2,9 +2,13 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
 import {
   addWithKeyboard,
+  boardKind,
+  equationsOnBoard,
   expectAccessible,
   fakeRecognition,
+  focusBoard,
   lastAnnouncement,
+  mathOnBoard,
   openApp,
   outlineItems,
   say,
@@ -92,16 +96,20 @@ test.describe("solving step by step", () => {
     await expect(screen(page)).toHaveCount(0);
 
     // The steps are kept on the equation: on the board, lined up, and in its description.
-    const embed = page.locator(".excalidraw__embeddable-container").getByRole("img");
-    await expect(embed).toHaveAccessibleName(/2 x plus 3 equals 7.*2 x equals 4.*x equals 2/);
-    await expect(embed).toContainText("subtract 3 from both sides");
+    const embed = equationsOnBoard(page);
+    const worked = /2 x plus 3 equals 7.*2 x equals 4.*x equals 2/;
+    // Excalidraw's live math is named with its steps; the new board's equation is named as in the outline
+    // and described with its steps, as the outline describes it.
+    if ((await boardKind(page)) === "svg") await expect(embed).toHaveAccessibleDescription(worked);
+    else await expect(embed).toHaveAccessibleName(worked);
+    await expect(mathOnBoard(page)).toContainText("subtract 3 from both sides");
     await expect(outlineItems(page).first()).toHaveAccessibleDescription(
       /Solving for x in 2 steps\. Step 1: 2 x equals 4, subtract 3 from both sides\. Step 2: x equals 2, divide both sides by 2\. Solved: x equals 2/,
     );
     await testInfo.attach("board", { body: await page.screenshot(), contentType: "image/png" });
 
     // Each step is its own undo step.
-    await page.locator("#canvas-region .excalidraw").focus();
+    await focusBoard(page);
     await page.keyboard.press("ControlOrMeta+Z");
     await expect(embed).not.toContainText("divide both sides");
     expect(await lastAnnouncement(page)).toBe("Undid: Added step 2, x equals 2, to 2 x plus 3 equals 7");
@@ -142,7 +150,7 @@ test.describe("solving step by step", () => {
     await fakeRecognition(page);
     await openApp(page);
     await addWithKeyboard(page, { kind: "Equation", latex: "x+5=9" });
-    await page.locator("#canvas-region .excalidraw").focus();
+    await focusBoard(page);
 
     await talk(page, "solve this");
     await expect(screen(page)).toBeVisible();

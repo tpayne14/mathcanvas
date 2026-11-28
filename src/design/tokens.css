@@ -1,0 +1,167 @@
+/*
+ * MathCanvas design tokens (roadmap 0.2): the one place colors, type, sizes, shape, motion and layers
+ * are set. docs/design-system.md says what each is for and how to use it.
+ *
+ * src/design/tokens.test.ts checks them: every pairing of text or a control with its background meets
+ * WCAG contrast in every theme (4.5:1 for text, 7:1 in high contrast, 3:1 for borders and focus rings),
+ * nothing pressable in the new UI is under 44px, and the UI prototype (docs/prototype/ui-prototype.html)
+ * uses the same colors. Change a value here and in the prototype together.
+ */
+
+:root {
+  /* Color: light theme. "Decoration" means no contrast is required, because something else shows the edge. */
+  --mc-bg: #ffffff; /* the board and the page */
+  --mc-surface: #f6f7f9; /* bars, panels and fields */
+  --mc-surface-2: #e7eaef; /* hover, and a panel inside a panel */
+  --mc-fg: #16181d; /* text and icons */
+  --mc-muted: #474d5c; /* secondary text, still 4.5:1 */
+  --mc-border: #5f6675; /* the edge of anything that can be pressed or typed in (3:1) */
+  --mc-line: #d3d8e0; /* dividers between areas (decoration) */
+  --mc-gridline: #e6e9ef; /* the board's grid (decoration) */
+  --mc-dot: #d9dde5; /* the board's dot grid (decoration) */
+  --mc-accent: #1d4ed8; /* the main action, links, and the selection's outline */
+  --mc-accent-fg: #ffffff; /* text and icons on the accent */
+  --mc-selected: #dbe7ff; /* the fill behind something selected or pressed; always with a border or a check too */
+  --mc-focus: #1d4ed8; /* the focus ring */
+  --mc-danger: #b42318; /* errors, and deleting */
+  --mc-ok: #166534; /* "that's right" feedback */
+  --mc-ok-bg: #e2f5e7;
+  --mc-warn: #7a4300; /* "check this step" feedback */
+  --mc-warn-bg: #fcefd2;
+  --mc-term-x: #1d4ed8; /* color-coded terms (2.19): letters, always with a solid underline too */
+  --mc-term-c: #a2470a; /* color-coded terms: numbers, always with a dotted underline too */
+  --mc-toast-bg: #16181d; /* short messages that come and go */
+  --mc-toast-fg: #ffffff;
+  --mc-shadow: 0 1px 2px rgb(16 24 40 / 0.08), 0 8px 24px rgb(16 24 40 / 0.12); /* things floating over the board */
+  --mc-scrim: rgb(0 0 0 / 0.38); /* the dim behind a dialog, in every theme (the prototype's command box) */
+
+  /* Type. Settings → Text size sets the scale, 1 to 2, and everything in rem grows with it. */
+  --mc-font: "Atkinson Hyperlegible", system-ui, sans-serif;
+  --mc-text-scale: 1;
+  --mc-text-sm: 0.875rem; /* the smallest text anywhere: names under icons, key hints */
+  --mc-text-base: 1rem;
+  --mc-text-lg: 1.25rem;
+  --mc-text-xl: 1.5rem;
+  --mc-text-2xl: 2rem;
+  --mc-leading: 1.5;
+
+  /* Sizes, in rem, so targets grow with the text size. */
+  --mc-size-target: 2.75rem; /* 44px: the smallest thing anyone presses or types in (SPEC section 7) */
+  --mc-size-target-key: 3rem; /* 48px: Done, and the main action in a bar */
+  --mc-size-gap: 0.5rem; /* 8px: the least space between two separate targets */
+  --mc-size-icon: 1.35em; /* icons, beside or above their name */
+  /* The current UI's buttons, set by Settings → Button size: Compact (36px, like Excalidraw's) by the owner's
+     choice, up to Largest (64px). The new UI uses --mc-size-target instead, and this goes with the current UI (1.8). */
+  --mc-target: 2.25rem;
+
+  /* Shape */
+  --mc-radius-sm: 0.375rem; /* small marks: key hints, tags */
+  --mc-radius: 0.7rem; /* buttons, fields and bars */
+  --mc-radius-lg: 1rem; /* panels, dialogs and cards */
+  --mc-radius-full: 999px; /* chips and switches */
+  --mc-border-width: 1.5px; /* the edge of a control */
+  --mc-focus-width: 3px;
+  --mc-focus-offset: 2px;
+
+  /* Motion. Reduce motion stops all of it (index.css). */
+  --mc-duration-fast: 120ms; /* hover and press */
+  --mc-duration: 200ms; /* bars and menus appearing */
+  --mc-duration-zoom: 350ms; /* focus in place: zooming to an object and back */
+  --mc-ease: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Layers, lowest first */
+  --mc-z-dock: 5;
+  --mc-z-bar: 20; /* the contextual bar */
+  --mc-z-top: 25; /* the top bar */
+  --mc-z-drawer: 30;
+  --mc-z-dialog: 40;
+  --mc-z-toast: 50;
+
+  font-size: calc(100% * var(--mc-text-scale));
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --mc-bg: #111317;
+  --mc-surface: #1a1d23;
+  --mc-surface-2: #272b35;
+  --mc-fg: #f2f4f7;
+  --mc-muted: #b9bfcb;
+  --mc-border: #8f97a8;
+  --mc-line: #343a46;
+  --mc-gridline: #232832;
+  --mc-dot: #2a2f3a;
+  --mc-accent: #8ab4ff;
+  --mc-accent-fg: #0b1220;
+  --mc-selected: #213a63;
+  --mc-focus: #8ab4ff;
+  --mc-danger: #ff9b8f;
+  --mc-ok: #86efac;
+  --mc-ok-bg: #12301c;
+  --mc-warn: #fcd34d;
+  --mc-warn-bg: #33290b;
+  --mc-term-x: #8ab4ff;
+  --mc-term-c: #fdba74;
+  --mc-toast-bg: #f2f4f7;
+  --mc-toast-fg: #111317;
+  --mc-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 10px 28px rgb(0 0 0 / 0.5);
+  color-scheme: dark;
+}
+
+/* High contrast: white and yellow on black, 7:1 for all text, and solid edges instead of shadows. */
+:root[data-theme="high-contrast"] {
+  --mc-bg: #000000;
+  --mc-surface: #000000;
+  --mc-surface-2: #1a1a1a;
+  --mc-fg: #ffffff;
+  --mc-muted: #ffffff;
+  --mc-border: #ffffff;
+  --mc-line: #ffffff;
+  --mc-gridline: #3a3a3a;
+  --mc-dot: #333333;
+  --mc-accent: #ffff00;
+  --mc-accent-fg: #000000;
+  --mc-selected: #00307a;
+  --mc-focus: #ffff00;
+  --mc-danger: #ff8080;
+  --mc-ok: #7cfc00;
+  --mc-ok-bg: #000000;
+  --mc-warn: #ffc040;
+  --mc-warn-bg: #000000;
+  --mc-term-x: #ffff00;
+  --mc-term-c: #7fffd4;
+  --mc-toast-bg: #ffffff;
+  --mc-toast-fg: #000000;
+  --mc-shadow: none;
+  --mc-focus-width: 4px;
+  color-scheme: dark;
+}
+
+/* Settings → Button size (src/settings/settings.ts). Compact, the default above, is the current UI's 36px;
+   the new UI never goes below Standard's 44px. Largest is Phase 2.3's large-target mode, for eye gaze, head
+   pointers and dwell clicking. */
+:root[data-targets="standard"] {
+  --mc-target: 2.75rem;
+}
+
+:root[data-targets="large"] {
+  --mc-target: 3.5rem;
+  --mc-size-target: 3.5rem;
+  --mc-size-target-key: 3.5rem;
+  --mc-size-gap: 0.75rem;
+}
+
+:root[data-targets="largest"] {
+  --mc-target: 4rem;
+  --mc-size-target: 4rem;
+  --mc-size-target-key: 4rem;
+  --mc-size-gap: 1rem;
+}
+
+:root[data-font="opendyslexic"] {
+  --mc-font: "OpenDyslexic", "Atkinson Hyperlegible", system-ui, sans-serif;
+}
+
+:root[data-font="system"] {
+  --mc-font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}

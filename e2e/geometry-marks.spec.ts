@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./test";
-import { expectAccessible, fakeRecognition, lastAnnouncement, openApp, say } from "./helpers";
+import { expectAccessible, fakeRecognition, focusBoard, lastAnnouncement, openApp, say } from "./helpers";
 
 const mode = (page: Page) => page.getByTestId("geometry-mode");
 const tool = (page: Page, name: string) => page.locator(`[data-geometry-tool="${name}"]`);
@@ -196,7 +196,7 @@ test.describe("Geometry: whole numbers and marks", () => {
     // On the board, a hidden length isn't written at all.
     await page.getByRole("button", { name: "Done" }).click();
     await expect(page.locator("[data-object-id] [data-testid=side-length]")).toHaveCount(2);
-    await page.locator("#canvas-region .excalidraw").focus();
+    await focusBoard(page);
     await page.keyboard.press("i");
     await expect(mode(page)).toBeVisible();
 

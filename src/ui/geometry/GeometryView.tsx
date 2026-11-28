@@ -64,6 +64,11 @@ export interface GeometryViewProps {
    * corners (only points on their own and circles' centers keep their dots).
    */
   board?: boolean;
+  /**
+   * Drawn inside another SVG (MathCanvas's own board, docs/canvas-plan.md, step 5): sized by its own
+   * width and height, not by CSS filling a box.
+   */
+  nested?: boolean;
 }
 
 const INK = "#1e1e1e";
@@ -302,6 +307,7 @@ export const GeometryView = memo(function GeometryView({
   measure = [],
   kept = false,
   board = false,
+  nested = false,
 }: GeometryViewProps) {
   const { width, height } = geometry.size;
   const { toBox } = geoFrame(geometry);
@@ -333,7 +339,8 @@ export const GeometryView = memo(function GeometryView({
       width={width}
       height={height}
       viewBox={`0 0 ${width} ${height}`}
-      className="mc-geometry block h-full w-full overflow-hidden"
+      className={nested ? "mc-geometry" : "mc-geometry block h-full w-full overflow-hidden"}
+      overflow="hidden"
       style={{ fontFamily: "inherit" }}
     >
       {board ? null : <Background geometry={geometry} />}

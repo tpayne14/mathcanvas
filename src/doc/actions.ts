@@ -13,6 +13,7 @@ import {
 } from "./frameActions";
 import { frameContents } from "./frames";
 import { canLink, linkName, webLink } from "./links";
+import { withBindings } from "./bindings";
 import { formatPoint, roundForDisplay, scalePoints } from "./geometry";
 import { createMathActions, type MathActions } from "./mathActions";
 import { displayName, nextAutoLabel } from "./naming";
@@ -20,9 +21,10 @@ import { colorName, widthName } from "./palette";
 import { styleParts } from "./style";
 import type { WorkspaceStore } from "./store";
 import {
-  isLineKind,
   type DocObject,
+  isLineKind,
   type ObjectId,
+  objectOf,
   type ObjectPatch,
   type ObjectStyle,
   type Point,
@@ -123,7 +125,8 @@ export interface WorkspaceActions extends MathActions, FrameActions, GeometryAct
   restyle(ids: readonly ObjectId[], style: Partial<ObjectStyle>): boolean;
   setFontSize(id: ObjectId, fontSize: number): boolean;
   remove(ids: readonly ObjectId[]): boolean;
-  applyChanges(changes: readonly ObjectChange[]): boolean;
+  /** Edits reported by the canvas, as one step; `coalesce` merges a run of them (arrow-key moves) into one. */
+  applyChanges(changes: readonly ObjectChange[], options?: { coalesce?: string }): boolean;
   replaceDocument(doc: WorkspaceDocument, label: string): boolean;
   clear(): boolean;
   undo(): boolean;
@@ -133,9 +136,10 @@ export interface WorkspaceActions extends MathActions, FrameActions, GeometryAct
 
 export function createActions(store: WorkspaceStore): WorkspaceActions {
   const doc = () => store.getState().doc;
-  const get = (id: ObjectId) => doc().objects[id];
+  const get = (id: ObjectId) => objectOf(doc(), id);
+  // Every change carries what joined arrows and lines need to follow it (bindings.ts), in the same undo step.
   const execute = (command: Command, label: string, select?: readonly ObjectId[]) =>
-    store.getState().execute(command, label, select ? { select } : undefined);
+    store.getState().execute(withBindings(doc(), command), label, select ? { select } : undefined);
 
   const actions: WorkspaceActions = {
     ...createMathActions({
@@ -148,7 +152,7 @@ export function createActions(store: WorkspaceStore): WorkspaceActions {
     ...createGeometryActions({
       get,
       execute: (command, label, coalesce) =>
-        store.getState().execute(command, label, coalesce ? { coalesce } : undefined),
+        store.getState().execute(withBindings(doc(), command), label, coalesce ? { coalesce } : undefined),
     }),
 
     addText(input) {
@@ -381,21 +385,21 @@ export function createActions(store: WorkspaceStore): WorkspaceActions {
       return execute({ type: "delete", ids: targets.map((o) => o.id) }, label);
     },
 
-    applyChanges(changes) {
+    applyChanges(changes, options) {
       const current = doc();
       // Views may report against a slightly older document; drop what no longer applies.
       const adds = withAutoLabels(
         current,
         withoutCopiedFrameNames(
           current,
-          changes.flatMap((c) => (c.kind === "add" && !current.objects[c.object.id] ? [c.object] : [])),
+          changes.flatMap((c) => (c.kind === "add" && !objectOf(current, c.object.id) ? [c.object] : [])),
         ),
       );
       const updates = changes.filter(
-        (c): c is Extract<ObjectChange, { kind: "update" }> => c.kind === "update" && Boolean(current.objects[c.id]),
+        (c): c is Extract<ObjectChange, { kind: "update" }> => c.kind === "update" && Boolean(objectOf(current, c.id)),
       );
       const deletes = changes.filter(
-        (c): c is Extract<ObjectChange, { kind: "delete" }> => c.kind === "delete" && Boolean(current.objects[c.id]),
+        (c): c is Extract<ObjectChange, { kind: "delete" }> => c.kind === "delete" && Boolean(objectOf(current, c.id)),
       );
       const reorder = [...changes].reverse().find((c) => c.kind === "reorder");
 
@@ -430,10 +434,10 @@ export function createActions(store: WorkspaceStore): WorkspaceActions {
               ? pictureAdded(added)
               : `Drew ${displayName(added)}`;
       } else if (deletes.length === 1 && total === 1) {
-        label = `Deleted ${displayName(current.objects[deletes[0]!.id]!)}`;
+        label = `Deleted ${displayName(objectOf(current, deletes[0]!.id)!)}`;
       } else if (updates.length === 1 && total === 1) {
         const u = updates[0]!;
-        label = `${verbForPatch(u.patch)} ${displayName(current.objects[u.id]!)}`;
+        label = `${verbForPatch(u.patch)} ${displayName(objectOf(current, u.id)!)}`;
       } else if (updates.length === total && updates.every((u) => verbForPatch(u.patch) === "Moved")) {
         label = `Moved ${plural(total, "object")}`;
       } else if (adds.length === total) {
@@ -442,6 +446,9 @@ export function createActions(store: WorkspaceStore): WorkspaceActions {
         label = `Deleted ${plural(total, "object")}`;
       } else {
         label = `Changed ${plural(total, "object")}`;
+      }
+      if (options?.coalesce) {
+        return store.getState().execute(withBindings(current, { type: "batch", commands }), label, options);
       }
       return execute({ type: "batch", commands }, label);
     },

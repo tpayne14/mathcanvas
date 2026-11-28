@@ -14,7 +14,9 @@
 -->
 <style>
   /* Layout: a whiteboard filling the screen; tools dock on the left, one command box on top,
-     and a single contextual bar that follows whatever is selected. Colors follow src/index.css. */
+     and a single contextual bar that follows whatever is selected. Colors, sizes and spacing follow
+     the design system (docs/design-system.md, src/design/tokens.css); src/design/tokens.test.ts checks
+     that the colors match. */
   :root {
     --bg: #ffffff;
     --surface: #f6f7f9;
@@ -135,6 +137,9 @@
   }
   #app {
     --ui: 1;
+    /* Button size (Aa menu): Standard 44px, Large 56px, Largest 64px, and the space between targets. */
+    --tgt: 1;
+    --gap: 0.5em;
     height: 100%;
     display: grid;
     grid-template-rows: auto 1fr;
@@ -179,7 +184,7 @@
   .top {
     display: flex;
     align-items: center;
-    gap: 0.5em;
+    gap: var(--gap);
     padding-block: 0.45em;
     padding-left: max(12px, env(safe-area-inset-left, 0px));
     padding-right: max(12px, env(safe-area-inset-right, 0px));
@@ -217,7 +222,7 @@
     max-width: 16em;
   }
   .proto-tag {
-    font-size: 0.7em;
+    font-size: 0.875em;
     letter-spacing: 0.07em;
     text-transform: uppercase;
     border: 1px solid var(--border);
@@ -233,7 +238,7 @@
     display: flex;
     align-items: center;
     gap: 0.6em;
-    min-height: 2.75em;
+    min-height: calc(2.75em * var(--tgt));
     padding: 0 0.9em;
     border: 1.5px solid var(--border);
     border-radius: 0.8em;
@@ -250,7 +255,7 @@
   .cmd kbd {
     margin-left: auto;
     font-family: var(--font);
-    font-size: 0.8em;
+    font-size: 0.875em;
     border: 1px solid var(--border);
     border-radius: 0.35em;
     padding: 0.05em 0.45em;
@@ -258,15 +263,15 @@
   .tb {
     display: flex;
     align-items: center;
-    gap: 0.35em;
+    gap: var(--gap);
   }
   .tb-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 0.4em;
-    min-height: 2.75em;
-    min-width: 2.75em;
+    min-height: calc(2.75em * var(--tgt));
+    min-width: calc(2.75em * var(--tgt));
     padding: 0 0.7em;
     border: 1.5px solid transparent;
     border-radius: 0.7em;
@@ -291,14 +296,14 @@
     border: 0;
     background: transparent;
     padding: 0 0.8em;
-    min-height: 2.6em;
+    min-height: calc(2.75em * var(--tgt));
   }
   .seg button[aria-pressed="true"] {
     background: var(--accent);
     color: var(--accent-fg);
   }
   .ws {
-    min-height: 2.75em;
+    min-height: calc(2.75em * var(--tgt));
     border: 1.5px solid var(--border);
     border-radius: 0.7em;
     background: var(--bg);
@@ -321,7 +326,7 @@
   .dock {
     display: flex;
     flex-direction: column;
-    gap: 0.2em;
+    gap: var(--gap);
     padding: 0.5em 0.4em;
     border-right: 1px solid var(--line);
     background: var(--bg);
@@ -329,9 +334,8 @@
     z-index: 5;
   }
   .dock-label {
-    font-size: 0.66em;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
+    font-size: 0.875em;
+    font-weight: 700;
     color: var(--muted);
     text-align: center;
     padding: 0.5em 0 0.2em;
@@ -341,13 +345,13 @@
     flex-direction: column;
     align-items: center;
     gap: 0.25em;
-    width: 5.4em;
-    min-height: 3.6em;
+    width: calc(5.4em * var(--tgt));
+    min-height: calc(3.6em * var(--tgt));
     padding: 0.45em 0.2em;
     border: 1.5px solid transparent;
     border-radius: 0.7em;
     background: transparent;
-    font-size: 0.82em;
+    font-size: 0.875em;
     line-height: 1.15;
     text-align: center;
   }
@@ -361,10 +365,6 @@
   .tool[aria-pressed="true"] {
     background: var(--accent-soft);
     border-color: var(--accent);
-  }
-  .tool .soon {
-    font-size: 0.78em;
-    color: var(--muted);
   }
 
   .stage {
@@ -530,7 +530,7 @@
   }
   .ax-num {
     font-family: var(--font);
-    font-size: 11px;
+    font-size: 14px;
     fill: var(--muted);
   }
   .g-line {
@@ -557,6 +557,21 @@
     fill: var(--accent);
     stroke-width: 4;
   }
+  /* The focus ring around a dot, kept the same width on screen however the board is zoomed. */
+  .h-focus {
+    display: none;
+    fill: none;
+    stroke: var(--focus);
+    stroke-width: 3;
+    vector-effect: non-scaling-stroke;
+    pointer-events: none;
+  }
+  #app.hc .h-focus {
+    stroke-width: 4;
+  }
+  .handle:focus-visible .h-focus {
+    display: inline;
+  }
   .g-rise {
     stroke: var(--term-c);
     stroke-width: 2;
@@ -565,7 +580,7 @@
   }
   .rise-label {
     font-family: var(--font);
-    font-size: 12px;
+    font-size: 14px;
     fill: var(--term-c);
     paint-order: stroke;
     stroke: var(--bg);
@@ -595,10 +610,10 @@
     font-weight: 700;
   }
   .geo-side {
-    font-size: 13px;
+    font-size: 14px;
   }
   .geo-angle {
-    font-size: 11px;
+    font-size: 14px;
     fill: var(--muted);
   }
   .geo-right {
@@ -636,7 +651,7 @@
     gap: 0.75em;
   }
   .focus-exit {
-    min-height: 2.9em;
+    min-height: calc(2.9em * var(--tgt));
     padding: 0 1.1em;
     font-size: 1.05em;
     font-weight: 700;
@@ -674,8 +689,8 @@
     overflow: hidden;
   }
   .zoom button {
-    min-width: 2.75em;
-    min-height: 2.75em;
+    min-width: calc(2.75em * var(--tgt));
+    min-height: calc(2.75em * var(--tgt));
     border: 0;
     background: transparent;
     font-size: 1em;
@@ -685,7 +700,7 @@
     background: var(--surface-2);
   }
   .zoom #zoom-fit {
-    min-width: 3.6em;
+    min-width: calc(3.6em * var(--tgt));
     border-inline: 1px solid var(--line);
   }
 
@@ -739,6 +754,7 @@
   .step-input {
     font-size: 30px;
     width: 9em;
+    min-height: calc(44px * var(--tgt));
   }
   .note {
     margin-top: 8px;
@@ -760,7 +776,7 @@
     color: var(--ok);
   }
   .btn {
-    min-height: 44px;
+    min-height: calc(44px * var(--tgt));
     padding: 0 14px;
     border-radius: 10px;
     border: 1.5px solid var(--border);
@@ -776,8 +792,8 @@
     border-color: var(--accent);
   }
   .icon-btn {
-    min-width: 36px;
-    min-height: 36px;
+    min-width: calc(44px * var(--tgt));
+    min-height: calc(44px * var(--tgt));
     border: 0;
     border-radius: 8px;
     background: transparent;
@@ -794,7 +810,7 @@
     z-index: 22;
     display: flex;
     align-items: stretch;
-    gap: 0.2em;
+    gap: var(--gap);
     padding: 0.3em;
     background: var(--bg);
     border: 1.5px solid var(--border);
@@ -808,7 +824,7 @@
     display: inline-flex;
     align-items: center;
     gap: 0.4em;
-    min-height: 2.75em;
+    min-height: calc(2.75em * var(--tgt));
     padding: 0 0.75em;
     border: 0;
     border-radius: 0.6em;
@@ -823,6 +839,8 @@
   }
   .ctxbar button[aria-pressed="true"] {
     background: var(--accent-soft);
+    box-shadow: inset 0 0 0 2px var(--accent);
+    font-weight: 700;
   }
   .ctxbar .sep {
     width: 1px;
@@ -846,7 +864,7 @@
     display: flex;
     align-items: center;
     gap: 0.55em;
-    min-height: 2.75em;
+    min-height: calc(2.75em * var(--tgt));
     padding: 0 0.75em;
     border: 0;
     border-radius: 0.55em;
@@ -862,7 +880,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 1em;
-    min-height: 2.75em;
+    min-height: calc(2.75em * var(--tgt));
     padding: 0 0.75em;
   }
   .menu .row {
@@ -871,12 +889,29 @@
     justify-content: space-between;
     gap: 0.5em;
     padding: 0 0.3em 0 0.75em;
-    min-height: 2.75em;
+    min-height: calc(2.75em * var(--tgt));
   }
   .menu .row button {
-    min-width: 2.75em;
+    min-width: calc(2.75em * var(--tgt));
     justify-content: center;
     border: 1.5px solid var(--border);
+  }
+  .menu .sizes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--gap);
+    padding: 0 0.3em 0.4em 0.75em;
+  }
+  .menu .sizes button {
+    justify-content: center;
+    padding: 0 0.7em;
+    border: 1.5px solid var(--border);
+  }
+  .menu .sizes button[aria-pressed="true"] {
+    background: var(--accent);
+    color: var(--accent-fg);
+    border-color: var(--accent);
+    font-weight: 700;
   }
   .switch {
     appearance: none;
@@ -943,7 +978,7 @@
   }
   .tag {
     display: inline-block;
-    font-size: 0.72em;
+    font-size: 0.875em;
     letter-spacing: 0.07em;
     text-transform: uppercase;
     border: 1px solid var(--border);
@@ -967,7 +1002,7 @@
   .row-btns {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.4em;
+    gap: var(--gap);
     margin-bottom: 1em;
   }
   .row-btns .btn {
@@ -1005,7 +1040,7 @@
   }
   .chip {
     align-self: flex-start;
-    font-size: 0.78em;
+    font-size: 0.875em;
     border-radius: 99px;
     padding: 0.1em 0.55em;
     border: 1px solid var(--line);
@@ -1027,7 +1062,7 @@
     margin: 0;
     display: flex;
     flex-direction: column;
-    gap: 0.4em;
+    gap: var(--gap);
   }
   .list-items button {
     width: 100%;
@@ -1070,7 +1105,7 @@
     color: inherit;
     border: 1.5px solid currentColor;
     border-radius: 0.5em;
-    min-height: 2.2em;
+    min-height: calc(2.75em * var(--tgt));
     padding: 0 0.7em;
     flex: none;
   }
@@ -1094,7 +1129,7 @@
     display: flex;
     align-items: center;
     gap: 0.6em;
-    min-height: 2.9em;
+    min-height: calc(2.9em * var(--tgt));
     padding: 0 0.9em;
     border: 0;
     background: transparent;
@@ -1208,7 +1243,7 @@
   }
   #pal-list .kind {
     margin-left: auto;
-    font-size: 0.8em;
+    font-size: 0.875em;
     color: var(--muted);
   }
   .pal-empty {
@@ -1218,7 +1253,7 @@
     margin: 0;
     padding: 0.6em 1em;
     border-top: 1px solid var(--line);
-    font-size: 0.82em;
+    font-size: 0.875em;
     color: var(--muted);
   }
 
@@ -1248,7 +1283,7 @@
   @media (max-width: 760px) and (min-height: 521px) {
     .top {
       flex-wrap: wrap;
-      row-gap: 0.4em;
+      row-gap: 0.5em;
     }
     .tb {
       display: contents;
@@ -1272,7 +1307,7 @@
     .cmd {
       order: 5;
       flex: 1 1 0;
-      min-width: 0;
+      min-width: calc(2.75em * var(--tgt));
       margin: 0;
     }
     #read-btn {
@@ -1336,7 +1371,7 @@
       gap: 0.3em;
     }
     .tb {
-      gap: 0.15em;
+      gap: 0.25em;
     }
     .cmd {
       flex: 1 1 4em;
@@ -1344,14 +1379,14 @@
     }
     .dock {
       padding: 0.3em;
-      gap: 0.1em;
+      gap: 0.25em;
     }
     .dock-label {
       display: none;
     }
     .tool {
-      width: 2.9em;
-      min-height: 2.75em;
+      width: calc(3.2em * var(--tgt));
+      min-height: calc(3.2em * var(--tgt));
       padding: 0.3em;
       justify-content: center;
     }
@@ -1439,7 +1474,12 @@
   <div class="main">
     <nav class="dock" id="dock" aria-label="Tools"></nav>
     <div class="stage" id="stage">
-      <div class="world" id="world" role="region" aria-label="Board. Tab to an object, Enter to edit it."></div>
+      <div
+        class="world"
+        id="world"
+        role="region"
+        aria-label="Board. Tab goes through the objects, each followed by its tools. Enter edits."
+      ></div>
       <div class="focus-top" id="focus-top" hidden>
         <button class="btn primary focus-exit" id="focus-exit">
           <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>Done
@@ -1451,7 +1491,7 @@
         <button id="zoom-fit"><span id="zoom-pct">100%</span></button>
         <button id="zoom-in" aria-label="Zoom in">+</button>
       </div>
-      <div class="ctxbar" id="ctxbar" role="toolbar" hidden></div>
+      <div class="ctxbar" id="ctxbar" role="toolbar" tabindex="-1" hidden></div>
       <div class="menu" id="menu" hidden></div>
       <section class="try" id="try" aria-labelledby="try-title">
         <button class="try-toggle" id="try-toggle" aria-expanded="true" aria-controls="try-body">
@@ -1514,7 +1554,7 @@
         />
       </div>
       <ul id="pal-list" role="listbox" aria-label="Things you can do"></ul>
-      <p class="pal-foot">Enter runs it · ↑ ↓ to choose · Esc to close · hold Shift + Space to say it instead</p>
+      <p class="pal-foot">Enter runs it · ↑ ↓ to choose · Esc to close</p>
     </div>
   </div>
 
@@ -1925,12 +1965,27 @@
       const r = stage.getBoundingClientRect();
       const b = contentBox();
       const pad = compact() ? 16 : 24;
-      const top = compact() ? pad : 64; // room for the bar above the top object
+      // Room for the bar above the top object; on a portrait phone, for the zoom buttons and
+      // "Things to try" at the top.
+      const top = narrow() ? cornersBottom() + 12 : compact() ? pad : 64;
       let s = Math.min(1.1, (r.width - pad * 2) / b.w, (r.height - top - pad) / b.h);
       if (compact()) s = Math.max(s, 0.5);
       const tx = b.w * s <= r.width - pad * 2 ? (r.width - b.w * s) / 2 - b.x * s : pad - b.x * s;
       view = { s, tx, ty: top - b.y * s };
       applyView(animate);
+      // The zoom percentage just changed width, so check the corners again.
+      if (narrow()) cornersBottom();
+    }
+    // On a portrait phone, zoom sits top left and "Things to try" top right. When big buttons make them
+    // meet, "Things to try" moves down under zoom. Returns how far down the stage they reach.
+    function cornersBottom() {
+      const tryEl = $("#try");
+      const sr = stage.getBoundingClientRect();
+      tryEl.style.top = "";
+      const zr = $("#zoom").getBoundingClientRect();
+      if (tryEl.getBoundingClientRect().left < zr.right + 4) tryEl.style.top = zr.bottom - sr.top + 8 + "px";
+      const tr = tryEl.getBoundingClientRect();
+      return (tryEl.classList.contains("collapsed") ? Math.max(zr.bottom, tr.bottom) : zr.bottom) - sr.top;
     }
     function focusView(o) {
       const r = stage.getBoundingClientRect();
@@ -2037,8 +2092,8 @@
           <path class="g-rise" aria-hidden="true"/>
           <text class="rise-label" aria-hidden="true"></text>
           <g class="g-handles">
-            <g class="handle" data-h="b" role="slider" aria-label="y-intercept" aria-valuemin="-5" aria-valuemax="5"><circle class="h-hit" r="20"/><circle class="h-ring" r="9"/></g>
-            <g class="handle" data-h="m" role="slider" aria-label="Slope" aria-valuemin="-6" aria-valuemax="6"><circle class="h-hit" r="20"/><circle class="h-ring" r="9"/></g>
+            <g class="handle" data-h="b" role="slider" aria-label="y-intercept dot" aria-orientation="vertical" aria-valuemin="-5" aria-valuemax="5"><circle class="h-hit" r="20"/><circle class="h-ring" r="9"/><circle class="h-focus" r="14.5"/></g>
+            <g class="handle" data-h="m" role="slider" aria-label="Slope dot" aria-orientation="vertical" aria-valuemin="-6" aria-valuemax="6"><circle class="h-hit" r="20"/><circle class="h-ring" r="9"/><circle class="h-focus" r="14.5"/></g>
           </g>
         </svg>`;
       o.el.querySelectorAll(".handle").forEach((h) => wireGraphHandle(o, h));
@@ -2060,6 +2115,12 @@
       hb.setAttribute("transform", `translate(${ox} ${Y(o.b)})`);
       hm.setAttribute("transform", `translate(${ox + u} ${Y(o.m + o.b)})`);
       hb.setAttribute("aria-valuenow", o.b);
+      const [bMin, bMax] = dotRange(o, "b");
+      const [mMin, mMax] = dotRange(o, "m");
+      hb.setAttribute("aria-valuemin", bMin);
+      hb.setAttribute("aria-valuemax", bMax);
+      hm.setAttribute("aria-valuemin", mMin);
+      hm.setAttribute("aria-valuemax", mMax);
       hb.setAttribute("aria-valuetext", `crosses the y-axis at ${fmt(o.b)}`);
       hm.setAttribute("aria-valuenow", o.m);
       hm.setAttribute("aria-valuetext", `slope ${fmt(o.m)}`);
@@ -2077,6 +2138,13 @@
       const eq = `y = ${linearText(o.m, o.b)}`;
       if (close(o.m, 0)) return `Graph of ${eq}: a flat line through (0, ${fmt(o.b)}).`;
       return `Graph of ${eq}: a line with slope ${fmt(o.m)}. It goes ${o.m > 0 ? "up" : "down"} ${fmt(Math.abs(o.m))} for every 1 to the right, and crosses the y-axis at (0, ${fmt(o.b)}) and the x-axis at (${fmt(-o.b / o.m)}, 0).`;
+    }
+    // How far each dot can go and stay on the graph, which shows y from −5.5 to 5.5. The slope dot
+    // sits at x = 1, so it's at m + b, and each dot's range depends on where the other one is.
+    function dotRange(o, which) {
+      return which === "b"
+        ? [Math.max(-5, -5 - o.m), Math.min(5, 5 - o.m)]
+        : [Math.max(-6, -5 - o.b), Math.min(6, 5 - o.b)];
     }
     function setLine(o, m, b, announce) {
       o.m = m;
@@ -2101,8 +2169,9 @@
         const move = (ev) => {
           const p = svgPoint(svg, ev);
           const yv = (GRAPH.oy - p.y) / GRAPH.u;
-          if (which === "b") setLine(o, o.m, clamp(Math.round(yv), -5, 5));
-          else setLine(o, clamp(Math.round((yv - o.b) * 2) / 2, -6, 6), o.b);
+          const [min, max] = dotRange(o, which);
+          if (which === "b") setLine(o, o.m, clamp(Math.round(yv), min, max));
+          else setLine(o, clamp(Math.round((yv - o.b) * 2) / 2, min, max), o.b);
         };
         const up = () => {
           h.classList.remove("dragging");
@@ -2116,13 +2185,28 @@
         h.addEventListener("pointerup", up);
         h.addEventListener("pointercancel", up);
       });
+      // The keyboard moves a dot in the same steps as dragging: the y-intercept by 1, the slope by ½.
+      // Page Up and Page Down move it two steps; Home and End go to the lowest and highest.
       h.addEventListener("keydown", (e) => {
-        const d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key];
-        if (!d) return;
+        const [min, max] = dotRange(o, which);
+        const step = which === "b" ? 1 : 0.5;
+        const now = which === "b" ? o.b : o.m;
+        const to = {
+          ArrowUp: now + step,
+          ArrowRight: now + step,
+          ArrowDown: now - step,
+          ArrowLeft: now - step,
+          PageUp: now + 2 * step,
+          PageDown: now - 2 * step,
+          Home: min,
+          End: max,
+        }[e.key];
+        if (to === undefined) return;
         e.preventDefault();
         e.stopPropagation();
-        if (which === "b") setLine(o, o.m, clamp(o.b + d, -5, 5), true);
-        else setLine(o, clamp(o.m + d * 0.5, -6, 6), o.b, true);
+        const v = clamp(to, min, max);
+        if (which === "b") setLine(o, o.m, v, true);
+        else setLine(o, v, o.b, true);
         markTask("drag");
       });
     }
@@ -2192,7 +2276,7 @@
           <g aria-hidden="true">${[0, 1, 2].map((i) => `<text class="geo-side" data-s="${i}" text-anchor="middle"></text>`).join("")}</g>
           <g aria-hidden="true">${[0, 1, 2].map((i) => `<text class="geo-angle" data-a="${i}" text-anchor="middle"></text>`).join("")}</g>
           <g aria-hidden="true">${[0, 1, 2].map((i) => `<text class="geo-label" data-l="${i}" text-anchor="middle"></text>`).join("")}</g>
-          ${[0, 1, 2].map((i) => `<g class="handle" data-v="${i}" role="button" tabindex="-1"><circle class="h-hit" r="16"/><circle class="h-ring" r="7"/></g>`).join("")}
+          ${[0, 1, 2].map((i) => `<g class="handle" data-v="${i}" role="button" tabindex="-1"><circle class="h-hit" r="16"/><circle class="h-ring" r="7"/><circle class="h-focus" r="12.5"/></g>`).join("")}
         </svg>
         <div class="geo-caption"></div>`;
       o.el.querySelectorAll(".handle").forEach((h) => wireGeoHandle(o, h));
@@ -2778,9 +2862,6 @@
       } else if (e.key === "Delete" || e.key === "Backspace") {
         e.preventDefault();
         removeObj(id);
-      } else if (e.key === "Tab" && !e.shiftKey && !bar.hidden) {
-        e.preventDefault();
-        bar.querySelector("button").focus();
       }
     });
     world.addEventListener("click", (e) => {
@@ -2802,6 +2883,114 @@
         obj(id).el.focus();
       }
     });
+
+    // ---------- Tab order on the board ----------
+    // Tab walks the board in reading order: rows from the top, and left to right within a row. Each
+    // object is one stop. The selected object is followed by what's inside it (a graph's dots, the
+    // steps under an equation) and then by its contextual bar, which is one stop of its own: arrow
+    // keys, Home and End move along it, as in any toolbar. After the last object Tab goes on to zoom
+    // and the rest of the page, and Shift + Tab walks back the same way, landing on an object's bar
+    // first. While the triangle is being edited, only Done, the triangle, its corners and its bar are
+    // on the way. Tab while typing in an object finishes, as Enter does.
+    const TABBABLE = "a[href], button, input, textarea, select, [tabindex]";
+    const tabbable = (el) => el.matches(TABBABLE) && !el.disabled && el.tabIndex >= 0 && el.getClientRects().length > 0;
+    // Groups things whose spans overlap (rows by height, then columns by width), in order.
+    function bands(items, start, end) {
+      const groups = [];
+      for (const it of [...items].sort((a, b) => start(a) - start(b))) {
+        const g = groups[groups.length - 1];
+        if (g && start(it) < g.end) {
+          g.items.push(it);
+          g.end = Math.max(g.end, end(it));
+        } else groups.push({ end: end(it), items: [it] });
+      }
+      return groups.map((g) => g.items);
+    }
+    function readingOrder() {
+      const items = state.objects
+        .filter((o) => !state.focus || o.id === state.focus)
+        .map((o) => {
+          const st = world.querySelector(`.steps[data-for="${o.id}"]`);
+          const h = o.el.offsetHeight + (st ? st.offsetHeight + 8 : 0);
+          return { o, top: o.y, bottom: o.y + h, left: o.x, right: o.x + o.el.offsetWidth };
+        });
+      return bands(
+        items,
+        (i) => i.top,
+        (i) => i.bottom,
+      ).flatMap((row) =>
+        bands(
+          row,
+          (i) => i.left,
+          (i) => i.right,
+        ).flatMap((col) => col.sort((a, b) => a.top - b.top).map((i) => i.o)),
+      );
+    }
+    function boardStops() {
+      const stops = [];
+      if (state.focus) stops.push({ el: $("#focus-exit"), o: obj(state.focus) });
+      for (const o of readingOrder()) {
+        stops.push({ el: o.el, o });
+        const inner = [...o.el.querySelectorAll(TABBABLE)];
+        const st = world.querySelector(`.steps[data-for="${o.id}"]`);
+        if (st) inner.push(...st.querySelectorAll(TABBABLE));
+        for (const el of inner) if (tabbable(el)) stops.push({ el, o });
+        if (o.id === state.sel && !bar.hidden) stops.push({ el: bar, o });
+      }
+      return stops;
+    }
+    // The last thing Tab reaches before the board, and the first after it.
+    function besideBoard(after) {
+      const focusTop = $("#focus-top");
+      const all = [...document.querySelectorAll(TABBABLE)].filter(
+        (el) =>
+          !world.contains(el) &&
+          !bar.contains(el) &&
+          !focusTop.contains(el) &&
+          tabbable(el) &&
+          world.compareDocumentPosition(el) &
+            (after ? Node.DOCUMENT_POSITION_FOLLOWING : Node.DOCUMENT_POSITION_PRECEDING),
+      );
+      return after ? all[0] : all[all.length - 1];
+    }
+    function focusStop(s) {
+      if (s.el === bar) bar.querySelector("button").focus();
+      else s.el.focus();
+    }
+    document.addEventListener(
+      "keydown",
+      (e) => {
+        if (e.key !== "Tab" || e.ctrlKey || e.metaKey || e.altKey || !palette.hidden || !menu.hidden) return;
+        const a = document.activeElement;
+        if (!a || a === document.body) return;
+        const back = e.shiftKey;
+        if (state.editing && a.matches("input, textarea") && a.closest(`.obj[data-id="${state.editing}"]`)) {
+          e.preventDefault();
+          obj(state.editing).el.focus();
+          return;
+        }
+        const stops = boardStops();
+        let i = stops.findIndex((s) => s.el === a || (s.el === bar && bar.contains(a)));
+        if (i < 0) {
+          if (!back && a === besideBoard(false)) i = -1;
+          else if (back && a === besideBoard(true)) i = stops.length;
+          else return;
+        }
+        const t = stops[i + (back ? -1 : 1)];
+        const out = t ? null : besideBoard(!back);
+        if (!t && !out) return;
+        e.preventDefault();
+        if (out) return out.focus();
+        // Walking back into another object: select it, so its bar is there, and land on its last stop.
+        if (back && t.o.id !== state.sel) {
+          select(t.o.id);
+          const own = boardStops().filter((s) => s.o === t.o);
+          return focusStop(own[own.length - 1]);
+        }
+        focusStop(t);
+      },
+      true,
+    );
 
     // ---------- The one contextual bar ----------
     function actionsFor(o) {
@@ -2885,6 +3074,8 @@
         const b = document.createElement("button");
         b.innerHTML = `${icon(a.icon)}<span>${esc(a.label)}</span>`;
         if (a.primary) b.className = "primary";
+        // The bar is one Tab stop, right after its object; arrow keys move along it (see "Tab order").
+        b.tabIndex = -1;
         if (a.pressed !== undefined) b.setAttribute("aria-pressed", String(a.pressed));
         if (a.more) {
           b.setAttribute("aria-haspopup", "true");
@@ -2929,7 +3120,10 @@
       if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
         e.preventDefault();
         btns[(i + (e.key === "ArrowRight" ? 1 : -1) + btns.length) % btns.length].focus();
-      } else if (e.key === "Escape" || (e.key === "Tab" && e.shiftKey && i === 0)) {
+      } else if (e.key === "Home" || e.key === "End") {
+        e.preventDefault();
+        btns[e.key === "Home" ? 0 : btns.length - 1].focus();
+      } else if (e.key === "Escape") {
         e.preventDefault();
         e.stopPropagation();
         const o = obj(state.sel);
@@ -3244,6 +3438,23 @@
     });
     const lookBtn = $("#look-btn");
     let lookMenu = null;
+    // Button size, as in the app's Settings: every target and the space between them grow together.
+    const BUTTON_SIZES = [
+      { name: "Standard", px: 44, gap: "0.5em" },
+      { name: "Large", px: 56, gap: "0.75em" },
+      { name: "Largest", px: 64, gap: "1em" },
+    ];
+    let buttonSize = "Standard";
+    function setButtonSize(name) {
+      const size = BUTTON_SIZES.find((b) => b.name === name);
+      buttonSize = size.name;
+      app.style.setProperty("--tgt", String(size.px / 44));
+      app.style.setProperty("--gap", size.gap);
+      renderDock();
+      if (narrow()) fitView(true);
+      else positionBar();
+      say(`${size.name} buttons, ${size.px} pixels.`);
+    }
     lookBtn.addEventListener("click", () => {
       if (lookMenu) return closeLook();
       lookMenu = document.createElement("div");
@@ -3253,6 +3464,10 @@
         <div class="row"><span>Text size</span><span>
           <button id="ui-smaller" aria-label="Smaller text">A−</button>
           <button id="ui-bigger" aria-label="Bigger text">A+</button></span></div>
+        <div class="row" id="size-label"><span>Button size</span></div>
+        <div class="sizes" role="group" aria-labelledby="size-label">${BUTTON_SIZES.map(
+          (b) => `<button data-size="${b.name}" aria-pressed="${b.name === buttonSize}">${b.name}</button>`,
+        ).join("")}</div>
         <label>High contrast <input type="checkbox" class="switch" id="hc-switch" ${app.classList.contains("hc") ? "checked" : ""}></label>
         <label>Color-coded terms <input type="checkbox" class="switch" id="ct-switch" ${app.classList.contains("color-terms") ? "checked" : ""}></label>`;
       document.body.appendChild(lookMenu);
@@ -3270,6 +3485,12 @@
       };
       lookMenu.querySelector("#ui-smaller").addEventListener("click", () => scale(-0.15));
       lookMenu.querySelector("#ui-bigger").addEventListener("click", () => scale(0.15));
+      lookMenu.querySelectorAll("[data-size]").forEach((b) =>
+        b.addEventListener("click", () => {
+          setButtonSize(b.dataset.size);
+          lookMenu.querySelectorAll("[data-size]").forEach((o) => o.setAttribute("aria-pressed", String(o === b)));
+        }),
+      );
       lookMenu.querySelector("#hc-switch").addEventListener("change", (e) => {
         app.classList.toggle("hc", e.target.checked);
         say(e.target.checked ? "High contrast on." : "High contrast off.");
@@ -3348,6 +3569,11 @@
           },
         },
         { label: "Turn high contrast on or off", kind: "Look", run: () => app.classList.toggle("hc") },
+        {
+          label: "Make the buttons bigger",
+          kind: "Look",
+          run: () => setButtonSize(buttonSize === "Standard" ? "Large" : "Largest"),
+        },
         {
           label: state.mode === "teacher" ? "Switch to Student mode" : "Switch to Teacher mode",
           kind: "Mode",
@@ -3519,14 +3745,15 @@
       tryToggle.setAttribute("aria-expanded", String(open));
       $("#try-body").hidden = !open;
       $("#try").classList.toggle("collapsed", !open);
+      if (narrow()) cornersBottom();
     }
     tryToggle.addEventListener("click", () => setTryOpen(tryToggle.getAttribute("aria-expanded") !== "true"));
 
     // ---------- Start ----------
     renderDock();
     for (const o of state.objects) makeObj(o);
-    fitView(false);
     if (compact()) setTryOpen(false);
+    fitView(false);
     // Refit when the screen turns or changes width; a phone's address bar sliding away
     // (height only) leaves the board where the student put it.
     let resizeTimer = 0;
@@ -3544,6 +3771,11 @@
         else positionBar();
       }, 60);
     }).observe(stage);
-    if (document.fonts) document.fonts.ready.then(() => (state.objects.forEach(place), positionBar()));
+    if (document.fonts)
+      document.fonts.ready.then(() => {
+        state.objects.forEach(place);
+        if (narrow()) fitView(false);
+        else positionBar();
+      });
   })();
 </script>

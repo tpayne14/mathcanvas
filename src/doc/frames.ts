@@ -1,5 +1,5 @@
 import { displayName } from "./naming";
-import type { DocObject, Frame, ObjectId, WorkspaceDocument } from "./types";
+import { type DocObject, type Frame, type ObjectId, objectOf, type WorkspaceDocument } from "./types";
 
 /**
  * Frames hold other objects together. What's in a frame is marked on each
@@ -10,7 +10,7 @@ import type { DocObject, Frame, ObjectId, WorkspaceDocument } from "./types";
 /** The frame an object is in, if that frame is on the board. */
 export function frameOf(doc: WorkspaceDocument, obj: DocObject): Frame | undefined {
   if (!obj.frameId || obj.type === "frame") return undefined;
-  const frame = doc.objects[obj.frameId];
+  const frame = objectOf(doc, obj.frameId);
   return frame?.type === "frame" ? frame : undefined;
 }
 
@@ -18,11 +18,11 @@ export function frameOf(doc: WorkspaceDocument, obj: DocObject): Frame | undefin
 export function frameContentsByFrame(doc: WorkspaceDocument): Map<ObjectId, DocObject[]> {
   const contents = new Map<ObjectId, DocObject[]>();
   for (const id of doc.order) {
-    const obj = doc.objects[id];
+    const obj = objectOf(doc, id);
     if (obj?.type === "frame" && !contents.has(id)) contents.set(id, []);
   }
   for (const id of doc.order) {
-    const obj = doc.objects[id];
+    const obj = objectOf(doc, id);
     const frame = obj ? frameOf(doc, obj) : undefined;
     if (obj && frame) contents.get(frame.id)?.push(obj);
   }
@@ -36,7 +36,7 @@ export function frameContents(doc: WorkspaceDocument, frameId: ObjectId): DocObj
 
 /** The frames on the board, in stacking order. */
 export function framesOf(doc: WorkspaceDocument): Frame[] {
-  return doc.order.map((id) => doc.objects[id]).filter((o): o is Frame => o?.type === "frame");
+  return doc.order.map((id) => objectOf(doc, id)).filter((o): o is Frame => o?.type === "frame");
 }
 
 /**
@@ -55,7 +55,7 @@ export function outlineOrder(doc: WorkspaceDocument): ObjectId[] {
     order.push(id);
   };
   for (const id of doc.order) {
-    const obj = doc.objects[id];
+    const obj = objectOf(doc, id);
     if (!obj) continue;
     const frameId = obj.type === "frame" ? id : frameOf(doc, obj)?.id;
     if (!frameId) {

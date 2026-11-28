@@ -47,6 +47,15 @@ function fail(path: string, problem: string): never {
   throw new DocumentFormatError(`${path} ${problem}`);
 }
 
+/** A value for an error message. Never throws, whatever the file held. */
+function shown(value: unknown): string {
+  try {
+    return JSON.stringify(value) ?? typeof value;
+  } catch {
+    return typeof value;
+  }
+}
+
 function isRecord(value: unknown): value is Json {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -463,6 +472,9 @@ function object(value: unknown, path: string, expectedId: string): DocObject {
         size: isLine ? sizeOfPoints(pts) : size(o.size, `${path}.size`),
         points: pts,
         text: o.text === undefined ? "" : string(o.text, `${path}.text`),
+        // What a line's ends are joined to, checked against the other objects once they're all read.
+        ...(isLine && typeof o.from === "string" ? { from: o.from } : {}),
+        ...(isLine && typeof o.to === "string" ? { to: o.to } : {}),
       };
     }
     case "freehand": {
@@ -549,20 +561,55 @@ function object(value: unknown, path: string, expectedId: string): DocObject {
       return { ...frame, rotation: 0, type: "frame", size: size(o.size, `${path}.size`) };
     }
     default:
-      fail(`${path}.type`, `"${String(o.type)}" is not an object type we know.`);
+      fail(`${path}.type`, `${shown(o.type)} is not an object type we know.`);
   }
+}
+
+/**
+ * Checks one untrusted object, stored under `id`, and returns it clean (with
+ * defaults filled and derived fields recomputed), or throws DocumentFormatError.
+ * Its `frameId` isn't checked against the other objects: that's
+ * keepFramesThatExist's job once they're all read. Used for objects read one
+ * at a time out of a Y.Doc (docs/yjs-plan.md, section 2).
+ */
+export function validateObject(value: unknown, id: string): DocObject {
+  return object(value, `objects["${id}"]`, id);
 }
 
 /**
  * An object stays in its frame only if that frame is in the document. One whose
  * frame is missing (or isn't a frame) is simply in no frame: nothing else about
- * it is wrong, so the file still opens.
+ * it is wrong, so the file still opens. Changes `objects` in place.
  */
-function keepFramesThatExist(objects: Record<string, DocObject>) {
-  for (const [id, obj] of Object.entries(objects)) {
-    if (obj.frameId === undefined || objects[obj.frameId]?.type === "frame") continue;
+export function keepFramesThatExist(objects: Map<string, DocObject>) {
+  for (const [id, obj] of objects) {
+    if (obj.frameId === undefined || objects.get(obj.frameId)?.type === "frame") continue;
     const { frameId: _missing, ...rest } = obj;
-    objects[id] = rest as DocObject;
+    objects.set(id, rest as DocObject);
+  }
+}
+
+/**
+ * Drops what a line's ends are joined to where that's not on the board: a missing object, the line itself, or
+ * another line or arrow (an end is joined only to something with an edge).
+ */
+export function keepBindingsThatExist(objects: Map<string, DocObject>) {
+  const joinable = (self: string, id: string | undefined) => {
+    const target = id === undefined ? undefined : objects.get(id);
+    return (
+      id !== self &&
+      target !== undefined &&
+      !(target.type === "shape" && (LINE_KINDS as readonly string[]).includes(target.kind))
+    );
+  };
+  for (const [id, obj] of objects) {
+    if (obj.type !== "shape" || (obj.from === undefined && obj.to === undefined)) continue;
+    const { from, to, ...rest } = obj;
+    objects.set(id, {
+      ...rest,
+      ...(joinable(id, from) ? { from } : {}),
+      ...(joinable(id, to) ? { to } : {}),
+    } as DocObject);
   }
 }
 
@@ -573,20 +620,22 @@ function keepFramesThatExist(objects: Record<string, DocObject>) {
 export function validateDocument(value: unknown): WorkspaceDocument {
   const doc = record(value, "The document");
   if (doc.schemaVersion !== 1) {
-    fail("The document", `uses format version ${String(doc.schemaVersion)}, but this app reads version 1.`);
+    fail("The document", `uses format version ${shown(doc.schemaVersion)}, but this app reads version 1.`);
   }
   const rawObjects = record(doc.objects, "The document's objects");
   if (!Array.isArray(doc.order)) fail("The document's order", "should be a list.");
   const order = doc.order.map((id, i) => string(id, `order[${i}]`));
   if (new Set(order).size !== order.length) fail("The document's order", "lists an object twice.");
 
-  const objects: Record<string, DocObject> = {};
+  // A Map, then Object.fromEntries, so ids like "__proto__" or "constructor" are only ever ids.
+  const objects = new Map<string, DocObject>();
   for (const id of order) {
     if (!Object.hasOwn(rawObjects, id)) fail(`order lists "${id}"`, "but there is no such object.");
-    objects[id] = object(rawObjects[id], `objects["${id}"]`, id);
+    objects.set(id, validateObject(rawObjects[id], id));
   }
-  const extra = Object.keys(rawObjects).find((id) => !objects[id]);
+  const extra = Object.keys(rawObjects).find((id) => !objects.has(id));
   if (extra) fail(`objects["${extra}"]`, "is not listed in the order.");
   keepFramesThatExist(objects);
-  return { schemaVersion: 1, objects, order };
+  keepBindingsThatExist(objects);
+  return { schemaVersion: 1, objects: Object.fromEntries(objects), order };
 }

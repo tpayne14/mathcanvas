@@ -1,5 +1,5 @@
 import { speakLatex } from "../math/speech";
-import type { DocObject, GraphDisplay, ShapeKind, WorkspaceDocument } from "./types";
+import { type DocObject, type GraphDisplay, objectOf, type ShapeKind, type WorkspaceDocument } from "./types";
 
 const KIND_NAMES: Record<ShapeKind, string> = {
   rectangle: "Rectangle",
@@ -60,7 +60,7 @@ export function nextAutoLabel(doc: WorkspaceDocument, obj: DocObject): string {
   const pattern = new RegExp(`^${base} (\\d+)$`);
   let highest = 0;
   for (const id of doc.order) {
-    const match = doc.objects[id]?.label.match(pattern);
+    const match = objectOf(doc, id)?.label.match(pattern);
     if (match) highest = Math.max(highest, Number(match[1]));
   }
   return `${base} ${highest + 1}`;

@@ -478,7 +478,7 @@
       shows what it can do now, what's being built next, and how your students' privacy is protected.
     </p>
     <p class="updated">
-      <b>Last updated 23 November 2026.</b>
+      <b>Last updated 28 November 2026.</b>
       <span>This page is updated with every development.</span>
     </p>
 
@@ -543,7 +543,7 @@
       <li>Geometry: build, measure, turn and flip shapes without drawing precisely</li>
       <li>Solve linear equations step by step, with hints</li>
       <li>Voice commands, like “graph y equals 2x plus 1”</li>
-      <li>High contrast, a dyslexia-friendly font and larger buttons</li>
+      <li>High contrast, a dyslexia-friendly font, and buttons in four sizes, up to 64 pixels</li>
       <li>Works with a keyboard alone and with a screen reader</li>
     </ul>
   </section>
@@ -567,9 +567,20 @@
             <li>
               <span>Privacy and security design: end-to-end encryption</span><span class="chip done">Decided</span>
             </li>
+            <li>
+              <span
+                >The full security plan: who holds which keys, and how to get back in after a lost device or card</span
+              ><span class="chip now">Written, in review</span>
+            </li>
             <li><span>A clickable prototype of the new design</span><span class="chip now">In progress</span></li>
-            <li><span>Colors, themes and sizes for the new design</span><span class="chip planned">Planned</span></li>
-            <li><span>Boards that can sync between devices</span><span class="chip planned">Planned</span></li>
+            <li>
+              <span>Colors, themes and sizes for the new design: big buttons with space between them</span
+              ><span class="chip done">Done</span>
+            </li>
+            <li>
+              <span>Groundwork for boards that sync between devices (syncing itself comes with classes)</span
+              ><span class="chip done">Done</span>
+            </li>
             <li>
               <span>Choosing the drawing canvas: MathCanvas will have its own</span
               ><span class="chip done">Decided</span>
@@ -584,9 +595,30 @@
         <div class="phase-body">
           <div class="phase-top">
             <h3>Phase 1: A cleaner, simpler MathCanvas</h3>
-            <span class="chip next">Next</span>
+            <span class="chip now">Started</span>
           </div>
-          <p class="for-you">Everything is edited right where it is on the board.</p>
+          <p class="for-you">
+            Everything is edited right where it is on the board. First came MathCanvas's own drawing canvas, underneath
+            it all: it's built, and screen readers can reach every shape, equation and graph on it. It's now the only
+            canvas, and reaches the test link with the rest of the new design. The rest waits until teachers and
+            students have tried the prototype.
+          </p>
+          <ul class="items">
+            <li>
+              <span>MathCanvas's own drawing canvas, made so screen readers can reach everything on it</span
+              ><span class="chip done">Done</span>
+            </li>
+            <li>
+              <span
+                >Everything the old canvas could do, moved to the new one: copying as a picture, pasting pictures,
+                frames</span
+              ><span class="chip done">Done</span>
+            </li>
+            <li>
+              <span>Switching everyone to the new canvas, and retiring the old one</span
+              ><span class="chip done">Done</span>
+            </li>
+          </ul>
           <ul>
             <li>Click anything and its tools appear right beside it. No panels to hunt through.</li>
             <li>
@@ -636,6 +668,7 @@
           <p class="for-you">Assign work, see it come back, and give feedback.</p>
           <ul>
             <li>Students join with a class code or a printed QR card. No student emails or passwords.</li>
+            <li>On a shared iPad cart, students sign in with a card, and the iPad is cleared when they finish.</li>
             <li>School and district admin accounts, and a data-privacy agreement your district signs.</li>
             <li>Assign boards and lessons, each with the student's own accommodations.</li>
             <li>Answers checked automatically, with partial credit for steps.</li>
@@ -759,18 +792,35 @@
         It's built only from published, widely reviewed security standards, like the ones behind secure messaging apps,
         and it will be checked by independent security experts before any school uses class features.
       </p>
+      <p>
+        <b>Lost a card or a device?</b> Print the student a new card, and all their work comes back on the new device. A
+        teacher who loses every device gets back in with their passkey, or with the school's recovery key, which your
+        school's admin keeps. If every key is lost, the work can't be recovered. That's the price of nobody else being
+        able to read it.
+      </p>
       <details>
         <summary>For your school's IT and privacy team</summary>
         <ul>
           <li>
             End-to-end encryption: AES-256-GCM for content; keys shared with HPKE (RFC 9180); class membership and key
-            rotation with Messaging Layer Security (RFC 9420); a hybrid post-quantum key exchange once audited browser
-            support is ready.
+            rotation with Messaging Layer Security (RFC 9420), planned with OpenMLS, which has had an independent
+            security audit; a hybrid post-quantum key exchange once audited browser support is ready.
+          </li>
+          <li>
+            Each student's work sits in its own encrypted space, shared only with their teachers. A new device is let in
+            only when a teacher's device vouches for it, never on the server's word.
+          </li>
+          <li>
+            A written threat model and recovery plan, to be reviewed by an independent cryptographer before any code
+            that handles keys is written.
           </li>
           <li>
             Teacher sign-in with passkeys (WebAuthn/FIDO2) or school Google or Microsoft sign-in. No student passwords.
           </li>
-          <li>TLS 1.3, a strict Content-Security-Policy, no third-party scripts. Open source under the AGPL.</li>
+          <li>
+            TLS 1.3, a strict Content-Security-Policy, no third-party scripts. Open source under the AGPL, version 3 or
+            later.
+          </li>
           <li>
             Hosted in the US on Cloudflare. Built to the GDPR and the strictest US state student-privacy laws (such as
             California's SOPIPA, New York's Education Law 2-d and Illinois's SOPPA). Schools are told of a breach within
@@ -787,7 +837,7 @@
 
   <footer>
     <p>
-      <b>Last updated 23 November 2026.</b> This page is updated with every development: when something is finished,
+      <b>Last updated 28 November 2026.</b> This page is updated with every development: when something is finished,
       changed or moved, it changes here too. If something here looks out of date, please tell the person who shared it
       with you.
     </p>

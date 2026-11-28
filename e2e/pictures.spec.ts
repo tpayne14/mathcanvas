@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
-import { lastAnnouncement, openApp, outlineItems, outlineName } from "./helpers";
+import { boardKind, lastAnnouncement, openApp, outlineItems, outlineName } from "./helpers";
 
 function details(page: Page) {
   return page.getByTestId("details-description");
@@ -22,9 +22,10 @@ async function pngBase64(page: Page): Promise<string> {
 /** Sends a picture file to the board the way a drop or a paste does. */
 async function sendPicture(page: Page, how: "drop" | "paste") {
   const base64 = await pngBase64(page);
-  const canvas = page.locator("canvas.excalidraw__canvas.interactive");
+  // Excalidraw's interactive canvas, or the new board itself.
+  const canvas = page.locator("canvas.excalidraw__canvas.interactive, #canvas-region .mc-board");
   const box = (await canvas.boundingBox())!;
-  // Excalidraw takes a paste only while the board has focus, as it does after a click on it.
+  // A board takes a paste only while it has focus, as it does after a click on it.
   if (how === "paste") await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await canvas.evaluate(
     (el, { base64, how, x, y }) => {
@@ -45,7 +46,12 @@ async function sendPicture(page: Page, how: "drop" | "paste") {
   );
 }
 
+/** The start of each picture's data on the board, on either board: Excalidraw's files, or the SVG board's `<image>`s. */
 async function pictureFiles(page: Page) {
+  if ((await boardKind(page)) === "svg")
+    return page
+      .locator('#canvas-region .mc-board [data-object-type="image"] image')
+      .evaluateAll((images) => images.map((i) => (i.getAttribute("href") ?? "").slice(0, 14)));
   return page.evaluate(() => {
     const api = (
       window as unknown as {

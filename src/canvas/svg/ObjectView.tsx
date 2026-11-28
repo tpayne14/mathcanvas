@@ -1,0 +1,72 @@
+import { memo } from "react";
+import { describeInDocument } from "../../doc/describe";
+import { frameContentsByFrame } from "../../doc/frames";
+import { displayName, typeName } from "../../doc/naming";
+import type { DocObject, WorkspaceDocument } from "../../doc/types";
+import { clipFrameOf, clipIdFor, elementIdFor, objectTransform } from "./drawing";
+import { drawObject } from "./objects";
+
+/**
+ * One object on the board: an outer `<g data-object-id>` in canvas units (cut off at its frame's edges,
+ * when it's in one) holding its drawing, placed and turned by an inner `<g transform>`. The clip is on the
+ * outer group so it doesn't turn with the object.
+ *
+ * It's in the accessibility tree as the outline shows it (docs/canvas-plan.md, section 4): one Tab stop,
+ * a group whose role is said as its type ("rectangle"), named by `displayName` and described by the
+ * outline's own description in a `<desc>` (not `<title>`, which would show a tooltip on hover). The
+ * drawing itself is hidden from screen readers: what it shows is in the description. Tab order, focus
+ * and keys are handled for the whole board in SvgCanvas.
+ *
+ * Memoized on the object's reference (and its description, which also depends on its frame): commands
+ * and the Yjs read-back keep an unchanged object the same object, so an edit draws only what it changed
+ * (docs/canvas-plan.md, section 2).
+ */
+export const ObjectView = memo(function ObjectView({
+  object,
+  clipTo,
+  description,
+}: {
+  object: DocObject;
+  clipTo?: string;
+  description: string;
+}) {
+  const descId = elementIdFor("mc-desc", object.id);
+  return (
+    <g
+      data-object-id={object.id}
+      data-object-type={object.type}
+      data-kind={object.type === "shape" ? object.kind : undefined}
+      clipPath={clipTo ? `url(#${clipIdFor(clipTo)})` : undefined}
+      tabIndex={0}
+      role="group"
+      aria-roledescription={typeName(object).toLowerCase()}
+      aria-label={displayName(object)}
+      aria-describedby={descId}
+    >
+      <desc id={descId}>{description}</desc>
+      <g transform={objectTransform(object)} aria-hidden="true">
+        {drawObject(object)}
+      </g>
+    </g>
+  );
+});
+
+/** Every object, bottom first (`doc.order`), so stacking is DOM order. */
+export const Objects = memo(function Objects({ doc }: { doc: WorkspaceDocument }) {
+  const contents = frameContentsByFrame(doc);
+  return (
+    <>
+      {doc.order.map((id) => {
+        const obj = doc.objects[id];
+        return obj ? (
+          <ObjectView
+            key={id}
+            object={obj}
+            clipTo={clipFrameOf(doc, obj)}
+            description={describeInDocument(doc, obj, contents.get(id))}
+          />
+        ) : null;
+      })}
+    </>
+  );
+});

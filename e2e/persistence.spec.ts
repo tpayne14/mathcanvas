@@ -1,6 +1,14 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "./test";
-import { addWithKeyboard, chooseFromMenu, openApp, outlineItems, outlineName, sceneElements } from "./helpers";
+import {
+  addWithKeyboard,
+  chooseFromMenu,
+  drawnObjects,
+  mathOnBoard,
+  openApp,
+  outlineItems,
+  outlineName,
+} from "./helpers";
 
 test.describe("saving, export and import", () => {
   test("work is saved on the device and comes back after a reload", async ({ page }) => {
@@ -13,7 +21,30 @@ test.describe("saving, export and import", () => {
     await expect(outlineItems(page)).toHaveCount(2);
     await expect(page.getByRole("button", { name: "Rectangle" })).toBeEnabled();
     // The canvas shows the restored objects too (not just the outline).
-    await expect.poll(async () => (await sceneElements(page)).filter((e) => !e.containerId).length).toBe(2);
+    await expect.poll(async () => (await drawnObjects(page)).length).toBe(2);
+  });
+
+  test("two tabs on the same board see each other's changes", async ({ page, context }) => {
+    await openApp(page);
+    const other = await context.newPage();
+    await openApp(other);
+    await addWithKeyboard(page, { kind: "Text", text: "from the first tab" });
+    await expect(outlineItems(other)).toHaveCount(1);
+    await expect(outlineItems(other).first()).toHaveAccessibleName(outlineName("from the first tab, Text"));
+    await addWithKeyboard(other, { kind: "Rectangle", text: "from the second" });
+    await expect(outlineItems(page)).toHaveCount(2);
+    // The canvas in the first tab draws it too, and undo there doesn't take back the other tab's change.
+    await expect
+      .poll(async () => (await drawnObjects(page)).map((o) => [o.type, o.text]))
+      .toEqual([
+        ["text", "from the first tab"],
+        ["rectangle", "from the second"],
+      ]);
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(outlineItems(page)).toHaveCount(1);
+    await expect(outlineItems(other)).toHaveCount(1);
+    await expect(outlineItems(other).first()).toHaveAccessibleName(outlineName("Rectangle 1, Rectangle"));
+    await other.close();
   });
 
   test("export then import round-trips the board, and import can be undone", async ({ page }, testInfo) => {
@@ -37,10 +68,40 @@ test.describe("saving, export and import", () => {
     await page.locator('input[type="file"]').setInputFiles(path);
     await expect(outlineItems(page)).toHaveCount(2);
     await expect(outlineItems(page).first()).toHaveAccessibleName(outlineName("x^2 = 9, Text"));
-    await expect.poll(async () => (await sceneElements(page)).length).toBe(3); // text, rectangle, its label
+    await expect
+      .poll(async () => (await drawnObjects(page)).map((o) => [o.type, o.text]))
+      .toEqual([
+        ["text", "x^2 = 9"],
+        ["rectangle", "box"],
+      ]);
 
     await page.getByRole("button", { name: "Undo" }).click();
     await expect(outlineItems(page)).toHaveCount(0);
+
+    // Redone, then reloaded twice: each load compacts the saved rows into one, and the board comes back the same.
+    await page.getByRole("button", { name: "Redo" }).click();
+    await expect(outlineItems(page)).toHaveCount(2);
+    await expect(page.getByTestId("save-status")).toHaveAttribute("data-status", "saved");
+    for (let i = 0; i < 2; i++) {
+      await page.reload();
+      await expect(outlineItems(page)).toHaveCount(2);
+      await expect(outlineItems(page).first()).toHaveAccessibleName(outlineName("x^2 = 9, Text"));
+    }
+    // The load's compaction finishes just after the board shows.
+    const rows = () =>
+      page.evaluate(
+        () =>
+          new Promise<number>((resolve, reject) => {
+            const open = indexedDB.open("mathcanvas");
+            open.onerror = () => reject(open.error);
+            open.onsuccess = () => {
+              const count = open.result.transaction("updates").objectStore("updates").count();
+              count.onsuccess = () => resolve(count.result);
+              count.onerror = () => reject(count.error);
+            };
+          }),
+      );
+    await expect.poll(rows).toBe(1);
   });
 
   test("a file that isn't a MathCanvas board shows a clear error", async ({ page }) => {
@@ -75,7 +136,7 @@ test.describe("saving, export and import", () => {
     await addWithKeyboard(page, { kind: "Equation", latex: "\\sqrt{x}+\\frac{1}{2}" });
     await page.getByRole("button", { name: "Math keyboard for Equation" }).click();
     await addWithKeyboard(page, { kind: "Graph", latex: "y=mx+b" });
-    await expect(page.locator(".excalidraw__embeddable-container .ML__latex").first()).toBeVisible();
+    await expect(mathOnBoard(page).locator(".ML__latex").first()).toBeVisible();
     await chooseFromMenu(page, "Settings");
     await page.getByRole("radio", { name: /OpenDyslexic/ }).check();
     await page.waitForLoadState("networkidle");

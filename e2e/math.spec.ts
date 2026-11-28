@@ -2,10 +2,18 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
 import {
   addWithKeyboard,
-  canvasSelection,
+  boardElement,
+  boardKind,
+  boardObjects,
+  boardSelection,
+  boardView,
   chooseFromMenu,
   dragOnCanvas,
+  drawnObjects,
+  equationsOnBoard,
+  focusBoard,
   lastAnnouncement,
+  mathOnBoard,
   openApp,
   outlineItems,
   outlineName,
@@ -28,9 +36,9 @@ test.describe("equations", () => {
     expect(await lastAnnouncement(page)).toBe("Added equation x squared plus 3 x equals 10");
 
     // On the canvas it is live DOM math with its spoken form as the name.
-    const embed = page.locator(".excalidraw__embeddable-container").getByRole("img");
+    const embed = equationsOnBoard(page);
     await expect(embed).toHaveAccessibleName("x squared plus 3 x equals 10");
-    await expect(embed.locator(".ML__latex")).toBeVisible();
+    await expect(mathOnBoard(page).locator(".ML__latex")).toBeVisible();
 
     // LaTeX and MathJSON are shown on request.
     await page.getByText("Show LaTeX and MathJSON").click();
@@ -48,13 +56,14 @@ test.describe("equations", () => {
     await expect(embed).toHaveAccessibleName("x squared plus 3 x equals 10");
   });
 
+  // Reads the equation's measured box as the board draws it.
   test("resizing an equation's text size changes its box on the canvas", async ({ page }) => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Equation", latex: "a+b" });
-    await expect.poll(async () => (await sceneElements(page)).length).toBe(1);
-    const before = (await sceneElements(page))[0]!.height;
+    await expect.poll(async () => (await drawnObjects(page)).length).toBe(1);
+    const before = (await drawnObjects(page))[0]!.height;
     await page.getByRole("combobox", { name: "Equation size" }).selectOption("64");
-    await expect.poll(async () => (await sceneElements(page))[0]!.height).toBeGreaterThan(before * 1.5);
+    await expect.poll(async () => (await drawnObjects(page))[0]!.height).toBeGreaterThan(before * 1.5);
   });
 });
 
@@ -67,8 +76,8 @@ test.describe("graphs", () => {
       "y equals 2 x plus 1: Line, slope 2, y-intercept 1, passes through (0, 1) and (1, 3)",
     );
     // The canvas draws it with JSXGraph, hidden from screen readers (the outline describes it).
-    await expect(page.locator(".excalidraw__embeddable-container .mc-graph svg").first()).toBeVisible();
-    await expect(page.locator(".excalidraw__embeddable-container .mc-graph")).toHaveAttribute("aria-hidden", "true");
+    await expect(mathOnBoard(page).locator(".mc-graph svg").first()).toBeVisible();
+    await expect(mathOnBoard(page).locator(".mc-graph")).toHaveAttribute("aria-hidden", "true");
   });
 
   test("letters become sliders that work from the keyboard, and a burst of moves undoes in one step", async ({
@@ -128,7 +137,7 @@ test.describe("graphs", () => {
     await page.getByRole("button", { name: "Add point" }).click();
     await expect(details(page)).toContainText("Point A at (0, 0)");
 
-    const graphBox = (await page.locator(".excalidraw__embeddable-container").boundingBox())!;
+    const graphBox = (await mathOnBoard(page).boundingBox())!;
     // A graph takes the pointer (beyond its sliders) only while it's being edited.
     await page.mouse.dblclick(graphBox.x + graphBox.width * 0.25, graphBox.y + graphBox.height * 0.25);
     await expect(page.getByTestId("graph-edit")).toBeVisible();
@@ -194,7 +203,7 @@ test.describe("graphs", () => {
     await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 60, y: 120 });
     const label = page.locator(".mc-embed [data-axis-number]").first();
     await expect(label).toHaveCSS("font-size", "22px");
-    const box = (await page.locator(".excalidraw__embeddable-container").boundingBox())!;
+    const box = (await mathOnBoard(page).boundingBox())!;
     await page.mouse.dblclick(box.x + box.width * 0.25, box.y + box.height * 0.25);
     const panel = page.getByTestId("graph-edit");
     await panel.getByRole("button", { name: "Lines and numbers" }).click();
@@ -220,7 +229,7 @@ test.describe("graphs", () => {
     await expect(line.locator('circle[data-end="open"]')).toHaveAttribute("data-at", "5");
     await expect(line.locator("[data-arrow]")).toHaveCount(0);
     // Wide and short, a row for its one line.
-    const [box] = await sceneElements(page);
+    const [box] = await drawnObjects(page);
     expect(Math.round(box!.width)).toBeGreaterThan(Math.round(box!.height) * 4);
   });
 
@@ -229,7 +238,7 @@ test.describe("graphs", () => {
   }) => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Graph", latex: "x>3", x: 60, y: 200 });
-    const container = page.locator(".excalidraw__embeddable-container");
+    const container = mathOnBoard(page);
     const before = (await container.boundingBox())!;
     let box = before;
     await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2);
@@ -314,7 +323,7 @@ test.describe("graphs", () => {
   }) => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 100, y: 100 });
-    const graph = (await page.locator(".excalidraw__embeddable-container").boundingBox())!;
+    const graph = (await mathOnBoard(page).boundingBox())!;
     await page.mouse.dblclick(graph.x + graph.width * 0.25, graph.y + graph.height * 0.25);
     const panel = page.getByRole("group", { name: "Edit Graph 1" });
     const field = panel.getByTestId("graph-function").first();
@@ -338,15 +347,9 @@ test.describe("graphs", () => {
 test.describe("canvas keyboard", () => {
   test("arrow keys pan the view when nothing is selected", async ({ page }) => {
     await openApp(page);
-    const scrollX = () =>
-      page.evaluate(
-        () =>
-          (
-            window as unknown as { __excalidrawAPI: { getAppState(): { scrollX: number } } }
-          ).__excalidrawAPI.getAppState().scrollX,
-      );
+    const scrollX = async () => (await boardView(page)).scrollX;
     const before = await scrollX();
-    await page.locator("#canvas-region .excalidraw").focus();
+    await focusBoard(page);
     await page.keyboard.press("ArrowRight");
     await expect.poll(scrollX).toBeLessThan(before);
     await page.keyboard.press("Shift+ArrowLeft");
@@ -373,10 +376,10 @@ test.describe("formula and graph tools", () => {
     // Like Excalidraw's tools, it goes back to Select once used.
     await expect(tool(page, "Select")).toHaveAttribute("aria-pressed", "true");
     // It lands where it was clicked.
-    const [eq] = await sceneElements(page);
-    const onScreen = (await page.locator(".excalidraw__embeddable-container").first().boundingBox())!;
+    const [eq] = await drawnObjects(page);
+    const onScreen = (await mathOnBoard(page).first().boundingBox())!;
     expect(Math.abs(onScreen.x - (layer.x + 300))).toBeLessThan(5);
-    expect(eq!.type).toBe("embeddable");
+    expect(eq!.type).toBe("equation");
 
     await page.mouse.dblclick(onScreen.x + onScreen.width / 2, onScreen.y + onScreen.height / 2);
     await expect(field).toBeFocused();
@@ -401,14 +404,14 @@ test.describe("formula and graph tools", () => {
     await page.keyboard.press("Enter");
     await expect(outlineItems(page).first()).toHaveAccessibleName(outlineName("Graph 1, Graph"));
     await expect(details(page)).toContainText("Line, slope 2, y-intercept 1");
-    const [graph] = await sceneElements(page);
+    const [graph] = await drawnObjects(page);
     expect(Math.round(graph!.width)).toBe(300);
     expect(Math.round(graph!.height)).toBe(250);
   });
 
   test("from the keyboard: F or G, then Enter, types one in the middle of the view", async ({ page }) => {
     await openApp(page);
-    const canvas = page.locator("#canvas-region .excalidraw");
+    const canvas = boardElement(page);
     await canvas.focus();
     await page.keyboard.press("g");
     await expect(tool(page, "Graph")).toHaveAttribute("aria-pressed", "true");
@@ -434,18 +437,13 @@ test.describe("formula and graph tools", () => {
 });
 
 test.describe("scrolling the board over math", () => {
-  const scrollY = (page: Page) =>
-    page.evaluate(
-      () =>
-        (window as unknown as { __excalidrawAPI: { getAppState(): { scrollY: number } } }).__excalidrawAPI.getAppState()
-          .scrollY,
-    );
+  const scrollY = async (page: Page) => (await boardView(page)).scrollY;
 
   test("a touchpad or wheel keeps moving the board when a graph passes under the pointer", async ({ page }) => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Graph", latex: "y=x" });
     await page.keyboard.press("Escape");
-    const graph = (await page.locator(".excalidraw__embeddable-container").boundingBox())!;
+    const graph = (await mathOnBoard(page).boundingBox())!;
     // Right on the graph's axis, where JSXGraph's lines would otherwise catch the wheel.
     const x = graph.x + graph.width / 2;
     const y = graph.y + graph.height / 2;
@@ -458,7 +456,7 @@ test.describe("scrolling the board over math", () => {
   test("while a graph is being edited, the wheel zooms its plane instead of the board", async ({ page }) => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 100, y: 100 });
-    const container = page.locator(".excalidraw__embeddable-container");
+    const container = mathOnBoard(page);
     let graph = (await container.boundingBox())!;
     await page.mouse.dblclick(graph.x + graph.width * 0.25, graph.y + graph.height * 0.25);
     await expect(page.locator(".mc-embed").first()).toHaveClass(/mc-embed-live/);
@@ -522,7 +520,7 @@ test.describe("editing math on the board", () => {
     await page.keyboard.type("-7.25");
     await page.keyboard.press("Enter");
     await expect(value).toHaveValue("-7.25");
-    await expect(page.locator("#canvas-region .excalidraw")).toBeFocused();
+    await expect(boardElement(page)).toBeFocused();
     expect(await lastAnnouncement(page)).toBe("Set m to -7.25 on Graph 1");
     // A longer value doesn't change the track's length.
     expect(await width("m")).toBeCloseTo(before, 0);
@@ -554,7 +552,7 @@ test.describe("editing math on the board", () => {
   test("resizing an equation on the board scales its math to fit inside the box", async ({ page }) => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Equation", latex: "x+1=2", x: 300, y: 200 });
-    const container = page.locator(".excalidraw__embeddable-container").first();
+    const container = mathOnBoard(page).first();
     const start = (await container.boundingBox())!;
     await page.mouse.click(start.x + start.width * 0.15, start.y + start.height * 0.2);
     // Drag the bottom-right handle much further down than across.
@@ -585,7 +583,7 @@ test.describe("editing math on the board", () => {
   test("double-clicking a graph edits its functions right there, plotted as they're typed", async ({ page }) => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 100, y: 100 });
-    const graph = (await page.locator(".excalidraw__embeddable-container").boundingBox())!;
+    const graph = (await mathOnBoard(page).boundingBox())!;
     await page.mouse.dblclick(graph.x + graph.width * 0.25, graph.y + graph.height * 0.25);
     const panel = page.getByRole("group", { name: "Edit Graph 1" });
     await expect(panel).toBeVisible();
@@ -601,7 +599,7 @@ test.describe("editing math on the board", () => {
     await page.keyboard.type("y=-x");
     await page.keyboard.press("Enter");
     await expect(panel).toBeHidden();
-    await expect(page.locator("#canvas-region .excalidraw")).toBeFocused();
+    await expect(boardElement(page)).toBeFocused();
     expect(await lastAnnouncement(page)).toBe("Changed the functions on Graph 1");
 
     await outlineItems(page).first().click();
@@ -622,7 +620,7 @@ test.describe("editing math on the board", () => {
     const height = page.getByRole("spinbutton", { name: "Height" });
     await height.fill("520");
     await height.press("Enter");
-    const container = page.locator(".excalidraw__embeddable-container");
+    const container = mathOnBoard(page);
     await expect.poll(async () => Math.round((await container.boundingBox())!.height)).toBe(520);
     let graph = (await container.boundingBox())!;
     await page.mouse.dblclick(graph.x + graph.width * 0.25, graph.y + graph.height * 0.25);
@@ -665,7 +663,7 @@ test.describe("editing math on the board", () => {
     await outlineItems(page).first().click();
     await expect(details(page)).toContainText("x squared plus y squared equals 25: Circle, center (0, 0), radius 5");
 
-    const graph = (await page.locator(".excalidraw__embeddable-container").boundingBox())!;
+    const graph = (await mathOnBoard(page).boundingBox())!;
     await page.mouse.dblclick(graph.x + graph.width * 0.25, graph.y + graph.height * 0.25);
     const panel = page.getByRole("group", { name: "Edit Graph 1" });
     await panel.getByRole("button", { name: "Add function" }).click();
@@ -691,7 +689,7 @@ test.describe("editing math on the board", () => {
     await width.press("Enter");
     await height.fill("245");
     await height.press("Enter");
-    const container = page.locator(".excalidraw__embeddable-container");
+    const container = mathOnBoard(page);
     await expect.poll(async () => Math.round((await container.boundingBox())!.height)).toBe(245);
 
     const graph = (await container.boundingBox())!;
@@ -720,34 +718,37 @@ test.describe("editing math on the board", () => {
     await expect(height).toHaveValue("245");
   });
 
+  // Clicks, drags and edits math on the board: steps 8, 9 and 14.
   test("a click selects an equation or graph and drags it; Enter edits it, like a double-click", async ({ page }) => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 200, y: 150 });
     await addWithKeyboard(page, { kind: "Equation", latex: "x+1=2", x: 700, y: 200 });
-    const containers = page.locator(".excalidraw__embeddable-container");
+    const containers = mathOnBoard(page);
     const graph = (await containers.first().boundingBox())!;
     const middle = { x: graph.x + graph.width / 2, y: graph.y + graph.height / 2 };
 
     // Excalidraw's "Click to interact" is gone: a click in the middle just selects.
     await page.mouse.click(middle.x, middle.y);
     await page.waitForTimeout(300);
-    const active = await page.evaluate(
-      () =>
-        (
-          window as unknown as { __excalidrawAPI: { getAppState(): { activeEmbeddable: unknown } } }
-        ).__excalidrawAPI.getAppState().activeEmbeddable,
-    );
-    expect(active).toBeNull();
+    if ((await boardKind(page)) === "excalidraw") {
+      const active = await page.evaluate(
+        () =>
+          (
+            window as unknown as { __excalidrawAPI: { getAppState(): { activeEmbeddable: unknown } } }
+          ).__excalidrawAPI.getAppState().activeEmbeddable,
+      );
+      expect(active).toBeNull();
+    }
     await expect(page.locator(".mc-embed").first()).not.toHaveClass(/mc-embed-live/);
 
     // …and dragging from the middle moves it.
-    const before = (await sceneElements(page))[0]!;
+    const before = (await drawnObjects(page))[0]!;
     await page.mouse.move(middle.x, middle.y);
     await page.mouse.down();
     await page.mouse.move(middle.x + 40, middle.y + 20, { steps: 4 });
     await page.mouse.move(middle.x + 80, middle.y + 40, { steps: 4 });
     await page.mouse.up();
-    await expect.poll(async () => (await sceneElements(page))[0]!.x).toBeGreaterThan(before.x + 50);
+    await expect.poll(async () => (await drawnObjects(page))[0]!.x).toBeGreaterThan(before.x + 50);
 
     // Enter edits the selected graph; Escape finishes.
     await page.keyboard.press("Enter");
@@ -797,7 +798,7 @@ test.describe("editing math on the board", () => {
   test("pressing Add function or a remove button leaves focus in the math field until the click", async ({ page }) => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 300, y: 300 });
-    const graph = (await page.locator(".excalidraw__embeddable-container").boundingBox())!;
+    const graph = (await mathOnBoard(page).boundingBox())!;
     await page.mouse.dblclick(graph.x + graph.width * 0.25, graph.y + graph.height * 0.25);
     const panel = page.getByRole("group", { name: "Edit Graph 1" });
     const fields = panel.getByTestId("graph-function");
@@ -828,7 +829,7 @@ test.describe("editing math on the board", () => {
     const height = page.getByRole("spinbutton", { name: "Height" });
     await height.fill("250");
     await height.press("Enter");
-    const container = page.locator(".excalidraw__embeddable-container");
+    const container = mathOnBoard(page);
     await expect.poll(async () => Math.round((await container.boundingBox())!.height)).toBe(250);
     const graph = (await container.boundingBox())!;
     await page.mouse.dblclick(graph.x + graph.width * 0.25, graph.y + graph.height * 0.25);
@@ -857,7 +858,7 @@ test.describe("editing math on the board", () => {
   test("the graph editor's folded View section sets the range and resets it", async ({ page }) => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 100, y: 100 });
-    const graph = (await page.locator(".excalidraw__embeddable-container").boundingBox())!;
+    const graph = (await mathOnBoard(page).boundingBox())!;
     await page.mouse.dblclick(graph.x + graph.width * 0.25, graph.y + graph.height * 0.25);
     const panel = page.getByRole("group", { name: "Edit Graph 1" });
     const view = panel.getByRole("button", { name: "View", exact: true });
@@ -906,7 +907,7 @@ test.describe("copying math", () => {
     await addWithKeyboard(page, { kind: "Graph", x: 500, y: 150 });
     /** Where the two formulas and the graph are on screen now (editing the graph can move the board). */
     const measure = () =>
-      page.locator(".excalidraw__embeddable-container").evaluateAll((els) =>
+      mathOnBoard(page).evaluateAll((els) =>
         els.map((e) => {
           const r = e.getBoundingClientRect();
           return { x: r.x + r.width / 2, y: r.y + r.height / 2, left: r.x, top: r.y, width: r.width };
@@ -914,10 +915,12 @@ test.describe("copying math", () => {
       );
     const [first, , graph] = await measure();
 
-    // Copied on the board, the formula is Excalidraw's JSON: pasted, it's the math.
+    // Copied on the board, the formula is the board's JSON (Excalidraw's, or MathCanvas's own): pasted, it's the math.
     await page.mouse.click(first!.x, first!.y);
     await page.keyboard.press("ControlOrMeta+C");
-    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain("excalidraw/clipboard");
+    await expect
+      .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+      .toMatch(/excalidraw\/clipboard|mathcanvas\/clipboard/);
     await page.mouse.dblclick(graph!.left + graph!.width * 0.3, graph!.top + 40);
     const panel = page.getByTestId("graph-edit");
     const fields = panel.locator("math-field");
@@ -938,12 +941,18 @@ test.describe("copying math", () => {
       await page.keyboard.down("Shift");
       await page.mouse.click(two!.x, two!.y);
       await page.keyboard.up("Shift");
-      expect(await canvasSelection(page)).toHaveLength(2);
+      expect(await boardSelection(page)).toHaveLength(2);
       await page.keyboard.press("ControlOrMeta+C");
       await expect
         .poll(
           () =>
-            page.evaluate(async () => (await navigator.clipboard.readText()).split('"type":"embeddable"').length - 1),
+            page.evaluate(async () => {
+              const text = await navigator.clipboard.readText();
+              // The new board's: its objects. Excalidraw's: its embeds.
+              if (text.includes("mathcanvas/clipboard"))
+                return (JSON.parse(text) as { objects: unknown[] }).objects.length;
+              return text.split('"type":"embeddable"').length - 1;
+            }),
           { timeout: 2000 },
         )
         .toBe(2);
@@ -983,14 +992,25 @@ test.describe("style toolbar", () => {
     await bar.getByRole("button", { name: "Thick", exact: true }).click();
     await expect(bar.getByRole("button", { name: "Red", exact: true })).toHaveAttribute("aria-pressed", "true");
     await dragOnCanvas(page, [300, 200], [450, 260]);
-    await expect.poll(async () => (await sceneElements(page)).length).toBe(1);
-    const [stroke] = await sceneElements(page);
-    expect(stroke).toMatchObject({
-      type: "freedraw",
-      strokeColor: "#e03131",
-      strokeWidth: 4,
-      backgroundColor: "transparent",
-    });
+    if ((await boardKind(page)) === "svg") {
+      // The new board draws it in red with no fill, Thick, as the board file keeps it.
+      await expect.poll(async () => (await boardObjects(page)).length).toBe(1);
+      const [stroke] = await boardObjects(page);
+      expect(stroke).toMatchObject({ type: "freehand", style: { stroke: "#e03131", fill: null } });
+      await expect(page.locator(".mc-objects > [data-object-type=freehand] path").first()).toHaveAttribute(
+        "fill",
+        "#e03131",
+      );
+    } else {
+      await expect.poll(async () => (await sceneElements(page)).length).toBe(1);
+      const [stroke] = await sceneElements(page);
+      expect(stroke).toMatchObject({
+        type: "freedraw",
+        strokeColor: "#e03131",
+        strokeWidth: 4,
+        backgroundColor: "transparent",
+      });
+    }
   });
 
   test("with something selected it restyles that, and More colors has the full palette", async ({ page }) => {
@@ -1016,8 +1036,15 @@ test.describe("style toolbar", () => {
     await expect(palette).toBeHidden();
     expect(await lastAnnouncement(page)).toBe("Colored Rectangle 1 teal");
     await expect(bar.getByRole("button", { name: "More colors, teal chosen" })).toBeFocused();
-    const [rect] = await sceneElements(page);
-    expect(rect).toMatchObject({ strokeColor: "#099268", backgroundColor: "#a5d8ff" });
+    // The board draws the new colors.
+    if ((await boardKind(page)) === "svg") {
+      const outline = page.locator(".mc-objects > [data-object-type=shape] > g > rect").first();
+      await expect(outline).toHaveAttribute("stroke", "#099268");
+      await expect(outline).toHaveAttribute("fill", "#a5d8ff");
+    } else {
+      const [rect] = await sceneElements(page);
+      expect(rect).toMatchObject({ strokeColor: "#099268", backgroundColor: "#a5d8ff" });
+    }
 
     // Escape closes it without choosing.
     await page.keyboard.press("Enter");
@@ -1046,20 +1073,32 @@ test.describe("style toolbar", () => {
       await dragOnCanvas(page, [...from], [...to]);
       await page.keyboard.press("Escape");
     }
-    await expect.poll(async () => (await sceneElements(page)).length).toBe(3);
-    // Excalidraw inks a pen stroke several times its width across; a line or a shape's edge just its width.
-    expect((await sceneElements(page)).map((e) => [e.type, e.strokeWidth])).toEqual([
-      ["freedraw", 4],
-      ["line", 24],
-      ["rectangle", 24],
-    ]);
+    if ((await boardKind(page)) === "svg") {
+      // The new board draws a line and a shape's edge as wide as the pen stroke's outline.
+      await expect.poll(async () => (await boardObjects(page)).length).toBe(3);
+      const objects = page.locator(".mc-objects > [data-object-id]");
+      await expect(objects.nth(1).locator("polyline:not([data-part=hit])")).toHaveAttribute("stroke-width", "24");
+      await expect(objects.nth(2).locator("rect:not([data-part=hit])")).toHaveAttribute("stroke-width", "24");
+    } else {
+      await expect.poll(async () => (await sceneElements(page)).length).toBe(3);
+      // Excalidraw inks a pen stroke several times its width across; a line or a shape's edge just its width.
+      expect((await sceneElements(page)).map((e) => [e.type, e.strokeWidth])).toEqual([
+        ["freedraw", 4],
+        ["line", 24],
+        ["rectangle", 24],
+      ]);
+    }
     // Still "thick" to the board, the style bar and the details.
     await outlineItems(page).last().click();
     const bar = page.getByRole("group", { name: "Style of Rectangle 1" });
     await expect(bar.getByRole("button", { name: "Thick", exact: true })).toHaveAttribute("aria-pressed", "true");
     await bar.getByRole("button", { name: "Thin", exact: true }).click();
     expect(await lastAnnouncement(page)).toBe("Made the lines of Rectangle 1 thin");
-    await expect.poll(async () => (await sceneElements(page))[2]!.strokeWidth).toBe(2.5);
+    if ((await boardKind(page)) === "svg") {
+      await expect(
+        page.locator(".mc-objects > [data-object-id]").nth(2).locator("rect:not([data-part=hit])"),
+      ).toHaveAttribute("stroke-width", "2.5");
+    } else await expect.poll(async () => (await sceneElements(page))[2]!.strokeWidth).toBe(2.5);
   });
 });
 
@@ -1067,23 +1106,27 @@ test.describe("drawing over graphs", () => {
   test("pen strokes over a graph show on top of it, and can be selected with it", async ({ page }) => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Graph", latex: "y=x^2", x: 100, y: 100 });
-    const graph = (await page.locator(".excalidraw__embeddable-container").boundingBox())!;
+    const graph = (await mathOnBoard(page).boundingBox())!;
     await page.keyboard.press("Escape");
-    const canvas = page.locator("#canvas-region .excalidraw");
+    const canvas = boardElement(page);
     await canvas.focus();
     await page.keyboard.press("p");
     await page.mouse.move(graph.x - 30, graph.y + 60);
     await page.mouse.down();
     for (let i = 1; i <= 20; i++) await page.mouse.move(graph.x - 30 + i * 18, graph.y + 60 + i * 8);
     await page.mouse.up();
-    expect((await sceneElements(page)).map((e) => e.type)).toEqual(["embeddable", "freedraw"]);
+    const svg = (await boardKind(page)) === "svg";
+    await expect.poll(async () => (await boardObjects(page)).map((o) => o.type)).toEqual(["graph", "freehand"]);
 
     // Excalidraw always puts a graph above the canvas, so nothing between its plot
     // and the canvas may be opaque, or it would hide what's drawn over it.
     const opaque = await page.evaluate(() => {
       const found: string[] = [];
-      let el: Element | null = document.querySelector(".excalidraw__embeddable-container svg");
-      while (el && !el.classList.contains("excalidraw__embeddable-container")) {
+      // On either board, from the plot up to its box over the drawing.
+      let el: Element | null = document.querySelector(
+        ".excalidraw__embeddable-container svg, .mc-board-html > [data-math=graph] svg",
+      );
+      while (el && !el.matches(".excalidraw__embeddable-container, .mc-board-html")) {
         const cs = getComputedStyle(el);
         if (cs.backgroundColor !== "rgba(0, 0, 0, 0)" || cs.backgroundImage !== "none")
           found.push(el.className.toString());
@@ -1096,12 +1139,15 @@ test.describe("drawing over graphs", () => {
     // Both are their own objects, and a selection box takes them together.
     await canvas.focus();
     await page.keyboard.press("s");
+    // A selection box is a drag on Excalidraw; on the new board a drag pans, and Shift + drag draws the box.
+    if (svg) await page.keyboard.down("Shift");
     await page.mouse.move(graph.x - 60, graph.y - 30);
     await page.mouse.down();
     await page.mouse.move(graph.x + graph.width / 2, graph.y + graph.height / 2, { steps: 5 });
     await page.mouse.move(graph.x + graph.width + 40, graph.y + graph.height + 40, { steps: 5 });
     await page.mouse.up();
-    await expect.poll(async () => (await canvasSelection(page)).length).toBe(2);
+    if (svg) await page.keyboard.up("Shift");
+    await expect.poll(async () => (await boardSelection(page)).length).toBe(2);
   });
 });
 
@@ -1110,11 +1156,11 @@ test.describe("touch screens", () => {
 
   test("fingers keep drawing after a stylus was used, unless only a stylus should draw", async ({ page }) => {
     await openApp(page);
-    const canvas = page.locator("#canvas-region .excalidraw");
+    const canvas = boardElement(page);
     await canvas.focus();
     await page.keyboard.press("p");
     const cdp = await page.context().newCDPSession(page);
-    const strokes = async () => (await sceneElements(page)).filter((e) => e.type === "freedraw").length;
+    const strokes = async () => (await boardObjects(page)).filter((o) => o.type === "freehand").length;
 
     // A stylus stroke: Excalidraw would now stop fingers drawing ("pen mode").
     const pen = async (type: "mousePressed" | "mouseMoved" | "mouseReleased", x: number, y: number) =>
@@ -1182,7 +1228,7 @@ test.describe("touch screens", () => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 300, y: 200 });
     await addWithKeyboard(page, { kind: "Equation", latex: "a+b", x: 800, y: 200 });
-    await page.locator("#canvas-region .excalidraw").focus();
+    await focusBoard(page);
     await page.keyboard.press("Escape");
     const cdp = await page.context().newCDPSession(page);
     const doubleTap = async (x: number, y: number) => {
@@ -1192,7 +1238,7 @@ test.describe("touch screens", () => {
       }
     };
 
-    const graph = (await page.locator(".excalidraw__embeddable-container").first().boundingBox())!;
+    const graph = (await mathOnBoard(page).first().boundingBox())!;
     await doubleTap(graph.x + graph.width * 0.3, graph.y + graph.height * 0.3);
     const panel = page.getByTestId("graph-edit");
     const fn = panel.locator("math-field").first();
@@ -1205,7 +1251,7 @@ test.describe("touch screens", () => {
     await expect(panel).toBeHidden();
     await expect(page.locator("#outline-region")).toContainText("y equals x plus 1");
 
-    const formula = (await page.locator(".excalidraw__embeddable-container").last().boundingBox())!;
+    const formula = (await mathOnBoard(page).last().boundingBox())!;
     await doubleTap(formula.x + formula.width / 2, formula.y + formula.height / 2);
     const field = page.getByTestId("inline-math");
     await expect(field).toBeFocused();
@@ -1214,33 +1260,17 @@ test.describe("touch screens", () => {
     await page.keyboard.press("Enter");
     await expect(page.locator("#outline-region")).toContainText("a plus b plus c");
     // Nothing typed reached the board.
-    expect((await sceneElements(page)).map((e) => e.type)).toEqual(["embeddable", "embeddable"]);
+    expect((await boardObjects(page)).map((o) => o.type)).toEqual(["graph", "equation"]);
   });
 
   test("a pinch keeps the board under a finger that's held still", async ({ page }) => {
     await openApp(page);
     const cdp = await page.context().newCDPSession(page);
-    const view = () =>
-      page.evaluate(() => {
-        const s = (
-          window as unknown as {
-            __excalidrawAPI: {
-              getAppState(): {
-                zoom: { value: number };
-                scrollX: number;
-                scrollY: number;
-                offsetLeft: number;
-                offsetTop: number;
-              };
-            };
-          }
-        ).__excalidrawAPI.getAppState();
-        return s;
-      });
+    const view = () => boardView(page);
     const still = { x: 300, y: 400 };
     const sceneUnder = async (x: number, y: number) => {
       const s = await view();
-      return { x: (x - s.offsetLeft) / s.zoom.value - s.scrollX, y: (y - s.offsetTop) / s.zoom.value - s.scrollY };
+      return { x: (x - s.left) / s.zoom - s.scrollX, y: (y - s.top) / s.zoom - s.scrollY };
     };
     const before = await sceneUnder(still.x, still.y);
     const moving = { x: 400, y: 450 };
@@ -1263,7 +1293,7 @@ test.describe("touch screens", () => {
     // the zoom. Until then the board only followed the point between the fingers,
     // half the moving finger's (30, 15): so the board slid (15, 7.5) under the
     // still finger, and from there it stayed under it as it zoomed.
-    await expect.poll(async () => (await view()).zoom.value).toBeCloseTo(4 / 1.3, 2);
+    await expect.poll(async () => (await view()).zoom).toBeCloseTo(4 / 1.3, 2);
     const after = await sceneUnder(still.x, still.y);
     expect(before.x - after.x).toBeCloseTo(15, 0);
     expect(before.y - after.y).toBeCloseTo(7.5, 0);
@@ -1272,20 +1302,14 @@ test.describe("touch screens", () => {
   test("on a graph being edited, two fingers move and pinch its plane, not the board", async ({ page }) => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 100, y: 100 });
-    const container = page.locator(".excalidraw__embeddable-container");
+    const container = mathOnBoard(page);
     let graph = (await container.boundingBox())!;
     await page.mouse.dblclick(graph.x + graph.width * 0.25, graph.y + graph.height * 0.25);
     const panel = page.getByRole("group", { name: "Edit Graph 1" });
     await expect(panel).toBeVisible();
     await page.waitForTimeout(200);
     graph = (await container.boundingBox())!;
-    const zoom = () =>
-      page.evaluate(
-        () =>
-          (
-            window as unknown as { __excalidrawAPI: { getAppState(): { zoom: { value: number } } } }
-          ).__excalidrawAPI.getAppState().zoom.value,
-      );
+    const zoom = async () => (await boardView(page)).zoom;
     const boardZoom = await zoom();
     const cdp = await page.context().newCDPSession(page);
     const [cx, cy] = [graph.x + graph.width / 2, graph.y + graph.height / 2];
@@ -1311,15 +1335,7 @@ test.describe("touch screens", () => {
   test("two fingers moved together move the board without zooming, though their spacing wobbles", async ({ page }) => {
     await openApp(page);
     const cdp = await page.context().newCDPSession(page);
-    const state = () =>
-      page.evaluate(() => {
-        const s = (
-          window as unknown as {
-            __excalidrawAPI: { getAppState(): { zoom: { value: number }; scrollX: number } };
-          }
-        ).__excalidrawAPI.getAppState();
-        return { zoom: s.zoom.value, scrollX: s.scrollX };
-      });
+    const state = () => boardView(page);
     const before = await state();
     const fingers = (type: "touchStart" | "touchMove", i: number) => {
       // 120 px apart, give or take 20.

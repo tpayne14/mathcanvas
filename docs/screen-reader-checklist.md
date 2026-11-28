@@ -162,6 +162,22 @@ Record results per combination. Mark each item ✅ (works), ⚠️ (works, but c
 - [ ] Selecting something on the canvas announces "Selected …".
 - [ ] Drawing with a tool announces "Drew Rectangle 1", "Added text …".
 
+## 10. MathCanvas's own board (the default since 1.8)
+
+The new board (roadmap 1.0, [`canvas-plan.md`](canvas-plan.md)) puts every object in the page, so the canvas itself can be used with a screen reader, not only the outline. Open the app with `?canvas=svg` (it's remembered; `?canvas=excalidraw` goes back).
+
+- [ ] F6 reaches the board, read as "Board, group"; arrow keys move the view, and nothing else is said.
+- [ ] Tab from the board lands on the first object, read as its type, name and description, e.g. "rectangle, Rectangle 1, 160 wide by 100 tall at (100, 100)". Tab and Shift + Tab walk the objects in reading order (rows from the top, then left to right), then leave the board.
+- [ ] Focusing an object selects it ("Selected Oval" once, not twice) and draws a thick ring around it, outside its edge.
+- [ ] Arrow keys on an object move it 10 units (Shift + arrow, 1), and say "Moved Oval"; a run of presses is one undo step.
+- [ ] Enter on text or a shape opens a text field over it, named "Text of Text 1" or "Text in Rectangle 1"; typing and Escape say what changed. Enter on an equation, graph or geometry opens its editor, as a double-click does.
+- [ ] Escape clears the selection; a second Escape goes back to the board. Delete or Backspace removes the focused object (or the selection), says "Deleted Oval", and the focus moves to the next object.
+- [ ] Ctrl + A on the board selects everything ("Selected 7 objects").
+- [ ] An equation's spoken form is its name ("x squared plus 1 equals 5"); worked steps are in its description.
+- [ ] A graph's sliders on the board aren't Tab stops (they're a pointer shortcut); the sliders in Details are.
+- [ ] High contrast: the focus ring is 4 px and the selection outline and handles stay visible; in Windows' forced colors they use the system highlight.
+- [ ] Reduce motion: nothing on the board animates (focusing an off-screen object jumps to it).
+
 ## Sign-off
 
 A release can go out when sections 1 to 7 have no ❌ in at least one NVDA combination and one VoiceOver combination. List every ⚠️ as an issue.

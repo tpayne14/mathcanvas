@@ -9,6 +9,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
 import { announce } from "../../a11y/announcer";
+import { focusNextFrameIfLost } from "../base/behaviour";
 import type { WorkspaceActions } from "../../doc/actions";
 import { snapping } from "../../doc/geometryActions";
 import {
@@ -3191,9 +3192,8 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
             const fromKeys = byKeyboard || constructMenu.byKeyboard;
             chooseTool(c, false);
             setConstructMenu(null);
-            // From the keyboard, on to the first point to pick.
-            if (fromKeys)
-              requestAnimationFrame(() => plot.current?.querySelector<HTMLElement>("[data-handle]")?.focus());
+            // From the keyboard, on to the first point to pick, unless Tab got somewhere first.
+            if (fromKeys) focusNextFrameIfLost(() => plot.current?.querySelector<HTMLElement>("[data-handle]"));
           }}
           onClose={closeConstruct}
         />

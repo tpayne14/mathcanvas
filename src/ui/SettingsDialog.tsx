@@ -1,8 +1,10 @@
 import type { CSSProperties, ReactNode } from "react";
 import {
+  BUTTON_SIZES,
   GRAPH_SOUND_LENGTHS,
   TEXT_SCALES,
   useSettings,
+  type ButtonSize,
   type FontSetting,
   type GeometryMeasurements,
   type MotionSetting,
@@ -203,11 +205,12 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose(): vo
       </Section>
 
       <Section title="Toolbar">
-        <Toggle
-          checked={settings.largeTargets}
-          onChange={(largeTargets) => settings.update({ largeTargets })}
-          label="Larger buttons"
-          hint="Makes every button and field bigger and easier to hit, for touch screens or shaky hands."
+        <Choice<ButtonSize>
+          legend="Button size"
+          name="button-size"
+          value={settings.buttonSize}
+          onChange={(buttonSize) => settings.update({ buttonSize })}
+          options={BUTTON_SIZES}
         />
         <Toggle
           checked={settings.showToolNames}

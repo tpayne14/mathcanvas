@@ -4,7 +4,7 @@ import { createFrame } from "./factories";
 import { frameContents, frameOf } from "./frames";
 import { boundsOfPoints, type Bounds } from "./geometry";
 import { displayName, nextAutoLabel } from "./naming";
-import type { DocObject, Frame, ObjectId, ObjectPatch, WorkspaceDocument } from "./types";
+import { objectOf, type DocObject, type Frame, type ObjectId, type ObjectPatch, type WorkspaceDocument } from "./types";
 
 /** Room left around the objects in a new frame, as Excalidraw's "Wrap selection in frame" leaves. */
 export const FRAME_PADDING = 16;
@@ -47,10 +47,10 @@ export function createFrameActions({ doc, execute }: FrameActionDeps): FrameActi
   return {
     putInFrame(ids, frameId) {
       const current = doc();
-      const frame = frameId ? current.objects[frameId] : undefined;
+      const frame = frameId ? objectOf(current, frameId) : undefined;
       if (frameId && frame?.type !== "frame") return false;
       const targets = ids
-        .map((id) => current.objects[id])
+        .map((id) => objectOf(current, id))
         .filter((o): o is DocObject => Boolean(o) && o!.type !== "frame" && (o!.frameId ?? null) !== frameId);
       if (targets.length === 0) return false;
       const commands: Command[] = targets.map((o) => ({ type: "update", id: o.id, patch: { frameId } }));
@@ -64,7 +64,7 @@ export function createFrameActions({ doc, execute }: FrameActionDeps): FrameActi
     wrapInFrame(ids, bounds) {
       const current = doc();
       const targets = ids
-        .map((id) => current.objects[id])
+        .map((id) => objectOf(current, id))
         .filter((o): o is DocObject => Boolean(o) && o!.type !== "frame");
       if (targets.length === 0) return null;
       const made = createFrame({
@@ -123,7 +123,7 @@ export function estimatedBounds(objects: readonly DocObject[]): Bounds | null {
  * called the same unless someone chose that; a name someone typed is kept.
  */
 export function withoutCopiedFrameNames(doc: WorkspaceDocument, objects: readonly DocObject[]): DocObject[] {
-  const taken = new Set(doc.order.map((id) => doc.objects[id]?.label));
+  const taken = new Set(doc.order.map((id) => objectOf(doc, id)?.label));
   return objects.map((obj) => {
     if (obj.type !== "frame" || !/^Frame \d+$/.test(obj.label)) return obj;
     if (!taken.has(obj.label)) {
@@ -138,9 +138,9 @@ export function withoutCopiedFrameNames(doc: WorkspaceDocument, objects: readonl
 export function withFrameContents(doc: WorkspaceDocument, ids: readonly ObjectId[]): ObjectId[] {
   const all = new Set<ObjectId>();
   for (const id of ids) {
-    if (!doc.objects[id]) continue;
+    if (!objectOf(doc, id)) continue;
     all.add(id);
-    if (doc.objects[id]!.type === "frame") for (const inside of frameContents(doc, id)) all.add(inside.id);
+    if (objectOf(doc, id)!.type === "frame") for (const inside of frameContents(doc, id)) all.add(inside.id);
   }
   return [...all];
 }
@@ -161,24 +161,24 @@ export function frameChangeLabel(
   verb: (patch: ObjectPatch) => string,
 ): string | null {
   const { adds, updates, deletes } = changes;
-  const objectOf = (u: Update) => doc.objects[u.id]!;
+  const updated = (u: Update) => objectOf(doc, u.id)!;
   const joined = updates.filter((u) => u.patch.frameId);
   const left = updates.filter((u) => u.patch.frameId === null);
   const frameOfId = (id: ObjectId | null | undefined) =>
-    (id ? (doc.objects[id] ?? adds.find((a) => a.id === id)) : undefined) as DocObject | undefined;
+    (id ? (objectOf(doc, id) ?? adds.find((a) => a.id === id)) : undefined) as DocObject | undefined;
 
   // A new frame with things put in it: "Wrap selection in frame".
   const newFrames = adds.filter((a) => a.type === "frame");
   if (newFrames.length === 1 && adds.length === 1 && deletes.length === 0 && updates.length > 0) {
     const frame = newFrames[0]!;
     if (updates.every((u) => onlyFrameId(u.patch) && u.patch.frameId === frame.id)) {
-      return `Put ${nameOrCount(updates.map(objectOf))} in a new frame, ${displayName(frame)}`;
+      return `Put ${nameOrCount(updates.map(updated))} in a new frame, ${displayName(frame)}`;
     }
   }
   if (adds.length) return null;
 
   // A frame deleted: what was in it stays on the board.
-  const deletedFrames = deletes.map((id) => doc.objects[id]).filter((o) => o?.type === "frame");
+  const deletedFrames = deletes.map((id) => objectOf(doc, id)).filter((o) => o?.type === "frame");
   if (deletedFrames.length === 1 && deletes.length === 1 && updates.every((u) => u.patch.frameId === null)) {
     const kept = frameContents(doc, deletedFrames[0]!.id).length;
     return kept
@@ -188,9 +188,9 @@ export function frameChangeLabel(
   if (deletes.length) return null;
 
   // A frame moved or resized on the canvas, with what's in it.
-  const frameUpdates = updates.filter((u) => doc.objects[u.id]?.type === "frame");
+  const frameUpdates = updates.filter((u) => objectOf(doc, u.id)?.type === "frame");
   if (frameUpdates.length === 1) {
-    const frame = objectOf(frameUpdates[0]!);
+    const frame = updated(frameUpdates[0]!);
     const others = updates.filter((u) => u !== frameUpdates[0]);
     // Its name typed above it on the board.
     const { label } = frameUpdates[0]!.patch;
@@ -217,13 +217,13 @@ export function frameChangeLabel(
     const frame = frameOfId(joined[0]!.patch.frameId);
     if (!frame || !joined.every((u) => u.patch.frameId === frame.id)) return null;
     const moved = updates.every((u) => onlyFrameId(u.patch)) ? "Put" : `${verb(updates[0]!.patch)}`;
-    const what = nameOrCount(updates.map(objectOf));
+    const what = nameOrCount(updates.map(updated));
     return moved === "Put" ? `Put ${what} in ${displayName(frame)}` : `${moved} ${what} into ${displayName(frame)}`;
   }
   if (left.length === updates.length && updates.length) {
-    const from = frameOf(doc, objectOf(left[0]!));
-    const fromName = from && left.every((u) => objectOf(u).frameId === from.id) ? displayName(from) : "their frames";
-    const what = nameOrCount(updates.map(objectOf));
+    const from = frameOf(doc, updated(left[0]!));
+    const fromName = from && left.every((u) => updated(u).frameId === from.id) ? displayName(from) : "their frames";
+    const what = nameOrCount(updates.map(updated));
     return updates.every((u) => onlyFrameId(u.patch))
       ? `Took ${what} out of ${fromName}`
       : `${verb(updates[0]!.patch)} ${what} out of ${fromName}`;

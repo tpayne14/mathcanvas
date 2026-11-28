@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./test";
-import { expectAccessible, lastAnnouncement, openApp, outlineItems } from "./helpers";
+import { expectAccessible, focusBoard, lastAnnouncement, openApp, outlineItems } from "./helpers";
 
 const mode = (page: Page) => page.getByTestId("geometry-mode");
 const tool = (page: Page, name: string) => page.locator(`[data-geometry-tool="${name}"]`);
@@ -128,7 +128,7 @@ test.describe("Geometry mode", () => {
   }) => {
     await openApp(page);
     // Y chooses the Geometry tool, and Enter on the canvas puts one in the middle and opens it.
-    await page.locator("#canvas-region .excalidraw").focus();
+    await focusBoard(page);
     await page.keyboard.press("y");
     await page.keyboard.press("Enter");
     await expect(mode(page)).toBeVisible();
@@ -323,7 +323,7 @@ test.describe("Geometry mode", () => {
     await page.getByRole("button", { name: "Done" }).click();
 
     // With it selected on the board, I opens it too.
-    await page.locator("#canvas-region .excalidraw").focus();
+    await focusBoard(page);
     await page.keyboard.press("i");
     await expect(mode(page)).toBeVisible();
     await page.keyboard.press("Escape");

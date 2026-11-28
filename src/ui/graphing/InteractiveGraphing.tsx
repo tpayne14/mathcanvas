@@ -183,7 +183,14 @@ export function InteractiveGraphing({ graph, actions, dark, onClose, read, histo
   const numberLine = showsNumberLine(graph.display, graph.functions);
   const tools = useMemo(() => graphingTools(numberLine), [numberLine]);
   const [tool, setTool] = useState<GraphingTool>("select");
-  const [drag, setDrag] = useState<Drag | null>(null);
+  const [drag, setDragState] = useState<Drag | null>(null);
+  // The drag as it is now, for the pointer and key listeners: set with it, not after the next render, which a
+  // busy device can hold back past the pointer being let go (the piece would land where the pointer was before).
+  const dragNow = useRef<Drag | null>(null);
+  const setDrag = (next: Drag | null) => {
+    dragNow.current = next;
+    setDragState(next);
+  };
   // What's selected (a piece tapped, or several in a box), with its options open beside it.
   const [menu, setMenu] = useState<{
     ids: readonly string[];
@@ -382,9 +389,9 @@ export function InteractiveGraphing({ graph, actions, dark, onClose, read, histo
 
   // Listeners outlive the render that made them: they read state, and call
   // these, through here, so a change never starts from pieces as they were.
-  const latest = useRef({ tool, toGraph, pieces, view, grid, drag, place, remove, save, select, selected, inBox });
+  const latest = useRef({ tool, toGraph, pieces, view, grid, place, remove, save, select, selected, inBox });
   useEffect(() => {
-    latest.current = { tool, toGraph, pieces, view, grid, drag, place, remove, save, select, selected, inBox };
+    latest.current = { tool, toGraph, pieces, view, grid, place, remove, save, select, selected, inBox };
   });
 
   /**
@@ -413,7 +420,7 @@ export function InteractiveGraphing({ graph, actions, dark, onClose, read, histo
   const follow = (pointerId: number) => {
     const move = (e: PointerEvent) => {
       if (e.pointerId !== pointerId) return;
-      const now = latest.current.drag;
+      const now = dragNow.current;
       if (!now) return;
       setDrag(dragTo(now, { x: e.clientX, y: e.clientY }, e.ctrlKey || e.metaKey));
     };
@@ -422,7 +429,7 @@ export function InteractiveGraphing({ graph, actions, dark, onClose, read, histo
       window.removeEventListener("pointermove", move, true);
       window.removeEventListener("pointerup", up, true);
       window.removeEventListener("pointercancel", up, true);
-      const last = latest.current.drag;
+      const last = dragNow.current;
       setDrag(null);
       if (!last || e.type === "pointercancel") return;
       // Ctrl pressed or let go at the last moment counts too.
@@ -473,7 +480,7 @@ export function InteractiveGraphing({ graph, actions, dark, onClose, read, histo
     if (!el) return;
     const down = (e: PointerEvent) => {
       const { tool: current, toGraph: where, pieces: all } = latest.current;
-      if (current === "pan" || latest.current.drag) return;
+      if (current === "pan" || dragNow.current) return;
       if (e.pointerType === "mouse" && e.button !== 0) return;
       e.preventDefault();
       e.stopPropagation();
@@ -598,7 +605,7 @@ export function InteractiveGraphing({ graph, actions, dark, onClose, read, histo
     // Ctrl (or ⌘) pressed or let go mid-drag turns snapping off or on there and then, without the pointer moving.
     const modifier = (e: KeyboardEvent) => {
       if (e.key !== "Control" && e.key !== "Meta") return false;
-      const now = latest.current.drag;
+      const now = dragNow.current;
       const free = e.ctrlKey || e.metaKey;
       if (now && now.free !== free) setDrag(dragTo(now, now.client, free));
       return true;
@@ -609,7 +616,7 @@ export function InteractiveGraphing({ graph, actions, dark, onClose, read, histo
       if (e.key === "Escape") {
         e.preventDefault();
         e.stopPropagation();
-        if (latest.current.drag) setDrag(null);
+        if (dragNow.current) setDrag(null);
         else if (menu) closeMenu();
         else if (latest.current.tool !== "select") chooseTool("select", false);
         else onClose();
@@ -618,7 +625,7 @@ export function InteractiveGraphing({ graph, actions, dark, onClose, read, histo
       const target = e.target instanceof HTMLElement ? e.target : null;
       const typing = Boolean(target?.closest("input, textarea, math-field, [contenteditable=true]"));
       // Delete or Backspace removes what's selected (its options are open), all of it.
-      if ((e.key === "Delete" || e.key === "Backspace") && selected.length && !typing && !latest.current.drag) {
+      if ((e.key === "Delete" || e.key === "Backspace") && selected.length && !typing && !dragNow.current) {
         e.preventDefault();
         e.stopPropagation();
         const byKeyboard = menu?.byKeyboard;

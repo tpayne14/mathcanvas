@@ -4,7 +4,9 @@ import {
   addWithKeyboard,
   expectAccessible,
   fakeRecognition,
+  focusBoard,
   lastAnnouncement,
+  mathOnBoard,
   openApp,
   outlineItems,
   say,
@@ -369,7 +371,7 @@ test.describe("Interactive graphing", () => {
   test("on a number line: dots, segments and rays on a row of their own", async ({ page }) => {
     await openApp(page);
     await newGraph(page, "x>3");
-    const before = (await page.locator(".excalidraw__embeddable-container").boundingBox())!.height;
+    const before = (await mathOnBoard(page).boundingBox())!.height;
     await details(page).getByRole("button", { name: "Interactive graphing" }).click();
     await expect(page.getByRole("heading", { name: "Interactive graphing: Number line 1" })).toBeVisible();
     await expect(tool(page, "shade")).toHaveCount(0);
@@ -388,7 +390,7 @@ test.describe("Interactive graphing", () => {
       "Ray 1, red: open circle at -1 and a ray to the left, meaning x is less than",
     );
     // The board's number line grew a row for it.
-    const after = (await page.locator(".excalidraw__embeddable-container").boundingBox())!.height;
+    const after = (await mathOnBoard(page).boundingBox())!.height;
     expect(after).toBeGreaterThan(before + 40);
     await expect(page.locator('[data-testid=number-line] [data-row="1"] [data-end="open"]')).toHaveCount(1);
   });
@@ -415,7 +417,7 @@ test.describe("Interactive graphing", () => {
     await fakeRecognition(page);
     await openApp(page);
     await addWithKeyboard(page, { kind: "Graph", x: 100, y: 100 });
-    await page.locator("#canvas-region .excalidraw").focus();
+    await focusBoard(page);
     await talk(page, "interactive mode");
     await expect(mode(page)).toBeVisible();
     await talk(page, "add a closed point at 2, 3");
@@ -434,7 +436,7 @@ test.describe("Interactive graphing", () => {
     await fakeRecognition(page);
     await openApp(page);
     await addWithKeyboard(page, { kind: "Graph", x: 100, y: 100 });
-    await page.locator("#canvas-region .excalidraw").focus();
+    await focusBoard(page);
     await talk(page, "interactive mode");
     await expect(mode(page)).toBeVisible();
     const strip = mode(page).getByTestId("voice-strip");
@@ -483,7 +485,7 @@ test.describe("Interactive graphing", () => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Graph", x: 100, y: 100 });
     await outlineItems(page).first().click();
-    await page.locator("#canvas-region .excalidraw").focus();
+    await focusBoard(page);
     await page.keyboard.press("i");
     await expect(mode(page)).toBeVisible();
     await page.keyboard.press("Escape");
@@ -636,7 +638,7 @@ test.describe("the link icon", () => {
 
     await outlineItems(page).first().click();
     await expect(icon).toHaveAccessibleName("Details of Graph 1");
-    const graph = (await page.locator(".excalidraw__embeddable-container").first().boundingBox())!;
+    const graph = (await mathOnBoard(page).first().boundingBox())!;
     const box = (await icon.boundingBox())!;
     // Just past the graph's top-right corner.
     expect(box.x).toBeGreaterThan(graph.x + graph.width);

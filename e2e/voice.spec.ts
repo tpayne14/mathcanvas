@@ -6,7 +6,9 @@ import {
   expectAccessible,
   fakeRecognition,
   fakeSpeech,
+  focusBoard,
   lastAnnouncement,
+  mathOnBoard,
   openApp,
   outlineItems,
   outlineName,
@@ -63,7 +65,7 @@ test.describe("voice input", () => {
     await fakeRecognition(page);
     await openApp(page);
     await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 100, y: 100 });
-    const graph = (await page.locator(".excalidraw__embeddable-container").boundingBox())!;
+    const graph = (await mathOnBoard(page).boundingBox())!;
     await page.mouse.dblclick(graph.x + graph.width * 0.25, graph.y + graph.height * 0.25);
     const panel = page.getByRole("group", { name: "Edit Graph 1" });
     await panel.getByRole("button", { name: "Add function" }).click();
@@ -91,7 +93,7 @@ test.describe("voice input", () => {
   test("words go to the text being edited, the selected text, or a new text box", async ({ page }) => {
     await fakeRecognition(page);
     await openApp(page);
-    await page.locator("#canvas-region .excalidraw").focus();
+    await focusBoard(page);
 
     // Nothing open or selected: a new text box, capitalized.
     await holdMic(page, () => say(page, "the slope is 2"));
@@ -178,7 +180,7 @@ test.describe("voice input", () => {
   test("the mic and the voice strip pass axe", async ({ page }, testInfo) => {
     await fakeRecognition(page);
     await openApp(page);
-    await page.locator("#canvas-region .excalidraw").focus();
+    await focusBoard(page);
     await page.keyboard.down("Shift");
     await page.keyboard.down("Space");
     await expect(strip(page)).toContainText("Listening");
@@ -193,18 +195,19 @@ test.describe("voice input", () => {
   test("the voice pill floats over the board: nothing moves when it shows or goes", async ({ page }) => {
     await fakeRecognition(page);
     await openApp(page);
-    // The canvas, and the toolbars along its top and bottom.
+    // The canvas (Excalidraw's, or the SVG board's), and the toolbars along its top and bottom.
+    const board = ".excalidraw__canvas.interactive, #canvas-region .mc-board-svg";
     const boxes = () =>
       Promise.all(
-        ["#canvas-region", ".excalidraw__canvas.interactive", "[data-canvas-bar=top]", "[data-canvas-bar=bottom]"].map(
-          (selector) => page.locator(selector).boundingBox(),
+        ["#canvas-region", board, "[data-canvas-bar=top]", "[data-canvas-bar=bottom]"].map((selector) =>
+          page.locator(selector).boundingBox(),
         ),
       );
     const before = await boxes();
     // Once the words make a new text box, it's selected and its style toolbar joins the top bar.
     const withoutTopBar = (all: Awaited<ReturnType<typeof boxes>>) => all.filter((_, i) => i !== 2);
 
-    await page.locator("#canvas-region .excalidraw").focus();
+    await focusBoard(page);
     await page.keyboard.down("Shift");
     await page.keyboard.down("Space");
     await expect(strip(page)).toContainText("Listening");
@@ -237,7 +240,7 @@ test.describe("voice input", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await openApp(page);
     await addWithKeyboard(page, { kind: "Graph", latex: "y=x^2", x: 40, y: 200 });
-    await page.locator("#canvas-region .excalidraw").focus();
+    await focusBoard(page);
     await holdShiftSpace(page, () => say(page, "interactive mode"));
     const graphing = page.getByTestId("interactive-graphing");
     await expect(graphing).toBeVisible();
@@ -266,7 +269,7 @@ test.describe("voice commands", () => {
   test("an equation from start to finish by voice: add, say the math, check it, done", async ({ page }) => {
     await fakeRecognition(page);
     await openApp(page);
-    await page.locator("#canvas-region .excalidraw").focus();
+    await focusBoard(page);
 
     await talk(page, "add equation");
     const field = page.getByTestId("inline-math");
@@ -298,7 +301,7 @@ test.describe("voice commands", () => {
   test("plot starts a graph, then adds to the selected one", async ({ page }) => {
     await fakeRecognition(page);
     await openApp(page);
-    await page.locator("#canvas-region .excalidraw").focus();
+    await focusBoard(page);
 
     await talk(page, "plot y equals x squared");
     const field = page.getByTestId("inline-math");
@@ -396,7 +399,7 @@ test.describe("voice commands", () => {
   test("words that aren't a command are still typed, and Settings can turn commands off", async ({ page }) => {
     await fakeRecognition(page);
     await openApp(page);
-    await page.locator("#canvas-region .excalidraw").focus();
+    await focusBoard(page);
     await talk(page, "the answer is next to the graph");
     await expect(outlineItems(page).first()).toHaveAccessibleName(outlineName("The answer is next to the graph, Text"));
 
@@ -414,7 +417,7 @@ test.describe("voice commands", () => {
     const settings = page.getByRole("dialog", { name: "Settings" });
     await settings.getByRole("checkbox", { name: "Voice commands" }).uncheck();
     await settings.getByRole("button", { name: "Done" }).click();
-    await page.locator("#canvas-region .excalidraw").focus();
+    await focusBoard(page);
     await talk(page, "undo");
     await expect(strip(page)).toHaveAttribute("data-kind", "text");
     await expect(page.getByRole("textbox", { name: "Text", exact: true })).toHaveValue(
@@ -425,7 +428,7 @@ test.describe("voice commands", () => {
   test("“what can I say” lists the commands, and “close” closes the list", async ({ page }, testInfo) => {
     await fakeRecognition(page);
     await openApp(page);
-    await page.locator("#canvas-region .excalidraw").focus();
+    await focusBoard(page);
     await talk(page, "what can I say");
     const dialog = page.getByRole("dialog", { name: "Keyboard shortcuts and voice commands" });
     await expect(dialog).toBeVisible();
@@ -482,7 +485,7 @@ test.describe("microphone", () => {
     await fakeRecognition(page, { takesTrack: true });
     await watchMicrophone(page);
     await openApp(page);
-    await page.locator("#canvas-region .excalidraw").focus();
+    await focusBoard(page);
     await holdShiftSpace(page, async () => {
       await expect(strip(page)).toContainText("Listening");
       // The recognizer listens to the microphone MathCanvas opened.
@@ -504,7 +507,7 @@ test.describe("microphone", () => {
     await fakeRecognition(page, { takesTrack: true });
     await watchMicrophone(page, { silent: true });
     await openApp(page);
-    await page.locator("#canvas-region .excalidraw").focus();
+    await focusBoard(page);
     await holdShiftSpace(page, async () => {
       await expect(strip(page)).toContainText("Listening");
       await page.waitForTimeout(1200);
@@ -584,7 +587,7 @@ test.describe("microphone", () => {
     await settings.getByRole("button", { name: "Done" }).click();
 
     // Voice input uses the chosen microphone.
-    await page.locator("#canvas-region .excalidraw").focus();
+    await focusBoard(page);
     await holdShiftSpace(page, () => say(page, "hello"));
     await expect(strip(page)).toContainText("Added a new text box");
     expect((await micRequests(page)).at(-1)!.audio.deviceId).toEqual({ ideal: chosen });
@@ -594,7 +597,7 @@ test.describe("microphone", () => {
     await fakeRecognition(page);
     await watchMicrophone(page);
     await openApp(page);
-    await page.locator("#canvas-region .excalidraw").focus();
+    await focusBoard(page);
     await holdShiftSpace(page, async () => {
       await expect(strip(page)).toContainText("Listening");
       await expect(strip(page).getByTestId("mic-meter")).toBeHidden();
@@ -615,7 +618,7 @@ test.describe("microphone", () => {
     await fakeRecognition(page, { takesTrack: true });
     await watchMicrophone(page);
     await openApp(page);
-    await page.locator("#canvas-region .excalidraw").focus();
+    await focusBoard(page);
     await holdShiftSpace(page, async () => {
       await expect(strip(page)).toContainText("Listening");
       await page.evaluate(() => (window as unknown as MicWindow).__failRecognition("audio-capture"));

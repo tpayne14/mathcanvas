@@ -1,5 +1,5 @@
 import { test as unguarded } from "@playwright/test";
-import { addWithKeyboard, openApp } from "./helpers";
+import { addWithKeyboard, boardKind, mathOnBoard, openApp } from "./helpers";
 import { expect, test } from "./test";
 
 test.describe("hosting headers (public/_headers)", () => {
@@ -21,7 +21,7 @@ test.describe("hosting headers (public/_headers)", () => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Text", text: "Solve for x" });
     await addWithKeyboard(page, { kind: "Equation", latex: "\\frac{1}{2}" });
-    await expect(page.locator(".excalidraw__embeddable-container .ML__latex")).toBeVisible();
+    await expect(mathOnBoard(page).locator(".ML__latex")).toBeVisible();
     const fonts = await page.evaluate(async () => {
       await document.fonts.ready;
       const faces = [...document.fonts].filter((face) => face.status !== "unloaded");
@@ -31,7 +31,9 @@ test.describe("hosting headers (public/_headers)", () => {
       };
     });
     expect(fonts.failed).toEqual([]);
-    expect(fonts.loaded).toEqual(expect.arrayContaining(["Nunito", "Atkinson Hyperlegible"]));
+    // The Excalidraw board writes text in its own Nunito; the new board in the student's font setting.
+    const textFont = (await boardKind(page)) === "svg" ? "Atkinson Hyperlegible" : "Nunito";
+    expect(fonts.loaded).toEqual(expect.arrayContaining([textFont, "Atkinson Hyperlegible", "KaTeX_Main"]));
   });
 
   // Unguarded: these deliberately break the policy to show it's enforced.
@@ -39,8 +41,13 @@ test.describe("hosting headers (public/_headers)", () => {
     await openApp(page);
     const result = await page.evaluate(async () => {
       const script = document.createElement("script");
-      script.textContent = "window.__inlineRan = true";
-      document.head.append(script);
+      try {
+        // On MathCanvas's own board Trusted Types refuse the script's text first; elsewhere the policy blocks it.
+        script.textContent = "window.__inlineRan = true";
+        document.head.append(script);
+      } catch {
+        // Refused.
+      }
       // Blocked by the browser before anything is sent.
       const fetched = await fetch("https://example.com/").then(
         () => "sent",

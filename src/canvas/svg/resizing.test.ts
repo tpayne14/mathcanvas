@@ -1,0 +1,176 @@
+import { describe, expect, it } from "vitest";
+import { createEquation, createFrame, createFreehand, createShape, createText } from "../../doc/factories";
+import type { DocObject } from "../../doc/types";
+import { drawnBounds, equationSize, localBox, rotatePoint, rotationCenter } from "./drawing";
+import { HANDLE_GAP, handleLayout, resizeBy, resizeChange, rotationTo, screenCorners } from "./resizing";
+
+/** Resizing and rotating on the new board, the pure parts (docs/canvas-plan.md, step 10). */
+
+const rect = (rotation = 0): DocObject => ({
+  ...createShape({ id: "r", kind: "rectangle", position: { x: 100, y: 100 }, size: { width: 200, height: 100 } }),
+  rotation,
+});
+const at100 = { tx: 0, ty: 0, s: 1 };
+
+/** Where a point of the object (its own units) is on the board. */
+function onBoard(obj: DocObject, p: { x: number; y: number }) {
+  const r = rotatePoint(p, rotationCenter(obj), obj.rotation);
+  return { x: obj.position.x + r.x, y: obj.position.y + r.y };
+}
+
+describe("handles", () => {
+  it("sit on the corners when they fit 8 px apart, and the rotation handle clears them above", () => {
+    const layout = handleLayout(rect(), at100, 44);
+    expect(layout.corners).toEqual([
+      { x: 100, y: 100 },
+      { x: 300, y: 100 },
+      { x: 300, y: 200 },
+      { x: 100, y: 200 },
+    ]);
+    expect(layout.single).toBeNull();
+    // Half a handle above the corner handles' tops, plus the gap, plus half its own.
+    expect(layout.rotate).toEqual({ x: 200, y: 100 - 22 - 44 - HANDLE_GAP });
+  });
+
+  it("keep the same size and gap on screen at every zoom and Button size", () => {
+    for (const s of [0.25, 1, 4]) {
+      for (const target of [44, 56, 64]) {
+        const layout = handleLayout(rect(), { tx: 0, ty: 0, s }, target);
+        const corners = screenCorners(rect(), { tx: 0, ty: 0, s });
+        const across = corners[1]!.x - corners[0]!.x;
+        const down = corners[3]!.y - corners[0]!.y;
+        if (layout.corners) {
+          // Neighbouring handles' edges are at least the gap apart.
+          expect(across - target).toBeGreaterThanOrEqual(HANDLE_GAP);
+          expect(down - target).toBeGreaterThanOrEqual(HANDLE_GAP);
+        } else {
+          expect(Math.min(across, down)).toBeLessThan(target + HANDLE_GAP);
+          // One handle, a target and a gap below the bottom edge.
+          expect(layout.single!.y - corners[2]!.y).toBeCloseTo(target + HANDLE_GAP);
+        }
+      }
+    }
+    // At 25% the 200 by 100 box is 50 by 25 on screen: one handle. At 400%, corners.
+    expect(handleLayout(rect(), { tx: 0, ty: 0, s: 0.25 }, 44).corners).toBeNull();
+    expect(handleLayout(rect(), { tx: 0, ty: 0, s: 4 }, 64).corners).not.toBeNull();
+  });
+
+  it("turn with the object, and a frame has no rotation handle", () => {
+    const turned = handleLayout(rect(90), at100, 44);
+    // Turned 90° about its middle (200, 150), "up" points right.
+    expect(turned.rotate!.x).toBeCloseTo(200 + 50 + 22 + 44 + HANDLE_GAP);
+    expect(turned.rotate!.y).toBeCloseTo(150);
+    const frame = createFrame({ position: { x: 0, y: 0 }, size: { width: 300, height: 200 } });
+    expect(handleLayout(frame, at100, 44).rotate).toBeNull();
+  });
+});
+
+describe("resizing", () => {
+  it("drags a corner with the opposite one staying put", () => {
+    const obj = rect();
+    const r = resizeBy(obj, 2, { x: 400, y: 250 }, false);
+    expect(r.sx).toBe(1.5);
+    expect(r.sy).toBe(1.5);
+    const change = resizeChange(obj, r)!;
+    expect(change).toEqual({
+      kind: "update",
+      id: "r",
+      patch: { size: { width: 300, height: 150 }, position: { x: 100, y: 100 } },
+    });
+    // Dragging the top-left corner keeps the bottom right.
+    const fromTopLeft = resizeChange(obj, resizeBy(obj, 0, { x: 200, y: 150 }, false))!;
+    expect(fromTopLeft).toMatchObject({ patch: { size: { width: 100, height: 50 }, position: { x: 200, y: 150 } } });
+  });
+
+  it("keeps the opposite corner of a turned object where it is on the board", () => {
+    const obj = rect(30);
+    const fixed = onBoard(obj, { x: 0, y: 0 });
+    const target = onBoard(obj, { x: 260, y: 140 });
+    const r = resizeBy(obj, 2, target, false);
+    const change = resizeChange(obj, r)!;
+    const after = { ...obj, ...(change.kind === "update" ? change.patch : {}) } as DocObject;
+    const stillFixed = onBoard(after, { x: 0, y: 0 });
+    expect(stillFixed.x).toBeCloseTo(fixed.x, 1);
+    expect(stillFixed.y).toBeCloseTo(fixed.y, 1);
+    expect(localBox(after)).toMatchObject({ maxX: 260, maxY: 140 });
+  });
+
+  it("with Shift, stretches both ways by the larger amount", () => {
+    const r = resizeBy(rect(), 2, { x: 500, y: 210 }, true);
+    expect(r.sx).toBe(2);
+    expect(r.sy).toBe(2);
+  });
+
+  it("scales a line's or pen stroke's points, and leaves a flat side flat", () => {
+    const line = createShape({ id: "l", kind: "line", position: { x: 0, y: 0 } });
+    const flat = {
+      ...line,
+      points: [
+        { x: 0, y: 0 },
+        { x: 100, y: 0 },
+      ],
+      size: { width: 100, height: 0 },
+    };
+    const change = resizeChange(flat, resizeBy(flat, 2, { x: 300, y: 50 }, false))!;
+    expect(change).toMatchObject({
+      patch: {
+        points: [
+          { x: 0, y: 0 },
+          { x: 300, y: 0 },
+        ],
+        size: { width: 300, height: 0 },
+      },
+    });
+    const pen = createFreehand({
+      id: "p",
+      position: { x: 0, y: 0 },
+      points: [
+        { x: 0, y: 0 },
+        { x: 10, y: 20 },
+      ],
+    });
+    const scaled = resizeChange(pen, resizeBy(pen, 2, { x: 20, y: 40 }, false))!;
+    expect(scaled).toMatchObject({
+      patch: {
+        points: [
+          { x: 0, y: 0 },
+          { x: 20, y: 40 },
+        ],
+      },
+    });
+  });
+
+  it("scales an equation's or text's font by the smaller stretch, centered in the dragged box", () => {
+    const eq = createEquation({ id: "e", latex: "x+1=2", position: { x: 0, y: 0 }, fontSize: 40 });
+    const { width, height } = equationSize(eq);
+    // Much further down than across: across (1.5 times) wins.
+    const r = resizeBy(eq, 2, { x: width * 1.5, y: height * 4 }, false);
+    const change = resizeChange(eq, r)!;
+    expect(change).toMatchObject({ patch: { fontSize: 60 } });
+    const after = { ...eq, ...(change.kind === "update" ? change.patch : {}) } as DocObject;
+    const b = drawnBounds(after);
+    expect((b.minX + b.maxX) / 2).toBeCloseTo(r.middle.x, 0);
+    expect((b.minY + b.maxY) / 2).toBeCloseTo(r.middle.y, 0);
+    const text = createText({ id: "t", text: "hi", position: { x: 0, y: 0 }, fontSize: 20 });
+    const tb = localBox(text);
+    expect(resizeChange(text, resizeBy(text, 2, { x: tb.maxX * 2, y: tb.maxY * 2 }, false))).toMatchObject({
+      patch: { fontSize: 40 },
+    });
+    // No change of size, no change.
+    expect(resizeChange(text, resizeBy(text, 2, { x: tb.maxX, y: tb.maxY }, false))).toBeNull();
+  });
+});
+
+describe("rotating", () => {
+  it("points the handle at the pointer, snapping to 15° unless Alt is held", () => {
+    const obj = rect();
+    // The middle is (200, 150). Straight up is 0°, right is 90°, down is 180°.
+    expect(rotationTo(obj, { x: 200, y: 0 }, false)).toBe(0);
+    expect(rotationTo(obj, { x: 400, y: 150 }, false)).toBe(90);
+    expect(rotationTo(obj, { x: 200, y: 400 }, false)).toBe(180);
+    expect(rotationTo(obj, { x: 0, y: 150 }, false)).toBe(270);
+    // About 7° right of up snaps to 0, or stays 7.1 with Alt.
+    expect(rotationTo(obj, { x: 212.5, y: 50 }, false)).toBe(0);
+    expect(rotationTo(obj, { x: 212.5, y: 50 }, true)).toBeCloseTo(7.1, 1);
+  });
+});

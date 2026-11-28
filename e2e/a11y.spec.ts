@@ -1,5 +1,13 @@
 import { expect, test } from "./test";
-import { addWithKeyboard, chooseFromMenu, expectAccessible, openApp, outlineItems } from "./helpers";
+import {
+  addWithKeyboard,
+  chooseFromMenu,
+  expectAccessible,
+  focusBoard,
+  mathOnBoard,
+  openApp,
+  outlineItems,
+} from "./helpers";
 
 const THEMES = ["light", "dark", "high-contrast"] as const;
 
@@ -52,7 +60,7 @@ test.describe("axe: no serious or critical violations", () => {
       await openApp(page);
       await addWithKeyboard(page, { kind: "Graph", latex: "y=mx+b", x: 300, y: 0 });
       // Editing the graph on the board, and the style toolbar with its palette open.
-      const graph = (await page.locator(".excalidraw__embeddable-container").boundingBox())!;
+      const graph = (await mathOnBoard(page).boundingBox())!;
       await page.mouse.dblclick(graph.x + graph.width * 0.25, graph.y + graph.height * 0.25);
       await expect(page.getByTestId("graph-edit")).toBeVisible();
       await page.getByTestId("graph-edit").getByRole("button", { name: "View", exact: true }).click();
@@ -123,13 +131,15 @@ test.describe("axe: no serious or critical violations", () => {
 test.describe("layout and targets", () => {
   for (const [setting, size] of [
     ["compact", 36],
-    ["large", 44],
+    ["standard", 44],
+    ["large", 56],
+    ["largest", 64],
   ] as const) {
     test(`every visible button and option is at least ${size} by ${size} pixels (${setting})`, async ({ page }) => {
       await page.addInitScript(
-        (large) =>
-          localStorage.setItem("mathcanvas-settings", JSON.stringify({ state: { largeTargets: large }, version: 1 })),
-        setting === "large",
+        (buttonSize) =>
+          localStorage.setItem("mathcanvas-settings", JSON.stringify({ state: { buttonSize }, version: 3 })),
+        setting,
       );
       await openApp(page);
       await addWithKeyboard(page, { kind: "Text", text: "hello" });
@@ -152,6 +162,31 @@ test.describe("layout and targets", () => {
       expect(small).toEqual([]);
     });
   }
+
+  test("Larger buttons, saved before button sizes, becomes the Standard size", async ({ page }) => {
+    await page.addInitScript(() =>
+      localStorage.setItem("mathcanvas-settings", JSON.stringify({ state: { largeTargets: true }, version: 2 })),
+    );
+    await openApp(page);
+    await expect(page.locator("html")).toHaveAttribute("data-targets", "standard");
+    await chooseFromMenu(page, "Settings");
+    await expect(page.getByRole("radio", { name: /^Standard/ })).toBeChecked();
+    await page.getByRole("radio", { name: /^Largest/ }).check();
+    await expect(page.locator("html")).toHaveAttribute("data-targets", "largest");
+  });
+
+  test("the largest buttons fit a phone-sized screen without sideways scrolling", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.addInitScript(() =>
+      localStorage.setItem("mathcanvas-settings", JSON.stringify({ state: { buttonSize: "largest" }, version: 3 })),
+    );
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Rectangle", text: "A long label to wrap" });
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+  });
 
   for (const width of [1280, 375]) {
     test(`text at 200% reflows without sideways scrolling at ${width}px`, async ({ page }) => {
@@ -193,7 +228,7 @@ test.describe("layout and targets", () => {
     await page.reload();
     await expect(show).toBeVisible();
     // F6 from the canvas reaches the folded sidebar's button.
-    await page.locator("#canvas-region .excalidraw").focus();
+    await focusBoard(page);
     await page.keyboard.press("F6");
     await expect(show).toBeFocused();
     await page.keyboard.press("Enter");

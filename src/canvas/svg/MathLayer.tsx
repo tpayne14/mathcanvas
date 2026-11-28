@@ -1,0 +1,143 @@
+import { memo, useMemo, type CSSProperties } from "react";
+import type { DocObject, Equation, Graph, ObjectId, ObjectPatch, WorkspaceDocument } from "../../doc/types";
+import { parametersFor } from "../../math/graph";
+import { showsNumberLine } from "../../math/numberLine";
+import { useCanvasEditing } from "../../ui/canvasEditing";
+import { workedLatex, workedSpeech } from "../../math/solving";
+import { EquationView } from "../../ui/math/EquationView";
+import { GraphSliders } from "../../ui/math/GraphSliders";
+import { GraphView } from "../../ui/math/GraphView";
+import { NumberLineView } from "../../ui/math/NumberLineView";
+import { measureEquation } from "../../ui/math/equationMarkup";
+import { localBox, rotationCenter, setEquationMeasure } from "./drawing";
+
+// Equations' boxes on the board are their typeset size, measured as the Excalidraw board measures them.
+setEquationMeasure(measureEquation);
+
+/**
+ * The board's HTML layer (docs/canvas-plan.md, section 2 and step 5): equation glyphs and graphs, each at
+ * its object's box, in a `div` that SvgCanvas moves with the same transform as the drawing. Equations are
+ * MathLive's HTML, which WebKit misplaces inside a transformed `foreignObject`; graphs are drawn as our own SVG (GraphPlot, step 15)
+ * and their sliders real range inputs. Each object's `<g>` in the SVG keeps the focus, the name and the
+ * ring; what's here is hidden from screen readers. A graph's sliders are a pointer shortcut, as on the
+ * Excalidraw board (GraphSliders): screen readers and the keyboard use the ones in the details panel.
+ * Like on the Excalidraw board, this layer is above the drawing. Graphs are inert to the pointer (only
+ * their sliders take it) except while one is edited in place (step 14), when it takes it all.
+ */
+
+export interface MathLayerProps {
+  doc: WorkspaceDocument;
+  /** An edit made inside an object on the board (a graph's view or points, while it's edited in place). */
+  onEdit(id: ObjectId, patch: ObjectPatch): void;
+  /** A graph's slider moved (one undo step per drag). */
+  onSetParameter(id: ObjectId, name: string, value: number): void;
+  /** A slider value typed exactly. */
+  onTypeParameter(id: ObjectId, name: string, value: number): void;
+}
+
+/** Where an object's HTML goes: its box in canvas units, turned about its middle as the SVG turns it. */
+function placement(obj: DocObject): CSSProperties {
+  const b = localBox(obj);
+  const c = rotationCenter(obj);
+  return {
+    left: obj.position.x + b.minX,
+    top: obj.position.y + b.minY,
+    width: b.maxX - b.minX,
+    height: b.maxY - b.minY,
+    ...(obj.rotation
+      ? { transform: `rotate(${obj.rotation}deg)`, transformOrigin: `${c.x - b.minX}px ${c.y - b.minY}px` }
+      : {}),
+  };
+}
+
+function EquationGlyphs({ obj }: { obj: Equation }) {
+  // While it's edited in place, its editor is drawn over it instead (step 14).
+  const editing = useCanvasEditing((e) => e.id === obj.id);
+  return (
+    <div
+      data-object-id={obj.id}
+      data-math="equation"
+      className={`mc-board-math mc-embed ${editing ? "invisible" : ""}`}
+      style={placement(obj)}
+    >
+      <EquationView
+        latex={workedLatex(obj.latex, obj.solving)}
+        fontSize={obj.fontSize}
+        color={obj.style.stroke}
+        spoken={obj.solving?.steps.length ? workedSpeech(obj.latex, obj.solving) : undefined}
+        decorative
+      />
+    </div>
+  );
+}
+
+function GraphBox({ obj, onEdit, onSetParameter, onTypeParameter }: { obj: Graph } & ItemCallbacks) {
+  // A graph being edited in place (step 14) takes the pointer, so its points drag and its plane moves and
+  // zooms, gets a border, and plots its functions as they're typed.
+  const editing = useCanvasEditing((e) => e.id === obj.id);
+  const draft = useCanvasEditing((e) => (e.id === obj.id ? e.draft : null));
+  const graph = useMemo(
+    () => (draft ? { ...obj, functions: draft, parameters: parametersFor(draft, obj.parameters) } : obj),
+    [obj, draft],
+  );
+  return (
+    <div
+      data-object-id={obj.id}
+      data-math="graph"
+      data-editing={editing ? "" : undefined}
+      className={`mc-board-math mc-board-graph mc-embed ${editing ? "mc-embed-live mc-embed-editing" : ""}`}
+      style={placement(obj)}
+    >
+      <div className={`mc-board-plot ${editing ? "" : "mc-embed-inert"}`} aria-hidden="true">
+        {showsNumberLine(graph.display, graph.functions) ? (
+          <NumberLineView
+            graph={graph}
+            interactive={editing}
+            onViewChange={(viewport) => onEdit(obj.id, { viewport })}
+          />
+        ) : (
+          <GraphView
+            graph={graph}
+            id={obj.id}
+            svg
+            interactive={editing}
+            onViewChange={(viewport) => onEdit(obj.id, { viewport })}
+            onMovePoint={(pointId, x, y) =>
+              onEdit(obj.id, { plotPoints: obj.plotPoints.map((p) => (p.id === pointId ? { ...p, x, y } : p)) })
+            }
+          />
+        )}
+      </div>
+      {graph.parameters.length ? (
+        <GraphSliders
+          parameters={graph.parameters}
+          onChange={(name, value) => onSetParameter(obj.id, name, value)}
+          onType={(name, value) => onTypeParameter(obj.id, name, value)}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+type ItemCallbacks = Omit<MathLayerProps, "doc">;
+
+/** One object's HTML, drawn again only when the object changes (commands keep unchanged objects the same). */
+const MathItem = memo(function MathItem({ obj, ...callbacks }: { obj: DocObject } & ItemCallbacks) {
+  if (obj.type === "equation") return <EquationGlyphs obj={obj} />;
+  if (obj.type === "graph") return <GraphBox obj={obj} {...callbacks} />;
+  return null;
+});
+
+/** Every equation and graph, bottom first, as the SVG stacks them. */
+export const MathLayer = memo(function MathLayer({ doc, ...callbacks }: MathLayerProps) {
+  return (
+    <>
+      {doc.order.map((id) => {
+        const obj = doc.objects[id];
+        return obj && (obj.type === "equation" || obj.type === "graph") ? (
+          <MathItem key={id} obj={obj} {...callbacks} />
+        ) : null;
+      })}
+    </>
+  );
+});
