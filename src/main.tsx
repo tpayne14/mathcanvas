@@ -24,7 +24,7 @@ if (import.meta.env.VITE_E2E) {
   (window as unknown as { __mathcanvas: unknown }).__mathcanvas = { workspace, trustedTypes: trustedTypesReport };
 }
 
-// `?canvas=svg` tries MathCanvas's own board (docs/canvas-plan.md); `?canvas=excalidraw` goes back.
+// MathCanvas's own board is the default (1.8); `?canvas=excalidraw` opens the old one until it's removed.
 applyCanvasSwitch(window.location.search);
 
 // Trusted Types are required on MathCanvas's own board (canvas plan step 16; the owner's decision D3).

@@ -162,7 +162,7 @@ Record results per combination. Mark each item ✅ (works), ⚠️ (works, but c
 - [ ] Selecting something on the canvas announces "Selected …".
 - [ ] Drawing with a tool announces "Drew Rectangle 1", "Added text …".
 
-## 10. MathCanvas's own board (`?canvas=svg`)
+## 10. MathCanvas's own board (the default since 1.8)
 
 The new board (roadmap 1.0, [`canvas-plan.md`](canvas-plan.md)) puts every object in the page, so the canvas itself can be used with a screen reader, not only the outline. Open the app with `?canvas=svg` (it's remembered; `?canvas=excalidraw` goes back).
 

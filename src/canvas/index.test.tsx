@@ -39,5 +39,6 @@ describe("choosing the canvas", () => {
     expect(await screen.findByRole("group", { name: "Board" }, { timeout: 10_000 })).toBeInTheDocument();
     // onReady runs in an effect after the board mounts, which can land after it first appears.
     await waitFor(() => expect(onReady).toHaveBeenCalled());
-  });
+    // Loading the math layer can take longer than a test's usual 5 seconds when the whole suite runs at once.
+  }, 20_000);
 });

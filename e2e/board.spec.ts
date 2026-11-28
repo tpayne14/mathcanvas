@@ -151,14 +151,19 @@ async function openSaved(page: Page, objects: readonly { id: string }[]) {
 const openEveryType = (page: Page) => openSaved(page, EVERY_TYPE);
 
 test.describe("the SVG board", () => {
-  test("opens with ?canvas=svg instead of Excalidraw, and keeps the choice", async ({ page }) => {
-    await openBoard(page);
-    await expect(page.locator(".excalidraw")).toHaveCount(0);
+  test("opens by default (1.8); ?canvas=excalidraw opens the old board and keeps the choice", async ({ context }) => {
+    // A page of its own, without the project's ?canvas= added to every address.
+    const page = await context.newPage();
     await page.goto("/");
     await expect(page.getByRole("group", { name: "Board" })).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator(".excalidraw")).toHaveCount(0);
     await page.goto("/?canvas=excalidraw");
     await expect(page.locator("#canvas-region .excalidraw")).toBeVisible({ timeout: 30_000 });
-    await expect(page.locator(".mc-board")).toHaveCount(0);
+    await page.goto("/");
+    await expect(page.locator("#canvas-region .excalidraw")).toBeVisible({ timeout: 30_000 });
+    await page.goto("/?canvas=svg");
+    await expect(page.getByRole("group", { name: "Board" })).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator(".mc-board .excalidraw, #canvas-region .excalidraw")).toHaveCount(0);
   });
 
   test("the right-click menu opens from the keyboard too, and Escape puts the focus back", async ({
@@ -937,7 +942,7 @@ test.describe("the SVG board", () => {
     });
 
     test(`axe: the empty board, ${theme} theme`, async ({ page }, testInfo) => {
-      await page.goto("/");
+      await page.goto("/?canvas=svg");
       await page.evaluate((t) => {
         localStorage.setItem("mathcanvas-settings", JSON.stringify({ state: { theme: t, canvas: "svg" }, version: 3 }));
       }, theme);

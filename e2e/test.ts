@@ -39,9 +39,11 @@ export interface BoardOptions {
   board: Board;
 }
 
-/** Adds `canvas=svg` to an address in this app, unless it already names a board. */
+/**
+ * Adds `canvas=` with the project's board to an address in this app, unless it already names one: the new
+ * board is the default since 1.8, and `?canvas=excalidraw` opens the old one.
+ */
 export function withBoard(url: string, board: Board): string {
-  if (board === "excalidraw") return url;
   const parsed = new URL(url, "http://app.invalid");
   if (parsed.origin !== "http://app.invalid" || parsed.searchParams.has("canvas")) return url;
   parsed.searchParams.set("canvas", board);
@@ -58,10 +60,8 @@ export function withBoard(url: string, board: Board): string {
 export const test = base.extend<BoardOptions & { securityPolicyGuard: void }>({
   board: ["excalidraw", { option: true }],
   page: async ({ page, board }, use) => {
-    if (board !== "excalidraw") {
-      const goto = page.goto.bind(page);
-      page.goto = (url, options) => goto(withBoard(url, board), options);
-    }
+    const goto = page.goto.bind(page);
+    page.goto = (url, options) => goto(withBoard(url, board), options);
     await use(page);
     // On the new board Trusted Types are required, and MathLive's editor writes through the default policy's
     // allowlist (the owner's decision D3): nothing it writes should need anything removed.

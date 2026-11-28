@@ -41,8 +41,13 @@ test.describe("hosting headers (public/_headers)", () => {
     await openApp(page);
     const result = await page.evaluate(async () => {
       const script = document.createElement("script");
-      script.textContent = "window.__inlineRan = true";
-      document.head.append(script);
+      try {
+        // On MathCanvas's own board Trusted Types refuse the script's text first; elsewhere the policy blocks it.
+        script.textContent = "window.__inlineRan = true";
+        document.head.append(script);
+      } catch {
+        // Refused.
+      }
       // Blocked by the browser before anything is sent.
       const fetched = await fetch("https://example.com/").then(
         () => "sent",

@@ -8,8 +8,9 @@ export type FontSetting = "hyperlegible" | "opendyslexic" | "system";
 export type MotionSetting = "system" | "reduce" | "full";
 export type ResolvedTheme = "light" | "dark" | "high-contrast";
 /**
- * Which board draws the document: Excalidraw (everyone, until 1.8) or MathCanvas's own SVG
- * board (docs/canvas-plan.md). Hidden: not in Settings, set by opening the app with `?canvas=`.
+ * Which board draws the document: MathCanvas's own SVG board (everyone, since 1.8: the owner's decision
+ * D5) or, until it's removed, Excalidraw (docs/canvas-plan.md). Hidden: not in Settings, set by opening
+ * the app with `?canvas=`.
  */
 export type CanvasSetting = "excalidraw" | "svg";
 export const CANVAS_SETTINGS: readonly CanvasSetting[] = ["excalidraw", "svg"];
@@ -112,7 +113,7 @@ export const DEFAULT_SETTINGS: SettingsValues = {
   sayPoints: true,
   geometryMeasurements: "ready",
   snapRightAngles: true,
-  canvas: "excalidraw",
+  canvas: "svg",
 };
 
 interface SettingsState extends SettingsValues {
@@ -131,7 +132,7 @@ export const useSettings = create<SettingsState>()(
     }),
     {
       name: "mathcanvas-settings",
-      version: 3,
+      version: 4,
       storage: createJSONStorage(() => localStorage),
       migrate: migrateSettings,
       partialize: ({ update: _update, reset: _reset, ...values }): SettingsValues => values,
@@ -144,7 +145,7 @@ export const useSettings = create<SettingsState>()(
  * setting existed) means Excalidraw, so nothing changes for anyone who didn't opt in.
  */
 export function resolveCanvas(value: unknown): CanvasSetting {
-  return value === "svg" ? "svg" : "excalidraw";
+  return value === "excalidraw" ? "excalidraw" : "svg";
 }
 
 /** The board a `?canvas=` in the page's address asks for, if it names one. */
@@ -154,8 +155,8 @@ export function canvasFromSearch(search: string): CanvasSetting | null {
 }
 
 /**
- * Opening the app with `?canvas=svg` (or `?canvas=excalidraw`) chooses that board and keeps the choice
- * in this browser, so the owner and the tests can try the new board on the test link. Called once,
+ * Opening the app with `?canvas=excalidraw` (or `?canvas=svg`) chooses that board and keeps the choice
+ * in this browser, so the old board can still be reached until it's removed, and the tests choose theirs. Called once,
  * before the first render.
  */
 export function applyCanvasSwitch(search: string): void {
@@ -171,6 +172,8 @@ export function migrateSettings(persisted: unknown, version: number): Partial<Se
   if (version < 2 && values.micSensitivity === "normal") values.micSensitivity = "highest";
   // Version 2 had an on/off "Larger buttons" (44 pixels), which is now the Standard button size.
   if (version < 3 && largeTargets) values.buttonSize = "standard";
+  // Version 3 kept Excalidraw as everyone's board; version 4 moves everyone to MathCanvas's own (1.8).
+  if (version < 4) delete values.canvas;
   return values;
 }
 

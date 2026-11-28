@@ -21,13 +21,13 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 - **Sharing the teacher page:** it's private too (checked 23 November 2026), so share it by link from its Share menu before sending it to teachers.
 - **The final name:** before the teacher page is shared widely.
 - **The free tier's limits:** before Phase 3.
-- **Trying the new board on an iPad:** open the test link with `?canvas=svg` and pan a full board, draw, select, move and type. In CI's WebKit (no GPU) a 500-object board pans in about 150 ms against 30 ms in Chrome, which may only be the missing GPU ([canvas plan](../canvas-plan.md), section 8). Best before 1.8.
+- **Trying the new board on an iPad:** open the test link with `?canvas=svg` (the default on `redesign` since 28 November 2026) and pan a full board, draw, select, move and type. In CI's WebKit (no GPU) a 500-object board pans in about 150 ms against 30 ms in Chrome, which may only be the missing GPU ([canvas plan](../canvas-plan.md), section 8). Best before 1.8.
 
 ---
 
 ## In progress
 
-- **1.8: the new board as the default** (Up next, 1). Claimed 28 November 2026 by the project manager ([session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)).
+- **1.8: Excalidraw removed** (Up next, 1). Claimed 28 November 2026 by the project manager ([session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)).
 
 ---
 
@@ -35,9 +35,8 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 
 In order. Each step leaves the branch working.
 
-1. **1.8: the new board as the default** (the owner's answer to D5: option 1). MathCanvas's own board opens without `?canvas=svg`; `?canvas=excalidraw` still opens the old one until it's removed. The e2e projects swap: the default one runs the new board.
-2. **1.8: Excalidraw removed** with its adapter, `@excalidraw` tests (or moved to the new board), the CSP exceptions for it, the font fallback, the assets script and overrides stylesheet, and the README's limitations about it ([plan](../canvas-plan.md), section 1.8).
-3. **Sync: a shape left out after a rare merge.** The random three-store sync test (`sync.test.ts`) still finds, about once in 25,000 runs, a shape that merges into one with no `size`, so it's left out of the board. The test's Yjs client ids now come from its seed (28 November 2026), so a failure replays from the seed fast-check prints; 125,000 seeded runs haven't hit it yet. When CI or a stress run does, replay it, find which commands do it and keep that object whole as `shapeContent` does for kind and points. Low priority: about 1 in 25,000 runs, and it can no longer take CI down. The test no longer shrinks a failure, so it can't run CI out of memory meanwhile.
+1. **1.8: Excalidraw removed** with its adapter, `@excalidraw` tests (or moved to the new board), the CSP exceptions for it, the font fallback, the assets script and overrides stylesheet, and the README's limitations about it ([plan](../canvas-plan.md), section 1.8).
+2. **Sync: a shape left out after a rare merge.** The random three-store sync test (`sync.test.ts`) still finds, about once in 25,000 runs, a shape that merges into one with no `size`, so it's left out of the board. The test's Yjs client ids now come from its seed (28 November 2026), so a failure replays from the seed fast-check prints; 125,000 seeded runs haven't hit it yet. When CI or a stress run does, replay it, find which commands do it and keep that object whole as `shapeContent` does for kind and points. Low priority: about 1 in 25,000 runs, and it can no longer take CI down. The test no longer shrinks a failure, so it can't run CI out of memory meanwhile.
 
 After that, 1.1 to 1.7 wait for the prototype tests (0.3).
 
@@ -47,6 +46,7 @@ After that, 1.1 to 1.7 wait for the prototype tests (0.3).
 
 Latest first. Keep the last 15; the git history has the rest.
 
+- **28 November 2026:** 1.8: MathCanvas's own board is the default on `redesign` (D5). Saved settings move onto it; `?canvas=excalidraw` still opens the old board until it's removed. All 478 e2e and 2043 unit tests pass.
 - **28 November 2026:** The owner answered D5: option 1, finish 1.8 now (the new board as the default, then Excalidraw removed). Logged in the roadmap's Decisions; the work is in Up next.
 - **28 November 2026:** 1.8's board-only part (D4) is done: frames are made on the new board (Wrap selection in frame and Remove all elements from frame on its right-click menu, renamed by double-clicking the name, moved by the name). Every test that waited for 1.8 now runs on both boards.
 - **28 November 2026:** 1.8's board-only part (D4): pictures pasted or dropped onto the new board, and its own clipboard: Ctrl + C, X and V copy, cut and paste objects (every pasted object checked as a loaded board is), and a formula copied on the board pastes into a math field as its math.

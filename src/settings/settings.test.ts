@@ -40,13 +40,14 @@ describe("settings", () => {
 describe("the hidden canvas setting", () => {
   afterEach(() => useSettings.setState(DEFAULT_SETTINGS));
 
-  it("keeps Excalidraw unless the new board was chosen, including for settings saved before it existed", () => {
-    expect(DEFAULT_SETTINGS.canvas).toBe("excalidraw");
-    // Version 3 settings have no canvas; nothing is migrated, so the default (Excalidraw) fills it in.
-    expect(migrateSettings({ theme: "dark" }, 3)).toEqual({ theme: "dark" });
-    expect(resolveCanvas(undefined)).toBe("excalidraw");
-    expect(resolveCanvas("tldraw")).toBe("excalidraw");
-    expect(resolveCanvas("svg")).toBe("svg");
+  it("uses MathCanvas's own board, unless Excalidraw is asked for, and moves everyone onto it once (1.8)", () => {
+    expect(DEFAULT_SETTINGS.canvas).toBe("svg");
+    // Settings saved before version 4 had Excalidraw as everyone's board: that's dropped, so the default fills in.
+    expect(migrateSettings({ theme: "dark", canvas: "excalidraw" }, 3)).toEqual({ theme: "dark" });
+    expect(migrateSettings({ canvas: "excalidraw" }, 4)).toEqual({ canvas: "excalidraw" });
+    expect(resolveCanvas(undefined)).toBe("svg");
+    expect(resolveCanvas("tldraw")).toBe("svg");
+    expect(resolveCanvas("excalidraw")).toBe("excalidraw");
   });
 
   it("reads ?canvas= from the address, ignoring anything it doesn't name", () => {
@@ -59,16 +60,16 @@ describe("the hidden canvas setting", () => {
 
   it("switches boards with ?canvas= and keeps the choice, even through Reset", () => {
     applyCanvasSwitch("");
-    expect(useSettings.getState().canvas).toBe("excalidraw");
-    applyCanvasSwitch("?canvas=svg");
     expect(useSettings.getState().canvas).toBe("svg");
-    expect(JSON.parse(localStorage.getItem("mathcanvas-settings")!).state.canvas).toBe("svg");
-    applyCanvasSwitch("?canvas=nonsense");
-    expect(useSettings.getState().canvas).toBe("svg");
-    useSettings.getState().update({ theme: "dark" });
-    useSettings.getState().reset();
-    expect(useSettings.getState()).toMatchObject({ theme: "system", canvas: "svg" });
     applyCanvasSwitch("?canvas=excalidraw");
     expect(useSettings.getState().canvas).toBe("excalidraw");
+    expect(JSON.parse(localStorage.getItem("mathcanvas-settings")!).state.canvas).toBe("excalidraw");
+    applyCanvasSwitch("?canvas=nonsense");
+    expect(useSettings.getState().canvas).toBe("excalidraw");
+    useSettings.getState().update({ theme: "dark" });
+    useSettings.getState().reset();
+    expect(useSettings.getState()).toMatchObject({ theme: "system", canvas: "excalidraw" });
+    applyCanvasSwitch("?canvas=svg");
+    expect(useSettings.getState().canvas).toBe("svg");
   });
 });
