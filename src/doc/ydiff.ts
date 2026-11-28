@@ -8,7 +8,7 @@
  * - an object whose reference is unchanged is skipped;
  * - a new object gets a new Y.Map, a deleted one's Y.Map is removed;
  * - a changed object gets only its changed top-level keys set or deleted
- *   (`geoPoints` and `figures` are one key, `geoContent`);
+ *   (`geoPoints` and `figures` are one key, `geoContent`; a shape's `kind` and `points`, `shapeContent`);
  * - stacking order: objects keep their `z` unless their place changed. The
  *   objects outside a longest run whose `z` keys are already in the new order
  *   get new keys between their neighbours' (see orderKeys), so moving one
@@ -18,7 +18,7 @@ import { generateNKeysBetween } from "fractional-indexing";
 import * as Y from "yjs";
 import { deepEqual } from "./equality";
 import { type DocObject, type ObjectId, objectOf, type WorkspaceDocument } from "./types";
-import { isOrderKey, objectEntries, objectsOf, wellFormedText, Z_KEY } from "./ydoc";
+import { isOrderKey, objectEntries, objectsOf, SHAPE_CONTENT_FIELDS, wellFormedText, Z_KEY } from "./ydoc";
 
 /** `objects[id]`, only if it's the record's own entry (so "constructor" is only ever an id). */
 function own(objects: Readonly<Record<ObjectId, DocObject>>, id: ObjectId): DocObject | undefined {
@@ -91,6 +91,8 @@ function writeChangedFields(ymap: Y.Map<unknown>, before: DocObject, after: DocO
     old.delete(key);
   }
   for (const key of old.keys()) ymap.delete(key);
+  // A board saved before shapeContent: its old keys go once the pair is written together.
+  if (after.type === "shape") for (const key of SHAPE_CONTENT_FIELDS) if (ymap.has(key)) ymap.delete(key);
 }
 
 /**

@@ -7,7 +7,11 @@
  * - `objects`, a Y.Map holding one Y.Map per object, keyed by its id. Each
  *   top-level field is one key holding plain JSON, replaced whole. A geometry's
  *   `geoPoints` and `figures` are kept together under one key, `geoContent`, so
- *   a figure never names a point that isn't there.
+ *   a figure never names a point that isn't there. A shape's `kind` and `points`
+ *   are kept together the same way, under `shapeContent`, so two people's edits
+ *   never merge into a line or arrow without its points. Boards saved before
+ *   that have `kind` and `points` as keys of their own; they're still read, and
+ *   the next change to either moves them under `shapeContent`.
  * - Each object's `z` key: its place in the stacking order, a fractional index
  *   (`fractional-indexing`). It isn't a field of DocObject; `order` is the ids
  *   sorted by `z`, then by id.
@@ -26,6 +30,9 @@ export const LOAD_ORIGIN = Symbol("mathcanvas load");
 /** Keys in an object's Y.Map that aren't fields of DocObject. */
 export const Z_KEY = "z";
 export const GEO_CONTENT_KEY = "geoContent";
+export const SHAPE_CONTENT_KEY = "shapeContent";
+/** A shape's fields stored together under SHAPE_CONTENT_KEY (before it, keys of their own). */
+export const SHAPE_CONTENT_FIELDS = ["kind", "points"] as const;
 
 export function metaOf(ydoc: Y.Doc): Y.Map<unknown> {
   return ydoc.getMap("meta");
@@ -80,7 +87,7 @@ export function wellFormed(value: unknown): unknown {
 /**
  * An object's fields as its Y.Map stores them: `undefined` fields are left out
  * (Yjs would keep them as keys), a geometry's `geoPoints` and `figures` become
- * one `geoContent` value, and text is made well formed (wellFormedText).
+ * one `geoContent` value, a shape's `kind` and `points` one `shapeContent` value, and text is made well formed (wellFormedText).
  * Everything else is stored as it is: Yjs keeps nested arrays, `-0` and nested
  * `undefined` as they were, in memory and through an encoded update.
  */
@@ -89,10 +96,12 @@ export function objectEntries(obj: DocObject): [string, unknown][] {
   for (const [key, value] of Object.entries(obj)) {
     if (value === undefined) continue;
     if (obj.type === "geometry" && (key === "geoPoints" || key === "figures")) continue;
+    if (obj.type === "shape" && (key === "kind" || key === "points")) continue;
     entries.push([key, wellFormed(value)]);
   }
   if (obj.type === "geometry")
     entries.push([GEO_CONTENT_KEY, wellFormed({ geoPoints: obj.geoPoints, figures: obj.figures })]);
+  if (obj.type === "shape") entries.push([SHAPE_CONTENT_KEY, wellFormed({ kind: obj.kind, points: obj.points })]);
   return entries;
 }
 
@@ -118,14 +127,33 @@ export function toYDoc(doc: WorkspaceDocument, ydoc: Y.Doc = new Y.Doc()): Y.Doc
 
 /**
  * An object's Y.Map read into a plain record for validateObject: `z` dropped,
- * `geoContent` spread back into `geoPoints` and `figures` (and only from there).
+ * `geoContent` spread back into `geoPoints` and `figures` (and only from there),
+ * and `shapeContent` into `kind` and `points` (from their own keys on a board saved before it).
  * A null-prototype record, so a key like "__proto__" is only ever a key.
  */
 function plainFields(ymap: Y.Map<unknown>): Record<string, unknown> {
   const fields: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
   for (const [key, value] of ymap.entries()) {
-    if (key === Z_KEY || key === GEO_CONTENT_KEY || key === "geoPoints" || key === "figures") continue;
+    if (
+      key === Z_KEY ||
+      key === GEO_CONTENT_KEY ||
+      key === SHAPE_CONTENT_KEY ||
+      key === "geoPoints" ||
+      key === "figures"
+    )
+      continue;
     fields[key] = value;
+  }
+  // Only a shape reads it: an object another change made something else keeps its own `points`.
+  const shape = ymap.get(SHAPE_CONTENT_KEY);
+  if (fields.type === "shape" && ymap.has(SHAPE_CONTENT_KEY)) {
+    delete fields.kind;
+    delete fields.points;
+    if (typeof shape === "object" && shape !== null && !Array.isArray(shape)) {
+      const { kind, points } = shape as Record<string, unknown>;
+      fields.kind = kind;
+      fields.points = points;
+    }
   }
   const geo = ymap.get(GEO_CONTENT_KEY);
   if (typeof geo === "object" && geo !== null && !Array.isArray(geo)) {

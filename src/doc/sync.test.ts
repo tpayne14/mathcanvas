@@ -9,7 +9,7 @@ import * as Y from "yjs";
 import { createActions } from "./actions";
 import { createFrame, createGeometry, createPicture, createShape } from "./factories";
 import type { WorkspaceStore } from "./store";
-import type { DocObject, Figure, GeoPoint, Geometry, WorkspaceDocument } from "./types";
+import type { DocObject, Figure, GeoPoint, Geometry, Shape, WorkspaceDocument } from "./types";
 import { validateObject } from "./validate";
 import { fromYDoc, objectsOf } from "./ydoc";
 import { anyCommand } from "../test/commands";
@@ -115,7 +115,8 @@ describe("edits converge", () => {
         // Nothing was left out: every object in the Y.Doc read back as valid.
         expect(doc.order).toHaveLength(objectsOf(stores[0]!.getState().ydoc).size);
       }),
-      { numRuns: RUNS },
+      // No shrinking: shrinking a failure here (fc.gen's history) ran CI out of memory. The seed is still reported.
+      { numRuns: RUNS, endOnFailure: true },
     );
   });
 
@@ -386,6 +387,37 @@ describe("geometry under concurrent edits", () => {
         if (figure.type === "polygon") for (const v of figure.vertexIds) expect(ids).toContain(v);
       expect([2, 4]).toContain(geo.geoPoints.length);
       expect(geo).toMatchObject({ showCoordinates: true, lengthUnit: "cm" });
+    }
+  });
+});
+
+describe("a shape's kind and points", () => {
+  it("stay together: a box turned into an arrow on one side and changed on the other never loses the arrow's points", () => {
+    for (const reverse of [false, true]) {
+      const { net, a, b } = pair(shapes(1));
+      net.hold();
+      a.getState().execute(
+        {
+          type: "update",
+          id: "s0",
+          patch: {
+            kind: "arrow",
+            points: [
+              { x: 0, y: 0 },
+              { x: 80, y: 40 },
+            ],
+          },
+        },
+        "Arrow",
+      );
+      b.getState().execute({ type: "update", id: "s0", patch: { kind: "ellipse", label: "B" } }, "Oval");
+      net.deliver({ choose: (messages) => (reverse ? [...messages].reverse() : messages) });
+      const doc = expectConverged([a, b]);
+      // One side's kind and points win together, and the object is never left out.
+      expect(doc.order).toEqual(["s0"]);
+      const s0 = doc.objects.s0 as Shape;
+      expect(s0.kind === "arrow" ? s0.points.length : 0).toBe(s0.kind === "arrow" ? 2 : 0);
+      expect(s0.label).toBe("B");
     }
   });
 });

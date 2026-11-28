@@ -44,7 +44,9 @@ _Nothing claimed._
 
 In order. Each step leaves the branch working.
 
-_Nothing unblocked: 1.1 to 1.7 wait for the prototype tests (0.3), and D4 waits on the owner._
+1. **Sync: a shape left out after a rare merge.** The random three-store sync test (`sync.test.ts`) still finds, about once in 25,000 runs, a shape that merges into one with no `size`, so it's left out of the board. Find which commands do it and keep it whole, as `shapeContent` does for kind and points; then stress the test again (75,000 runs). The test no longer shrinks a failure, so it can't run CI out of memory meanwhile.
+
+After that, nothing unblocked: 1.1 to 1.7 wait for the prototype tests (0.3), and D4 waits on the owner.
 
 ---
 
@@ -52,6 +54,7 @@ _Nothing unblocked: 1.1 to 1.7 wait for the prototype tests (0.3), and D4 waits 
 
 Latest first. Keep the last 15; the git history has the rest.
 
+- **28 November 2026:** Fixed CI's unit tests running out of memory: a real sync bug. Two people's edits could merge a shape's kind from one (arrow) with its points from the other (none), an arrow with no points, left out of the board; fast-check's shrinking of that failure used up the memory. A shape's kind and points are now stored together (`shapeContent`, as geometry's `geoContent`); boards saved before still load and move over on their next change. 50,000 random sync runs pass; a rarer case is next in Up next.
 - **27 November 2026:** 1.0 is done. Trusted Types are required on the new board (the owner's answer to D3): equations keep the strict allowlist, and MathLive's editor gets a second one with exactly what it writes, no scripts, event handlers or links; every e2e test on the new board fails if that allowlist removes anything. Security design section 8, item 2 updated for the review. 1.0 marked Done on the roadmap and the teacher page. 462 e2e and 2031 unit tests pass.
 - **27 November 2026:** The owner answered D3: option 1, a second allowlist for MathLive's editor. Logged in the roadmap's Decisions; the work is in Up next.
 - **27 November 2026:** Fixed the flaky frames test: it copied before Excalidraw had the frame selected (the outline's selection reaches it a moment later); it now waits for that, and passes 12 of 12 under parallel load. CI runs `board.spec.ts` in WebKit too.

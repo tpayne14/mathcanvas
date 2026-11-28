@@ -15,7 +15,16 @@ import {
 } from "./factories";
 import type { DocObject, WorkspaceDocument } from "./types";
 import { DocumentFormatError, validateDocument } from "./validate";
-import { compareOrder, fromYDoc, GEO_CONTENT_KEY, LOAD_ORIGIN, objectsOf, toYDoc, Z_KEY } from "./ydoc";
+import {
+  compareOrder,
+  fromYDoc,
+  GEO_CONTENT_KEY,
+  LOAD_ORIGIN,
+  objectsOf,
+  SHAPE_CONTENT_KEY,
+  toYDoc,
+  Z_KEY,
+} from "./ydoc";
 import { documentOf, sampleDocument, validDocument } from "../test/documents";
 
 const RUNS = Number(import.meta.env.FUZZ_RUNS ?? 150);
@@ -80,6 +89,33 @@ describe("toYDoc and fromYDoc", () => {
     expect(geo.has("geoPoints")).toBe(false);
     expect(geo.has("figures")).toBe(false);
     expect(geo.get(GEO_CONTENT_KEY)).toEqual({ geoPoints: [], figures: [] });
+    const shape = objectMap(ydoc, "s");
+    expect(shape.has("kind")).toBe(false);
+    expect(shape.has("points")).toBe(false);
+    expect(shape.get(SHAPE_CONTENT_KEY)).toEqual({ kind: "rectangle", points: [] });
+  });
+
+  it("reads a board saved before shapeContent, and moves a shape's kind and points under it on their next change", async () => {
+    const { writeDiff } = await import("./ydiff");
+    const { applyCommand } = await import("./commands");
+    const doc = validateDocument(sampleDocument());
+    const ydoc = toYDoc(doc);
+    // As a board saved before 28 November 2026 stored a shape.
+    for (const id of doc.order) {
+      const map = objectMap(ydoc, id);
+      const content = map.get(SHAPE_CONTENT_KEY) as { kind: string; points: unknown } | undefined;
+      if (!content) continue;
+      map.delete(SHAPE_CONTENT_KEY);
+      map.set("kind", content.kind);
+      map.set("points", content.points);
+    }
+    expect(fromYDoc(ydoc)).toEqual(doc);
+    const after = applyCommand(doc, { type: "update", id: "s", patch: { kind: "ellipse" } }).doc;
+    writeDiff(ydoc, doc, after, "test");
+    const shape = objectMap(ydoc, "s");
+    expect(shape.has("kind")).toBe(false);
+    expect(shape.get(SHAPE_CONTENT_KEY)).toEqual({ kind: "ellipse", points: [] });
+    expect(fromYDoc(ydoc)).toEqual(after);
   });
 
   it("writes the whole document in one transaction, with LOAD_ORIGIN", () => {
@@ -138,7 +174,7 @@ describe("fromYDoc with bad data", () => {
     const ydoc = toYDoc(validateDocument(sampleDocument()));
     ydoc.transact(() => {
       objectMap(ydoc, "p").set("src", "javascript:alert(1)");
-      objectMap(ydoc, "s").set("kind", "hexagon");
+      objectMap(ydoc, "s").set(SHAPE_CONTENT_KEY, { kind: "hexagon", points: [] });
       objectsOf(ydoc).set("junk", "not an object");
       objectsOf(ydoc).set(
         "wrongId",
@@ -192,7 +228,20 @@ describe("fromYDoc with bad data", () => {
 
   it("any junk value in an object's keys reads back clean or is left out, never a crash", () => {
     const doc = validateDocument(sampleDocument());
-    const keys = ["position", "style", "label", "type", "id", "size", "points", "src", "frameId", "z", GEO_CONTENT_KEY];
+    const keys = [
+      "position",
+      "style",
+      "label",
+      "type",
+      "id",
+      "size",
+      "points",
+      "src",
+      "frameId",
+      "z",
+      GEO_CONTENT_KEY,
+      SHAPE_CONTENT_KEY,
+    ];
     fc.assert(
       fc.property(
         fc.constantFrom(...doc.order),
