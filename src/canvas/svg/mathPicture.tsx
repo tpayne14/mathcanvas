@@ -22,8 +22,7 @@ import { EquationView } from "../../ui/math/EquationView";
 import { GraphSliders } from "../../ui/math/GraphSliders";
 import { GraphView } from "../../ui/math/GraphView";
 import { NumberLineView } from "../../ui/math/NumberLineView";
-import type { Equation } from "../../doc/types";
-import { embeddedContent, equationScale, type Element, type EmbeddedContent } from "./mapping";
+import type { Equation, Geometry, Graph } from "../../doc/types";
 
 /** A box in the picture, in board units from its top-left corner. */
 interface Box {
@@ -38,27 +37,8 @@ const DRAW_WAIT_MS = 1500;
 /** How long a graph drawn off screen is kept after it's been read. */
 const CLEAN_UP_MS = 250;
 
-/**
- * The picture of an equation or graph element, as an SVG data: URL; null for
- * any other element.
- * `parent` is where it's drawn off screen: inside the board, so it's styled as it is there.
- */
-export async function mathPicture(element: Element, parent: HTMLElement): Promise<string | null> {
-  const content = embeddedContent(element);
-  if (!content) return null;
-  const { width, height } = element;
-  // As EmbeddedObject shows an equation: scaled to fit its box (when resized) and centred.
-  const fontSize =
-    content.type === "equation" && width > 0 && height > 0
-      ? content.fontSize * equationScale(content, width, height)
-      : 0;
-  return contentPicture(content.type === "equation" ? { ...content, fontSize } : content, width, height, parent);
-}
-
 /** What contentPicture draws: an equation (at its font size), a graph or a geometry. */
-export type PictureContent =
-  | Pick<Equation, "type" | "latex" | "fontSize" | "style" | "solving">
-  | Extract<EmbeddedContent, { type: "graph" | "geometry" }>;
+export type PictureContent = Pick<Equation, "type" | "latex" | "fontSize" | "style" | "solving"> | Graph | Geometry;
 
 /**
  * The picture of an equation, graph or geometry `width` × `height` board units big, as an SVG data: URL

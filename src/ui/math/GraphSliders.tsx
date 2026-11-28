@@ -88,7 +88,7 @@ function ValueField({ param, onType }: { param: GraphParameter; onType(name: str
       if (e.key !== "Enter" && e.key !== "Escape") return;
       e.preventDefault();
       if (e.key === "Escape") cancelled.current = true;
-      const board = el.closest<HTMLElement>(".excalidraw, .mc-board");
+      const board = el.closest<HTMLElement>(".mc-board");
       el.blur();
       board?.focus();
     };

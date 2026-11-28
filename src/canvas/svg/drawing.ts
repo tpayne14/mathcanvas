@@ -3,7 +3,7 @@ import { estimatedBounds } from "../../doc/frameActions";
 import { boundsOfPoints, type Bounds } from "../../doc/geometry";
 import type { DocObject, Equation, Point, WorkspaceDocument } from "../../doc/types";
 import { workedLatex } from "../../math/solving";
-import { toExcalidrawWidth } from "../excalidraw/strokeWidths";
+import { toExcalidrawWidth } from "./strokeWidths";
 
 /**
  * Pure geometry for drawing document objects on the new board (docs/canvas-plan.md, step 4). It follows

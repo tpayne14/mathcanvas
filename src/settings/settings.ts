@@ -7,13 +7,6 @@ export type ThemeSetting = "system" | "light" | "dark" | "high-contrast";
 export type FontSetting = "hyperlegible" | "opendyslexic" | "system";
 export type MotionSetting = "system" | "reduce" | "full";
 export type ResolvedTheme = "light" | "dark" | "high-contrast";
-/**
- * Which board draws the document: MathCanvas's own SVG board (everyone, since 1.8: the owner's decision
- * D5) or, until it's removed, Excalidraw (docs/canvas-plan.md). Hidden: not in Settings, set by opening
- * the app with `?canvas=`.
- */
-export type CanvasSetting = "excalidraw" | "svg";
-export const CANVAS_SETTINGS: readonly CanvasSetting[] = ["excalidraw", "svg"];
 
 export const TEXT_SCALES = [1, 1.25, 1.5, 1.75, 2] as const;
 
@@ -78,8 +71,6 @@ export interface SettingsValues {
   geometryMeasurements: GeometryMeasurements;
   /** In Geometry mode, an angle dragged within 2 degrees of 90 becomes exactly 90. */
   snapRightAngles: boolean;
-  /** The board in use (hidden; see CanvasSetting). */
-  canvas: CanvasSetting;
 }
 
 export type GeometryMeasurements = "ready" | "all" | "none";
@@ -113,7 +104,6 @@ export const DEFAULT_SETTINGS: SettingsValues = {
   sayPoints: true,
   geometryMeasurements: "ready",
   snapRightAngles: true,
-  canvas: "svg",
 };
 
 interface SettingsState extends SettingsValues {
@@ -128,41 +118,17 @@ export const useSettings = create<SettingsState>()(
       ...DEFAULT_SETTINGS,
       update: (values) => set(values),
       // The board choice is hidden from Settings, so resetting the settings there doesn't change it.
-      reset: () => set((s) => ({ ...DEFAULT_SETTINGS, canvas: s.canvas })),
+      reset: () => set({ ...DEFAULT_SETTINGS }),
     }),
     {
       name: "mathcanvas-settings",
-      version: 4,
+      version: 5,
       storage: createJSONStorage(() => localStorage),
       migrate: migrateSettings,
       partialize: ({ update: _update, reset: _reset, ...values }): SettingsValues => values,
     },
   ),
 );
-
-/**
- * The board to draw with. A saved value this version doesn't know (or none, saved before the
- * setting existed) means Excalidraw, so nothing changes for anyone who didn't opt in.
- */
-export function resolveCanvas(value: unknown): CanvasSetting {
-  return value === "excalidraw" ? "excalidraw" : "svg";
-}
-
-/** The board a `?canvas=` in the page's address asks for, if it names one. */
-export function canvasFromSearch(search: string): CanvasSetting | null {
-  const value = new URLSearchParams(search).get("canvas");
-  return CANVAS_SETTINGS.find((c) => c === value) ?? null;
-}
-
-/**
- * Opening the app with `?canvas=excalidraw` (or `?canvas=svg`) chooses that board and keeps the choice
- * in this browser, so the old board can still be reached until it's removed, and the tests choose theirs. Called once,
- * before the first render.
- */
-export function applyCanvasSwitch(search: string): void {
-  const chosen = canvasFromSearch(search);
-  if (chosen && useSettings.getState().canvas !== chosen) useSettings.getState().update({ canvas: chosen });
-}
 
 /** Brings settings saved by an earlier version up to date. */
 export function migrateSettings(persisted: unknown, version: number): Partial<SettingsValues> {
@@ -172,8 +138,8 @@ export function migrateSettings(persisted: unknown, version: number): Partial<Se
   if (version < 2 && values.micSensitivity === "normal") values.micSensitivity = "highest";
   // Version 2 had an on/off "Larger buttons" (44 pixels), which is now the Standard button size.
   if (version < 3 && largeTargets) values.buttonSize = "standard";
-  // Version 3 kept Excalidraw as everyone's board; version 4 moves everyone to MathCanvas's own (1.8).
-  if (version < 4) delete values.canvas;
+  // Up to version 4 a hidden setting chose the board; since 1.8 removed Excalidraw there's only one.
+  if (version < 5) delete (values as { canvas?: unknown }).canvas;
   return values;
 }
 

@@ -48,16 +48,9 @@ Until step 4 is done, the deploy job is skipped and CI still passes.
 | `Referrer-Policy`, `X-Content-Type-Options`, `X-Frame-Options`, `Cross-Origin-Opener-Policy` | Standard hardening: no referrer sent to other sites, no MIME sniffing, and no embedding in other sites' frames.                                                                                                                                          |
 | `Cache-Control` on `/assets/*`                                                               | Build files have a content hash in their names, so browsers keep them for a year. A new deploy gets new names.                                                                                                                                           |
 
-The policy has one allowance, noted in the file: `'unsafe-inline'` styles, because Excalidraw, MathLive and JSXGraph position things with inline styles.
+The policy has one allowance, noted in the file: `'unsafe-inline'` styles, because MathLive and JSXGraph position things with inline styles.
 
-There is no `'unsafe-eval'` (dropped 27 November 2026, step 3 of `docs/canvas-plan.md`): nothing in the page may turn text into code. Graphs are worked out by our own evaluator (`src/math/evaluate.ts`), and JSXGraph is told to interpret its one internal snippet instead of compiling it (`jc.compile` off in `src/ui/math/GraphView.tsx`). `scripts/pages-headers.test.ts` checks it stays out. Two things in Excalidraw still try, and fall back when the policy blocks them; `e2e/test.ts` allows exactly these two reports and fails on any other:
-
-- Putting a picture on the board: pica (which resizes it) checks whether WebAssembly can run, and resizes in plain JavaScript when it can't.
-- Copying the board as SVG: shrinking the embedded fonts to the letters used needs `new Function`, so Excalidraw embeds the whole font files instead (a few tens of KB bigger, same look).
-
-Both go with Excalidraw in 1.8.
-
-Excalidraw lists esm.sh as a backup source for each of its fonts. The policy blocks it, so the browser console shows "Refused to load the font" messages for esm.sh. They're expected: the fonts load from this site (checked in `e2e/hosting.spec.ts`).
+There is no `'unsafe-eval'` (dropped 27 November 2026, step 3 of `docs/canvas-plan.md`): nothing in the page may turn text into code. Graphs are worked out by our own evaluator (`src/math/evaluate.ts`), and JSXGraph is told to interpret its one internal snippet instead of compiling it (`jc.compile` off in `src/ui/math/GraphView.tsx`). `scripts/pages-headers.test.ts` checks it stays out, and `e2e/test.ts` fails any test that sets off a policy report. (Until 1.8, two things in Excalidraw tried and fell back, and its fonts listed a second source on esm.sh; they went with it on 28 November 2026.)
 
 ### When to change them
 

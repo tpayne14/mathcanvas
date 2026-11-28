@@ -1,4 +1,4 @@
-import { contentPicture, copyTextFonts, embeddedFonts, FontsUsed } from "../excalidraw/mathPicture";
+import { contentPicture, copyTextFonts, embeddedFonts, FontsUsed } from "./mathPicture";
 import type { DocObject } from "../../doc/types";
 export { copiedObjects } from "../../doc/clipboard";
 import { boundsOfObjects, localBox, rotationCenter } from "./drawing";

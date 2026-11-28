@@ -9,7 +9,6 @@ import { App } from "./App";
 import { workspace } from "./doc/workspace";
 import { MathCanvasDB } from "./persistence/autosave";
 import { enforceTrustedTypes, trustedTypesReport } from "./security/trustedTypes";
-import { applyCanvasSwitch, resolveCanvas, useSettings } from "./settings/settings";
 
 function openDatabase(): MathCanvasDB | null {
   try {
@@ -24,11 +23,8 @@ if (import.meta.env.VITE_E2E) {
   (window as unknown as { __mathcanvas: unknown }).__mathcanvas = { workspace, trustedTypes: trustedTypesReport };
 }
 
-// MathCanvas's own board is the default (1.8); `?canvas=excalidraw` opens the old one until it's removed.
-applyCanvasSwitch(window.location.search);
-
-// Trusted Types are required on MathCanvas's own board (canvas plan step 16; the owner's decision D3).
-if (resolveCanvas(useSettings.getState().canvas) === "svg") enforceTrustedTypes();
+// Trusted Types are required (canvas plan step 16; the owner's decision D3).
+enforceTrustedTypes();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

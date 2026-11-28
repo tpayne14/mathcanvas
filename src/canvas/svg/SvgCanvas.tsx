@@ -698,6 +698,15 @@ export default function SvgCanvas(props: CanvasViewProps) {
       rect.setAttribute("visibility", "visible");
     };
 
+    /** The Eraser's drag: its pointer, and what it has touched so far. */
+    let erasing: { id: number; ids: Set<ObjectId> } | null = null;
+    const eraseAt = (at: ScreenPoint) => {
+      if (!erasing) return;
+      const id = objectAtPoint(at.x, at.y);
+      if (!id || erasing.ids.has(id)) return;
+      erasing.ids.add(id);
+      el.querySelector(`.mc-objects > [data-object-id="${CSS.escape(id)}"]`)?.setAttribute("data-erasing", "");
+    };
     const down = (e: PointerEvent) => {
       const middleButton = e.pointerType === "mouse" && e.button === 1;
       if (e.pointerType === "mouse" && e.button !== 0 && !middleButton) return;
@@ -749,6 +758,13 @@ export default function SvgCanvas(props: CanvasViewProps) {
       if (!middleButton && s.tool === "text") {
         // The Text tool: a tap places a text box there to type into (step 13).
         drawing = { id: e.pointerId, start: toScene(s.view, vp.local(at.x, at.y)), startScreen: at };
+        capture();
+        return;
+      }
+      if (!middleButton && s.tool === "eraser") {
+        // The Eraser (1.8): what it touches, as a drag goes over it, is shown faded, and goes when it lifts.
+        erasing = { id: e.pointerId, ids: new Set() };
+        eraseAt(at);
         capture();
         return;
       }
@@ -830,6 +846,11 @@ export default function SvgCanvas(props: CanvasViewProps) {
       }
       if (box && e.pointerId === box.id) {
         drawBox(box.start, { x: e.clientX, y: e.clientY });
+        return;
+      }
+      if (erasing && e.pointerId === erasing.id) {
+        const events = typeof e.getCoalescedEvents === "function" ? e.getCoalescedEvents() : [];
+        for (const ev of events.length ? events : [e]) eraseAt({ x: ev.clientX, y: ev.clientY });
         return;
       }
       if (stroke && e.pointerId === stroke.id) {
@@ -921,6 +942,17 @@ export default function SvgCanvas(props: CanvasViewProps) {
         return;
       }
       const at = { x: e.clientX, y: e.clientY };
+      if (erasing?.id === e.pointerId) {
+        const { ids } = erasing;
+        erasing = null;
+        el.querySelectorAll(".mc-objects > [data-erasing]").forEach((g) => g.removeAttribute("data-erasing"));
+        // One undo step for the whole drag ("Deleted …"); nothing if the gesture was cancelled.
+        if (e.type === "pointerup" && ids.size) {
+          const doc = latest.current.document;
+          latest.current.onChanges([...ids].filter((id) => doc.objects[id]).map((id) => ({ kind: "delete", id })));
+        }
+        return;
+      }
       if (stroke?.id === e.pointerId) {
         const done = stroke;
         stroke = null;

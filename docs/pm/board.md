@@ -27,7 +27,7 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 
 ## In progress
 
-- **1.8: Excalidraw removed** (Up next, 1). Claimed 28 November 2026 by the project manager ([session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)).
+_Nothing claimed._
 
 ---
 
@@ -35,8 +35,7 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 
 In order. Each step leaves the branch working.
 
-1. **1.8: Excalidraw removed** with its adapter, `@excalidraw` tests (or moved to the new board), the CSP exceptions for it, the font fallback, the assets script and overrides stylesheet, and the README's limitations about it ([plan](../canvas-plan.md), section 1.8).
-2. **Sync: a shape left out after a rare merge.** The random three-store sync test (`sync.test.ts`) still finds, about once in 25,000 runs, a shape that merges into one with no `size`, so it's left out of the board. The test's Yjs client ids now come from its seed (28 November 2026), so a failure replays from the seed fast-check prints; 125,000 seeded runs haven't hit it yet. When CI or a stress run does, replay it, find which commands do it and keep that object whole as `shapeContent` does for kind and points. Low priority: about 1 in 25,000 runs, and it can no longer take CI down. The test no longer shrinks a failure, so it can't run CI out of memory meanwhile.
+1. **Sync: a shape left out after a rare merge.** The random three-store sync test (`sync.test.ts`) still finds, about once in 25,000 runs, a shape that merges into one with no `size`, so it's left out of the board. The test's Yjs client ids now come from its seed (28 November 2026), so a failure replays from the seed fast-check prints; 125,000 seeded runs haven't hit it yet. When CI or a stress run does, replay it, find which commands do it and keep that object whole as `shapeContent` does for kind and points. Low priority: about 1 in 25,000 runs, and it can no longer take CI down. The test no longer shrinks a failure, so it can't run CI out of memory meanwhile.
 
 After that, 1.1 to 1.7 wait for the prototype tests (0.3).
 
@@ -46,6 +45,7 @@ After that, 1.1 to 1.7 wait for the prototype tests (0.3).
 
 Latest first. Keep the last 15; the git history has the rest.
 
+- **28 November 2026:** 1.8 is done (D5): Excalidraw is removed from `redesign`, with its package (233 packages in all), scripts, policy exceptions and the hidden board setting; the Eraser works on MathCanvas's own board; Trusted Types cover the whole page; `npm audit` finds nothing. 240 e2e and 1995 unit tests pass.
 - **28 November 2026:** 1.8: MathCanvas's own board is the default on `redesign` (D5). Saved settings move onto it; `?canvas=excalidraw` still opens the old board until it's removed. All 478 e2e and 2043 unit tests pass.
 - **28 November 2026:** The owner answered D5: option 1, finish 1.8 now (the new board as the default, then Excalidraw removed). Logged in the roadmap's Decisions; the work is in Up next.
 - **28 November 2026:** 1.8's board-only part (D4) is done: frames are made on the new board (Wrap selection in frame and Remove all elements from frame on its right-click menu, renamed by double-clicking the name, moved by the name). Every test that waited for 1.8 now runs on both boards.

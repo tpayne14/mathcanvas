@@ -84,7 +84,7 @@ function isTextEntry(target: EventTarget | null): boolean {
  */
 const REGIONS: { container: string; targets: string[] }[] = [
   { container: "header", targets: ["header button:not([disabled])"] },
-  { container: "#canvas-region", targets: ["#canvas-region .excalidraw", "#canvas-region .mc-board"] },
+  { container: "#canvas-region", targets: ["#canvas-region .mc-board"] },
   {
     container: "#outline-region, #sidebar-toggle",
     targets: ['#outline [tabindex="0"]', "#outline-heading", "#sidebar-toggle"],
@@ -533,8 +533,8 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     if (placement || inlineEdit || graphEdit) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== "Enter" || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
-      // The board itself: Excalidraw's, or MathCanvas's own (docs/canvas-plan.md).
-      if (!(e.target instanceof HTMLElement) || !e.target.matches(".excalidraw, .mc-board")) return;
+      // The board itself.
+      if (!(e.target instanceof HTMLElement) || !e.target.matches(".mc-board")) return;
       const ids = store.getState().selection;
       const obj = ids.length === 1 ? store.getState().doc.objects[ids[0]!] : undefined;
       if (obj?.type !== "equation" && obj?.type !== "graph" && obj?.type !== "geometry") return;

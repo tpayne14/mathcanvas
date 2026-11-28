@@ -151,19 +151,12 @@ async function openSaved(page: Page, objects: readonly { id: string }[]) {
 const openEveryType = (page: Page) => openSaved(page, EVERY_TYPE);
 
 test.describe("the SVG board", () => {
-  test("opens by default (1.8); ?canvas=excalidraw opens the old board and keeps the choice", async ({ context }) => {
-    // A page of its own, without the project's ?canvas= added to every address.
-    const page = await context.newPage();
-    await page.goto("/");
-    await expect(page.getByRole("group", { name: "Board" })).toBeVisible({ timeout: 30_000 });
-    await expect(page.locator(".excalidraw")).toHaveCount(0);
-    await page.goto("/?canvas=excalidraw");
-    await expect(page.locator("#canvas-region .excalidraw")).toBeVisible({ timeout: 30_000 });
-    await page.goto("/");
-    await expect(page.locator("#canvas-region .excalidraw")).toBeVisible({ timeout: 30_000 });
-    await page.goto("/?canvas=svg");
-    await expect(page.getByRole("group", { name: "Board" })).toBeVisible({ timeout: 30_000 });
-    await expect(page.locator(".mc-board .excalidraw, #canvas-region .excalidraw")).toHaveCount(0);
+  test("is the only board since 1.8: an old ?canvas= address opens it too", async ({ page }) => {
+    for (const address of ["/", "/?canvas=excalidraw", "/?canvas=svg"]) {
+      await page.goto(address);
+      await expect(page.getByRole("group", { name: "Board" })).toBeVisible({ timeout: 30_000 });
+      await expect(page.locator(".excalidraw")).toHaveCount(0);
+    }
   });
 
   test("the right-click menu opens from the keyboard too, and Escape puts the focus back", async ({
@@ -275,6 +268,33 @@ test.describe("the SVG board", () => {
     await page.getByRole("menuitem", { name: "Remove all elements from frame" }).click();
     await expect(page.getByTestId("announcer-polite")).toHaveText(/^Took 2 objects out of Frame 1/);
     await expect(frame).toHaveAccessibleDescription(/Nothing in it yet/);
+  });
+
+  test("the Eraser takes away what a drag goes over, in one undo step", async ({ page }) => {
+    await openBoard(page);
+    const box = (await page.locator(".mc-board").boundingBox())!;
+    for (const x of [150, 350, 550]) {
+      await page.getByRole("button", { name: "Rectangle" }).click();
+      await page.mouse.move(box.x + x, box.y + 200);
+      await page.mouse.down();
+      await page.mouse.move(box.x + x + 100, box.y + 280, { steps: 4 });
+      await page.mouse.up();
+    }
+    const groups = page.locator(".mc-objects > [data-object-id]");
+    await expect(groups).toHaveCount(3);
+    // Across the first two rectangles' edges, not the third.
+    await page.getByRole("button", { name: "Eraser" }).click();
+    await page.mouse.move(box.x + 120, box.y + 240);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 200, box.y + 240, { steps: 6 });
+    await expect(page.locator(".mc-objects > [data-erasing]")).toHaveCount(1);
+    await page.mouse.move(box.x + 400, box.y + 240, { steps: 12 });
+    await page.mouse.up();
+    await expect(groups).toHaveCount(1);
+    await expect(page.locator(".mc-objects > [data-erasing]")).toHaveCount(0);
+    await page.locator(".mc-board").focus();
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(groups).toHaveCount(3);
   });
 
   test("the zoom buttons change the percentage", async ({ page }) => {

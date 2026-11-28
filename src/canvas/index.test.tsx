@@ -1,23 +1,14 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import { Suspense } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { emptyDocument } from "../doc/types";
-import { DEFAULT_SETTINGS, useSettings } from "../settings/settings";
-import { Canvas, canvasFor } from "./index";
+import { Canvas } from "./index";
 
 // MathLive's element setup needs a real browser; the math layer only uses its markup.
 vi.mock("../math/mathlive-setup", () => ({ plainLetters: () => {} }));
 
-describe("choosing the canvas", () => {
-  afterEach(() => useSettings.setState(DEFAULT_SETTINGS));
-
-  it("uses Excalidraw by default and the SVG board only when chosen", () => {
-    expect(canvasFor("svg")).not.toBe(canvasFor("excalidraw"));
-    expect(canvasFor("excalidraw")).toBe(canvasFor("excalidraw"));
-  });
-
-  it("draws the SVG board when the setting says so", async () => {
-    useSettings.setState({ canvas: "svg" });
+describe("the canvas", () => {
+  it("draws MathCanvas's own board", async () => {
     const onReady = vi.fn();
     render(
       <Suspense fallback={<p>Loading</p>}>

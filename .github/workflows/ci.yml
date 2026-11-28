@@ -35,15 +35,14 @@ jobs:
       - run: npm test
 
   e2e:
-    # One job per board, side by side: every test on Excalidraw (chromium), and every test not tagged @excalidraw on
-    # MathCanvas's own board (svg-board; docs/canvas-plan.md, step 6), and board.spec.ts on the new board in WebKit
-    # (webkit-board, step 17). All in one job outran its time limit.
+    # Side by side: every test on MathCanvas's own board in Chromium, and board.spec.ts in WebKit (webkit-board,
+    # docs/canvas-plan.md, step 17). Excalidraw, and its own project, went in 1.8.
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        project: [chromium, svg-board, webkit-board]
+        project: [chromium, webkit-board]
     name: e2e (${{ matrix.project }})
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0

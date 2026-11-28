@@ -9,7 +9,7 @@ import {
 } from "../../doc/factories";
 import { estimatedBounds } from "../../doc/frameActions";
 import { emptyDocument, type DocObject, type WorkspaceDocument } from "../../doc/types";
-import { toExcalidrawWidth } from "../excalidraw/strokeWidths";
+import { toExcalidrawWidth } from "./strokeWidths";
 import {
   ARROWHEAD_SIZE,
   arrowheadPoints,

@@ -1,13 +1,5 @@
-import { afterEach, describe, expect, it } from "vitest";
-import {
-  applyCanvasSwitch,
-  BUTTON_SIZES,
-  canvasFromSearch,
-  DEFAULT_SETTINGS,
-  migrateSettings,
-  resolveCanvas,
-  useSettings,
-} from "./settings";
+import { describe, expect, it } from "vitest";
+import { BUTTON_SIZES, DEFAULT_SETTINGS, migrateSettings } from "./settings";
 
 describe("settings", () => {
   it("offers four button sizes, compact by default", () => {
@@ -37,39 +29,9 @@ describe("settings", () => {
   });
 });
 
-describe("the hidden canvas setting", () => {
-  afterEach(() => useSettings.setState(DEFAULT_SETTINGS));
-
-  it("uses MathCanvas's own board, unless Excalidraw is asked for, and moves everyone onto it once (1.8)", () => {
-    expect(DEFAULT_SETTINGS.canvas).toBe("svg");
-    // Settings saved before version 4 had Excalidraw as everyone's board: that's dropped, so the default fills in.
-    expect(migrateSettings({ theme: "dark", canvas: "excalidraw" }, 3)).toEqual({ theme: "dark" });
-    expect(migrateSettings({ canvas: "excalidraw" }, 4)).toEqual({ canvas: "excalidraw" });
-    expect(resolveCanvas(undefined)).toBe("svg");
-    expect(resolveCanvas("tldraw")).toBe("svg");
-    expect(resolveCanvas("excalidraw")).toBe("excalidraw");
-  });
-
-  it("reads ?canvas= from the address, ignoring anything it doesn't name", () => {
-    expect(canvasFromSearch("?canvas=svg")).toBe("svg");
-    expect(canvasFromSearch("?x=1&canvas=excalidraw")).toBe("excalidraw");
-    expect(canvasFromSearch("?canvas=SVG")).toBeNull();
-    expect(canvasFromSearch("?canvas=")).toBeNull();
-    expect(canvasFromSearch("")).toBeNull();
-  });
-
-  it("switches boards with ?canvas= and keeps the choice, even through Reset", () => {
-    applyCanvasSwitch("");
-    expect(useSettings.getState().canvas).toBe("svg");
-    applyCanvasSwitch("?canvas=excalidraw");
-    expect(useSettings.getState().canvas).toBe("excalidraw");
-    expect(JSON.parse(localStorage.getItem("mathcanvas-settings")!).state.canvas).toBe("excalidraw");
-    applyCanvasSwitch("?canvas=nonsense");
-    expect(useSettings.getState().canvas).toBe("excalidraw");
-    useSettings.getState().update({ theme: "dark" });
-    useSettings.getState().reset();
-    expect(useSettings.getState()).toMatchObject({ theme: "system", canvas: "excalidraw" });
-    applyCanvasSwitch("?canvas=svg");
-    expect(useSettings.getState().canvas).toBe("svg");
+describe("the board setting, gone with Excalidraw (1.8)", () => {
+  it("is dropped from settings saved before version 5", () => {
+    expect(migrateSettings({ theme: "dark", canvas: "excalidraw" }, 4)).toEqual({ theme: "dark" });
+    expect(DEFAULT_SETTINGS).not.toHaveProperty("canvas");
   });
 });

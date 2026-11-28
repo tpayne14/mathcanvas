@@ -313,3 +313,8 @@
   font-size: var(--mc-text-base);
   pointer-events: none;
 }
+
+/* What the Eraser has touched, until it lifts and it goes (1.8). */
+.mc-objects > [data-erasing] {
+  opacity: 0.3;
+}

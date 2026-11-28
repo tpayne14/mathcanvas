@@ -4,7 +4,7 @@
 
 /*
   # Everything comes from this site: no fonts, scripts, images or requests from anywhere else.
-  # 'unsafe-inline' styles: Excalidraw, MathLive and JSXGraph position elements with inline styles.
+  # 'unsafe-inline' styles: MathLive and JSXGraph position elements with inline styles.
   # data: fonts are small math fonts built into the stylesheet (no request is made for them).
   # data: and blob: images are pictures on the board, kept inside the board itself and read in this page (never fetched).
   Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
