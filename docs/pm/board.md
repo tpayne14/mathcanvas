@@ -10,7 +10,17 @@ Kept by the project manager, as [its playbook](playbook.md) says. Any session th
 
 Decisions and blockers only the owner can clear. Each says what it holds up.
 
-_Nothing right now._
+### D5. Finish 1.8 now: make the new board the default and remove Excalidraw? (asked 28 November 2026)
+
+**Question:** With the new board doing everything the Excalidraw board does (every test runs on both), may the rest of 1.8 go ahead now on `redesign`, ahead of 1.1 to 1.7: the new board becomes the default, then Excalidraw, its adapter and the workarounds for it are removed?
+
+1. **Yes, finish 1.8 now (recommended).** The board underneath is unlikely to change with the prototype tests, which are about the shell and the contextual bar; removing Excalidraw takes out its CSP exceptions, the font fallback and a large download, and it's the last work that can go on before the tests. `main`, the test link, keeps Excalidraw until you ask for `redesign` to be merged.
+2. **First the default only.** The new board becomes the default on `redesign`, with `?canvas=excalidraw` to go back; Excalidraw stays until after the prototype tests.
+3. **No, keep the roadmap's order.** Building stops until the prototype tests (0.3).
+
+**Holds up:** all building but a rare sync case (Up next): everything else waits on the prototype tests.
+
+**Notified:** 28 November 2026.
 
 ### Not holding anything up yet
 
@@ -27,7 +37,7 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 
 ## In progress
 
-- **1.8, board-only part: frames drawn on the new board** (Up next, 1). Claimed 28 November 2026 by the project manager ([session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)).
+_Nothing claimed._
 
 ---
 
@@ -35,10 +45,9 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 
 In order. Each step leaves the branch working.
 
-1. **1.8, board-only part: frames made on the new board.** Wrap selection in frame and Remove all elements from frame are on its right-click menu (28 November 2026). A frame's name is renamed in place by double-clicking it, and `frames.spec.ts`'s copy-with-contents test runs on both boards. Left, the 2 tests still tagged `@needs-1.8`: (a) dragging a frame by its name starts a resize, because the selected frame's top-left handle sits over the start of its name: keep the name clear of the handles; (b) after a box selection of two shapes, the wrap from the right-click menu got only one: find what changes the selection on the right-click ([plan](../canvas-plan.md), 1.8's board-only part).
-2. **Sync: a shape left out after a rare merge.** The random three-store sync test (`sync.test.ts`) still finds, about once in 25,000 runs, a shape that merges into one with no `size`, so it's left out of the board. The test's Yjs client ids now come from its seed (28 November 2026), so a failure replays from the seed fast-check prints; 75,000 seeded runs haven't hit it yet. When CI or a stress run does, replay it, find which commands do it and keep that object whole as `shapeContent` does for kind and points. Low priority: about 1 in 25,000 runs, and it can no longer take CI down. The test no longer shrinks a failure, so it can't run CI out of memory meanwhile.
+1. **Sync: a shape left out after a rare merge.** The random three-store sync test (`sync.test.ts`) still finds, about once in 25,000 runs, a shape that merges into one with no `size`, so it's left out of the board. The test's Yjs client ids now come from its seed (28 November 2026), so a failure replays from the seed fast-check prints; 75,000 seeded runs haven't hit it yet. When CI or a stress run does, replay it, find which commands do it and keep that object whole as `shapeContent` does for kind and points. Low priority: about 1 in 25,000 runs, and it can no longer take CI down. The test no longer shrinks a failure, so it can't run CI out of memory meanwhile.
 
-After that, nothing unblocked: 1.1 to 1.7 wait for the prototype tests (0.3), and the rest of 1.8 (removing Excalidraw) waits its turn.
+Nothing else is unblocked: 1.1 to 1.7 wait for the prototype tests (0.3), and the rest of 1.8 (switching the default board and removing Excalidraw) waits its turn after them.
 
 ---
 
@@ -46,6 +55,7 @@ After that, nothing unblocked: 1.1 to 1.7 wait for the prototype tests (0.3), an
 
 Latest first. Keep the last 15; the git history has the rest.
 
+- **28 November 2026:** 1.8's board-only part (D4) is done: frames are made on the new board (Wrap selection in frame and Remove all elements from frame on its right-click menu, renamed by double-clicking the name, moved by the name). Every test that waited for 1.8 now runs on both boards.
 - **28 November 2026:** 1.8's board-only part (D4): pictures pasted or dropped onto the new board, and its own clipboard: Ctrl + C, X and V copy, cut and paste objects (every pasted object checked as a loaded board is), and a formula copied on the board pastes into a math field as its math.
 - **28 November 2026:** 1.8's board-only part (D4): copy as picture on the new board. A right-click menu (also Shift + F10 or the Menu key) with Copy to clipboard as PNG and as SVG, and Shift + Alt + C; the picture is the board's own SVG drawing, with equations and graphs as pictures of themselves. The 4 copy tests run on both boards.
 - **28 November 2026:** The owner answered D4: option 1, the new board's last Excalidraw-only features now. Logged in the roadmap's Decisions; the work is in Up next.

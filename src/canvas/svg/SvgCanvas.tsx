@@ -127,6 +127,16 @@ function frameMenuItems(
   return items;
 }
 
+/** The frame whose name, written above it, is at (x, y) on the page; null for none. */
+function frameNameAt(board: Element, x: number, y: number): ObjectId | null {
+  for (const name of board.querySelectorAll('.mc-objects > [data-object-type="frame"] [data-part="name"]')) {
+    const r = name.getBoundingClientRect();
+    if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom)
+      return name.closest("[data-object-id]")?.getAttribute("data-object-id") ?? null;
+  }
+  return null;
+}
+
 /** How far each further picture pasted or dropped at once is put from the one before, in canvas units. */
 const PICTURE_STEP = 24;
 /** How long a copy's message shows over the board. */
@@ -764,8 +774,11 @@ export default function SvgCanvas(props: CanvasViewProps) {
       }
       if (!middleButton && s.tool === "select") {
         // A resize or rotation handle of the selected object (step 10).
-        const grip =
+        let grip =
           e.target instanceof Element ? e.target.closest<SVGGElement>(".mc-handles [data-board-handle]") : null;
+        // A frame's name, which a corner handle can cover, is for moving it, as on the Excalidraw board.
+        const named = grip ? frameNameAt(el, e.clientX, e.clientY) : null;
+        if (named) grip = null;
         if (grip) {
           const name = grip.dataset.boardHandle!;
           handle = {
@@ -778,7 +791,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
           return;
         }
         // Select picks what's under the pointer (its hit area, objects.tsx), topmost first.
-        const object = objectUnder(e.target);
+        const object = named ?? objectUnder(e.target);
         // Ctrl or ⌘ + click on an object with a link opens it in a new tab (step 14), as on the Excalidraw board.
         const linked = object && (e.ctrlKey || e.metaKey) ? objectOf(latest.current.document, object) : undefined;
         const link = linked && "link" in linked ? linked.link : undefined;

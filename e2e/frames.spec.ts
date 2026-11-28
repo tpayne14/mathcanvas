@@ -125,135 +125,131 @@ async function wrapOnCanvas(page: Page, at: { x: number; y: number }) {
 const shotDir = process.env.FRAME_SHOTS;
 
 test.describe("frames", () => {
-  // On the new board, still to do (1.8's board-only part, on the board).
-  test(
-    "a frame wrapped on the canvas stays after deselecting, undoes, and comes back after a reload",
-    { tag: ["@excalidraw", "@needs-1.8"] },
-    async ({ page }, testInfo) => {
-      await openApp(page);
-      await page.getByRole("button", { name: "Rectangle" }).click();
-      await dragOnCanvas(page, [100, 100], [260, 200]);
-      await page.getByRole("button", { name: "Oval" }).click();
-      await dragOnCanvas(page, [320, 100], [440, 220]);
-      await expect(outlineItems(page)).toHaveCount(2);
+  test("a frame wrapped on the canvas stays after deselecting, undoes, and comes back after a reload", async ({
+    page,
+  }, testInfo) => {
+    await openApp(page);
+    await page.getByRole("button", { name: "Rectangle" }).click();
+    await dragOnCanvas(page, [100, 100], [260, 200]);
+    await page.getByRole("button", { name: "Oval" }).click();
+    await dragOnCanvas(page, [320, 100], [440, 220]);
+    await expect(outlineItems(page)).toHaveCount(2);
 
-      // Select both with a box drawn around them, then "Wrap selection in frame" from the right-click menu.
-      await dragOnCanvas(page, [60, 60], [500, 260]);
-      await expect(outlineItems(page).nth(1)).toHaveAttribute("aria-selected", "true");
-      const [rect] = await frameScene(page);
-      await wrapOnCanvas(page, { x: rect!.x + 4, y: rect!.y + rect!.height / 2 });
-      await expect.poll(async () => (await frames(page)).length).toBe(1);
-      expect(await lastAnnouncement(page)).toBe("Put 2 objects in a new frame, Frame 1");
+    // Select both with a box drawn around them, then "Wrap selection in frame" from the right-click menu.
+    // (On the new board a plain drag pans: Shift + drag draws the box.)
+    const svg = (await boardKind(page)) === "svg";
+    if (svg) await page.keyboard.down("Shift");
+    await dragOnCanvas(page, [60, 60], [500, 260]);
+    if (svg) await page.keyboard.up("Shift");
+    await expect(outlineItems(page).nth(1)).toHaveAttribute("aria-selected", "true");
+    const [rect] = await frameScene(page);
+    await wrapOnCanvas(page, { x: rect!.x + 4, y: rect!.y + rect!.height / 2 });
+    await expect.poll(async () => (await frames(page)).length).toBe(1);
+    expect(await lastAnnouncement(page)).toBe("Put 2 objects in a new frame, Frame 1");
 
-      // Clicking empty board deselects. The frame stays, holding both shapes.
-      await dragOnCanvas(page, [700, 400], [701, 401]);
-      await expect(outlineItems(page).first()).toHaveAttribute("aria-selected", "false");
-      await page.waitForTimeout(300);
-      const [frame] = await frames(page);
-      expect(frame).toMatchObject({ name: "Frame 1" });
-      const shapes = (await frameScene(page)).filter((e) => e.type === "rectangle" || e.type === "ellipse");
-      expect(shapes.map((e) => e.frameId)).toEqual([frame!.id, frame!.id]);
-      await expect(frameName(page, "Frame 1")).toBeVisible();
-      await expect(outlineItems(page)).toHaveCount(3);
-      await expect(outlineItems(page).first()).toHaveAccessibleName(outlineName("Frame 1, Frame"));
-      await expect(outlineItems(page).first()).toHaveAccessibleDescription(/Holds 2 objects: Rectangle 1 and Oval 1$/);
-      await expect(outlineItems(page).nth(1)).toHaveAccessibleDescription(/\. In Frame 1$/);
-      if (shotDir) await page.screenshot({ path: `${shotDir}/after-deselect.png` });
-      // Its name on the board is readable (axe checks its contrast), and the outline stays a valid listbox.
-      await expectAccessible(page, testInfo, "frame");
+    // Clicking empty board deselects. The frame stays, holding both shapes.
+    await dragOnCanvas(page, [700, 400], [701, 401]);
+    await expect(outlineItems(page).first()).toHaveAttribute("aria-selected", "false");
+    await page.waitForTimeout(300);
+    const [frame] = await frames(page);
+    expect(frame).toMatchObject({ name: "Frame 1" });
+    const shapes = (await frameScene(page)).filter((e) => e.type === "rectangle" || e.type === "ellipse");
+    expect(shapes.map((e) => e.frameId)).toEqual([frame!.id, frame!.id]);
+    await expect(frameName(page, "Frame 1")).toBeVisible();
+    await expect(outlineItems(page)).toHaveCount(3);
+    await expect(outlineItems(page).first()).toHaveAccessibleName(outlineName("Frame 1, Frame"));
+    await expect(outlineItems(page).first()).toHaveAccessibleDescription(/Holds 2 objects: Rectangle 1 and Oval 1$/);
+    await expect(outlineItems(page).nth(1)).toHaveAccessibleDescription(/\. In Frame 1$/);
+    if (shotDir) await page.screenshot({ path: `${shotDir}/after-deselect.png` });
+    // Its name on the board is readable (axe checks its contrast), and the outline stays a valid listbox.
+    await expectAccessible(page, testInfo, "frame");
 
-      // One undo step takes the frame away, and redo brings it back.
-      await focusBoard(page);
-      await page.keyboard.press("ControlOrMeta+Z");
-      await expect.poll(async () => (await frames(page)).length).toBe(0);
-      await expect(outlineItems(page)).toHaveCount(2);
-      expect(await lastAnnouncement(page)).toBe("Undid: Put 2 objects in a new frame, Frame 1");
-      expect((await frameScene(page)).map((e) => e.frameId)).toEqual([null, null]);
-      await page.keyboard.press("ControlOrMeta+Y");
-      await expect.poll(async () => (await frames(page)).length).toBe(1);
+    // One undo step takes the frame away, and redo brings it back.
+    await focusBoard(page);
+    await page.keyboard.press("ControlOrMeta+Z");
+    await expect.poll(async () => (await frames(page)).length).toBe(0);
+    await expect(outlineItems(page)).toHaveCount(2);
+    expect(await lastAnnouncement(page)).toBe("Undid: Put 2 objects in a new frame, Frame 1");
+    expect((await frameScene(page)).map((e) => e.frameId)).toEqual([null, null]);
+    await page.keyboard.press("ControlOrMeta+Y");
+    await expect.poll(async () => (await frames(page)).length).toBe(1);
 
-      // It's saved: after a reload it's there, with both shapes in it.
-      await expect(page.getByTestId("save-status")).toHaveAttribute("data-status", "saved");
-      await page.reload();
-      await expect(page.getByRole("button", { name: "Rectangle" })).toBeEnabled();
-      await expect(outlineItems(page)).toHaveCount(3);
-      await expect(outlineItems(page).first()).toHaveAccessibleName(outlineName("Frame 1, Frame"));
-      await expect.poll(async () => (await frames(page)).length).toBe(1);
-      const reloaded = await frameScene(page);
-      const reloadedFrame = reloaded.find((e) => e.type === "frame")!;
-      expect(reloaded.filter((e) => e.type !== "frame").map((e) => e.frameId)).toEqual([
-        reloadedFrame.id,
-        reloadedFrame.id,
-      ]);
-      await expect(frameName(page, "Frame 1")).toBeVisible();
-      if (shotDir) await page.screenshot({ path: `${shotDir}/after-reload.png` });
-    },
-  );
+    // It's saved: after a reload it's there, with both shapes in it.
+    await expect(page.getByTestId("save-status")).toHaveAttribute("data-status", "saved");
+    await page.reload();
+    await expect(page.getByRole("button", { name: "Rectangle" })).toBeEnabled();
+    await expect(outlineItems(page)).toHaveCount(3);
+    await expect(outlineItems(page).first()).toHaveAccessibleName(outlineName("Frame 1, Frame"));
+    await expect.poll(async () => (await frames(page)).length).toBe(1);
+    const reloaded = await frameScene(page);
+    const reloadedFrame = reloaded.find((e) => e.type === "frame")!;
+    expect(reloaded.filter((e) => e.type !== "frame").map((e) => e.frameId)).toEqual([
+      reloadedFrame.id,
+      reloadedFrame.id,
+    ]);
+    await expect(frameName(page, "Frame 1")).toBeVisible();
+    if (shotDir) await page.screenshot({ path: `${shotDir}/after-reload.png` });
+  });
 
-  // On the new board, still to do (1.8's board-only part, on the board).
-  test(
-    "moving, renaming and deleting a frame on the canvas, and taking things out of it",
-    { tag: ["@excalidraw", "@needs-1.8"] },
-    async ({ page }) => {
-      await openApp(page);
-      await addWithKeyboard(page, { kind: "Rectangle", x: 100, y: 100 });
-      await addWithKeyboard(page, { kind: "Oval", x: 320, y: 100 });
-      await outlineItems(page).first().click();
-      await outlineItems(page)
-        .nth(1)
-        .click({ modifiers: ["Shift"] });
-      await wrapOnCanvas(page, { x: 104, y: 150 });
-      await expect.poll(async () => (await frames(page)).length).toBe(1);
-      const [frame] = await frames(page);
+  test("moving, renaming and deleting a frame on the canvas, and taking things out of it", async ({ page }) => {
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Rectangle", x: 100, y: 100 });
+    await addWithKeyboard(page, { kind: "Oval", x: 320, y: 100 });
+    await outlineItems(page).first().click();
+    await outlineItems(page)
+      .nth(1)
+      .click({ modifiers: ["Shift"] });
+    await wrapOnCanvas(page, { x: 104, y: 150 });
+    await expect.poll(async () => (await frames(page)).length).toBe(1);
+    const [frame] = await frames(page);
 
-      // Dragging the frame by its name moves what's in it too, as one undo step.
-      const name = (await frameName(page, "Frame 1").boundingBox())!;
-      await page.mouse.move(name.x + 10, name.y + name.height / 2);
-      await page.mouse.down();
-      await page.mouse.move(name.x + 60, name.y + 40, { steps: 5 });
-      await page.mouse.move(name.x + 110, name.y + 80, { steps: 5 });
-      await page.mouse.up();
-      await expect.poll(async () => (await frames(page))[0]!.x).toBeGreaterThan(frame!.x + 50);
-      expect(await lastAnnouncement(page)).toBe("Moved Frame 1 and the 2 objects in it");
-      const moved = await frameScene(page);
-      expect(moved.find((e) => e.type === "rectangle")!.x).toBeGreaterThan(150);
-      await expect(
-        page.getByRole("option", { name: outlineName("Rectangle 1, Rectangle") }),
-      ).toHaveAccessibleDescription(/\. In Frame 1$/);
+    // Dragging the frame by its name moves what's in it too, as one undo step.
+    const name = (await frameName(page, "Frame 1").boundingBox())!;
+    await page.mouse.move(name.x + 10, name.y + name.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(name.x + 60, name.y + 40, { steps: 5 });
+    await page.mouse.move(name.x + 110, name.y + 80, { steps: 5 });
+    await page.mouse.up();
+    await expect.poll(async () => (await frames(page))[0]!.x).toBeGreaterThan(frame!.x + 50);
+    expect(await lastAnnouncement(page)).toBe("Moved Frame 1 and the 2 objects in it");
+    const moved = await frameScene(page);
+    expect(moved.find((e) => e.type === "rectangle")!.x).toBeGreaterThan(150);
+    await expect(page.getByRole("option", { name: outlineName("Rectangle 1, Rectangle") })).toHaveAccessibleDescription(
+      /\. In Frame 1$/,
+    );
 
-      // Double-clicking its name renames it.
-      const newName = (await frameName(page, "Frame 1").boundingBox())!;
-      await page.mouse.dblclick(newName.x + 10, newName.y + newName.height / 2);
-      await page.keyboard.press("ControlOrMeta+A");
-      await page.keyboard.type("Problem 1");
-      await page.keyboard.press("Enter");
-      await expect(outlineItems(page).first()).toHaveAccessibleName(outlineName("Problem 1, Frame"));
-      expect(await lastAnnouncement(page)).toBe("Renamed Frame 1 to Problem 1");
-      expect((await frames(page))[0]!.name).toBe("Problem 1");
+    // Double-clicking its name renames it.
+    const newName = (await frameName(page, "Frame 1").boundingBox())!;
+    await page.mouse.dblclick(newName.x + 10, newName.y + newName.height / 2);
+    await page.keyboard.press("ControlOrMeta+A");
+    await page.keyboard.type("Problem 1");
+    await page.keyboard.press("Enter");
+    await expect(outlineItems(page).first()).toHaveAccessibleName(outlineName("Problem 1, Frame"));
+    expect(await lastAnnouncement(page)).toBe("Renamed Frame 1 to Problem 1");
+    expect((await frames(page))[0]!.name).toBe("Problem 1");
 
-      // "Remove all elements from frame" from the right-click menu on the frame.
-      const label = (await frameName(page, "Problem 1").boundingBox())!;
-      await page.mouse.click(label.x + 10, label.y + label.height / 2, { button: "right" });
-      await menuItem(page, "Remove all elements from frame").click();
-      // Now in no frame, the shapes are listed in stacking order again, the frame (on top) last.
-      await expect(outlineItems(page).last()).toHaveAccessibleDescription(/\. Nothing in it yet$/);
-      expect(await lastAnnouncement(page)).toBe("Took 2 objects out of Problem 1");
-      await page.keyboard.press("ControlOrMeta+Z");
-      await expect(outlineItems(page).first()).toHaveAccessibleDescription(/Holds 2 objects/);
+    // "Remove all elements from frame" from the right-click menu on the frame.
+    const label = (await frameName(page, "Problem 1").boundingBox())!;
+    await page.mouse.click(label.x + 10, label.y + label.height / 2, { button: "right" });
+    await menuItem(page, "Remove all elements from frame").click();
+    // Now in no frame, the shapes are listed in stacking order again, the frame (on top) last.
+    await expect(outlineItems(page).last()).toHaveAccessibleDescription(/\. Nothing in it yet$/);
+    expect(await lastAnnouncement(page)).toBe("Took 2 objects out of Problem 1");
+    await page.keyboard.press("ControlOrMeta+Z");
+    await expect(outlineItems(page).first()).toHaveAccessibleDescription(/Holds 2 objects/);
 
-      // Deleting the frame leaves what was in it on the board.
-      await outlineItems(page).first().click();
-      await focusBoard(page);
-      await page.keyboard.press("Delete");
-      await expect.poll(async () => (await frames(page)).length).toBe(0);
-      await expect(outlineItems(page)).toHaveCount(2);
-      expect(await lastAnnouncement(page)).toBe("Deleted Problem 1. The 2 objects in it stayed on the board");
-      expect((await frameScene(page)).map((e) => e.frameId)).toEqual([null, null]);
-      await page.keyboard.press("ControlOrMeta+Z");
-      await expect.poll(async () => (await frames(page)).length).toBe(1);
-      await expect(outlineItems(page).first()).toHaveAccessibleDescription(/Holds 2 objects/);
-    },
-  );
+    // Deleting the frame leaves what was in it on the board.
+    await outlineItems(page).first().click();
+    await focusBoard(page);
+    await page.keyboard.press("Delete");
+    await expect.poll(async () => (await frames(page)).length).toBe(0);
+    await expect(outlineItems(page)).toHaveCount(2);
+    expect(await lastAnnouncement(page)).toBe("Deleted Problem 1. The 2 objects in it stayed on the board");
+    expect((await frameScene(page)).map((e) => e.frameId)).toEqual([null, null]);
+    await page.keyboard.press("ControlOrMeta+Z");
+    await expect.poll(async () => (await frames(page)).length).toBe(1);
+    await expect(outlineItems(page).first()).toHaveAccessibleDescription(/Holds 2 objects/);
+  });
 
   test("equations and pictures can be put in a frame from the details panel, and copied with it", async ({
     page,
