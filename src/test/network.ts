@@ -35,10 +35,14 @@ export class Network {
   private live = true;
   private readonly away = new Set<WorkspaceStore>();
 
-  /** A new store on the network: the first starts from `doc`, the others from a copy of the first's Y.Doc. */
-  join(doc?: WorkspaceDocument): WorkspaceStore {
+  /**
+   * A new store on the network: the first starts from `doc`, the others from a copy of the first's Y.Doc.
+   * `clientID` fixes its Y.Doc's client id, which decides which of two concurrent changes wins, so a random
+   * test can replay a merge from its seed.
+   */
+  join(doc?: WorkspaceDocument, clientID?: number): WorkspaceStore {
     const first = this.stores[0];
-    const store = createWorkspaceStore(first ? undefined : doc);
+    const store = createWorkspaceStore(first ? undefined : doc, { clientID });
     if (first) Y.applyUpdate(store.getState().ydoc, Y.encodeStateAsUpdate(first.getState().ydoc), REMOTE_ORIGIN);
     store.getState().ydoc.on("update", (update: Uint8Array, origin: unknown) => {
       if (origin === REMOTE_ORIGIN) return;

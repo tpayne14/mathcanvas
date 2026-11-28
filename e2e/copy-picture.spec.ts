@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
-import { canvasSelection, mathOnBoard, openApp, outlineItems, sceneElements } from "./helpers";
+import { boardKind, boardObjects, focusBoard, mathOnBoard, openApp, outlineItems, selectedIds } from "./helpers";
 
 type Color = readonly [number, number, number];
 
@@ -99,7 +99,7 @@ async function openBoard(page: Page, objects: { id: string }[]) {
     buffer: Buffer.from(JSON.stringify(file)),
   });
   await expect(outlineItems(page)).toHaveCount(objects.length);
-  await expect.poll(async () => (await sceneElements(page)).filter((e) => !e.containerId).length).toBe(objects.length);
+  await expect.poll(async () => (await boardObjects(page)).length).toBe(objects.length);
   await page.evaluate(() => navigator.clipboard.writeText(""));
 }
 
@@ -159,8 +159,41 @@ async function clipboardPng(page: Page, colors: readonly Color[], regions: reado
 /** Right-clicks at a point on screen and picks an item from Excalidraw's menu. */
 async function fromContextMenu(page: Page, at: { x: number; y: number }, item: string) {
   await page.mouse.click(at.x, at.y, { button: "right" });
-  await page.getByRole("button", { name: item }).click();
-  await expect(page.locator(".context-menu")).toBeHidden();
+  // Excalidraw's menu items are buttons; the new board's menu is a menu of menu items.
+  const svg = (await boardKind(page)) === "svg";
+  await page.getByRole(svg ? "menuitem" : "button", { name: item }).click();
+  await expect(page.locator(svg ? '[data-testid="context-menu"]' : ".context-menu")).toBeHidden();
+}
+
+/** What the board says when something is copied: Excalidraw's toast, or the new board's notice. */
+const copyNotice = (page: Page) => page.locator('.Toast, [data-testid="board-notice"]');
+
+/** Where an object is on the board, in board units, as either board draws it. */
+async function boxOf(page: Page, id: string): Promise<Region> {
+  return page.evaluate((id) => {
+    const api = (
+      window as unknown as {
+        __excalidrawAPI?: { getSceneElements(): { id: string; x: number; y: number; width: number; height: number }[] };
+      }
+    ).__excalidrawAPI;
+    const el = api?.getSceneElements().find((e) => e.id === id);
+    if (el && !document.querySelector("#canvas-region .mc-board"))
+      return { x: el.x, y: el.y, width: el.width, height: el.height };
+    // The new board: equations and graphs at their boxes in the math layer, anything else as the document says.
+    const math = document.querySelector<HTMLElement>(`.mc-board-html > [data-object-id="${id}"]`);
+    if (math) {
+      const n = (v: string) => Number.parseFloat(v);
+      return { x: n(math.style.left), y: n(math.style.top), width: n(math.style.width), height: n(math.style.height) };
+    }
+    type Obj = { position: { x: number; y: number }; size: { width: number; height: number } };
+    const hook = (
+      window as unknown as {
+        __mathcanvas: { workspace: { store: { getState(): { doc: { objects: Record<string, Obj> } } } } };
+      }
+    ).__mathcanvas;
+    const o = hook.workspace.store.getState().doc.objects[id]!;
+    return { x: o.position.x, y: o.position.y, width: o.size.width, height: o.size.height };
+  }, id);
 }
 
 test.describe("copy to clipboard as a picture", () => {
@@ -168,50 +201,43 @@ test.describe("copy to clipboard as a picture", () => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   });
 
-  // Excalidraw's copy as picture and its context menu; the SVG board's comes in 1.8.
-  test(
-    "a graph copied as PNG shows its curves and placed pieces, not a grey box",
-    { tag: ["@excalidraw", "@needs-1.8"] },
-    async ({ page }) => {
-      await openBoard(page, [graph("g", 200, 160)]);
-      const [g] = await sceneElements(page);
-      await outlineItems(page).first().click();
-      await expect.poll(() => canvasSelection(page)).toEqual(["g"]);
+  test("a graph copied as PNG shows its curves and placed pieces, not a grey box", async ({ page }) => {
+    await openBoard(page, [graph("g", 200, 160)]);
+    const g = await boxOf(page, "g");
+    await outlineItems(page).first().click();
+    await expect.poll(() => selectedIds(page)).toEqual(["g"]);
 
-      const box = (await mathOnBoard(page).boundingBox())!;
-      await fromContextMenu(page, { x: box.x + box.width / 2, y: box.y + box.height / 3 }, "Copy to clipboard as PNG");
-      await expect(page.locator(".Toast")).toContainText("Copied selection to clipboard as PNG");
+    const box = (await mathOnBoard(page).boundingBox())!;
+    await fromContextMenu(page, { x: box.x + box.width / 2, y: box.y + box.height / 3 }, "Copy to clipboard as PNG");
+    await expect(copyNotice(page)).toContainText("Copied selection to clipboard as PNG");
 
-      // The picture is the graph, with Excalidraw's room around it, drawn in its
-      // curve's and placed line's colors rather than filled with grey.
-      const picture = await clipboardPng(page, [CURVE, PLACED_LINE, PLACEHOLDER], [inPicture(g!)]);
-      expect(picture).not.toBeNull();
-      expect(picture!.width).toBe(Math.round(g!.width) + 20);
-      expect(picture!.height).toBe(Math.round(g!.height) + 20);
-      const [[curve, line, grey]] = picture!.shares as [[number, number, number]];
-      expect(curve).toBeGreaterThan(0.01);
-      expect(line).toBeGreaterThan(0.005);
-      expect(grey).toBeLessThan(0.2);
-    },
-  );
+    // The picture is the graph, with Excalidraw's room around it, drawn in its
+    // curve's and placed line's colors rather than filled with grey.
+    const picture = await clipboardPng(page, [CURVE, PLACED_LINE, PLACEHOLDER], [inPicture(g)]);
+    expect(picture).not.toBeNull();
+    expect(picture!.width).toBe(Math.round(g.width) + 20);
+    expect(picture!.height).toBe(Math.round(g.height) + 20);
+    const [[curve, line, grey]] = picture!.shares as [[number, number, number]];
+    expect(curve).toBeGreaterThan(0.01);
+    expect(line).toBeGreaterThan(0.005);
+    expect(grey).toBeLessThan(0.2);
+  });
 
-  // Excalidraw's copy as picture; the SVG board's comes in 1.8.
-  test(
-    "the whole board copies with its equation, number line and a graph out of view, as PNG and SVG",
-    { tag: ["@excalidraw", "@needs-1.8"] },
-    async ({ page }) => {
-      await page.emulateMedia({ reducedMotion: "reduce" });
-      await openBoard(page, [
-        equation("e", 40, 40),
-        numberLine("n", 40, 160),
-        rectangle("r", 700, 160),
-        graph("g", 2600, 160),
-      ]);
-      const elements = await sceneElements(page);
-      const [eq, line, far] = ["e", "n", "g"].map((id) => elements.find((e) => e.id === id)!);
-      await expect(outlineItems(page).nth(1)).toHaveAccessibleName(/Number line/);
-      // Opening a board fits it all in view; back at 100%, the far graph is out of
-      // view, so it isn't drawn on the board at all.
+  test("the whole board copies with its equation, number line and a graph out of view, as PNG and SVG", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await openBoard(page, [
+      equation("e", 40, 40),
+      numberLine("n", 40, 160),
+      rectangle("r", 700, 160),
+      graph("g", 2600, 160),
+    ]);
+    const [eq, line, far] = await Promise.all(["e", "n", "g"].map((id) => boxOf(page, id)));
+    await expect(outlineItems(page).nth(1)).toHaveAccessibleName(/Number line/);
+    // Opening a board fits it all in view; back at 100%, the far graph is out of
+    // view, so Excalidraw doesn't draw it on the board at all (the new board draws everything).
+    if ((await boardKind(page)) === "excalidraw") {
       await page.getByTitle("Reset zoom to 100%").click();
       const offScreen = () =>
         page.evaluate((x) => {
@@ -224,69 +250,63 @@ test.describe("copy to clipboard as a picture", () => {
           return s.zoom.value === 1 && (x + s.scrollX) * s.zoom.value > s.width;
         }, far!.x);
       await expect.poll(offScreen).toBe(true);
+    }
 
-      // Nothing selected (after a click on an empty spot): the whole board.
-      await page.mouse.click(900, 700);
-      await expect.poll(() => canvasSelection(page)).toEqual([]);
-      await fromContextMenu(page, { x: 900, y: 700 }, "Copy to clipboard as PNG");
-      await expect(page.locator(".Toast")).toContainText("Copied canvas to clipboard as PNG");
-      const picture = await clipboardPng(
-        page,
-        [CURVE, PLACEHOLDER, INK],
-        [eq!, line!, far!].map((e) => inPicture(e, 40, 40)),
-      );
-      expect(picture).not.toBeNull();
-      const [eqShares, lineShares, farShares] = picture!.shares as [number, number, number][];
-      // The equation is in dark ink, the number line's answer and the far graph's curve are blue, and none is grey.
-      expect(eqShares![2]).toBeGreaterThan(0.02);
-      expect(lineShares![0]).toBeGreaterThan(0.01);
-      expect(farShares![0]).toBeGreaterThan(0.01);
-      for (const shares of [eqShares!, lineShares!, farShares!]) expect(shares[1]).toBeLessThan(0.2);
+    // Nothing selected (after a click on an empty spot): the whole board.
+    await page.mouse.click(900, 700);
+    await expect.poll(() => selectedIds(page)).toEqual([]);
+    await fromContextMenu(page, { x: 900, y: 700 }, "Copy to clipboard as PNG");
+    await expect(copyNotice(page)).toContainText("Copied canvas to clipboard as PNG");
+    const picture = await clipboardPng(
+      page,
+      [CURVE, PLACEHOLDER, INK],
+      [eq!, line!, far!].map((e) => inPicture(e, 40, 40)),
+    );
+    expect(picture).not.toBeNull();
+    const [eqShares, lineShares, farShares] = picture!.shares as [number, number, number][];
+    // The equation is in dark ink, the number line's answer and the far graph's curve are blue, and none is grey.
+    expect(eqShares![2]).toBeGreaterThan(0.02);
+    expect(lineShares![0]).toBeGreaterThan(0.01);
+    expect(farShares![0]).toBeGreaterThan(0.01);
+    for (const shares of [eqShares!, lineShares!, farShares!]) expect(shares[1]).toBeLessThan(0.2);
 
-      // As SVG: the same pictures inside it, and no placeholders.
-      await fromContextMenu(page, { x: 900, y: 700 }, "Copy to clipboard as SVG");
-      await expect(page.locator(".Toast")).toContainText("Copied canvas to clipboard as SVG");
-      const svg = await page.evaluate(() => navigator.clipboard.readText());
-      expect(svg).toMatch(/^<svg/);
-      expect(svg).not.toContain("mathcanvas:");
-      expect(svg.match(/href="data:image\/svg\+xml/g)).toHaveLength(3);
-      // Its fonts are inside it too. Shrinking them to the letters used needs eval, which the policy blocks
-      // (e2e/test.ts), so Excalidraw embeds each whole font file instead.
-      expect(svg).toMatch(/@font-face\s*\{[^}]*src:\s*url\(data:font\/woff2;base64,/);
-    },
-  );
+    // As SVG: the same pictures inside it, and no placeholders.
+    await fromContextMenu(page, { x: 900, y: 700 }, "Copy to clipboard as SVG");
+    await expect(copyNotice(page)).toContainText("Copied canvas to clipboard as SVG");
+    const svg = await page.evaluate(() => navigator.clipboard.readText());
+    expect(svg).toMatch(/^<svg/);
+    expect(svg).not.toContain("mathcanvas:");
+    expect(svg.match(/href="data:image\/svg\+xml/g)).toHaveLength(3);
+    // Its fonts are inside it too. On Excalidraw, shrinking them to the letters used needs eval, which the policy blocks
+    // (e2e/test.ts), so Excalidraw embeds each whole font file instead.
+    expect(svg).toMatch(/@font-face\s*\{[^}]*src:\s*url\(data:font\/woff2;base64,/);
+  });
 
-  // Excalidraw's copy as picture; the SVG board's comes in 1.8.
-  test(
-    "a geometry copied as PNG shows its shapes, not a grey box",
-    { tag: ["@excalidraw", "@needs-1.8"] },
-    async ({ page }) => {
-      await openBoard(page, [geometry("geo", 200, 160)]);
-      const [geo] = await sceneElements(page);
-      await outlineItems(page).first().click();
-      await expect.poll(() => canvasSelection(page)).toEqual(["geo"]);
-      await page.locator(".excalidraw").focus();
-      await page.keyboard.press("Shift+Alt+KeyC");
-      await expect(page.locator(".Toast")).toContainText("Copied selection to clipboard as PNG");
-      const picture = await clipboardPng(page, [RED, PLACEHOLDER], [inPicture(geo!)]);
-      expect(picture!.width).toBe(Math.round(geo!.width) + 20);
-      // Its outline is red (its fill is only a tint of it), and none of it is grey.
-      const [[red, grey]] = picture!.shares as [[number, number]];
-      expect(red).toBeGreaterThan(0.01);
-      expect(grey).toBeLessThan(0.2);
-    },
-  );
-
-  // Excalidraw's copy as picture; the SVG board's comes in 1.8.
-  test("Shift+Alt+C copies the selection as PNG too", { tag: ["@excalidraw", "@needs-1.8"] }, async ({ page }) => {
-    await openBoard(page, [numberLine("n", 100, 160)]);
-    const [line] = await sceneElements(page);
+  test("a geometry copied as PNG shows its shapes, not a grey box", async ({ page }) => {
+    await openBoard(page, [geometry("geo", 200, 160)]);
+    const geo = await boxOf(page, "geo");
     await outlineItems(page).first().click();
-    await expect.poll(() => canvasSelection(page)).toEqual(["n"]);
-    await page.locator(".excalidraw").focus();
+    await expect.poll(() => selectedIds(page)).toEqual(["geo"]);
+    await focusBoard(page);
     await page.keyboard.press("Shift+Alt+KeyC");
-    await expect(page.locator(".Toast")).toContainText("Copied selection to clipboard as PNG");
-    const picture = await clipboardPng(page, [CURVE, PLACEHOLDER], [inPicture(line!)]);
+    await expect(copyNotice(page)).toContainText("Copied selection to clipboard as PNG");
+    const picture = await clipboardPng(page, [RED, PLACEHOLDER], [inPicture(geo)]);
+    expect(picture!.width).toBe(Math.round(geo.width) + 20);
+    // Its outline is red (its fill is only a tint of it), and none of it is grey.
+    const [[red, grey]] = picture!.shares as [[number, number]];
+    expect(red).toBeGreaterThan(0.01);
+    expect(grey).toBeLessThan(0.2);
+  });
+
+  test("Shift+Alt+C copies the selection as PNG too", async ({ page }) => {
+    await openBoard(page, [numberLine("n", 100, 160)]);
+    const line = await boxOf(page, "n");
+    await outlineItems(page).first().click();
+    await expect.poll(() => selectedIds(page)).toEqual(["n"]);
+    await focusBoard(page);
+    await page.keyboard.press("Shift+Alt+KeyC");
+    await expect(copyNotice(page)).toContainText("Copied selection to clipboard as PNG");
+    const picture = await clipboardPng(page, [CURVE, PLACEHOLDER], [inPicture(line)]);
     const [[answer, grey]] = picture!.shares as [[number, number]];
     expect(answer).toBeGreaterThan(0.01);
     expect(grey).toBeLessThan(0.2);

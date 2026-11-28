@@ -22,7 +22,8 @@ import { EquationView } from "../../ui/math/EquationView";
 import { GraphSliders } from "../../ui/math/GraphSliders";
 import { GraphView } from "../../ui/math/GraphView";
 import { NumberLineView } from "../../ui/math/NumberLineView";
-import { embeddedContent, equationScale, type Element } from "./mapping";
+import type { Equation } from "../../doc/types";
+import { embeddedContent, equationScale, type Element, type EmbeddedContent } from "./mapping";
 
 /** A box in the picture, in board units from its top-left corner. */
 interface Box {
@@ -46,12 +47,36 @@ export async function mathPicture(element: Element, parent: HTMLElement): Promis
   const content = embeddedContent(element);
   if (!content) return null;
   const { width, height } = element;
+  // As EmbeddedObject shows an equation: scaled to fit its box (when resized) and centred.
+  const fontSize =
+    content.type === "equation" && width > 0 && height > 0
+      ? content.fontSize * equationScale(content, width, height)
+      : 0;
+  return contentPicture(content.type === "equation" ? { ...content, fontSize } : content, width, height, parent);
+}
+
+/** What contentPicture draws: an equation (at its font size), a graph or a geometry. */
+export type PictureContent =
+  | Pick<Equation, "type" | "latex" | "fontSize" | "style" | "solving">
+  | Extract<EmbeddedContent, { type: "graph" | "geometry" }>;
+
+/**
+ * The picture of an equation, graph or geometry `width` × `height` board units big, as an SVG data: URL
+ * (null for an empty box). `svgPlot` draws a graph's plot with MathCanvas's own SVG (as the new board does)
+ * rather than JSXGraph.
+ */
+export async function contentPicture(
+  content: PictureContent,
+  width: number,
+  height: number,
+  parent: HTMLElement,
+  { svgPlot = false }: { svgPlot?: boolean } = {},
+): Promise<string | null> {
   if (!(width > 0 && height > 0)) return null;
   const fonts = new FontsUsed();
 
   if (content.type === "equation") {
-    // As EmbeddedObject shows it: scaled to fit its box (when resized) and centred.
-    const fontSize = content.fontSize * equationScale(content, width, height);
+    const fontSize = content.fontSize;
     const body = await drawnOffScreen(
       parent,
       { width, height },
@@ -95,7 +120,7 @@ export async function mathPicture(element: Element, parent: HTMLElement): Promis
     <div className="mc-embed relative flex h-full w-full flex-col">
       <div className="relative min-h-0 flex-1">
         <div className="absolute inset-0">
-          {numberLine ? <NumberLineView graph={graph} /> : <GraphView graph={graph} />}
+          {numberLine ? <NumberLineView graph={graph} /> : <GraphView graph={graph} svg={svgPlot} />}
         </div>
       </div>
       {graph.parameters.length ? <GraphSliders parameters={graph.parameters} onChange={noop} onType={noop} /> : null}
@@ -103,7 +128,10 @@ export async function mathPicture(element: Element, parent: HTMLElement): Promis
     (box) =>
       numberLine
         ? Boolean(box.querySelector('[data-testid="number-line"]'))
-        : Boolean(box.querySelector(".mc-graph svg") && box.querySelector('[data-testid="graph-pieces"]')),
+        : Boolean(
+            (svgPlot ? box.querySelector('[data-plot="svg"]') : box.querySelector(".mc-graph svg")) &&
+            box.querySelector('[data-testid="graph-pieces"]'),
+          ),
     (box) => graphSvg(box, fonts),
   );
   return svgDataUrl(width, height, body, await embeddedFonts(fonts));
@@ -197,14 +225,7 @@ function graphSvg(box: HTMLElement, fonts: FontsUsed): string {
 /** A copy of an SVG drawing placed at `place`, its text given the fonts the page's stylesheets gave it. */
 function svgCopy(svg: SVGSVGElement, place: Box, fonts: FontsUsed): string {
   const copy = svg.cloneNode(true) as SVGSVGElement;
-  const texts = svg.querySelectorAll("text");
-  copy.querySelectorAll("text").forEach((text, i) => {
-    const style = getComputedStyle(texts[i]!);
-    text.style.fontFamily = style.fontFamily;
-    text.style.fontStyle = style.fontStyle;
-    text.style.fontWeight = style.fontWeight;
-    fonts.add(style);
-  });
+  copyTextFonts(svg, copy, fonts);
   for (const name of ["class", "style", "aria-hidden", "data-testid"]) copy.removeAttribute(name);
   copy.setAttribute("x", num(place.x));
   copy.setAttribute("y", num(place.y));
@@ -212,6 +233,21 @@ function svgCopy(svg: SVGSVGElement, place: Box, fonts: FontsUsed): string {
   copy.setAttribute("height", num(place.height));
   copy.setAttribute("overflow", "hidden");
   return new XMLSerializer().serializeToString(copy);
+}
+
+/**
+ * Gives each `text` in `copy` (a clone of `original`) the font the page's stylesheets gave it in
+ * `original`, so it looks the same without them, and notes the fonts in `fonts`.
+ */
+export function copyTextFonts(original: globalThis.Element, copy: globalThis.Element, fonts: FontsUsed): void {
+  const texts = original.querySelectorAll("text");
+  copy.querySelectorAll("text").forEach((text, i) => {
+    const style = getComputedStyle(texts[i]!);
+    text.style.fontFamily = style.fontFamily;
+    text.style.fontStyle = style.fontStyle;
+    text.style.fontWeight = style.fontWeight;
+    fonts.add(style);
+  });
 }
 
 /** A graph's sliders as they look on the board: each letter and value, and its track and knob. */
@@ -374,7 +410,7 @@ function forEachRule(visit: (rule: CSSRule) => void) {
 }
 
 /** The fonts (family, style and weight) the text in a picture is set in. */
-class FontsUsed {
+export class FontsUsed {
   readonly uses = new Map<string, { families: string[]; style: string; weight: number }>();
   add(style: CSSStyleDeclaration) {
     const key = `${style.fontFamily}|${style.fontStyle}|${style.fontWeight}`;
@@ -409,7 +445,7 @@ interface Face {
  * file inside the rule as a data: URL. System fonts (Arial, the serif the
  * slider letters use) need nothing.
  */
-async function embeddedFonts(fonts: FontsUsed): Promise<string> {
+export async function embeddedFonts(fonts: FontsUsed): Promise<string> {
   const faces: Face[] = [];
   forEachRule((rule) => {
     if (!(rule instanceof CSSFontFaceRule)) return;

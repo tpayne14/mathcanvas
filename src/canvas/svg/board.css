@@ -294,3 +294,22 @@
 .mc-board-math.invisible {
   visibility: hidden;
 }
+
+/* What a copy as picture said, for a moment, at the bottom of the board (also announced). */
+.mc-board-notice {
+  position: absolute;
+  left: 50%;
+  bottom: var(--mc-size-gap);
+  translate: -50% 0;
+  z-index: var(--mc-z-drawer);
+  max-width: calc(100% - 2 * var(--mc-size-gap));
+  padding: var(--mc-size-gap) calc(2 * var(--mc-size-gap));
+  border: var(--mc-border-width) solid var(--mc-border);
+  border-radius: var(--mc-radius);
+  background: var(--mc-bg);
+  color: var(--mc-fg);
+  box-shadow: var(--mc-shadow);
+  font-family: var(--mc-font);
+  font-size: var(--mc-text-base);
+  pointer-events: none;
+}

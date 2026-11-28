@@ -1,4 +1,7 @@
 import { useEffect, useImperativeHandle, useRef, useState } from "react";
+import { announce } from "../../a11y/announcer";
+import { ContextMenu } from "../../ui/base/ContextMenu";
+import { boardPicture, copiedObjects, copyToClipboard, type PictureKind } from "./boardPicture";
 import { createText, DEFAULT_FONT_SIZE, DEFAULT_STYLE } from "../../doc/factories";
 import { displayName } from "../../doc/naming";
 import { snapEnds } from "../../doc/bindings";
@@ -98,6 +101,9 @@ const wheelInput = (event: WheelEvent): WheelInput => ({
   shiftKey: event.shiftKey,
 });
 
+/** How long a copy's message shows over the board. */
+const NOTICE_MS = 4000;
+
 export default function SvgCanvas(props: CanvasViewProps) {
   const { ref } = props;
   const board = useRef<HTMLDivElement>(null);
@@ -117,6 +123,46 @@ export default function SvgCanvas(props: CanvasViewProps) {
     latest.current = props;
   });
   // The math layer's callbacks, the same every render so its objects aren't drawn again for nothing.
+  // The right-click menu (1.8's board-only part), where it opened and what had the focus then.
+  const [menu, setMenu] = useState<{
+    x: number;
+    y: number;
+    from: HTMLElement | SVGElement | null;
+    /** The board's region, where the menu goes (ContextMenu's `container`). */
+    region: Element | null;
+  } | null>(null);
+  // What a copy as picture said, shown for a moment over the board (and announced).
+  const [notice, setNotice] = useState<string | null>(null);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(null), NOTICE_MS);
+    return () => clearTimeout(timer);
+  }, [notice]);
+  /** Copies the selection (or, with nothing selected, the whole board) as a PNG picture or SVG code. */
+  const copyPicture = useRef((kind: PictureKind) => {
+    const el = board.current;
+    const svg = el?.querySelector<SVGSVGElement>(".mc-board-svg");
+    if (!el || !svg) return;
+    const { document: doc, selection } = latest.current;
+    const objects = copiedObjects(doc, selection);
+    if (!objects.length) return;
+    const what = selection.some((id) => doc.objects[id]) ? "selection" : "canvas";
+    const picture = boardPicture(objects, svg, el).then((p) => {
+      if (!p) throw new Error("Nothing to copy.");
+      return p;
+    });
+    const done = (text: string) => {
+      setNotice(text);
+      announce(text);
+    };
+    copyToClipboard(kind, picture, window.devicePixelRatio || 1).then(
+      () => done(`Copied ${what} to clipboard as ${kind.toUpperCase()}`),
+      (error: unknown) => {
+        console.error(error);
+        done("Couldn't copy to clipboard.");
+      },
+    );
+  });
   // Text being edited in place (step 13), and the object it's for.
   const [textEdit, setTextEdit] = useState<TextEdit | null>(null);
   const editing = useRef<TextEdit | null>(null);
@@ -980,6 +1026,25 @@ export default function SvgCanvas(props: CanvasViewProps) {
 
     // Arrow keys pan when the board itself has the focus (not an object on it: they move it in step 9).
     const key = (e: KeyboardEvent) => {
+      const onBoard =
+        e.target === el || (e.target instanceof Element && e.target.closest(".mc-objects > [data-object-id]"));
+      // Shift + Alt + C copies as a PNG; Shift + F10 or the Menu key opens the right-click menu where the
+      // focus is (1.8's board-only part).
+      if (onBoard && e.code === "KeyC" && e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault();
+        copyPicture.current("png");
+        return;
+      }
+      if (onBoard && ((e.key === "F10" && e.shiftKey) || e.key === "ContextMenu")) {
+        e.preventDefault();
+        const from = e.target as HTMLElement | SVGElement;
+        const r = from.getBoundingClientRect();
+        const b = el.getBoundingClientRect();
+        const x = Math.max(b.left, Math.min(r.left + Math.min(r.width, 40), b.right));
+        const y = Math.max(b.top, Math.min(r.top + Math.min(r.height, 40), b.bottom));
+        setMenu({ x, y, from, region: el.closest("#canvas-region") ?? el.parentElement });
+        return;
+      }
       const own = e.target instanceof Element ? e.target.closest(".mc-objects > [data-object-id]") : null;
       if (own && e.target === own) {
         objectKey(e, own.getAttribute("data-object-id")!);
@@ -1101,7 +1166,20 @@ export default function SvgCanvas(props: CanvasViewProps) {
       if (id && s.tool === "select" && startTextEdit.current(id)) e.preventDefault();
     };
     el.addEventListener("dblclick", doubleClick);
+    // The right-click menu: on an object, it's selected first (unless it's already in the selection); on
+    // the empty board, the selection is cleared, so a copy takes the whole board.
+    const contextMenu = (e: MouseEvent) => {
+      if (e.target instanceof Element && e.target.closest(".mc-board-html textarea, .mc-embed-live")) return;
+      e.preventDefault();
+      const id = objectUnder(e.target) ?? objectAtPoint(e.clientX, e.clientY);
+      const { selection } = latest.current;
+      if (id && !selection.includes(id)) latest.current.onSelectionChange([id]);
+      else if (!id && selection.length) latest.current.onSelectionChange([]);
+      setMenu({ x: e.clientX, y: e.clientY, from: el, region: el.closest("#canvas-region") ?? el.parentElement });
+    };
+    el.addEventListener("contextmenu", contextMenu);
     return () => {
+      el.removeEventListener("contextmenu", contextMenu);
       el.removeEventListener("focusin", focusIn);
       el.removeEventListener("focusout", focusOut);
       document.removeEventListener("keydown", tab, true);
@@ -1265,6 +1343,27 @@ export default function SvgCanvas(props: CanvasViewProps) {
           <TextEditor key={textEdit.id ?? "new"} edit={textEdit} onFinish={(v) => finishTextEdit.current(v)} />
         ) : null}
       </div>
+      {menu ? (
+        <ContextMenu
+          at={menu}
+          label="Board"
+          container={menu.region}
+          items={[
+            { label: "Copy to clipboard as PNG", onSelect: () => copyPicture.current("png") },
+            { label: "Copy to clipboard as SVG", onSelect: () => copyPicture.current("svg") },
+          ]}
+          onClose={(returnFocus) => {
+            const from = menu.from;
+            setMenu(null);
+            if (returnFocus && from?.isConnected) from.focus({ preventScroll: true });
+          }}
+        />
+      ) : null}
+      {notice ? (
+        <div className="mc-board-notice" aria-hidden="true" data-testid="board-notice">
+          {notice}
+        </div>
+      ) : null}
     </div>
   );
 }

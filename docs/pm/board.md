@@ -27,7 +27,7 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 
 ## In progress
 
-- **Sync: a shape left out after a rare merge** (Up next, 1). Claimed 28 November 2026 by the project manager ([session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)).
+- **1.8, board-only part: pictures pasted or dropped onto the new board** (Up next, 1). Claimed 28 November 2026 by the project manager ([session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)).
 
 ---
 
@@ -35,11 +35,9 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 
 In order. Each step leaves the branch working.
 
-1. **Sync: a shape left out after a rare merge.** The random three-store sync test (`sync.test.ts`) still finds, about once in 25,000 runs, a shape that merges into one with no `size`, so it's left out of the board. It didn't come back in 75,000 more runs: it depends on the Yjs client ids, which are random, so a seed doesn't replay it. First make the test's client ids come from the seed (`src/test/network.ts`), so a failure replays; then find which commands do it, keep that object whole as `shapeContent` does for kind and points, and stress the test again. The test no longer shrinks a failure, so it can't run CI out of memory meanwhile.
-
-2. **1.8, board-only part (the owner's answer to D4: option 1): copy as picture on the new board.** Copy the selection (or the board) as SVG and PNG, as `copy-picture.spec.ts`'s 4 `@needs-1.8` tests check on Excalidraw; then remove their tags so they run on both boards.
-3. **1.8, board-only part: pictures pasted or dropped onto the new board** (`pictures.spec.ts`, 1 test; the clipboard's paste in `math.spec.ts`, 1 test).
-4. **1.8, board-only part: frames drawn on the new board** (`frames.spec.ts`, 3 tests).
+1. **1.8, board-only part: pictures pasted or dropped onto the new board** (`pictures.spec.ts`, 1 test; the clipboard's paste in `math.spec.ts`, 1 test).
+2. **1.8, board-only part: frames drawn on the new board** (`frames.spec.ts`, 3 tests).
+3. **Sync: a shape left out after a rare merge.** The random three-store sync test (`sync.test.ts`) still finds, about once in 25,000 runs, a shape that merges into one with no `size`, so it's left out of the board. The test's Yjs client ids now come from its seed (28 November 2026), so a failure replays from the seed fast-check prints; 75,000 seeded runs haven't hit it yet. When CI or a stress run does, replay it, find which commands do it and keep that object whole as `shapeContent` does for kind and points. Low priority: about 1 in 25,000 runs, and it can no longer take CI down. The test no longer shrinks a failure, so it can't run CI out of memory meanwhile.
 
 After that, nothing unblocked: 1.1 to 1.7 wait for the prototype tests (0.3), and the rest of 1.8 (removing Excalidraw) waits its turn.
 
@@ -49,6 +47,7 @@ After that, nothing unblocked: 1.1 to 1.7 wait for the prototype tests (0.3), an
 
 Latest first. Keep the last 15; the git history has the rest.
 
+- **28 November 2026:** 1.8's board-only part (D4): copy as picture on the new board. A right-click menu (also Shift + F10 or the Menu key) with Copy to clipboard as PNG and as SVG, and Shift + Alt + C; the picture is the board's own SVG drawing, with equations and graphs as pictures of themselves. The 4 copy tests run on both boards.
 - **28 November 2026:** The owner answered D4: option 1, the new board's last Excalidraw-only features now. Logged in the roadmap's Decisions; the work is in Up next.
 - **28 November 2026:** Fixed CI's unit tests running out of memory: a real sync bug. Two people's edits could merge a shape's kind from one (arrow) with its points from the other (none), an arrow with no points, left out of the board; fast-check's shrinking of that failure used up the memory. A shape's kind and points are now stored together (`shapeContent`, as geometry's `geoContent`); boards saved before still load and move over on their next change. 50,000 random sync runs pass; a rarer case is next in Up next.
 - **27 November 2026:** 1.0 is done. Trusted Types are required on the new board (the owner's answer to D3): equations keep the strict allowlist, and MathLive's editor gets a second one with exactly what it writes, no scripts, event handlers or links; every e2e test on the new board fails if that allowlist removes anything. Security design section 8, item 2 updated for the review. 1.0 marked Done on the roadmap and the teacher page. 462 e2e and 2031 unit tests pass.

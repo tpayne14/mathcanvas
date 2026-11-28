@@ -161,6 +161,48 @@ test.describe("the SVG board", () => {
     await expect(page.locator(".mc-board")).toHaveCount(0);
   });
 
+  test("the right-click menu opens from the keyboard too, and Escape puts the focus back", async ({
+    page,
+    context,
+    browserName,
+  }) => {
+    // WebKit's Playwright can't grant clipboard access; there the menu is checked, not what's copied.
+    const clipboard = browserName === "chromium";
+    if (clipboard) await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await openBoard(page);
+    // A rectangle drawn with the tool, then focused from the keyboard.
+    await page.getByRole("button", { name: "Rectangle" }).click();
+    const box = (await page.locator(".mc-board").boundingBox())!;
+    await page.mouse.move(box.x + 200, box.y + 200);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 320, box.y + 280, { steps: 4 });
+    await page.mouse.up();
+    const rect = page.locator(".mc-objects > [data-object-id]").first();
+    await rect.focus();
+    await page.keyboard.press("Shift+F10");
+    const menu = page.getByRole("menu", { name: "Board" });
+    await expect(menu).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: "Copy to clipboard as PNG" })).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(page.getByRole("menuitem", { name: "Copy to clipboard as SVG" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
+    await expect(rect).toBeFocused();
+    // Chosen with Enter: the selection is copied as SVG code, said aloud and shown for a moment.
+    await page.keyboard.press("Shift+F10");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    await expect(rect).toBeFocused();
+    if (!clipboard) return;
+    await expect(page.getByTestId("board-notice")).toHaveText("Copied selection to clipboard as SVG");
+    await expect(page.getByTestId("announcer-polite")).toHaveText(/Copied selection to clipboard as SVG/);
+    const svg = await page.evaluate(() => navigator.clipboard.readText());
+    expect(svg).toMatch(/^<svg xmlns="http:\/\/www.w3.org\/2000\/svg"/);
+    // The rectangle as drawn, without the board's hit area, names or test marks.
+    expect(svg).toContain("<rect");
+    expect(svg).not.toMatch(/data-part|aria-|tabindex/);
+  });
+
   test("the zoom buttons change the percentage", async ({ page }) => {
     await openBoard(page);
     await expect(zoomPercent(page)).toContainText("100%");

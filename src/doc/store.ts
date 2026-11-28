@@ -139,8 +139,17 @@ interface StepMeta {
   undoType: Command["type"];
 }
 
-export function createWorkspaceStore(initial: WorkspaceDocument = emptyDocument()): WorkspaceStore {
+export interface WorkspaceStoreOptions {
+  /** The Y.Doc's client id, for tests that replay a merge from a seed (Yjs picks one at random otherwise). */
+  clientID?: number;
+}
+
+export function createWorkspaceStore(
+  initial: WorkspaceDocument = emptyDocument(),
+  options: WorkspaceStoreOptions = {},
+): WorkspaceStore {
   const ydoc = new Y.Doc();
+  if (options.clientID !== undefined) ydoc.clientID = options.clientID;
   const objects = objectsOf(ydoc);
   /** This store's own changes: the only ones its UndoManager records. */
   const localOrigin = { store: "local" };

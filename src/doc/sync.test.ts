@@ -92,29 +92,36 @@ describe("edits converge", () => {
     // Each step: which store, then a command (2..9), an undo (0), a redo (1), or some updates delivered (10).
     const op = fc.tuple(fc.nat(2), fc.nat(10));
     fc.assert(
-      fc.property(validDocument(8), fc.array(op, { minLength: 1, maxLength: 16 }), fc.gen(), (start, ops, g) => {
-        const net = new Network();
-        const stores = [net.join(start), net.join(), net.join()];
-        net.hold();
-        const shuffle = (messages: readonly Message[]) =>
-          g(() => fc.shuffledSubarray([...messages], { minLength: messages.length, maxLength: messages.length }));
-        for (const [who, kind] of ops) {
-          const state = stores[who]!.getState();
-          if (kind === 0) state.undo();
-          else if (kind === 1) state.redo();
-          else if (kind === 10) net.deliver({ choose: (messages) => g(() => fc.shuffledSubarray([...messages])) });
-          else {
-            // A command made for this store's own board, as it is now.
-            const command = g(() => anyCommand(state.doc));
-            state.execute(command, "step");
+      fc.property(
+        validDocument(8),
+        fc.array(op, { minLength: 1, maxLength: 16 }),
+        // Client ids from the seed, so a failure replays (they decide which concurrent change wins).
+        fc.uniqueArray(fc.integer({ min: 1, max: 2 ** 32 - 1 }), { minLength: 3, maxLength: 3 }),
+        fc.gen(),
+        (start, ops, ids, g) => {
+          const net = new Network();
+          const stores = [net.join(start, ids[0]), net.join(undefined, ids[1]), net.join(undefined, ids[2])];
+          net.hold();
+          const shuffle = (messages: readonly Message[]) =>
+            g(() => fc.shuffledSubarray([...messages], { minLength: messages.length, maxLength: messages.length }));
+          for (const [who, kind] of ops) {
+            const state = stores[who]!.getState();
+            if (kind === 0) state.undo();
+            else if (kind === 1) state.redo();
+            else if (kind === 10) net.deliver({ choose: (messages) => g(() => fc.shuffledSubarray([...messages])) });
+            else {
+              // A command made for this store's own board, as it is now.
+              const command = g(() => anyCommand(state.doc));
+              state.execute(command, "step");
+            }
           }
-        }
-        net.deliver({ choose: shuffle });
-        expect(net.waiting).toHaveLength(0);
-        const doc = expectConverged(stores);
-        // Nothing was left out: every object in the Y.Doc read back as valid.
-        expect(doc.order).toHaveLength(objectsOf(stores[0]!.getState().ydoc).size);
-      }),
+          net.deliver({ choose: shuffle });
+          expect(net.waiting).toHaveLength(0);
+          const doc = expectConverged(stores);
+          // Nothing was left out: every object in the Y.Doc read back as valid.
+          expect(doc.order).toHaveLength(objectsOf(stores[0]!.getState().ydoc).size);
+        },
+      ),
       // No shrinking: shrinking a failure here (fc.gen's history) ran CI out of memory. The seed is still reported.
       { numRuns: RUNS, endOnFailure: true },
     );
