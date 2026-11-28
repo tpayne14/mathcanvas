@@ -40,7 +40,7 @@ import { addToSelection, boxBetween, clickSelection, objectsInBox } from "./sele
 import { MathLayer } from "./MathLayer";
 import { TextEditor, type TextEdit } from "./TextEditor";
 import { Objects } from "./ObjectView";
-import { drawObject, labelWidth } from "./objects";
+import { drawObject, FRAME_NAME_GAP, FRAME_NAME_SIZE, labelWidth } from "./objects";
 import {
   applyWheel,
   centeredOn,
@@ -237,6 +237,17 @@ export default function SvgCanvas(props: CanvasViewProps) {
         value: obj.text,
         name: `Text in ${displayName(obj)}`,
       };
+    } else if (obj?.type === "frame") {
+      edit = {
+        id: obj.id,
+        kind: "name",
+        at: { x: obj.position.x, y: obj.position.y - FRAME_NAME_GAP },
+        fontSize: FRAME_NAME_SIZE,
+        color: DEFAULT_STYLE.stroke,
+        rotation: 0,
+        value: obj.label,
+        name: `Name of ${displayName(obj)}`,
+      };
     }
     if (!edit) return false;
     editing.current = edit;
@@ -267,7 +278,10 @@ export default function SvgCanvas(props: CanvasViewProps) {
       }
     } else {
       const obj = objectOf(doc, edit.id);
-      if (obj?.type === "text" && !value.trim()) {
+      if (obj?.type === "frame") {
+        const label = value.replace(/\s+/g, " ").trim();
+        if (label !== obj.label) latest.current.onChanges([{ kind: "update", id: obj.id, patch: { label } }]);
+      } else if (obj?.type === "text" && !value.trim()) {
         latest.current.onChanges([{ kind: "delete", id: obj.id }]);
         focusId = null;
       } else if (obj && "text" in obj && obj.text !== value) {

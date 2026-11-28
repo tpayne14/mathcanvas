@@ -12,8 +12,11 @@ import { LINE_HEIGHT } from "./drawing";
 export interface TextEdit {
   /** The object being edited, or null for new text. */
   id: ObjectId | null;
-  /** "text": a text object, written from its top left; "label": the text in a shape, centered on `at`. */
-  kind: "text" | "label";
+  /**
+   * "text": a text object, written from its top left; "label": the text in a shape, centered on `at`;
+   * "name": a frame's name, one line, its baseline at `at` (Enter finishes it).
+   */
+  kind: "text" | "label" | "name";
   at: Point;
   fontSize: number;
   color: string;
@@ -48,9 +51,11 @@ export function TextEditor({ edit, onFinish }: { edit: TextEdit; onFinish(value:
     color: edit.color,
     ...(edit.kind === "label"
       ? { width: edit.width, textAlign: "center", transform: `translate(-50%, -50%) rotate(${edit.rotation}deg)` }
-      : edit.rotation
-        ? { transform: `rotate(${edit.rotation}deg)`, transformOrigin: "0 0" }
-        : {}),
+      : edit.kind === "name"
+        ? { transform: "translateY(-100%)", whiteSpace: "nowrap" }
+        : edit.rotation
+          ? { transform: `rotate(${edit.rotation}deg)`, transformOrigin: "0 0" }
+          : {}),
   };
   return (
     <textarea
@@ -65,6 +70,12 @@ export function TextEditor({ edit, onFinish }: { edit: TextEdit; onFinish(value:
       style={style}
       onBlur={finish}
       onKeyDown={(e) => {
+        if (edit.kind === "name" && e.key === "Enter") {
+          e.preventDefault();
+          e.stopPropagation();
+          finish();
+          return;
+        }
         if (e.key === "Escape") {
           e.preventDefault();
           e.stopPropagation();
