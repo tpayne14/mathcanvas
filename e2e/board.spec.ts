@@ -203,6 +203,75 @@ test.describe("the SVG board", () => {
     expect(svg).not.toMatch(/data-part|aria-|tabindex/);
   });
 
+  test("Ctrl + C and Ctrl + V copy and paste the selection, a little way off; Ctrl + X cuts it", async ({
+    page,
+    context,
+    browserName,
+  }) => {
+    test.skip(browserName !== "chromium", "WebKit's Playwright can't grant clipboard access.");
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await openBoard(page);
+    await page.getByRole("button", { name: "Rectangle" }).click();
+    const box = (await page.locator(".mc-board").boundingBox())!;
+    await page.mouse.move(box.x + 200, box.y + 200);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 320, box.y + 280, { steps: 4 });
+    await page.mouse.up();
+    const groups = page.locator(".mc-objects > [data-object-id]");
+    await groups.first().focus();
+    await page.keyboard.press("ControlOrMeta+C");
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain("mathcanvas/clipboard");
+    await expect(page.getByTestId("announcer-polite")).toHaveText(/Copied 1 object/);
+    await page.keyboard.press("ControlOrMeta+V");
+    await expect(groups).toHaveCount(2);
+    const at = await groups.evaluateAll((all) => all.map((g) => g.getBoundingClientRect().x));
+    // The copy is the same rectangle, 24 units to the right and down, and it's what's selected now.
+    expect(at[1]! - at[0]!).toBeGreaterThan(10);
+    await expect(page.locator("#canvas-region .mc-selection-outline")).toHaveCount(1);
+    await groups.nth(1).focus();
+    await page.keyboard.press("ControlOrMeta+X");
+    await expect(groups).toHaveCount(1);
+    // The cut object had the focus: it stays on the board.
+    await expect(page.locator(".mc-board")).toBeFocused();
+    await page.keyboard.press("ControlOrMeta+V");
+    await expect(groups).toHaveCount(2);
+  });
+
+  test("the right-click menu wraps the selection in a frame, and takes everything out of it again", async ({
+    page,
+  }) => {
+    await openBoard(page);
+    const box = (await page.locator(".mc-board").boundingBox())!;
+    for (const [x, y] of [
+      [200, 200],
+      [420, 200],
+    ] as const) {
+      await page.getByRole("button", { name: "Rectangle" }).click();
+      await page.mouse.move(box.x + x, box.y + y);
+      await page.mouse.down();
+      await page.mouse.move(box.x + x + 120, box.y + y + 80, { steps: 4 });
+      await page.mouse.up();
+    }
+    // Both selected: one clicked, the other Shift-clicked.
+    await page.mouse.click(box.x + 260, box.y + 240);
+    await page.keyboard.down("Shift");
+    await page.mouse.click(box.x + 480, box.y + 240);
+    await page.keyboard.up("Shift");
+    await expect(page.locator("#canvas-region .mc-selection-outline")).toHaveCount(2);
+    await page.mouse.click(box.x + 260, box.y + 240, { button: "right" });
+    await page.getByRole("menuitem", { name: "Wrap selection in frame" }).click();
+    await expect(page.getByTestId("announcer-polite")).toHaveText(/^Put 2 objects in a new frame, Frame 1/);
+    const frame = page.locator('.mc-objects > [data-object-type="frame"]');
+    await expect(frame).toHaveCount(1);
+    await expect(frame).toHaveAccessibleDescription(/Holds 2 objects/);
+    // The new frame is what's selected: its menu takes both out again, and one undo puts them back.
+    await frame.focus();
+    await page.keyboard.press("Shift+F10");
+    await page.getByRole("menuitem", { name: "Remove all elements from frame" }).click();
+    await expect(page.getByTestId("announcer-polite")).toHaveText(/^Took 2 objects out of Frame 1/);
+    await expect(frame).toHaveAccessibleDescription(/Nothing in it yet/);
+  });
+
   test("the zoom buttons change the percentage", async ({ page }) => {
     await openBoard(page);
     await expect(zoomPercent(page)).toContainText("100%");

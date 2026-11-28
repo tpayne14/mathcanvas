@@ -1,5 +1,6 @@
 import type { MathfieldElement } from "mathlive";
 import { announce } from "../../a11y/announcer";
+import { readClipboard } from "../../doc/clipboard";
 import { ADD_FUNCTION_EVENT } from "../../voice/voice";
 
 /** What Excalidraw puts on the clipboard when something on the board is copied: its elements, as JSON. */
@@ -17,6 +18,19 @@ interface CopiedElement {
  * (text copied from somewhere, or shapes and drawings).
  */
 export function copiedMath(text: string): string[] {
+  // MathCanvas's own board: its objects, each checked.
+  const own = readClipboard(text);
+  if (own.length) {
+    return own.flatMap((o) =>
+      o.type === "equation"
+        ? o.latex.trim()
+          ? [o.latex]
+          : []
+        : o.type === "graph"
+          ? o.functions.map((f) => f.latex).filter((l) => l.trim())
+          : [],
+    );
+  }
   if (!text.includes(BOARD_CLIPBOARD)) return [];
   let data: { type?: unknown; elements?: unknown };
   try {

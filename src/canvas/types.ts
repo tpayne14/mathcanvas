@@ -50,6 +50,10 @@ export interface CanvasViewProps {
   onSetParameter?(id: ObjectId, name: string, value: number): void;
   /** A slider value typed exactly on the board. */
   onTypeParameter?(id: ObjectId, name: string, value: number): void;
+  /** "Wrap selection in frame" on the board's right-click menu: a new frame around these objects. */
+  onWrapInFrame?(ids: readonly ObjectId[]): void;
+  /** "Remove all elements from frame" on the board's right-click menu: what's in it taken out. */
+  onEmptyFrame?(frameId: ObjectId): void;
   onReady?(): void;
   readonly ref?: Ref<CanvasController>;
 }

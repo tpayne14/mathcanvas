@@ -1,6 +1,7 @@
 /**
- * Pictures chosen from a file (Add object → Picture). Pasted and dropped ones
- * are read by Excalidraw, which makes them smaller the same way.
+ * Pictures chosen from a file (Add object → Picture), and pasted or dropped on
+ * MathCanvas's own board. On the Excalidraw board, pasted and dropped ones are
+ * read by Excalidraw, which makes them smaller the same way.
  */
 
 /** A picture's longest side is at most this many pixels; bigger ones are made smaller as they're read. */

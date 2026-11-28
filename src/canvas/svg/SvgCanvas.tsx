@@ -1,7 +1,11 @@
 import { useEffect, useImperativeHandle, useRef, useState } from "react";
 import { announce } from "../../a11y/announcer";
 import { ContextMenu } from "../../ui/base/ContextMenu";
-import { boardPicture, copiedObjects, copyToClipboard, type PictureKind } from "./boardPicture";
+import type { MenuItem } from "../../ui/base/Menu";
+import { boardPicture, copyToClipboard, type PictureKind } from "./boardPicture";
+import { clipboardText, copiedObjects, pasteCopies, readClipboard } from "../../doc/clipboard";
+import { createPicture } from "../../doc/factories";
+import { boardSize, readPicture } from "../../ui/pictures";
 import { createText, DEFAULT_FONT_SIZE, DEFAULT_STYLE } from "../../doc/factories";
 import { displayName } from "../../doc/naming";
 import { snapEnds } from "../../doc/bindings";
@@ -13,6 +17,7 @@ import {
   type ObjectPatch,
   type ObjectStyle,
   type Point,
+  type WorkspaceDocument,
 } from "../../doc/types";
 import { fingerDistance, Pinch } from "../../ui/pinch";
 import type { CanvasChange, CanvasController, CanvasTool, CanvasViewProps } from "../types";
@@ -101,6 +106,29 @@ const wheelInput = (event: WheelEvent): WheelInput => ({
   shiftKey: event.shiftKey,
 });
 
+/**
+ * The right-click menu's frame items, as on the Excalidraw board: "Wrap selection in frame" for a selection
+ * that isn't all frames, and "Remove all elements from frame" for one frame with things in it.
+ */
+function frameMenuItems(
+  doc: WorkspaceDocument,
+  selection: readonly ObjectId[],
+  wrap: ((ids: readonly ObjectId[]) => void) | undefined,
+  empty: ((frameId: ObjectId) => void) | undefined,
+): MenuItem[] {
+  const items: MenuItem[] = [];
+  const chosen = selection.map((id) => objectOf(doc, id)).filter((o): o is DocObject => Boolean(o));
+  const loose = chosen.filter((o) => o.type !== "frame");
+  if (wrap && loose.length)
+    items.push({ label: "Wrap selection in frame", onSelect: () => wrap(loose.map((o) => o.id)) });
+  const frame = chosen.length === 1 && chosen[0]!.type === "frame" ? chosen[0]! : null;
+  if (empty && frame && doc.order.some((id) => doc.objects[id]?.frameId === frame.id))
+    items.push({ label: "Remove all elements from frame", onSelect: () => empty(frame.id) });
+  return items;
+}
+
+/** How far each further picture pasted or dropped at once is put from the one before, in canvas units. */
+const PICTURE_STEP = 24;
 /** How long a copy's message shows over the board. */
 const NOTICE_MS = 4000;
 
@@ -1035,6 +1063,19 @@ export default function SvgCanvas(props: CanvasViewProps) {
         copyPicture.current("png");
         return;
       }
+      // Ctrl + C copies the selection, Ctrl + X cuts it; Ctrl + V (the paste event) puts copies back.
+      const copyKey = (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey ? e.key.toLowerCase() : "";
+      if (onBoard && (copyKey === "c" || copyKey === "x")) {
+        const { document: doc, selection } = latest.current;
+        const chosen = selection.filter((id) => doc.objects[id]);
+        if (!chosen.length) return;
+        e.preventDefault();
+        const objects = copiedObjects(doc, chosen);
+        void navigator.clipboard?.writeText(clipboardText(objects)).catch((error: unknown) => console.warn(error));
+        if (copyKey === "x") latest.current.onChanges(objects.map((o) => ({ kind: "delete", id: o.id })));
+        else announce(`Copied ${objects.length === 1 ? "1 object" : `${objects.length} objects`}`);
+        return;
+      }
       if (onBoard && ((e.key === "F10" && e.shiftKey) || e.key === "ContextMenu")) {
         e.preventDefault();
         const from = e.target as HTMLElement | SVGElement;
@@ -1178,8 +1219,84 @@ export default function SvgCanvas(props: CanvasViewProps) {
       setMenu({ x: e.clientX, y: e.clientY, from: el, region: el.closest("#canvas-region") ?? el.parentElement });
     };
     el.addEventListener("contextmenu", contextMenu);
+    // A right-click's press doesn't move the focus: focusing an object selects it alone, which would undo a
+    // selection of several before the menu opens for it.
+    const rightPress = (e: MouseEvent) => {
+      if (e.button === 2) e.preventDefault();
+    };
+    el.addEventListener("mousedown", rightPress);
+    // Pictures pasted onto the board or dropped on it (1.8's board-only part): each read as Add object
+    // reads one (made smaller if it's big), put in the middle of the view or where it was dropped, and
+    // selected. Text and math pasted go to whatever has the focus, as before.
+    const addPictures = (files: readonly File[], at: ScreenPoint | null) => {
+      const pictures = files.filter((f) => f.type.startsWith("image/"));
+      if (!pictures.length) return false;
+      const r = el.getBoundingClientRect();
+      const centre = toScene(s.view, at ? { x: at.x - r.left, y: at.y - r.top } : { x: r.width / 2, y: r.height / 2 });
+      void Promise.all(pictures.map((f) => readPicture(f).catch(() => null))).then((read) => {
+        const objects = read.flatMap((p, i) => {
+          if (!p) return [];
+          const size = boardSize(p.width, p.height);
+          const offset = i * PICTURE_STEP;
+          return [
+            createPicture({
+              position: { x: centre.x - size.width / 2 + offset, y: centre.y - size.height / 2 + offset },
+              src: p.src,
+              size,
+            }),
+          ];
+        });
+        if (!objects.length) {
+          announce("That file isn't a picture this browser can show.");
+          return;
+        }
+        latest.current.onChanges(objects.map((object) => ({ kind: "add", object })));
+        latest.current.onSelectionChange(
+          objects.map((o) => o.id),
+          { quiet: true },
+        );
+      });
+      return true;
+    };
+    const paste = (e: ClipboardEvent) => {
+      if (e.target instanceof Element && e.target.closest(".mc-board-html")) return;
+      if (addPictures([...(e.clipboardData?.files ?? [])], null)) {
+        e.preventDefault();
+        return;
+      }
+      // Objects copied on the board: copies of them, a little way off, selected.
+      const copied = readClipboard(e.clipboardData?.getData("text/plain") ?? "");
+      if (!copied.length) return;
+      e.preventDefault();
+      const copies = pasteCopies(copied);
+      latest.current.onChanges(copies.map((object) => ({ kind: "add", object })));
+      latest.current.onSelectionChange(
+        copies.map((o) => o.id),
+        { quiet: true },
+      );
+    };
+    const hasFiles = (e: DragEvent) => [...(e.dataTransfer?.types ?? [])].includes("Files");
+    const dragOver = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+    };
+    const drop = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      addPictures([...(e.dataTransfer?.files ?? [])], { x: e.clientX, y: e.clientY });
+    };
+    el.addEventListener("paste", paste);
+    el.addEventListener("dragenter", dragOver);
+    el.addEventListener("dragover", dragOver);
+    el.addEventListener("drop", drop);
     return () => {
+      el.removeEventListener("paste", paste);
+      el.removeEventListener("dragenter", dragOver);
+      el.removeEventListener("dragover", dragOver);
+      el.removeEventListener("drop", drop);
       el.removeEventListener("contextmenu", contextMenu);
+      el.removeEventListener("mousedown", rightPress);
       el.removeEventListener("focusin", focusIn);
       el.removeEventListener("focusout", focusOut);
       document.removeEventListener("keydown", tab, true);
@@ -1351,6 +1468,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
           items={[
             { label: "Copy to clipboard as PNG", onSelect: () => copyPicture.current("png") },
             { label: "Copy to clipboard as SVG", onSelect: () => copyPicture.current("svg") },
+            ...frameMenuItems(props.document, props.selection, props.onWrapInFrame, props.onEmptyFrame),
           ]}
           onClose={(returnFocus) => {
             const from = menu.from;

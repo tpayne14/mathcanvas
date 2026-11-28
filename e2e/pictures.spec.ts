@@ -22,9 +22,10 @@ async function pngBase64(page: Page): Promise<string> {
 /** Sends a picture file to the board the way a drop or a paste does. */
 async function sendPicture(page: Page, how: "drop" | "paste") {
   const base64 = await pngBase64(page);
-  const canvas = page.locator("canvas.excalidraw__canvas.interactive");
+  // Excalidraw's interactive canvas, or the new board itself.
+  const canvas = page.locator("canvas.excalidraw__canvas.interactive, #canvas-region .mc-board");
   const box = (await canvas.boundingBox())!;
-  // Excalidraw takes a paste only while the board has focus, as it does after a click on it.
+  // A board takes a paste only while it has focus, as it does after a click on it.
   if (how === "paste") await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await canvas.evaluate(
     (el, { base64, how, x, y }) => {
@@ -70,32 +71,29 @@ async function pictureFiles(page: Page) {
 
 test.describe("pictures", () => {
   for (const how of ["drop", "paste"] as const) {
-    // Pasting and dropping pictures on the board: 1.8.
-    test(
-      `a picture can be ${how === "drop" ? "dropped" : "pasted"} on the board, described, and is saved`,
-      { tag: ["@excalidraw", "@needs-1.8"] },
-      async ({ page }) => {
-        await openApp(page);
-        await sendPicture(page, how);
-        await expect(outlineItems(page).first()).toHaveAccessibleName(outlineName("Picture 1, Picture"));
-        await expect
-          .poll(() => lastAnnouncement(page))
-          .toBe("Added Picture 1. Describe it in the details panel so it can be read aloud");
-        await outlineItems(page).first().click();
-        await expect(details(page)).toContainText("not described yet");
+    test(`a picture can be ${how === "drop" ? "dropped" : "pasted"} on the board, described, and is saved`, async ({
+      page,
+    }) => {
+      await openApp(page);
+      await sendPicture(page, how);
+      await expect(outlineItems(page).first()).toHaveAccessibleName(outlineName("Picture 1, Picture"));
+      await expect
+        .poll(() => lastAnnouncement(page))
+        .toBe("Added Picture 1. Describe it in the details panel so it can be read aloud");
+      await outlineItems(page).first().click();
+      await expect(details(page)).toContainText("not described yet");
 
-        const description = page.getByRole("textbox", { name: "Description (alt text)" });
-        await description.fill("An orange rectangle");
-        await description.press("Tab");
-        await expect(details(page)).toContainText("showing “An orange rectangle”");
+      const description = page.getByRole("textbox", { name: "Description (alt text)" });
+      await description.fill("An orange rectangle");
+      await description.press("Tab");
+      await expect(details(page)).toContainText("showing “An orange rectangle”");
 
-        // After a reload it's still there, drawn from the saved board.
-        await page.waitForTimeout(800);
-        await openApp(page);
-        await expect(outlineItems(page).first()).toHaveAccessibleName(outlineName("Picture 1, Picture"));
-        await expect.poll(() => pictureFiles(page)).toEqual(["data:image/png"]);
-      },
-    );
+      // After a reload it's still there, drawn from the saved board.
+      await page.waitForTimeout(800);
+      await openApp(page);
+      await expect(outlineItems(page).first()).toHaveAccessibleName(outlineName("Picture 1, Picture"));
+      await expect.poll(() => pictureFiles(page)).toEqual(["data:image/png"]);
+    });
   }
 
   test("Add object adds a picture from a file, with its description, sized to fit", async ({ page }) => {

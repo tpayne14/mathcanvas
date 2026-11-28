@@ -7,7 +7,6 @@ import {
   boardObjects,
   boardSelection,
   boardView,
-  canvasSelection,
   chooseFromMenu,
   dragOnCanvas,
   drawnObjects,
@@ -901,77 +900,80 @@ test.describe("editing math on the board", () => {
 test.describe("copying math", () => {
   test.use({ permissions: ["clipboard-read", "clipboard-write"] });
 
-  // Excalidraw's own copy and paste on the board: 1.8.
-  test(
-    "a formula copied from the board pastes into a graph's function field as its math",
-    { tag: ["@excalidraw", "@needs-1.8"] },
-    async ({ page }) => {
-      await openApp(page);
-      await addWithKeyboard(page, { kind: "Equation", latex: "y=2x+1", x: 100, y: 200 });
-      await addWithKeyboard(page, { kind: "Equation", latex: "y=x^2", x: 100, y: 350 });
-      await addWithKeyboard(page, { kind: "Graph", x: 500, y: 150 });
-      /** Where the two formulas and the graph are on screen now (editing the graph can move the board). */
-      const measure = () =>
-        mathOnBoard(page).evaluateAll((els) =>
-          els.map((e) => {
-            const r = e.getBoundingClientRect();
-            return { x: r.x + r.width / 2, y: r.y + r.height / 2, left: r.x, top: r.y, width: r.width };
-          }),
-        );
-      const [first, , graph] = await measure();
+  test("a formula copied from the board pastes into a graph's function field as its math", async ({ page }) => {
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Equation", latex: "y=2x+1", x: 100, y: 200 });
+    await addWithKeyboard(page, { kind: "Equation", latex: "y=x^2", x: 100, y: 350 });
+    await addWithKeyboard(page, { kind: "Graph", x: 500, y: 150 });
+    /** Where the two formulas and the graph are on screen now (editing the graph can move the board). */
+    const measure = () =>
+      mathOnBoard(page).evaluateAll((els) =>
+        els.map((e) => {
+          const r = e.getBoundingClientRect();
+          return { x: r.x + r.width / 2, y: r.y + r.height / 2, left: r.x, top: r.y, width: r.width };
+        }),
+      );
+    const [first, , graph] = await measure();
 
-      // Copied on the board, the formula is Excalidraw's JSON: pasted, it's the math.
-      await page.mouse.click(first!.x, first!.y);
+    // Copied on the board, the formula is the board's JSON (Excalidraw's, or MathCanvas's own): pasted, it's the math.
+    await page.mouse.click(first!.x, first!.y);
+    await page.keyboard.press("ControlOrMeta+C");
+    await expect
+      .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+      .toMatch(/excalidraw\/clipboard|mathcanvas\/clipboard/);
+    await page.mouse.dblclick(graph!.left + graph!.width * 0.3, graph!.top + 40);
+    const panel = page.getByTestId("graph-edit");
+    const fields = panel.locator("math-field");
+    await expect(fields.first()).toBeFocused();
+    await page.keyboard.press("ControlOrMeta+V");
+    await expect.poll(() => fields.first().evaluate((m) => (m as HTMLInputElement).value)).toBe("y=2x+1");
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#outline-region")).toContainText("Line, slope 2, y-intercept 1");
+
+    // Two copied at once: the second becomes a function of its own. Selecting and copying are retried until both
+    // formulas are on the clipboard: the board can still be moving after the graph editor closes, and the copy is
+    // written to the clipboard after the key press.
+    let chart = graph!;
+    await expect(async () => {
+      const [one, two, g] = await measure();
+      chart = g!;
+      await page.mouse.click(one!.x, one!.y);
+      await page.keyboard.down("Shift");
+      await page.mouse.click(two!.x, two!.y);
+      await page.keyboard.up("Shift");
+      expect(await boardSelection(page)).toHaveLength(2);
       await page.keyboard.press("ControlOrMeta+C");
-      await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain("excalidraw/clipboard");
-      await page.mouse.dblclick(graph!.left + graph!.width * 0.3, graph!.top + 40);
-      const panel = page.getByTestId("graph-edit");
-      const fields = panel.locator("math-field");
-      await expect(fields.first()).toBeFocused();
-      await page.keyboard.press("ControlOrMeta+V");
-      await expect.poll(() => fields.first().evaluate((m) => (m as HTMLInputElement).value)).toBe("y=2x+1");
-      await page.keyboard.press("Escape");
-      await expect(page.locator("#outline-region")).toContainText("Line, slope 2, y-intercept 1");
-
-      // Two copied at once: the second becomes a function of its own. Selecting and copying are retried until both
-      // formulas are on the clipboard: the board can still be moving after the graph editor closes, and the copy is
-      // written to the clipboard after the key press.
-      let chart = graph!;
-      await expect(async () => {
-        const [one, two, g] = await measure();
-        chart = g!;
-        await page.mouse.click(one!.x, one!.y);
-        await page.keyboard.down("Shift");
-        await page.mouse.click(two!.x, two!.y);
-        await page.keyboard.up("Shift");
-        expect(await canvasSelection(page)).toHaveLength(2);
-        await page.keyboard.press("ControlOrMeta+C");
-        await expect
-          .poll(
-            () =>
-              page.evaluate(async () => (await navigator.clipboard.readText()).split('"type":"embeddable"').length - 1),
-            { timeout: 2000 },
-          )
-          .toBe(2);
-      }).toPass({ timeout: 20_000 });
-      await page.mouse.dblclick(chart!.left + chart!.width * 0.3, chart!.top + 40);
-      await panel.getByRole("button", { name: /Add function/ }).click();
-      await expect(fields.nth(1)).toBeFocused();
-      await page.keyboard.press("ControlOrMeta+V");
       await expect
-        .poll(() => fields.evaluateAll((all) => all.map((m) => (m as HTMLInputElement).value)))
-        .toEqual(["y=2x+1", "y=2x+1", "y=x^2"]);
-      expect(await lastAnnouncement(page)).toBe("Pasted 2 functions, each on its own row");
+        .poll(
+          () =>
+            page.evaluate(async () => {
+              const text = await navigator.clipboard.readText();
+              // The new board's: its objects. Excalidraw's: its embeds.
+              if (text.includes("mathcanvas/clipboard"))
+                return (JSON.parse(text) as { objects: unknown[] }).objects.length;
+              return text.split('"type":"embeddable"').length - 1;
+            }),
+          { timeout: 2000 },
+        )
+        .toBe(2);
+    }).toPass({ timeout: 20_000 });
+    await page.mouse.dblclick(chart!.left + chart!.width * 0.3, chart!.top + 40);
+    await panel.getByRole("button", { name: /Add function/ }).click();
+    await expect(fields.nth(1)).toBeFocused();
+    await page.keyboard.press("ControlOrMeta+V");
+    await expect
+      .poll(() => fields.evaluateAll((all) => all.map((m) => (m as HTMLInputElement).value)))
+      .toEqual(["y=2x+1", "y=2x+1", "y=x^2"]);
+    expect(await lastAnnouncement(page)).toBe("Pasted 2 functions, each on its own row");
 
-      // Text copied from anywhere else pastes as it always did.
-      await page.keyboard.press("Escape");
-      await page.evaluate(() => navigator.clipboard.writeText("x^2+1"));
-      await page.mouse.dblclick(chart!.left + chart!.width * 0.3, chart!.top + 40);
-      await panel.getByRole("button", { name: /Add function/ }).click();
-      await page.keyboard.press("ControlOrMeta+V");
-      await expect.poll(() => fields.last().evaluate((m) => (m as HTMLInputElement).value)).toBe("x^2+1");
-    },
-  );
+    // Text copied from anywhere else pastes as it always did.
+    await page.keyboard.press("Escape");
+    await page.evaluate(() => navigator.clipboard.writeText("x^2+1"));
+    await page.mouse.dblclick(chart!.left + chart!.width * 0.3, chart!.top + 40);
+    await panel.getByRole("button", { name: /Add function/ }).click();
+    await page.keyboard.press("ControlOrMeta+V");
+    await expect.poll(() => fields.last().evaluate((m) => (m as HTMLInputElement).value)).toBe("x^2+1");
+  });
 });
 
 test.describe("style toolbar", () => {

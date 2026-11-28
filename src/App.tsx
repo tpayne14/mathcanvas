@@ -1009,6 +1009,12 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                 actions.select([id]);
                 focusInSidebar(() => firstField.current ?? nameField.current);
               }}
+              onWrapInFrame={wrapInFrame}
+              onEmptyFrame={(frameId) => {
+                const current = store.getState().doc;
+                const inside = current.order.filter((id) => current.objects[id]?.frameId === frameId);
+                if (inside.length) actions.putInFrame(inside, null);
+              }}
             />
           </Suspense>
           {placement ? <PlacementLayer tool={placement} canvas={canvas} onPlace={placeOnBoard} /> : null}

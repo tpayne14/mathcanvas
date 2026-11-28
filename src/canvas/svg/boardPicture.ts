@@ -1,5 +1,6 @@
 import { contentPicture, copyTextFonts, embeddedFonts, FontsUsed } from "../excalidraw/mathPicture";
-import { objectOf, type DocObject, type ObjectId, type WorkspaceDocument } from "../../doc/types";
+import type { DocObject } from "../../doc/types";
+export { copiedObjects } from "../../doc/clipboard";
 import { boundsOfObjects, localBox, rotationCenter } from "./drawing";
 
 /**
@@ -16,20 +17,6 @@ export const PICTURE_PADDING = 10;
 const BACKGROUND = "#ffffff";
 
 const num = (n: number) => String(Math.round(n * 100) / 100);
-
-/**
- * What a copy shows: the selection, with what's inside the frames in it, or the whole board when nothing
- * is selected. In stacking order, bottom first.
- */
-export function copiedObjects(doc: WorkspaceDocument, selection: readonly ObjectId[]): DocObject[] {
-  const chosen = new Set(selection.filter((id) => objectOf(doc, id)));
-  if (chosen.size === 0) return doc.order.map((id) => objectOf(doc, id)!).filter(Boolean);
-  for (const id of doc.order) {
-    const obj = objectOf(doc, id);
-    if (obj?.frameId !== undefined && chosen.has(obj.frameId)) chosen.add(id);
-  }
-  return doc.order.filter((id) => chosen.has(id)).map((id) => objectOf(doc, id)!);
-}
 
 /** The picture's SVG code, and its size in board units. */
 export interface BoardPicture {
