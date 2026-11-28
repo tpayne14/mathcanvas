@@ -10,7 +10,16 @@ Kept by the project manager, as [its playbook](playbook.md) says. Any session th
 
 Decisions and blockers only the owner can clear. Each says what it holds up.
 
-_Nothing right now._
+### D6. Put the new board on the test link? (asked 28 November 2026)
+
+**Question:** May the project manager open a pull request to merge `redesign` into `main`, so teachers and students on the test link get MathCanvas's own board (1.0 and 1.8) before the rest of the new design?
+
+1. **Yes, open the pull request now (recommended).** The board is done and every test passes on it; testers would try the board the prototype tests are about, and their feedback comes sooner. You review and merge it.
+2. **Not yet.** `main` keeps Excalidraw until more of Phase 1 is built, after the prototype tests.
+
+**Holds up:** nothing being built (everything else waits on the prototype tests, 0.3), only when testers see the new board.
+
+**Notified:** 28 November 2026.
 
 ### Not holding anything up yet
 
