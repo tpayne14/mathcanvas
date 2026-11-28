@@ -4,7 +4,7 @@ MathCanvas should give every math class, from counting to calculus, what it need
 
 Sizes are rough: **S** is days, **M** is a couple of weeks, **L** is a month or more. Statuses are **Done**, **In progress**, **Next** and **Planned**.
 
-**Last updated:** 27 November 2026. **Where we are:** Phase 0. The big decisions are made (see Decisions below), the first UI prototype is up for testing and has had its first round of feedback, and the full security and privacy design is written ([`docs/security-design.md`](security-design.md)), approved by the owner, and waiting for an independent cryptographer's review. The design system (0.2) and the license (0.6) are done, the board runs on Yjs (0.4), and the new canvas (1.0) is built (behind `?canvas=svg`), and all redesign work happens on the shared `redesign` branch.
+**Last updated:** 28 November 2026. **Where we are:** Phase 0. The big decisions are made (see Decisions below), the first UI prototype is up for testing and has had its first round of feedback, and the full security and privacy design is written ([`docs/security-design.md`](security-design.md)), approved by the owner, and waiting for an independent cryptographer's review. The design system (0.2) and the license (0.6) are done, the board runs on Yjs (0.4), and the new canvas (1.0) is built (behind `?canvas=svg`), and all redesign work happens on the shared `redesign` branch.
 
 ### Keeping this roadmap current
 
@@ -46,6 +46,7 @@ Made by the owner. Build to them, and ask before reopening one.
 | 24 Nov 2026 | **Start the new canvas before the prototype tests**             | The canvas (1.0) is built now; the rest of Phase 1 (1.1 to 1.7) waits for the prototype tests (0.3), since they could change it and the canvas underneath is unlikely to change.                                                                                                                                                       |
 | 27 Nov 2026 | **Arrows stay joined to shapes, and the board file saves it**   | An arrow drawn to a shape follows it when the shape moves, and stays joined after a reload. Built on the new canvas, before Excalidraw goes in 1.8.                                                                                                                                                                                    |
 | 27 Nov 2026 | **Trusted Types with a second allowlist for MathLive's editor** | On the new board the page requires Trusted Types. Equations keep the strict allowlist; what MathLive's editor writes gets its own, with only the elements and attributes the editor uses, and still no scripts, event handlers or links. A change to the security design (section 8, item 2), so the cryptographer's review covers it. |
+| 28 Nov 2026 | **The new board's last Excalidraw-only features now**           | Copy as picture, pictures pasted or dropped, frames drawn on the board and the clipboard come to MathCanvas's own board now, ahead of 1.1 to 1.7 (which wait for the prototype tests): the board-only part of 1.8. Removing Excalidraw still waits for 1.8's turn.                                                                     |
 
 **Still open:**
 
