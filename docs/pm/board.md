@@ -10,7 +10,7 @@ Kept by the project manager, as [its playbook](playbook.md) says. Any session th
 
 Decisions and blockers only the owner can clear. Each says what it holds up.
 
-- **Merging the pull request** that puts the new board on the test link (`redesign` into `main`, opened 28 November 2026 by the owner's answer to D6): review and merge it on GitHub when ready.
+- **Merging [pull request 9](https://github.com/tpayne14/mathcanvas/pull/9)**, which puts the new board on the test link (`redesign` into `main`, opened 28 November 2026 by the owner's answer to D6): review and merge it on GitHub when ready.
 
 ### Not holding anything up yet
 
