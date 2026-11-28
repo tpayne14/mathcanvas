@@ -10,16 +10,7 @@ Kept by the project manager, as [its playbook](playbook.md) says. Any session th
 
 Decisions and blockers only the owner can clear. Each says what it holds up.
 
-### D6. Put the new board on the test link? (asked 28 November 2026)
-
-**Question:** May the project manager open a pull request to merge `redesign` into `main`, so teachers and students on the test link get MathCanvas's own board (1.0 and 1.8) before the rest of the new design?
-
-1. **Yes, open the pull request now (recommended).** The board is done and every test passes on it; testers would try the board the prototype tests are about, and their feedback comes sooner. You review and merge it.
-2. **Not yet.** `main` keeps Excalidraw until more of Phase 1 is built, after the prototype tests.
-
-**Holds up:** nothing being built (everything else waits on the prototype tests, 0.3), only when testers see the new board.
-
-**Notified:** 28 November 2026.
+- **Merging the pull request** that puts the new board on the test link (`redesign` into `main`, opened 28 November 2026 by the owner's answer to D6): review and merge it on GitHub when ready.
 
 ### Not holding anything up yet
 
@@ -54,6 +45,7 @@ After that, 1.1 to 1.7 wait for the prototype tests (0.3).
 
 Latest first. Keep the last 15; the git history has the rest.
 
+- **28 November 2026:** The owner answered D6: option 1. A pull request from `redesign` into `main` puts the new board on the test link; it's waiting on the owner's review. Logged in the roadmap's Decisions.
 - **28 November 2026:** 1.8 is done (D5): Excalidraw is removed from `redesign`, with its package (233 packages in all), scripts, policy exceptions and the hidden board setting; the Eraser works on MathCanvas's own board; Trusted Types cover the whole page; `npm audit` finds nothing. 240 e2e and 1995 unit tests pass.
 - **28 November 2026:** 1.8: MathCanvas's own board is the default on `redesign` (D5). Saved settings move onto it; `?canvas=excalidraw` still opens the old board until it's removed. All 478 e2e and 2043 unit tests pass.
 - **28 November 2026:** The owner answered D5: option 1, finish 1.8 now (the new board as the default, then Excalidraw removed). Logged in the roadmap's Decisions; the work is in Up next.
