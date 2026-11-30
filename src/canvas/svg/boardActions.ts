@@ -1,0 +1,187 @@
+import type { ObjectChange } from "../../doc/actions";
+import {
+  isLineKind,
+  objectOf,
+  type DocObject,
+  type ObjectId,
+  type ObjectStyle,
+  type WorkspaceDocument,
+} from "../../doc/types";
+import { boundsOfObjects, localBox, placedBox } from "./drawing";
+
+/**
+ * The right-click menu's object actions on MathCanvas's own board, as Excalidraw's menu has them (the owner's
+ * request, 30 November 2026): the pure parts. Each gives the changes to make, as one undo step.
+ */
+
+const tidy = (n: number) => Math.round(n * 100) / 100;
+
+/** The objects these ids name, in the board's order, leaving out any that are gone. */
+function chosen(doc: WorkspaceDocument, ids: readonly ObjectId[]): DocObject[] {
+  const wanted = new Set(ids);
+  return doc.order.filter((id) => wanted.has(id)).flatMap((id) => objectOf(doc, id) ?? []);
+}
+
+/** The ids that can be changed, in the order given: locked objects stay as they are until unlocked. */
+export function unlockedIds(doc: WorkspaceDocument, ids: readonly ObjectId[]): ObjectId[] {
+  return ids.filter((id, i) => ids.indexOf(id) === i && objectOf(doc, id) && !objectOf(doc, id)!.locked);
+}
+
+/** Whether every one of these objects is locked (so the menu offers Unlock). */
+export function allLocked(doc: WorkspaceDocument, ids: readonly ObjectId[]): boolean {
+  const objects = chosen(doc, ids);
+  return objects.length > 0 && objects.every((o) => o.locked);
+}
+
+/** Locks them all, or, when they're all locked already, unlocks them (Ctrl + Shift + L, as in Excalidraw). */
+export function lockChanges(doc: WorkspaceDocument, ids: readonly ObjectId[]): ObjectChange[] {
+  const objects = chosen(doc, ids);
+  if (allLocked(doc, ids)) return objects.map((o) => ({ kind: "update", id: o.id, patch: { locked: null } }));
+  return objects.filter((o) => !o.locked).map((o) => ({ kind: "update", id: o.id, patch: { locked: true } }));
+}
+
+/** Unlocks every locked object on the board (the empty board's menu). */
+export function unlockAllChanges(doc: WorkspaceDocument): ObjectChange[] {
+  return chosen(doc, doc.order)
+    .filter((o) => o.locked)
+    .map((o) => ({ kind: "update", id: o.id, patch: { locked: null } }));
+}
+
+export type Layer = "forward" | "backward" | "front" | "back";
+
+/**
+ * The board's order with these objects brought forward or sent backward one place (past the next object
+ * that isn't moving), or all the way to the front or back, keeping their order among themselves. Null when
+ * nothing would move.
+ */
+export function reorderChange(doc: WorkspaceDocument, ids: readonly ObjectId[], layer: Layer): ObjectChange | null {
+  const moving = new Set(unlockedIds(doc, ids));
+  if (!moving.size) return null;
+  let order = [...doc.order];
+  if (layer === "front") order = [...order.filter((id) => !moving.has(id)), ...order.filter((id) => moving.has(id))];
+  else if (layer === "back")
+    order = [...order.filter((id) => moving.has(id)), ...order.filter((id) => !moving.has(id))];
+  else {
+    // One place each, from the end it's going toward, so a run of selected objects moves together.
+    const step = layer === "forward" ? 1 : -1;
+    const indexes = order.map((_, i) => i);
+    if (step > 0) indexes.reverse();
+    for (const i of indexes) {
+      const j = i + step;
+      if (!moving.has(order[i]!) || j < 0 || j >= order.length || moving.has(order[j]!)) continue;
+      [order[i], order[j]] = [order[j]!, order[i]!];
+    }
+  }
+  return order.join() === doc.order.join() ? null : { kind: "reorder", order };
+}
+
+export type FlipAxis = "horizontal" | "vertical";
+
+/**
+ * Flips the objects left to right (horizontal) or top to bottom (vertical) across the middle of the box they
+ * take up together, as Excalidraw's Flip does: each lands mirrored across it and turned the other way;
+ * lines, arrows, pen strokes and a geometry's shapes are mirrored too. Text, equations, graphs and pictures
+ * move and turn but aren't drawn mirror-wise (their words and numbers stay readable).
+ */
+export function flipChanges(doc: WorkspaceDocument, ids: readonly ObjectId[], axis: FlipAxis): ObjectChange[] {
+  const objects = chosen(doc, unlockedIds(doc, ids));
+  const all = boundsOfObjects(objects);
+  if (!all) return [];
+  const across = axis === "horizontal";
+  const middle = across ? (all.minX + all.maxX) / 2 : (all.minY + all.maxY) / 2;
+  const changes: ObjectChange[] = [];
+  for (const obj of objects) {
+    const box = placedBox(obj);
+    const own = across ? (box.minX + box.maxX) / 2 : (box.minY + box.maxY) / 2;
+    const shift = 2 * (middle - own);
+    let position = across
+      ? { x: obj.position.x + shift, y: obj.position.y }
+      : { x: obj.position.x, y: obj.position.y + shift };
+    const patch: Record<string, unknown> = {};
+    if (obj.rotation) patch.rotation = tidy((360 - obj.rotation) % 360);
+    if (obj.type === "freehand" || (obj.type === "shape" && isLineKind(obj.kind))) {
+      // Mirrored inside its own box, then measured from its (new) first point, as positions are.
+      const b = localBox(obj);
+      const mirrored = obj.points.map((p) =>
+        across ? { x: b.minX + b.maxX - p.x, y: p.y } : { x: p.x, y: b.minY + b.maxY - p.y },
+      );
+      const first = mirrored[0] ?? { x: 0, y: 0 };
+      patch.points = mirrored.map((p) => ({ x: tidy(p.x - first.x), y: tidy(p.y - first.y) }));
+      position = { x: position.x + first.x, y: position.y + first.y };
+    } else if (obj.type === "geometry") {
+      // Its corners mirrored across the middle of its view, so its shapes stay where its box shows them.
+      patch.geoPoints = obj.geoPoints.map((p) =>
+        across ? { ...p, x: tidy(2 * obj.center.x - p.x) } : { ...p, y: tidy(2 * obj.center.y - p.y) },
+      );
+    }
+    if (obj.type !== "frame" || shift) patch.position = { x: tidy(position.x), y: tidy(position.y) };
+    if (Object.keys(patch).length) changes.push({ kind: "update", id: obj.id, patch });
+  }
+  return changes;
+}
+
+/** Pastes a copied style onto the objects (Paste styles). */
+export function pasteStyleChanges(
+  doc: WorkspaceDocument,
+  ids: readonly ObjectId[],
+  style: ObjectStyle,
+): ObjectChange[] {
+  return chosen(doc, unlockedIds(doc, ids)).map((o) => ({ kind: "update", id: o.id, patch: { style: { ...style } } }));
+}
+
+/** What the right-click menu and its shortcuts can do on the board. */
+export type BoardAction =
+  | "cut"
+  | "copy"
+  | "paste"
+  | "png"
+  | "svg"
+  | "copyStyles"
+  | "pasteStyles"
+  | "link"
+  | "wrap"
+  | "emptyFrame"
+  | Layer
+  | "flipHorizontal"
+  | "flipVertical"
+  | "duplicate"
+  | "lock"
+  | "delete"
+  | "selectAll"
+  | "unlockAll";
+
+/** The shortcuts shown on the menu, in words and as aria-keyshortcuts, as Excalidraw has them. */
+export const SHORTCUTS: Partial<Record<BoardAction, { label: string; keys: string }>> = {
+  cut: { label: "Ctrl + X", keys: "Control+X" },
+  copy: { label: "Ctrl + C", keys: "Control+C" },
+  paste: { label: "Ctrl + V", keys: "Control+V" },
+  png: { label: "Shift + Alt + C", keys: "Shift+Alt+C" },
+  copyStyles: { label: "Ctrl + Alt + C", keys: "Control+Alt+C" },
+  pasteStyles: { label: "Ctrl + Alt + V", keys: "Control+Alt+V" },
+  link: { label: "Ctrl + K", keys: "Control+K" },
+  backward: { label: "Ctrl + [", keys: "Control+[" },
+  forward: { label: "Ctrl + ]", keys: "Control+]" },
+  back: { label: "Ctrl + Shift + [", keys: "Control+Shift+[" },
+  front: { label: "Ctrl + Shift + ]", keys: "Control+Shift+]" },
+  duplicate: { label: "Ctrl + D", keys: "Control+D" },
+  lock: { label: "Ctrl + Shift + L", keys: "Control+Shift+L" },
+  delete: { label: "Delete", keys: "Delete" },
+  selectAll: { label: "Ctrl + A", keys: "Control+A" },
+};
+
+/**
+ * The menu action a Ctrl (⌘) key press on the board asks for, by the key's place (so Shift + [ still counts
+ * as [ on any layout). Cut, copy, paste, Select all and Delete keep their own handling.
+ */
+export function menuShortcut(e: Pick<KeyboardEvent, "code" | "shiftKey" | "altKey">): BoardAction | null {
+  const { code, shiftKey: shift, altKey: alt } = e;
+  if (alt && !shift && code === "KeyC") return "copyStyles";
+  if (alt && !shift && code === "KeyV") return "pasteStyles";
+  if (alt) return null;
+  if (code === "BracketLeft") return shift ? "back" : "backward";
+  if (code === "BracketRight") return shift ? "front" : "forward";
+  if (shift && code === "KeyL") return "lock";
+  if (!shift && code === "KeyD") return "duplicate";
+  // Ctrl + K (the link) is the app's own, for the outline too.
+  return null;
+}

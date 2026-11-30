@@ -106,7 +106,12 @@ function describeUncached(obj: DocObject): string {
  * is in ("…. In Frame 1"). Used by the outline and the details panel.
  */
 export function describeInDocument(doc: WorkspaceDocument, obj: DocObject, contents?: readonly DocObject[]): string {
-  const phrases = [describe(obj), joinPhrase(doc, obj), framePhrase(doc, obj, contents)].filter(Boolean);
+  const phrases = [
+    describe(obj),
+    joinPhrase(doc, obj),
+    framePhrase(doc, obj, contents),
+    obj.locked ? "Locked" : "",
+  ].filter(Boolean);
   return phrases.join(". ");
 }
 

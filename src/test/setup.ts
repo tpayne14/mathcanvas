@@ -1,7 +1,13 @@
 import "@testing-library/jest-dom/vitest";
 import "fake-indexeddb/auto";
 import { cleanup } from "@testing-library/react";
+import fc from "fast-check";
 import { afterEach } from "vitest";
+
+// Property tests run the same cases every time, so a rare slow or stuck case can't stall CI at random (as one
+// did on main on 30 November 2026, the same code having passed twice on redesign). A test that gives its own
+// seed keeps it. One that still takes over 30 seconds fails, saying so, instead of running on.
+fc.configureGlobal({ seed: 20261130, interruptAfterTimeLimit: 30_000, markInterruptAsFailure: true });
 
 afterEach(() => cleanup());
 

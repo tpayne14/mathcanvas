@@ -19,6 +19,12 @@ const SHORTCUTS: [string, string][] = [
   ["Enter (canvas, a geometry selected)", "Open it in Geometry mode (or double-click or double-tap it)"],
   ["Ctrl + K (canvas or outline, one object selected)", "Link it to a web address, in its details"],
   ["Ctrl + click (canvas)", "Open what an object links to, in a new tab"],
+  ["Right-click, Shift + F10 or the Menu key (canvas)", "Everything you can do to what's selected, as in Excalidraw"],
+  ["Ctrl + Shift + L (canvas)", "Lock or unlock what's selected: locked objects stay put and clicks go through them"],
+  ["Ctrl + D (canvas)", "Duplicate what's selected"],
+  ["Ctrl + ] and Ctrl + [ (canvas)", "Bring forward and send backward (add Shift: to the front or back)"],
+  ["Ctrl + Alt + C and Ctrl + Alt + V (canvas)", "Copy and paste styles"],
+  ["Shift + drag (canvas, a shape or line tool)", "Squares, circles, and lines level, upright or at 45°"],
   ["Shift + Space (hold)", "Talk: say words, math into a math field, or a voice command (Settings can turn this off)"],
   [
     "Interactive graphing",

@@ -450,6 +450,7 @@ function object(value: unknown, path: string, expectedId: string): DocObject {
     // Checked against the other objects once they're all read (see keepFramesThatExist).
     ...(o.frameId === undefined || o.frameId === null ? {} : { frameId: string(o.frameId, `${path}.frameId`) }),
     ...linkField(o, path),
+    ...(o.locked === true ? { locked: true as const } : {}),
   };
   switch (o.type) {
     case "text":

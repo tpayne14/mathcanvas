@@ -175,8 +175,10 @@ function drawFrame(obj: Frame): ReactNode {
   const { width, height } = obj.size;
   return (
     <>
+      {/* In board units, where the frame is: a clip path is in the space of what it clips (each object's
+          outer group, which isn't moved), not of the frame's group it's written in. */}
       <clipPath id={clipIdFor(obj.id)}>
-        <rect width={width} height={height} rx={FRAME_RADIUS} ry={FRAME_RADIUS} />
+        <rect x={obj.position.x} y={obj.position.y} width={width} height={height} rx={FRAME_RADIUS} ry={FRAME_RADIUS} />
       </clipPath>
       <rect
         data-part="edge"

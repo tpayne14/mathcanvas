@@ -662,9 +662,13 @@ test.describe("Interactive graphing", () => {
 });
 
 test.describe("the link icon", () => {
-  test("shows only beside a selected equation or graph, and opens its details", async ({ page }) => {
+  test("shows only beside a selected equation or graph, while the details are closed, and opens them", async ({
+    page,
+  }) => {
     await openApp(page);
     await newGraph(page, "y=x");
+    // With the outline and details open, it isn't needed (the owner's request): they're closed first.
+    await page.getByRole("button", { name: "Hide outline and details" }).click();
     await page.getByRole("button", { name: "Formula", exact: true }).click();
     await page.mouse.click(700, 300);
     await expect(page.getByTestId("inline-math")).toBeFocused();
@@ -678,15 +682,27 @@ test.describe("the link icon", () => {
     await page.mouse.click(700, 650);
     await expect(icon).toHaveCount(0);
 
-    await outlineItems(page).first().click();
-    await expect(icon).toHaveAccessibleName("Details of Graph 1");
     const graph = (await mathOnBoard(page).first().boundingBox())!;
+    await page.mouse.click(graph.x + graph.width * 0.3, graph.y + graph.height * 0.3);
+    await expect(icon).toHaveAccessibleName("Details of Graph 1");
     const box = (await icon.boundingBox())!;
     // Just past the graph's top-right corner.
     expect(box.x).toBeGreaterThan(graph.x + graph.width);
     expect(box.x).toBeLessThan(graph.x + graph.width + 40);
+    // It follows the graph while it's dragged, not only once it's let go (the owner's report).
+    await page.mouse.move(graph.x + graph.width * 0.3, graph.y + graph.height * 0.3);
+    await page.mouse.down();
+    await page.mouse.move(graph.x + graph.width * 0.3 + 120, graph.y + graph.height * 0.3 + 40, { steps: 6 });
+    await expect.poll(async () => (await icon.boundingBox())!.x).toBeGreaterThan(box.x + 100);
+    await page.mouse.up();
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect.poll(async () => (await icon.boundingBox())!.x).toBeLessThan(box.x + 20);
+
     await icon.click();
     await expect(details(page).locator("math-field").first()).toBeFocused();
+    // Now the details are open: no icon.
+    await expect(icon).toHaveCount(0);
+    await page.getByRole("button", { name: "Hide outline and details" }).click();
 
     // Hidden while the graph is being edited on the board.
     await page.mouse.dblclick(graph.x + graph.width / 2, graph.y + graph.height / 2);

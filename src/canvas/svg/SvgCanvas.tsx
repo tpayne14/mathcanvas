@@ -9,6 +9,7 @@ import { boardSize, readPicture } from "../../ui/pictures";
 import { createText, DEFAULT_FONT_SIZE, DEFAULT_STYLE } from "../../doc/factories";
 import { displayName } from "../../doc/naming";
 import { snapEnds } from "../../doc/bindings";
+import { canLink } from "../../doc/links";
 import {
   isLineKind,
   objectOf,
@@ -38,6 +39,17 @@ import {
   type Resize,
 } from "./resizing";
 import { addToSelection, boxBetween, clickSelection, objectsInBox } from "./selection";
+import {
+  flipChanges,
+  lockChanges,
+  menuShortcut,
+  pasteStyleChanges,
+  reorderChange,
+  SHORTCUTS,
+  unlockAllChanges,
+  unlockedIds,
+  type BoardAction,
+} from "./boardActions";
 import { MathLayer } from "./MathLayer";
 import { TextEditor, type TextEdit } from "./TextEditor";
 import { Objects } from "./ObjectView";
@@ -113,25 +125,67 @@ function resizedObject(obj: DocObject, r: Resize): DocObject {
   return change?.kind === "update" ? ({ ...obj, ...change.patch } as DocObject) : obj;
 }
 
+/** How far a duplicate sits from what it copies, in board units, as Excalidraw's Duplicate. */
+const DUPLICATE_OFFSET = 10;
+
+type MenuEntry = [BoardAction, string, Pick<MenuItem, "disabled" | "groupStart">?];
+
 /**
- * The right-click menu's frame items, as on the Excalidraw board: "Wrap selection in frame" for a selection
- * that isn't all frames, and "Remove all elements from frame" for one frame with things in it.
+ * The right-click menu, as Excalidraw's (the owner's request, 30 November 2026). On objects: cut, copy and
+ * paste; copy as a picture; copy and paste styles; a link; frames; the order; flips; duplicate; lock; delete.
+ * On the empty board: paste, copy the board as a picture, select all, and unlock all when anything is
+ * locked. Locked objects offer only what leaves them as they are, and Unlock. Groups aren't here: the board
+ * file has no groups (docs/canvas-plan.md).
  */
-function frameMenuItems(
+function menuItems(
   doc: WorkspaceDocument,
   selection: readonly ObjectId[],
-  wrap: ((ids: readonly ObjectId[]) => void) | undefined,
-  empty: ((frameId: ObjectId) => void) | undefined,
-): MenuItem[] {
-  const items: MenuItem[] = [];
+  styleCopied: boolean,
+  can: { wrap: boolean; empty: boolean; link: boolean },
+): MenuEntry[] {
   const chosen = selection.map((id) => objectOf(doc, id)).filter((o): o is DocObject => Boolean(o));
-  const loose = chosen.filter((o) => o.type !== "frame");
-  if (wrap && loose.length)
-    items.push({ label: "Wrap selection in frame", onSelect: () => wrap(loose.map((o) => o.id)) });
+  if (!chosen.length) {
+    const entries: MenuEntry[] = [
+      ["paste", "Paste"],
+      ["png", "Copy to clipboard as PNG", { groupStart: true }],
+      ["svg", "Copy to clipboard as SVG"],
+      ["selectAll", "Select all", { groupStart: true }],
+    ];
+    if (doc.order.some((id) => objectOf(doc, id)?.locked)) entries.push(["unlockAll", "Unlock all"]);
+    return entries;
+  }
+  const free = chosen.filter((o) => !o.locked);
+  const none = !free.length;
+  const off = (disabled: boolean) => (disabled ? { disabled: true } : {});
+  const loose = free.filter((o) => o.type !== "frame");
   const frame = chosen.length === 1 && chosen[0]!.type === "frame" ? chosen[0]! : null;
-  if (empty && frame && doc.order.some((id) => doc.objects[id]?.frameId === frame.id))
-    items.push({ label: "Remove all elements from frame", onSelect: () => empty(frame.id) });
-  return items;
+  const one = chosen.length === 1 ? chosen[0]! : null;
+  const entries: MenuEntry[] = [
+    ["cut", "Cut", off(none)],
+    ["copy", "Copy"],
+    ["paste", "Paste"],
+    ["png", "Copy to clipboard as PNG", { groupStart: true }],
+    ["svg", "Copy to clipboard as SVG"],
+    ["copyStyles", "Copy styles", { groupStart: true, ...off(chosen.length !== 1) }],
+    ["pasteStyles", "Paste styles", off(!styleCopied || none)],
+  ];
+  if (can.link && one && canLink(one))
+    entries.push(["link", one.link ? "Edit link" : "Add link", { groupStart: true, ...off(Boolean(one.locked)) }]);
+  if (can.wrap && loose.length) entries.push(["wrap", "Wrap selection in frame", { groupStart: true }]);
+  if (can.empty && frame && doc.order.some((id) => doc.objects[id]?.frameId === frame.id))
+    entries.push(["emptyFrame", "Remove all elements from frame", loose.length ? {} : { groupStart: true }]);
+  entries.push(
+    ["backward", "Send backward", { groupStart: true, ...off(none) }],
+    ["forward", "Bring forward", off(none)],
+    ["back", "Send to back", off(none)],
+    ["front", "Bring to front", off(none)],
+    ["flipHorizontal", "Flip horizontal", { groupStart: true, ...off(none) }],
+    ["flipVertical", "Flip vertical", off(none)],
+    ["duplicate", "Duplicate", { groupStart: true, ...off(none) }],
+    ["lock", none ? "Unlock" : "Lock"],
+    ["delete", "Delete", { groupStart: true, ...off(none) }],
+  );
+  return entries;
 }
 
 /** The frame whose name, written above it, is at (x, y) on the page; null for none. */
@@ -219,6 +273,129 @@ export default function SvgCanvas(props: CanvasViewProps) {
         done("Couldn't copy to clipboard.");
       },
     );
+  });
+  // The style Copy styles took, for Paste styles (kept while the board is open, as Excalidraw keeps it).
+  const [copiedStyle, setCopiedStyle] = useState<ObjectStyle | null>(null);
+  const copiedStyleNow = useRef<ObjectStyle | null>(null);
+  useEffect(() => {
+    copiedStyleNow.current = copiedStyle;
+  }, [copiedStyle]);
+  /** Puts copies of objects on the board, selected (Paste, Duplicate). */
+  const addCopies = useRef((objects: readonly DocObject[], offset?: number) => {
+    const copies = pasteCopies(objects, offset);
+    if (!copies.length) return;
+    latest.current.onChanges(copies.map((object) => ({ kind: "add", object })));
+    latest.current.onSelectionChange(
+      copies.map((o) => o.id),
+      { quiet: true },
+    );
+  });
+  /**
+   * Does what the right-click menu or its shortcut asked (the owner's request, 30 November 2026: everything
+   * Excalidraw's menu does). Each change is one undo step; locked objects are left as they are.
+   */
+  const boardAction = useRef((action: BoardAction) => {
+    const { document: doc, selection } = latest.current;
+    const chosen = selection.filter((id) => objectOf(doc, id));
+    const apply = (changes: readonly CanvasChange[]) => {
+      if (changes.length) latest.current.onChanges(changes);
+    };
+    const locked = () => announce("It's locked. Unlock it first (Ctrl + Shift + L).");
+    switch (action) {
+      case "copy":
+      case "cut": {
+        if (!chosen.length) return;
+        const objects = copiedObjects(doc, chosen);
+        void navigator.clipboard?.writeText(clipboardText(objects)).catch((error: unknown) => console.warn(error));
+        if (action === "copy") announce(`Copied ${objects.length === 1 ? "1 object" : `${objects.length} objects`}`);
+        else {
+          const cut = unlockedIds(doc, chosen);
+          if (cut.length) apply(cut.map((id) => ({ kind: "delete", id })));
+          else locked();
+        }
+        return;
+      }
+      case "paste": {
+        // Read from the clipboard, which the browser may ask about first; Ctrl + V needs no asking.
+        const read = navigator.clipboard?.readText?.();
+        if (!read) {
+          announce("Press Ctrl + V to paste here.");
+          return;
+        }
+        read.then(
+          (text) => {
+            const copied = readClipboard(text);
+            if (copied.length) addCopies.current(copied);
+            else announce("There's nothing copied from the board to paste. Pictures paste with Ctrl + V.");
+          },
+          () => announce("The browser didn't allow reading the clipboard. Press Ctrl + V to paste here."),
+        );
+        return;
+      }
+      case "png":
+      case "svg":
+        copyPicture.current(action);
+        return;
+      case "copyStyles": {
+        const first = chosen.length ? objectOf(doc, chosen[0]!) : undefined;
+        if (!first) return;
+        setCopiedStyle({ ...first.style });
+        announce(`Copied the style of ${displayName(first)}`);
+        return;
+      }
+      case "pasteStyles":
+        if (copiedStyleNow.current) apply(pasteStyleChanges(doc, chosen, copiedStyleNow.current));
+        return;
+      case "link":
+        if (chosen.length === 1 && objectOf(doc, chosen[0]!) && canLink(objectOf(doc, chosen[0]!)!))
+          latest.current.onEditLink?.(chosen[0]!);
+        else announce("Select one text, shape, drawing or picture to give it a link.");
+        return;
+      case "wrap": {
+        const loose = unlockedIds(doc, chosen).filter((id) => objectOf(doc, id)?.type !== "frame");
+        if (loose.length) latest.current.onWrapInFrame?.(loose);
+        return;
+      }
+      case "emptyFrame":
+        if (chosen.length === 1 && objectOf(doc, chosen[0]!)?.type === "frame")
+          latest.current.onEmptyFrame?.(chosen[0]!);
+        return;
+      case "forward":
+      case "backward":
+      case "front":
+      case "back": {
+        const change = reorderChange(doc, chosen, action);
+        if (change) apply([change]);
+        return;
+      }
+      case "flipHorizontal":
+      case "flipVertical":
+        apply(flipChanges(doc, chosen, action === "flipHorizontal" ? "horizontal" : "vertical"));
+        return;
+      case "duplicate": {
+        const free = unlockedIds(doc, chosen);
+        if (free.length) addCopies.current(copiedObjects(doc, free), DUPLICATE_OFFSET);
+        else if (chosen.length) locked();
+        return;
+      }
+      case "lock":
+        apply(lockChanges(doc, chosen));
+        return;
+      case "delete": {
+        const doomed = unlockedIds(doc, chosen);
+        if (doomed.length) apply(doomed.map((id) => ({ kind: "delete", id })));
+        else if (chosen.length) locked();
+        return;
+      }
+      case "selectAll": {
+        const all = unlockedIds(doc, doc.order);
+        if (all.length) latest.current.onSelectionChange(all);
+        return;
+      }
+      case "unlockAll":
+        apply(unlockAllChanges(doc));
+        return;
+    }
   });
   // Text being edited in place (step 13), and the object it's for.
   const [textEdit, setTextEdit] = useState<TextEdit | null>(null);
@@ -426,7 +603,8 @@ export default function SvgCanvas(props: CanvasViewProps) {
   const drawHandles = useRef((obj: DocObject | null) => {
     const group = handles.current;
     if (!group) return;
-    if (!obj || !board.current) {
+    // A locked object has none: it can't be resized or turned until it's unlocked.
+    if (!obj || !board.current || obj.locked) {
       group.replaceChildren();
       return;
     }
@@ -478,10 +656,14 @@ export default function SvgCanvas(props: CanvasViewProps) {
    */
   const preview = useRef({
     ids: [] as ObjectId[],
+    dx: 0,
+    dy: 0,
     show(ids: readonly ObjectId[], dx: number, dy: number) {
       const root = board.current;
       if (!root) return;
       this.ids = [...ids];
+      this.dx = dx;
+      this.dy = dy;
       const s = state.current.view.s;
       for (const id of ids) {
         const sel = `[data-object-id="${CSS.escape(id)}"]`;
@@ -505,6 +687,8 @@ export default function SvgCanvas(props: CanvasViewProps) {
       outlines.current?.removeAttribute("transform");
       ring.current?.removeAttribute("transform");
       this.ids = [];
+      this.dx = 0;
+      this.dy = 0;
     },
   });
 
@@ -690,6 +874,13 @@ export default function SvgCanvas(props: CanvasViewProps) {
       }
       return ids;
     };
+    /** What the pointer picks at a point: the topmost object that isn't locked (locked ones let it through). */
+    const pickableAt = (target: EventTarget | null, x: number, y: number): ObjectId | null => {
+      const doc = latest.current.document;
+      const id = objectUnder(target);
+      if (id && !objectOf(doc, id)?.locked) return id;
+      return objectsAtPoint(x, y).find((o) => !objectOf(doc, o)?.locked) ?? null;
+    };
     /**
      * A click on the one selected object, when something is under it there, picks that instead (the
      * owner's request, 30 November 2026): so an object behind another can be selected by clicking where it
@@ -726,7 +917,10 @@ export default function SvgCanvas(props: CanvasViewProps) {
     const eraseAt = (at: ScreenPoint) => {
       if (!erasing) return;
       const doc = latest.current.document;
-      const id = objectsAtPoint(at.x, at.y).find((o) => objectOf(doc, o)?.type === "freehand");
+      const id = objectsAtPoint(at.x, at.y).find((o) => {
+        const obj = objectOf(doc, o);
+        return obj?.type === "freehand" && !obj.locked;
+      });
       if (!id || erasing.ids.has(id)) return;
       erasing.ids.add(id);
       el.querySelector(`.mc-objects > [data-object-id="${CSS.escape(id)}"]`)?.setAttribute("data-erasing", "");
@@ -843,7 +1037,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
           return;
         }
         // Select picks what's under the pointer (its hit area, objects.tsx), topmost first.
-        const object = named ?? objectUnder(e.target);
+        const object = named ?? pickableAt(e.target, e.clientX, e.clientY);
         // Ctrl or ⌘ + click on an object with a link opens it in a new tab (step 14), as on the Excalidraw board.
         const linked = object && (e.ctrlKey || e.metaKey) ? objectOf(latest.current.document, object) : undefined;
         const link = linked && "link" in linked ? linked.link : undefined;
@@ -1064,7 +1258,10 @@ export default function SvgCanvas(props: CanvasViewProps) {
         if (moved(box.start, at)) {
           const a = vp.local(box.start.x, box.start.y);
           const b = vp.local(at.x, at.y);
-          const picked = objectsInBox(latest.current.document, boxBetween(toScene(s.view, a), toScene(s.view, b)));
+          const doc = latest.current.document;
+          const picked = objectsInBox(doc, boxBetween(toScene(s.view, a), toScene(s.view, b))).filter(
+            (id) => !objectOf(doc, id)?.locked,
+          );
           const { selection } = latest.current;
           const next = box.shift ? addToSelection(selection, picked) : picked;
           if (next.join() !== selection.join()) latest.current.onSelectionChange(next);
@@ -1124,7 +1321,11 @@ export default function SvgCanvas(props: CanvasViewProps) {
         // Removes the selection (or the focused object, if it isn't selected), then lands on the next
         // object in reading order (or the one before), quietly, so the deletion is what's said.
         e.preventDefault();
-        const targets = selection.includes(id) ? selection.filter((t) => doc.objects[t]) : [id];
+        const targets = unlockedIds(doc, selection.includes(id) ? selection : [id]);
+        if (!targets.length) {
+          announce("It's locked. Unlock it first (Ctrl + Shift + L).");
+          return;
+        }
         const doomed = new Set(targets);
         const order = cachedReadingOrder(doc);
         const at = order.indexOf(id);
@@ -1157,6 +1358,15 @@ export default function SvgCanvas(props: CanvasViewProps) {
         copyPicture.current("png");
         return;
       }
+      // Excalidraw's shortcuts for the right-click menu's actions (the owner's request, 30 November 2026).
+      if (onBoard && (e.ctrlKey || e.metaKey)) {
+        const action = menuShortcut(e);
+        if (action) {
+          e.preventDefault();
+          boardAction.current(action);
+          return;
+        }
+      }
       // Ctrl + C copies the selection, Ctrl + X cuts it; Ctrl + V (the paste event) puts copies back.
       const copyKey = (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey ? e.key.toLowerCase() : "";
       if (onBoard && (copyKey === "c" || copyKey === "x")) {
@@ -1166,8 +1376,10 @@ export default function SvgCanvas(props: CanvasViewProps) {
         e.preventDefault();
         const objects = copiedObjects(doc, chosen);
         void navigator.clipboard?.writeText(clipboardText(objects)).catch((error: unknown) => console.warn(error));
-        if (copyKey === "x") latest.current.onChanges(objects.map((o) => ({ kind: "delete", id: o.id })));
-        else announce(`Copied ${objects.length === 1 ? "1 object" : `${objects.length} objects`}`);
+        if (copyKey === "x") {
+          const cut = unlockedIds(doc, chosen);
+          if (cut.length) latest.current.onChanges(cut.map((id) => ({ kind: "delete", id })));
+        } else announce(`Copied ${objects.length === 1 ? "1 object" : `${objects.length} objects`}`);
         return;
       }
       if (onBoard && ((e.key === "F10" && e.shiftKey) || e.key === "ContextMenu")) {
@@ -1198,7 +1410,9 @@ export default function SvgCanvas(props: CanvasViewProps) {
       // Ctrl + A selects everything; Escape clears the selection; Delete removes it (step 8).
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a" && !e.shiftKey) {
         e.preventDefault();
-        if (doc.order.length) latest.current.onSelectionChange([...doc.order]);
+        // Everything that isn't locked, as Excalidraw's Select all.
+        const all = unlockedIds(doc, doc.order);
+        if (all.length) latest.current.onSelectionChange(all);
         return;
       }
       if (e.ctrlKey || e.metaKey) return;
@@ -1211,7 +1425,9 @@ export default function SvgCanvas(props: CanvasViewProps) {
       }
       if ((e.key === "Delete" || e.key === "Backspace") && selection.length) {
         e.preventDefault();
-        latest.current.onChanges(selection.filter((id) => doc.objects[id]).map((id) => ({ kind: "delete", id })));
+        const targets = unlockedIds(doc, selection);
+        if (targets.length) latest.current.onChanges(targets.map((id) => ({ kind: "delete", id })));
+        else announce("It's locked. Unlock it first (Ctrl + Shift + L).");
         return;
       }
       const delta = PAN_KEYS[e.key];
@@ -1317,7 +1533,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
     // A double-click on text or a shape edits its text in place (step 13).
     const doubleClick = (e: MouseEvent) => {
       // Found by where it is: the press before it captured the pointer, so the event lands on the board.
-      const id = objectUnder(e.target) ?? objectAtPoint(e.clientX, e.clientY);
+      const id = pickableAt(e.target, e.clientX, e.clientY);
       if (id && s.tool === "select" && startTextEdit.current(id)) e.preventDefault();
     };
     el.addEventListener("dblclick", doubleClick);
@@ -1529,12 +1745,18 @@ export default function SvgCanvas(props: CanvasViewProps) {
         return null;
       },
       screenBounds: (id) => {
-        const [obj] = objectsOf([id]);
+        // As drawn: resized or turned live, or moved by a drag not yet let go (so what follows it, like the
+        // link icon, moves with it).
+        const obj = objectOf(shownDoc.current, id);
         if (!obj) return null;
         // The object's box unrotated, as the Excalidraw board reports it.
         const box = placedBox(obj);
+        const moving = preview.current.ids.includes(id);
         const o = origin();
-        const a = toScreen(s.view, { x: box.minX, y: box.minY });
+        const a = toScreen(s.view, {
+          x: box.minX + (moving ? preview.current.dx : 0),
+          y: box.minY + (moving ? preview.current.dy : 0),
+        });
         return {
           left: a.x - o.x,
           top: a.y - o.y,
@@ -1581,11 +1803,16 @@ export default function SvgCanvas(props: CanvasViewProps) {
           at={menu}
           label="Board"
           container={menu.region}
-          items={[
-            { label: "Copy to clipboard as PNG", onSelect: () => copyPicture.current("png") },
-            { label: "Copy to clipboard as SVG", onSelect: () => copyPicture.current("svg") },
-            ...frameMenuItems(props.document, props.selection, props.onWrapInFrame, props.onEmptyFrame),
-          ]}
+          items={menuItems(props.document, props.selection, copiedStyle !== null, {
+            wrap: Boolean(props.onWrapInFrame),
+            empty: Boolean(props.onEmptyFrame),
+            link: Boolean(props.onEditLink),
+          }).map(([action, label, extra]) => ({
+            label,
+            onSelect: () => boardAction.current(action),
+            shortcut: SHORTCUTS[action],
+            ...extra,
+          }))}
           onClose={(returnFocus) => {
             const from = menu.from;
             setMenu(null);
