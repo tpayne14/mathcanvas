@@ -293,6 +293,12 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     if (bounds) actions.wrapInFrame(ids, bounds);
   };
 
+  /** The board's "Add link" (its right-click menu, Ctrl + K): the object's Link field in the details panel. */
+  const editLink = (id: ObjectId) => {
+    actions.select([id]);
+    focusInSidebar(() => document.querySelector<HTMLInputElement>('[data-testid="link-details"] input'));
+  };
+
   /** Opens a graph in Interactive graphing, closing anything being typed on the board. */
   const openGraphing = (id: ObjectId) => {
     setPlacement(null);
@@ -772,8 +778,10 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   };
 
   const selectedObjects = selection.map((id) => doc.objects[id]).filter((o) => o !== undefined);
-  // The link icon shows on one selected equation, graph or geometry, while nothing is being typed or dragged on the board.
+  // The link icon shows on one selected equation, graph or geometry, while nothing is being typed or dragged on the
+  // board, and only while the details panel is closed (the owner's request: open, it's already showing them).
   const linked =
+    !sidebarOpen &&
     selectedObjects.length === 1 &&
     (selectedObjects[0]!.type === "equation" ||
       selectedObjects[0]!.type === "graph" ||
@@ -1010,6 +1018,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                 focusInSidebar(() => firstField.current ?? nameField.current);
               }}
               onWrapInFrame={wrapInFrame}
+              onEditLink={editLink}
               onEmptyFrame={(frameId) => {
                 const current = store.getState().doc;
                 const inside = current.order.filter((id) => current.objects[id]?.frameId === frameId);

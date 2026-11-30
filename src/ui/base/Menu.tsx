@@ -21,6 +21,10 @@ export type MenuItem = {
   onSelect: () => void;
   /** Can't be chosen now: shown at 50% opacity with aria-disabled, and arrow keys pass over it. */
   disabled?: boolean;
+  /** Its keyboard shortcut, shown at the end in words ("Ctrl + D") and given as aria-keyshortcuts. */
+  shortcut?: { label: string; keys: string };
+  /** Starts a new group: a line above it (ContextMenu only). */
+  groupStart?: boolean;
 };
 
 export type MenuProps = Omit<

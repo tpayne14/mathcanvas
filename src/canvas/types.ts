@@ -54,6 +54,8 @@ export interface CanvasViewProps {
   onWrapInFrame?(ids: readonly ObjectId[]): void;
   /** "Remove all elements from frame" on the board's right-click menu: what's in it taken out. */
   onEmptyFrame?(frameId: ObjectId): void;
+  /** "Add link" or "Edit link" on the right-click menu, or Ctrl + K: the selected object's link field. */
+  onEditLink?(id: ObjectId): void;
   onReady?(): void;
   readonly ref?: Ref<CanvasController>;
 }

@@ -180,6 +180,8 @@ test.describe("the SVG board", () => {
     await page.keyboard.press("Shift+F10");
     const menu = page.getByRole("menu", { name: "Board" });
     await expect(menu).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: "Cut" })).toBeFocused();
+    for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowDown");
     await expect(page.getByRole("menuitem", { name: "Copy to clipboard as PNG" })).toBeFocused();
     await page.keyboard.press("ArrowDown");
     await expect(page.getByRole("menuitem", { name: "Copy to clipboard as SVG" })).toBeFocused();
@@ -188,7 +190,7 @@ test.describe("the SVG board", () => {
     await expect(rect).toBeFocused();
     // Chosen with Enter: the selection is copied as SVG code, said aloud and shown for a moment.
     await page.keyboard.press("Shift+F10");
-    await page.keyboard.press("ArrowDown");
+    for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Enter");
     await expect(rect).toBeFocused();
     if (!clipboard) return;
@@ -972,6 +974,123 @@ test.describe("the SVG board", () => {
     await expect(page.locator(".mc-select-box")).toBeVisible();
     await page.mouse.up();
     await expect(page.locator(".mc-selection-outline")).toHaveCount(2);
+  });
+
+  test("the right-click menu has Excalidraw's items, and locking keeps an object still (the owner's requests)", async ({
+    page,
+  }) => {
+    const rect = (id: string, x: number) => ({
+      ...base(id, x, 100),
+      type: "shape",
+      kind: "rectangle",
+      size: { width: 120, height: 80 },
+      points: [],
+      text: "",
+    });
+    const geo = {
+      ...base("geo", 100, 300),
+      type: "geometry",
+      size: { width: 240, height: 180 },
+      unit: 20,
+      center: { x: 6, y: 4.5 },
+      background: "grid",
+      geoPoints: [],
+      figures: [],
+    };
+    await openSaved(page, [rect("a", 100), rect("b", 300), geo]);
+    const state = () =>
+      page.evaluate(() => {
+        type O = { locked?: boolean; position: { x: number; y: number }; frameId?: string; type: string };
+        type State = { doc: { order: string[]; objects: Record<string, O> }; selection: string[] };
+        const hook = (window as unknown as { __mathcanvas: { workspace: { store: { getState(): State } } } })
+          .__mathcanvas;
+        return hook.workspace.store.getState();
+      });
+    const group = (id: string) => page.locator(`.mc-objects > [data-object-id="${id}"]`);
+    const middleOf = async (id: string) => {
+      const b = (await group(id).boundingBox())!;
+      return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+    };
+    const menuOn = async (id: string) => {
+      const m = await middleOf(id);
+      await page.mouse.click(m.x, m.y, { button: "right" });
+      await expect(page.getByRole("menu", { name: "Board" })).toBeVisible();
+    };
+
+    // On an object: Excalidraw's items, with their shortcuts.
+    await menuOn("a");
+    for (const name of [
+      "Cut",
+      "Copy",
+      "Paste",
+      "Copy to clipboard as PNG",
+      "Copy to clipboard as SVG",
+      "Copy styles",
+      "Paste styles",
+      "Add link",
+      "Wrap selection in frame",
+      "Send backward",
+      "Bring forward",
+      "Send to back",
+      "Bring to front",
+      "Flip horizontal",
+      "Flip vertical",
+      "Duplicate",
+      "Lock",
+      "Delete",
+    ])
+      await expect(page.getByRole("menuitem", { name, exact: true })).toHaveCount(1);
+    await expect(page.getByRole("menuitem", { name: "Duplicate" })).toHaveAttribute("aria-keyshortcuts", "Control+D");
+    await page.getByRole("menuitem", { name: "Bring to front" }).click();
+    await expect.poll(async () => (await state()).doc.order.at(-1)).toBe("a");
+    await menuOn("a");
+    await page.getByRole("menuitem", { name: "Duplicate" }).click();
+    await expect.poll(async () => (await state()).doc.order.length).toBe(4);
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect.poll(async () => (await state()).doc.order.length).toBe(3);
+
+    // Ctrl + Shift + L locks it: no handles, it can't be moved or deleted, and a click goes through it.
+    await group("a").focus();
+    await page.keyboard.press("ControlOrMeta+Shift+L");
+    await expect.poll(async () => (await state()).doc.objects.a!.locked).toBe(true);
+    await expect(page.locator(".mc-handles [data-board-handle]")).toHaveCount(0);
+    await expect(group("a")).toHaveAccessibleDescription(/Locked$/);
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("Delete");
+    await expect.poll(async () => (await state()).doc.objects.a?.position.x).toBe(100);
+    const m = await middleOf("a");
+    await page.mouse.click(m.x + 400, m.y + 300);
+    await page.mouse.move(m.x, m.y);
+    await page.mouse.down();
+    await page.mouse.move(m.x + 60, m.y + 30, { steps: 4 });
+    await page.mouse.up();
+    expect((await state()).doc.objects.a!.position).toEqual({ x: 100, y: 100 });
+    expect((await state()).selection).not.toContain("a");
+    // Its menu offers Unlock, which unlocks it.
+    await menuOn("a");
+    await expect(page.getByRole("menuitem", { name: "Delete" })).toHaveAttribute("aria-disabled", "true");
+    await page.getByRole("menuitem", { name: "Unlock" }).click();
+    await expect.poll(async () => (await state()).doc.objects.a!.locked).toBeUndefined();
+
+    // The empty board's menu: paste, copy the board, select all.
+    await page.keyboard.press("ControlOrMeta+Shift+L");
+    await page.mouse.click(m.x + 400, m.y + 400, { button: "right" });
+    for (const name of ["Paste", "Copy to clipboard as PNG", "Select all", "Unlock all"])
+      await expect(page.getByRole("menuitem", { name, exact: true })).toHaveCount(1);
+    await page.getByRole("menuitem", { name: "Unlock all" }).click();
+    await expect.poll(async () => (await state()).doc.objects.a!.locked).toBeUndefined();
+
+    // Wrapped in a frame, the geometry stays whole: the frame's clip is where the frame is (the owner's report).
+    await page.locator(".mc-board").focus();
+    await page.keyboard.press("ControlOrMeta+a");
+    await menuOn("geo");
+    await page.getByRole("menuitem", { name: "Wrap selection in frame" }).click();
+    await expect.poll(async () => (await state()).doc.objects.geo!.frameId).toBeTruthy();
+    const frameId = (await state()).doc.objects.geo!.frameId!;
+    const frame = (await state()).doc.objects[frameId]!;
+    const clip = page.locator(`clipPath[id="mc-clip-${frameId}"] rect`);
+    await expect(clip).toHaveAttribute("x", String(frame.position.x));
+    await expect(clip).toHaveAttribute("y", String(frame.position.y));
   });
 
   test("a shape tool places a shape with a tap, and a line with two taps", async ({ page }) => {

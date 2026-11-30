@@ -32,9 +32,11 @@ export function arrowDelta(key: string, shift: boolean): { dx: number; dy: numbe
  * (a frame carries its contents, as on the Excalidraw board), bottom first.
  */
 export function movingIds(doc: WorkspaceDocument, ids: readonly ObjectId[]): ObjectId[] {
-  const moving = new Set(ids.filter((id) => objectOf(doc, id)));
+  // Locked objects stay put (the owner's request, 30 November 2026), in a moving frame too.
+  const moving = new Set(ids.filter((id) => objectOf(doc, id) && !objectOf(doc, id)!.locked));
   for (const id of [...moving]) {
-    if (objectOf(doc, id)?.type === "frame") for (const inside of frameContents(doc, id)) moving.add(inside.id);
+    if (objectOf(doc, id)?.type === "frame")
+      for (const inside of frameContents(doc, id)) if (!inside.locked) moving.add(inside.id);
   }
   return doc.order.filter((id) => moving.has(id));
 }

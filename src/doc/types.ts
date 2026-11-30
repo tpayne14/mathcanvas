@@ -50,6 +50,12 @@ interface ObjectBase {
    * address written in it links there anyway.
    */
   readonly link?: string;
+  /**
+   * Locked (the owner's request, 30 November 2026, as Excalidraw's lock): the pointer goes through it and it
+   * can't be moved, resized, turned, erased or deleted until it's unlocked (the right-click menu, Ctrl +
+   * Shift + L). Keyboard users still reach it, to unlock it. Missing: not locked.
+   */
+  readonly locked?: true;
 }
 
 export interface TextBlock extends ObjectBase {
@@ -522,8 +528,8 @@ export type ObjectPatch = Omit<
     Editable<Geometry> &
     Editable<Picture> &
     Editable<Frame>,
-  "frameId" | "link"
-> & { readonly frameId?: ObjectId | null; readonly link?: string | null };
+  "frameId" | "link" | "locked"
+> & { readonly frameId?: ObjectId | null; readonly link?: string | null; readonly locked?: true | null };
 
 export function isBoxKind(kind: ShapeKind): kind is BoxKind {
   return (BOX_KINDS as readonly string[]).includes(kind);

@@ -120,7 +120,7 @@ export function ContextMenu({ at, label, items, onClose, container }: ContextMen
       onContextMenu={(event) => event.preventDefault()}
       style={{ left: place.x, top: place.y }}
       className={[
-        "fixed z-(--mc-z-drawer) flex w-max min-w-48 flex-col gap-(--mc-size-gap) p-1",
+        "fixed z-(--mc-z-drawer) flex max-h-[calc(100dvh-16px)] w-max min-w-48 flex-col gap-(--mc-size-gap) overflow-y-auto p-1",
         "rounded-(--mc-radius) border-(length:--mc-border-width) border-solid border-border bg-bg shadow-(--mc-shadow)",
         FOCUS_RING,
       ].join(" ")}
@@ -136,9 +136,11 @@ export function ContextMenu({ at, label, items, onClose, container }: ContextMen
           role="menuitem"
           tabIndex={-1}
           aria-disabled={item.disabled || undefined}
+          aria-keyshortcuts={item.shortcut?.keys}
           onClick={() => choose(index)}
           className={[
-            "flex w-full items-center gap-2 px-3 text-start",
+            "flex w-full shrink-0 items-center gap-2 px-3 text-start",
+            item.groupStart && index > 0 ? "mt-1 border-t-(length:--mc-border-width) border-solid border-border" : "",
             "rounded-(--mc-radius) border-0 bg-transparent font-sans leading-tight text-(length:--mc-text-base) text-fg",
             TARGET,
             TRANSITION,
@@ -153,6 +155,11 @@ export function ContextMenu({ at, label, items, onClose, container }: ContextMen
             </span>
           ) : null}
           {item.label}
+          {item.shortcut ? (
+            <span aria-hidden="true" className="ms-auto ps-6 text-(length:--mc-text-base) text-muted">
+              {item.shortcut.label}
+            </span>
+          ) : null}
         </button>
       ))}
     </div>,
