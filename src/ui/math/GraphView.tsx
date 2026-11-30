@@ -437,6 +437,8 @@ export function GraphView({
         onMovePoint={interactive ? onMovePoint : undefined}
         hitWidth={piecesHitWidth}
         highlight={highlight}
+        functions={graph.functions}
+        parameters={graph.parameters}
       />
       {id ? <SoundCursor graphId={id} viewport={view} size={lineWidth} /> : null}
     </div>

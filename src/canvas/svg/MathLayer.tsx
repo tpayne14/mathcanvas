@@ -1,5 +1,6 @@
 import { memo, useMemo, type CSSProperties } from "react";
-import type { DocObject, Equation, Graph, ObjectId, ObjectPatch, WorkspaceDocument } from "../../doc/types";
+import { hasInlineMath, splitInlineMath } from "../../doc/inlineMath";
+import type { DocObject, Equation, Graph, ObjectId, ObjectPatch, TextBlock, WorkspaceDocument } from "../../doc/types";
 import { parametersFor } from "../../math/graph";
 import { showsNumberLine } from "../../math/numberLine";
 import { useCanvasEditing } from "../../ui/canvasEditing";
@@ -9,7 +10,7 @@ import { GraphSliders } from "../../ui/math/GraphSliders";
 import { GraphView } from "../../ui/math/GraphView";
 import { NumberLineView } from "../../ui/math/NumberLineView";
 import { measureEquation } from "../../ui/math/equationMarkup";
-import { localBox, rotationCenter, setEquationMeasure } from "./drawing";
+import { LINE_HEIGHT, localBox, rotationCenter, setEquationMeasure } from "./drawing";
 
 // Equations' boxes on the board are their typeset size, measured as the Excalidraw board measures them.
 setEquationMeasure(measureEquation);
@@ -71,6 +72,57 @@ function EquationGlyphs({ obj }: { obj: Equation }) {
   );
 }
 
+/**
+ * Text with formulas in it (inlineMath.ts, the owner's request of 30 November 2026): its lines as the SVG
+ * writes text (the same font, size, color and line height, from its top left), each formula typeset in
+ * place on a light blue highlight. Only for looking at: hidden from screen readers, which hear the text with
+ * each formula said as words from the object's own description.
+ */
+function TextWithMath({ obj }: { obj: TextBlock }) {
+  const b = localBox(obj);
+  const c = rotationCenter(obj);
+  return (
+    <div
+      data-object-id={obj.id}
+      data-math="text"
+      className="mc-board-math mc-text-math"
+      aria-hidden="true"
+      style={{
+        left: obj.position.x,
+        top: obj.position.y,
+        fontSize: obj.fontSize,
+        lineHeight: LINE_HEIGHT,
+        color: obj.style.stroke,
+        ...(obj.rotation
+          ? { transform: `rotate(${obj.rotation}deg)`, transformOrigin: `${c.x - b.minX}px ${c.y - b.minY}px` }
+          : {}),
+      }}
+    >
+      {obj.text.split(/\r?\n/).map((line, i) => (
+        <div key={i}>
+          {line
+            ? splitInlineMath(line).map((piece, j) =>
+                piece.kind === "text" ? (
+                  <span key={j}>{piece.value}</span>
+                ) : (
+                  <EquationView
+                    key={j}
+                    latex={piece.latex}
+                    fontSize={obj.fontSize}
+                    color={obj.style.stroke}
+                    decorative
+                    className="mc-inline-math"
+                    data-latex={piece.latex}
+                  />
+                ),
+              )
+            : "\u00a0"}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function GraphBox({ obj, onEdit, onSetParameter, onTypeParameter }: { obj: Graph } & ItemCallbacks) {
   // A graph being edited in place (step 14) takes the pointer, so its points drag and its plane moves and
   // zooms, gets a border, and plots its functions as they're typed.
@@ -124,6 +176,7 @@ type ItemCallbacks = Omit<MathLayerProps, "doc">;
 /** One object's HTML, drawn again only when the object changes (commands keep unchanged objects the same). */
 const MathItem = memo(function MathItem({ obj, ...callbacks }: { obj: DocObject } & ItemCallbacks) {
   if (obj.type === "equation") return <EquationGlyphs obj={obj} />;
+  if (obj.type === "text") return hasInlineMath(obj.text) ? <TextWithMath obj={obj} /> : null;
   if (obj.type === "graph") return <GraphBox obj={obj} {...callbacks} />;
   return null;
 });
@@ -134,7 +187,7 @@ export const MathLayer = memo(function MathLayer({ doc, ...callbacks }: MathLaye
     <>
       {doc.order.map((id) => {
         const obj = doc.objects[id];
-        return obj && (obj.type === "equation" || obj.type === "graph") ? (
+        return obj && (obj.type === "equation" || obj.type === "graph" || obj.type === "text") ? (
           <MathItem key={id} obj={obj} {...callbacks} />
         ) : null;
       })}

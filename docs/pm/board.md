@@ -10,7 +10,7 @@ Kept by the project manager, as [its playbook](playbook.md) says. Any session th
 
 Decisions and blockers only the owner can clear. Each says what it holds up.
 
-- **Merging [pull request 9](https://github.com/tpayne14/mathcanvas/pull/9)**, which puts the new board on the test link (`redesign` into `main`, opened 28 November 2026 by the owner's answer to D6): review and merge it on GitHub when ready.
+- **Merging [pull request 10](https://github.com/tpayne14/mathcanvas/pull/10)**, which brings the owner's five requests of 30 November 2026 to the test link: review and merge it on GitHub when ready.
 
 ### Not holding anything up yet
 
@@ -21,7 +21,7 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 - **Sharing the teacher page:** it's private too (checked 23 November 2026), so share it by link from its Share menu before sending it to teachers.
 - **The final name:** before the teacher page is shared widely.
 - **The free tier's limits:** before Phase 3.
-- **Trying the new board on an iPad:** open the test link with `?canvas=svg` (the default on `redesign` since 28 November 2026) and pan a full board, draw, select, move and type. In CI's WebKit (no GPU) a 500-object board pans in about 150 ms against 30 ms in Chrome, which may only be the missing GPU ([canvas plan](../canvas-plan.md), section 8). Best before 1.8.
+- **Trying the new board on an iPad:** open the test link (the new board is on it since 28 November 2026) and pan a full board, draw, select, move and type. In CI's WebKit (no GPU) a 500-object board pans in about 150 ms against 30 ms in Chrome, which may only be the missing GPU ([canvas plan](../canvas-plan.md), section 8). Best before 1.8.
 
 ---
 
@@ -45,6 +45,10 @@ After that, 1.1 to 1.7 wait for the prototype tests (0.3).
 
 Latest first. Keep the last 15; the git history has the rest.
 
+- **30 November 2026:** The owner's request: formulas inside text, as in Word. Alt + = while typing text starts a formula in the line, on a light blue highlight; the right arrow at its end (or Enter, Escape, Tab) goes back to the text. Said as words in descriptions and read-aloud, and included in copied pictures; only for looking at. All five of the owner's requests are done.
+- **30 November 2026:** The owner's request: a shaded region on a graph keeps to its side of the graph's own functions too (curves typed on the board, inequalities by their edge), not only the lines placed in Interactive graphing. Its spoken description still names only the lines it's bounded by.
+- **30 November 2026:** Three of the owner's requests: the board itself shows no focus outline while tools are used (only when Tab, the skip link or F6 brings the focus, so keyboard users still see it); the corner handles stay visible and follow the object while it's resized or turned; the pen draws the same thickness however fast or slow it moves.
+- **28 November 2026:** The owner merged pull request 9: the test link (`main`) has MathCanvas's own board. `redesign` carries on from it.
 - **28 November 2026:** The owner answered D6: option 1. A pull request from `redesign` into `main` puts the new board on the test link; it's waiting on the owner's review. Logged in the roadmap's Decisions.
 - **28 November 2026:** 1.8 is done (D5): Excalidraw is removed from `redesign`, with its package (233 packages in all), scripts, policy exceptions and the hidden board setting; the Eraser works on MathCanvas's own board; Trusted Types cover the whole page; `npm audit` finds nothing. 240 e2e and 1995 unit tests pass.
 - **28 November 2026:** 1.8: MathCanvas's own board is the default on `redesign` (D5). Saved settings move onto it; `?canvas=excalidraw` still opens the old board until it's removed. All 478 e2e and 2043 unit tests pass.

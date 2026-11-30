@@ -106,6 +106,12 @@ const wheelInput = (event: WheelEvent): WheelInput => ({
   shiftKey: event.shiftKey,
 });
 
+/** The object as a resize would leave it, for drawing its handles during the drag. */
+function resizedPreview(obj: DocObject, r: Resize): DocObject {
+  const change = resizeChange(obj, r);
+  return change?.kind === "update" ? ({ ...obj, ...change.patch } as DocObject) : obj;
+}
+
 /**
  * The right-click menu's frame items, as on the Excalidraw board: "Wrap selection in frame" for a selection
  * that isn't all frames, and "Remove all elements from frame" for one frame with things in it.
@@ -316,11 +322,15 @@ export default function SvgCanvas(props: CanvasViewProps) {
   useEffect(() => {
     const root = board.current;
     if (!root) return;
-    root.querySelectorAll(".mc-objects > [data-editing]").forEach((g) => g.removeAttribute("data-editing"));
-    if (textEdit?.id)
-      root
-        .querySelector(`.mc-objects > [data-object-id="${CSS.escape(textEdit.id)}"]`)
-        ?.setAttribute("data-editing", "");
+    root
+      .querySelectorAll(".mc-objects > [data-editing], .mc-board-html > .mc-text-math[data-editing]")
+      .forEach((g) => g.removeAttribute("data-editing"));
+    if (textEdit?.id) {
+      const sel = `[data-object-id="${CSS.escape(textEdit.id)}"]`;
+      // Its drawing, and its formulas in the HTML layer.
+      root.querySelector(`.mc-objects > ${sel}`)?.setAttribute("data-editing", "");
+      root.querySelector(`.mc-board-html > .mc-text-math${sel}`)?.setAttribute("data-editing", "");
+    }
   }, [textEdit, props.document]);
 
   // The shape being drawn (step 11), shown in canvas units over the drawing until it's added.
@@ -402,10 +412,32 @@ export default function SvgCanvas(props: CanvasViewProps) {
   const drawHandles = useRef((obj: DocObject | null) => {
     const group = handles.current;
     if (!group) return;
-    group.replaceChildren();
-    if (!obj || !board.current) return;
+    if (!obj || !board.current) {
+      group.replaceChildren();
+      return;
+    }
     const target = targetSize(board.current);
     const layout = handleLayout(obj, state.current.view, target);
+    const wanted: [string, ScreenPoint][] = [
+      ...(layout.corners ?? []).map((at, i): [string, ScreenPoint] => [String(i), at]),
+      ...(layout.single ? [["single", layout.single] as [string, ScreenPoint]] : []),
+      ...(layout.rotate ? [["rotate", layout.rotate] as [string, ScreenPoint]] : []),
+    ];
+    // The same object's same handles (as during a resize): moved where they are, so the one being dragged
+    // stays the element the pointer pressed.
+    const existing = [...group.children] as SVGGElement[];
+    if (
+      existing.length === wanted.length &&
+      existing.every((g, i) => g.dataset.objectHandle === obj.id && g.dataset.boardHandle === wanted[i]![0])
+    ) {
+      existing.forEach((g, i) => {
+        const at = wanted[i]![1];
+        g.setAttribute("transform", `translate(${at.x.toFixed(1)} ${at.y.toFixed(1)})`);
+        g.querySelector(".mc-handle-target")?.setAttribute("r", String(target / 2));
+      });
+      return;
+    }
+    group.replaceChildren();
     const add = (name: string, at: ScreenPoint, label: string) => {
       const g = document.createElementNS(SVG_NS, "g");
       g.setAttribute("class", "mc-handle");
@@ -612,7 +644,8 @@ export default function SvgCanvas(props: CanvasViewProps) {
       el.style[style] = value;
     };
     /** Puts back what the preview changed, unless the board has drawn something new there since. */
-    const clearPreview = () => {
+    const clearPreview = (restoreHandles = true) => {
+      const was = el.dataset.handling !== undefined;
       for (const u of undo.reverse()) {
         if (u.attr) {
           if (u.el.getAttribute(u.attr) !== u.set) continue;
@@ -626,16 +659,21 @@ export default function SvgCanvas(props: CanvasViewProps) {
       }
       undo = [];
       delete el.dataset.handling;
+      // The handles followed the preview; back where the object is.
+      if (was && restoreHandles) drawSelection.current();
     };
     clearHandlePreview.current = clearPreview;
     /** Shows a resize or turn on the object's drawing and its HTML, without touching the document. */
     const previewHandle = (
       obj: DocObject,
       transform: string,
-      html?: Partial<Record<"left" | "top" | "width" | "height" | "transform", string>>,
+      html: Partial<Record<"left" | "top" | "width" | "height" | "transform", string>> | undefined,
+      shown: DocObject,
     ) => {
-      clearPreview();
+      clearPreview(false);
       el.dataset.handling = "";
+      // The handles stay visible, at the object's corners as it's being resized or turned (the owner's request).
+      drawHandles.current(shown);
       const sel = `[data-object-id="${CSS.escape(obj.id)}"]`;
       showAttr(el.querySelector(`.mc-objects > ${sel} > g[transform]`), "transform", transform);
       const box = el.querySelector<HTMLElement>(`.mc-board-html > ${sel}`);
@@ -894,6 +932,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
             obj,
             `translate(${fmt(obj.position.x)} ${fmt(obj.position.y)}) rotate(${handle.rotation} ${fmt(c.x)} ${fmt(c.y)})`,
             { transform: `rotate(${handle.rotation}deg)` },
+            { ...obj, rotation: handle.rotation },
           );
         } else {
           const r = resizeBy(obj, handle.corner, scene, e.shiftKey);
@@ -908,6 +947,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
               width: `${(b.maxX - b.minX) * r.sx}px`,
               height: `${(b.maxY - b.minY) * r.sy}px`,
             },
+            resizedPreview(obj, r),
           );
         }
         return;
@@ -1189,6 +1229,15 @@ export default function SvgCanvas(props: CanvasViewProps) {
     // Focus selects (quietly when it's already the selection), shows the ring and brings the object
     // into view, instantly, so Reduce motion has nothing to stop.
     const focusIn = (e: FocusEvent) => {
+      // The board's own ring shows only when Tab, Enter (the skip link) or F6 brought the focus to it.
+      // Decided once the key's own handlers have run: one that moves the focus on keydown (F6) can run first.
+      if (e.target === el) {
+        delete el.dataset.keyboardFocus;
+        setTimeout(() => {
+          if (document.activeElement === el && (lastKey === "Tab" || lastKey === "Enter" || lastKey === "F6"))
+            el.dataset.keyboardFocus = "";
+        });
+      }
       const part = e.target instanceof Element ? e.target.closest("[data-object-id]") : null;
       const id = part?.getAttribute("data-object-id") ?? null;
       const { document: doc, selection } = latest.current;
@@ -1204,6 +1253,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
       }
     };
     const focusOut = (e: FocusEvent) => {
+      if (e.target === el) delete el.dataset.keyboardFocus;
       const to = e.relatedTarget instanceof Element ? e.relatedTarget : null;
       if (to && el.contains(to)) return; // focusIn sets the next one
       const left = e.target instanceof Element ? e.target : null;
@@ -1250,6 +1300,16 @@ export default function SvgCanvas(props: CanvasViewProps) {
       target.focus({ preventScroll: el.contains(target) });
     };
 
+    // The last key pressed anywhere, until the pointer is used: what brought the focus to the board.
+    let lastKey: string | null = null;
+    const noteKey = (e: KeyboardEvent) => {
+      lastKey = e.key;
+    };
+    const notePointer = () => {
+      lastKey = null;
+    };
+    window.addEventListener("keydown", noteKey, true);
+    window.addEventListener("pointerdown", notePointer, true);
     el.addEventListener("focusin", focusIn);
     el.addEventListener("focusout", focusOut);
     document.addEventListener("keydown", tab, true);
@@ -1356,6 +1416,8 @@ export default function SvgCanvas(props: CanvasViewProps) {
       el.removeEventListener("drop", drop);
       el.removeEventListener("contextmenu", contextMenu);
       el.removeEventListener("mousedown", rightPress);
+      window.removeEventListener("keydown", noteKey, true);
+      window.removeEventListener("pointerdown", notePointer, true);
       el.removeEventListener("focusin", focusIn);
       el.removeEventListener("focusout", focusOut);
       document.removeEventListener("keydown", tab, true);
