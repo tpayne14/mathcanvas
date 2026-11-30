@@ -25,7 +25,7 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 
 ## In progress
 
-_Nothing claimed._
+- **The owner's two reports (30 November 2026, [this session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)):** the page going blank after moving a rectangle with an arrow joined at an attachment point; two-finger panning zooming too and moving erratically when fast.
 
 ---
 
