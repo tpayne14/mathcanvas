@@ -1,4 +1,8 @@
+import type { MathfieldElement } from "mathlive";
 import { useEffect, useRef, type CSSProperties } from "react";
+import "../../math/mathlive-setup";
+import { plainLetters } from "../../math/mathlive-setup";
+import { MATH_CLOSE, MATH_OPEN, splitInlineMath } from "../../doc/inlineMath";
 import type { ObjectId, Point } from "../../doc/types";
 import { LINE_HEIGHT } from "./drawing";
 
@@ -29,6 +33,12 @@ export interface TextEdit {
 }
 
 export function TextEditor({ edit, onFinish }: { edit: TextEdit; onFinish(value: string): void }) {
+  // A text object's text can hold formulas (Alt + =), so it's edited in a box that can show them.
+  if (edit.kind === "text") return <TextWithMathEditor edit={edit} onFinish={onFinish} />;
+  return <PlainTextEditor edit={edit} onFinish={onFinish} />;
+}
+
+function PlainTextEditor({ edit, onFinish }: { edit: TextEdit; onFinish(value: string): void }) {
   const field = useRef<HTMLTextAreaElement>(null);
   const done = useRef(false);
   useEffect(() => {
@@ -84,4 +94,225 @@ export function TextEditor({ edit, onFinish }: { edit: TextEdit; onFinish(value:
       }}
     />
   );
+}
+
+/**
+ * A text object's editor, which can hold formulas as Word's does (the owner's request, 30 November 2026):
+ * a `contenteditable` box of plain text, with each formula a MathLive field in the line, on a light blue
+ * highlight. Alt + = starts a formula where the caret is; inside it, typing is math; the right arrow at its
+ * end, Enter, Escape or Tab goes back to the text after it (as Word does), and an emptied formula goes away.
+ * Enter in the text starts a new line; Escape, Tab or clicking away finishes. Pasting puts in plain text.
+ * What's typed goes back into the document as text with `\(…\)` around each formula (inlineMath.ts).
+ */
+function TextWithMathEditor({ edit, onFinish }: { edit: TextEdit; onFinish(value: string): void }) {
+  const box = useRef<HTMLDivElement>(null);
+  const done = useRef(false);
+
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    el.replaceChildren(...contentOf(edit.value));
+    el.focus({ preventScroll: true });
+    // Editing what's there puts the caret at its end.
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    range.collapse(false);
+    const selection = window.getSelection();
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+    // Set up once: the box's contents are the editor's own from here on.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const finish = () => {
+    if (done.current || !box.current) return;
+    done.current = true;
+    onFinish(serialized(box.current));
+  };
+
+  const style: CSSProperties = {
+    left: edit.at.x,
+    top: edit.at.y,
+    fontSize: edit.fontSize,
+    lineHeight: LINE_HEIGHT,
+    color: edit.color,
+    ...(edit.rotation ? { transform: `rotate(${edit.rotation}deg)`, transformOrigin: "0 0" } : {}),
+  };
+  return (
+    <div
+      ref={box}
+      className="mc-text-editor mc-rich-text-editor"
+      data-kind={edit.kind}
+      data-editing-id={edit.id ?? ""}
+      role="textbox"
+      aria-multiline="true"
+      aria-label={`${edit.name} (Alt plus equals starts a formula)`}
+      tabIndex={0}
+      contentEditable
+      suppressContentEditableWarning
+      spellCheck
+      style={style}
+      onBlur={(e) => {
+        // Into a formula inside the box isn't leaving it.
+        if (e.relatedTarget instanceof Node && box.current?.contains(e.relatedTarget)) return;
+        // A formula's own menu or keyboard can take the focus for a moment: finish only if it's gone elsewhere.
+        setTimeout(() => {
+          if (box.current && !box.current.contains(document.activeElement)) finish();
+        });
+      }}
+      onKeyDown={(e) => {
+        const inFormula = e.target instanceof Element && e.target.tagName === "MATH-FIELD";
+        if (e.altKey && (e.key === "=" || e.code === "Equal") && !inFormula) {
+          e.preventDefault();
+          startFormula(box.current!);
+          return;
+        }
+        if (inFormula) return;
+        if (e.key === "Escape" || e.key === "Tab") {
+          e.preventDefault();
+          e.stopPropagation();
+          finish();
+          return;
+        }
+        if (e.key === "Enter") {
+          e.preventDefault();
+          insertAtCaret(box.current!, document.createElement("br"));
+        }
+      }}
+      onPaste={(e) => {
+        if (e.target instanceof Element && e.target.tagName === "MATH-FIELD") return;
+        e.preventDefault();
+        const text = e.clipboardData.getData("text/plain");
+        if (text) insertAtCaret(box.current!, ...contentOf(text));
+      }}
+    />
+  );
+}
+
+/** The editor's nodes for some text: its words, a line break for each new line, a field for each formula. */
+function contentOf(text: string): Node[] {
+  const nodes: Node[] = [];
+  text.split(/\r?\n/).forEach((line, i) => {
+    if (i) nodes.push(document.createElement("br"));
+    for (const piece of splitInlineMath(line)) {
+      nodes.push(piece.kind === "text" ? document.createTextNode(piece.value) : formulaChip(piece.latex));
+    }
+  });
+  return nodes;
+}
+
+/** A formula in the text: a MathLive field, on its highlight, that the text's caret goes round. */
+function formulaChip(latex: string): HTMLElement {
+  const chip = document.createElement("span");
+  chip.className = "mc-inline-math mc-inline-math-editor";
+  chip.contentEditable = "false";
+  const field = document.createElement("math-field") as MathfieldElement;
+  field.setAttribute("aria-label", "Formula");
+  field.mathVirtualKeyboardPolicy = "manual";
+  field.value = latex;
+  chip.append(field);
+  // Once the field is in the page: letters stay letters, and leaving it goes back to the text beside it.
+  queueMicrotask(() => {
+    if (field.isConnected) plainLetters(field);
+  });
+  field.addEventListener("move-out", (e) => {
+    e.preventDefault();
+    const direction = (e as CustomEvent<{ direction: string }>).detail.direction;
+    leaveFormula(chip, direction === "backward" || direction === "upward" ? "before" : "after");
+  });
+  field.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === "Escape" || e.key === "Tab") {
+      e.preventDefault();
+      e.stopPropagation();
+      leaveFormula(chip, e.shiftKey && e.key === "Tab" ? "before" : "after");
+    }
+  });
+  field.addEventListener("focusout", () => {
+    // An emptied formula goes away when the caret leaves it.
+    setTimeout(() => {
+      if (!field.value.trim() && document.activeElement !== field) chip.remove();
+    });
+  });
+  return chip;
+}
+
+/** Starts a new formula where the caret is (Alt + =), with the caret in it. */
+function startFormula(box: HTMLElement) {
+  const chip = formulaChip("");
+  insertAtCaret(box, chip);
+  requestAnimationFrame(() => chip.querySelector<MathfieldElement>("math-field")?.focus());
+}
+
+/** Back to the text, the caret just before or after the formula; an empty one goes away. */
+function leaveFormula(chip: HTMLElement, side: "before" | "after") {
+  const box = chip.closest<HTMLElement>(".mc-rich-text-editor");
+  const field = chip.querySelector<MathfieldElement>("math-field");
+  if (!box) return;
+  const range = document.createRange();
+  if (!field?.value.trim()) {
+    const prev = chip.previousSibling;
+    const next = chip.nextSibling;
+    chip.remove();
+    if (prev) range.setStartAfter(prev);
+    else if (next) range.setStartBefore(next);
+    else range.selectNodeContents(box);
+  } else {
+    // A character to stand on beside the formula, so the caret has somewhere to be.
+    const sibling = side === "after" ? chip.nextSibling : chip.previousSibling;
+    if (!(sibling instanceof Text)) {
+      const space = document.createTextNode("\u200b");
+      if (side === "after") chip.after(space);
+      else chip.before(space);
+    }
+    if (side === "after") range.setStartAfter(chip);
+    else range.setStartBefore(chip);
+  }
+  range.collapse(true);
+  box.focus({ preventScroll: true });
+  const selection = window.getSelection();
+  selection?.removeAllRanges();
+  selection?.addRange(range);
+}
+
+/** Puts nodes where the caret is in `box` (at its end if the caret is elsewhere), the caret after them. */
+function insertAtCaret(box: HTMLElement, ...nodes: Node[]) {
+  const selection = window.getSelection();
+  let range = selection && selection.rangeCount ? selection.getRangeAt(0) : null;
+  if (!range || !box.contains(range.commonAncestorContainer)) {
+    range = document.createRange();
+    range.selectNodeContents(box);
+    range.collapse(false);
+  }
+  range.deleteContents();
+  const last = nodes[nodes.length - 1];
+  for (const node of [...nodes].reverse()) range.insertNode(node);
+  // A line break at the very end needs something after it to show the new line.
+  if (last instanceof HTMLBRElement && !last.nextSibling) last.after(document.createElement("br"));
+  if (last) {
+    const after = document.createRange();
+    after.setStartAfter(last);
+    after.collapse(true);
+    selection?.removeAllRanges();
+    selection?.addRange(after);
+  }
+}
+
+/** The editor's text for the document: words, `\n` for each line break, `\(…\)` round each formula. */
+function serialized(box: HTMLElement): string {
+  let out = "";
+  const walk = (node: Node) => {
+    if (node instanceof Text) out += (node.textContent ?? "").replace(/\u200b/g, "");
+    else if (node instanceof HTMLBRElement) out += "\n";
+    else if (node instanceof HTMLElement && node.classList.contains("mc-inline-math-editor")) {
+      const latex = node.querySelector<MathfieldElement>("math-field")?.value ?? "";
+      if (latex.trim()) out += `${MATH_OPEN}${latex}${MATH_CLOSE}`;
+    } else if (node instanceof HTMLElement) {
+      // A browser may wrap a new line in a <div>.
+      if (node.tagName === "DIV" && out && !out.endsWith("\n")) out += "\n";
+      node.childNodes.forEach(walk);
+    }
+  };
+  box.childNodes.forEach(walk);
+  // Empty lines at the end (and the break that keeps a last line showing) aren't kept.
+  return out.replace(/\n+$/, "");
 }

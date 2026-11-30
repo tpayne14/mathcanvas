@@ -319,6 +319,63 @@ test.describe("the SVG board", () => {
     await expect.poll(outline).toBe("solid");
   });
 
+  test("Alt + = writes a formula in text, as in Word, shown on a light blue highlight and said as words", async ({
+    page,
+    context,
+    browserName,
+  }) => {
+    await openBoard(page);
+    await page.getByRole("button", { name: "Text", exact: true }).click();
+    const box = (await page.locator(".mc-board").boundingBox())!;
+    await page.mouse.click(box.x + 200, box.y + 300);
+    await page.keyboard.type("Area is ");
+    await page.keyboard.press("Alt+Equal");
+    const formula = page.locator(".mc-rich-text-editor math-field");
+    await expect(formula).toBeFocused();
+    await page.keyboard.type("x^2");
+    // The right arrow at its end goes back to the text after it, as in Word.
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowRight");
+    await expect(formula).not.toBeFocused();
+    await page.keyboard.type(" cm");
+    await page.keyboard.press("Escape");
+    await expect
+      .poll(async () =>
+        page.evaluate(() => {
+          type Doc = { order: string[]; objects: Record<string, { text?: string }> };
+          const hook = (window as unknown as { __mathcanvas: { workspace: { store: { getState(): { doc: Doc } } } } })
+            .__mathcanvas;
+          const { doc } = hook.workspace.store.getState();
+          return doc.objects[doc.order[0]!]?.text;
+        }),
+      )
+      .toBe("Area is \\(x^2\\) cm");
+    // On the board the formula is typeset on its highlight; the outline says it as words.
+    const shown = page.locator(".mc-board-html > .mc-text-math .mc-inline-math");
+    await expect(shown).toHaveCount(1);
+    expect(await shown.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe("rgba(0, 0, 0, 0)");
+    await expect(page.locator(".mc-objects > [data-object-type=text]")).toHaveAccessibleDescription(
+      /Area is x squared cm/,
+    );
+    // Editing it again shows the formula in its field, and leaving it as it was changes nothing.
+    await page.locator(".mc-objects > [data-object-type=text]").focus();
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".mc-rich-text-editor math-field")).toHaveCount(1);
+    await page.keyboard.press("Escape");
+    await expect(shown).toHaveCount(1);
+    // Copied as a picture, the words and the formula are both in it.
+    if (browserName === "chromium") {
+      await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+      await page.locator(".mc-objects > [data-object-type=text]").focus();
+      await page.keyboard.press("Shift+F10");
+      await page.getByRole("menuitem", { name: "Copy to clipboard as SVG" }).click();
+      await expect(page.getByTestId("board-notice")).toHaveText(/Copied selection to clipboard as SVG/);
+      const svg = await page.evaluate(() => navigator.clipboard.readText());
+      expect(svg).toContain(">Area is </text>");
+      expect(svg).toMatch(/<image [^>]*href="data:image\/svg\+xml/);
+    }
+  });
+
   test("the zoom buttons change the percentage", async ({ page }) => {
     await openBoard(page);
     await expect(zoomPercent(page)).toContainText("100%");

@@ -325,3 +325,47 @@
 .mc-objects > [data-erasing] {
   opacity: 0.3;
 }
+
+/* Text with formulas in it (inlineMath.ts): written as the SVG writes text, from its top left. */
+.mc-text-math {
+  font-family: var(--mc-font);
+  white-space: pre;
+}
+.mc-text-math[data-editing] {
+  visibility: hidden;
+}
+/* A formula in text, on a light blue highlight (the owner's request, 30 November 2026). */
+.mc-inline-math {
+  background: var(--mc-math-highlight);
+  border-radius: var(--mc-radius-sm);
+  padding: 0 0.15em;
+}
+
+/* The text editor that can hold formulas: a box of text, wrapping only where it's broken. */
+.mc-rich-text-editor {
+  outline: none;
+  cursor: text;
+}
+.mc-rich-text-editor:focus-visible {
+  outline: var(--mc-focus-width) solid var(--mc-focus);
+  outline-offset: var(--mc-focus-offset);
+}
+/* A formula being written in the text: the field in the line, on the same highlight, with no frame. */
+.mc-inline-math-editor {
+  display: inline-block;
+  vertical-align: middle;
+}
+.mc-inline-math-editor math-field {
+  display: inline-block;
+  min-width: 1em;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: inherit;
+  --contains-highlight-background-color: transparent;
+}
+.mc-inline-math-editor math-field::part(menu-toggle),
+.mc-inline-math-editor math-field::part(virtual-keyboard-toggle) {
+  display: none;
+}

@@ -684,7 +684,7 @@ describe("text (step 13)", () => {
     const { boardEl, controller, onChanges, state, user, getByRole } = renderBoard(undefined, { onToolChange });
     act(() => controller().setTool("text"));
     tap(boardEl, 600, 450);
-    const field = getByRole("textbox", { name: "New text" });
+    const field = getByRole("textbox", { name: /^New text/ });
     expect(field).toHaveFocus();
     expect(field.style.left).toBe("600px");
     await user.keyboard("Area{Enter}of a circle{Escape}");
@@ -723,8 +723,8 @@ describe("text (step 13)", () => {
   it("a double-click edits text; emptied, it's removed", async () => {
     const { group, user, onChanges, getByRole } = renderBoard();
     fireEvent.dblClick(group("note").querySelector("[data-part=hit]")!);
-    const field = getByRole("textbox", { name: "Text of In the frame" });
-    expect(field).toHaveValue("In the frame");
+    const field = getByRole("textbox", { name: /^Text of In the frame/ });
+    expect(field).toHaveTextContent("In the frame");
     await user.clear(field);
     await user.keyboard("{Escape}");
     expect(onChanges).toHaveBeenCalledWith([{ kind: "delete", id: "note" }]);

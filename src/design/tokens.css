@@ -22,6 +22,7 @@
   --mc-accent: #1d4ed8; /* the main action, links, and the selection's outline */
   --mc-accent-fg: #ffffff; /* text and icons on the accent */
   --mc-selected: #dbe7ff; /* the fill behind something selected or pressed; always with a border or a check too */
+  --mc-math-highlight: #e3eeff; /* behind a formula written in text: light, easy on the eyes */
   --mc-focus: #1d4ed8; /* the focus ring */
   --mc-danger: #b42318; /* errors, and deleting */
   --mc-ok: #166534; /* "that's right" feedback */
@@ -94,6 +95,7 @@
   --mc-accent: #8ab4ff;
   --mc-accent-fg: #0b1220;
   --mc-selected: #213a63;
+  --mc-math-highlight: #1c2c4d;
   --mc-focus: #8ab4ff;
   --mc-danger: #ff9b8f;
   --mc-ok: #86efac;
@@ -122,6 +124,7 @@
   --mc-accent: #ffff00;
   --mc-accent-fg: #000000;
   --mc-selected: #00307a;
+  --mc-math-highlight: #002a5c;
   --mc-focus: #ffff00;
   --mc-danger: #ff8080;
   --mc-ok: #7cfc00;

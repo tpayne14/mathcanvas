@@ -1,3 +1,4 @@
+import { hasInlineMath } from "../../doc/inlineMath";
 import type { ReactNode } from "react";
 import { PICTURE_DATA } from "../../doc/validate";
 import {
@@ -54,6 +55,9 @@ function lines(text: string, fontSize: number, x: number, top: number, anchor: "
 }
 
 function drawText(obj: TextBlock): ReactNode {
+  // Text with a formula in it is drawn in the HTML layer (MathLayer), as equations are; its box here still
+  // takes the pointer and the focus.
+  if (hasInlineMath(obj.text)) return null;
   return (
     <text className="mc-text" fontSize={obj.fontSize} fill={obj.style.stroke} dominantBaseline="central">
       {lines(obj.text, obj.fontSize, 0, 0, "start")}

@@ -6,6 +6,7 @@ import { directionName, distance, formatPoint, roundForDisplay } from "./geometr
 import { displayName, typeName } from "./naming";
 import { colorName } from "./palette";
 import { framePhrase } from "./frames";
+import { withMathAs } from "./inlineMath";
 import { linkName, linkOf } from "./links";
 import { isLineKind, objectOf, type DocObject, type Shape, type WorkspaceDocument } from "./types";
 
@@ -62,7 +63,9 @@ function describeUncached(obj: DocObject): string {
   const style = stylePhrase(obj);
   switch (obj.type) {
     case "text": {
-      const content = obj.text.trim() ? `: ${quoted(obj.text)}` : ", empty";
+      // A formula in the text is said as words (inlineMath.ts).
+      const said = withMathAs(obj.text, speakLatex);
+      const content = said.trim() ? `: ${quoted(said)}` : ", empty";
       return `Text at ${formatPoint(obj.position)}${style}${rotation}${content}`;
     }
     case "freehand": {
@@ -125,7 +128,7 @@ function joinPhrase(doc: WorkspaceDocument, obj: DocObject): string {
 export function readAloudText(obj: DocObject): string {
   switch (obj.type) {
     case "text":
-      return obj.text.trim() || "Empty text";
+      return withMathAs(obj.text, speakLatex).trim() || "Empty text";
     case "equation":
       return workedSpeech(obj.latex, obj.solving);
     case "graph":

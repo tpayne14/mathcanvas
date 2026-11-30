@@ -322,11 +322,15 @@ export default function SvgCanvas(props: CanvasViewProps) {
   useEffect(() => {
     const root = board.current;
     if (!root) return;
-    root.querySelectorAll(".mc-objects > [data-editing]").forEach((g) => g.removeAttribute("data-editing"));
-    if (textEdit?.id)
-      root
-        .querySelector(`.mc-objects > [data-object-id="${CSS.escape(textEdit.id)}"]`)
-        ?.setAttribute("data-editing", "");
+    root
+      .querySelectorAll(".mc-objects > [data-editing], .mc-board-html > .mc-text-math[data-editing]")
+      .forEach((g) => g.removeAttribute("data-editing"));
+    if (textEdit?.id) {
+      const sel = `[data-object-id="${CSS.escape(textEdit.id)}"]`;
+      // Its drawing, and its formulas in the HTML layer.
+      root.querySelector(`.mc-objects > ${sel}`)?.setAttribute("data-editing", "");
+      root.querySelector(`.mc-board-html > .mc-text-math${sel}`)?.setAttribute("data-editing", "");
+    }
   }, [textEdit, props.document]);
 
   // The shape being drawn (step 11), shown in canvas units over the drawing until it's added.

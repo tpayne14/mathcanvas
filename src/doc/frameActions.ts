@@ -1,3 +1,4 @@
+import { hasInlineMath, splitInlineMath } from "./inlineMath";
 import type { ObjectChange } from "./actions";
 import type { Command } from "./commands";
 import { createFrame } from "./factories";
@@ -100,9 +101,15 @@ export function estimatedBounds(objects: readonly DocObject[]): Bounds | null {
     const { x, y } = o.position;
     switch (o.type) {
       case "text": {
-        const lines = o.text.split("\n");
-        const longest = Math.max(1, ...lines.map((l) => l.length));
-        return [o.position, { x: x + longest * o.fontSize * 0.6, y: y + lines.length * o.fontSize * 1.25 }];
+        // A formula in a line counts as its LaTeX, about half a letter's width each, as equations are guessed.
+        const lines = o.text
+          .split("\n")
+          .map((l) =>
+            splitInlineMath(l).reduce((n, p) => n + (p.kind === "text" ? p.value.length : p.latex.length * 0.85), 0),
+          );
+        const longest = Math.max(1, ...lines);
+        const tall = lines.length * o.fontSize * (hasInlineMath(o.text) ? 1.6 : 1.25);
+        return [o.position, { x: x + longest * o.fontSize * 0.6, y: y + tall }];
       }
       case "equation":
         return [o.position, { x: x + Math.max(1, o.latex.length) * o.fontSize * 0.5, y: y + o.fontSize * 1.5 }];

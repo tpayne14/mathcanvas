@@ -1,5 +1,6 @@
 import { contentPicture, copyTextFonts, embeddedFonts, FontsUsed } from "./mathPicture";
-import type { DocObject } from "../../doc/types";
+import { hasInlineMath } from "../../doc/inlineMath";
+import type { DocObject, TextBlock } from "../../doc/types";
 export { copiedObjects } from "../../doc/clipboard";
 import { boundsOfObjects, localBox, rotationCenter } from "./drawing";
 
@@ -44,6 +45,7 @@ export async function boardPicture(
   const parts = await Promise.all(
     objects.map(async (obj) => {
       if (obj.type === "equation" || obj.type === "graph") return mathImage(obj, parent);
+      if (obj.type === "text" && hasInlineMath(obj.text)) return textWithMathCopy(obj, parent, fonts);
       const drawn = svg.querySelector(`.mc-objects > [data-object-id="${CSS.escape(obj.id)}"]`);
       return drawn ? drawingCopy(drawn, fonts) : "";
     }),
@@ -58,6 +60,60 @@ export async function boardPicture(
     "</svg>";
   return { svg: code, width, height };
 }
+
+/**
+ * Text with formulas in it, which the board writes in its HTML layer: each run of words as SVG text and
+ * each formula as a picture of itself, where the board lays them out (read from the layer, in board units).
+ */
+async function textWithMathCopy(obj: TextBlock, parent: HTMLElement, fonts: FontsUsed): Promise<string> {
+  const shown = parent.querySelector<HTMLElement>(
+    `.mc-board-html > .mc-text-math[data-object-id="${CSS.escape(obj.id)}"]`,
+  );
+  if (!shown) return "";
+  const origin = shown.getBoundingClientRect();
+  // Screen pixels per board unit: the layer is scaled with the board's zoom.
+  const zoom = shown.offsetWidth ? origin.width / shown.offsetWidth : 1;
+  const style = getComputedStyle(shown);
+  fonts.add(style);
+  const parts: string[] = [];
+  for (const piece of shown.querySelectorAll<HTMLElement>(":scope > div > span")) {
+    const r = piece.getBoundingClientRect();
+    const x = obj.position.x + (r.left - origin.left) / zoom;
+    const y = obj.position.y + (r.top - origin.top) / zoom;
+    const w = r.width / zoom;
+    const h = r.height / zoom;
+    if (piece.classList.contains("mc-inline-math")) {
+      const latex = piece.dataset.latex ?? "";
+      const picture = await contentPicture(
+        { type: "equation", latex, fontSize: obj.fontSize, style: obj.style, solving: undefined },
+        w,
+        h,
+        parent,
+      );
+      parts.push(
+        `<rect x="${num(x)}" y="${num(y)}" width="${num(w)}" height="${num(h)}" rx="3" fill="${MATH_HIGHLIGHT}"/>`,
+      );
+      if (picture)
+        parts.push(`<image x="${num(x)}" y="${num(y)}" width="${num(w)}" height="${num(h)}" href="${picture}"/>`);
+    } else if (piece.textContent) {
+      parts.push(
+        `<text x="${num(x)}" y="${num(y + h / 2)}" dominant-baseline="central" font-size="${obj.fontSize}" ` +
+          `fill="${escapeAttr(obj.style.stroke)}" style="font-family:${escapeAttr(style.fontFamily)};white-space:pre">` +
+          `${escapeText(piece.textContent)}</text>`,
+      );
+    }
+  }
+  const c = rotationCenter(obj);
+  return obj.rotation
+    ? `<g transform="rotate(${num(obj.rotation)} ${num(obj.position.x + c.x)} ${num(obj.position.y + c.y)})">${parts.join("")}</g>`
+    : parts.join("");
+}
+
+/** A formula's highlight in a copied picture: the light theme's (--mc-math-highlight), as the picture is on white. */
+const MATH_HIGHLIGHT = "#e3eeff";
+
+const escapeText = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const escapeAttr = (s: string) => escapeText(s).replace(/"/g, "&quot;");
 
 /** Attributes the board puts on an object's drawing for the focus, screen readers and tests. */
 const BOARD_ATTRIBUTES = ["class", "tabindex", "role", "aria-label", "aria-roledescription", "aria-describedby", "id"];
