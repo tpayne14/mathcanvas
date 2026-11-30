@@ -8,15 +8,15 @@ import { createPicture } from "../../doc/factories";
 import { boardSize, readPicture } from "../../ui/pictures";
 import { createTable, createText, DEFAULT_FONT_SIZE, DEFAULT_STYLE } from "../../doc/factories";
 import { displayName } from "../../doc/naming";
-import { snapEnds } from "../../doc/bindings";
+import { canJoin, snapEnds } from "../../doc/bindings";
 import { canLink } from "../../doc/links";
 import {
-  isLineKind,
   objectOf,
   type DocObject,
   type ObjectId,
   type ObjectPatch,
   type ObjectStyle,
+  type Shape,
   type Table,
   type Point,
   type WorkspaceDocument,
@@ -32,6 +32,8 @@ import { evenEnd, isLineTool, shapeFromDrag, shapeKindFor } from "./shapes";
 import {
   cornerPoint,
   handleLayout,
+  movePoint,
+  pointOnBoard,
   keepsProportions,
   resizeBy,
   resizeChange,
@@ -61,6 +63,7 @@ import { TextEditor, type TextEdit } from "./TextEditor";
 import { TableEditor } from "./TableEditor";
 import { sameCells, sizeFor, type Cells } from "../../doc/table";
 import { Objects } from "./ObjectView";
+import { drawnAboveMath } from "./layers";
 import { drawObject, FRAME_NAME_GAP, FRAME_NAME_SIZE, labelWidth } from "./objects";
 import {
   applyWheel,
@@ -236,6 +239,9 @@ export default function SvgCanvas(props: CanvasViewProps) {
   const board = useRef<HTMLDivElement>(null);
   const viewLayer = useRef<SVGGElement>(null);
   const htmlLayer = useRef<HTMLDivElement>(null);
+  /** Above the top drawing layer: the editors (text, a table) being typed in. */
+  const htmlTopLayer = useRef<HTMLDivElement>(null);
+  const topViewLayer = useRef<SVGGElement>(null);
   const ring = useRef<SVGPolygonElement>(null);
   const outlines = useRef<SVGGElement>(null);
   const handles = useRef<SVGGElement>(null);
@@ -268,6 +274,8 @@ export default function SvgCanvas(props: CanvasViewProps) {
   useEffect(() => {
     if (props.grid) drawGrid.current();
   }, [props.grid]);
+  // What's drawn above the HTML layer (equations, graphs, text with formulas): everything after the topmost of them.
+  const aboveMath = useMemo(() => drawnAboveMath(shown), [shown]);
   /** The document as drawn (with the live object), for the selection's outline and handles. */
   const shownDoc = useRef(shown);
   /** Drops a shape being drawn (Escape, another tool); set by the gesture effect. */
@@ -728,6 +736,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
     const layout = handleLayout(obj, state.current.view, target);
     let wanted: [string, ScreenPoint][] = [
       ...layout.corners.map((at, i): [string, ScreenPoint] => [String(i), at]),
+      ...layout.points.map((at, i): [string, ScreenPoint] => [`p${i}`, at]),
       ...layout.sides.map((s): [string, ScreenPoint] => [s.side, s.at]),
       ...(layout.rotate ? [["rotate", layout.rotate] as [string, ScreenPoint]] : []),
     ];
@@ -770,6 +779,17 @@ export default function SvgCanvas(props: CanvasViewProps) {
       group.append(g);
     };
     layout.corners.forEach((at, i) => add(String(i), at, "Drag to resize"));
+    layout.points.forEach((at, i) =>
+      add(
+        `p${i}`,
+        at,
+        i === 0
+          ? "Drag to move its start"
+          : i === layout.points.length - 1
+            ? "Drag to move its end"
+            : "Drag to move this point",
+      ),
+    );
     layout.sides.forEach((s) =>
       add(s.side, s.at, obj.type === "text" ? "Drag to change where its lines wrap" : "Drag to resize one way"),
     );
@@ -835,8 +855,9 @@ export default function SvgCanvas(props: CanvasViewProps) {
       if (!s.drawn || !sameView(s.drawn, view)) {
         viewLayer.current?.setAttribute("transform", viewTransform(view));
         drawGrid.current();
-        if (htmlLayer.current) {
-          htmlLayer.current.style.transform = `translate(${view.tx}px, ${view.ty}px) scale(${view.s})`;
+        topViewLayer.current?.setAttribute("transform", viewTransform(view));
+        for (const layer of [htmlLayer.current, htmlTopLayer.current]) {
+          if (layer) layer.style.transform = `translate(${view.tx}px, ${view.ty}px) scale(${view.s})`;
         }
         s.drawn = view;
         if (s.focused) drawRing.current();
@@ -927,9 +948,11 @@ export default function SvgCanvas(props: CanvasViewProps) {
         const joinAt = (p: Point) => {
           const r = el.getBoundingClientRect();
           const on = toScreen(s.view, p);
-          const id = objectAtPoint(r.left + on.x, r.top + on.y);
-          const target = id ? objectOf(doc, id) : undefined;
-          return target && !(target.type === "shape" && isLineKind(target.kind)) ? target.id : undefined;
+          // The topmost object there an end can be joined to (not a frame, graph or geometry around it).
+          return objectsAtPoint(r.left + on.x, r.top + on.y).find((id) => {
+            const target = objectOf(doc, id);
+            return target ? canJoin(target) : false;
+          });
         };
         const from = joinAt(start);
         const to = joinAt(end);
@@ -952,7 +975,11 @@ export default function SvgCanvas(props: CanvasViewProps) {
     let handle: {
       id: number;
       object: ObjectId;
-      kind: "resize" | "rotate";
+      kind: "resize" | "rotate" | "point";
+      /** A line's point being dragged (kind "point"), by its index. */
+      point?: number;
+      /** Where a dragged line's point is now, and the line as it would be. */
+      line?: Pick<Shape, "position" | "points" | "size" | "rotation">;
       corner: Corner;
       /** A side handle's side: resizing one way. */
       side?: Side;
@@ -1168,13 +1195,22 @@ export default function SvgCanvas(props: CanvasViewProps) {
           const name = grip.dataset.boardHandle!;
           const corner = (Number(name) || 0) as Corner;
           const side = (["n", "e", "s", "w"] as const).find((x) => x === name);
+          const point = /^p\d+$/.test(name) ? Number(name.slice(1)) : undefined;
           const obj = objectOf(latest.current.document, grip.dataset.objectHandle!);
           const pressed = toScene(s.view, vp.local(at.x, at.y));
-          const c = !obj || name === "rotate" ? pressed : side ? sidePoint(obj, side) : cornerPoint(obj, corner);
+          const c =
+            !obj || name === "rotate"
+              ? pressed
+              : point !== undefined && obj.type === "shape"
+                ? pointOnBoard(obj, obj.points[point] ?? { x: 0, y: 0 })
+                : side
+                  ? sidePoint(obj, side)
+                  : cornerPoint(obj, corner);
           handle = {
             id: e.pointerId,
             object: grip.dataset.objectHandle!,
-            kind: name === "rotate" ? "rotate" : "resize",
+            kind: name === "rotate" ? "rotate" : point !== undefined ? "point" : "resize",
+            point,
             corner,
             side,
             grab: { x: c.x - pressed.x, y: c.y - pressed.y },
@@ -1307,7 +1343,15 @@ export default function SvgCanvas(props: CanvasViewProps) {
         const obj = objectOf(latest.current.document, handle.object);
         if (!obj) return;
         const scene = toScene(s.view, vp.local(e.clientX, e.clientY));
-        if (handle.kind === "rotate") {
+        if (handle.kind === "point" && obj.type === "shape" && handle.point !== undefined) {
+          // A line's or arrow's point follows the pointer; Shift keeps it level, upright or at 45° from the
+          // point before it, as when it was drawn.
+          let to = { x: scene.x + handle.grab.x, y: scene.y + handle.grab.y };
+          const other = obj.points[handle.point === 0 ? 1 : handle.point - 1];
+          if (e.shiftKey && other) to = evenEnd(obj.kind, pointOnBoard(obj, other), to);
+          handle.line = movePoint(obj, handle.point, to);
+          setLive({ ...obj, ...handle.line });
+        } else if (handle.kind === "rotate") {
           handle.rotation = rotationTo(obj, scene, e.altKey);
           setLive({ ...obj, rotation: handle.rotation });
         } else {
@@ -1435,7 +1479,32 @@ export default function SvgCanvas(props: CanvasViewProps) {
         const obj = objectOf(latest.current.document, done.object);
         let change: CanvasChange | null = null;
         if (obj && e.type === "pointerup") {
-          if (done.kind === "rotate" && done.rotation !== undefined && done.rotation !== obj.rotation) {
+          if (done.kind === "point" && done.line && obj.type === "shape" && done.point !== undefined) {
+            // Let go over a shape (an end only), it's joined to it, on its edge; anywhere else, not joined.
+            const doc = latest.current.document;
+            const end = done.point === 0 ? "from" : done.point === obj.points.length - 1 ? "to" : null;
+            let line: Shape = { ...obj, ...done.line };
+            let joined: ObjectId | undefined;
+            if (end) {
+              joined = objectsAtPoint(e.clientX, e.clientY).find((id) => {
+                const target = objectOf(doc, id);
+                return id !== obj.id && target ? canJoin(target) : false;
+              });
+              line = { ...line, [end]: joined };
+              if (joined) line = snapEnds(doc, line);
+            }
+            change = {
+              kind: "update",
+              id: obj.id,
+              patch: {
+                position: line.position,
+                points: line.points,
+                size: line.size,
+                rotation: line.rotation,
+                ...(end && joined ? { [end]: joined } : {}),
+              },
+            };
+          } else if (done.kind === "rotate" && done.rotation !== undefined && done.rotation !== obj.rotation) {
             change = { kind: "update", id: obj.id, patch: { rotation: done.rotation } };
           } else if (done.resize) change = resizeChange(obj, done.resize);
         }
@@ -1728,11 +1797,13 @@ export default function SvgCanvas(props: CanvasViewProps) {
 
     // The last key pressed anywhere, until the pointer is used: what brought the focus to the board.
     let lastKey: string | null = null;
+    let lastPointerType = "mouse";
     const noteKey = (e: KeyboardEvent) => {
       lastKey = e.key;
     };
-    const notePointer = () => {
+    const notePointer = (e: PointerEvent) => {
       lastKey = null;
+      lastPointerType = e.pointerType;
     };
     window.addEventListener("keydown", noteKey, true);
     window.addEventListener("pointerdown", notePointer, true);
@@ -1757,6 +1828,9 @@ export default function SvgCanvas(props: CanvasViewProps) {
     const contextMenu = (e: MouseEvent) => {
       if (e.target instanceof Element && e.target.closest(".mc-board-html textarea, .mc-embed-live")) return;
       e.preventDefault();
+      // A stylus or finger held still (a dot drawn with the pen) is a "right click" to the system: with a
+      // drawing tool in hand it's part of the drawing, not a menu (the owner's report).
+      if (lastPointerType !== "mouse" && state.current.tool !== "select") return;
       const id = objectUnder(e.target) ?? objectAtPoint(e.clientX, e.clientY);
       const { selection } = latest.current;
       if (id && !selection.includes(id)) latest.current.onSelectionChange([id]);
@@ -2003,7 +2077,20 @@ export default function SvgCanvas(props: CanvasViewProps) {
         ) : null}
         <g className="mc-view" ref={viewLayer} transform={viewTransform(INITIAL_VIEWPORT)}>
           <g className="mc-objects">
-            <Objects doc={shown} />
+            <Objects doc={shown} except={aboveMath} />
+          </g>
+        </g>
+      </svg>
+      <div className="mc-board-html" ref={htmlLayer}>
+        <MathLayer doc={shown} {...mathCallbacks} />
+      </div>
+      {/* What was put on the board after the topmost equation, graph or text with a formula (all drawn in the
+          HTML layer) is drawn above that layer, so a newer drawing is on top of them (the owner's request);
+          and the selection, its handles and anything being drawn are above everything. */}
+      <svg className="mc-board-svg mc-board-top">
+        <g className="mc-view-top" ref={topViewLayer} transform={viewTransform(INITIAL_VIEWPORT)}>
+          <g className="mc-objects">
+            <Objects doc={shown} only={aboveMath} />
           </g>
           {draft ? (
             <g className="mc-draft" aria-hidden="true" transform={`translate(${draft.position.x} ${draft.position.y})`}>
@@ -2018,8 +2105,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
           <polygon ref={ring} className="mc-focus-ring" visibility="hidden" />
         </g>
       </svg>
-      <div className="mc-board-html" ref={htmlLayer}>
-        <MathLayer doc={shown} {...mathCallbacks} />
+      <div className="mc-board-html mc-board-html-top" ref={htmlTopLayer}>
         {tableEdit && objectOf(props.document, tableEdit)?.type === "table" ? (
           <TableEditor
             key={tableEdit}

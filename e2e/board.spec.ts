@@ -576,7 +576,7 @@ test.describe("the SVG board", () => {
     await expect.poll(async () => (await view(page)).s).toBeLessThanOrEqual(1);
     await expect
       .poll(async () => {
-        const all = (await page.locator(".mc-objects").boundingBox())!;
+        const all = (await page.locator(".mc-view .mc-objects").boundingBox())!;
         return (
           all.x >= board.x &&
           all.y >= board.y &&
@@ -1284,6 +1284,85 @@ test.describe("the SVG board", () => {
       return hook.workspace.store.getState().doc.objects.r!.position.x;
     });
     expect(x - 200).toBeGreaterThan(box.x + box.width - 4 - from.x + 40);
+  });
+
+  test("a drawing goes on top, a pen held still opens no menu, and lines move by their ends (the owner's requests)", async ({
+    page,
+  }) => {
+    const graph = {
+      ...base("graph", 100, 100),
+      type: "graph",
+      size: { width: 300, height: 300 },
+      functions: [{ id: "f1", latex: "y=x", color: "#1971c2" }],
+      plotPoints: [],
+      parameters: [],
+      viewport: { xMin: -10, xMax: 10, yMin: -10, yMax: 10 },
+    };
+    const frame = { ...base("frame", 500, 100), type: "frame", size: { width: 300, height: 300 } };
+    await openSaved(page, [graph, frame]);
+    const doc = () =>
+      page.evaluate(() => {
+        type O = { type: string; kind?: string; to?: string; from?: string; position: { x: number; y: number } };
+        type O2 = O & { points?: { x: number; y: number }[] };
+        type State = { doc: { order: string[]; objects: Record<string, O2> } };
+        const hook = (window as unknown as { __mathcanvas: { workspace: { store: { getState(): State } } } })
+          .__mathcanvas;
+        const { doc } = hook.workspace.store.getState();
+        return doc.order.map((id) => ({ id, ...doc.objects[id]! }));
+      });
+    const g = (await page.locator('.mc-board-html > [data-object-id="graph"]').boundingBox())!;
+
+    // A pen stroke across the graph is drawn above it.
+    await page.getByRole("button", { name: "Pen", exact: true }).click();
+    await page.mouse.move(g.x + 40, g.y + g.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(g.x + g.width - 40, g.y + g.height / 2, { steps: 10 });
+    await page.mouse.up();
+    const stroke = (await doc()).find((o) => o.type === "freehand")!;
+    await expect(page.locator(`.mc-view-top [data-object-id="${stroke.id}"]`)).toHaveCount(1);
+
+    // A stylus held still with the Pen ("right click" to the system) opens no menu.
+    await page.locator(".mc-board").evaluate(
+      (el, at) => {
+        el.dispatchEvent(
+          new PointerEvent("pointerdown", { pointerType: "pen", clientX: at.x, clientY: at.y, bubbles: true }),
+        );
+        el.dispatchEvent(
+          new PointerEvent("pointerup", { pointerType: "pen", clientX: at.x, clientY: at.y, bubbles: true }),
+        );
+        el.dispatchEvent(
+          new MouseEvent("contextmenu", { clientX: at.x, clientY: at.y, bubbles: true, cancelable: true }),
+        );
+      },
+      { x: g.x + 50, y: g.y + 50 },
+    );
+    await expect(page.getByRole("menu", { name: "Board" })).toHaveCount(0);
+
+    // A line ending inside a frame isn't pulled to the frame's edge: it ends where it was let go.
+    await page.getByRole("button", { name: "Line", exact: true }).click();
+    const f = (await page.locator('.mc-objects > [data-object-id="frame"]').boundingBox())!;
+    const start = { x: f.x + 60, y: f.y + 200 };
+    const end = { x: f.x + 160, y: f.y + 150 };
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.move(end.x, end.y, { steps: 5 });
+    await page.mouse.up();
+    let line = (await doc()).find((o) => o.kind === "line")!;
+    expect(line.to).toBeUndefined();
+    expect(line.points![1]).toEqual({ x: 100, y: -50 });
+
+    // Its ends have handles (no box corners), and dragging one moves only that end.
+    await expect(page.locator('.mc-handles [data-board-handle="0"]')).toHaveCount(0);
+    const endHandle = (await page.locator('.mc-handles [data-board-handle="p1"] .mc-handle-target').boundingBox())!;
+    await page.mouse.move(endHandle.x + endHandle.width / 2, endHandle.y + endHandle.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(endHandle.x + endHandle.width / 2 + 40, endHandle.y + endHandle.height / 2 + 30, {
+      steps: 5,
+    });
+    await page.mouse.up();
+    await expect.poll(async () => (await doc()).find((o) => o.kind === "line")!.points![1]).toEqual({ x: 140, y: -20 });
+    line = (await doc()).find((o) => o.kind === "line")!;
+    expect(line.points![0]).toEqual({ x: 0, y: 0 });
   });
 
   test("a shape tool places a shape with a tap, and a line with two taps", async ({ page }) => {

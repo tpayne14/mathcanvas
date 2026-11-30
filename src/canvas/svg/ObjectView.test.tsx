@@ -105,10 +105,13 @@ describe("objects on the SVG board", () => {
     drawn.mockClear();
   });
 
-  it("draws one group per object, in the document's order, inside the view", () => {
+  it("draws one group per object, in the document's order, those after the last graph or equation above them", () => {
     const doc = everyType();
     const { container } = renderBoard(doc);
-    const groups = [...container.querySelectorAll(".mc-view .mc-objects > [data-object-id]")];
+    const groups = [...container.querySelectorAll(".mc-objects > [data-object-id]")];
+    // The geometry comes after the graph, so it's drawn in the layer above the graphs and equations.
+    expect(container.querySelector('.mc-view-top [data-object-id="geo"]')).not.toBeNull();
+    expect(container.querySelector('.mc-view [data-object-id="rect"]')).not.toBeNull();
     expect(groups.map((g) => g.getAttribute("data-object-id"))).toEqual(doc.order);
   });
 
@@ -251,8 +254,9 @@ describe("objects on the SVG board", () => {
       g.getAttribute("data-object-id"),
     );
     expect(ids.at(-1)).toBe("frame");
-    // Reordering draws nothing again: every object kept its reference.
-    expect(drawn.mock.calls).toHaveLength(doc.order.length + 1);
+    // Reordering draws nothing again (every object kept its reference), but the frame, now after the graph,
+    // is drawn once more in the layer above it.
+    expect(drawn.mock.calls).toHaveLength(doc.order.length + 2);
     expect(group("oval")).toBe(before);
   });
 

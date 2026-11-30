@@ -425,3 +425,13 @@
 .mc-table-editor-button:focus-visible {
   outline: var(--mc-focus-width) solid var(--mc-focus);
 }
+
+/* The drawing above the HTML layer (newer than any equation or graph) takes the pointer only on its objects
+   and handles, so the board under it still gets presses elsewhere. */
+.mc-board-top {
+  pointer-events: none;
+}
+.mc-board-top .mc-objects > [data-object-id],
+.mc-board-top .mc-handles {
+  pointer-events: auto;
+}

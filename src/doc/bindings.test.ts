@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createActions } from "./actions";
-import { BINDING_GAP, edgePoint, snapEnds } from "./bindings";
-import { createShape, createText } from "./factories";
+import { BINDING_GAP, canJoin, edgePoint, snapEnds } from "./bindings";
+import { createFrame, createGraph, createShape, createText } from "./factories";
 import { createWorkspaceStore } from "./store";
 import type { Shape, WorkspaceDocument } from "./types";
 import { validateDocument } from "./validate";
@@ -85,6 +85,22 @@ describe("joined arrows", () => {
     expect(second.arrow().from).toBeUndefined();
     expect(second.arrow().to).toBeUndefined();
     expect(second.arrow().position).toEqual({ x: 108, y: 125 });
+  });
+
+  it("keep one end joined when only the other end is dragged (the owner's request)", () => {
+    const { actions, arrow } = joined();
+    const before = arrow();
+    // The end dragged away, the start where it was.
+    actions.update("arrow", { points: [before.points[0]!, { x: 184, y: 300 }], size: { width: 184, height: 300 } });
+    expect(arrow().from).toBe("a");
+    expect(arrow().to).toBeUndefined();
+  });
+
+  it("join only shapes, text, pictures, equations and tables: not frames or graphs around them", () => {
+    expect(canJoin(box("r", 0, 0))).toBe(true);
+    expect(canJoin(createText({ text: "x", position: { x: 0, y: 0 } }))).toBe(true);
+    expect(canJoin(createFrame({ position: { x: 0, y: 0 }, size: { width: 10, height: 10 } }))).toBe(false);
+    expect(canJoin(createGraph({ position: { x: 0, y: 0 } }))).toBe(false);
   });
 
   it("snap their ends onto what they're joined to when drawn", () => {

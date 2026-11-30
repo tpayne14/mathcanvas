@@ -65,6 +65,16 @@ export function lineThrough(points: readonly Point[]): Pick<Shape, "position" | 
   };
 }
 
+/**
+ * Whether a line's or arrow's end can be joined to this object: shapes with a box, text, pictures, equations
+ * and tables. Not frames, graphs or geometry, which hold other things and are big: an end let go over one
+ * would jump to its edge (the owner's report, 30 November 2026).
+ */
+export function canJoin(obj: DocObject): boolean {
+  if (obj.type === "shape") return !isLineKind(obj.kind);
+  return obj.type === "text" || obj.type === "image" || obj.type === "equation" || obj.type === "table";
+}
+
 /** The line with its joined ends put on the edges of what they're joined to in `doc`. */
 export function snapEnds(doc: WorkspaceDocument, line: Shape): Shape {
   const pts = absolutePoints(line);
@@ -116,8 +126,20 @@ export function followBindings(before: WorkspaceDocument, after: WorkspaceDocume
     const changed = ends.filter((end) => !sameBox(objectOf(before, line[end]!), objectOf(after, line[end]!)));
     // Moved by hand while what it's joined to stayed put: let go of those ends.
     const movedAlone = was !== undefined && lineMoved(was, line) && changed.length === 0;
-    const unjoin = movedAlone ? ends : gone;
-    if (unjoin.length === 0 && changed.length === 0) continue;
+    // Only the ends that moved let go (dragging one end of a line keeps the other joined), and an end the
+    // same change joined stays joined.
+    const endAt = (shape: Shape, end: "from" | "to") => {
+      const p = shape.points[end === "from" ? 0 : shape.points.length - 1] ?? { x: 0, y: 0 };
+      return { x: shape.position.x + p.x, y: shape.position.y + p.y };
+    };
+    const endMoved = (end: "from" | "to") => {
+      if (!was || was[end] !== line[end]) return false;
+      const a = endAt(was, end);
+      const b = endAt(line, end);
+      return Math.abs(a.x - b.x) > 0.01 || Math.abs(a.y - b.y) > 0.01;
+    };
+    const unjoin = movedAlone ? ends.filter(endMoved) : gone;
+    if (unjoin.length === 0 && changed.length === 0 && !(movedAlone && ends.length)) continue;
     let next: Shape = line;
     if (unjoin.length) {
       const rest = { ...next } as Shape & { from?: ObjectId; to?: ObjectId };
