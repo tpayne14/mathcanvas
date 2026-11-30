@@ -7,13 +7,14 @@ import { MathField } from "./math/MathField";
 import { Modal } from "./Modal";
 import { boardSize, readPicture } from "./pictures";
 
-export type AddKind = "text" | "equation" | "graph" | "geometry" | "picture" | ShapeKind;
+export type AddKind = "text" | "equation" | "graph" | "geometry" | "picture" | "table" | ShapeKind;
 
 const KINDS: { value: AddKind; label: string }[] = [
   { value: "text", label: "Text" },
   { value: "equation", label: "Equation" },
   { value: "graph", label: "Graph" },
   { value: "geometry", label: "Geometry" },
+  { value: "table", label: "Table of values" },
   { value: "picture", label: "Picture" },
   { value: "rectangle", label: "Rectangle" },
   { value: "ellipse", label: "Oval" },
@@ -192,6 +193,10 @@ function AddForm({ onAdd, defaultPosition }: Pick<AddObjectDialogProps, "onAdd" 
 
       {kind === "geometry" ? (
         <p className="text-muted">An empty geometry object. It opens in Geometry mode to add shapes.</p>
+      ) : kind === "table" ? (
+        <p className="text-muted">
+          A table of values, headed x and y, with four rows to fill in. Its details add rows and columns.
+        </p>
       ) : isMath ? (
         <MathField
           label={kind === "equation" ? "Equation" : "Function (optional)"}

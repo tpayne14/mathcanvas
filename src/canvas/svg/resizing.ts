@@ -172,6 +172,13 @@ export function resizeChange(obj: DocObject, r: Resize): ObjectChange | null {
         unit: Math.max(1, tidy(obj.unit * scale)),
       });
     }
+    case "table":
+      // Its writing grows and shrinks with its cells, by the smaller stretch so it still fits.
+      return update({
+        size: sized(obj.size, r),
+        position: tidyPoint(r.position),
+        fontSize: Math.max(8, tidy(obj.fontSize * Math.min(r.sx, r.sy))),
+      });
     default:
       return update({ size: sized(obj.size, r), position: tidyPoint(r.position) });
   }

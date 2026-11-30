@@ -8,7 +8,7 @@ import { Canvas, type CanvasController, type CanvasTool } from "./canvas";
 import type { ObjectChange } from "./doc/actions";
 import { displayName } from "./doc/naming";
 import type { WorkspaceEvent } from "./doc/store";
-import { DEFAULT_STYLE } from "./doc/factories";
+import { createTable, DEFAULT_STYLE } from "./doc/factories";
 import { estimatedBounds } from "./doc/frameActions";
 import { canLink, linkOf } from "./doc/links";
 import { combineParts, NO_STYLE, shownStyleOf, styleParts } from "./doc/style";
@@ -746,7 +746,9 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
               ? actions.addGeometry({ position, size })
               : kind === "picture"
                 ? actions.addPicture({ position, size, src: request.src, alt: request.text.trim() })
-                : actions.addShape({ kind, position, size, text: request.text });
+                : kind === "table"
+                  ? actions.addObjects([createTable({ position })])[0]!
+                  : actions.addShape({ kind, position, size, text: request.text });
     setAddOpen(false);
     // Wait for the dialog to close (and the page to stop being inert) before moving focus.
     requestAnimationFrame(() => {

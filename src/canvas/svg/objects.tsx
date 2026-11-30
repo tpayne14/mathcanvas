@@ -8,6 +8,7 @@ import {
   type Geometry,
   type Picture,
   type Shape,
+  type Table,
   type TextBlock,
 } from "../../doc/types";
 import { GeometryView } from "../../ui/geometry/GeometryView";
@@ -64,6 +65,73 @@ function drawText(obj: TextBlock): ReactNode {
     </text>
   );
 }
+
+/** A table's headings row is shaded lightly, as tables of values are in textbooks. */
+const TABLE_HEADING_FILL = "#eef1f5";
+
+/**
+ * A table of values: its grid in its color, the headings row shaded and in bold, each cell's writing
+ * centered in it and cut off at its edges.
+ */
+function drawTable(obj: Table): ReactNode {
+  const { width, height } = obj.size;
+  const rows = obj.cells.length;
+  const columns = obj.cells[0]?.length ?? 0;
+  if (!rows || !columns) return null;
+  const w = width / columns;
+  const h = height / rows;
+  const clip = clipIdFor(`table-${obj.id}`);
+  return (
+    <>
+      <clipPath id={clip}>
+        <rect width={width} height={height} />
+      </clipPath>
+      <rect data-part="headings" width={width} height={h} fill={TABLE_HEADING_FILL} />
+      <g clipPath={`url(#${clip})`}>
+        {obj.cells.map((row, r) =>
+          row.map((value, c) =>
+            value ? (
+              <text
+                key={`${r},${c}`}
+                className="mc-text"
+                x={(c + 0.5) * w}
+                y={(r + 0.5) * h}
+                fontSize={obj.fontSize}
+                fontWeight={r === 0 ? 700 : undefined}
+                fill={obj.style.stroke}
+                textAnchor="middle"
+                dominantBaseline="central"
+              >
+                {value}
+              </text>
+            ) : null,
+          ),
+        )}
+      </g>
+      <path
+        data-part="grid"
+        d={[
+          ...Array.from({ length: columns - 1 }, (_, i) => `M${tidyNumber((i + 1) * w)} 0V${tidyNumber(height)}`),
+          ...Array.from({ length: rows - 1 }, (_, i) => `M0 ${tidyNumber((i + 1) * h)}H${tidyNumber(width)}`),
+        ].join("")}
+        fill="none"
+        stroke={obj.style.stroke}
+        strokeWidth={1}
+        vectorEffect="non-scaling-stroke"
+      />
+      <rect
+        width={width}
+        height={height}
+        fill="none"
+        stroke={obj.style.stroke}
+        strokeWidth={2}
+        vectorEffect="non-scaling-stroke"
+      />
+    </>
+  );
+}
+
+const tidyNumber = (n: number) => Math.round(n * 100) / 100;
 
 /** Text written in a shape (centered in its box) or on a line or arrow (centered at its middle). */
 /** Space kept between a shape's text and its edge (Excalidraw's bound-text padding). */
@@ -275,6 +343,8 @@ function drawing(obj: DocObject): ReactNode {
       return drawFreehand(obj);
     case "image":
       return drawPicture(obj);
+    case "table":
+      return drawTable(obj);
     case "frame":
       return drawFrame(obj);
     case "geometry":

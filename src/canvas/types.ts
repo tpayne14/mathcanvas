@@ -19,6 +19,7 @@ export const CANVAS_TOOLS = [
   "line",
   "freehand",
   "text",
+  "table",
   "eraser",
 ] as const;
 export type CanvasTool = (typeof CANVAS_TOOLS)[number];

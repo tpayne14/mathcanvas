@@ -508,7 +508,25 @@ export interface Frame extends ObjectBase {
   readonly size: Size;
 }
 
-export type DocObject = TextBlock | Shape | Freehand | Equation | Graph | Geometry | Picture | Frame;
+/**
+ * A table of values (the owner's request, 30 November 2026; the start of roadmap 2.9): rows and columns
+ * of cells, the first row its headings. Columns share its width and rows its height equally.
+ */
+export interface Table extends ObjectBase {
+  readonly type: "table";
+  /** Its box on the board (top-left at `position`). */
+  readonly size: Size;
+  /** Each row's cells, top first, every row as long as the others; the first row holds the headings. */
+  readonly cells: readonly (readonly string[])[];
+  /** How big its writing is, in board units. */
+  readonly fontSize: number;
+}
+
+/** How many rows and columns a table can have. */
+export const TABLE_MAX_ROWS = 50;
+export const TABLE_MAX_COLUMNS = 12;
+
+export type DocObject = TextBlock | Shape | Freehand | Equation | Graph | Geometry | Picture | Frame | Table;
 export type ObjectType = DocObject["type"];
 
 export interface WorkspaceDocument {
@@ -532,7 +550,8 @@ export type ObjectPatch = Omit<
     Editable<Graph> &
     Editable<Geometry> &
     Editable<Picture> &
-    Editable<Frame>,
+    Editable<Frame> &
+    Editable<Table>,
   "frameId" | "link" | "locked"
 > & { readonly frameId?: ObjectId | null; readonly link?: string | null; readonly locked?: true | null };
 

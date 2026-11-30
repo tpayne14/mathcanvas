@@ -6,7 +6,7 @@ import { boardPicture, copyToClipboard, type PictureKind } from "./boardPicture"
 import { clipboardText, copiedObjects, pasteCopies, readClipboard } from "../../doc/clipboard";
 import { createPicture } from "../../doc/factories";
 import { boardSize, readPicture } from "../../ui/pictures";
-import { createText, DEFAULT_FONT_SIZE, DEFAULT_STYLE } from "../../doc/factories";
+import { createTable, createText, DEFAULT_FONT_SIZE, DEFAULT_STYLE } from "../../doc/factories";
 import { displayName } from "../../doc/naming";
 import { snapEnds } from "../../doc/bindings";
 import { canLink } from "../../doc/links";
@@ -17,6 +17,7 @@ import {
   type ObjectId,
   type ObjectPatch,
   type ObjectStyle,
+  type Table,
   type Point,
   type WorkspaceDocument,
 } from "../../doc/types";
@@ -53,6 +54,8 @@ import {
 } from "./boardActions";
 import { MathLayer } from "./MathLayer";
 import { TextEditor, type TextEdit } from "./TextEditor";
+import { TableEditor } from "./TableEditor";
+import { sameCells, sizeFor, type Cells } from "../../doc/table";
 import { Objects } from "./ObjectView";
 import { drawObject, FRAME_NAME_GAP, FRAME_NAME_SIZE, labelWidth } from "./objects";
 import {
@@ -445,6 +448,23 @@ export default function SvgCanvas(props: CanvasViewProps) {
         return;
     }
   });
+  // A table being edited in place (TableEditor), and what to do when it's done.
+  const [tableEdit, setTableEdit] = useState<ObjectId | null>(null);
+  const finishTableEdit = (id: ObjectId, cells: Cells | null) => {
+    setTableEdit(null);
+    const table = objectOf(latest.current.document, id);
+    if (table?.type === "table" && cells && !sameCells(cells, table.cells))
+      latest.current.onChanges([{ kind: "update", id, patch: { cells, size: sizeFor(table, cells) } }]);
+    // Back to the board, on the table, unless the focus has gone somewhere else on purpose.
+    requestAnimationFrame(() => {
+      const root = board.current;
+      const active = document.activeElement;
+      if (!root || (active && active !== document.body && !root.contains(active))) return;
+      root
+        .querySelector<SVGGElement>(`.mc-objects > [data-object-id="${CSS.escape(id)}"]`)
+        ?.focus({ preventScroll: true });
+    });
+  };
   // Text being edited in place (step 13), and the object it's for.
   const [textEdit, setTextEdit] = useState<TextEdit | null>(null);
   const editing = useRef<TextEdit | null>(null);
@@ -453,6 +473,12 @@ export default function SvgCanvas(props: CanvasViewProps) {
     const { document: doc } = latest.current;
     let edit: TextEdit | null = null;
     const obj = id ? objectOf(doc, id) : undefined;
+    // A table's cells are edited in place in a grid of fields (TableEditor).
+    if (obj?.type === "table") {
+      if (obj.locked) return false;
+      setTableEdit(obj.id);
+      return true;
+    }
     if (!id && at) {
       const style = state.current.drawingStyle;
       edit = {
@@ -980,7 +1006,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
       const middleButton = e.pointerType === "mouse" && e.button === 1;
       if (e.pointerType === "mouse" && e.button !== 0 && !middleButton) return;
       // A graph's slider or its typed value (the math layer) takes its own pointer, as on the Excalidraw board.
-      if (!middleButton && e.target instanceof Element && e.target.closest(".mc-board-html :is(input, textarea)"))
+      if (!middleButton && e.target instanceof Element && e.target.closest(".mc-board-html :is(input, textarea, button)"))
         return;
       // A graph being edited in place takes its own pointer (step 14), as on the Excalidraw board.
       if (inLiveMath(e.target)) return;
@@ -1029,7 +1055,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
           // It still works while the pointer stays over the board.
         }
       };
-      if (!middleButton && s.tool === "text") {
+      if (!middleButton && (s.tool === "text" || s.tool === "table")) {
         // The Text tool: a tap places a text box there to type into (step 13).
         drawing = { id: e.pointerId, start: toScene(s.view, vp.local(at.x, at.y)), startScreen: at };
         capture();
@@ -1230,6 +1256,26 @@ export default function SvgCanvas(props: CanvasViewProps) {
         const { start } = drawing;
         drawing = null;
         if (e.type === "pointerup") startTextEdit.current(null, start);
+        return;
+      }
+      if (drawing?.id === e.pointerId && s.tool === "table") {
+        // The Table tool: a tap places a table of values there, its middle where it was tapped, selected and
+        // open to fill in; back on Select, as after a shape.
+        const { start } = drawing;
+        drawing = null;
+        if (e.type !== "pointerup") return;
+        const made = createTable({ position: { x: 0, y: 0 } });
+        const table = {
+          ...made,
+          position: { x: Math.round(start.x - made.size.width / 2), y: Math.round(start.y - made.size.height / 2) },
+          style: { ...DEFAULT_STYLE, stroke: s.drawingStyle.stroke ?? DEFAULT_STYLE.stroke },
+        };
+        s.tool = "select";
+        el.dataset.tool = "select";
+        latest.current.onToolChange("select");
+        latest.current.onChanges([{ kind: "add", object: table }]);
+        latest.current.onSelectionChange([table.id], { quiet: true });
+        setTableEdit(table.id);
         return;
       }
       if (drawing?.id === e.pointerId) {
@@ -1852,6 +1898,13 @@ export default function SvgCanvas(props: CanvasViewProps) {
       </svg>
       <div className="mc-board-html" ref={htmlLayer}>
         <MathLayer doc={shown} {...mathCallbacks} />
+        {tableEdit && objectOf(props.document, tableEdit)?.type === "table" ? (
+          <TableEditor
+            key={tableEdit}
+            table={objectOf(props.document, tableEdit) as Table}
+            onFinish={(cells) => finishTableEdit(tableEdit, cells)}
+          />
+        ) : null}
         {textEdit ? (
           <TextEditor key={textEdit.id ?? "new"} edit={textEdit} onFinish={(v) => finishTextEdit.current(v)} />
         ) : null}

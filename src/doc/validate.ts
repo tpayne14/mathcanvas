@@ -1,4 +1,4 @@
-import { DEFAULT_EQUATION_FONT_SIZE, DEFAULT_FONT_SIZE, DEFAULT_STYLE } from "./factories";
+import { DEFAULT_EQUATION_FONT_SIZE, DEFAULT_FONT_SIZE, DEFAULT_STYLE, DEFAULT_TABLE_FONT_SIZE } from "./factories";
 import { sizeOfPoints } from "./geometry";
 import {
   BOX_KINDS,
@@ -32,6 +32,8 @@ import {
   type Solving,
   type Viewport,
   type WorkspaceDocument,
+  TABLE_MAX_COLUMNS,
+  TABLE_MAX_ROWS,
 } from "./types";
 import { canLink, webLink } from "./links";
 import { constraintFits, isConstraintKind } from "../math/geoConstraints";
@@ -555,6 +557,28 @@ function object(value: unknown, path: string, expectedId: string): DocObject {
         size: size(o.size, `${path}.size`),
         src,
         alt: o.alt === undefined ? "" : string(o.alt, `${path}.alt`),
+      };
+    }
+    case "table": {
+      // Every row as long as the first, within the limits; cells are plain strings.
+      const rowsIn = Array.isArray(o.cells) ? o.cells : fail(`${path}.cells`, "should be a list of rows.");
+      if (!rowsIn.length || rowsIn.length > TABLE_MAX_ROWS)
+        fail(`${path}.cells`, `should have 1 to ${TABLE_MAX_ROWS} rows.`);
+      const width = Array.isArray(rowsIn[0]) ? rowsIn[0].length : 0;
+      if (width < 1 || width > TABLE_MAX_COLUMNS)
+        fail(`${path}.cells[0]`, `should have 1 to ${TABLE_MAX_COLUMNS} columns.`);
+      const cells = rowsIn.map((row: unknown, r: number) => {
+        if (!Array.isArray(row)) fail(`${path}.cells[${r}]`, "should be a list of cells.");
+        return Array.from({ length: width }, (_, c) =>
+          row[c] === undefined || row[c] === null ? "" : string(row[c], `${path}.cells[${r}][${c}]`),
+        );
+      });
+      return {
+        ...base,
+        type: "table",
+        size: size(o.size, `${path}.size`),
+        cells,
+        fontSize: o.fontSize === undefined ? DEFAULT_TABLE_FONT_SIZE : positive(o.fontSize, `${path}.fontSize`),
       };
     }
     case "frame": {

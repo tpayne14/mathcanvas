@@ -378,3 +378,50 @@
 .mc-grid {
   pointer-events: none;
 }
+
+/* A table being edited in place (TableEditor): a field over each cell, buttons below. */
+.mc-table-editor {
+  position: absolute;
+  pointer-events: auto;
+}
+.mc-table-editor-cells {
+  display: grid;
+}
+.mc-table-editor-cells input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0 4px;
+  border: 1px solid var(--mc-accent);
+  background: var(--mc-bg);
+  font-family: var(--mc-font);
+  text-align: center;
+  outline: none;
+}
+.mc-table-editor-cells input:focus-visible {
+  outline: var(--mc-focus-width) solid var(--mc-focus);
+  outline-offset: -2px;
+}
+.mc-table-editor-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.mc-table-editor-button {
+  min-height: var(--mc-size-target);
+  padding: 0 12px;
+  border: var(--mc-border-width) solid var(--mc-border);
+  border-radius: var(--mc-radius);
+  background: var(--mc-surface);
+  color: var(--mc-fg);
+  font-family: var(--mc-font);
+  font-size: var(--mc-text-base);
+}
+.mc-table-editor-button:disabled {
+  opacity: 0.5;
+}
+.mc-table-editor-button:focus-visible {
+  outline: var(--mc-focus-width) solid var(--mc-focus);
+}

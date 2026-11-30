@@ -1114,6 +1114,63 @@ test.describe("the SVG board", () => {
     await expect(clip).toHaveAttribute("y", String(frame.position.y));
   });
 
+  test("the Table tool places a table of values, filled in on the board and in its details", async ({
+    page,
+  }, testInfo) => {
+    await openBoard(page);
+    const cells = () =>
+      page.evaluate(() => {
+        type State = { doc: { order: string[]; objects: Record<string, { type: string; cells?: string[][] }> } };
+        const hook = (window as unknown as { __mathcanvas: { workspace: { store: { getState(): State } } } })
+          .__mathcanvas;
+        const { doc } = hook.workspace.store.getState();
+        return doc.order.map((id) => doc.objects[id]!).find((o) => o.type === "table")?.cells;
+      });
+    const box = (await page.locator(".mc-board").boundingBox())!;
+    await page.getByRole("button", { name: "Table", exact: true }).click();
+    await page.mouse.click(box.x + 400, box.y + 300);
+    // It opens to fill in, on the first row under the headings.
+    const editor = page.locator(".mc-table-editor");
+    await expect(editor.getByRole("textbox", { name: "x, row 1" })).toBeFocused();
+    await page.keyboard.type("-2");
+    await page.keyboard.press("Tab");
+    await page.keyboard.type("4");
+    // Enter goes down the column; past the bottom, a new row.
+    for (let i = 0; i < 4; i++) await page.keyboard.press("Enter");
+    await expect(editor.getByRole("textbox", { name: "y, row 5" })).toBeFocused();
+    await editor.getByRole("button", { name: "Add column" }).click();
+    await page.keyboard.press("Escape");
+    await expect.poll(cells).toEqual([
+      ["x", "y", ""],
+      ["-2", "4", ""],
+      ["", "", ""],
+      ["", "", ""],
+      ["", "", ""],
+      ["", "", ""],
+    ]);
+    await expect(page.getByRole("button", { name: "Select", exact: true })).toHaveAttribute("aria-pressed", "true");
+    const table = page.locator('.mc-objects > [data-object-type="table"]');
+    await expect(table).toHaveAccessibleDescription(
+      /^Table, 3 columns by 6 rows; headings x, y, blank; row 1: -2, 4, blank/,
+    );
+    await expect(table.locator("text")).toHaveCount(4);
+    // One undo step for the whole edit.
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect.poll(async () => (await cells())?.[1]).toEqual(["", ""]);
+    await page.keyboard.press("ControlOrMeta+y");
+
+    // Its details: rows and columns, and every cell.
+    await table.focus();
+    const details = page.getByTestId("table-details");
+    await details.getByRole("spinbutton", { name: "Rows" }).fill("3");
+    await details.getByRole("spinbutton", { name: "Rows" }).press("Enter");
+    await expect.poll(async () => (await cells())?.length).toBe(3);
+    await details.getByRole("textbox", { name: "x, row 2" }).fill("0");
+    await details.getByRole("textbox", { name: "x, row 2" }).press("Enter");
+    await expect.poll(async () => (await cells())?.[2]?.[0]).toBe("0");
+    await expectAccessible(page, testInfo, "table");
+  });
+
   test("a shape tool places a shape with a tap, and a line with two taps", async ({ page }) => {
     await openBoard(page);
     const middle = await boardMiddle(page);

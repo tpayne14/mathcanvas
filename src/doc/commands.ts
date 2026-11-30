@@ -78,6 +78,7 @@ const PATCHABLE: Record<DocObject["type"], ReadonlySet<string>> = {
     "backgroundOnBoard",
   ]),
   image: new Set(["position", "rotation", "label", "style", "size", "src", "alt", "link"]),
+  table: new Set(["position", "rotation", "label", "style", "size", "cells", "fontSize"]),
   // A frame is a plain box with a name: it can't be turned or colored, as on Excalidraw's canvas.
   frame: new Set(["position", "label", "size"]),
 };

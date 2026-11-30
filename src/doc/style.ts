@@ -28,6 +28,8 @@ export function styleParts(obj: DocObject): StyleParts {
     case "image":
     case "frame":
       return NO_STYLE;
+    case "table":
+      return { stroke: true, fill: false, width: false };
   }
 }
 
