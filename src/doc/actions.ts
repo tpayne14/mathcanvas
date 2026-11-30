@@ -62,6 +62,7 @@ function verbForPatch(patch: ObjectPatch): string {
   if (keys.every((k) => k === "position")) return "Moved";
   if (keys.every((k) => k === "rotation")) return "Rotated";
   if (keys.every((k) => k === "locked")) return patch.locked ? "Locked" : "Unlocked";
+  if (keys.every((k) => k === "bold" || k === "italic" || k === "underline")) return "Restyled";
   if (keys.every((k) => k === "style")) return "Restyled";
   if (keys.every((k) => k === "text")) return "Edited";
   if (keys.every((k) => k === "kind")) return "Changed shape of";

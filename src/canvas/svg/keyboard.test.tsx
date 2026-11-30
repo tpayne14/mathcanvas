@@ -495,7 +495,8 @@ describe("resizing and rotating (step 10)", () => {
     expect(handles()).toEqual(["0", "1", "2", "3", "rotate"]);
     // A frame doesn't turn; none with two selected.
     select(group("frame").querySelector("[data-part=hit]")!, 400, 400);
-    expect(handles()).toEqual(["0", "1", "2", "3"]);
+    // A frame doesn't turn; it's big enough for a handle on each side, to resize it one way.
+    expect(handles()).toEqual(["0", "1", "2", "3", "n", "e", "s", "w"]);
     fireEvent.pointerDown(group("oval").querySelector("ellipse")!, {
       pointerId: 1,
       pointerType: "mouse",

@@ -461,6 +461,10 @@ function object(value: unknown, path: string, expectedId: string): DocObject {
         type: "text",
         text: string(o.text, `${path}.text`),
         fontSize: o.fontSize === undefined ? DEFAULT_FONT_SIZE : finite(o.fontSize, `${path}.fontSize`),
+        ...(o.width === undefined || o.width === null ? {} : { width: positive(o.width, `${path}.width`) }),
+        ...(o.bold === true ? { bold: true } : {}),
+        ...(o.italic === true ? { italic: true } : {}),
+        ...(o.underline === true ? { underline: true } : {}),
       };
     case "shape": {
       const kind = string(o.kind, `${path}.kind`) as ShapeKind;

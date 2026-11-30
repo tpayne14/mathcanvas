@@ -12,7 +12,7 @@ import {
   type TextBlock,
 } from "../../doc/types";
 import { GeometryView } from "../../ui/geometry/GeometryView";
-import { wrapText } from "./textLayout";
+import { layoutText, wrapText } from "./textLayout";
 import {
   arrowheadPoints,
   clipIdFor,
@@ -59,9 +59,18 @@ function drawText(obj: TextBlock): ReactNode {
   // Text with a formula in it is drawn in the HTML layer (MathLayer), as equations are; its box here still
   // takes the pointer and the focus.
   if (hasInlineMath(obj.text)) return null;
+  const { lines: shown } = layoutText(obj, LINE_HEIGHT);
   return (
-    <text className="mc-text" fontSize={obj.fontSize} fill={obj.style.stroke} dominantBaseline="central">
-      {lines(obj.text, obj.fontSize, 0, 0, "start")}
+    <text
+      className="mc-text"
+      fontSize={obj.fontSize}
+      fill={obj.style.stroke}
+      dominantBaseline="central"
+      fontWeight={obj.bold ? 700 : undefined}
+      fontStyle={obj.italic ? "italic" : undefined}
+      textDecoration={obj.underline ? "underline" : undefined}
+    >
+      {lines(shown.join("\n"), obj.fontSize, 0, 0, "start")}
     </text>
   );
 }

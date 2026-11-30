@@ -1171,6 +1171,68 @@ test.describe("the SVG board", () => {
     await expectAccessible(page, testInfo, "table");
   });
 
+  test("text works as in Excalidraw: a click types freely, a drag makes a box, sides set its width, Ctrl + B, I, U", async ({
+    page,
+  }) => {
+    await openBoard(page);
+    const texts = () =>
+      page.evaluate(() => {
+        type T = { type: string; text: string; width?: number; bold?: boolean; italic?: boolean; underline?: boolean };
+        type State = { doc: { order: string[]; objects: Record<string, T> } };
+        const hook = (window as unknown as { __mathcanvas: { workspace: { store: { getState(): State } } } })
+          .__mathcanvas;
+        const { doc } = hook.workspace.store.getState();
+        return doc.order.map((id) => doc.objects[id]!).filter((o) => o.type === "text");
+      });
+    const box = (await page.locator(".mc-board").boundingBox())!;
+    const editor = page.locator(".mc-text-editor");
+
+    // A click: no box, as wide as what's typed; Ctrl + I while typing.
+    await page.getByRole("button", { name: "Text", exact: true }).click();
+    await page.mouse.click(box.x + 150, box.y + 200);
+    await expect(editor).toBeFocused();
+    await page.keyboard.type("Hello there");
+    await page.keyboard.press("ControlOrMeta+i");
+    await page.keyboard.press("Escape");
+    await expect.poll(async () => (await texts())[0]).toMatchObject({ text: "Hello there", italic: true });
+    expect((await texts())[0]!.width).toBeUndefined();
+    // Its focus box is its writing's own size.
+    const first = page.locator('.mc-objects > [data-object-type="text"]').first();
+    await first.focus();
+    const drawn = (await first.locator("text").boundingBox())!;
+    const outline = (await page.locator(".mc-selection-outline").boundingBox())!;
+    expect(Math.abs(outline.width - drawn.width)).toBeLessThan(16);
+
+    // Ctrl + B on the board, and the style bar shows it.
+    await page.keyboard.press("ControlOrMeta+b");
+    await expect.poll(async () => (await texts())[0]!.bold).toBe(true);
+    await expect(page.getByRole("button", { name: "Bold" })).toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("button", { name: "Underline" }).click();
+    await expect.poll(async () => (await texts())[0]!.underline).toBe(true);
+
+    // A drag: a text box its lines wrap in.
+    await page.getByRole("button", { name: "Text", exact: true }).click();
+    await page.mouse.move(box.x + 150, box.y + 320);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 300, box.y + 340, { steps: 5 });
+    await page.mouse.up();
+    await expect(editor).toBeFocused();
+    await page.keyboard.type("one two three four five six seven eight");
+    await page.keyboard.press("Escape");
+    await expect.poll(async () => (await texts())[1]?.width).toBe(150);
+    const second = page.locator('.mc-objects > [data-object-type="text"]').nth(1);
+    expect(await second.locator("tspan").count()).toBeGreaterThan(1);
+
+    // Its right side's handle sets the width it wraps at.
+    await second.focus();
+    const side = (await page.locator('.mc-handles [data-board-handle="e"] .mc-handle-target').boundingBox())!;
+    await page.mouse.move(side.x + side.width / 2, side.y + side.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(side.x + side.width / 2 + 100, side.y + side.height / 2 + 30, { steps: 5 });
+    await page.mouse.up();
+    await expect.poll(async () => (await texts())[1]?.width).toBe(250);
+  });
+
   test("a shape tool places a shape with a tap, and a line with two taps", async ({ page }) => {
     await openBoard(page);
     const middle = await boardMiddle(page);

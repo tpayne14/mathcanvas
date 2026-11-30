@@ -37,7 +37,19 @@ export class CommandError extends Error {
 }
 
 const PATCHABLE: Record<DocObject["type"], ReadonlySet<string>> = {
-  text: new Set(["position", "rotation", "label", "style", "text", "fontSize", "link"]),
+  text: new Set([
+    "position",
+    "rotation",
+    "label",
+    "style",
+    "text",
+    "fontSize",
+    "link",
+    "width",
+    "bold",
+    "italic",
+    "underline",
+  ]),
   shape: new Set(["position", "rotation", "label", "style", "kind", "size", "points", "text", "link", "from", "to"]),
   freehand: new Set(["position", "rotation", "label", "style", "size", "points", "link"]),
   equation: new Set(["position", "rotation", "label", "style", "latex", "fontSize", "solving"]),

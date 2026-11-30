@@ -62,6 +62,15 @@ export interface TextBlock extends ObjectBase {
   readonly type: "text";
   readonly text: string;
   readonly fontSize: number;
+  /**
+   * The width its lines wrap at, in board units: a text box dragged out with the Text tool, or one whose side
+   * was dragged, as in Excalidraw. Missing: as wide as its longest line (a click with the Text tool).
+   */
+  readonly width?: number;
+  /** Its whole text bold, in italics or underlined (Ctrl + B, I, U). Missing: not. */
+  readonly bold?: boolean;
+  readonly italic?: boolean;
+  readonly underline?: boolean;
 }
 
 export const BOX_KINDS = ["rectangle", "ellipse", "diamond"] as const;

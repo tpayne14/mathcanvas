@@ -40,7 +40,7 @@ import { centredEdit, centredPlacement, type InlineEdit, type Placed } from "./u
 import { InlineMathEditor, PlacementLayer } from "./ui/Placement";
 import { LinkIcon } from "./ui/LinkIcon";
 import { OpenLink } from "./ui/OpenLink";
-import { StyleBar } from "./ui/StyleBar";
+import { StyleBar, type TextStyleKey } from "./ui/StyleBar";
 import { VoiceIsland, VoiceStrip } from "./ui/VoiceControls";
 import { runBoardCommand, type BoardContext } from "./voice/boardCommands";
 import { capitalize, setBoardCommands, setBoardDictation, useVoiceShortcut, wordsToInsert } from "./voice/voice";
@@ -819,6 +819,19 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
           value: shownStyleOf(styled),
         }
       : null;
+  // Bold, italics and underline for the text selected (the owner's request), each on, off or mixed.
+  const styledText = toolStyle ? [] : styled.filter((o) => o.type === "text");
+  const textStyle =
+    styledText.length && styledText.length === styled.length
+      ? (Object.fromEntries(
+          (["bold", "italic", "underline"] as const).map((k) => {
+            const on = styledText.map((o) => Boolean(o[k]));
+            return [k, on.every(Boolean) ? true : on.some(Boolean) ? null : false];
+          }),
+        ) as Record<TextStyleKey, boolean | null>)
+      : undefined;
+  const onTextStyle = (key: TextStyleKey, on: boolean) =>
+    actions.applyChanges(styledText.map((o) => ({ kind: "update", id: o.id, patch: { [key]: on } })));
   const onStyle = (style: Partial<ObjectStyle>) => {
     setDrawStyle((s) => ({ ...s, ...style }));
     if (!toolStyle && styled.length)
@@ -905,6 +918,8 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                     value={styleBar.value}
                     dark={resolved.canvasTheme === "dark"}
                     onChange={onStyle}
+                    textStyle={textStyle}
+                    onTextStyle={onTextStyle}
                   />
                 ) : null}
               </div>

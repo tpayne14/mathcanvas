@@ -136,6 +136,17 @@ export function geometryGridChange(doc: WorkspaceDocument, id: ObjectId): Object
   };
 }
 
+/** Bold, italics or underline on the text selected: on for all, or off if they all have it already. */
+export function textStyleChanges(
+  doc: WorkspaceDocument,
+  ids: readonly ObjectId[],
+  key: "bold" | "italic" | "underline",
+): ObjectChange[] {
+  const texts = chosen(doc, unlockedIds(doc, ids)).filter((o) => o.type === "text");
+  const on = !texts.every((o) => o.type === "text" && o[key]);
+  return texts.map((o) => ({ kind: "update", id: o.id, patch: { [key]: on } }));
+}
+
 /** Pastes a copied style onto the objects (Paste styles). */
 export function pasteStyleChanges(
   doc: WorkspaceDocument,
@@ -166,7 +177,10 @@ export type BoardAction =
   | "selectAll"
   | "unlockAll"
   | "grid"
-  | "geometryGrid";
+  | "geometryGrid"
+  | "bold"
+  | "italic"
+  | "underline";
 
 /** The shortcuts shown on the menu, in words and as aria-keyshortcuts, as Excalidraw has them. */
 export const SHORTCUTS: Partial<Record<BoardAction, { label: string; keys: string }>> = {
@@ -202,6 +216,9 @@ export function menuShortcut(e: Pick<KeyboardEvent, "code" | "shiftKey" | "altKe
   if (shift && code === "KeyL") return "lock";
   if (!shift && code === "KeyD") return "duplicate";
   if (!shift && code === "Quote") return "grid";
+  if (!shift && code === "KeyB") return "bold";
+  if (!shift && code === "KeyI") return "italic";
+  if (!shift && code === "KeyU") return "underline";
   // Ctrl + K (the link) is the app's own, for the outline too.
   return null;
 }

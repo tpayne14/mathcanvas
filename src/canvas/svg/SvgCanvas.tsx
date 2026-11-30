@@ -35,9 +35,12 @@ import {
   keepsProportions,
   resizeBy,
   resizeChange,
+  resizeSide,
   rotationTo,
+  sidePoint,
   type Corner,
   type Resize,
+  type Side,
 } from "./resizing";
 import { addToSelection, boxBetween, clickSelection, objectsInBox } from "./selection";
 import {
@@ -47,6 +50,7 @@ import {
   menuShortcut,
   pasteStyleChanges,
   reorderChange,
+  textStyleChanges,
   SHORTCUTS,
   unlockAllChanges,
   unlockedIds,
@@ -128,6 +132,9 @@ function resizedObject(obj: DocObject, r: Resize): DocObject {
   const change = resizeChange(obj, r);
   return change?.kind === "update" ? ({ ...obj, ...change.patch } as DocObject) : obj;
 }
+
+/** The narrowest a text box can be dragged out or resized to, in board units. */
+const MIN_TEXT_WIDTH = 20;
 
 /** The board grid's step, in board units, as Excalidraw's. */
 const GRID_STEP = 20;
@@ -438,6 +445,11 @@ export default function SvgCanvas(props: CanvasViewProps) {
       case "grid":
         latest.current.onGridChange?.(!latest.current.grid);
         return;
+      case "bold":
+      case "italic":
+      case "underline":
+        apply(textStyleChanges(doc, chosen, action));
+        return;
       case "geometryGrid": {
         const change = chosen.length === 1 ? geometryGridChange(doc, chosen[0]!) : null;
         if (change) apply([change]);
@@ -469,7 +481,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
   const [textEdit, setTextEdit] = useState<TextEdit | null>(null);
   const editing = useRef<TextEdit | null>(null);
   /** Starts editing a text object's text or a shape's, in place (Enter, a double-click), or new text at a point. */
-  const startTextEdit = useRef((id: ObjectId | null, at?: Point) => {
+  const startTextEdit = useRef((id: ObjectId | null, at?: Point, width?: number) => {
     const { document: doc } = latest.current;
     let edit: TextEdit | null = null;
     const obj = id ? objectOf(doc, id) : undefined;
@@ -490,6 +502,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
         rotation: 0,
         value: "",
         name: "New text",
+        ...(width ? { width } : {}),
       };
     } else if (obj?.type === "text") {
       edit = {
@@ -501,6 +514,10 @@ export default function SvgCanvas(props: CanvasViewProps) {
         rotation: obj.rotation,
         value: obj.text,
         name: `Text of ${displayName(obj)}`,
+        width: obj.width,
+        bold: obj.bold,
+        italic: obj.italic,
+        underline: obj.underline,
       };
     } else if (obj?.type === "shape") {
       const line = obj.kind === "line" || obj.kind === "arrow";
@@ -535,6 +552,17 @@ export default function SvgCanvas(props: CanvasViewProps) {
     return true;
   });
   /** Finishes the edit: new text is added (selected, back on Select), a change made, emptied text removed. */
+  /** Ctrl + B, I or U while typing text: the whole text bold, italic or underlined, as it'll be saved. */
+  const styleTextEdit = useRef((key: "bold" | "italic" | "underline") => {
+    const edit = editing.current;
+    if (!edit || edit.kind !== "text") return;
+    const on = !edit[key];
+    const next = { ...edit, [key]: on };
+    editing.current = next;
+    setTextEdit(next);
+    if (edit.id) latest.current.onChanges([{ kind: "update", id: edit.id, patch: { [key]: on } }]);
+    announce(`${key === "bold" ? "Bold" : key === "italic" ? "Italic" : "Underline"} ${on ? "on" : "off"}`);
+  });
   const finishTextEdit = useRef((value: string) => {
     const edit = editing.current;
     if (!edit) return;
@@ -547,6 +575,10 @@ export default function SvgCanvas(props: CanvasViewProps) {
       if (value.trim()) {
         const text = {
           ...createText({ text: value, position: edit.at }),
+          ...(edit.width ? { width: edit.width } : {}),
+          ...(edit.bold ? { bold: true } : {}),
+          ...(edit.italic ? { italic: true } : {}),
+          ...(edit.underline ? { underline: true } : {}),
           style: { ...DEFAULT_STYLE, ...s.drawingStyle, fill: null },
         };
         s.tool = "select";
@@ -674,6 +706,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
    * `--mc-size-target` (the Button size's) round a small visible dot, at its corners, and one above it to
    * turn it.
    */
+  const handleDragged = useRef(false);
   const drawHandles = useRef((obj: DocObject | null) => {
     const group = handles.current;
     if (!group) return;
@@ -684,10 +717,18 @@ export default function SvgCanvas(props: CanvasViewProps) {
     }
     const target = targetSize(board.current);
     const layout = handleLayout(obj, state.current.view, target);
-    const wanted: [string, ScreenPoint][] = [
+    let wanted: [string, ScreenPoint][] = [
       ...layout.corners.map((at, i): [string, ScreenPoint] => [String(i), at]),
+      ...layout.sides.map((s): [string, ScreenPoint] => [s.side, s.at]),
       ...(layout.rotate ? [["rotate", layout.rotate] as [string, ScreenPoint]] : []),
     ];
+    // While one is dragged, the same handles stay (a side handle doesn't come or go as the object grows), so
+    // the one under the pointer stays the element it pressed.
+    if (handleDragged.current) {
+      const now = [...group.children].map((g) => (g as SVGGElement).dataset.boardHandle);
+      const kept = wanted.filter(([name]) => now.includes(name));
+      if (kept.length === now.length) wanted = kept;
+    }
     // The same object's same handles (as during a resize): moved where they are, so the one being dragged
     // stays the element the pointer pressed.
     const existing = [...group.children] as SVGGElement[];
@@ -720,6 +761,9 @@ export default function SvgCanvas(props: CanvasViewProps) {
       group.append(g);
     };
     layout.corners.forEach((at, i) => add(String(i), at, "Drag to resize"));
+    layout.sides.forEach((s) =>
+      add(s.side, s.at, obj.type === "text" ? "Drag to change where its lines wrap" : "Drag to resize one way"),
+    );
     if (layout.rotate) add("rotate", layout.rotate, "Drag to turn");
   });
 
@@ -894,6 +938,8 @@ export default function SvgCanvas(props: CanvasViewProps) {
       object: ObjectId;
       kind: "resize" | "rotate";
       corner: Corner;
+      /** A side handle's side: resizing one way. */
+      side?: Side;
       /** From the pointer to the grabbed corner when it was pressed (canvas units), kept through the drag. */
       grab: Point;
       resize?: Resize;
@@ -1104,16 +1150,19 @@ export default function SvgCanvas(props: CanvasViewProps) {
         if (grip) {
           const name = grip.dataset.boardHandle!;
           const corner = (Number(name) || 0) as Corner;
+          const side = (["n", "e", "s", "w"] as const).find((x) => x === name);
           const obj = objectOf(latest.current.document, grip.dataset.objectHandle!);
           const pressed = toScene(s.view, vp.local(at.x, at.y));
-          const c = obj && name !== "rotate" ? cornerPoint(obj, corner) : pressed;
+          const c = !obj || name === "rotate" ? pressed : side ? sidePoint(obj, side) : cornerPoint(obj, corner);
           handle = {
             id: e.pointerId,
             object: grip.dataset.objectHandle!,
             kind: name === "rotate" ? "rotate" : "resize",
             corner,
+            side,
             grab: { x: c.x - pressed.x, y: c.y - pressed.y },
           };
+          handleDragged.current = true;
           capture();
           return;
         }
@@ -1181,6 +1230,13 @@ export default function SvgCanvas(props: CanvasViewProps) {
         }
         return;
       }
+      if (drawing && e.pointerId === drawing.id && s.tool === "text") {
+        // A text box being dragged out: its outline, thin, as it'll be.
+        if (!moved(drawing.startScreen, { x: e.clientX, y: e.clientY })) return;
+        const to = toScene(s.view, vp.local(e.clientX, e.clientY));
+        setDraft(shapeFromDrag("rectangle", drawing.start, to, { strokeWidth: 1, fill: null }, "draft"));
+        return;
+      }
       if (drawing && e.pointerId === drawing.id) {
         const kind = shapeKindFor(s.tool);
         if (!kind || (!lineStart && !moved(drawing.startScreen, { x: e.clientX, y: e.clientY }))) return;
@@ -1205,7 +1261,9 @@ export default function SvgCanvas(props: CanvasViewProps) {
         } else {
           // The corner follows the pointer from where it was grabbed, not from the handle's middle.
           const to = { x: scene.x + handle.grab.x, y: scene.y + handle.grab.y };
-          const r = resizeBy(obj, handle.corner, to, e.shiftKey || keepsProportions(obj));
+          const r = handle.side
+            ? resizeSide(obj, handle.side, to)
+            : resizeBy(obj, handle.corner, to, e.shiftKey || keepsProportions(obj));
           handle.resize = r;
           setLive(resizedObject(obj, r));
         }
@@ -1268,9 +1326,20 @@ export default function SvgCanvas(props: CanvasViewProps) {
         return;
       }
       if (drawing?.id === e.pointerId && s.tool === "text") {
-        const { start } = drawing;
+        // A click: text as wide as what's typed. A drag: a text box that wraps at its width, as in Excalidraw.
+        const { start, startScreen } = drawing;
         drawing = null;
-        if (e.type === "pointerup") startTextEdit.current(null, start);
+        setDraft(null);
+        if (e.type !== "pointerup") return;
+        if (moved(startScreen, at)) {
+          const end = toScene(s.view, vp.local(at.x, at.y));
+          const left = Math.min(start.x, end.x);
+          startTextEdit.current(
+            null,
+            { x: left, y: Math.min(start.y, end.y) },
+            Math.max(MIN_TEXT_WIDTH, Math.abs(end.x - start.x)),
+          );
+        } else startTextEdit.current(null, start);
         return;
       }
       if (drawing?.id === e.pointerId && s.tool === "table") {
@@ -1311,6 +1380,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
       if (handle?.id === e.pointerId) {
         const done = handle;
         handle = null;
+        handleDragged.current = false;
         const obj = objectOf(latest.current.document, done.object);
         let change: CanvasChange | null = null;
         if (obj && e.type === "pointerup") {
@@ -1922,7 +1992,12 @@ export default function SvgCanvas(props: CanvasViewProps) {
           />
         ) : null}
         {textEdit ? (
-          <TextEditor key={textEdit.id ?? "new"} edit={textEdit} onFinish={(v) => finishTextEdit.current(v)} />
+          <TextEditor
+            key={textEdit.id ?? "new"}
+            edit={textEdit}
+            onFinish={(v) => finishTextEdit.current(v)}
+            onStyle={(key) => styleTextEdit.current(key)}
+          />
         ) : null}
       </div>
       {menu ? (
