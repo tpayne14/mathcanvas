@@ -10,6 +10,8 @@ Kept by the project manager, as [its playbook](playbook.md) says. Any session th
 
 Decisions and blockers only the owner can clear. Each says what it holds up.
 
+- **Merging [pull request 10](https://github.com/tpayne14/mathcanvas/pull/10)**, which brings the owner's five requests of 30 November 2026 to the test link: review and merge it on GitHub when ready.
+
 ### Not holding anything up yet
 
 The owner's own items, from the roadmap. They're listed so nothing is forgotten; the project manager won't send notifications about them until they hold up work.
