@@ -1,4 +1,4 @@
-import { useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { announce } from "../../a11y/announcer";
 import { ContextMenu } from "../../ui/base/ContextMenu";
 import type { MenuItem } from "../../ui/base/Menu";
@@ -41,6 +41,7 @@ import {
 import { addToSelection, boxBetween, clickSelection, objectsInBox } from "./selection";
 import {
   flipChanges,
+  geometryGridChange,
   lockChanges,
   menuShortcut,
   pasteStyleChanges,
@@ -125,6 +126,11 @@ function resizedObject(obj: DocObject, r: Resize): DocObject {
   return change?.kind === "update" ? ({ ...obj, ...change.patch } as DocObject) : obj;
 }
 
+/** The board grid's step, in board units, as Excalidraw's. */
+const GRID_STEP = 20;
+/** Closer than this on screen (pixels), the grid shows every fifth line only. */
+const GRID_MIN_GAP = 8;
+
 /** How far a duplicate sits from what it copies, in board units, as Excalidraw's Duplicate. */
 const DUPLICATE_OFFSET = 10;
 
@@ -141,7 +147,7 @@ function menuItems(
   doc: WorkspaceDocument,
   selection: readonly ObjectId[],
   styleCopied: boolean,
-  can: { wrap: boolean; empty: boolean; link: boolean },
+  can: { wrap: boolean; empty: boolean; link: boolean; grid?: boolean },
 ): MenuEntry[] {
   const chosen = selection.map((id) => objectOf(doc, id)).filter((o): o is DocObject => Boolean(o));
   if (!chosen.length) {
@@ -151,6 +157,7 @@ function menuItems(
       ["svg", "Copy to clipboard as SVG"],
       ["selectAll", "Select all", { groupStart: true }],
     ];
+    if (can.grid !== undefined) entries.push(["grid", can.grid ? "Hide grid" : "Show grid"]);
     if (doc.order.some((id) => objectOf(doc, id)?.locked)) entries.push(["unlockAll", "Unlock all"]);
     return entries;
   }
@@ -171,6 +178,12 @@ function menuItems(
   ];
   if (can.link && one && canLink(one))
     entries.push(["link", one.link ? "Edit link" : "Add link", { groupStart: true, ...off(Boolean(one.locked)) }]);
+  if (one?.type === "geometry")
+    entries.push([
+      "geometryGrid",
+      one.backgroundOnBoard ? "Hide grid in geometry" : "Show grid in geometry",
+      { groupStart: true, ...off(Boolean(one.locked)) },
+    ]);
   if (can.wrap && loose.length) entries.push(["wrap", "Wrap selection in frame", { groupStart: true }]);
   if (can.empty && frame && doc.order.some((id) => doc.objects[id]?.frameId === frame.id))
     entries.push(["emptyFrame", "Remove all elements from frame", loose.length ? {} : { groupStart: true }]);
@@ -223,6 +236,25 @@ export default function SvgCanvas(props: CanvasViewProps) {
     () => (live ? { ...props.document, objects: { ...props.document.objects, [live.id]: live } } : props.document),
     [live, props.document],
   );
+  // The board's grid (the right-click menu, Ctrl + '): a pattern in screen pixels, moved and sized with the view.
+  const gridId = `mc-grid-${useId().replace(/[^\w-]/g, "")}`;
+  const gridPattern = useRef<SVGPatternElement>(null);
+  const drawGrid = useRef(() => {
+    const pattern = gridPattern.current;
+    if (!pattern) return;
+    const { tx, ty, s } = state.current.view;
+    // Every GRID_STEP board units, or every five of them when that's too close together on screen.
+    const step = GRID_STEP * s >= GRID_MIN_GAP ? GRID_STEP * s : GRID_STEP * 5 * s;
+    const n = (v: number) => String(Math.round(v * 100) / 100);
+    pattern.setAttribute("width", n(step));
+    pattern.setAttribute("height", n(step));
+    pattern.setAttribute("x", n(tx % step));
+    pattern.setAttribute("y", n(ty % step));
+    pattern.firstElementChild?.setAttribute("d", `M ${n(step)} 0 L 0 0 0 ${n(step)}`);
+  });
+  useEffect(() => {
+    if (props.grid) drawGrid.current();
+  }, [props.grid]);
   /** The document as drawn (with the live object), for the selection's outline and handles. */
   const shownDoc = useRef(shown);
   /** Drops a shape being drawn (Escape, another tool); set by the gesture effect. */
@@ -388,8 +420,24 @@ export default function SvgCanvas(props: CanvasViewProps) {
         return;
       }
       case "selectAll": {
+        // With the Select tool, so what's selected can be moved straight away (the owner's request).
+        const el = board.current;
+        if (state.current.tool !== "select") {
+          cancelDrawing.current();
+          state.current.tool = "select";
+          if (el) el.dataset.tool = "select";
+          latest.current.onToolChange("select");
+        }
         const all = unlockedIds(doc, doc.order);
         if (all.length) latest.current.onSelectionChange(all);
+        return;
+      }
+      case "grid":
+        latest.current.onGridChange?.(!latest.current.grid);
+        return;
+      case "geometryGrid": {
+        const change = chosen.length === 1 ? geometryGridChange(doc, chosen[0]!) : null;
+        if (change) apply([change]);
         return;
       }
       case "unlockAll":
@@ -707,6 +755,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
       const view = s.view;
       if (!s.drawn || !sameView(s.drawn, view)) {
         viewLayer.current?.setAttribute("transform", viewTransform(view));
+        drawGrid.current();
         if (htmlLayer.current) {
           htmlLayer.current.style.transform = `translate(${view.tx}px, ${view.ty}px) scale(${view.s})`;
         }
@@ -1410,9 +1459,8 @@ export default function SvgCanvas(props: CanvasViewProps) {
       // Ctrl + A selects everything; Escape clears the selection; Delete removes it (step 8).
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a" && !e.shiftKey) {
         e.preventDefault();
-        // Everything that isn't locked, as Excalidraw's Select all.
-        const all = unlockedIds(doc, doc.order);
-        if (all.length) latest.current.onSelectionChange(all);
+        // Everything that isn't locked, as Excalidraw's Select all, with the Select tool.
+        boardAction.current("selectAll");
         return;
       }
       if (e.ctrlKey || e.metaKey) return;
@@ -1775,6 +1823,16 @@ export default function SvgCanvas(props: CanvasViewProps) {
   return (
     <div ref={board} className="mc-board" tabIndex={-1} data-tool="select" data-theme={props.theme}>
       <svg className="mc-board-svg" role="group" aria-label="Board">
+        {props.grid ? (
+          <g className="mc-grid" aria-hidden="true" data-testid="board-grid">
+            <defs>
+              <pattern id={gridId} ref={gridPattern} patternUnits="userSpaceOnUse" width={GRID_STEP} height={GRID_STEP}>
+                <path d={`M ${GRID_STEP} 0 L 0 0 0 ${GRID_STEP}`} />
+              </pattern>
+            </defs>
+            <rect width="100%" height="100%" fill={`url(#${gridId})`} />
+          </g>
+        ) : null}
         <g className="mc-view" ref={viewLayer} transform={viewTransform(INITIAL_VIEWPORT)}>
           <g className="mc-objects">
             <Objects doc={shown} />
@@ -1807,6 +1865,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
             wrap: Boolean(props.onWrapInFrame),
             empty: Boolean(props.onEmptyFrame),
             link: Boolean(props.onEditLink),
+            grid: props.onGridChange ? Boolean(props.grid) : undefined,
           }).map(([action, label, extra]) => ({
             label,
             onSelect: () => boardAction.current(action),

@@ -1080,6 +1080,27 @@ test.describe("the SVG board", () => {
     await page.getByRole("menuitem", { name: "Unlock all" }).click();
     await expect.poll(async () => (await state()).doc.objects.a!.locked).toBeUndefined();
 
+    // Select all from the empty board's menu picks the Select tool too (the owner's request).
+    await page.getByRole("button", { name: "Pen", exact: true }).click();
+    await page.mouse.click(m.x + 400, m.y + 400, { button: "right" });
+    await page.getByRole("menuitem", { name: "Select all" }).click();
+    await expect(page.getByRole("button", { name: "Select", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect.poll(async () => (await state()).selection.length).toBe(3);
+
+    // A grid on the board, from its menu or Ctrl + ', remembered in Settings.
+    await page.mouse.click(m.x + 400, m.y + 400, { button: "right" });
+    await page.getByRole("menuitem", { name: "Show grid" }).click();
+    await expect(page.getByTestId("board-grid")).toBeVisible();
+    await page.locator(".mc-board").focus();
+    await page.keyboard.press("ControlOrMeta+'");
+    await expect(page.getByTestId("board-grid")).toHaveCount(0);
+
+    // A geometry's grid on the board, from its menu: drawn in its box.
+    await expect(group("geo").getByTestId("geometry-grid")).toHaveCount(0);
+    await menuOn("geo");
+    await page.getByRole("menuitem", { name: "Show grid in geometry" }).click();
+    await expect(group("geo").getByTestId("geometry-grid")).toHaveCount(1);
+
     // Wrapped in a frame, the geometry stays whole: the frame's clip is where the frame is (the owner's report).
     await page.locator(".mc-board").focus();
     await page.keyboard.press("ControlOrMeta+a");

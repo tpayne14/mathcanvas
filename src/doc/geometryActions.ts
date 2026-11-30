@@ -36,6 +36,8 @@ export interface GeometryActions {
   /** Moves and zooms a geometry's view: the point at its middle, and how many board units a unit is. */
   setGeometryView(id: ObjectId, view: Pick<Geometry, "center" | "unit">, label?: string, coalesce?: string): boolean;
   setGeometryBackground(id: ObjectId, background: GeoBackground): boolean;
+  /** Shows its background on the board too, or only in Geometry mode; shown on a blank one, it gets a grid. */
+  setBackgroundOnBoard(id: ObjectId, on: boolean): boolean;
   /** Moves one corner to typed coordinates. */
   moveGeoPoint(id: ObjectId, pointId: string, to: Point): boolean;
   /** Dragged corners snap to whole-number side lengths, or go where they're let go. */
@@ -124,6 +126,19 @@ export function createGeometryActions({ get, execute }: Context): GeometryAction
       return execute(
         { type: "update", id, patch: { background } },
         `Made the background of ${displayName(geo)} ${BACKGROUND_NAMES[background]}`,
+      );
+    },
+
+    setBackgroundOnBoard(id, on) {
+      const geo = geometry(id);
+      if (!geo || Boolean(geo.backgroundOnBoard) === on) return false;
+      const patch =
+        on && geo.background === "blank"
+          ? { backgroundOnBoard: true, background: "grid" as const }
+          : { backgroundOnBoard: on };
+      return execute(
+        { type: "update", id, patch },
+        `${on ? "Showed" : "Hid"} the ${on && geo.background === "dots" ? "dots" : "grid"} of ${displayName(geo)} on the board`,
       );
     },
 

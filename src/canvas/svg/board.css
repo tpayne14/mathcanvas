@@ -368,3 +368,13 @@
 .mc-inline-math-editor math-field::part(virtual-keyboard-toggle) {
   display: none;
 }
+
+/* The board's grid (the right-click menu, Ctrl + '): decoration, behind everything. */
+.mc-grid path {
+  fill: none;
+  stroke: var(--mc-gridline);
+  stroke-width: 1;
+}
+.mc-grid {
+  pointer-events: none;
+}

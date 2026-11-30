@@ -192,6 +192,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   const phone = useMediaQuery("(width < 48rem)");
   const sidebarSetting = useSettings((s) => s.sidebarOpen);
   const stylusOnly = useSettings((s) => s.stylusOnly);
+  const boardGrid = useSettings((s) => s.boardGrid);
   const [phoneSidebar, setPhoneSidebar] = useState(false);
   const sidebarOpen = phone ? phoneSidebar : sidebarSetting;
   const setSidebarOpen = useCallback(
@@ -1005,6 +1006,8 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
               theme={resolved.canvasTheme}
               reducedMotion={resolved.reducedMotion}
               stylusOnly={stylusOnly}
+              grid={boardGrid}
+              onGridChange={(on) => useSettings.getState().update({ boardGrid: on })}
               onChanges={onCanvasChanges}
               onSelectionChange={onCanvasSelection}
               onToolChange={onCanvasTool}

@@ -469,6 +469,11 @@ export interface Geometry extends ObjectBase {
   readonly lengthUnit?: LengthUnit;
   /** Each point's coordinates are written beside it. Missing: not. */
   readonly showCoordinates?: boolean;
+  /**
+   * Its background (grid or dots) is drawn on the board too, not only in Geometry mode (the owner's request,
+   * 30 November 2026). Missing: only in Geometry mode.
+   */
+  readonly backgroundOnBoard?: boolean;
   /** How big its letters and measurements are written, in board units. Missing: the default. */
   readonly textSize?: number;
 }

@@ -20,7 +20,10 @@ import { GeometryMarks } from "./GeometryMarks";
 import { marksLayout } from "./marksLayout";
 
 /** What GeometryView draws: a geometry's view and content (a draft of it while something's dragged). */
-export type GeometryPicture = Pick<Geometry, "size" | "unit" | "center" | "background" | "geoPoints" | "figures"> &
+export type GeometryPicture = Pick<
+  Geometry,
+  "size" | "unit" | "center" | "background" | "geoPoints" | "figures" | "backgroundOnBoard"
+> &
   Partial<Pick<Geometry, "showCoordinates" | "textSize">>;
 
 /** A polygon being drawn corner by corner: its corners so far, and where the next one would go. */
@@ -343,7 +346,7 @@ export const GeometryView = memo(function GeometryView({
       overflow="hidden"
       style={{ fontFamily: "inherit" }}
     >
-      {board ? null : <Background geometry={geometry} />}
+      {board && !geometry.backgroundOnBoard ? null : <Background geometry={geometry} />}
       {/* On the board the shapes stand on their own; an empty one keeps its box, so it can be found. */}
       {board && geometry.figures.length ? null : (
         <rect

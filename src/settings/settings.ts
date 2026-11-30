@@ -49,6 +49,8 @@ export interface SettingsValues {
    * hand resting on the screen leaves no marks. Off, fingers always draw too.
    */
   stylusOnly: boolean;
+  /** A grid on the board, behind everything (the right-click menu, Ctrl + '), as Excalidraw's. */
+  boardGrid: boolean;
   /** Hold Shift + Space to talk (voice input). Can be turned off (WCAG 2.1.4). */
   voiceShortcut: boolean;
   /** Tap the mic (or Shift + Space) to start and again to stop, instead of holding it. */
@@ -94,6 +96,7 @@ export const DEFAULT_SETTINGS: SettingsValues = {
   sidebarOpen: true,
   buttonSize: "compact",
   stylusOnly: false,
+  boardGrid: false,
   voiceShortcut: true,
   voiceTap: false,
   voiceCommands: true,
