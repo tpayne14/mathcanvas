@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import type { GraphLine, GraphPoint, Viewport } from "../../doc/types";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import type { GraphFunction, GraphLine, GraphParameter, GraphPoint, Viewport } from "../../doc/types";
+import { parameterValues } from "../../math/graph";
+import { curveSides, onKeptSides } from "../../math/regionSides";
 import {
   clipLine,
   endOpen,
@@ -51,6 +53,50 @@ export interface PlanePiecesProps {
   hitWidth?: number;
   /** Pieces to show as picked out (being dragged, or selected). */
   highlight?: readonly string[];
+  /**
+   * The graph's own functions and their sliders' values: a shaded region also keeps to the side of each
+   * function's curve that it was placed on (the owner's request, 30 November 2026).
+   */
+  functions?: readonly GraphFunction[];
+  parameters?: readonly GraphParameter[];
+}
+
+/** Board units per cell of a region's curve mask: fine enough that its edge follows the curve. */
+const MASK_CELL = 2;
+
+/**
+ * Where a region keeps to the sides of the graph's curves, as a mask image (white where it's shaded) for a
+ * plot `width` × `height` board units showing `view`; null when no curve cuts it.
+ */
+function curveMask(
+  at: { x: number; y: number },
+  functions: readonly GraphFunction[],
+  parameters: readonly GraphParameter[],
+  view: Viewport,
+  width: number,
+  height: number,
+): string | null {
+  const sides = curveSides(at, functions, parameterValues(parameters));
+  if (!sides.length || typeof document === "undefined") return null;
+  const w = Math.max(1, Math.round(width / MASK_CELL));
+  const h = Math.max(1, Math.round(height / MASK_CELL));
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const context = canvas.getContext("2d");
+  if (!context) return null;
+  const image = context.createImageData(w, h);
+  for (let j = 0; j < h; j++) {
+    const y = view.yMax - ((j + 0.5) / h) * (view.yMax - view.yMin);
+    for (let i = 0; i < w; i++) {
+      const x = view.xMin + ((i + 0.5) / w) * (view.xMax - view.xMin);
+      if (!onKeptSides(sides, x, y)) continue;
+      const k = (j * w + i) * 4;
+      image.data[k] = image.data[k + 1] = image.data[k + 2] = image.data[k + 3] = 255;
+    }
+  }
+  context.putImageData(image, 0, 0);
+  return canvas.toDataURL("image/png");
 }
 
 /**
@@ -58,7 +104,18 @@ export interface PlanePiecesProps {
  * plot in board units (the board's zoom scales them like the rest of the graph).
  * Purely visual: the outline and details panel describe them.
  */
-export function PlanePieces({ pieces, view, lineWidth, textSize, onMovePoint, hitWidth, highlight }: PlanePiecesProps) {
+export function PlanePieces({
+  pieces,
+  view,
+  lineWidth,
+  textSize,
+  onMovePoint,
+  hitWidth,
+  highlight,
+  functions = [],
+  parameters = [],
+}: PlanePiecesProps) {
+  const maskId = `mc-region-mask-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const svg = useRef<SVGSVGElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   // A point being dragged in the graph editor: where it is now (snapped).
@@ -146,6 +203,17 @@ export function PlanePieces({ pieces, view, lineWidth, textSize, onMovePoint, hi
   }, [draggable]);
 
   const { width, height } = size;
+  const regionList = regionsOf(pieces);
+  // Each region's mask from the graph's curves, worked out again only when something it depends on changes.
+  const masks = useMemo(
+    () =>
+      width > 0 && height > 0 && view.xMax > view.xMin && view.yMax > view.yMin
+        ? new Map(regionList.map((r) => [r.id, curveMask(r.at, functions, parameters, view, width, height)]))
+        : new Map<string, string | null>(),
+    // regionList is a fresh array each render; its regions are the same objects while unchanged.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [pieces.shadedRegions, functions, parameters, view, width, height],
+  );
   if (!width || !height || !(view.xMax > view.xMin) || !(view.yMax > view.yMin)) {
     return <svg ref={svg} aria-hidden="true" className="pointer-events-none absolute inset-0" />;
   }
@@ -157,11 +225,20 @@ export function PlanePieces({ pieces, view, lineWidth, textSize, onMovePoint, hi
   const parts: ReactNode[] = [];
 
   // Shading first, under everything else.
-  for (const region of regionsOf(pieces)) {
+  regionList.forEach((region, index) => {
     const polygon = regionPolygon(region.at, lines, view);
-    if (polygon.length < 3) continue;
+    if (polygon.length < 3) return;
+    const mask = masks.get(region.id);
+    if (mask) {
+      parts.push(
+        <mask key={`mask-${region.id}`} id={`${maskId}-${index}`} maskUnits="userSpaceOnUse">
+          <image href={mask} x={0} y={0} width={width} height={height} preserveAspectRatio="none" />
+        </mask>,
+      );
+    }
     parts.push(
       <polygon
+        mask={mask ? `url(#${maskId}-${index})` : undefined}
         key={`region-${region.id}`}
         data-region={region.id}
         data-piece={hitWidth ? region.id : undefined}
@@ -172,7 +249,7 @@ export function PlanePieces({ pieces, view, lineWidth, textSize, onMovePoint, hi
         style={hitWidth ? { pointerEvents: "fill" } : undefined}
       />,
     );
-  }
+  });
 
   const lineEnds = (line: GraphLine): [{ x: number; y: number }, { x: number; y: number }] | null => {
     if (line.kind === "segment") return [line.a, line.b];

@@ -132,6 +132,48 @@ test.describe("Interactive graphing", () => {
     await expect(details(page)).toContainText("Shaded region 1, purple: above Line 1");
   });
 
+  test("shading keeps to its side of the graph's own functions too, not only placed lines", async ({ page }) => {
+    await openApp(page);
+    await newGraphInMode(page, "y=x^2");
+    // Shade inside the parabola, above it at (0, 5).
+    await tool(page, "shade").click();
+    const inside = await at(page, 0, 5);
+    await page.mouse.click(inside.x, inside.y);
+    await expect.poll(() => lastAnnouncement(page)).toMatch(/^Shaded a region/);
+    const region = page.getByTestId("interactive-graphing").locator("[data-region]");
+    await expect(region).toHaveCount(1);
+    // It's masked by the parabola: shaded at (0, 5), not at (4, 2) below the curve.
+    await expect(region).toHaveAttribute("mask", /^url\(#/);
+    const shadedAt = (x: number, y: number) =>
+      at(page, x, y).then((p) =>
+        page.evaluate(
+          async ({ px, py }) => {
+            const svgs = [...document.querySelectorAll("[data-testid=interactive-graphing] svg")];
+            const hit = svgs.flatMap((svg) => [...svg.querySelectorAll("[data-region]")])[0] as SVGPolygonElement;
+            if (!hit) return false;
+            // The mask's image, sampled where the point is (the image covers the pieces' whole drawing).
+            const mask = document.querySelector(hit.getAttribute("mask")!.slice(4, -1)) as SVGMaskElement;
+            const href = mask.querySelector("image")!.getAttribute("href")!;
+            const box = hit.ownerSVGElement!.getBoundingClientRect();
+            const img = new Image();
+            img.src = href;
+            await img.decode();
+            const canvas = document.createElement("canvas");
+            canvas.width = img.naturalWidth;
+            canvas.height = img.naturalHeight;
+            const context = canvas.getContext("2d")!;
+            context.drawImage(img, 0, 0);
+            const ix = Math.floor(((px - box.left) / box.width) * canvas.width);
+            const iy = Math.floor(((py - box.top) / box.height) * canvas.height);
+            return context.getImageData(ix, iy, 1, 1).data[3]! > 128;
+          },
+          { px: p.x, py: p.y },
+        ),
+      );
+    await expect.poll(() => shadedAt(0, 5)).toBe(true);
+    expect(await shadedAt(4, 2)).toBe(false);
+  });
+
   test("the coordinates shown while dragging: only the point held, clear of the line, the grid showing through", async ({
     page,
   }) => {
