@@ -4,7 +4,7 @@ MathCanvas should give every math class, from counting to calculus, what it need
 
 Sizes are rough: **S** is days, **M** is a couple of weeks, **L** is a month or more. Statuses are **Done**, **In progress**, **Next** and **Planned**.
 
-**Last updated:** 28 November 2026. **Where we are:** Phase 0. The big decisions are made (see Decisions below), the first UI prototype is up for testing and has had its first round of feedback, and the full security and privacy design is written ([`docs/security-design.md`](security-design.md)), approved by the owner, and waiting for an independent cryptographer's review. The design system (0.2) and the license (0.6) are done, the board runs on Yjs (0.4), the new canvas (1.0) is built and, with Excalidraw removed (1.8), is the only one, and all redesign work happens on the shared `redesign` branch.
+**Last updated:** 30 November 2026. **Where we are:** Phase 0. The big decisions are made (see Decisions below), the first UI prototype is up for testing and has had its first round of feedback, and the full security and privacy design is written ([`docs/security-design.md`](security-design.md)), approved by the owner, and waiting for an independent cryptographer's review. The design system (0.2) and the license (0.6) are done, the board runs on Yjs (0.4), the new canvas (1.0) is built and, with Excalidraw removed (1.8), is the only one, and all redesign work happens on the shared `redesign` branch.
 
 ### Keeping this roadmap current
 
@@ -49,6 +49,7 @@ Made by the owner. Build to them, and ask before reopening one.
 | 28 Nov 2026 | **The new board's last Excalidraw-only features now**                     | Copy as picture, pictures pasted or dropped, frames drawn on the board and the clipboard come to MathCanvas's own board now, ahead of 1.1 to 1.7 (which wait for the prototype tests): the board-only part of 1.8. Removing Excalidraw still waits for 1.8's turn.                                                                     |
 | 28 Nov 2026 | **Finish 1.8 now: the new board as the default, then Excalidraw removed** | On `redesign`, ahead of 1.1 to 1.7: MathCanvas's own board becomes the default, then Excalidraw, its adapter and the workarounds for it go. `main`, the test link, keeps Excalidraw until the owner asks for `redesign` to be merged.                                                                                                  |
 | 28 Nov 2026 | **The new board on the test link now**                                    | A pull request merges `redesign` into `main`, so teachers and students on the test link get MathCanvas's own board (1.0 and 1.8) before the rest of the new design. The owner reviews and merges it.                                                                                                                                   |
+| 30 Nov 2026 | **Start the new layout (1.1 and 1.2) before the prototype tests**         | The app shell (1.1) and the contextual bar (1.2) are built now, ahead of the prototype tests (0.3); what the tests change is changed after. 1.3 to 1.7 still wait for them.                                                                                                                                                            |
 
 **Still open:**
 
@@ -104,7 +105,7 @@ These apply to every phase.
 
 ## Phase 1: The new UI, built around editing in place
 
-**Status: Next, with 1.0 done.** The redesign comes before many new features, so they're built once, in the new UI. The canvas (1.0) started on 24 November 2026, by the owner's decision, and was finished on 27 November 2026, and its plan is [`docs/canvas-plan.md`](canvas-plan.md); 1.1 to 1.7 wait for the prototype tests (0.3).
+**Status: Next, with 1.0 done.** The redesign comes before many new features, so they're built once, in the new UI. The canvas (1.0) started on 24 November 2026, by the owner's decision, and was finished on 27 November 2026, and its plan is [`docs/canvas-plan.md`](canvas-plan.md); 1.1 and 1.2 come next, by the owner's decision of 30 November 2026, and 1.3 to 1.7 wait for the prototype tests (0.3).
 
 | #   | Item                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Size |
 | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
@@ -124,7 +125,7 @@ These apply to every phase.
 
 ## Phase 2: Motor and writing supports, and Algebra 1 in depth (no server needed)
 
-**Status: Planned.** Make MathCanvas the best tool there is for Algebra 1 for students who find writing and fine movement hard, before going broad. The other supports come after.
+**Status: Planned, with 2.9 started.** Make MathCanvas the best tool there is for Algebra 1 for students who find writing and fine movement hard, before going broad. The other supports come after.
 
 **First: motor and writing**
 
@@ -140,12 +141,12 @@ These apply to every phase.
 
 **Algebra depth**
 
-| #    | Item                                                                                                                                           | Size |
-| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
-| 2.8  | Step-by-step solving for **systems** (substitution, elimination) and **quadratics** (factoring, completing the square, the quadratic formula). | L    |
-| 2.9  | **Tables of values linked to graphs, both ways.**                                                                                              | M    |
-| 2.10 | **Algebra tiles** and a guided **X-box factoring** layout, all placed by tapping, not dragging.                                                | M    |
-| 2.11 | The graphing gaps: ≠, compound inequalities on the plane, piecewise functions, absolute value.                                                 | M    |
+| #    | Item                                                                                                                                                                                                                                                      | Size |
+| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
+| 2.8  | Step-by-step solving for **systems** (substitution, elimination) and **quadratics** (factoring, completing the square, the quadratic formula).                                                                                                            | L    |
+| 2.9  | **Tables of values linked to graphs, both ways.** **In progress:** the table itself is on the board (30 November 2026, the owner's request): the Table tool, rows and columns, cells typed on the board and in the details. Linking it to graphs is next. | M    |
+| 2.10 | **Algebra tiles** and a guided **X-box factoring** layout, all placed by tapping, not dragging.                                                                                                                                                           | M    |
+| 2.11 | The graphing gaps: ≠, compound inequalities on the plane, piecewise functions, absolute value.                                                                                                                                                            | M    |
 
 **Lessons on the student's own device**
 

@@ -10,17 +10,6 @@ Kept by the project manager, as [its playbook](playbook.md) says. Any session th
 
 Decisions and blockers only the owner can clear. Each says what it holds up.
 
-### D7. Start the prototype's new layout (1.1 to 1.7) before the prototype tests? (asked 30 November 2026)
-
-**Question:** The owner asked when the prototype's layout comes (the toolbars and editing options right beside what's selected, as in the prototype). It's roadmap 1.1 to 1.7, which by the owner's decision of 24 November 2026 waits for the prototype tests (0.3), since what teachers and students say could change it. Start it now instead?
-
-1. **Yes, start with 1.1 and 1.2 now (recommended if the tests are more than a couple of weeks off).** The app shell (1.1) and the contextual bar (1.2) are the core of the prototype; what the tests change can be changed after. Risk: some rework.
-2. **No, keep waiting for the prototype tests.** Nothing is built twice, but building stays stopped until then.
-
-**Holds up:** all building (only small fixes are left otherwise).
-
-**Notified:** 30 November 2026 (asked in the session).
-
 ### Not holding anything up yet
 
 The owner's own items, from the roadmap. They're listed so nothing is forgotten; the project manager won't send notifications about them until they hold up work.
@@ -44,9 +33,12 @@ _Nothing claimed._
 
 In order. Each step leaves the branch working.
 
-1. **Sync: a shape left out after a rare merge.** The random three-store sync test (`sync.test.ts`) still finds, about once in 25,000 runs, a shape that merges into one with no `size`, so it's left out of the board. The test's Yjs client ids now come from its seed (28 November 2026), so a failure replays from the seed fast-check prints; 125,000 seeded runs haven't hit it yet. When CI or a stress run does, replay it, find which commands do it and keep that object whole as `shapeContent` does for kind and points. Low priority: about 1 in 25,000 runs, and it can no longer take CI down. The test no longer shrinks a failure, so it can't run CI out of memory meanwhile.
+1. **1.1, the app shell (D7):** plan it from the prototype (the slim top bar, the tool dock, the "What do you want to do?" box, zoom, tool names as words, phone layouts) into steps in the canvas plan, then build them.
+2. **1.2, the contextual bar (D7):** a bar beside what's selected, for every object type, in place of the style bar and the details for sighted users.
+3. **2.9, the rest:** link a table of values to a graph, both ways.
+4. **Sync: a shape left out after a rare merge.** The random three-store sync test (`sync.test.ts`) still finds, about once in 25,000 runs, a shape that merges into one with no `size`, so it's left out of the board. The test's Yjs client ids now come from its seed (28 November 2026), so a failure replays from the seed fast-check prints; 125,000 seeded runs haven't hit it yet. When CI or a stress run does, replay it, find which commands do it and keep that object whole as `shapeContent` does for kind and points. Low priority: about 1 in 25,000 runs, and it can no longer take CI down. The test no longer shrinks a failure, so it can't run CI out of memory meanwhile.
 
-After that, 1.1 to 1.7 wait for the prototype tests (0.3).
+1.3 to 1.7 wait for the prototype tests (0.3).
 
 ---
 
@@ -54,6 +46,8 @@ After that, 1.1 to 1.7 wait for the prototype tests (0.3).
 
 Latest first. Keep the last 15; the git history has the rest.
 
+- **30 November 2026:** The owner's requests: a table of values (the Table tool, B, and Add object; rows and columns; cells typed on the board and in its details), the start of 2.9; text as in Excalidraw (a click types freely, a drag makes a wrapping box, side handles set its width, its focus box is its own size); side handles on boxes, pictures, graphs, tables and frames; bold, italic and underline (Ctrl + B, I, U, and the style bar); Shift + drag moves along one direction and no longer drops an object from the selection. 249 e2e and 2019 unit tests pass. Only on `redesign`.
+- **30 November 2026:** The owner answered D7: yes, start 1.1 and 1.2 now, ahead of the prototype tests. Logged in the roadmap's Decisions; in Up next.
 - **30 November 2026:** The owner's three requests: Select all (the right-click menu, Ctrl + A) picks the Select tool; a geometry's grid or dots can show on the board (Show grid in geometry on its menu, or Show it on the board in its details); a grid on the board itself (Show grid on the empty board's menu, or Ctrl + ', remembered in this browser). 247 e2e and 2015 unit tests pass. Only on `redesign`.
 - **30 November 2026:** The owner's five board reports: the right-click menu has Excalidraw's items, all working (cut, copy, paste, pictures, styles, link, frames, order, flips, duplicate, lock, delete; on the empty board paste, pictures, select all, unlock all), with Excalidraw's shortcuts; objects lock and unlock (menu, Ctrl + Shift + L) and a locked one stays put and lets clicks through; the link icon follows a dragged object and hides while the details are open; a geometry wrapped in a frame no longer vanishes (frames cut off what's in them at the board's corner, not their own). Groups aren't in the menu: the board file has none. 247 e2e and 2014 unit tests pass. Only on `redesign`.
 - **30 November 2026:** The owner merged pull request 12: the nine fixes are on the test link. CI on `main` then stopped at its 15-minute limit with the unit tests stuck partway, though the same code had passed twice on `redesign` and passes every time here (six full runs). Property tests now run fixed cases (one global fast-check seed), one taking over 30 seconds fails instead of running on, and a stuck unit test step stops after 6 minutes. Watch the next runs.
@@ -67,5 +61,3 @@ Latest first. Keep the last 15; the git history has the rest.
 - **28 November 2026:** The owner answered D6: option 1. A pull request from `redesign` into `main` puts the new board on the test link; it's waiting on the owner's review. Logged in the roadmap's Decisions.
 - **28 November 2026:** 1.8 is done (D5): Excalidraw is removed from `redesign`, with its package (233 packages in all), scripts, policy exceptions and the hidden board setting; the Eraser works on MathCanvas's own board; Trusted Types cover the whole page; `npm audit` finds nothing. 240 e2e and 1995 unit tests pass.
 - **28 November 2026:** 1.8: MathCanvas's own board is the default on `redesign` (D5). Saved settings move onto it; `?canvas=excalidraw` still opens the old board until it's removed. All 478 e2e and 2043 unit tests pass.
-- **28 November 2026:** The owner answered D5: option 1, finish 1.8 now (the new board as the default, then Excalidraw removed). Logged in the roadmap's Decisions; the work is in Up next.
-- **28 November 2026:** 1.8's board-only part (D4) is done: frames are made on the new board (Wrap selection in frame and Remove all elements from frame on its right-click menu, renamed by double-clicking the name, moved by the name). Every test that waited for 1.8 now runs on both boards.
