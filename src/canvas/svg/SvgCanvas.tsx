@@ -26,7 +26,7 @@ import type { CanvasChange, CanvasController, CanvasTool, CanvasViewProps } from
 import "./board.css";
 import { boundsOfObjects, LABEL_FONT_SIZE, midpointAlong, placedBox, rotatePoint, rotationCenter } from "./drawing";
 import { besideBoard, boardStops, cachedReadingOrder, focusRingCorners, pixels, type Stop } from "./focus";
-import { arrowDelta, moveChanges, movingIds } from "./moving";
+import { arrowDelta, edgeSpeed, moveChanges, movingIds } from "./moving";
 import { addPoint, fingerPans, strokeFrom } from "./pen";
 import { evenEnd, isLineTool, shapeFromDrag, shapeKindFor } from "./shapes";
 import {
@@ -132,6 +132,9 @@ function resizedObject(obj: DocObject, r: Resize): DocObject {
   const change = resizeChange(obj, r);
   return change?.kind === "update" ? ({ ...obj, ...change.patch } as DocObject) : obj;
 }
+
+/** How far (screen pixels) a Shift + drag goes before its direction is chosen for good. */
+const AXIS_DECIDE_PX = 8;
 
 /** The narrowest a text box can be dragged out or resized to, in board units. */
 const MIN_TEXT_WIDTH = 20;
@@ -886,6 +889,13 @@ export default function SvgCanvas(props: CanvasViewProps) {
       alone?: boolean;
       /** Shift + pressed while selected: a click (not a drag) takes it out of the selection. */
       takeOut?: boolean;
+      /** Where it was pressed on the board, so a move follows the pointer while the view moves under it. */
+      startScene: Point;
+      /** The pointer now, and Shift, for moving the view at the board's edge. */
+      last?: ScreenPoint;
+      shiftNow?: boolean;
+      /** The direction a Shift + drag chose, kept until the pointer lifts. */
+      axis?: "x" | "y";
       /** Once it's past 4 px with the object selected: what moves, and by how much so far (canvas units). */
       moving?: { ids: ObjectId[]; dx: number; dy: number };
     } | null = null;
@@ -1184,7 +1194,15 @@ export default function SvgCanvas(props: CanvasViewProps) {
           const takeOut = e.shiftKey && selection.includes(object);
           const next = takeOut ? selection : clickSelection(selection, object, e.shiftKey);
           if (next !== selection) latest.current.onSelectionChange(next);
-          press = { id: e.pointerId, object, shift: e.shiftKey, start: at, alone, takeOut };
+          press = {
+            id: e.pointerId,
+            object,
+            shift: e.shiftKey,
+            start: at,
+            startScene: toScene(s.view, vp.local(at.x, at.y)),
+            alone,
+            takeOut,
+          };
           capture();
           return;
         }
@@ -1199,6 +1217,33 @@ export default function SvgCanvas(props: CanvasViewProps) {
       startDrag(e.pointerId, at);
     };
 
+    /** Shows a move where the pointer is now on the board, which the view may have moved under. */
+    const showMove = () => {
+      if (!press?.moving || !press.last) return;
+      const here = toScene(s.view, vp.local(press.last.x, press.last.y));
+      press.moving.dx = here.x - press.startScene.x;
+      press.moving.dy = here.y - press.startScene.y;
+      // Shift keeps the move across or up and down, whichever it first went further (the owner's request);
+      // that direction holds for the rest of the drag; another needs a new one.
+      if (press.shiftNow && !press.axis && Math.hypot(press.moving.dx, press.moving.dy) * s.view.s >= AXIS_DECIDE_PX)
+        press.axis = Math.abs(press.moving.dx) >= Math.abs(press.moving.dy) ? "x" : "y";
+      if (press.shiftNow || press.axis) {
+        const axis = press.axis ?? (Math.abs(press.moving.dx) >= Math.abs(press.moving.dy) ? "x" : "y");
+        if (axis === "x") press.moving.dy = 0;
+        else press.moving.dx = 0;
+      }
+      preview.current.show(press.moving.ids, press.moving.dx, press.moving.dy);
+    };
+    let edgeFrame = 0;
+    const edgePan = () => {
+      edgeFrame = 0;
+      if (!press?.moving || !press.last) return;
+      const speed = edgeSpeed(press.last, el.getBoundingClientRect());
+      if (!speed.x && !speed.y) return;
+      vp.set(dragBy(s.view, -speed.x, -speed.y));
+      showMove();
+      edgeFrame = requestAnimationFrame(edgePan);
+    };
     const move = (e: PointerEvent) => {
       if (e.pointerType === "touch" && touches.has(e.pointerId)) {
         touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -1278,14 +1323,11 @@ export default function SvgCanvas(props: CanvasViewProps) {
           press.moving = { ids: movingIds(doc, selection), dx: 0, dy: 0 };
           el.dataset.moving = "";
         }
-        press.moving.dx = (at.x - press.start.x) / s.view.s;
-        press.moving.dy = (at.y - press.start.y) / s.view.s;
-        // Shift keeps the move across or up and down, whichever it's gone further (the owner's request).
-        if (e.shiftKey) {
-          if (Math.abs(press.moving.dx) >= Math.abs(press.moving.dy)) press.moving.dy = 0;
-          else press.moving.dx = 0;
-        }
-        preview.current.show(press.moving.ids, press.moving.dx, press.moving.dy);
+        press.last = at;
+        press.shiftNow = e.shiftKey;
+        showMove();
+        // Near the board's edge, the view moves that way, slowly, while the object is held there.
+        if (!edgeFrame) edgeFrame = requestAnimationFrame(edgePan);
         return;
       }
       if (!drag || e.pointerId !== drag.id) return;
@@ -1294,6 +1336,8 @@ export default function SvgCanvas(props: CanvasViewProps) {
     };
 
     const up = (e: PointerEvent) => {
+      if (edgeFrame) cancelAnimationFrame(edgeFrame);
+      edgeFrame = 0;
       if (touches.delete(e.pointerId) && pinch) {
         if (touches.size >= 2) return;
         pinch = null;
@@ -1814,6 +1858,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
       document.removeEventListener("keydown", tab, true);
       el.removeEventListener("pointerdown", down);
       el.removeEventListener("pointermove", move);
+      if (edgeFrame) cancelAnimationFrame(edgeFrame);
       el.removeEventListener("pointerup", up);
       el.removeEventListener("pointercancel", up);
       el.removeEventListener("wheel", wheel);

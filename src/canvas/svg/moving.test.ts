@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createFrame, createShape, createText } from "../../doc/factories";
 import { emptyDocument, type DocObject, type WorkspaceDocument } from "../../doc/types";
-import { ARROW_STEP, arrowDelta, FINE_STEP, moveChanges, movingIds } from "./moving";
+import { ARROW_STEP, arrowDelta, EDGE_SPEED, EDGE_ZONE, edgeSpeed, FINE_STEP, moveChanges, movingIds } from "./moving";
 
 /** Moving objects on the new board, the pure parts (docs/canvas-plan.md, step 9). */
 
@@ -42,5 +42,14 @@ describe("moving", () => {
     ]);
     expect(moveChanges(board, ["rect"], 0, 0)).toEqual([]);
     expect(moveChanges(board, ["gone"], 5, 5)).toEqual([]);
+  });
+});
+
+describe("moving the view at the board's edge (the owner's request)", () => {
+  const board = { left: 0, top: 0, right: 800, bottom: 600 };
+  it("does nothing away from the edges, then goes faster toward the edge the pointer is near", () => {
+    expect(edgeSpeed({ x: 400, y: 300 }, board)).toEqual({ x: 0, y: 0 });
+    expect(edgeSpeed({ x: 800 - EDGE_ZONE / 2, y: 300 }, board)).toEqual({ x: EDGE_SPEED / 2, y: 0 });
+    expect(edgeSpeed({ x: 900, y: -20 }, board)).toEqual({ x: EDGE_SPEED, y: -EDGE_SPEED });
   });
 });

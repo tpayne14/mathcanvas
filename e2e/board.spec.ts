@@ -1233,6 +1233,40 @@ test.describe("the SVG board", () => {
     await expect.poll(async () => (await texts())[1]?.width).toBe(250);
   });
 
+  test("an object held at the board's edge while it's moved moves the view that way (the owner's request)", async ({
+    page,
+  }) => {
+    const shape = {
+      ...base("r", 200, 200),
+      type: "shape",
+      kind: "rectangle",
+      size: { width: 120, height: 80 },
+      points: [],
+      text: "",
+    };
+    await openSaved(page, [shape]);
+    const box = (await page.locator(".mc-board").boundingBox())!;
+    const rect = (await page.locator('.mc-objects > [data-object-id="r"]').boundingBox())!;
+    const from = { x: rect.x + 20, y: rect.y + rect.height / 2 };
+    const before = await view(page);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    // To the board's right edge, and held there a moment.
+    await page.mouse.move(box.x + box.width - 4, from.y, { steps: 10 });
+    await page.waitForTimeout(600);
+    await page.mouse.up();
+    const after = await view(page);
+    expect(after.tx).toBeLessThan(before.tx - 50);
+    // The rectangle went with the view: further along the board than the pointer moved on screen.
+    const x = await page.evaluate(() => {
+      type State = { doc: { objects: Record<string, { position: { x: number } }> } };
+      const hook = (window as unknown as { __mathcanvas: { workspace: { store: { getState(): State } } } })
+        .__mathcanvas;
+      return hook.workspace.store.getState().doc.objects.r!.position.x;
+    });
+    expect(x - 200).toBeGreaterThan(box.x + box.width - 4 - from.x + 40);
+  });
+
   test("a shape tool places a shape with a tap, and a line with two taps", async ({ page }) => {
     await openBoard(page);
     const middle = await boardMiddle(page);

@@ -448,9 +448,11 @@ describe("moving (step 9)", () => {
       fireEvent[type](rect, { pointerId: 1, pointerType: "mouse", button: 0, clientX: x, clientY: y, shiftKey: true });
     shift("pointerDown", 50, 50);
     shift("pointerMove", 150, 90);
-    shift("pointerUp", 150, 90);
+    // Once it's gone across, it stays across, even where it's then gone further down.
+    shift("pointerMove", 170, 300);
+    shift("pointerUp", 170, 300);
     expect(onChanges).toHaveBeenLastCalledWith([
-      { kind: "update", id: "rect", patch: { position: { x: 120, y: 30 } } },
+      { kind: "update", id: "rect", patch: { position: { x: 140, y: 30 } } },
     ]);
     onSelectionChange.mockClear();
     shift("pointerDown", 150, 50);

@@ -54,3 +54,25 @@ export function moveChanges(doc: WorkspaceDocument, ids: readonly ObjectId[], dx
 
 /** Positions kept to a hundredth of a unit, so a drag at any zoom doesn't leave long decimals in the file. */
 const tidy = (n: number) => Math.round(n * 100) / 100;
+
+/** How near the board's edge, in screen pixels, a dragged object starts moving the view. */
+export const EDGE_ZONE = 48;
+/** The fastest the view moves then, in screen pixels a frame (at the very edge, or past it). */
+export const EDGE_SPEED = 12;
+
+/**
+ * How fast the view moves while something is dragged near the board's edge (the owner's request, 30 November
+ * 2026), in screen pixels a frame each way: nothing until the pointer is EDGE_ZONE from an edge, then faster
+ * the closer it gets, toward that edge (positive: right or down).
+ */
+export function edgeSpeed(
+  at: { x: number; y: number },
+  board: { left: number; top: number; right: number; bottom: number },
+): { x: number; y: number } {
+  const along = (p: number, min: number, max: number) => {
+    if (p < min + EDGE_ZONE) return -EDGE_SPEED * Math.min(1, (min + EDGE_ZONE - p) / EDGE_ZONE);
+    if (p > max - EDGE_ZONE) return EDGE_SPEED * Math.min(1, (p - (max - EDGE_ZONE)) / EDGE_ZONE);
+    return 0;
+  };
+  return { x: along(at.x, board.left, board.right), y: along(at.y, board.top, board.bottom) };
+}
