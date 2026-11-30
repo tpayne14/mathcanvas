@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { createEquation, createFrame, createFreehand, createShape, createText } from "../../doc/factories";
+import {
+  createEquation,
+  createFrame,
+  createFreehand,
+  createGeometry,
+  createShape,
+  createText,
+} from "../../doc/factories";
 import type { DocObject } from "../../doc/types";
 import { drawnBounds, equationSize, localBox, rotatePoint, rotationCenter } from "./drawing";
 import { HANDLE_GAP, handleLayout, resizeBy, resizeChange, rotationTo, screenCorners } from "./resizing";
@@ -66,6 +73,15 @@ describe("handles", () => {
 });
 
 describe("resizing", () => {
+  it("grows a geometry's shapes with its box, keeping its units square", () => {
+    const geo = createGeometry({ id: "geo", position: { x: 0, y: 0 } });
+    const r = resizeBy(geo, 2, { x: geo.size.width * 2, y: geo.size.height * 1.5 }, false);
+    const change = resizeChange(geo, r)!;
+    expect(change).toMatchObject({ kind: "update", patch: { size: { width: geo.size.width * 2 } } });
+    // Units square: scaled by the smaller stretch, so the shapes grow and nothing is cut off.
+    expect((change as { patch: { unit: number } }).patch.unit).toBeCloseTo(geo.unit * 1.5, 1);
+  });
+
   it("drags a corner with the opposite one staying put", () => {
     const obj = rect();
     const r = resizeBy(obj, 2, { x: 400, y: 250 }, false);
