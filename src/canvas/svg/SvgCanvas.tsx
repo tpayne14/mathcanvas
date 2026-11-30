@@ -244,6 +244,11 @@ const PICK_BEHIND_MS = 350;
 /** How long a copy's message shows over the board. */
 const NOTICE_MS = 4000;
 
+/** The tools a double-click can edit objects with (the owner's request): Select and Move. */
+const EDITS_ON_DOUBLE_CLICK: ReadonlySet<CanvasTool> = new Set(["select", "hand"]);
+/** Presses this close together (ms) can be one double-click. */
+const DOUBLE_CLICK_MS = 800;
+
 /** Whether two attachment points (or none) are the same. */
 const sameAttachment = (a: Attachment | null, b: Attachment | null) =>
   a === b || (a !== null && b !== null && a.id === b.id && a.anchor.x === b.anchor.x && a.anchor.y === b.anchor.y);
@@ -267,6 +272,17 @@ export default function SvgCanvas(props: CanvasViewProps) {
    * the board draws it the one way it draws everything.
    */
   const [live, setLive] = useState<DocObject | null>(null);
+  /** The tools the last two presses on the board were made with, and when, the latest last (for double-clicks). */
+  const pressTools = useRef<{ tool: CanvasTool; at: number }[]>([]);
+  /**
+   * Whether a double-click now edits what it's on: Select or Move is in hand, and so it was for the presses
+   * just made (a drawing tool's first press may have drawn a shape and gone back to Select).
+   */
+  const doubleClickEdits = () => {
+    const now = performance.now();
+    const recent = pressTools.current.filter((p) => now - p.at < DOUBLE_CLICK_MS).map((p) => p.tool);
+    return [state.current.tool, ...recent].every((t) => EDITS_ON_DOUBLE_CLICK.has(t));
+  };
   /** Joined lines as they follow objects being moved, by id: drawn live, until the move is in the document. */
   const [following, setFollowing] = useState<{
     /** The document they were worked out from: once it changes (the move is in), they're dropped. */
@@ -1912,9 +1928,17 @@ export default function SvgCanvas(props: CanvasViewProps) {
     const doubleClick = (e: MouseEvent) => {
       // Found by where it is: the press before it captured the pointer, so the event lands on the board.
       const id = pickableAt(e.target, e.clientX, e.clientY);
-      if (id && s.tool === "select" && startTextEdit.current(id)) e.preventDefault();
+      // Only Select and Move edit what's double-clicked; any other tool draws or places there instead (its
+      // first press may have drawn a shape and gone back to Select: that's not editing either).
+      if (id && doubleClickEdits() && startTextEdit.current(id)) e.preventDefault();
     };
     el.addEventListener("dblclick", doubleClick);
+    // Each press's tool, before anything on the board (the math layer's objects too) handles it.
+    const notePress = (e: PointerEvent) => {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      pressTools.current = [...pressTools.current.slice(-1), { tool: s.tool, at: performance.now() }];
+    };
+    el.addEventListener("pointerdown", notePress, { capture: true });
     // The right-click menu: on an object, it's selected first (unless it's already in the selection); on
     // the empty board, the selection is cleared, so a copy takes the whole board.
     const contextMenu = (e: MouseEvent) => {
@@ -2021,6 +2045,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
       el.removeEventListener("wheel", wheel);
       el.removeEventListener("keydown", key);
       el.removeEventListener("dblclick", doubleClick);
+      el.removeEventListener("pointerdown", notePress, { capture: true });
       setPanning(false);
     };
   }, []);
@@ -2115,6 +2140,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
       },
       // Step 8, with hit areas and selection: until then no object is found under the pointer.
       // The topmost object whose hit area (objects.tsx) is under the point; the math layer ignores the pointer.
+      doubleClickEdits,
       objectAt: (clientX, clientY) => {
         let hits: Element[];
         try {

@@ -91,6 +91,12 @@ export interface CanvasController {
   forwardWheel(event: WheelEvent): void;
   /** The topmost object under a point on screen, if any. */
   objectAt(clientX: number, clientY: number): ObjectId | null;
+  /**
+   * Whether the double-click just made should edit what it's on: only when both its presses were made with
+   * Select or Move in hand (the owner's request). A drawing tool's first press may have drawn something and
+   * gone back to Select.
+   */
+  doubleClickEdits(): boolean;
   /** Where an object is on screen right now (client pixels), even mid-drag; null if it isn't on the board. */
   screenBounds(id: ObjectId): { left: number; top: number; width: number; height: number } | null;
   /** The box these objects take up as drawn, in canvas units; null if none of them is on the board. */

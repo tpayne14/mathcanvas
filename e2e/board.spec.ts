@@ -461,6 +461,51 @@ test.describe("the SVG board", () => {
     await expect(page.getByRole("textbox", { name: /^Text in Rectangle 2/ })).toBeVisible();
   });
 
+  test("only Select and Move edit what's double-clicked (the owner's request)", async ({ page }) => {
+    const graph = {
+      ...base("graph", 100, 100),
+      type: "graph",
+      size: { width: 300, height: 300 },
+      functions: [{ id: "f1", latex: "y=x", color: "#1971c2" }],
+      plotPoints: [],
+      parameters: [],
+      viewport: { xMin: -10, xMax: 10, yMin: -10, yMax: 10 },
+    };
+    const text = { ...base("words", 600, 150), type: "text", text: "Hello", fontSize: 28 };
+    await openSaved(page, [graph, text]);
+    const g = (await page.locator('.mc-board-html > [data-object-id="graph"]').boundingBox())!;
+    const t = (await page.locator('.mc-objects > [data-object-id="words"]').boundingBox())!;
+    const onGraph = { x: g.x + g.width * 0.25, y: g.y + g.height * 0.25 };
+    const onText = { x: t.x + t.width / 2, y: t.y + t.height / 2 };
+    const graphEditor = page.getByTestId("graph-edit");
+    const textEditor = page.locator(".mc-text-editor");
+
+    // With Move, a double-click edits what it's on, as with Select.
+    await page.getByRole("button", { name: "Move", exact: true }).click();
+    await page.mouse.dblclick(onText.x, onText.y);
+    await expect(textEditor).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(textEditor).toHaveCount(0);
+    await page.getByRole("button", { name: "Select", exact: true }).click();
+    await page.mouse.dblclick(onGraph.x, onGraph.y);
+    await expect(graphEditor).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(graphEditor).toHaveCount(0);
+
+    // With any other tool in hand, a double-click edits nothing: not what's under it (the Eraser), and not the
+    // shape a drawing tool's first press drew before going back to Select (Rectangle, Line).
+    for (const tool of ["Eraser", "Rectangle", "Line", "Pen"]) {
+      for (const spot of [onGraph, onText]) {
+        await page.getByRole("button", { name: tool, exact: true }).click();
+        await page.mouse.dblclick(spot.x, spot.y);
+        await page.waitForTimeout(300);
+        await expect(graphEditor, tool).toHaveCount(0);
+        await expect(textEditor, tool).toHaveCount(0);
+        await page.keyboard.press("Escape");
+      }
+    }
+  });
+
   test("the zoom buttons change the percentage", async ({ page }) => {
     await openBoard(page);
     await expect(zoomPercent(page)).toContainText("100%");

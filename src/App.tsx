@@ -999,7 +999,8 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
           className="absolute inset-0"
           onDoubleClickCapture={(e) => {
             // Double-clicking an equation or graph edits it right there, like text; a geometry opens in Geometry mode.
-            if (placement || inlineEdit || graphEdit || !canvas.current) return;
+            // Only with Select or Move in hand: with a drawing tool, a double-click is drawing (the owner's request).
+            if (placement || inlineEdit || graphEdit || !canvas.current?.doubleClickEdits()) return;
             const id = canvas.current.objectAt(e.clientX, e.clientY);
             const obj = id ? store.getState().doc.objects[id] : undefined;
             if (obj?.type !== "equation" && obj?.type !== "graph" && obj?.type !== "geometry") return;
