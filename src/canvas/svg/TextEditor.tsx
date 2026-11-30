@@ -327,7 +327,10 @@ function insertAtCaret(box: HTMLElement, ...nodes: Node[]) {
   range.deleteContents();
   const last = nodes[nodes.length - 1];
   for (const node of [...nodes].reverse()) range.insertNode(node);
-  // A line break at the very end needs something after it to show the new line.
+  // Inserting inside a text node splits it, which can leave an empty text node after what was put in.
+  while (last?.nextSibling instanceof Text && !last.nextSibling.data) last.nextSibling.remove();
+  // A line break at the very end needs something after it to show the new line (else Enter seems to need
+  // pressing twice: the owner's report).
   if (last instanceof HTMLBRElement && !last.nextSibling) last.after(document.createElement("br"));
   if (last) {
     const after = document.createRange();

@@ -25,7 +25,7 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 
 ## In progress
 
-- **The owner's three reports (30 November 2026, [this session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)):** Enter needing two presses for a new line in text; Remove last row sometimes closing a table's menu; lines and arrows attaching only at attachment points shown on other objects, and following them live as they move.
+_Nothing claimed._
 
 ---
 
@@ -46,6 +46,7 @@ In order. Each step leaves the branch working.
 
 Latest first. Keep the last 15; the git history has the rest.
 
+- **30 November 2026:** The owner's three reports: one Enter after typing starts a new line in text (an empty piece of text left by the split hid the new line); Remove last row or column with the caret in it keeps the table open, the caret moving to the row or column before; lines and arrows join only at attachment points (corners and side middles, shown on other objects while an end is dragged or a line drawn, joined only very near one, which is marked bigger and filled), and joined lines follow objects live while they're moved, resized or turned. Any object but a line can be joined now. Logged in the roadmap's Decisions. 251 e2e and 2029 unit tests pass. On `redesign`, so in pull request 15.
 - **30 November 2026:** CI's WebKit failures fixed (a right-click on a board with no math, the edge-pan test's timing), and the board's blue outline after a click (Enter finishing an edit counted as the keyboard bringing the focus). Everything since pull request 14 is in [pull request 15](https://github.com/tpayne14/mathcanvas/pull/15), waiting on the owner's review; CI passed.
 - **30 November 2026:** The owner's three reports: a new drawing is drawn above equations, graphs and text with formulas; a pen or finger held still with a drawing tool opens no menu; a line's end no longer jumps to the edge of a frame, graph or geometry it ends in, and lines and arrows are resized by their ends. 251 e2e and 2024 unit tests pass. Only on `redesign`.
 - **30 November 2026:** More of the owner's reports: dragging an object to the board's edge moves the view; Shift + drag keeps its first direction; a click in text being edited moves the caret; every table change is its own undo step (Ctrl + Z works while editing), and Remove last row or column takes the bottom row or right column; Delete or Backspace selects nothing else afterwards. 250 e2e and 2020 unit tests pass. Only on `redesign`.
@@ -60,4 +61,3 @@ Latest first. Keep the last 15; the git history has the rest.
 - **30 November 2026:** The owner's request: formulas inside text, as in Word. Alt + = while typing text starts a formula in the line, on a light blue highlight; the right arrow at its end (or Enter, Escape, Tab) goes back to the text. Said as words in descriptions and read-aloud, and included in copied pictures; only for looking at. All five of the owner's requests are done.
 - **30 November 2026:** The owner's request: a shaded region on a graph keeps to its side of the graph's own functions too (curves typed on the board, inequalities by their edge), not only the lines placed in Interactive graphing. Its spoken description still names only the lines it's bounded by.
 - **30 November 2026:** Three of the owner's requests: the board itself shows no focus outline while tools are used (only when Tab, the skip link or F6 brings the focus, so keyboard users still see it); the corner handles stay visible and follow the object while it's resized or turned; the pen draws the same thickness however fast or slow it moves.
-- **28 November 2026:** The owner merged pull request 9: the test link (`main`) has MathCanvas's own board. `redesign` carries on from it.

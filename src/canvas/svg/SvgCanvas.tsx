@@ -8,7 +8,9 @@ import { createPicture } from "../../doc/factories";
 import { boardSize, readPicture } from "../../ui/pictures";
 import { createTable, createText, DEFAULT_FONT_SIZE, DEFAULT_STYLE } from "../../doc/factories";
 import { displayName } from "../../doc/naming";
-import { canJoin, snapEnds } from "../../doc/bindings";
+import { measureBoxesWith, nearestAnchor } from "../../doc/bindings";
+import { ATTACH_REACH_PX, followingLines, hasJoinedLines, linesFollowingMove, type Attachment } from "./attaching";
+import { AttachPoints } from "./AttachPoints";
 import { canLink } from "../../doc/links";
 import {
   objectOf,
@@ -24,7 +26,15 @@ import {
 import { fingerDistance, Pinch } from "../../ui/pinch";
 import type { CanvasChange, CanvasController, CanvasTool, CanvasViewProps } from "../types";
 import "./board.css";
-import { boundsOfObjects, LABEL_FONT_SIZE, midpointAlong, placedBox, rotatePoint, rotationCenter } from "./drawing";
+import {
+  boundsOfObjects,
+  LABEL_FONT_SIZE,
+  localBox,
+  midpointAlong,
+  placedBox,
+  rotatePoint,
+  rotationCenter,
+} from "./drawing";
 import { besideBoard, boardStops, focusRingCorners, pixels, type Stop } from "./focus";
 import { arrowDelta, edgeSpeed, moveChanges, movingIds } from "./moving";
 import { addPoint, fingerPans, strokeFrom } from "./pen";
@@ -234,6 +244,12 @@ const PICK_BEHIND_MS = 350;
 /** How long a copy's message shows over the board. */
 const NOTICE_MS = 4000;
 
+/** Whether two attachment points (or none) are the same. */
+const sameAttachment = (a: Attachment | null, b: Attachment | null) =>
+  a === b || (a !== null && b !== null && a.id === b.id && a.anchor.x === b.anchor.x && a.anchor.y === b.anchor.y);
+
+// Lines join objects at attachment points on their boxes as the board draws them (measured text and equations).
+measureBoxesWith(localBox);
 export default function SvgCanvas(props: CanvasViewProps) {
   const { ref } = props;
   const board = useRef<HTMLDivElement>(null);
@@ -251,10 +267,27 @@ export default function SvgCanvas(props: CanvasViewProps) {
    * the board draws it the one way it draws everything.
    */
   const [live, setLive] = useState<DocObject | null>(null);
-  const shown = useMemo(
-    () => (live ? { ...props.document, objects: { ...props.document.objects, [live.id]: live } } : props.document),
-    [live, props.document],
-  );
+  /** Joined lines as they follow objects being moved, by id: drawn live, until the move is in the document. */
+  const [following, setFollowing] = useState<{
+    /** The document they were worked out from: once it changes (the move is in), they're dropped. */
+    doc: WorkspaceDocument;
+    lines: Record<ObjectId, DocObject>;
+  } | null>(null);
+  /** While a line's end is dragged or a line drawn: the attachment points shown, and the one the end would join. */
+  const [attach, setAttach] = useState<{ except: ObjectId[]; hot: Attachment | null; zoom: number } | null>(null);
+  const shown = useMemo(() => {
+    let doc = props.document;
+    if (live) doc = { ...doc, objects: { ...doc.objects, [live.id]: live } };
+    // Lines joined to what's being resized or turned follow it live (the owner's request).
+    const lines =
+      following?.doc === props.document
+        ? following.lines
+        : live
+          ? followingLines(props.document, doc, new Set([live.id]))
+          : null;
+    if (lines) doc = { ...doc, objects: { ...doc.objects, ...lines } };
+    return doc;
+  }, [live, following, props.document]);
   // The board's grid (the right-click menu, Ctrl + '): a pattern in screen pixels, moved and sized with the view.
   const gridId = `mc-grid-${useId().replace(/[^\w-]/g, "")}`;
   const gridPattern = useRef<SVGPatternElement>(null);
@@ -924,12 +957,23 @@ export default function SvgCanvas(props: CanvasViewProps) {
       /** The direction a Shift + drag chose, kept until the pointer lifts. */
       axis?: "x" | "y";
       /** Once it's past 4 px with the object selected: what moves, and by how much so far (canvas units). */
-      moving?: { ids: ObjectId[]; dx: number; dy: number };
+      moving?: { ids: ObjectId[]; dx: number; dy: number; joined?: boolean };
     } | null = null;
     let box: { id: number; start: ScreenPoint; shift: boolean } | null = null;
     // A shape being drawn (step 11): where it started, and a line's start after one tap (the second ends it).
     let drawing: { id: number; start: Point; startScreen: ScreenPoint } | null = null;
     let lineStart: Point | null = null;
+    // A line being drawn: the attachment points its start and end are on, if any.
+    let lineFrom: Attachment | null = null;
+    let lineTo: Attachment | null = null;
+    /** Where a line being drawn ends with the pointer at `to`: on an attachment point very near it, if there is one. */
+    const lineEnd = (to: Point) => {
+      const near = nearestAnchor(latest.current.document, to, ATTACH_REACH_PX / s.view.s);
+      const hot = near ? { id: near.id, anchor: near.anchor } : null;
+      if (!sameAttachment(hot, lineTo)) setAttach({ except: [], hot, zoom: s.view.s });
+      lineTo = hot;
+      return near?.at ?? null;
+    };
     // A pen stroke being drawn (step 12), and whether a stylus has drawn on this board yet.
     let stroke: { id: number; origin: Point; points: readonly Point[] } | null = null;
     let stylusSeen = false;
@@ -940,24 +984,21 @@ export default function SvgCanvas(props: CanvasViewProps) {
       setDraft(null);
       lineStart = null;
       if (!kind) return;
-      const end = dragEnd && even ? evenEnd(kind, start, dragEnd) : dragEnd;
+      // A line or arrow drawn from or to an attachment point is joined to that object there (bindings.ts).
+      const from = isLineTool(s.tool) ? lineFrom : null;
+      const onPoint = isLineTool(s.tool) && dragEnd ? lineEnd(dragEnd) : null;
+      const to = onPoint ? lineTo : null;
+      lineFrom = null;
+      lineTo = null;
+      setAttach(null);
+      const end = onPoint ?? (dragEnd && even ? evenEnd(kind, start, dragEnd) : dragEnd);
       let shape = shapeFromDrag(kind, start, end, drawingStyle());
-      // A line or arrow drawn from or to a shape is joined to it, its end put on the shape's edge (bindings.ts).
-      if (isLineTool(s.tool) && end) {
-        const doc = latest.current.document;
-        const joinAt = (p: Point) => {
-          const r = el.getBoundingClientRect();
-          const on = toScreen(s.view, p);
-          // The topmost object there an end can be joined to (not a frame, graph or geometry around it).
-          return objectsAtPoint(r.left + on.x, r.top + on.y).find((id) => {
-            const target = objectOf(doc, id);
-            return target ? canJoin(target) : false;
-          });
+      if (end && (from || to) && !(from && to && from.id === to.id && sameAttachment(from, to))) {
+        shape = {
+          ...shape,
+          ...(from ? { from: from.id, fromAnchor: from.anchor } : {}),
+          ...(to ? { to: to.id, toAnchor: to.anchor } : {}),
         };
-        const from = joinAt(start);
-        const to = joinAt(end);
-        if ((from || to) && from !== to)
-          shape = snapEnds(doc, { ...shape, ...(from ? { from } : {}), ...(to ? { to } : {}) });
       }
       // Back on Select first, so "Drew Rectangle 1" is what's said last.
       s.tool = "select";
@@ -969,6 +1010,9 @@ export default function SvgCanvas(props: CanvasViewProps) {
     cancelDrawing.current = () => {
       drawing = null;
       lineStart = null;
+      lineFrom = null;
+      lineTo = null;
+      setAttach(null);
       setDraft(null);
     };
     // A drag on a resize or rotation handle (step 10), with what it shows so far.
@@ -980,6 +1024,9 @@ export default function SvgCanvas(props: CanvasViewProps) {
       point?: number;
       /** Where a dragged line's point is now, and the line as it would be. */
       line?: Pick<Shape, "position" | "points" | "size" | "rotation">;
+      /** A dragged end: whether it's a line's first or last point, and the attachment point it's on, if any. */
+      end?: "from" | "to";
+      attach?: Attachment | null;
       corner: Corner;
       /** A side handle's side: resizing one way. */
       side?: Side;
@@ -1180,7 +1227,15 @@ export default function SvgCanvas(props: CanvasViewProps) {
       }
       if (!middleButton && shapeKindFor(s.tool)) {
         // A shape tool draws wherever it's pressed, over objects too.
-        drawing = { id: e.pointerId, start: lineStart ?? toScene(s.view, vp.local(at.x, at.y)), startScreen: at };
+        let start = lineStart ?? toScene(s.view, vp.local(at.x, at.y));
+        if (isLineTool(s.tool) && !lineStart) {
+          // A line starts on an attachment point if it's pressed very near one (and is joined there).
+          const near = nearestAnchor(latest.current.document, start, ATTACH_REACH_PX / s.view.s);
+          lineFrom = near ? { id: near.id, anchor: near.anchor } : null;
+          if (near) start = near.at;
+          setAttach({ except: [], hot: null, zoom: s.view.s });
+        }
+        drawing = { id: e.pointerId, start, startScreen: at };
         capture();
         return;
       }
@@ -1206,6 +1261,18 @@ export default function SvgCanvas(props: CanvasViewProps) {
                 : side
                   ? sidePoint(obj, side)
                   : cornerPoint(obj, corner);
+          // A line's end: the other objects' attachment points show while it's dragged (the owner's request).
+          const end =
+            point === undefined || obj?.type !== "shape"
+              ? undefined
+              : point === 0
+                ? "from"
+                : point === obj.points.length - 1
+                  ? "to"
+                  : undefined;
+          const joinedTo = end && obj?.type === "shape" ? obj[end] : undefined;
+          const joinedAt = end && obj?.type === "shape" ? obj[`${end}Anchor`] : undefined;
+          const attachment = joinedTo && joinedAt ? { id: joinedTo, anchor: joinedAt } : null;
           handle = {
             id: e.pointerId,
             object: grip.dataset.objectHandle!,
@@ -1214,7 +1281,9 @@ export default function SvgCanvas(props: CanvasViewProps) {
             corner,
             side,
             grab: { x: c.x - pressed.x, y: c.y - pressed.y },
+            ...(end ? { end, attach: attachment } : {}),
           };
+          if (end && obj) setAttach({ except: [obj.id], hot: attachment, zoom: s.view.s });
           handleDragged.current = true;
           capture();
           return;
@@ -1276,6 +1345,13 @@ export default function SvgCanvas(props: CanvasViewProps) {
         else press.moving.dx = 0;
       }
       preview.current.show(press.moving.ids, press.moving.dx, press.moving.dy);
+      // Lines joined to what's moving follow it as it goes (the owner's request).
+      if (press.moving.joined)
+        setFollowing(() => {
+          const doc = latest.current.document;
+          const lines = linesFollowingMove(doc, press!.moving!.ids, press!.moving!.dx, press!.moving!.dy);
+          return lines ? { doc, lines } : null;
+        });
     };
     let edgeFrame = 0;
     const edgePan = () => {
@@ -1329,14 +1405,18 @@ export default function SvgCanvas(props: CanvasViewProps) {
         const kind = shapeKindFor(s.tool);
         if (!kind || (!lineStart && !moved(drawing.startScreen, { x: e.clientX, y: e.clientY }))) return;
         const to = toScene(s.view, vp.local(e.clientX, e.clientY));
-        setDraft(shapeFromDrag(kind, drawing.start, to, drawingStyle(), "draft", e.shiftKey));
+        const onPoint = isLineTool(s.tool) ? lineEnd(to) : null;
+        if (onPoint) setDraft(shapeFromDrag(kind, drawing.start, onPoint, drawingStyle(), "draft"));
+        else setDraft(shapeFromDrag(kind, drawing.start, to, drawingStyle(), "draft", e.shiftKey));
         return;
       }
       if (lineStart && !drawing && isLineTool(s.tool)) {
         // After a line's first tap it follows the pointer to where the second tap will end it.
         const kind = shapeKindFor(s.tool)!;
         const to = toScene(s.view, vp.local(e.clientX, e.clientY));
-        setDraft(shapeFromDrag(kind, lineStart, to, drawingStyle(), "draft", e.shiftKey));
+        const onPoint = lineEnd(to);
+        if (onPoint) setDraft(shapeFromDrag(kind, lineStart, onPoint, drawingStyle(), "draft"));
+        else setDraft(shapeFromDrag(kind, lineStart, to, drawingStyle(), "draft", e.shiftKey));
         return;
       }
       if (handle && e.pointerId === handle.id) {
@@ -1349,6 +1429,15 @@ export default function SvgCanvas(props: CanvasViewProps) {
           let to = { x: scene.x + handle.grab.x, y: scene.y + handle.grab.y };
           const other = obj.points[handle.point === 0 ? 1 : handle.point - 1];
           if (e.shiftKey && other) to = evenEnd(obj.kind, pointOnBoard(obj, other), to);
+          if (handle.end) {
+            // An end very near another object's attachment point goes onto it, and is joined there when let
+            // go; nothing else pulls it (the owner's request, 30 November 2026).
+            const near = nearestAnchor(latest.current.document, to, ATTACH_REACH_PX / s.view.s, [obj.id]);
+            if (near) to = near.at;
+            const hot = near ? { id: near.id, anchor: near.anchor } : null;
+            if (!sameAttachment(hot, handle.attach ?? null)) setAttach({ except: [obj.id], hot, zoom: s.view.s });
+            handle.attach = hot;
+          }
           handle.line = movePoint(obj, handle.point, to);
           setLive({ ...obj, ...handle.line });
         } else if (handle.kind === "rotate") {
@@ -1371,7 +1460,8 @@ export default function SvgCanvas(props: CanvasViewProps) {
         const { document: doc, selection } = latest.current;
         if (!press.moving) {
           if (!moved(press.start, at) || !selection.includes(press.object)) return;
-          press.moving = { ids: movingIds(doc, selection), dx: 0, dy: 0 };
+          const ids = movingIds(doc, selection);
+          press.moving = { ids, dx: 0, dy: 0, joined: hasJoinedLines(doc, ids) };
           el.dataset.moving = "";
         }
         press.last = at;
@@ -1480,19 +1570,10 @@ export default function SvgCanvas(props: CanvasViewProps) {
         let change: CanvasChange | null = null;
         if (obj && e.type === "pointerup") {
           if (done.kind === "point" && done.line && obj.type === "shape" && done.point !== undefined) {
-            // Let go over a shape (an end only), it's joined to it, on its edge; anywhere else, not joined.
-            const doc = latest.current.document;
-            const end = done.point === 0 ? "from" : done.point === obj.points.length - 1 ? "to" : null;
-            let line: Shape = { ...obj, ...done.line };
-            let joined: ObjectId | undefined;
-            if (end) {
-              joined = objectsAtPoint(e.clientX, e.clientY).find((id) => {
-                const target = objectOf(doc, id);
-                return id !== obj.id && target ? canJoin(target) : false;
-              });
-              line = { ...line, [end]: joined };
-              if (joined) line = snapEnds(doc, line);
-            }
+            // An end let go on an attachment point is joined to that object there; anywhere else, it isn't
+            // (the document lets go of an end that moved off what it was joined to: bindings.ts).
+            const line = done.line;
+            const joined = done.end && done.attach ? done.attach : null;
             change = {
               kind: "update",
               id: obj.id,
@@ -1501,7 +1582,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
                 points: line.points,
                 size: line.size,
                 rotation: line.rotation,
-                ...(end && joined ? { [end]: joined } : {}),
+                ...(done.end && joined ? { [done.end]: joined.id, [`${done.end}Anchor`]: joined.anchor } : {}),
               },
             };
           } else if (done.kind === "rotate" && done.rotation !== undefined && done.rotation !== obj.rotation) {
@@ -1511,6 +1592,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
         // One change for the whole drag, one undo step ("Resized Oval", "Rotated Oval"); the document then
         // draws what the live object showed.
         setLive(null);
+        setAttach(null);
         if (change) latest.current.onChanges([change]);
         return;
       }
@@ -1525,8 +1607,14 @@ export default function SvgCanvas(props: CanvasViewProps) {
           if (changes.length) {
             latest.current.onChanges(changes);
             // Cleared when the moved document draws; this catches a change the app didn't take.
-            setTimeout(() => preview.current.clear(), 500);
-          } else preview.current.clear();
+            setTimeout(() => {
+              preview.current.clear();
+              setFollowing(null);
+            }, 500);
+          } else {
+            preview.current.clear();
+            setFollowing(null);
+          }
           return;
         }
         // A click (not a drag) on an object in a larger selection makes it the only one.
@@ -1942,9 +2030,13 @@ export default function SvgCanvas(props: CanvasViewProps) {
     if (state.current.focused) drawRing.current();
   }, [props.document]);
 
-  // The selection's outline follows the selection and the objects in it.
+  // A move's preview ends when the moved document is drawn (and the lines that followed it are dropped then).
   useEffect(() => {
     preview.current.clear();
+  }, [props.document]);
+
+  // The selection's outline follows the selection and the objects in it.
+  useEffect(() => {
     shownDoc.current = shown;
     drawSelection.current();
   }, [shown, props.selection]);
@@ -2101,6 +2193,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
               {drawObject(draft)}
             </g>
           ) : null}
+          {attach ? <AttachPoints doc={shown} except={attach.except} hot={attach.hot} zoom={attach.zoom} /> : null}
         </g>
         <g className="mc-selection" aria-hidden="true">
           <g ref={outlines} />

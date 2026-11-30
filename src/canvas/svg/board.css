@@ -212,6 +212,33 @@
   }
 }
 
+/* Attachment points (the owner's request, 30 November 2026): shown on other objects while a line's end is
+   dragged or a line drawn. A small ring at each; the one the end would join is bigger and filled, so it's
+   told by size and fill as well as color. */
+.mc-attach-point {
+  fill: var(--mc-bg);
+  stroke: var(--mc-accent);
+  stroke-width: var(--mc-border-width);
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.mc-attach-point[data-hot] {
+  fill: var(--mc-accent);
+  stroke: var(--mc-bg);
+}
+
+@media (forced-colors: active) {
+  .mc-attach-point {
+    fill: Canvas;
+    stroke: Highlight;
+  }
+  .mc-attach-point[data-hot] {
+    fill: Highlight;
+    stroke: Canvas;
+  }
+}
+
 /* The shape tools draw (step 11): a crosshair, and the shape being drawn shown as it will be. */
 .mc-board:is(
   [data-tool="rectangle"],

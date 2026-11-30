@@ -67,7 +67,21 @@ export function TableEditor({
     const el = box.current;
     if (!el) return;
     const out = (e: FocusEvent) => {
-      if (!el.contains(e.relatedTarget as Node | null)) finish();
+      if (el.contains(e.relatedTarget as Node | null)) return;
+      const from = e.target;
+      // Going nowhere can mean the focused cell was taken away with its row or column, or a button turned
+      // off (Remove last row with the caret in that row: the owner's report), which isn't clicking away. That
+      // shows once the change is drawn: then the editor stays, the focus on a cell that's left.
+      if (!e.relatedTarget && from instanceof HTMLElement) {
+        setTimeout(() => {
+          if (!el.isConnected || el.contains(document.activeElement)) return;
+          if (!from.isConnected || from.matches(":disabled")) {
+            el.querySelector<HTMLInputElement>("input")?.focus({ preventScroll: true });
+          } else finish();
+        });
+        return;
+      }
+      finish();
     };
     el.addEventListener("focusout", out);
     return () => el.removeEventListener("focusout", out);
@@ -95,6 +109,24 @@ export function TableEditor({
       }
       focusCell(row + 1, column);
     }
+  };
+
+  /** The cell with the focus, if one has it. */
+  const focusedCell = () => {
+    const active = document.activeElement;
+    if (!(active instanceof HTMLInputElement) || !box.current?.contains(active)) return null;
+    return { row: Number(active.dataset.row), column: Number(active.dataset.column) };
+  };
+  // Taking away the row or column the focus is in moves it to the one before, so typing carries on there.
+  const removeLastRow = () => {
+    const at = focusedCell();
+    onChange(withRowRemoved(cells, rows - 1));
+    if (at && at.row >= rows - 1) focusCell(rows - 2, at.column);
+  };
+  const removeLastColumn = () => {
+    const at = focusedCell();
+    onChange(withColumnRemoved(cells, columns - 1));
+    if (at && at.column >= columns - 1) focusCell(at.row, columns - 2);
   };
 
   const button = (label: string, action: () => void, disabled: boolean) => (
@@ -146,8 +178,8 @@ export function TableEditor({
       <div className="mc-table-editor-buttons">
         {button("Add row", () => onChange(withRowAdded(cells, rows)), rows >= TABLE_MAX_ROWS)}
         {button("Add column", () => onChange(withColumnAdded(cells, columns)), columns >= TABLE_MAX_COLUMNS)}
-        {button("Remove last row", () => onChange(withRowRemoved(cells, rows - 1)), rows <= 1)}
-        {button("Remove last column", () => onChange(withColumnRemoved(cells, columns - 1)), columns <= 1)}
+        {button("Remove last row", removeLastRow, rows <= 1)}
+        {button("Remove last column", removeLastColumn, columns <= 1)}
         {button("Done", finish, false)}
       </div>
     </div>

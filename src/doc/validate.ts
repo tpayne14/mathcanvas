@@ -482,6 +482,11 @@ function object(value: unknown, path: string, expectedId: string): DocObject {
         // What a line's ends are joined to, checked against the other objects once they're all read.
         ...(isLine && typeof o.from === "string" ? { from: o.from } : {}),
         ...(isLine && typeof o.to === "string" ? { to: o.to } : {}),
+        // And which attachment point of each (fractions of its box); one that isn't a point on the box is dropped.
+        ...(isLine && typeof o.from === "string" && anchorOf(o.fromAnchor)
+          ? { fromAnchor: anchorOf(o.fromAnchor) }
+          : {}),
+        ...(isLine && typeof o.to === "string" && anchorOf(o.toAnchor) ? { toAnchor: anchorOf(o.toAnchor) } : {}),
       };
     }
     case "freehand": {
@@ -634,13 +639,21 @@ export function keepBindingsThatExist(objects: Map<string, DocObject>) {
   };
   for (const [id, obj] of objects) {
     if (obj.type !== "shape" || (obj.from === undefined && obj.to === undefined)) continue;
-    const { from, to, ...rest } = obj;
+    const { from, to, fromAnchor, toAnchor, ...rest } = obj;
     objects.set(id, {
       ...rest,
-      ...(joinable(id, from) ? { from } : {}),
-      ...(joinable(id, to) ? { to } : {}),
+      ...(joinable(id, from) ? { from, ...(fromAnchor ? { fromAnchor } : {}) } : {}),
+      ...(joinable(id, to) ? { to, ...(toAnchor ? { toAnchor } : {}) } : {}),
     } as DocObject);
   }
+}
+
+/** An attachment point read from a file: fractions of a box from 0 to 1, or undefined if it isn't one. */
+function anchorOf(value: unknown): { x: number; y: number } | undefined {
+  if (typeof value !== "object" || value === null) return undefined;
+  const { x, y } = value as Record<string, unknown>;
+  const fraction = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 1;
+  return fraction(x) && fraction(y) ? { x, y } : undefined;
 }
 
 /**

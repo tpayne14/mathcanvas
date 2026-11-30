@@ -1180,6 +1180,20 @@ test.describe("the SVG board", () => {
     expect((await cells())?.[1]).toEqual(["-2", "4", ""]);
     await page.keyboard.press("ControlOrMeta+z");
     await expect.poll(async () => (await cells())?.length).toBe(6);
+    // With the caret in the bottom row, removing it keeps the table open, the caret in the row above (the
+    // owner's report); so does removing the right column with the caret in it.
+    await editor.getByRole("textbox", { name: "x, row 5" }).click();
+    await editor.getByRole("button", { name: "Remove last row" }).click();
+    await expect.poll(async () => (await cells())?.length).toBe(5);
+    await expect(editor).toBeVisible();
+    await expect(editor.getByRole("textbox", { name: "x, row 4" })).toBeFocused();
+    await editor.getByRole("textbox", { name: "Heading of column 3" }).click();
+    await editor.getByRole("button", { name: "Remove last column" }).click();
+    await expect.poll(async () => (await cells())?.[0]).toEqual(["x", "y"]);
+    await expect(editor.getByRole("textbox", { name: "Heading of column 2" })).toBeFocused();
+    await page.keyboard.press("ControlOrMeta+z");
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect.poll(async () => (await cells())?.length).toBe(6);
     await page.keyboard.press("Escape");
 
     // Its details: rows and columns, and every cell.
@@ -1220,9 +1234,15 @@ test.describe("the SVG board", () => {
     await page.mouse.click(typed.x + 1, typed.y + typed.height / 2);
     await expect(editor).toBeFocused();
     await page.keyboard.type("Oh, ");
+    // One Enter after typing starts a new line (the owner's report: it took two).
+    await page.keyboard.press("End");
+    const oneLine = (await editor.boundingBox())!.height;
+    await page.keyboard.press("Enter");
+    await expect.poll(async () => (await editor.boundingBox())!.height).toBeGreaterThan(oneLine * 1.5);
+    await page.keyboard.type("Bye");
     await page.keyboard.press("ControlOrMeta+i");
     await page.keyboard.press("Escape");
-    await expect.poll(async () => (await texts())[0]).toMatchObject({ text: "Oh, Hello there", italic: true });
+    await expect.poll(async () => (await texts())[0]).toMatchObject({ text: "Oh, Hello there\nBye", italic: true });
     expect((await texts())[0]!.width).toBeUndefined();
     // Its focus box is its writing's own size.
     const first = page.locator('.mc-objects > [data-object-type="text"]').first();
@@ -1474,8 +1494,9 @@ test.describe("the SVG board", () => {
     expect(median(editTimes)).toBeLessThan(500);
   });
 
-  test("an arrow drawn from one shape to another is joined to them, and follows when one moves", async ({ page }) => {
-    // The owner's decision of 27 November 2026: arrows stay joined to shapes, and the board file keeps it.
+  test("an arrow's ends join other objects only at their attachment points, and follow them live", async ({ page }) => {
+    // The owner's decision of 27 November 2026 (arrows stay joined to shapes) and request of 30 November 2026:
+    // attachment points on corners and sides, shown while an end is dragged, joined only very near one.
     const two = [
       {
         ...base("left", 100, 100),
@@ -1499,43 +1520,105 @@ test.describe("the SVG board", () => {
     const v = await view(page);
     const board = (await page.locator(".mc-board").boundingBox())!;
     const at = (x: number, y: number) => ({ x: board.x + v.tx + x * v.s, y: board.y + v.ty + y * v.s });
+    type O = {
+      id: string;
+      type: string;
+      from?: string;
+      to?: string;
+      fromAnchor?: { x: number; y: number };
+      toAnchor?: { x: number; y: number };
+      position: { x: number; y: number };
+      points: { x: number; y: number }[];
+    };
     const objects = () =>
       page.evaluate(() => {
-        type O = { id: string; type: string; from?: string; to?: string; position: { x: number; y: number } };
         type State = { doc: { order: string[]; objects: Record<string, O> } };
         const hook = (window as unknown as { __mathcanvas: { workspace: { store: { getState(): State } } } })
           .__mathcanvas;
         const { doc } = hook.workspace.store.getState();
         return doc.order.map((id) => doc.objects[id]!);
       });
+    const endOf = (o: O) => ({ x: o.position.x + o.points.at(-1)!.x, y: o.position.y + o.points.at(-1)!.y });
+    const points = page.locator(".mc-attach-point");
 
+    // Drawn from the rectangle's middle to near the oval's left side's middle: the start, away from any
+    // attachment point, isn't joined; the end, a few pixels off one, goes onto it and is joined there.
     await page.getByRole("button", { name: "Arrow", exact: true }).click();
     const a = at(150, 130);
-    const b = at(450, 130);
+    const b = at(403, 132);
     await page.mouse.move(a.x, a.y);
     await page.mouse.down();
     await page.mouse.move(b.x, b.y, { steps: 6 });
+    // While drawing, the objects' points show (8 each), and the one the end would join is marked.
+    await expect(points).toHaveCount(16);
+    await expect(page.locator(".mc-attach-point[data-hot]")).toHaveCount(1);
     await page.mouse.up();
+    await expect(points).toHaveCount(0);
     await expect.poll(async () => (await objects()).length).toBe(3);
-    const arrow = (await objects())[2]!;
-    expect(arrow).toMatchObject({ type: "shape", from: "left", to: "right" });
-    // Its ends are on the shapes' edges, not their middles.
-    expect(arrow.position.x).toBeCloseTo(208, 0);
+    let arrow = (await objects())[2]!;
+    expect(arrow.from).toBeUndefined();
+    expect(arrow).toMatchObject({ to: "right", toAnchor: { x: 0, y: 0.5 } });
+    expect(arrow.position).toEqual({ x: 150, y: 130 });
+    expect(endOf(arrow)).toEqual({ x: 400, y: 130 });
+    await expect(page.locator("#outline-region [role=option]").last()).toHaveAccessibleDescription(/Oval/);
+
+    // Its start dragged onto the rectangle's top right corner joins it there.
+    const startHandle = page.locator('.mc-handles [data-board-handle="p0"] .mc-handle-target');
+    let h = (await startHandle.boundingBox())!;
+    await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2);
+    await page.mouse.down();
+    const corner = at(198, 102);
+    await page.mouse.move(corner.x, corner.y, { steps: 5 });
+    await expect(page.locator(".mc-attach-point[data-hot]")).toHaveCount(1);
+    await page.mouse.up();
+    await expect.poll(async () => (await objects())[2]!.from).toBe("left");
+    arrow = (await objects())[2]!;
+    expect(arrow.fromAnchor).toEqual({ x: 1, y: 0 });
+    expect(arrow.position).toEqual({ x: 200, y: 100 });
     await expect(page.locator("#outline-region [role=option]").last()).toHaveAccessibleDescription(
       /Joins Rectangle to Oval/,
     );
 
-    // Moving the oval down by arrow keys takes the arrow's end with it, and undo puts both back in one step.
+    // Dragging the oval down with the mouse takes the arrow's end with it while it moves, before it's let go.
+    const oval = at(450, 110);
+    await page.mouse.click(oval.x, oval.y);
+    await page.mouse.move(oval.x, oval.y);
+    await page.mouse.down();
+    await page.mouse.move(oval.x, oval.y + 100 * v.s, { steps: 6 });
+    const drawnEnd = async () => {
+      const line = page.locator(`.mc-objects > [data-object-id="${arrow.id}"]`);
+      const box = (await line.boundingBox())!;
+      return box.y + box.height;
+    };
+    await expect.poll(drawnEnd).toBeGreaterThan(at(0, 220).y);
+    await page.mouse.up();
+    await expect.poll(async () => (await objects())[1]!.position.y).toBe(200);
+    expect(endOf((await objects())[2]!)).toEqual({ x: 400, y: 230 });
+
+    // Moving the oval by arrow keys takes it too, and undo puts both back in one step.
     await page.locator('.mc-objects > [data-object-id="right"]').focus();
     for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowDown");
-    await expect.poll(async () => (await objects())[1]!.position.y).toBe(150);
-    const followed = (await objects())[2]!;
-    expect(followed.from).toBe("left");
-    expect(followed.to).toBe("right");
-    expect(followed.position.y).toBeGreaterThan(130);
+    await expect.poll(async () => (await objects())[1]!.position.y).toBe(250);
+    expect(endOf((await objects())[2]!)).toEqual({ x: 400, y: 280 });
     await page.keyboard.press("ControlOrMeta+Z");
-    await expect.poll(async () => (await objects())[1]!.position.y).toBe(100);
-    expect((await objects())[2]!.position).toEqual(arrow.position);
+    await expect.poll(async () => (await objects())[1]!.position.y).toBe(200);
+    expect(endOf((await objects())[2]!)).toEqual({ x: 400, y: 230 });
+
+    // Its end dragged away from every point lets go: no longer joined, it stays where it was let go.
+    await page.locator(`.mc-objects > [data-object-id="${arrow.id}"]`).focus();
+    const endHandle = page.locator('.mc-handles [data-board-handle="p1"] .mc-handle-target');
+    h = (await endHandle.boundingBox())!;
+    await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2);
+    await page.mouse.down();
+    const away = at(320, 300);
+    await page.mouse.move(away.x, away.y, { steps: 5 });
+    await expect(page.locator(".mc-attach-point[data-hot]")).toHaveCount(0);
+    await page.mouse.up();
+    await expect.poll(async () => (await objects())[2]!.to).toBeUndefined();
+    arrow = (await objects())[2]!;
+    expect(arrow.toAnchor).toBeUndefined();
+    expect(arrow.from).toBe("left");
+    expect(endOf(arrow).x).toBeCloseTo(320, 0);
   });
 
   // Step 7: the objects in the accessibility tree and the keyboard. Reading order for EVERY_TYPE: the first
