@@ -10,8 +10,6 @@ Kept by the project manager, as [its playbook](playbook.md) says. Any session th
 
 Decisions and blockers only the owner can clear. Each says what it holds up.
 
-- **Merging [pull request 10](https://github.com/tpayne14/mathcanvas/pull/10)**, which brings the owner's five requests of 30 November 2026 to the test link: review and merge it on GitHub when ready.
-
 ### D7. Start the prototype's new layout (1.1 to 1.7) before the prototype tests? (asked 30 November 2026)
 
 **Question:** The owner asked when the prototype's layout comes (the toolbars and editing options right beside what's selected, as in the prototype). It's roadmap 1.1 to 1.7, which by the owner's decision of 24 November 2026 waits for the prototype tests (0.3), since what teachers and students say could change it. Start it now instead?
