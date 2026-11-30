@@ -145,6 +145,8 @@ function frameNameAt(board: Element, x: number, y: number): ObjectId | null {
 
 /** How far each further picture pasted or dropped at once is put from the one before, in canvas units. */
 const PICTURE_STEP = 24;
+/** How long after a click on the selected object the one behind it is picked: past a double-click's second press. */
+const PICK_BEHIND_MS = 350;
 /** How long a copy's message shows over the board. */
 const NOTICE_MS = 4000;
 
@@ -157,7 +159,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
   const outlines = useRef<SVGGElement>(null);
   const handles = useRef<SVGGElement>(null);
   /** Puts back a resize or turn's preview once the changed document draws (set by the gesture effect). */
-  const clearHandlePreview = useRef(() => {});
+  const clearHandlePreview = useRef<(restoreHandles?: boolean, drawn?: boolean) => void>(() => {});
   /** Drops a shape being drawn (Escape, another tool); set by the gesture effect. */
   const cancelDrawing = useRef(() => {});
   const selectBox = useRef<SVGRectElement>(null);
@@ -567,6 +569,8 @@ export default function SvgCanvas(props: CanvasViewProps) {
       object: ObjectId;
       shift: boolean;
       start: ScreenPoint;
+      /** It was already the one selected object when pressed (a click then picks what's behind it). */
+      alone?: boolean;
       /** Once it's past 4 px with the object selected: what moves, and by how much so far (canvas units). */
       moving?: { ids: ObjectId[]; dx: number; dy: number };
     } | null = null;
@@ -643,9 +647,14 @@ export default function SvgCanvas(props: CanvasViewProps) {
       undo.push({ el, style, set: value, was: el.style[style] });
       el.style[style] = value;
     };
-    /** Puts back what the preview changed, unless the board has drawn something new there since. */
-    const clearPreview = (restoreHandles = true) => {
+    /**
+     * Puts back what the preview changed, unless the board has drawn something new there since. With
+     * `drawn`, the document has just drawn the change: what's there now is right, even where it reads the
+     * same as the preview did (a turn's angle), so nothing is put back.
+     */
+    const clearPreview = (restoreHandles = true, drawn = false) => {
       const was = el.dataset.handling !== undefined;
+      if (drawn) undo = [];
       for (const u of undo.reverse()) {
         if (u.attr) {
           if (u.el.getAttribute(u.attr) !== u.set) continue;
@@ -716,6 +725,31 @@ export default function SvgCanvas(props: CanvasViewProps) {
       }
       return null;
     };
+    /** Every object whose hit area is under a point on screen, topmost first. */
+    const objectsAtPoint = (x: number, y: number): ObjectId[] => {
+      let hits: Element[] = [];
+      try {
+        hits = document.elementsFromPoint(x, y);
+      } catch {
+        return [];
+      }
+      const ids: ObjectId[] = [];
+      for (const hit of hits) {
+        const id = el.contains(hit) ? objectUnder(hit) : null;
+        if (id && !ids.includes(id)) ids.push(id);
+      }
+      return ids;
+    };
+    /**
+     * A click on the one selected object, when something is under it there, picks that instead (the
+     * owner's request, 30 November 2026): so an object behind another can be selected by clicking where it
+     * shows. Done a moment after the click, so a double-click still edits the object in front.
+     */
+    let pickBehind: ReturnType<typeof setTimeout> | null = null;
+    const cancelPickBehind = () => {
+      if (pickBehind) clearTimeout(pickBehind);
+      pickBehind = null;
+    };
     /** Past this many screen pixels a press is a drag, not a click (docs/canvas-plan.md, section 3). */
     const moved = (a: ScreenPoint, b: ScreenPoint) => Math.hypot(b.x - a.x, b.y - a.y) >= 4;
     /** Shows the selection box between two points on screen, or hides it. */
@@ -746,6 +780,8 @@ export default function SvgCanvas(props: CanvasViewProps) {
       el.querySelector(`.mc-objects > [data-object-id="${CSS.escape(id)}"]`)?.setAttribute("data-erasing", "");
     };
     const down = (e: PointerEvent) => {
+      // Another press (the second of a double-click) keeps the object in front.
+      cancelPickBehind();
       const middleButton = e.pointerType === "mouse" && e.button === 1;
       if (e.pointerType === "mouse" && e.button !== 0 && !middleButton) return;
       // A graph's slider or its typed value (the math layer) takes its own pointer, as on the Excalidraw board.
@@ -855,9 +891,10 @@ export default function SvgCanvas(props: CanvasViewProps) {
         }
         if (object) {
           const { selection } = latest.current;
+          const alone = selection.length === 1 && selection[0] === object;
           const next = clickSelection(selection, object, e.shiftKey);
           if (next !== selection) latest.current.onSelectionChange(next);
-          press = { id: e.pointerId, object, shift: e.shiftKey, start: at };
+          press = { id: e.pointerId, object, shift: e.shiftKey, start: at, alone };
           capture();
           return;
         }
@@ -1062,6 +1099,21 @@ export default function SvgCanvas(props: CanvasViewProps) {
           const { selection } = latest.current;
           const next = clickSelection(selection, press.object, press.shift, true);
           if (!press.shift && next.join() !== selection.join()) latest.current.onSelectionChange(next);
+          // Already the one selected: the object under it there, if any, is picked instead.
+          if (!press.shift && press.alone) {
+            const front = press.object;
+            const under = objectsAtPoint(at.x, at.y);
+            const behind = under[under.indexOf(front) + 1];
+            if (under.includes(front) && behind) {
+              cancelPickBehind();
+              pickBehind = setTimeout(() => {
+                pickBehind = null;
+                const now = latest.current.selection;
+                if (now.length === 1 && now[0] === front && latest.current.document.objects[behind])
+                  latest.current.onSelectionChange([behind]);
+              }, PICK_BEHIND_MS);
+            }
+          }
         }
         press = null;
         return;
@@ -1440,7 +1492,8 @@ export default function SvgCanvas(props: CanvasViewProps) {
   // The selection's outline follows the selection and the objects in it.
   useEffect(() => {
     preview.current.clear();
-    clearHandlePreview.current();
+    // The document drew: a resize or turn shows as the document now says.
+    clearHandlePreview.current(true, true);
     drawSelection.current();
   }, [props.document, props.selection]);
 

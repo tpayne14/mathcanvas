@@ -150,6 +150,16 @@ export function resizeChange(obj: DocObject, r: Resize): ObjectChange | null {
       const points = obj.points.map((p) => ({ x: tidy(p.x * r.sx), y: tidy(p.y * r.sy) }));
       return update({ size: sized(obj.size, r), points, position: tidyPoint(r.position) });
     }
+    case "geometry": {
+      // Its shapes grow and shrink with its box, kept square (its units stay square, so angles stay true),
+      // about the same middle; otherwise they'd stay the same size and be cut off (the owner's report).
+      const scale = Math.min(r.sx, r.sy);
+      return update({
+        size: sized(obj.size, r),
+        position: tidyPoint(r.position),
+        unit: Math.max(1, tidy(obj.unit * scale)),
+      });
+    }
     default:
       return update({ size: sized(obj.size, r), position: tidyPoint(r.position) });
   }

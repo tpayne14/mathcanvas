@@ -12,6 +12,17 @@ Decisions and blockers only the owner can clear. Each says what it holds up.
 
 - **Merging [pull request 10](https://github.com/tpayne14/mathcanvas/pull/10)**, which brings the owner's five requests of 30 November 2026 to the test link: review and merge it on GitHub when ready.
 
+### D7. Start the prototype's new layout (1.1 to 1.7) before the prototype tests? (asked 30 November 2026)
+
+**Question:** The owner asked when the prototype's layout comes (the toolbars and editing options right beside what's selected, as in the prototype). It's roadmap 1.1 to 1.7, which by the owner's decision of 24 November 2026 waits for the prototype tests (0.3), since what teachers and students say could change it. Start it now instead?
+
+1. **Yes, start with 1.1 and 1.2 now (recommended if the tests are more than a couple of weeks off).** The app shell (1.1) and the contextual bar (1.2) are the core of the prototype; what the tests change can be changed after. Risk: some rework.
+2. **No, keep waiting for the prototype tests.** Nothing is built twice, but building stays stopped until then.
+
+**Holds up:** all building (only small fixes are left otherwise).
+
+**Notified:** 30 November 2026 (asked in the session).
+
 ### Not holding anything up yet
 
 The owner's own items, from the roadmap. They're listed so nothing is forgotten; the project manager won't send notifications about them until they hold up work.
@@ -45,6 +56,7 @@ After that, 1.1 to 1.7 wait for the prototype tests (0.3).
 
 Latest first. Keep the last 15; the git history has the rest.
 
+- **30 November 2026:** Three of the owner's bug reports fixed: a turned object (or graph) stays drawn turned once the turn is done; a click on the selected object picks the one behind it there (clicks go round them, and a double-click still edits the front one); a geometry resized grows or shrinks its shapes with its box instead of cutting them off.
 - **30 November 2026:** The owner's request: formulas inside text, as in Word. Alt + = while typing text starts a formula in the line, on a light blue highlight; the right arrow at its end (or Enter, Escape, Tab) goes back to the text. Said as words in descriptions and read-aloud, and included in copied pictures; only for looking at. All five of the owner's requests are done.
 - **30 November 2026:** The owner's request: a shaded region on a graph keeps to its side of the graph's own functions too (curves typed on the board, inequalities by their edge), not only the lines placed in Interactive graphing. Its spoken description still names only the lines it's bounded by.
 - **30 November 2026:** Three of the owner's requests: the board itself shows no focus outline while tools are used (only when Tab, the skip link or F6 brings the focus, so keyboard users still see it); the corner handles stay visible and follow the object while it's resized or turned; the pen draws the same thickness however fast or slow it moves.

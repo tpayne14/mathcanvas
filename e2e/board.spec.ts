@@ -376,6 +376,45 @@ test.describe("the SVG board", () => {
     }
   });
 
+  test("a click on the selected object picks the one behind it there; a double-click still edits the front one", async ({
+    page,
+  }) => {
+    await openBoard(page);
+    const box = (await page.locator(".mc-board").boundingBox())!;
+    // Two filled-in boxes overlapping: the second drawn is in front.
+    for (const x of [200, 260]) {
+      await page.getByRole("button", { name: "Rectangle" }).click();
+      await page.mouse.move(box.x + x, box.y + 200);
+      await page.mouse.down();
+      await page.mouse.move(box.x + x + 150, box.y + 300, { steps: 4 });
+      await page.mouse.up();
+    }
+    const ids = await page
+      .locator(".mc-objects > [data-object-id]")
+      .evaluateAll((gs) => gs.map((g) => g.getAttribute("data-object-id")!));
+    const selected = () =>
+      page.evaluate(() => {
+        const hook = (
+          window as unknown as { __mathcanvas: { workspace: { store: { getState(): { selection: string[] } } } } }
+        ).__mathcanvas;
+        return hook.workspace.store.getState().selection;
+      });
+    // Where they overlap: inside both.
+    const spot = { x: box.x + 300, y: box.y + 250 };
+    await expect.poll(selected).toEqual([ids[1]]);
+    await page.mouse.click(spot.x, spot.y);
+    await expect.poll(selected).toEqual([ids[0]]);
+    // Clicked again, the one in front again: clicks there go round the objects under the pointer.
+    await page.mouse.click(spot.x, spot.y);
+    await page.waitForTimeout(500);
+    expect(await selected()).toEqual([ids[1]]);
+    // With the front one selected, a double-click edits it, not the one behind.
+    await page.mouse.click(box.x + 390, box.y + 250);
+    await expect.poll(selected).toEqual([ids[1]]);
+    await page.mouse.dblclick(spot.x, spot.y);
+    await expect(page.getByRole("textbox", { name: /^Text in Rectangle 2/ })).toBeVisible();
+  });
+
   test("the zoom buttons change the percentage", async ({ page }) => {
     await openBoard(page);
     await expect(zoomPercent(page)).toContainText("100%");
@@ -736,6 +775,12 @@ test.describe("the SVG board", () => {
     await page.mouse.up();
     await expect.poll(async () => (await size("oval")).rotation).toBe(90);
     expect(await lastAnnouncement(page)).toMatch(/^Rotated Oval/);
+    // It stays drawn turned once the turn is done, not back at 0 until it's moved (the owner's report).
+    await page.waitForTimeout(700);
+    await expect(page.locator('.mc-objects > [data-object-id="oval"] > g[transform]')).toHaveAttribute(
+      "transform",
+      /rotate\(90 /,
+    );
     await page.keyboard.press("ControlOrMeta+Z");
     await expect.poll(async () => (await size("oval")).rotation).toBe(0);
   });
