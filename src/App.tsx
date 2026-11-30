@@ -263,7 +263,9 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
       const mod = e.ctrlKey || e.metaKey;
       const key = e.key.toLowerCase();
       if (!mod || e.altKey || (key !== "z" && key !== "y")) return;
-      if (isTextEntry(e.target) || document.querySelector("dialog[open]")) return;
+      // A table's cells on the board go into the board as they're typed, so Ctrl + Z there undoes the board.
+      const inTable = e.target instanceof Element && Boolean(e.target.closest(".mc-table-editor"));
+      if ((isTextEntry(e.target) && !inTable) || document.querySelector("dialog[open]")) return;
       e.preventDefault();
       e.stopPropagation();
       const redo = key === "y" || e.shiftKey;

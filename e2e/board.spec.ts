@@ -1154,10 +1154,24 @@ test.describe("the SVG board", () => {
       /^Table, 3 columns by 6 rows; headings x, y, blank; row 1: -2, 4, blank/,
     );
     await expect(table.locator("text")).toHaveCount(4);
-    // One undo step for the whole edit.
+    // Each change was its own undo step: Ctrl + Z takes the column away, then the row Enter added.
     await page.keyboard.press("ControlOrMeta+z");
-    await expect.poll(async () => (await cells())?.[1]).toEqual(["", ""]);
+    await expect.poll(async () => (await cells())?.[0]).toEqual(["x", "y"]);
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect.poll(async () => (await cells())?.length).toBe(5);
     await page.keyboard.press("ControlOrMeta+y");
+    await page.keyboard.press("ControlOrMeta+y");
+    await expect.poll(async () => (await cells())?.[0]).toEqual(["x", "y", ""]);
+
+    // Remove last row takes the bottom row, and Ctrl + Z while still editing puts it back.
+    await table.dblclick();
+    await expect(editor.getByRole("textbox", { name: "x, row 1" })).toBeFocused();
+    await editor.getByRole("button", { name: "Remove last row" }).click();
+    await expect.poll(async () => (await cells())?.length).toBe(5);
+    expect((await cells())?.[1]).toEqual(["-2", "4", ""]);
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect.poll(async () => (await cells())?.length).toBe(6);
+    await page.keyboard.press("Escape");
 
     // Its details: rows and columns, and every cell.
     await table.focus();
@@ -1192,9 +1206,14 @@ test.describe("the SVG board", () => {
     await page.mouse.click(box.x + 150, box.y + 200);
     await expect(editor).toBeFocused();
     await page.keyboard.type("Hello there");
+    // A click in the text puts the caret there (the owner's report), and typing goes in at that place.
+    const typed = (await editor.boundingBox())!;
+    await page.mouse.click(typed.x + 1, typed.y + typed.height / 2);
+    await expect(editor).toBeFocused();
+    await page.keyboard.type("Oh, ");
     await page.keyboard.press("ControlOrMeta+i");
     await page.keyboard.press("Escape");
-    await expect.poll(async () => (await texts())[0]).toMatchObject({ text: "Hello there", italic: true });
+    await expect.poll(async () => (await texts())[0]).toMatchObject({ text: "Oh, Hello there", italic: true });
     expect((await texts())[0]!.width).toBeUndefined();
     // Its focus box is its writing's own size.
     const first = page.locator('.mc-objects > [data-object-type="text"]').first();
@@ -1486,18 +1505,23 @@ test.describe("the SVG board", () => {
     }
     expect(back).toEqual([...READING].reverse());
 
-    // Delete removes the focused object and lands on the next one; undo brings it back.
+    // Delete removes the focused object and goes back to the board, selecting nothing; undo brings it back.
     await page.keyboard.press("Tab"); // rect
     await page.keyboard.press("Tab"); // oval
     expect(await focusedId()).toBe("oval");
     await page.keyboard.press("Delete");
     await expect(page.locator('[data-object-id="oval"]')).toHaveCount(0);
     await expect(page.getByTestId("announcer-polite")).toHaveText(/^Deleted Oval/);
-    expect(await focusedId()).toBe("diamond");
+    expect(await focusedId()).toBeNull();
+    await expect(selected).toHaveCount(0);
     await page.keyboard.press("ControlOrMeta+z");
     await expect(page.locator('.mc-objects > [data-object-id="oval"]')).toHaveCount(1);
-    await page.keyboard.press("Shift+Tab");
-    expect(await focusedId()).toBe("oval");
+    // From the board, Tab goes through the objects again in reading order, to the oval.
+    await page.locator(".mc-board").focus();
+    for (const id of READING.slice(0, READING.indexOf("oval") + 1)) {
+      await page.keyboard.press("Tab");
+      expect(await focusedId()).toBe(id);
+    }
 
     // Escape clears the selection, then goes back to the board.
     await page.keyboard.press("Escape");

@@ -25,7 +25,7 @@ import { fingerDistance, Pinch } from "../../ui/pinch";
 import type { CanvasChange, CanvasController, CanvasTool, CanvasViewProps } from "../types";
 import "./board.css";
 import { boundsOfObjects, LABEL_FONT_SIZE, midpointAlong, placedBox, rotatePoint, rotationCenter } from "./drawing";
-import { besideBoard, boardStops, cachedReadingOrder, focusRingCorners, pixels, type Stop } from "./focus";
+import { besideBoard, boardStops, focusRingCorners, pixels, type Stop } from "./focus";
 import { arrowDelta, edgeSpeed, moveChanges, movingIds } from "./moving";
 import { addPoint, fingerPans, strokeFrom } from "./pen";
 import { evenEnd, isLineTool, shapeFromDrag, shapeKindFor } from "./shapes";
@@ -465,11 +465,17 @@ export default function SvgCanvas(props: CanvasViewProps) {
   });
   // A table being edited in place (TableEditor), and what to do when it's done.
   const [tableEdit, setTableEdit] = useState<ObjectId | null>(null);
-  const finishTableEdit = (id: ObjectId, cells: Cells | null) => {
-    setTableEdit(null);
+  /** A change made in the table editor: into the board at once, so it can be undone while still editing. */
+  const changeTable = (id: ObjectId, cells: Cells, coalesce?: string) => {
     const table = objectOf(latest.current.document, id);
-    if (table?.type === "table" && cells && !sameCells(cells, table.cells))
-      latest.current.onChanges([{ kind: "update", id, patch: { cells, size: sizeFor(table, cells) } }]);
+    if (table?.type !== "table" || sameCells(cells, table.cells)) return;
+    latest.current.onChanges(
+      [{ kind: "update", id, patch: { cells: cells.map((r) => [...r]), size: sizeFor(table, cells) } }],
+      coalesce ? { coalesce } : undefined,
+    );
+  };
+  const finishTableEdit = (id: ObjectId) => {
+    setTableEdit(null);
     // Back to the board, on the table, unless the focus has gone somewhere else on purpose.
     requestAnimationFrame(() => {
       const root = board.current;
@@ -1063,11 +1069,12 @@ export default function SvgCanvas(props: CanvasViewProps) {
       cancelPickBehind();
       const middleButton = e.pointerType === "mouse" && e.button === 1;
       if (e.pointerType === "mouse" && e.button !== 0 && !middleButton) return;
-      // A graph's slider or its typed value (the math layer) takes its own pointer, as on the Excalidraw board.
+      // A graph's slider or its typed value (the math layer), the table editor's fields and buttons, and text
+      // being edited (a click puts the caret there: the owner's report) take their own pointer.
       if (
         !middleButton &&
         e.target instanceof Element &&
-        e.target.closest(".mc-board-html :is(input, textarea, button)")
+        e.target.closest(".mc-board-html :is(input, textarea, button, .mc-text-editor)")
       )
         return;
       // A graph being edited in place takes its own pointer (step 14), as on the Excalidraw board.
@@ -1543,31 +1550,15 @@ export default function SvgCanvas(props: CanvasViewProps) {
         if (selection.length) latest.current.onSelectionChange([]);
         else el.focus({ preventScroll: true });
       } else if (e.key === "Delete" || e.key === "Backspace") {
-        // Removes the selection (or the focused object, if it isn't selected), then lands on the next
-        // object in reading order (or the one before), quietly, so the deletion is what's said.
+        // Removes the selection (or the focused object, if it isn't selected). The focus goes back to the
+        // board, and nothing else is selected (the owner's report: landing on the next object selected it).
         e.preventDefault();
         const targets = unlockedIds(doc, selection.includes(id) ? selection : [id]);
         if (!targets.length) {
           announce("It's locked. Unlock it first (Ctrl + Shift + L).");
           return;
         }
-        const doomed = new Set(targets);
-        const order = cachedReadingOrder(doc);
-        const at = order.indexOf(id);
-        const next =
-          order.slice(at + 1).find((o) => !doomed.has(o)) ??
-          order
-            .slice(0, at)
-            .reverse()
-            .find((o) => !doomed.has(o));
-        const nextEl = next
-          ? el.querySelector<SVGGElement>(`.mc-objects > [data-object-id="${CSS.escape(next)}"]`)
-          : null;
-        if (nextEl) {
-          s.quietFocus = true;
-          nextEl.focus({ preventScroll: true });
-          s.quietFocus = false;
-        } else el.focus({ preventScroll: true });
+        el.focus({ preventScroll: true });
         latest.current.onChanges(targets.map((t) => ({ kind: "delete", id: t })));
       }
     };
@@ -2033,7 +2024,8 @@ export default function SvgCanvas(props: CanvasViewProps) {
           <TableEditor
             key={tableEdit}
             table={objectOf(props.document, tableEdit) as Table}
-            onFinish={(cells) => finishTableEdit(tableEdit, cells)}
+            onChange={(cells, coalesce) => changeTable(tableEdit, cells, coalesce)}
+            onFinish={() => finishTableEdit(tableEdit)}
           />
         ) : null}
         {textEdit ? (
