@@ -36,7 +36,7 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 
 ## In progress
 
-_Nothing claimed._
+- **The owner's five board reports of 30 November 2026** (claimed 30 November 2026, https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ): the open-in-details button follows a moving object and hides while the details panel is open; lock and unlock from the right-click menu and Ctrl + Shift + L; the right-click menu gets Excalidraw's items, all working; wrapping in a frame never hides an object.
 
 ---
 
