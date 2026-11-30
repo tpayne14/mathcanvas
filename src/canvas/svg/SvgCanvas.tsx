@@ -840,6 +840,8 @@ export default function SvgCanvas(props: CanvasViewProps) {
       start: ScreenPoint;
       /** It was already the one selected object when pressed (a click then picks what's behind it). */
       alone?: boolean;
+      /** Shift + pressed while selected: a click (not a drag) takes it out of the selection. */
+      takeOut?: boolean;
       /** Once it's past 4 px with the object selected: what moves, and by how much so far (canvas units). */
       moving?: { ids: ObjectId[]; dx: number; dy: number };
     } | null = null;
@@ -1006,7 +1008,11 @@ export default function SvgCanvas(props: CanvasViewProps) {
       const middleButton = e.pointerType === "mouse" && e.button === 1;
       if (e.pointerType === "mouse" && e.button !== 0 && !middleButton) return;
       // A graph's slider or its typed value (the math layer) takes its own pointer, as on the Excalidraw board.
-      if (!middleButton && e.target instanceof Element && e.target.closest(".mc-board-html :is(input, textarea, button)"))
+      if (
+        !middleButton &&
+        e.target instanceof Element &&
+        e.target.closest(".mc-board-html :is(input, textarea, button)")
+      )
         return;
       // A graph being edited in place takes its own pointer (step 14), as on the Excalidraw board.
       if (inLiveMath(e.target)) return;
@@ -1123,9 +1129,13 @@ export default function SvgCanvas(props: CanvasViewProps) {
         if (object) {
           const { selection } = latest.current;
           const alone = selection.length === 1 && selection[0] === object;
-          const next = clickSelection(selection, object, e.shiftKey);
+          // Shift on an object already selected keeps it until the pointer comes up without moving: a Shift
+          // + drag moves the whole selection along one direction (the owner's request), a Shift + click
+          // takes it out.
+          const takeOut = e.shiftKey && selection.includes(object);
+          const next = takeOut ? selection : clickSelection(selection, object, e.shiftKey);
           if (next !== selection) latest.current.onSelectionChange(next);
-          press = { id: e.pointerId, object, shift: e.shiftKey, start: at, alone };
+          press = { id: e.pointerId, object, shift: e.shiftKey, start: at, alone, takeOut };
           capture();
           return;
         }
@@ -1212,6 +1222,11 @@ export default function SvgCanvas(props: CanvasViewProps) {
         }
         press.moving.dx = (at.x - press.start.x) / s.view.s;
         press.moving.dy = (at.y - press.start.y) / s.view.s;
+        // Shift keeps the move across or up and down, whichever it's gone further (the owner's request).
+        if (e.shiftKey) {
+          if (Math.abs(press.moving.dx) >= Math.abs(press.moving.dy)) press.moving.dy = 0;
+          else press.moving.dx = 0;
+        }
         preview.current.show(press.moving.ids, press.moving.dx, press.moving.dy);
         return;
       }
@@ -1328,7 +1343,8 @@ export default function SvgCanvas(props: CanvasViewProps) {
         if (!moved(press.start, at)) {
           const { selection } = latest.current;
           const next = clickSelection(selection, press.object, press.shift, true);
-          if (!press.shift && next.join() !== selection.join()) latest.current.onSelectionChange(next);
+          if ((!press.shift || press.takeOut) && next.join() !== selection.join())
+            latest.current.onSelectionChange(next);
           // Already the one selected: the object under it there, if any, is picked instead.
           if (!press.shift && press.alone) {
             const front = press.object;

@@ -439,22 +439,23 @@ describe("moving (step 9)", () => {
     expect(state.selection).toEqual(["oval", "frame"]);
   });
 
-  it("dragging an object that isn't selected after a Shift + click doesn't move anything", () => {
-    const { group, onChanges } = renderBoard();
+  it("Shift + drag moves the selection across or up and down only; Shift + click takes it out", () => {
+    const { group, onChanges, onSelectionChange } = renderBoard();
     const rect = group("rect").querySelector("rect")!;
     pointer("pointerDown", rect, 50, 50);
     pointer("pointerUp", rect, 50, 50);
-    fireEvent.pointerDown(rect, {
-      pointerId: 1,
-      pointerType: "mouse",
-      button: 0,
-      clientX: 50,
-      clientY: 50,
-      shiftKey: true,
-    });
-    pointer("pointerMove", rect, 150, 150);
-    pointer("pointerUp", rect, 150, 150);
-    expect(onChanges).not.toHaveBeenCalled();
+    const shift = (type: "pointerDown" | "pointerMove" | "pointerUp", x: number, y: number) =>
+      fireEvent[type](rect, { pointerId: 1, pointerType: "mouse", button: 0, clientX: x, clientY: y, shiftKey: true });
+    shift("pointerDown", 50, 50);
+    shift("pointerMove", 150, 90);
+    shift("pointerUp", 150, 90);
+    expect(onChanges).toHaveBeenLastCalledWith([
+      { kind: "update", id: "rect", patch: { position: { x: 120, y: 30 } } },
+    ]);
+    onSelectionChange.mockClear();
+    shift("pointerDown", 150, 50);
+    shift("pointerUp", 150, 50);
+    expect(onSelectionChange).toHaveBeenLastCalledWith([], undefined);
   });
 
   it("arrow keys move the focused object 10 units, Shift 1, coalesced into one step per run", async () => {
