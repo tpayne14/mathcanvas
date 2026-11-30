@@ -201,18 +201,18 @@ export function midpointAlong(points: readonly Point[]): Point {
 }
 
 /**
- * A pen stroke as a filled outline path, as Excalidraw draws it: `perfect-freehand` with simulated
- * pressure (the document keeps no pressures), the stroke finished.
+ * A pen stroke as a filled outline path: `perfect-freehand`, the same thickness all along, however fast or
+ * slow it was drawn (the owner's request, 30 November 2026: simulated pressure made slow strokes thicker),
+ * smoothed, the stroke finished.
  */
 export function freehandPath(points: readonly Point[], width: number): string {
   const input = points.length ? points.map((p) => [p.x, p.y]) : [[0, 0]];
   const outline = getStroke(input, {
-    simulatePressure: true,
+    simulatePressure: false,
     size: width * PEN_SIZE_PER_WIDTH,
-    thinning: 0.6,
+    thinning: 0,
     smoothing: 0.5,
     streamline: 0.5,
-    easing: (t) => Math.sin((t * Math.PI) / 2),
     last: true,
   });
   if (outline.length === 0) return "";

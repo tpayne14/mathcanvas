@@ -25,7 +25,7 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 
 ## In progress
 
-- **The owner's five requests of 30 November 2026** (Up next, 1 to 5). Claimed 30 November 2026 by the project manager ([session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)).
+- **The owner's five requests of 30 November 2026** (Up next, 1 and 2). Claimed 30 November 2026 by the project manager ([session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)).
 
 ---
 
@@ -33,12 +33,9 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 
 In order. Each step leaves the branch working.
 
-1. **The canvas itself gets no focus outline** (the owner's request, 30 November 2026): only objects on it show the focus ring, never the whole board.
-2. **Corner handles stay visible while resizing** (the owner's request).
-3. **The pen's thickness doesn't depend on speed** (the owner's request): a slow stroke is as thick as a fast one.
-4. **Interactive graphing shades with the graph's own functions too** (the owner's request): regions are bounded by the functions typed on the board, not only the lines placed in Interactive graphing.
-5. **Math written in a text box, as in Word** (the owner's request): Alt + = starts a formula inside the text, shown in a light blue highlight; it's only for looking at (no graphing, solving or sliders).
-6. **Sync: a shape left out after a rare merge.** The random three-store sync test (`sync.test.ts`) still finds, about once in 25,000 runs, a shape that merges into one with no `size`, so it's left out of the board. The test's Yjs client ids now come from its seed (28 November 2026), so a failure replays from the seed fast-check prints; 125,000 seeded runs haven't hit it yet. When CI or a stress run does, replay it, find which commands do it and keep that object whole as `shapeContent` does for kind and points. Low priority: about 1 in 25,000 runs, and it can no longer take CI down. The test no longer shrinks a failure, so it can't run CI out of memory meanwhile.
+1. **Interactive graphing shades with the graph's own functions too** (the owner's request): regions are bounded by the functions typed on the board, not only the lines placed in Interactive graphing.
+2. **Math written in a text box, as in Word** (the owner's request): Alt + = starts a formula inside the text, shown in a light blue highlight; it's only for looking at (no graphing, solving or sliders).
+3. **Sync: a shape left out after a rare merge.** The random three-store sync test (`sync.test.ts`) still finds, about once in 25,000 runs, a shape that merges into one with no `size`, so it's left out of the board. The test's Yjs client ids now come from its seed (28 November 2026), so a failure replays from the seed fast-check prints; 125,000 seeded runs haven't hit it yet. When CI or a stress run does, replay it, find which commands do it and keep that object whole as `shapeContent` does for kind and points. Low priority: about 1 in 25,000 runs, and it can no longer take CI down. The test no longer shrinks a failure, so it can't run CI out of memory meanwhile.
 
 After that, 1.1 to 1.7 wait for the prototype tests (0.3).
 
@@ -48,6 +45,7 @@ After that, 1.1 to 1.7 wait for the prototype tests (0.3).
 
 Latest first. Keep the last 15; the git history has the rest.
 
+- **30 November 2026:** Three of the owner's requests: the board itself shows no focus outline while tools are used (only when Tab, the skip link or F6 brings the focus, so keyboard users still see it); the corner handles stay visible and follow the object while it's resized or turned; the pen draws the same thickness however fast or slow it moves.
 - **28 November 2026:** The owner merged pull request 9: the test link (`main`) has MathCanvas's own board. `redesign` carries on from it.
 - **28 November 2026:** The owner answered D6: option 1. A pull request from `redesign` into `main` puts the new board on the test link; it's waiting on the owner's review. Logged in the roadmap's Decisions.
 - **28 November 2026:** 1.8 is done (D5): Excalidraw is removed from `redesign`, with its package (233 packages in all), scripts, policy exceptions and the hidden board setting; the Eraser works on MathCanvas's own board; Trusted Types cover the whole page; `npm audit` finds nothing. 240 e2e and 1995 unit tests pass.

@@ -20,8 +20,16 @@
   cursor: grabbing;
 }
 
-/* The board fills its region, so its focus ring is drawn just inside its edge, where it can't be cut off. */
-.mc-board:focus-visible {
+/*
+ * The board itself shows no focus ring while it's used with a tool (the owner's request, 30 November 2026):
+ * only objects on it do. It shows one only when the keyboard brought the focus there (Tab or the "Skip to
+ * canvas" link), so someone moving by keyboard still sees where they are. Drawn just inside its edge, where
+ * it can't be cut off.
+ */
+.mc-board:focus {
+  outline: none;
+}
+.mc-board[data-keyboard-focus]:focus-visible {
   outline: var(--mc-focus-width) solid var(--mc-focus);
   outline-offset: calc(-1 * var(--mc-focus-width));
 }
@@ -189,7 +197,6 @@
 }
 
 .mc-board:not([data-tool="select"]) .mc-handles,
-.mc-board[data-handling] .mc-handles,
 .mc-board[data-handling] .mc-selection-outline,
 .mc-board[data-moving] .mc-handles {
   visibility: hidden;

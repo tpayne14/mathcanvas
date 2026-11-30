@@ -22,6 +22,7 @@ import {
   drawnStrokeWidth,
   equationSize,
   freehandPath,
+  PEN_SIZE_PER_WIDTH,
   localBox,
   midpointAlong,
   objectTransform,
@@ -131,6 +132,18 @@ describe("drawing geometry for the SVG board", () => {
       { x: 20, y: 0 },
     );
     expect(midpointAlong([])).toEqual({ x: 0, y: 0 });
+  });
+
+  it("draws a pen stroke the same thickness whether it was drawn slowly or quickly", () => {
+    // The same straight line: slow (points close together) and fast (points far apart).
+    const slow = Array.from({ length: 101 }, (_, i) => ({ x: i * 2, y: 0 }));
+    const fast = Array.from({ length: 11 }, (_, i) => ({ x: i * 20, y: 0 }));
+    const thickness = (d: string) => {
+      const ys = [...d.matchAll(/-?\d+(?:\.\d+)?/g)].map((m) => Number(m[0])).filter((_, i) => i % 2 === 1);
+      return Math.max(...ys) - Math.min(...ys);
+    };
+    expect(thickness(freehandPath(slow, 2))).toBeCloseTo(thickness(freehandPath(fast, 2)), 0);
+    expect(thickness(freehandPath(slow, 2))).toBeCloseTo(2 * PEN_SIZE_PER_WIDTH, 0);
   });
 
   it("outlines a pen stroke with perfect-freehand, wider for a thicker line", () => {

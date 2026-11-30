@@ -297,6 +297,28 @@ test.describe("the SVG board", () => {
     await expect(groups).toHaveCount(3);
   });
 
+  test("the board itself shows no focus outline when a tool is used, only when the keyboard brings the focus", async ({
+    page,
+  }) => {
+    await openBoard(page);
+    const board = page.locator(".mc-board");
+    const outline = () => board.evaluate((el) => getComputedStyle(el).outlineStyle);
+    // A tool chosen with its letter, then the board clicked: focused, but no outline round the whole board.
+    await page.getByRole("button", { name: "Rectangle" }).click();
+    await page.keyboard.press("o");
+    const box = (await board.boundingBox())!;
+    await page.mouse.click(box.x + 300, box.y + 300);
+    await expect(board).toBeFocused();
+    expect(await outline()).toBe("none");
+    // Reached with F6 (from the toolbar), it shows where the keyboard is.
+    await page.getByRole("button", { name: "Select", exact: true }).first().focus();
+    await expect(async () => {
+      await page.keyboard.press("F6");
+      await expect(board).toBeFocused({ timeout: 500 });
+    }).toPass();
+    await expect.poll(outline).toBe("solid");
+  });
+
   test("the zoom buttons change the percentage", async ({ page }) => {
     await openBoard(page);
     await expect(zoomPercent(page)).toContainText("100%");
@@ -630,6 +652,12 @@ test.describe("the SVG board", () => {
     await page.mouse.move(c.x, c.y);
     await page.mouse.down();
     await page.mouse.move(c.x + 30, c.y + 20, { steps: 5 });
+    // The handles stay visible while it's resized, the dragged one under the pointer (the owner's request).
+    const dragged = page.locator('.mc-handles [data-board-handle="2"] .mc-handle-dot');
+    await expect(dragged).toBeVisible();
+    const during = (await dragged.boundingBox())!;
+    expect(Math.abs(during.x + during.width / 2 - (c.x + 30))).toBeLessThan(6);
+    await expect(page.locator(".mc-handles .mc-handle-dot")).toHaveCount(5);
     await page.mouse.up();
     await expect.poll(async () => (await size("oval")).size!.width).toBeGreaterThan(before.size!.width + 10);
     expect(await lastAnnouncement(page)).toMatch(/^Resized Oval/);
