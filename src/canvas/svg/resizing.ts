@@ -5,9 +5,9 @@ import { toScreen, type ScreenPoint, type Viewport } from "./viewport";
 
 /**
  * Resizing and rotating on the new board (docs/canvas-plan.md, section 3, step 10): the pure parts. A
- * selected object has a handle at each corner of its box (turned with it) and one above it to turn it;
- * when it's too small on screen for the corner handles to sit 8 px apart, it has one handle below it
- * instead, which resizes from the bottom right. Every handle is at least the Button size's target.
+ * selected object has a handle at each corner of its box (turned with it) and one above it to turn it,
+ * however small it is on screen (the owner's request, 30 November 2026: zoom in to reach them). Every
+ * handle is at least the Button size's target.
  */
 
 /** Corners in order round the box: top left, top right, bottom right, bottom left. */
@@ -21,10 +21,8 @@ export const ROTATION_SNAP = 15;
 export const MIN_SIZE = 4;
 
 export interface HandleLayout {
-  /** The four corner handles' middles, or null when they wouldn't fit apart (see `single`). */
-  corners: [ScreenPoint, ScreenPoint, ScreenPoint, ScreenPoint] | null;
-  /** The one handle below a small object (resizing from its bottom right), or null. */
-  single: ScreenPoint | null;
+  /** The four corner handles' middles. */
+  corners: [ScreenPoint, ScreenPoint, ScreenPoint, ScreenPoint];
   /** The rotation handle above the object, or null for a frame (frames don't turn). */
   rotate: ScreenPoint | null;
 }
@@ -45,26 +43,20 @@ export function screenCorners(obj: DocObject, view: Viewport): ScreenPoint[] {
 }
 
 /**
- * Where a selected object's handles go on screen, for handles `target` pixels across: on its corners
- * when each side is long enough on screen for neighbouring handles to sit HANDLE_GAP apart, else one
- * below it; the rotation handle a gap above its top edge's middle, turned with it.
+ * Where a selected object's handles go on screen, for handles `target` pixels across: on its corners,
+ * and the rotation handle a gap above its top edge's middle, turned with it.
  */
 export function handleLayout(obj: DocObject, view: Viewport, target: number): HandleLayout {
   const [tl, tr, br, bl] = screenCorners(obj, view) as [ScreenPoint, ScreenPoint, ScreenPoint, ScreenPoint];
-  const across = Math.hypot(tr.x - tl.x, tr.y - tl.y);
-  const down = Math.hypot(bl.x - tl.x, bl.y - tl.y);
-  const fits = across >= target + HANDLE_GAP && down >= target + HANDLE_GAP;
   // "Up" and "down" on the object, turned with it.
   const a = (obj.rotation * Math.PI) / 180;
   const up = { x: Math.sin(a), y: -Math.cos(a) };
   const away = target + HANDLE_GAP;
   const topMiddle = { x: (tl.x + tr.x) / 2, y: (tl.y + tr.y) / 2 };
-  const bottomMiddle = { x: (bl.x + br.x) / 2, y: (bl.y + br.y) / 2 };
   // A corner handle reaches target / 2 past the box, so the rotation handle clears it by the gap.
-  const reach = fits ? target / 2 + away : away;
+  const reach = target / 2 + away;
   return {
-    corners: fits ? [tl, tr, br, bl] : null,
-    single: fits ? null : { x: bottomMiddle.x - up.x * away, y: bottomMiddle.y - up.y * away },
+    corners: [tl, tr, br, bl],
     rotate: obj.type === "frame" ? null : { x: topMiddle.x + up.x * reach, y: topMiddle.y + up.y * reach },
   };
 }
@@ -85,10 +77,26 @@ export interface Resize {
   middle: Point;
 }
 
+/** Where corner `corner` of the object's box is on the board. */
+export function cornerPoint(obj: DocObject, corner: Corner): Point {
+  const b = localBox(obj);
+  const local = { x: corner === 1 || corner === 2 ? b.maxX : b.minX, y: corner >= 2 ? b.maxY : b.minY };
+  const r = rotatePoint(local, rotationCenter(obj), obj.rotation);
+  return { x: obj.position.x + r.x, y: obj.position.y + r.y };
+}
+
+/**
+ * Whether a resize keeps the object's proportions without Shift: text and equations (their font grows,
+ * as in Excalidraw) and geometry (its units stay square, the owner's request of 30 November 2026).
+ */
+export const keepsProportions = (obj: DocObject) =>
+  obj.type === "text" || obj.type === "equation" || obj.type === "geometry";
+
 /**
  * Resizing by dragging corner `corner` to `pointer` (canvas units): the opposite corner stays where it
- * is on the board. `keepShape` (Shift) stretches both ways by the larger amount. A side with no length
- * (a flat line) keeps none.
+ * is on the board, and the dragged one follows the pointer. `keepShape` (Shift, or an object that always
+ * keeps its proportions) stretches both ways by the larger amount. Dragged past the opposite corner, the
+ * box stays at its smallest. A side with no length (a flat line) keeps none.
  */
 export function resizeBy(obj: DocObject, corner: Corner, pointer: Point, keepShape: boolean): Resize {
   const b = localBox(obj);
@@ -99,14 +107,17 @@ export function resizeBy(obj: DocObject, corner: Corner, pointer: Point, keepSha
   const at = toLocal(obj, pointer);
   const ow = b.maxX - b.minX;
   const oh = b.maxY - b.minY;
-  let sx = ow ? Math.max(MIN_SIZE, Math.abs(at.x - anchor.x)) / ow : 1;
-  let sy = oh ? Math.max(MIN_SIZE, Math.abs(at.y - anchor.y)) / oh : 1;
+  // How far the pointer is from the fixed corner, toward the dragged one.
+  const dirX = Math.sign(xs[corner]! - anchor.x) || 1;
+  const dirY = Math.sign(ys[corner]! - anchor.y) || 1;
+  let sx = ow ? Math.max(MIN_SIZE, (at.x - anchor.x) * dirX) / ow : 1;
+  let sy = oh ? Math.max(MIN_SIZE, (at.y - anchor.y) * dirY) / oh : 1;
   if (keepShape && ow && oh) sx = sy = Math.max(sx, sy);
   const w = ow * sx;
   const h = oh * sy;
   // The new box, from the fixed corner toward the corner being dragged, in the old box's units.
-  const left = xs[corner]! >= anchor.x ? anchor.x : anchor.x - w;
-  const top = ys[corner]! >= anchor.y ? anchor.y : anchor.y - h;
+  const left = dirX > 0 ? anchor.x : anchor.x - w;
+  const top = dirY > 0 ? anchor.y : anchor.y - h;
   const middleLocal = { x: left + w / 2, y: top + h / 2 };
   const turned = rotatePoint(middleLocal, rotationCenter(obj), obj.rotation);
   const middle = { x: obj.position.x + turned.x, y: obj.position.y + turned.y };
@@ -128,8 +139,9 @@ export function resizeChange(obj: DocObject, r: Resize): ObjectChange | null {
   switch (obj.type) {
     case "text":
     case "equation": {
+      // Any size, not only whole ones, so the text grows smoothly with the pointer, as in Excalidraw.
       const scale = Math.min(r.sx, r.sy);
-      const fontSize = Math.max(8, Math.round(obj.fontSize * scale));
+      const fontSize = Math.max(8, tidy(obj.fontSize * scale));
       if (fontSize === obj.fontSize) return null;
       const scaled = { ...obj, fontSize };
       const b = localBox(scaled);

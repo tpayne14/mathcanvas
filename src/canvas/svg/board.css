@@ -197,7 +197,6 @@
 }
 
 .mc-board:not([data-tool="select"]) .mc-handles,
-.mc-board[data-handling] .mc-selection-outline,
 .mc-board[data-moving] .mc-handles {
   visibility: hidden;
 }

@@ -70,7 +70,7 @@ export const TOOL_INFO: Record<AppTool, ToolInfo> = {
     icon: <Triangle size={ICON} />,
     key: "Y",
   },
-  eraser: { label: "Eraser", hint: "Erase what you touch", icon: <Eraser size={ICON} />, key: "E" },
+  eraser: { label: "Eraser", hint: "Erase pen drawings you touch", icon: <Eraser size={ICON} />, key: "E" },
 };
 
 export const TOOLS = Object.keys(TOOL_INFO) as AppTool[];

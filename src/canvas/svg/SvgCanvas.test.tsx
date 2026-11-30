@@ -92,8 +92,9 @@ describe("the SVG board", () => {
     expect(c.toClient(c.toScene(250, 300))).toEqual({ x: 250, y: 300 });
   });
 
-  it("pans by dragging the empty board, but not with Shift or a drawing tool", async () => {
+  it("pans by dragging with the Hand tool, but not with Select (a selection box) or a drawing tool", async () => {
     const { board, view, controller } = renderBoard();
+    controller().setTool("hand");
     fireEvent.pointerDown(board, { pointerId: 1, pointerType: "mouse", button: 0, clientX: 200, clientY: 200 });
     expect(board).toHaveAttribute("data-panning");
     fireEvent.pointerMove(board, { pointerId: 1, pointerType: "mouse", clientX: 230, clientY: 180 });
@@ -102,6 +103,11 @@ describe("the SVG board", () => {
     expect(controller().toClient({ x: 0, y: 0 })).toEqual({ x: 130, y: 30 });
     await waitFor(() => expect(transformOf(view)).toBe("translate(30 -20) scale(1)"));
 
+    controller().setTool("select");
+    fireEvent.pointerDown(board, { pointerId: 5, pointerType: "mouse", button: 0, clientX: 0, clientY: 0 });
+    expect(board).not.toHaveAttribute("data-panning");
+    fireEvent.pointerMove(board, { pointerId: 5, pointerType: "mouse", clientX: 100, clientY: 100 });
+    fireEvent.pointerUp(board, { pointerId: 5, pointerType: "mouse" });
     fireEvent.pointerDown(board, {
       pointerId: 2,
       pointerType: "mouse",

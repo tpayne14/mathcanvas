@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_BOX_SIZE, DEFAULT_LINE_LENGTH } from "../../doc/factories";
-import { shapeFromDrag, shapeKindFor } from "./shapes";
+import { evenEnd, shapeFromDrag, shapeKindFor } from "./shapes";
 
 /** Drawing shapes on the new board, the pure parts (docs/canvas-plan.md, step 11). */
 
@@ -45,5 +45,17 @@ describe("drawing shapes", () => {
       { x: 0, y: 0 },
       { x: DEFAULT_LINE_LENGTH, y: 0 },
     ]);
+  });
+
+  it("with Shift, draws squares and circles, and lines across, up or at 45° (the owner's request)", () => {
+    const square = shapeFromDrag("rectangle", { x: 100, y: 100 }, { x: 40, y: 180 }, {}, undefined, true);
+    expect(square).toMatchObject({ position: { x: 20, y: 100 }, size: { width: 80, height: 80 } });
+    const circle = shapeFromDrag("ellipse", { x: 0, y: 0 }, { x: 50, y: 20 }, {}, undefined, true);
+    expect(circle.size).toEqual({ width: 50, height: 50 });
+    expect(evenEnd("line", { x: 0, y: 0 }, { x: 100, y: 10 })).toEqual({ x: 100, y: 0 });
+    expect(evenEnd("arrow", { x: 0, y: 0 }, { x: 4, y: -90 })).toEqual({ x: 0, y: -90 });
+    const diagonal = evenEnd("line", { x: 0, y: 0 }, { x: 60, y: 50 });
+    expect(diagonal.x).toBeCloseTo(55);
+    expect(diagonal.y).toBeCloseTo(55);
   });
 });
