@@ -36,7 +36,7 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 
 ## In progress
 
-_Nothing claimed._
+- **The owner's three requests of 30 November 2026** (claimed 30 November 2026, https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ): Select all from the menu picks the Select tool; a geometry's grid can show on the board; a grid on the board itself, from the right-click menu.
 
 ---
 
