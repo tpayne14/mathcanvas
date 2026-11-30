@@ -36,7 +36,7 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 
 ## In progress
 
-_Nothing claimed._
+- **The owner's nine board reports of 30 November 2026** (claimed 30 November 2026, https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ): Shift draws squares, circles and 45° lines; a drag with Select draws a selection box (two fingers pan); two fingers never erase; the Eraser takes only pen drawings; graphs and equations resize live; corner handles always (no single handle) and following the pointer; text resizes as in Excalidraw; turns stay drawn; geometry resizes with its proportions kept and stays in its box. D7 (1.1, 1.2) waits until these are done.
 
 ---
 
