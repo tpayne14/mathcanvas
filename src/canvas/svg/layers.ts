@@ -7,7 +7,8 @@ const inHtml = (obj: DocObject) =>
 
 /**
  * The objects drawn after the topmost one in the HTML layer that aren't in it themselves: drawn in an SVG above
- * that layer, so what's newer (a pen stroke over a graph) shows on top of it. Empty when nothing is in it.
+ * that layer, so what's newer (a pen stroke over a graph) shows on top of it. Empty when nothing is in it,
+ * so a board without math is drawn in one layer.
  */
 export function drawnAboveMath(doc: WorkspaceDocument): ReadonlySet<ObjectId> {
   let top = -1;
@@ -15,5 +16,7 @@ export function drawnAboveMath(doc: WorkspaceDocument): ReadonlySet<ObjectId> {
     const obj = doc.objects[id];
     if (obj && inHtml(obj)) top = i;
   });
+  // With nothing in the HTML layer, everything stays in the one drawing below it.
+  if (top < 0) return new Set();
   return new Set(doc.order.slice(top + 1).filter((id) => doc.objects[id]));
 }

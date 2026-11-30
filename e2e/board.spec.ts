@@ -354,6 +354,15 @@ test.describe("the SVG board", () => {
       await expect(board).toBeFocused({ timeout: 500 });
     }).toPass();
     await expect.poll(outline).toBe("solid");
+    // A click on the board, which already has the focus, takes it away (the owner's report).
+    await page.mouse.click(box.x + 300, box.y + 300);
+    await expect.poll(outline).toBe("none");
+    // Enter that finishes something and hands the focus back to the board isn't the keyboard bringing it.
+    await page.getByRole("button", { name: "Select", exact: true }).first().focus();
+    await page.keyboard.press("Enter");
+    await board.focus();
+    await page.waitForTimeout(100);
+    expect(await outline()).toBe("none");
   });
 
   test("Alt + = writes a formula in text, as in Word, shown on a light blue highlight and said as words", async ({
@@ -1272,10 +1281,9 @@ test.describe("the SVG board", () => {
     await page.mouse.down();
     // To the board's right edge, and held there a moment.
     await page.mouse.move(box.x + box.width - 4, from.y, { steps: 10 });
-    await page.waitForTimeout(600);
+    // Held there until the view has moved (slower in CI's WebKit, which has no GPU).
+    await expect.poll(async () => (await view(page)).tx, { timeout: 10_000 }).toBeLessThan(before.tx - 50);
     await page.mouse.up();
-    const after = await view(page);
-    expect(after.tx).toBeLessThan(before.tx - 50);
     // The rectangle went with the view: further along the board than the pointer moved on screen.
     const x = await page.evaluate(() => {
       type State = { doc: { objects: Record<string, { position: { x: number } }> } };

@@ -1799,11 +1799,15 @@ export default function SvgCanvas(props: CanvasViewProps) {
     let lastKey: string | null = null;
     let lastPointerType = "mouse";
     const noteKey = (e: KeyboardEvent) => {
-      lastKey = e.key;
+      // Enter counts only on a link (the "Skip to canvas" link): Enter finishing an edit that hands the focus
+      // back to the board isn't the keyboard bringing someone there (the owner's report).
+      lastKey = e.key === "Enter" && !(e.target instanceof HTMLAnchorElement) ? "Enter (not a link)" : e.key;
     };
     const notePointer = (e: PointerEvent) => {
       lastKey = null;
       lastPointerType = e.pointerType;
+      // A press on the board takes its keyboard outline away, also when it already had the focus.
+      if (e.target instanceof Node && el.contains(e.target)) delete el.dataset.keyboardFocus;
     };
     window.addEventListener("keydown", noteKey, true);
     window.addEventListener("pointerdown", notePointer, true);

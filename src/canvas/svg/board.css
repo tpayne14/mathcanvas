@@ -433,5 +433,6 @@
 }
 .mc-board-top .mc-objects > [data-object-id],
 .mc-board-top .mc-handles {
-  pointer-events: auto;
+  /* As in the drawing below (SVG's own default), so each part takes the pointer the same way. */
+  pointer-events: visiblePainted;
 }
