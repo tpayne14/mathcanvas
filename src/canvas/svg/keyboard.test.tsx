@@ -481,7 +481,7 @@ describe("resizing and rotating (step 10)", () => {
     pointer("pointerUp", target, x, y);
   };
 
-  it("shows handles on the one selected object: corners when they fit, one below when they don't", () => {
+  it("shows handles on the one selected object, at its corners however small it is", () => {
     const { group, container } = renderBoard();
     const handles = () =>
       [...container.querySelectorAll<SVGGElement>(".mc-handles [data-board-handle]")].map((h) => h.dataset.boardHandle);
@@ -489,9 +489,9 @@ describe("resizing and rotating (step 10)", () => {
     select(group("oval").querySelector("ellipse")!, 290, 50);
     expect(handles()).toEqual(["0", "1", "2", "3", "rotate"]);
     expect(container.querySelector(".mc-handle-target")).toHaveAttribute("r", "22");
-    // The rectangle is only 40 high: one handle below it.
+    // The rectangle is only 40 high: still its corners (the owner's request).
     select(group("rect").querySelector("rect")!, 50, 50);
-    expect(handles()).toEqual(["single", "rotate"]);
+    expect(handles()).toEqual(["0", "1", "2", "3", "rotate"]);
     // A frame doesn't turn; none with two selected.
     select(group("frame").querySelector("[data-part=hit]")!, 400, 400);
     expect(handles()).toEqual(["0", "1", "2", "3"]);
@@ -506,14 +506,14 @@ describe("resizing and rotating (step 10)", () => {
     expect(handles()).toEqual([]);
   });
 
-  it("dragging a corner previews the new size, then reports it once", () => {
+  it("dragging a corner draws the new size live, then reports it once", () => {
     const { group, container, onChanges } = renderBoard();
     select(group("oval").querySelector("ellipse")!, 290, 50);
     const corner = container.querySelector('[data-board-handle="2"] .mc-handle-target')!;
     // The bottom-right corner (330, 80) to (370, 110): 120 by 90.
     pointer("pointerDown", corner, 330, 80);
     pointer("pointerMove", corner, 370, 110);
-    expect(group("oval").querySelector(":scope > g")!.getAttribute("transform")).toContain("scale(1.5 1.5)");
+    expect(group("oval").querySelector("ellipse")).toHaveAttribute("rx", "60");
     expect(onChanges).not.toHaveBeenCalled();
     pointer("pointerUp", corner, 370, 110);
     expect(onChanges).toHaveBeenCalledTimes(1);

@@ -9,7 +9,16 @@ import {
 } from "../../doc/factories";
 import type { DocObject } from "../../doc/types";
 import { drawnBounds, equationSize, localBox, rotatePoint, rotationCenter } from "./drawing";
-import { HANDLE_GAP, handleLayout, resizeBy, resizeChange, rotationTo, screenCorners } from "./resizing";
+import {
+  cornerPoint,
+  HANDLE_GAP,
+  handleLayout,
+  keepsProportions,
+  resizeBy,
+  resizeChange,
+  rotationTo,
+  screenCorners,
+} from "./resizing";
 
 /** Resizing and rotating on the new board, the pure parts (docs/canvas-plan.md, step 10). */
 
@@ -26,7 +35,7 @@ function onBoard(obj: DocObject, p: { x: number; y: number }) {
 }
 
 describe("handles", () => {
-  it("sit on the corners when they fit 8 px apart, and the rotation handle clears them above", () => {
+  it("sit on the corners, and the rotation handle clears them above", () => {
     const layout = handleLayout(rect(), at100, 44);
     expect(layout.corners).toEqual([
       { x: 100, y: 100 },
@@ -34,32 +43,13 @@ describe("handles", () => {
       { x: 300, y: 200 },
       { x: 100, y: 200 },
     ]);
-    expect(layout.single).toBeNull();
     // Half a handle above the corner handles' tops, plus the gap, plus half its own.
     expect(layout.rotate).toEqual({ x: 200, y: 100 - 22 - 44 - HANDLE_GAP });
   });
 
-  it("keep the same size and gap on screen at every zoom and Button size", () => {
-    for (const s of [0.25, 1, 4]) {
-      for (const target of [44, 56, 64]) {
-        const layout = handleLayout(rect(), { tx: 0, ty: 0, s }, target);
-        const corners = screenCorners(rect(), { tx: 0, ty: 0, s });
-        const across = corners[1]!.x - corners[0]!.x;
-        const down = corners[3]!.y - corners[0]!.y;
-        if (layout.corners) {
-          // Neighbouring handles' edges are at least the gap apart.
-          expect(across - target).toBeGreaterThanOrEqual(HANDLE_GAP);
-          expect(down - target).toBeGreaterThanOrEqual(HANDLE_GAP);
-        } else {
-          expect(Math.min(across, down)).toBeLessThan(target + HANDLE_GAP);
-          // One handle, a target and a gap below the bottom edge.
-          expect(layout.single!.y - corners[2]!.y).toBeCloseTo(target + HANDLE_GAP);
-        }
-      }
-    }
-    // At 25% the 200 by 100 box is 50 by 25 on screen: one handle. At 400%, corners.
-    expect(handleLayout(rect(), { tx: 0, ty: 0, s: 0.25 }, 44).corners).toBeNull();
-    expect(handleLayout(rect(), { tx: 0, ty: 0, s: 4 }, 64).corners).not.toBeNull();
+  it("stay on the corners however small the object is on screen (the owner's request)", () => {
+    const corners = screenCorners(rect(), { tx: 0, ty: 0, s: 0.25 });
+    expect(handleLayout(rect(), { tx: 0, ty: 0, s: 0.25 }, 64).corners).toEqual(corners);
   });
 
   it("turn with the object, and a frame has no rotation handle", () => {
@@ -174,6 +164,32 @@ describe("resizing", () => {
     });
     // No change of size, no change.
     expect(resizeChange(text, resizeBy(text, 2, { x: tb.maxX, y: tb.maxY }, false))).toBeNull();
+  });
+});
+
+describe("resizing follows the pointer (the owner's reports, 30 November 2026)", () => {
+  it("puts the dragged corner where the pointer is, the opposite one staying put", () => {
+    const obj = rect(30);
+    const fixed = cornerPoint(obj, 0);
+    const r = resizeBy(obj, 2, { x: 400, y: 300 }, false);
+    const change = resizeChange(obj, r);
+    const resized = { ...obj, ...(change?.kind === "update" ? change.patch : {}) } as DocObject;
+    expect(cornerPoint(resized, 0).x).toBeCloseTo(fixed.x, 1);
+    expect(cornerPoint(resized, 0).y).toBeCloseTo(fixed.y, 1);
+    expect(cornerPoint(resized, 2).x).toBeCloseTo(400, 1);
+    expect(cornerPoint(resized, 2).y).toBeCloseTo(300, 1);
+  });
+
+  it("stays at its smallest when dragged past the opposite corner, instead of growing again", () => {
+    const r = resizeBy(rect(), 2, { x: 0, y: 0 }, false);
+    expect(r.sx * 200).toBeCloseTo(4);
+    expect(r.sy * 100).toBeCloseTo(4);
+  });
+
+  it("keeps text, equations and geometry in proportion", () => {
+    expect(keepsProportions(rect())).toBe(false);
+    expect(keepsProportions(createGeometry({ position: { x: 0, y: 0 } }))).toBe(true);
+    expect(keepsProportions(createText({ text: "Hi", position: { x: 0, y: 0 } }))).toBe(true);
   });
 });
 

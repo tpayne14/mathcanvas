@@ -43,7 +43,7 @@ export function clickSelection(
   return selection;
 }
 
-/** Adds the objects a Shift + drag box picked to the selection, keeping its order and leaving none twice. */
+/** Adds the objects a Shift + drag selection box picked to the selection, keeping its order and leaving none twice. */
 export function addToSelection(selection: readonly ObjectId[], ids: readonly ObjectId[]): readonly ObjectId[] {
   const added = ids.filter((id) => !selection.includes(id));
   return added.length ? [...selection, ...added] : selection;

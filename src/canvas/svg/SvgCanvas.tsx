@@ -1,4 +1,4 @@
-import { useEffect, useImperativeHandle, useRef, useState } from "react";
+import { useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { announce } from "../../a11y/announcer";
 import { ContextMenu } from "../../ui/base/ContextMenu";
 import type { MenuItem } from "../../ui/base/Menu";
@@ -22,20 +22,21 @@ import {
 import { fingerDistance, Pinch } from "../../ui/pinch";
 import type { CanvasChange, CanvasController, CanvasTool, CanvasViewProps } from "../types";
 import "./board.css";
-import {
-  boundsOfObjects,
-  LABEL_FONT_SIZE,
-  localBox,
-  midpointAlong,
-  placedBox,
-  rotatePoint,
-  rotationCenter,
-} from "./drawing";
+import { boundsOfObjects, LABEL_FONT_SIZE, midpointAlong, placedBox, rotatePoint, rotationCenter } from "./drawing";
 import { besideBoard, boardStops, cachedReadingOrder, focusRingCorners, pixels, type Stop } from "./focus";
 import { arrowDelta, moveChanges, movingIds } from "./moving";
 import { addPoint, fingerPans, strokeFrom } from "./pen";
-import { isLineTool, shapeFromDrag, shapeKindFor } from "./shapes";
-import { handleLayout, resizeBy, resizeChange, rotationTo, type Corner, type Resize } from "./resizing";
+import { evenEnd, isLineTool, shapeFromDrag, shapeKindFor } from "./shapes";
+import {
+  cornerPoint,
+  handleLayout,
+  keepsProportions,
+  resizeBy,
+  resizeChange,
+  rotationTo,
+  type Corner,
+  type Resize,
+} from "./resizing";
 import { addToSelection, boxBetween, clickSelection, objectsInBox } from "./selection";
 import { MathLayer } from "./MathLayer";
 import { TextEditor, type TextEdit } from "./TextEditor";
@@ -106,8 +107,8 @@ const wheelInput = (event: WheelEvent): WheelInput => ({
   shiftKey: event.shiftKey,
 });
 
-/** The object as a resize would leave it, for drawing its handles during the drag. */
-function resizedPreview(obj: DocObject, r: Resize): DocObject {
+/** The object as a resize would leave it, drawn live during the drag. */
+function resizedObject(obj: DocObject, r: Resize): DocObject {
   const change = resizeChange(obj, r);
   return change?.kind === "update" ? ({ ...obj, ...change.patch } as DocObject) : obj;
 }
@@ -158,8 +159,18 @@ export default function SvgCanvas(props: CanvasViewProps) {
   const ring = useRef<SVGPolygonElement>(null);
   const outlines = useRef<SVGGElement>(null);
   const handles = useRef<SVGGElement>(null);
-  /** Puts back a resize or turn's preview once the changed document draws (set by the gesture effect). */
-  const clearHandlePreview = useRef<(restoreHandles?: boolean, drawn?: boolean) => void>(() => {});
+  /**
+   * The object being resized or turned, as the drag would leave it: drawn instead of the document's until
+   * the pointer lifts, so everything (a graph's plot, an equation, a geometry's shapes) changes live, and
+   * the board draws it the one way it draws everything.
+   */
+  const [live, setLive] = useState<DocObject | null>(null);
+  const shown = useMemo(
+    () => (live ? { ...props.document, objects: { ...props.document.objects, [live.id]: live } } : props.document),
+    [live, props.document],
+  );
+  /** The document as drawn (with the live object), for the selection's outline and handles. */
+  const shownDoc = useRef(shown);
   /** Drops a shape being drawn (Escape, another tool); set by the gesture effect. */
   const cancelDrawing = useRef(() => {});
   const selectBox = useRef<SVGRectElement>(null);
@@ -388,7 +399,8 @@ export default function SvgCanvas(props: CanvasViewProps) {
   const drawSelection = useRef(() => {
     const group = outlines.current;
     if (!group) return;
-    const { document: doc, selection } = latest.current;
+    const { selection } = latest.current;
+    const doc = shownDoc.current;
     const view = state.current.view;
     const ids = selection.filter((id) => objectOf(doc, id));
     while (group.childElementCount > ids.length) group.lastElementChild!.remove();
@@ -408,8 +420,8 @@ export default function SvgCanvas(props: CanvasViewProps) {
 
   /**
    * The resize and rotation handles of the one selected object (step 10), in screen pixels: a target of
-   * `--mc-size-target` (the Button size's) round a small visible dot, at its corners or, when it's too
-   * small on screen for them to sit 8 px apart, one below it; and one above it to turn it.
+   * `--mc-size-target` (the Button size's) round a small visible dot, at its corners, and one above it to
+   * turn it.
    */
   const drawHandles = useRef((obj: DocObject | null) => {
     const group = handles.current;
@@ -421,8 +433,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
     const target = targetSize(board.current);
     const layout = handleLayout(obj, state.current.view, target);
     const wanted: [string, ScreenPoint][] = [
-      ...(layout.corners ?? []).map((at, i): [string, ScreenPoint] => [String(i), at]),
-      ...(layout.single ? [["single", layout.single] as [string, ScreenPoint]] : []),
+      ...layout.corners.map((at, i): [string, ScreenPoint] => [String(i), at]),
       ...(layout.rotate ? [["rotate", layout.rotate] as [string, ScreenPoint]] : []),
     ];
     // The same object's same handles (as during a resize): moved where they are, so the one being dragged
@@ -456,8 +467,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
       g.append(title, hit, dot);
       group.append(g);
     };
-    layout.corners?.forEach((at, i) => add(String(i), at, "Drag to resize"));
-    if (layout.single) add("single", layout.single, "Drag to resize");
+    layout.corners.forEach((at, i) => add(String(i), at, "Drag to resize"));
     if (layout.rotate) add("rotate", layout.rotate, "Drag to turn");
   });
 
@@ -563,7 +573,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
     const s = state.current;
     const touches = new Map<number, ScreenPoint>();
     let drag: { id: number; last: ScreenPoint; start: ScreenPoint } | null = null;
-    // A press on an object with Select (step 8), or a Shift + drag box on the empty board, until the pointer comes up.
+    // A press on an object with Select (step 8), or a selection box dragged on the empty board, until the pointer comes up.
     let press: {
       id: number;
       object: ObjectId;
@@ -574,7 +584,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
       /** Once it's past 4 px with the object selected: what moves, and by how much so far (canvas units). */
       moving?: { ids: ObjectId[]; dx: number; dy: number };
     } | null = null;
-    let box: { id: number; start: ScreenPoint } | null = null;
+    let box: { id: number; start: ScreenPoint; shift: boolean } | null = null;
     // A shape being drawn (step 11): where it started, and a line's start after one tap (the second ends it).
     let drawing: { id: number; start: Point; startScreen: ScreenPoint } | null = null;
     let lineStart: Point | null = null;
@@ -583,11 +593,12 @@ export default function SvgCanvas(props: CanvasViewProps) {
     let stylusSeen = false;
     const drawingStyle = () => s.drawingStyle;
     /** Adds the drawn shape, selected, and goes back to Select, as the Excalidraw board does. */
-    const finishShape = (start: Point, end: Point | null) => {
+    const finishShape = (start: Point, dragEnd: Point | null, even = false) => {
       const kind = shapeKindFor(s.tool);
       setDraft(null);
       lineStart = null;
       if (!kind) return;
+      const end = dragEnd && even ? evenEnd(kind, start, dragEnd) : dragEnd;
       let shape = shapeFromDrag(kind, start, end, drawingStyle());
       // A line or arrow drawn from or to a shape is joined to it, its end put on the shape's edge (bindings.ts).
       if (isLineTool(s.tool) && end) {
@@ -622,72 +633,11 @@ export default function SvgCanvas(props: CanvasViewProps) {
       object: ObjectId;
       kind: "resize" | "rotate";
       corner: Corner;
+      /** From the pointer to the grabbed corner when it was pressed (canvas units), kept through the drag. */
+      grab: Point;
       resize?: Resize;
       rotation?: number;
     } | null = null;
-    // What a handle drag's preview changed, to put back unless the drawing changed it since.
-    let undo: {
-      el: Element;
-      attr?: string;
-      style?: keyof CSSStyleDeclaration & string;
-      set: string;
-      was: string | null;
-    }[] = [];
-    const showAttr = (el: Element | null, attr: string, value: string) => {
-      if (!el) return;
-      undo.push({ el, attr, set: value, was: el.getAttribute(attr) });
-      el.setAttribute(attr, value);
-    };
-    const showStyle = (
-      el: HTMLElement | null,
-      style: "left" | "top" | "width" | "height" | "transform",
-      value: string,
-    ) => {
-      if (!el) return;
-      undo.push({ el, style, set: value, was: el.style[style] });
-      el.style[style] = value;
-    };
-    /**
-     * Puts back what the preview changed, unless the board has drawn something new there since. With
-     * `drawn`, the document has just drawn the change: what's there now is right, even where it reads the
-     * same as the preview did (a turn's angle), so nothing is put back.
-     */
-    const clearPreview = (restoreHandles = true, drawn = false) => {
-      const was = el.dataset.handling !== undefined;
-      if (drawn) undo = [];
-      for (const u of undo.reverse()) {
-        if (u.attr) {
-          if (u.el.getAttribute(u.attr) !== u.set) continue;
-          if (u.was === null) u.el.removeAttribute(u.attr);
-          else u.el.setAttribute(u.attr, u.was);
-        } else if (u.style) {
-          const st = (u.el as HTMLElement).style;
-          if (st[u.style as "left"] !== u.set) continue;
-          st[u.style as "left"] = u.was ?? "";
-        }
-      }
-      undo = [];
-      delete el.dataset.handling;
-      // The handles followed the preview; back where the object is.
-      if (was && restoreHandles) drawSelection.current();
-    };
-    clearHandlePreview.current = clearPreview;
-    /** Shows a resize or turn on the object's drawing and its HTML, without touching the document. */
-    const previewHandle = (
-      obj: DocObject,
-      transform: string,
-      html: Partial<Record<"left" | "top" | "width" | "height" | "transform", string>> | undefined,
-      shown: DocObject,
-    ) => {
-      clearPreview(false);
-      el.dataset.handling = "";
-      // The handles stay visible, at the object's corners as it's being resized or turned (the owner's request).
-      drawHandles.current(shown);
-      const sel = `[data-object-id="${CSS.escape(obj.id)}"]`;
-      showAttr(el.querySelector(`.mc-objects > ${sel} > g[transform]`), "transform", transform);
-      const box = el.querySelector<HTMLElement>(`.mc-board-html > ${sel}`);
-      for (const [k, v] of Object.entries(html ?? {})) showStyle(box, k as "left", v!);
-    };
     let pinch: { zoom: number; scale: Pinch; anchor: { x: number; y: number } } | null = null;
 
     const setPanning = (on: boolean) => {
@@ -772,9 +722,11 @@ export default function SvgCanvas(props: CanvasViewProps) {
 
     /** The Eraser's drag: its pointer, and what it has touched so far. */
     let erasing: { id: number; ids: Set<ObjectId> } | null = null;
+    /** The Eraser takes only pen drawings (the owner's request): other objects are deleted by selecting them. */
     const eraseAt = (at: ScreenPoint) => {
       if (!erasing) return;
-      const id = objectAtPoint(at.x, at.y);
+      const doc = latest.current.document;
+      const id = objectsAtPoint(at.x, at.y).find((o) => objectOf(doc, o)?.type === "freehand");
       if (!id || erasing.ids.has(id)) return;
       erasing.ids.add(id);
       el.querySelector(`.mc-objects > [data-object-id="${CSS.escape(id)}"]`)?.setAttribute("data-erasing", "");
@@ -807,7 +759,12 @@ export default function SvgCanvas(props: CanvasViewProps) {
           box = null;
           drawBox(null, null);
           handle = null;
-          clearPreview();
+          setLive(null);
+          // Two fingers move the board: nothing the first touched is erased (the owner's request).
+          if (erasing) {
+            erasing = null;
+            el.querySelectorAll(".mc-objects > [data-erasing]").forEach((g) => g.removeAttribute("data-erasing"));
+          }
           // A second finger landing cancels the stroke and pinches instead.
           if (stroke) {
             stroke = null;
@@ -871,11 +828,16 @@ export default function SvgCanvas(props: CanvasViewProps) {
         if (named) grip = null;
         if (grip) {
           const name = grip.dataset.boardHandle!;
+          const corner = (Number(name) || 0) as Corner;
+          const obj = objectOf(latest.current.document, grip.dataset.objectHandle!);
+          const pressed = toScene(s.view, vp.local(at.x, at.y));
+          const c = obj && name !== "rotate" ? cornerPoint(obj, corner) : pressed;
           handle = {
             id: e.pointerId,
             object: grip.dataset.objectHandle!,
             kind: name === "rotate" ? "rotate" : "resize",
-            corner: (name === "single" ? 2 : Number(name) || 0) as Corner,
+            corner,
+            grab: { x: c.x - pressed.x, y: c.y - pressed.y },
           };
           capture();
           return;
@@ -898,12 +860,11 @@ export default function SvgCanvas(props: CanvasViewProps) {
           capture();
           return;
         }
-        if (e.shiftKey) {
-          // Shift + drag on the empty board draws a selection box.
-          box = { id: e.pointerId, start: at };
-          capture();
-          return;
-        }
+        // A drag on the empty board draws a selection box (Shift adds to the selection); a click there clears
+        // it. Two fingers, the middle button, the Hand tool and scrolling move the board.
+        box = { id: e.pointerId, start: at, shift: e.shiftKey };
+        capture();
+        return;
       }
       if (!middleButton && !PANNING_TOOLS.has(s.tool)) return;
       capture();
@@ -944,48 +905,30 @@ export default function SvgCanvas(props: CanvasViewProps) {
       if (drawing && e.pointerId === drawing.id) {
         const kind = shapeKindFor(s.tool);
         if (!kind || (!lineStart && !moved(drawing.startScreen, { x: e.clientX, y: e.clientY }))) return;
-        setDraft(
-          shapeFromDrag(kind, drawing.start, toScene(s.view, vp.local(e.clientX, e.clientY)), drawingStyle(), "draft"),
-        );
+        const to = toScene(s.view, vp.local(e.clientX, e.clientY));
+        setDraft(shapeFromDrag(kind, drawing.start, to, drawingStyle(), "draft", e.shiftKey));
         return;
       }
       if (lineStart && !drawing && isLineTool(s.tool)) {
         // After a line's first tap it follows the pointer to where the second tap will end it.
         const kind = shapeKindFor(s.tool)!;
-        setDraft(
-          shapeFromDrag(kind, lineStart, toScene(s.view, vp.local(e.clientX, e.clientY)), drawingStyle(), "draft"),
-        );
+        const to = toScene(s.view, vp.local(e.clientX, e.clientY));
+        setDraft(shapeFromDrag(kind, lineStart, to, drawingStyle(), "draft", e.shiftKey));
         return;
       }
       if (handle && e.pointerId === handle.id) {
         const obj = objectOf(latest.current.document, handle.object);
         if (!obj) return;
         const scene = toScene(s.view, vp.local(e.clientX, e.clientY));
-        const fmt = (n: number) => Number(n.toFixed(3));
         if (handle.kind === "rotate") {
           handle.rotation = rotationTo(obj, scene, e.altKey);
-          const c = rotationCenter(obj);
-          previewHandle(
-            obj,
-            `translate(${fmt(obj.position.x)} ${fmt(obj.position.y)}) rotate(${handle.rotation} ${fmt(c.x)} ${fmt(c.y)})`,
-            { transform: `rotate(${handle.rotation}deg)` },
-            { ...obj, rotation: handle.rotation },
-          );
+          setLive({ ...obj, rotation: handle.rotation });
         } else {
-          const r = resizeBy(obj, handle.corner, scene, e.shiftKey);
+          // The corner follows the pointer from where it was grabbed, not from the handle's middle.
+          const to = { x: scene.x + handle.grab.x, y: scene.y + handle.grab.y };
+          const r = resizeBy(obj, handle.corner, to, e.shiftKey || keepsProportions(obj));
           handle.resize = r;
-          const b = localBox(obj);
-          previewHandle(
-            obj,
-            `translate(${fmt(r.position.x)} ${fmt(r.position.y)}) rotate(${obj.rotation} ${fmt(r.center.x)} ${fmt(r.center.y)}) scale(${fmt(r.sx)} ${fmt(r.sy)})`,
-            {
-              left: `${r.position.x + b.minX * r.sx}px`,
-              top: `${r.position.y + b.minY * r.sy}px`,
-              width: `${(b.maxX - b.minX) * r.sx}px`,
-              height: `${(b.maxY - b.minY) * r.sy}px`,
-            },
-            resizedPreview(obj, r),
-          );
+          setLive(resizedObject(obj, r));
         }
         return;
       }
@@ -1054,7 +997,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
           return;
         }
         const end = toScene(s.view, vp.local(at.x, at.y));
-        if (moved(startScreen, at) || lineStart) finishShape(start, end);
+        if (moved(startScreen, at) || lineStart) finishShape(start, end, e.shiftKey);
         else if (isLineTool(s.tool)) {
           // One tap: the line starts here, and the next tap ends it.
           lineStart = start;
@@ -1071,12 +1014,10 @@ export default function SvgCanvas(props: CanvasViewProps) {
             change = { kind: "update", id: obj.id, patch: { rotation: done.rotation } };
           } else if (done.resize) change = resizeChange(obj, done.resize);
         }
-        // One change for the whole drag, one undo step ("Resized Oval", "Rotated Oval").
-        if (change) {
-          latest.current.onChanges([change]);
-          // Cleared when the changed document draws; this catches a change the app didn't take.
-          setTimeout(clearPreview, 500);
-        } else clearPreview();
+        // One change for the whole drag, one undo step ("Resized Oval", "Rotated Oval"); the document then
+        // draws what the live object showed.
+        setLive(null);
+        if (change) latest.current.onChanges([change]);
         return;
       }
       if (press?.id === e.pointerId) {
@@ -1125,8 +1066,10 @@ export default function SvgCanvas(props: CanvasViewProps) {
           const b = vp.local(at.x, at.y);
           const picked = objectsInBox(latest.current.document, boxBetween(toScene(s.view, a), toScene(s.view, b)));
           const { selection } = latest.current;
-          const next = addToSelection(selection, picked);
-          if (next !== selection) latest.current.onSelectionChange(next);
+          const next = box.shift ? addToSelection(selection, picked) : picked;
+          if (next.join() !== selection.join()) latest.current.onSelectionChange(next);
+        } else if (e.type === "pointerup" && !box.shift && latest.current.selection.length) {
+          latest.current.onSelectionChange([]);
         }
         box = null;
         return;
@@ -1492,10 +1435,9 @@ export default function SvgCanvas(props: CanvasViewProps) {
   // The selection's outline follows the selection and the objects in it.
   useEffect(() => {
     preview.current.clear();
-    // The document drew: a resize or turn shows as the document now says.
-    clearHandlePreview.current(true, true);
+    shownDoc.current = shown;
     drawSelection.current();
-  }, [props.document, props.selection]);
+  }, [shown, props.selection]);
 
   // The handles are as big as the Button size's target: redrawn when that setting (data-targets) changes.
   useEffect(() => {
@@ -1613,7 +1555,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
       <svg className="mc-board-svg" role="group" aria-label="Board">
         <g className="mc-view" ref={viewLayer} transform={viewTransform(INITIAL_VIEWPORT)}>
           <g className="mc-objects">
-            <Objects doc={props.document} />
+            <Objects doc={shown} />
           </g>
           {draft ? (
             <g className="mc-draft" aria-hidden="true" transform={`translate(${draft.position.x} ${draft.position.y})`}>
@@ -1629,7 +1571,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
         </g>
       </svg>
       <div className="mc-board-html" ref={htmlLayer}>
-        <MathLayer doc={props.document} {...mathCallbacks} />
+        <MathLayer doc={shown} {...mathCallbacks} />
         {textEdit ? (
           <TextEditor key={textEdit.id ?? "new"} edit={textEdit} onFinish={(v) => finishTextEdit.current(v)} />
         ) : null}
