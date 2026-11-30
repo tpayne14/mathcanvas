@@ -25,7 +25,7 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 
 ## In progress
 
-_Nothing claimed._
+- **The owner's three reports (30 November 2026, [this session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)):** Enter needing two presses for a new line in text; Remove last row sometimes closing a table's menu; lines and arrows attaching only at attachment points shown on other objects, and following them live as they move.
 
 ---
 
