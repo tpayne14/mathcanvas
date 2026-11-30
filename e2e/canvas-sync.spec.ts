@@ -68,8 +68,8 @@ test.describe("canvas and outline stay in sync", () => {
     await expect(outlineItems(page)).toHaveCount(1);
     const before = (await drawnObjects(page))[0]!;
 
-    // Grab the rectangle by its edge and move it.
-    await dragOnCanvas(page, [200, 100], [400, 300]);
+    // Grab the rectangle by its edge, clear of its corner and side handles, and move it.
+    await dragOnCanvas(page, [140, 100], [340, 300]);
     await expect.poll(async () => (await drawnObjects(page))[0]!.x).not.toBe(before.x);
     expect(await lastAnnouncement(page)).toBe("Moved Rectangle 1");
     await expect(page.getByTestId("details-description")).not.toContainText(`at (${Math.round(before.x)},`);

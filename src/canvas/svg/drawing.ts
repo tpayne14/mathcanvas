@@ -1,3 +1,5 @@
+import { layoutText } from "./textLayout";
+import { hasInlineMath } from "../../doc/inlineMath";
 import { getStroke } from "perfect-freehand";
 import { estimatedBounds } from "../../doc/frameActions";
 import { boundsOfPoints, type Bounds } from "../../doc/geometry";
@@ -80,6 +82,12 @@ export function localBox(obj: DocObject): Bounds {
       return { minX: 0, minY: 0, maxX: width, maxY: height };
     }
     case "text": {
+      // Its own size, measured in its font (text with formulas in it is laid out by the HTML layer, so it's
+      // estimated).
+      if (!hasInlineMath(obj.text)) {
+        const { width, height } = layoutText(obj, LINE_HEIGHT);
+        return { minX: 0, minY: 0, maxX: width, maxY: height };
+      }
       const b = estimatedBounds([obj])!;
       return { minX: 0, minY: 0, maxX: b.maxX - obj.position.x, maxY: b.maxY - obj.position.y };
     }

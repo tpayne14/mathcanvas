@@ -20,6 +20,7 @@ import {
   type Shape,
   type ShapeKind,
   type Size,
+  type Table,
   type TextBlock,
   type Viewport,
 } from "./types";
@@ -175,6 +176,40 @@ export function createGeometry(init: {
     background: init.background ?? "grid",
     geoPoints: [],
     figures: [],
+  };
+}
+
+/** How big a table's writing is, unless chosen. */
+export const DEFAULT_TABLE_FONT_SIZE = 20;
+/** A new table's cell, in board units. */
+export const TABLE_CELL = { width: 80, height: 36 };
+
+/** A table of values: by default two columns headed x and y, and four rows to fill in. */
+export function createTable(init: {
+  position: Point;
+  rows?: number;
+  columns?: number;
+  cells?: readonly (readonly string[])[];
+  label?: string;
+  id?: string;
+}): Table {
+  const columns = init.cells?.[0]?.length ?? init.columns ?? 2;
+  const rows = init.cells?.length ?? init.rows ?? 5;
+  const cells =
+    init.cells ??
+    Array.from({ length: rows }, (_, r) =>
+      Array.from({ length: columns }, (_, c) => (r === 0 ? (columns === 2 ? ["x", "y"][c]! : "") : "")),
+    );
+  return {
+    id: init.id ?? newId(),
+    type: "table",
+    position: init.position,
+    rotation: 0,
+    label: init.label ?? "",
+    style: DEFAULT_STYLE,
+    size: { width: columns * TABLE_CELL.width, height: rows * TABLE_CELL.height },
+    cells,
+    fontSize: DEFAULT_TABLE_FONT_SIZE,
   };
 }
 

@@ -24,6 +24,9 @@ const SHORTCUTS: [string, string][] = [
   ["Ctrl + D (canvas)", "Duplicate what's selected"],
   ["Ctrl + ] and Ctrl + [ (canvas)", "Bring forward and send backward (add Shift: to the front or back)"],
   ["Ctrl + Alt + C and Ctrl + Alt + V (canvas)", "Copy and paste styles"],
+  ["Ctrl + ' (canvas)", "Show or hide a grid on the board"],
+  ["Ctrl + B, Ctrl + I, Ctrl + U (text, on the canvas or while typing it)", "Bold, italics, underline"],
+  ["Click or drag with the Text tool", "Click: text as wide as you type. Drag: a text box its lines wrap in"],
   ["Shift + drag (canvas, a shape or line tool)", "Squares, circles, and lines level, upright or at 45°"],
   ["Shift + Space (hold)", "Talk: say words, math into a math field, or a voice command (Settings can turn this off)"],
   [

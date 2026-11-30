@@ -1,5 +1,13 @@
-import { Palette } from "lucide-react";
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { Bold, Italic, Palette, Underline } from "lucide-react";
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+} from "react";
 import {
   BLACK,
   colorName,
@@ -24,7 +32,21 @@ export interface StyleBarProps {
   /** Show swatches as they look on a dark canvas (Excalidraw inverts its colors). */
   dark: boolean;
   onChange(style: Partial<ObjectStyle>): void;
+  /**
+   * Bold, italics and underline, for text (the owner's request, 30 November 2026): each on, off, or mixed
+   * (null) across the text selected. Missing: not shown.
+   */
+  textStyle?: Record<TextStyleKey, boolean | null>;
+  onTextStyle?(key: TextStyleKey, on: boolean): void;
 }
+
+export type TextStyleKey = "bold" | "italic" | "underline";
+
+const TEXT_STYLES: { key: TextStyleKey; name: string; shortcut: string; icon: ReactNode }[] = [
+  { key: "bold", name: "Bold", shortcut: "Ctrl + B", icon: <Bold size={20} aria-hidden="true" /> },
+  { key: "italic", name: "Italic", shortcut: "Ctrl + I", icon: <Italic size={20} aria-hidden="true" /> },
+  { key: "underline", name: "Underline", shortcut: "Ctrl + U", icon: <Underline size={20} aria-hidden="true" /> },
+];
 
 const STROKE_PICKS = STROKE_COLORS.slice(0, 5);
 const FILL_PICKS = FILL_COLORS.slice(0, 4);
@@ -58,7 +80,7 @@ function Swatch({ color, dark }: { color: string | null; dark: boolean }) {
  * swatch has a spoken name, and the chosen one is marked by more than color
  * (a pressed button's border and outline).
  */
-export function StyleBar({ label, parts, value, dark, onChange }: StyleBarProps) {
+export function StyleBar({ label, parts, value, dark, onChange, textStyle, onTextStyle }: StyleBarProps) {
   return (
     <Island
       role="group"
@@ -116,6 +138,28 @@ export function StyleBar({ label, parts, value, dark, onChange }: StyleBarProps)
                 onClick={() => onChange({ strokeWidth: w.value })}
               >
                 {capital(w.name)}
+              </Button>
+            ))}
+          </Group>
+        </>
+      ) : null}
+      {textStyle && onTextStyle ? (
+        <>
+          <Divider />
+          <Group title="Text">
+            {TEXT_STYLES.map((t) => (
+              <Button
+                key={t.key}
+                variant="tool"
+                iconOnly
+                aria-pressed={textStyle[t.key] === null ? "mixed" : textStyle[t.key]!}
+                aria-keyshortcuts={`Control+${t.shortcut.slice(-1)}`}
+                title={`${t.name} (${t.shortcut})`}
+                className="px-0!"
+                icon={t.icon}
+                onClick={() => onTextStyle(t.key, textStyle[t.key] !== true)}
+              >
+                {t.name}
               </Button>
             ))}
           </Group>

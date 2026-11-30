@@ -120,6 +120,33 @@ export function flipChanges(doc: WorkspaceDocument, ids: readonly ObjectId[], ax
   return changes;
 }
 
+/**
+ * Shows a geometry's background on the board, or hides it (only in Geometry mode then); shown on a blank
+ * one, it gets a grid.
+ */
+export function geometryGridChange(doc: WorkspaceDocument, id: ObjectId): ObjectChange | null {
+  const geo = objectOf(doc, id);
+  if (geo?.type !== "geometry" || geo.locked) return null;
+  const on = !geo.backgroundOnBoard;
+  return {
+    kind: "update",
+    id,
+    patch:
+      on && geo.background === "blank" ? { backgroundOnBoard: true, background: "grid" } : { backgroundOnBoard: on },
+  };
+}
+
+/** Bold, italics or underline on the text selected: on for all, or off if they all have it already. */
+export function textStyleChanges(
+  doc: WorkspaceDocument,
+  ids: readonly ObjectId[],
+  key: "bold" | "italic" | "underline",
+): ObjectChange[] {
+  const texts = chosen(doc, unlockedIds(doc, ids)).filter((o) => o.type === "text");
+  const on = !texts.every((o) => o.type === "text" && o[key]);
+  return texts.map((o) => ({ kind: "update", id: o.id, patch: { [key]: on } }));
+}
+
 /** Pastes a copied style onto the objects (Paste styles). */
 export function pasteStyleChanges(
   doc: WorkspaceDocument,
@@ -148,7 +175,12 @@ export type BoardAction =
   | "lock"
   | "delete"
   | "selectAll"
-  | "unlockAll";
+  | "unlockAll"
+  | "grid"
+  | "geometryGrid"
+  | "bold"
+  | "italic"
+  | "underline";
 
 /** The shortcuts shown on the menu, in words and as aria-keyshortcuts, as Excalidraw has them. */
 export const SHORTCUTS: Partial<Record<BoardAction, { label: string; keys: string }>> = {
@@ -167,6 +199,7 @@ export const SHORTCUTS: Partial<Record<BoardAction, { label: string; keys: strin
   lock: { label: "Ctrl + Shift + L", keys: "Control+Shift+L" },
   delete: { label: "Delete", keys: "Delete" },
   selectAll: { label: "Ctrl + A", keys: "Control+A" },
+  grid: { label: "Ctrl + '", keys: "Control+'" },
 };
 
 /**
@@ -182,6 +215,10 @@ export function menuShortcut(e: Pick<KeyboardEvent, "code" | "shiftKey" | "altKe
   if (code === "BracketRight") return shift ? "front" : "forward";
   if (shift && code === "KeyL") return "lock";
   if (!shift && code === "KeyD") return "duplicate";
+  if (!shift && code === "Quote") return "grid";
+  if (!shift && code === "KeyB") return "bold";
+  if (!shift && code === "KeyI") return "italic";
+  if (!shift && code === "KeyU") return "underline";
   // Ctrl + K (the link) is the app's own, for the outline too.
   return null;
 }

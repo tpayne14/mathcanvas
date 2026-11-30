@@ -19,10 +19,21 @@ export const HANDLE_GAP = 8;
 export const ROTATION_SNAP = 15;
 /** The smallest a box can be resized to, in canvas units. */
 export const MIN_SIZE = 4;
+/** The narrowest a text box's wrap width can be, in canvas units. */
+export const MIN_TEXT_WIDTH = 20;
+
+/** A side of an object's box: top, right, bottom, left. */
+export type Side = "n" | "e" | "s" | "w";
 
 export interface HandleLayout {
   /** The four corner handles' middles. */
   corners: [ScreenPoint, ScreenPoint, ScreenPoint, ScreenPoint];
+  /**
+   * Handles in the middle of its sides, to resize it one way (the owner's request, 30 November 2026): left
+   * and right on text (its wrap width), all four on boxes, pictures, graphs, tables and frames; only on a
+   * side long enough on screen for them to sit clear of the corner handles.
+   */
+  sides: { side: Side; at: ScreenPoint }[];
   /** The rotation handle above the object, or null for a frame (frames don't turn). */
   rotate: ScreenPoint | null;
 }
@@ -55,10 +66,69 @@ export function handleLayout(obj: DocObject, view: Viewport, target: number): Ha
   const topMiddle = { x: (tl.x + tr.x) / 2, y: (tl.y + tr.y) / 2 };
   // A corner handle reaches target / 2 past the box, so the rotation handle clears it by the gap.
   const reach = target / 2 + away;
+  const mid = (p: ScreenPoint, q: ScreenPoint) => ({ x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 });
+  const roomy = (p: ScreenPoint, q: ScreenPoint) => Math.hypot(q.x - p.x, q.y - p.y) >= 2 * target + 2 * HANDLE_GAP;
+  const which = sidesOf(obj);
+  const sides: HandleLayout["sides"] = [];
+  if (which.includes("n") && roomy(tl, tr)) sides.push({ side: "n", at: mid(tl, tr) });
+  if (which.includes("e") && roomy(tr, br)) sides.push({ side: "e", at: mid(tr, br) });
+  if (which.includes("s") && roomy(bl, br)) sides.push({ side: "s", at: mid(bl, br) });
+  if (which.includes("w") && roomy(tl, bl)) sides.push({ side: "w", at: mid(tl, bl) });
   return {
     corners: [tl, tr, br, bl],
+    sides,
     rotate: obj.type === "frame" ? null : { x: topMiddle.x + up.x * reach, y: topMiddle.y + up.y * reach },
   };
+}
+
+/** Which sides of an object can be dragged to resize it one way. */
+export function sidesOf(obj: DocObject): readonly Side[] {
+  switch (obj.type) {
+    case "text":
+      return ["e", "w"];
+    case "shape":
+      return isLineKind(obj.kind) ? [] : ["n", "e", "s", "w"];
+    case "image":
+    case "graph":
+    case "table":
+    case "frame":
+      return ["n", "e", "s", "w"];
+    default:
+      return [];
+  }
+}
+
+/** Where the middle of a side of the object's box is on the board. */
+export function sidePoint(obj: DocObject, side: Side): Point {
+  const b = localBox(obj);
+  const local = {
+    x: side === "e" ? b.maxX : side === "w" ? b.minX : (b.minX + b.maxX) / 2,
+    y: side === "s" ? b.maxY : side === "n" ? b.minY : (b.minY + b.maxY) / 2,
+  };
+  const r = rotatePoint(local, rotationCenter(obj), obj.rotation);
+  return { x: obj.position.x + r.x, y: obj.position.y + r.y };
+}
+
+/** Resizing one way by dragging side `side` to `pointer` (canvas units): the opposite side stays put. */
+export function resizeSide(obj: DocObject, side: Side, pointer: Point): Resize {
+  const b = localBox(obj);
+  const at = toLocal(obj, pointer);
+  const ow = b.maxX - b.minX;
+  const oh = b.maxY - b.minY;
+  let sx = 1;
+  let sy = 1;
+  if (side === "e" && ow) sx = Math.max(MIN_SIZE, at.x - b.minX) / ow;
+  if (side === "w" && ow) sx = Math.max(MIN_SIZE, b.maxX - at.x) / ow;
+  if (side === "s" && oh) sy = Math.max(MIN_SIZE, at.y - b.minY) / oh;
+  if (side === "n" && oh) sy = Math.max(MIN_SIZE, b.maxY - at.y) / oh;
+  const w = ow * sx;
+  const h = oh * sy;
+  const left = side === "w" ? b.maxX - w : b.minX;
+  const top = side === "n" ? b.maxY - h : b.minY;
+  const turned = rotatePoint({ x: left + w / 2, y: top + h / 2 }, rotationCenter(obj), obj.rotation);
+  const middle = { x: obj.position.x + turned.x, y: obj.position.y + turned.y };
+  const center = { x: (b.minX * sx + b.maxX * sx) / 2, y: (b.minY * sy + b.maxY * sy) / 2 };
+  return { sx, sy, position: { x: middle.x - center.x, y: middle.y - center.y }, center, middle, side };
 }
 
 /** A point on the board in the object's own (unturned) units, relative to its position. */
@@ -75,6 +145,8 @@ export interface Resize {
   center: Point;
   /** The dragged box's middle on the board, which stays put however the object turns. */
   middle: Point;
+  /** Dragged by a side, not a corner: one way only (text: its wrap width). */
+  side?: Side;
 }
 
 /** Where corner `corner` of the object's box is on the board. */
@@ -136,6 +208,13 @@ const tidyPoint = (p: Point) => ({ x: tidy(p.x), y: tidy(p.y) });
  */
 export function resizeChange(obj: DocObject, r: Resize): ObjectChange | null {
   const update = (patch: Record<string, unknown>): ObjectChange => ({ kind: "update", id: obj.id, patch });
+  if (obj.type === "text" && r.side) {
+    // Its sides set the width its lines wrap at, as in Excalidraw; its writing stays the size it is.
+    const b = localBox(obj);
+    const width = Math.max(MIN_TEXT_WIDTH, tidy((b.maxX - b.minX) * r.sx));
+    const shift = r.side === "w" ? (b.maxX - b.minX) * r.sx - width : 0;
+    return update({ width, position: tidyPoint({ x: r.position.x + shift, y: obj.position.y }) });
+  }
   switch (obj.type) {
     case "text":
     case "equation": {
@@ -143,7 +222,9 @@ export function resizeChange(obj: DocObject, r: Resize): ObjectChange | null {
       const scale = Math.min(r.sx, r.sy);
       const fontSize = Math.max(8, tidy(obj.fontSize * scale));
       if (fontSize === obj.fontSize) return null;
-      const scaled = { ...obj, fontSize };
+      // A text box's width grows with its writing, so it wraps the same.
+      const width = obj.type === "text" && obj.width ? tidy(obj.width * scale) : undefined;
+      const scaled = { ...obj, fontSize, ...(width ? { width } : {}) };
       const b = localBox(scaled);
       const size =
         obj.type === "equation"
@@ -151,6 +232,7 @@ export function resizeChange(obj: DocObject, r: Resize): ObjectChange | null {
           : { width: b.maxX - b.minX, height: b.maxY - b.minY };
       return update({
         fontSize,
+        ...(width ? { width } : {}),
         position: tidyPoint({ x: r.middle.x - size.width / 2, y: r.middle.y - size.height / 2 }),
       });
     }
@@ -172,6 +254,13 @@ export function resizeChange(obj: DocObject, r: Resize): ObjectChange | null {
         unit: Math.max(1, tidy(obj.unit * scale)),
       });
     }
+    case "table":
+      // Its writing grows and shrinks with its cells, by the smaller stretch so it still fits.
+      return update({
+        size: sized(obj.size, r),
+        position: tidyPoint(r.position),
+        fontSize: Math.max(8, tidy(obj.fontSize * Math.min(r.sx, r.sy))),
+      });
     default:
       return update({ size: sized(obj.size, r), position: tidyPoint(r.position) });
   }

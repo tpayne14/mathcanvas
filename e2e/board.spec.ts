@@ -1080,6 +1080,27 @@ test.describe("the SVG board", () => {
     await page.getByRole("menuitem", { name: "Unlock all" }).click();
     await expect.poll(async () => (await state()).doc.objects.a!.locked).toBeUndefined();
 
+    // Select all from the empty board's menu picks the Select tool too (the owner's request).
+    await page.getByRole("button", { name: "Pen", exact: true }).click();
+    await page.mouse.click(m.x + 400, m.y + 400, { button: "right" });
+    await page.getByRole("menuitem", { name: "Select all" }).click();
+    await expect(page.getByRole("button", { name: "Select", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect.poll(async () => (await state()).selection.length).toBe(3);
+
+    // A grid on the board, from its menu or Ctrl + ', remembered in Settings.
+    await page.mouse.click(m.x + 400, m.y + 400, { button: "right" });
+    await page.getByRole("menuitem", { name: "Show grid" }).click();
+    await expect(page.getByTestId("board-grid")).toBeVisible();
+    await page.locator(".mc-board").focus();
+    await page.keyboard.press("ControlOrMeta+'");
+    await expect(page.getByTestId("board-grid")).toHaveCount(0);
+
+    // A geometry's grid on the board, from its menu: drawn in its box.
+    await expect(group("geo").getByTestId("geometry-grid")).toHaveCount(0);
+    await menuOn("geo");
+    await page.getByRole("menuitem", { name: "Show grid in geometry" }).click();
+    await expect(group("geo").getByTestId("geometry-grid")).toHaveCount(1);
+
     // Wrapped in a frame, the geometry stays whole: the frame's clip is where the frame is (the owner's report).
     await page.locator(".mc-board").focus();
     await page.keyboard.press("ControlOrMeta+a");
@@ -1091,6 +1112,125 @@ test.describe("the SVG board", () => {
     const clip = page.locator(`clipPath[id="mc-clip-${frameId}"] rect`);
     await expect(clip).toHaveAttribute("x", String(frame.position.x));
     await expect(clip).toHaveAttribute("y", String(frame.position.y));
+  });
+
+  test("the Table tool places a table of values, filled in on the board and in its details", async ({
+    page,
+  }, testInfo) => {
+    await openBoard(page);
+    const cells = () =>
+      page.evaluate(() => {
+        type State = { doc: { order: string[]; objects: Record<string, { type: string; cells?: string[][] }> } };
+        const hook = (window as unknown as { __mathcanvas: { workspace: { store: { getState(): State } } } })
+          .__mathcanvas;
+        const { doc } = hook.workspace.store.getState();
+        return doc.order.map((id) => doc.objects[id]!).find((o) => o.type === "table")?.cells;
+      });
+    const box = (await page.locator(".mc-board").boundingBox())!;
+    await page.getByRole("button", { name: "Table", exact: true }).click();
+    await page.mouse.click(box.x + 400, box.y + 300);
+    // It opens to fill in, on the first row under the headings.
+    const editor = page.locator(".mc-table-editor");
+    await expect(editor.getByRole("textbox", { name: "x, row 1" })).toBeFocused();
+    await page.keyboard.type("-2");
+    await page.keyboard.press("Tab");
+    await page.keyboard.type("4");
+    // Enter goes down the column; past the bottom, a new row.
+    for (let i = 0; i < 4; i++) await page.keyboard.press("Enter");
+    await expect(editor.getByRole("textbox", { name: "y, row 5" })).toBeFocused();
+    await editor.getByRole("button", { name: "Add column" }).click();
+    await page.keyboard.press("Escape");
+    await expect.poll(cells).toEqual([
+      ["x", "y", ""],
+      ["-2", "4", ""],
+      ["", "", ""],
+      ["", "", ""],
+      ["", "", ""],
+      ["", "", ""],
+    ]);
+    await expect(page.getByRole("button", { name: "Select", exact: true })).toHaveAttribute("aria-pressed", "true");
+    const table = page.locator('.mc-objects > [data-object-type="table"]');
+    await expect(table).toHaveAccessibleDescription(
+      /^Table, 3 columns by 6 rows; headings x, y, blank; row 1: -2, 4, blank/,
+    );
+    await expect(table.locator("text")).toHaveCount(4);
+    // One undo step for the whole edit.
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect.poll(async () => (await cells())?.[1]).toEqual(["", ""]);
+    await page.keyboard.press("ControlOrMeta+y");
+
+    // Its details: rows and columns, and every cell.
+    await table.focus();
+    const details = page.getByTestId("table-details");
+    await details.getByRole("spinbutton", { name: "Rows" }).fill("3");
+    await details.getByRole("spinbutton", { name: "Rows" }).press("Enter");
+    await expect.poll(async () => (await cells())?.length).toBe(3);
+    await details.getByRole("textbox", { name: "x, row 2" }).fill("0");
+    await details.getByRole("textbox", { name: "x, row 2" }).press("Enter");
+    await expect.poll(async () => (await cells())?.[2]?.[0]).toBe("0");
+    await expectAccessible(page, testInfo, "table");
+  });
+
+  test("text works as in Excalidraw: a click types freely, a drag makes a box, sides set its width, Ctrl + B, I, U", async ({
+    page,
+  }) => {
+    await openBoard(page);
+    const texts = () =>
+      page.evaluate(() => {
+        type T = { type: string; text: string; width?: number; bold?: boolean; italic?: boolean; underline?: boolean };
+        type State = { doc: { order: string[]; objects: Record<string, T> } };
+        const hook = (window as unknown as { __mathcanvas: { workspace: { store: { getState(): State } } } })
+          .__mathcanvas;
+        const { doc } = hook.workspace.store.getState();
+        return doc.order.map((id) => doc.objects[id]!).filter((o) => o.type === "text");
+      });
+    const box = (await page.locator(".mc-board").boundingBox())!;
+    const editor = page.locator(".mc-text-editor");
+
+    // A click: no box, as wide as what's typed; Ctrl + I while typing.
+    await page.getByRole("button", { name: "Text", exact: true }).click();
+    await page.mouse.click(box.x + 150, box.y + 200);
+    await expect(editor).toBeFocused();
+    await page.keyboard.type("Hello there");
+    await page.keyboard.press("ControlOrMeta+i");
+    await page.keyboard.press("Escape");
+    await expect.poll(async () => (await texts())[0]).toMatchObject({ text: "Hello there", italic: true });
+    expect((await texts())[0]!.width).toBeUndefined();
+    // Its focus box is its writing's own size.
+    const first = page.locator('.mc-objects > [data-object-type="text"]').first();
+    await first.focus();
+    const drawn = (await first.locator("text").boundingBox())!;
+    const outline = (await page.locator(".mc-selection-outline").boundingBox())!;
+    expect(Math.abs(outline.width - drawn.width)).toBeLessThan(16);
+
+    // Ctrl + B on the board, and the style bar shows it.
+    await page.keyboard.press("ControlOrMeta+b");
+    await expect.poll(async () => (await texts())[0]!.bold).toBe(true);
+    await expect(page.getByRole("button", { name: "Bold" })).toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("button", { name: "Underline" }).click();
+    await expect.poll(async () => (await texts())[0]!.underline).toBe(true);
+
+    // A drag: a text box its lines wrap in.
+    await page.getByRole("button", { name: "Text", exact: true }).click();
+    await page.mouse.move(box.x + 150, box.y + 320);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 300, box.y + 340, { steps: 5 });
+    await page.mouse.up();
+    await expect(editor).toBeFocused();
+    await page.keyboard.type("one two three four five six seven eight");
+    await page.keyboard.press("Escape");
+    await expect.poll(async () => (await texts())[1]?.width).toBe(150);
+    const second = page.locator('.mc-objects > [data-object-type="text"]').nth(1);
+    expect(await second.locator("tspan").count()).toBeGreaterThan(1);
+
+    // Its right side's handle sets the width it wraps at.
+    await second.focus();
+    const side = (await page.locator('.mc-handles [data-board-handle="e"] .mc-handle-target').boundingBox())!;
+    await page.mouse.move(side.x + side.width / 2, side.y + side.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(side.x + side.width / 2 + 100, side.y + side.height / 2 + 30, { steps: 5 });
+    await page.mouse.up();
+    await expect.poll(async () => (await texts())[1]?.width).toBe(250);
   });
 
   test("a shape tool places a shape with a tap, and a line with two taps", async ({ page }) => {

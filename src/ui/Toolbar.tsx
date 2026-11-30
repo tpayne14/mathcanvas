@@ -72,7 +72,8 @@ export function ReadIsland(props: ReadIslandProps) {
         disabled={!props.speechSupported}
         title={props.speechSupported ? props.readLabel : "This browser can't read aloud"}
       >
-        {props.readLabel}
+        {/* Its words go when the bar is narrow, so the tools stay in one row (still its name). */}
+        <span className="@max-[72rem]:sr-only">{props.readLabel}</span>
       </Button>
       <Button
         variant="ghost"

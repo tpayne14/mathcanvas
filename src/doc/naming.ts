@@ -26,6 +26,8 @@ export function typeName(obj: Pick<DocObject, "type"> & { kind?: ShapeKind; disp
       return "Picture";
     case "frame":
       return "Frame";
+    case "table":
+      return "Table";
     case "shape":
       return obj.kind ? KIND_NAMES[obj.kind] : "Shape";
   }

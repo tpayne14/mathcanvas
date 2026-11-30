@@ -19,6 +19,7 @@ export const CANVAS_TOOLS = [
   "line",
   "freehand",
   "text",
+  "table",
   "eraser",
 ] as const;
 export type CanvasTool = (typeof CANVAS_TOOLS)[number];
@@ -33,6 +34,10 @@ export interface CanvasViewProps {
   readonly reducedMotion: boolean;
   /** Once a stylus is used, only it draws (fingers move the board). Off: fingers always draw. */
   readonly stylusOnly?: boolean;
+  /** Whether the board shows a grid behind everything. */
+  readonly grid?: boolean;
+  /** The right-click menu's Show grid / Hide grid, or Ctrl + '. */
+  onGridChange?(on: boolean): void;
   /**
    * Edits made on the canvas, reported once each gesture finishes. `coalesce`: edits with the same key close
    * together are one undo step (a run of arrow-key moves).

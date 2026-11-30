@@ -8,7 +8,7 @@ import { Canvas, type CanvasController, type CanvasTool } from "./canvas";
 import type { ObjectChange } from "./doc/actions";
 import { displayName } from "./doc/naming";
 import type { WorkspaceEvent } from "./doc/store";
-import { DEFAULT_STYLE } from "./doc/factories";
+import { createTable, DEFAULT_STYLE } from "./doc/factories";
 import { estimatedBounds } from "./doc/frameActions";
 import { canLink, linkOf } from "./doc/links";
 import { combineParts, NO_STYLE, shownStyleOf, styleParts } from "./doc/style";
@@ -40,7 +40,7 @@ import { centredEdit, centredPlacement, type InlineEdit, type Placed } from "./u
 import { InlineMathEditor, PlacementLayer } from "./ui/Placement";
 import { LinkIcon } from "./ui/LinkIcon";
 import { OpenLink } from "./ui/OpenLink";
-import { StyleBar } from "./ui/StyleBar";
+import { StyleBar, type TextStyleKey } from "./ui/StyleBar";
 import { VoiceIsland, VoiceStrip } from "./ui/VoiceControls";
 import { runBoardCommand, type BoardContext } from "./voice/boardCommands";
 import { capitalize, setBoardCommands, setBoardDictation, useVoiceShortcut, wordsToInsert } from "./voice/voice";
@@ -192,6 +192,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   const phone = useMediaQuery("(width < 48rem)");
   const sidebarSetting = useSettings((s) => s.sidebarOpen);
   const stylusOnly = useSettings((s) => s.stylusOnly);
+  const boardGrid = useSettings((s) => s.boardGrid);
   const [phoneSidebar, setPhoneSidebar] = useState(false);
   const sidebarOpen = phone ? phoneSidebar : sidebarSetting;
   const setSidebarOpen = useCallback(
@@ -745,7 +746,9 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
               ? actions.addGeometry({ position, size })
               : kind === "picture"
                 ? actions.addPicture({ position, size, src: request.src, alt: request.text.trim() })
-                : actions.addShape({ kind, position, size, text: request.text });
+                : kind === "table"
+                  ? actions.addObjects([createTable({ position })])[0]!
+                  : actions.addShape({ kind, position, size, text: request.text });
     setAddOpen(false);
     // Wait for the dialog to close (and the page to stop being inert) before moving focus.
     requestAnimationFrame(() => {
@@ -816,6 +819,19 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
           value: shownStyleOf(styled),
         }
       : null;
+  // Bold, italics and underline for the text selected (the owner's request), each on, off or mixed.
+  const styledText = toolStyle ? [] : styled.filter((o) => o.type === "text");
+  const textStyle =
+    styledText.length && styledText.length === styled.length
+      ? (Object.fromEntries(
+          (["bold", "italic", "underline"] as const).map((k) => {
+            const on = styledText.map((o) => Boolean(o[k]));
+            return [k, on.every(Boolean) ? true : on.some(Boolean) ? null : false];
+          }),
+        ) as Record<TextStyleKey, boolean | null>)
+      : undefined;
+  const onTextStyle = (key: TextStyleKey, on: boolean) =>
+    actions.applyChanges(styledText.map((o) => ({ kind: "update", id: o.id, patch: { [key]: on } })));
   const onStyle = (style: Partial<ObjectStyle>) => {
     setDrawStyle((s) => ({ ...s, ...style }));
     if (!toolStyle && styled.length)
@@ -902,6 +918,8 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                     value={styleBar.value}
                     dark={resolved.canvasTheme === "dark"}
                     onChange={onStyle}
+                    textStyle={textStyle}
+                    onTextStyle={onTextStyle}
                   />
                 ) : null}
               </div>
@@ -1005,6 +1023,8 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
               theme={resolved.canvasTheme}
               reducedMotion={resolved.reducedMotion}
               stylusOnly={stylusOnly}
+              grid={boardGrid}
+              onGridChange={(on) => useSettings.getState().update({ boardGrid: on })}
               onChanges={onCanvasChanges}
               onSelectionChange={onCanvasSelection}
               onToolChange={onCanvasTool}

@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { applyCommand } from "../../doc/commands";
-import { createShape } from "../../doc/factories";
+import { createGeometry, createShape } from "../../doc/factories";
 import type { DocObject, WorkspaceDocument } from "../../doc/types";
 import { validateObject } from "../../doc/validate";
 import {
   allLocked,
+  geometryGridChange,
   flipChanges,
   lockChanges,
   menuShortcut,
@@ -114,5 +115,20 @@ describe("styles and shortcuts", () => {
     expect(key("KeyV", false, true)).toBe("pasteStyles");
     expect(key("KeyK")).toBeNull();
     expect(key("KeyC")).toBeNull();
+    expect(key("Quote")).toBe("grid");
+  });
+});
+
+describe("a geometry's grid on the board (the owner's request)", () => {
+  it("shows it, with a grid on a blank one, and hides it again", () => {
+    const geo = { ...createGeometry({ id: "g", position: { x: 0, y: 0 } }), background: "blank" as const };
+    expect(geometryGridChange(docOf(geo), "g")).toEqual({
+      kind: "update",
+      id: "g",
+      patch: { backgroundOnBoard: true, background: "grid" },
+    });
+    const shown = { ...geo, background: "dots" as const, backgroundOnBoard: true };
+    expect(geometryGridChange(docOf(shown), "g")).toMatchObject({ patch: { backgroundOnBoard: false } });
+    expect(geometryGridChange(docOf(box("a", 0)), "a")).toBeNull();
   });
 });

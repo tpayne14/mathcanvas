@@ -37,7 +37,19 @@ export class CommandError extends Error {
 }
 
 const PATCHABLE: Record<DocObject["type"], ReadonlySet<string>> = {
-  text: new Set(["position", "rotation", "label", "style", "text", "fontSize", "link"]),
+  text: new Set([
+    "position",
+    "rotation",
+    "label",
+    "style",
+    "text",
+    "fontSize",
+    "link",
+    "width",
+    "bold",
+    "italic",
+    "underline",
+  ]),
   shape: new Set(["position", "rotation", "label", "style", "kind", "size", "points", "text", "link", "from", "to"]),
   freehand: new Set(["position", "rotation", "label", "style", "size", "points", "link"]),
   equation: new Set(["position", "rotation", "label", "style", "latex", "fontSize", "solving"]),
@@ -75,8 +87,10 @@ const PATCHABLE: Record<DocObject["type"], ReadonlySet<string>> = {
     "lengthUnit",
     "showCoordinates",
     "textSize",
+    "backgroundOnBoard",
   ]),
   image: new Set(["position", "rotation", "label", "style", "size", "src", "alt", "link"]),
+  table: new Set(["position", "rotation", "label", "style", "size", "cells", "fontSize"]),
   // A frame is a plain box with a name: it can't be turned or colored, as on Excalidraw's canvas.
   frame: new Set(["position", "label", "size"]),
 };

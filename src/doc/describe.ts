@@ -8,7 +8,7 @@ import { colorName } from "./palette";
 import { framePhrase } from "./frames";
 import { withMathAs } from "./inlineMath";
 import { linkName, linkOf } from "./links";
-import { isLineKind, objectOf, type DocObject, type Shape, type WorkspaceDocument } from "./types";
+import { isLineKind, objectOf, type DocObject, type Shape, type Table, type WorkspaceDocument } from "./types";
 
 function rotationPhrase(rotation: number): string {
   const deg = Math.round(((rotation % 360) + 360) % 360);
@@ -92,6 +92,8 @@ function describeUncached(obj: DocObject): string {
       const { width, height } = obj.size;
       return `Frame ${roundForDisplay(width)} wide by ${roundForDisplay(height)} tall at ${formatPoint(obj.position)}`;
     }
+    case "table":
+      return `${describeTable(obj)}, at ${formatPoint(obj.position)}${rotation}`;
     case "image": {
       const { width, height } = obj.size;
       const shows = obj.alt.trim() ? `, showing ${quoted(obj.alt)}` : ", not described yet";
@@ -150,4 +152,23 @@ export function readAloudText(obj: DocObject): string {
 /** Name and description together, for announcements. */
 export function summarize(obj: DocObject): string {
   return `${displayName(obj)}. ${describe(obj)}.`;
+}
+
+/**
+ * A table read row by row, as a screen reader reads a table: its size, its headings, then each row that has
+ * anything in it, with a blank cell said as "blank".
+ */
+export function describeTable(obj: Table): string {
+  const [headings = [], ...rows] = obj.cells;
+  const columns = headings.length;
+  const cell = (v: string) => (v.trim() ? withMathAs(v.trim(), speakLatex) : "blank");
+  const size = `Table, ${columns} ${columns === 1 ? "column" : "columns"} by ${obj.cells.length} ${obj.cells.length === 1 ? "row" : "rows"}`;
+  const filled = rows.map((r, i) => [i, r] as const).filter(([, r]) => r.some((v) => v.trim()));
+  const parts = [
+    size,
+    headings.some((h) => h.trim()) ? `headings ${headings.map(cell).join(", ")}` : "no headings",
+    ...filled.map(([i, r]) => `row ${i + 1}: ${r.map(cell).join(", ")}`),
+  ];
+  if (!filled.length) parts.push("nothing filled in yet");
+  return parts.join("; ");
 }

@@ -12,6 +12,7 @@ import {
   Square,
   Triangle,
   Type,
+  Table as TableIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import type { CanvasTool } from "../canvas";
@@ -70,6 +71,8 @@ export const TOOL_INFO: Record<AppTool, ToolInfo> = {
     icon: <Triangle size={ICON} />,
     key: "Y",
   },
+  // T is Text's, so Table takes the letter it's said with.
+  table: { label: "Table", hint: "Click to place a table of values", icon: <TableIcon size={ICON} />, key: "B" },
   eraser: { label: "Eraser", hint: "Erase pen drawings you touch", icon: <Eraser size={ICON} />, key: "E" },
 };
 

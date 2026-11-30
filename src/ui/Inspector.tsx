@@ -18,6 +18,7 @@ import { NumberField, SelectField, TextAreaField, TextField } from "./fields";
 import { EquationEditor } from "./inspector/EquationEditor";
 import { FrameChoice, FrameContents, WrapInFrameButton } from "./inspector/FrameDetails";
 import { GeometryDetails } from "./inspector/GeometryDetails";
+import { TableDetails } from "./inspector/TableDetails";
 import { GraphEditor } from "./inspector/GraphEditor";
 import { LinkDetails } from "./inspector/LinkDetails";
 
@@ -122,7 +123,8 @@ export function Inspector({
     obj.type === "graph" ||
     obj.type === "geometry" ||
     obj.type === "image" ||
-    obj.type === "frame";
+    obj.type === "frame" ||
+    obj.type === "table";
   const textLike = obj.type === "text" || obj.type === "equation";
 
   return (
@@ -160,6 +162,10 @@ export function Inspector({
         />
       ) : null}
 
+      {obj.type === "table" ? (
+        <TableDetails table={obj} actions={actions} registerFirstField={registerFirstField} />
+      ) : null}
+
       {obj.type === "equation" ? (
         <EquationEditor
           equation={obj}
@@ -177,7 +183,7 @@ export function Inspector({
         onCommit={(label) => actions.rename(id, label)}
         inputRef={(el) => {
           registerNameField(el);
-          const ownFirst = ["equation", "graph", "geometry", "image"].includes(obj.type);
+          const ownFirst = ["equation", "graph", "geometry", "image", "table"].includes(obj.type);
           if (!hasText && !ownFirst) {
             registerFirstField(el);
           }

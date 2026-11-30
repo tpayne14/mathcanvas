@@ -8,6 +8,7 @@ import { isGuide, removeFigures } from "../../math/geoEdits";
 import { figureName, figurePoints, pointsById } from "../../math/geoMeasure";
 import { Button } from "../Button";
 import { NumberField, SelectField } from "../fields";
+import { Switch } from "../base/Switch";
 
 const ICON = 20;
 
@@ -50,10 +51,17 @@ export function GeometryDetails({
       ) : null}
       <SelectField
         label="Background"
-        hint="In Geometry mode. On the board, the shapes are drawn on their own."
+        hint="In Geometry mode, and on the board when it's shown there."
         value={geometry.background}
         options={BACKGROUNDS}
         onChange={(background) => actions.setGeometryBackground(geometry.id, background)}
+      />
+      <Switch
+        label="Show it on the board"
+        description="Off, the shapes are drawn on their own on the board. On a blank background, this turns on a grid."
+        checked={Boolean(geometry.backgroundOnBoard)}
+        onCheckedChange={(on) => actions.setBackgroundOnBoard(geometry.id, on)}
+        data-testid="geometry-background-on-board"
       />
       <SelectField
         label="Units"

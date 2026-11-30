@@ -24,17 +24,30 @@ export interface TextEdit {
   at: Point;
   fontSize: number;
   color: string;
-  /** A shape's text wraps at this width (canvas units). */
+  /** A shape's text, or a text box's, wraps at this width (canvas units). */
   width?: number;
+  /** A text object's style (Ctrl + B, I, U). */
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
   rotation: number;
   value: string;
   /** What screen readers call the field. */
   name: string;
 }
 
-export function TextEditor({ edit, onFinish }: { edit: TextEdit; onFinish(value: string): void }) {
+export function TextEditor({
+  edit,
+  onFinish,
+  onStyle,
+}: {
+  edit: TextEdit;
+  onFinish(value: string): void;
+  /** Ctrl + B, I or U while typing text. */
+  onStyle?(key: "bold" | "italic" | "underline"): void;
+}) {
   // A text object's text can hold formulas (Alt + =), so it's edited in a box that can show them.
-  if (edit.kind === "text") return <TextWithMathEditor edit={edit} onFinish={onFinish} />;
+  if (edit.kind === "text") return <TextWithMathEditor edit={edit} onFinish={onFinish} onStyle={onStyle} />;
   return <PlainTextEditor edit={edit} onFinish={onFinish} />;
 }
 
@@ -104,7 +117,22 @@ function PlainTextEditor({ edit, onFinish }: { edit: TextEdit; onFinish(value: s
  * Enter in the text starts a new line; Escape, Tab or clicking away finishes. Pasting puts in plain text.
  * What's typed goes back into the document as text with `\(…\)` around each formula (inlineMath.ts).
  */
-function TextWithMathEditor({ edit, onFinish }: { edit: TextEdit; onFinish(value: string): void }) {
+/** Ctrl + B, I, U, by the key's place. */
+const TEXT_STYLE_KEYS: Record<string, "bold" | "italic" | "underline"> = {
+  KeyB: "bold",
+  KeyI: "italic",
+  KeyU: "underline",
+};
+
+function TextWithMathEditor({
+  edit,
+  onFinish,
+  onStyle,
+}: {
+  edit: TextEdit;
+  onFinish(value: string): void;
+  onStyle?(key: "bold" | "italic" | "underline"): void;
+}) {
   const box = useRef<HTMLDivElement>(null);
   const done = useRef(false);
 
@@ -136,6 +164,11 @@ function TextWithMathEditor({ edit, onFinish }: { edit: TextEdit; onFinish(value
     fontSize: edit.fontSize,
     lineHeight: LINE_HEIGHT,
     color: edit.color,
+    fontWeight: edit.bold ? 700 : undefined,
+    fontStyle: edit.italic ? "italic" : undefined,
+    textDecoration: edit.underline ? "underline" : undefined,
+    // A text box wraps at its width, as it's drawn; text without one is as wide as its lines.
+    ...(edit.width ? { width: edit.width, whiteSpace: "pre-wrap", overflowWrap: "anywhere" } : {}),
     ...(edit.rotation ? { transform: `rotate(${edit.rotation}deg)`, transformOrigin: "0 0" } : {}),
   };
   return (
@@ -168,6 +201,14 @@ function TextWithMathEditor({ edit, onFinish }: { edit: TextEdit; onFinish(value
           return;
         }
         if (inFormula) return;
+        // Ctrl + B, I and U make the whole text bold, italic or underlined (the owner's request).
+        const style = (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey ? TEXT_STYLE_KEYS[e.code] : undefined;
+        if (style) {
+          e.preventDefault();
+          e.stopPropagation();
+          onStyle?.(style);
+          return;
+        }
         if (e.key === "Escape" || e.key === "Tab") {
           e.preventDefault();
           e.stopPropagation();
