@@ -1664,6 +1664,36 @@ test.describe("the SVG board", () => {
     expect(arrow.toAnchor).toBeUndefined();
     expect(arrow.from).toBe("left");
     expect(endOf(arrow).x).toBeCloseTo(320, 0);
+
+    // A drag let go before the board has drawn its last move (a fast drag, a slow device) still moves the
+    // rectangle and the arrow's start with it, and the page stays up (the owner's report: it went blank).
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    const inRect = at(150, 158);
+    await page.mouse.click(inRect.x, inRect.y);
+    await expect.poll(async () => (await objects()).length).toBe(3);
+    await page.locator(".mc-board").evaluate((el, from) => {
+      const event = (type: string, x: number, y: number) =>
+        new PointerEvent(type, {
+          pointerId: 7,
+          pointerType: "mouse",
+          isPrimary: true,
+          button: 0,
+          buttons: type === "pointerup" ? 0 : 1,
+          clientX: x,
+          clientY: y,
+          bubbles: true,
+        });
+      const target = document.elementFromPoint(from.x, from.y)!;
+      target.dispatchEvent(event("pointerdown", from.x, from.y));
+      for (let i = 1; i <= 5; i++) target.dispatchEvent(event("pointermove", from.x, from.y + i * 20));
+      target.dispatchEvent(event("pointerup", from.x, from.y + 100));
+    }, inRect);
+    await expect.poll(async () => (await objects())[0]!.position.y).toBeGreaterThan(100);
+    await expect(page.getByRole("button", { name: "Arrow", exact: true })).toBeVisible();
+    const moved = (await objects())[0]!;
+    expect((await objects())[2]!.position).toEqual({ x: moved.position.x + 100, y: moved.position.y });
+    expect(errors).toEqual([]);
   });
 
   // Step 7: the objects in the accessibility tree and the keyboard. Reading order for EVERY_TYPE: the first

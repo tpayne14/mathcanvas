@@ -1362,12 +1362,13 @@ export default function SvgCanvas(props: CanvasViewProps) {
       }
       preview.current.show(press.moving.ids, press.moving.dx, press.moving.dy);
       // Lines joined to what's moving follow it as it goes (the owner's request).
-      if (press.moving.joined)
-        setFollowing(() => {
-          const doc = latest.current.document;
-          const lines = linesFollowingMove(doc, press!.moving!.ids, press!.moving!.dx, press!.moving!.dy);
-          return lines ? { doc, lines } : null;
-        });
+      if (press.moving.joined) {
+        // Worked out now, not when React gets to it: by then the press may be over (it was: the owner's report
+        // of the page going blank on letting go).
+        const doc = latest.current.document;
+        const lines = linesFollowingMove(doc, press.moving.ids, press.moving.dx, press.moving.dy);
+        setFollowing(lines ? { doc, lines } : null);
+      }
     };
     let edgeFrame = 0;
     const edgePan = () => {
