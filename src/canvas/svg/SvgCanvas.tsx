@@ -21,6 +21,7 @@ import {
   type AttachShown,
 } from "./attaching";
 import { AttachPoints } from "./AttachPoints";
+import { ALIGN_REACH_PX, alignMove, type Box, type Guide } from "./aligning";
 import { canLink } from "../../doc/links";
 import {
   objectOf,
@@ -303,6 +304,10 @@ export default function SvgCanvas(props: CanvasViewProps) {
     return [state.current.tool, ...recent].every((t) => EDITS_ON_DOUBLE_CLICK.has(t));
   };
   /** Joined lines as they follow objects being moved, by id: drawn live, until the move is in the document. */
+  /** The lines what's being moved is lined up on (aligning.ts), drawn dashed while it's snapped to them. */
+  const [guides, setGuidesState] = useState<Guide[]>([]);
+  const setGuides = (next: Guide[]) =>
+    setGuidesState((was) => (JSON.stringify(was) === JSON.stringify(next) ? was : next));
   const [following, setFollowing] = useState<{
     /** The document they were worked out from: once it changes (the move is in), they're dropped. */
     doc: WorkspaceDocument;
@@ -999,7 +1004,15 @@ export default function SvgCanvas(props: CanvasViewProps) {
       /** The direction a Shift + drag chose, kept until the pointer lifts. */
       axis?: "x" | "y";
       /** Once it's past 4 px with the object selected: what moves, and by how much so far (canvas units). */
-      moving?: { ids: ObjectId[]; dx: number; dy: number; joined?: boolean };
+      moving?: {
+        ids: ObjectId[];
+        dx: number;
+        dy: number;
+        joined?: boolean;
+        /** What's moving, as one box, and the boxes on screen it can line up with (aligning.ts). */
+        box?: Box | null;
+        others?: Box[];
+      };
     } | null = null;
     let box: { id: number; start: ScreenPoint; shift: boolean } | null = null;
     // A shape being drawn (step 11): where it started, and a line's start after one tap (the second ends it).
@@ -1402,6 +1415,26 @@ export default function SvgCanvas(props: CanvasViewProps) {
       startDrag(e.pointerId, at);
     };
 
+    /**
+     * What objects being moved can line up with: their box, and the boxes of the other objects on screen (not
+     * lines joined to them, which follow them).
+     */
+    const alignTargets = (doc: WorkspaceDocument, ids: readonly ObjectId[]) => {
+      const moving = new Set(ids);
+      const box = boundsOfObjects(ids.flatMap((id) => objectOf(doc, id) ?? []));
+      const { width, height } = vp.size();
+      const a = toScene(s.view, { x: 0, y: 0 });
+      const b = toScene(s.view, { x: width, y: height });
+      const others = doc.order.flatMap((id) => {
+        const o = objectOf(doc, id);
+        if (!o || moving.has(id)) return [];
+        if (o.type === "shape" && ((o.from && moving.has(o.from)) || (o.to && moving.has(o.to)))) return [];
+        const ob = boundsOfObjects([o]);
+        if (!ob || ob.maxX < a.x || ob.minX > b.x || ob.maxY < a.y || ob.minY > b.y) return [];
+        return [ob];
+      });
+      return { box, others };
+    };
     /** Shows a move where the pointer is now on the board, which the view may have moved under. */
     const showMove = () => {
       if (!press?.moving || !press.last) return;
@@ -1416,6 +1449,16 @@ export default function SvgCanvas(props: CanvasViewProps) {
         const axis = press.axis ?? (Math.abs(press.moving.dx) >= Math.abs(press.moving.dy) ? "x" : "y");
         if (axis === "x") press.moving.dy = 0;
         else press.moving.dx = 0;
+      }
+      // Lined up with what's on screen when it comes very close, with a dashed guide while it is (the owner's
+      // request, 1 December 2026).
+      const { box: movingBox, others } = press.moving;
+      if (movingBox && others?.length) {
+        const lock = press.axis ?? (press.shiftNow ? (press.moving.dy === 0 ? "x" : "y") : undefined);
+        const r = alignMove(movingBox, others, press.moving.dx, press.moving.dy, ALIGN_REACH_PX / s.view.s, lock);
+        press.moving.dx = r.dx;
+        press.moving.dy = r.dy;
+        setGuides(r.guides);
       }
       preview.current.show(press.moving.ids, press.moving.dx, press.moving.dy);
       // Lines joined to what's moving follow it as it goes (the owner's request).
@@ -1536,7 +1579,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
         if (!press.moving) {
           if (!moved(press.start, at) || !selection.includes(press.object)) return;
           const ids = movingIds(doc, selection);
-          press.moving = { ids, dx: 0, dy: 0, joined: hasJoinedLines(doc, ids) };
+          press.moving = { ids, dx: 0, dy: 0, joined: hasJoinedLines(doc, ids), ...alignTargets(doc, ids) };
           el.dataset.moving = "";
         }
         press.last = at;
@@ -1684,6 +1727,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
         if (move) {
           // The whole drag is one change, so one undo step ("Moved Rectangle 1").
           delete el.dataset.moving;
+          setGuides([]);
           press = null;
           const changes =
             e.type === "pointerup" ? moveChanges(latest.current.document, move.ids, move.dx, move.dy) : [];
@@ -2288,6 +2332,20 @@ export default function SvgCanvas(props: CanvasViewProps) {
           {draft ? (
             <g className="mc-draft" aria-hidden="true" transform={`translate(${draft.position.x} ${draft.position.y})`}>
               {drawObject(draft)}
+            </g>
+          ) : null}
+          {guides.length ? (
+            <g className="mc-align-guides" aria-hidden="true">
+              {guides.map((g) => (
+                <line
+                  key={`${g.axis}${g.at}`}
+                  className="mc-align-guide"
+                  x1={g.axis === "x" ? g.at : g.from}
+                  y1={g.axis === "x" ? g.from : g.at}
+                  x2={g.axis === "x" ? g.at : g.to}
+                  y2={g.axis === "x" ? g.to : g.at}
+                />
+              ))}
             </g>
           ) : null}
           {attach ? <AttachPoints doc={shown} ids={attach.ids} hot={attach.hot} zoom={attach.zoom} /> : null}

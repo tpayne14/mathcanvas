@@ -239,6 +239,22 @@
   }
 }
 
+/* Lining objects up as they're moved (the owner's request, 1 December 2026): a dashed guide on each line
+   they're snapped to, the same width at any zoom. */
+.mc-align-guide {
+  stroke: var(--mc-accent);
+  stroke-width: var(--mc-border-width);
+  stroke-dasharray: 6 4;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+@media (forced-colors: active) {
+  .mc-align-guide {
+    stroke: Highlight;
+  }
+}
+
 /* The Eraser (the owner's report, 1 December 2026): a ring where it is, the size of what it takes, in place of
    the pointer; on the background's edge, so it shows on any drawing. */
 .mc-board[data-tool="eraser"] {

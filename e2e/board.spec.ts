@@ -525,6 +525,47 @@ test.describe("the SVG board", () => {
     }
   });
 
+  test("a moved object lines up with another when very close, with a dashed guide only then (the owner's request)", async ({
+    page,
+  }) => {
+    const rect = (id: string, x: number, y: number, width: number) => ({
+      ...base(id, x, y),
+      type: "shape",
+      kind: "rectangle",
+      size: { width, height: 60 },
+      points: [],
+      text: "",
+    });
+    await openSaved(page, [rect("a", 100, 100, 100), rect("b", 400, 300, 80)]);
+    await expect.poll(async () => (await view(page)).tx).not.toBe(0);
+    const v = await view(page);
+    const board = (await page.locator(".mc-board").boundingBox())!;
+    const at = (x: number, y: number) => ({ x: board.x + v.tx + x * v.s, y: board.y + v.ty + y * v.s });
+    const position = (id: string) =>
+      page.evaluate((id) => {
+        type State = { doc: { objects: Record<string, { position: { x: number; y: number } }> } };
+        const hook = (window as unknown as { __mathcanvas: { workspace: { store: { getState(): State } } } })
+          .__mathcanvas;
+        return hook.workspace.store.getState().doc.objects[id]!.position;
+      }, id);
+    const guides = page.locator(".mc-align-guide");
+
+    // b's top dragged to 3 units below a's: it snaps level with it, and a guide shows while it's held.
+    const grab = at(440, 302);
+    await page.mouse.click(grab.x, grab.y);
+    await page.mouse.move(grab.x, grab.y);
+    await page.mouse.down();
+    const far = at(440 + 100, 302 - 120);
+    await page.mouse.move(far.x, far.y, { steps: 5 });
+    await expect(guides).toHaveCount(0);
+    const near = at(440 + 150, 302 - 197);
+    await page.mouse.move(near.x, near.y, { steps: 5 });
+    await expect(guides).not.toHaveCount(0);
+    await page.mouse.up();
+    await expect(guides).toHaveCount(0);
+    await expect.poll(() => position("b")).toEqual({ x: 550, y: 100 });
+  });
+
   test("the zoom buttons change the percentage", async ({ page }) => {
     await openBoard(page);
     await expect(zoomPercent(page)).toContainText("100%");
