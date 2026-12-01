@@ -1417,7 +1417,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
 
     /**
      * What objects being moved can line up with: their box, and the boxes of the other objects on screen (not
-     * lines joined to them, which follow them).
+     * pen drawings, nor lines joined to them, which follow them).
      */
     const alignTargets = (doc: WorkspaceDocument, ids: readonly ObjectId[]) => {
       const moving = new Set(ids);
@@ -1427,7 +1427,8 @@ export default function SvgCanvas(props: CanvasViewProps) {
       const b = toScene(s.view, { x: width, y: height });
       const others = doc.order.flatMap((id) => {
         const o = objectOf(doc, id);
-        if (!o || moving.has(id)) return [];
+        // Pen drawings aren't lined up with, only objects (the owner's request).
+        if (!o || moving.has(id) || o.type === "freehand") return [];
         if (o.type === "shape" && ((o.from && moving.has(o.from)) || (o.to && moving.has(o.to)))) return [];
         const ob = boundsOfObjects([o]);
         if (!ob || ob.maxX < a.x || ob.minX > b.x || ob.maxY < a.y || ob.minY > b.y) return [];

@@ -536,7 +536,17 @@ test.describe("the SVG board", () => {
       points: [],
       text: "",
     });
-    await openSaved(page, [rect("a", 100, 100, 100), rect("b", 400, 300, 80)]);
+    // And a pen drawing, level, its top at y = 500.
+    const pen = {
+      ...base("pen", 300, 500),
+      type: "freehand",
+      size: { width: 200, height: 0 },
+      points: [
+        { x: 0, y: 0 },
+        { x: 200, y: 0 },
+      ],
+    };
+    await openSaved(page, [rect("a", 100, 100, 100), rect("b", 400, 300, 80), pen]);
     await expect.poll(async () => (await view(page)).tx).not.toBe(0);
     const v = await view(page);
     const board = (await page.locator(".mc-board").boundingBox())!;
@@ -564,6 +574,16 @@ test.describe("the SVG board", () => {
     await page.mouse.up();
     await expect(guides).toHaveCount(0);
     await expect.poll(() => position("b")).toEqual({ x: 550, y: 100 });
+
+    // Brought 3 units from the pen drawing's line: drawings aren't lined up with (the owner's request).
+    const again = at(590, 102);
+    await page.mouse.move(again.x, again.y);
+    await page.mouse.down();
+    const byPen = at(590, 102 + 403);
+    await page.mouse.move(byPen.x, byPen.y, { steps: 6 });
+    await expect(guides).toHaveCount(0);
+    await page.mouse.up();
+    await expect.poll(() => position("b")).toEqual({ x: 550, y: 503 });
   });
 
   test("the zoom buttons change the percentage", async ({ page }) => {
