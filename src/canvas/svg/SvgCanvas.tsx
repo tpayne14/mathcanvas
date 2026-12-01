@@ -8,30 +8,53 @@ import { createPicture } from "../../doc/factories";
 import { boardSize, readPicture } from "../../ui/pictures";
 import { createTable, createText, DEFAULT_FONT_SIZE, DEFAULT_STYLE } from "../../doc/factories";
 import { displayName } from "../../doc/naming";
-import { snapEnds } from "../../doc/bindings";
+import { measureBoxesWith, nearestAnchor } from "../../doc/bindings";
+import {
+  ATTACH_REACH_PX,
+  followingLines,
+  hasJoinedLines,
+  linesFollowingMove,
+  objectsNear,
+  sameShown,
+  SHOW_POINTS_PX,
+  type Attachment,
+  type AttachShown,
+} from "./attaching";
+import { AttachPoints } from "./AttachPoints";
+import { ALIGN_REACH_PX, alignMove, type Box, type Guide } from "./aligning";
 import { canLink } from "../../doc/links";
 import {
-  isLineKind,
   objectOf,
   type DocObject,
   type ObjectId,
   type ObjectPatch,
   type ObjectStyle,
+  type Shape,
   type Table,
   type Point,
   type WorkspaceDocument,
 } from "../../doc/types";
-import { fingerDistance, Pinch } from "../../ui/pinch";
+import { fingerDistance, TwoFingerGesture } from "../../ui/pinch";
 import type { CanvasChange, CanvasController, CanvasTool, CanvasViewProps } from "../types";
 import "./board.css";
-import { boundsOfObjects, LABEL_FONT_SIZE, midpointAlong, placedBox, rotatePoint, rotationCenter } from "./drawing";
-import { besideBoard, boardStops, cachedReadingOrder, focusRingCorners, pixels, type Stop } from "./focus";
-import { arrowDelta, moveChanges, movingIds } from "./moving";
+import {
+  boundsOfObjects,
+  LABEL_FONT_SIZE,
+  localBox,
+  midpointAlong,
+  placedBox,
+  rotatePoint,
+  rotationCenter,
+} from "./drawing";
+import { besideBoard, boardStops, focusRingCorners, pixels, type Stop } from "./focus";
+import { arrowDelta, edgeSpeed, moveChanges, movingIds } from "./moving";
 import { addPoint, fingerPans, strokeFrom } from "./pen";
 import { evenEnd, isLineTool, shapeFromDrag, shapeKindFor } from "./shapes";
 import {
   cornerPoint,
   handleLayout,
+  movePoint,
+  pointOnBoard,
   keepsProportions,
   resizeBy,
   resizeChange,
@@ -61,6 +84,7 @@ import { TextEditor, type TextEdit } from "./TextEditor";
 import { TableEditor } from "./TableEditor";
 import { sameCells, sizeFor, type Cells } from "../../doc/table";
 import { Objects } from "./ObjectView";
+import { drawnAboveMath } from "./layers";
 import { drawObject, FRAME_NAME_GAP, FRAME_NAME_SIZE, labelWidth } from "./objects";
 import {
   applyWheel,
@@ -132,6 +156,9 @@ function resizedObject(obj: DocObject, r: Resize): DocObject {
   const change = resizeChange(obj, r);
   return change?.kind === "update" ? ({ ...obj, ...change.patch } as DocObject) : obj;
 }
+
+/** How far (screen pixels) a Shift + drag goes before its direction is chosen for good. */
+const AXIS_DECIDE_PX = 8;
 
 /** The narrowest a text box can be dragged out or resized to, in board units. */
 const MIN_TEXT_WIDTH = 20;
@@ -228,12 +255,35 @@ const PICK_BEHIND_MS = 350;
 /** How long a copy's message shows over the board. */
 const NOTICE_MS = 4000;
 
+/** The eraser's ring, in screen pixels: what it touches, it takes. */
+const ERASER_RADIUS_PX = 10;
+/** Points round the ring's edge the eraser looks under, besides its middle. */
+const ERASER_RING: readonly ScreenPoint[] = Array.from({ length: 8 }, (_, i) => ({
+  x: Math.cos((i * Math.PI) / 4) * ERASER_RADIUS_PX,
+  y: Math.sin((i * Math.PI) / 4) * ERASER_RADIUS_PX,
+}));
+
+/** The tools a double-click can edit objects with (the owner's request): Select and Move. */
+const EDITS_ON_DOUBLE_CLICK: ReadonlySet<CanvasTool> = new Set(["select", "hand"]);
+/** Presses this close together (ms) can be one double-click. */
+const DOUBLE_CLICK_MS = 800;
+
+/** Whether two attachment points (or none) are the same. */
+const sameAttachment = (a: Attachment | null, b: Attachment | null) =>
+  a === b || (a !== null && b !== null && a.id === b.id && a.anchor.x === b.anchor.x && a.anchor.y === b.anchor.y);
+
+// Lines join objects at attachment points on their boxes as the board draws them (measured text and equations).
+measureBoxesWith(localBox);
 export default function SvgCanvas(props: CanvasViewProps) {
   const { ref } = props;
   const board = useRef<HTMLDivElement>(null);
   const viewLayer = useRef<SVGGElement>(null);
   const htmlLayer = useRef<HTMLDivElement>(null);
+  /** Above the top drawing layer: the editors (text, a table) being typed in. */
+  const htmlTopLayer = useRef<HTMLDivElement>(null);
+  const topViewLayer = useRef<SVGGElement>(null);
   const ring = useRef<SVGPolygonElement>(null);
+  const eraserRing = useRef<SVGCircleElement>(null);
   const outlines = useRef<SVGGElement>(null);
   const handles = useRef<SVGGElement>(null);
   /**
@@ -242,10 +292,49 @@ export default function SvgCanvas(props: CanvasViewProps) {
    * the board draws it the one way it draws everything.
    */
   const [live, setLive] = useState<DocObject | null>(null);
-  const shown = useMemo(
-    () => (live ? { ...props.document, objects: { ...props.document.objects, [live.id]: live } } : props.document),
-    [live, props.document],
-  );
+  /** The tools the last two presses on the board were made with, and when, the latest last (for double-clicks). */
+  const pressTools = useRef<{ tool: CanvasTool; at: number }[]>([]);
+  /**
+   * Whether a double-click now edits what it's on: Select or Move is in hand, and so it was for the presses
+   * just made (a drawing tool's first press may have drawn a shape and gone back to Select).
+   */
+  const doubleClickEdits = () => {
+    const now = performance.now();
+    const recent = pressTools.current.filter((p) => now - p.at < DOUBLE_CLICK_MS).map((p) => p.tool);
+    return [state.current.tool, ...recent].every((t) => EDITS_ON_DOUBLE_CLICK.has(t));
+  };
+  /** Joined lines as they follow objects being moved, by id: drawn live, until the move is in the document. */
+  /** The lines what's being moved is lined up on (aligning.ts), drawn dashed while it's snapped to them. */
+  const [guides, setGuidesState] = useState<Guide[]>([]);
+  const setGuides = (next: Guide[]) =>
+    setGuidesState((was) => (JSON.stringify(was) === JSON.stringify(next) ? was : next));
+  const [following, setFollowing] = useState<{
+    /** The document they were worked out from: once it changes (the move is in), they're dropped. */
+    doc: WorkspaceDocument;
+    lines: Record<ObjectId, DocObject>;
+  } | null>(null);
+  /** While a line's end is dragged or a line drawn: the attachment points shown, and the one the end would join. */
+  const [attach, setAttachState] = useState<AttachShown | null>(null);
+  /** Shows these attachment points (or none), drawing the board again only if they changed. */
+  const setAttach = (next: AttachShown | null) => setAttachState((was) => (next && sameShown(was, next) ? was : next));
+  /** The attachment points to show with an end at `at` (on board), and the one it would join. */
+  const attachAt = (at: Point, hot: Attachment | null, except: ObjectId[] = []): AttachShown => {
+    const zoom = state.current.view.s;
+    return { ids: objectsNear(latest.current.document, at, SHOW_POINTS_PX / zoom, except), hot, zoom };
+  };
+  const shown = useMemo(() => {
+    let doc = props.document;
+    if (live) doc = { ...doc, objects: { ...doc.objects, [live.id]: live } };
+    // Lines joined to what's being resized or turned follow it live (the owner's request).
+    const lines =
+      following?.doc === props.document
+        ? following.lines
+        : live
+          ? followingLines(props.document, doc, new Set([live.id]))
+          : null;
+    if (lines) doc = { ...doc, objects: { ...doc.objects, ...lines } };
+    return doc;
+  }, [live, following, props.document]);
   // The board's grid (the right-click menu, Ctrl + '): a pattern in screen pixels, moved and sized with the view.
   const gridId = `mc-grid-${useId().replace(/[^\w-]/g, "")}`;
   const gridPattern = useRef<SVGPatternElement>(null);
@@ -265,6 +354,8 @@ export default function SvgCanvas(props: CanvasViewProps) {
   useEffect(() => {
     if (props.grid) drawGrid.current();
   }, [props.grid]);
+  // What's drawn above the HTML layer (equations, graphs, text with formulas): everything after the topmost of them.
+  const aboveMath = useMemo(() => drawnAboveMath(shown), [shown]);
   /** The document as drawn (with the live object), for the selection's outline and handles. */
   const shownDoc = useRef(shown);
   /** Drops a shape being drawn (Escape, another tool); set by the gesture effect. */
@@ -462,11 +553,17 @@ export default function SvgCanvas(props: CanvasViewProps) {
   });
   // A table being edited in place (TableEditor), and what to do when it's done.
   const [tableEdit, setTableEdit] = useState<ObjectId | null>(null);
-  const finishTableEdit = (id: ObjectId, cells: Cells | null) => {
-    setTableEdit(null);
+  /** A change made in the table editor: into the board at once, so it can be undone while still editing. */
+  const changeTable = (id: ObjectId, cells: Cells, coalesce?: string) => {
     const table = objectOf(latest.current.document, id);
-    if (table?.type === "table" && cells && !sameCells(cells, table.cells))
-      latest.current.onChanges([{ kind: "update", id, patch: { cells, size: sizeFor(table, cells) } }]);
+    if (table?.type !== "table" || sameCells(cells, table.cells)) return;
+    latest.current.onChanges(
+      [{ kind: "update", id, patch: { cells: cells.map((r) => [...r]), size: sizeFor(table, cells) } }],
+      coalesce ? { coalesce } : undefined,
+    );
+  };
+  const finishTableEdit = (id: ObjectId) => {
+    setTableEdit(null);
     // Back to the board, on the table, unless the focus has gone somewhere else on purpose.
     requestAnimationFrame(() => {
       const root = board.current;
@@ -719,6 +816,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
     const layout = handleLayout(obj, state.current.view, target);
     let wanted: [string, ScreenPoint][] = [
       ...layout.corners.map((at, i): [string, ScreenPoint] => [String(i), at]),
+      ...layout.points.map((at, i): [string, ScreenPoint] => [`p${i}`, at]),
       ...layout.sides.map((s): [string, ScreenPoint] => [s.side, s.at]),
       ...(layout.rotate ? [["rotate", layout.rotate] as [string, ScreenPoint]] : []),
     ];
@@ -761,6 +859,17 @@ export default function SvgCanvas(props: CanvasViewProps) {
       group.append(g);
     };
     layout.corners.forEach((at, i) => add(String(i), at, "Drag to resize"));
+    layout.points.forEach((at, i) =>
+      add(
+        `p${i}`,
+        at,
+        i === 0
+          ? "Drag to move its start"
+          : i === layout.points.length - 1
+            ? "Drag to move its end"
+            : "Drag to move this point",
+      ),
+    );
     layout.sides.forEach((s) =>
       add(s.side, s.at, obj.type === "text" ? "Drag to change where its lines wrap" : "Drag to resize one way"),
     );
@@ -826,8 +935,9 @@ export default function SvgCanvas(props: CanvasViewProps) {
       if (!s.drawn || !sameView(s.drawn, view)) {
         viewLayer.current?.setAttribute("transform", viewTransform(view));
         drawGrid.current();
-        if (htmlLayer.current) {
-          htmlLayer.current.style.transform = `translate(${view.tx}px, ${view.ty}px) scale(${view.s})`;
+        topViewLayer.current?.setAttribute("transform", viewTransform(view));
+        for (const layer of [htmlLayer.current, htmlTopLayer.current]) {
+          if (layer) layer.style.transform = `translate(${view.tx}px, ${view.ty}px) scale(${view.s})`;
         }
         s.drawn = view;
         if (s.focused) drawRing.current();
@@ -886,13 +996,39 @@ export default function SvgCanvas(props: CanvasViewProps) {
       alone?: boolean;
       /** Shift + pressed while selected: a click (not a drag) takes it out of the selection. */
       takeOut?: boolean;
+      /** Where it was pressed on the board, so a move follows the pointer while the view moves under it. */
+      startScene: Point;
+      /** The pointer now, and Shift, for moving the view at the board's edge. */
+      last?: ScreenPoint;
+      shiftNow?: boolean;
+      /** The direction a Shift + drag chose, kept until the pointer lifts. */
+      axis?: "x" | "y";
       /** Once it's past 4 px with the object selected: what moves, and by how much so far (canvas units). */
-      moving?: { ids: ObjectId[]; dx: number; dy: number };
+      moving?: {
+        ids: ObjectId[];
+        dx: number;
+        dy: number;
+        joined?: boolean;
+        /** What's moving, as one box, and the boxes on screen it can line up with (aligning.ts). */
+        box?: Box | null;
+        others?: Box[];
+      };
     } | null = null;
     let box: { id: number; start: ScreenPoint; shift: boolean } | null = null;
     // A shape being drawn (step 11): where it started, and a line's start after one tap (the second ends it).
     let drawing: { id: number; start: Point; startScreen: ScreenPoint } | null = null;
     let lineStart: Point | null = null;
+    // A line being drawn: the attachment points its start and end are on, if any.
+    let lineFrom: Attachment | null = null;
+    let lineTo: Attachment | null = null;
+    /** Where a line being drawn ends with the pointer at `to`: on an attachment point very near it, if there is one. */
+    const lineEnd = (to: Point) => {
+      const near = nearestAnchor(latest.current.document, to, ATTACH_REACH_PX / s.view.s);
+      const hot = near ? { id: near.id, anchor: near.anchor } : null;
+      setAttach(attachAt(to, hot));
+      lineTo = hot;
+      return near?.at ?? null;
+    };
     // A pen stroke being drawn (step 12), and whether a stylus has drawn on this board yet.
     let stroke: { id: number; origin: Point; points: readonly Point[] } | null = null;
     let stylusSeen = false;
@@ -903,22 +1039,21 @@ export default function SvgCanvas(props: CanvasViewProps) {
       setDraft(null);
       lineStart = null;
       if (!kind) return;
-      const end = dragEnd && even ? evenEnd(kind, start, dragEnd) : dragEnd;
+      // A line or arrow drawn from or to an attachment point is joined to that object there (bindings.ts).
+      const from = isLineTool(s.tool) ? lineFrom : null;
+      const onPoint = isLineTool(s.tool) && dragEnd ? lineEnd(dragEnd) : null;
+      const to = onPoint ? lineTo : null;
+      lineFrom = null;
+      lineTo = null;
+      setAttach(null);
+      const end = onPoint ?? (dragEnd && even ? evenEnd(kind, start, dragEnd) : dragEnd);
       let shape = shapeFromDrag(kind, start, end, drawingStyle());
-      // A line or arrow drawn from or to a shape is joined to it, its end put on the shape's edge (bindings.ts).
-      if (isLineTool(s.tool) && end) {
-        const doc = latest.current.document;
-        const joinAt = (p: Point) => {
-          const r = el.getBoundingClientRect();
-          const on = toScreen(s.view, p);
-          const id = objectAtPoint(r.left + on.x, r.top + on.y);
-          const target = id ? objectOf(doc, id) : undefined;
-          return target && !(target.type === "shape" && isLineKind(target.kind)) ? target.id : undefined;
+      if (end && (from || to) && !(from && to && from.id === to.id && sameAttachment(from, to))) {
+        shape = {
+          ...shape,
+          ...(from ? { from: from.id, fromAnchor: from.anchor } : {}),
+          ...(to ? { to: to.id, toAnchor: to.anchor } : {}),
         };
-        const from = joinAt(start);
-        const to = joinAt(end);
-        if ((from || to) && from !== to)
-          shape = snapEnds(doc, { ...shape, ...(from ? { from } : {}), ...(to ? { to } : {}) });
       }
       // Back on Select first, so "Drew Rectangle 1" is what's said last.
       s.tool = "select";
@@ -930,13 +1065,23 @@ export default function SvgCanvas(props: CanvasViewProps) {
     cancelDrawing.current = () => {
       drawing = null;
       lineStart = null;
+      lineFrom = null;
+      lineTo = null;
+      setAttach(null);
       setDraft(null);
     };
     // A drag on a resize or rotation handle (step 10), with what it shows so far.
     let handle: {
       id: number;
       object: ObjectId;
-      kind: "resize" | "rotate";
+      kind: "resize" | "rotate" | "point";
+      /** A line's point being dragged (kind "point"), by its index. */
+      point?: number;
+      /** Where a dragged line's point is now, and the line as it would be. */
+      line?: Pick<Shape, "position" | "points" | "size" | "rotation">;
+      /** A dragged end: whether it's a line's first or last point, and the attachment point it's on, if any. */
+      end?: "from" | "to";
+      attach?: Attachment | null;
       corner: Corner;
       /** A side handle's side: resizing one way. */
       side?: Side;
@@ -945,7 +1090,17 @@ export default function SvgCanvas(props: CanvasViewProps) {
       resize?: Resize;
       rotation?: number;
     } | null = null;
-    let pinch: { zoom: number; scale: Pinch; anchor: { x: number; y: number } } | null = null;
+    let pinch: { zoom: number; gesture: TwoFingerGesture; anchor: { x: number; y: number } } | null = null;
+    // The view follows two fingers once a frame, after both fingers' moves for it are in: worked out from each
+    // move, with the other finger's last place, it jumped about when they moved fast (the owner's report).
+    let pinchFrame = 0;
+    const followFingers = () => {
+      pinchFrame = 0;
+      if (!pinch || touches.size < 2) return;
+      const { middle, distance } = twoFingers();
+      const { scale, middle: at } = pinch.gesture.update(vp.local(middle.x, middle.y), distance);
+      vp.set(pinchView(pinch.zoom, pinch.anchor, at, scale));
+    };
 
     const setPanning = (on: boolean) => {
       if (on) el.dataset.panning = "";
@@ -1037,27 +1192,47 @@ export default function SvgCanvas(props: CanvasViewProps) {
     /** The Eraser's drag: its pointer, and what it has touched so far. */
     let erasing: { id: number; ids: Set<ObjectId> } | null = null;
     /** The Eraser takes only pen drawings (the owner's request): other objects are deleted by selecting them. */
+    /** Takes the pen drawings the eraser's ring touches at this point (its middle and round its edge). */
     const eraseAt = (at: ScreenPoint) => {
       if (!erasing) return;
       const doc = latest.current.document;
-      const id = objectsAtPoint(at.x, at.y).find((o) => {
-        const obj = objectOf(doc, o);
-        return obj?.type === "freehand" && !obj.locked;
-      });
-      if (!id || erasing.ids.has(id)) return;
-      erasing.ids.add(id);
-      el.querySelector(`.mc-objects > [data-object-id="${CSS.escape(id)}"]`)?.setAttribute("data-erasing", "");
+      const spots = [at, ...ERASER_RING.map((d) => ({ x: at.x + d.x, y: at.y + d.y }))];
+      for (const spot of spots) {
+        for (const id of objectsAtPoint(spot.x, spot.y)) {
+          const obj = objectOf(doc, id);
+          if (obj?.type !== "freehand" || obj.locked || erasing.ids.has(id)) continue;
+          erasing.ids.add(id);
+          el.querySelector(`.mc-objects > [data-object-id="${CSS.escape(id)}"]`)?.setAttribute("data-erasing", "");
+        }
+      }
+    };
+    /**
+     * Where the eraser is (the owner's report: dragging it, nothing showed where): a ring the size of what it
+     * takes, following a mouse, a pen above the screen or a finger on it, for the Eraser only (board.css).
+     */
+    const showEraser = (e: PointerEvent | null) => {
+      const ring = eraserRing.current;
+      if (!ring) return;
+      if (!e) {
+        ring.setAttribute("visibility", "hidden");
+        return;
+      }
+      const at = vp.local(e.clientX, e.clientY);
+      ring.setAttribute("cx", String(at.x));
+      ring.setAttribute("cy", String(at.y));
+      ring.setAttribute("visibility", "visible");
     };
     const down = (e: PointerEvent) => {
       // Another press (the second of a double-click) keeps the object in front.
       cancelPickBehind();
       const middleButton = e.pointerType === "mouse" && e.button === 1;
       if (e.pointerType === "mouse" && e.button !== 0 && !middleButton) return;
-      // A graph's slider or its typed value (the math layer) takes its own pointer, as on the Excalidraw board.
+      // A graph's slider or its typed value (the math layer), the table editor's fields and buttons, and text
+      // being edited (a click puts the caret there: the owner's report) take their own pointer.
       if (
         !middleButton &&
         e.target instanceof Element &&
-        e.target.closest(".mc-board-html :is(input, textarea, button)")
+        e.target.closest(".mc-board-html :is(input, textarea, button, .mc-text-editor)")
       )
         return;
       // A graph being edited in place takes its own pointer (step 14), as on the Excalidraw board.
@@ -1093,7 +1268,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
           }
           const { middle, distance } = twoFingers();
           const m = vp.local(middle.x, middle.y);
-          pinch = { zoom: s.view.s, scale: new Pinch(distance), anchor: toScene(s.view, m) };
+          pinch = { zoom: s.view.s, gesture: new TwoFingerGesture(m, distance), anchor: toScene(s.view, m) };
           setPanning(true);
           return;
         }
@@ -1115,6 +1290,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
       }
       if (!middleButton && s.tool === "eraser") {
         // The Eraser (1.8): what it touches, as a drag goes over it, is shown faded, and goes when it lifts.
+        showEraser(e);
         erasing = { id: e.pointerId, ids: new Set() };
         eraseAt(at);
         capture();
@@ -1136,7 +1312,15 @@ export default function SvgCanvas(props: CanvasViewProps) {
       }
       if (!middleButton && shapeKindFor(s.tool)) {
         // A shape tool draws wherever it's pressed, over objects too.
-        drawing = { id: e.pointerId, start: lineStart ?? toScene(s.view, vp.local(at.x, at.y)), startScreen: at };
+        let start = lineStart ?? toScene(s.view, vp.local(at.x, at.y));
+        if (isLineTool(s.tool) && !lineStart) {
+          // A line starts on an attachment point if it's pressed very near one (and is joined there).
+          const near = nearestAnchor(latest.current.document, start, ATTACH_REACH_PX / s.view.s);
+          lineFrom = near ? { id: near.id, anchor: near.anchor } : null;
+          if (near) start = near.at;
+          setAttach(attachAt(start, lineFrom));
+        }
+        drawing = { id: e.pointerId, start, startScreen: at };
         capture();
         return;
       }
@@ -1151,17 +1335,41 @@ export default function SvgCanvas(props: CanvasViewProps) {
           const name = grip.dataset.boardHandle!;
           const corner = (Number(name) || 0) as Corner;
           const side = (["n", "e", "s", "w"] as const).find((x) => x === name);
+          const point = /^p\d+$/.test(name) ? Number(name.slice(1)) : undefined;
           const obj = objectOf(latest.current.document, grip.dataset.objectHandle!);
           const pressed = toScene(s.view, vp.local(at.x, at.y));
-          const c = !obj || name === "rotate" ? pressed : side ? sidePoint(obj, side) : cornerPoint(obj, corner);
+          const c =
+            !obj || name === "rotate"
+              ? pressed
+              : point !== undefined && obj.type === "shape"
+                ? pointOnBoard(obj, obj.points[point] ?? { x: 0, y: 0 })
+                : side
+                  ? sidePoint(obj, side)
+                  : cornerPoint(obj, corner);
+          // A line's end: the other objects' attachment points show while it's dragged (the owner's request).
+          const end =
+            point === undefined || obj?.type !== "shape"
+              ? undefined
+              : point === 0
+                ? "from"
+                : point === obj.points.length - 1
+                  ? "to"
+                  : undefined;
+          const joinedTo = end && obj?.type === "shape" ? obj[end] : undefined;
+          const joinedAt = end && obj?.type === "shape" ? obj[`${end}Anchor`] : undefined;
+          const attachment = joinedTo && joinedAt ? { id: joinedTo, anchor: joinedAt } : null;
           handle = {
             id: e.pointerId,
             object: grip.dataset.objectHandle!,
-            kind: name === "rotate" ? "rotate" : "resize",
+            kind: name === "rotate" ? "rotate" : point !== undefined ? "point" : "resize",
+            point,
             corner,
             side,
             grab: { x: c.x - pressed.x, y: c.y - pressed.y },
+            ...(end ? { end, attach: attachment } : {}),
           };
+          if (end && obj?.type === "shape")
+            setAttach(attachAt(pointOnBoard(obj, obj.points[point!]!), attachment, [obj.id]));
           handleDragged.current = true;
           capture();
           return;
@@ -1184,7 +1392,15 @@ export default function SvgCanvas(props: CanvasViewProps) {
           const takeOut = e.shiftKey && selection.includes(object);
           const next = takeOut ? selection : clickSelection(selection, object, e.shiftKey);
           if (next !== selection) latest.current.onSelectionChange(next);
-          press = { id: e.pointerId, object, shift: e.shiftKey, start: at, alone, takeOut };
+          press = {
+            id: e.pointerId,
+            object,
+            shift: e.shiftKey,
+            start: at,
+            startScene: toScene(s.view, vp.local(at.x, at.y)),
+            alone,
+            takeOut,
+          };
           capture();
           return;
         }
@@ -1199,12 +1415,77 @@ export default function SvgCanvas(props: CanvasViewProps) {
       startDrag(e.pointerId, at);
     };
 
+    /**
+     * What objects being moved can line up with: their box, and the boxes of the other objects on screen (not
+     * lines joined to them, which follow them).
+     */
+    const alignTargets = (doc: WorkspaceDocument, ids: readonly ObjectId[]) => {
+      const moving = new Set(ids);
+      const box = boundsOfObjects(ids.flatMap((id) => objectOf(doc, id) ?? []));
+      const { width, height } = vp.size();
+      const a = toScene(s.view, { x: 0, y: 0 });
+      const b = toScene(s.view, { x: width, y: height });
+      const others = doc.order.flatMap((id) => {
+        const o = objectOf(doc, id);
+        if (!o || moving.has(id)) return [];
+        if (o.type === "shape" && ((o.from && moving.has(o.from)) || (o.to && moving.has(o.to)))) return [];
+        const ob = boundsOfObjects([o]);
+        if (!ob || ob.maxX < a.x || ob.minX > b.x || ob.maxY < a.y || ob.minY > b.y) return [];
+        return [ob];
+      });
+      return { box, others };
+    };
+    /** Shows a move where the pointer is now on the board, which the view may have moved under. */
+    const showMove = () => {
+      if (!press?.moving || !press.last) return;
+      const here = toScene(s.view, vp.local(press.last.x, press.last.y));
+      press.moving.dx = here.x - press.startScene.x;
+      press.moving.dy = here.y - press.startScene.y;
+      // Shift keeps the move across or up and down, whichever it first went further (the owner's request);
+      // that direction holds for the rest of the drag; another needs a new one.
+      if (press.shiftNow && !press.axis && Math.hypot(press.moving.dx, press.moving.dy) * s.view.s >= AXIS_DECIDE_PX)
+        press.axis = Math.abs(press.moving.dx) >= Math.abs(press.moving.dy) ? "x" : "y";
+      if (press.shiftNow || press.axis) {
+        const axis = press.axis ?? (Math.abs(press.moving.dx) >= Math.abs(press.moving.dy) ? "x" : "y");
+        if (axis === "x") press.moving.dy = 0;
+        else press.moving.dx = 0;
+      }
+      // Lined up with what's on screen when it comes very close, with a dashed guide while it is (the owner's
+      // request, 1 December 2026).
+      const { box: movingBox, others } = press.moving;
+      if (movingBox && others?.length) {
+        const lock = press.axis ?? (press.shiftNow ? (press.moving.dy === 0 ? "x" : "y") : undefined);
+        const r = alignMove(movingBox, others, press.moving.dx, press.moving.dy, ALIGN_REACH_PX / s.view.s, lock);
+        press.moving.dx = r.dx;
+        press.moving.dy = r.dy;
+        setGuides(r.guides);
+      }
+      preview.current.show(press.moving.ids, press.moving.dx, press.moving.dy);
+      // Lines joined to what's moving follow it as it goes (the owner's request).
+      if (press.moving.joined) {
+        // Worked out now, not when React gets to it: by then the press may be over (it was: the owner's report
+        // of the page going blank on letting go).
+        const doc = latest.current.document;
+        const lines = linesFollowingMove(doc, press.moving.ids, press.moving.dx, press.moving.dy);
+        setFollowing(lines ? { doc, lines } : null);
+      }
+    };
+    let edgeFrame = 0;
+    const edgePan = () => {
+      edgeFrame = 0;
+      if (!press?.moving || !press.last) return;
+      const speed = edgeSpeed(press.last, el.getBoundingClientRect());
+      if (!speed.x && !speed.y) return;
+      vp.set(dragBy(s.view, -speed.x, -speed.y));
+      showMove();
+      edgeFrame = requestAnimationFrame(edgePan);
+    };
     const move = (e: PointerEvent) => {
+      if (s.tool === "eraser") showEraser(e);
       if (e.pointerType === "touch" && touches.has(e.pointerId)) {
         touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
         if (pinch && touches.size >= 2) {
-          const { middle, distance } = twoFingers();
-          vp.set(pinchView(pinch.zoom, pinch.anchor, vp.local(middle.x, middle.y), pinch.scale.scale(distance)));
+          if (!pinchFrame) pinchFrame = requestAnimationFrame(followFingers);
           return;
         }
       }
@@ -1241,21 +1522,43 @@ export default function SvgCanvas(props: CanvasViewProps) {
         const kind = shapeKindFor(s.tool);
         if (!kind || (!lineStart && !moved(drawing.startScreen, { x: e.clientX, y: e.clientY }))) return;
         const to = toScene(s.view, vp.local(e.clientX, e.clientY));
-        setDraft(shapeFromDrag(kind, drawing.start, to, drawingStyle(), "draft", e.shiftKey));
+        const onPoint = isLineTool(s.tool) ? lineEnd(to) : null;
+        if (onPoint) setDraft(shapeFromDrag(kind, drawing.start, onPoint, drawingStyle(), "draft"));
+        else setDraft(shapeFromDrag(kind, drawing.start, to, drawingStyle(), "draft", e.shiftKey));
         return;
       }
       if (lineStart && !drawing && isLineTool(s.tool)) {
         // After a line's first tap it follows the pointer to where the second tap will end it.
         const kind = shapeKindFor(s.tool)!;
         const to = toScene(s.view, vp.local(e.clientX, e.clientY));
-        setDraft(shapeFromDrag(kind, lineStart, to, drawingStyle(), "draft", e.shiftKey));
+        const onPoint = lineEnd(to);
+        if (onPoint) setDraft(shapeFromDrag(kind, lineStart, onPoint, drawingStyle(), "draft"));
+        else setDraft(shapeFromDrag(kind, lineStart, to, drawingStyle(), "draft", e.shiftKey));
         return;
       }
       if (handle && e.pointerId === handle.id) {
         const obj = objectOf(latest.current.document, handle.object);
         if (!obj) return;
         const scene = toScene(s.view, vp.local(e.clientX, e.clientY));
-        if (handle.kind === "rotate") {
+        if (handle.kind === "point" && obj.type === "shape" && handle.point !== undefined) {
+          // A line's or arrow's point follows the pointer; Shift keeps it level, upright or at 45° from the
+          // point before it, as when it was drawn.
+          let to = { x: scene.x + handle.grab.x, y: scene.y + handle.grab.y };
+          const other = obj.points[handle.point === 0 ? 1 : handle.point - 1];
+          if (e.shiftKey && other) to = evenEnd(obj.kind, pointOnBoard(obj, other), to);
+          if (handle.end) {
+            // An end very near another object's attachment point goes onto it, and is joined there when let
+            // go; nothing else pulls it (the owner's request, 30 November 2026).
+            const near = nearestAnchor(latest.current.document, to, ATTACH_REACH_PX / s.view.s, [obj.id]);
+            const hot = near ? { id: near.id, anchor: near.anchor } : null;
+            // Only the objects the end comes close to show their points (the owner's request).
+            setAttach(attachAt(to, hot, [obj.id]));
+            if (near) to = near.at;
+            handle.attach = hot;
+          }
+          handle.line = movePoint(obj, handle.point, to);
+          setLive({ ...obj, ...handle.line });
+        } else if (handle.kind === "rotate") {
           handle.rotation = rotationTo(obj, scene, e.altKey);
           setLive({ ...obj, rotation: handle.rotation });
         } else {
@@ -1275,17 +1578,15 @@ export default function SvgCanvas(props: CanvasViewProps) {
         const { document: doc, selection } = latest.current;
         if (!press.moving) {
           if (!moved(press.start, at) || !selection.includes(press.object)) return;
-          press.moving = { ids: movingIds(doc, selection), dx: 0, dy: 0 };
+          const ids = movingIds(doc, selection);
+          press.moving = { ids, dx: 0, dy: 0, joined: hasJoinedLines(doc, ids), ...alignTargets(doc, ids) };
           el.dataset.moving = "";
         }
-        press.moving.dx = (at.x - press.start.x) / s.view.s;
-        press.moving.dy = (at.y - press.start.y) / s.view.s;
-        // Shift keeps the move across or up and down, whichever it's gone further (the owner's request).
-        if (e.shiftKey) {
-          if (Math.abs(press.moving.dx) >= Math.abs(press.moving.dy)) press.moving.dy = 0;
-          else press.moving.dx = 0;
-        }
-        preview.current.show(press.moving.ids, press.moving.dx, press.moving.dy);
+        press.last = at;
+        press.shiftNow = e.shiftKey;
+        showMove();
+        // Near the board's edge, the view moves that way, slowly, while the object is held there.
+        if (!edgeFrame) edgeFrame = requestAnimationFrame(edgePan);
         return;
       }
       if (!drag || e.pointerId !== drag.id) return;
@@ -1294,6 +1595,14 @@ export default function SvgCanvas(props: CanvasViewProps) {
     };
 
     const up = (e: PointerEvent) => {
+      if (edgeFrame) cancelAnimationFrame(edgeFrame);
+      edgeFrame = 0;
+      if (pinch && touches.has(e.pointerId)) {
+        // The fingers' last moves go into the view before one lifts.
+        touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (pinchFrame) cancelAnimationFrame(pinchFrame);
+        followFingers();
+      }
       if (touches.delete(e.pointerId) && pinch) {
         if (touches.size >= 2) return;
         pinch = null;
@@ -1304,6 +1613,8 @@ export default function SvgCanvas(props: CanvasViewProps) {
         return;
       }
       const at = { x: e.clientX, y: e.clientY };
+      // A finger lifted isn't anywhere: its ring goes (a mouse or pen still above the screen keeps it).
+      if (e.pointerType === "touch") showEraser(null);
       if (erasing?.id === e.pointerId) {
         const { ids } = erasing;
         erasing = null;
@@ -1384,13 +1695,30 @@ export default function SvgCanvas(props: CanvasViewProps) {
         const obj = objectOf(latest.current.document, done.object);
         let change: CanvasChange | null = null;
         if (obj && e.type === "pointerup") {
-          if (done.kind === "rotate" && done.rotation !== undefined && done.rotation !== obj.rotation) {
+          if (done.kind === "point" && done.line && obj.type === "shape" && done.point !== undefined) {
+            // An end let go on an attachment point is joined to that object there; anywhere else, it isn't
+            // (the document lets go of an end that moved off what it was joined to: bindings.ts).
+            const line = done.line;
+            const joined = done.end && done.attach ? done.attach : null;
+            change = {
+              kind: "update",
+              id: obj.id,
+              patch: {
+                position: line.position,
+                points: line.points,
+                size: line.size,
+                rotation: line.rotation,
+                ...(done.end && joined ? { [done.end]: joined.id, [`${done.end}Anchor`]: joined.anchor } : {}),
+              },
+            };
+          } else if (done.kind === "rotate" && done.rotation !== undefined && done.rotation !== obj.rotation) {
             change = { kind: "update", id: obj.id, patch: { rotation: done.rotation } };
           } else if (done.resize) change = resizeChange(obj, done.resize);
         }
         // One change for the whole drag, one undo step ("Resized Oval", "Rotated Oval"); the document then
         // draws what the live object showed.
         setLive(null);
+        setAttach(null);
         if (change) latest.current.onChanges([change]);
         return;
       }
@@ -1399,14 +1727,21 @@ export default function SvgCanvas(props: CanvasViewProps) {
         if (move) {
           // The whole drag is one change, so one undo step ("Moved Rectangle 1").
           delete el.dataset.moving;
+          setGuides([]);
           press = null;
           const changes =
             e.type === "pointerup" ? moveChanges(latest.current.document, move.ids, move.dx, move.dy) : [];
           if (changes.length) {
             latest.current.onChanges(changes);
             // Cleared when the moved document draws; this catches a change the app didn't take.
-            setTimeout(() => preview.current.clear(), 500);
-          } else preview.current.clear();
+            setTimeout(() => {
+              preview.current.clear();
+              setFollowing(null);
+            }, 500);
+          } else {
+            preview.current.clear();
+            setFollowing(null);
+          }
           return;
         }
         // A click (not a drag) on an object in a larger selection makes it the only one.
@@ -1499,31 +1834,15 @@ export default function SvgCanvas(props: CanvasViewProps) {
         if (selection.length) latest.current.onSelectionChange([]);
         else el.focus({ preventScroll: true });
       } else if (e.key === "Delete" || e.key === "Backspace") {
-        // Removes the selection (or the focused object, if it isn't selected), then lands on the next
-        // object in reading order (or the one before), quietly, so the deletion is what's said.
+        // Removes the selection (or the focused object, if it isn't selected). The focus goes back to the
+        // board, and nothing else is selected (the owner's report: landing on the next object selected it).
         e.preventDefault();
         const targets = unlockedIds(doc, selection.includes(id) ? selection : [id]);
         if (!targets.length) {
           announce("It's locked. Unlock it first (Ctrl + Shift + L).");
           return;
         }
-        const doomed = new Set(targets);
-        const order = cachedReadingOrder(doc);
-        const at = order.indexOf(id);
-        const next =
-          order.slice(at + 1).find((o) => !doomed.has(o)) ??
-          order
-            .slice(0, at)
-            .reverse()
-            .find((o) => !doomed.has(o));
-        const nextEl = next
-          ? el.querySelector<SVGGElement>(`.mc-objects > [data-object-id="${CSS.escape(next)}"]`)
-          : null;
-        if (nextEl) {
-          s.quietFocus = true;
-          nextEl.focus({ preventScroll: true });
-          s.quietFocus = false;
-        } else el.focus({ preventScroll: true });
+        el.focus({ preventScroll: true });
         latest.current.onChanges(targets.map((t) => ({ kind: "delete", id: t })));
       }
     };
@@ -1693,11 +2012,17 @@ export default function SvgCanvas(props: CanvasViewProps) {
 
     // The last key pressed anywhere, until the pointer is used: what brought the focus to the board.
     let lastKey: string | null = null;
+    let lastPointerType = "mouse";
     const noteKey = (e: KeyboardEvent) => {
-      lastKey = e.key;
+      // Enter counts only on a link (the "Skip to canvas" link): Enter finishing an edit that hands the focus
+      // back to the board isn't the keyboard bringing someone there (the owner's report).
+      lastKey = e.key === "Enter" && !(e.target instanceof HTMLAnchorElement) ? "Enter (not a link)" : e.key;
     };
-    const notePointer = () => {
+    const notePointer = (e: PointerEvent) => {
       lastKey = null;
+      lastPointerType = e.pointerType;
+      // A press on the board takes its keyboard outline away, also when it already had the focus.
+      if (e.target instanceof Node && el.contains(e.target)) delete el.dataset.keyboardFocus;
     };
     window.addEventListener("keydown", noteKey, true);
     window.addEventListener("pointerdown", notePointer, true);
@@ -1706,6 +2031,8 @@ export default function SvgCanvas(props: CanvasViewProps) {
     document.addEventListener("keydown", tab, true);
     el.addEventListener("pointerdown", down);
     el.addEventListener("pointermove", move);
+    const leave = () => showEraser(null);
+    el.addEventListener("pointerleave", leave);
     el.addEventListener("pointerup", up);
     el.addEventListener("pointercancel", up);
     el.addEventListener("wheel", wheel, { passive: false });
@@ -1714,14 +2041,25 @@ export default function SvgCanvas(props: CanvasViewProps) {
     const doubleClick = (e: MouseEvent) => {
       // Found by where it is: the press before it captured the pointer, so the event lands on the board.
       const id = pickableAt(e.target, e.clientX, e.clientY);
-      if (id && s.tool === "select" && startTextEdit.current(id)) e.preventDefault();
+      // Only Select and Move edit what's double-clicked; any other tool draws or places there instead (its
+      // first press may have drawn a shape and gone back to Select: that's not editing either).
+      if (id && doubleClickEdits() && startTextEdit.current(id)) e.preventDefault();
     };
     el.addEventListener("dblclick", doubleClick);
+    // Each press's tool, before anything on the board (the math layer's objects too) handles it.
+    const notePress = (e: PointerEvent) => {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      pressTools.current = [...pressTools.current.slice(-1), { tool: s.tool, at: performance.now() }];
+    };
+    el.addEventListener("pointerdown", notePress, { capture: true });
     // The right-click menu: on an object, it's selected first (unless it's already in the selection); on
     // the empty board, the selection is cleared, so a copy takes the whole board.
     const contextMenu = (e: MouseEvent) => {
       if (e.target instanceof Element && e.target.closest(".mc-board-html textarea, .mc-embed-live")) return;
       e.preventDefault();
+      // A stylus or finger held still (a dot drawn with the pen) is a "right click" to the system: with a
+      // drawing tool in hand it's part of the drawing, not a menu (the owner's report).
+      if (lastPointerType !== "mouse" && state.current.tool !== "select") return;
       const id = objectUnder(e.target) ?? objectAtPoint(e.clientX, e.clientY);
       const { selection } = latest.current;
       if (id && !selection.includes(id)) latest.current.onSelectionChange([id]);
@@ -1814,11 +2152,15 @@ export default function SvgCanvas(props: CanvasViewProps) {
       document.removeEventListener("keydown", tab, true);
       el.removeEventListener("pointerdown", down);
       el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerleave", leave);
+      if (edgeFrame) cancelAnimationFrame(edgeFrame);
       el.removeEventListener("pointerup", up);
       el.removeEventListener("pointercancel", up);
       el.removeEventListener("wheel", wheel);
       el.removeEventListener("keydown", key);
       el.removeEventListener("dblclick", doubleClick);
+      if (pinchFrame) cancelAnimationFrame(pinchFrame);
+      el.removeEventListener("pointerdown", notePress, { capture: true });
       setPanning(false);
     };
   }, []);
@@ -1828,9 +2170,13 @@ export default function SvgCanvas(props: CanvasViewProps) {
     if (state.current.focused) drawRing.current();
   }, [props.document]);
 
-  // The selection's outline follows the selection and the objects in it.
+  // A move's preview ends when the moved document is drawn (and the lines that followed it are dropped then).
   useEffect(() => {
     preview.current.clear();
+  }, [props.document]);
+
+  // The selection's outline follows the selection and the objects in it.
+  useEffect(() => {
     shownDoc.current = shown;
     drawSelection.current();
   }, [shown, props.selection]);
@@ -1909,6 +2255,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
       },
       // Step 8, with hit areas and selection: until then no object is found under the pointer.
       // The topmost object whose hit area (objects.tsx) is under the point; the math layer ignores the pointer.
+      doubleClickEdits,
       objectAt: (clientX, clientY) => {
         let hits: Element[];
         try {
@@ -1967,28 +2314,57 @@ export default function SvgCanvas(props: CanvasViewProps) {
         ) : null}
         <g className="mc-view" ref={viewLayer} transform={viewTransform(INITIAL_VIEWPORT)}>
           <g className="mc-objects">
-            <Objects doc={shown} />
+            <Objects doc={shown} except={aboveMath} />
+          </g>
+        </g>
+      </svg>
+      <div className="mc-board-html" ref={htmlLayer}>
+        <MathLayer doc={shown} {...mathCallbacks} />
+      </div>
+      {/* What was put on the board after the topmost equation, graph or text with a formula (all drawn in the
+          HTML layer) is drawn above that layer, so a newer drawing is on top of them (the owner's request);
+          and the selection, its handles and anything being drawn are above everything. */}
+      <svg className="mc-board-svg mc-board-top">
+        <g className="mc-view-top" ref={topViewLayer} transform={viewTransform(INITIAL_VIEWPORT)}>
+          <g className="mc-objects">
+            <Objects doc={shown} only={aboveMath} />
           </g>
           {draft ? (
             <g className="mc-draft" aria-hidden="true" transform={`translate(${draft.position.x} ${draft.position.y})`}>
               {drawObject(draft)}
             </g>
           ) : null}
+          {guides.length ? (
+            <g className="mc-align-guides" aria-hidden="true">
+              {guides.map((g) => (
+                <line
+                  key={`${g.axis}${g.at}`}
+                  className="mc-align-guide"
+                  x1={g.axis === "x" ? g.at : g.from}
+                  y1={g.axis === "x" ? g.from : g.at}
+                  x2={g.axis === "x" ? g.at : g.to}
+                  y2={g.axis === "x" ? g.to : g.at}
+                />
+              ))}
+            </g>
+          ) : null}
+          {attach ? <AttachPoints doc={shown} ids={attach.ids} hot={attach.hot} zoom={attach.zoom} /> : null}
         </g>
         <g className="mc-selection" aria-hidden="true">
           <g ref={outlines} />
           <g ref={handles} className="mc-handles" />
           <rect ref={selectBox} className="mc-select-box" visibility="hidden" />
           <polygon ref={ring} className="mc-focus-ring" visibility="hidden" />
+          <circle ref={eraserRing} className="mc-eraser-ring" r={ERASER_RADIUS_PX} visibility="hidden" />
         </g>
       </svg>
-      <div className="mc-board-html" ref={htmlLayer}>
-        <MathLayer doc={shown} {...mathCallbacks} />
+      <div className="mc-board-html mc-board-html-top" ref={htmlTopLayer}>
         {tableEdit && objectOf(props.document, tableEdit)?.type === "table" ? (
           <TableEditor
             key={tableEdit}
             table={objectOf(props.document, tableEdit) as Table}
-            onFinish={(cells) => finishTableEdit(tableEdit, cells)}
+            onChange={(cells, coalesce) => changeTable(tableEdit, cells, coalesce)}
+            onFinish={() => finishTableEdit(tableEdit)}
           />
         ) : null}
         {textEdit ? (

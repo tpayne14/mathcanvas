@@ -21,20 +21,24 @@ describe("axisSteps", () => {
     expect(axisSteps(360 / 20, TEXT)).toMatchObject({ label: 5, line: 1 });
   });
 
-  it("always uses tidy steps, with gridlines splitting the numbered step evenly", () => {
+  it("puts a gridline at every whole number between whole numbers when there's room, else one halfway (the owner's request)", () => {
     for (let perUnit = 0.01; perUnit < 1e5; perUnit *= 1.07) {
-      for (const scale of [0.5, 1, 2.2]) {
-        const { label, line } = axisSteps(perUnit, TEXT, scale);
-        for (const step of [label, line]) {
-          const leading = step / 10 ** Math.floor(Math.log10(step) + 1e-9);
-          expect([1, 2, 5]).toContainEqual(Math.round(leading));
-          expect(Math.abs(leading - Math.round(leading))).toBeLessThan(1e-9);
-        }
-        const parts = label / line;
-        expect([1, 2, 4, 5]).toContain(Math.round(parts));
-        expect(Math.abs(parts - Math.round(parts))).toBeLessThan(1e-9);
-      }
+      const { label, line } = axisSteps(perUnit, TEXT);
+      if (label >= 2 && perUnit >= GRID_GAP) expect(line, `${perUnit}`).toBe(1);
+      else if ((label / 2) * perUnit >= GRID_GAP) expect(line, `${perUnit}`).toBeCloseTo(label / 2, 12);
+      else expect(line, `${perUnit}`).toBe(label);
     }
+    // Numbers every 5, whole numbers 18 pixels apart: a line at each.
+    expect(axisSteps(18, TEXT)).toMatchObject({ label: 5, line: 1 });
+    // Numbers every 5, whole numbers 11 pixels apart (too close): one line halfway, at 2.5.
+    expect(axisSteps(360 / 32, TEXT)).toMatchObject({ label: 5, line: 2.5 });
+    // Numbers every 10, whole numbers too close: at the 5s.
+    expect(axisSteps(5, TEXT)).toMatchObject({ label: 20 });
+    expect(axisSteps(5, TEXT).line).toBe(10);
+    // Numbers every 1 (no whole numbers between): halfway, at the halves.
+    expect(axisSteps(60, TEXT)).toMatchObject({ label: 1, line: 0.5 });
+    // Numbers every 0.2: halfway, at 0.1.
+    expect(axisSteps(300, TEXT)).toMatchObject({ label: 0.2, line: 0.1 });
   });
 
   it("zooming in brings in finer numbers as soon as they fit, and never lets them crowd", () => {
@@ -43,58 +47,30 @@ describe("axisSteps", () => {
         const { label } = axisSteps(perUnit, text);
         const px = label * perUnit;
         expect(px).toBeGreaterThanOrEqual(labelGap(label, text) - 1e-6);
-        // At most 2.5 times the room they need (or 140 pixels, where 10s stand in for 5s).
-        expect(px).toBeLessThan(Math.max(2.5 * labelGap(label, text), 10 * GRID_GAP) + 1e-6);
+        expect(px).toBeLessThan(2.5 * labelGap(label, text) + 1e-6);
       }
     }
   });
 
-  it("keeps gridlines at least 14 and at most 70 pixels apart, whatever the zoom and number size", () => {
+  it("keeps light gridlines at least 14 pixels apart, whatever the zoom and number size", () => {
     for (const text of [14, 18, 22, 30]) {
       for (let perUnit = 0.01; perUnit < 1e5; perUnit *= 1.03) {
-        const px = axisSteps(perUnit, text).line * perUnit;
-        expect(px).toBeGreaterThanOrEqual(GRID_GAP);
-        expect(px).toBeLessThan(5 * GRID_GAP);
+        const { label, line } = axisSteps(perUnit, text);
+        if (line !== label) expect(line * perUnit).toBeGreaterThanOrEqual(GRID_GAP - 1e-9);
       }
     }
-  });
-
-  it("fills in gridlines promptly: 14 to 40 pixels apart while zooming a graph from 1000 wide to 0.1 wide (it was 30 to 124)", () => {
-    for (let perUnit = 360 / 1000; perUnit < 360 / 0.1; perUnit *= 1.01) {
-      const px = axisSteps(perUnit, TEXT).line * perUnit;
-      expect(px).toBeGreaterThanOrEqual(GRID_GAP);
-      expect(px).toBeLessThan(40);
-    }
-  });
-
-  it("numbers every 10 rather than every 5 while fifths of 5 would be too close", () => {
-    // −16 to 16 across 360 pixels: 5s fit (56 pixels apart), but 1s would be 11 pixels apart.
-    expect(axisSteps(360 / 32, TEXT)).toMatchObject({ label: 10, line: 2 });
-    // Zoomed in a little more, 1s fit: numbers every 5 again, a gridline at every whole number.
-    expect(axisSteps(360 / 25, TEXT)).toMatchObject({ label: 5, line: 1 });
-  });
-
-  it("on screen, not on the board: an enlarged graph fills in gridlines, a shrunken one leaves them out", () => {
-    // Zoomed in on the board so −10 to 10 takes 360 × 0.7 = 252 pixels: whole numbers would be too close.
-    expect(axisSteps(18, TEXT, 0.7)).toMatchObject({ label: 5, line: 5 });
-    expect(axisSteps(18, TEXT, 1)).toMatchObject({ label: 5, line: 1 });
-    // At most 5 gridlines per numbered step, however big it's shown.
-    expect(axisSteps(18, TEXT, 4)).toMatchObject({ label: 5, line: 1 });
-    // Numbers are 1 apart; enlarged, gridlines every 0.2.
-    expect(axisSteps(60, TEXT, 1)).toMatchObject({ label: 1, line: 0.5 });
-    expect(axisSteps(60, TEXT, 2.2)).toMatchObject({ label: 1, line: 0.2 });
   });
 
   it("works each axis out on its own, for a graph that isn't square", () => {
     // 360 pixels showing x from −10 to 10 and y from −2 to 2.
     expect(axisSteps(360 / 20, TEXT)).toMatchObject({ label: 5, line: 1 });
-    expect(axisSteps(360 / 4, TEXT)).toMatchObject({ label: 1, line: 0.2 });
+    expect(axisSteps(360 / 4, TEXT)).toMatchObject({ label: 1, line: 0.5 });
   });
 
   it("numbers a graph made small on the board at least 2 steps across, so some numbers are always in view", () => {
     // −10 to 10 across 180 pixels: numbered every 10, only its edges would be numbered, with no room there.
     expect(axisSteps(180 / 20, TEXT)).toMatchObject({ label: 10 });
-    const small = axisSteps(180 / 20, TEXT, 1, 180);
+    const small = axisSteps(180 / 20, TEXT, 180);
     expect(small.label).toBe(5);
     // Gridlines at every whole number still, 9 pixels apart, rather than only at the numbers.
     expect(small.line).toBe(1);
@@ -102,11 +78,11 @@ describe("axisSteps", () => {
     expect(small.text).toBeGreaterThan(18);
     expect(small.text).toBeLessThanOrEqual(TEXT);
     // Smaller still, the numbers shrink to fit, but never below MIN_TEXT.
-    const tiny = axisSteps(100 / 20, TEXT, 1, 100);
+    const tiny = axisSteps(100 / 20, TEXT, 100);
     expect(tiny.label).toBe(5);
     expect(tiny.text).toBeLessThan(small.text);
     expect(tiny.text).toBeGreaterThanOrEqual(MIN_TEXT);
-    expect(axisSteps(30 / 20, TEXT, 1, 30).text).toBe(MIN_TEXT);
+    expect(axisSteps(30 / 20, TEXT, 30).text).toBe(MIN_TEXT);
   });
 
   it("leaves a graph big enough for its numbers just as it was", () => {
@@ -114,15 +90,15 @@ describe("axisSteps", () => {
       const free = axisSteps(perUnit, TEXT);
       // The usual step fits 3 times across: nothing changes.
       const length = free.label * perUnit * 3;
-      expect(axisSteps(perUnit, TEXT, 1, length)).toEqual(free);
-      expect(axisSteps(perUnit, TEXT, 1, length * 4)).toEqual(free);
+      expect(axisSteps(perUnit, TEXT, length)).toEqual(free);
+      expect(axisSteps(perUnit, TEXT, length * 4)).toEqual(free);
     }
   });
 
   it("whatever the size, the step fits twice across with room for a number, tidy, numbers never crowding", () => {
     for (const length of [40, 70, 100, 150, 200, 260, 360, 800]) {
       for (let perUnit = 0.05; perUnit < 1e4; perUnit *= 1.07) {
-        const { label, line, text } = axisSteps(perUnit, TEXT, 1, length);
+        const { label, line, text } = axisSteps(perUnit, TEXT, length);
         const across = (length / perUnit) * (1 + 1e-9);
         expect(label * 2).toBeLessThanOrEqual(across);
         // With room for a number at the edge too, on any graph that can hold three numbers across.
@@ -141,7 +117,7 @@ describe("axisSteps", () => {
     for (const length of [300, 360, 500]) {
       for (let perUnit = length / 1000; perUnit < length / 0.1; perUnit *= 1.01) {
         const free = axisSteps(perUnit, TEXT);
-        const fitted = axisSteps(perUnit, TEXT, 1, length);
+        const fitted = axisSteps(perUnit, TEXT, length);
         if (free.label * 2 + TEXT / perUnit <= length / perUnit) expect(fitted).toEqual(free);
         else expect(fitted.line * perUnit).toBeGreaterThanOrEqual(SMALL_GRID_GAP - 1e-6);
       }
@@ -149,7 +125,7 @@ describe("axisSteps", () => {
     // A new graph, zoomed in and out on the board: just as before.
     for (let perUnit = 360 / 1000; perUnit < 360 / 0.1; perUnit *= 1.01) {
       const span = 360 / perUnit;
-      if (span <= 100 && span >= 1) expect(axisSteps(perUnit, TEXT, 1, 360)).toEqual(axisSteps(perUnit, TEXT));
+      if (span <= 100 && span >= 1) expect(axisSteps(perUnit, TEXT, 360)).toEqual(axisSteps(perUnit, TEXT));
     }
   });
 

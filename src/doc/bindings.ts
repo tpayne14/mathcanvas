@@ -13,10 +13,15 @@ import {
 
 /**
  * Arrows and lines joined to shapes (the owner's decision of 27 November 2026). A line's `from` and `to` name
- * the objects its first and last points are joined to. Whatever moves, resizes or removes one of those, from
- * the board, the outline or the details panel, its joined ends follow in the same undo step: each end sits a
- * small gap outside the object's box, on the side facing the line's next point. Moving the line itself, on its
- * own, unjoins the ends whose objects stayed put, as on the Excalidraw board.
+ * the objects its first and last points are joined to, and `fromAnchor` and `toAnchor` the attachment point
+ * on each: a corner or the middle of a side of the object's box (the owner's request, 30 November 2026). An
+ * end is joined only when it's let go very near one of those points, which the board shows while an end is
+ * dragged; nothing else snaps. Whatever moves, resizes, turns or removes a joined object, from the board, the
+ * outline or the details panel, its joined ends follow in the same undo step, staying on their points. Moving
+ * the line itself, on its own, unjoins the ends whose objects stayed put, as on the Excalidraw board.
+ *
+ * Lines joined before attachment points (no anchor) keep the old rule: the end sits a small gap outside the
+ * object's box, on the side facing the line's next point.
  */
 
 /** How far outside an object's box a joined end sits, in canvas units. */
@@ -26,6 +31,92 @@ export const BINDING_GAP = 8;
 function boxOf(obj: DocObject): Bounds {
   return estimatedBounds([obj])!;
 }
+
+/**
+ * An object's box before it's turned, relative to its `position`. The document estimates text's and
+ * equations' sizes; the board, which can measure them, puts its own measure in (measureBoxesWith), so the
+ * points it shows and the points ends are kept on are the same.
+ */
+let localBoxOf = (obj: DocObject): Bounds => {
+  const b = boxOf(obj);
+  return {
+    minX: b.minX - obj.position.x,
+    minY: b.minY - obj.position.y,
+    maxX: b.maxX - obj.position.x,
+    maxY: b.maxY - obj.position.y,
+  };
+};
+
+/** Measures objects' boxes (before turning, relative to their position) as the board draws them. */
+export function measureBoxesWith(measure: (obj: DocObject) => Bounds): void {
+  localBoxOf = measure;
+}
+
+/** An attachment point: where on an object's box, as fractions of its width and height from its top left. */
+export type Anchor = Point;
+
+/** The attachment points every object has: its corners and the middles of its sides, clockwise from the top left. */
+export const ANCHORS: readonly Anchor[] = [
+  { x: 0, y: 0 },
+  { x: 0.5, y: 0 },
+  { x: 1, y: 0 },
+  { x: 1, y: 0.5 },
+  { x: 1, y: 1 },
+  { x: 0.5, y: 1 },
+  { x: 0, y: 1 },
+  { x: 0, y: 0.5 },
+];
+
+/** Where an attachment point is on the board, turned with its object. */
+export function anchorPoint(obj: DocObject, anchor: Anchor): Point {
+  const b = localBoxOf(obj);
+  const local = { x: b.minX + (b.maxX - b.minX) * anchor.x, y: b.minY + (b.maxY - b.minY) * anchor.y };
+  let { x, y } = local;
+  if (obj.rotation) {
+    const c = { x: (b.minX + b.maxX) / 2, y: (b.minY + b.maxY) / 2 };
+    const t = (obj.rotation * Math.PI) / 180;
+    const dx = local.x - c.x;
+    const dy = local.y - c.y;
+    x = c.x + dx * Math.cos(t) - dy * Math.sin(t);
+    y = c.y + dx * Math.sin(t) + dy * Math.cos(t);
+  }
+  return { x: tidy(obj.position.x + x), y: tidy(obj.position.y + y) };
+}
+
+/** An object's attachment points on the board. */
+export function attachmentPoints(obj: DocObject): { anchor: Anchor; at: Point }[] {
+  return ANCHORS.map((anchor) => ({ anchor, at: anchorPoint(obj, anchor) }));
+}
+
+/**
+ * The attachment point nearest `at`, if one is within `reach` canvas units: on an object an end can be joined
+ * to, other than those in `except` (the line itself). The topmost object wins a tie.
+ */
+export function nearestAnchor(
+  doc: WorkspaceDocument,
+  at: Point,
+  reach: number,
+  except: readonly ObjectId[] = [],
+): { id: ObjectId; anchor: Anchor; at: Point } | null {
+  let best: { id: ObjectId; anchor: Anchor; at: Point } | null = null;
+  let bestDistance = reach;
+  for (const id of [...doc.order].reverse()) {
+    if (except.includes(id)) continue;
+    const obj = objectOf(doc, id);
+    if (!obj || !canJoin(obj)) continue;
+    for (const point of attachmentPoints(obj)) {
+      const d = Math.hypot(point.at.x - at.x, point.at.y - at.y);
+      if (d < bestDistance) {
+        bestDistance = d;
+        best = { id, ...point };
+      }
+    }
+  }
+  return best;
+}
+
+const sameAnchor = (a: Anchor | undefined, b: Anchor | undefined) =>
+  a === b || (a !== undefined && b !== undefined && a.x === b.x && a.y === b.y);
 
 const tidy = (n: number) => Math.round(n * 100) / 100;
 
@@ -65,6 +156,14 @@ export function lineThrough(points: readonly Point[]): Pick<Shape, "position" | 
   };
 }
 
+/**
+ * Whether a line's or arrow's end can be joined to this object: anything but another line or arrow. Ends join
+ * only at attachment points, so a big object (a frame, a graph) no longer pulls an end to its edge.
+ */
+export function canJoin(obj: DocObject): boolean {
+  return !(obj.type === "shape" && isLineKind(obj.kind));
+}
+
 /** The line with its joined ends put on the edges of what they're joined to in `doc`. */
 export function snapEnds(doc: WorkspaceDocument, line: Shape): Shape {
   const pts = absolutePoints(line);
@@ -80,14 +179,16 @@ export function snapEnds(doc: WorkspaceDocument, line: Shape): Shape {
   };
   const startToward = last === 1 && to ? middleOf(to) : pts[1]!;
   const endToward = last === 1 && from ? middleOf(from) : pts[last - 1]!;
-  if (from) pts[0] = edgePoint(boxOf(from), startToward);
-  if (to) pts[last] = edgePoint(boxOf(to), endToward);
+  // An end on an attachment point stays on it; one joined before those (no anchor) sits outside the edge.
+  if (from) pts[0] = line.fromAnchor ? anchorPoint(from, line.fromAnchor) : edgePoint(boxOf(from), startToward);
+  if (to) pts[last] = line.toAnchor ? anchorPoint(to, line.toAnchor) : edgePoint(boxOf(to), endToward);
   return { ...line, ...lineThrough(pts) };
 }
 
 const sameBox = (a: DocObject | undefined, b: DocObject | undefined) => {
   if (!a || !b) return a === b;
   if (a === b) return true;
+  if ((a.rotation ?? 0) !== (b.rotation ?? 0)) return false;
   const x = boxOf(a);
   const y = boxOf(b);
   return x.minX === y.minX && x.minY === y.minY && x.maxX === y.maxX && x.maxY === y.maxY;
@@ -116,12 +217,26 @@ export function followBindings(before: WorkspaceDocument, after: WorkspaceDocume
     const changed = ends.filter((end) => !sameBox(objectOf(before, line[end]!), objectOf(after, line[end]!)));
     // Moved by hand while what it's joined to stayed put: let go of those ends.
     const movedAlone = was !== undefined && lineMoved(was, line) && changed.length === 0;
-    const unjoin = movedAlone ? ends : gone;
-    if (unjoin.length === 0 && changed.length === 0) continue;
+    // Only the ends that moved let go (dragging one end of a line keeps the other joined), and an end the
+    // same change joined stays joined.
+    const endAt = (shape: Shape, end: "from" | "to") => {
+      const p = shape.points[end === "from" ? 0 : shape.points.length - 1] ?? { x: 0, y: 0 };
+      return { x: shape.position.x + p.x, y: shape.position.y + p.y };
+    };
+    const anchorOf = (shape: Shape, end: "from" | "to") => (end === "from" ? shape.fromAnchor : shape.toAnchor);
+    const endMoved = (end: "from" | "to") => {
+      if (!was || was[end] !== line[end] || !sameAnchor(anchorOf(was, end), anchorOf(line, end))) return false;
+      const a = endAt(was, end);
+      const b = endAt(line, end);
+      return Math.abs(a.x - b.x) > 0.01 || Math.abs(a.y - b.y) > 0.01;
+    };
+    const unjoin = movedAlone ? ends.filter(endMoved) : gone;
+    if (unjoin.length === 0 && changed.length === 0 && !(movedAlone && ends.length)) continue;
     let next: Shape = line;
+    const cleared = unjoin.flatMap((end) => [end, `${end}Anchor` as const]);
     if (unjoin.length) {
-      const rest = { ...next } as Shape & { from?: ObjectId; to?: ObjectId };
-      for (const end of unjoin) delete rest[end];
+      const rest = { ...next } as Shape & { from?: ObjectId; to?: ObjectId; fromAnchor?: Anchor; toAnchor?: Anchor };
+      for (const key of cleared) delete rest[key];
       next = rest;
     }
     next = snapEnds(after, next);
@@ -135,7 +250,7 @@ export function followBindings(before: WorkspaceDocument, after: WorkspaceDocume
       type: "update",
       id,
       patch,
-      ...(unjoin.length ? { clear: [...unjoin] } : {}),
+      ...(unjoin.length ? { clear: cleared.filter((key) => key in line) } : {}),
     } as Command);
   }
   return commands.filter((c) => c.type !== "update" || Object.keys(c.patch).length > 0 || (c.clear?.length ?? 0) > 0);

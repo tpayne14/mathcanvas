@@ -58,7 +58,7 @@ export function axisNumbers(
   const spanX = view.xMax - view.xMin;
   const spanY = view.yMax - view.yMin;
   if (!(w > 0 && h > 0 && spanX > 0 && spanY > 0)) return { numbers: [], text: textSize };
-  const steps = { x: axisSteps(w / spanX, textSize, 1, w), y: axisSteps(h / spanY, textSize, 1, h) };
+  const steps = { x: axisSteps(w / spanX, textSize, w), y: axisSteps(h / spanY, textSize, h) };
   // Both axes' numbers the same size.
   const text = Math.min(steps.x.text, steps.y.text);
   const pad = Math.max(3, text * 0.25);

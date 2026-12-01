@@ -629,7 +629,7 @@ test.describe("Interactive graphing", () => {
     await expect(handles(page)).toHaveCount(0);
   });
 
-  test("pieces snap to the gridlines the graph shows: closer together when it's zoomed in", async ({ page }) => {
+  test("pieces snap to the gridlines the graph shows: closer together when its view is zoomed in", async ({ page }) => {
     await openApp(page);
     await newGraph(page, "y=x");
     for (const [name, value] of [
@@ -644,20 +644,21 @@ test.describe("Interactive graphing", () => {
     }
     await details(page).getByRole("button", { name: "Interactive graphing" }).click();
     await expect(mode(page)).toBeVisible();
-    // −2 to 2 enlarged: a gridline every 0.2.
+    // −2 to 2, numbered every 1: a gridline every 0.5 (halfway between numbers), enlarged or not.
     const box = (await page.getByTestId("graphing-plot").boundingBox())!;
     const spot = (x: number, y: number) => ({
       x: box.x + ((x + 2) / 4) * box.width,
       y: box.y + ((2 - y) / 4) * box.height,
     });
     await drag(page, await centreOf(page, '[data-graphing-tool="closedPoint"]'), spot(0.73, 0.52));
-    await expect.poll(() => lastAnnouncement(page)).toBe("Added a closed point at (0.8, 0.6) to Graph 1");
+    await expect.poll(() => lastAnnouncement(page)).toBe("Added a closed point at (0.5, 0.5) to Graph 1");
     // An arrow key moves it one gridline.
     await page.locator('[data-handle][data-part="point"]').focus();
     await page.keyboard.press("ArrowRight");
-    await expect.poll(() => lastAnnouncement(page)).toBe("Moved point A to (1, 0.6)");
+    await expect.poll(() => lastAnnouncement(page)).toBe("Moved point A to (1, 0.5)");
+    // Shift + an arrow moves five gridlines (2.5), as far as the view's edge.
     await page.keyboard.press("Shift+ArrowDown");
-    await expect.poll(() => lastAnnouncement(page)).toBe("Moved point A to (1, -0.4)");
+    await expect.poll(() => lastAnnouncement(page)).toBe("Moved point A to (1, -2)");
   });
 });
 

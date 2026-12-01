@@ -233,29 +233,24 @@ describe("the board's keyboard model", () => {
     expect(boardEl).toHaveFocus();
   });
 
-  it("Delete removes the object and lands on the next in reading order, quietly", async () => {
-    const { user, group, onChanges, onSelectionChange, focusedId, boardEl, ring } = renderBoard();
+  it("Delete or Backspace removes the object and goes back to the board, selecting nothing else", async () => {
+    const { user, group, onChanges, onSelectionChange, boardEl, ring } = renderBoard();
     act(() => group("oval").focus());
     onSelectionChange.mockClear();
     await user.keyboard("{Delete}");
     expect(onChanges).toHaveBeenCalledWith([{ kind: "delete", id: "oval" }]);
-    expect(focusedId()).toBe("eq");
-    expect(onSelectionChange).toHaveBeenCalledWith(["eq"], { quiet: true });
+    expect(boardEl).toHaveFocus();
+    // Nothing else is selected (the owner's report).
+    expect(onSelectionChange).not.toHaveBeenCalledWith(["eq"], expect.anything());
     expect(group("oval")).toBeNull();
-    // Backspace too; the last object lands on the one before it.
     act(() => group("note").focus());
     await user.keyboard("{Backspace}");
-    expect(focusedId()).toBe("frame");
-    for (const id of ["frame", "eq", "rect"]) {
-      expect(focusedId()).toBe(id);
-      await user.keyboard("{Delete}");
-    }
     expect(boardEl).toHaveFocus();
     expect(ring).toHaveAttribute("visibility", "hidden");
   });
 
   it("Delete removes the whole selection when the focused object is in it", async () => {
-    const { user, group, onChanges, focusedId } = renderBoard(board(), { selection: ["rect", "oval"] });
+    const { user, group, onChanges, boardEl } = renderBoard(board(), { selection: ["rect", "oval"] });
     act(() => group("rect").focus());
     // The harness keeps its own selection; the override keeps it at both.
     await user.keyboard("{Delete}");
@@ -263,7 +258,7 @@ describe("the board's keyboard model", () => {
       { kind: "delete", id: "rect" },
       { kind: "delete", id: "oval" },
     ]);
-    expect(focusedId()).toBe("eq");
+    expect(boardEl).toHaveFocus();
   });
 
   it("arrow keys on an object don't pan the board", async () => {
@@ -448,9 +443,11 @@ describe("moving (step 9)", () => {
       fireEvent[type](rect, { pointerId: 1, pointerType: "mouse", button: 0, clientX: x, clientY: y, shiftKey: true });
     shift("pointerDown", 50, 50);
     shift("pointerMove", 150, 90);
-    shift("pointerUp", 150, 90);
+    // Once it's gone across, it stays across, even where it's then gone further down.
+    shift("pointerMove", 170, 300);
+    shift("pointerUp", 170, 300);
     expect(onChanges).toHaveBeenLastCalledWith([
-      { kind: "update", id: "rect", patch: { position: { x: 120, y: 30 } } },
+      { kind: "update", id: "rect", patch: { position: { x: 140, y: 30 } } },
     ]);
     onSelectionChange.mockClear();
     shift("pointerDown", 150, 50);

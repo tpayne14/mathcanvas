@@ -212,6 +212,73 @@
   }
 }
 
+/* Attachment points (the owner's request, 30 November 2026): shown on other objects while a line's end is
+   dragged or a line drawn. A small ring at each; the one the end would join is bigger and filled, so it's
+   told by size and fill as well as color. */
+.mc-attach-point {
+  fill: var(--mc-bg);
+  stroke: var(--mc-accent);
+  stroke-width: var(--mc-border-width);
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.mc-attach-point[data-hot] {
+  fill: var(--mc-accent);
+  stroke: var(--mc-bg);
+}
+
+@media (forced-colors: active) {
+  .mc-attach-point {
+    fill: Canvas;
+    stroke: Highlight;
+  }
+  .mc-attach-point[data-hot] {
+    fill: Highlight;
+    stroke: Canvas;
+  }
+}
+
+/* Lining objects up as they're moved (the owner's request, 1 December 2026): a dashed guide on each line
+   they're snapped to, the same width at any zoom. */
+.mc-align-guide {
+  stroke: var(--mc-accent);
+  stroke-width: var(--mc-border-width);
+  stroke-dasharray: 6 4;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+@media (forced-colors: active) {
+  .mc-align-guide {
+    stroke: Highlight;
+  }
+}
+
+/* The Eraser (the owner's report, 1 December 2026): a ring where it is, the size of what it takes, in place of
+   the pointer; on the background's edge, so it shows on any drawing. */
+.mc-board[data-tool="eraser"] {
+  cursor: none;
+}
+
+.mc-eraser-ring {
+  fill: color-mix(in srgb, var(--mc-bg) 40%, transparent);
+  stroke: var(--mc-fg);
+  stroke-width: var(--mc-border-width);
+  pointer-events: none;
+}
+
+.mc-board:not([data-tool="eraser"]) .mc-eraser-ring {
+  display: none;
+}
+
+@media (forced-colors: active) {
+  .mc-eraser-ring {
+    fill: none;
+    stroke: CanvasText;
+  }
+}
+
 /* The shape tools draw (step 11): a crosshair, and the shape being drawn shown as it will be. */
 .mc-board:is(
   [data-tool="rectangle"],
@@ -424,4 +491,15 @@
 }
 .mc-table-editor-button:focus-visible {
   outline: var(--mc-focus-width) solid var(--mc-focus);
+}
+
+/* The drawing above the HTML layer (newer than any equation or graph) takes the pointer only on its objects
+   and handles, so the board under it still gets presses elsewhere. */
+.mc-board-top {
+  pointer-events: none;
+}
+.mc-board-top .mc-objects > [data-object-id],
+.mc-board-top .mc-handles {
+  /* As in the drawing below (SVG's own default), so each part takes the pointer the same way. */
+  pointer-events: visiblePainted;
 }

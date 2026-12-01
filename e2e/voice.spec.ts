@@ -196,7 +196,7 @@ test.describe("voice input", () => {
     await fakeRecognition(page);
     await openApp(page);
     // The canvas (Excalidraw's, or the SVG board's), and the toolbars along its top and bottom.
-    const board = ".excalidraw__canvas.interactive, #canvas-region .mc-board-svg";
+    const board = "#canvas-region .mc-board-svg:not(.mc-board-top)";
     const boxes = () =>
       Promise.all(
         ["#canvas-region", board, "[data-canvas-bar=top]", "[data-canvas-bar=bottom]"].map((selector) =>

@@ -9,7 +9,6 @@ import { holds, parseFunction } from "../../math/functions";
 import { parameterValues } from "../../math/graph";
 import { traceImplicit } from "../../math/implicit";
 import type { PlanePieces as Pieces } from "../../math/pieces";
-import { useCanvasZoom } from "../canvasZoom";
 import { arrowheads } from "./arrowheads";
 import { axisNumbers } from "./axisNumbers";
 import { sameView } from "./graphGestures";
@@ -203,8 +202,6 @@ export function GraphView({
   const board = useRef<JXG.Board | null>(null);
   // Shades the inequalities' regions for the view on screen.
   const paint = useRef<() => void>(() => {});
-  // Fills in or thins out the gridlines for the graph's size on screen.
-  const regrid = useRef<() => void>(() => {});
   // What's on screen: the saved view, or where a drag or pinch has it now.
   const shown = useRef<Viewport>(graph.viewport);
   const saved = useRef<Viewport>(graph.viewport);
@@ -222,32 +219,20 @@ export function GraphView({
     [graph.functions, graph.parameters, graph.viewport, lineWidth, textSize],
   );
 
-  // The SVG plot's size in board pixels, and how big it is on screen (the board's zoom).
-  const [box, setBox] = useState({ width: 0, height: 0, scale: 1 });
+  // The SVG plot's size in board pixels (the board's zoom doesn't change it, nor its gridlines).
+  const [box, setBox] = useState({ width: 0, height: 0 });
   useEffect(() => {
     const el = container.current;
     if (!svg || !el) return;
     const measure = () => {
       const width = el.offsetWidth;
       const height = el.offsetHeight;
-      const scale = width ? el.getBoundingClientRect().width / width : 1;
-      setBox((b) =>
-        b.width === width && b.height === height && Math.abs(b.scale - scale) < 1e-3 ? b : { width, height, scale },
-      );
+      setBox((b) => (b.width === width && b.height === height ? b : { width, height }));
     };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(el);
-    let frame = 0;
-    const unsubscribe = useCanvasZoom.subscribe(() => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(measure);
-    });
-    return () => {
-      observer.disconnect();
-      cancelAnimationFrame(frame);
-      unsubscribe();
-    };
+    return () => observer.disconnect();
   }, [svg]);
 
   useEffect(() => {
@@ -284,10 +269,7 @@ export function GraphView({
       defaultAxes: { x: axis, y: axis },
     });
     board.current = b;
-    regrid.current = addGrid(b, textSize, () => {
-      const width = el.offsetWidth;
-      return width ? el.getBoundingClientRect().width / width : Number.NaN;
-    });
+    addGrid(b, textSize);
     const values = parameterValues(plot.parameters);
     const regions: Region[] = [];
     for (const fn of plot.functions) {
@@ -352,26 +334,9 @@ export function GraphView({
     return () => {
       board.current = null;
       paint.current = () => {};
-      regrid.current = () => {};
       JXG.JSXGraph.freeBoard(b);
     };
   }, [plot, svg]);
-
-  // The graph's size on screen changes with the board's zoom, and with how much
-  // Interactive graphing enlarges it: checked after each, a frame later.
-  useEffect(() => {
-    let frame = 0;
-    const later = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => regrid.current());
-    };
-    later();
-    const unsubscribe = useCanvasZoom.subscribe(later);
-    return () => {
-      cancelAnimationFrame(frame);
-      unsubscribe();
-    };
-  });
 
   // While editing: drag to move the view, pinch or scroll to zoom. JSXGraph sees
   // each press first and keeps the ones that grab a point, so points still drag.
@@ -424,7 +389,6 @@ export function GraphView({
             height={box.height}
             lineWidth={lineWidth}
             textSize={textSize}
-            screenScale={box.scale}
           />
         ) : null}
       </div>

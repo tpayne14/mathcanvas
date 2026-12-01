@@ -2,7 +2,7 @@ import { memo } from "react";
 import { describeInDocument } from "../../doc/describe";
 import { frameContentsByFrame } from "../../doc/frames";
 import { displayName, typeName } from "../../doc/naming";
-import type { DocObject, WorkspaceDocument } from "../../doc/types";
+import type { DocObject, ObjectId, WorkspaceDocument } from "../../doc/types";
 import { clipFrameOf, clipIdFor, elementIdFor, objectTransform } from "./drawing";
 import { drawObject } from "./objects";
 
@@ -51,12 +51,24 @@ export const ObjectView = memo(function ObjectView({
   );
 });
 
-/** Every object, bottom first (`doc.order`), so stacking is DOM order. */
-export const Objects = memo(function Objects({ doc }: { doc: WorkspaceDocument }) {
+/**
+ * Every object, bottom first (`doc.order`), so stacking is DOM order; `only` or `except` draw just some of
+ * them (the layers above and below the HTML layer).
+ */
+export const Objects = memo(function Objects({
+  doc,
+  only,
+  except,
+}: {
+  doc: WorkspaceDocument;
+  only?: ReadonlySet<ObjectId>;
+  except?: ReadonlySet<ObjectId>;
+}) {
   const contents = frameContentsByFrame(doc);
   return (
     <>
       {doc.order.map((id) => {
+        if ((only && !only.has(id)) || except?.has(id)) return null;
         const obj = doc.objects[id];
         return obj ? (
           <ObjectView

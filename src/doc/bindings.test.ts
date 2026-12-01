@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createActions } from "./actions";
-import { BINDING_GAP, edgePoint, snapEnds } from "./bindings";
-import { createShape, createText } from "./factories";
+import { anchorPoint, attachmentPoints, BINDING_GAP, canJoin, edgePoint, nearestAnchor, snapEnds } from "./bindings";
+import { createFrame, createGraph, createShape, createText } from "./factories";
 import { createWorkspaceStore } from "./store";
 import type { Shape, WorkspaceDocument } from "./types";
 import { validateDocument } from "./validate";
@@ -87,6 +87,23 @@ describe("joined arrows", () => {
     expect(second.arrow().position).toEqual({ x: 108, y: 125 });
   });
 
+  it("keep one end joined when only the other end is dragged (the owner's request)", () => {
+    const { actions, arrow } = joined();
+    const before = arrow();
+    // The end dragged away, the start where it was.
+    actions.update("arrow", { points: [before.points[0]!, { x: 184, y: 300 }], size: { width: 184, height: 300 } });
+    expect(arrow().from).toBe("a");
+    expect(arrow().to).toBeUndefined();
+  });
+
+  it("join anything but another line or arrow, since ends join only at attachment points", () => {
+    expect(canJoin(box("r", 0, 0))).toBe(true);
+    expect(canJoin(createText({ text: "x", position: { x: 0, y: 0 } }))).toBe(true);
+    expect(canJoin(createFrame({ position: { x: 0, y: 0 }, size: { width: 10, height: 10 } }))).toBe(true);
+    expect(canJoin(createGraph({ position: { x: 0, y: 0 } }))).toBe(true);
+    expect(canJoin(createShape({ kind: "arrow", position: { x: 0, y: 0 } }))).toBe(false);
+  });
+
   it("snap their ends onto what they're joined to when drawn", () => {
     const doc: WorkspaceDocument = documentOf([
       box("a", 0, 0),
@@ -108,6 +125,106 @@ describe("joined arrows", () => {
     const snapped = snapEnds(doc, line);
     expect(snapped.position.x).toBe(100 + BINDING_GAP);
     expect(snapped.position.x + snapped.points[1]!.x).toBe(300 - BINDING_GAP);
+  });
+});
+
+describe("attachment points (the owner's request, 30 November 2026)", () => {
+  /** A board with two boxes and an arrow from a's right side's middle to b's top left corner. */
+  function anchored() {
+    const arrow: Shape = {
+      ...createShape({
+        id: "arrow",
+        kind: "arrow",
+        position: { x: 100, y: 25 },
+        points: [
+          { x: 0, y: 0 },
+          { x: 200, y: -25 },
+        ],
+      }),
+      from: "a",
+      fromAnchor: { x: 1, y: 0.5 },
+      to: "b",
+      toAnchor: { x: 0, y: 0 },
+    };
+    const store = createWorkspaceStore(documentOf([box("a", 0, 0), box("b", 300, 0), arrow]));
+    return { store, actions: createActions(store), arrow: () => store.getState().doc.objects.arrow as Shape };
+  }
+  const ends = (line: Shape) => [
+    { x: line.position.x, y: line.position.y },
+    { x: line.position.x + line.points.at(-1)!.x, y: line.position.y + line.points.at(-1)!.y },
+  ];
+
+  it("are an object's corners and the middles of its sides, turned with it", () => {
+    const b = box("r", 0, 0);
+    expect(attachmentPoints(b).map((p) => p.at)).toEqual([
+      { x: 0, y: 0 },
+      { x: 50, y: 0 },
+      { x: 100, y: 0 },
+      { x: 100, y: 25 },
+      { x: 100, y: 50 },
+      { x: 50, y: 50 },
+      { x: 0, y: 50 },
+      { x: 0, y: 25 },
+    ]);
+    // Turned a quarter clockwise about its middle (50, 25): its right side's middle is at the bottom.
+    expect(anchorPoint({ ...b, rotation: 90 }, { x: 1, y: 0.5 })).toEqual({ x: 50, y: 75 });
+  });
+
+  it("are joined only when an end is very near one", () => {
+    const doc = documentOf([box("a", 0, 0), box("b", 300, 0)]);
+    expect(nearestAnchor(doc, { x: 104, y: 27 }, 10)).toMatchObject({ id: "a", anchor: { x: 1, y: 0.5 } });
+    // Inside the box, away from its points: nothing.
+    expect(nearestAnchor(doc, { x: 70, y: 30 }, 10)).toBeNull();
+    expect(nearestAnchor(doc, { x: 104, y: 27 }, 10, ["a"])).toBeNull();
+  });
+
+  it("keep the ends on them as objects move, resize and turn, in one undo step each", () => {
+    const { store, actions, arrow } = anchored();
+    actions.moveTo("b", { x: 300, y: 200 });
+    expect(ends(arrow())).toEqual([
+      { x: 100, y: 25 },
+      { x: 300, y: 200 },
+    ]);
+    actions.resize("a", { width: 200, height: 100 });
+    expect(ends(arrow())[0]).toEqual({ x: 200, y: 50 });
+    expect(arrow()).toMatchObject({ from: "a", fromAnchor: { x: 1, y: 0.5 }, to: "b", toAnchor: { x: 0, y: 0 } });
+    expect(store.getState().past).toHaveLength(2);
+  });
+
+  it("let go of an end moved off its point, with its anchor, but not of one put on another point", () => {
+    const { store, actions, arrow } = anchored();
+    const line = arrow();
+    // The last end onto b's bottom right corner: joined there.
+    actions.applyChanges([
+      {
+        kind: "update",
+        id: "arrow",
+        patch: { points: [line.points[0]!, { x: 300, y: 25 }], to: "b", toAnchor: { x: 1, y: 1 } },
+      },
+    ]);
+    expect(arrow()).toMatchObject({ to: "b", toAnchor: { x: 1, y: 1 } });
+    // Dragged to the empty board: no longer joined, its anchor gone too; the other end stays joined.
+    actions.applyChanges([{ kind: "update", id: "arrow", patch: { points: [line.points[0]!, { x: 150, y: 200 }] } }]);
+    expect(arrow()).not.toHaveProperty("to");
+    expect(arrow()).not.toHaveProperty("toAnchor");
+    expect(arrow()).toMatchObject({ from: "a", fromAnchor: { x: 1, y: 0.5 } });
+    expect(store.getState().doc.objects.arrow).toBeDefined();
+  });
+
+  it("are kept through a save and load, and one that isn't on the box is dropped", () => {
+    const { store } = anchored();
+    const saved = JSON.parse(JSON.stringify(store.getState().doc)) as {
+      objects: Record<string, Record<string, unknown>>;
+    };
+    expect(validateDocument(saved).objects.arrow).toMatchObject({
+      fromAnchor: { x: 1, y: 0.5 },
+      toAnchor: { x: 0, y: 0 },
+    });
+    saved.objects.arrow!.toAnchor = { x: 3, y: 0 };
+    delete saved.objects.arrow!.from;
+    const read = validateDocument(saved).objects.arrow;
+    expect(read).not.toHaveProperty("toAnchor");
+    expect(read).not.toHaveProperty("fromAnchor");
   });
 });
 

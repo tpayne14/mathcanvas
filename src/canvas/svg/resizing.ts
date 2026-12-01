@@ -1,5 +1,5 @@
 import type { ObjectChange } from "../../doc/actions";
-import { isLineKind, type DocObject, type Point } from "../../doc/types";
+import { isLineKind, type DocObject, type Point, type Shape } from "../../doc/types";
 import { equationSize, localBox, rotatePoint, rotationCenter } from "./drawing";
 import { toScreen, type ScreenPoint, type Viewport } from "./viewport";
 
@@ -26,8 +26,10 @@ export const MIN_TEXT_WIDTH = 20;
 export type Side = "n" | "e" | "s" | "w";
 
 export interface HandleLayout {
-  /** The four corner handles' middles. */
-  corners: [ScreenPoint, ScreenPoint, ScreenPoint, ScreenPoint];
+  /** The four corner handles' middles (none for a line or arrow, which has `points`). */
+  corners: ScreenPoint[];
+  /** A line's or arrow's handles: one on each of its points, to drag that point (the owner's request). */
+  points: ScreenPoint[];
   /**
    * Handles in the middle of its sides, to resize it one way (the owner's request, 30 November 2026): left
    * and right on text (its wrap width), all four on boxes, pictures, graphs, tables and frames; only on a
@@ -74,11 +76,50 @@ export function handleLayout(obj: DocObject, view: Viewport, target: number): Ha
   if (which.includes("e") && roomy(tr, br)) sides.push({ side: "e", at: mid(tr, br) });
   if (which.includes("s") && roomy(bl, br)) sides.push({ side: "s", at: mid(bl, br) });
   if (which.includes("w") && roomy(tl, bl)) sides.push({ side: "w", at: mid(tl, bl) });
+  if (obj.type === "shape" && isLineKind(obj.kind)) {
+    // A line or arrow is resized by its points, as in Excalidraw, not by a box round it; nor turned.
+    return {
+      corners: [],
+      points: obj.points.map((p) => toScreen(view, pointOnBoard(obj, p))),
+      sides: [],
+      rotate: null,
+    };
+  }
   return {
     corners: [tl, tr, br, bl],
+    points: [],
     sides,
     rotate: obj.type === "frame" ? null : { x: topMiddle.x + up.x * reach, y: topMiddle.y + up.y * reach },
   };
+}
+
+/**
+ * A line or arrow with point `index` dragged to `to` (canvas units): its other points stay where they are on
+ * the board, and it's measured from its first point again, as lines are.
+ */
+export function movePoint(
+  obj: Shape,
+  index: number,
+  to: Point,
+): Pick<Shape, "position" | "points" | "size" | "rotation"> {
+  // A turned line's points are where they're drawn; it's then not turned any more.
+  const absolute = obj.points.map((p, i) => (i === index ? to : pointOnBoard(obj, p)));
+  const first = absolute[0]!;
+  const points = absolute.map((p) => ({ x: tidy(p.x - first.x), y: tidy(p.y - first.y) }));
+  const xs = points.map((p) => p.x);
+  const ys = points.map((p) => p.y);
+  return {
+    position: tidyPoint(first),
+    points,
+    rotation: 0,
+    size: { width: tidy(Math.max(...xs) - Math.min(...xs)), height: tidy(Math.max(...ys) - Math.min(...ys)) },
+  };
+}
+
+/** Where a point of the object (its own units) is drawn on the board, turned with it. */
+export function pointOnBoard(obj: DocObject, p: Point): Point {
+  const r = rotatePoint(p, rotationCenter(obj), obj.rotation);
+  return { x: obj.position.x + r.x, y: obj.position.y + r.y };
 }
 
 /** Which sides of an object can be dragged to resize it one way. */

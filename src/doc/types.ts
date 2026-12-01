@@ -95,6 +95,13 @@ export interface Shape extends ObjectBase {
   readonly from?: ObjectId;
   /** Lines and arrows only: the object their last point is joined to. */
   readonly to?: ObjectId;
+  /**
+   * Lines and arrows only: which attachment point of `from` (and of `to`) the end is on, as fractions of the
+   * object's box from its top left: a corner or the middle of a side (src/doc/bindings.ts). Missing on a
+   * joined end: one joined before attachment points, kept just outside the object's edge.
+   */
+  readonly fromAnchor?: Point;
+  readonly toAnchor?: Point;
 }
 
 export interface Freehand extends ObjectBase {

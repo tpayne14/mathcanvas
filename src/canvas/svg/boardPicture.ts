@@ -46,7 +46,10 @@ export async function boardPicture(
     objects.map(async (obj) => {
       if (obj.type === "equation" || obj.type === "graph") return mathImage(obj, parent);
       if (obj.type === "text" && hasInlineMath(obj.text)) return textWithMathCopy(obj, parent, fonts);
-      const drawn = svg.querySelector(`.mc-objects > [data-object-id="${CSS.escape(obj.id)}"]`);
+      // In either drawing layer (below or above the HTML layer).
+      const drawn = (svg.ownerSVGElement ?? svg).parentElement?.querySelector(
+        `.mc-objects > [data-object-id="${CSS.escape(obj.id)}"]`,
+      );
       return drawn ? drawingCopy(drawn, fonts) : "";
     }),
   );

@@ -13,6 +13,7 @@ import { estimatedBounds } from "./doc/frameActions";
 import { canLink, linkOf } from "./doc/links";
 import { combineParts, NO_STYLE, shownStyleOf, styleParts } from "./doc/style";
 import type { DocObject, Equation, Geometry, Graph, GraphFunction, ObjectId, ObjectStyle } from "./doc/types";
+import { ErrorBoundary } from "./ui/ErrorBoundary";
 import { useWorkspace, workspace as defaultWorkspace, type Workspace } from "./doc/workspace";
 import { loadSavedBoard, startAutosave, useSaveStatus, type MathCanvasDB } from "./persistence/autosave";
 import { downloadDocument, parseDocumentFile } from "./persistence/file";
@@ -263,7 +264,9 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
       const mod = e.ctrlKey || e.metaKey;
       const key = e.key.toLowerCase();
       if (!mod || e.altKey || (key !== "z" && key !== "y")) return;
-      if (isTextEntry(e.target) || document.querySelector("dialog[open]")) return;
+      // A table's cells on the board go into the board as they're typed, so Ctrl + Z there undoes the board.
+      const inTable = e.target instanceof Element && Boolean(e.target.closest(".mc-table-editor"));
+      if ((isTextEntry(e.target) && !inTable) || document.querySelector("dialog[open]")) return;
       e.preventDefault();
       e.stopPropagation();
       const redo = key === "y" || e.shiftKey;
@@ -997,7 +1000,8 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
           className="absolute inset-0"
           onDoubleClickCapture={(e) => {
             // Double-clicking an equation or graph edits it right there, like text; a geometry opens in Geometry mode.
-            if (placement || inlineEdit || graphEdit || !canvas.current) return;
+            // Only with Select or Move in hand: with a drawing tool, a double-click is drawing (the owner's request).
+            if (placement || inlineEdit || graphEdit || !canvas.current?.doubleClickEdits()) return;
             const id = canvas.current.objectAt(e.clientX, e.clientY);
             const obj = id ? store.getState().doc.objects[id] : undefined;
             if (obj?.type !== "equation" && obj?.type !== "graph" && obj?.type !== "geometry") return;
@@ -1015,37 +1019,39 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
             around the board. With the Formula or Graph tool chosen, press Enter to type one in the middle of the view.
             With an equation or graph selected, press Enter to edit it on the board.
           </p>
-          <Suspense fallback={<p className="p-4 pt-32 text-muted">Loading the canvas…</p>}>
-            <Canvas
-              ref={canvas}
-              document={doc}
-              selection={selection}
-              theme={resolved.canvasTheme}
-              reducedMotion={resolved.reducedMotion}
-              stylusOnly={stylusOnly}
-              grid={boardGrid}
-              onGridChange={(on) => useSettings.getState().update({ boardGrid: on })}
-              onChanges={onCanvasChanges}
-              onSelectionChange={onCanvasSelection}
-              onToolChange={onCanvasTool}
-              onZoomChange={setCanvasZoom}
-              onUnsupported={onUnsupported}
-              onReady={() => setCanvasReady(true)}
-              onSetParameter={(id, name, value) => actions.setParameter(id, name, value)}
-              onTypeParameter={(id, name, value) => actions.typeParameter(id, name, value)}
-              onEditRequest={(id) => {
-                actions.select([id]);
-                focusInSidebar(() => firstField.current ?? nameField.current);
-              }}
-              onWrapInFrame={wrapInFrame}
-              onEditLink={editLink}
-              onEmptyFrame={(frameId) => {
-                const current = store.getState().doc;
-                const inside = current.order.filter((id) => current.objects[id]?.frameId === frameId);
-                if (inside.length) actions.putInFrame(inside, null);
-              }}
-            />
-          </Suspense>
+          <ErrorBoundary scope="board">
+            <Suspense fallback={<p className="p-4 pt-32 text-muted">Loading the canvas…</p>}>
+              <Canvas
+                ref={canvas}
+                document={doc}
+                selection={selection}
+                theme={resolved.canvasTheme}
+                reducedMotion={resolved.reducedMotion}
+                stylusOnly={stylusOnly}
+                grid={boardGrid}
+                onGridChange={(on) => useSettings.getState().update({ boardGrid: on })}
+                onChanges={onCanvasChanges}
+                onSelectionChange={onCanvasSelection}
+                onToolChange={onCanvasTool}
+                onZoomChange={setCanvasZoom}
+                onUnsupported={onUnsupported}
+                onReady={() => setCanvasReady(true)}
+                onSetParameter={(id, name, value) => actions.setParameter(id, name, value)}
+                onTypeParameter={(id, name, value) => actions.typeParameter(id, name, value)}
+                onEditRequest={(id) => {
+                  actions.select([id]);
+                  focusInSidebar(() => firstField.current ?? nameField.current);
+                }}
+                onWrapInFrame={wrapInFrame}
+                onEditLink={editLink}
+                onEmptyFrame={(frameId) => {
+                  const current = store.getState().doc;
+                  const inside = current.order.filter((id) => current.objects[id]?.frameId === frameId);
+                  if (inside.length) actions.putInFrame(inside, null);
+                }}
+              />
+            </Suspense>
+          </ErrorBoundary>
           {placement ? <PlacementLayer tool={placement} canvas={canvas} onPlace={placeOnBoard} /> : null}
           {inlineEdit ? (
             <InlineMathEditor

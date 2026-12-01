@@ -14,6 +14,7 @@ import {
   HANDLE_GAP,
   handleLayout,
   keepsProportions,
+  movePoint,
   resizeBy,
   resizeChange,
   rotationTo,
@@ -190,6 +191,38 @@ describe("resizing follows the pointer (the owner's reports, 30 November 2026)",
     expect(keepsProportions(rect())).toBe(false);
     expect(keepsProportions(createGeometry({ position: { x: 0, y: 0 } }))).toBe(true);
     expect(keepsProportions(createText({ text: "Hi", position: { x: 0, y: 0 } }))).toBe(true);
+  });
+});
+
+describe("a line's or arrow's points (the owner's request)", () => {
+  const line = createShape({
+    id: "l",
+    kind: "line",
+    position: { x: 100, y: 100 },
+    points: [
+      { x: 0, y: 0 },
+      { x: 50, y: 0 },
+    ],
+  });
+  it("have a handle each, and no corners or turn handle", () => {
+    const layout = handleLayout(line, at100, 44);
+    expect(layout.corners).toEqual([]);
+    expect(layout.points).toEqual([
+      { x: 100, y: 100 },
+      { x: 150, y: 100 },
+    ]);
+    expect(layout.rotate).toBeNull();
+  });
+  it("move one point, the other staying where it is", () => {
+    expect(movePoint(line, 0, { x: 80, y: 130 })).toEqual({
+      position: { x: 80, y: 130 },
+      points: [
+        { x: 0, y: 0 },
+        { x: 70, y: -30 },
+      ],
+      rotation: 0,
+      size: { width: 70, height: 30 },
+    });
   });
 });
 

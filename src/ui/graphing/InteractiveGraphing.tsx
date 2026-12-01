@@ -251,7 +251,7 @@ export function InteractiveGraphing({ graph, actions, dark, onClose, read, histo
    */
   const grid: Grid = geometry
     ? { x: numberLineSteps(geometry.perUnit, geometry.labelGap).tick, y: 1 }
-    : gridSpacing(view, plotSize, graphTextSize(graph), scale);
+    : gridSpacing(view, plotSize, graphTextSize(graph));
 
   /** A new piece being dragged out, where it would go now. */
   const newcomer =

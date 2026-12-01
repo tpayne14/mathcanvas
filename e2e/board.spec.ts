@@ -295,8 +295,15 @@ test.describe("the SVG board", () => {
     // Across the first two strokes and the rectangle, not the third stroke: only the strokes go.
     await page.getByRole("button", { name: "Eraser" }).click();
     await page.mouse.move(box.x + 120, box.y + 240);
+    // A ring shows where the eraser is, in place of the pointer (the owner's report: nothing showed).
+    const ring = page.locator(".mc-eraser-ring");
+    await expect(ring).toBeVisible();
+    const r = (await ring.boundingBox())!;
+    expect(Math.abs(r.x + r.width / 2 - (box.x + 120))).toBeLessThan(2);
+    expect(Math.abs(r.y + r.height / 2 - (box.y + 240))).toBeLessThan(2);
     await page.mouse.down();
     await page.mouse.move(box.x + 200, box.y + 240, { steps: 6 });
+    await expect(ring).toBeVisible();
     await expect(page.locator(".mc-objects > [data-erasing]")).toHaveCount(1);
     await page.mouse.move(box.x + 450, box.y + 240, { steps: 50 });
     await page.mouse.up();
@@ -308,6 +315,18 @@ test.describe("the SVG board", () => {
     await page.locator(".mc-board").focus();
     await page.keyboard.press("ControlOrMeta+z");
     await expect(groups).toHaveCount(4);
+    // It takes what its ring touches: passing 8 pixels beside the third stroke takes it.
+    await page.getByRole("button", { name: "Eraser" }).click();
+    await page.mouse.move(box.x + 555 + 8, box.y + 200);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 555 + 8, box.y + 280, { steps: 8 });
+    await page.mouse.up();
+    await expect(groups).toHaveCount(3);
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(groups).toHaveCount(4);
+    // With another tool, no ring.
+    await page.getByRole("button", { name: "Select", exact: true }).click();
+    await expect(ring).toBeHidden();
 
     // Two fingers move the board, and erase nothing the first one went over (the owner's report).
     await page.getByRole("button", { name: "Eraser" }).click();
@@ -354,6 +373,15 @@ test.describe("the SVG board", () => {
       await expect(board).toBeFocused({ timeout: 500 });
     }).toPass();
     await expect.poll(outline).toBe("solid");
+    // A click on the board, which already has the focus, takes it away (the owner's report).
+    await page.mouse.click(box.x + 300, box.y + 300);
+    await expect.poll(outline).toBe("none");
+    // Enter that finishes something and hands the focus back to the board isn't the keyboard bringing it.
+    await page.getByRole("button", { name: "Select", exact: true }).first().focus();
+    await page.keyboard.press("Enter");
+    await board.focus();
+    await page.waitForTimeout(100);
+    expect(await outline()).toBe("none");
   });
 
   test("Alt + = writes a formula in text, as in Word, shown on a light blue highlight and said as words", async ({
@@ -452,6 +480,92 @@ test.describe("the SVG board", () => {
     await expect(page.getByRole("textbox", { name: /^Text in Rectangle 2/ })).toBeVisible();
   });
 
+  test("only Select and Move edit what's double-clicked (the owner's request)", async ({ page }) => {
+    const graph = {
+      ...base("graph", 100, 100),
+      type: "graph",
+      size: { width: 300, height: 300 },
+      functions: [{ id: "f1", latex: "y=x", color: "#1971c2" }],
+      plotPoints: [],
+      parameters: [],
+      viewport: { xMin: -10, xMax: 10, yMin: -10, yMax: 10 },
+    };
+    const text = { ...base("words", 600, 150), type: "text", text: "Hello", fontSize: 28 };
+    await openSaved(page, [graph, text]);
+    const g = (await page.locator('.mc-board-html > [data-object-id="graph"]').boundingBox())!;
+    const t = (await page.locator('.mc-objects > [data-object-id="words"]').boundingBox())!;
+    const onGraph = { x: g.x + g.width * 0.25, y: g.y + g.height * 0.25 };
+    const onText = { x: t.x + t.width / 2, y: t.y + t.height / 2 };
+    const graphEditor = page.getByTestId("graph-edit");
+    const textEditor = page.locator(".mc-text-editor");
+
+    // With Move, a double-click edits what it's on, as with Select.
+    await page.getByRole("button", { name: "Move", exact: true }).click();
+    await page.mouse.dblclick(onText.x, onText.y);
+    await expect(textEditor).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(textEditor).toHaveCount(0);
+    await page.getByRole("button", { name: "Select", exact: true }).click();
+    await page.mouse.dblclick(onGraph.x, onGraph.y);
+    await expect(graphEditor).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(graphEditor).toHaveCount(0);
+
+    // With any other tool in hand, a double-click edits nothing: not what's under it (the Eraser), and not the
+    // shape a drawing tool's first press drew before going back to Select (Rectangle, Line).
+    for (const tool of ["Eraser", "Rectangle", "Line", "Pen"]) {
+      for (const spot of [onGraph, onText]) {
+        await page.getByRole("button", { name: tool, exact: true }).click();
+        await page.mouse.dblclick(spot.x, spot.y);
+        await page.waitForTimeout(300);
+        await expect(graphEditor, tool).toHaveCount(0);
+        await expect(textEditor, tool).toHaveCount(0);
+        await page.keyboard.press("Escape");
+      }
+    }
+  });
+
+  test("a moved object lines up with another when very close, with a dashed guide only then (the owner's request)", async ({
+    page,
+  }) => {
+    const rect = (id: string, x: number, y: number, width: number) => ({
+      ...base(id, x, y),
+      type: "shape",
+      kind: "rectangle",
+      size: { width, height: 60 },
+      points: [],
+      text: "",
+    });
+    await openSaved(page, [rect("a", 100, 100, 100), rect("b", 400, 300, 80)]);
+    await expect.poll(async () => (await view(page)).tx).not.toBe(0);
+    const v = await view(page);
+    const board = (await page.locator(".mc-board").boundingBox())!;
+    const at = (x: number, y: number) => ({ x: board.x + v.tx + x * v.s, y: board.y + v.ty + y * v.s });
+    const position = (id: string) =>
+      page.evaluate((id) => {
+        type State = { doc: { objects: Record<string, { position: { x: number; y: number } }> } };
+        const hook = (window as unknown as { __mathcanvas: { workspace: { store: { getState(): State } } } })
+          .__mathcanvas;
+        return hook.workspace.store.getState().doc.objects[id]!.position;
+      }, id);
+    const guides = page.locator(".mc-align-guide");
+
+    // b's top dragged to 3 units below a's: it snaps level with it, and a guide shows while it's held.
+    const grab = at(440, 302);
+    await page.mouse.click(grab.x, grab.y);
+    await page.mouse.move(grab.x, grab.y);
+    await page.mouse.down();
+    const far = at(440 + 100, 302 - 120);
+    await page.mouse.move(far.x, far.y, { steps: 5 });
+    await expect(guides).toHaveCount(0);
+    const near = at(440 + 150, 302 - 197);
+    await page.mouse.move(near.x, near.y, { steps: 5 });
+    await expect(guides).not.toHaveCount(0);
+    await page.mouse.up();
+    await expect(guides).toHaveCount(0);
+    await expect.poll(() => position("b")).toEqual({ x: 550, y: 100 });
+  });
+
   test("the zoom buttons change the percentage", async ({ page }) => {
     await openBoard(page);
     await expect(zoomPercent(page)).toContainText("100%");
@@ -523,6 +637,8 @@ test.describe("the SVG board", () => {
     for (const spread of [130, 160, 200, 250, 300]) {
       await touch("pointermove", 1, -spread);
       await touch("pointermove", 2, spread);
+      // The board follows the fingers once a frame, as they move over several.
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(done)));
     }
     await touch("pointerup", 1, -300);
     await touch("pointerup", 2, 300);
@@ -533,6 +649,39 @@ test.describe("the SVG board", () => {
     const local = { x: middle.x - box.x, y: middle.y - box.y };
     expect((local.x - v.tx) / v.s).toBeCloseTo(local.x, 3);
     expect((local.y - v.ty) / v.s).toBeCloseTo(local.y, 3);
+  });
+
+  test("a fast two-finger drag pans without zooming (the owner's report)", async ({ page }) => {
+    await openBoard(page);
+    const middle = await boardMiddle(page);
+    const before = await view(page);
+    // Both fingers move 400 pixels right in big steps, each finger's move arriving on its own, with nothing
+    // drawn in between: from one finger's new place and the other's old one, the spacing looks 60 pixels off.
+    await page.locator(".mc-board").evaluate((el, m) => {
+      const touch = (type: string, pointerId: number, x: number) =>
+        el.dispatchEvent(
+          new PointerEvent(type, {
+            pointerId,
+            pointerType: "touch",
+            isPrimary: pointerId === 1,
+            bubbles: true,
+            cancelable: true,
+            clientX: x,
+            clientY: m.y,
+          }),
+        );
+      touch("pointerdown", 1, m.x - 100);
+      touch("pointerdown", 2, m.x + 100);
+      for (let dx = 60; dx <= 360; dx += 60) {
+        touch("pointermove", 1, m.x - 100 + dx);
+        touch("pointermove", 2, m.x + 100 + dx);
+      }
+      touch("pointerup", 1, m.x - 100 + 360);
+      touch("pointerup", 2, m.x + 100 + 360);
+    }, middle);
+    await expect.poll(async () => (await view(page)).tx).toBe(before.tx + 360);
+    expect(await view(page)).toEqual({ tx: before.tx + 360, ty: before.ty, s: before.s });
+    await expect(zoomPercent(page)).toContainText("100%");
   });
 
   test("draws a saved board's objects in order, each visible where it belongs", async ({ page }) => {
@@ -576,7 +725,7 @@ test.describe("the SVG board", () => {
     await expect.poll(async () => (await view(page)).s).toBeLessThanOrEqual(1);
     await expect
       .poll(async () => {
-        const all = (await page.locator(".mc-objects").boundingBox())!;
+        const all = (await page.locator(".mc-view .mc-objects").boundingBox())!;
         return (
           all.x >= board.x &&
           all.y >= board.y &&
@@ -1154,10 +1303,38 @@ test.describe("the SVG board", () => {
       /^Table, 3 columns by 6 rows; headings x, y, blank; row 1: -2, 4, blank/,
     );
     await expect(table.locator("text")).toHaveCount(4);
-    // One undo step for the whole edit.
+    // Each change was its own undo step: Ctrl + Z takes the column away, then the row Enter added.
     await page.keyboard.press("ControlOrMeta+z");
-    await expect.poll(async () => (await cells())?.[1]).toEqual(["", ""]);
+    await expect.poll(async () => (await cells())?.[0]).toEqual(["x", "y"]);
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect.poll(async () => (await cells())?.length).toBe(5);
     await page.keyboard.press("ControlOrMeta+y");
+    await page.keyboard.press("ControlOrMeta+y");
+    await expect.poll(async () => (await cells())?.[0]).toEqual(["x", "y", ""]);
+
+    // Remove last row takes the bottom row, and Ctrl + Z while still editing puts it back.
+    await table.dblclick();
+    await expect(editor.getByRole("textbox", { name: "x, row 1" })).toBeFocused();
+    await editor.getByRole("button", { name: "Remove last row" }).click();
+    await expect.poll(async () => (await cells())?.length).toBe(5);
+    expect((await cells())?.[1]).toEqual(["-2", "4", ""]);
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect.poll(async () => (await cells())?.length).toBe(6);
+    // With the caret in the bottom row, removing it keeps the table open, the caret in the row above (the
+    // owner's report); so does removing the right column with the caret in it.
+    await editor.getByRole("textbox", { name: "x, row 5" }).click();
+    await editor.getByRole("button", { name: "Remove last row" }).click();
+    await expect.poll(async () => (await cells())?.length).toBe(5);
+    await expect(editor).toBeVisible();
+    await expect(editor.getByRole("textbox", { name: "x, row 4" })).toBeFocused();
+    await editor.getByRole("textbox", { name: "Heading of column 3" }).click();
+    await editor.getByRole("button", { name: "Remove last column" }).click();
+    await expect.poll(async () => (await cells())?.[0]).toEqual(["x", "y"]);
+    await expect(editor.getByRole("textbox", { name: "Heading of column 2" })).toBeFocused();
+    await page.keyboard.press("ControlOrMeta+z");
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect.poll(async () => (await cells())?.length).toBe(6);
+    await page.keyboard.press("Escape");
 
     // Its details: rows and columns, and every cell.
     await table.focus();
@@ -1192,9 +1369,20 @@ test.describe("the SVG board", () => {
     await page.mouse.click(box.x + 150, box.y + 200);
     await expect(editor).toBeFocused();
     await page.keyboard.type("Hello there");
+    // A click in the text puts the caret there (the owner's report), and typing goes in at that place.
+    const typed = (await editor.boundingBox())!;
+    await page.mouse.click(typed.x + 1, typed.y + typed.height / 2);
+    await expect(editor).toBeFocused();
+    await page.keyboard.type("Oh, ");
+    // One Enter after typing starts a new line (the owner's report: it took two).
+    await page.keyboard.press("End");
+    const oneLine = (await editor.boundingBox())!.height;
+    await page.keyboard.press("Enter");
+    await expect.poll(async () => (await editor.boundingBox())!.height).toBeGreaterThan(oneLine * 1.5);
+    await page.keyboard.type("Bye");
     await page.keyboard.press("ControlOrMeta+i");
     await page.keyboard.press("Escape");
-    await expect.poll(async () => (await texts())[0]).toMatchObject({ text: "Hello there", italic: true });
+    await expect.poll(async () => (await texts())[0]).toMatchObject({ text: "Oh, Hello there\nBye", italic: true });
     expect((await texts())[0]!.width).toBeUndefined();
     // Its focus box is its writing's own size.
     const first = page.locator('.mc-objects > [data-object-type="text"]').first();
@@ -1231,6 +1419,118 @@ test.describe("the SVG board", () => {
     await page.mouse.move(side.x + side.width / 2 + 100, side.y + side.height / 2 + 30, { steps: 5 });
     await page.mouse.up();
     await expect.poll(async () => (await texts())[1]?.width).toBe(250);
+  });
+
+  test("an object held at the board's edge while it's moved moves the view that way (the owner's request)", async ({
+    page,
+  }) => {
+    const shape = {
+      ...base("r", 200, 200),
+      type: "shape",
+      kind: "rectangle",
+      size: { width: 120, height: 80 },
+      points: [],
+      text: "",
+    };
+    await openSaved(page, [shape]);
+    const box = (await page.locator(".mc-board").boundingBox())!;
+    const rect = (await page.locator('.mc-objects > [data-object-id="r"]').boundingBox())!;
+    const from = { x: rect.x + 20, y: rect.y + rect.height / 2 };
+    const before = await view(page);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    // To the board's right edge, and held there a moment.
+    await page.mouse.move(box.x + box.width - 4, from.y, { steps: 10 });
+    // Held there until the view has moved (slower in CI's WebKit, which has no GPU).
+    await expect.poll(async () => (await view(page)).tx, { timeout: 10_000 }).toBeLessThan(before.tx - 50);
+    await page.mouse.up();
+    // The rectangle went with the view: further along the board than the pointer moved on screen.
+    const x = await page.evaluate(() => {
+      type State = { doc: { objects: Record<string, { position: { x: number } }> } };
+      const hook = (window as unknown as { __mathcanvas: { workspace: { store: { getState(): State } } } })
+        .__mathcanvas;
+      return hook.workspace.store.getState().doc.objects.r!.position.x;
+    });
+    expect(x - 200).toBeGreaterThan(box.x + box.width - 4 - from.x + 40);
+  });
+
+  test("a drawing goes on top, a pen held still opens no menu, and lines move by their ends (the owner's requests)", async ({
+    page,
+  }) => {
+    const graph = {
+      ...base("graph", 100, 100),
+      type: "graph",
+      size: { width: 300, height: 300 },
+      functions: [{ id: "f1", latex: "y=x", color: "#1971c2" }],
+      plotPoints: [],
+      parameters: [],
+      viewport: { xMin: -10, xMax: 10, yMin: -10, yMax: 10 },
+    };
+    const frame = { ...base("frame", 500, 100), type: "frame", size: { width: 300, height: 300 } };
+    await openSaved(page, [graph, frame]);
+    const doc = () =>
+      page.evaluate(() => {
+        type O = { type: string; kind?: string; to?: string; from?: string; position: { x: number; y: number } };
+        type O2 = O & { points?: { x: number; y: number }[] };
+        type State = { doc: { order: string[]; objects: Record<string, O2> } };
+        const hook = (window as unknown as { __mathcanvas: { workspace: { store: { getState(): State } } } })
+          .__mathcanvas;
+        const { doc } = hook.workspace.store.getState();
+        return doc.order.map((id) => ({ id, ...doc.objects[id]! }));
+      });
+    const g = (await page.locator('.mc-board-html > [data-object-id="graph"]').boundingBox())!;
+
+    // A pen stroke across the graph is drawn above it.
+    await page.getByRole("button", { name: "Pen", exact: true }).click();
+    await page.mouse.move(g.x + 40, g.y + g.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(g.x + g.width - 40, g.y + g.height / 2, { steps: 10 });
+    await page.mouse.up();
+    const stroke = (await doc()).find((o) => o.type === "freehand")!;
+    await expect(page.locator(`.mc-view-top [data-object-id="${stroke.id}"]`)).toHaveCount(1);
+
+    // A stylus held still with the Pen ("right click" to the system) opens no menu.
+    await page.locator(".mc-board").evaluate(
+      (el, at) => {
+        el.dispatchEvent(
+          new PointerEvent("pointerdown", { pointerType: "pen", clientX: at.x, clientY: at.y, bubbles: true }),
+        );
+        el.dispatchEvent(
+          new PointerEvent("pointerup", { pointerType: "pen", clientX: at.x, clientY: at.y, bubbles: true }),
+        );
+        el.dispatchEvent(
+          new MouseEvent("contextmenu", { clientX: at.x, clientY: at.y, bubbles: true, cancelable: true }),
+        );
+      },
+      { x: g.x + 50, y: g.y + 50 },
+    );
+    await expect(page.getByRole("menu", { name: "Board" })).toHaveCount(0);
+
+    // A line ending inside a frame isn't pulled to the frame's edge: it ends where it was let go.
+    await page.getByRole("button", { name: "Line", exact: true }).click();
+    const f = (await page.locator('.mc-objects > [data-object-id="frame"]').boundingBox())!;
+    const start = { x: f.x + 60, y: f.y + 200 };
+    const end = { x: f.x + 160, y: f.y + 150 };
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.move(end.x, end.y, { steps: 5 });
+    await page.mouse.up();
+    let line = (await doc()).find((o) => o.kind === "line")!;
+    expect(line.to).toBeUndefined();
+    expect(line.points![1]).toEqual({ x: 100, y: -50 });
+
+    // Its ends have handles (no box corners), and dragging one moves only that end.
+    await expect(page.locator('.mc-handles [data-board-handle="0"]')).toHaveCount(0);
+    const endHandle = (await page.locator('.mc-handles [data-board-handle="p1"] .mc-handle-target').boundingBox())!;
+    await page.mouse.move(endHandle.x + endHandle.width / 2, endHandle.y + endHandle.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(endHandle.x + endHandle.width / 2 + 40, endHandle.y + endHandle.height / 2 + 30, {
+      steps: 5,
+    });
+    await page.mouse.up();
+    await expect.poll(async () => (await doc()).find((o) => o.kind === "line")!.points![1]).toEqual({ x: 140, y: -20 });
+    line = (await doc()).find((o) => o.kind === "line")!;
+    expect(line.points![0]).toEqual({ x: 0, y: 0 });
   });
 
   test("a shape tool places a shape with a tap, and a line with two taps", async ({ page }) => {
@@ -1334,8 +1634,9 @@ test.describe("the SVG board", () => {
     expect(median(editTimes)).toBeLessThan(500);
   });
 
-  test("an arrow drawn from one shape to another is joined to them, and follows when one moves", async ({ page }) => {
-    // The owner's decision of 27 November 2026: arrows stay joined to shapes, and the board file keeps it.
+  test("an arrow's ends join other objects only at their attachment points, and follow them live", async ({ page }) => {
+    // The owner's decision of 27 November 2026 (arrows stay joined to shapes) and request of 30 November 2026:
+    // attachment points on corners and sides, shown while an end is dragged, joined only very near one.
     const two = [
       {
         ...base("left", 100, 100),
@@ -1359,43 +1660,143 @@ test.describe("the SVG board", () => {
     const v = await view(page);
     const board = (await page.locator(".mc-board").boundingBox())!;
     const at = (x: number, y: number) => ({ x: board.x + v.tx + x * v.s, y: board.y + v.ty + y * v.s });
+    type O = {
+      id: string;
+      type: string;
+      from?: string;
+      to?: string;
+      fromAnchor?: { x: number; y: number };
+      toAnchor?: { x: number; y: number };
+      position: { x: number; y: number };
+      points: { x: number; y: number }[];
+    };
     const objects = () =>
       page.evaluate(() => {
-        type O = { id: string; type: string; from?: string; to?: string; position: { x: number; y: number } };
         type State = { doc: { order: string[]; objects: Record<string, O> } };
         const hook = (window as unknown as { __mathcanvas: { workspace: { store: { getState(): State } } } })
           .__mathcanvas;
         const { doc } = hook.workspace.store.getState();
         return doc.order.map((id) => doc.objects[id]!);
       });
+    const endOf = (o: O) => ({ x: o.position.x + o.points.at(-1)!.x, y: o.position.y + o.points.at(-1)!.y });
+    const points = page.locator(".mc-attach-point");
 
+    // Drawn from the rectangle's middle to near the oval's left side's middle: the start, away from any
+    // attachment point, isn't joined; the end, a few pixels off one, goes onto it and is joined there.
     await page.getByRole("button", { name: "Arrow", exact: true }).click();
     const a = at(150, 130);
-    const b = at(450, 130);
+    const b = at(403, 132);
     await page.mouse.move(a.x, a.y);
     await page.mouse.down();
     await page.mouse.move(b.x, b.y, { steps: 6 });
+    // While drawing, only the object the end is close to shows its 8 points (the owner's request), and the
+    // one the end would join is marked.
+    await expect(points).toHaveCount(8);
+    await expect(page.locator('.mc-attach-point[data-attach^="right:"]')).toHaveCount(8);
+    await expect(page.locator(".mc-attach-point[data-hot]")).toHaveCount(1);
     await page.mouse.up();
+    await expect(points).toHaveCount(0);
     await expect.poll(async () => (await objects()).length).toBe(3);
-    const arrow = (await objects())[2]!;
-    expect(arrow).toMatchObject({ type: "shape", from: "left", to: "right" });
-    // Its ends are on the shapes' edges, not their middles.
-    expect(arrow.position.x).toBeCloseTo(208, 0);
+    let arrow = (await objects())[2]!;
+    expect(arrow.from).toBeUndefined();
+    expect(arrow).toMatchObject({ to: "right", toAnchor: { x: 0, y: 0.5 } });
+    expect(arrow.position).toEqual({ x: 150, y: 130 });
+    expect(endOf(arrow)).toEqual({ x: 400, y: 130 });
+    await expect(page.locator("#outline-region [role=option]").last()).toHaveAccessibleDescription(/Oval/);
+
+    // Its start dragged onto the rectangle's top right corner joins it there.
+    const startHandle = page.locator('.mc-handles [data-board-handle="p0"] .mc-handle-target');
+    let h = (await startHandle.boundingBox())!;
+    await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2);
+    await page.mouse.down();
+    // Halfway there, far from both shapes, no points show.
+    const between = at(300, 40);
+    await page.mouse.move(between.x, between.y, { steps: 3 });
+    await expect(points).toHaveCount(0);
+    const corner = at(198, 102);
+    await page.mouse.move(corner.x, corner.y, { steps: 5 });
+    await expect(page.locator('.mc-attach-point[data-attach^="left:"]')).toHaveCount(8);
+    await expect(page.locator('.mc-attach-point[data-attach^="right:"]')).toHaveCount(0);
+    await expect(page.locator(".mc-attach-point[data-hot]")).toHaveCount(1);
+    await page.mouse.up();
+    await expect.poll(async () => (await objects())[2]!.from).toBe("left");
+    arrow = (await objects())[2]!;
+    expect(arrow.fromAnchor).toEqual({ x: 1, y: 0 });
+    expect(arrow.position).toEqual({ x: 200, y: 100 });
     await expect(page.locator("#outline-region [role=option]").last()).toHaveAccessibleDescription(
       /Joins Rectangle to Oval/,
     );
 
-    // Moving the oval down by arrow keys takes the arrow's end with it, and undo puts both back in one step.
+    // Dragging the oval down with the mouse takes the arrow's end with it while it moves, before it's let go.
+    const oval = at(450, 110);
+    await page.mouse.click(oval.x, oval.y);
+    await page.mouse.move(oval.x, oval.y);
+    await page.mouse.down();
+    await page.mouse.move(oval.x, oval.y + 100 * v.s, { steps: 6 });
+    const drawnEnd = async () => {
+      const line = page.locator(`.mc-objects > [data-object-id="${arrow.id}"]`);
+      const box = (await line.boundingBox())!;
+      return box.y + box.height;
+    };
+    await expect.poll(drawnEnd).toBeGreaterThan(at(0, 220).y);
+    await page.mouse.up();
+    await expect.poll(async () => (await objects())[1]!.position.y).toBe(200);
+    expect(endOf((await objects())[2]!)).toEqual({ x: 400, y: 230 });
+
+    // Moving the oval by arrow keys takes it too, and undo puts both back in one step.
     await page.locator('.mc-objects > [data-object-id="right"]').focus();
     for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowDown");
-    await expect.poll(async () => (await objects())[1]!.position.y).toBe(150);
-    const followed = (await objects())[2]!;
-    expect(followed.from).toBe("left");
-    expect(followed.to).toBe("right");
-    expect(followed.position.y).toBeGreaterThan(130);
+    await expect.poll(async () => (await objects())[1]!.position.y).toBe(250);
+    expect(endOf((await objects())[2]!)).toEqual({ x: 400, y: 280 });
     await page.keyboard.press("ControlOrMeta+Z");
-    await expect.poll(async () => (await objects())[1]!.position.y).toBe(100);
-    expect((await objects())[2]!.position).toEqual(arrow.position);
+    await expect.poll(async () => (await objects())[1]!.position.y).toBe(200);
+    expect(endOf((await objects())[2]!)).toEqual({ x: 400, y: 230 });
+
+    // Its end dragged away from every point lets go: no longer joined, it stays where it was let go.
+    await page.locator(`.mc-objects > [data-object-id="${arrow.id}"]`).focus();
+    const endHandle = page.locator('.mc-handles [data-board-handle="p1"] .mc-handle-target');
+    h = (await endHandle.boundingBox())!;
+    await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2);
+    await page.mouse.down();
+    const away = at(320, 300);
+    await page.mouse.move(away.x, away.y, { steps: 5 });
+    await expect(page.locator(".mc-attach-point[data-hot]")).toHaveCount(0);
+    await page.mouse.up();
+    await expect.poll(async () => (await objects())[2]!.to).toBeUndefined();
+    arrow = (await objects())[2]!;
+    expect(arrow.toAnchor).toBeUndefined();
+    expect(arrow.from).toBe("left");
+    expect(endOf(arrow).x).toBeCloseTo(320, 0);
+
+    // A drag let go before the board has drawn its last move (a fast drag, a slow device) still moves the
+    // rectangle and the arrow's start with it, and the page stays up (the owner's report: it went blank).
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    const inRect = at(150, 158);
+    await page.mouse.click(inRect.x, inRect.y);
+    await expect.poll(async () => (await objects()).length).toBe(3);
+    await page.locator(".mc-board").evaluate((el, from) => {
+      const event = (type: string, x: number, y: number) =>
+        new PointerEvent(type, {
+          pointerId: 7,
+          pointerType: "mouse",
+          isPrimary: true,
+          button: 0,
+          buttons: type === "pointerup" ? 0 : 1,
+          clientX: x,
+          clientY: y,
+          bubbles: true,
+        });
+      const target = document.elementFromPoint(from.x, from.y)!;
+      target.dispatchEvent(event("pointerdown", from.x, from.y));
+      for (let i = 1; i <= 5; i++) target.dispatchEvent(event("pointermove", from.x, from.y + i * 20));
+      target.dispatchEvent(event("pointerup", from.x, from.y + 100));
+    }, inRect);
+    await expect.poll(async () => (await objects())[0]!.position.y).toBeGreaterThan(100);
+    await expect(page.getByRole("button", { name: "Arrow", exact: true })).toBeVisible();
+    const moved = (await objects())[0]!;
+    expect((await objects())[2]!.position).toEqual({ x: moved.position.x + 100, y: moved.position.y });
+    expect(errors).toEqual([]);
   });
 
   // Step 7: the objects in the accessibility tree and the keyboard. Reading order for EVERY_TYPE: the first
@@ -1452,18 +1853,23 @@ test.describe("the SVG board", () => {
     }
     expect(back).toEqual([...READING].reverse());
 
-    // Delete removes the focused object and lands on the next one; undo brings it back.
+    // Delete removes the focused object and goes back to the board, selecting nothing; undo brings it back.
     await page.keyboard.press("Tab"); // rect
     await page.keyboard.press("Tab"); // oval
     expect(await focusedId()).toBe("oval");
     await page.keyboard.press("Delete");
     await expect(page.locator('[data-object-id="oval"]')).toHaveCount(0);
     await expect(page.getByTestId("announcer-polite")).toHaveText(/^Deleted Oval/);
-    expect(await focusedId()).toBe("diamond");
+    expect(await focusedId()).toBeNull();
+    await expect(selected).toHaveCount(0);
     await page.keyboard.press("ControlOrMeta+z");
     await expect(page.locator('.mc-objects > [data-object-id="oval"]')).toHaveCount(1);
-    await page.keyboard.press("Shift+Tab");
-    expect(await focusedId()).toBe("oval");
+    // From the board, Tab goes through the objects again in reading order, to the oval.
+    await page.locator(".mc-board").focus();
+    for (const id of READING.slice(0, READING.indexOf("oval") + 1)) {
+      await page.keyboard.press("Tab");
+      expect(await focusedId()).toBe(id);
+    }
 
     // Escape clears the selection, then goes back to the board.
     await page.keyboard.press("Escape");
