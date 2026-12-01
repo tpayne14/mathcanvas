@@ -25,7 +25,7 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 
 ## In progress
 
-_Nothing claimed._
+- **The owner's five requests (1 December 2026, [this session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)):** the Eraser taking exactly what's under its ring; linking an equation to a graph (Link Function to Graph); a right-click anywhere keeping the selection; Make square only on a graph that isn't square; Graph and Number line as separate tools.
 
 ---
 
