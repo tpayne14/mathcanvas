@@ -509,7 +509,12 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     stopEditing();
     const typed = latex.trim();
     if (edit.kind === "graph") {
-      const added = actions.addGraph({ position: edit.position, size: edit.size, functions: typed ? [latex] : [] });
+      const added = actions.addGraph({
+        position: edit.position,
+        size: edit.size,
+        functions: typed ? [latex] : [],
+        ...(edit.display ? { display: edit.display } : {}),
+      });
       if (interactive) {
         openGraphing(added.id);
         return;
@@ -757,8 +762,14 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
         ? actions.addText({ text: request.text, position })
         : kind === "equation"
           ? actions.addEquation({ latex: request.latex, position })
-          : kind === "graph"
-            ? actions.addGraph({ position, size, functions: request.latex.trim() ? [request.latex] : [] })
+          : kind === "graph" || kind === "numberLine"
+            ? actions.addGraph({
+                position,
+                size,
+                functions: request.latex.trim() ? [request.latex] : [],
+                // Graph is on the plane, Number line a number line, as their tools make them.
+                display: kind === "numberLine" ? ("numberLine" as const) : ("plane" as const),
+              })
             : kind === "geometry"
               ? actions.addGeometry({ position, size })
               : kind === "picture"

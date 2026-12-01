@@ -22,6 +22,7 @@ import { styleParts } from "./style";
 import type { WorkspaceStore } from "./store";
 import {
   type DocObject,
+  type GraphDisplay,
   isLineKind,
   type ObjectId,
   objectOf,
@@ -95,7 +96,14 @@ export interface WorkspaceActions extends MathActions, FrameActions, GeometryAct
   addText(input: { text: string; position: Point; fontSize?: number; label?: string }): DocObject;
   addShape(input: { kind: ShapeKind; position: Point; size?: Size; text?: string; label?: string }): DocObject;
   addEquation(input: { latex: string; position: Point; fontSize?: number; label?: string }): DocObject;
-  addGraph(input: { position: Point; functions?: readonly string[]; size?: Size; label?: string }): DocObject;
+  addGraph(input: {
+    position: Point;
+    functions?: readonly string[];
+    size?: Size;
+    label?: string;
+    /** A number line, or a graph on the plane; missing, decided by its first function. */
+    display?: GraphDisplay;
+  }): DocObject;
   /** A new, empty geometry object, to add shapes to in Geometry mode. */
   addGeometry(input: { position: Point; size?: Size; label?: string }): DocObject;
   /**

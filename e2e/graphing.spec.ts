@@ -48,8 +48,8 @@ async function talk(page: Page, words: string) {
 }
 
 /** A new graph from the Graph tool, its function typed in the field on the board. */
-async function newGraph(page: Page, latex: string, at = { x: 200, y: 260 }) {
-  await page.getByRole("button", { name: "Graph", exact: true }).click();
+async function newGraph(page: Page, latex: string, at = { x: 200, y: 260 }, tool = "Graph") {
+  await page.getByRole("button", { name: tool, exact: true }).click();
   await page.mouse.click(at.x, at.y);
   await expect(page.getByTestId("inline-math")).toBeFocused();
   await page.keyboard.type(latex);
@@ -412,7 +412,7 @@ test.describe("Interactive graphing", () => {
 
   test("on a number line: dots, segments and rays on a row of their own", async ({ page }) => {
     await openApp(page);
-    await newGraph(page, "x>3");
+    await newGraph(page, "x>3", undefined, "Number line");
     const before = (await mathOnBoard(page).boundingBox())!.height;
     await details(page).getByRole("button", { name: "Interactive graphing" }).click();
     await expect(page.getByRole("heading", { name: "Interactive graphing: Number line 1" })).toBeVisible();

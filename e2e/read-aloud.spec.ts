@@ -81,7 +81,7 @@ test.describe("read aloud", () => {
     await addWithKeyboard(page, { kind: "Graph", latex: "y=0.5x+1.25" });
     expectDecimalsWhole(await readSelected());
 
-    await addWithKeyboard(page, { kind: "Graph", latex: "x>2.5" });
+    await addWithKeyboard(page, { kind: "Number line", latex: "x>2.5" });
     expectDecimalsWhole(await readSelected());
   });
 

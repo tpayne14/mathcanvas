@@ -298,6 +298,8 @@ export function graphTextSize(graph: Pick<Graph, "textSize">): number {
 
 /** A number line is at least this wide, so a whole number can be labeled at each tick. */
 export const NUMBER_LINE_WIDTH = 560;
+/** A new number line placed with a click (its height is then a row for each line it shows). */
+export const DEFAULT_NUMBER_LINE_SIZE: Size = { width: NUMBER_LINE_WIDTH, height: 120 };
 
 /** The height of each number line, in board units, for numbers this big: room for numbers above and below it. */
 export function numberLineRow(textSize: number): number {

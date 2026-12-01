@@ -218,7 +218,7 @@ test.describe("graphs", () => {
 
   test("an inequality in one variable makes a number line, with closed dots and open circles", async ({ page }) => {
     await openApp(page);
-    await addWithKeyboard(page, { kind: "Graph", latex: "-2<=x<5" });
+    await addWithKeyboard(page, { kind: "Number line", latex: "-2<=x<5" });
     await expect(outlineItems(page).first()).toHaveAccessibleName(outlineName("Number line 1, Number line"));
     await outlineItems(page).first().click();
     await expect(details(page)).toContainText(
@@ -237,7 +237,7 @@ test.describe("graphs", () => {
     page,
   }) => {
     await openApp(page);
-    await addWithKeyboard(page, { kind: "Graph", latex: "x>3", x: 60, y: 200 });
+    await addWithKeyboard(page, { kind: "Number line", latex: "x>3", x: 60, y: 200 });
     const container = mathOnBoard(page);
     const before = (await container.boundingBox())!;
     let box = before;
@@ -407,6 +407,42 @@ test.describe("formula and graph tools", () => {
     const [graph] = await drawnObjects(page);
     expect(Math.round(graph!.width)).toBe(300);
     expect(Math.round(graph!.height)).toBe(250);
+  });
+
+  test("Number line is a tool of its own: a drag places one, and Graph keeps inequalities on the plane", async ({
+    page,
+  }) => {
+    // The owner's request, 1 December 2026: Graph and Number line separate, as in the prototype.
+    await openApp(page);
+    await tool(page, "Number line").click();
+    const layer = (await page.getByTestId("placement-layer").boundingBox())!;
+    await page.mouse.move(layer.x + 200, layer.y + 200);
+    await page.mouse.down();
+    await page.mouse.move(layer.x + 800, layer.y + 230, { steps: 6 });
+    await page.mouse.up();
+    const field = page.getByTestId("inline-math");
+    await expect(field).toBeFocused();
+    await expect(field).toHaveAccessibleName(/Inequality for the new number line/);
+    await page.keyboard.type("x>3");
+    await page.keyboard.press("Enter");
+    await expect(outlineItems(page).first()).toHaveAccessibleName(outlineName("Number line 1, Number line"));
+    const [line] = await drawnObjects(page);
+    expect(Math.round(line!.width)).toBe(600);
+
+    // The same inequality with the Graph tool: shaded on the coordinate plane.
+    await tool(page, "Graph").click();
+    await page.mouse.click(layer.x + 300, layer.y + 450);
+    await expect(field).toBeFocused();
+    await page.keyboard.type("x>3");
+    await page.keyboard.press("Enter");
+    await expect(outlineItems(page).nth(1)).toHaveAccessibleName(outlineName("Graph 1, Graph"));
+    await expect(details(page)).toContainText("Vertical line at x = 3");
+
+    // N picks it from the keyboard; Enter types one in the middle of the view.
+    await boardElement(page).focus();
+    await page.keyboard.press("n");
+    await expect(tool(page, "Number line")).toHaveAttribute("aria-pressed", "true");
+    expect(await lastAnnouncement(page)).toBe("Number line tool");
   });
 
   test("from the keyboard: F or G, then Enter, types one in the middle of the view", async ({ page }) => {

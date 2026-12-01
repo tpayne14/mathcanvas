@@ -97,7 +97,7 @@ test.describe("graph sounds", () => {
 
   test("number lines have no Listen section", async ({ page }) => {
     await openApp(page);
-    await addWithKeyboard(page, { kind: "Graph", latex: "x>3" });
+    await addWithKeyboard(page, { kind: "Number line", latex: "x>3" });
     await expect(page.locator("#details-region")).toContainText("Number line");
     await expect(listen(page)).toHaveCount(0);
   });
