@@ -25,7 +25,7 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 
 ## In progress
 
-- **A highlighter tool (1 December 2026, the owner's request, [this session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)).**
+_Nothing claimed._
 
 ---
 
@@ -46,6 +46,7 @@ In order. Each step leaves the branch working.
 
 Latest first. Keep the last 15; the git history has the rest.
 
+- **1 December 2026:** The owner's request: a Highlighter tool (H). It draws a wide band, 40% see-through and blended so writing under it stays dark, in its own color (yellow first, with marker colors to pick), named "Highlight" in the outline; the Eraser takes highlights by their width. In the prototype's dock too, and on the teacher page; both republished.
 - **1 December 2026:** The owner's request: "Show as" is gone from a graph's and a number line's editor and details, now that they're separate tools (the voice command to switch stays). In [pull request 16](https://github.com/tpayne14/mathcanvas/pull/16).
 - **1 December 2026:** The owner answered: Link Function to Graph is built with the rest of 2.9, after 1.1 and 1.2. Logged in the roadmap's Decisions; in Up next with 2.9.
 - **1 December 2026:** The owner's five requests: the Eraser takes exactly what's drawn under its ring (it went by strokes' wider hit areas); a right-click on the empty board keeps the selection; Make square shows only on a graph that isn't square; Graph and Number line are separate tools (N; the Add object dialog too), Graph always on the plane; Link Function to Graph added to the roadmap under 2.9 (Planned; when to build it is asked above), and the teacher page republished. Also: CI's WebKit failure (a text edit's late focus handback closed a new one) and the right-click test's flakiness fixed. The owner merged [pull request 16](https://github.com/tpayne14/mathcanvas/pull/16): on the test link.
@@ -60,4 +61,3 @@ Latest first. Keep the last 15; the git history has the rest.
 - **30 November 2026:** The owner answered D7: yes, start 1.1 and 1.2 now, ahead of the prototype tests. Logged in the roadmap's Decisions; in Up next.
 - **30 November 2026:** The owner's three requests: Select all (the right-click menu, Ctrl + A) picks the Select tool; a geometry's grid or dots can show on the board (Show grid in geometry on its menu, or Show it on the board in its details); a grid on the board itself (Show grid on the empty board's menu, or Ctrl + ', remembered in this browser). 247 e2e and 2015 unit tests pass. Only on `redesign`.
 - **30 November 2026:** The owner's five board reports: the right-click menu has Excalidraw's items, all working (cut, copy, paste, pictures, styles, link, frames, order, flips, duplicate, lock, delete; on the empty board paste, pictures, select all, unlock all), with Excalidraw's shortcuts; objects lock and unlock (menu, Ctrl + Shift + L) and a locked one stays put and lets clicks through; the link icon follows a dragged object and hides while the details are open; a geometry wrapped in a frame no longer vanishes (frames cut off what's in them at the board's corner, not their own). Groups aren't in the menu: the board file has none. 247 e2e and 2014 unit tests pass. Only on `redesign`.
-- **30 November 2026:** The owner merged pull request 12: the nine fixes are on the test link. CI on `main` then stopped at its 15-minute limit with the unit tests stuck partway, though the same code had passed twice on `redesign` and passes every time here (six full runs). Property tests now run fixed cases (one global fast-check seed), one taking over 30 seconds fails instead of running on, and a stuck unit test step stops after 6 minutes. Watch the next runs.

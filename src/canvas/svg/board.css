@@ -279,6 +279,18 @@
   }
 }
 
+/* A highlighter stroke (the owner's request, 1 December 2026) darkens what's under it as a marker does, so
+   writing it goes over stays dark and sharp, not tinted. */
+.mc-board [data-part="highlight"] {
+  mix-blend-mode: multiply;
+}
+
+/* The dark theme inverts the drawing, which turns a light marker color dark: a stronger band keeps it
+   showing on the dark board (writing under it stays light either way). */
+.mc-board[data-theme="dark"] [data-part="highlight"] {
+  fill-opacity: 0.75;
+}
+
 /* The shape tools draw (step 11): a crosshair, and the shape being drawn shown as it will be. */
 .mc-board:is(
   [data-tool="rectangle"],
@@ -286,7 +298,8 @@
   [data-tool="diamond"],
   [data-tool="line"],
   [data-tool="arrow"],
-  [data-tool="freehand"]
+  [data-tool="freehand"],
+  [data-tool="highlighter"]
 ) {
   cursor: crosshair;
 }

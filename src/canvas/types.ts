@@ -18,6 +18,7 @@ export const CANVAS_TOOLS = [
   "arrow",
   "line",
   "freehand",
+  "highlighter",
   "text",
   "table",
   "eraser",

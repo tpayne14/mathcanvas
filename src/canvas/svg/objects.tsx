@@ -20,6 +20,8 @@ import {
   diamondPoints,
   drawnStrokeWidth,
   freehandPath,
+  HIGHLIGHTER_OPACITY,
+  HIGHLIGHTER_SIZE_PER_WIDTH,
   LABEL_FONT_SIZE,
   LINE_HEIGHT,
   localBox,
@@ -232,7 +234,17 @@ function drawFreehand(obj: Extract<DocObject, { type: "freehand" }>): ReactNode 
       {obj.style.fill && obj.points.length > 2 && (
         <polygon data-part="fill" points={pointsAttribute(obj.points)} fill={obj.style.fill} stroke="none" />
       )}
-      <path d={freehandPath(obj.points, obj.style.strokeWidth)} fill={obj.style.stroke} stroke="none" />
+      {obj.highlighter ? (
+        <path
+          data-part="highlight"
+          d={freehandPath(obj.points, obj.style.strokeWidth, HIGHLIGHTER_SIZE_PER_WIDTH)}
+          fill={obj.style.stroke}
+          fillOpacity={HIGHLIGHTER_OPACITY}
+          stroke="none"
+        />
+      ) : (
+        <path d={freehandPath(obj.points, obj.style.strokeWidth)} fill={obj.style.stroke} stroke="none" />
+      )}
     </>
   );
 }

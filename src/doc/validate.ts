@@ -492,7 +492,13 @@ function object(value: unknown, path: string, expectedId: string): DocObject {
     case "freehand": {
       const pts = points(o.points, `${path}.points`);
       if (pts.length === 0) fail(`${path}.points`, "needs at least one point.");
-      return { ...base, type: "freehand", points: pts, size: sizeOfPoints(pts) };
+      return {
+        ...base,
+        type: "freehand",
+        points: pts,
+        size: sizeOfPoints(pts),
+        ...(o.highlighter === true ? { highlighter: true as const } : {}),
+      };
     }
     case "equation":
       return {

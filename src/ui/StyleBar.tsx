@@ -32,6 +32,8 @@ export interface StyleBarProps {
   /** Show swatches as they look on a dark canvas (Excalidraw inverts its colors). */
   dark: boolean;
   onChange(style: Partial<ObjectStyle>): void;
+  /** The colors offered first, in place of the pen's (the Highlighter's). */
+  strokePicks?: readonly NamedColor[];
   /**
    * Bold, italics and underline, for text (the owner's request, 30 November 2026): each on, off, or mixed
    * (null) across the text selected. Missing: not shown.
@@ -80,7 +82,16 @@ function Swatch({ color, dark }: { color: string | null; dark: boolean }) {
  * swatch has a spoken name, and the chosen one is marked by more than color
  * (a pressed button's border and outline).
  */
-export function StyleBar({ label, parts, value, dark, onChange, textStyle, onTextStyle }: StyleBarProps) {
+export function StyleBar({
+  label,
+  parts,
+  value,
+  dark,
+  onChange,
+  strokePicks = STROKE_PICKS,
+  textStyle,
+  onTextStyle,
+}: StyleBarProps) {
   return (
     <Island
       role="group"
@@ -91,7 +102,7 @@ export function StyleBar({ label, parts, value, dark, onChange, textStyle, onTex
       {parts.stroke ? (
         <ColorGroup
           title="Color"
-          picks={STROKE_PICKS}
+          picks={strokePicks}
           value={value.stroke}
           dark={dark}
           onPick={(stroke) => onChange({ stroke: stroke! })}

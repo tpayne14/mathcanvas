@@ -106,6 +106,8 @@ export function createFreehand(init: {
   points: readonly Point[];
   label?: string;
   id?: string;
+  /** Drawn with the Highlighter. */
+  highlighter?: boolean;
 }): Freehand {
   return {
     id: init.id ?? newId(),
@@ -116,6 +118,7 @@ export function createFreehand(init: {
     style: DEFAULT_STYLE,
     size: sizeOfPoints(init.points),
     points: init.points,
+    ...(init.highlighter ? { highlighter: true as const } : {}),
   };
 }
 

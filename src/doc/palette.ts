@@ -76,6 +76,18 @@ export const STROKE_COLORS: readonly NamedColor[] = [
   shade("purple", 4),
 ];
 
+/**
+ * The Highlighter's quick picks (the owner's request, 1 December 2026): a marker's bright colors, which stay
+ * light when drawn see-through over writing. Yellow first, the one it starts with.
+ */
+export const HIGHLIGHTER_COLORS: readonly NamedColor[] = [
+  shade("yellow", 2),
+  shade("green", 2),
+  shade("blue", 2),
+  shade("pink", 2),
+  shade("orange", 2),
+];
+
 /** The quick picks for filling shapes, as in Excalidraw (plus "No fill"). */
 export const FILL_COLORS: readonly NamedColor[] = [
   shade("red", 1),

@@ -4,15 +4,16 @@ import {
   Diamond,
   Eraser,
   Hand,
+  Highlighter,
   Minus,
   MousePointer2,
   MoveRight,
   Pencil,
   Radical,
   Square,
+  Table as TableIcon,
   Triangle,
   Type,
-  Table as TableIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import type { CanvasTool } from "../canvas";
@@ -30,6 +31,7 @@ export type PlacementTool = "formula" | "graph" | "numberLine" | "geometry";
 /** What the style toolbar offers while a drawing tool is in hand (none for the others). */
 export const TOOL_STYLE: Partial<Record<CanvasTool, StyleParts>> = {
   freehand: { stroke: true, fill: false, width: true },
+  highlighter: { stroke: true, fill: false, width: true },
   rectangle: { stroke: true, fill: true, width: true },
   diamond: { stroke: true, fill: true, width: true },
   ellipse: { stroke: true, fill: true, width: true },
@@ -77,6 +79,13 @@ export const TOOL_INFO: Record<AppTool, ToolInfo> = {
   arrow: { label: "Arrow", hint: "Draw an arrow", icon: <MoveRight size={ICON} />, key: "A" },
   line: { label: "Line", hint: "Draw a line", icon: <Minus size={ICON} />, key: "L" },
   freehand: { label: "Pen", hint: "Draw freehand", icon: <Pencil size={ICON} />, key: "P" },
+  // The owner's request, 1 December 2026.
+  highlighter: {
+    label: "Highlighter",
+    hint: "Highlight over anything; what's under it still shows",
+    icon: <Highlighter size={ICON} />,
+    key: "H",
+  },
   text: { label: "Text", hint: "Type text on the board", icon: <Type size={ICON} />, key: "T" },
   formula: { label: "Formula", hint: "Click and type math", icon: <Radical size={ICON} />, key: "F" },
   graph: { label: "Graph", hint: "Draw a box, then type a function", icon: <ChartSpline size={ICON} />, key: "G" },

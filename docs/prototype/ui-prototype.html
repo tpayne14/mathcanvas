@@ -1591,6 +1591,8 @@
     const ICON = {
       select: '<path d="M5 3l13 7-6 1.5L9.5 18z"/>',
       pen: '<path d="M4 20l4-1L19 8l-3-3L5 16z"/><path d="M14 7l3 3"/>',
+      highlight:
+        '<path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/>',
       text: '<path d="M5 6V4h14v2M12 4v16M9 20h6"/>',
       math: '<path d="M3 13h3l3 7 5-16h7"/>',
       graph: '<path d="M4 4v16h16"/><path d="M7 16c3-1 4-9 7-10s3 5 6 3"/>',
@@ -3248,6 +3250,7 @@
     const TOOLS = {
       select: { label: "Select", icon: "select", works: true },
       pen: { label: "Pen", icon: "pen" },
+      highlight: { label: "Highlighter", icon: "highlight" },
       text: { label: "Text", icon: "text", works: true },
       math: { label: "Math", icon: "math", works: true },
       graph: { label: "Graph", icon: "graph" },
@@ -3277,7 +3280,7 @@
         return `<button class="tool" data-tool="${k}" aria-pressed="${state.tool === k}" title="${esc(t.label)}">${icon(t.icon)}<span class="tool-label">${esc(t.label)}</span></button>`;
       };
       dock.innerHTML =
-        ["select", "pen", "text", "math"].map(btn).join("") +
+        ["select", "pen", "highlight", "text", "math"].map(btn).join("") +
         `<div class="dock-label">${esc(ws.name)}</div>` +
         ws.tools.map(btn).join("");
     }
@@ -3306,6 +3309,8 @@
         return say("In the real app, Graph draws a new graph where you click. Try dragging the dots on this one.");
       }
       if (k === "pen") return say("The pen draws as it does today. Drawing over a graph stays on top of it.");
+      if (k === "highlight")
+        return say("The highlighter draws a wide, see-through band over anything, so what's under it still shows.");
       say(
         t.phase
           ? `${t.label} comes in phase ${t.phase} of the roadmap. It will be placed where you click, like everything else.`

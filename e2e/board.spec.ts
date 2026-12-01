@@ -272,6 +272,49 @@ test.describe("the SVG board", () => {
     await expect(frame).toHaveAccessibleDescription(/Nothing in it yet/);
   });
 
+  test("the Highlighter draws a wide, see-through stroke over anything, in its own color (the owner's request)", async ({
+    page,
+  }) => {
+    await openBoard(page);
+    const box = (await page.locator(".mc-board").boundingBox())!;
+    // H picks it; its style bar starts on yellow, with marker colors.
+    await page.locator(".mc-board").focus();
+    await page.keyboard.press("h");
+    await expect(page.getByRole("button", { name: "Highlighter", exact: true })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    const bar = page.getByRole("group", { name: "Highlighter style" });
+    await expect(bar.getByRole("button", { name: "medium yellow" })).toHaveAttribute("aria-pressed", "true");
+    await page.mouse.move(box.x + 200, box.y + 300);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 500, box.y + 300, { steps: 10 });
+    await page.mouse.up();
+    const highlight = page.locator('.mc-objects [data-part="highlight"]');
+    await expect(highlight).toHaveCount(1);
+    await expect(highlight).toHaveAttribute("fill", "#ffd43b");
+    await expect(highlight).toHaveAttribute("fill-opacity", "0.4");
+    expect(await highlight.evaluate((el) => getComputedStyle(el).mixBlendMode)).toBe("multiply");
+    // Wide: medium is 20 units across (the pen's 8.5).
+    expect((await highlight.boundingBox())!.height).toBeGreaterThan(18);
+    await expect(page.locator("#outline-region [role=option]").first()).toHaveAccessibleName(/^Highlight 1/);
+
+    // The pen keeps its own color: black.
+    await page.getByRole("button", { name: "Pen", exact: true }).click();
+    await expect(page.getByRole("group", { name: "Pen style" }).getByRole("button", { name: "black" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    // The Eraser takes highlights, by their width: 18 above its middle line reaches its edge (10 from the
+    // line) with the ring (10), where a pen stroke's (4.25) would be out of reach.
+    await page.getByRole("button", { name: "Eraser" }).click();
+    await page.mouse.move(box.x + 350, box.y + 300 - 18);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 360, box.y + 300 - 18, { steps: 3 });
+    await page.mouse.up();
+    await expect(highlight).toHaveCount(0);
+  });
+
   test("the Eraser takes away the pen drawings a drag goes over, in one undo step, and nothing else", async ({
     page,
   }) => {
