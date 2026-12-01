@@ -428,6 +428,36 @@ test.describe("the SVG board", () => {
     await expect(page.locator(".mc-rich-text-editor math-field")).toHaveCount(1);
     await page.keyboard.press("Escape");
     await expect(shown).toHaveCount(1);
+
+    // The formula can be edited again (the owner's request): an arrow key beside it goes into it...
+    const docText = () =>
+      page.evaluate(() => {
+        type Doc = { order: string[]; objects: Record<string, { text?: string }> };
+        const hook = (window as unknown as { __mathcanvas: { workspace: { store: { getState(): { doc: Doc } } } } })
+          .__mathcanvas;
+        const { doc } = hook.workspace.store.getState();
+        return doc.objects[doc.order[0]!]?.text;
+      });
+    await page.locator(".mc-objects > [data-object-type=text]").focus();
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".mc-rich-text-editor")).toBeFocused();
+    for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowLeft");
+    await expect(formula).not.toBeFocused();
+    await page.keyboard.press("ArrowLeft");
+    await expect(formula).toBeFocused();
+    await page.keyboard.type("+1");
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await expect.poll(docText).toBe("Area is \\(x^2+1\\) cm");
+    // ...and a double-click on it on the board starts editing in it.
+    const f = (await shown.boundingBox())!;
+    await page.mouse.dblclick(f.x + f.width / 2, f.y + f.height / 2);
+    await expect(formula).toBeFocused();
+    await page.keyboard.type("0");
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await expect.poll(docText).toBe("Area is \\(x^2+10\\) cm");
+
     // Copied as a picture, the words and the formula are both in it.
     if (browserName === "chromium") {
       await context.grantPermissions(["clipboard-read", "clipboard-write"]);

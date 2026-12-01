@@ -303,7 +303,6 @@ export default function SvgCanvas(props: CanvasViewProps) {
     const recent = pressTools.current.filter((p) => now - p.at < DOUBLE_CLICK_MS).map((p) => p.tool);
     return [state.current.tool, ...recent].every((t) => EDITS_ON_DOUBLE_CLICK.has(t));
   };
-  /** Joined lines as they follow objects being moved, by id: drawn live, until the move is in the document. */
   /** The lines what's being moved is lined up on (aligning.ts), drawn dashed while it's snapped to them. */
   const [guides, setGuidesState] = useState<Guide[]>([]);
   const setGuides = (next: Guide[]) =>
@@ -578,7 +577,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
   const [textEdit, setTextEdit] = useState<TextEdit | null>(null);
   const editing = useRef<TextEdit | null>(null);
   /** Starts editing a text object's text or a shape's, in place (Enter, a double-click), or new text at a point. */
-  const startTextEdit = useRef((id: ObjectId | null, at?: Point, width?: number) => {
+  const startTextEdit = useRef((id: ObjectId | null, at?: Point, width?: number, formula?: number) => {
     const { document: doc } = latest.current;
     let edit: TextEdit | null = null;
     const obj = id ? objectOf(doc, id) : undefined;
@@ -615,6 +614,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
         bold: obj.bold,
         italic: obj.italic,
         underline: obj.underline,
+        ...(formula !== undefined ? { formula } : {}),
       };
     } else if (obj?.type === "shape") {
       const line = obj.kind === "line" || obj.kind === "arrow";
@@ -2042,9 +2042,20 @@ export default function SvgCanvas(props: CanvasViewProps) {
     const doubleClick = (e: MouseEvent) => {
       // Found by where it is: the press before it captured the pointer, so the event lands on the board.
       const id = pickableAt(e.target, e.clientX, e.clientY);
+      // A formula in text double-clicked: editing starts in it (the owner's request), found by its place among
+      // the text's formulas.
+      // The math layer doesn't take the pointer, so it's found by where it's drawn.
+      const formulas = id
+        ? [...el.querySelectorAll(`.mc-board-html > .mc-text-math[data-object-id="${CSS.escape(id)}"] .mc-inline-math`)]
+        : [];
+      const index = formulas.findIndex((f) => {
+        const r = f.getBoundingClientRect();
+        return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+      });
       // Only Select and Move edit what's double-clicked; any other tool draws or places there instead (its
       // first press may have drawn a shape and gone back to Select: that's not editing either).
-      if (id && doubleClickEdits() && startTextEdit.current(id)) e.preventDefault();
+      if (id && doubleClickEdits() && startTextEdit.current(id, undefined, undefined, index >= 0 ? index : undefined))
+        e.preventDefault();
     };
     el.addEventListener("dblclick", doubleClick);
     // Each press's tool, before anything on the board (the math layer's objects too) handles it.

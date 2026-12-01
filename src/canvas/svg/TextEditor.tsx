@@ -34,6 +34,8 @@ export interface TextEdit {
   value: string;
   /** What screen readers call the field. */
   name: string;
+  /** A text object's formula (by its place among them) to start editing in, as when it was double-clicked. */
+  formula?: number;
 }
 
 export function TextEditor({
@@ -148,6 +150,10 @@ function TextWithMathEditor({
     const selection = window.getSelection();
     selection?.removeAllRanges();
     selection?.addRange(range);
+    // Or in the formula that was double-clicked, once it's in the page.
+    const chip =
+      edit.formula === undefined ? null : el.querySelectorAll<HTMLElement>(".mc-inline-math-editor")[edit.formula];
+    if (chip) requestAnimationFrame(() => enterFormula(chip, "end"));
     // Set up once: the box's contents are the editor's own from here on.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -218,6 +224,15 @@ function TextWithMathEditor({
         if (e.key === "Enter") {
           e.preventDefault();
           insertAtCaret(box.current!, document.createElement("br"));
+          return;
+        }
+        // An arrow key beside a formula goes into it, to edit it (the owner's request), at its near end.
+        if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey) {
+          const chip = formulaBeside(box.current!, e.key === "ArrowLeft" ? "before" : "after");
+          if (chip) {
+            e.preventDefault();
+            enterFormula(chip, e.key === "ArrowLeft" ? "end" : "start");
+          }
         }
       }}
       onPaste={(e) => {
@@ -252,6 +267,12 @@ function formulaChip(latex: string): HTMLElement {
   field.mathVirtualKeyboardPolicy = "manual";
   field.value = latex;
   chip.append(field);
+  // A press on its highlight, beside the formula itself, edits it too (the owner's request).
+  chip.addEventListener("mousedown", (e) => {
+    if (e.target === field || field.contains(e.target as Node)) return;
+    e.preventDefault();
+    enterFormula(chip, "end");
+  });
   // Once the field is in the page: letters stay letters, and leaving it goes back to the text beside it.
   queueMicrotask(() => {
     if (field.isConnected) plainLetters(field);
@@ -275,6 +296,37 @@ function formulaChip(latex: string): HTMLElement {
     });
   });
   return chip;
+}
+
+/** Puts the caret in a formula, at its start or end, to edit it. */
+function enterFormula(chip: HTMLElement, end: "start" | "end") {
+  const field = chip.querySelector<MathfieldElement>("math-field");
+  if (!field) return;
+  field.focus();
+  field.executeCommand(end === "start" ? "moveToMathfieldStart" : "moveToMathfieldEnd");
+}
+
+/**
+ * The formula right beside the caret in the text, before or after it (with nothing but the zero-width
+ * spaces the caret stands on between them), if the caret is in the text with nothing selected.
+ */
+function formulaBeside(box: HTMLElement, side: "before" | "after"): HTMLElement | null {
+  const selection = window.getSelection();
+  if (!selection?.rangeCount || !selection.isCollapsed) return null;
+  const { startContainer: node, startOffset: offset } = selection.getRangeAt(0);
+  if (!box.contains(node)) return null;
+  const blank = (s: string) => /^\u200b*$/.test(s);
+  let next: Node | null;
+  if (node instanceof Text) {
+    const rest = side === "after" ? node.data.slice(offset) : node.data.slice(0, offset);
+    if (!blank(rest)) return null;
+    next = side === "after" ? node.nextSibling : node.previousSibling;
+  } else {
+    next = side === "after" ? (node.childNodes[offset] ?? null) : (node.childNodes[offset - 1] ?? null);
+  }
+  // Past a zero-width space standing alone between the caret and the formula.
+  while (next instanceof Text && blank(next.data)) next = side === "after" ? next.nextSibling : next.previousSibling;
+  return next instanceof HTMLElement && next.classList.contains("mc-inline-math-editor") ? next : null;
 }
 
 /** Starts a new formula where the caret is (Alt + =), with the caret in it. */
