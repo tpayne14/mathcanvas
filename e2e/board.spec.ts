@@ -324,6 +324,15 @@ test.describe("the SVG board", () => {
     await expect(groups).toHaveCount(3);
     await page.keyboard.press("ControlOrMeta+z");
     await expect(groups).toHaveCount(4);
+    // Only what's drawn under the ring, exactly (the owner's report): 16 pixels from the stroke's middle line,
+    // its edge (4 from the line) is out of the ring's reach, though inside the wider area that picks it.
+    await page.getByRole("button", { name: "Eraser" }).click();
+    await page.mouse.move(box.x + 552.5 + 16, box.y + 220);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 552.5 + 16, box.y + 260, { steps: 8 });
+    await expect(page.locator(".mc-objects > [data-erasing]")).toHaveCount(0);
+    await page.mouse.up();
+    await expect(groups).toHaveCount(4);
     // With another tool, no ring.
     await page.getByRole("button", { name: "Select", exact: true }).click();
     await expect(ring).toBeHidden();

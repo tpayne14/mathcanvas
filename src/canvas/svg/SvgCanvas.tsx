@@ -21,6 +21,7 @@ import {
   type AttachShown,
 } from "./attaching";
 import { AttachPoints } from "./AttachPoints";
+import { ringTouches } from "./erasing";
 import { ALIGN_REACH_PX, alignMove, type Box, type Guide } from "./aligning";
 import { canLink } from "../../doc/links";
 import {
@@ -257,11 +258,6 @@ const NOTICE_MS = 4000;
 
 /** The eraser's ring, in screen pixels: what it touches, it takes. */
 const ERASER_RADIUS_PX = 10;
-/** Points round the ring's edge the eraser looks under, besides its middle. */
-const ERASER_RING: readonly ScreenPoint[] = Array.from({ length: 8 }, (_, i) => ({
-  x: Math.cos((i * Math.PI) / 4) * ERASER_RADIUS_PX,
-  y: Math.sin((i * Math.PI) / 4) * ERASER_RADIUS_PX,
-}));
 
 /** The tools a double-click can edit objects with (the owner's request): Select and Move. */
 const EDITS_ON_DOUBLE_CLICK: ReadonlySet<CanvasTool> = new Set(["select", "hand"]);
@@ -1196,18 +1192,21 @@ export default function SvgCanvas(props: CanvasViewProps) {
     /** The Eraser's drag: its pointer, and what it has touched so far. */
     let erasing: { id: number; ids: Set<ObjectId> } | null = null;
     /** The Eraser takes only pen drawings (the owner's request): other objects are deleted by selecting them. */
-    /** Takes the pen drawings the eraser's ring touches at this point (its middle and round its edge). */
+    /**
+     * Takes the pen drawings the eraser's ring touches at this point: exactly what's drawn under the ring, not
+     * the wider area the pointer picks strokes by (the owner's report, 1 December 2026).
+     */
     const eraseAt = (at: ScreenPoint) => {
       if (!erasing) return;
       const doc = latest.current.document;
-      const spots = [at, ...ERASER_RING.map((d) => ({ x: at.x + d.x, y: at.y + d.y }))];
-      for (const spot of spots) {
-        for (const id of objectsAtPoint(spot.x, spot.y)) {
-          const obj = objectOf(doc, id);
-          if (obj?.type !== "freehand" || obj.locked || erasing.ids.has(id)) continue;
-          erasing.ids.add(id);
-          el.querySelector(`.mc-objects > [data-object-id="${CSS.escape(id)}"]`)?.setAttribute("data-erasing", "");
-        }
+      const center = toScene(s.view, vp.local(at.x, at.y));
+      const radius = ERASER_RADIUS_PX / s.view.s;
+      for (const id of doc.order) {
+        const obj = objectOf(doc, id);
+        if (obj?.type !== "freehand" || obj.locked || erasing.ids.has(id)) continue;
+        if (!ringTouches(obj, center, radius)) continue;
+        erasing.ids.add(id);
+        el.querySelector(`.mc-objects > [data-object-id="${CSS.escape(id)}"]`)?.setAttribute("data-erasing", "");
       }
     };
     /**
