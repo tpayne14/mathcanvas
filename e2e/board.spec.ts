@@ -295,8 +295,15 @@ test.describe("the SVG board", () => {
     // Across the first two strokes and the rectangle, not the third stroke: only the strokes go.
     await page.getByRole("button", { name: "Eraser" }).click();
     await page.mouse.move(box.x + 120, box.y + 240);
+    // A ring shows where the eraser is, in place of the pointer (the owner's report: nothing showed).
+    const ring = page.locator(".mc-eraser-ring");
+    await expect(ring).toBeVisible();
+    const r = (await ring.boundingBox())!;
+    expect(Math.abs(r.x + r.width / 2 - (box.x + 120))).toBeLessThan(2);
+    expect(Math.abs(r.y + r.height / 2 - (box.y + 240))).toBeLessThan(2);
     await page.mouse.down();
     await page.mouse.move(box.x + 200, box.y + 240, { steps: 6 });
+    await expect(ring).toBeVisible();
     await expect(page.locator(".mc-objects > [data-erasing]")).toHaveCount(1);
     await page.mouse.move(box.x + 450, box.y + 240, { steps: 50 });
     await page.mouse.up();
@@ -308,6 +315,18 @@ test.describe("the SVG board", () => {
     await page.locator(".mc-board").focus();
     await page.keyboard.press("ControlOrMeta+z");
     await expect(groups).toHaveCount(4);
+    // It takes what its ring touches: passing 8 pixels beside the third stroke takes it.
+    await page.getByRole("button", { name: "Eraser" }).click();
+    await page.mouse.move(box.x + 555 + 8, box.y + 200);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 555 + 8, box.y + 280, { steps: 8 });
+    await page.mouse.up();
+    await expect(groups).toHaveCount(3);
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(groups).toHaveCount(4);
+    // With another tool, no ring.
+    await page.getByRole("button", { name: "Select", exact: true }).click();
+    await expect(ring).toBeHidden();
 
     // Two fingers move the board, and erase nothing the first one went over (the owner's report).
     await page.getByRole("button", { name: "Eraser" }).click();

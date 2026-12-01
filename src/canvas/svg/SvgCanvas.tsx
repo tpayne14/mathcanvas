@@ -244,6 +244,14 @@ const PICK_BEHIND_MS = 350;
 /** How long a copy's message shows over the board. */
 const NOTICE_MS = 4000;
 
+/** The eraser's ring, in screen pixels: what it touches, it takes. */
+const ERASER_RADIUS_PX = 10;
+/** Points round the ring's edge the eraser looks under, besides its middle. */
+const ERASER_RING: readonly ScreenPoint[] = Array.from({ length: 8 }, (_, i) => ({
+  x: Math.cos((i * Math.PI) / 4) * ERASER_RADIUS_PX,
+  y: Math.sin((i * Math.PI) / 4) * ERASER_RADIUS_PX,
+}));
+
 /** The tools a double-click can edit objects with (the owner's request): Select and Move. */
 const EDITS_ON_DOUBLE_CLICK: ReadonlySet<CanvasTool> = new Set(["select", "hand"]);
 /** Presses this close together (ms) can be one double-click. */
@@ -264,6 +272,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
   const htmlTopLayer = useRef<HTMLDivElement>(null);
   const topViewLayer = useRef<SVGGElement>(null);
   const ring = useRef<SVGPolygonElement>(null);
+  const eraserRing = useRef<SVGCircleElement>(null);
   const outlines = useRef<SVGGElement>(null);
   const handles = useRef<SVGGElement>(null);
   /**
@@ -1153,16 +1162,35 @@ export default function SvgCanvas(props: CanvasViewProps) {
     /** The Eraser's drag: its pointer, and what it has touched so far. */
     let erasing: { id: number; ids: Set<ObjectId> } | null = null;
     /** The Eraser takes only pen drawings (the owner's request): other objects are deleted by selecting them. */
+    /** Takes the pen drawings the eraser's ring touches at this point (its middle and round its edge). */
     const eraseAt = (at: ScreenPoint) => {
       if (!erasing) return;
       const doc = latest.current.document;
-      const id = objectsAtPoint(at.x, at.y).find((o) => {
-        const obj = objectOf(doc, o);
-        return obj?.type === "freehand" && !obj.locked;
-      });
-      if (!id || erasing.ids.has(id)) return;
-      erasing.ids.add(id);
-      el.querySelector(`.mc-objects > [data-object-id="${CSS.escape(id)}"]`)?.setAttribute("data-erasing", "");
+      const spots = [at, ...ERASER_RING.map((d) => ({ x: at.x + d.x, y: at.y + d.y }))];
+      for (const spot of spots) {
+        for (const id of objectsAtPoint(spot.x, spot.y)) {
+          const obj = objectOf(doc, id);
+          if (obj?.type !== "freehand" || obj.locked || erasing.ids.has(id)) continue;
+          erasing.ids.add(id);
+          el.querySelector(`.mc-objects > [data-object-id="${CSS.escape(id)}"]`)?.setAttribute("data-erasing", "");
+        }
+      }
+    };
+    /**
+     * Where the eraser is (the owner's report: dragging it, nothing showed where): a ring the size of what it
+     * takes, following a mouse, a pen above the screen or a finger on it, for the Eraser only (board.css).
+     */
+    const showEraser = (e: PointerEvent | null) => {
+      const ring = eraserRing.current;
+      if (!ring) return;
+      if (!e) {
+        ring.setAttribute("visibility", "hidden");
+        return;
+      }
+      const at = vp.local(e.clientX, e.clientY);
+      ring.setAttribute("cx", String(at.x));
+      ring.setAttribute("cy", String(at.y));
+      ring.setAttribute("visibility", "visible");
     };
     const down = (e: PointerEvent) => {
       // Another press (the second of a double-click) keeps the object in front.
@@ -1232,6 +1260,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
       }
       if (!middleButton && s.tool === "eraser") {
         // The Eraser (1.8): what it touches, as a drag goes over it, is shown faded, and goes when it lifts.
+        showEraser(e);
         erasing = { id: e.pointerId, ids: new Set() };
         eraseAt(at);
         capture();
@@ -1391,6 +1420,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
       edgeFrame = requestAnimationFrame(edgePan);
     };
     const move = (e: PointerEvent) => {
+      if (s.tool === "eraser") showEraser(e);
       if (e.pointerType === "touch" && touches.has(e.pointerId)) {
         touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
         if (pinch && touches.size >= 2) {
@@ -1521,6 +1551,8 @@ export default function SvgCanvas(props: CanvasViewProps) {
         return;
       }
       const at = { x: e.clientX, y: e.clientY };
+      // A finger lifted isn't anywhere: its ring goes (a mouse or pen still above the screen keeps it).
+      if (e.pointerType === "touch") showEraser(null);
       if (erasing?.id === e.pointerId) {
         const { ids } = erasing;
         erasing = null;
@@ -1936,6 +1968,8 @@ export default function SvgCanvas(props: CanvasViewProps) {
     document.addEventListener("keydown", tab, true);
     el.addEventListener("pointerdown", down);
     el.addEventListener("pointermove", move);
+    const leave = () => showEraser(null);
+    el.addEventListener("pointerleave", leave);
     el.addEventListener("pointerup", up);
     el.addEventListener("pointercancel", up);
     el.addEventListener("wheel", wheel, { passive: false });
@@ -2055,6 +2089,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
       document.removeEventListener("keydown", tab, true);
       el.removeEventListener("pointerdown", down);
       el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerleave", leave);
       if (edgeFrame) cancelAnimationFrame(edgeFrame);
       el.removeEventListener("pointerup", up);
       el.removeEventListener("pointercancel", up);
@@ -2243,6 +2278,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
           <g ref={handles} className="mc-handles" />
           <rect ref={selectBox} className="mc-select-box" visibility="hidden" />
           <polygon ref={ring} className="mc-focus-ring" visibility="hidden" />
+          <circle ref={eraserRing} className="mc-eraser-ring" r={ERASER_RADIUS_PX} visibility="hidden" />
         </g>
       </svg>
       <div className="mc-board-html mc-board-html-top" ref={htmlTopLayer}>

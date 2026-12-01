@@ -239,6 +239,30 @@
   }
 }
 
+/* The Eraser (the owner's report, 1 December 2026): a ring where it is, the size of what it takes, in place of
+   the pointer; on the background's edge, so it shows on any drawing. */
+.mc-board[data-tool="eraser"] {
+  cursor: none;
+}
+
+.mc-eraser-ring {
+  fill: color-mix(in srgb, var(--mc-bg) 40%, transparent);
+  stroke: var(--mc-fg);
+  stroke-width: var(--mc-border-width);
+  pointer-events: none;
+}
+
+.mc-board:not([data-tool="eraser"]) .mc-eraser-ring {
+  display: none;
+}
+
+@media (forced-colors: active) {
+  .mc-eraser-ring {
+    fill: none;
+    stroke: CanvasText;
+  }
+}
+
 /* The shape tools draw (step 11): a crosshair, and the shape being drawn shown as it will be. */
 .mc-board:is(
   [data-tool="rectangle"],
