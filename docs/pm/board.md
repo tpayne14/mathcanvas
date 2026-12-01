@@ -25,7 +25,7 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 
 ## In progress
 
-_Nothing claimed._
+- **The owner's five requests (1 December 2026, [this session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)):** the safety net for errors; the eraser showing where it is; attachment points only on the object an end is near; objects snapping into line with others, with dashed guides, only when very close; a graph's gridlines set by its own zoom, not the board's, at half steps between labels (or every whole number when there's room).
 
 ---
 
