@@ -420,8 +420,21 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     announce(`${names} can't be kept on a MathCanvas board yet, so it was removed.`, "assertive");
   }, []);
 
+  /**
+   * Edits started on the board, counted: the board takes the focus back a frame after one finishes, unless
+   * another started meanwhile (a quick double-click after Done), whose editor it would close.
+   */
+  const edits = useRef(0);
+  const refocusBoard = () => {
+    const seq = edits.current;
+    requestAnimationFrame(() => {
+      if (edits.current === seq) canvas.current?.focus();
+    });
+  };
+
   /** Starts typing a formula or a graph's function on the board. The tool goes back to Select, like Excalidraw's. */
   const startInlineEdit = (edit: InlineEdit) => {
+    edits.current++;
     setPlacement(null);
     const view = canvas.current;
     if (!view) return;
@@ -443,6 +456,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
 
   /** Opens a graph's functions for editing right beside it on the board, perhaps with one more to check. */
   const startGraphEdit = (id: ObjectId, addFunction?: string) => {
+    edits.current++;
     setPlacement(null);
     setGraphAddition(addFunction);
     setGraphEdit(id);
@@ -458,7 +472,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
       typed.length !== graph.functions.length ||
       typed.some((fn, i) => fn.id !== graph.functions[i]?.id || fn.latex !== graph.functions[i]?.latex);
     if (changed) actions.setGraphFunctions(id, typed);
-    if (refocus) requestAnimationFrame(() => canvas.current?.focus());
+    if (refocus) refocusBoard();
   };
 
   const closeGraphing = () => {
@@ -507,7 +521,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     } else if (typed) {
       actions.addEquation({ latex, position: edit.position });
     }
-    if (byKeyboard) requestAnimationFrame(() => canvas.current?.focus());
+    if (byKeyboard) refocusBoard();
   };
 
   // With Formula, Graph or Geometry chosen, Enter on the canvas places one in the
