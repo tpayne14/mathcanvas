@@ -218,7 +218,7 @@ test.describe("graphs", () => {
 
   test("an inequality in one variable makes a number line, with closed dots and open circles", async ({ page }) => {
     await openApp(page);
-    await addWithKeyboard(page, { kind: "Graph", latex: "-2<=x<5" });
+    await addWithKeyboard(page, { kind: "Number line", latex: "-2<=x<5" });
     await expect(outlineItems(page).first()).toHaveAccessibleName(outlineName("Number line 1, Number line"));
     await outlineItems(page).first().click();
     await expect(details(page)).toContainText(
@@ -237,7 +237,7 @@ test.describe("graphs", () => {
     page,
   }) => {
     await openApp(page);
-    await addWithKeyboard(page, { kind: "Graph", latex: "x>3", x: 60, y: 200 });
+    await addWithKeyboard(page, { kind: "Number line", latex: "x>3", x: 60, y: 200 });
     const container = mathOnBoard(page);
     const before = (await container.boundingBox())!;
     let box = before;
@@ -280,12 +280,10 @@ test.describe("graphs", () => {
     await expect(panel.getByRole("textbox", { name: "from", exact: true })).not.toHaveValue("-6");
     await expect(panel.getByRole("textbox", { name: "y from" })).toHaveCount(0);
 
-    // Show as: the coordinate plane instead, and back.
-    await panel.getByRole("button", { name: "Coordinate plane" }).click();
-    await expect(outlineItems(page).first()).toHaveAccessibleName(outlineName("Graph 1, Graph"));
-    await expect(page.locator(".mc-graph")).toBeVisible();
-    await panel.getByRole("button", { name: "Number line" }).click();
-    await expect(outlineItems(page).first()).toHaveAccessibleName(outlineName("Number line 1, Number line"));
+    // No "Show as" any more: Graph and Number line are tools of their own (the owner's request).
+    await expect(panel.getByRole("group", { name: "Show as" })).toHaveCount(0);
+    await expect(panel.getByRole("button", { name: "Coordinate plane" })).toHaveCount(0);
+    await expect(page.locator("#details-region").getByRole("combobox", { name: "Show as" })).toHaveCount(0);
   });
 
   test("an inequality is shaded on its side of a dashed or solid boundary", async ({ page }) => {
@@ -407,6 +405,42 @@ test.describe("formula and graph tools", () => {
     const [graph] = await drawnObjects(page);
     expect(Math.round(graph!.width)).toBe(300);
     expect(Math.round(graph!.height)).toBe(250);
+  });
+
+  test("Number line is a tool of its own: a drag places one, and Graph keeps inequalities on the plane", async ({
+    page,
+  }) => {
+    // The owner's request, 1 December 2026: Graph and Number line separate, as in the prototype.
+    await openApp(page);
+    await tool(page, "Number line").click();
+    const layer = (await page.getByTestId("placement-layer").boundingBox())!;
+    await page.mouse.move(layer.x + 200, layer.y + 200);
+    await page.mouse.down();
+    await page.mouse.move(layer.x + 800, layer.y + 230, { steps: 6 });
+    await page.mouse.up();
+    const field = page.getByTestId("inline-math");
+    await expect(field).toBeFocused();
+    await expect(field).toHaveAccessibleName(/Inequality for the new number line/);
+    await page.keyboard.type("x>3");
+    await page.keyboard.press("Enter");
+    await expect(outlineItems(page).first()).toHaveAccessibleName(outlineName("Number line 1, Number line"));
+    const [line] = await drawnObjects(page);
+    expect(Math.round(line!.width)).toBe(600);
+
+    // The same inequality with the Graph tool: shaded on the coordinate plane.
+    await tool(page, "Graph").click();
+    await page.mouse.click(layer.x + 300, layer.y + 450);
+    await expect(field).toBeFocused();
+    await page.keyboard.type("x>3");
+    await page.keyboard.press("Enter");
+    await expect(outlineItems(page).nth(1)).toHaveAccessibleName(outlineName("Graph 1, Graph"));
+    await expect(details(page)).toContainText("Vertical line at x = 3");
+
+    // N picks it from the keyboard; Enter types one in the middle of the view.
+    await boardElement(page).focus();
+    await page.keyboard.press("n");
+    await expect(tool(page, "Number line")).toHaveAttribute("aria-pressed", "true");
+    expect(await lastAnnouncement(page)).toBe("Number line tool");
   });
 
   test("from the keyboard: F or G, then Enter, types one in the middle of the view", async ({ page }) => {
@@ -677,7 +711,9 @@ test.describe("editing math on the board", () => {
     await expect(details(page)).toContainText("x equals 3: Vertical line at x = 3");
   });
 
-  test("Make square squares a stretched graph, on the board or from the details panel", async ({ page }) => {
+  test("Make square squares a stretched graph, on the board or from the details panel, offered only then", async ({
+    page,
+  }) => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Graph", latex: "x^2+y^2=25", x: 100, y: 200 });
     const width = page.getByRole("spinbutton", { name: "Width" });
@@ -694,6 +730,8 @@ test.describe("editing math on the board", () => {
     const panel = page.getByRole("group", { name: "Edit Graph 1" });
     await panel.getByRole("button", { name: "Make square" }).click();
     expect(await lastAnnouncement(page)).toBe("Made Graph 1 square");
+    // Square now, it isn't offered any more (the owner's request).
+    await expect(panel.getByRole("button", { name: "Make square" })).toHaveCount(0);
     await expect(width).toHaveValue("350");
     await expect(height).toHaveValue("350");
     // The plot on the board is square too.
@@ -706,13 +744,16 @@ test.describe("editing math on the board", () => {
       .toBe(true);
     await panel.getByRole("button", { name: "Done" }).click();
 
-    // Again from the details panel: it says it already is.
-    await page.locator("#details-region").getByRole("button", { name: "Make square" }).click();
-    expect(await lastAnnouncement(page)).toBe("Graph 1 is already square");
-    // One undo step puts it back.
+    // Nor in the details panel, until it's stretched again: one undo step puts it back, and it's offered there.
+    const inDetails = page.locator("#details-region").getByRole("button", { name: "Make square" });
+    await expect(inDetails).toHaveCount(0);
     await page.keyboard.press("ControlOrMeta+Z");
     await expect(width).toHaveValue("500");
     await expect(height).toHaveValue("245");
+    await expect(inDetails).toHaveCount(1);
+    await inDetails.click();
+    expect(await lastAnnouncement(page)).toBe("Made Graph 1 square");
+    await expect(inDetails).toHaveCount(0);
   });
 
   // Clicks, drags and edits math on the board: steps 8, 9 and 14.

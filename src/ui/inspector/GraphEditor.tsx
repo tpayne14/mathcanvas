@@ -28,7 +28,7 @@ import { showsNumberLine } from "../../math/numberLine";
 import { Button } from "../Button";
 import { NumberField, SelectField, TextField } from "../fields";
 import { MathField } from "../math/MathField";
-import { makeGraphSquare, showGraphAs } from "../math/squareGraph";
+import { isSquareGraph, makeGraphSquare } from "../math/squareGraph";
 import { GraphSound } from "./GraphSound";
 import { NumberLinePiecesEditor, PlanePiecesEditor, PointLookFields } from "./PiecesEditor";
 
@@ -127,16 +127,6 @@ export function GraphEditor({
           Interactive graphing
         </Button>
       ) : null}
-      <SelectField
-        label="Show as"
-        hint="A number line shows inequalities in one variable, like -2 ≤ x < 5, one line for each."
-        value={numberLine ? "numberLine" : "plane"}
-        options={[
-          { value: "plane", label: "Coordinate plane" },
-          { value: "numberLine", label: "Number line" },
-        ]}
-        onChange={(display) => showGraphAs(actions, graph, display === "numberLine" ? "numberLine" : "plane")}
-      />
       <Section title="Functions">
         {graph.functions.length === 0 ? <p className="text-muted">No functions yet.</p> : null}
         {graph.functions.map((fn, i) => {
@@ -287,7 +277,7 @@ export function GraphEditor({
           <Button icon={<Maximize2 size={ICON} />} onClick={() => actions.resetGraphView(graph.id)}>
             Reset view
           </Button>
-          {numberLine ? null : (
+          {numberLine || isSquareGraph(graph) ? null : (
             <Button
               icon={<Square size={ICON} />}
               title="Square the graph, with the same scale on both axes, so circles look round"

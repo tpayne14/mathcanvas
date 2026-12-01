@@ -48,8 +48,8 @@ async function talk(page: Page, words: string) {
 }
 
 /** A new graph from the Graph tool, its function typed in the field on the board. */
-async function newGraph(page: Page, latex: string, at = { x: 200, y: 260 }) {
-  await page.getByRole("button", { name: "Graph", exact: true }).click();
+async function newGraph(page: Page, latex: string, at = { x: 200, y: 260 }, tool = "Graph") {
+  await page.getByRole("button", { name: tool, exact: true }).click();
   await page.mouse.click(at.x, at.y);
   await expect(page.getByTestId("inline-math")).toBeFocused();
   await page.keyboard.type(latex);
@@ -412,7 +412,7 @@ test.describe("Interactive graphing", () => {
 
   test("on a number line: dots, segments and rays on a row of their own", async ({ page }) => {
     await openApp(page);
-    await newGraph(page, "x>3");
+    await newGraph(page, "x>3", undefined, "Number line");
     const before = (await mathOnBoard(page).boundingBox())!.height;
     await details(page).getByRole("button", { name: "Interactive graphing" }).click();
     await expect(page.getByRole("heading", { name: "Interactive graphing: Number line 1" })).toBeVisible();
@@ -426,11 +426,27 @@ test.describe("Interactive graphing", () => {
     await menu.getByRole("button", { name: "Open", exact: true }).click();
     await menu.getByRole("button", { name: "Left", exact: true }).click();
     await page.keyboard.press("Escape");
+
+    // A ray pressed on the line starts there and points the way it's dragged (the owner's request): pressed
+    // at 0 and dragged left, it points left; a tap points right.
+    const plot = (await page.getByTestId("graphing-plot").boundingBox())!;
+    const zero = { x: plot.x + plot.width / 2, y: plot.y + plot.height / 2 };
+    await tool(page, "ray").click();
+    await page.mouse.move(zero.x, zero.y);
+    await page.mouse.down();
+    await page.mouse.move(zero.x - 120, zero.y, { steps: 6 });
+    await page.mouse.up();
+    await expect.poll(() => lastAnnouncement(page)).toBe("Added a ray from 0 to the left to Number line 1");
+    await tool(page, "ray").click();
+    await page.mouse.click(zero.x, zero.y);
+    await expect.poll(() => lastAnnouncement(page)).toBe("Added a ray from 0 to the right to Number line 1");
     await page.getByRole("button", { name: "Done" }).click();
 
     await expect(details(page)).toContainText(
       "Ray 1, red: open circle at -1 and a ray to the left, meaning x is less than",
     );
+    await expect(details(page)).toContainText(/Ray 2, [a-z]+: closed dot at 0 and a ray to the left/);
+    await expect(details(page)).toContainText(/Ray 3, [a-z]+: closed dot at 0 and a ray to the right/);
     // The board's number line grew a row for it.
     const after = (await mathOnBoard(page).boundingBox())!.height;
     expect(after).toBeGreaterThan(before + 40);

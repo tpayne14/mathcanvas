@@ -10,7 +10,7 @@ import {
   graphTextSize,
 } from "../doc/factories";
 import { displayName } from "../doc/naming";
-import type { Graph, GraphDisplay, GraphFunction, Viewport } from "../doc/types";
+import type { Graph, GraphFunction, Viewport } from "../doc/types";
 import { formatNumber, parseTypedNumber } from "../math/format";
 import { describeFunction, functionProblem, parametersFor } from "../math/graph";
 import { showsNumberLine } from "../math/numberLine";
@@ -20,6 +20,7 @@ import { Button } from "./Button";
 import { startEditing, stopEditing } from "./canvasEditing";
 import { focusField } from "./focusField";
 import { GAP, makeRoom, placePanel, type Box, type Side } from "./panelPlacement";
+import { isSquareGraph } from "./math/squareGraph";
 
 export interface GraphEditPanelProps {
   graph: Graph;
@@ -34,8 +35,6 @@ export interface GraphEditPanelProps {
   onResetView(): void;
   /** Make square: the graph squared up, with the same scale on both axes (its own undo step). */
   onMakeSquare(): void;
-  /** Shows it as number lines or on the coordinate plane (its own undo step). */
-  onSetDisplay(display: GraphDisplay): void;
   /** How thick its lines are and how big its numbers (its own undo step). */
   onSetLook(look: { lineWidth?: number; textSize?: number }): void;
   /** A function to add as a new row, focused and plotted, to check before Done (from "plot …" said aloud). */
@@ -83,7 +82,6 @@ export function GraphEditPanel({
   onSetView,
   onResetView,
   onMakeSquare,
-  onSetDisplay,
   onSetLook,
   addFunction,
   onInteractive,
@@ -318,7 +316,6 @@ export function GraphEditPanel({
         numberLine={numberLine}
         onSetView={onSetView}
         onResetView={onResetView}
-        onSetDisplay={onSetDisplay}
       />
       <LookSection
         id={lookId}
@@ -341,7 +338,7 @@ export function GraphEditPanel({
         >
           Add function
         </Button>
-        {numberLine ? (
+        {numberLine || isSquareGraph(graph) ? (
           <span className="mr-auto" />
         ) : (
           <Button
@@ -450,7 +447,6 @@ function ViewSection({
   numberLine,
   onSetView,
   onResetView,
-  onSetDisplay,
 }: {
   id: string;
   open: boolean;
@@ -458,7 +454,6 @@ function ViewSection({
   numberLine: boolean;
   onSetView(viewport: Viewport): boolean;
   onResetView(): void;
-  onSetDisplay(display: GraphDisplay): void;
 }) {
   const [problem, setProblem] = useState("");
   const commit = (key: ViewKey, value: number) => {
@@ -471,25 +466,6 @@ function ViewSection({
   return (
     <div className="flex flex-col">
       <div id={id} hidden={!open} className="flex flex-col gap-1 pl-2">
-        <div role="group" aria-label="Show as" className="flex flex-wrap items-center gap-1">
-          <span aria-hidden="true">Show as</span>
-          {(
-            [
-              ["plane", "Coordinate plane"],
-              ["numberLine", "Number line"],
-            ] as const
-          ).map(([display, label]) => (
-            <Button
-              key={display}
-              variant="tool"
-              aria-pressed={(display === "numberLine") === numberLine}
-              onMouseDown={keepFocus}
-              onClick={() => onSetDisplay(display)}
-            >
-              {label}
-            </Button>
-          ))}
-        </div>
         {(numberLine ? (["x"] as const) : (["x", "y"] as const)).map((axis) => (
           <div key={axis} className="flex items-center gap-1.5">
             <ViewField

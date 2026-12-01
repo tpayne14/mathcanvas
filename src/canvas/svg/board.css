@@ -503,3 +503,12 @@
   /* As in the drawing below (SVG's own default), so each part takes the pointer the same way. */
   pointer-events: visiblePainted;
 }
+
+/* While an equation, graph or geometry is edited in place, what's drawn over it doesn't take the pointer, so
+   clicks, drags and two-finger pans reach what's being edited (the owner's report: panning a graph moved the
+   drawings over it). Once editing ends (Escape, or a press elsewhere), they're picked as usual. */
+.mc-board:has(.mc-board-html .mc-embed-live) .mc-board-top .mc-objects,
+.mc-board:has(.mc-board-html .mc-embed-live) .mc-board-top .mc-objects * {
+  /* Their hit areas set their own, so every part, not only each object's group. */
+  pointer-events: none !important;
+}

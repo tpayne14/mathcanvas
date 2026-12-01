@@ -91,6 +91,11 @@ type Drag =
       readonly moved: boolean;
       /** Ctrl (or ⌘) is held: snapping is off. */
       readonly free: boolean;
+      /**
+       * A ray pressed onto a number line: where it starts, held there while the drag says which way it points
+       * (the owner's request, 1 December 2026). Dragged in from the sidebar, it has none and follows the pointer.
+       */
+      readonly start?: Point;
     }
   | {
       readonly kind: "move";
@@ -161,6 +166,17 @@ function handlesOf(pieces: Pieces, numberLine: boolean): Handle[] {
     out.push({ piece, part: "point", at: { x: value.x, y: value.y } });
   }
   return out;
+}
+
+/**
+ * A ray pressed onto a number line and dragged: pointing the way the drag went, left or right (right for a
+ * tap). Any other piece as it is.
+ */
+function pointedRay(piece: Piece, drag: Drag | undefined | null): Piece {
+  if (!drag || drag.kind !== "new" || !drag.start) return piece;
+  if (piece.list !== "numberLinePieces" || piece.value.kind !== "ray") return piece;
+  const toward = drag.moved && drag.client.x < drag.from.x ? "left" : "right";
+  return { ...piece, value: { ...piece.value, toward } };
 }
 
 /**
@@ -255,8 +271,11 @@ export function InteractiveGraphing({ graph, actions, dark, onClose, read, histo
 
   /** A new piece being dragged out, where it would go now. */
   const newcomer =
-    drag?.kind === "new" && drag.at
-      ? newPiece(drag.tool, drag.at, graph, view, "new-piece", numberLine, !drag.free, grid)
+    drag?.kind === "new" && (drag.start ?? drag.at)
+      ? pointedRay(
+          newPiece(drag.tool, drag.start ?? drag.at!, graph, view, "new-piece", numberLine, !drag.free, grid),
+          drag,
+        )
       : null;
   /** The draft: what's placed, with what's being dragged where it is now. */
   const draft =
@@ -302,8 +321,8 @@ export function InteractiveGraphing({ graph, actions, dark, onClose, read, histo
   const save = (change: ReturnType<typeof withPiece>["change"], label: string, coalesce?: string) =>
     actions.setPieces(graph.id, change, label, coalesce);
 
-  const place = (placedTool: PieceTool, at: Point, focus: boolean, snap = true) => {
-    const piece = newPiece(placedTool, at, graph, view, newId(), numberLine, snap, grid);
+  const place = (placedTool: PieceTool, at: Point, focus: boolean, snap = true, drag?: Drag) => {
+    const piece = pointedRay(newPiece(placedTool, at, graph, view, newId(), numberLine, snap, grid), drag);
     save(withPiece(pieces, piece).change, addedLabel(piece, name));
     setTool("select");
     if (focus) setFocusRequest({ id: piece.value.id });
@@ -437,7 +456,8 @@ export function InteractiveGraphing({ graph, actions, dark, onClose, read, histo
       const now = last.free === free ? last : dragTo(last, last.client, free);
       const { pieces: all, place: placeNow, remove: removeNow, save: saveNow, select: selectNow } = latest.current;
       if (now.kind === "new") {
-        if (now.at) placeNow(now.tool, now.at, false, !now.free);
+        const at = now.start ?? now.at;
+        if (at) placeNow(now.tool, at, false, !now.free, now);
         return;
       }
       const before = now.adding ? latest.current.selected : [];
@@ -491,7 +511,18 @@ export function InteractiveGraphing({ graph, actions, dark, onClose, read, histo
       const { at } = where(client.x, client.y);
       const free = e.ctrlKey || e.metaKey;
       if (isPieceTool(current)) {
-        setDrag({ kind: "new", tool: current, pointerId: e.pointerId, at, client, from: client, moved: false, free });
+        setDrag({
+          kind: "new",
+          tool: current,
+          pointerId: e.pointerId,
+          at,
+          client,
+          from: client,
+          moved: false,
+          free,
+          // A ray starts where it's pressed and points the way it's dragged (the owner's request).
+          ...(current === "ray" ? { start: at } : {}),
+        });
         follow(e.pointerId);
         return;
       }

@@ -324,6 +324,15 @@ test.describe("the SVG board", () => {
     await expect(groups).toHaveCount(3);
     await page.keyboard.press("ControlOrMeta+z");
     await expect(groups).toHaveCount(4);
+    // Only what's drawn under the ring, exactly (the owner's report): 16 pixels from the stroke's middle line,
+    // its edge (4 from the line) is out of the ring's reach, though inside the wider area that picks it.
+    await page.getByRole("button", { name: "Eraser" }).click();
+    await page.mouse.move(box.x + 552.5 + 16, box.y + 220);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 552.5 + 16, box.y + 260, { steps: 8 });
+    await expect(page.locator(".mc-objects > [data-erasing]")).toHaveCount(0);
+    await page.mouse.up();
+    await expect(groups).toHaveCount(4);
     // With another tool, no ring.
     await page.getByRole("button", { name: "Select", exact: true }).click();
     await expect(ring).toBeHidden();
@@ -428,6 +437,36 @@ test.describe("the SVG board", () => {
     await expect(page.locator(".mc-rich-text-editor math-field")).toHaveCount(1);
     await page.keyboard.press("Escape");
     await expect(shown).toHaveCount(1);
+
+    // The formula can be edited again (the owner's request): an arrow key beside it goes into it...
+    const docText = () =>
+      page.evaluate(() => {
+        type Doc = { order: string[]; objects: Record<string, { text?: string }> };
+        const hook = (window as unknown as { __mathcanvas: { workspace: { store: { getState(): { doc: Doc } } } } })
+          .__mathcanvas;
+        const { doc } = hook.workspace.store.getState();
+        return doc.objects[doc.order[0]!]?.text;
+      });
+    await page.locator(".mc-objects > [data-object-type=text]").focus();
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".mc-rich-text-editor")).toBeFocused();
+    for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowLeft");
+    await expect(formula).not.toBeFocused();
+    await page.keyboard.press("ArrowLeft");
+    await expect(formula).toBeFocused();
+    await page.keyboard.type("+1");
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await expect.poll(docText).toBe("Area is \\(x^2+1\\) cm");
+    // ...and a double-click on it on the board starts editing in it.
+    const f = (await shown.boundingBox())!;
+    await page.mouse.dblclick(f.x + f.width / 2, f.y + f.height / 2);
+    await expect(formula).toBeFocused();
+    await page.keyboard.type("0");
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await expect.poll(docText).toBe("Area is \\(x^2+10\\) cm");
+
     // Copied as a picture, the words and the formula are both in it.
     if (browserName === "chromium") {
       await context.grantPermissions(["clipboard-read", "clipboard-write"]);
@@ -536,7 +575,17 @@ test.describe("the SVG board", () => {
       points: [],
       text: "",
     });
-    await openSaved(page, [rect("a", 100, 100, 100), rect("b", 400, 300, 80)]);
+    // And a pen drawing, level, its top at y = 500.
+    const pen = {
+      ...base("pen", 300, 500),
+      type: "freehand",
+      size: { width: 200, height: 0 },
+      points: [
+        { x: 0, y: 0 },
+        { x: 200, y: 0 },
+      ],
+    };
+    await openSaved(page, [rect("a", 100, 100, 100), rect("b", 400, 300, 80), pen]);
     await expect.poll(async () => (await view(page)).tx).not.toBe(0);
     const v = await view(page);
     const board = (await page.locator(".mc-board").boundingBox())!;
@@ -564,6 +613,73 @@ test.describe("the SVG board", () => {
     await page.mouse.up();
     await expect(guides).toHaveCount(0);
     await expect.poll(() => position("b")).toEqual({ x: 550, y: 100 });
+
+    // Brought 3 units from the pen drawing's line: drawings aren't lined up with (the owner's request).
+    const again = at(590, 102);
+    await page.mouse.move(again.x, again.y);
+    await page.mouse.down();
+    const byPen = at(590, 102 + 403);
+    await page.mouse.move(byPen.x, byPen.y, { steps: 6 });
+    await expect(guides).toHaveCount(0);
+    await page.mouse.up();
+    await expect.poll(() => position("b")).toEqual({ x: 550, y: 503 });
+  });
+
+  test("while a graph is edited, what's drawn over it doesn't take the pointer (the owner's report)", async ({
+    page,
+  }) => {
+    const graph = {
+      ...base("graph", 100, 100),
+      type: "graph",
+      size: { width: 300, height: 300 },
+      functions: [{ id: "f1", latex: "y=x", color: "#1971c2" }],
+      plotPoints: [],
+      parameters: [],
+      viewport: { xMin: -10, xMax: 10, yMin: -10, yMax: 10 },
+    };
+    // A pen stroke drawn across the graph, after it: drawn above it.
+    const pen = {
+      ...base("pen", 120, 250),
+      type: "freehand",
+      size: { width: 260, height: 0 },
+      points: [
+        { x: 0, y: 0 },
+        { x: 260, y: 0 },
+      ],
+    };
+    await openSaved(page, [graph, pen]);
+    await expect(page.locator('.mc-view-top [data-object-id="pen"]')).toHaveCount(1);
+    const state = () =>
+      page.evaluate(() => {
+        type O = { position: { x: number; y: number }; viewport?: { xMin: number } };
+        type State = { doc: { objects: Record<string, O> }; selection: string[] };
+        const hook = (window as unknown as { __mathcanvas: { workspace: { store: { getState(): State } } } })
+          .__mathcanvas;
+        const { doc, selection } = hook.workspace.store.getState();
+        return { pen: doc.objects.pen!.position, xMin: doc.objects.graph!.viewport!.xMin, selection };
+      });
+    const g = (await page.locator('.mc-board-html > [data-object-id="graph"]').boundingBox())!;
+    await page.mouse.dblclick(g.x + g.width * 0.25, g.y + g.height * 0.25);
+    await expect(page.locator(".mc-embed").first()).toHaveClass(/mc-embed-live/);
+
+    // A drag starting on the stroke moves the graph's view, not the stroke, and doesn't select it.
+    const on = (await page.locator('.mc-view-top [data-object-id="pen"]').boundingBox())!;
+    const from = { x: on.x + on.width / 2, y: on.y + on.height / 2 };
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x + 60, from.y + 40, { steps: 6 });
+    await page.mouse.up();
+    await expect.poll(async () => (await state()).xMin).toBeLessThan(-10);
+    const now = await state();
+    expect(now.pen).toEqual({ x: 120, y: 250 });
+    expect(now.selection).not.toContain("pen");
+
+    // Once editing ends, the stroke is picked as usual.
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".mc-embed").first()).not.toHaveClass(/mc-embed-live/);
+    await page.keyboard.press("Escape");
+    await page.mouse.click(from.x, from.y);
+    await expect.poll(async () => (await state()).selection).toEqual(["pen"]);
   });
 
   test("the zoom buttons change the percentage", async ({ page }) => {
@@ -1147,6 +1263,16 @@ test.describe("the SVG board", () => {
       figures: [],
     };
     await openSaved(page, [rect("a", 100), rect("b", 300), geo]);
+    // Opening fits the board in view: clicks are aimed once it has stopped moving.
+    let last = "";
+    await expect
+      .poll(async () => {
+        const now = JSON.stringify(await view(page));
+        const still = now === last && JSON.parse(now).tx !== 0;
+        last = now;
+        return still;
+      })
+      .toBe(true);
     const state = () =>
       page.evaluate(() => {
         type O = { locked?: boolean; position: { x: number; y: number }; frameId?: string; type: string };
@@ -1221,8 +1347,19 @@ test.describe("the SVG board", () => {
     await page.getByRole("menuitem", { name: "Unlock" }).click();
     await expect.poll(async () => (await state()).doc.objects.a!.locked).toBeUndefined();
 
-    // The empty board's menu: paste, copy the board, select all.
+    // With something selected, a right-click on the empty board keeps it selected, the menu for it (the
+    // owner's request).
     await page.keyboard.press("ControlOrMeta+Shift+L");
+    await expect.poll(async () => (await state()).selection).toEqual(["a"]);
+    await page.mouse.click(m.x + 400, m.y + 400, { button: "right" });
+    await expect(page.getByRole("menuitem", { name: "Unlock", exact: true })).toHaveCount(1);
+    expect((await state()).selection).toEqual(["a"]);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu", { name: "Board" })).toHaveCount(0);
+
+    // With nothing selected, the empty board's menu: paste, copy the board, select all.
+    await page.mouse.click(m.x + 400, m.y + 400);
+    await expect.poll(async () => (await state()).selection).toEqual([]);
     await page.mouse.click(m.x + 400, m.y + 400, { button: "right" });
     for (const name of ["Paste", "Copy to clipboard as PNG", "Select all", "Unlock all"])
       await expect(page.getByRole("menuitem", { name, exact: true })).toHaveCount(1);
@@ -1237,6 +1374,8 @@ test.describe("the SVG board", () => {
     await expect.poll(async () => (await state()).selection.length).toBe(3);
 
     // A grid on the board, from its menu or Ctrl + ', remembered in Settings.
+    await page.mouse.click(m.x + 400, m.y + 400);
+    await expect.poll(async () => (await state()).selection).toEqual([]);
     await page.mouse.click(m.x + 400, m.y + 400, { button: "right" });
     await page.getByRole("menuitem", { name: "Show grid" }).click();
     await expect(page.getByTestId("board-grid")).toBeVisible();

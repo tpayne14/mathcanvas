@@ -395,7 +395,7 @@ export function functionProblem(latex: string, graph: Described): string {
   if (parsed.ok) return "";
   const line = parseNumberLine(latex);
   if (line.ok && line.inequality) {
-    return `This is about one number, ${line.variable}: show it on a number line ("Show as: Number line").`;
+    return `This is about one number, ${line.variable}: put it on a number line instead (the Number line tool).`;
   }
   return parsed.error;
 }

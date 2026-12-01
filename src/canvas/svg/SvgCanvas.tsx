@@ -21,6 +21,7 @@ import {
   type AttachShown,
 } from "./attaching";
 import { AttachPoints } from "./AttachPoints";
+import { ringTouches } from "./erasing";
 import { ALIGN_REACH_PX, alignMove, type Box, type Guide } from "./aligning";
 import { canLink } from "../../doc/links";
 import {
@@ -257,11 +258,6 @@ const NOTICE_MS = 4000;
 
 /** The eraser's ring, in screen pixels: what it touches, it takes. */
 const ERASER_RADIUS_PX = 10;
-/** Points round the ring's edge the eraser looks under, besides its middle. */
-const ERASER_RING: readonly ScreenPoint[] = Array.from({ length: 8 }, (_, i) => ({
-  x: Math.cos((i * Math.PI) / 4) * ERASER_RADIUS_PX,
-  y: Math.sin((i * Math.PI) / 4) * ERASER_RADIUS_PX,
-}));
 
 /** The tools a double-click can edit objects with (the owner's request): Select and Move. */
 const EDITS_ON_DOUBLE_CLICK: ReadonlySet<CanvasTool> = new Set(["select", "hand"]);
@@ -303,7 +299,6 @@ export default function SvgCanvas(props: CanvasViewProps) {
     const recent = pressTools.current.filter((p) => now - p.at < DOUBLE_CLICK_MS).map((p) => p.tool);
     return [state.current.tool, ...recent].every((t) => EDITS_ON_DOUBLE_CLICK.has(t));
   };
-  /** Joined lines as they follow objects being moved, by id: drawn live, until the move is in the document. */
   /** The lines what's being moved is lined up on (aligning.ts), drawn dashed while it's snapped to them. */
   const [guides, setGuidesState] = useState<Guide[]>([]);
   const setGuides = (next: Guide[]) =>
@@ -568,7 +563,9 @@ export default function SvgCanvas(props: CanvasViewProps) {
     requestAnimationFrame(() => {
       const root = board.current;
       const active = document.activeElement;
-      if (!root || (active && active !== document.body && !root.contains(active))) return;
+      // Not if another table or text has been opened meanwhile: taking the focus from it would close it.
+      if (!root || editing.current || root.querySelector(".mc-table-editor")) return;
+      if (active && active !== document.body && !root.contains(active)) return;
       root
         .querySelector<SVGGElement>(`.mc-objects > [data-object-id="${CSS.escape(id)}"]`)
         ?.focus({ preventScroll: true });
@@ -578,7 +575,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
   const [textEdit, setTextEdit] = useState<TextEdit | null>(null);
   const editing = useRef<TextEdit | null>(null);
   /** Starts editing a text object's text or a shape's, in place (Enter, a double-click), or new text at a point. */
-  const startTextEdit = useRef((id: ObjectId | null, at?: Point, width?: number) => {
+  const startTextEdit = useRef((id: ObjectId | null, at?: Point, width?: number, formula?: number) => {
     const { document: doc } = latest.current;
     let edit: TextEdit | null = null;
     const obj = id ? objectOf(doc, id) : undefined;
@@ -615,6 +612,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
         bold: obj.bold,
         italic: obj.italic,
         underline: obj.underline,
+        ...(formula !== undefined ? { formula } : {}),
       };
     } else if (obj?.type === "shape") {
       const line = obj.kind === "line" || obj.kind === "arrow";
@@ -697,11 +695,13 @@ export default function SvgCanvas(props: CanvasViewProps) {
         latest.current.onChanges([{ kind: "update", id: obj.id, patch: { text: value } }]);
       }
     }
-    // Back to the board, on what was edited, so its keys go on working.
+    // Back to the board, on what was edited, so its keys go on working; not if another edit has started
+    // meanwhile (Enter again straight away), whose editor taking the focus away would close.
     requestAnimationFrame(() => {
       const root = board.current;
       if (
         !root ||
+        editing.current ||
         (document.activeElement && document.activeElement !== document.body && !root.contains(document.activeElement))
       )
         return;
@@ -1192,18 +1192,21 @@ export default function SvgCanvas(props: CanvasViewProps) {
     /** The Eraser's drag: its pointer, and what it has touched so far. */
     let erasing: { id: number; ids: Set<ObjectId> } | null = null;
     /** The Eraser takes only pen drawings (the owner's request): other objects are deleted by selecting them. */
-    /** Takes the pen drawings the eraser's ring touches at this point (its middle and round its edge). */
+    /**
+     * Takes the pen drawings the eraser's ring touches at this point: exactly what's drawn under the ring, not
+     * the wider area the pointer picks strokes by (the owner's report, 1 December 2026).
+     */
     const eraseAt = (at: ScreenPoint) => {
       if (!erasing) return;
       const doc = latest.current.document;
-      const spots = [at, ...ERASER_RING.map((d) => ({ x: at.x + d.x, y: at.y + d.y }))];
-      for (const spot of spots) {
-        for (const id of objectsAtPoint(spot.x, spot.y)) {
-          const obj = objectOf(doc, id);
-          if (obj?.type !== "freehand" || obj.locked || erasing.ids.has(id)) continue;
-          erasing.ids.add(id);
-          el.querySelector(`.mc-objects > [data-object-id="${CSS.escape(id)}"]`)?.setAttribute("data-erasing", "");
-        }
+      const center = toScene(s.view, vp.local(at.x, at.y));
+      const radius = ERASER_RADIUS_PX / s.view.s;
+      for (const id of doc.order) {
+        const obj = objectOf(doc, id);
+        if (obj?.type !== "freehand" || obj.locked || erasing.ids.has(id)) continue;
+        if (!ringTouches(obj, center, radius)) continue;
+        erasing.ids.add(id);
+        el.querySelector(`.mc-objects > [data-object-id="${CSS.escape(id)}"]`)?.setAttribute("data-erasing", "");
       }
     };
     /**
@@ -1417,7 +1420,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
 
     /**
      * What objects being moved can line up with: their box, and the boxes of the other objects on screen (not
-     * lines joined to them, which follow them).
+     * pen drawings, nor lines joined to them, which follow them).
      */
     const alignTargets = (doc: WorkspaceDocument, ids: readonly ObjectId[]) => {
       const moving = new Set(ids);
@@ -1427,7 +1430,8 @@ export default function SvgCanvas(props: CanvasViewProps) {
       const b = toScene(s.view, { x: width, y: height });
       const others = doc.order.flatMap((id) => {
         const o = objectOf(doc, id);
-        if (!o || moving.has(id)) return [];
+        // Pen drawings aren't lined up with, only objects (the owner's request).
+        if (!o || moving.has(id) || o.type === "freehand") return [];
         if (o.type === "shape" && ((o.from && moving.has(o.from)) || (o.to && moving.has(o.to)))) return [];
         const ob = boundsOfObjects([o]);
         if (!ob || ob.maxX < a.x || ob.minX > b.x || ob.maxY < a.y || ob.minY > b.y) return [];
@@ -2041,9 +2045,20 @@ export default function SvgCanvas(props: CanvasViewProps) {
     const doubleClick = (e: MouseEvent) => {
       // Found by where it is: the press before it captured the pointer, so the event lands on the board.
       const id = pickableAt(e.target, e.clientX, e.clientY);
+      // A formula in text double-clicked: editing starts in it (the owner's request), found by its place among
+      // the text's formulas.
+      // The math layer doesn't take the pointer, so it's found by where it's drawn.
+      const formulas = id
+        ? [...el.querySelectorAll(`.mc-board-html > .mc-text-math[data-object-id="${CSS.escape(id)}"] .mc-inline-math`)]
+        : [];
+      const index = formulas.findIndex((f) => {
+        const r = f.getBoundingClientRect();
+        return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+      });
       // Only Select and Move edit what's double-clicked; any other tool draws or places there instead (its
       // first press may have drawn a shape and gone back to Select: that's not editing either).
-      if (id && doubleClickEdits() && startTextEdit.current(id)) e.preventDefault();
+      if (id && doubleClickEdits() && startTextEdit.current(id, undefined, undefined, index >= 0 ? index : undefined))
+        e.preventDefault();
     };
     el.addEventListener("dblclick", doubleClick);
     // Each press's tool, before anything on the board (the math layer's objects too) handles it.
@@ -2053,7 +2068,8 @@ export default function SvgCanvas(props: CanvasViewProps) {
     };
     el.addEventListener("pointerdown", notePress, { capture: true });
     // The right-click menu: on an object, it's selected first (unless it's already in the selection); on
-    // the empty board, the selection is cleared, so a copy takes the whole board.
+    // the empty board, what's selected stays selected and the menu is for it (the owner's request, 1 December
+    // 2026), and with nothing selected it's the board's own.
     const contextMenu = (e: MouseEvent) => {
       if (e.target instanceof Element && e.target.closest(".mc-board-html textarea, .mc-embed-live")) return;
       e.preventDefault();
@@ -2063,7 +2079,6 @@ export default function SvgCanvas(props: CanvasViewProps) {
       const id = objectUnder(e.target) ?? objectAtPoint(e.clientX, e.clientY);
       const { selection } = latest.current;
       if (id && !selection.includes(id)) latest.current.onSelectionChange([id]);
-      else if (!id && selection.length) latest.current.onSelectionChange([]);
       setMenu({ x: e.clientX, y: e.clientY, from: el, region: el.closest("#canvas-region") ?? el.parentElement });
     };
     el.addEventListener("contextmenu", contextMenu);

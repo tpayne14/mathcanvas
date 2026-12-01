@@ -25,7 +25,7 @@ const ICON = 20;
  * handles itself by placing an equation, graph or geometry where the student clicks.
  */
 export type AppTool = CanvasTool | PlacementTool;
-export type PlacementTool = "formula" | "graph" | "geometry";
+export type PlacementTool = "formula" | "graph" | "numberLine" | "geometry";
 
 /** What the style toolbar offers while a drawing tool is in hand (none for the others). */
 export const TOOL_STYLE: Partial<Record<CanvasTool, StyleParts>> = {
@@ -39,7 +39,7 @@ export const TOOL_STYLE: Partial<Record<CanvasTool, StyleParts>> = {
 };
 
 export function isPlacementTool(tool: AppTool): tool is PlacementTool {
-  return tool === "formula" || tool === "graph" || tool === "geometry";
+  return tool === "formula" || tool === "graph" || tool === "numberLine" || tool === "geometry";
 }
 
 export interface ToolInfo {
@@ -50,6 +50,22 @@ export interface ToolInfo {
   /** The single-letter shortcut: the first letter of the tool's name. */
   key: string;
 }
+
+/** A number line with ticks, drawn as the other icons are (24 units, a 2-unit line in the text's color). */
+const NUMBER_LINE_ICON = (
+  <svg
+    width={ICON}
+    height={ICON}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth={2}
+    strokeLinecap="round"
+    aria-hidden="true"
+  >
+    <path d="M2 12h20M6 9v6M12 9v6M18 9v6" />
+  </svg>
+);
 
 /** Each drawing tool, in toolbar order. */
 export const TOOL_INFO: Record<AppTool, ToolInfo> = {
@@ -64,6 +80,13 @@ export const TOOL_INFO: Record<AppTool, ToolInfo> = {
   text: { label: "Text", hint: "Type text on the board", icon: <Type size={ICON} />, key: "T" },
   formula: { label: "Formula", hint: "Click and type math", icon: <Radical size={ICON} />, key: "F" },
   graph: { label: "Graph", hint: "Draw a box, then type a function", icon: <ChartSpline size={ICON} />, key: "G" },
+  // Its own tool, beside Graph (the owner's request, 1 December 2026; the prototype's Number line).
+  numberLine: {
+    label: "Number line",
+    hint: "Draw a line, then type an inequality like x > 3",
+    icon: NUMBER_LINE_ICON,
+    key: "N",
+  },
   // G is Graph's, so Geometry takes the other letter it ends with.
   geometry: {
     label: "Geometry",

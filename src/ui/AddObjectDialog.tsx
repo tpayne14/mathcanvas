@@ -7,12 +7,13 @@ import { MathField } from "./math/MathField";
 import { Modal } from "./Modal";
 import { boardSize, readPicture } from "./pictures";
 
-export type AddKind = "text" | "equation" | "graph" | "geometry" | "picture" | "table" | ShapeKind;
+export type AddKind = "text" | "equation" | "graph" | "numberLine" | "geometry" | "picture" | "table" | ShapeKind;
 
 const KINDS: { value: AddKind; label: string }[] = [
   { value: "text", label: "Text" },
   { value: "equation", label: "Equation" },
   { value: "graph", label: "Graph" },
+  { value: "numberLine", label: "Number line" },
   { value: "geometry", label: "Geometry" },
   { value: "table", label: "Table of values" },
   { value: "picture", label: "Picture" },
@@ -92,7 +93,7 @@ function AddForm({ onAdd, defaultPosition }: Pick<AddObjectDialogProps, "onAdd" 
   const fileId = useId();
 
   const isLine = kind === "arrow" || kind === "line";
-  const isMath = kind === "equation" || kind === "graph";
+  const isMath = kind === "equation" || kind === "graph" || kind === "numberLine";
   const isPicture = kind === "picture";
   const isBox = !isLine && kind !== "text" && kind !== "equation" && !isPicture;
 
@@ -199,7 +200,9 @@ function AddForm({ onAdd, defaultPosition }: Pick<AddObjectDialogProps, "onAdd" 
         </p>
       ) : isMath ? (
         <MathField
-          label={kind === "equation" ? "Equation" : "Function (optional)"}
+          label={
+            kind === "equation" ? "Equation" : kind === "numberLine" ? "Inequality (optional)" : "Function (optional)"
+          }
           value={latex}
           onInput={setLatex}
           fieldRef={(el) => {
@@ -208,7 +211,9 @@ function AddForm({ onAdd, defaultPosition }: Pick<AddObjectDialogProps, "onAdd" 
           hint={
             kind === "equation"
               ? "Type math, like x^2 + 3x = 10, or use the math keyboard."
-              : "Like y = 2x + 1. Other letters, like m in y = mx + b, become sliders."
+              : kind === "numberLine"
+                ? "Like x > 3, or −2 ≤ x < 5."
+                : "Like y = 2x + 1. Other letters, like m in y = mx + b, become sliders."
           }
         />
       ) : (

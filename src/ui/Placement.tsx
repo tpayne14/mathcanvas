@@ -2,7 +2,12 @@ import type { MathfieldElement } from "mathlive";
 import { Hand } from "lucide-react";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
 import type { CanvasController } from "../canvas";
-import { DEFAULT_EQUATION_FONT_SIZE, DEFAULT_GEOMETRY_SIZE, DEFAULT_GRAPH_SIZE } from "../doc/factories";
+import {
+  DEFAULT_EQUATION_FONT_SIZE,
+  DEFAULT_GEOMETRY_SIZE,
+  DEFAULT_GRAPH_SIZE,
+  DEFAULT_NUMBER_LINE_SIZE,
+} from "../doc/factories";
 import { plainLetters } from "../math/mathlive-setup";
 import { Button } from "./Button";
 import { focusField } from "./focusField";
@@ -78,18 +83,25 @@ export function PlacementLayer(props: {
     const zoom = view.getZoom();
     const dx = e.clientX - drag.x0;
     const dy = e.clientY - drag.y0;
-    const kind = tool;
+    // The Graph tool's graphs are on the plane; the Number line tool's are number lines (the owner's request),
+    // as long as they're dragged (their height is a row for each line, so only the drag's length counts).
+    const line = tool === "numberLine";
+    const what =
+      tool === "geometry"
+        ? ({ kind: "geometry" } as const)
+        : ({ kind: "graph", display: line ? "numberLine" : "plane" } as const);
     if (Math.abs(dx) < CLICK_SLOP && Math.abs(dy) < CLICK_SLOP) {
-      onPlace({ kind, position: start, size: kind === "geometry" ? DEFAULT_GEOMETRY_SIZE : DEFAULT_GRAPH_SIZE });
+      const size = tool === "geometry" ? DEFAULT_GEOMETRY_SIZE : line ? DEFAULT_NUMBER_LINE_SIZE : DEFAULT_GRAPH_SIZE;
+      onPlace({ ...what, position: start, size });
       return;
     }
     const corner = view.toScene(Math.min(drag.x0, e.clientX), Math.min(drag.y0, e.clientY));
     onPlace({
-      kind,
+      ...what,
       position: corner,
       size: {
         width: Math.max(MIN_GRAPH, Math.round(Math.abs(dx) / zoom)),
-        height: Math.max(MIN_GRAPH, Math.round(Math.abs(dy) / zoom)),
+        height: line ? DEFAULT_NUMBER_LINE_SIZE.height : Math.max(MIN_GRAPH, Math.round(Math.abs(dy) / zoom)),
       },
     });
   };
@@ -161,7 +173,7 @@ export function InlineMathEditor(props: {
     const el = field.current;
     if (!el) return;
     el.value = edit.latex ?? "";
-    if (edit.kind === "graph") el.placeholder = "y=";
+    if (edit.kind === "graph") el.placeholder = edit.display === "numberLine" ? "x>" : "y=";
     plainLetters(el);
     el.mathVirtualKeyboardPolicy = "auto";
     const finish = (byKeyboard: boolean) => {
@@ -201,7 +213,9 @@ export function InlineMathEditor(props: {
   const isGraph = edit.kind === "graph";
   const interactive = isGraph && props.onInteractive ? props.onInteractive : null;
   const label = isGraph
-    ? "Function for the new graph, like y = 2x + 1. Enter to finish."
+    ? edit.display === "numberLine"
+      ? "Inequality for the new number line, like x > 3. Enter to finish."
+      : "Function for the new graph, like y = 2x + 1. Enter to finish."
     : edit.id
       ? "Edit the formula. Enter to finish."
       : "Type a formula. Enter to finish.";
