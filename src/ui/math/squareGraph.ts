@@ -1,6 +1,7 @@
 import { announce } from "../../a11y/announcer";
 import type { WorkspaceActions } from "../../doc/actions";
 import { displayName } from "../../doc/naming";
+import { squaredGraph } from "../../doc/mathActions";
 import type { Graph, GraphDisplay } from "../../doc/types";
 
 /**
@@ -16,6 +17,11 @@ export function sliderStripHeight(graph: Graph): number {
   if (!graph.parameters.length) return 0;
   const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
   return graph.parameters.length * 2 * rem + 0.5 * rem + 1;
+}
+
+/** Whether a graph is square already: Make square is offered only when it isn't (the owner's request). */
+export function isSquareGraph(graph: Graph): boolean {
+  return squaredGraph(graph, sliderStripHeight(graph)) === null;
 }
 
 /** "Make square": squares the graph up, or says it already is. */

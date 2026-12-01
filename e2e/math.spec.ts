@@ -677,7 +677,9 @@ test.describe("editing math on the board", () => {
     await expect(details(page)).toContainText("x equals 3: Vertical line at x = 3");
   });
 
-  test("Make square squares a stretched graph, on the board or from the details panel", async ({ page }) => {
+  test("Make square squares a stretched graph, on the board or from the details panel, offered only then", async ({
+    page,
+  }) => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Graph", latex: "x^2+y^2=25", x: 100, y: 200 });
     const width = page.getByRole("spinbutton", { name: "Width" });
@@ -694,6 +696,8 @@ test.describe("editing math on the board", () => {
     const panel = page.getByRole("group", { name: "Edit Graph 1" });
     await panel.getByRole("button", { name: "Make square" }).click();
     expect(await lastAnnouncement(page)).toBe("Made Graph 1 square");
+    // Square now, it isn't offered any more (the owner's request).
+    await expect(panel.getByRole("button", { name: "Make square" })).toHaveCount(0);
     await expect(width).toHaveValue("350");
     await expect(height).toHaveValue("350");
     // The plot on the board is square too.
@@ -706,13 +710,16 @@ test.describe("editing math on the board", () => {
       .toBe(true);
     await panel.getByRole("button", { name: "Done" }).click();
 
-    // Again from the details panel: it says it already is.
-    await page.locator("#details-region").getByRole("button", { name: "Make square" }).click();
-    expect(await lastAnnouncement(page)).toBe("Graph 1 is already square");
-    // One undo step puts it back.
+    // Nor in the details panel, until it's stretched again: one undo step puts it back, and it's offered there.
+    const inDetails = page.locator("#details-region").getByRole("button", { name: "Make square" });
+    await expect(inDetails).toHaveCount(0);
     await page.keyboard.press("ControlOrMeta+Z");
     await expect(width).toHaveValue("500");
     await expect(height).toHaveValue("245");
+    await expect(inDetails).toHaveCount(1);
+    await inDetails.click();
+    expect(await lastAnnouncement(page)).toBe("Made Graph 1 square");
+    await expect(inDetails).toHaveCount(0);
   });
 
   // Clicks, drags and edits math on the board: steps 8, 9 and 14.

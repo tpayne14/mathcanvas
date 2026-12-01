@@ -20,6 +20,7 @@ import { Button } from "./Button";
 import { startEditing, stopEditing } from "./canvasEditing";
 import { focusField } from "./focusField";
 import { GAP, makeRoom, placePanel, type Box, type Side } from "./panelPlacement";
+import { isSquareGraph } from "./math/squareGraph";
 
 export interface GraphEditPanelProps {
   graph: Graph;
@@ -341,7 +342,7 @@ export function GraphEditPanel({
         >
           Add function
         </Button>
-        {numberLine ? (
+        {numberLine || isSquareGraph(graph) ? (
           <span className="mr-auto" />
         ) : (
           <Button

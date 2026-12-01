@@ -28,7 +28,7 @@ import { showsNumberLine } from "../../math/numberLine";
 import { Button } from "../Button";
 import { NumberField, SelectField, TextField } from "../fields";
 import { MathField } from "../math/MathField";
-import { makeGraphSquare, showGraphAs } from "../math/squareGraph";
+import { isSquareGraph, makeGraphSquare, showGraphAs } from "../math/squareGraph";
 import { GraphSound } from "./GraphSound";
 import { NumberLinePiecesEditor, PlanePiecesEditor, PointLookFields } from "./PiecesEditor";
 
@@ -287,7 +287,7 @@ export function GraphEditor({
           <Button icon={<Maximize2 size={ICON} />} onClick={() => actions.resetGraphView(graph.id)}>
             Reset view
           </Button>
-          {numberLine ? null : (
+          {numberLine || isSquareGraph(graph) ? null : (
             <Button
               icon={<Square size={ICON} />}
               title="Square the graph, with the same scale on both axes, so circles look round"
