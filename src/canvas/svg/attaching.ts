@@ -1,4 +1,4 @@
-import { followBindings, type Anchor } from "../../doc/bindings";
+import { attachmentPoints, canJoin, followBindings, type Anchor } from "../../doc/bindings";
 import { applyCommand } from "../../doc/commands";
 import { isLineKind, objectOf, type DocObject, type ObjectId, type WorkspaceDocument } from "../../doc/types";
 import { moveChanges } from "./moving";
@@ -13,6 +13,57 @@ import { moveChanges } from "./moving";
 
 /** How near an attachment point, in screen pixels, an end has to be to join it. */
 export const ATTACH_REACH_PX = 12;
+/** How near an object, in screen pixels, a dragged end has to come for its attachment points to show. */
+export const SHOW_POINTS_PX = 32;
+
+/**
+ * The objects whose attachment points show with an end at `at`: those it's within `reach` canvas units of
+ * (of the box round their points), not `except` (the line itself). Only the objects an end comes close to
+ * show them (the owner's request, 1 December 2026).
+ */
+export function objectsNear(
+  doc: WorkspaceDocument,
+  at: { x: number; y: number },
+  reach: number,
+  except: readonly ObjectId[] = [],
+): ObjectId[] {
+  return doc.order.filter((id) => {
+    const obj = objectOf(doc, id);
+    if (!obj || except.includes(id) || !canJoin(obj)) return false;
+    const pts = attachmentPoints(obj).map((p) => p.at);
+    const xs = pts.map((p) => p.x);
+    const ys = pts.map((p) => p.y);
+    return (
+      at.x >= Math.min(...xs) - reach &&
+      at.x <= Math.max(...xs) + reach &&
+      at.y >= Math.min(...ys) - reach &&
+      at.y <= Math.max(...ys) + reach
+    );
+  });
+}
+
+/** What the board shows while an end is dragged: the objects with their points showing, and the point it'd join. */
+export interface AttachShown {
+  ids: ObjectId[];
+  hot: Attachment | null;
+  zoom: number;
+}
+
+/** Whether two showings are the same (so the board isn't drawn again for nothing). */
+export function sameShown(a: AttachShown | null, b: AttachShown): boolean {
+  return (
+    a !== null &&
+    a.zoom === b.zoom &&
+    a.ids.length === b.ids.length &&
+    a.ids.every((id, i) => id === b.ids[i]) &&
+    (a.hot === b.hot ||
+      (a.hot !== null &&
+        b.hot !== null &&
+        a.hot.id === b.hot.id &&
+        a.hot.anchor.x === b.hot.anchor.x &&
+        a.hot.anchor.y === b.hot.anchor.y))
+  );
+}
 
 /** The attachment point an end is on or about to join. */
 export interface Attachment {

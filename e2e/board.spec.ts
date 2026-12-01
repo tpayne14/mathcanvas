@@ -1648,8 +1648,10 @@ test.describe("the SVG board", () => {
     await page.mouse.move(a.x, a.y);
     await page.mouse.down();
     await page.mouse.move(b.x, b.y, { steps: 6 });
-    // While drawing, the objects' points show (8 each), and the one the end would join is marked.
-    await expect(points).toHaveCount(16);
+    // While drawing, only the object the end is close to shows its 8 points (the owner's request), and the
+    // one the end would join is marked.
+    await expect(points).toHaveCount(8);
+    await expect(page.locator('.mc-attach-point[data-attach^="right:"]')).toHaveCount(8);
     await expect(page.locator(".mc-attach-point[data-hot]")).toHaveCount(1);
     await page.mouse.up();
     await expect(points).toHaveCount(0);
@@ -1666,8 +1668,14 @@ test.describe("the SVG board", () => {
     let h = (await startHandle.boundingBox())!;
     await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2);
     await page.mouse.down();
+    // Halfway there, far from both shapes, no points show.
+    const between = at(300, 40);
+    await page.mouse.move(between.x, between.y, { steps: 3 });
+    await expect(points).toHaveCount(0);
     const corner = at(198, 102);
     await page.mouse.move(corner.x, corner.y, { steps: 5 });
+    await expect(page.locator('.mc-attach-point[data-attach^="left:"]')).toHaveCount(8);
+    await expect(page.locator('.mc-attach-point[data-attach^="right:"]')).toHaveCount(0);
     await expect(page.locator(".mc-attach-point[data-hot]")).toHaveCount(1);
     await page.mouse.up();
     await expect.poll(async () => (await objects())[2]!.from).toBe("left");

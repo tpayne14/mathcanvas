@@ -9,7 +9,17 @@ import { boardSize, readPicture } from "../../ui/pictures";
 import { createTable, createText, DEFAULT_FONT_SIZE, DEFAULT_STYLE } from "../../doc/factories";
 import { displayName } from "../../doc/naming";
 import { measureBoxesWith, nearestAnchor } from "../../doc/bindings";
-import { ATTACH_REACH_PX, followingLines, hasJoinedLines, linesFollowingMove, type Attachment } from "./attaching";
+import {
+  ATTACH_REACH_PX,
+  followingLines,
+  hasJoinedLines,
+  linesFollowingMove,
+  objectsNear,
+  sameShown,
+  SHOW_POINTS_PX,
+  type Attachment,
+  type AttachShown,
+} from "./attaching";
 import { AttachPoints } from "./AttachPoints";
 import { canLink } from "../../doc/links";
 import {
@@ -299,7 +309,14 @@ export default function SvgCanvas(props: CanvasViewProps) {
     lines: Record<ObjectId, DocObject>;
   } | null>(null);
   /** While a line's end is dragged or a line drawn: the attachment points shown, and the one the end would join. */
-  const [attach, setAttach] = useState<{ except: ObjectId[]; hot: Attachment | null; zoom: number } | null>(null);
+  const [attach, setAttachState] = useState<AttachShown | null>(null);
+  /** Shows these attachment points (or none), drawing the board again only if they changed. */
+  const setAttach = (next: AttachShown | null) => setAttachState((was) => (next && sameShown(was, next) ? was : next));
+  /** The attachment points to show with an end at `at` (on board), and the one it would join. */
+  const attachAt = (at: Point, hot: Attachment | null, except: ObjectId[] = []): AttachShown => {
+    const zoom = state.current.view.s;
+    return { ids: objectsNear(latest.current.document, at, SHOW_POINTS_PX / zoom, except), hot, zoom };
+  };
   const shown = useMemo(() => {
     let doc = props.document;
     if (live) doc = { ...doc, objects: { ...doc.objects, [live.id]: live } };
@@ -995,7 +1012,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
     const lineEnd = (to: Point) => {
       const near = nearestAnchor(latest.current.document, to, ATTACH_REACH_PX / s.view.s);
       const hot = near ? { id: near.id, anchor: near.anchor } : null;
-      if (!sameAttachment(hot, lineTo)) setAttach({ except: [], hot, zoom: s.view.s });
+      setAttach(attachAt(to, hot));
       lineTo = hot;
       return near?.at ?? null;
     };
@@ -1288,7 +1305,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
           const near = nearestAnchor(latest.current.document, start, ATTACH_REACH_PX / s.view.s);
           lineFrom = near ? { id: near.id, anchor: near.anchor } : null;
           if (near) start = near.at;
-          setAttach({ except: [], hot: null, zoom: s.view.s });
+          setAttach(attachAt(start, lineFrom));
         }
         drawing = { id: e.pointerId, start, startScreen: at };
         capture();
@@ -1338,7 +1355,8 @@ export default function SvgCanvas(props: CanvasViewProps) {
             grab: { x: c.x - pressed.x, y: c.y - pressed.y },
             ...(end ? { end, attach: attachment } : {}),
           };
-          if (end && obj) setAttach({ except: [obj.id], hot: attachment, zoom: s.view.s });
+          if (end && obj?.type === "shape")
+            setAttach(attachAt(pointOnBoard(obj, obj.points[point!]!), attachment, [obj.id]));
           handleDragged.current = true;
           capture();
           return;
@@ -1489,9 +1507,10 @@ export default function SvgCanvas(props: CanvasViewProps) {
             // An end very near another object's attachment point goes onto it, and is joined there when let
             // go; nothing else pulls it (the owner's request, 30 November 2026).
             const near = nearestAnchor(latest.current.document, to, ATTACH_REACH_PX / s.view.s, [obj.id]);
-            if (near) to = near.at;
             const hot = near ? { id: near.id, anchor: near.anchor } : null;
-            if (!sameAttachment(hot, handle.attach ?? null)) setAttach({ except: [obj.id], hot, zoom: s.view.s });
+            // Only the objects the end comes close to show their points (the owner's request).
+            setAttach(attachAt(to, hot, [obj.id]));
+            if (near) to = near.at;
             handle.attach = hot;
           }
           handle.line = movePoint(obj, handle.point, to);
@@ -2271,7 +2290,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
               {drawObject(draft)}
             </g>
           ) : null}
-          {attach ? <AttachPoints doc={shown} except={attach.except} hot={attach.hot} zoom={attach.zoom} /> : null}
+          {attach ? <AttachPoints doc={shown} ids={attach.ids} hot={attach.hot} zoom={attach.zoom} /> : null}
         </g>
         <g className="mc-selection" aria-hidden="true">
           <g ref={outlines} />
