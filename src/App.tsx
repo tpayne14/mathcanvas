@@ -36,7 +36,7 @@ import { InteractiveGraphing } from "./ui/graphing/InteractiveGraphing";
 import { GeometryMode } from "./ui/geometry/GeometryMode";
 import { SolveSteps } from "./ui/solving/SolveSteps";
 import { pasteMathIntoFields } from "./ui/math/pasteMath";
-import { makeGraphSquare, showGraphAs } from "./ui/math/squareGraph";
+import { makeGraphSquare } from "./ui/math/squareGraph";
 import { centredEdit, centredPlacement, type InlineEdit, type Placed } from "./ui/inlineEdit";
 import { InlineMathEditor, PlacementLayer } from "./ui/Placement";
 import { LinkIcon } from "./ui/LinkIcon";
@@ -1098,7 +1098,6 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
               onSetView={(viewport) => actions.setViewport(graphEdit, viewport)}
               onResetView={() => actions.resetGraphView(graphEdit)}
               onMakeSquare={() => makeGraphSquare(actions, doc.objects[graphEdit] as Graph)}
-              onSetDisplay={(display) => showGraphAs(actions, doc.objects[graphEdit] as Graph, display)}
               onSetLook={(look) => actions.setGraphLook(graphEdit, look)}
               onInteractive={(functions) => {
                 finishGraphEdit(graphEdit, functions, false);

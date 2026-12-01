@@ -280,12 +280,10 @@ test.describe("graphs", () => {
     await expect(panel.getByRole("textbox", { name: "from", exact: true })).not.toHaveValue("-6");
     await expect(panel.getByRole("textbox", { name: "y from" })).toHaveCount(0);
 
-    // Show as: the coordinate plane instead, and back.
-    await panel.getByRole("button", { name: "Coordinate plane" }).click();
-    await expect(outlineItems(page).first()).toHaveAccessibleName(outlineName("Graph 1, Graph"));
-    await expect(page.locator(".mc-graph")).toBeVisible();
-    await panel.getByRole("button", { name: "Number line" }).click();
-    await expect(outlineItems(page).first()).toHaveAccessibleName(outlineName("Number line 1, Number line"));
+    // No "Show as" any more: Graph and Number line are tools of their own (the owner's request).
+    await expect(panel.getByRole("group", { name: "Show as" })).toHaveCount(0);
+    await expect(panel.getByRole("button", { name: "Coordinate plane" })).toHaveCount(0);
+    await expect(page.locator("#details-region").getByRole("combobox", { name: "Show as" })).toHaveCount(0);
   });
 
   test("an inequality is shaded on its side of a dashed or solid boundary", async ({ page }) => {
