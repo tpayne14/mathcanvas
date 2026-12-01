@@ -25,7 +25,7 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 
 ## In progress
 
-_Nothing claimed._
+- **The owner's four requests (1 December 2026, [this session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)):** lining up with objects but not drawings; a graph being edited keeps the pointer from what's drawn over it; a number line's ray dragged out from its point; formulas in text editable by arrow keys and clicks.
 
 ---
 
