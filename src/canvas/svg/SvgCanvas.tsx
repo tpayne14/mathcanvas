@@ -2068,7 +2068,8 @@ export default function SvgCanvas(props: CanvasViewProps) {
     };
     el.addEventListener("pointerdown", notePress, { capture: true });
     // The right-click menu: on an object, it's selected first (unless it's already in the selection); on
-    // the empty board, the selection is cleared, so a copy takes the whole board.
+    // the empty board, what's selected stays selected and the menu is for it (the owner's request, 1 December
+    // 2026), and with nothing selected it's the board's own.
     const contextMenu = (e: MouseEvent) => {
       if (e.target instanceof Element && e.target.closest(".mc-board-html textarea, .mc-embed-live")) return;
       e.preventDefault();
@@ -2078,7 +2079,6 @@ export default function SvgCanvas(props: CanvasViewProps) {
       const id = objectUnder(e.target) ?? objectAtPoint(e.clientX, e.clientY);
       const { selection } = latest.current;
       if (id && !selection.includes(id)) latest.current.onSelectionChange([id]);
-      else if (!id && selection.length) latest.current.onSelectionChange([]);
       setMenu({ x: e.clientX, y: e.clientY, from: el, region: el.closest("#canvas-region") ?? el.parentElement });
     };
     el.addEventListener("contextmenu", contextMenu);

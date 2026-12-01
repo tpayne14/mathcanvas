@@ -1347,8 +1347,19 @@ test.describe("the SVG board", () => {
     await page.getByRole("menuitem", { name: "Unlock" }).click();
     await expect.poll(async () => (await state()).doc.objects.a!.locked).toBeUndefined();
 
-    // The empty board's menu: paste, copy the board, select all.
+    // With something selected, a right-click on the empty board keeps it selected, the menu for it (the
+    // owner's request).
     await page.keyboard.press("ControlOrMeta+Shift+L");
+    await expect.poll(async () => (await state()).selection).toEqual(["a"]);
+    await page.mouse.click(m.x + 400, m.y + 400, { button: "right" });
+    await expect(page.getByRole("menuitem", { name: "Unlock", exact: true })).toHaveCount(1);
+    expect((await state()).selection).toEqual(["a"]);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu", { name: "Board" })).toHaveCount(0);
+
+    // With nothing selected, the empty board's menu: paste, copy the board, select all.
+    await page.mouse.click(m.x + 400, m.y + 400);
+    await expect.poll(async () => (await state()).selection).toEqual([]);
     await page.mouse.click(m.x + 400, m.y + 400, { button: "right" });
     for (const name of ["Paste", "Copy to clipboard as PNG", "Select all", "Unlock all"])
       await expect(page.getByRole("menuitem", { name, exact: true })).toHaveCount(1);
@@ -1363,6 +1374,8 @@ test.describe("the SVG board", () => {
     await expect.poll(async () => (await state()).selection.length).toBe(3);
 
     // A grid on the board, from its menu or Ctrl + ', remembered in Settings.
+    await page.mouse.click(m.x + 400, m.y + 400);
+    await expect.poll(async () => (await state()).selection).toEqual([]);
     await page.mouse.click(m.x + 400, m.y + 400, { button: "right" });
     await page.getByRole("menuitem", { name: "Show grid" }).click();
     await expect(page.getByTestId("board-grid")).toBeVisible();
