@@ -23,7 +23,7 @@ import {
   type Point,
   type WorkspaceDocument,
 } from "../../doc/types";
-import { fingerDistance, Pinch } from "../../ui/pinch";
+import { fingerDistance, TwoFingerGesture } from "../../ui/pinch";
 import type { CanvasChange, CanvasController, CanvasTool, CanvasViewProps } from "../types";
 import "./board.css";
 import {
@@ -1051,7 +1051,17 @@ export default function SvgCanvas(props: CanvasViewProps) {
       resize?: Resize;
       rotation?: number;
     } | null = null;
-    let pinch: { zoom: number; scale: Pinch; anchor: { x: number; y: number } } | null = null;
+    let pinch: { zoom: number; gesture: TwoFingerGesture; anchor: { x: number; y: number } } | null = null;
+    // The view follows two fingers once a frame, after both fingers' moves for it are in: worked out from each
+    // move, with the other finger's last place, it jumped about when they moved fast (the owner's report).
+    let pinchFrame = 0;
+    const followFingers = () => {
+      pinchFrame = 0;
+      if (!pinch || touches.size < 2) return;
+      const { middle, distance } = twoFingers();
+      const { scale, middle: at } = pinch.gesture.update(vp.local(middle.x, middle.y), distance);
+      vp.set(pinchView(pinch.zoom, pinch.anchor, at, scale));
+    };
 
     const setPanning = (on: boolean) => {
       if (on) el.dataset.panning = "";
@@ -1200,7 +1210,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
           }
           const { middle, distance } = twoFingers();
           const m = vp.local(middle.x, middle.y);
-          pinch = { zoom: s.view.s, scale: new Pinch(distance), anchor: toScene(s.view, m) };
+          pinch = { zoom: s.view.s, gesture: new TwoFingerGesture(m, distance), anchor: toScene(s.view, m) };
           setPanning(true);
           return;
         }
@@ -1384,8 +1394,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
       if (e.pointerType === "touch" && touches.has(e.pointerId)) {
         touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
         if (pinch && touches.size >= 2) {
-          const { middle, distance } = twoFingers();
-          vp.set(pinchView(pinch.zoom, pinch.anchor, vp.local(middle.x, middle.y), pinch.scale.scale(distance)));
+          if (!pinchFrame) pinchFrame = requestAnimationFrame(followFingers);
           return;
         }
       }
@@ -1496,6 +1505,12 @@ export default function SvgCanvas(props: CanvasViewProps) {
     const up = (e: PointerEvent) => {
       if (edgeFrame) cancelAnimationFrame(edgeFrame);
       edgeFrame = 0;
+      if (pinch && touches.has(e.pointerId)) {
+        // The fingers' last moves go into the view before one lifts.
+        touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (pinchFrame) cancelAnimationFrame(pinchFrame);
+        followFingers();
+      }
       if (touches.delete(e.pointerId) && pinch) {
         if (touches.size >= 2) return;
         pinch = null;
@@ -2046,6 +2061,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
       el.removeEventListener("wheel", wheel);
       el.removeEventListener("keydown", key);
       el.removeEventListener("dblclick", doubleClick);
+      if (pinchFrame) cancelAnimationFrame(pinchFrame);
       el.removeEventListener("pointerdown", notePress, { capture: true });
       setPanning(false);
     };

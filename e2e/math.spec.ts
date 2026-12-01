@@ -1260,7 +1260,7 @@ test.describe("touch screens", () => {
     expect((await boardObjects(page)).map((o) => o.type)).toEqual(["graph", "equation"]);
   });
 
-  test("a pinch keeps the board under a finger that's held still", async ({ page }) => {
+  test("a pinch with one finger held still zooms about where it began, without panning", async ({ page }) => {
     await openApp(page);
     const cdp = await page.context().newCDPSession(page);
     const view = () => boardView(page);
@@ -1269,8 +1269,9 @@ test.describe("touch screens", () => {
       const s = await view();
       return { x: (x - s.left) / s.zoom - s.scrollX, y: (y - s.top) / s.zoom - s.scrollY };
     };
-    const before = await sceneUnder(still.x, still.y);
     const moving = { x: 400, y: 450 };
+    const start = { x: (still.x + moving.x) / 2, y: (still.y + moving.y) / 2 };
+    const before = await sceneUnder(start.x, start.y);
     const touch = (type: "touchStart" | "touchMove", other: { x: number; y: number }) =>
       cdp.send("Input.dispatchTouchEvent", {
         type,
@@ -1285,15 +1286,14 @@ test.describe("touch screens", () => {
     await page.waitForTimeout(100);
     await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
 
-    // The fingers ended 4 times as far apart. Zooming started once they'd moved
-    // 32 px apart (at 1.3 times the start, the second move), so it's 4 / 1.3 times
-    // the zoom. Until then the board only followed the point between the fingers,
-    // half the moving finger's (30, 15): so the board slid (15, 7.5) under the
-    // still finger, and from there it stayed under it as it zoomed.
+    // The fingers ended 4 times as far apart. Zooming started once they'd moved 32 px apart (at 1.3 times the
+    // start, the second move), so it's 4 / 1.3 times the zoom. A gesture zooms or pans, never both (the owner's
+    // report): nothing moved until it was a pinch, and the board stayed put under where the fingers' middle
+    // began.
     await expect.poll(async () => (await view()).zoom).toBeCloseTo(4 / 1.3, 2);
-    const after = await sceneUnder(still.x, still.y);
-    expect(before.x - after.x).toBeCloseTo(15, 0);
-    expect(before.y - after.y).toBeCloseTo(7.5, 0);
+    const after = await sceneUnder(start.x, start.y);
+    expect(after.x).toBeCloseTo(before.x, 0);
+    expect(after.y).toBeCloseTo(before.y, 0);
   });
 
   test("on a graph being edited, two fingers move and pinch its plane, not the board", async ({ page }) => {

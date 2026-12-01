@@ -130,32 +130,48 @@ describe("the SVG board", () => {
     expect(controller().toClient({ x: 0, y: 0 })).toEqual({ x: 140, y: 30 });
   });
 
-  it("pans and pinch-zooms with two fingers, keeping the spot between them under them", () => {
+  it("pans or pinch-zooms with two fingers, never both in one gesture (the owner's report)", async () => {
     const { board, controller } = renderBoard();
     const c = controller();
     c.setTool("rectangle");
     const touch = (type: "pointerDown" | "pointerMove" | "pointerUp", id: number, x: number, y: number) =>
       fireEvent[type](board, { pointerId: id, pointerType: "touch", clientX: x, clientY: y });
+    // The board follows the fingers once a frame.
+    const frame = () => new Promise((done) => requestAnimationFrame(done));
     touch("pointerDown", 1, 300, 300);
     touch("pointerDown", 2, 500, 300);
     const between = c.toScene(400, 300);
-    // Moved together: a pan, no zoom.
+    // Moved together: a pan, no zoom; and spread apart after, still no zoom.
     touch("pointerMove", 1, 320, 320);
     touch("pointerMove", 2, 520, 320);
+    await frame();
     expect(c.getZoom()).toBe(1);
     expect(c.toClient(between)).toEqual({ x: 420, y: 320 });
-    // Spread apart: zooming starts once past the threshold (at 300 pixels apart), then follows the fingers.
     touch("pointerMove", 1, 220, 320);
     touch("pointerMove", 2, 620, 320);
-    touch("pointerMove", 1, 120, 320);
-    touch("pointerMove", 2, 720, 320);
-    expect(c.getZoom()).toBeCloseTo(600 / 300);
-    const kept = c.toClient(between);
-    expect(kept.x).toBeCloseTo(420);
-    expect(kept.y).toBeCloseTo(320);
-    touch("pointerUp", 1, 120, 320);
-    touch("pointerUp", 2, 720, 320);
+    await frame();
+    expect(c.getZoom()).toBe(1);
+    touch("pointerUp", 1, 220, 320);
+    touch("pointerUp", 2, 620, 320);
     expect(board).not.toHaveAttribute("data-panning");
+
+    // A new gesture spread apart: a zoom, from where it passed the threshold (300 apart), about where the
+    // fingers' middle began, which stays put.
+    touch("pointerDown", 1, 300, 300);
+    touch("pointerDown", 2, 500, 300);
+    const middle = c.toScene(400, 300);
+    touch("pointerMove", 1, 250, 310);
+    touch("pointerMove", 2, 550, 310);
+    await frame();
+    touch("pointerMove", 1, 100, 330);
+    touch("pointerMove", 2, 700, 330);
+    await frame();
+    expect(c.getZoom()).toBeCloseTo(600 / 300);
+    const kept = c.toClient(middle);
+    expect(kept.x).toBeCloseTo(400);
+    expect(kept.y).toBeCloseTo(300);
+    touch("pointerUp", 1, 100, 330);
+    touch("pointerUp", 2, 700, 330);
   });
 
   it("scrolls and Ctrl + scroll zooms around the pointer, and takes wheels forwarded to it", () => {

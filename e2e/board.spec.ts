@@ -577,6 +577,8 @@ test.describe("the SVG board", () => {
     for (const spread of [130, 160, 200, 250, 300]) {
       await touch("pointermove", 1, -spread);
       await touch("pointermove", 2, spread);
+      // The board follows the fingers once a frame, as they move over several.
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(done)));
     }
     await touch("pointerup", 1, -300);
     await touch("pointerup", 2, 300);
@@ -587,6 +589,39 @@ test.describe("the SVG board", () => {
     const local = { x: middle.x - box.x, y: middle.y - box.y };
     expect((local.x - v.tx) / v.s).toBeCloseTo(local.x, 3);
     expect((local.y - v.ty) / v.s).toBeCloseTo(local.y, 3);
+  });
+
+  test("a fast two-finger drag pans without zooming (the owner's report)", async ({ page }) => {
+    await openBoard(page);
+    const middle = await boardMiddle(page);
+    const before = await view(page);
+    // Both fingers move 400 pixels right in big steps, each finger's move arriving on its own, with nothing
+    // drawn in between: from one finger's new place and the other's old one, the spacing looks 60 pixels off.
+    await page.locator(".mc-board").evaluate((el, m) => {
+      const touch = (type: string, pointerId: number, x: number) =>
+        el.dispatchEvent(
+          new PointerEvent(type, {
+            pointerId,
+            pointerType: "touch",
+            isPrimary: pointerId === 1,
+            bubbles: true,
+            cancelable: true,
+            clientX: x,
+            clientY: m.y,
+          }),
+        );
+      touch("pointerdown", 1, m.x - 100);
+      touch("pointerdown", 2, m.x + 100);
+      for (let dx = 60; dx <= 360; dx += 60) {
+        touch("pointermove", 1, m.x - 100 + dx);
+        touch("pointermove", 2, m.x + 100 + dx);
+      }
+      touch("pointerup", 1, m.x - 100 + 360);
+      touch("pointerup", 2, m.x + 100 + 360);
+    }, middle);
+    await expect.poll(async () => (await view(page)).tx).toBe(before.tx + 360);
+    expect(await view(page)).toEqual({ tx: before.tx + 360, ty: before.ty, s: before.s });
+    await expect(zoomPercent(page)).toContainText("100%");
   });
 
   test("draws a saved board's objects in order, each visible where it belongs", async ({ page }) => {
