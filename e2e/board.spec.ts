@@ -1254,6 +1254,16 @@ test.describe("the SVG board", () => {
       figures: [],
     };
     await openSaved(page, [rect("a", 100), rect("b", 300), geo]);
+    // Opening fits the board in view: clicks are aimed once it has stopped moving.
+    let last = "";
+    await expect
+      .poll(async () => {
+        const now = JSON.stringify(await view(page));
+        const still = now === last && JSON.parse(now).tx !== 0;
+        last = now;
+        return still;
+      })
+      .toBe(true);
     const state = () =>
       page.evaluate(() => {
         type O = { locked?: boolean; position: { x: number; y: number }; frameId?: string; type: string };
