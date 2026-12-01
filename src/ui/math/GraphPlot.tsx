@@ -31,8 +31,6 @@ export interface GraphPlotProps {
   height: number;
   lineWidth: number;
   textSize: number;
-  /** Screen pixels per board pixel (the board's zoom), so gridlines fill in as it zooms. */
-  screenScale: number;
 }
 
 const fmt = (n: number) => (Math.round(n * 100) / 100).toString();
@@ -53,7 +51,6 @@ export const GraphPlot = memo(function GraphPlot({
   height,
   lineWidth,
   textSize,
-  screenScale,
 }: GraphPlotProps) {
   const sx = width / (view.xMax - view.xMin);
   const sy = height / (view.yMax - view.yMin);
@@ -64,8 +61,8 @@ export const GraphPlot = memo(function GraphPlot({
 
   const grid = useMemo(() => {
     if (!(width > 0 && height > 0)) return { numbered: "", between: "" };
-    const x = axisSteps(sx, textSize, screenScale, width);
-    const y = axisSteps(sy, textSize, screenScale, height);
+    const x = axisSteps(sx, textSize, width);
+    const y = axisSteps(sy, textSize, height);
     const lines = (numbered: boolean) => {
       const parts: string[] = [];
       for (const at of numbered
@@ -83,7 +80,7 @@ export const GraphPlot = memo(function GraphPlot({
       return parts.join(" ");
     };
     return { numbered: lines(true), between: lines(false) };
-  }, [view, width, height, sx, sy, textSize, screenScale]);
+  }, [view, width, height, sx, sy, textSize]);
 
   const curves = useMemo(() => {
     if (!(width > 0 && height > 0)) return [];

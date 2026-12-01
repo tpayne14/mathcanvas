@@ -4,17 +4,18 @@ import { niceStep } from "../../math/numberLine";
  * How far apart a graph's numbers and gridlines are, along one axis.
  *
  * Numbers go at the smallest tidy step (1, 2 or 5 × 10ⁿ) that leaves room for
- * them, so zooming in brings in finer numbers as soon as they fit. Light
- * gridlines split each numbered step into 2, 4 or 5 equal parts (still tidy
- * steps) whenever those would be at least GRID_GAP pixels apart on screen, so
- * the space between numbered lines never sits empty for long. With the usual
- * number size, gridlines stay 14 to 40 pixels apart as a graph zooms (they
- * used to spread to 124 before filling in).
+ * them, so zooming in on the graph brings in finer numbers as soon as they fit.
+ * Between numbers (the owner's request, 1 December 2026): a gridline at every
+ * whole number when the numbers are whole and 2 or more apart and those lines
+ * would be at least GRID_GAP pixels apart; otherwise one gridline halfway
+ * between each two numbers, if there's room for it. Everything is worked out
+ * from the graph's own size and view, so zooming the board only makes the
+ * graph bigger or smaller on screen, never changes its gridlines.
  */
 export interface AxisSteps {
   /** Numbers, and the darker gridlines under them, this far apart (graph units). */
   readonly label: number;
-  /** Gridlines this far apart: the numbers' step, or an even split of it. */
+  /** Gridlines this far apart: the numbers' step, half of it, or 1 (every whole number). */
   readonly line: number;
   /**
    * How big the numbers are drawn (board pixels): the graph's number size, or
@@ -23,10 +24,10 @@ export interface AxisSteps {
   readonly text: number;
 }
 
-/** Light gridlines at least this many pixels apart on screen. */
+/** Light gridlines at least this many pixels apart (the graph's own pixels). */
 export const GRID_GAP = 14;
 
-/** Light gridlines on a small graph (see axisSteps) at least this many pixels apart on screen. */
+/** Light gridlines on a small graph (see axisSteps) at least this many pixels apart. */
 export const SMALL_GRID_GAP = 8;
 
 /** However small a graph is made, its numbers are drawn at least this big (board pixels). */
@@ -68,15 +69,11 @@ function tidyAtMost(most: number): number {
   return power / 2;
 }
 
-/** The first digit of a tidy step: 1, 2 or 5. */
-const leading = (step: number) => Math.round(step / 10 ** Math.floor(Math.log10(step) + 1e-9));
-
 /**
  * The steps for one axis drawn `perUnit` board pixels to a graph unit, with
- * numbers `textSize` pixels tall. `screenScale` is how many pixels on screen a
- * board pixel takes (the board's zoom, or how much Interactive graphing
- * enlarges the graph): numbers grow with it, so their step doesn't change, but
- * gridlines fill in between them once they'd be far enough apart on screen.
+ * numbers `textSize` pixels tall. The board's zoom has no part in it (the
+ * owner's request): a graph's gridlines change only when the graph itself is
+ * zoomed or resized.
  *
  * `length` is how long the axis is drawn, in board pixels. A graph made small
  * on the board would otherwise be numbered at a step as wide as itself, with
@@ -85,7 +82,7 @@ const leading = (step: number) => Math.round(step / 10 ** Math.floor(Math.log10(
  * is, at least one number besides 0 is in view (two, with 0 in the middle). On
  * a graph that small, numbers are drawn smaller if they need to be to fit.
  */
-export function axisSteps(perUnit: number, textSize: number, screenScale = 1, length = Infinity): AxisSteps {
+export function axisSteps(perUnit: number, textSize: number, length = Infinity): AxisSteps {
   if (!(perUnit > 0) || !Number.isFinite(perUnit) || !(textSize > 0)) return { label: 1, line: 1, text: textSize };
   // How far the axis reaches, in graph units, and whether a step fits twice across it, with a number's room to spare.
   const across = length > 0 ? length / perUnit : Infinity;
@@ -93,18 +90,6 @@ export function axisSteps(perUnit: number, textSize: number, screenScale = 1, le
   const fits = (step: number) => step * 2 + room <= across * (1 + 1e-9);
   let label = niceStep((2.4 * textSize) / perUnit);
   while (label * perUnit < labelGap(label, textSize)) label = nextStep(label);
-  // A step of 5 only splits into fifths (halves, 2.5, aren't tidy). Where fifths
-  // don't fit yet, numbering every 10 instead, split into fifths, keeps the
-  // gridlines from spreading out just as zooming in brings the 5s in. Decided
-  // in board pixels, so the board's zoom never changes which numbers show.
-  if (
-    leading(label) === 5 &&
-    (label / 5) * perUnit < GRID_GAP &&
-    ((label * 2) / 5) * perUnit >= GRID_GAP &&
-    fits(nextStep(label))
-  ) {
-    label = nextStep(label);
-  }
   let text = textSize;
   const squeezed = !fits(label) && Number.isFinite(across) && across > 0;
   if (squeezed) {
@@ -112,32 +97,32 @@ export function axisSteps(perUnit: number, textSize: number, screenScale = 1, le
     label = tidyAtMost(Math.max((across - room) / 2, across / 3));
     text = Math.max(MIN_TEXT, Math.min(textSize, (label * perUnit) / tightGap(label)));
   }
-  // Split into parts that are tidy steps too: 1 into 5 or 2, 2 into 4 or 2, 5 into 5. A
-  // small graph's gridlines may be a little closer, rather than only at its few numbers.
-  const parts = { 1: [5, 2], 2: [4, 2], 5: [5] }[leading(label) as 1 | 2 | 5] ?? [];
-  const scale = screenScale > 0 && Number.isFinite(screenScale) ? screenScale : 1;
-  const apart = (least: number) => parts.find((n) => (label / n) * perUnit * scale >= least);
-  const split = apart(GRID_GAP) ?? (squeezed ? apart(SMALL_GRID_GAP) : undefined);
-  return { label, line: split ? Number((label / split).toPrecision(12)) : label, text };
+  // A small graph's gridlines may be a little closer, rather than only at its few numbers.
+  const least = squeezed ? SMALL_GRID_GAP : GRID_GAP;
+  const hasRoom = (step: number) => step * perUnit >= least - 1e-9;
+  // Whole numbers between the numbers: a gridline at each, when they're far enough apart.
+  if (label >= 2 && Number.isInteger(Math.round(label * 1e9) / 1e9) && hasRoom(1)) return { label, line: 1, text };
+  // Otherwise one halfway between each two numbers, if there's room for it.
+  const half = Number((label / 2).toPrecision(12));
+  return { label, line: hasRoom(half) ? half : label, text };
 }
 
 /**
  * How far apart a graph's gridlines are along x and y (graph units), for a
- * graph showing `view` in a box `size` board pixels big, shown `screenScale`
- * times as big on screen: what pieces placed on it snap to.
+ * graph showing `view` in a box `size` board pixels big: what pieces placed
+ * on it snap to.
  */
 export function gridSpacing(
   view: { xMin: number; xMax: number; yMin: number; yMax: number },
   size: { width: number; height: number },
   textSize: number,
-  screenScale = 1,
 ): { x: number; y: number } {
   const spanX = view.xMax - view.xMin;
   const spanY = view.yMax - view.yMin;
   if (!(size.width > 0 && size.height > 0 && spanX > 0 && spanY > 0)) return { x: 1, y: 1 };
   return {
-    x: axisSteps(size.width / spanX, textSize, screenScale, size.width).line,
-    y: axisSteps(size.height / spanY, textSize, screenScale, size.height).line,
+    x: axisSteps(size.width / spanX, textSize, size.width).line,
+    y: axisSteps(size.height / spanY, textSize, size.height).line,
   };
 }
 

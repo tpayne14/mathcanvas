@@ -11,15 +11,12 @@ const GRID = "#c0c0c0";
  * space between gridlines grow to several times what's needed before filling
  * in, and let numbers crowd together at some zooms.
  *
- * `screenScale` says how many pixels on screen a board pixel takes. Returns a
- * function to call when that may have changed (the board was zoomed, or the
- * enlarged graph resized): it redraws the gridlines if they'd change.
+ * The board's zoom has no part in it (the owner's request, 1 December 2026).
  */
-export function addGrid(board: JXG.Board, textSize: number, screenScale: () => number): () => void {
-  let scale = screenScale() || 1;
+export function addGrid(board: JXG.Board, textSize: number): void {
   const steps = (): { x: AxisSteps; y: AxisSteps } => ({
-    x: axisSteps(board.unitX, textSize, scale, board.canvasWidth),
-    y: axisSteps(board.unitY, textSize, scale, board.canvasHeight),
+    x: axisSteps(board.unitX, textSize, board.canvasWidth),
+    y: axisSteps(board.unitY, textSize, board.canvasHeight),
   });
 
   // Each axis ticked at its own step (JSXGraph asks for it whenever the view changes).
@@ -59,13 +56,4 @@ export function addGrid(board: JXG.Board, textSize: number, screenScale: () => n
   };
   lines(false);
   lines(true);
-
-  return () => {
-    const next = screenScale();
-    if (!(next > 0) || Math.abs(next - scale) <= scale * 1e-3) return;
-    const before = steps();
-    scale = next;
-    const after = steps();
-    if (after.x.line !== before.x.line || after.y.line !== before.y.line) board.update();
-  };
 }

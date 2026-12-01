@@ -156,7 +156,7 @@ export function PlanePieces({
         const y = v.yMax - ((client.y - box.top) / box.height) * (v.yMax - v.yMin);
         if (free) return freePoint({ x, y }, v);
         const size = { width: el.clientWidth, height: el.clientHeight };
-        const grid = gridSpacing(v, size, latest.current.textSize, size.width ? box.width / size.width : 1);
+        const grid = gridSpacing(v, size, latest.current.textSize);
         return snapPoint({ x, y }, v, grid);
       };
       let now = { x: point.x, y: point.y };
