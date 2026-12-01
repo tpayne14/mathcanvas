@@ -6,6 +6,7 @@ import "./index.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import { ErrorBoundary } from "./ui/ErrorBoundary";
 import { workspace } from "./doc/workspace";
 import { MathCanvasDB } from "./persistence/autosave";
 import { enforceTrustedTypes, trustedTypesReport } from "./security/trustedTypes";
@@ -28,6 +29,8 @@ enforceTrustedTypes();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <App db={openDatabase()} />
+    <ErrorBoundary scope="app">
+      <App db={openDatabase()} />
+    </ErrorBoundary>
   </StrictMode>,
 );
