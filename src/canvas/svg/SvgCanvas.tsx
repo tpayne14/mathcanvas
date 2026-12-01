@@ -567,7 +567,9 @@ export default function SvgCanvas(props: CanvasViewProps) {
     requestAnimationFrame(() => {
       const root = board.current;
       const active = document.activeElement;
-      if (!root || (active && active !== document.body && !root.contains(active))) return;
+      // Not if another table or text has been opened meanwhile: taking the focus from it would close it.
+      if (!root || editing.current || root.querySelector(".mc-table-editor")) return;
+      if (active && active !== document.body && !root.contains(active)) return;
       root
         .querySelector<SVGGElement>(`.mc-objects > [data-object-id="${CSS.escape(id)}"]`)
         ?.focus({ preventScroll: true });
@@ -697,11 +699,13 @@ export default function SvgCanvas(props: CanvasViewProps) {
         latest.current.onChanges([{ kind: "update", id: obj.id, patch: { text: value } }]);
       }
     }
-    // Back to the board, on what was edited, so its keys go on working.
+    // Back to the board, on what was edited, so its keys go on working; not if another edit has started
+    // meanwhile (Enter again straight away), whose editor taking the focus away would close.
     requestAnimationFrame(() => {
       const root = board.current;
       if (
         !root ||
+        editing.current ||
         (document.activeElement && document.activeElement !== document.body && !root.contains(document.activeElement))
       )
         return;
