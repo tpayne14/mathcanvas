@@ -70,7 +70,7 @@ function describeUncached(obj: DocObject): string {
     }
     case "freehand": {
       const { width, height } = obj.size;
-      return `Freehand drawing about ${roundForDisplay(width)} wide by ${roundForDisplay(height)} tall, starting at ${formatPoint(obj.position)}${style}${rotation}`;
+      return `${typeName(obj)} about ${roundForDisplay(width)} wide by ${roundForDisplay(height)} tall, starting at ${formatPoint(obj.position)}${style}${rotation}`;
     }
     case "shape": {
       const text = obj.text.trim() ? `, with text ${quoted(obj.text)}` : "";

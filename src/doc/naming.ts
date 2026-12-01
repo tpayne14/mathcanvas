@@ -10,12 +10,14 @@ const KIND_NAMES: Record<ShapeKind, string> = {
 };
 
 /** The kind of thing an object is, e.g. "Text", "Rectangle", "Freehand drawing", "Number line". */
-export function typeName(obj: Pick<DocObject, "type"> & { kind?: ShapeKind; display?: GraphDisplay }): string {
+export function typeName(
+  obj: Pick<DocObject, "type"> & { kind?: ShapeKind; display?: GraphDisplay; highlighter?: true },
+): string {
   switch (obj.type) {
     case "text":
       return "Text";
     case "freehand":
-      return "Freehand drawing";
+      return obj.highlighter ? "Highlight" : "Freehand drawing";
     case "equation":
       return "Equation";
     case "graph":

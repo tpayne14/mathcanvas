@@ -1,13 +1,6 @@
 import { boundsOfPoints, type Bounds } from "../../doc/geometry";
 import type { DocObject, ObjectId, WorkspaceDocument } from "../../doc/types";
-import {
-  arrowheadPoints,
-  drawnStrokeWidth,
-  localBox,
-  PEN_SIZE_PER_WIDTH,
-  rotatePoint,
-  rotationCenter,
-} from "./drawing";
+import { arrowheadPoints, drawnStrokeWidth, localBox, freehandSize, rotatePoint, rotationCenter } from "./drawing";
 import { FRAME_NAME_GAP, FRAME_NAME_SIZE } from "./objects";
 import { readingOrder } from "./readingOrder";
 import { toScreen, type ScreenPoint, type Viewport } from "./viewport";
@@ -20,7 +13,7 @@ import { toScreen, type ScreenPoint, type Viewport } from "./viewport";
 /** How far an object's drawing reaches past its box: half its outline, or half a pen stroke. */
 function strokeReach(obj: DocObject): number {
   if (obj.type === "shape") return drawnStrokeWidth(obj.kind, obj.style.strokeWidth) / 2;
-  if (obj.type === "freehand") return (obj.style.strokeWidth * PEN_SIZE_PER_WIDTH) / 2;
+  if (obj.type === "freehand") return freehandSize(obj) / 2;
   return 0;
 }
 

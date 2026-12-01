@@ -110,6 +110,11 @@ export interface Freehand extends ObjectBase {
   readonly size: Size;
   /** Pen path relative to `position`, first point is (0, 0). */
   readonly points: readonly Point[];
+  /**
+   * Drawn with the Highlighter (the owner's request, 1 December 2026): wide and see-through, so what's
+   * under it shows. Missing: a pen stroke.
+   */
+  readonly highlighter?: true;
 }
 
 export interface Equation extends ObjectBase {

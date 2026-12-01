@@ -29,8 +29,14 @@ export function strokeFrom(
   points: readonly Point[],
   style: Partial<ObjectStyle>,
   id?: string,
+  highlighter = false,
 ): Freehand {
-  const stroke = createFreehand({ position: { x: tidy(origin.x), y: tidy(origin.y) }, points, ...(id ? { id } : {}) });
+  const stroke = createFreehand({
+    position: { x: tidy(origin.x), y: tidy(origin.y) },
+    points,
+    highlighter,
+    ...(id ? { id } : {}),
+  });
   return { ...stroke, style: { ...stroke.style, ...style, fill: null } };
 }
 

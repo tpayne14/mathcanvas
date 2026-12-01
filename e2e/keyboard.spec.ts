@@ -167,10 +167,11 @@ test.describe("tool shortcuts", () => {
     expect(await lastAnnouncement(page)).toBe("Oval tool");
     await page.keyboard.press("m");
     await expect(tool("Move")).toHaveAttribute("aria-pressed", "true");
-    // Excalidraw's own letters (H for its hand tool, 9 for pictures) do nothing.
+    // H is the Highlighter's (the owner's request); Excalidraw's 9 for pictures does nothing.
     await page.keyboard.press("h");
+    await expect(tool("Highlighter")).toHaveAttribute("aria-pressed", "true");
     await page.keyboard.press("9");
-    await expect(tool("Move")).toHaveAttribute("aria-pressed", "true");
+    await expect(tool("Highlighter")).toHaveAttribute("aria-pressed", "true");
 
     await tool("Pen").focus();
     await page.keyboard.press("t");

@@ -14,6 +14,7 @@ import { canLink, linkOf } from "./doc/links";
 import { combineParts, NO_STYLE, shownStyleOf, styleParts } from "./doc/style";
 import type { DocObject, Equation, Geometry, Graph, GraphFunction, ObjectId, ObjectStyle } from "./doc/types";
 import { ErrorBoundary } from "./ui/ErrorBoundary";
+import { HIGHLIGHTER_COLORS } from "./doc/palette";
 import { useWorkspace, workspace as defaultWorkspace, type Workspace } from "./doc/workspace";
 import { loadSavedBoard, startAutosave, useSaveStatus, type MathCanvasDB } from "./persistence/autosave";
 import { downloadDocument, parseDocumentFile } from "./persistence/file";
@@ -176,6 +177,12 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   const [geometryId, setGeometryId] = useState<ObjectId | null>(null);
   /** The color, fill and line width new drawings get. Fills only go on boxes. */
   const [drawStyle, setDrawStyle] = useState<ObjectStyle>(DEFAULT_STYLE);
+  // The Highlighter keeps its own color and width, starting yellow, so the pen's black doesn't carry over.
+  const [highlightStyle, setHighlightStyle] = useState<ObjectStyle>({
+    ...DEFAULT_STYLE,
+    stroke: HIGHLIGHTER_COLORS[0]!.value,
+    fill: null,
+  });
   // A graph that disappears while it's being edited (undo, delete) closes its editor.
   const graphEdit = editingGraph && doc.objects[editingGraph]?.type === "graph" ? editingGraph : null;
   // So does one in Interactive graphing.
@@ -743,9 +750,13 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   // New drawings take the chosen style. Pen strokes, lines and text never get a fill.
   useEffect(() => {
     if (!canvasReady) return;
+    if (tool === "highlighter") {
+      canvas.current?.setDrawingStyle(highlightStyle);
+      return;
+    }
     const fillable = TOOL_STYLE[tool]?.fill ?? false;
     canvas.current?.setDrawingStyle({ ...drawStyle, fill: fillable ? drawStyle.fill : null });
-  }, [canvasReady, drawStyle, tool]);
+  }, [canvasReady, drawStyle, highlightStyle, tool]);
 
   const openAdd = () => {
     const center = canvas.current?.getViewportCenter() ?? { x: 200, y: 150 };
@@ -838,7 +849,11 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     ? {
         label: `${TOOL_INFO[tool].label} style`,
         parts: toolStyle,
-        value: { stroke: drawStyle.stroke, fill: drawStyle.fill, strokeWidth: drawStyle.strokeWidth },
+        value:
+          tool === "highlighter"
+            ? { stroke: highlightStyle.stroke, fill: null, strokeWidth: highlightStyle.strokeWidth }
+            : { stroke: drawStyle.stroke, fill: drawStyle.fill, strokeWidth: drawStyle.strokeWidth },
+        ...(tool === "highlighter" ? { strokePicks: HIGHLIGHTER_COLORS } : {}),
       }
     : styled.length
       ? {
@@ -861,6 +876,10 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   const onTextStyle = (key: TextStyleKey, on: boolean) =>
     actions.applyChanges(styledText.map((o) => ({ kind: "update", id: o.id, patch: { [key]: on } })));
   const onStyle = (style: Partial<ObjectStyle>) => {
+    if (toolStyle && tool === "highlighter") {
+      setHighlightStyle((s) => ({ ...s, ...style, fill: null }));
+      return;
+    }
     setDrawStyle((s) => ({ ...s, ...style }));
     if (!toolStyle && styled.length)
       actions.restyle(
@@ -946,6 +965,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                     value={styleBar.value}
                     dark={resolved.canvasTheme === "dark"}
                     onChange={onStyle}
+                    strokePicks={"strokePicks" in styleBar ? styleBar.strokePicks : undefined}
                     textStyle={textStyle}
                     onTextStyle={onTextStyle}
                   />

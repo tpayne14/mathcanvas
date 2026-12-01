@@ -1030,7 +1030,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
       return near?.at ?? null;
     };
     // A pen stroke being drawn (step 12), and whether a stylus has drawn on this board yet.
-    let stroke: { id: number; origin: Point; points: readonly Point[] } | null = null;
+    let stroke: { id: number; origin: Point; points: readonly Point[]; highlighter: boolean } | null = null;
     let stylusSeen = false;
     const drawingStyle = () => s.drawingStyle;
     /** Adds the drawn shape, selected, and goes back to Select, as the Excalidraw board does. */
@@ -1299,7 +1299,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
         capture();
         return;
       }
-      if (!middleButton && s.tool === "freehand") {
+      if (!middleButton && (s.tool === "freehand" || s.tool === "highlighter")) {
         if (e.pointerType === "pen") stylusSeen = true;
         if (fingerPans(e.pointerType, Boolean(latest.current.stylusOnly), stylusSeen)) {
           // Once a stylus has drawn, with "Only a stylus draws" on, a finger moves the board.
@@ -1308,8 +1308,10 @@ export default function SvgCanvas(props: CanvasViewProps) {
           return;
         }
         const origin = toScene(s.view, vp.local(at.x, at.y));
-        stroke = { id: e.pointerId, origin, points: [{ x: 0, y: 0 }] };
-        setDraft(strokeFrom(origin, stroke.points, s.drawingStyle, "draft"));
+        // The Highlighter draws as the pen does, wide and see-through (the owner's request).
+        const highlighter = s.tool === "highlighter";
+        stroke = { id: e.pointerId, origin, points: [{ x: 0, y: 0 }], highlighter };
+        setDraft(strokeFrom(origin, stroke.points, s.drawingStyle, "draft", highlighter));
         capture();
         return;
       }
@@ -1511,7 +1513,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
         }
         if (points !== stroke.points) {
           stroke.points = points;
-          setDraft(strokeFrom(stroke.origin, points, s.drawingStyle, "draft"));
+          setDraft(strokeFrom(stroke.origin, points, s.drawingStyle, "draft", stroke.highlighter));
         }
         return;
       }
@@ -1636,7 +1638,9 @@ export default function SvgCanvas(props: CanvasViewProps) {
         setDraft(null);
         // Added when the pen lifts, one undo step ("Drew Freehand drawing 1"); the pen stays chosen.
         if (e.type === "pointerup") {
-          latest.current.onChanges([{ kind: "add", object: strokeFrom(done.origin, done.points, s.drawingStyle) }]);
+          latest.current.onChanges([
+            { kind: "add", object: strokeFrom(done.origin, done.points, s.drawingStyle, undefined, done.highlighter) },
+          ]);
         }
         return;
       }

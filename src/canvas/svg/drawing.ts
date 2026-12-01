@@ -3,7 +3,7 @@ import { hasInlineMath } from "../../doc/inlineMath";
 import { getStroke } from "perfect-freehand";
 import { estimatedBounds } from "../../doc/frameActions";
 import { boundsOfPoints, type Bounds } from "../../doc/geometry";
-import type { DocObject, Equation, Point, WorkspaceDocument } from "../../doc/types";
+import type { DocObject, Equation, Freehand, Point, WorkspaceDocument } from "../../doc/types";
 import { workedLatex } from "../../math/solving";
 import { toExcalidrawWidth } from "./strokeWidths";
 
@@ -26,6 +26,15 @@ export const ARROWHEAD_ANGLE = 20;
 export const MAX_CORNER_RADIUS = 32;
 /** A pen stroke's outline is this many times its line width across (Excalidraw's freedraw). */
 export const PEN_SIZE_PER_WIDTH = 4.25;
+/** A highlighter stroke is this many times its line width across: wide, as a marker is. */
+export const HIGHLIGHTER_SIZE_PER_WIDTH = 10;
+/** How see-through a highlighter stroke is drawn: what's under it shows through. */
+export const HIGHLIGHTER_OPACITY = 0.4;
+
+/** How wide a pen or highlighter stroke is drawn, in canvas units. */
+export function freehandSize(obj: Pick<Freehand, "style" | "highlighter">): number {
+  return obj.style.strokeWidth * (obj.highlighter ? HIGHLIGHTER_SIZE_PER_WIDTH : PEN_SIZE_PER_WIDTH);
+}
 
 /**
  * How thick a shape's outline, a line or an arrow is drawn for the board's line width: thicker than the
@@ -213,11 +222,11 @@ export function midpointAlong(points: readonly Point[]): Point {
  * slow it was drawn (the owner's request, 30 November 2026: simulated pressure made slow strokes thicker),
  * smoothed, the stroke finished.
  */
-export function freehandPath(points: readonly Point[], width: number): string {
+export function freehandPath(points: readonly Point[], width: number, perWidth = PEN_SIZE_PER_WIDTH): string {
   const input = points.length ? points.map((p) => [p.x, p.y]) : [[0, 0]];
   const outline = getStroke(input, {
     simulatePressure: false,
-    size: width * PEN_SIZE_PER_WIDTH,
+    size: width * perWidth,
     thinning: 0,
     smoothing: 0.5,
     streamline: 0.5,
