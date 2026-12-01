@@ -586,6 +586,63 @@ test.describe("the SVG board", () => {
     await expect.poll(() => position("b")).toEqual({ x: 550, y: 503 });
   });
 
+  test("while a graph is edited, what's drawn over it doesn't take the pointer (the owner's report)", async ({
+    page,
+  }) => {
+    const graph = {
+      ...base("graph", 100, 100),
+      type: "graph",
+      size: { width: 300, height: 300 },
+      functions: [{ id: "f1", latex: "y=x", color: "#1971c2" }],
+      plotPoints: [],
+      parameters: [],
+      viewport: { xMin: -10, xMax: 10, yMin: -10, yMax: 10 },
+    };
+    // A pen stroke drawn across the graph, after it: drawn above it.
+    const pen = {
+      ...base("pen", 120, 250),
+      type: "freehand",
+      size: { width: 260, height: 0 },
+      points: [
+        { x: 0, y: 0 },
+        { x: 260, y: 0 },
+      ],
+    };
+    await openSaved(page, [graph, pen]);
+    await expect(page.locator('.mc-view-top [data-object-id="pen"]')).toHaveCount(1);
+    const state = () =>
+      page.evaluate(() => {
+        type O = { position: { x: number; y: number }; viewport?: { xMin: number } };
+        type State = { doc: { objects: Record<string, O> }; selection: string[] };
+        const hook = (window as unknown as { __mathcanvas: { workspace: { store: { getState(): State } } } })
+          .__mathcanvas;
+        const { doc, selection } = hook.workspace.store.getState();
+        return { pen: doc.objects.pen!.position, xMin: doc.objects.graph!.viewport!.xMin, selection };
+      });
+    const g = (await page.locator('.mc-board-html > [data-object-id="graph"]').boundingBox())!;
+    await page.mouse.dblclick(g.x + g.width * 0.25, g.y + g.height * 0.25);
+    await expect(page.locator(".mc-embed").first()).toHaveClass(/mc-embed-live/);
+
+    // A drag starting on the stroke moves the graph's view, not the stroke, and doesn't select it.
+    const on = (await page.locator('.mc-view-top [data-object-id="pen"]').boundingBox())!;
+    const from = { x: on.x + on.width / 2, y: on.y + on.height / 2 };
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x + 60, from.y + 40, { steps: 6 });
+    await page.mouse.up();
+    await expect.poll(async () => (await state()).xMin).toBeLessThan(-10);
+    const now = await state();
+    expect(now.pen).toEqual({ x: 120, y: 250 });
+    expect(now.selection).not.toContain("pen");
+
+    // Once editing ends, the stroke is picked as usual.
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".mc-embed").first()).not.toHaveClass(/mc-embed-live/);
+    await page.keyboard.press("Escape");
+    await page.mouse.click(from.x, from.y);
+    await expect.poll(async () => (await state()).selection).toEqual(["pen"]);
+  });
+
   test("the zoom buttons change the percentage", async ({ page }) => {
     await openBoard(page);
     await expect(zoomPercent(page)).toContainText("100%");
