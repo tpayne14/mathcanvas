@@ -78,6 +78,60 @@ test.describe("Geometry mode: measuring, constructing and moving shapes", () => 
     await expect(handle(page, /^Parallel to AB through C, the whole line/)).toHaveCount(1);
   });
 
+  test("Line draws a line through two points, and parallel and perpendicular lines are made to it", async ({
+    page,
+  }, testInfo) => {
+    await openApp(page);
+    await page.getByRole("button", { name: "Geometry", exact: true }).click();
+    await page.mouse.click(420, 420);
+    await expect(mode(page)).toBeVisible();
+    const plot = page.getByTestId("geometry-plot");
+    const box = (await plot.boundingBox())!;
+    // A gridline is a twelfth of the way across: two taps on crossings, a little off.
+    const unit = box.width / 12;
+    const at = (x: number, y: number) => ({ x: box.x + unit * x + 3, y: box.y + unit * y - 2 });
+
+    await page.locator('[data-geometry-tool="line"]').click();
+    await page.mouse.click(at(2, 6).x, at(2, 6).y);
+    await expect.poll(() => lastAnnouncement(page)).toMatch(/^First point at \(-?\d+, -?\d+\)/);
+    await page.mouse.click(at(6, 4).x, at(6, 4).y);
+    await expect
+      .poll(() => lastAnnouncement(page))
+      .toMatch(/^Added Line AB to Geometry 1: through A \(.*\) and B \(.*\)$/);
+    const line = handle(page, /^Line AB, the whole line/);
+    await expect(line).toHaveCount(1);
+    await expect(page.locator('[data-geometry-tool="select"]')).toHaveAttribute("aria-pressed", "true");
+
+    // Parallel to it: tap the line anywhere along it, then anywhere for the point it goes through.
+    await construct(page, /^Parallel line/);
+    const mid = { x: (at(2, 6).x + at(6, 4).x) / 2, y: (at(2, 6).y + at(6, 4).y) / 2 };
+    await page.mouse.click(mid.x, mid.y);
+    await expect
+      .poll(() => lastAnnouncement(page))
+      .toBe("Line AB picked. Now tap the point the line goes through, or anywhere for a new point.");
+    await page.mouse.click(at(4, 9).x, at(4, 9).y);
+    await expect
+      .poll(() => lastAnnouncement(page))
+      .toMatch(/^Added point C at \(-?\d+, -?\d+\), and a line through C parallel to AB$/);
+
+    // Perpendicular, from the keyboard: Enter on the line's grab spot, then on a point.
+    await construct(page, /^Perpendicular line/);
+    await line.focus();
+    await page.keyboard.press("Enter");
+    await expect.poll(() => lastAnnouncement(page)).toMatch(/^Line AB picked/);
+    await handle(page, /^Vertex C|^Point C/)
+      .first()
+      .focus();
+    await page.keyboard.press("Enter");
+    await expect.poll(() => lastAnnouncement(page)).toMatch(/^Added a line through C perpendicular to AB/);
+    await expectAccessible(page, testInfo, "lines");
+
+    // From the keyboard, the Line tool puts a level line across the middle.
+    await page.locator('[data-geometry-tool="line"]').focus();
+    await page.keyboard.press("Enter");
+    await expect.poll(() => lastAnnouncement(page)).toMatch(/^Added Line \w+ to Geometry 1/);
+  });
+
   test("Measure reads a distance between any two points, and the angle at the middle of three", async ({ page }) => {
     await withTriangle(page);
     await page.locator('[data-geometry-tool="measure"]').click();

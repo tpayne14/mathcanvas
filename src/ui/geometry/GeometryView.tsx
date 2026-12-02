@@ -47,6 +47,8 @@ export interface GeometryViewProps {
    */
   pressable?: boolean;
   draft?: PolygonDraft | null;
+  /** Lines (not other shapes) can be pressed, to pick one: with Parallel or Perpendicular line. */
+  linesPressable?: boolean;
   /** Written in the middle while there are no shapes (on the board). */
   emptyHint?: string;
   /** Hidden measurements show as a faint "+" (in Geometry mode, where they can be brought back). */
@@ -423,6 +425,7 @@ export const GeometryView = memo(function GeometryView({
   highlight = [],
   pressable = false,
   draft = null,
+  linesPressable = false,
   emptyHint,
   showHidden = false,
   ring = null,
@@ -496,7 +499,7 @@ export const GeometryView = memo(function GeometryView({
           toBox={toBox}
           size={geometry.size}
           picked={picked.has(f.id)}
-          pressable={pressable}
+          pressable={pressable || (linesPressable && f.type === "segment")}
           board={board}
           hitWidth={LINE_HIT / (scale ?? 1)}
         />

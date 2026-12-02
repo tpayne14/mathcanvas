@@ -456,6 +456,27 @@ export function addCircle(
   return { content: { geoPoints: [...content.geoPoints, point], figures: [...content.figures, figure] }, figure };
 }
 
+/** A line through two new points at `a` and `b` (free, so they're dragged to turn or move it), going on both ways. */
+export function addLine(
+  content: GeoContent,
+  a: Point,
+  b: Point,
+  style: FigureStyle,
+  newId: () => string,
+): { content: GeoContent; figure: Figure } {
+  const names = nextPointNames(content.geoPoints, 2);
+  const points: GeoPoint[] = [a, b].map((p, i) => ({ id: newId(), name: names[i]!, x: clean(p.x), y: clean(p.y) }));
+  const figure: Figure = {
+    id: newId(),
+    type: "segment",
+    kind: "line",
+    aId: points[0]!.id,
+    bId: points[1]!.id,
+    style,
+  };
+  return { content: { geoPoints: [...content.geoPoints, ...points], figures: [...content.figures, figure] }, figure };
+}
+
 /** What's shown on a circle: its measures written on it, its center's dot and its letter. */
 export type CircleDisplay = Pick<Extract<Figure, { type: "circle" }>, "shows" | "centerHidden" | "letterHidden">;
 

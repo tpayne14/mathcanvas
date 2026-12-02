@@ -87,6 +87,7 @@ import {
 } from "../../math/normalize";
 import {
   addCircle,
+  addLine,
   addPolygon,
   duplicateFigures,
   isGuide,
@@ -147,6 +148,7 @@ import {
   CIRCLE_TOOL,
   CONSTRUCT_ICON,
   GEOMETRY_TOOLS,
+  LINE_TOOL,
   MEASURE_TOOL,
   isConstruction,
   isShapeTool,
@@ -548,6 +550,8 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
   const [menu, setMenu] = useState<{ ids: readonly string[]; anchor: Spot; byKeyboard: boolean } | null>(null);
   const [liveView, setLiveView] = useState<View | null>(null);
   const [poly, setPoly] = useState<Poly | null>(null);
+  /** With Line: where its first point was tapped, waiting for the second. */
+  const [lineStart, setLineStart] = useState<Point | null>(null);
   const [focusRequest, setFocusRequest] = useState<string | null>(null);
   /** A measurement's options, open beside it. */
   const [labelEdit, setLabelEdit] = useState<{
@@ -1063,6 +1067,7 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
   const chooseTool = (next: GeometryTool, byKeyboard: boolean) => {
     setMenu(null);
     setPoly(null);
+    setLineStart(null);
     if (byKeyboard && isShapeTool(next)) {
       // From the keyboard, a shape goes straight in the middle, ready to move with the arrow keys.
       place(next, middle(), true);
@@ -1076,6 +1081,10 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
       placeCircle(middle(), true);
       return;
     }
+    if (byKeyboard && next === "line") {
+      placeMiddleLine();
+      return;
+    }
     const chosen = tool === next && next !== "select" && next !== "pan" ? "select" : next;
     setTool(chosen);
     setPicks([]);
@@ -1085,13 +1094,15 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
     announce(
       isShapeTool(chosen) || chosen === "circle"
         ? `${info.label}. Tap where it goes.`
-        : chosen === "measure" || isConstruction(chosen)
-          ? `${info.label}. ${info.hint}. From the keyboard, Tab to a point or the middle of a side and press Enter.`
-          : chosen === "polygon"
-            ? "Polygon. Tap each corner; tap the first corner again, or press Enter, to close it."
-            : chosen === "pan"
-              ? "Move and zoom. Drag to move the view, pinch or scroll to zoom."
-              : "Select. Drag a corner to reshape a shape, its middle to move it, or the middle of a side to slide it. Tap a shape for its options.",
+        : chosen === "line"
+          ? "Line. Tap two points for it to go through. From the keyboard, press Enter for a line across the middle."
+          : chosen === "measure" || isConstruction(chosen)
+            ? `${info.label}. ${info.hint}. From the keyboard, Tab to a point or the middle of a side and press Enter.`
+            : chosen === "polygon"
+              ? "Polygon. Tap each corner; tap the first corner again, or press Enter, to close it."
+              : chosen === "pan"
+                ? "Move and zoom. Drag to move the view, pinch or scroll to zoom."
+                : "Select. Drag a corner to reshape a shape, its middle to move it, or the middle of a side to slide it. Tap a shape for its options.",
     );
   };
 
@@ -1110,6 +1121,38 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
     return label;
   };
 
+  /** A line through `a` and `b` (the owner's request, 2 December 2026), then back to Select. */
+  const placeLine = (a: Point, b: Point, focus: boolean): string => {
+    const added = addLine(content, a, b, nextFigureStyle(content.figures.length), newId);
+    const [p, q] = added.content.geoPoints.slice(-2);
+    const label = `${addedLabel(added.figure, added.content, name)}: through ${p!.name} ${formatCoords(p!)} and ${q!.name} ${formatCoords(q!)}`;
+    save(added.content, label);
+    setLineStart(null);
+    setTool("select");
+    if (focus) setFocusRequest(`body:${added.figure.id}`);
+    return label;
+  };
+  /** From the keyboard: a level line across the middle, 4 grid steps between its points, ready to move. */
+  const placeMiddleLine = () => {
+    const m = { x: roundTo(middle().x, step), y: roundTo(middle().y, step) };
+    placeLine({ x: m.x - 2 * step, y: m.y }, { x: m.x + 2 * step, y: m.y }, true);
+  };
+  /** A tap with Line: its first point, or its second, which makes it. */
+  const tapLine = (at: Point, loose: boolean) => {
+    const snapped = tidy(at, null, loose);
+    const p = { x: snapped.x, y: snapped.y };
+    if (!lineStart) {
+      setLineStart(p);
+      announce(`First point at ${formatCoords(p)}. Now tap another point for the line to go through.`);
+      return;
+    }
+    if (Math.hypot(p.x - lineStart.x, p.y - lineStart.y) < 1e-9) {
+      announce("That's where the first point is. Tap somewhere else.");
+      return;
+    }
+    placeLine(lineStart, p, false);
+  };
+
   // ------------------------------------------------------------ measuring and constructing
 
   /** The points a pick stands for: a point, or a side's two ends. */
@@ -1117,6 +1160,8 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
     if (pick.kind === "spot") return [];
     if (pick.kind === "point") return [pick.pointId];
     const figure = content.figures.find((f) => f.id === pick.figureId);
+    // A line (or segment, or ray) picked whole: its two points.
+    if (figure?.type === "segment") return [figure.aId, figure.bId];
     return (figure && sideEnds(figure, pick.index)) ?? [];
   };
   const nameOf = (id: string | undefined) => (id ? (byId.get(id)?.name ?? "?") : "?");
@@ -1170,10 +1215,12 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
       const through = spot ? null : side ? points[points.length - 1] : points[2];
       if (!line || (!through && !spot)) {
         const where = spot ? `A new point at ${formatCoords(spot.at)} picked` : null;
-        if (side)
+        if (side) {
+          const whole = content.figures.find((f) => f.id === side.figureId)?.type === "segment";
           return wait(
-            `Side ${endsOf(side).map(nameOf).join("")} picked. Now tap the point the line goes through, or anywhere for a new point.`,
+            `${whole ? "Line" : "Side"} ${endsOf(side).map(nameOf).join("")} picked. Now tap the point the line goes through, or anywhere for a new point.`,
           );
+        }
         if (where)
           return wait(
             points.length === 1
@@ -1201,6 +1248,11 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
 
   /** A point or side pressed (or Enter on its grab spot) with Measure or a construction chosen. */
   const pickTarget = (t: Target) => {
+    // A line counts as a side (its two points), so a parallel or perpendicular line can be made to it.
+    if (t.kind === "body" && content.figures.find((f) => f.id === t.figureId)?.type === "segment") {
+      pick({ kind: "side", figureId: t.figureId, index: 0 });
+      return;
+    }
     if (t.kind === "body" || t.kind === "radius") return;
     pick(t.kind === "vertex" ? { kind: "point", pointId: t.pointId } : t);
   };
@@ -1285,6 +1337,7 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
     pick: pickTarget,
     pickNothing,
     placeCircle,
+    tapLine,
   });
   useEffect(() => {
     latest.current = {
@@ -1311,6 +1364,7 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
       pick: pickTarget,
       pickNothing,
       placeCircle,
+      tapLine,
     };
   });
 
@@ -1493,8 +1547,14 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
       if (latest.current.picking) {
         e.preventDefault();
         e.stopPropagation();
-        const spot = e.target instanceof Element ? e.target.closest<HTMLElement>("[data-target]") : null;
-        const picked = parseTarget(spot?.dataset.target);
+        const spot =
+          e.target instanceof Element
+            ? e.target.closest<HTMLElement | SVGElement>("[data-target], [data-figure]")
+            : null;
+        // A line pressed anywhere along it is the line (for a parallel or perpendicular line to it).
+        const picked =
+          parseTarget(spot?.dataset.target) ??
+          (spot?.dataset.figure ? ({ kind: "body", figureId: spot.dataset.figure } as const) : null);
         if (picked) latest.current.pick(picked);
         else latest.current.pickNothing(where(e.clientX, e.clientY).at, e.ctrlKey || e.metaKey);
         return;
@@ -1508,6 +1568,10 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
       const { at } = where(client.x, client.y);
       if (current === "circle") {
         latest.current.placeCircle(at, false);
+        return;
+      }
+      if (current === "line") {
+        latest.current.tapLine(at, e.ctrlKey || e.metaKey);
         return;
       }
       if (isShapeTool(current)) {
@@ -1803,6 +1867,11 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
       placeCircle(middle(), true);
       return true;
     }
+    if (e.key === "Enter" && tool === "line") {
+      e.preventDefault();
+      placeMiddleLine();
+      return true;
+    }
     if (e.key === "Enter" && isShapeTool(tool)) {
       e.preventDefault();
       place(tool, middle(), true);
@@ -1929,6 +1998,9 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
           setPoly(null);
           setTool("select");
           announce("Stopped drawing the polygon");
+        } else if (lineStart) {
+          setLineStart(null);
+          announce("Took back the line's first point");
         } else if (labelEdit) closeLabelEdit();
         else if (chips) closeChips();
         else if (more) closeMore();
@@ -2014,7 +2086,7 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
         actions.setShowCoordinates(geometry.id, !geometry.showCoordinates);
         return;
       }
-      const item = [...GEOMETRY_TOOLS, CIRCLE_TOOL, MEASURE_TOOL].find((t) => t.key === e.key.toUpperCase());
+      const item = [...GEOMETRY_TOOLS, CIRCLE_TOOL, LINE_TOOL, MEASURE_TOOL].find((t) => t.key === e.key.toUpperCase());
       if (!item) return;
       e.preventDefault();
       e.stopPropagation();
@@ -2585,7 +2657,16 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
     tool === "select" || tool === "pan"
       ? clearBodies(handlesOf(draft, geometry.lengthUnit), labelSpots)
       : picking
-        ? handlesOf(draft, geometry.lengthUnit).filter((h) => h.target.kind !== "body" && h.target.kind !== "radius")
+        ? handlesOf(draft, geometry.lengthUnit).filter((h) => {
+            const t = h.target;
+            // A line's own grab spot too, with Parallel or Perpendicular line: Enter on it picks the line.
+            if (t.kind === "body")
+              return (
+                (tool === "parallel" || tool === "perpendicular") &&
+                draft.figures.find((f) => f.id === t.figureId)?.type === "segment"
+              );
+            return t.kind !== "radius";
+          })
         : [];
   const editing = labelEdit ? content.figures.find((f) => f.id === labelEdit.figureId) : undefined;
   const highlight =
@@ -2647,29 +2728,33 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
           : "Only this corner or side moves; the rest of the shape stays put."
       : tool === "circle"
         ? "Tap where the circle's center goes. Then drag its edge to change its radius."
-        : tool === "measure"
-          ? pickedPoints.length >= 2
-            ? pickedPoints.length === 2
-              ? "Tap a third point for the angle at the second, or anywhere else to start again."
-              : "Tap another point, or anywhere else, to start again."
-            : pickedPoints.length
-              ? "Tap another point."
-              : `${MEASURE_TOOL.hint}.`
-          : isConstruction(tool)
-            ? `${toolInfo(tool).label}: ${toolInfo(tool).hint}.${pickedPoints.length ? ` Picked ${pickedPoints.map((p) => ("name" in p ? p.name : "a new point")).join(", ")}.` : ""}`
-            : tool === "pan"
-              ? "Drag to move the view. Pinch or scroll to zoom. Arrow keys move it too, and + and − zoom."
-              : tool === "polygon" && poly?.cursor
-                ? "Arrow keys move the cursor; Enter puts a corner there. Enter on the first corner closes the shape; Backspace takes back the last corner."
-                : tool === "polygon"
-                  ? poly?.corners.length
-                    ? poly.corners.length >= POLYGON_MIN
-                      ? "Tap the next corner, or tap the first corner (or press Enter) to close the shape. Backspace takes back the last corner."
-                      : "Tap the next corner. Backspace takes back the last one."
-                    : "Tap where the first corner goes."
-                  : isShapeTool(tool)
-                    ? `Tap where the ${shapeLabel(tool)} goes, or drag it from the sidebar.`
-                    : "Drag a shape from the sidebar. Drag a corner to reshape a shape, its middle to move it, or a side's middle to slide it; tap a shape for its options.";
+        : tool === "line"
+          ? lineStart
+            ? "Now tap another point for the line to go through."
+            : "Tap a point for the line to go through, then another. Drag its points to turn it."
+          : tool === "measure"
+            ? pickedPoints.length >= 2
+              ? pickedPoints.length === 2
+                ? "Tap a third point for the angle at the second, or anywhere else to start again."
+                : "Tap another point, or anywhere else, to start again."
+              : pickedPoints.length
+                ? "Tap another point."
+                : `${MEASURE_TOOL.hint}.`
+            : isConstruction(tool)
+              ? `${toolInfo(tool).label}: ${toolInfo(tool).hint}.${pickedPoints.length ? ` Picked ${pickedPoints.map((p) => ("name" in p ? p.name : "a new point")).join(", ")}.` : ""}`
+              : tool === "pan"
+                ? "Drag to move the view. Pinch or scroll to zoom. Arrow keys move it too, and + and − zoom."
+                : tool === "polygon" && poly?.cursor
+                  ? "Arrow keys move the cursor; Enter puts a corner there. Enter on the first corner closes the shape; Backspace takes back the last corner."
+                  : tool === "polygon"
+                    ? poly?.corners.length
+                      ? poly.corners.length >= POLYGON_MIN
+                        ? "Tap the next corner, or tap the first corner (or press Enter) to close the shape. Backspace takes back the last corner."
+                        : "Tap the next corner. Backspace takes back the last one."
+                      : "Tap where the first corner goes."
+                    : isShapeTool(tool)
+                      ? `Tap where the ${shapeLabel(tool)} goes, or drag it from the sidebar.`
+                      : "Drag a shape from the sidebar. Drag a corner to reshape a shape, its middle to move it, or a side's middle to slide it; tap a shape for its options.";
 
   // The readout goes beside what's held, never over it or under the pointer (see dragReadout.ts).
   const readout = useRef<HTMLDivElement>(null);
@@ -2878,6 +2963,18 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
             Circle
           </Button>
           <Button
+            variant="tool"
+            aria-pressed={tool === "line"}
+            aria-keyshortcuts={letters ? LINE_TOOL.key : undefined}
+            title={`${LINE_TOOL.label}: ${LINE_TOOL.hint}${letters ? ` (${LINE_TOOL.key})` : ""}`}
+            data-geometry-tool="line"
+            icon={LINE_TOOL.icon}
+            className={`select-none ${phone ? "flex-col gap-0 px-1.5 text-xs" : "justify-start whitespace-nowrap"}`}
+            onClick={(e) => chooseTool("line", e.detail === 0)}
+          >
+            Line
+          </Button>
+          <Button
             ref={moreButton}
             variant="tool"
             aria-pressed={Boolean(more)}
@@ -3025,7 +3122,13 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
                   geometry={shown}
                   highlight={highlight}
                   pressable={tool === "select"}
-                  draft={polygonDraft}
+                  linesPressable={tool === "parallel" || tool === "perpendicular"}
+                  draft={
+                    polygonDraft ??
+                    (tool === "line" && lineStart
+                      ? { corners: [lineStart], next: null, closing: false, cursor: false }
+                      : null)
+                  }
                   ring={ring}
                   scale={scale}
                   picked={tool === "measure" ? undefined : pickedPoints}
