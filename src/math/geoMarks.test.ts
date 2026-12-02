@@ -3,7 +3,7 @@ import { createGeometry } from "../doc/factories";
 import type { Point } from "../doc/types";
 import { describeFigure, describeSide, describeVertex, handMarkLabel, sideReadout, vertexReadout } from "./geoDescribe";
 import { addPolygon, setHandMark, setLabel, setMarks } from "./geoEdits";
-import { ALL_MEASUREMENTS, marksOf, measureLabel, NO_MEASUREMENTS, polygonMarks } from "./geoMarks";
+import { ALL_MEASUREMENTS, fewestArcs, marksOf, measureLabel, NO_MEASUREMENTS, polygonMarks } from "./geoMarks";
 import { pointsById } from "./geoMeasure";
 
 let n = 0;
@@ -93,8 +93,46 @@ describe("polygonMarks", () => {
       { x: 2, y: 5 },
     ];
     const marks = polygonMarks(drawn(iso), iso, ALL_MEASUREMENTS);
-    expect(marks.angles.map((a) => a.arcs.length)).toEqual([2, 2, 1]);
+    // As few arcs as tell them apart: one at each equal base angle, two at the third.
+    expect(marks.angles.map((a) => a.arcs.length)).toEqual([1, 1, 2]);
     expect(polygonMarks(drawn(iso), iso, NO_MEASUREMENTS).angles).toEqual([]);
+  });
+
+  it("puts one arc at each corner of an equilateral triangle, and of any shape whose angles are all equal", () => {
+    const h = Math.sqrt(3);
+    const tri = [
+      { x: 0, y: 0 },
+      { x: 2, y: 0 },
+      { x: 1, y: h },
+    ];
+    expect(polygonMarks(drawn(tri), tri, ALL_MEASUREMENTS).angles.map((a) => a.arcs.length)).toEqual([1, 1, 1]);
+    const hexagon = Array.from({ length: 6 }, (_, k) => ({
+      x: Math.cos((k * Math.PI) / 3),
+      y: Math.sin((k * Math.PI) / 3),
+    }));
+    expect(polygonMarks(drawn(hexagon), hexagon, ALL_MEASUREMENTS).angles.every((a) => a.arcs.length === 1)).toBe(true);
+  });
+
+  it("gives each set of equal angles its own number of arcs, as few in all as it can", () => {
+    // A parallelogram: two pairs of equal angles, one arc and two.
+    expect([...fewestArcs([60, 120, 60, 120]).entries()].sort()).toEqual([
+      [0, 1],
+      [1, 2],
+      [2, 1],
+      [3, 2],
+    ]);
+    // A kite with two different angles beside its equal pair: those take one arc each, the pair two.
+    expect([...fewestArcs([70, 100, 95, 100]).entries()].sort()).toEqual([
+      [0, 1],
+      [1, 2],
+      [2, 1],
+      [3, 2],
+    ]);
+    // No equal angles: one arc each. Right angles (NaN) get none.
+    expect([...fewestArcs([30, NaN, 60]).entries()].sort()).toEqual([
+      [0, 1],
+      [2, 1],
+    ]);
   });
 
   it("draws a reflex angle's arc the long way round, inside the shape", () => {

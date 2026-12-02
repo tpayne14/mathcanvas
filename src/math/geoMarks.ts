@@ -95,6 +95,33 @@ const unitVector = (a: Point, b: Point) => {
   return { x: (b.x - a.x) / d, y: (b.y - a.y) / d };
 };
 
+/**
+ * How many arcs each angle gets automatically (by index; right angles, given
+ * as NaN, are left out): equal angles the same number, different ones
+ * different numbers, with as few arcs in all as that allows (the owner's
+ * request, 2 December 2026). So an equilateral triangle has one arc at each
+ * corner, and an isosceles one an arc at each base angle and two at the third.
+ * Angles equal to no other may all have one arc, a plain mark of the angle,
+ * when that takes fewer arcs than giving the largest group of equal ones one.
+ */
+export function fewestArcs(angles: readonly number[]): Map<number, number> {
+  const groups = equalGroups(angles, ANGLE_TOLERANCE).sort((a, b) => b.length - a.length || a[0]! - b[0]!);
+  const grouped = new Set(groups.flat());
+  const singles = angles.flatMap((a, i) => (Number.isNaN(a) || grouped.has(i) ? [] : [i]));
+  // Either the groups take 1, 2, 3… and the single angles the next number, or the single angles take 1 and the groups 2, 3…
+  const assign = (singlesFirst: boolean) => {
+    const counts = new Map<number, number>();
+    const start = singlesFirst ? 2 : 1;
+    groups.forEach((group, g) => group.forEach((i) => counts.set(i, start + g)));
+    singles.forEach((i) => counts.set(i, singlesFirst || groups.length === 0 ? 1 : groups.length + 1));
+    return counts;
+  };
+  const total = (counts: Map<number, number>) => [...counts.values()].reduce((sum, c) => sum + c, 0);
+  const groupsFirst = assign(false);
+  const singlesFirst = assign(true);
+  return singles.length > 0 && total(singlesFirst) <= total(groupsFirst) ? singlesFirst : groupsFirst;
+}
+
 /** The degrees an angle reads as: "53.13°". */
 export const degreesText = (n: number) => `${formatMeasure(n)}°`;
 
@@ -159,12 +186,11 @@ export function polygonMarks(
   const handMarked = Object.values(marks.angleArcs ?? {}).some((k) => k > 0);
   if (sidesCross(measured) || (marks.angles === "none" && !handMarked)) return { sides, angles: [] };
 
-  // Equal angles (not right angles, which have their square) get matching arcs.
+  // Equal angles (not right angles, which have their square) get matching arcs, as few as tell them apart.
   const arcCount = new Map<number, number>();
   if (marks.equalMarks && marks.angles !== "none") {
     const curved = angles.map((a) => (Math.abs(a - 90) < ANGLE_TOLERANCE ? Number.NaN : a));
-    // Every angle has an arc, so equal ones get two (or three, for a second group) to stand out.
-    equalGroups(curved, ANGLE_TOLERANCE).forEach((group, g) => group.forEach((i) => arcCount.set(i, g + 2)));
+    fewestArcs(curved).forEach((count, i) => arcCount.set(i, count));
   }
   const drawnLengths = sideLengths(corners);
   const angleMarks: AngleMark[] = corners.map((v, i) => {
