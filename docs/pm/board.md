@@ -2,7 +2,7 @@
 
 Kept by the project manager, as [its playbook](playbook.md) says. Any session that takes on work claims it under "In progress" first, so two sessions don't do the same thing.
 
-**Last updated:** 1 December 2026.
+**Last updated:** 2 December 2026.
 
 ---
 
@@ -25,7 +25,7 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 
 ## In progress
 
-_Nothing claimed._
+- **The owner's two requests (2 December 2026, [this session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)):** a tool's focus outline staying after a shortcut picks another tool; geometry sides with labels and options like angles (tick marks, a letter, hide, a grey plus when hidden).
 
 ---
 
@@ -46,8 +46,8 @@ In order. Each step leaves the branch working.
 
 Latest first. Keep the last 15; the git history has the rest.
 
-- **1 December 2026:** The owner's request: an AI connection for teachers (an MCP server: ask an AI assistant to build a lesson board or problems) is on the roadmap as 6.7, for later, logged in the Decisions, and on the teacher page (republished). Nothing to build for it now. In [pull request 17](https://github.com/tpayne14/mathcanvas/pull/17).
-- **1 December 2026:** The owner's request: a Highlighter tool (H). It draws a wide band, 40% see-through and blended so writing under it stays dark, in its own color (yellow first, with marker colors to pick), named "Highlight" in the outline; the Eraser takes highlights by their width. In the prototype's dock too, and on the teacher page; both republished. In [pull request 17](https://github.com/tpayne14/mathcanvas/pull/17), waiting on the owner's review.
+- **1 December 2026:** The owner's request: an AI connection for teachers (an MCP server: ask an AI assistant to build a lesson board or problems) is on the roadmap as 6.7, for later, logged in the Decisions, and on the teacher page (republished). Nothing to build for it now. The owner merged [pull request 17](https://github.com/tpayne14/mathcanvas/pull/17).
+- **1 December 2026:** The owner's request: a Highlighter tool (H). It draws a wide band, 40% see-through and blended so writing under it stays dark, in its own color (yellow first, with marker colors to pick), named "Highlight" in the outline; the Eraser takes highlights by their width. In the prototype's dock too, and on the teacher page; both republished. The owner merged [pull request 17](https://github.com/tpayne14/mathcanvas/pull/17): on the test link.
 - **1 December 2026:** The owner's request: "Show as" is gone from a graph's and a number line's editor and details, now that they're separate tools (the voice command to switch stays). In [pull request 16](https://github.com/tpayne14/mathcanvas/pull/16).
 - **1 December 2026:** The owner answered: Link Function to Graph is built with the rest of 2.9, after 1.1 and 1.2. Logged in the roadmap's Decisions; in Up next with 2.9.
 - **1 December 2026:** The owner's five requests: the Eraser takes exactly what's drawn under its ring (it went by strokes' wider hit areas); a right-click on the empty board keeps the selection; Make square shows only on a graph that isn't square; Graph and Number line are separate tools (N; the Add object dialog too), Graph always on the plane; Link Function to Graph added to the roadmap under 2.9 (Planned; when to build it is asked above), and the teacher page republished. Also: CI's WebKit failure (a text edit's late focus handback closed a new one) and the right-click test's flakiness fixed. The owner merged [pull request 16](https://github.com/tpayne14/mathcanvas/pull/16): on the test link.
