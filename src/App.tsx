@@ -387,6 +387,10 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
       if (next) {
         chooseTool(next);
         if (!inCanvas || isPlacementTool(next)) announce(`${TOOL_INFO[next].label} tool`);
+        // Pressed with a toolbar button focused (one just clicked, say): the focus goes to the board, where the
+        // tool is used, so the button no longer shows a focus outline as if it were still the one chosen (the
+        // owner's report).
+        if (!inCanvas && target instanceof HTMLButtonElement && target.closest("header")) canvas.current?.focus();
       } else if (letters && e.key === "?") {
         setShortcutsOpen(true);
       }
