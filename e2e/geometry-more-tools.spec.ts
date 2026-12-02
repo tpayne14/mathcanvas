@@ -126,6 +126,57 @@ test.describe("Geometry mode: circles, triangle centers, dilations and comparing
     expect(await where()).toBe("Vertex A of Circle A at (4, 5)");
   });
 
+  test("a circle shows its radius, diameter, circumference or area, or none, and can hide its center and letter", async ({
+    page,
+  }, testInfo) => {
+    await newGeometry(page);
+    await page.locator('[data-geometry-tool="circle"]').click();
+    await page.getByTestId("geometry-plot").click({ position: { x: 300, y: 300 } });
+    const body = handle(page, /^Circle A, the whole shape/);
+    await body.focus();
+    await page.keyboard.press("Enter");
+    const options = menu(page);
+    const show = options.getByRole("group", { name: "Show" });
+    await expect(show.getByRole("button", { name: "None" })).toHaveAttribute("aria-pressed", "true");
+
+    await show.getByRole("button", { name: "Radius" }).click();
+    await expect.poll(() => lastAnnouncement(page)).toBe("Showed the radius of Circle A");
+    await show.getByRole("button", { name: "Circumference" }).click();
+    await expect.poll(() => lastAnnouncement(page)).toBe("Showed the circumference of Circle A");
+    const plotted = page.getByTestId("geometry-plot");
+    await expect(plotted.getByTestId("circle-radius")).toHaveCount(1);
+    await expect(plotted.getByTestId("circle-radius-label")).toHaveText("3");
+    await expect(plotted.getByTestId("circle-circumference")).toHaveText("Circumference = 18.85");
+    await expect(plotted.getByTestId("circle-diameter")).toHaveCount(0);
+    await expect(show.getByRole("button", { name: "Radius" })).toHaveAttribute("aria-pressed", "true");
+    await expect(body).toHaveAccessibleName(/its radius and its circumference written on it$/);
+
+    await show.getByRole("button", { name: "Diameter" }).click();
+    await show.getByRole("button", { name: "Area" }).click();
+    await expect(plotted.getByTestId("circle-diameter-label")).toHaveText("6");
+    await expect(plotted.getByTestId("circle-area")).toHaveText("Area = 28.27");
+    await show.getByRole("button", { name: "Radius" }).click();
+    await expect.poll(() => lastAnnouncement(page)).toBe("Hid the radius of Circle A");
+    await expect(plotted.getByTestId("circle-radius")).toHaveCount(0);
+
+    // Its center: a hollow dot here, to grab it by; its letter, gone.
+    const letterA = plotted.locator("text", { hasText: /^A$/ });
+    await expect(letterA).toHaveCount(1);
+    await options.getByRole("group", { name: "Center" }).getByRole("button", { name: "Hidden" }).click();
+    await expect.poll(() => lastAnnouncement(page)).toBe("Hid the center of Circle A");
+    await expect(plotted.locator("[data-hollow]")).toHaveCount(1);
+    await options.getByRole("group", { name: "Letter" }).getByRole("button", { name: "Off" }).click();
+    await expect.poll(() => lastAnnouncement(page)).toBe("Hid the letter of Circle A");
+    await expect(letterA).toHaveCount(0);
+    await expectAccessible(page, testInfo, "circle display options");
+
+    // None takes every measure off at once.
+    await show.getByRole("button", { name: "None" }).click();
+    await expect.poll(() => lastAnnouncement(page)).toBe("Took the measures off Circle A");
+    await expect(plotted.getByTestId("circle-area")).toHaveCount(0);
+    await expect(plotted.getByTestId("circle-diameter")).toHaveCount(0);
+  });
+
   test("a triangle's centers, medians and squares on its sides are toggled on and off", async ({ page }, testInfo) => {
     await newGeometry(page);
     await addTriangle(page);

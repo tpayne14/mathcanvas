@@ -37,6 +37,7 @@ import {
   restyledLabel,
   selectedLabel,
   marksLabel,
+  circleDisplayLabel,
   measureName,
   UNIT_WORDS,
   freedLabel,
@@ -90,6 +91,7 @@ import {
   duplicateFigures,
   isGuide,
   setRadius,
+  setCircleDisplay,
   movePoints,
   nextPointNames,
   nudgedValue,
@@ -3268,6 +3270,16 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
                 change,
               ),
               marksLabel(selected, byId, change),
+            )
+          }
+          onCircle={(change) =>
+            save(
+              setCircleDisplay(
+                content,
+                selected.map((f) => f.id),
+                change,
+              ),
+              circleDisplayLabel(selected, byId, change, selected[0]?.type === "circle" ? selected[0].shows : []),
             )
           }
           onReset={(what) => reset(what, selected)}

@@ -2,6 +2,8 @@ import { DEFAULT_EQUATION_FONT_SIZE, DEFAULT_FONT_SIZE, DEFAULT_STYLE, DEFAULT_T
 import { sizeOfPoints } from "./geometry";
 import {
   BOX_KINDS,
+  CIRCLE_MEASURES,
+  type CircleMeasure,
   LENGTH_UNITS,
   LINE_KINDS,
   MAX_HAND_MARKS,
@@ -381,14 +383,27 @@ function figure(value: unknown, p: string, known: ReadonlySet<string>): Figure {
         ...(constraint ? { constraint } : {}),
       };
     }
-    case "circle":
+    case "circle": {
+      let shows: CircleMeasure[] | undefined;
+      if (f.shows !== undefined) {
+        shows = list(f.shows, `${p}.shows`, (v, path) => {
+          if (!CIRCLE_MEASURES.includes(v as CircleMeasure))
+            fail(path, `should be one of ${CIRCLE_MEASURES.map((m) => `"${m}"`).join(", ")}.`);
+          return v as CircleMeasure;
+        });
+        if (new Set(shows).size !== shows.length) fail(`${p}.shows`, "lists a measure twice.");
+      }
       return {
         id,
         type: "circle",
         centerId: pointRef(f.centerId, `${p}.centerId`),
         radius: positive(f.radius, `${p}.radius`),
         style,
+        ...(shows?.length ? { shows } : {}),
+        ...(f.centerHidden === true ? { centerHidden: true } : {}),
+        ...(f.letterHidden === true ? { letterHidden: true } : {}),
       };
+    }
     case "point":
       return { id, type: "point", pointId: pointRef(f.pointId, `${p}.pointId`), style };
     case "segment": {

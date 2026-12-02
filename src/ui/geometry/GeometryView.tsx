@@ -277,6 +277,112 @@ function FigureShape({
   );
 }
 
+/**
+ * What's written on each circle (its `shows`): its radius as a line from its
+ * center up and to the right, its diameter as a line across it, each with its
+ * length beside it, and its circumference and area below it, in words (A is a point's letter).
+ */
+function CircleMeasures({
+  geometry,
+  toBox,
+  textSize,
+}: {
+  geometry: GeometryPicture;
+  toBox: (p: Point) => { x: number; y: number };
+  textSize: number;
+}) {
+  const byId = pointsById(geometry);
+  const textScale = textSize / DEFAULT_GEOMETRY_TEXT_SIZE;
+  const text = (key: string, at: { x: number; y: number }, value: string, testId: string) => (
+    <text
+      key={key}
+      data-testid={testId}
+      x={at.x}
+      y={at.y}
+      fontSize={textSize}
+      fontWeight={700}
+      textAnchor="middle"
+      dominantBaseline="central"
+      fill={INK}
+      stroke="#ffffff"
+      strokeWidth={Math.max(3, 4 * textScale)}
+      strokeLinejoin="round"
+      paintOrder="stroke"
+    >
+      {value}
+    </text>
+  );
+  return (
+    <>
+      {geometry.figures.flatMap((f) => {
+        if (f.type !== "circle" || !f.shows?.length) return [];
+        const c = byId.get(f.centerId);
+        if (!c) return [];
+        const at = toBox(c);
+        const r = f.radius * (toBox({ x: 1, y: 0 }).x - toBox({ x: 0, y: 0 }).x);
+        const line = { stroke: f.style.color, strokeWidth: GEOMETRY_LINE_WIDTH - 1, strokeLinecap: "round" as const };
+        const gap = textSize * 0.9;
+        const out: ReactNode[] = [];
+        if (f.shows.includes("diameter")) {
+          out.push(
+            <line
+              key={`${f.id}-d`}
+              data-testid="circle-diameter"
+              x1={at.x - r}
+              y1={at.y}
+              x2={at.x + r}
+              y2={at.y}
+              {...line}
+            />,
+          );
+          // Below the line, on the left half, clear of the radius (which goes up and right).
+          out.push(
+            text(
+              `${f.id}-dl`,
+              { x: at.x - r / 2, y: at.y + gap },
+              formatMeasure(2 * f.radius),
+              "circle-diameter-label",
+            ),
+          );
+        }
+        if (f.shows.includes("radius")) {
+          const k = Math.SQRT1_2;
+          const end = { x: at.x + r * k, y: at.y - r * k };
+          out.push(
+            <line key={`${f.id}-r`} data-testid="circle-radius" x1={at.x} y1={at.y} x2={end.x} y2={end.y} {...line} />,
+          );
+          // Beside its middle, above and to the left of the line.
+          out.push(
+            text(
+              `${f.id}-rl`,
+              { x: (at.x + end.x) / 2 - gap * k, y: (at.y + end.y) / 2 - gap * k },
+              formatMeasure(f.radius),
+              "circle-radius-label",
+            ),
+          );
+        }
+        const below = [
+          ...(f.shows.includes("circumference")
+            ? [["Circumference", 2 * Math.PI * f.radius, "circle-circumference"] as const]
+            : []),
+          ...(f.shows.includes("area") ? [["Area", Math.PI * f.radius ** 2, "circle-area"] as const] : []),
+        ];
+        below.forEach(([letter, value, testId], i) =>
+          out.push(
+            text(
+              `${f.id}-${testId}`,
+              { x: at.x, y: at.y + r + gap * (1.1 + 1.3 * i) },
+              `${letter} = ${formatMeasure(value)}`,
+              testId,
+            ),
+          ),
+        );
+        return out;
+      })}
+    </>
+  );
+}
+
 /** Where each point's letter goes: out from the middle of the shape it's a corner of. */
 function letterPlaces(geometry: GeometryPicture, toBox: (p: Point) => { x: number; y: number }, offset: number) {
   const byId = pointsById(geometry);
@@ -343,8 +449,14 @@ export const GeometryView = memo(function GeometryView({
     for (const p of figurePoints(f, byId)) {
       if (!colorOf.has(p.id)) colorOf.set(p.id, f.style.color);
       if (marksOf(f).letters) lettered.add(p.id);
-      if (f.type === "point" || f.type === "circle") dotted.add(p.id);
+      if (f.type === "point" || (f.type === "circle" && !f.centerHidden)) dotted.add(p.id);
     }
+  // A circle's center hidden: no dot on the board; in Geometry mode a hollow one, to grab it by.
+  const hollow = new Set(
+    geometry.figures.flatMap((f) =>
+      f.type === "circle" && f.centerHidden && !dotted.has(f.centerId) ? [f.centerId] : [],
+    ),
+  );
   // Guides (which only set a constructed line's direction) aren't drawn.
   const used = geometry.geoPoints.filter((p) => colorOf.has(p.id) && !isGuide(p));
   const coords = Boolean(geometry.showCoordinates);
@@ -426,12 +538,14 @@ export const GeometryView = memo(function GeometryView({
             cx={at.x}
             cy={at.y}
             r={VERTEX_R}
-            fill={colorOf.get(p.id)}
-            stroke="#ffffff"
-            strokeWidth={1.5}
+            fill={hollow.has(p.id) ? "#ffffff" : colorOf.get(p.id)}
+            stroke={hollow.has(p.id) ? colorOf.get(p.id) : "#ffffff"}
+            strokeWidth={hollow.has(p.id) ? 2 : 1.5}
+            data-hollow={hollow.has(p.id) ? "" : undefined}
           />
         );
       })}
+      <CircleMeasures geometry={geometry} toBox={toBox} textSize={textSize} />
       {used
         .filter((p) => lettered.has(p.id) || coords)
         .map((p) => (

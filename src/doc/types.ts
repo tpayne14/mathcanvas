@@ -436,6 +436,15 @@ export type Figure =
       /** In the geometry's units. */
       readonly radius: number;
       readonly style: FigureStyle;
+      /**
+       * What's written on it (the owner's request, 2 December 2026): its radius (a line from its center, with its
+       * length), its diameter (a line across, with its length), its circumference, its area. Missing: none.
+       */
+      readonly shows?: readonly CircleMeasure[];
+      /** Its center's dot isn't drawn on the board. Missing: it is. */
+      readonly centerHidden?: boolean;
+      /** Its center's letter isn't written. Missing: it is. */
+      readonly letterHidden?: boolean;
     }
   | {
       readonly id: string;
@@ -498,6 +507,10 @@ export interface Geometry extends ObjectBase {
   /** How big its letters and measurements are written, in board units. Missing: the default. */
   readonly textSize?: number;
 }
+
+/** What a circle can have written on it, in this order. */
+export const CIRCLE_MEASURES = ["radius", "diameter", "circumference", "area"] as const;
+export type CircleMeasure = (typeof CIRCLE_MEASURES)[number];
 
 /** The most arcs (or ticks) one angle (or side) can be marked with by hand. */
 export const MAX_HAND_MARKS = 3;

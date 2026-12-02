@@ -23,6 +23,7 @@ export const NO_MEASUREMENTS: FigureMarks = { lengths: "none", angles: "none", e
 export const ALL_MEASUREMENTS: FigureMarks = { lengths: "all", angles: "all", equalMarks: true, letters: true };
 
 export function marksOf(figure: Figure): FigureMarks {
+  if (figure.type === "circle" && figure.letterHidden) return { ...NO_MEASUREMENTS, letters: false };
   return figure.type === "polygon" ? (figure.marks ?? NO_MEASUREMENTS) : NO_MEASUREMENTS;
 }
 

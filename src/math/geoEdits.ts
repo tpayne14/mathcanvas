@@ -2,6 +2,7 @@
  * Changes to what's in a geometry object: its points and figures. Pure: each
  * takes the content as it is and returns it changed, for one undo step.
  */
+import { CIRCLE_MEASURES } from "../doc/types";
 import type {
   Figure,
   FigureMarks,
@@ -453,6 +454,29 @@ export function addCircle(
   const point: GeoPoint = { id: newId(), name: name!, x: clean(center.x), y: clean(center.y) };
   const figure: Figure = { id: newId(), type: "circle", centerId: point.id, radius: clean(radius), style };
   return { content: { geoPoints: [...content.geoPoints, point], figures: [...content.figures, figure] }, figure };
+}
+
+/** What's shown on a circle: its measures written on it, its center's dot and its letter. */
+export type CircleDisplay = Pick<Extract<Figure, { type: "circle" }>, "shows" | "centerHidden" | "letterHidden">;
+
+/** The circles among `figureIds` with `change` made to what they show (a missing field, or false, is dropped). */
+export function setCircleDisplay(content: GeoContent, figureIds: Iterable<string>, change: CircleDisplay): GeoContent {
+  const wanted = new Set(figureIds);
+  return {
+    ...content,
+    figures: content.figures.map((f) => {
+      if (!wanted.has(f.id) || f.type !== "circle") return f;
+      const { shows, centerHidden, letterHidden, ...rest } = { ...f, ...change };
+      // Kept in the usual order, whatever order they were turned on in.
+      const ordered = CIRCLE_MEASURES.filter((m) => shows?.includes(m));
+      return {
+        ...rest,
+        ...(ordered.length ? { shows: ordered } : {}),
+        ...(centerHidden ? { centerHidden: true } : {}),
+        ...(letterHidden ? { letterHidden: true } : {}),
+      };
+    }),
+  };
 }
 
 /** A circle's radius changed (at least a hundredth). */

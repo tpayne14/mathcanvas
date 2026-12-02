@@ -1,7 +1,15 @@
 import { Check, Copy, Trash, Unlink, X } from "lucide-react";
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
 import { colorName } from "../../doc/palette";
-import type { Figure, FigureMarks, FigureStyle, GeoPoint, LabelsShown } from "../../doc/types";
+import {
+  CIRCLE_MEASURES,
+  type Figure,
+  type FigureMarks,
+  type FigureStyle,
+  type GeoPoint,
+  type LabelsShown,
+} from "../../doc/types";
+import type { CircleDisplay } from "../../math/geoEdits";
 import { constraintNoun, constraintOf } from "../../math/geoConstraints";
 import { groupName } from "../../math/geoDescribe";
 import { marksOf } from "../../math/geoMarks";
@@ -25,6 +33,7 @@ export function FigureMenu({
   anchor,
   onChange,
   onMarks,
+  onCircle,
   onReset,
   onSnapWhole,
   onScale,
@@ -39,6 +48,8 @@ export function FigureMenu({
   anchor: Spot;
   onChange(change: Partial<FigureStyle>): void;
   onMarks(change: Partial<FigureMarks>): void;
+  /** What circles show: their measures, center and letter. */
+  onCircle?(change: CircleDisplay): void;
   /** Reset angles (equal angles) or Reset sides (equal sides). */
   onReset(what: "angles" | "sides"): void;
   /** Snap to whole sides: the nearest shape whose sides are all whole numbers. */
@@ -94,6 +105,8 @@ export function FigureMenu({
     { label: "On", apply: () => onMarks({ [key]: true }), is: (f: Figure) => marksOf(f)[key] },
   ];
   const polygons = selected.every((f) => f.type === "polygon");
+  const circles = selected.length > 0 && selected.every((f) => f.type === "circle");
+  const shows = (f: Figure) => (f.type === "circle" ? (f.shows ?? []) : []);
   const fillable = selected.every((f) => f.type === "polygon" || f.type === "circle");
   const lined = selected.every((f) => f.type !== "point");
   const kept = selected.map((f) => {
@@ -162,6 +175,65 @@ export function FigureMenu({
             style("Dashed", { dashed: true }, (f) => f.style.dashed),
           ])
         : null}
+      {circles ? (
+        <>
+          {/* Any of its measures, each on or off; None takes them all off. */}
+          <div role="group" aria-label="Show" className="flex flex-wrap items-center gap-1">
+            <span aria-hidden="true" className="min-w-16 text-sm text-muted">
+              Show
+            </span>
+            <Button
+              variant="tool"
+              aria-pressed={all((f) => !shows(f).length)}
+              onClick={() => onCircle?.({ shows: [] })}
+            >
+              None
+            </Button>
+            {CIRCLE_MEASURES.map((m) => {
+              const on = all((f) => shows(f).includes(m));
+              return (
+                <Button
+                  key={m}
+                  variant="tool"
+                  aria-pressed={on}
+                  data-circle-shows={m}
+                  onClick={() =>
+                    onCircle?.({
+                      shows: on ? shows(selected[0]!).filter((x) => x !== m) : [...shows(selected[0]!), m],
+                    })
+                  }
+                >
+                  {m.charAt(0).toUpperCase() + m.slice(1)}
+                </Button>
+              );
+            })}
+          </div>
+          {group("Center", [
+            {
+              label: "Shown",
+              apply: () => onCircle?.({ centerHidden: false }),
+              is: (f) => f.type === "circle" && !f.centerHidden,
+            },
+            {
+              label: "Hidden",
+              apply: () => onCircle?.({ centerHidden: true }),
+              is: (f) => f.type === "circle" && Boolean(f.centerHidden),
+            },
+          ])}
+          {group("Letter", [
+            {
+              label: "Off",
+              apply: () => onCircle?.({ letterHidden: true }),
+              is: (f) => f.type === "circle" && Boolean(f.letterHidden),
+            },
+            {
+              label: "On",
+              apply: () => onCircle?.({ letterHidden: false }),
+              is: (f) => f.type === "circle" && !f.letterHidden,
+            },
+          ])}
+        </>
+      ) : null}
       {polygons ? (
         <>
           {group("Lengths", shown("lengths"))}
