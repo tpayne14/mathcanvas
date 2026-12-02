@@ -132,6 +132,79 @@ test.describe("Geometry mode: measuring, constructing and moving shapes", () => 
     await expect.poll(() => lastAnnouncement(page)).toMatch(/^Added Line \w+ to Geometry 1/);
   });
 
+  test("where lines cross, each angle and length cut off has a + to show it, write x, or mark it", async ({
+    page,
+  }, testInfo) => {
+    await openApp(page);
+    await page.getByRole("button", { name: "Geometry", exact: true }).click();
+    await page.mouse.click(420, 420);
+    await expect(mode(page)).toBeVisible();
+    const box = (await page.getByTestId("geometry-plot").boundingBox())!;
+    const unit = box.width / 12;
+    const tap = (x: number, y: number) => page.mouse.click(box.x + unit * x, box.y + unit * y);
+    // Two level lines, and a transversal across them.
+    for (const [a, b] of [
+      [
+        [2, 3],
+        [10, 3],
+      ],
+      [
+        [2, 6],
+        [10, 6],
+      ],
+      [
+        [4, 1],
+        [8, 8],
+      ],
+    ] as const) {
+      await page.locator('[data-geometry-tool="line"]').click();
+      await tap(a[0], a[1]);
+      await tap(b[0], b[1]);
+    }
+    const spots = page.getByTestId("crossing-spot");
+    // Eight angles, and the length between the two lines.
+    await expect(spots).toHaveCount(9);
+    await expect(spots.filter({ hasNotText: "x" }).first()).toHaveAccessibleName(/^Angle 1 where .+, not shown$/);
+
+    const first = spots.first();
+    const name = ((await first.getAttribute("aria-label")) ?? "").replace(/, not shown$/, "");
+    await first.click();
+    const editor = page.getByTestId("label-editor");
+    await editor.getByRole("button", { name: "Show the angle" }).click();
+    await expect.poll(() => lastAnnouncement(page)).toBe(`Showed ${name.charAt(0).toLowerCase()}${name.slice(1)}`);
+    await expect(first).toHaveAccessibleName(/, \d+(\.\d+)? degrees$/);
+    await expect(page.getByTestId("geometry-plot").getByTestId("crossing-arc")).toHaveCount(1);
+
+    // Its neighbor gets x and two arcs; the length between the lines, its value.
+    await spots.nth(1).click();
+    await editor.getByLabel("Write instead").fill("x");
+    await editor.getByRole("button", { name: "Write it" }).click();
+    await expect(spots.nth(1)).toHaveAccessibleName(/, labeled x$/);
+    await spots.nth(1).click();
+    await editor.getByRole("button", { name: "2 arcs" }).click();
+    await expect(page.getByTestId("geometry-plot").getByTestId("crossing-arc")).toHaveCount(3);
+    await page.keyboard.press("Escape");
+    const length = spots.filter({ has: page.locator("xpath=.") }).last();
+    await length.click();
+    await editor.getByRole("button", { name: "Show the length" }).click();
+    await expect(length).toHaveAccessibleName(/^The length along .+, [\d.]+ long$/);
+    await expectAccessible(page, testInfo, "crossings");
+    await page.screenshot({
+      path: "/tmp/claude-0/-home-user-mathcanvas/4f65a294-69ea-4d2e-a246-8820f6e5c0fb/scratchpad/crossings.png",
+    });
+
+    // Delete takes one off again, back to its +; and on the board only what's shown is drawn.
+    await first.focus();
+    await page.keyboard.press("Delete");
+    await expect(first).toHaveAccessibleName(/, not shown$/);
+    await mode(page).getByRole("button", { name: "Undo" }).click();
+    await expect(first).toHaveAccessibleName(/ degrees$/);
+    await page.getByRole("button", { name: "Done" }).click();
+    const board = page.locator("[data-testid=crossing-marks]").first();
+    await expect(board.locator("[data-label-kind=hidden]")).toHaveCount(0);
+    await expect(board.locator("[data-label-kind=custom]")).toHaveText("x");
+  });
+
   test("Measure reads a distance between any two points, and the angle at the middle of three", async ({ page }) => {
     await withTriangle(page);
     await page.locator('[data-geometry-tool="measure"]').click();

@@ -506,6 +506,21 @@ export interface Geometry extends ObjectBase {
   readonly backgroundOnBoard?: boolean;
   /** How big its letters and measurements are written, in board units. Missing: the default. */
   readonly textSize?: number;
+  /**
+   * What's shown where lines cross (math/geoCrossings.ts): each angle or length cut off, by its key. Missing for
+   * one: nothing but a grey + in Geometry mode.
+   */
+  readonly crossingMarks?: Readonly<Record<string, CrossingMark>>;
+}
+
+/** What one angle (or length) where lines cross shows. */
+export interface CrossingMark {
+  /** Its value is written: its degrees, or its length. */
+  readonly value?: true;
+  /** Text written in its place ("x", "2x+1"), instead of its value. */
+  readonly text?: string;
+  /** How many arcs (or tick marks), chosen by hand (0: none). Missing: an arc while it's shown, no ticks. */
+  readonly marks?: number;
 }
 
 /** What a circle can have written on it, in this order. */

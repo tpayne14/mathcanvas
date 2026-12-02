@@ -2,7 +2,7 @@ import type { Command } from "./commands";
 import { deepEqual } from "./equality";
 import { DEFAULT_GEOMETRY_TEXT_SIZE, GEOMETRY_TEXT_SIZES, geometryTextSize } from "./factories";
 import { displayName } from "./naming";
-import type { DocObject, GeoBackground, Geometry, LengthUnit, ObjectId, Point } from "./types";
+import type { CrossingMark, DocObject, GeoBackground, Geometry, LengthUnit, ObjectId, Point } from "./types";
 import { movePoints, resolvePoints, type GeoContent } from "../math/geoEdits";
 import { describeVertex, UNIT_WORDS } from "../math/geoDescribe";
 import {
@@ -50,6 +50,8 @@ export interface GeometryActions {
   setShowCoordinates(id: ObjectId, on: boolean): boolean;
   /** How big its letters and measurements are written, in board units (see GEOMETRY_TEXT_SIZES). */
   setGeometryTextSize(id: ObjectId, size: number): boolean;
+  /** What one angle or length where lines cross shows (null: nothing but its +), said as `label`. */
+  setCrossingMark(id: ObjectId, key: string, mark: CrossingMark | null, label: string): boolean;
 }
 
 interface Context {
@@ -202,6 +204,21 @@ export function createGeometryActions({ get, execute }: Context): GeometryAction
           ? { type: "update", id, patch: {}, clear: ["textSize"] }
           : { type: "update", id, patch: { textSize: size } },
         `Set the text size of ${displayName(geo)} to ${name}`,
+      );
+    },
+
+    setCrossingMark(id, key, mark, label) {
+      const geo = geometry(id);
+      if (!geo) return false;
+      const { [key]: before, ...others } = geo.crossingMarks ?? {};
+      const kept = mark && Object.keys(mark).length ? mark : null;
+      if (deepEqual(before ?? null, kept)) return false;
+      const all = kept ? { ...others, [key]: kept } : others;
+      return execute(
+        Object.keys(all).length
+          ? { type: "update", id, patch: { crossingMarks: all } }
+          : { type: "update", id, patch: {}, clear: ["crossingMarks"] },
+        label,
       );
     },
 

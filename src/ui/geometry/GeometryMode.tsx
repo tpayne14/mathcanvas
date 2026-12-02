@@ -20,7 +20,7 @@ import {
   nextFigureStyle,
 } from "../../doc/factories";
 import { displayName } from "../../doc/naming";
-import type { Figure, FigureStyle, Geometry, LengthUnit, Point } from "../../doc/types";
+import type { CrossingMark, Figure, FigureStyle, Geometry, LengthUnit, Point } from "../../doc/types";
 import { POLYGON_MAX, POLYGON_MIN } from "../../doc/types";
 import {
   addedLabel,
@@ -37,6 +37,7 @@ import {
   restyledLabel,
   selectedLabel,
   marksLabel,
+  handMarkCount,
   circleDisplayLabel,
   measureName,
   UNIT_WORDS,
@@ -159,7 +160,7 @@ import { ConstructMenu } from "./ConstructMenu";
 import { geoFrame } from "./geoFrame";
 import { GeometryView, type GeometryPicture, type PolygonDraft } from "./GeometryView";
 import { LabelEditor } from "./LabelEditor";
-import { marksLayout } from "./marksLayout";
+import { crossingLayout, marksLayout, type CrossingSpot } from "./marksLayout";
 import { textSizeOptions } from "./units";
 import { placeReadout, type Shape } from "../graphing/dragReadout";
 import { takesText } from "../keys";
@@ -562,7 +563,14 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
     anchor: Spot;
     byKeyboard: boolean;
   } | null>(null);
+  /** The options of an angle or length where lines cross, open beside it. */
+  const [crossEdit, setCrossEdit] = useState<{
+    spot: CrossingSpot;
+    anchor: Spot;
+    byKeyboard: boolean;
+  } | null>(null);
   const labelKeysId = useId();
+  const crossKeysId = useId();
   const textSizeId = useId();
   /** The More shapes flyout, open beside its button. */
   const [more, setMore] = useState<{ anchor: Spot; byKeyboard: boolean } | null>(null);
@@ -1886,9 +1894,21 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
     if (open?.byKeyboard) setFocusRequest(open.key);
   };
 
+  const closeCrossEdit = () => {
+    const open = crossEdit;
+    setCrossEdit(null);
+    if (open?.byKeyboard) setFocusRequest(`cross:${open.spot.key}`);
+  };
+
+  /** What an angle or length where lines cross shows (null: only its +), said as one undo step. */
+  const markCrossing = (spot: CrossingSpot, mark: CrossingMark | null, label: string) => {
+    actions.setCrossingMark(geometry.id, spot.key, mark, label);
+  };
+
   /** A measurement's options, beside it. */
   const openLabel = (spot: LabelSpot, el: HTMLElement, byKeyboard: boolean) => {
     setMenu(null);
+    setCrossEdit(null);
     const box = el.getBoundingClientRect();
     setLabelEdit({
       key: spot.key,
@@ -2002,6 +2022,7 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
           setLineStart(null);
           announce("Took back the line's first point");
         } else if (labelEdit) closeLabelEdit();
+        else if (crossEdit) closeCrossEdit();
         else if (chips) closeChips();
         else if (more) closeMore();
         else if (constructMenu) closeConstruct();
@@ -2612,6 +2633,7 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
    * A measurement's button, in drawing units: 28 pixels tall (over WCAG's 24) at the usual text size,
    * taller with bigger text, and as wide as what's written.
    */
+  const sizeOf = (b: { width: number; height: number }) => ({ w: b.width, h: b.height });
   const labelBox = (text: string) => {
     const height = (28 / scale) * Math.max(1, textScale);
     return { height, width: Math.max(height, text.length * 10 * textScale + 12) };
@@ -2621,7 +2643,7 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
    * anywhere inside it) goes at its middle, or if a measurement or another grab
    * spot is there, the first place toward a corner or a side that's clear.
    */
-  const clearBodies = (list: Handle[], labels: readonly LabelSpot[]): Handle[] => {
+  const clearBodies = (list: Handle[], labels: readonly Pick<LabelSpot, "at" | "text">[]): Handle[] => {
     const size = HANDLE / scale;
     const boxes = [
       ...labels.map((l) => {
@@ -2653,9 +2675,14 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
   };
   const shown: GeometryPicture = { ...geometry, ...draft, ...view };
   const labelSpots = tool === "select" ? labelSpotsOf(shown, scale) : [];
+  // Where lines cross: a button on each angle and length (a grey + until it's shown).
+  const crossLaid = tool === "select" ? crossingLayout(shown, scale) : [];
   const handles =
     tool === "select" || tool === "pan"
-      ? clearBodies(handlesOf(draft, geometry.lengthUnit), labelSpots)
+      ? clearBodies(handlesOf(draft, geometry.lengthUnit), [
+          ...labelSpots,
+          ...crossLaid.map((c) => ({ at: c.labelAt, text: c.label.kind === "hidden" ? "+" : c.label.text })),
+        ])
       : picking
         ? handlesOf(draft, geometry.lengthUnit).filter((h) => {
             const t = h.target;
@@ -2668,6 +2695,31 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
             return t.kind !== "radius";
           })
         : [];
+  // A + that would crowd another button (a corner, a measurement, another +) is left out until zoomed in;
+  // one shown always stays.
+  const crossSpots = (() => {
+    // Buttons apart, not overlapping: each is at least 28 pixels, past the 24 a touch target needs.
+    const gap = 1 / scale;
+    const taken = [
+      ...handles.map((h) => ({ ...frame.toBox(h.at), w: HANDLE / scale, h: HANDLE / scale })),
+      ...labelSpots.map((l) => ({ x: l.at.x, y: l.at.y, ...sizeOf(labelBox(l.text)) })),
+    ];
+    const kept: CrossingSpot[] = [];
+    for (const c of [...crossLaid].sort(
+      (a, b) => Number(a.label.kind === "hidden") - Number(b.label.kind === "hidden"),
+    )) {
+      const { w, h } = sizeOf(labelBox(c.label.kind === "hidden" ? "+" : c.label.text));
+      const clear = taken.every(
+        (t) =>
+          Math.abs(c.labelAt.x - t.x) * 2 >= w + t.w + gap * 2 || Math.abs(c.labelAt.y - t.y) * 2 >= h + t.h + gap * 2,
+      );
+      if (!clear && c.label.kind === "hidden") continue;
+      kept.push(c);
+      taken.push({ x: c.labelAt.x, y: c.labelAt.y, w, h });
+    }
+    // Back in their own order, so Tab goes through them as they're laid out.
+    return crossLaid.filter((c) => kept.includes(c));
+  })();
   const editing = labelEdit ? content.figures.find((f) => f.id === labelEdit.figureId) : undefined;
   const highlight =
     drag?.kind === "move"
@@ -3223,6 +3275,57 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
                       />
                     );
                   })}
+                  {crossSpots.map((c) => {
+                    const hidden = c.label.kind === "hidden";
+                    const { width, height } = labelBox(hidden ? "+" : c.label.text);
+                    const name = `${c.name.charAt(0).toUpperCase()}${c.name.slice(1)}`;
+                    const said = hidden
+                      ? "not shown"
+                      : c.label.kind === "custom"
+                        ? `labeled ${c.label.text}`
+                        : c.which === "angle"
+                          ? `${c.value.replace("°", "")} degrees`
+                          : `${c.value} long`;
+                    return (
+                      <button
+                        key={c.key}
+                        type="button"
+                        data-label={`cross:${c.key}`}
+                        data-testid="crossing-spot"
+                        aria-label={`${name}, ${said}`}
+                        aria-describedby={crossKeysId}
+                        className="mc-graphing-handle absolute rounded-md"
+                        style={{
+                          left: c.labelAt.x - width / 2,
+                          top: c.labelAt.y - height / 2,
+                          width,
+                          height,
+                          pointerEvents: "auto",
+                          cursor: "pointer",
+                          zIndex: 1,
+                        }}
+                        onKeyDown={(e) => {
+                          // Delete takes it off again: back to its +.
+                          if ((e.key === "Delete" || e.key === "Backspace") && !hidden) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            const mark = geometry.crossingMarks?.[c.key];
+                            markCrossing(c, mark?.marks === undefined ? null : { marks: mark.marks }, `Hid ${c.name}`);
+                          }
+                        }}
+                        onClick={(e) => {
+                          setMenu(null);
+                          setLabelEdit(null);
+                          const box = e.currentTarget.getBoundingClientRect();
+                          setCrossEdit({
+                            spot: c,
+                            anchor: { left: box.left, top: box.top, right: box.right, bottom: box.bottom },
+                            byKeyboard: e.detail === 0,
+                          });
+                        }}
+                      />
+                    );
+                  })}
                 </div>
               </div>
             </div>
@@ -3252,6 +3355,10 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
           </div>
         </div>
       </div>
+      <p id={crossKeysId} className="sr-only">
+        Enter opens it: show its value, write something else in its place, or choose its arcs or tick marks. Delete
+        takes it off again.
+      </p>
       <p id={labelKeysId} className="sr-only">
         Enter opens it: type a length or an angle and the shape changes to fit, hide it, or write something else in its
         place. Delete hides it.
@@ -3319,6 +3426,52 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
           onClose={closeLabelEdit}
         />
       ) : null}
+      {crossEdit
+        ? (() => {
+            // The same angle or length as it is now (the shapes may have moved under it), or closed if it's gone.
+            const spot = crossSpots.find((c) => c.key === crossEdit.spot.key) ?? crossEdit.spot;
+            const mark = geometry.crossingMarks?.[spot.key];
+            const keep = mark?.marks === undefined ? {} : { marks: mark.marks };
+            const title = `${spot.name.charAt(0).toUpperCase()}${spot.name.slice(1)}`;
+            return (
+              <LabelEditor
+                key={spot.key}
+                title={title}
+                which={spot.which === "angle" ? "angle" : "side"}
+                value={spot.value}
+                override={mark?.text ? { text: mark.text } : mark?.value ? undefined : { hidden: true }}
+                anchor={crossEdit.anchor}
+                onHide={() => {
+                  markCrossing(spot, mark?.marks === undefined ? null : keep, `Hid ${spot.name}`);
+                  closeCrossEdit();
+                }}
+                onShow={() => {
+                  markCrossing(spot, { value: true, ...keep }, `Showed ${spot.name}`);
+                  closeCrossEdit();
+                }}
+                onWrite={(text) => {
+                  markCrossing(spot, { text, ...keep }, `Wrote ${text} for ${spot.name}`);
+                  closeCrossEdit();
+                }}
+                handMark={mark?.marks}
+                onHandMark={(count) => {
+                  const { marks: _old, ...rest } = mark ?? {};
+                  const noun = spot.which === "angle" ? "arcs" : "tick marks";
+                  markCrossing(
+                    spot,
+                    count === null ? rest : { ...rest, marks: count },
+                    count === null
+                      ? `Gave ${spot.name} its usual marks`
+                      : count === 0
+                        ? `Took the ${noun} off ${spot.name}`
+                        : `Marked ${spot.name} with ${handMarkCount(spot.which === "angle" ? "angle" : "side", count)}`,
+                  );
+                }}
+                onClose={closeCrossEdit}
+              />
+            );
+          })()
+        : null}
       {constructMenu ? (
         <ConstructMenu
           anchor={constructMenu.anchor}

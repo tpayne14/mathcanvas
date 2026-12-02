@@ -4,6 +4,7 @@ import {
   BOX_KINDS,
   CIRCLE_MEASURES,
   type CircleMeasure,
+  type CrossingMark,
   LENGTH_UNITS,
   LINE_KINDS,
   MAX_HAND_MARKS,
@@ -323,6 +324,28 @@ function handMarks(value: unknown, path: string, count: number): Record<string, 
   return out;
 }
 
+/** What's shown where lines cross: each mark kept if it shows something; anything else is dropped. */
+function crossingMarks(value: unknown, path: string): Record<string, CrossingMark> {
+  const r = record(value, path);
+  const out: Record<string, CrossingMark> = {};
+  for (const [key, v] of Object.entries(r)) {
+    if (!/^[al]:/.test(key) || key.length > 300 || typeof v !== "object" || v === null) continue;
+    const m = v as Json;
+    const text = typeof m.text === "string" && m.text.trim() ? m.text.trim().slice(0, 40) : undefined;
+    const marks =
+      typeof m.marks === "number" && Number.isInteger(m.marks) && m.marks >= 0 && m.marks <= MAX_HAND_MARKS
+        ? m.marks
+        : undefined;
+    const mark: CrossingMark = {
+      ...(m.value === true && !text ? { value: true as const } : {}),
+      ...(text ? { text } : {}),
+      ...(marks === undefined ? {} : { marks }),
+    };
+    if (Object.keys(mark).length) out[key] = mark;
+  }
+  return out;
+}
+
 function figureMarks(value: unknown, path: string, corners: number): FigureMarks {
   const m = record(value, path);
   const sideLabels = m.sideLabels === undefined ? {} : labelOverrides(m.sideLabels, `${path}.sideLabels`, corners);
@@ -576,6 +599,10 @@ function object(value: unknown, path: string, expectedId: string): DocObject {
         ...(o.showCoordinates === true ? { showCoordinates: true } : {}),
         ...(o.backgroundOnBoard === true ? { backgroundOnBoard: true } : {}),
         ...(o.textSize === undefined ? {} : { textSize: positive(o.textSize, `${path}.textSize`) }),
+        ...(() => {
+          const marks = o.crossingMarks === undefined ? {} : crossingMarks(o.crossingMarks, `${path}.crossingMarks`);
+          return Object.keys(marks).length ? { crossingMarks: marks } : {};
+        })(),
       };
     case "image": {
       // Only a picture carried inside the file: never a link the board would fetch from somewhere.

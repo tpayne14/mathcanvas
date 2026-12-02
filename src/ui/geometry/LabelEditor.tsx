@@ -35,8 +35,8 @@ export function LabelEditor({
   value: string;
   override: LabelOverride | undefined;
   anchor: Spot;
-  /** Makes it this; returns why it can't, or null when it's done. */
-  onSolve(typed: string, keepCenter: boolean): string | null;
+  /** Makes it this; returns why it can't, or null when it's done. Missing: it can't be typed (where lines cross). */
+  onSolve?(typed: string, keepCenter: boolean): string | null;
   onHide(): void;
   onShow(): void;
   onWrite(text: string): void;
@@ -70,6 +70,7 @@ export function LabelEditor({
 
   const solve = (e: FormEvent) => {
     e.preventDefault();
+    if (!onSolve) return;
     const problem = onSolve(typed, keepCenter);
     setError(problem ?? "");
   };
@@ -95,47 +96,58 @@ export function LabelEditor({
           Close options
         </Button>
       </div>
-      <form onSubmit={solve} className="flex flex-wrap items-end gap-2">
-        <div className="flex flex-col gap-1">
-          <label htmlFor={valueId} className="text-sm font-semibold">
-            {side ? "Length" : "Angle, in degrees"}
-          </label>
-          <input
-            id={valueId}
-            className={INPUT}
-            inputMode="decimal"
-            autoComplete="off"
-            value={typed}
-            aria-describedby={error ? errorId : undefined}
-            aria-invalid={error ? true : undefined}
-            onChange={(e) => setTyped(e.target.value)}
-          />
-        </div>
-        <Button type="submit" variant="primary">
-          {side ? "Set length" : "Set angle"}
-        </Button>
-      </form>
-      {side ? (
-        <label htmlFor={centerId} className="flex min-h-(--mc-target) items-center gap-2 text-sm">
-          <input
-            id={centerId}
-            type="checkbox"
-            className="size-5"
-            checked={keepCenter}
-            onChange={(e) => setKeepCenter(e.target.checked)}
-          />
-          Keep its middle still (both ends move)
-        </label>
-      ) : null}
-      <p className="text-sm text-muted">
-        {side ? "Like 5, 2.5, 3/2 or sqrt(2)." : "Like 90 or 22.5."} The shape changes to fit.
-      </p>
+      {onSolve ? (
+        <>
+          <form onSubmit={solve} className="flex flex-wrap items-end gap-2">
+            <div className="flex flex-col gap-1">
+              <label htmlFor={valueId} className="text-sm font-semibold">
+                {side ? "Length" : "Angle, in degrees"}
+              </label>
+              <input
+                id={valueId}
+                className={INPUT}
+                inputMode="decimal"
+                autoComplete="off"
+                value={typed}
+                aria-describedby={error ? errorId : undefined}
+                aria-invalid={error ? true : undefined}
+                onChange={(e) => setTyped(e.target.value)}
+              />
+            </div>
+            <Button type="submit" variant="primary">
+              {side ? "Set length" : "Set angle"}
+            </Button>
+          </form>
+          {side ? (
+            <label htmlFor={centerId} className="flex min-h-(--mc-target) items-center gap-2 text-sm">
+              <input
+                id={centerId}
+                type="checkbox"
+                className="size-5"
+                checked={keepCenter}
+                onChange={(e) => setKeepCenter(e.target.checked)}
+              />
+              Keep its middle still (both ends move)
+            </label>
+          ) : null}
+          <p className="text-sm text-muted">
+            {side ? "Like 5, 2.5, 3/2 or sqrt(2)." : "Like 90 or 22.5."} The shape changes to fit.
+          </p>
+        </>
+      ) : (
+        <p className="text-sm">
+          {side ? "Length" : "Angle"}: <strong>{value}</strong>
+        </p>
+      )}
       {error ? (
         <p id={errorId} role="alert" className="text-sm font-semibold text-danger">
           {error}
         </p>
       ) : null}
-      <form onSubmit={write} className="flex flex-wrap items-end gap-2 border-t-2 border-border pt-2">
+      <form
+        onSubmit={write}
+        className={`flex flex-wrap items-end gap-2${onSolve ? " border-t-2 border-border pt-2" : ""}`}
+      >
         <div className="flex flex-col gap-1">
           <label htmlFor={textId} className="text-sm font-semibold">
             Write instead

@@ -16,15 +16,15 @@ import { geoGridStep } from "../../math/geoShapes";
 import { marksOf } from "../../math/geoMarks";
 import { geoFrame } from "./geoFrame";
 import { BisectorHalves, KeptBadges, MeasureOverlay } from "./GeometryExtras";
-import { GeometryMarks } from "./GeometryMarks";
-import { marksLayout } from "./marksLayout";
+import { CrossingMarks, GeometryMarks } from "./GeometryMarks";
+import { crossingLayout, marksLayout } from "./marksLayout";
 
 /** What GeometryView draws: a geometry's view and content (a draft of it while something's dragged). */
 export type GeometryPicture = Pick<
   Geometry,
   "size" | "unit" | "center" | "background" | "geoPoints" | "figures" | "backgroundOnBoard"
 > &
-  Partial<Pick<Geometry, "showCoordinates" | "textSize">>;
+  Partial<Pick<Geometry, "showCoordinates" | "textSize" | "crossingMarks">>;
 
 /** A polygon being drawn corner by corner: its corners so far, and where the next one would go. */
 export interface PolygonDraft {
@@ -529,6 +529,7 @@ export const GeometryView = memo(function GeometryView({
           })
         : null}
       <GeometryMarks figures={geometry.figures} layout={layout} showHidden={showHidden} textScale={textScale} />
+      <CrossingMarks spots={crossingLayout(geometry, scale)} showHidden={showHidden} textScale={textScale} />
       <BisectorHalves figures={geometry.figures} byId={byId} toBox={toBox} textScale={textScale} />
       {kept ? (
         <KeptBadges figures={geometry.figures} byId={byId} toBox={toBox} scale={scale ?? 1} textSize={textSize} />

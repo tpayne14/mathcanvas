@@ -102,6 +102,7 @@ const PATCHABLE: Record<DocObject["type"], ReadonlySet<string>> = {
     "showCoordinates",
     "textSize",
     "backgroundOnBoard",
+    "crossingMarks",
   ]),
   image: new Set(["position", "rotation", "label", "style", "size", "src", "alt", "link"]),
   table: new Set(["position", "rotation", "label", "style", "size", "cells", "fontSize"]),
