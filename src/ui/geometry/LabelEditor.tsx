@@ -47,13 +47,16 @@ export function LabelEditor({
   onClose(): void;
 }) {
   const { menu, at } = useBesideSpot(anchor);
-  useCloseOnOutsidePress(menu, onClose);
+  const [text, setText] = useState(override && "text" in override ? override.text : "");
+  // Text written in its place, emptied: the value shows again, as with Show (the owner's request, 2 December 2026).
+  const emptied = !text.trim() && override !== undefined && "text" in override;
+  const close = () => (emptied ? onShow() : onClose());
+  useCloseOnOutsidePress(menu, close);
   const valueId = useId();
   const textId = useId();
   const centerId = useId();
   const errorId = useId();
   const [typed, setTyped] = useState(value);
-  const [text, setText] = useState(override && "text" in override ? override.text : "");
   const [keepCenter, setKeepCenter] = useState(false);
   const [error, setError] = useState("");
   const side = which === "side";
@@ -73,6 +76,7 @@ export function LabelEditor({
   const write = (e: FormEvent) => {
     e.preventDefault();
     if (text.trim()) onWrite(text.trim());
+    else if (emptied) onShow();
     else setError("Type what to write instead, like x.");
   };
 
@@ -87,7 +91,7 @@ export function LabelEditor({
     >
       <div className="flex items-center justify-between gap-2">
         <p className="font-bold">{title}</p>
-        <Button variant="ghost" iconOnly icon={<X size={18} />} title="Close" onClick={onClose}>
+        <Button variant="ghost" iconOnly icon={<X size={18} />} title="Close" onClick={close}>
           Close options
         </Button>
       </div>
