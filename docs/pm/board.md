@@ -25,7 +25,7 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 
 ## In progress
 
-- **Geometry sides like angles (2 December 2026, [this session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)):** a polygon's sides already have it (length beside the side, its options with ticks, a letter and Hide, a grey + when hidden); asked the owner which lines lack it (constructed lines, a circle's radius?).
+- **The owner's eight geometry requests (2 December 2026, [this session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)):** (1) a blank variable name shows the length; (2) "auto" angle arcs use as few arcs as possible (all equal: one each), every shape; (3) a circle's edge drags its radius, its center moves it; (4) whole-number radius with Integer sides; (5) Snap to grid for circles; (6) a circle shows its radius, diameter, circumference or none, and can hide its center and letter; (7) tools for lines and parallel and perpendicular lines; (8) a grey + wherever those lines make an angle or a closed length with other shapes. Request 8 answers the question on sides: constructed lines need it.
 
 ---
 
