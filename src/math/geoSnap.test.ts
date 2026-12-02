@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createGeometry } from "../doc/factories";
 import type { Point } from "../doc/types";
-import { addPolygon } from "./geoEdits";
+import { addCircle, addPolygon } from "./geoEdits";
 import { distanceBetween, interiorAngles } from "./geoMeasure";
 import { circleCrossings, snapNewCorner, snapTranslation, snapVertex, type SnapOptions } from "./geoSnap";
 
@@ -218,5 +218,20 @@ describe("snapping switches", () => {
     expect(Math.abs(length - Math.round(length))).toBeLessThan(1e-6);
     const degrees = interiorAngles([{ x: 0, y: 0 }, { x: 4, y: 0 }, at])[1]!;
     expect(Math.abs(degrees - Math.round(degrees))).toBeLessThan(1e-6);
+  });
+});
+
+describe("snapVertex for a point with no neighbors", () => {
+  it("puts a circle's center on a gridline crossing near it, with Snap to grid", () => {
+    const { content } = addCircle(createGeometry({ position: { x: 0, y: 0 } }), { x: 0, y: 0 }, 2, style, ids);
+    const center = content.geoPoints[0]!;
+    expect(
+      snapVertex(content, center.id, { x: 3.08, y: 1.93 }, { ...free, grid: true, gridCapture: 0.2 }),
+    ).toMatchObject({ x: 3, y: 2, snapped: "grid" });
+    // Without it, or too far from a crossing, it goes where it's put.
+    expect(snapVertex(content, center.id, { x: 3.08, y: 1.93 }, free)).toMatchObject({ x: 3.08, y: 1.93 });
+    expect(snapVertex(content, center.id, { x: 3.4, y: 1.5 }, { ...free, grid: true, gridCapture: 0.2 })).toMatchObject(
+      { x: 3.4, y: 1.5, snapped: "none" },
+    );
   });
 });

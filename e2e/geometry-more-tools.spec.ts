@@ -62,6 +62,70 @@ test.describe("Geometry mode: circles, triangle centers, dilations and comparing
     await expectAccessible(page, testInfo, "circle measures");
   });
 
+  test("a circle's edge drags its radius and its center moves it, snapping to the grid", async ({ page }) => {
+    await newGeometry(page);
+    await page.locator('[data-geometry-tool="circle"]').click();
+    await page.getByTestId("geometry-plot").click({ position: { x: 300, y: 300 } });
+    await expect.poll(() => lastAnnouncement(page)).toMatch(/^Added Circle A to Geometry 1: radius 3$/);
+    await page.locator('[data-geometry-tool="select"]').click();
+    const body = handle(page, /^Circle A, the whole shape/);
+    const center = handle(page, /^Vertex A of Circle A/);
+    const where = async () => (await center.getAttribute("aria-label")) ?? "";
+    const before = await where();
+    // Where it is on screen: its center's grab spot, and the radius's at its right edge.
+    const ring = async () => {
+      const at = async (name: RegExp) => {
+        const b = (await handle(page, name).boundingBox())!;
+        return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+      };
+      const mid = await at(/^Vertex A of Circle A/);
+      const edge = await at(/^Radius of Circle A/);
+      return { x: mid.x, y: mid.y, r: edge.x - mid.x };
+    };
+
+    // Its edge dragged out at the lower left (not the radius's grab spot): longer, and it stays where it was.
+    let c = await ring();
+    const k = Math.SQRT1_2;
+    await page.mouse.move(c.x - c.r * k, c.y + c.r * k);
+    await page.mouse.down();
+    await page.mouse.move(c.x - c.r * k * 1.25, c.y + c.r * k * 1.25, { steps: 6 });
+    await page.mouse.up();
+    await expect(body).toHaveAccessibleName(/radius (3\.[5-9]|4[;.])/);
+    expect(await where()).toBe(before);
+
+    // With Integer sides, the edge drags to whole numbers.
+    await page.getByTestId("snap-sides").click();
+    c = await ring();
+    await page.mouse.move(c.x + c.r, c.y);
+    await page.mouse.down();
+    await page.mouse.move(c.x + c.r * 0.77, c.y + 3, { steps: 6 });
+    await page.mouse.up();
+    await expect(body).toHaveAccessibleName(/radius \d+; /);
+    await page.getByTestId("snap-sides").click();
+
+    // Dragged from inside (not its center), it doesn't move; a tap there selects it.
+    c = await ring();
+    await page.mouse.move(c.x + c.r / 2, c.y + c.r / 3);
+    await page.mouse.down();
+    await page.mouse.move(c.x + c.r / 2 + 60, c.y + c.r / 3 + 40, { steps: 6 });
+    await page.mouse.up();
+    expect(await where()).toBe(before);
+    await page.mouse.click(c.x + c.r / 2, c.y + c.r / 3);
+    await expect(menu(page)).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    // Its center moves it, onto a gridline crossing (Snap to grid is on).
+    c = await ring();
+    await page.mouse.move(c.x, c.y);
+    await page.mouse.down();
+    // One unit right and one down, a little off: it lands on the crossing at (4, 5).
+    const unit = c.r / 3;
+    await page.mouse.move(c.x + unit + 4, c.y + unit - 3, { steps: 8 });
+    await page.mouse.up();
+    await expect.poll(where).not.toBe(before);
+    expect(await where()).toBe("Vertex A of Circle A at (4, 5)");
+  });
+
   test("a triangle's centers, medians and squares on its sides are toggled on and off", async ({ page }, testInfo) => {
     await newGeometry(page);
     await addTriangle(page);

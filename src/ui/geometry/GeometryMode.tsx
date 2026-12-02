@@ -260,6 +260,8 @@ type Drag =
       readonly moved: boolean;
       readonly adding: boolean;
       readonly boxed: readonly string[];
+      /** Pressed inside a circle (not on its edge or center): a tap selects it, a drag draws a box. */
+      readonly tapSelects?: string;
     };
 
 /** A polygon being drawn corner by corner. `cursor`: the keyboard's crosshair, where the next corner goes. */
@@ -442,16 +444,22 @@ function dragged(
   const figure = original.figures.find((f) => f.id === target.figureId);
   if (!figure || followsOthers(original, figure)) return { content: original, snap: null };
   if (target.kind === "radius") {
-    // The edge goes where it's dragged: the radius is how far that is from the center (whole, with whole sides).
+    // The edge goes where it's dragged, from wherever on it it was pressed: the radius is how far that is from
+    // the center. Whole with whole sides; with Snap to grid, a whole number of grid steps when close to one.
     if (figure.type !== "circle") return { content: original, snap: null };
     const c = original.geoPoints.find((g) => g.id === figure.centerId);
     if (!c) return { content: original, snap: null };
-    const edge = { x: c.x + figure.radius + (at.x - start.x), y: c.y + (at.y - start.y) };
-    const r = Math.hypot(edge.x - c.x, edge.y - c.y);
-    return {
-      content: setRadius(original, figure.id, rules.whole ? Math.max(1, Math.round(r)) : roundTo(r, precision)),
-      snap: null,
-    };
+    const r = Math.max(
+      precision,
+      figure.radius + Math.hypot(at.x - c.x, at.y - c.y) - Math.hypot(start.x - c.x, start.y - c.y),
+    );
+    const steps = Math.max(1, Math.round(r / rules.step)) * rules.step;
+    const radius = rules.whole
+      ? Math.max(1, Math.round(r))
+      : rules.grid && Math.abs(steps - r) <= rules.gridCapture
+        ? steps
+        : roundTo(r, precision);
+    return { content: setRadius(original, figure.id, radius), snap: null };
   }
   let ids: readonly string[] =
     target.kind === "side" ? (sideEnds(figure, target.index) ?? []) : pointsOfFigures(original, [figure.id]);
@@ -1355,6 +1363,12 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
         return;
       }
       const before = now.adding ? latest.current.selected.map((f) => f.id) : [];
+      if (now.kind === "box" && !now.moved && now.tapSelects) {
+        const id = now.tapSelects;
+        if (!now.adding) selectNow([id], now.client, false);
+        else selectNow(before.includes(id) ? before.filter((b) => b !== id) : [...before, id], now.client, false);
+        return;
+      }
       if (now.kind === "box") {
         if (!now.moved) return;
         selectNow([...before, ...now.boxed.filter((id) => !before.includes(id))], now.client, false);
@@ -1517,8 +1531,23 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
       const target =
         parseTarget(spot?.dataset.target) ??
         (spot?.dataset.figure ? ({ kind: "body", figureId: spot.dataset.figure } as const) : null);
-      if (!target) {
-        setDrag({ kind: "box", pointerId: e.pointerId, client, from: client, moved: false, adding, boxed: [] });
+      // Inside a circle: only its edge (the radius) and its center (where it is) are dragged (the owner's
+      // request, 2 December 2026). A tap there still selects it; a drag draws a box, as on the empty grid.
+      const inside =
+        target?.kind === "body" && all.figures.find((f) => f.id === target.figureId)?.type === "circle"
+          ? target.figureId
+          : undefined;
+      if (!target || inside) {
+        setDrag({
+          kind: "box",
+          pointerId: e.pointerId,
+          client,
+          from: client,
+          moved: false,
+          adding,
+          boxed: [],
+          tapSelects: inside,
+        });
         follow(e.pointerId);
         return;
       }
@@ -1641,9 +1670,10 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
       if (target.kind === "radius") {
         const circle = content.figures.find((f) => f.id === target.figureId);
         if (circle?.type !== "circle") return;
-        // Right or up: longer; left or down: shorter, to the next gridline.
+        // Right or up: longer; left or down: shorter, to the next gridline (the next whole number, with whole sides).
         const way = arrow[0] + arrow[1] > 0 ? 1 : -1;
-        const r = Math.max(step, nudgedValue(circle.radius, way, step, count));
+        const by = snapSides ? Math.max(1, Math.round(step)) : step;
+        const r = Math.max(by, nudgedValue(circle.radius, way, by, count));
         next = setRadius(content, circle.id, r);
         save(next, movedLabel(next, target), `geo:${geometry.id}:${targetKey(target)}`);
         return;

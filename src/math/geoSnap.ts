@@ -186,8 +186,8 @@ export function snapVertex(content: GeoContent, pointId: string, pointer: Point,
     y: roundTo(pointer.y, options.precision),
     snapped: "none",
   };
-  if (!around) return free;
-  const neighbors = around.ids.map((id) => byId.get(id)).filter((p): p is GeoPoint => Boolean(p));
+  // A point with no neighbors (a circle's center, a point on its own) still snaps to the grid.
+  const neighbors = (around?.ids ?? []).map((id) => byId.get(id)).filter((p): p is GeoPoint => Boolean(p));
   const done = (p: Point, snapped: Snapped, rightAt?: string): SnapResult => ({
     x: clean(p.x),
     y: clean(p.y),
@@ -299,6 +299,7 @@ export function snapVertex(content: GeoContent, pointId: string, pointer: Point,
     }
   }
 
+  if (!around) return free;
   const right = rightAngleSnap(around.figure, byId, pointId, pointer, options.rightWithin);
   if (right) return done(right.at, "right", right.rightAt);
   return free;

@@ -222,6 +222,21 @@ function FigureShape({
           pointerEvents={pressable ? "all" : "none"}
           {...press}
         />
+        {pressable ? (
+          // Its edge, pressed within a finger's width: dragging it changes the radius.
+          <circle
+            data-testid="circle-edge"
+            data-target={`radius:${figure.id}`}
+            cx={center.x}
+            cy={center.y}
+            r={r}
+            fill="none"
+            stroke="transparent"
+            strokeWidth={hitWidth}
+            pointerEvents="stroke"
+            style={{ cursor: "nesw-resize" }}
+          />
+        ) : null}
       </g>
     );
   }
