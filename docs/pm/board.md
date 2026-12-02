@@ -25,7 +25,7 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 
 ## In progress
 
-- **The owner's two requests (2 December 2026, [this session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)):** a tool's focus outline staying after a shortcut picks another tool; geometry sides with labels and options like angles (tick marks, a letter, hide, a grey plus when hidden).
+- **Geometry sides like angles (2 December 2026, [this session](https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ)):** a polygon's sides already have it (length beside the side, its options with ticks, a letter and Hide, a grey + when hidden); asked the owner which lines lack it (constructed lines, a circle's radius?).
 
 ---
 
@@ -46,6 +46,7 @@ In order. Each step leaves the branch working.
 
 Latest first. Keep the last 15; the git history has the rest.
 
+- **2 December 2026:** The owner's report: a tool shortcut pressed with a toolbar button focused (one just clicked) left that button's focus outline on; the focus now goes to the board, where the tool is used. In [pull request 18](https://github.com/tpayne14/mathcanvas/pull/18).
 - **1 December 2026:** The owner's request: an AI connection for teachers (an MCP server: ask an AI assistant to build a lesson board or problems) is on the roadmap as 6.7, for later, logged in the Decisions, and on the teacher page (republished). Nothing to build for it now. The owner merged [pull request 17](https://github.com/tpayne14/mathcanvas/pull/17).
 - **1 December 2026:** The owner's request: a Highlighter tool (H). It draws a wide band, 40% see-through and blended so writing under it stays dark, in its own color (yellow first, with marker colors to pick), named "Highlight" in the outline; the Eraser takes highlights by their width. In the prototype's dock too, and on the teacher page; both republished. The owner merged [pull request 17](https://github.com/tpayne14/mathcanvas/pull/17): on the test link.
 - **1 December 2026:** The owner's request: "Show as" is gone from a graph's and a number line's editor and details, now that they're separate tools (the voice command to switch stays). In [pull request 16](https://github.com/tpayne14/mathcanvas/pull/16).
@@ -60,4 +61,3 @@ Latest first. Keep the last 15; the git history has the rest.
 - **30 November 2026:** More of the owner's reports: dragging an object to the board's edge moves the view; Shift + drag keeps its first direction; a click in text being edited moves the caret; every table change is its own undo step (Ctrl + Z works while editing), and Remove last row or column takes the bottom row or right column; Delete or Backspace selects nothing else afterwards. 250 e2e and 2020 unit tests pass. Only on `redesign`.
 - **30 November 2026:** The owner's requests: a table of values (the Table tool, B, and Add object; rows and columns; cells typed on the board and in its details), the start of 2.9; text as in Excalidraw (a click types freely, a drag makes a wrapping box, side handles set its width, its focus box is its own size); side handles on boxes, pictures, graphs, tables and frames; bold, italic and underline (Ctrl + B, I, U, and the style bar); Shift + drag moves along one direction and no longer drops an object from the selection. 249 e2e and 2019 unit tests pass. The owner merged [pull request 14](https://github.com/tpayne14/mathcanvas/pull/14): on the test link.
 - **30 November 2026:** The owner answered D7: yes, start 1.1 and 1.2 now, ahead of the prototype tests. Logged in the roadmap's Decisions; in Up next.
-- **30 November 2026:** The owner's three requests: Select all (the right-click menu, Ctrl + A) picks the Select tool; a geometry's grid or dots can show on the board (Show grid in geometry on its menu, or Show it on the board in its details); a grid on the board itself (Show grid on the empty board's menu, or Ctrl + ', remembered in this browser). 247 e2e and 2015 unit tests pass. Only on `redesign`.
