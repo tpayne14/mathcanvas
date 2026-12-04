@@ -1043,7 +1043,6 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
               </div>
               <div className="flex flex-wrap items-center justify-end gap-2">
                 <VoiceIsland />
-                <FullscreenIsland />
                 <ReadIsland
                   readLabel={selection.length ? "Read selected" : "Read board"}
                   speechSupported={reader.supported}
@@ -1090,20 +1089,23 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                 </p>
               ) : null}
             </div>
-            {/* On a phone the shortcuts are in the menu; keyboards are rare there. */}
-            <Island className="@max-md:hidden">
-              <Button
-                variant="ghost"
-                icon={<CircleHelp size={22} />}
-                iconOnly
-                onClick={() => setShortcutsOpen(true)}
-                aria-haspopup="dialog"
-                aria-keyshortcuts="?"
-                title="Keyboard shortcuts (?)"
-              >
-                Keyboard shortcuts
-              </Button>
-            </Island>
+            <div className="flex items-end gap-2">
+              <FullscreenIsland />
+              {/* On a phone the shortcuts are in the menu; keyboards are rare there. */}
+              <Island className="@max-md:hidden">
+                <Button
+                  variant="ghost"
+                  icon={<CircleHelp size={22} />}
+                  iconOnly
+                  onClick={() => setShortcutsOpen(true)}
+                  aria-haspopup="dialog"
+                  aria-keyshortcuts="?"
+                  title="Keyboard shortcuts (?)"
+                >
+                  Keyboard shortcuts
+                </Button>
+              </Island>
+            </div>
           </div>
         </header>
 
