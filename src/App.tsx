@@ -1135,27 +1135,30 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
       <h1 className="sr-only">MathCanvas</h1>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <TopBar
-          menuItems={menuItems}
-          menuFooter={menuFooter}
-          onCommand={() => setCommandOpen(true)}
-          readLabel={selection.length ? "Read selected" : "Read board"}
-          speechSupported={reader.supported}
-          speaking={reader.speaking}
-          onRead={() => reader.read(selectedObjects.length ? textForObjects(selectedObjects) : textForBoard(doc))}
-          onStopReading={reader.stop}
-          compact={compact}
-          listRef={listButton}
-          detailsRef={detailsButton}
-          listOpen={listOpen}
-          onToggleList={() => toggleDrawer("list")}
-          detailsOpen={detailsOpen}
-          onToggleDetails={() => toggleDrawer("details")}
-          inert={covered}
-        />
+        {/* Geometry mode has the whole screen (the top bar and dock, out of reach anyway, step aside), as before. */}
+        <div className={geometryOpen ? "hidden" : "contents"}>
+          <TopBar
+            menuItems={menuItems}
+            menuFooter={menuFooter}
+            onCommand={() => setCommandOpen(true)}
+            readLabel={selection.length ? "Read selected" : "Read board"}
+            speechSupported={reader.supported}
+            speaking={reader.speaking}
+            onRead={() => reader.read(selectedObjects.length ? textForObjects(selectedObjects) : textForBoard(doc))}
+            onStopReading={reader.stop}
+            compact={compact}
+            listRef={listButton}
+            detailsRef={detailsButton}
+            listOpen={listOpen}
+            onToggleList={() => toggleDrawer("list")}
+            detailsOpen={detailsOpen}
+            onToggleDetails={() => toggleDrawer("details")}
+            inert={covered}
+          />
+        </div>
         {/* The canvas fills this area; the tools float over it until the tool dock (Step 2) replaces them. */}
         <div className={`flex min-h-0 flex-1 ${rowDock ? "flex-col" : "flex-row"}`}>
-          {rowDock ? null : dock}
+          <div className={geometryOpen ? "hidden" : "contents"}>{rowDock ? null : dock}</div>
           <div className="@container relative min-h-0 min-w-0 flex-1">
             <div
               className={`pointer-events-none absolute inset-0 z-10 flex flex-col justify-between gap-2 p-2 ${(listOpen || detailsOpen) && !phone ? "pe-[24.5rem]" : ""}`}
@@ -1434,7 +1437,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
               </div>
             </Drawer>
           </div>
-          {rowDock ? dock : null}
+          <div className={geometryOpen ? "hidden" : "contents"}>{rowDock ? dock : null}</div>
         </div>
       </div>
 
