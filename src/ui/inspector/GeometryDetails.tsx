@@ -9,6 +9,7 @@ import { figureName, figurePoints, pointsById } from "../../math/geoMeasure";
 import { Button } from "../Button";
 import { NumberField, SelectField } from "../fields";
 import { Switch } from "../base/Switch";
+import { rememberTextSize } from "../../settings/settings";
 
 const ICON = 20;
 
@@ -81,7 +82,10 @@ export function GeometryDetails({
         hint="Its letters and measurements."
         value={String(geometryTextSize(geometry))}
         options={textSizeOptions(geometryTextSize(geometry))}
-        onChange={(size) => actions.setGeometryTextSize(geometry.id, Number(size))}
+        onChange={(size) => {
+          rememberTextSize("geometry", Number(size));
+          actions.setGeometryTextSize(geometry.id, Number(size));
+        }}
       />
       {geometry.figures.length ? null : (
         <p className="text-muted">No shapes yet. Open Geometry mode to add triangles, quadrilaterals and polygons.</p>

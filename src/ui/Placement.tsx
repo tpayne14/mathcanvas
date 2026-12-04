@@ -11,6 +11,7 @@ import {
 import { plainLetters } from "../math/mathlive-setup";
 import { Button } from "./Button";
 import { focusField } from "./focusField";
+import { rememberedTextSize } from "../settings/settings";
 import type { InlineEdit, Placed } from "./inlineEdit";
 import type { PlacementTool } from "./tools";
 
@@ -77,7 +78,12 @@ export function PlacementLayer(props: {
     setDrag(null);
     const start = view.toScene(drag.x0, drag.y0);
     if (tool === "formula") {
-      onPlace({ kind: "formula", position: start, latex: "", fontSize: DEFAULT_EQUATION_FONT_SIZE });
+      onPlace({
+        kind: "formula",
+        position: start,
+        latex: "",
+        fontSize: rememberedTextSize("equation", DEFAULT_EQUATION_FONT_SIZE),
+      });
       return;
     }
     const zoom = view.getZoom();

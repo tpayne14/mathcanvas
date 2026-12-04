@@ -73,7 +73,16 @@ export interface SettingsValues {
   geometryMeasurements: GeometryMeasurements;
   /** In Geometry mode, an angle dragged within 2 degrees of 90 becomes exactly 90. */
   snapRightAngles: boolean;
+  /**
+   * The text size last chosen for each kind of object: the next new one of that kind starts at it (the
+   * owner's request, 4 December 2026). Missing: the kind's own default.
+   */
+  textSizes: TextSizes;
 }
+
+/** The kinds of object whose text size is remembered. */
+export type TextSizeKind = "text" | "equation" | "geometry" | "graph" | "table";
+export type TextSizes = Partial<Record<TextSizeKind, number>>;
 
 export type GeometryMeasurements = "ready" | "all" | "none";
 
@@ -107,6 +116,7 @@ export const DEFAULT_SETTINGS: SettingsValues = {
   sayPoints: true,
   geometryMeasurements: "ready",
   snapRightAngles: true,
+  textSizes: {},
 };
 
 interface SettingsState extends SettingsValues {
@@ -125,13 +135,27 @@ export const useSettings = create<SettingsState>()(
     }),
     {
       name: "mathcanvas-settings",
-      version: 5,
+      version: 6,
       storage: createJSONStorage(() => localStorage),
       migrate: migrateSettings,
       partialize: ({ update: _update, reset: _reset, ...values }): SettingsValues => values,
     },
   ),
 );
+
+/** Remembers the text size just chosen for a kind of object, for the next new one of that kind. */
+export function rememberTextSize(kind: TextSizeKind, size: number): void {
+  if (!(size > 0) || !Number.isFinite(size)) return;
+  const { textSizes, update } = useSettings.getState();
+  if (textSizes[kind] === size) return;
+  update({ textSizes: { ...textSizes, [kind]: size } });
+}
+
+/** The size a new object of this kind starts at: the one last chosen for its kind, else `fallback`. */
+export function rememberedTextSize(kind: TextSizeKind, fallback: number): number {
+  const size = useSettings.getState().textSizes?.[kind];
+  return size !== undefined && size > 0 && Number.isFinite(size) ? size : fallback;
+}
 
 /** Brings settings saved by an earlier version up to date. */
 export function migrateSettings(persisted: unknown, version: number): Partial<SettingsValues> {
@@ -143,6 +167,7 @@ export function migrateSettings(persisted: unknown, version: number): Partial<Se
   if (version < 3 && largeTargets) values.buttonSize = "standard";
   // Up to version 4 a hidden setting chose the board; since 1.8 removed Excalidraw there's only one.
   if (version < 5) delete (values as { canvas?: unknown }).canvas;
+  // Version 6 added the remembered text sizes: settings saved before simply have none (the default `{}`).
   return values;
 }
 

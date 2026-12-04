@@ -160,6 +160,7 @@ export function nextFigureStyle(figures: number): FigureStyle {
 export function createGeometry(init: {
   position: Point;
   size?: Size;
+  textSize?: number;
   background?: GeoBackground;
   label?: string;
   id?: string;
@@ -179,6 +180,7 @@ export function createGeometry(init: {
     background: init.background ?? "grid",
     geoPoints: [],
     figures: [],
+    ...(init.textSize !== undefined && init.textSize !== DEFAULT_GEOMETRY_TEXT_SIZE ? { textSize: init.textSize } : {}),
   };
 }
 
@@ -193,6 +195,7 @@ export function createTable(init: {
   rows?: number;
   columns?: number;
   cells?: readonly (readonly string[])[];
+  fontSize?: number;
   label?: string;
   id?: string;
 }): Table {
@@ -212,7 +215,7 @@ export function createTable(init: {
     style: DEFAULT_STYLE,
     size: { width: columns * TABLE_CELL.width, height: rows * TABLE_CELL.height },
     cells,
-    fontSize: DEFAULT_TABLE_FONT_SIZE,
+    fontSize: init.fontSize ?? DEFAULT_TABLE_FONT_SIZE,
   };
 }
 
@@ -371,6 +374,7 @@ export function createGraph(init: {
   size?: Size;
   viewport?: Viewport;
   display?: GraphDisplay;
+  textSize?: number;
   label?: string;
   id?: string;
 }): Graph {
@@ -387,6 +391,7 @@ export function createGraph(init: {
     plotPoints: [],
     parameters: parametersFor(functions, []),
     viewport: init.viewport ?? DEFAULT_VIEWPORT,
+    ...(init.textSize !== undefined && init.textSize !== DEFAULT_GRAPH_TEXT_SIZE ? { textSize: init.textSize } : {}),
   };
   // Decided by its first function, once it has one.
   const typed = functions.some((fn) => fn.latex.trim());

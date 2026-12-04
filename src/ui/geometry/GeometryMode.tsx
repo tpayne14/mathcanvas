@@ -130,7 +130,7 @@ import {
   sideLengths,
 } from "../../math/geoMeasure";
 import { clean, geoGridStep, shapeCorners, type ShapeTool } from "../../math/geoShapes";
-import { useMediaQuery, useSettings } from "../../settings/settings";
+import { rememberTextSize, useMediaQuery, useSettings } from "../../settings/settings";
 import { geometryCommand } from "../../voice/geometryCommands";
 import { setModeCommands, type ModeCommands } from "../../voice/voice";
 import { Button } from "../Button";
@@ -2582,6 +2582,7 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
             heard,
           };
         if (!actions.setGeometryTextSize(geometry.id, size)) return said(`The text size is already ${label(size)}`);
+        rememberTextSize("geometry", size);
         return said(`Text size: ${label(size)}`);
       }
       case "handMark": {
@@ -3152,7 +3153,10 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
               title="How big the letters and measurements are written"
               className="min-h-(--mc-target) rounded-md border-2 border-border bg-bg px-2 py-1 text-base text-fg"
               value={String(geometryTextSize(geometry))}
-              onChange={(e) => actions.setGeometryTextSize(geometry.id, Number(e.target.value))}
+              onChange={(e) => {
+                rememberTextSize("geometry", Number(e.target.value));
+                actions.setGeometryTextSize(geometry.id, Number(e.target.value));
+              }}
             >
               {textSizeOptions(geometryTextSize(geometry)).map((o) => (
                 <option key={o.value} value={o.value}>

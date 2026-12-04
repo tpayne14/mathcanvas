@@ -8,7 +8,15 @@ import { Canvas, type CanvasController, type CanvasTool } from "./canvas";
 import type { ObjectChange } from "./doc/actions";
 import { displayName } from "./doc/naming";
 import type { WorkspaceEvent } from "./doc/store";
-import { createTable, DEFAULT_STYLE } from "./doc/factories";
+import {
+  createTable,
+  DEFAULT_EQUATION_FONT_SIZE,
+  DEFAULT_FONT_SIZE,
+  DEFAULT_GEOMETRY_TEXT_SIZE,
+  DEFAULT_GRAPH_TEXT_SIZE,
+  DEFAULT_STYLE,
+  DEFAULT_TABLE_FONT_SIZE,
+} from "./doc/factories";
 import { estimatedBounds } from "./doc/frameActions";
 import { canLink, linkOf } from "./doc/links";
 import { combineParts, NO_STYLE, shownStyleOf, styleParts } from "./doc/style";
@@ -18,7 +26,14 @@ import { HIGHLIGHTER_COLORS } from "./doc/palette";
 import { useWorkspace, workspace as defaultWorkspace, type Workspace } from "./doc/workspace";
 import { loadSavedBoard, startAutosave, useSaveStatus, type MathCanvasDB } from "./persistence/autosave";
 import { downloadDocument, parseDocumentFile } from "./persistence/file";
-import { useApplySettings, useMediaQuery, useResolvedSettings, useSettings } from "./settings/settings";
+import {
+  rememberedTextSize,
+  rememberTextSize,
+  useApplySettings,
+  useMediaQuery,
+  useResolvedSettings,
+  useSettings,
+} from "./settings/settings";
 import { AddObjectDialog, type AddRequest } from "./ui/AddObjectDialog";
 import { Button } from "./ui/Button";
 import { Inspector } from "./ui/Inspector";
@@ -142,7 +157,11 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
         return `Added to ${displayName(only)}`;
       }
       const center = canvas.current?.getViewportCenter() ?? { x: 200, y: 150 };
-      const added = actions.addText({ text: capitalize(words), position: center });
+      const added = actions.addText({
+        text: capitalize(words),
+        position: center,
+        fontSize: rememberedTextSize("text", DEFAULT_FONT_SIZE),
+      });
       actions.select([added.id]);
       return "Added a new text box";
     });
@@ -461,7 +480,11 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
       return;
     }
     setPlacement(null);
-    const added = actions.addGeometry({ position: placed.position, size: placed.size });
+    const added = actions.addGeometry({
+      position: placed.position,
+      size: placed.size,
+      textSize: rememberedTextSize("geometry", DEFAULT_GEOMETRY_TEXT_SIZE),
+    });
     openGeometry(added.id);
   };
 
@@ -524,6 +547,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
         position: edit.position,
         size: edit.size,
         functions: typed ? [latex] : [],
+        textSize: rememberedTextSize("graph", DEFAULT_GRAPH_TEXT_SIZE),
         ...(edit.display ? { display: edit.display } : {}),
       });
       if (interactive) {
@@ -535,7 +559,11 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
       if (!typed) actions.remove([edit.id]);
       else if (current?.type === "equation" && current.latex !== latex) actions.setLatex(edit.id, latex);
     } else if (typed) {
-      actions.addEquation({ latex, position: edit.position });
+      actions.addEquation({
+        latex,
+        position: edit.position,
+        fontSize: rememberedTextSize("equation", DEFAULT_EQUATION_FONT_SIZE),
+      });
     }
     if (byKeyboard) refocusBoard();
   };
@@ -774,23 +802,38 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     const { kind, position, size } = request;
     const obj =
       kind === "text"
-        ? actions.addText({ text: request.text, position })
+        ? actions.addText({
+            text: request.text,
+            position,
+            fontSize: rememberedTextSize("text", DEFAULT_FONT_SIZE),
+          })
         : kind === "equation"
-          ? actions.addEquation({ latex: request.latex, position })
+          ? actions.addEquation({
+              latex: request.latex,
+              position,
+              fontSize: rememberedTextSize("equation", DEFAULT_EQUATION_FONT_SIZE),
+            })
           : kind === "graph" || kind === "numberLine"
             ? actions.addGraph({
                 position,
                 size,
                 functions: request.latex.trim() ? [request.latex] : [],
+                textSize: rememberedTextSize("graph", DEFAULT_GRAPH_TEXT_SIZE),
                 // Graph is on the plane, Number line a number line, as their tools make them.
                 display: kind === "numberLine" ? ("numberLine" as const) : ("plane" as const),
               })
             : kind === "geometry"
-              ? actions.addGeometry({ position, size })
+              ? actions.addGeometry({
+                  position,
+                  size,
+                  textSize: rememberedTextSize("geometry", DEFAULT_GEOMETRY_TEXT_SIZE),
+                })
               : kind === "picture"
                 ? actions.addPicture({ position, size, src: request.src, alt: request.text.trim() })
                 : kind === "table"
-                  ? actions.addObjects([createTable({ position })])[0]!
+                  ? actions.addObjects([
+                      createTable({ position, fontSize: rememberedTextSize("table", DEFAULT_TABLE_FONT_SIZE) }),
+                    ])[0]!
                   : actions.addShape({ kind, position, size, text: request.text });
     setAddOpen(false);
     // Wait for the dialog to close (and the page to stop being inert) before moving focus.
@@ -1122,7 +1165,10 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
               onSetView={(viewport) => actions.setViewport(graphEdit, viewport)}
               onResetView={() => actions.resetGraphView(graphEdit)}
               onMakeSquare={() => makeGraphSquare(actions, doc.objects[graphEdit] as Graph)}
-              onSetLook={(look) => actions.setGraphLook(graphEdit, look)}
+              onSetLook={(look) => {
+                if (look.textSize !== undefined) rememberTextSize("graph", look.textSize);
+                actions.setGraphLook(graphEdit, look);
+              }}
               onInteractive={(functions) => {
                 finishGraphEdit(graphEdit, functions, false);
                 openGraphing(graphEdit);

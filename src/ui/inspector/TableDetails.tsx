@@ -2,6 +2,7 @@ import type { WorkspaceActions } from "../../doc/actions";
 import { cellName, sizeFor, tableShape, withCell, withShape, type Cells } from "../../doc/table";
 import { TABLE_MAX_COLUMNS, TABLE_MAX_ROWS, type Table } from "../../doc/types";
 import { NumberField } from "../fields";
+import { rememberTextSize } from "../../settings/settings";
 
 /**
  * A table of values' details (the owner's request, 30 November 2026): how many rows and columns, the size
@@ -45,7 +46,11 @@ export function TableDetails({
         value={table.fontSize}
         min={8}
         max={200}
-        onCommit={(n) => n >= 8 && n <= 200 && actions.update(table.id, { fontSize: n })}
+        onCommit={(n) => {
+          if (!(n >= 8 && n <= 200)) return;
+          rememberTextSize("table", n);
+          actions.update(table.id, { fontSize: n });
+        }}
       />
       <div className="overflow-x-auto">
         <table className="border-collapse">

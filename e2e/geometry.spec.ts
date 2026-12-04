@@ -336,6 +336,34 @@ test.describe("Geometry mode", () => {
     await expect(outlineItems(page).first()).toContainText("Triangle ABC");
   });
 
+  test("the text size chosen for one geometry is where the next new geometry starts, and no other kind's", async ({
+    page,
+  }) => {
+    await openApp(page);
+    await newGeometry(page);
+    await expect(page.getByTestId("geometry-text-size")).toHaveValue("18");
+    await page.getByTestId("geometry-text-size").selectOption("24");
+    await expect(page.getByTestId("geometry-text-size")).toHaveValue("24");
+    await page.getByRole("button", { name: "Done" }).click();
+    await expect(mode(page)).toHaveCount(0);
+
+    // A new geometry starts at Large (the first, in the way, is taken off the board); its own size is still
+    // adjustable, and the one after that starts at what was chosen last.
+    const startAnother = async (n: number) => {
+      await page.keyboard.press("Delete");
+      await page.getByRole("button", { name: "Geometry", exact: true }).click();
+      await page.mouse.click(420, 420);
+      await expect(page.getByRole("heading", { name: `Geometry: Geometry ${n}` })).toBeVisible();
+    };
+    await startAnother(1);
+    await expect(page.getByTestId("geometry-text-size")).toHaveValue("24");
+    await page.getByTestId("geometry-text-size").selectOption("14");
+    await page.getByRole("button", { name: "Done" }).click();
+    await expect(mode(page)).toHaveCount(0);
+    await startAnother(1);
+    await expect(page.getByTestId("geometry-text-size")).toHaveValue("14");
+  });
+
   test("on a phone the shapes are along the bottom, and it passes axe in the dark theme", async ({
     page,
   }, testInfo) => {

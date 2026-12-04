@@ -7,12 +7,13 @@
 import { playGraph, stopSound, useGraphSound } from "../audio/graphSound";
 import { textForBoard, textForObjects } from "../audio/useReadAloud";
 import type { CanvasController } from "../canvas";
-import { DEFAULT_BOX_SIZE } from "../doc/factories";
+import { DEFAULT_BOX_SIZE, DEFAULT_FONT_SIZE } from "../doc/factories";
 import { displayName } from "../doc/naming";
 import type { DocObject, ObjectId, WorkspaceDocument } from "../doc/types";
 import type { Workspace } from "../doc/workspace";
 import { showsNumberLine } from "../math/numberLine";
 import { speakLatex } from "../math/speech";
+import { rememberedTextSize } from "../settings/settings";
 import { sliderStripHeight } from "../ui/math/squareGraph";
 import type { BoardCommand, SelectTarget } from "./commands";
 import { spokenToLatex } from "./spokenMath";
@@ -392,7 +393,11 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
     case "addText": {
       const text = command.words.charAt(0).toUpperCase() + command.words.slice(1);
       const center = ctx.canvas?.getViewportCenter() ?? { x: 200, y: 150 };
-      const added = actions.addText({ text, position: center });
+      const added = actions.addText({
+        text,
+        position: center,
+        fontSize: rememberedTextSize("text", DEFAULT_FONT_SIZE),
+      });
       actions.select([added.id]);
       return { ok: true, message: lastChange(ctx, "Added a new text box"), announce: false };
     }

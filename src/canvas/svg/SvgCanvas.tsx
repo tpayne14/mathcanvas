@@ -6,7 +6,14 @@ import { boardPicture, copyToClipboard, type PictureKind } from "./boardPicture"
 import { clipboardText, copiedObjects, pasteCopies, readClipboard } from "../../doc/clipboard";
 import { createPicture } from "../../doc/factories";
 import { boardSize, readPicture } from "../../ui/pictures";
-import { createTable, createText, DEFAULT_FONT_SIZE, DEFAULT_STYLE } from "../../doc/factories";
+import {
+  createTable,
+  createText,
+  DEFAULT_FONT_SIZE,
+  DEFAULT_STYLE,
+  DEFAULT_TABLE_FONT_SIZE,
+} from "../../doc/factories";
+import { rememberedTextSize } from "../../settings/settings";
 import { displayName } from "../../doc/naming";
 import { measureBoxesWith, nearestAnchor } from "../../doc/bindings";
 import {
@@ -591,7 +598,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
         id: null,
         kind: "text",
         at,
-        fontSize: DEFAULT_FONT_SIZE,
+        fontSize: rememberedTextSize("text", DEFAULT_FONT_SIZE),
         color: style.stroke ?? DEFAULT_STYLE.stroke,
         rotation: 0,
         value: "",
@@ -669,7 +676,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
     if (!edit.id) {
       if (value.trim()) {
         const text = {
-          ...createText({ text: value, position: edit.at }),
+          ...createText({ text: value, position: edit.at, fontSize: edit.fontSize }),
           ...(edit.width ? { width: edit.width } : {}),
           ...(edit.bold ? { bold: true } : {}),
           ...(edit.italic ? { italic: true } : {}),
@@ -1667,7 +1674,10 @@ export default function SvgCanvas(props: CanvasViewProps) {
         const { start } = drawing;
         drawing = null;
         if (e.type !== "pointerup") return;
-        const made = createTable({ position: { x: 0, y: 0 } });
+        const made = createTable({
+          position: { x: 0, y: 0 },
+          fontSize: rememberedTextSize("table", DEFAULT_TABLE_FONT_SIZE),
+        });
         const table = {
           ...made,
           position: { x: Math.round(start.x - made.size.width / 2), y: Math.round(start.y - made.size.height / 2) },
