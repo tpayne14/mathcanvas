@@ -49,7 +49,7 @@ test.describe("Geometry mode", () => {
     // The geometry fills most of the screen, and the board behind it is out of reach.
     const plot = (await page.getByTestId("geometry-plot").boundingBox())!;
     expect(plot.height).toBeGreaterThan(600);
-    await expect(page.locator("#canvas-region").locator("xpath=ancestor::*[@inert]")).toHaveCount(1);
+    await expect(page.locator("#canvas-region").locator("xpath=ancestor-or-self::*[@inert]")).toHaveCount(1);
 
     // Dragged out of the sidebar, a triangle with whole sides lands where it's let go.
     await drag(page, await middle(tool(page, "triangle")), await at(page, 4, 4));
