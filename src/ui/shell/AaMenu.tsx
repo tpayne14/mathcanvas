@@ -1,4 +1,4 @@
-import { Minus, Plus } from "lucide-react";
+import { ALargeSmall, Minus, Plus } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { BUTTON_SIZES, TEXT_SCALES, useSettings, type ButtonSize } from "../../settings/settings";
 import { announce } from "../../a11y/announcer";
@@ -25,7 +25,7 @@ function stepScale(current: number, direction: 1 | -1): number {
  * (the base Menu says so). Settings, in the main menu, keeps the rest. Escape, a press outside or tabbing
  * away closes it.
  */
-export function AaMenu() {
+export function AaMenu({ compact = false }: { compact?: boolean }) {
   const [open, setOpen] = useState(false);
   const wrapper = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -70,16 +70,30 @@ export function AaMenu() {
 
   return (
     <div ref={wrapper} className="relative">
-      <Button
-        ref={button}
-        aria-expanded={open}
-        aria-controls={open ? panelId : undefined}
-        aria-haspopup="true"
-        onClick={() => setOpen((o) => !o)}
-        title="Text size, button size and high contrast"
-      >
-        Aa
-      </Button>
+      {compact ? (
+        <Button
+          ref={button}
+          iconOnly
+          icon={<ALargeSmall size={20} />}
+          aria-label="Aa"
+          aria-expanded={open}
+          aria-controls={open ? panelId : undefined}
+          aria-haspopup="true"
+          onClick={() => setOpen((o) => !o)}
+          title="Text size, button size and high contrast"
+        />
+      ) : (
+        <Button
+          ref={button}
+          aria-expanded={open}
+          aria-controls={open ? panelId : undefined}
+          aria-haspopup="true"
+          onClick={() => setOpen((o) => !o)}
+          title="Text size, button size and high contrast"
+        >
+          Aa
+        </Button>
+      )}
       {open ? (
         <div
           id={panelId}

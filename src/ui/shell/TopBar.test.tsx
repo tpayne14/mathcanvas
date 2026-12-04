@@ -18,6 +18,9 @@ function bar(props: Partial<TopBarProps> = {}) {
     onRead: () => {},
     onStopReading: () => {},
     listOpen: false,
+    detailsOpen: false,
+    onToggleDetails: () => {},
+    compact: false,
     onToggleList: () => {},
     ...props,
   };

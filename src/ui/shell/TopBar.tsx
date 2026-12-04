@@ -1,4 +1,4 @@
-import { Command, Fullscreen, List, Minimize, Square, Volume2 } from "lucide-react";
+import { Command, Fullscreen, List, Minimize, PanelRight, Square, Volume2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "../base";
 import { MainMenu, type MenuItem } from "../MainMenu";
@@ -23,6 +23,11 @@ export interface TopBarProps {
   /** The outline list (a sidebar for now, a drawer in Step 2). */
   listOpen: boolean;
   onToggleList(): void;
+  /** Opens the Details drawer (until the contextual bar's More menu has Details, in Step 5). */
+  detailsOpen: boolean;
+  onToggleDetails(): void;
+  /** A phone either way up: every button is its icon, and the wordmark and board name are hidden. */
+  compact: boolean;
   inert?: boolean;
 }
 
@@ -36,6 +41,16 @@ export interface TopBarProps {
  */
 export function TopBar(props: TopBarProps) {
   const fullscreen = useFullscreen();
+  const { compact } = props;
+  /** A button with its word, or (compact) only its icon, the word kept as its name. */
+  const words = (label: string, icon: ReactNode, extra: ButtonExtra = {}) =>
+    compact ? (
+      <Button iconOnly icon={icon} aria-label={label} title={extra.title ?? label} {...extra.props} />
+    ) : (
+      <Button icon={icon} title={extra.title} {...extra.props}>
+        {label}
+      </Button>
+    );
   return (
     <header
       data-canvas-bar="top"
@@ -43,36 +58,45 @@ export function TopBar(props: TopBarProps) {
       className="relative z-[25] flex shrink-0 flex-wrap items-center gap-2 border-b-2 border-border bg-bg p-2"
     >
       <MainMenu items={props.menuItems} footer={props.menuFooter} />
-      <span aria-hidden="true" className="px-1 text-lg font-bold max-[48rem]:hidden">
-        MathCanvas
-      </span>
-      {props.boardName ? (
-        <span className="max-w-48 truncate font-semibold max-[48rem]:hidden" title={props.boardName}>
+      {compact ? null : (
+        <span aria-hidden="true" className="px-1 text-lg font-bold">
+          MathCanvas
+        </span>
+      )}
+      {props.boardName && !compact ? (
+        <span className="max-w-48 truncate font-semibold" title={props.boardName}>
           {props.boardName}
         </span>
       ) : null}
-      <Button
-        icon={<Command size={20} />}
-        onClick={props.onCommand}
-        aria-haspopup="dialog"
-        aria-keyshortcuts="/"
-        className="min-w-0 flex-[1_1_16rem] justify-start text-muted sm:max-w-md"
-      >
-        <span className="truncate">What do you want to do?</span>
-        <kbd aria-hidden="true" className="ms-auto rounded border border-border px-1.5 text-sm">
-          /
-        </kbd>
-      </Button>
+      {compact ? (
+        <Button
+          iconOnly
+          icon={<Command size={20} />}
+          aria-label="What do you want to do?"
+          onClick={props.onCommand}
+          aria-haspopup="dialog"
+          aria-keyshortcuts="/"
+        />
+      ) : (
+        <Button
+          icon={<Command size={20} />}
+          onClick={props.onCommand}
+          aria-haspopup="dialog"
+          aria-keyshortcuts="/"
+          className="min-w-0 flex-[1_1_16rem] justify-start text-muted sm:max-w-md"
+        >
+          <span className="truncate">What do you want to do?</span>
+          <kbd aria-hidden="true" className="ms-auto rounded border border-border px-1.5 text-sm">
+            /
+          </kbd>
+        </Button>
+      )}
       <div className="ms-auto flex flex-wrap items-center gap-2">
         <div role="group" aria-label="Read aloud" className="flex items-center gap-2">
-          <Button
-            icon={<Volume2 size={20} />}
-            onClick={props.onRead}
-            disabled={!props.speechSupported}
-            title={props.speechSupported ? props.readLabel : "This browser can't read aloud"}
-          >
-            {props.readLabel}
-          </Button>
+          {words(props.readLabel, <Volume2 size={20} />, {
+            title: props.speechSupported ? props.readLabel : "This browser can't read aloud",
+            props: { onClick: props.onRead, disabled: !props.speechSupported },
+          })}
           <Button
             iconOnly
             icon={<Square size={20} />}
@@ -82,7 +106,7 @@ export function TopBar(props: TopBarProps) {
             disabled={!props.speaking}
           />
         </div>
-        <VoiceButton />
+        <VoiceButton compact={compact} />
         {fullscreen.supported ? (
           <Button
             iconOnly
@@ -93,16 +117,23 @@ export function TopBar(props: TopBarProps) {
             onClick={fullscreen.toggle}
           />
         ) : null}
-        <Button
-          icon={<List size={20} />}
-          aria-expanded={props.listOpen}
-          aria-controls="sidebar-content"
-          onClick={props.onToggleList}
-        >
-          List
-        </Button>
-        <AaMenu />
+        {words("List", <List size={20} />, {
+          props: { "aria-expanded": props.listOpen, "aria-controls": "list-drawer", onClick: props.onToggleList },
+        })}
+        {words("Details", <PanelRight size={20} />, {
+          props: {
+            "aria-expanded": props.detailsOpen,
+            "aria-controls": "details-drawer",
+            onClick: props.onToggleDetails,
+          },
+        })}
+        <AaMenu compact={compact} />
       </div>
     </header>
   );
+}
+
+interface ButtonExtra {
+  title?: string;
+  props?: Record<string, unknown>;
 }

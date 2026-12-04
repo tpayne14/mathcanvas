@@ -54,8 +54,9 @@ import { OutlinePanel } from "./ui/OutlinePanel";
 import { ReadingStrip } from "./ui/ReadingStrip";
 import { SettingsDialog } from "./ui/SettingsDialog";
 import { ShortcutsDialog } from "./ui/ShortcutsDialog";
-import { Sidebar } from "./ui/Sidebar";
-import { ToolIsland, ViewIslands } from "./ui/Toolbar";
+import { Drawer } from "./ui/base";
+import { ToolDock } from "./ui/shell/ToolDock";
+import { ZoomBar } from "./ui/shell/ZoomBar";
 import { TopBar } from "./ui/shell/TopBar";
 import { setCanvasZoom } from "./ui/canvasZoom";
 import { startEditing, stopEditing } from "./ui/canvasEditing";
@@ -110,14 +111,14 @@ function isTextEntry(target: EventTarget | null): boolean {
 
 /**
  * F6 regions, in order. `targets` are tried in turn; the first visible one gets
- * focus. With the sidebar folded away, F6 reaches the button that opens it.
+ * focus. A closed drawer is skipped; its button is in the top bar's region.
  */
 const REGIONS: { container: string; targets: string[] }[] = [
   { container: "header, [data-floating-bar]", targets: ["header button:not([aria-disabled])"] },
   { container: "#canvas-region", targets: ["#canvas-region .mc-board"] },
   {
-    container: "#outline-region, #sidebar-toggle",
-    targets: ['#outline [tabindex="0"]', "#outline-heading", "#sidebar-toggle"],
+    container: "#outline-region",
+    targets: ['#outline [tabindex="0"]', "#outline-heading"],
   },
   { container: "#details-region", targets: ["#details-region textarea, #details-region input", "#details-heading"] },
 ];
@@ -229,24 +230,44 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   const [addOpen, setAddOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
-  // On a phone the sidebar covers the canvas, so it starts closed there each visit.
+  // On a phone a drawer covers the board, so they start closed there each visit.
   const phone = useMediaQuery("(width < 48rem)");
-  const sidebarSetting = useSettings((s) => s.sidebarOpen);
+  // The prototype's layouts: compact is a phone either way up; a portrait phone has its tools in a row along
+  // the bottom, and a phone held sideways (or any screen as short) has an icon-only column.
+  const compact = useMediaQuery("(width <= 760px), (height <= 520px)");
+  const shortScreen = useMediaQuery("(height <= 520px)");
+  const rowDock = compact && !shortScreen;
+  const listSetting = useSettings((s) => s.listOpen);
+  const detailsSetting = useSettings((s) => s.detailsOpen);
   const stylusOnly = useSettings((s) => s.stylusOnly);
   const boardGrid = useSettings((s) => s.boardGrid);
-  const [phoneSidebar, setPhoneSidebar] = useState(false);
-  const sidebarOpen = phone ? phoneSidebar : sidebarSetting;
-  const setSidebarOpen = useCallback(
-    (open: boolean) => (phone ? setPhoneSidebar(open) : useSettings.getState().update({ sidebarOpen: open })),
+  const [phoneDrawers, setPhoneDrawers] = useState({ list: false, details: false });
+  const listOpen = phone ? phoneDrawers.list : listSetting;
+  const detailsOpen = phone ? phoneDrawers.details : detailsSetting;
+  /** Opens or closes the List or the Details drawer. On a phone only one is open, since each covers the board. */
+  const setDrawer = useCallback(
+    (which: "list" | "details", open: boolean) => {
+      if (phone) {
+        setPhoneDrawers((d) =>
+          open ? { list: which === "list", details: which === "details" } : { ...d, [which]: false },
+        );
+      } else {
+        useSettings.getState().update(which === "list" ? { listOpen: open } : { detailsOpen: open });
+      }
+    },
     [phone],
   );
-  /** Opens the sidebar if it's folded away, then focuses an element in it. */
+  /** Drawers open when the page loads (saved open) don't take the focus; ones the student opens do. */
+  const [quietDrawers, setQuietDrawers] = useState(true);
+  const bodyRef = useRef<HTMLElement | null>(document.body);
+  /** Opens a drawer if it's closed (the Details one by default), then focuses an element in it. */
   const focusInSidebar = useCallback(
-    (find: () => HTMLElement | null | undefined) => {
-      setSidebarOpen(true);
+    (find: () => HTMLElement | null | undefined, which: "list" | "details" = "details") => {
+      setQuietDrawers(false);
+      setDrawer(which, true);
       requestAnimationFrame(() => find()?.focus());
     },
-    [setSidebarOpen],
+    [setDrawer],
   );
   const [addPosition, setAddPosition] = useState({ x: 100, y: 100 });
   const [focusRequest, setFocusRequest] = useState<{ id: ObjectId; seq: number } | null>(null);
@@ -885,7 +906,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   // The link icon shows on one selected equation, graph or geometry, while nothing is being typed or dragged on the
   // board, and only while the details panel is closed (the owner's request: open, it's already showing them).
   const linked =
-    !sidebarOpen &&
+    !detailsOpen &&
     selectedObjects.length === 1 &&
     (selectedObjects[0]!.type === "equation" ||
       selectedObjects[0]!.type === "graph" ||
@@ -989,15 +1010,21 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
       {saveNote}
     </p>
   );
-  const toggleSidebar = () => {
-    setSidebarOpen(!sidebarOpen);
-    // The toggle is a different button open and closed: keep focus on it. Only
-    // if focus was lost with the old button, though: on a busy computer the
-    // student may already have moved on (Tab, a skip link) before this frame.
-    requestAnimationFrame(() => {
-      const active = document.activeElement;
-      if (!active || active === document.body) document.getElementById("sidebar-toggle")?.focus();
-    });
+  const dock = (
+    <ToolDock
+      tool={shownTool}
+      onTool={chooseTool}
+      onAdd={openAdd}
+      canvasReady={canvasReady}
+      layout={rowDock ? "row" : "column"}
+      iconOnly={shortScreen}
+      inert={covered}
+    />
+  );
+
+  const toggleDrawer = (which: "list" | "details") => {
+    setQuietDrawers(false);
+    setDrawer(which, !(which === "list" ? listOpen : detailsOpen));
   };
 
   return (
@@ -1011,7 +1038,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
         href="#outline-region"
         onClick={(e) => {
           e.preventDefault();
-          focusInSidebar(() => document.getElementById("outline-region"));
+          focusInSidebar(() => document.getElementById("outline-region"), "list");
         }}
       >
         Skip to outline
@@ -1031,233 +1058,257 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
           speaking={reader.speaking}
           onRead={() => reader.read(selectedObjects.length ? textForObjects(selectedObjects) : textForBoard(doc))}
           onStopReading={reader.stop}
-          listOpen={sidebarOpen}
-          onToggleList={() => toggleSidebar()}
-          inert={(phone && sidebarOpen) || covered}
+          compact={compact}
+          listOpen={listOpen}
+          onToggleList={() => toggleDrawer("list")}
+          detailsOpen={detailsOpen}
+          onToggleDetails={() => toggleDrawer("details")}
+          inert={covered}
         />
         {/* The canvas fills this area; the tools float over it until the tool dock (Step 2) replaces them. */}
-        <div className="@container relative min-h-0 min-w-0 flex-1" inert={(phone && sidebarOpen) || covered}>
+        <div className={`flex min-h-0 flex-1 ${rowDock ? "flex-col" : "flex-row"}`}>
+          {rowDock ? null : dock}
           <div
-            className="pointer-events-none absolute inset-0 z-10 flex flex-col justify-between gap-2 p-2"
-            data-floating-bar=""
+            className="@container relative min-h-0 min-w-0 flex-1"
+            inert={(phone && (listOpen || detailsOpen)) || covered}
           >
-            <div className="flex flex-col gap-2" data-canvas-bar="tools">
-              <div className="flex w-full flex-col items-center gap-1.5">
-                <ToolIsland tool={shownTool} onTool={chooseTool} onAdd={openAdd} canvasReady={canvasReady} />
-                {styleBar ? (
-                  <StyleBar
-                    label={styleBar.label}
-                    parts={styleBar.parts}
-                    value={styleBar.value}
-                    dark={resolved.canvasTheme === "dark"}
-                    onChange={onStyle}
-                    strokePicks={"strokePicks" in styleBar ? styleBar.strokePicks : undefined}
-                    textStyle={textStyle}
-                    onTextStyle={onTextStyle}
-                  />
-                ) : null}
-              </div>
-              {fileError ? (
-                <p
-                  role="alert"
-                  className="pointer-events-auto mx-auto rounded-md border-2 border-danger bg-bg px-3 py-2 font-semibold text-danger shadow-md"
-                >
-                  {fileError}
-                </p>
-              ) : null}
-              <ReadingStrip />
-            </div>
-
-            <div className="relative flex flex-wrap items-end justify-between gap-2" data-canvas-bar="bottom">
-              {/* Voice input's pill floats just above the zoom and undo buttons, taking no room. */}
-              <VoiceStrip className="absolute inset-x-0 bottom-full mb-2" />
-              <div className="flex flex-wrap items-end gap-2">
-                <ViewIslands
-                  canvasReady={canvasReady}
-                  onZoomIn={() => canvas.current?.zoomIn()}
-                  onZoomOut={() => canvas.current?.zoomOut()}
-                  onResetZoom={() => canvas.current?.resetZoom()}
-                  onFit={() => canvas.current?.fitToContent()}
-                  canUndo={Boolean(lastPast)}
-                  canRedo={Boolean(lastFuture)}
-                  undoLabel={lastPast}
-                  redoLabel={lastFuture}
-                  onUndo={() => actions.undo()}
-                  onRedo={() => actions.redo()}
-                />
-                {/* Saving is silent; only a browser that can't save gets a warning on screen. */}
-                {saveStatus === "unavailable" ? (
-                  <p className="pointer-events-auto flex items-center gap-1 self-center rounded-md border-2 border-danger bg-bg px-2 py-1 text-sm font-semibold text-danger">
-                    {saveNote}
+            <div
+              className="pointer-events-none absolute inset-0 z-10 flex flex-col justify-between gap-2 p-2"
+              data-floating-bar=""
+            >
+              <div className="flex flex-col gap-2" data-canvas-bar="tools">
+                <div className="flex w-full flex-col items-center gap-1.5">
+                  {styleBar ? (
+                    <StyleBar
+                      label={styleBar.label}
+                      parts={styleBar.parts}
+                      value={styleBar.value}
+                      dark={resolved.canvasTheme === "dark"}
+                      onChange={onStyle}
+                      strokePicks={"strokePicks" in styleBar ? styleBar.strokePicks : undefined}
+                      textStyle={textStyle}
+                      onTextStyle={onTextStyle}
+                    />
+                  ) : null}
+                </div>
+                {fileError ? (
+                  <p
+                    role="alert"
+                    className="pointer-events-auto mx-auto rounded-md border-2 border-danger bg-bg px-3 py-2 font-semibold text-danger shadow-md"
+                  >
+                    {fileError}
                   </p>
                 ) : null}
+                <ReadingStrip />
               </div>
-              <div className="flex items-end gap-2">
-                {/* On a phone the shortcuts are in the menu; keyboards are rare there. */}
-                <Island className="@max-md:hidden">
-                  <Button
-                    variant="ghost"
-                    icon={<CircleHelp size={22} />}
-                    iconOnly
-                    onClick={() => setShortcutsOpen(true)}
-                    aria-haspopup="dialog"
-                    aria-keyshortcuts="?"
-                    title="Keyboard shortcuts (?)"
-                  >
-                    Keyboard shortcuts
-                  </Button>
-                </Island>
+
+              <div className="relative flex flex-wrap items-end justify-between gap-2" data-canvas-bar="bottom">
+                {/* Voice input's pill floats just above the zoom and undo buttons, taking no room. */}
+                <VoiceStrip className="absolute inset-x-0 bottom-full mb-2" />
+                <div className="flex flex-wrap items-end gap-2">
+                  <ZoomBar
+                    canvasReady={canvasReady}
+                    onZoomIn={() => canvas.current?.zoomIn()}
+                    onZoomOut={() => canvas.current?.zoomOut()}
+                    onResetZoom={() => canvas.current?.resetZoom()}
+                    onFit={() => canvas.current?.fitToContent()}
+                    canUndo={Boolean(lastPast)}
+                    canRedo={Boolean(lastFuture)}
+                    undoLabel={lastPast}
+                    redoLabel={lastFuture}
+                    onUndo={() => actions.undo()}
+                    onRedo={() => actions.redo()}
+                  />
+                  {/* Saving is silent; only a browser that can't save gets a warning on screen. */}
+                  {saveStatus === "unavailable" ? (
+                    <p className="pointer-events-auto flex items-center gap-1 self-center rounded-md border-2 border-danger bg-bg px-2 py-1 text-sm font-semibold text-danger">
+                      {saveNote}
+                    </p>
+                  ) : null}
+                </div>
+                <div className="flex items-end gap-2">
+                  {/* On a phone the shortcuts are in the menu; keyboards are rare there. */}
+                  <Island className="@max-md:hidden">
+                    <Button
+                      variant="ghost"
+                      icon={<CircleHelp size={22} />}
+                      iconOnly
+                      onClick={() => setShortcutsOpen(true)}
+                      aria-haspopup="dialog"
+                      aria-keyshortcuts="?"
+                      title="Keyboard shortcuts (?)"
+                    >
+                      Keyboard shortcuts
+                    </Button>
+                  </Island>
+                </div>
               </div>
             </div>
-          </div>
 
-          <main
-            ref={canvasRegion}
-            id="canvas-region"
-            tabIndex={-1}
-            aria-labelledby="canvas-heading"
-            aria-describedby="canvas-help"
-            className="absolute inset-0"
-            onDoubleClickCapture={(e) => {
-              // Double-clicking an equation or graph edits it right there, like text; a geometry opens in Geometry mode.
-              // Only with Select or Move in hand: with a drawing tool, a double-click is drawing (the owner's request).
-              if (placement || inlineEdit || graphEdit || !canvas.current?.doubleClickEdits()) return;
-              const id = canvas.current.objectAt(e.clientX, e.clientY);
-              const obj = id ? store.getState().doc.objects[id] : undefined;
-              if (obj?.type !== "equation" && obj?.type !== "graph" && obj?.type !== "geometry") return;
-              e.preventDefault();
-              e.stopPropagation();
-              editOnBoard(obj.id);
-            }}
-          >
-            <h2 id="canvas-heading" className="sr-only">
-              Canvas
-            </h2>
-            <p id="canvas-help" className="sr-only">
-              The canvas is a drawing area for mouse, pen and touch. Everything on it is also listed in the outline,
-              where you can review and change it with the keyboard or a screen reader. With nothing selected, arrow keys
-              move around the board. With the Formula or Graph tool chosen, press Enter to type one in the middle of the
-              view. With an equation or graph selected, press Enter to edit it on the board.
-            </p>
-            <ErrorBoundary scope="board">
-              <Suspense fallback={<p className="p-4 pt-32 text-muted">Loading the canvas…</p>}>
-                <Canvas
-                  ref={canvas}
-                  document={doc}
-                  selection={selection}
-                  theme={resolved.canvasTheme}
-                  reducedMotion={resolved.reducedMotion}
-                  stylusOnly={stylusOnly}
-                  grid={boardGrid}
-                  onGridChange={(on) => useSettings.getState().update({ boardGrid: on })}
-                  onChanges={onCanvasChanges}
-                  onSelectionChange={onCanvasSelection}
-                  onToolChange={onCanvasTool}
-                  onZoomChange={setCanvasZoom}
-                  onUnsupported={onUnsupported}
-                  onReady={() => setCanvasReady(true)}
-                  onSetParameter={(id, name, value) => actions.setParameter(id, name, value)}
-                  onTypeParameter={(id, name, value) => actions.typeParameter(id, name, value)}
-                  onEditRequest={(id) => {
-                    actions.select([id]);
-                    focusInSidebar(() => firstField.current ?? nameField.current);
+            <main
+              ref={canvasRegion}
+              id="canvas-region"
+              tabIndex={-1}
+              aria-labelledby="canvas-heading"
+              aria-describedby="canvas-help"
+              className="absolute inset-0"
+              onDoubleClickCapture={(e) => {
+                // Double-clicking an equation or graph edits it right there, like text; a geometry opens in Geometry mode.
+                // Only with Select or Move in hand: with a drawing tool, a double-click is drawing (the owner's request).
+                if (placement || inlineEdit || graphEdit || !canvas.current?.doubleClickEdits()) return;
+                const id = canvas.current.objectAt(e.clientX, e.clientY);
+                const obj = id ? store.getState().doc.objects[id] : undefined;
+                if (obj?.type !== "equation" && obj?.type !== "graph" && obj?.type !== "geometry") return;
+                e.preventDefault();
+                e.stopPropagation();
+                editOnBoard(obj.id);
+              }}
+            >
+              <h2 id="canvas-heading" className="sr-only">
+                Canvas
+              </h2>
+              <p id="canvas-help" className="sr-only">
+                The canvas is a drawing area for mouse, pen and touch. Everything on it is also listed in the outline,
+                where you can review and change it with the keyboard or a screen reader. With nothing selected, arrow
+                keys move around the board. With the Formula or Graph tool chosen, press Enter to type one in the middle
+                of the view. With an equation or graph selected, press Enter to edit it on the board.
+              </p>
+              <ErrorBoundary scope="board">
+                <Suspense fallback={<p className="p-4 pt-32 text-muted">Loading the canvas…</p>}>
+                  <Canvas
+                    ref={canvas}
+                    document={doc}
+                    selection={selection}
+                    theme={resolved.canvasTheme}
+                    reducedMotion={resolved.reducedMotion}
+                    stylusOnly={stylusOnly}
+                    grid={boardGrid}
+                    onGridChange={(on) => useSettings.getState().update({ boardGrid: on })}
+                    onChanges={onCanvasChanges}
+                    onSelectionChange={onCanvasSelection}
+                    onToolChange={onCanvasTool}
+                    onZoomChange={setCanvasZoom}
+                    onUnsupported={onUnsupported}
+                    onReady={() => setCanvasReady(true)}
+                    onSetParameter={(id, name, value) => actions.setParameter(id, name, value)}
+                    onTypeParameter={(id, name, value) => actions.typeParameter(id, name, value)}
+                    onEditRequest={(id) => {
+                      actions.select([id]);
+                      focusInSidebar(() => firstField.current ?? nameField.current);
+                    }}
+                    onWrapInFrame={wrapInFrame}
+                    onEditLink={editLink}
+                    onEmptyFrame={(frameId) => {
+                      const current = store.getState().doc;
+                      const inside = current.order.filter((id) => current.objects[id]?.frameId === frameId);
+                      if (inside.length) actions.putInFrame(inside, null);
+                    }}
+                  />
+                </Suspense>
+              </ErrorBoundary>
+              {placement ? <PlacementLayer tool={placement} canvas={canvas} onPlace={placeOnBoard} /> : null}
+              {inlineEdit ? (
+                <InlineMathEditor
+                  key={JSON.stringify(inlineEdit.edit.position)}
+                  edit={inlineEdit.edit}
+                  at={inlineEdit.at}
+                  zoom={inlineEdit.zoom}
+                  onDone={(latex, byKeyboard) => finishInlineEdit(inlineEdit.edit, latex, byKeyboard)}
+                  onInteractive={(latex) => finishInlineEdit(inlineEdit.edit, latex, false, true)}
+                />
+              ) : null}
+              {graphEdit && doc.objects[graphEdit]?.type === "graph" ? (
+                <GraphEditPanel
+                  key={graphEdit}
+                  graph={doc.objects[graphEdit] as Graph}
+                  canvas={canvas}
+                  addFunction={graphAddition}
+                  onDone={(functions, refocus) => finishGraphEdit(graphEdit, functions, refocus)}
+                  onSetView={(viewport) => actions.setViewport(graphEdit, viewport)}
+                  onResetView={() => actions.resetGraphView(graphEdit)}
+                  onMakeSquare={() => makeGraphSquare(actions, doc.objects[graphEdit] as Graph)}
+                  onSetLook={(look) => {
+                    if (look.textSize !== undefined) rememberTextSize("graph", look.textSize);
+                    actions.setGraphLook(graphEdit, look);
                   }}
-                  onWrapInFrame={wrapInFrame}
-                  onEditLink={editLink}
-                  onEmptyFrame={(frameId) => {
-                    const current = store.getState().doc;
-                    const inside = current.order.filter((id) => current.objects[id]?.frameId === frameId);
-                    if (inside.length) actions.putInFrame(inside, null);
+                  onInteractive={(functions) => {
+                    finishGraphEdit(graphEdit, functions, false);
+                    openGraphing(graphEdit);
                   }}
                 />
-              </Suspense>
-            </ErrorBoundary>
-            {placement ? <PlacementLayer tool={placement} canvas={canvas} onPlace={placeOnBoard} /> : null}
-            {inlineEdit ? (
-              <InlineMathEditor
-                key={JSON.stringify(inlineEdit.edit.position)}
-                edit={inlineEdit.edit}
-                at={inlineEdit.at}
-                zoom={inlineEdit.zoom}
-                onDone={(latex, byKeyboard) => finishInlineEdit(inlineEdit.edit, latex, byKeyboard)}
-                onInteractive={(latex) => finishInlineEdit(inlineEdit.edit, latex, false, true)}
-              />
-            ) : null}
-            {graphEdit && doc.objects[graphEdit]?.type === "graph" ? (
-              <GraphEditPanel
-                key={graphEdit}
-                graph={doc.objects[graphEdit] as Graph}
-                canvas={canvas}
-                addFunction={graphAddition}
-                onDone={(functions, refocus) => finishGraphEdit(graphEdit, functions, refocus)}
-                onSetView={(viewport) => actions.setViewport(graphEdit, viewport)}
-                onResetView={() => actions.resetGraphView(graphEdit)}
-                onMakeSquare={() => makeGraphSquare(actions, doc.objects[graphEdit] as Graph)}
-                onSetLook={(look) => {
-                  if (look.textSize !== undefined) rememberTextSize("graph", look.textSize);
-                  actions.setGraphLook(graphEdit, look);
-                }}
-                onInteractive={(functions) => {
-                  finishGraphEdit(graphEdit, functions, false);
-                  openGraphing(graphEdit);
-                }}
-              />
-            ) : null}
-            {linked && canvasReady ? (
-              <LinkIcon
-                key={linked.id}
-                id={linked.id}
-                name={displayName(linked)}
-                canvas={canvas}
-                onOpen={() => focusInSidebar(() => firstField.current ?? nameField.current)}
-              />
-            ) : null}
-            {webLinked && canvasReady ? (
-              <OpenLink key={webLinked.id} id={webLinked.id} link={webLinked.link} canvas={canvas} />
-            ) : null}
-          </main>
+              ) : null}
+              {linked && canvasReady ? (
+                <LinkIcon
+                  key={linked.id}
+                  id={linked.id}
+                  name={displayName(linked)}
+                  canvas={canvas}
+                  onOpen={() => focusInSidebar(() => firstField.current ?? nameField.current)}
+                />
+              ) : null}
+              {webLinked && canvasReady ? (
+                <OpenLink key={webLinked.id} id={webLinked.id} link={webLinked.link} canvas={canvas} />
+              ) : null}
+            </main>
+            <Drawer
+              open={listOpen}
+              onClose={() => setDrawer("list", false)}
+              title="List"
+              initialFocus={quietDrawers ? bodyRef : undefined}
+              className={listOpen && detailsOpen && !phone ? "bottom-1/2! border-b-2!" : ""}
+              id="list-drawer"
+            >
+              <div id="outline-region" tabIndex={-1} className="flex shrink-0 flex-col">
+                <OutlinePanel
+                  doc={doc}
+                  selection={selection}
+                  onSelect={(ids) => actions.select(ids)}
+                  onEdit={() => (firstField.current ?? nameField.current)?.focus()}
+                  onRename={() => nameField.current?.focus()}
+                  onDelete={(ids) => actions.remove(ids)}
+                  onNudge={(ids, dx, dy) => actions.moveBy(ids, dx, dy)}
+                  focusRequest={focusRequest}
+                />
+              </div>
+            </Drawer>
+            <Drawer
+              open={detailsOpen}
+              onClose={() => setDrawer("details", false)}
+              title="Details"
+              initialFocus={quietDrawers ? bodyRef : undefined}
+              className={listOpen && detailsOpen && !phone ? "top-1/2!" : ""}
+              id="details-drawer"
+            >
+              <div id="details-region">
+                <Inspector
+                  objects={selectedObjects}
+                  actions={actions}
+                  onShowOnCanvas={(ids) => {
+                    if (phone) setDrawer("details", false);
+                    canvas.current?.scrollToObjects(ids);
+                  }}
+                  onRead={reader.supported ? (objects) => reader.read(textForObjects(objects)) : undefined}
+                  registerFirstField={(el) => {
+                    firstField.current = el;
+                  }}
+                  registerNameField={(el) => {
+                    nameField.current = el;
+                  }}
+                  registerLinkField={(el) => {
+                    linkField.current = el;
+                  }}
+                  onInteractive={openGraphing}
+                  onGeometry={openGeometry}
+                  onSolve={openSolving}
+                  doc={doc}
+                  onWrapInFrame={wrapInFrame}
+                />
+              </div>
+            </Drawer>
+          </div>
+          {rowDock ? dock : null}
         </div>
       </div>
-
-      <Sidebar open={sidebarOpen} onToggle={toggleSidebar} cover={phone} inert={covered}>
-        <div id="outline-region" tabIndex={-1} className="flex shrink-0 flex-col">
-          <OutlinePanel
-            doc={doc}
-            selection={selection}
-            onSelect={(ids) => actions.select(ids)}
-            onEdit={() => (firstField.current ?? nameField.current)?.focus()}
-            onRename={() => nameField.current?.focus()}
-            onDelete={(ids) => actions.remove(ids)}
-            onNudge={(ids, dx, dy) => actions.moveBy(ids, dx, dy)}
-            focusRequest={focusRequest}
-          />
-        </div>
-        <div id="details-region" className="border-t-2 border-border pt-4">
-          <Inspector
-            objects={selectedObjects}
-            actions={actions}
-            onShowOnCanvas={(ids) => {
-              if (phone) setSidebarOpen(false);
-              canvas.current?.scrollToObjects(ids);
-            }}
-            onRead={reader.supported ? (objects) => reader.read(textForObjects(objects)) : undefined}
-            registerFirstField={(el) => {
-              firstField.current = el;
-            }}
-            registerNameField={(el) => {
-              nameField.current = el;
-            }}
-            registerLinkField={(el) => {
-              linkField.current = el;
-            }}
-            onInteractive={openGraphing}
-            onGeometry={openGeometry}
-            onSolve={openSolving}
-            doc={doc}
-            onWrapInFrame={wrapInFrame}
-          />
-        </div>
-      </Sidebar>
 
       {graphing ? (
         <InteractiveGraphing

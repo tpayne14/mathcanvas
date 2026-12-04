@@ -102,21 +102,26 @@ export function VoiceIsland() {
 }
 
 /** The mic in the top bar: a base Button, so its size follows the design system. */
-export function VoiceButton() {
+export function VoiceButton({ compact = false }: { compact?: boolean }) {
   const { listening, supported, title, handlers, word } = useMic();
+  const icon = supported ? <Mic size={ICON} /> : <MicOff size={ICON} />;
+  const shared = {
+    disabled: !supported,
+    "aria-pressed": listening,
+    title,
+    "data-testid": "mic",
+    className: "aria-pressed:border-fg aria-pressed:bg-selected aria-pressed:font-bold",
+    ...handlers,
+  };
   return (
     <div role="group" aria-label="Voice input" data-keeps-editing="">
-      <BaseButton
-        icon={supported ? <Mic size={ICON} /> : <MicOff size={ICON} />}
-        disabled={!supported}
-        aria-pressed={listening}
-        title={title}
-        data-testid="mic"
-        className="aria-pressed:border-fg aria-pressed:bg-selected aria-pressed:font-bold"
-        {...handlers}
-      >
-        <MicWord word={word} />
-      </BaseButton>
+      {compact ? (
+        <BaseButton iconOnly icon={icon} aria-label={word} {...shared} />
+      ) : (
+        <BaseButton icon={icon} {...shared}>
+          <MicWord word={word} />
+        </BaseButton>
+      )}
     </div>
   );
 }

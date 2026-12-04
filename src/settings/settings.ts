@@ -40,8 +40,12 @@ export interface SettingsValues {
   showToolNames: boolean;
   /** Single-letter tool shortcuts (R for Rectangle…). Speech-input users may need them off (WCAG 2.1.4). */
   letterShortcuts: boolean;
-  /** The outline and details sidebar is open (on wide screens). */
+  /** The old sidebar (before the List and Details drawers); kept so settings saved with it still load. */
   sidebarOpen: boolean;
+  /** The List drawer (the outline) is open (on wide screens). Closed by default. */
+  listOpen: boolean;
+  /** The Details drawer is open (on wide screens). Closed by default. */
+  detailsOpen: boolean;
   /** How big buttons and fields are: 36, 44, 56 or 64 pixels, for touch and motor needs. */
   buttonSize: ButtonSize;
   /**
@@ -102,7 +106,9 @@ export const DEFAULT_SETTINGS: SettingsValues = {
   highlightWords: true,
   showToolNames: false,
   letterShortcuts: true,
-  sidebarOpen: true,
+  sidebarOpen: false,
+  listOpen: false,
+  detailsOpen: false,
   buttonSize: "compact",
   stylusOnly: false,
   boardGrid: false,
