@@ -118,12 +118,12 @@ test.describe("Geometry mode: circles, triangle centers, dilations and comparing
     c = await ring();
     await page.mouse.move(c.x, c.y);
     await page.mouse.down();
-    // One unit right and one down, a little off: it lands on the crossing at (4, 5).
+    // One unit right and one down, a little off: it lands on the crossing at (-2, 0).
     const unit = c.r / 3;
     await page.mouse.move(c.x + unit + 4, c.y + unit - 3, { steps: 8 });
     await page.mouse.up();
     await expect.poll(where).not.toBe(before);
-    expect(await where()).toBe("Vertex A of Circle A at (4, 5)");
+    expect(await where()).toBe("Vertex A of Circle A at (-2, 0)");
   });
 
   test("a circle shows its radius, diameter, circumference or area, or none, and can hide its center and letter", async ({
@@ -188,7 +188,7 @@ test.describe("Geometry mode: circles, triangle centers, dilations and comparing
     await expect
       .poll(() => lastAnnouncement(page))
       .toBe(
-        "Added the circumcenter of Triangle ABC: point D at (6, 4.5), where the sides' perpendicular bisectors meet",
+        "Added the circumcenter of Triangle ABC: point D at (0, 0.5), where the sides' perpendicular bisectors meet",
       );
     await expect(section.getByRole("button", { name: "Circumcenter" })).toHaveAttribute("aria-pressed", "true");
     await section.getByRole("button", { name: "Medians" }).click();
@@ -209,7 +209,7 @@ test.describe("Geometry mode: circles, triangle centers, dilations and comparing
     await handle(page, /^Vertex B/).focus();
     await page.keyboard.press("ArrowRight");
     await page.keyboard.press("ArrowRight");
-    await expect(handle(page, /^Point D, the circumcenter of triangle ABC/)).toHaveAccessibleName(/at \(7, 4\.5\)/);
+    await expect(handle(page, /^Point D, the circumcenter of triangle ABC/)).toHaveAccessibleName(/at \(1, 0\.5\)/);
   });
 
   test("a dilated copy is similar, and comparing two shapes says so", async ({ page }) => {

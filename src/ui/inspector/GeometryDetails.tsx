@@ -63,6 +63,13 @@ export function GeometryDetails({
         onCheckedChange={(on) => actions.setBackgroundOnBoard(geometry.id, on)}
         data-testid="geometry-background-on-board"
       />
+      <Switch
+        label="Bold axes"
+        description="Draw the x and y axes dark and thick, where they're in view."
+        checked={Boolean(geometry.axesBold)}
+        onCheckedChange={(on) => actions.setAxesBold(geometry.id, on)}
+        data-testid="geometry-axes-bold"
+      />
       <SelectField
         label="Units"
         value={geometry.lengthUnit ?? ""}

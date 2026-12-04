@@ -100,6 +100,7 @@ const PATCHABLE: Record<DocObject["type"], ReadonlySet<string>> = {
     "gridSnap",
     "lengthUnit",
     "showCoordinates",
+    "axesBold",
     "textSize",
     "backgroundOnBoard",
     "crossingMarks",

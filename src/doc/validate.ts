@@ -607,6 +607,7 @@ function object(value: unknown, path: string, expectedId: string): DocObject {
           ? { lengthUnit: o.lengthUnit as LengthUnit }
           : {}),
         ...(o.showCoordinates === true ? { showCoordinates: true } : {}),
+        ...(o.axesBold === true ? { axesBold: true } : {}),
         ...(o.backgroundOnBoard === true ? { backgroundOnBoard: true } : {}),
         ...(o.textSize === undefined ? {} : { textSize: positive(o.textSize, `${path}.textSize`) }),
         ...(() => {

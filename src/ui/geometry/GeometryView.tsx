@@ -24,7 +24,7 @@ export type GeometryPicture = Pick<
   Geometry,
   "size" | "unit" | "center" | "background" | "geoPoints" | "figures" | "backgroundOnBoard"
 > &
-  Partial<Pick<Geometry, "showCoordinates" | "textSize" | "crossingMarks">>;
+  Partial<Pick<Geometry, "showCoordinates" | "axesBold" | "textSize" | "crossingMarks">>;
 
 /** A polygon being drawn corner by corner: its corners so far, and where the next one would go. */
 export interface PolygonDraft {
@@ -124,6 +124,22 @@ function Background({ geometry }: { geometry: GeometryPicture }) {
         const y = toBox({ x: 0, y: j * step }).y;
         return <line key={`y${j}`} x1={0} x2={width} y1={y} y2={y} stroke={j % 5 === 0 ? "#bcc6d0" : "#dfe5eb"} />;
       })}
+    </g>
+  );
+}
+
+/** The x and y axes (x = 0 and y = 0), dark and thick, when they're in view: on any background, blank too. */
+function Axes({ geometry }: { geometry: GeometryPicture }) {
+  const { width, height } = geometry.size;
+  const { toBox } = geoFrame(geometry);
+  const origin = toBox({ x: 0, y: 0 });
+  const across = origin.y >= 0 && origin.y <= height;
+  const down = origin.x >= 0 && origin.x <= width;
+  if (!across && !down) return null;
+  return (
+    <g data-testid="geometry-axes" stroke={INK} strokeWidth={2.5} strokeLinecap="butt" pointerEvents="none">
+      {across ? <line x1={0} x2={width} y1={origin.y} y2={origin.y} data-axis="x" /> : null}
+      {down ? <line x1={origin.x} x2={origin.x} y1={0} y2={height} data-axis="y" /> : null}
     </g>
   );
 }
@@ -484,6 +500,7 @@ export const GeometryView = memo(function GeometryView({
       style={{ fontFamily: "inherit" }}
     >
       {board && !geometry.backgroundOnBoard ? null : <Background geometry={geometry} />}
+      {geometry.axesBold && !(board && !geometry.backgroundOnBoard) ? <Axes geometry={geometry} /> : null}
       {/* On the board the shapes stand on their own; an empty one keeps its box, so it can be found. */}
       {board && geometry.figures.length ? null : (
         <rect

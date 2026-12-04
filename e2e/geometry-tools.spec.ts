@@ -30,8 +30,8 @@ test.describe("Geometry mode: measuring, constructing and moving shapes", () => 
     await construct(page, /^Midpoint/);
     await expect(page.getByTestId("construct-button")).toHaveText(/Midpoint/);
     await handle(page, /^Side AB/).click();
-    await expect.poll(() => lastAnnouncement(page)).toBe("Added the midpoint of AB: point D at (6, 3)");
-    await expect(handle(page, /^Point D, the midpoint of AB, at \(6, 3\)/)).toHaveCount(1);
+    await expect.poll(() => lastAnnouncement(page)).toBe("Added the midpoint of AB: point D at (0, -1)");
+    await expect(handle(page, /^Point D, the midpoint of AB, at \(0, -1\)/)).toHaveCount(1);
 
     // From the keyboard: Construct (8), the perpendicular bisector, then Tab to side BC and Enter.
     await page.getByTestId("geometry-plot").focus();
@@ -49,15 +49,15 @@ test.describe("Geometry mode: measuring, constructing and moving shapes", () => 
       .poll(() => lastAnnouncement(page))
       .toBe("Added the perpendicular bisector of BC, through its midpoint E");
     await expect(handle(page, /^Perpendicular bisector of BC, the whole line/)).toHaveAccessibleName(
-      /a line through E at \(6, 4\.5\), square to BC/,
+      /a line through E at \(0, 0\.5\), square to BC/,
     );
 
     // B moved: D and E follow.
     await handle(page, /^Vertex B/).focus();
     await page.keyboard.press("ArrowRight");
     await page.keyboard.press("ArrowRight");
-    await expect(handle(page, /^Point D, the midpoint of AB/)).toHaveAccessibleName(/at \(7, 3\)/);
-    await expect(handle(page, /^Perpendicular bisector of BC/)).toHaveAccessibleName(/through E at \(7, 4\.5\)/);
+    await expect(handle(page, /^Point D, the midpoint of AB/)).toHaveAccessibleName(/at \(1, -1\)/);
+    await expect(handle(page, /^Perpendicular bisector of BC/)).toHaveAccessibleName(/through E at \(1, 0\.5\)/);
     await expectAccessible(page, testInfo, "constructions");
   });
 
@@ -87,14 +87,17 @@ test.describe("Geometry mode: measuring, constructing and moving shapes", () => 
     await expect(mode(page)).toBeVisible();
     const plot = page.getByTestId("geometry-plot");
     const box = (await plot.boundingBox())!;
-    // A gridline is a twelfth of the way across: two taps on crossings, a little off.
+    // A gridline is a twelfth of the way across, the origin in the middle: two taps on crossings, a little off.
     const unit = box.width / 12;
-    const at = (x: number, y: number) => ({ x: box.x + unit * x + 3, y: box.y + unit * y - 2 });
+    const at = (x: number, y: number) => ({
+      x: box.x + box.width / 2 + unit * x + 3,
+      y: box.y + box.height / 2 - unit * y - 2,
+    });
 
     await page.locator('[data-geometry-tool="line"]').click();
-    await page.mouse.click(at(2, 6).x, at(2, 6).y);
+    await page.mouse.click(at(-4, -2).x, at(-4, -2).y);
     await expect.poll(() => lastAnnouncement(page)).toMatch(/^First point at \(-?\d+, -?\d+\)/);
-    await page.mouse.click(at(6, 4).x, at(6, 4).y);
+    await page.mouse.click(at(0, 1).x, at(0, 1).y);
     await expect
       .poll(() => lastAnnouncement(page))
       .toMatch(/^Added Line AB to Geometry 1: through A \(.*\) and B \(.*\)$/);
@@ -104,12 +107,12 @@ test.describe("Geometry mode: measuring, constructing and moving shapes", () => 
 
     // Parallel to it: tap the line anywhere along it, then anywhere for the point it goes through.
     await construct(page, /^Parallel line/);
-    const mid = { x: (at(2, 6).x + at(6, 4).x) / 2, y: (at(2, 6).y + at(6, 4).y) / 2 };
+    const mid = { x: (at(-4, -2).x + at(0, 1).x) / 2, y: (at(-4, -2).y + at(0, 1).y) / 2 };
     await page.mouse.click(mid.x, mid.y);
     await expect
       .poll(() => lastAnnouncement(page))
       .toBe("Line AB picked. Now tap the point the line goes through, or anywhere for a new point.");
-    await page.mouse.click(at(4, 9).x, at(4, 9).y);
+    await page.mouse.click(at(-2, 3).x, at(-2, 3).y);
     await expect
       .poll(() => lastAnnouncement(page))
       .toMatch(/^Added point C at \(-?\d+, -?\d+\), and a line through C parallel to AB$/);
@@ -257,6 +260,28 @@ test.describe("Geometry mode: measuring, constructing and moving shapes", () => 
     await expect(page.locator('circle[r="5.5"]')).toHaveCount(2);
   });
 
+  test("a new geometry has its origin in the middle, and Axes draws the x and y axes bold", async ({ page }) => {
+    await openApp(page);
+    await page.getByRole("button", { name: "Geometry", exact: true }).click();
+    await page.mouse.click(420, 420);
+    await expect(mode(page)).toBeVisible();
+    const plotted = page.getByTestId("geometry-plot");
+    const box = (await plotted.boundingBox())!;
+    // Plain gridlines at first; the line through the origin is the one in the middle.
+    await expect(plotted.getByTestId("geometry-axes")).toHaveCount(0);
+    await mode(page).getByTestId("bold-axes").click();
+    await expect.poll(() => lastAnnouncement(page)).toMatch(/^Made the axes of Geometry 1 bold$/);
+    const axes = plotted.getByTestId("geometry-axes");
+    await expect(axes).toHaveCount(1);
+    const x = (await axes.locator('[data-axis="y"]').boundingBox())!;
+    const y = (await axes.locator('[data-axis="x"]').boundingBox())!;
+    expect(x.x + x.width / 2).toBeCloseTo(box.x + box.width / 2, -1);
+    expect(y.y + y.height / 2).toBeCloseTo(box.y + box.height / 2, -1);
+    await expect(axes).toHaveAttribute("stroke-width", "2.5");
+    await mode(page).getByTestId("bold-axes").click();
+    await expect(axes).toHaveCount(0);
+  });
+
   test("Measure reads a distance between any two points, and the angle at the middle of three", async ({ page }) => {
     await withTriangle(page);
     await page.locator('[data-geometry-tool="measure"]').click();
@@ -334,17 +359,17 @@ test.describe("Geometry mode: measuring, constructing and moving shapes", () => 
     // Coordinates beside each point, and typed in the shape's options.
     await mode(page).getByTestId("show-coordinates").click();
     await expect(page.getByTestId("geometry-plot").getByTestId("point-coordinates")).toHaveText([
-      " (4, 3)",
-      " (8, 3)",
-      " (4, 6)",
+      " (-2, -1)",
+      " (2, -1)",
+      " (-2, 2)",
     ]);
     await body.focus();
     await page.keyboard.press("Enter");
     const corners = menu(page).getByTestId("corners-section");
     await corners.locator("summary").click();
-    await corners.getByLabel("C: y").fill("7");
+    await corners.getByLabel("C: y").fill("3");
     await corners.getByLabel("C: y").press("Enter");
-    await expect.poll(() => lastAnnouncement(page)).toMatch(/^Moved Vertex C of Triangle ABC at \(4, 7\)/);
+    await expect.poll(() => lastAnnouncement(page)).toMatch(/^Moved Vertex C of Triangle ABC at \(-2, 3\)/);
     await expect(body).toHaveAccessibleName(/sides AB 4, BC 5\.66 and CA 4/);
     await expectAccessible(page, testInfo, "measures and coordinates");
   });

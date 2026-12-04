@@ -154,8 +154,8 @@ export function nextFigureStyle(figures: number): FigureStyle {
 }
 
 /**
- * A new geometry object, its view showing whole units from (0, 0) at its
- * bottom-left corner, so the shapes placed in it have positive coordinates.
+ * A new geometry object, its view centered on the origin (0, 0), so the axes cross in the middle and
+ * shapes can go in every direction (the owner's request, 4 December 2026).
  */
 export function createGeometry(init: {
   position: Point;
@@ -175,7 +175,7 @@ export function createGeometry(init: {
     style: DEFAULT_STYLE,
     size,
     unit,
-    center: { x: size.width / 2 / unit, y: size.height / 2 / unit },
+    center: { x: 0, y: 0 },
     background: init.background ?? "grid",
     geoPoints: [],
     figures: [],

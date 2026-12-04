@@ -2941,6 +2941,15 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
           >
             Coordinates
           </Button>
+          <Button
+            variant="tool"
+            aria-pressed={Boolean(geometry.axesBold)}
+            title="Bold axes: draw the x and y axes dark and thick"
+            onClick={() => actions.setAxesBold(geometry.id, !geometry.axesBold)}
+            data-testid="bold-axes"
+          >
+            Axes
+          </Button>
         </Island>
         <VoiceIsland />
         {read.supported ? (

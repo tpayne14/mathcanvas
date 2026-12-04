@@ -503,6 +503,8 @@ export interface Geometry extends ObjectBase {
   readonly lengthUnit?: LengthUnit;
   /** Each point's coordinates are written beside it. Missing: not. */
   readonly showCoordinates?: boolean;
+  /** The x and y axes (x = 0 and y = 0) are drawn dark and thick, on any background. Missing: not. */
+  readonly axesBold?: boolean;
   /**
    * Its background (grid or dots) is drawn on the board too, not only in Geometry mode (the owner's request,
    * 30 November 2026). Missing: only in Geometry mode.

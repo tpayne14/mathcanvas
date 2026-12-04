@@ -41,10 +41,10 @@ async function addTriangle(page: Page) {
   await expect(handle(page, /^Triangle ABC, the whole shape/)).toHaveCount(1);
 }
 
-/** Where a point (in the geometry's units) is on screen, for a new geometry's view: 12 by 9 units from (0, 0). */
+/** Where a point (in the geometry's units) is on screen, for a new geometry's view: 12 by 9 units around (0, 0). */
 async function at(page: Page, x: number, y: number) {
   const box = (await plot(page).boundingBox())!;
-  return { x: box.x + (x / 12) * box.width, y: box.y + ((9 - y) / 9) * box.height };
+  return { x: box.x + ((x + 6) / 12) * box.width, y: box.y + ((4.5 - y) / 9) * box.height };
 }
 
 async function middle(locator: Locator) {
@@ -105,11 +105,11 @@ test.describe("Geometry: on the board, sizes, lines, marks and text", () => {
     await openApp(page);
     await newGeometry(page);
     await addTriangle(page);
-    // Through B, parallel to CA: the line x = 8, going up and down through B (a corner of the triangle).
+    // Through B, parallel to CA: the line x = 2, going up and down through B (a corner of the triangle).
     await talk(page, "draw a line through B parallel to CA");
     await expect.poll(() => lastAnnouncement(page)).toMatch(/^Added a line through B parallel to CA/);
-    for (const y of [7.5, 1]) {
-      const p = await at(page, 8, y);
+    for (const y of [3.5, -3]) {
+      const p = await at(page, 2, y);
       // A little to one side of it: within a finger's width counts.
       await page.mouse.click(p.x + 6, p.y);
       await expect(menu(page)).toBeVisible();
@@ -281,7 +281,7 @@ test.describe("Geometry: shortcuts, locks, menus, Measure, bisectors and lines t
     await newGeometry(page);
     await addTriangle(page);
     // Inside the triangle, clear of its measurements.
-    const p = await at(page, 6.2, 3.8);
+    const p = await at(page, 0.2, -0.2);
     await page.mouse.click(p.x, p.y);
     await expect(menu(page)).toBeVisible();
     await expect(menu(page).locator(":focus")).toHaveCount(1);
@@ -312,6 +312,9 @@ test.describe("Geometry: shortcuts, locks, menus, Measure, bisectors and lines t
     // Not on the board.
     await page.keyboard.press("ControlOrMeta+Z");
     await expect(badge).toHaveCount(1);
+    // Its options (open beside it) can cover the top bar's right end: close them first.
+    await page.keyboard.press("Escape");
+    await expect(menu(page)).toHaveCount(0);
     await page.getByRole("button", { name: "Done" }).click();
     await expect(onBoard(page).getByTestId("kept-badge")).toHaveCount(0);
   });
@@ -389,12 +392,12 @@ test.describe("Geometry: shortcuts, locks, menus, Measure, bisectors and lines t
       .getByRole("button", { name: /^Parallel line/ })
       .click();
     await handle(page, /^Side AB/).click();
-    // Somewhere with nothing there: (2, 7), a gridline crossing.
-    const spot = await at(page, 2, 7);
+    // Somewhere with nothing there: (-4, 3), a gridline crossing.
+    const spot = await at(page, -4, 3);
     await page.mouse.click(spot.x + 3, spot.y - 2);
     await expect
       .poll(() => lastAnnouncement(page))
-      .toBe("Added point D at (2, 7), and a line through D parallel to AB");
+      .toBe("Added point D at (-4, 3), and a line through D parallel to AB");
     await expect(handle(page, /^Parallel to AB through D, the whole line/)).toHaveCount(1);
     await expect(handle(page, /^Vertex D /)).toHaveCount(1);
 
@@ -404,13 +407,13 @@ test.describe("Geometry: shortcuts, locks, menus, Measure, bisectors and lines t
       .getByTestId("construct-menu")
       .getByRole("button", { name: /^Perpendicular line/ })
       .click();
-    const other = await at(page, 10, 1);
+    const other = await at(page, 4, -3);
     await page.mouse.click(other.x, other.y);
-    await expect.poll(() => lastAnnouncement(page)).toMatch(/^A new point at \(10, 1\) picked/);
+    await expect.poll(() => lastAnnouncement(page)).toMatch(/^A new point at \(4, -3\) picked/);
     await handle(page, /^Side AB/).click();
     // (The parallel line's direction takes a letter too, though it isn't shown: this one's F.)
     await expect
       .poll(() => lastAnnouncement(page))
-      .toBe("Added point F at (10, 1), and a line through F perpendicular to AB");
+      .toBe("Added point F at (4, -3), and a line through F perpendicular to AB");
   });
 });

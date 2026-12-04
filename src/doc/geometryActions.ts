@@ -48,6 +48,8 @@ export interface GeometryActions {
   setLengthUnit(id: ObjectId, unit: LengthUnit | null): boolean;
   /** Each point's coordinates written beside it, or not. */
   setShowCoordinates(id: ObjectId, on: boolean): boolean;
+  /** Draws the x and y axes dark and thick (or not). */
+  setAxesBold(id: ObjectId, on: boolean): boolean;
   /** How big its letters and measurements are written, in board units (see GEOMETRY_TEXT_SIZES). */
   setGeometryTextSize(id: ObjectId, size: number): boolean;
   /** What one angle or length where lines cross shows (null: nothing but its +), said as `label`. */
@@ -191,6 +193,15 @@ export function createGeometryActions({ get, execute }: Context): GeometryAction
         on
           ? `Showed the coordinates of the points of ${displayName(geo)}`
           : `Hid the coordinates of ${displayName(geo)}`,
+      );
+    },
+
+    setAxesBold(id, on) {
+      const geo = geometry(id);
+      if (!geo || Boolean(geo.axesBold) === on) return false;
+      return execute(
+        on ? { type: "update", id, patch: { axesBold: true } } : { type: "update", id, patch: {}, clear: ["axesBold"] },
+        on ? `Made the axes of ${displayName(geo)} bold` : `Made the axes of ${displayName(geo)} plain`,
       );
     },
 
