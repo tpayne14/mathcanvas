@@ -138,6 +138,7 @@ import { spotAt, type Spot } from "../floatingMenu";
 import { Island } from "../Island";
 import { ReadingStrip } from "../ReadingStrip";
 import { VoiceIsland, VoiceStrip } from "../VoiceControls";
+import { FullscreenIsland } from "../FullscreenButton";
 import { DimensionChips } from "./DimensionChips";
 import { SnapSwitches } from "./SnapSwitches";
 import {
@@ -2971,6 +2972,7 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
           </Button>
         </Island>
         <VoiceIsland />
+        <FullscreenIsland />
         {read.supported ? (
           <Island role="group" aria-label="Read aloud" className="shadow-none">
             {/* Icon only, so the top bar stays on one row with four snapping switches. */}

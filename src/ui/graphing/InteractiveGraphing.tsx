@@ -25,6 +25,7 @@ import { numberLineGeometry, numberLineRowsFor, numberLineSteps } from "../math/
 import { NumberLineView } from "../math/NumberLineView";
 import { ReadingStrip } from "../ReadingStrip";
 import { VoiceIsland, VoiceStrip } from "../VoiceControls";
+import { FullscreenIsland } from "../FullscreenButton";
 import { placeHeldReadout, placeReadout, readoutText, type Held, type ReadoutPlace } from "./dragReadout";
 import { graphingTools, isPieceTool } from "./graphingTools";
 import {
@@ -904,6 +905,7 @@ export function InteractiveGraphing({ graph, actions, dark, onClose, read, histo
           </Button>
         </Island>
         <VoiceIsland />
+        <FullscreenIsland />
         {read.supported ? (
           <Island role="group" aria-label="Read aloud" className="shadow-none">
             {read.speaking ? (

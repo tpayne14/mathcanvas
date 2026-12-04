@@ -1,4 +1,15 @@
-import { CircleHelp, CloudOff, Download, FilePlus, FolderOpen, Keyboard, Settings, ShieldCheck } from "lucide-react";
+import {
+  CircleHelp,
+  CloudOff,
+  Download,
+  FilePlus,
+  FolderOpen,
+  Fullscreen,
+  Keyboard,
+  Minimize,
+  Settings,
+  ShieldCheck,
+} from "lucide-react";
 import { Suspense, useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
 import { flushSync } from "react-dom";
 import { announce } from "./a11y/announcer";
@@ -59,6 +70,7 @@ import { LinkIcon } from "./ui/LinkIcon";
 import { OpenLink } from "./ui/OpenLink";
 import { StyleBar, type TextStyleKey } from "./ui/StyleBar";
 import { VoiceIsland, VoiceStrip } from "./ui/VoiceControls";
+import { FullscreenIsland, useFullscreen } from "./ui/FullscreenButton";
 import { runBoardCommand, type BoardContext } from "./voice/boardCommands";
 import { capitalize, setBoardCommands, setBoardDictation, useVoiceShortcut, wordsToInsert } from "./voice/voice";
 import { isPlacementTool, TOOL_INFO, TOOL_STYLE, toolForKey, type AppTool, type PlacementTool } from "./ui/tools";
@@ -145,6 +157,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   const saveStatus = useSaveStatus((s) => s.status);
   const resolved = useResolvedSettings();
   const reader = useReadAloud();
+  const fullscreen = useFullscreen();
   useVoiceShortcut();
 
   // Words said with no text or math field open go to the selected text box, or a new one.
@@ -984,6 +997,15 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                   },
                   { label: "Open file", icon: <FolderOpen size={20} />, onSelect: () => fileInput.current?.click() },
                   { label: "Save file", icon: <Download size={20} />, onSelect: onExport },
+                  ...(fullscreen.supported
+                    ? [
+                        {
+                          label: fullscreen.on ? "Leave full screen" : "Full screen",
+                          icon: fullscreen.on ? <Minimize size={20} /> : <Fullscreen size={20} />,
+                          onSelect: fullscreen.toggle,
+                        },
+                      ]
+                    : []),
                   {
                     label: "Settings",
                     icon: <Settings size={20} />,
@@ -1020,6 +1042,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
               </div>
               <div className="flex flex-wrap items-center justify-end gap-2">
                 <VoiceIsland />
+                <FullscreenIsland />
                 <ReadIsland
                   readLabel={selection.length ? "Read selected" : "Read board"}
                   speechSupported={reader.supported}
