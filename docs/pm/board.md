@@ -24,6 +24,8 @@ The owner's own items, from the roadmap. (The prototype testing, 0.3, was judged
 
 ## In progress
 
+- **Step 6** (4 December 2026, this session: https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL): geometry focus in place, zoom and dim.
+
 ---
 
 ## Up next
@@ -32,17 +34,17 @@ In order. Each step leaves the branch working.
 
 Phase 1 (1.1 to 1.7), steps in [`phase1-plan.md`](../phase1-plan.md), decided 4 December 2026:
 
-2. **Step 6:** geometry focus in place, zoom and dim (1.3).
-3. **Step 7:** GeometryMode in place (1.3).
-4. **Step 8:** drag graph points on the board (1.4).
-5. **Step 9:** graphing focus in place on small screens (1.4).
-6. **Step 10:** solving steps under the equation (1.5).
-7. **Step 11:** course workspaces, Simple and Advanced (1.6).
-8. **Step 12:** teacher and student modes (1.7).
-9. **Step 13:** whole-suite and accessibility checks; the screen-reader checklist.
-10. **Step 14:** ask the owner whether to open the PR.
-11. **2.9, the rest:** link a table of values to a graph, both ways; and Link Function to Graph (select just an equation and a graph, right-click): the graph follows the equation as it's typed. The owner chose to build it here, after 1.1 and 1.2 (1 December 2026), logged in the roadmap's Decisions.
-12. **Sync: a shape left out after a rare merge.** The random three-store sync test (`sync.test.ts`) still finds, about once in 25,000 runs, a shape that merges into one with no `size`, so it's left out of the board. The test's Yjs client ids now come from its seed (28 November 2026), so a failure replays from the seed fast-check prints; 125,000 seeded runs haven't hit it yet. When CI or a stress run does, replay it, find which commands do it and keep that object whole as `shapeContent` does for kind and points. Low priority: about 1 in 25,000 runs, and it can no longer take CI down. The test no longer shrinks a failure, so it can't run CI out of memory meanwhile.
+1. **Step 6:** geometry focus in place, zoom and dim (1.3).
+2. **Step 7:** GeometryMode in place (1.3).
+3. **Step 8:** drag graph points on the board (1.4).
+4. **Step 9:** graphing focus in place on small screens (1.4).
+5. **Step 10:** solving steps under the equation (1.5).
+6. **Step 11:** course workspaces, Simple and Advanced (1.6).
+7. **Step 12:** teacher and student modes (1.7).
+8. **Step 13:** whole-suite and accessibility checks; the screen-reader checklist.
+9. **Step 14:** ask the owner whether to open the PR.
+10. **2.9, the rest:** link a table of values to a graph, both ways; and Link Function to Graph (select just an equation and a graph, right-click): the graph follows the equation as it's typed. The owner chose to build it here, after 1.1 and 1.2 (1 December 2026), logged in the roadmap's Decisions.
+11. **Sync: a shape left out after a rare merge.** The random three-store sync test (`sync.test.ts`) still finds, about once in 25,000 runs, a shape that merges into one with no `size`, so it's left out of the board. The test's Yjs client ids now come from its seed (28 November 2026), so a failure replays from the seed fast-check prints; 125,000 seeded runs haven't hit it yet. When CI or a stress run does, replay it, find which commands do it and keep that object whole as `shapeContent` does for kind and points. Low priority: about 1 in 25,000 runs, and it can no longer take CI down. The test no longer shrinks a failure, so it can't run CI out of memory meanwhile.
 
 ---
 

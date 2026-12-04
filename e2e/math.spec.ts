@@ -761,6 +761,10 @@ test.describe("editing math on the board", () => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 200, y: 150 });
     await addWithKeyboard(page, { kind: "Equation", latex: "x+1=2", x: 700, y: 200 });
+    // The equation just added is selected, and its bar floats over the board beside the graph: a click on
+    // empty board clears it first, so the bar isn't in the way of the graph's middle.
+    await page.mouse.click(300, 820);
+    await expect(page.getByRole("toolbar", { name: "Equation tools" })).toHaveCount(0);
     const containers = mathOnBoard(page);
     const graph = (await containers.first().boundingBox())!;
     const middle = { x: graph.x + graph.width / 2, y: graph.y + graph.height / 2 };
