@@ -21,8 +21,13 @@ import {
 import type { ShownStyle, StyleParts } from "../doc/style";
 import type { ObjectStyle } from "../doc/types";
 import { useMediaQuery } from "../settings/settings";
-import { Button } from "./Button";
+import { Button as PlainButton, type ButtonProps } from "./Button";
 import { Island } from "./Island";
+
+/** A style control: at least the Button size setting (44 px at Standard), as every control in the bar. */
+function Button({ className = "", ...props }: ButtonProps) {
+  return <PlainButton {...props} className={`${className} min-h-(--mc-size-target)! min-w-(--mc-size-target)!`} />;
+}
 
 export interface StyleBarProps {
   /** e.g. "Pen style" or "Style of Rectangle 1". */

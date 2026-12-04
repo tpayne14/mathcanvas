@@ -6,11 +6,16 @@ export interface Box {
 }
 
 /** The gap between the object and its bar, and the margin kept inside the board (pixels). */
-export const BAR_GAP = 10;
+/**
+ * Above the object it clears the rotation handle (44 px target, 8 px gap and its 22 px radius beyond the top
+ * edge, with a margin); below it clears the corner handles.
+ */
+export const GAP_ABOVE = 104;
+export const GAP_BELOW = 34;
 export const BAR_MARGIN = 8;
 
 /**
- * Where the contextual bar goes, in client pixels: centred above the object, 10 px clear of it, kept 8 px
+ * Where the contextual bar goes, in client pixels: centred above the object, clear of its rotation handle, kept 8 px
  * inside the board; below the object when there's no room above, and at the top edge when there's none
  * below either (a tall object). `pinned` (a portrait phone) puts it at the board's bottom edge instead,
  * just above the dock.
@@ -26,8 +31,8 @@ export function placeBar(object: Box, bar: { width: number; height: number }, ar
     };
   }
   const left = clampLeft(object.left + (object.width - bar.width) / 2);
-  const above = object.top - BAR_GAP - bar.height;
-  const below = object.top + object.height + BAR_GAP;
+  const above = object.top - GAP_ABOVE - bar.height;
+  const below = object.top + object.height + GAP_BELOW;
   const minTop = area.top + BAR_MARGIN;
   const maxTop = area.top + area.height - BAR_MARGIN - bar.height;
   const top = above >= minTop ? above : below <= maxTop ? below : minTop;

@@ -33,7 +33,7 @@ export function Button({
   return (
     <button
       type={type}
-      className={`inline-flex min-h-(--mc-size-target) min-w-(--mc-size-target) items-center justify-center gap-2 rounded-md border-2 px-2.5 py-1 leading-tight disabled:cursor-not-allowed disabled:opacity-50 ${VARIANTS[variant]} ${className}`}
+      className={`inline-flex min-h-(--mc-target) min-w-(--mc-target) items-center justify-center gap-2 rounded-md border-2 px-2.5 py-1 leading-tight disabled:cursor-not-allowed disabled:opacity-50 ${VARIANTS[variant]} ${className}`}
       {...rest}
     >
       {icon ? (

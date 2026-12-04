@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { placeBar } from "./contextBarPlacement";
+import { GAP_ABOVE, GAP_BELOW, placeBar } from "./contextBarPlacement";
 
 const area = { left: 0, top: 0, width: 800, height: 600 };
 const bar = { width: 200, height: 52 };
 
 describe("placeBar", () => {
-  it("centres the bar above the object with a 10 px gap", () => {
+  it("centres the bar above the object clear of the rotation handle", () => {
     const at = placeBar({ left: 300, top: 300, width: 100, height: 80 }, bar, area, false);
-    expect(at).toEqual({ left: 250, top: 300 - 10 - 52 });
+    expect(at).toEqual({ left: 250, top: 300 - GAP_ABOVE - 52 });
   });
   it("keeps 8 px inside the board's sides", () => {
     expect(placeBar({ left: 0, top: 300, width: 20, height: 20 }, bar, area, false).left).toBe(8);
@@ -15,7 +15,7 @@ describe("placeBar", () => {
   });
   it("goes below the object when there's no room above", () => {
     const at = placeBar({ left: 300, top: 20, width: 100, height: 80 }, bar, area, false);
-    expect(at.top).toBe(20 + 80 + 10);
+    expect(at.top).toBe(20 + 80 + GAP_BELOW);
   });
   it("stays at the top edge when the object fills the board", () => {
     const at = placeBar({ left: 0, top: 0, width: 800, height: 600 }, bar, area, false);

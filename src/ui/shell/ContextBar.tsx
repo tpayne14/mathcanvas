@@ -132,6 +132,8 @@ export function ContextBar({
               ? { left: area.left + area.width / 2, top: area.top, width: 0, height: 0 }
               : null;
         if (union && area) {
+          // Never wider than the board it floats over (the drawers take the right of it): it wraps instead.
+          el.style.maxWidth = `${Math.max(0, area.width - 16)}px`;
           const at = placeBar(union, { width: el.offsetWidth, height: el.offsetHeight }, area, pinned);
           el.style.visibility = "visible";
           el.style.transform = `translate(${Math.round(at.left)}px, ${Math.round(at.top)}px)`;
@@ -216,7 +218,7 @@ export function ContextBar({
       data-floating-bar=""
       inert={inert}
       onKeyDown={onKeyDown}
-      className="fixed top-0 left-0 z-(--mc-z-bar) flex max-w-[calc(100vw-1rem)] flex-wrap items-center justify-center gap-2 rounded-lg border border-border bg-bg p-1 shadow-md"
+      className="fixed top-0 left-0 z-(--mc-z-bar) flex flex-wrap items-center justify-center gap-2 rounded-lg border border-border bg-bg p-1 shadow-md"
       style={{ visibility: "hidden" }}
     >
       {style}
