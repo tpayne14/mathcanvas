@@ -1,6 +1,7 @@
 import { fireEvent, render, waitFor } from "@testing-library/react";
 import { createRef } from "react";
 import { describe, expect, it, vi } from "vitest";
+import { createShape } from "../../doc/factories";
 import { emptyDocument } from "../../doc/types";
 import { axeViolations } from "../../test/axe";
 import type { CanvasController, CanvasViewProps } from "../types";
@@ -212,5 +213,26 @@ describe("the SVG board", () => {
       c.setDrawingStyle({ stroke: "#000000" });
     }).not.toThrow();
     expect(c.getZoom()).toBe(1);
+  });
+
+  it("zooms to an object, keeping it inside the margins, and goes back (at once with Reduce motion)", () => {
+    const rect = createShape({
+      kind: "rectangle",
+      position: { x: 1000, y: 1000 },
+      size: { width: 200, height: 100 },
+      id: "r",
+    });
+    const document = { ...emptyDocument(), objects: { r: rect }, order: ["r"] };
+    const { controller } = renderBoard({ document, reducedMotion: true });
+    const c = controller();
+    c.zoomToObject("r", { margin: 32, top: 60 });
+    const box = c.screenBounds("r")!;
+    expect(box.left).toBeGreaterThanOrEqual(100 + 32 - 1);
+    expect(box.left + box.width).toBeLessThanOrEqual(900 - 32 + 1);
+    expect(box.top).toBeGreaterThanOrEqual(50 + 60 + 32 - 1);
+    expect(c.getZoom()).toBeGreaterThan(1);
+    c.restoreView();
+    expect(c.getZoom()).toBe(1);
+    expect(() => c.restoreView()).not.toThrow();
   });
 });

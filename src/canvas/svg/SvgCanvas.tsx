@@ -97,7 +97,10 @@ import { drawnAboveMath } from "./layers";
 import { drawObject, FRAME_NAME_GAP, FRAME_NAME_SIZE, labelWidth } from "./objects";
 import {
   applyWheel,
+  blendViews,
   centeredOn,
+  FOCUS_MS,
+  focusView,
   fitView,
   isInView,
   dragBy,
@@ -771,6 +774,9 @@ export default function SvgCanvas(props: CanvasViewProps) {
     drawn: null as Viewport | null,
     reportedZoom: 1,
     frame: 0,
+    /** The view before zoomToObject, for restoreView, and the animation frame moving it. */
+    focusFrom: null as Viewport | null,
+    focusFrame: 0,
     tool: "select" as CanvasTool,
     /** The drawing style new objects will take (used from step 11, when shapes are drawn). */
     drawingStyle: {} as Partial<ObjectStyle>,
@@ -2256,6 +2262,25 @@ export default function SvgCanvas(props: CanvasViewProps) {
       v.set(zoomAround(s.view, zoom, at, shift));
     };
     const origin = () => vp()?.local(0, 0) ?? { x: 0, y: 0 };
+    /** Moves the view to `to`: eased over FOCUS_MS, or at once with Reduce motion. Any new move cancels it. */
+    const animateTo = (to: Viewport) => {
+      const v = vp();
+      if (!v) return;
+      cancelAnimationFrame(s.focusFrame);
+      s.focusFrame = 0;
+      if (latest.current.reducedMotion) {
+        v.set(to);
+        return;
+      }
+      const from = s.view;
+      const start = performance.now();
+      const step = (now: number) => {
+        const t = Math.min(1, (now - start) / FOCUS_MS);
+        v.set(blendViews(from, to, t));
+        s.focusFrame = t < 1 ? requestAnimationFrame(step) : 0;
+      };
+      s.focusFrame = requestAnimationFrame(step);
+    };
     const objectsOf = (ids: readonly string[]) => {
       const { objects } = latest.current.document;
       return ids.flatMap((id) => (objects[id] ? [objects[id]] : []));
@@ -2351,6 +2376,19 @@ export default function SvgCanvas(props: CanvasViewProps) {
       // New shapes (step 11) and, in step 12, pen strokes take it.
       setDrawingStyle: (style) => {
         s.drawingStyle = { ...s.drawingStyle, ...style };
+      },
+      zoomToObject: (id, options) => {
+        const v = vp();
+        const box = boundsOfObjects(objectsOf([id]));
+        if (!v || !box) return;
+        const { width, height } = v.size();
+        if (!s.focusFrom) s.focusFrom = s.view;
+        animateTo(focusView(box, width, height, options));
+      },
+      restoreView: () => {
+        const back = s.focusFrom;
+        s.focusFrom = null;
+        if (back) animateTo(back);
       },
       runAction: (action) => boardAction.current(action),
     };

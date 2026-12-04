@@ -169,3 +169,36 @@ export function isInView(view: Viewport, box: CanvasBox, width: number, height: 
   const b = toScreen(view, { x: box.maxX, y: box.maxY });
   return a.x >= 0 && a.y >= 0 && b.x <= width && b.y <= height;
 }
+
+/** How long the board takes to zoom to an object being edited, and back (zero with Reduce motion). */
+export const FOCUS_MS = 450;
+
+export interface FocusOptions {
+  /** Pixels of board kept clear on each side (32, or 40 on a phone). */
+  readonly margin: number;
+  /** Extra room kept clear along the top, for the Done button and its hint. */
+  readonly top: number;
+}
+
+/**
+ * The view that fills the board with `box`, as large as fits inside the margins and below the room kept at
+ * the top, within the zoom limits. Unlike `fitView` it zooms in past 100% too: a small figure is made big
+ * enough to work on.
+ */
+export function focusView(box: CanvasBox, width: number, height: number, options: FocusOptions): Viewport {
+  const w = Math.max(box.maxX - box.minX, 1);
+  const h = Math.max(box.maxY - box.minY, 1);
+  const roomW = Math.max(width - 2 * options.margin, 1);
+  const roomH = Math.max(height - 2 * options.margin - options.top, 1);
+  const s = clampZoom(Math.min(roomW / w, roomH / h));
+  const cx = (box.minX + box.maxX) / 2;
+  const cy = (box.minY + box.maxY) / 2;
+  return { s, tx: width / 2 - cx * s, ty: options.top + options.margin + roomH / 2 - cy * s };
+}
+
+/** The view part of the way from `from` to `to` (0 to 1), easing in and out. Zoom moves on a log scale. */
+export function blendViews(from: Viewport, to: Viewport, t: number): Viewport {
+  const e = t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
+  const s = from.s * Math.pow(to.s / from.s, e);
+  return { s, tx: from.tx + (to.tx - from.tx) * e, ty: from.ty + (to.ty - from.ty) * e };
+}

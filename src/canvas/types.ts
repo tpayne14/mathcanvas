@@ -103,6 +103,13 @@ export interface CanvasController {
   screenBounds(id: ObjectId): { left: number; top: number; width: number; height: number } | null;
   /** The box these objects take up as drawn, in canvas units; null if none of them is on the board. */
   boundsOf(ids: readonly ObjectId[]): Bounds | null;
+  /**
+   * Zooms the board to this object (about 0.45 s, at once with Reduce motion) so it fills the board inside
+   * `margin` pixels on each side and below `top` pixels kept clear. Remembers the view it left.
+   */
+  zoomToObject(id: ObjectId, options: { margin: number; top: number }): void;
+  /** Goes back to the view `zoomToObject` left, the same way. Does nothing if it wasn't used. */
+  restoreView(): void;
   /** The color, fill and line width new drawings get. */
   setDrawingStyle(style: Partial<ObjectStyle>): void;
   /** Does what the right-click menu does (duplicate, lock, delete…) to the selection: one undo step. */

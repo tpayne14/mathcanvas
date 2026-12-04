@@ -2,6 +2,8 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
   applyWheel,
+  blendViews,
+  focusView,
   centeredOn,
   clampZoom,
   FIT_MARGIN,
@@ -164,5 +166,38 @@ describe("fitting and scrolling to objects", () => {
     expect(centered.s).toBe(2);
     expect(toScreen(centered, { x: 510, y: 520 })).toEqual({ x: 400, y: 300 });
     expect(isInView(centered, box, 800, 600)).toBe(true);
+  });
+});
+
+describe("focusView and blendViews", () => {
+  const box = { minX: 100, minY: 100, maxX: 300, maxY: 200 };
+
+  it("fills the board's width with the margins left clear", () => {
+    const v = focusView(box, 800, 600, { margin: 32, top: 60 });
+    expect(v.s).toBeCloseTo((800 - 64) / 200);
+    const left = 100 * v.s + v.tx;
+    expect(left).toBeCloseTo(32);
+  });
+
+  it("is limited by the height when the object is tall, keeping the room at the top clear", () => {
+    const tall = { minX: 0, minY: 0, maxX: 100, maxY: 400 };
+    const v = focusView(tall, 800, 600, { margin: 32, top: 60 });
+    expect(v.s).toBeCloseTo((600 - 64 - 60) / 400);
+    expect(0 * v.s + v.ty).toBeCloseTo(60 + 32);
+  });
+
+  it("zooms in past 100% on a small object", () => {
+    expect(focusView({ minX: 0, minY: 0, maxX: 50, maxY: 50 }, 800, 600, { margin: 32, top: 60 }).s).toBeGreaterThan(5);
+  });
+
+  it("blends from the start to the end, easing, and ends exactly on them", () => {
+    const a = { tx: 0, ty: 0, s: 1 };
+    const b = { tx: 100, ty: -50, s: 4 };
+    expect(blendViews(a, b, 0)).toEqual(a);
+    expect(blendViews(a, b, 1)).toEqual(b);
+    const mid = blendViews(a, b, 0.5);
+    expect(mid.s).toBeCloseTo(2);
+    expect(mid.tx).toBeCloseTo(50);
+    expect(blendViews(a, b, 0.25).tx).toBeLessThan(25);
   });
 });
