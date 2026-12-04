@@ -1163,20 +1163,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
               inert={boardInert}
             >
               <div className="flex flex-col gap-2" data-canvas-bar="tools">
-                <div className="flex w-full flex-col items-center gap-1.5">
-                  {styleBar ? (
-                    <StyleBar
-                      label={styleBar.label}
-                      parts={styleBar.parts}
-                      value={styleBar.value}
-                      dark={resolved.canvasTheme === "dark"}
-                      onChange={onStyle}
-                      strokePicks={"strokePicks" in styleBar ? styleBar.strokePicks : undefined}
-                      textStyle={textStyle}
-                      onTextStyle={onTextStyle}
-                    />
-                  ) : null}
-                </div>
+                <div className="flex w-full flex-col items-center gap-1.5"></div>
                 {fileError ? (
                   <p
                     role="alert"
@@ -1331,9 +1318,25 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                   onOpen={() => focusInSidebar(() => firstField.current ?? nameField.current)}
                 />
               ) : null}
-              {selectedObjects.length && canvasReady && tool === "select" && !boardInert ? (
+              {canvasReady && !boardInert && ((tool === "select" && selectedObjects.length) || toolStyle) ? (
                 <ContextBar
-                  objects={selectedObjects}
+                  objects={tool === "select" ? selectedObjects : []}
+                  title={TOOL_INFO[tool].label}
+                  style={
+                    styleBar ? (
+                      <StyleBar
+                        label={styleBar.label}
+                        parts={styleBar.parts}
+                        value={styleBar.value}
+                        dark={resolved.canvasTheme === "dark"}
+                        onChange={onStyle}
+                        strokePicks={"strokePicks" in styleBar ? styleBar.strokePicks : undefined}
+                        textStyle={textStyle}
+                        onTextStyle={onTextStyle}
+                      />
+                    ) : undefined
+                  }
+                  onLink={() => focusInSidebar(() => linkField.current)}
                   canvas={canvas}
                   pinned={compact && !shortScreen}
                   hidden={Boolean(placement || inlineEdit || graphEdit)}

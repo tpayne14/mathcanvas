@@ -1,11 +1,36 @@
-import { Copy, Lock, LockOpen, MoreHorizontal, PanelRight, Pencil, Trash2, Volume2 } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
+import {
+  ArrowDown,
+  ArrowUp,
+  ChevronsDown,
+  ChevronsUp,
+  Copy,
+  Image as ImageIcon,
+  Link,
+  Lock,
+  LockOpen,
+  MoreHorizontal,
+  PanelRight,
+  Pencil,
+  Trash2,
+  Volume2,
+} from "lucide-react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { announce } from "../../a11y/announcer";
 import type { CanvasController } from "../../canvas";
+import { canLink } from "../../doc/links";
 import { typeName } from "../../doc/naming";
 import type { DocObject } from "../../doc/types";
 import { Button } from "../base/Button";
 import { Menu, type MenuItem } from "../base/Menu";
+import type { BoardAction } from "../../canvas/svg/boardActions";
 import { placeBar } from "./contextBarPlacement";
 
 /**
@@ -25,6 +50,9 @@ export function ContextBar({
   onRead,
   onDetails,
   inert,
+  title,
+  style,
+  onLink,
 }: {
   objects: readonly DocObject[];
   canvas: RefObject<CanvasController | null>;
@@ -36,6 +64,11 @@ export function ContextBar({
   onRead?(objects: readonly DocObject[]): void;
   onDetails(): void;
   inert?: boolean;
+  /** The bar's name when nothing is selected ("Pen"): the drawing tool in hand. */
+  title?: string;
+  /** The style controls (color, fill, width), shown first. */
+  style?: ReactNode;
+  onLink?(id: string): void;
 }) {
   const bar = useRef<HTMLDivElement>(null);
   const [dragging, setDragging] = useState(false);
@@ -45,7 +78,7 @@ export function ContextBar({
   const key = ids.join(",");
   const only = objects.length === 1 ? objects[0]! : null;
   const allLocked = objects.length > 0 && objects.every((o) => o.locked);
-  const label = only ? typeName(only) : `${objects.length} objects`;
+  const label = only ? typeName(only) : objects.length ? `${objects.length} objects` : (title ?? "Drawing");
 
   // A press on the board hides it until the press ends: it would be in the way of a drag.
   useEffect(() => {
@@ -83,15 +116,21 @@ export function ContextBar({
   }, []);
 
   // Follows the selection, frame by frame (the board may pan, zoom or animate under it).
-  const visible = !hidden && !dragging && !adding && objects.length > 0;
+  const visible = !hidden && !dragging && !adding && (objects.length > 0 || Boolean(style));
   useLayoutEffect(() => {
     let frame = 0;
     const place = () => {
       const el = bar.current;
       if (el) {
-        const box = visible ? canvas.current?.screenBounds(ids[0]!) : null;
-        const union = visible && ids.length > 1 ? boundsUnion(canvas.current, ids) : box;
         const area = document.getElementById("canvas-region")?.getBoundingClientRect();
+        // With no selection (a drawing tool in hand) it sits at the top middle of the board.
+        const union = !visible
+          ? null
+          : ids.length
+            ? boundsUnion(canvas.current, ids)
+            : area
+              ? { left: area.left + area.width / 2, top: area.top, width: 0, height: 0 }
+              : null;
         if (union && area) {
           const at = placeBar(
             union,
@@ -141,7 +180,7 @@ export function ContextBar({
     }
   };
 
-  const run = (action: "duplicate" | "lock" | "delete") => canvas.current?.runAction(action);
+  const run = (action: BoardAction) => canvas.current?.runAction(action);
   const remove = () => {
     run("delete");
     announce(`Deleted ${label}. Press Ctrl + Z to undo.`, "polite");
@@ -160,7 +199,15 @@ export function ContextBar({
       onSelect: () => run("lock"),
       shortcut: { label: "Ctrl + Shift + L", keys: "Control+Shift+L" },
     },
-    { label: "Details", icon: <PanelRight size={18} />, onSelect: onDetails },
+    ...(only && onLink && canLink(only)
+      ? [{ label: "Link", icon: <Link size={18} />, onSelect: () => onLink(only.id) }]
+      : []),
+    { label: "Copy as picture", icon: <ImageIcon size={18} />, onSelect: () => run("png"), groupStart: true },
+    { label: "Bring forward", icon: <ArrowUp size={18} />, onSelect: () => run("forward"), groupStart: true },
+    { label: "Send backward", icon: <ArrowDown size={18} />, onSelect: () => run("backward") },
+    { label: "Bring to front", icon: <ChevronsUp size={18} />, onSelect: () => run("front") },
+    { label: "Send to back", icon: <ChevronsDown size={18} />, onSelect: () => run("back") },
+    { label: "Details", icon: <PanelRight size={18} />, onSelect: onDetails, groupStart: true },
   ];
 
   const tab = (i: number) => (active === i ? 0 : -1);
@@ -174,25 +221,30 @@ export function ContextBar({
       data-floating-bar=""
       inert={inert}
       onKeyDown={onKeyDown}
-      className="fixed top-0 left-0 z-(--mc-z-bar) flex max-w-[calc(100vw-1rem)] items-center gap-2 overflow-x-auto rounded-lg border border-border bg-bg p-1 shadow-md"
+      className="fixed top-0 left-0 z-(--mc-z-bar) flex max-w-[calc(100vw-1rem)] flex-wrap items-center justify-center gap-2 rounded-lg border border-border bg-bg p-1 shadow-md"
       style={{ visibility: "hidden" }}
     >
-      {only && onEdit && (only.type === "equation" || only.type === "graph" || only.type === "geometry") ? (
-        <Button data-bar-item="" tabIndex={tab(n++)} icon={<Pencil size={18} />} onClick={() => onEdit(only.id)}>
-          Edit
-        </Button>
+      {style}
+      {objects.length ? (
+        <>
+          {only && onEdit && (only.type === "equation" || only.type === "graph" || only.type === "geometry") ? (
+            <Button data-bar-item="" tabIndex={tab(n++)} icon={<Pencil size={18} />} onClick={() => onEdit(only.id)}>
+              Edit
+            </Button>
+          ) : null}
+          {onRead ? (
+            <Button data-bar-item="" tabIndex={tab(n++)} icon={<Volume2 size={18} />} onClick={() => onRead(objects)}>
+              Read aloud
+            </Button>
+          ) : null}
+          <Button data-bar-item="" tabIndex={tab(n++)} variant="danger" icon={<Trash2 size={18} />} onClick={remove}>
+            Delete
+          </Button>
+          <Menu data-bar-item="" tabIndex={tab(n++)} align="end" icon={<MoreHorizontal size={18} />} items={more}>
+            More
+          </Menu>
+        </>
       ) : null}
-      {onRead ? (
-        <Button data-bar-item="" tabIndex={tab(n++)} icon={<Volume2 size={18} />} onClick={() => onRead(objects)}>
-          Read aloud
-        </Button>
-      ) : null}
-      <Button data-bar-item="" tabIndex={tab(n++)} variant="danger" icon={<Trash2 size={18} />} onClick={remove}>
-        Delete
-      </Button>
-      <Menu data-bar-item="" tabIndex={tab(n++)} align="end" icon={<MoreHorizontal size={18} />} items={more}>
-        More
-      </Menu>
     </div>
   );
 }
