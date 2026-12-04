@@ -75,16 +75,21 @@ function freedPhrase(content: GeoContent, freed: readonly Figure[]): string {
 
 const BACKGROUND_NAMES: Record<GeoBackground, string> = { blank: "blank", dots: "dots", grid: "a grid" };
 
-/** The three snapping switches in Geometry mode's top bar. */
-export type SnapSwitch = "grid" | "sides" | "angles";
+/** The four snapping switches in Geometry mode's top bar. */
+export type SnapSwitch = "grid" | "sides" | "angles" | "edges";
 
 /** Whether a snapping switch is on for a geometry. */
-export function snapping(geo: Pick<Geometry, "gridSnap" | "wholeSides" | "wholeAngles">, which: SnapSwitch): boolean {
+export function snapping(
+  geo: Pick<Geometry, "gridSnap" | "edgeSnap" | "wholeSides" | "wholeAngles">,
+  which: SnapSwitch,
+): boolean {
   return which === "grid"
     ? geo.gridSnap !== false
-    : which === "sides"
-      ? Boolean(geo.wholeSides)
-      : Boolean(geo.wholeAngles);
+    : which === "edges"
+      ? geo.edgeSnap !== false
+      : which === "sides"
+        ? Boolean(geo.wholeSides)
+        : Boolean(geo.wholeAngles);
 }
 
 export function createGeometryActions({ get, execute }: Context): GeometryActions {
@@ -158,14 +163,23 @@ export function createGeometryActions({ get, execute }: Context): GeometryAction
         grid: on ? `Corners of ${name} snap to the grid` : `Corners of ${name} don't snap to the grid`,
         sides: on ? `Sides of ${name} snap to whole numbers` : `Sides of ${name} are free`,
         angles: on ? `Angles of ${name} snap to whole degrees` : `Angles of ${name} are free`,
+        edges: on ? `Corners of ${name} snap to the edges of other shapes` : `Corners of ${name} don't snap to edges`,
       }[which];
-      // Each is kept only when it isn't the usual: grid snapping off, whole sides or angles on.
-      const key = which === "grid" ? "gridSnap" : which === "sides" ? "wholeSides" : "wholeAngles";
-      const usual = which === "grid" ? on : !on;
+      // Each is kept only when it isn't the usual: grid or edge snapping off, whole sides or angles on.
+      const key =
+        which === "grid"
+          ? "gridSnap"
+          : which === "edges"
+            ? "edgeSnap"
+            : which === "sides"
+              ? "wholeSides"
+              : "wholeAngles";
+      const onByDefault = which === "grid" || which === "edges";
+      const usual = onByDefault ? on : !on;
       return execute(
         usual
           ? { type: "update", id, patch: {}, clear: [key] }
-          : { type: "update", id, patch: { [key]: which !== "grid" } },
+          : { type: "update", id, patch: { [key]: !onByDefault } },
         said,
       );
     },

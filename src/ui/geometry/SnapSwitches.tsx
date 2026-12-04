@@ -10,6 +10,11 @@ const SWITCHES: { which: SnapSwitch; label: string; hint: string }[] = [
     hint: "Corners land on a gridline crossing when they come close to one",
   },
   {
+    which: "edges",
+    label: "Snap to edges",
+    hint: "Corners land on the edge of another shape when they come close to it",
+  },
+  {
     which: "sides",
     label: "Integer sides",
     hint: "A dragged corner lands where its sides are whole numbers",
@@ -39,7 +44,7 @@ function Switch({
 }) {
   const id = useId();
   return (
-    <div className={`flex flex-col items-center gap-0.5 px-1 ${dimmed ? "opacity-50" : ""}`}>
+    <div className={`flex flex-col items-center gap-0.5 px-0.5 ${dimmed ? "opacity-50" : ""}`}>
       <span id={id} className="text-xs leading-none font-semibold whitespace-nowrap">
         {label}
       </span>
@@ -68,25 +73,27 @@ function Switch({
 }
 
 /**
- * Geometry mode's three snapping switches: Snap to grid, Integer sides and
- * Integer angles, each on or off for the whole geometry. While Ctrl (⌘) is
+ * Geometry mode's four snapping switches: Snap to grid, Snap to edges, Integer
+ * sides and Integer angles, each on or off for the whole geometry. While Ctrl (⌘) is
  * held nothing snaps, and they're drawn faded to say so.
  */
 export function SnapSwitches({
   grid,
+  edges,
   sides,
   angles,
   suspended,
   onChange,
 }: {
   grid: boolean;
+  edges: boolean;
   sides: boolean;
   angles: boolean;
   /** Ctrl (⌘) is held: snapping is off for now. */
   suspended: boolean;
   onChange(which: SnapSwitch, on: boolean): void;
 }) {
-  const state: Record<SnapSwitch, boolean> = { grid, sides, angles };
+  const state: Record<SnapSwitch, boolean> = { grid, edges, sides, angles };
   return (
     <Island
       role="group"

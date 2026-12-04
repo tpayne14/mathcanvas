@@ -53,7 +53,13 @@ import {
 import { ALL_MEASUREMENTS, angleOverride, handArcs, handTicks, marksOf, sideOverride } from "../../math/geoMarks";
 import { clampUnit, keptInView } from "../../math/geoView";
 import { parseAngle, parseLength, setAngle, setSideLength } from "../../math/geoSolve";
-import { snapNewCorner, snapTranslation, snapVertex, type SnapResult } from "../../math/geoSnap";
+import {
+  snapNewCorner,
+  snapTranslation,
+  snapTranslationToEdges,
+  snapVertex,
+  type SnapResult,
+} from "../../math/geoSnap";
 import {
   constraintHolds,
   constraintOf,
@@ -412,6 +418,8 @@ interface DragRules {
   readonly wholeAngles: boolean;
   /** Gridline crossings close to the pointer (Snap to grid). */
   readonly grid: boolean;
+  /** Places on other shapes' edges close to the pointer (Snap to edges). */
+  readonly edges: boolean;
   readonly step: number;
   /** How close a whole-number place must be to the pointer, in the geometry's units. */
   readonly capture: number;
@@ -445,7 +453,7 @@ function dragged(
     // A corner of a shape kept as a rectangle, a rhombus… moves the others to keep it.
     const kept = rules.free ? null : dragKeptCorner(original, p.id, pointer, { ...rules, precision });
     if (kept) return { content: kept.content, snap: { x: kept.x, y: kept.y, snapped: kept.snapped } };
-    const snap = snapVertex(original, p.id, pointer, { ...rules, precision });
+    const snap = snapVertex(original, p.id, pointer, { ...rules, edgeCapture: rules.gridCapture, precision });
     return { content: movePoints(original, new Map([[p.id, { x: snap.x, y: snap.y }]])), snap };
   }
   const figure = original.figures.find((f) => f.id === target.figureId);
@@ -489,6 +497,11 @@ function dragged(
     // With Snap to grid, its first corner lands on a gridline crossing when it comes close to one.
     const snapped = snapTranslation(first, raw.x, raw.y, rules.step);
     if (Math.hypot(snapped.x - raw.x, snapped.y - raw.y) <= rules.gridCapture) d = snapped;
+  }
+  // With Snap to edges, the corner closest to another shape's edge lands on it when the move brings it close.
+  if (rules.edges && !straight) {
+    const onto = snapTranslationToEdges(original, ids, d.x, d.y, rules.gridCapture);
+    if (onto) d = onto;
   }
   return { content: shiftPoints(original, ids, d.x, d.y), snap: null };
 }
@@ -618,6 +631,7 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
   const frame = geoFrame({ size: geometry.size, ...view });
   /** The three snapping switches (Ctrl, held, turns them all off for the moment). */
   const snapGrid = snapping(geometry, "grid");
+  const snapEdges = snapping(geometry, "edges");
   const snapSides = snapping(geometry, "sides");
   const snapAngles = snapping(geometry, "angles");
 
@@ -673,12 +687,14 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
         whole: snapSides && !loose,
         wholeAngles: snapAngles && !loose,
         grid: snapGrid && !loose,
+        edges: snapEdges && !loose,
         capture: CAPTURE / (view.unit * scale),
         step,
         rightWithin: 0,
         precision: step / 100,
       },
       beforePrevious,
+      content,
     );
   const overSidebar = (x: number, y: number) => {
     const box = sidebar.current?.getBoundingClientRect();
@@ -1318,6 +1334,7 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
     whole: snapSides,
     wholeAngles: snapAngles,
     grid: snapGrid,
+    edges: snapEdges,
     step,
     capture: wholeReach,
     gridCapture: CAPTURE / (view.unit * scale),
@@ -1392,7 +1409,7 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
     const freeing = free ?? now.free;
     const base = latest.current.rules;
     const rules = held
-      ? { ...base, whole: false, wholeAngles: false, grid: false, rightWithin: 0, free: freeing }
+      ? { ...base, whole: false, wholeAngles: false, grid: false, edges: false, rightWithin: 0, free: freeing }
       : { ...base, free: freeing };
     const result = moved ? dragged(now.original, now.target, now.start, at, rules) : null;
     return {
@@ -2877,7 +2894,7 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
       data-keeps-editing=""
       className="fixed inset-0 z-[30] flex flex-col bg-bg text-fg"
     >
-      <header className="flex flex-wrap items-center gap-2 border-b-2 border-border p-2">
+      <header className="flex flex-wrap items-center gap-1.5 border-b-2 border-border p-2">
         <h2 id={titleId} className="mr-auto px-1 text-lg font-bold">
           Geometry: {name}
         </h2>
@@ -2926,6 +2943,7 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
         </Island>
         <SnapSwitches
           grid={snapGrid}
+          edges={snapEdges}
           sides={snapSides}
           angles={snapAngles}
           suspended={loose}
@@ -2954,12 +2972,19 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
         <VoiceIsland />
         {read.supported ? (
           <Island role="group" aria-label="Read aloud" className="shadow-none">
+            {/* Icon only, so the top bar stays on one row with four snapping switches. */}
             {read.speaking ? (
-              <Button variant="ghost" icon={<Square size={18} />} onClick={read.stop}>
+              <Button variant="ghost" iconOnly icon={<Square size={18} />} title="Stop reading" onClick={read.stop}>
                 Stop
               </Button>
             ) : (
-              <Button variant="ghost" icon={<Volume2 size={20} />} onClick={() => read.read(readText())}>
+              <Button
+                variant="ghost"
+                iconOnly
+                icon={<Volume2 size={20} />}
+                title={selected.length ? "Read shape aloud" : "Read shapes aloud"}
+                onClick={() => read.read(readText())}
+              >
                 {selected.length ? "Read shape" : "Read shapes"}
               </Button>
             )}

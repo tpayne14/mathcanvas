@@ -282,6 +282,54 @@ test.describe("Geometry mode: measuring, constructing and moving shapes", () => 
     await expect(axes).toHaveCount(0);
   });
 
+  test("a dragged corner snaps onto another shape's edge, unless Snap to edges is off", async ({ page }) => {
+    await withTriangle(page);
+    // The ready-made triangle is kept a right triangle, which decides where its corners go: free it first.
+    await handle(page, /^Triangle ABC, the whole shape/).focus();
+    await page.keyboard.press("Enter");
+    await menu(page).getByRole("button", { name: "Free this shape" }).click();
+    await page.keyboard.press("Escape");
+    await expect(menu(page)).toHaveCount(0);
+    const box = (await page.getByTestId("geometry-plot").boundingBox())!;
+    const unit = box.width / 12;
+    const px = (x: number, y: number) => ({
+      x: box.x + box.width / 2 + unit * x,
+      y: box.y + box.height / 2 - unit * y,
+    });
+    // A slanted line above the triangle, from (-4, 3) to (4, 1): y = 3 - (x + 4) / 4.
+    await page.locator('[data-geometry-tool="line"]').click();
+    await page.mouse.click(px(-4, 3).x, px(-4, 3).y);
+    await page.mouse.click(px(4, 1).x, px(4, 1).y);
+    await expect.poll(() => lastAnnouncement(page)).toMatch(/^Added Line DE to Geometry 1/);
+    await expect(page.getByTestId("snap-edges")).toHaveAttribute("aria-checked", "true");
+
+    const dragC = async (to: { x: number; y: number }) => {
+      const corner = handle(page, /^Vertex C/);
+      const before = await corner.getAttribute("aria-label");
+      const from = (await corner.boundingBox())!;
+      await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(to.x, to.y, { steps: 8 });
+      await page.mouse.up();
+      await expect(corner).not.toHaveAttribute("aria-label", before!);
+      const [x, y] = /at \((-?[\d.]+), (-?[\d.]+)\)/
+        .exec((await corner.getAttribute("aria-label"))!)!
+        .slice(1)
+        .map(Number);
+      return { x: x!, y: y! };
+    };
+    // Dragged up to a tenth of a unit above the line (not near a gridline crossing): it lands on the line.
+    const on = await dragC(px(-1.5, 2.45));
+    expect(on.y).toBeCloseTo(3 - (on.x + 4) / 4, 1);
+
+    // With the switch off, the same drag leaves it where it's let go.
+    await page.getByTestId("snap-edges").click();
+    await expect(page.getByTestId("snap-edges")).toHaveAttribute("aria-checked", "false");
+    const off = await dragC(px(-1.3, 2.45));
+    expect(off.x).toBeCloseTo(-1.3, 1);
+    expect(off.y).toBeCloseTo(2.45, 1);
+  });
+
   test("Measure reads a distance between any two points, and the angle at the middle of three", async ({ page }) => {
     await withTriangle(page);
     await page.locator('[data-geometry-tool="measure"]').click();

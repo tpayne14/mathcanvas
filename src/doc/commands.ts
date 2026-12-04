@@ -98,6 +98,7 @@ const PATCHABLE: Record<DocObject["type"], ReadonlySet<string>> = {
     "wholeSides",
     "wholeAngles",
     "gridSnap",
+    "edgeSnap",
     "lengthUnit",
     "showCoordinates",
     "axesBold",

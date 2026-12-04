@@ -499,6 +499,8 @@ export interface Geometry extends ObjectBase {
   readonly wholeAngles?: boolean;
   /** Corners snap to gridline crossings close to them (Snap to grid). Missing: on; only `false` is kept. */
   readonly gridSnap?: boolean;
+  /** Corners and new points snap to other shapes' edges close to them (Snap to edges). Missing: on; only `false` is kept. */
+  readonly edgeSnap?: boolean;
   /** The unit its lengths are in ("cm"), for perimeters, areas and descriptions. Missing: none. */
   readonly lengthUnit?: LengthUnit;
   /** Each point's coordinates are written beside it. Missing: not. */

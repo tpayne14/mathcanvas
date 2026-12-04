@@ -603,6 +603,7 @@ function object(value: unknown, path: string, expectedId: string): DocObject {
         ...(o.wholeSides === true ? { wholeSides: true } : {}),
         ...(o.wholeAngles === true ? { wholeAngles: true } : {}),
         ...(o.gridSnap === false ? { gridSnap: false } : {}),
+        ...(o.edgeSnap === false ? { edgeSnap: false } : {}),
         ...((LENGTH_UNITS as readonly unknown[]).includes(o.lengthUnit)
           ? { lengthUnit: o.lengthUnit as LengthUnit }
           : {}),
