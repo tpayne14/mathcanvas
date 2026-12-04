@@ -154,12 +154,13 @@ export function nextFigureStyle(figures: number): FigureStyle {
 }
 
 /**
- * A new geometry object, its view showing whole units from (0, 0) at its
- * bottom-left corner, so the shapes placed in it have positive coordinates.
+ * A new geometry object, its view centered on the origin (0, 0), so the axes cross in the middle and
+ * shapes can go in every direction (the owner's request, 4 December 2026).
  */
 export function createGeometry(init: {
   position: Point;
   size?: Size;
+  textSize?: number;
   background?: GeoBackground;
   label?: string;
   id?: string;
@@ -175,10 +176,11 @@ export function createGeometry(init: {
     style: DEFAULT_STYLE,
     size,
     unit,
-    center: { x: size.width / 2 / unit, y: size.height / 2 / unit },
+    center: { x: 0, y: 0 },
     background: init.background ?? "grid",
     geoPoints: [],
     figures: [],
+    ...(init.textSize !== undefined && init.textSize !== DEFAULT_GEOMETRY_TEXT_SIZE ? { textSize: init.textSize } : {}),
   };
 }
 
@@ -193,6 +195,7 @@ export function createTable(init: {
   rows?: number;
   columns?: number;
   cells?: readonly (readonly string[])[];
+  fontSize?: number;
   label?: string;
   id?: string;
 }): Table {
@@ -212,7 +215,7 @@ export function createTable(init: {
     style: DEFAULT_STYLE,
     size: { width: columns * TABLE_CELL.width, height: rows * TABLE_CELL.height },
     cells,
-    fontSize: DEFAULT_TABLE_FONT_SIZE,
+    fontSize: init.fontSize ?? DEFAULT_TABLE_FONT_SIZE,
   };
 }
 
@@ -371,6 +374,7 @@ export function createGraph(init: {
   size?: Size;
   viewport?: Viewport;
   display?: GraphDisplay;
+  textSize?: number;
   label?: string;
   id?: string;
 }): Graph {
@@ -387,6 +391,7 @@ export function createGraph(init: {
     plotPoints: [],
     parameters: parametersFor(functions, []),
     viewport: init.viewport ?? DEFAULT_VIEWPORT,
+    ...(init.textSize !== undefined && init.textSize !== DEFAULT_GRAPH_TEXT_SIZE ? { textSize: init.textSize } : {}),
   };
   // Decided by its first function, once it has one.
   const typed = functions.some((fn) => fn.latex.trim());

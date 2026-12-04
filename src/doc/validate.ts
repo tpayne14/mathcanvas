@@ -2,6 +2,9 @@ import { DEFAULT_EQUATION_FONT_SIZE, DEFAULT_FONT_SIZE, DEFAULT_STYLE, DEFAULT_T
 import { sizeOfPoints } from "./geometry";
 import {
   BOX_KINDS,
+  CIRCLE_MEASURES,
+  type CircleMeasure,
+  type CrossingMark,
   LENGTH_UNITS,
   LINE_KINDS,
   MAX_HAND_MARKS,
@@ -321,6 +324,28 @@ function handMarks(value: unknown, path: string, count: number): Record<string, 
   return out;
 }
 
+/** What's shown where lines cross: each mark kept if it shows something; anything else is dropped. */
+function crossingMarks(value: unknown, path: string): Record<string, CrossingMark> {
+  const r = record(value, path);
+  const out: Record<string, CrossingMark> = {};
+  for (const [key, v] of Object.entries(r)) {
+    if (!/^[al]:/.test(key) || key.length > 300 || typeof v !== "object" || v === null) continue;
+    const m = v as Json;
+    const text = typeof m.text === "string" && m.text.trim() ? m.text.trim().slice(0, 40) : undefined;
+    const marks =
+      typeof m.marks === "number" && Number.isInteger(m.marks) && m.marks >= 0 && m.marks <= MAX_HAND_MARKS
+        ? m.marks
+        : undefined;
+    const mark: CrossingMark = {
+      ...(m.value === true && !text ? { value: true as const } : {}),
+      ...(text ? { text } : {}),
+      ...(marks === undefined ? {} : { marks }),
+    };
+    if (Object.keys(mark).length) out[key] = mark;
+  }
+  return out;
+}
+
 function figureMarks(value: unknown, path: string, corners: number): FigureMarks {
   const m = record(value, path);
   const sideLabels = m.sideLabels === undefined ? {} : labelOverrides(m.sideLabels, `${path}.sideLabels`, corners);
@@ -381,14 +406,27 @@ function figure(value: unknown, p: string, known: ReadonlySet<string>): Figure {
         ...(constraint ? { constraint } : {}),
       };
     }
-    case "circle":
+    case "circle": {
+      let shows: CircleMeasure[] | undefined;
+      if (f.shows !== undefined) {
+        shows = list(f.shows, `${p}.shows`, (v, path) => {
+          if (!CIRCLE_MEASURES.includes(v as CircleMeasure))
+            fail(path, `should be one of ${CIRCLE_MEASURES.map((m) => `"${m}"`).join(", ")}.`);
+          return v as CircleMeasure;
+        });
+        if (new Set(shows).size !== shows.length) fail(`${p}.shows`, "lists a measure twice.");
+      }
       return {
         id,
         type: "circle",
         centerId: pointRef(f.centerId, `${p}.centerId`),
         radius: positive(f.radius, `${p}.radius`),
         style,
+        ...(shows?.length ? { shows } : {}),
+        ...(f.centerHidden === true ? { centerHidden: true } : {}),
+        ...(f.letterHidden === true ? { letterHidden: true } : {}),
       };
+    }
     case "point":
       return { id, type: "point", pointId: pointRef(f.pointId, `${p}.pointId`), style };
     case "segment": {
@@ -397,7 +435,17 @@ function figure(value: unknown, p: string, known: ReadonlySet<string>): Figure {
       const aId = pointRef(f.aId, `${p}.aId`);
       const bId = pointRef(f.bId, `${p}.bId`);
       if (aId === bId) fail(p, "needs two different points.");
-      return { id, type: "segment", kind: f.kind, aId, bId, style, ...(f.halves === true ? { halves: true } : {}) };
+      return {
+        id,
+        type: "segment",
+        kind: f.kind,
+        aId,
+        bId,
+        style,
+        ...(f.halves === true ? { halves: true } : {}),
+        ...(f.lettersShown === true ? { lettersShown: true } : {}),
+        ...(f.pointsShown === true ? { pointsShown: true } : {}),
+      };
     }
     default:
       fail(`${p}.type`, 'should be "polygon", "circle", "point" or "segment".');
@@ -555,12 +603,18 @@ function object(value: unknown, path: string, expectedId: string): DocObject {
         ...(o.wholeSides === true ? { wholeSides: true } : {}),
         ...(o.wholeAngles === true ? { wholeAngles: true } : {}),
         ...(o.gridSnap === false ? { gridSnap: false } : {}),
+        ...(o.edgeSnap === false ? { edgeSnap: false } : {}),
         ...((LENGTH_UNITS as readonly unknown[]).includes(o.lengthUnit)
           ? { lengthUnit: o.lengthUnit as LengthUnit }
           : {}),
         ...(o.showCoordinates === true ? { showCoordinates: true } : {}),
+        ...(o.axesBold === true ? { axesBold: true } : {}),
         ...(o.backgroundOnBoard === true ? { backgroundOnBoard: true } : {}),
         ...(o.textSize === undefined ? {} : { textSize: positive(o.textSize, `${path}.textSize`) }),
+        ...(() => {
+          const marks = o.crossingMarks === undefined ? {} : crossingMarks(o.crossingMarks, `${path}.crossingMarks`);
+          return Object.keys(marks).length ? { crossingMarks: marks } : {};
+        })(),
       };
     case "image": {
       // Only a picture carried inside the file: never a link the board would fetch from somewhere.

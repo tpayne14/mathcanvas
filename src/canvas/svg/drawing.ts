@@ -63,6 +63,39 @@ export function setEquationMeasure(measure: Measure): void {
 
 const equationSizes = new Map<string, { width: number; height: number }>();
 
+type TextMeasure = (text: string, fontSize: number) => { width: number; height: number } | null;
+let measureTextMath: TextMeasure = () => null;
+const textMathSizes = new Map<string, { width: number; height: number }>();
+
+/**
+ * Sets how text with formulas in it is measured: laid out as the HTML layer lays it out (MathLayer.tsx
+ * sets it), so its box, ring and handles match what's drawn. Returns null where there's no page to lay
+ * it out in, and the box is guessed instead.
+ */
+export function setTextMathMeasure(measure: TextMeasure): void {
+  measureTextMath = measure;
+  textMathSizes.clear();
+}
+
+/** Forgets measured sizes (the fonts finished loading, so what was measured in a fallback is wrong). */
+export function forgetMeasuredBoxes(): void {
+  equationSizes.clear();
+  textMathSizes.clear();
+}
+
+function textMathSize(obj: { text: string; fontSize: number }): { width: number; height: number } | null {
+  const key = `${obj.fontSize}|${obj.text}`;
+  let size = textMathSizes.get(key) ?? null;
+  if (!size) {
+    size = measureTextMath(obj.text, obj.fontSize);
+    if (size && (typeof document === "undefined" || !document.fonts || document.fonts.status === "loaded")) {
+      if (textMathSizes.size > 2000) textMathSizes.clear();
+      textMathSizes.set(key, size);
+    }
+  }
+  return size;
+}
+
 /**
  * An equation's box: its typeset size (with its worked steps) plus padding, measured as the Excalidraw
  * board measures it (`measureEquation`), so its glyphs, focus ring and bounds agree on both boards. Kept
@@ -97,6 +130,8 @@ export function localBox(obj: DocObject): Bounds {
         const { width, height } = layoutText(obj, LINE_HEIGHT);
         return { minX: 0, minY: 0, maxX: width, maxY: height };
       }
+      const measured = textMathSize(obj);
+      if (measured) return { minX: 0, minY: 0, maxX: measured.width, maxY: measured.height };
       const b = estimatedBounds([obj])!;
       return { minX: 0, minY: 0, maxX: b.maxX - obj.position.x, maxY: b.maxY - obj.position.y };
     }

@@ -1,9 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { createGeometry } from "../doc/factories";
 import type { Point } from "../doc/types";
-import { addPolygon } from "./geoEdits";
+import { addCircle, addLine, addPolygon, type GeoContent } from "./geoEdits";
 import { distanceBetween, interiorAngles } from "./geoMeasure";
-import { circleCrossings, snapNewCorner, snapTranslation, snapVertex, type SnapOptions } from "./geoSnap";
+import {
+  circleCrossings,
+  nearestOnEdges,
+  snapNewCorner,
+  snapTranslation,
+  snapTranslationToEdges,
+  snapVertex,
+  type SnapOptions,
+} from "./geoSnap";
 
 let n = 0;
 const ids = () => `s${n++}`;
@@ -218,5 +226,131 @@ describe("snapping switches", () => {
     expect(Math.abs(length - Math.round(length))).toBeLessThan(1e-6);
     const degrees = interiorAngles([{ x: 0, y: 0 }, { x: 4, y: 0 }, at])[1]!;
     expect(Math.abs(degrees - Math.round(degrees))).toBeLessThan(1e-6);
+  });
+});
+
+describe("snapVertex for a point with no neighbors", () => {
+  it("puts a circle's center on a gridline crossing near it, with Snap to grid", () => {
+    const { content } = addCircle(createGeometry({ position: { x: 0, y: 0 } }), { x: 0, y: 0 }, 2, style, ids);
+    const center = content.geoPoints[0]!;
+    expect(
+      snapVertex(content, center.id, { x: 3.08, y: 1.93 }, { ...free, grid: true, gridCapture: 0.2 }),
+    ).toMatchObject({ x: 3, y: 2, snapped: "grid" });
+    // Without it, or too far from a crossing, it goes where it's put.
+    expect(snapVertex(content, center.id, { x: 3.08, y: 1.93 }, free)).toMatchObject({ x: 3.08, y: 1.93 });
+    expect(snapVertex(content, center.id, { x: 3.4, y: 1.5 }, { ...free, grid: true, gridCapture: 0.2 })).toMatchObject(
+      { x: 3.4, y: 1.5, snapped: "none" },
+    );
+  });
+});
+
+describe("snapping to edges", () => {
+  const edges: SnapOptions = { whole: false, edges: true, capture: 0.3, step: 1, rightWithin: 0, precision: 0.01 };
+  /** A big square, 0..10, and a small triangle off to one side whose corner C is dragged. */
+  function scene(): { content: GeoContent; c: string } {
+    const square = addPolygon(
+      createGeometry({ position: { x: 0, y: 0 } }),
+      [
+        { x: 0, y: 0 },
+        { x: 10, y: 0 },
+        { x: 10, y: 10 },
+        { x: 0, y: 10 },
+      ],
+      style,
+      ids,
+    ).content;
+    const tri = addPolygon(
+      square,
+      [
+        { x: 12, y: 2 },
+        { x: 14, y: 2 },
+        { x: 13, y: 4 },
+      ],
+      style,
+      ids,
+    ).content;
+    return { content: tri, c: tri.geoPoints[6]!.id };
+  }
+
+  it("lands a corner on another shape's side, the nearest place along it", () => {
+    const { content, c } = scene();
+    const at = snapVertex(content, c, { x: 10.2, y: 4.37 }, edges);
+    expect(at).toMatchObject({ x: 10, y: 4.37, snapped: "edge" });
+  });
+
+  it("prefers a corner of another shape when one is close", () => {
+    const { content, c } = scene();
+    expect(snapVertex(content, c, { x: 10.15, y: 0.2 }, edges)).toMatchObject({ x: 10, y: 0, snapped: "edge" });
+  });
+
+  it("lands on a circle's edge", () => {
+    const base = createGeometry({ position: { x: 0, y: 0 } });
+    const circle = addCircle(base, { x: 0, y: 0 }, 5, style, ids).content;
+    const tri = addPolygon(
+      circle,
+      [
+        { x: 8, y: 0 },
+        { x: 9, y: 0 },
+        { x: 8, y: 1 },
+      ],
+      style,
+      ids,
+    ).content;
+    const first = tri.geoPoints.at(-3)!.id;
+    const at = snapVertex(tri, first, { x: 5.2, y: 0.1 }, edges);
+    expect(at.snapped).toBe("edge");
+    expect(Math.hypot(at.x, at.y)).toBeCloseTo(5, 6);
+  });
+
+  it("stops a line at its own end but a line goes on for ever", () => {
+    const base = createGeometry({ position: { x: 0, y: 0 } });
+    const line = addLine(base, { x: 0, y: 0 }, { x: 2, y: 0 }, style, ids).content;
+    const segment = {
+      ...line,
+      figures: line.figures.map((f) => (f.type === "segment" ? { ...f, kind: "segment" as const } : f)),
+    };
+    expect(nearestOnEdges(segment, { x: 5, y: 0.1 }, [], 0.5)).toBeNull();
+    expect(nearestOnEdges(segment, { x: 1, y: 0.1 }, [], 0.5)).toEqual({ x: 1, y: 0 });
+    // The line goes on past its points, both ways.
+    expect(nearestOnEdges(line, { x: 5, y: 0.1 }, [], 0.5)).toEqual({ x: 5, y: 0 });
+    expect(nearestOnEdges(line, { x: -5, y: 0.1 }, [], 0.5)).toEqual({ x: -5, y: 0 });
+  });
+
+  it("leaves a corner alone that's out of reach, and with the switch off", () => {
+    const { content, c } = scene();
+    expect(snapVertex(content, c, { x: 10.6, y: 4.37 }, edges).snapped).toBe("none");
+    expect(snapVertex(content, c, { x: 10.2, y: 4.37 }, { ...edges, edges: false }).snapped).toBe("none");
+  });
+
+  it("never snaps a shape to itself", () => {
+    const { content } = scene();
+    const own = content.geoPoints[4]!.id;
+    // Right beside the triangle's own corner: not offered.
+    expect(snapVertex(content, own, { x: 12.1, y: 2.1 }, edges).snapped).toBe("none");
+  });
+
+  it("shifts a whole move so the nearest corner lands on an edge", () => {
+    const { content } = scene();
+    const ids3 = content.geoPoints.slice(4).map((p) => p.id);
+    // The triangle slid left until its corner (12, 2) is 0.15 off the square's right side.
+    const d = snapTranslationToEdges(content, ids3, -1.85, 0, 0.3)!;
+    expect(d.x).toBeCloseTo(-2, 9);
+    expect(d.y).toBeCloseTo(0, 9);
+    expect(snapTranslationToEdges(content, ids3, -1, 0, 0.3)).toBeNull();
+  });
+
+  it("snaps a new corner or a Line tap to an edge, nearer than a gridline crossing", () => {
+    const { content } = scene();
+    const taken = snapNewCorner(null, { x: 10.1, y: 4.4 }, { ...edges, grid: true, gridCapture: 0.3 }, null, content);
+    expect(taken).toMatchObject({ x: 10, y: 4.4, snapped: "edge" });
+    const nearCrossing = snapNewCorner(
+      null,
+      { x: 10.1, y: 4.05 },
+      { ...edges, grid: true, gridCapture: 0.3 },
+      null,
+      content,
+    );
+    expect(nearCrossing.snapped).toBe("edge");
+    expect(snapNewCorner(null, { x: 10.1, y: 4.4 }, { ...edges, edges: false }, null, content).snapped).toBe("none");
   });
 });

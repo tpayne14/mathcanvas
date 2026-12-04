@@ -103,9 +103,11 @@ export interface WorkspaceActions extends MathActions, FrameActions, GeometryAct
     label?: string;
     /** A number line, or a graph on the plane; missing, decided by its first function. */
     display?: GraphDisplay;
+    /** How big its numbers are, in board units; missing: the default. */
+    textSize?: number;
   }): DocObject;
   /** A new, empty geometry object, to add shapes to in Geometry mode. */
-  addGeometry(input: { position: Point; size?: Size; label?: string }): DocObject;
+  addGeometry(input: { position: Point; size?: Size; textSize?: number; label?: string }): DocObject;
   /**
    * Takes a geometry with no shapes off the board (Geometry mode was left
    * without adding any). Added just before (its adding is the last change), it's

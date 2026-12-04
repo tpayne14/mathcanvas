@@ -18,10 +18,10 @@ async function middle(locator: Locator) {
 /** The numbers in a sentence, like the coordinates in "Moved Vertex B … at (8, 2)". */
 const numbersIn = (text: string) => (text.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
 
-/** Where a point (in the geometry's units) is on screen, for a new geometry's view: 12 by 9 units from (0, 0). */
+/** Where a point (in the geometry's units) is on screen, for a new geometry's view: 12 by 9 units around (0, 0), with a point's coordinates here (old ones) 6 left and 4 down of where it's drawn. */
 async function at(page: Page, x: number, y: number) {
   const box = (await page.getByTestId("geometry-plot").boundingBox())!;
-  return { x: box.x + (x / 12) * box.width, y: box.y + ((9 - y) / 9) * box.height };
+  return { x: box.x + (x / 12) * box.width, y: box.y + ((8.5 - y) / 9) * box.height };
 }
 
 async function drag(page: Page, from: { x: number; y: number }, to: { x: number; y: number }) {
@@ -61,7 +61,7 @@ test.describe("Geometry mode", () => {
     );
     // Its first corner is on a gridline crossing, so its bottom side lies along a gridline.
     await expect(handle(page, /^Vertex A /)).toHaveAccessibleName(
-      "Vertex A of Triangle ABC at (1, 2), angle 41.41 degrees",
+      "Vertex A of Triangle ABC at (-5, -2), angle 41.41 degrees",
     );
 
     // Tapped and then tapped on the grid, a quadrilateral goes there too.
@@ -80,10 +80,10 @@ test.describe("Geometry mode", () => {
     await drag(page, await middle(handle(page, /^Vertex B /)), await at(page, 8, 2));
     await expect.poll(() => lastAnnouncement(page)).toMatch(/^Moved Vertex B of Triangle ABC at \(/);
     const [bx, by] = numbersIn(await lastAnnouncement(page));
-    expect(bx).toBeCloseTo(8, 1);
-    expect(by).toBeCloseTo(2, 1);
-    await expect(handle(page, /^Vertex A /)).toHaveAccessibleName(/at \(1, 2\)/);
-    await expect(handle(page, /^Vertex C /)).toHaveAccessibleName(/at \(4.75, 5.31\)/);
+    expect(bx).toBeCloseTo(2, 1);
+    expect(by).toBeCloseTo(-2, 1);
+    await expect(handle(page, /^Vertex A /)).toHaveAccessibleName(/at \(-5, -2\)/);
+    await expect(handle(page, /^Vertex C /)).toHaveAccessibleName(/at \(-1.25, 1.31\)/);
     const sideAB = (await handle(page, /^Side AB /).getAttribute("aria-label"))!;
     expect(numbersIn(sideAB)[0]).toBeCloseTo(7, 1);
 
@@ -92,10 +92,10 @@ test.describe("Geometry mode", () => {
     await drag(page, side, { x: side.x, y: side.y + plot.height / 9 });
     await expect.poll(() => lastAnnouncement(page)).toMatch(/^Moved side AB of Triangle ABC: A at \(/);
     const [ax, ay] = numbersIn((await handle(page, /^Vertex A /).getAttribute("aria-label"))!);
-    expect(ax).toBeCloseTo(1, 1);
-    expect(ay).toBeCloseTo(1, 1);
+    expect(ax).toBeCloseTo(-5, 1);
+    expect(ay).toBeCloseTo(-3, 1);
     await expect(handle(page, /^Side AB /)).toHaveAccessibleName(sideAB);
-    await expect(handle(page, /^Vertex C /)).toHaveAccessibleName(/at \(4.75, 5.31\)/);
+    await expect(handle(page, /^Vertex C /)).toHaveAccessibleName(/at \(-1.25, 1.31\)/);
     const slid = (await handle(page, /^Vertex A /).getAttribute("aria-label"))!;
 
     // Dragging the shape itself moves all of it, keeping every length.
@@ -103,13 +103,13 @@ test.describe("Geometry mode", () => {
     await drag(page, body, { x: body.x + plot.width / 12, y: body.y });
     await expect.poll(() => lastAnnouncement(page)).toMatch(/^Moved Triangle ABC, A now at \(/);
     await expect(handle(page, /^Side AB /)).toHaveAccessibleName(sideAB);
-    await expect(handle(page, /^Vertex C /)).toHaveAccessibleName(/at \(5.7\d, 5.31\)/);
+    await expect(handle(page, /^Vertex C /)).toHaveAccessibleName(/at \(-0.2\d, 1.31\)/);
 
     // Each change was its own undo step.
     await mode(page).getByRole("button", { name: "Undo" }).click();
     await expect(handle(page, /^Vertex A /)).toHaveAccessibleName(slid);
     await mode(page).getByRole("button", { name: "Undo" }).click();
-    await expect(handle(page, /^Vertex A /)).toHaveAccessibleName(/at \(1, 2\)/);
+    await expect(handle(page, /^Vertex A /)).toHaveAccessibleName(/at \(-5, -2\)/);
     await mode(page).getByRole("button", { name: "Redo" }).click();
     await expect(handle(page, /^Vertex A /)).toHaveAccessibleName(slid);
 
@@ -143,13 +143,13 @@ test.describe("Geometry mode", () => {
 
     // Arrow keys move the shape a gridline; Shift moves it 5.
     await page.keyboard.press("ArrowRight");
-    await expect.poll(() => lastAnnouncement(page)).toBe("Moved Triangle ABC, A now at (4, 3)");
+    await expect.poll(() => lastAnnouncement(page)).toBe("Moved Triangle ABC, A now at (-2, -2)");
     await page.keyboard.press("Shift+ArrowDown");
-    await expect.poll(() => lastAnnouncement(page)).toBe("Moved Triangle ABC, A now at (4, -2)");
+    await expect.poll(() => lastAnnouncement(page)).toBe("Moved Triangle ABC, A now at (-2, -7)");
     await page.keyboard.press("Shift+ArrowUp");
     // A burst of nudges on the same spot is one undo step.
     await page.keyboard.press("Control+z");
-    await expect(handle(page, /^Vertex A /)).toHaveAccessibleName(/at \(3, 3\)/);
+    await expect(handle(page, /^Vertex A /)).toHaveAccessibleName(/at \(-3, -2\)/);
     await whole.focus();
 
     // Tab to a corner: arrow keys reshape the shape from there.
@@ -158,7 +158,7 @@ test.describe("Geometry mode", () => {
     await page.keyboard.press("ArrowLeft");
     await expect
       .poll(() => lastAnnouncement(page))
-      .toBe("Moved Vertex A of Triangle ABC at (2, 3), angle 34.85 degrees; sides CA 5.79 and AB 7");
+      .toBe("Moved Vertex A of Triangle ABC at (-4, -2), angle 34.85 degrees; sides CA 5.79 and AB 7");
 
     // Enter opens the shape's options beside it; a color applies as one step.
     await page.keyboard.press("Enter");
@@ -177,22 +177,22 @@ test.describe("Geometry mode", () => {
     await tool(page, "polygon").focus();
     await page.keyboard.press("Enter");
     await expect(page.getByTestId("geometry-plot")).toBeFocused();
-    await expect.poll(() => lastAnnouncement(page)).toMatch(/^Polygon\. The cursor is at \(6, 5\)\./);
+    await expect.poll(() => lastAnnouncement(page)).toMatch(/^Polygon\. The cursor is at \(0, 0\)\./);
     await page.keyboard.press("Enter");
-    await expect.poll(() => lastAnnouncement(page)).toBe("Corner D at (6, 5). 1 corners.");
+    await expect.poll(() => lastAnnouncement(page)).toBe("Corner D at (0, 0). 1 corners.");
     for (const key of ["ArrowRight", "ArrowRight", "ArrowRight"]) await page.keyboard.press(key);
     await page.keyboard.press("Enter");
     for (const key of ["ArrowUp", "ArrowUp"]) await page.keyboard.press(key);
     await page.keyboard.press("Enter");
     await expect
       .poll(() => lastAnnouncement(page))
-      .toBe("Corner F at (9, 7). 3 corners. Enter on corner D closes the shape.");
+      .toBe("Corner F at (3, 2). 3 corners. Enter on corner D closes the shape.");
     // Backspace takes back the last corner.
     await page.keyboard.press("Backspace");
     await expect.poll(() => lastAnnouncement(page)).toBe("Took back the last corner. 2 corners.");
     await page.keyboard.press("Enter");
     for (const key of ["ArrowLeft", "ArrowLeft", "ArrowLeft", "ArrowDown", "ArrowDown"]) await page.keyboard.press(key);
-    await expect.poll(() => lastAnnouncement(page)).toBe("(6, 5), on corner D");
+    await expect.poll(() => lastAnnouncement(page)).toBe("(0, 0), on corner D");
     await page.keyboard.press("Enter");
     await expect.poll(() => lastAnnouncement(page)).toBe("Added Triangle DEF to Geometry 1");
     const def = handle(page, /^Triangle DEF, the whole shape/);
@@ -305,7 +305,7 @@ test.describe("Geometry mode", () => {
     await bx.press("Enter");
     await expect
       .poll(() => lastAnnouncement(page))
-      .toMatch(/^Moved Vertex B of Triangle ABC at \(7, 3\), angle [\d.]+ degrees$/);
+      .toMatch(/^Moved Vertex B of Triangle ABC at \(7, -2\), angle [\d.]+ degrees$/);
     const by = figure.getByLabel("B: y");
     await by.fill("2.5");
     await by.press("Enter");
@@ -334,6 +334,34 @@ test.describe("Geometry mode", () => {
     await page.reload();
     await expect(outlineItems(page)).toHaveCount(1);
     await expect(outlineItems(page).first()).toContainText("Triangle ABC");
+  });
+
+  test("the text size chosen for one geometry is where the next new geometry starts, and no other kind's", async ({
+    page,
+  }) => {
+    await openApp(page);
+    await newGeometry(page);
+    await expect(page.getByTestId("geometry-text-size")).toHaveValue("18");
+    await page.getByTestId("geometry-text-size").selectOption("24");
+    await expect(page.getByTestId("geometry-text-size")).toHaveValue("24");
+    await page.getByRole("button", { name: "Done" }).click();
+    await expect(mode(page)).toHaveCount(0);
+
+    // A new geometry starts at Large (the first, in the way, is taken off the board); its own size is still
+    // adjustable, and the one after that starts at what was chosen last.
+    const startAnother = async (n: number) => {
+      await page.keyboard.press("Delete");
+      await page.getByRole("button", { name: "Geometry", exact: true }).click();
+      await page.mouse.click(420, 420);
+      await expect(page.getByRole("heading", { name: `Geometry: Geometry ${n}` })).toBeVisible();
+    };
+    await startAnother(1);
+    await expect(page.getByTestId("geometry-text-size")).toHaveValue("24");
+    await page.getByTestId("geometry-text-size").selectOption("14");
+    await page.getByRole("button", { name: "Done" }).click();
+    await expect(mode(page)).toHaveCount(0);
+    await startAnother(1);
+    await expect(page.getByTestId("geometry-text-size")).toHaveValue("14");
   });
 
   test("on a phone the shapes are along the bottom, and it passes axe in the dark theme", async ({

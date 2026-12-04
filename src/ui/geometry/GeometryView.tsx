@@ -16,15 +16,15 @@ import { geoGridStep } from "../../math/geoShapes";
 import { marksOf } from "../../math/geoMarks";
 import { geoFrame } from "./geoFrame";
 import { BisectorHalves, KeptBadges, MeasureOverlay } from "./GeometryExtras";
-import { GeometryMarks } from "./GeometryMarks";
-import { marksLayout } from "./marksLayout";
+import { CrossingMarks, GeometryMarks } from "./GeometryMarks";
+import { crossingLayout, marksLayout, type CrossingSpot } from "./marksLayout";
 
 /** What GeometryView draws: a geometry's view and content (a draft of it while something's dragged). */
 export type GeometryPicture = Pick<
   Geometry,
   "size" | "unit" | "center" | "background" | "geoPoints" | "figures" | "backgroundOnBoard"
 > &
-  Partial<Pick<Geometry, "showCoordinates" | "textSize">>;
+  Partial<Pick<Geometry, "showCoordinates" | "axesBold" | "textSize" | "crossingMarks">>;
 
 /** A polygon being drawn corner by corner: its corners so far, and where the next one would go. */
 export interface PolygonDraft {
@@ -47,6 +47,13 @@ export interface GeometryViewProps {
    */
   pressable?: boolean;
   draft?: PolygonDraft | null;
+  /** Lines (not other shapes) can be pressed, to pick one: with Parallel or Perpendicular line. */
+  linesPressable?: boolean;
+  /**
+   * In Geometry mode: the angles and lengths where lines cross that have a button, as placed (nudged
+   * clear of other buttons), so a + is drawn only where it can be pressed. Left out: all, as laid out.
+   */
+  crossings?: readonly CrossingSpot[];
   /** Written in the middle while there are no shapes (on the board). */
   emptyHint?: string;
   /** Hidden measurements show as a faint "+" (in Geometry mode, where they can be brought back). */
@@ -117,6 +124,22 @@ function Background({ geometry }: { geometry: GeometryPicture }) {
         const y = toBox({ x: 0, y: j * step }).y;
         return <line key={`y${j}`} x1={0} x2={width} y1={y} y2={y} stroke={j % 5 === 0 ? "#bcc6d0" : "#dfe5eb"} />;
       })}
+    </g>
+  );
+}
+
+/** The x and y axes (x = 0 and y = 0), dark and thick, when they're in view: on any background, blank too. */
+function Axes({ geometry }: { geometry: GeometryPicture }) {
+  const { width, height } = geometry.size;
+  const { toBox } = geoFrame(geometry);
+  const origin = toBox({ x: 0, y: 0 });
+  const across = origin.y >= 0 && origin.y <= height;
+  const down = origin.x >= 0 && origin.x <= width;
+  if (!across && !down) return null;
+  return (
+    <g data-testid="geometry-axes" stroke={INK} strokeWidth={2.5} strokeLinecap="butt" pointerEvents="none">
+      {across ? <line x1={0} x2={width} y1={origin.y} y2={origin.y} data-axis="x" /> : null}
+      {down ? <line x1={origin.x} x2={origin.x} y1={0} y2={height} data-axis="y" /> : null}
     </g>
   );
 }
@@ -222,6 +245,21 @@ function FigureShape({
           pointerEvents={pressable ? "all" : "none"}
           {...press}
         />
+        {pressable ? (
+          // Its edge, pressed within a finger's width: dragging it changes the radius.
+          <circle
+            data-testid="circle-edge"
+            data-target={`radius:${figure.id}`}
+            cx={center.x}
+            cy={center.y}
+            r={r}
+            fill="none"
+            stroke="transparent"
+            strokeWidth={hitWidth}
+            pointerEvents="stroke"
+            style={{ cursor: "nesw-resize" }}
+          />
+        ) : null}
       </g>
     );
   }
@@ -259,6 +297,112 @@ function FigureShape({
         />
       ) : null}
     </g>
+  );
+}
+
+/**
+ * What's written on each circle (its `shows`): its radius as a line from its
+ * center up and to the right, its diameter as a line across it, each with its
+ * length beside it, and its circumference and area below it, in words (A is a point's letter).
+ */
+function CircleMeasures({
+  geometry,
+  toBox,
+  textSize,
+}: {
+  geometry: GeometryPicture;
+  toBox: (p: Point) => { x: number; y: number };
+  textSize: number;
+}) {
+  const byId = pointsById(geometry);
+  const textScale = textSize / DEFAULT_GEOMETRY_TEXT_SIZE;
+  const text = (key: string, at: { x: number; y: number }, value: string, testId: string) => (
+    <text
+      key={key}
+      data-testid={testId}
+      x={at.x}
+      y={at.y}
+      fontSize={textSize}
+      fontWeight={700}
+      textAnchor="middle"
+      dominantBaseline="central"
+      fill={INK}
+      stroke="#ffffff"
+      strokeWidth={Math.max(3, 4 * textScale)}
+      strokeLinejoin="round"
+      paintOrder="stroke"
+    >
+      {value}
+    </text>
+  );
+  return (
+    <>
+      {geometry.figures.flatMap((f) => {
+        if (f.type !== "circle" || !f.shows?.length) return [];
+        const c = byId.get(f.centerId);
+        if (!c) return [];
+        const at = toBox(c);
+        const r = f.radius * (toBox({ x: 1, y: 0 }).x - toBox({ x: 0, y: 0 }).x);
+        const line = { stroke: f.style.color, strokeWidth: GEOMETRY_LINE_WIDTH - 1, strokeLinecap: "round" as const };
+        const gap = textSize * 0.9;
+        const out: ReactNode[] = [];
+        if (f.shows.includes("diameter")) {
+          out.push(
+            <line
+              key={`${f.id}-d`}
+              data-testid="circle-diameter"
+              x1={at.x - r}
+              y1={at.y}
+              x2={at.x + r}
+              y2={at.y}
+              {...line}
+            />,
+          );
+          // Below the line, on the left half, clear of the radius (which goes up and right).
+          out.push(
+            text(
+              `${f.id}-dl`,
+              { x: at.x - r / 2, y: at.y + gap },
+              formatMeasure(2 * f.radius),
+              "circle-diameter-label",
+            ),
+          );
+        }
+        if (f.shows.includes("radius")) {
+          const k = Math.SQRT1_2;
+          const end = { x: at.x + r * k, y: at.y - r * k };
+          out.push(
+            <line key={`${f.id}-r`} data-testid="circle-radius" x1={at.x} y1={at.y} x2={end.x} y2={end.y} {...line} />,
+          );
+          // Beside its middle, above and to the left of the line.
+          out.push(
+            text(
+              `${f.id}-rl`,
+              { x: (at.x + end.x) / 2 - gap * k, y: (at.y + end.y) / 2 - gap * k },
+              formatMeasure(f.radius),
+              "circle-radius-label",
+            ),
+          );
+        }
+        const below = [
+          ...(f.shows.includes("circumference")
+            ? [["Circumference", 2 * Math.PI * f.radius, "circle-circumference"] as const]
+            : []),
+          ...(f.shows.includes("area") ? [["Area", Math.PI * f.radius ** 2, "circle-area"] as const] : []),
+        ];
+        below.forEach(([letter, value, testId], i) =>
+          out.push(
+            text(
+              `${f.id}-${testId}`,
+              { x: at.x, y: at.y + r + gap * (1.1 + 1.3 * i) },
+              `${letter} = ${formatMeasure(value)}`,
+              testId,
+            ),
+          ),
+        );
+        return out;
+      })}
+    </>
   );
 }
 
@@ -302,6 +446,8 @@ export const GeometryView = memo(function GeometryView({
   highlight = [],
   pressable = false,
   draft = null,
+  linesPressable = false,
+  crossings,
   emptyHint,
   showHidden = false,
   ring = null,
@@ -328,8 +474,15 @@ export const GeometryView = memo(function GeometryView({
     for (const p of figurePoints(f, byId)) {
       if (!colorOf.has(p.id)) colorOf.set(p.id, f.style.color);
       if (marksOf(f).letters) lettered.add(p.id);
-      if (f.type === "point" || f.type === "circle") dotted.add(p.id);
+      if (f.type === "point" || (f.type === "circle" && !f.centerHidden) || (f.type === "segment" && f.pointsShown))
+        dotted.add(p.id);
     }
+  // A circle's center hidden: no dot on the board; in Geometry mode a hollow one, to grab it by.
+  const hollow = new Set(
+    geometry.figures.flatMap((f) =>
+      f.type === "circle" && f.centerHidden && !dotted.has(f.centerId) ? [f.centerId] : [],
+    ),
+  );
   // Guides (which only set a constructed line's direction) aren't drawn.
   const used = geometry.geoPoints.filter((p) => colorOf.has(p.id) && !isGuide(p));
   const coords = Boolean(geometry.showCoordinates);
@@ -347,6 +500,7 @@ export const GeometryView = memo(function GeometryView({
       style={{ fontFamily: "inherit" }}
     >
       {board && !geometry.backgroundOnBoard ? null : <Background geometry={geometry} />}
+      {geometry.axesBold && !(board && !geometry.backgroundOnBoard) ? <Axes geometry={geometry} /> : null}
       {/* On the board the shapes stand on their own; an empty one keeps its box, so it can be found. */}
       {board && geometry.figures.length ? null : (
         <rect
@@ -369,7 +523,7 @@ export const GeometryView = memo(function GeometryView({
           toBox={toBox}
           size={geometry.size}
           picked={picked.has(f.id)}
-          pressable={pressable}
+          pressable={pressable || (linesPressable && f.type === "segment")}
           board={board}
           hitWidth={LINE_HIT / (scale ?? 1)}
         />
@@ -399,6 +553,11 @@ export const GeometryView = memo(function GeometryView({
           })
         : null}
       <GeometryMarks figures={geometry.figures} layout={layout} showHidden={showHidden} textScale={textScale} />
+      <CrossingMarks
+        spots={crossings ?? crossingLayout(geometry, scale)}
+        showHidden={showHidden}
+        textScale={textScale}
+      />
       <BisectorHalves figures={geometry.figures} byId={byId} toBox={toBox} textScale={textScale} />
       {kept ? (
         <KeptBadges figures={geometry.figures} byId={byId} toBox={toBox} scale={scale ?? 1} textSize={textSize} />
@@ -411,12 +570,14 @@ export const GeometryView = memo(function GeometryView({
             cx={at.x}
             cy={at.y}
             r={VERTEX_R}
-            fill={colorOf.get(p.id)}
-            stroke="#ffffff"
-            strokeWidth={1.5}
+            fill={hollow.has(p.id) ? "#ffffff" : colorOf.get(p.id)}
+            stroke={hollow.has(p.id) ? colorOf.get(p.id) : "#ffffff"}
+            strokeWidth={hollow.has(p.id) ? 2 : 1.5}
+            data-hollow={hollow.has(p.id) ? "" : undefined}
           />
         );
       })}
+      <CircleMeasures geometry={geometry} toBox={toBox} textSize={textSize} />
       {used
         .filter((p) => lettered.has(p.id) || coords)
         .map((p) => (

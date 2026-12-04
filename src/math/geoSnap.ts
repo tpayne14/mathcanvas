@@ -1,6 +1,6 @@
 /**
  * Where a dragged corner lands (docs/geometry-spec.md, section 4.2), by the
- * geometry's three snapping switches. With none on, a corner goes where it's
+ * geometry's four snapping switches. With none on, a corner goes where it's
  * let go (to a hundredth of a gridline), except that an angle within a couple
  * of degrees of 90 becomes 90. Each switch on offers places near the pointer:
  * - Snap to grid: the nearest gridline crossing, when it's close (a few pixels);
@@ -9,13 +9,15 @@
  *   (whole along gridlines), or along the line from a neighbor (one side whole);
  * - Integer angles: on the arc where the angle at the corner is a whole number
  *   of degrees (with Integer sides too, where that arc meets whole-number circles).
+ * - Snap to edges: the nearest place on another figure's side, line or circle
+ *   (a side's end, a corner, first when one is close).
  * The place that keeps the most of what's switched on wins, the nearest if
  * there are several. Nothing close: free. Pure.
  */
 import type { Figure, GeoPoint, Point } from "../doc/types";
 import type { GeoContent } from "./geoEdits";
 import { roundTo } from "./geoEdits";
-import { angleBetween, distanceBetween, interiorAngles, pointsById } from "./geoMeasure";
+import { angleBetween, distanceBetween, figurePoints, interiorAngles, pointsById } from "./geoMeasure";
 import { clean } from "./geoShapes";
 
 /**
@@ -23,7 +25,7 @@ import { clean } from "./geoShapes";
  * crossing, one side a whole number, an angle made exactly 90 degrees, or
  * just where it was let go.
  */
-export type Snapped = "both" | "grid" | "one" | "angle" | "right" | "none";
+export type Snapped = "both" | "grid" | "one" | "angle" | "right" | "edge" | "none";
 
 export interface SnapResult {
   readonly x: number;
@@ -40,6 +42,10 @@ export interface SnapOptions {
   readonly wholeAngles?: boolean;
   /** Gridline crossings close to the pointer (the Snap to grid switch). Missing: off. */
   readonly grid?: boolean;
+  /** Places on other figures' edges close to the pointer (the Snap to edges switch). Missing: off. */
+  readonly edges?: boolean;
+  /** How close an edge must be to the pointer to be taken. Missing: `gridCapture`, else `capture`. */
+  readonly edgeCapture?: number;
   /** How close (in the geometry's units) a whole-number place must be to the pointer to be taken. */
   readonly capture: number;
   /** How close a gridline crossing must be to the pointer to be taken. Missing: `capture`. */
@@ -65,6 +71,114 @@ function neighborsOf(figures: readonly Figure[], pointId: string): { figure: Fig
       return { figure: f, ids: [f.aId === pointId ? f.bId : f.aId] };
   }
   return null;
+}
+
+/** The nearest point to `p` on the segment a-b, widened to a ray (`from` 0, `to` Infinity) or a line (both infinite). */
+function nearestOnLine(p: Point, a: Point, b: Point, from: number, to: number): Point | null {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const len2 = dx * dx + dy * dy;
+  if (len2 < 1e-24) return null;
+  const t = Math.min(to, Math.max(from, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2));
+  return { x: a.x + dx * t, y: a.y + dy * t };
+}
+
+/**
+ * The place on another figure's edge nearest `pointer`, within `reach` (the geometry's units): a corner (or a
+ * line's point) when one is that close, else the nearest place along a side, a line (to its own ends: a ray
+ * from its start on, a line for ever) or a circle. Figures that use any of `excludeIds` (the points being
+ * moved) are left out, so a shape never snaps to itself. Null when nothing is that close.
+ */
+export function nearestOnEdges(
+  content: Pick<GeoContent, "geoPoints" | "figures">,
+  pointer: Point,
+  excludeIds: readonly string[],
+  reach: number,
+): Point | null {
+  const byId = pointsById(content);
+  // The points being moved, and every constructed point that follows them (a line made through one moves too).
+  const skip = new Set(excludeIds);
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const g of content.geoPoints)
+      if (!skip.has(g.id) && g.rule && Object.values(g.rule).some((v) => typeof v === "string" && skip.has(v))) {
+        skip.add(g.id);
+        grew = true;
+      }
+  }
+  let corner: { at: Point; d: number } | null = null;
+  let edge: { at: Point; d: number } | null = null;
+  const offerCorner = (at: Point) => {
+    const d = distanceBetween(at, pointer);
+    if (d <= reach && (!corner || d < corner.d)) corner = { at, d };
+  };
+  const offerEdge = (at: Point | null) => {
+    if (!at) return;
+    const d = distanceBetween(at, pointer);
+    if (d <= reach && (!edge || d < edge.d)) edge = { at, d };
+  };
+  for (const f of content.figures) {
+    const ids =
+      f.type === "circle"
+        ? [f.centerId]
+        : f.type === "segment"
+          ? [f.aId, f.bId]
+          : f.type === "point"
+            ? [f.pointId]
+            : f.vertexIds;
+    if (ids.some((id) => skip.has(id))) continue;
+    if (f.type === "polygon") {
+      const corners = figurePoints(f, byId);
+      if (corners.length !== f.vertexIds.length) continue;
+      corners.forEach((a, i) => {
+        offerCorner(a);
+        offerEdge(nearestOnLine(pointer, a, corners[(i + 1) % corners.length]!, 0, 1));
+      });
+    } else if (f.type === "segment") {
+      const a = byId.get(f.aId);
+      const b = byId.get(f.bId);
+      if (!a || !b) continue;
+      offerCorner(a);
+      if (f.kind === "segment") offerCorner(b);
+      offerEdge(nearestOnLine(pointer, a, b, f.kind === "line" ? -Infinity : 0, f.kind === "segment" ? 1 : Infinity));
+    } else if (f.type === "circle") {
+      const c = byId.get(f.centerId);
+      const d = c ? distanceBetween(pointer, c) : 0;
+      if (c && d > 1e-12)
+        offerEdge({ x: c.x + ((pointer.x - c.x) / d) * f.radius, y: c.y + ((pointer.y - c.y) / d) * f.radius });
+    } else {
+      const p = byId.get(f.pointId);
+      if (p) offerCorner(p);
+    }
+  }
+  const best = (corner ?? edge) as { at: Point; d: number } | null;
+  return best ? { x: clean(best.at.x), y: clean(best.at.y) } : null;
+}
+
+/**
+ * How far to move the points `ids` (with the move already `dx`, `dy`) so that the one of them closest to
+ * another figure's edge lands on it, when that's within `reach`: the whole move shifts by that much. Null:
+ * nothing is that close.
+ */
+export function snapTranslationToEdges(
+  content: Pick<GeoContent, "geoPoints" | "figures">,
+  ids: readonly string[],
+  dx: number,
+  dy: number,
+  reach: number,
+): Point | null {
+  const byId = pointsById(content);
+  let best: { shift: Point; d: number } | null = null;
+  for (const id of ids) {
+    const p = byId.get(id);
+    if (!p) continue;
+    const moved = { x: p.x + dx, y: p.y + dy };
+    const at = nearestOnEdges(content, moved, ids, reach);
+    if (!at) continue;
+    const d = distanceBetween(at, moved);
+    if (!best || d < best.d) best = { shift: { x: at.x - moved.x, y: at.y - moved.y }, d };
+  }
+  return best ? { x: clean(dx + best.shift.x), y: clean(dy + best.shift.y) } : null;
 }
 
 /** Where a circle around `a` of radius `ra` meets one around `b` of radius `rb`. */
@@ -186,8 +300,8 @@ export function snapVertex(content: GeoContent, pointId: string, pointer: Point,
     y: roundTo(pointer.y, options.precision),
     snapped: "none",
   };
-  if (!around) return free;
-  const neighbors = around.ids.map((id) => byId.get(id)).filter((p): p is GeoPoint => Boolean(p));
+  // A point with no neighbors (a circle's center, a point on its own) still snaps to the grid.
+  const neighbors = (around?.ids ?? []).map((id) => byId.get(id)).filter((p): p is GeoPoint => Boolean(p));
   const done = (p: Point, snapped: Snapped, rightAt?: string): SnapResult => ({
     x: clean(p.x),
     y: clean(p.y),
@@ -259,6 +373,10 @@ export function snapVertex(content: GeoContent, pointId: string, pointer: Point,
     };
     candidates.push({ at, kind: "grid", reach: gridReach });
   }
+  if (options.edges) {
+    const at = nearestOnEdges(content, pointer, [pointId], options.edgeCapture ?? gridReach);
+    if (at) candidates.push({ at, kind: "edge", reach: options.edgeCapture ?? gridReach });
+  }
   if (candidates.length) {
     // How much of what's switched on a place keeps: each whole side, a whole angle, a gridline crossing.
     const wholeSides = (at: Point) =>
@@ -285,8 +403,8 @@ export function snapVertex(content: GeoContent, pointId: string, pointer: Point,
     if (best) {
       const sides = options.whole ? wholeSides(best.at) : 0;
       const kind: Snapped =
-        best.kind === "grid"
-          ? "grid"
+        best.kind === "grid" || best.kind === "edge"
+          ? best.kind
           : sides === 2
             ? "both"
             : best.kind === "angle"
@@ -299,6 +417,7 @@ export function snapVertex(content: GeoContent, pointId: string, pointer: Point,
     }
   }
 
+  if (!around) return free;
   const right = rightAngleSnap(around.figure, byId, pointId, pointer, options.rightWithin);
   if (right) return done(right.at, "right", right.rightAt);
   return free;
@@ -327,15 +446,28 @@ export function snapNewCorner(
   pointer: Point,
   options: SnapOptions,
   beforePrevious: Point | null = null,
+  content?: Pick<GeoContent, "geoPoints" | "figures">,
 ): SnapResult {
+  // A gridline crossing or a place on another figure's edge, close to the pointer: the nearer wins.
+  const gridReach = options.gridCapture ?? options.capture;
+  let near: SnapResult | null = null;
+  let nearD = Infinity;
   if (options.grid && options.step > 0) {
     const crossing = {
       x: Math.round(pointer.x / options.step) * options.step,
       y: Math.round(pointer.y / options.step) * options.step,
     };
-    if (distanceBetween(crossing, pointer) <= (options.gridCapture ?? options.capture))
-      return { x: clean(crossing.x), y: clean(crossing.y), snapped: "grid" };
+    const d = distanceBetween(crossing, pointer);
+    if (d <= gridReach) {
+      near = { x: clean(crossing.x), y: clean(crossing.y), snapped: "grid" };
+      nearD = d;
+    }
   }
+  if (options.edges && content) {
+    const at = nearestOnEdges(content, pointer, [], options.edgeCapture ?? gridReach);
+    if (at && distanceBetween(at, pointer) < nearD) near = { x: at.x, y: at.y, snapped: "edge" };
+  }
+  if (near) return near;
   let at = pointer;
   let snapped: Snapped = "none";
   const d = previous ? distanceBetween(previous, pointer) : 0;

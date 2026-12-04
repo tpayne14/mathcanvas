@@ -177,6 +177,14 @@ test.describe("tool shortcuts", () => {
     await page.keyboard.press("t");
     await expect(tool("Text")).toHaveAttribute("aria-pressed", "true");
     expect(await lastAnnouncement(page)).toBe("Text tool");
+    // The button that had the focus loses it (and its outline) to the board, where the tool is used (the
+    // owner's report). A clicked one too.
+    await expect(tool("Pen")).not.toBeFocused();
+    await expect(boardElement(page)).toBeFocused();
+    await tool("Rectangle").click();
+    await page.keyboard.press("o");
+    await expect(tool("Oval")).toHaveAttribute("aria-pressed", "true");
+    await expect(tool("Rectangle")).not.toBeFocused();
     await page.keyboard.press("?");
     await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeVisible();
   });

@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { createGeometry } from "../doc/factories";
 import type { Point } from "../doc/types";
 import { describeFigure, describeSide, describeVertex, handMarkLabel, sideReadout, vertexReadout } from "./geoDescribe";
-import { addPolygon, setHandMark, setLabel, setMarks } from "./geoEdits";
-import { ALL_MEASUREMENTS, marksOf, measureLabel, NO_MEASUREMENTS, polygonMarks } from "./geoMarks";
+import { addLine, addPolygon, setHandMark, setLabel, setMarks, setSegmentDisplay } from "./geoEdits";
+import { ALL_MEASUREMENTS, fewestArcs, marksOf, measureLabel, NO_MEASUREMENTS, polygonMarks } from "./geoMarks";
 import { pointsById } from "./geoMeasure";
 
 let n = 0;
@@ -93,8 +93,46 @@ describe("polygonMarks", () => {
       { x: 2, y: 5 },
     ];
     const marks = polygonMarks(drawn(iso), iso, ALL_MEASUREMENTS);
-    expect(marks.angles.map((a) => a.arcs.length)).toEqual([2, 2, 1]);
+    // As few arcs as tell them apart: one at each equal base angle, two at the third.
+    expect(marks.angles.map((a) => a.arcs.length)).toEqual([1, 1, 2]);
     expect(polygonMarks(drawn(iso), iso, NO_MEASUREMENTS).angles).toEqual([]);
+  });
+
+  it("puts one arc at each corner of an equilateral triangle, and of any shape whose angles are all equal", () => {
+    const h = Math.sqrt(3);
+    const tri = [
+      { x: 0, y: 0 },
+      { x: 2, y: 0 },
+      { x: 1, y: h },
+    ];
+    expect(polygonMarks(drawn(tri), tri, ALL_MEASUREMENTS).angles.map((a) => a.arcs.length)).toEqual([1, 1, 1]);
+    const hexagon = Array.from({ length: 6 }, (_, k) => ({
+      x: Math.cos((k * Math.PI) / 3),
+      y: Math.sin((k * Math.PI) / 3),
+    }));
+    expect(polygonMarks(drawn(hexagon), hexagon, ALL_MEASUREMENTS).angles.every((a) => a.arcs.length === 1)).toBe(true);
+  });
+
+  it("gives each set of equal angles its own number of arcs, as few in all as it can", () => {
+    // A parallelogram: two pairs of equal angles, one arc and two.
+    expect([...fewestArcs([60, 120, 60, 120]).entries()].sort()).toEqual([
+      [0, 1],
+      [1, 2],
+      [2, 1],
+      [3, 2],
+    ]);
+    // A kite with two different angles beside its equal pair: those take one arc each, the pair two.
+    expect([...fewestArcs([70, 100, 95, 100]).entries()].sort()).toEqual([
+      [0, 1],
+      [1, 2],
+      [2, 1],
+      [3, 2],
+    ]);
+    // No equal angles: one arc each. Right angles (NaN) get none.
+    expect([...fewestArcs([30, NaN, 60]).entries()].sort()).toEqual([
+      [0, 1],
+      [2, 1],
+    ]);
   });
 
   it("draws a reflex angle's arc the long way round, inside the shape", () => {
@@ -229,5 +267,43 @@ describe("arcs and ticks chosen by hand", () => {
     const usual = polygonMarks(drawn(rightTriangle), rightTriangle, ALL_MEASUREMENTS);
     const big = polygonMarks(drawn(rightTriangle), rightTriangle, ALL_MEASUREMENTS, { textScale: 2 });
     expect(big.sides[0]!.labelAt.y - 300).toBeCloseTo(2 * (usual.sides[0]!.labelAt.y - 300));
+  });
+});
+
+describe("a line's letters and points", () => {
+  const start = () => createGeometry({ position: { x: 0, y: 0 } });
+  const lineOf = () => {
+    const { content, figure } = addLine(start(), { x: 0, y: 0 }, { x: 4, y: 1 }, style, ids);
+    return { content, id: figure.id };
+  };
+
+  it("are hidden until asked for", () => {
+    const { content, id } = lineOf();
+    const f = content.figures.find((x) => x.id === id)!;
+    expect(marksOf(f).letters).toBe(false);
+    expect(f.type === "segment" && f.pointsShown).toBeFalsy();
+  });
+
+  it("show their letters and points once set, and drop the flag again when turned off", () => {
+    const { content, id } = lineOf();
+    const on = setSegmentDisplay(content, [id], { lettersShown: true, pointsShown: true });
+    const f = on.figures.find((x) => x.id === id)!;
+    expect(marksOf(f).letters).toBe(true);
+    expect(f).toMatchObject({ lettersShown: true, pointsShown: true });
+    const off = setSegmentDisplay(on, [id], { lettersShown: false });
+    expect(off.figures.find((x) => x.id === id)).not.toHaveProperty("lettersShown");
+    expect(off.figures.find((x) => x.id === id)).toHaveProperty("pointsShown", true);
+  });
+
+  it("leave a polygon's own letters alone", () => {
+    const { content } = addPolygon(start(), rightTriangle, style, ids);
+    const before = content.figures.map((f) => marksOf(f).letters);
+    expect(
+      setSegmentDisplay(
+        content,
+        content.figures.map((f) => f.id),
+        { lettersShown: true },
+      ).figures.map((f) => marksOf(f).letters),
+    ).toEqual(before);
   });
 });

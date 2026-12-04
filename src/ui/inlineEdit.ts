@@ -5,6 +5,7 @@ import {
   DEFAULT_NUMBER_LINE_SIZE,
 } from "../doc/factories";
 import type { GraphDisplay, ObjectId, Point, Size } from "../doc/types";
+import { rememberedTextSize } from "../settings/settings";
 import type { PlacementTool } from "./tools";
 
 /** Math being typed straight onto the board: a new or existing equation, or a new graph's first function. */
@@ -29,7 +30,7 @@ export function centredEdit(tool: Exclude<PlacementTool, "geometry">, center: Po
       kind: "formula",
       position: { x: center.x - 60, y: center.y - DEFAULT_EQUATION_FONT_SIZE },
       latex: "",
-      fontSize: DEFAULT_EQUATION_FONT_SIZE,
+      fontSize: rememberedTextSize("equation", DEFAULT_EQUATION_FONT_SIZE),
     };
   }
   const line = tool === "numberLine";

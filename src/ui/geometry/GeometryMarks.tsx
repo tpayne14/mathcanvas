@@ -1,5 +1,6 @@
 import type { Figure } from "../../doc/types";
 import type { MeasureLabel, PolygonMarks } from "../../math/geoMarks";
+import type { CrossingSpot } from "./marksLayout";
 
 const INK = "#1e1e1e";
 const LENGTH_SIZE = 16;
@@ -122,6 +123,47 @@ export function GeometryMarks({
           </g>
         );
       })}
+    </g>
+  );
+}
+
+/**
+ * What's shown where lines cross: arcs (a square at 90 degrees) and tick marks
+ * in the lines' ink, and the angles and lengths written, each shown one by
+ * one; in Geometry mode, a faint + on each one not shown yet.
+ */
+export function CrossingMarks({
+  spots,
+  showHidden,
+  textScale = 1,
+}: {
+  spots: readonly CrossingSpot[];
+  showHidden: boolean;
+  textScale?: number;
+}) {
+  if (!spots.length) return null;
+  return (
+    <g data-testid="crossing-marks" pointerEvents="none">
+      {spots.map((spot) => (
+        <g key={spot.key} data-crossing={spot.key}>
+          <g fill="none" stroke={INK} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round">
+            {spot.square ? <polyline data-testid="crossing-right-angle" points={line(spot.square)} /> : null}
+            {spot.arcs.map((arc, k) => (
+              <polyline key={`a${k}`} data-testid="crossing-arc" points={line(arc)} />
+            ))}
+            {spot.ticks.map(([a, b], k) => (
+              <line key={`t${k}`} data-testid="crossing-tick" x1={a.x} y1={a.y} x2={b.x} y2={b.y} />
+            ))}
+          </g>
+          <Measure
+            testId={spot.which === "angle" ? "crossing-angle" : "crossing-length"}
+            at={spot.labelAt}
+            label={spot.label}
+            size={(spot.which === "angle" ? ANGLE_SIZE : LENGTH_SIZE) * textScale}
+            showHidden={showHidden}
+          />
+        </g>
+      ))}
     </g>
   );
 }

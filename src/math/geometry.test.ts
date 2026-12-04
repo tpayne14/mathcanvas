@@ -11,6 +11,7 @@ import {
   restyledLabel,
 } from "./geoDescribe";
 import {
+  addCircle,
   addPolygon,
   duplicateFigures,
   movePoints,
@@ -21,6 +22,7 @@ import {
   removeFigures,
   restyleFigures,
   roundTo,
+  setCircleDisplay,
   shiftPoints,
   tidyPoint,
 } from "./geoEdits";
@@ -477,6 +479,29 @@ describe("a geometry in a saved board", () => {
     expect(read.textSize).toBe(24);
     expect(read.figures[0]).toMatchObject({ marks: { angleArcs: { 0: 2, 1: 0 }, sideTicks: { 1: 1 } } });
     expect(() => validateDocument(saved({ ...geo, textSize: -3 }))).toThrow(/textSize/);
+  });
+
+  it("keeps what a circle shows, in order, and turns away a measure it can't show", () => {
+    const base = createGeometry({ position: { x: 0, y: 0 }, id: "g" });
+    const added = addCircle(base, { x: 1, y: 2 }, 3, BLUE, ids);
+    const geo = {
+      ...base,
+      ...setCircleDisplay(added.content, [added.figure.id], {
+        shows: ["area", "radius"],
+        centerHidden: true,
+        letterHidden: true,
+      }),
+    };
+    expect(geo.figures[0]).toMatchObject({ shows: ["radius", "area"], centerHidden: true, letterHidden: true });
+    expect(validateDocument(JSON.parse(JSON.stringify(saved(geo)))).objects.g).toEqual(geo);
+    // Taken off again, nothing is kept for them.
+    const plain = setCircleDisplay(geo, [added.figure.id], { shows: [], centerHidden: false, letterHidden: false });
+    expect(Object.keys(plain.figures[0]!).sort()).toEqual(["centerId", "id", "radius", "style", "type"]);
+    const wrong = { ...geo, figures: [{ ...geo.figures[0], shows: ["volume"] }] };
+    expect(() => validateDocument(saved(wrong))).toThrow(/shows\[0\]/);
+    expect(describeFigure(geo.figures[0]!, new Map(geo.geoPoints.map((p) => [p.id, p])))).toMatch(
+      /its radius and its area written on it$/,
+    );
   });
 
   it("is turned away when a figure uses a point it doesn't have", () => {

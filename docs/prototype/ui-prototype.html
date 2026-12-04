@@ -1448,6 +1448,11 @@
           <path d="M5 11a7 7 0 0014 0M12 18v3" />
         </svg>
       </button>
+      <button class="tb-btn" id="full-btn" aria-label="Full screen" title="Full screen" hidden>
+        <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5" />
+        </svg>
+      </button>
       <button class="tb-btn" id="list-btn" aria-expanded="false" title="Board as a list">
         <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" />
@@ -3435,6 +3440,20 @@
 
     // ---------- Top bar: read aloud, mic, text size and contrast ----------
     $("#read-btn").addEventListener("click", readBoard);
+    // Full screen: only where the browser has the Fullscreen API; the label says which way it goes.
+    const fullBtn = $("#full-btn");
+    if (document.fullscreenEnabled) {
+      fullBtn.hidden = false;
+      fullBtn.addEventListener("click", () => {
+        if (document.fullscreenElement) document.exitFullscreen();
+        else document.documentElement.requestFullscreen().catch(() => {});
+      });
+      document.addEventListener("fullscreenchange", () => {
+        const label = document.fullscreenElement ? "Leave full screen" : "Full screen";
+        fullBtn.setAttribute("aria-label", label);
+        fullBtn.title = label;
+      });
+    }
     $("#mic-btn").addEventListener("click", () => {
       openPalette();
       say(

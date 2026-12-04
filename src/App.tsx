@@ -1,4 +1,15 @@
-import { CircleHelp, CloudOff, Download, FilePlus, FolderOpen, Keyboard, Settings, ShieldCheck } from "lucide-react";
+import {
+  CircleHelp,
+  CloudOff,
+  Download,
+  FilePlus,
+  FolderOpen,
+  Fullscreen,
+  Keyboard,
+  Minimize,
+  Settings,
+  ShieldCheck,
+} from "lucide-react";
 import { Suspense, useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
 import { flushSync } from "react-dom";
 import { announce } from "./a11y/announcer";
@@ -8,7 +19,15 @@ import { Canvas, type CanvasController, type CanvasTool } from "./canvas";
 import type { ObjectChange } from "./doc/actions";
 import { displayName } from "./doc/naming";
 import type { WorkspaceEvent } from "./doc/store";
-import { createTable, DEFAULT_STYLE } from "./doc/factories";
+import {
+  createTable,
+  DEFAULT_EQUATION_FONT_SIZE,
+  DEFAULT_FONT_SIZE,
+  DEFAULT_GEOMETRY_TEXT_SIZE,
+  DEFAULT_GRAPH_TEXT_SIZE,
+  DEFAULT_STYLE,
+  DEFAULT_TABLE_FONT_SIZE,
+} from "./doc/factories";
 import { estimatedBounds } from "./doc/frameActions";
 import { canLink, linkOf } from "./doc/links";
 import { combineParts, NO_STYLE, shownStyleOf, styleParts } from "./doc/style";
@@ -18,7 +37,14 @@ import { HIGHLIGHTER_COLORS } from "./doc/palette";
 import { useWorkspace, workspace as defaultWorkspace, type Workspace } from "./doc/workspace";
 import { loadSavedBoard, startAutosave, useSaveStatus, type MathCanvasDB } from "./persistence/autosave";
 import { downloadDocument, parseDocumentFile } from "./persistence/file";
-import { useApplySettings, useMediaQuery, useResolvedSettings, useSettings } from "./settings/settings";
+import {
+  rememberedTextSize,
+  rememberTextSize,
+  useApplySettings,
+  useMediaQuery,
+  useResolvedSettings,
+  useSettings,
+} from "./settings/settings";
 import { AddObjectDialog, type AddRequest } from "./ui/AddObjectDialog";
 import { Button } from "./ui/Button";
 import { Inspector } from "./ui/Inspector";
@@ -44,6 +70,8 @@ import { LinkIcon } from "./ui/LinkIcon";
 import { OpenLink } from "./ui/OpenLink";
 import { StyleBar, type TextStyleKey } from "./ui/StyleBar";
 import { VoiceIsland, VoiceStrip } from "./ui/VoiceControls";
+import { FullscreenIsland } from "./ui/FullscreenButton";
+import { useFullscreen } from "./ui/useFullscreen";
 import { runBoardCommand, type BoardContext } from "./voice/boardCommands";
 import { capitalize, setBoardCommands, setBoardDictation, useVoiceShortcut, wordsToInsert } from "./voice/voice";
 import { isPlacementTool, TOOL_INFO, TOOL_STYLE, toolForKey, type AppTool, type PlacementTool } from "./ui/tools";
@@ -130,6 +158,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   const saveStatus = useSaveStatus((s) => s.status);
   const resolved = useResolvedSettings();
   const reader = useReadAloud();
+  const fullscreen = useFullscreen();
   useVoiceShortcut();
 
   // Words said with no text or math field open go to the selected text box, or a new one.
@@ -142,7 +171,11 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
         return `Added to ${displayName(only)}`;
       }
       const center = canvas.current?.getViewportCenter() ?? { x: 200, y: 150 };
-      const added = actions.addText({ text: capitalize(words), position: center });
+      const added = actions.addText({
+        text: capitalize(words),
+        position: center,
+        fontSize: rememberedTextSize("text", DEFAULT_FONT_SIZE),
+      });
       actions.select([added.id]);
       return "Added a new text box";
     });
@@ -387,6 +420,10 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
       if (next) {
         chooseTool(next);
         if (!inCanvas || isPlacementTool(next)) announce(`${TOOL_INFO[next].label} tool`);
+        // Pressed with a toolbar button focused (one just clicked, say): the focus goes to the board, where the
+        // tool is used, so the button no longer shows a focus outline as if it were still the one chosen (the
+        // owner's report).
+        if (!inCanvas && target instanceof HTMLButtonElement && target.closest("header")) canvas.current?.focus();
       } else if (letters && e.key === "?") {
         setShortcutsOpen(true);
       }
@@ -457,7 +494,11 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
       return;
     }
     setPlacement(null);
-    const added = actions.addGeometry({ position: placed.position, size: placed.size });
+    const added = actions.addGeometry({
+      position: placed.position,
+      size: placed.size,
+      textSize: rememberedTextSize("geometry", DEFAULT_GEOMETRY_TEXT_SIZE),
+    });
     openGeometry(added.id);
   };
 
@@ -520,6 +561,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
         position: edit.position,
         size: edit.size,
         functions: typed ? [latex] : [],
+        textSize: rememberedTextSize("graph", DEFAULT_GRAPH_TEXT_SIZE),
         ...(edit.display ? { display: edit.display } : {}),
       });
       if (interactive) {
@@ -531,7 +573,11 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
       if (!typed) actions.remove([edit.id]);
       else if (current?.type === "equation" && current.latex !== latex) actions.setLatex(edit.id, latex);
     } else if (typed) {
-      actions.addEquation({ latex, position: edit.position });
+      actions.addEquation({
+        latex,
+        position: edit.position,
+        fontSize: rememberedTextSize("equation", DEFAULT_EQUATION_FONT_SIZE),
+      });
     }
     if (byKeyboard) refocusBoard();
   };
@@ -770,23 +816,38 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     const { kind, position, size } = request;
     const obj =
       kind === "text"
-        ? actions.addText({ text: request.text, position })
+        ? actions.addText({
+            text: request.text,
+            position,
+            fontSize: rememberedTextSize("text", DEFAULT_FONT_SIZE),
+          })
         : kind === "equation"
-          ? actions.addEquation({ latex: request.latex, position })
+          ? actions.addEquation({
+              latex: request.latex,
+              position,
+              fontSize: rememberedTextSize("equation", DEFAULT_EQUATION_FONT_SIZE),
+            })
           : kind === "graph" || kind === "numberLine"
             ? actions.addGraph({
                 position,
                 size,
                 functions: request.latex.trim() ? [request.latex] : [],
+                textSize: rememberedTextSize("graph", DEFAULT_GRAPH_TEXT_SIZE),
                 // Graph is on the plane, Number line a number line, as their tools make them.
                 display: kind === "numberLine" ? ("numberLine" as const) : ("plane" as const),
               })
             : kind === "geometry"
-              ? actions.addGeometry({ position, size })
+              ? actions.addGeometry({
+                  position,
+                  size,
+                  textSize: rememberedTextSize("geometry", DEFAULT_GEOMETRY_TEXT_SIZE),
+                })
               : kind === "picture"
                 ? actions.addPicture({ position, size, src: request.src, alt: request.text.trim() })
                 : kind === "table"
-                  ? actions.addObjects([createTable({ position })])[0]!
+                  ? actions.addObjects([
+                      createTable({ position, fontSize: rememberedTextSize("table", DEFAULT_TABLE_FONT_SIZE) }),
+                    ])[0]!
                   : actions.addShape({ kind, position, size, text: request.text });
     setAddOpen(false);
     // Wait for the dialog to close (and the page to stop being inert) before moving focus.
@@ -937,6 +998,15 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                   },
                   { label: "Open file", icon: <FolderOpen size={20} />, onSelect: () => fileInput.current?.click() },
                   { label: "Save file", icon: <Download size={20} />, onSelect: onExport },
+                  ...(fullscreen.supported
+                    ? [
+                        {
+                          label: fullscreen.on ? "Leave full screen" : "Full screen",
+                          icon: fullscreen.on ? <Minimize size={20} /> : <Fullscreen size={20} />,
+                          onSelect: fullscreen.toggle,
+                        },
+                      ]
+                    : []),
                   {
                     label: "Settings",
                     icon: <Settings size={20} />,
@@ -1019,20 +1089,23 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                 </p>
               ) : null}
             </div>
-            {/* On a phone the shortcuts are in the menu; keyboards are rare there. */}
-            <Island className="@max-md:hidden">
-              <Button
-                variant="ghost"
-                icon={<CircleHelp size={22} />}
-                iconOnly
-                onClick={() => setShortcutsOpen(true)}
-                aria-haspopup="dialog"
-                aria-keyshortcuts="?"
-                title="Keyboard shortcuts (?)"
-              >
-                Keyboard shortcuts
-              </Button>
-            </Island>
+            <div className="flex items-end gap-2">
+              <FullscreenIsland />
+              {/* On a phone the shortcuts are in the menu; keyboards are rare there. */}
+              <Island className="@max-md:hidden">
+                <Button
+                  variant="ghost"
+                  icon={<CircleHelp size={22} />}
+                  iconOnly
+                  onClick={() => setShortcutsOpen(true)}
+                  aria-haspopup="dialog"
+                  aria-keyshortcuts="?"
+                  title="Keyboard shortcuts (?)"
+                >
+                  Keyboard shortcuts
+                </Button>
+              </Island>
+            </div>
           </div>
         </header>
 
@@ -1118,7 +1191,10 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
               onSetView={(viewport) => actions.setViewport(graphEdit, viewport)}
               onResetView={() => actions.resetGraphView(graphEdit)}
               onMakeSquare={() => makeGraphSquare(actions, doc.objects[graphEdit] as Graph)}
-              onSetLook={(look) => actions.setGraphLook(graphEdit, look)}
+              onSetLook={(look) => {
+                if (look.textSize !== undefined) rememberTextSize("graph", look.textSize);
+                actions.setGraphLook(graphEdit, look);
+              }}
               onInteractive={(functions) => {
                 finishGraphEdit(graphEdit, functions, false);
                 openGraphing(graphEdit);

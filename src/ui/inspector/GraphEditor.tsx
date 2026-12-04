@@ -31,6 +31,7 @@ import { MathField } from "../math/MathField";
 import { isSquareGraph, makeGraphSquare } from "../math/squareGraph";
 import { GraphSound } from "./GraphSound";
 import { NumberLinePiecesEditor, PlanePiecesEditor, PointLookFields } from "./PiecesEditor";
+import { rememberTextSize } from "../../settings/settings";
 
 const ICON = 20;
 
@@ -316,7 +317,10 @@ export function GraphEditor({
           label="Numbers"
           value={String(graphTextSize(graph))}
           options={sizeOptions(GRAPH_TEXT_SIZES, graphTextSize(graph))}
-          onChange={(value) => actions.setGraphLook(graph.id, { textSize: Number(value) })}
+          onChange={(value) => {
+            rememberTextSize("graph", Number(value));
+            actions.setGraphLook(graph.id, { textSize: Number(value) });
+          }}
         />
       </Section>
     </div>

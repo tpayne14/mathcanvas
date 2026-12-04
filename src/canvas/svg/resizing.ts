@@ -188,6 +188,9 @@ export interface Resize {
   middle: Point;
   /** Dragged by a side, not a corner: one way only (text: its wrap width). */
   side?: Side;
+  /** Dragged by a corner: where the opposite corner is on the board, which stays put, and which it is. */
+  fixed?: Point;
+  fixedCorner?: Corner;
 }
 
 /** Where corner `corner` of the object's box is on the board. */
@@ -236,7 +239,16 @@ export function resizeBy(obj: DocObject, corner: Corner, pointer: Point, keepSha
   const middle = { x: obj.position.x + turned.x, y: obj.position.y + turned.y };
   // The drawing is scaled about its own (0, 0), as scalePoints scales a line's points.
   const center = { x: (b.minX * sx + b.maxX * sx) / 2, y: (b.minY * sy + b.maxY * sy) / 2 };
-  return { sx, sy, position: { x: middle.x - center.x, y: middle.y - center.y }, center, middle };
+  const fixed = pointOnBoard(obj, anchor);
+  return {
+    sx,
+    sy,
+    position: { x: middle.x - center.x, y: middle.y - center.y },
+    center,
+    middle,
+    fixed,
+    fixedCorner: opposite,
+  };
 }
 
 const tidy = (n: number) => Math.round(n * 100) / 100;
@@ -259,23 +271,30 @@ export function resizeChange(obj: DocObject, r: Resize): ObjectChange | null {
   switch (obj.type) {
     case "text":
     case "equation": {
-      // Any size, not only whole ones, so the text grows smoothly with the pointer, as in Excalidraw.
-      const scale = Math.min(r.sx, r.sy);
-      const fontSize = Math.max(8, tidy(obj.fontSize * scale));
+      // Any size, not only whole ones, so the text grows smoothly with the pointer, as in Excalidraw. One
+      // scale, kept above what the font and the wrap width can go down to, so the writing and its box
+      // shrink together and stop together.
+      const wrap = obj.type === "text" ? obj.width : undefined;
+      const scale = Math.max(Math.min(r.sx, r.sy), 8 / obj.fontSize, wrap ? MIN_TEXT_WIDTH / wrap : 0);
+      const fontSize = tidy(obj.fontSize * scale);
       if (fontSize === obj.fontSize) return null;
       // A text box's width grows with its writing, so it wraps the same.
-      const width = obj.type === "text" && obj.width ? tidy(obj.width * scale) : undefined;
+      const width = wrap ? tidy(wrap * (fontSize / obj.fontSize)) : undefined;
       const scaled = { ...obj, fontSize, ...(width ? { width } : {}) };
       const b = localBox(scaled);
       const size =
         obj.type === "equation"
           ? equationSize(scaled as typeof obj)
           : { width: b.maxX - b.minX, height: b.maxY - b.minY };
-      return update({
-        fontSize,
-        ...(width ? { width } : {}),
-        position: tidyPoint({ x: r.middle.x - size.width / 2, y: r.middle.y - size.height / 2 }),
-      });
+      let position = { x: r.middle.x - size.width / 2, y: r.middle.y - size.height / 2 };
+      if (r.fixed && r.fixedCorner !== undefined) {
+        // The corner opposite the one dragged stays where it is on the board, whatever the size ends up.
+        const f = r.fixedCorner;
+        const local = { x: f === 1 || f === 2 ? size.width : 0, y: f >= 2 ? size.height : 0 };
+        const turned = rotatePoint(local, { x: size.width / 2, y: size.height / 2 }, obj.rotation);
+        position = { x: r.fixed.x - turned.x, y: r.fixed.y - turned.y };
+      }
+      return update({ fontSize, ...(width ? { width } : {}), position: tidyPoint(position) });
     }
     case "freehand":
     case "shape": {

@@ -274,6 +274,15 @@ test.describe("Geometry: whole numbers and marks", () => {
     await expect.poll(() => written(page, "side-length")).toEqual(["8", "x", expect.any(String)]);
     await expect(handle(page, /^Side BC /)).toHaveAccessibleName("Side BC of Triangle ABC, labeled x");
 
+    // Emptying the text written there shows the length again, as Show does.
+    await label(page, /^Side BC /).click();
+    await editor(page).getByLabel("Write instead").fill("");
+    await editor(page).getByRole("button", { name: "Write it" }).click();
+    await expect.poll(() => lastAnnouncement(page)).toBe("Showed side BC of Triangle ABC");
+    await expect(handle(page, /^Side BC /)).toHaveAccessibleName(/^Side BC of Triangle ABC, [\d.]+ long$/);
+    await mode(page).getByRole("button", { name: "Undo" }).click();
+    await expect(handle(page, /^Side BC /)).toHaveAccessibleName("Side BC of Triangle ABC, labeled x");
+
     // Each was one undo step.
     await mode(page).getByRole("button", { name: "Undo" }).click();
     await expect(handle(page, /^Side BC /)).toHaveAccessibleName(/^Side BC of Triangle ABC, [\d.]+ long$/);

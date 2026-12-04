@@ -6,6 +6,7 @@
  */
 import { colorName } from "../doc/palette";
 import type {
+  CircleMeasure,
   Figure,
   FigureMarks,
   FigureStyle,
@@ -101,7 +102,8 @@ export function describeFigure(figure: Figure, byId: ReadonlyMap<string, GeoPoin
       const center = points[0];
       const r = figure.radius;
       const at = center ? `center ${center.name} at ${formatCoords(center)}, ` : "";
-      return `${name}, ${look}: ${at}radius ${lengthText(r, unit)}; circumference ${lengthText(2 * Math.PI * r, unit)}, area ${areaText(Math.PI * r * r, unit)}`;
+      const written = figure.shows?.length ? `; ${listPhrase(figure.shows.map((m) => `its ${m}`))} written on it` : "";
+      return `${name}, ${look}: ${at}radius ${lengthText(r, unit)}; circumference ${lengthText(2 * Math.PI * r, unit)}, area ${areaText(Math.PI * r * r, unit)}${written}`;
     }
     case "point": {
       const p = points[0];
@@ -454,6 +456,42 @@ export function marksLabel(
   if (change.letters !== undefined)
     return change.letters ? `Showed the letters of ${who}` : `Hid the letters of ${who}`;
   return `Changed the marks on ${who}`;
+}
+
+/** What changing a circle's display did: "Showed the radius of Circle A", "Hid the center of Circle A". */
+export function circleDisplayLabel(
+  figures: readonly Figure[],
+  byId: ReadonlyMap<string, GeoPoint>,
+  change: Pick<Extract<Figure, { type: "circle" }>, "shows" | "centerHidden" | "letterHidden">,
+  before: readonly CircleMeasure[] = [],
+): string {
+  const who = groupName(figures, byId);
+  if (change.shows) {
+    if (!change.shows.length) return `Took the measures off ${who}`;
+    const added = change.shows.find((m) => !before.includes(m));
+    if (added) return `Showed the ${added} of ${who}`;
+    const gone = before.find((m) => !change.shows!.includes(m));
+    if (gone) return `Hid the ${gone} of ${who}`;
+  }
+  if (change.centerHidden !== undefined)
+    return change.centerHidden ? `Hid the center of ${who}` : `Showed the center of ${who}`;
+  if (change.letterHidden !== undefined)
+    return change.letterHidden ? `Hid the letter of ${who}` : `Showed the letter of ${who}`;
+  return `Changed what ${who} shows`;
+}
+
+/** What changing a line's display did: "Showed the letters of Line AB", "Hid the points of Line AB on the board". */
+export function segmentDisplayLabel(
+  figures: readonly Figure[],
+  byId: ReadonlyMap<string, GeoPoint>,
+  change: Pick<Extract<Figure, { type: "segment" }>, "lettersShown" | "pointsShown">,
+): string {
+  const who = groupName(figures, byId);
+  if (change.lettersShown !== undefined)
+    return change.lettersShown ? `Showed the letters of ${who}` : `Hid the letters of ${who}`;
+  if (change.pointsShown !== undefined)
+    return change.pointsShown ? `Showed the points of ${who} on the board` : `Hid the points of ${who} on the board`;
+  return `Changed what ${who} shows`;
 }
 
 /** A measurement's name: "side AB of Triangle ABC", "angle B of Triangle ABC". */

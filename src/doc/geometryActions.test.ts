@@ -51,4 +51,18 @@ describe("geometry actions and kept shapes", () => {
     expect({ center: get().center, unit: get().unit }).toEqual(before);
     expect(get().figures).toHaveLength(1);
   });
+
+  it("start with the origin in the middle of the view, and turn bold axes on and off with undo", () => {
+    const { actions, geo, get } = setup();
+    expect(get().center).toEqual({ x: 0, y: 0 });
+    expect(get().axesBold).toBeUndefined();
+    expect(actions.setAxesBold(geo.id, true)).toBe(true);
+    expect(get().axesBold).toBe(true);
+    expect(actions.setAxesBold(geo.id, true)).toBe(false);
+    actions.undo();
+    expect(get().axesBold).toBeUndefined();
+    expect(actions.setAxesBold(geo.id, true)).toBe(true);
+    expect(actions.setAxesBold(geo.id, false)).toBe(true);
+    expect("axesBold" in get()).toBe(false);
+  });
 });

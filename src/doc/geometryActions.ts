@@ -2,7 +2,7 @@ import type { Command } from "./commands";
 import { deepEqual } from "./equality";
 import { DEFAULT_GEOMETRY_TEXT_SIZE, GEOMETRY_TEXT_SIZES, geometryTextSize } from "./factories";
 import { displayName } from "./naming";
-import type { DocObject, GeoBackground, Geometry, LengthUnit, ObjectId, Point } from "./types";
+import type { CrossingMark, DocObject, GeoBackground, Geometry, LengthUnit, ObjectId, Point } from "./types";
 import { movePoints, resolvePoints, type GeoContent } from "../math/geoEdits";
 import { describeVertex, UNIT_WORDS } from "../math/geoDescribe";
 import {
@@ -48,8 +48,12 @@ export interface GeometryActions {
   setLengthUnit(id: ObjectId, unit: LengthUnit | null): boolean;
   /** Each point's coordinates written beside it, or not. */
   setShowCoordinates(id: ObjectId, on: boolean): boolean;
+  /** Draws the x and y axes dark and thick (or not). */
+  setAxesBold(id: ObjectId, on: boolean): boolean;
   /** How big its letters and measurements are written, in board units (see GEOMETRY_TEXT_SIZES). */
   setGeometryTextSize(id: ObjectId, size: number): boolean;
+  /** What one angle or length where lines cross shows (null: nothing but its +), said as `label`. */
+  setCrossingMark(id: ObjectId, key: string, mark: CrossingMark | null, label: string): boolean;
 }
 
 interface Context {
@@ -71,16 +75,21 @@ function freedPhrase(content: GeoContent, freed: readonly Figure[]): string {
 
 const BACKGROUND_NAMES: Record<GeoBackground, string> = { blank: "blank", dots: "dots", grid: "a grid" };
 
-/** The three snapping switches in Geometry mode's top bar. */
-export type SnapSwitch = "grid" | "sides" | "angles";
+/** The four snapping switches in Geometry mode's top bar. */
+export type SnapSwitch = "grid" | "sides" | "angles" | "edges";
 
 /** Whether a snapping switch is on for a geometry. */
-export function snapping(geo: Pick<Geometry, "gridSnap" | "wholeSides" | "wholeAngles">, which: SnapSwitch): boolean {
+export function snapping(
+  geo: Pick<Geometry, "gridSnap" | "edgeSnap" | "wholeSides" | "wholeAngles">,
+  which: SnapSwitch,
+): boolean {
   return which === "grid"
     ? geo.gridSnap !== false
-    : which === "sides"
-      ? Boolean(geo.wholeSides)
-      : Boolean(geo.wholeAngles);
+    : which === "edges"
+      ? geo.edgeSnap !== false
+      : which === "sides"
+        ? Boolean(geo.wholeSides)
+        : Boolean(geo.wholeAngles);
 }
 
 export function createGeometryActions({ get, execute }: Context): GeometryActions {
@@ -154,14 +163,23 @@ export function createGeometryActions({ get, execute }: Context): GeometryAction
         grid: on ? `Corners of ${name} snap to the grid` : `Corners of ${name} don't snap to the grid`,
         sides: on ? `Sides of ${name} snap to whole numbers` : `Sides of ${name} are free`,
         angles: on ? `Angles of ${name} snap to whole degrees` : `Angles of ${name} are free`,
+        edges: on ? `Corners of ${name} snap to the edges of other shapes` : `Corners of ${name} don't snap to edges`,
       }[which];
-      // Each is kept only when it isn't the usual: grid snapping off, whole sides or angles on.
-      const key = which === "grid" ? "gridSnap" : which === "sides" ? "wholeSides" : "wholeAngles";
-      const usual = which === "grid" ? on : !on;
+      // Each is kept only when it isn't the usual: grid or edge snapping off, whole sides or angles on.
+      const key =
+        which === "grid"
+          ? "gridSnap"
+          : which === "edges"
+            ? "edgeSnap"
+            : which === "sides"
+              ? "wholeSides"
+              : "wholeAngles";
+      const onByDefault = which === "grid" || which === "edges";
+      const usual = onByDefault ? on : !on;
       return execute(
         usual
           ? { type: "update", id, patch: {}, clear: [key] }
-          : { type: "update", id, patch: { [key]: which !== "grid" } },
+          : { type: "update", id, patch: { [key]: !onByDefault } },
         said,
       );
     },
@@ -192,6 +210,15 @@ export function createGeometryActions({ get, execute }: Context): GeometryAction
       );
     },
 
+    setAxesBold(id, on) {
+      const geo = geometry(id);
+      if (!geo || Boolean(geo.axesBold) === on) return false;
+      return execute(
+        on ? { type: "update", id, patch: { axesBold: true } } : { type: "update", id, patch: {}, clear: ["axesBold"] },
+        on ? `Made the axes of ${displayName(geo)} bold` : `Made the axes of ${displayName(geo)} plain`,
+      );
+    },
+
     setGeometryTextSize(id, size) {
       const geo = geometry(id);
       if (!geo || !(size > 0) || !Number.isFinite(size) || geometryTextSize(geo) === size) return false;
@@ -202,6 +229,21 @@ export function createGeometryActions({ get, execute }: Context): GeometryAction
           ? { type: "update", id, patch: {}, clear: ["textSize"] }
           : { type: "update", id, patch: { textSize: size } },
         `Set the text size of ${displayName(geo)} to ${name}`,
+      );
+    },
+
+    setCrossingMark(id, key, mark, label) {
+      const geo = geometry(id);
+      if (!geo) return false;
+      const { [key]: before, ...others } = geo.crossingMarks ?? {};
+      const kept = mark && Object.keys(mark).length ? mark : null;
+      if (deepEqual(before ?? null, kept)) return false;
+      const all = kept ? { ...others, [key]: kept } : others;
+      return execute(
+        Object.keys(all).length
+          ? { type: "update", id, patch: { crossingMarks: all } }
+          : { type: "update", id, patch: {}, clear: ["crossingMarks"] },
+        label,
       );
     },
 

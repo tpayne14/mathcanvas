@@ -21,6 +21,7 @@ import { GeometryDetails } from "./inspector/GeometryDetails";
 import { TableDetails } from "./inspector/TableDetails";
 import { GraphEditor } from "./inspector/GraphEditor";
 import { LinkDetails } from "./inspector/LinkDetails";
+import { rememberTextSize } from "../settings/settings";
 
 const FONT_SIZES = [16, 20, 28, 36, 48, 64] as const;
 
@@ -260,7 +261,10 @@ export function Inspector({
                 : [{ value: String(obj.fontSize), label: String(Math.round(obj.fontSize)) }]),
               ...FONT_SIZES.map((s) => ({ value: String(s), label: String(s) })),
             ]}
-            onChange={(size) => actions.setFontSize(id, Number(size))}
+            onChange={(size) => {
+              rememberTextSize(obj.type === "equation" ? "equation" : "text", Number(size));
+              actions.setFontSize(id, Number(size));
+            }}
           />
         ) : null}
       </div>

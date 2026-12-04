@@ -62,6 +62,121 @@ test.describe("Geometry mode: circles, triangle centers, dilations and comparing
     await expectAccessible(page, testInfo, "circle measures");
   });
 
+  test("a circle's edge drags its radius and its center moves it, snapping to the grid", async ({ page }) => {
+    await newGeometry(page);
+    await page.locator('[data-geometry-tool="circle"]').click();
+    await page.getByTestId("geometry-plot").click({ position: { x: 300, y: 300 } });
+    await expect.poll(() => lastAnnouncement(page)).toMatch(/^Added Circle A to Geometry 1: radius 3$/);
+    await page.locator('[data-geometry-tool="select"]').click();
+    const body = handle(page, /^Circle A, the whole shape/);
+    const center = handle(page, /^Vertex A of Circle A/);
+    const where = async () => (await center.getAttribute("aria-label")) ?? "";
+    const before = await where();
+    // Where it is on screen: its center's grab spot, and the radius's at its right edge.
+    const ring = async () => {
+      const at = async (name: RegExp) => {
+        const b = (await handle(page, name).boundingBox())!;
+        return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+      };
+      const mid = await at(/^Vertex A of Circle A/);
+      const edge = await at(/^Radius of Circle A/);
+      return { x: mid.x, y: mid.y, r: edge.x - mid.x };
+    };
+
+    // Its edge dragged out at the lower left (not the radius's grab spot): longer, and it stays where it was.
+    let c = await ring();
+    const k = Math.SQRT1_2;
+    await page.mouse.move(c.x - c.r * k, c.y + c.r * k);
+    await page.mouse.down();
+    await page.mouse.move(c.x - c.r * k * 1.25, c.y + c.r * k * 1.25, { steps: 6 });
+    await page.mouse.up();
+    await expect(body).toHaveAccessibleName(/radius (3\.[5-9]|4[;.])/);
+    expect(await where()).toBe(before);
+
+    // With Integer sides, the edge drags to whole numbers.
+    await page.getByTestId("snap-sides").click();
+    c = await ring();
+    await page.mouse.move(c.x + c.r, c.y);
+    await page.mouse.down();
+    await page.mouse.move(c.x + c.r * 0.77, c.y + 3, { steps: 6 });
+    await page.mouse.up();
+    await expect(body).toHaveAccessibleName(/radius \d+; /);
+    await page.getByTestId("snap-sides").click();
+
+    // Dragged from inside (not its center), it doesn't move; a tap there selects it.
+    c = await ring();
+    await page.mouse.move(c.x + c.r / 2, c.y + c.r / 3);
+    await page.mouse.down();
+    await page.mouse.move(c.x + c.r / 2 + 60, c.y + c.r / 3 + 40, { steps: 6 });
+    await page.mouse.up();
+    expect(await where()).toBe(before);
+    await page.mouse.click(c.x + c.r / 2, c.y + c.r / 3);
+    await expect(menu(page)).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    // Its center moves it, onto a gridline crossing (Snap to grid is on).
+    c = await ring();
+    await page.mouse.move(c.x, c.y);
+    await page.mouse.down();
+    // One unit right and one down, a little off: it lands on the crossing at (-2, 0).
+    const unit = c.r / 3;
+    await page.mouse.move(c.x + unit + 4, c.y + unit - 3, { steps: 8 });
+    await page.mouse.up();
+    await expect.poll(where).not.toBe(before);
+    expect(await where()).toBe("Vertex A of Circle A at (-2, 0)");
+  });
+
+  test("a circle shows its radius, diameter, circumference or area, or none, and can hide its center and letter", async ({
+    page,
+  }, testInfo) => {
+    await newGeometry(page);
+    await page.locator('[data-geometry-tool="circle"]').click();
+    await page.getByTestId("geometry-plot").click({ position: { x: 300, y: 300 } });
+    const body = handle(page, /^Circle A, the whole shape/);
+    await body.focus();
+    await page.keyboard.press("Enter");
+    const options = menu(page);
+    const show = options.getByRole("group", { name: "Show" });
+    await expect(show.getByRole("button", { name: "None" })).toHaveAttribute("aria-pressed", "true");
+
+    await show.getByRole("button", { name: "Radius" }).click();
+    await expect.poll(() => lastAnnouncement(page)).toBe("Showed the radius of Circle A");
+    await show.getByRole("button", { name: "Circumference" }).click();
+    await expect.poll(() => lastAnnouncement(page)).toBe("Showed the circumference of Circle A");
+    const plotted = page.getByTestId("geometry-plot");
+    await expect(plotted.getByTestId("circle-radius")).toHaveCount(1);
+    await expect(plotted.getByTestId("circle-radius-label")).toHaveText("3");
+    await expect(plotted.getByTestId("circle-circumference")).toHaveText("Circumference = 18.85");
+    await expect(plotted.getByTestId("circle-diameter")).toHaveCount(0);
+    await expect(show.getByRole("button", { name: "Radius" })).toHaveAttribute("aria-pressed", "true");
+    await expect(body).toHaveAccessibleName(/its radius and its circumference written on it$/);
+
+    await show.getByRole("button", { name: "Diameter" }).click();
+    await show.getByRole("button", { name: "Area" }).click();
+    await expect(plotted.getByTestId("circle-diameter-label")).toHaveText("6");
+    await expect(plotted.getByTestId("circle-area")).toHaveText("Area = 28.27");
+    await show.getByRole("button", { name: "Radius" }).click();
+    await expect.poll(() => lastAnnouncement(page)).toBe("Hid the radius of Circle A");
+    await expect(plotted.getByTestId("circle-radius")).toHaveCount(0);
+
+    // Its center: a hollow dot here, to grab it by; its letter, gone.
+    const letterA = plotted.locator("text", { hasText: /^A$/ });
+    await expect(letterA).toHaveCount(1);
+    await options.getByRole("group", { name: "Center" }).getByRole("button", { name: "Hidden" }).click();
+    await expect.poll(() => lastAnnouncement(page)).toBe("Hid the center of Circle A");
+    await expect(plotted.locator("[data-hollow]")).toHaveCount(1);
+    await options.getByRole("group", { name: "Letter" }).getByRole("button", { name: "Off" }).click();
+    await expect.poll(() => lastAnnouncement(page)).toBe("Hid the letter of Circle A");
+    await expect(letterA).toHaveCount(0);
+    await expectAccessible(page, testInfo, "circle display options");
+
+    // None takes every measure off at once.
+    await show.getByRole("button", { name: "None" }).click();
+    await expect.poll(() => lastAnnouncement(page)).toBe("Took the measures off Circle A");
+    await expect(plotted.getByTestId("circle-area")).toHaveCount(0);
+    await expect(plotted.getByTestId("circle-diameter")).toHaveCount(0);
+  });
+
   test("a triangle's centers, medians and squares on its sides are toggled on and off", async ({ page }, testInfo) => {
     await newGeometry(page);
     await addTriangle(page);
@@ -73,7 +188,7 @@ test.describe("Geometry mode: circles, triangle centers, dilations and comparing
     await expect
       .poll(() => lastAnnouncement(page))
       .toBe(
-        "Added the circumcenter of Triangle ABC: point D at (6, 4.5), where the sides' perpendicular bisectors meet",
+        "Added the circumcenter of Triangle ABC: point D at (0, 0.5), where the sides' perpendicular bisectors meet",
       );
     await expect(section.getByRole("button", { name: "Circumcenter" })).toHaveAttribute("aria-pressed", "true");
     await section.getByRole("button", { name: "Medians" }).click();
@@ -94,7 +209,7 @@ test.describe("Geometry mode: circles, triangle centers, dilations and comparing
     await handle(page, /^Vertex B/).focus();
     await page.keyboard.press("ArrowRight");
     await page.keyboard.press("ArrowRight");
-    await expect(handle(page, /^Point D, the circumcenter of triangle ABC/)).toHaveAccessibleName(/at \(7, 4\.5\)/);
+    await expect(handle(page, /^Point D, the circumcenter of triangle ABC/)).toHaveAccessibleName(/at \(1, 0\.5\)/);
   });
 
   test("a dilated copy is similar, and comparing two shapes says so", async ({ page }) => {
