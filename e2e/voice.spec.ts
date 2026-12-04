@@ -199,7 +199,7 @@ test.describe("voice input", () => {
     const board = "#canvas-region .mc-board-svg:not(.mc-board-top)";
     const boxes = () =>
       Promise.all(
-        ["#canvas-region", board, "[data-canvas-bar=top]", "[data-canvas-bar=bottom]"].map((selector) =>
+        ["#canvas-region", board, "[data-canvas-bar=tools]", "[data-canvas-bar=bottom]"].map((selector) =>
           page.locator(selector).boundingBox(),
         ),
       );

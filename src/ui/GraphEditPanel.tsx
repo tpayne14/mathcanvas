@@ -49,7 +49,8 @@ export interface GraphEditPanelProps {
  */
 function editingArea(): Box {
   const region = document.getElementById("canvas-region")?.getBoundingClientRect();
-  const top = document.querySelector("[data-canvas-bar=top]")?.getBoundingClientRect();
+  // The top bar sits above the board; the tools float over its top edge, so those are what to clear.
+  const top = document.querySelector("[data-canvas-bar=tools]")?.getBoundingClientRect();
   const bottom = document.querySelector("[data-canvas-bar=bottom]")?.getBoundingClientRect();
   return {
     left: (region?.left ?? 0) + GAP,

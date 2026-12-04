@@ -205,13 +205,15 @@ test.describe("layout and targets", () => {
     });
   }
 
-  test("the canvas fills the screen, with the tools floating over it", async ({ page }) => {
+  test("the canvas fills the screen below the top bar, with the tools floating over it", async ({ page }) => {
     await openApp(page);
+    const bar = (await page.locator("header[data-canvas-bar=top]").boundingBox())!;
     const canvas = (await page.locator("#canvas-region").boundingBox())!;
     const tools = (await page.getByRole("group", { name: "Tools" }).boundingBox())!;
-    expect(canvas.y).toBe(0);
+    expect(bar.y).toBe(0);
+    expect(canvas.y).toBe(bar.height);
     expect(tools.y).toBeLessThan(canvas.y + 150);
-    expect(canvas.height).toBe(page.viewportSize()!.height);
+    expect(canvas.height).toBe(page.viewportSize()!.height - bar.height);
   });
 
   test("the outline and details fold away sideways, and stay folded", async ({ page }) => {

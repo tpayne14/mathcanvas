@@ -5,11 +5,14 @@ import {
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
 import { useSettings } from "../settings/settings";
 import { speechInputSupported } from "../voice/recognition";
 import { micLevel, startVoice, stopVoice, toggleVoice, useVoice, type VoiceResult } from "../voice/voice";
+import { Button as BaseButton } from "./base";
 import { Button } from "./Button";
 import { Island } from "./Island";
 import { EquationView } from "./math/EquationView";
@@ -18,11 +21,8 @@ import { MicMeter } from "./MicMeter";
 const ICON = 20;
 const HOLD_KEYS = new Set([" ", "Enter"]);
 
-/**
- * The mic: hold it while speaking (or tap it on and off, a setting). Pressing
- * it never takes focus, so the words go to the field the student is in.
- */
-export function VoiceIsland() {
+/** What the mic button does: hold it (or tap it on and off, a setting) and say words. */
+function useMic() {
   const listening = useVoice((s) => s.status !== "idle");
   const tap = useSettings((s) => s.voiceTap);
   const shortcut = useSettings((s) => s.voiceShortcut);
@@ -34,7 +34,7 @@ export function VoiceIsland() {
     : `${how}${shortcut ? (tap ? " (or Shift + Space)" : " (or hold Shift + Space)") : ""}: say words, math into a math field${commands ? ", or a command like “add equation” (“what can I say” lists them)" : ""}`;
 
   const onKeyDown = (e: ReactKeyboardEvent) => {
-    if (tap || !HOLD_KEYS.has(e.key)) return;
+    if (tap || !supported || !HOLD_KEYS.has(e.key)) return;
     e.preventDefault();
     if (!e.repeat) startVoice();
   };
@@ -43,7 +43,47 @@ export function VoiceIsland() {
     e.preventDefault();
     stopVoice();
   };
+  // Pressing it never takes focus, so the words go to the field the student is in.
+  const handlers = {
+    onPointerDown: (e: ReactPointerEvent<HTMLButtonElement>) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      if (tap || !supported) return;
+      e.currentTarget.setPointerCapture(e.pointerId);
+      startVoice();
+    },
+    onPointerUp: () => {
+      if (!tap) stopVoice();
+    },
+    onPointerCancel: () => {
+      if (!tap) stopVoice();
+    },
+    onClick: () => {
+      if (tap) toggleVoice();
+    },
+    onKeyDown,
+    onKeyUp,
+    onContextMenu: (e: ReactMouseEvent) => e.preventDefault(),
+  };
+  const word = tap ? "Talk" : "Hold to talk";
+  return { listening, supported, title, handlers, word };
+}
 
+/** Pressed, the label turns bold. A hidden bold copy keeps the button that wide all along, so what's beside it doesn't jump. */
+function MicWord({ word }: { word: string }) {
+  return (
+    <span className="inline-grid">
+      <span className="col-start-1 row-start-1">{word}</span>
+      <span aria-hidden="true" className="invisible col-start-1 row-start-1 font-bold">
+        {word}
+      </span>
+    </span>
+  );
+}
+
+/** The mic, in an island (the editors' bars). */
+export function VoiceIsland() {
+  const { listening, supported, title, handlers, word } = useMic();
   return (
     <Island role="group" aria-label="Voice input" data-keeps-editing="">
       <Button
@@ -53,37 +93,31 @@ export function VoiceIsland() {
         aria-pressed={listening}
         title={title}
         data-testid="mic"
-        onPointerDown={(e) => {
-          if (e.button !== 0) return;
-          // Keep focus in the field being dictated into.
-          e.preventDefault();
-          if (tap) return;
-          e.currentTarget.setPointerCapture(e.pointerId);
-          startVoice();
-        }}
-        onPointerUp={() => {
-          if (!tap) stopVoice();
-        }}
-        onPointerCancel={() => {
-          if (!tap) stopVoice();
-        }}
-        onClick={() => {
-          if (tap) toggleVoice();
-        }}
-        onKeyDown={onKeyDown}
-        onKeyUp={onKeyUp}
-        onContextMenu={(e) => e.preventDefault()}
+        {...handlers}
       >
-        {/* Pressed, the label turns bold. A hidden bold copy keeps the button that wide all
-            along, so the toolbars around it don't jump when listening starts. */}
-        <span className="inline-grid">
-          <span className="col-start-1 row-start-1">{tap ? "Talk" : "Hold to talk"}</span>
-          <span aria-hidden="true" className="invisible col-start-1 row-start-1 font-bold">
-            {tap ? "Talk" : "Hold to talk"}
-          </span>
-        </span>
+        <MicWord word={word} />
       </Button>
     </Island>
+  );
+}
+
+/** The mic in the top bar: a base Button, so its size follows the design system. */
+export function VoiceButton() {
+  const { listening, supported, title, handlers, word } = useMic();
+  return (
+    <div role="group" aria-label="Voice input" data-keeps-editing="">
+      <BaseButton
+        icon={supported ? <Mic size={ICON} /> : <MicOff size={ICON} />}
+        disabled={!supported}
+        aria-pressed={listening}
+        title={title}
+        data-testid="mic"
+        className="aria-pressed:border-fg aria-pressed:bg-selected aria-pressed:font-bold"
+        {...handlers}
+      >
+        <MicWord word={word} />
+      </BaseButton>
+    </div>
   );
 }
 

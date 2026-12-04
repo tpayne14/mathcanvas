@@ -2,7 +2,7 @@
 
 Kept by the project manager, as [its playbook](playbook.md) says. Any session that takes on work claims it under "In progress" first, so two sessions don't do the same thing.
 
-**Last updated:** 4 December 2026 (Phase 1 plan).
+**Last updated:** 4 December 2026 (Phase 1 Step 1).
 
 ---
 
@@ -24,7 +24,7 @@ The owner's own items, from the roadmap. (The prototype testing, 0.3, was judged
 
 ## In progress
 
-- **Step 0** (4 December 2026, this session: https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL): the Phase 1 decision, plan and docs.
+Nothing claimed.
 
 ---
 
@@ -34,22 +34,21 @@ In order. Each step leaves the branch working.
 
 Phase 1 (1.1 to 1.7), steps in [`phase1-plan.md`](../phase1-plan.md), decided 4 December 2026:
 
-1. **Step 1:** the top bar (1.1).
-2. **Step 2:** the tool dock, zoom and drawers (1.1).
-3. **Step 3:** the command box (1.1).
-4. **Step 4:** the contextual bar, placement and keyboard (1.2).
-5. **Step 5:** controls per object type; the style bar leaves the shell (1.2).
-6. **Step 6:** geometry focus in place, zoom and dim (1.3).
-7. **Step 7:** GeometryMode in place (1.3).
-8. **Step 8:** drag graph points on the board (1.4).
-9. **Step 9:** graphing focus in place on small screens (1.4).
-10. **Step 10:** solving steps under the equation (1.5).
-11. **Step 11:** course workspaces, Simple and Advanced (1.6).
-12. **Step 12:** teacher and student modes (1.7).
-13. **Step 13:** whole-suite and accessibility checks; the screen-reader checklist.
-14. **Step 14:** ask the owner whether to open the PR.
-15. **2.9, the rest:** link a table of values to a graph, both ways; and Link Function to Graph (select just an equation and a graph, right-click): the graph follows the equation as it's typed. The owner chose to build it here, after 1.1 and 1.2 (1 December 2026), logged in the roadmap's Decisions.
-16. **Sync: a shape left out after a rare merge.** The random three-store sync test (`sync.test.ts`) still finds, about once in 25,000 runs, a shape that merges into one with no `size`, so it's left out of the board. The test's Yjs client ids now come from its seed (28 November 2026), so a failure replays from the seed fast-check prints; 125,000 seeded runs haven't hit it yet. When CI or a stress run does, replay it, find which commands do it and keep that object whole as `shapeContent` does for kind and points. Low priority: about 1 in 25,000 runs, and it can no longer take CI down. The test no longer shrinks a failure, so it can't run CI out of memory meanwhile.
+1. **Step 2:** the tool dock, zoom and drawers (1.1).
+2. **Step 3:** the command box (1.1).
+3. **Step 4:** the contextual bar, placement and keyboard (1.2).
+4. **Step 5:** controls per object type; the style bar leaves the shell (1.2).
+5. **Step 6:** geometry focus in place, zoom and dim (1.3).
+6. **Step 7:** GeometryMode in place (1.3).
+7. **Step 8:** drag graph points on the board (1.4).
+8. **Step 9:** graphing focus in place on small screens (1.4).
+9. **Step 10:** solving steps under the equation (1.5).
+10. **Step 11:** course workspaces, Simple and Advanced (1.6).
+11. **Step 12:** teacher and student modes (1.7).
+12. **Step 13:** whole-suite and accessibility checks; the screen-reader checklist.
+13. **Step 14:** ask the owner whether to open the PR.
+14. **2.9, the rest:** link a table of values to a graph, both ways; and Link Function to Graph (select just an equation and a graph, right-click): the graph follows the equation as it's typed. The owner chose to build it here, after 1.1 and 1.2 (1 December 2026), logged in the roadmap's Decisions.
+15. **Sync: a shape left out after a rare merge.** The random three-store sync test (`sync.test.ts`) still finds, about once in 25,000 runs, a shape that merges into one with no `size`, so it's left out of the board. The test's Yjs client ids now come from its seed (28 November 2026), so a failure replays from the seed fast-check prints; 125,000 seeded runs haven't hit it yet. When CI or a stress run does, replay it, find which commands do it and keep that object whole as `shapeContent` does for kind and points. Low priority: about 1 in 25,000 runs, and it can no longer take CI down. The test no longer shrinks a failure, so it can't run CI out of memory meanwhile.
 
 ---
 
@@ -57,6 +56,7 @@ Phase 1 (1.1 to 1.7), steps in [`phase1-plan.md`](../phase1-plan.md), decided 4 
 
 Latest first. Keep the last 15; the git history has the rest.
 
+- **4 December 2026:** Phase 1, Steps 0 and 1: the decision, the plan ([`phase1-plan.md`](../phase1-plan.md)) and the new top bar (menu, command box button, read aloud, mic, full screen, List, Aa). 271 e2e and 2075 unit tests pass. Only on `redesign`.
 - **4 December 2026:** The owner's eight requests: (1) a Full screen button at the bottom right of the board, in the graph editor and in the main menu; (2) the grey + on line crossings are always clickable (placed clear of handles and shown values) and (6) a line can be drawn without the buttons; (3) line, ray and segment letters and points are hidden by default, with switches in the geometry editor only; (4) text sizes are remembered per kind, for new objects of that kind only; (5) Snap to edges, a fourth switch; (7) the geometry editor opens with the origin in the middle, and Axes can be drawn bold; (8) a text box's focus box, outline and handles match the drawn text (formula text is measured, not guessed) and a corner resize keeps the opposite corner still. The screenshot for the last request did not come through at first; it arrived later and was used. On the teacher page and prototype (republished).
 - **2 December 2026:** The owner's eight geometry requests: (1) emptying the text written for a measurement shows its value again, as Show does; (2) automatic angle arcs use as few as tell the angles apart (one each on an equilateral triangle, one on an isosceles one's base angles and two on the third), for every polygon; (3) a circle's edge drags its radius from anywhere on it, its center moves it, and a press inside selects it or draws a box; (4) with Integer sides the radius stays whole when dragged or nudged; (5) Snap to grid works for a circle's center (a point with no neighbors skipped snapping), and a dragged radius snaps to grid steps; (6) a circle's options show its radius, diameter, circumference or area (any of them) and hide its center or letter; (7) a Line tool (9: tap two points), and Parallel and Perpendicular line take a whole line; (8) a grey + on every angle and length where a line crosses another line or a shape's side, to show its value, write x, or mark it with arcs or ticks (saved as the geometry's `crossingMarks`). This also answers the question on sides: constructed lines needed it. On the teacher page (republished). 261 e2e and 2046 unit tests pass. Only on `redesign`.
 - **2 December 2026:** The owner's report: a tool shortcut pressed with a toolbar button focused (one just clicked) left that button's focus outline on; the focus now goes to the board, where the tool is used. In [pull request 18](https://github.com/tpayne14/mathcanvas/pull/18).

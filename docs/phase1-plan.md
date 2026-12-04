@@ -1,6 +1,6 @@
 # Phase 1: the new interface (1.1 to 1.7)
 
-**Written:** 4 December 2026. **Last updated:** 4 December 2026 (Step 0 done). **Roadmap items:** 1.1 to 1.7. Like [`canvas-plan.md`](canvas-plan.md), each step leaves the branch working, and a "Done" note is added to it as it lands.
+**Written:** 4 December 2026. **Last updated:** 4 December 2026 (Steps 0 and 1 done). **Roadmap items:** 1.1 to 1.7. Like [`canvas-plan.md`](canvas-plan.md), each step leaves the branch working, and a "Done" note is added to it as it lands.
 
 The owner decided on 4 December 2026 that the prototype testing (0.3) is good enough, so the rest of Phase 1 is built now, to the prototype ([`docs/prototype/ui-prototype.html`](prototype/ui-prototype.html), published at https://claude.ai/artifact/GGC7wwHPSYTxHm3QDhzZ3D) as it stands. Testing continues on the real app. 1.0 and 1.8 are done.
 
@@ -106,3 +106,4 @@ The owner can overrule any of them.
 ## Progress
 
 - **Step 0:** done 4 December 2026 (this plan, the decision, the board and the teacher page).
+- **Step 1:** done 4 December 2026. `src/ui/shell/TopBar.tsx` and `AaMenu.tsx`: a solid `<header data-canvas-bar="top">` above the board with the menu, wordmark, command box button (opens Add object until Step 3), Read aloud and Stop, Hold to talk (`VoiceButton`), Full screen, List and Aa. The board's name shows once boards have one (there's no title in the document yet). The tools and style bar still float over the board until Step 2, in `[data-canvas-bar=tools]` (the graph panel clamps against it, and the letter shortcuts and F6 also look in `[data-floating-bar]`). The main menu, mic and bar controls use the base Button, so they're 44 px at every Button size. Aa has no Compact choice. List toggles today's sidebar until Step 2 makes it a drawer. Read aloud keeps its separate Stop button so its names and tests survive.

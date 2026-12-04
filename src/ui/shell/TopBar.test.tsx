@@ -1,0 +1,97 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { DEFAULT_SETTINGS, useSettings } from "../../settings/settings";
+import { axeViolations } from "../../test/axe";
+import { TopBar, type TopBarProps } from "./TopBar";
+
+vi.mock("../math/EquationView", () => ({ EquationView: () => null }));
+
+function bar(props: Partial<TopBarProps> = {}) {
+  const all: TopBarProps = {
+    menuItems: [{ label: "New board", icon: null, onSelect: () => {} }],
+    menuFooter: <p>Saved</p>,
+    onCommand: () => {},
+    readLabel: "Read board",
+    speechSupported: true,
+    speaking: false,
+    onRead: () => {},
+    onStopReading: () => {},
+    listOpen: false,
+    onToggleList: () => {},
+    ...props,
+  };
+  return render(<TopBar {...all} />);
+}
+
+describe("TopBar", () => {
+  beforeEach(() => useSettings.setState({ ...DEFAULT_SETTINGS }));
+
+  it("is the top bar's header, with the menu first and the controls named", () => {
+    bar();
+    const header = screen.getByRole("banner");
+    expect(header).toHaveAttribute("data-canvas-bar", "top");
+    const buttons = Array.from(header.querySelectorAll("button"));
+    expect(buttons[0]).toHaveAccessibleName("Menu");
+    for (const name of ["What do you want to do?", "Read board", "Stop", "List", "Aa"]) {
+      expect(screen.getByRole("button", { name: new RegExp(`^${name}`) })).toBeInTheDocument();
+    }
+    expect(screen.getByTestId("mic")).toBeInTheDocument();
+  });
+
+  it("opens the command box and the list, and reads aloud", async () => {
+    const user = userEvent.setup();
+    const onCommand = vi.fn();
+    const onToggleList = vi.fn();
+    const onRead = vi.fn();
+    bar({ onCommand, onToggleList, onRead });
+    await user.click(screen.getByRole("button", { name: /What do you want to do/ }));
+    await user.click(screen.getByRole("button", { name: "List" }));
+    await user.click(screen.getByRole("button", { name: "Read board" }));
+    expect([onCommand, onToggleList, onRead].map((f) => f.mock.calls.length)).toEqual([1, 1, 1]);
+  });
+
+  it("Stop is unavailable until something is being read", () => {
+    const { unmount } = bar();
+    expect(screen.getByRole("button", { name: "Stop" })).toHaveAttribute("aria-disabled", "true");
+    unmount();
+    bar({ speaking: true });
+    expect(screen.getByRole("button", { name: "Stop" })).not.toHaveAttribute("aria-disabled");
+  });
+
+  it("Aa steps the text size, sets the button size and turns high contrast on and off", async () => {
+    const user = userEvent.setup();
+    bar();
+    await user.click(screen.getByRole("button", { name: "Aa" }));
+    await user.click(screen.getByRole("button", { name: "Bigger text" }));
+    expect(useSettings.getState().textScale).toBe(1.25);
+    await user.click(screen.getByRole("button", { name: "Smaller text" }));
+    expect(useSettings.getState().textScale).toBe(1);
+    expect(screen.queryByRole("radio", { name: "Compact" })).toBeNull();
+    await user.click(screen.getByRole("radio", { name: "Large" }));
+    expect(useSettings.getState().buttonSize).toBe("large");
+    await user.click(screen.getByRole("switch", { name: "High contrast" }));
+    expect(useSettings.getState().theme).toBe("high-contrast");
+    await user.click(screen.getByRole("switch", { name: "High contrast" }));
+    expect(useSettings.getState().theme).toBe("system");
+  });
+
+  it("Escape closes Aa and gives the focus back to it", async () => {
+    const user = userEvent.setup();
+    bar();
+    const aa = screen.getByRole("button", { name: "Aa" });
+    await user.click(aa);
+    expect(aa).toHaveAttribute("aria-expanded", "true");
+    await user.keyboard("{Escape}");
+    expect(aa).toHaveAttribute("aria-expanded", "false");
+    expect(aa).toHaveFocus();
+  });
+
+  it("passes axe, closed and with Aa open", async () => {
+    const user = userEvent.setup();
+    const { container } = bar();
+    expect(await axeViolations(container)).toEqual([]);
+    await user.click(screen.getByRole("button", { name: "Aa" }));
+    expect(await axeViolations(container)).toEqual([]);
+  });
+});

@@ -1,7 +1,6 @@
 import { Menu } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { Button } from "./Button";
-import { Island } from "./Island";
+import { Button } from "./base";
 
 export interface MenuItem {
   label: string;
@@ -13,7 +12,7 @@ export interface MenuItem {
 }
 
 /**
- * The ☰ menu at the top left, like Excalidraw's. A disclosure (a button that
+ * The ☰ menu at the top left of the top bar. A disclosure (a button that
  * shows a list of buttons), not an ARIA menu, so it works the same with Tab,
  * screen readers and switches. Escape, a click outside or tabbing away closes it.
  */
@@ -60,34 +59,29 @@ export function MainMenu({ items, footer }: { items: readonly MenuItem[]; footer
 
   return (
     <div ref={wrapper} className="pointer-events-auto relative">
-      <Island>
-        <Button
-          ref={button}
-          variant="ghost"
-          icon={<Menu size={22} />}
-          iconOnly
-          aria-expanded={open}
-          aria-controls={panelId}
-          onClick={() => setOpen((o) => !o)}
-        >
-          Menu
-        </Button>
-      </Island>
+      <Button
+        ref={button}
+        icon={<Menu size={22} />}
+        iconOnly
+        aria-label="Menu"
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={() => setOpen((o) => !o)}
+      />
       <div
         id={panelId}
         hidden={!open}
-        className="absolute top-full left-0 z-20 mt-2 flex w-72 max-w-[calc(100vw-2rem)] flex-col gap-1 rounded-lg border-2 border-border bg-bg p-2 shadow-lg"
+        className="absolute top-full left-0 z-40 mt-2 flex w-72 max-w-[calc(100vw-2rem)] flex-col gap-1 rounded-lg border-2 border-border bg-bg p-2 shadow-lg"
       >
         <p className="px-2 pb-1 text-lg font-bold">MathCanvas</p>
         {items.map((item) => (
           <Button
             key={item.label}
-            variant="ghost"
             icon={item.icon}
             onClick={() => choose(item)}
             disabled={item.disabled}
             aria-haspopup={item.dialog ? "dialog" : undefined}
-            className="justify-start"
+            className="justify-start border-transparent"
           >
             {item.label}
           </Button>

@@ -1,4 +1,4 @@
-import { Maximize, Plus, Redo2, Square, Undo2, Volume2, ZoomIn, ZoomOut } from "lucide-react";
+import { Maximize, Plus, Redo2, Undo2, ZoomIn, ZoomOut } from "lucide-react";
 import { useSettings } from "../settings/settings";
 import { Button } from "./Button";
 import { useCanvasZoom } from "./canvasZoom";
@@ -47,43 +47,6 @@ export function ToolIsland({ tool, onTool, onAdd, canvasReady }: ToolIslandProps
       <span aria-hidden="true" className="mx-1 h-8 w-px self-center bg-border" />
       <Button variant="primary" icon={<Plus size={ICON} />} onClick={onAdd} aria-haspopup="dialog">
         Add<span className="sr-only"> object</span>
-      </Button>
-    </Island>
-  );
-}
-
-export interface ReadIslandProps {
-  /** "Read selected" or "Read board". */
-  readLabel: string;
-  speechSupported: boolean;
-  speaking: boolean;
-  onRead(): void;
-  onStopReading(): void;
-}
-
-/** Read-aloud controls: always visible (SPEC section 7), never start by themselves. */
-export function ReadIsland(props: ReadIslandProps) {
-  return (
-    <Island role="group" aria-label="Read aloud">
-      <Button
-        variant="ghost"
-        icon={<Volume2 size={ICON} />}
-        onClick={props.onRead}
-        disabled={!props.speechSupported}
-        title={props.speechSupported ? props.readLabel : "This browser can't read aloud"}
-      >
-        {/* Its words go when the bar is narrow, so the tools stay in one row (still its name). */}
-        <span className="@max-[72rem]:sr-only">{props.readLabel}</span>
-      </Button>
-      <Button
-        variant="ghost"
-        icon={<Square size={ICON} />}
-        iconOnly
-        title="Stop reading"
-        onClick={props.onStopReading}
-        disabled={!props.speaking}
-      >
-        Stop
       </Button>
     </Island>
   );
