@@ -24,6 +24,7 @@ The owner's own items, from the roadmap. (The prototype testing, 0.3, was judged
 
 ## In progress
 
+- **Step 5** (4 December 2026, this session: https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL): controls per object type; the style bar leaves the shell.
 
 ---
 
@@ -33,7 +34,6 @@ In order. Each step leaves the branch working.
 
 Phase 1 (1.1 to 1.7), steps in [`phase1-plan.md`](../phase1-plan.md), decided 4 December 2026:
 
-1. **Step 5:** controls per object type; the style bar leaves the shell (1.2).
 2. **Step 6:** geometry focus in place, zoom and dim (1.3).
 3. **Step 7:** GeometryMode in place (1.3).
 4. **Step 8:** drag graph points on the board (1.4).
