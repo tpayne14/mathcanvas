@@ -1072,9 +1072,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
         {/* The canvas fills this area; the tools float over it until the tool dock (Step 2) replaces them. */}
         <div className={`flex min-h-0 flex-1 ${rowDock ? "flex-col" : "flex-row"}`}>
           {rowDock ? null : dock}
-          <div
-            className="@container relative min-h-0 min-w-0 flex-1"
-          >
+          <div className="@container relative min-h-0 min-w-0 flex-1">
             <div
               className={`pointer-events-none absolute inset-0 z-10 flex flex-col justify-between gap-2 p-2 ${(listOpen || detailsOpen) && !phone ? "pe-[24.5rem]" : ""}`}
               data-floating-bar=""
