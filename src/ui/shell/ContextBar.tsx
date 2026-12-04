@@ -40,6 +40,7 @@ export function ContextBar({
   const bar = useRef<HTMLDivElement>(null);
   const [dragging, setDragging] = useState(false);
   const [active, setActive] = useState(0);
+  const [adding, setAdding] = useState(false);
   const ids = objects.map((o) => o.id);
   const key = ids.join(",");
   const only = objects.length === 1 ? objects[0]! : null;
@@ -67,8 +68,22 @@ export function ContextBar({
     };
   }, []);
 
+  // Shift is how more objects are added to the selection: the bar steps aside so it doesn't cover them.
+  useEffect(() => {
+    const on = (e: globalThis.KeyboardEvent) => setAdding(e.shiftKey);
+    const off = () => setAdding(false);
+    window.addEventListener("keydown", on, true);
+    window.addEventListener("keyup", on, true);
+    window.addEventListener("blur", off);
+    return () => {
+      window.removeEventListener("keydown", on, true);
+      window.removeEventListener("keyup", on, true);
+      window.removeEventListener("blur", off);
+    };
+  }, []);
+
   // Follows the selection, frame by frame (the board may pan, zoom or animate under it).
-  const visible = !hidden && !dragging && objects.length > 0;
+  const visible = !hidden && !dragging && !adding && objects.length > 0;
   useLayoutEffect(() => {
     let frame = 0;
     const place = () => {
