@@ -25,7 +25,7 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 
 ## In progress
 
-Nothing right now.
+- **4 December 2026:** The owner's eight requests (fullscreen button, grey + fixes, line letters/points hidden by default, remembered text sizes, snap to edges, origin-centered editor with bold axes, text box focus box and corner resize). Session: https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL
 
 ---
 
