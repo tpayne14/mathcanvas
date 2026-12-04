@@ -47,6 +47,7 @@ import type { CanvasChange, CanvasController, CanvasTool, CanvasViewProps } from
 import "./board.css";
 import {
   boundsOfObjects,
+  forgetMeasuredBoxes,
   LABEL_FONT_SIZE,
   localBox,
   midpointAlong,
@@ -324,8 +325,30 @@ export default function SvgCanvas(props: CanvasViewProps) {
     const zoom = state.current.view.s;
     return { ids: objectsNear(latest.current.document, at, SHOW_POINTS_PX / zoom, except), hot, zoom };
   };
+  // Text and equations are boxed from measurements that are only right once the fonts have loaded: when
+  // they do, the boxes are measured again and what's drawn from them is drawn again.
+  const [fontsVersion, setFontsVersion] = useState(0);
+  useEffect(() => {
+    const fonts = typeof document === "undefined" ? undefined : document.fonts;
+    if (!fonts) return;
+    const refresh = () => {
+      forgetMeasuredBoxes();
+      setFontsVersion((v) => v + 1);
+    };
+    if (fonts.status !== "loaded") void fonts.ready.then(refresh);
+    fonts.addEventListener?.("loadingdone", refresh);
+    return () => fonts.removeEventListener?.("loadingdone", refresh);
+  }, []);
   const shown = useMemo(() => {
     let doc = props.document;
+    if (fontsVersion) {
+      const objects = { ...doc.objects };
+      for (const id of Object.keys(objects)) {
+        const o = objects[id];
+        if (o && (o.type === "text" || o.type === "equation")) objects[id] = { ...o } as typeof o;
+      }
+      doc = { ...doc, objects };
+    }
     if (live) doc = { ...doc, objects: { ...doc.objects, [live.id]: live } };
     // Lines joined to what's being resized or turned follow it live (the owner's request).
     const lines =
@@ -336,7 +359,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
           : null;
     if (lines) doc = { ...doc, objects: { ...doc.objects, ...lines } };
     return doc;
-  }, [live, following, props.document]);
+  }, [live, following, props.document, fontsVersion]);
   // The board's grid (the right-click menu, Ctrl + '): a pattern in screen pixels, moved and sized with the view.
   const gridId = `mc-grid-${useId().replace(/[^\w-]/g, "")}`;
   const gridPattern = useRef<SVGPatternElement>(null);
@@ -765,7 +788,10 @@ export default function SvgCanvas(props: CanvasViewProps) {
   const drawRing = useRef(() => {
     const el = ring.current;
     const s = state.current;
-    const obj = s.focused ? latest.current.document.objects[s.focused] : undefined;
+    // The object as it's drawn now, so the ring follows a live resize or move too.
+    const obj = s.focused
+      ? (shownDoc.current.objects[s.focused] ?? latest.current.document.objects[s.focused])
+      : undefined;
     if (!el) return;
     if (!obj || !board.current) {
       el.setAttribute("visibility", "hidden");
@@ -2208,6 +2234,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
   useEffect(() => {
     shownDoc.current = shown;
     drawSelection.current();
+    if (state.current.focused) drawRing.current();
   }, [shown, props.selection]);
 
   // The handles are as big as the Button size's target: redrawn when that setting (data-targets) changes.

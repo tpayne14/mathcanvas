@@ -9,11 +9,41 @@ import { EquationView } from "../../ui/math/EquationView";
 import { GraphSliders } from "../../ui/math/GraphSliders";
 import { GraphView } from "../../ui/math/GraphView";
 import { NumberLineView } from "../../ui/math/NumberLineView";
-import { measureEquation } from "../../ui/math/equationMarkup";
-import { LINE_HEIGHT, localBox, rotationCenter, setEquationMeasure } from "./drawing";
+import { measureEquation, safeMarkup } from "../../ui/math/equationMarkup";
+import { trustedMath } from "../../security/trustedTypes";
+import { LINE_HEIGHT, localBox, rotationCenter, setEquationMeasure, setTextMathMeasure } from "./drawing";
 
 // Equations' boxes on the board are their typeset size, measured as the Excalidraw board measures them.
 setEquationMeasure(measureEquation);
+
+// Text with formulas in it is measured by laying it out as TextWithMath does, out of sight.
+setTextMathMeasure((text, fontSize) => {
+  if (typeof document === "undefined") return null;
+  const probe = document.createElement("div");
+  probe.className = "mc-text-math";
+  probe.style.cssText = `position:absolute;left:-10000px;top:0;visibility:hidden;font-size:${fontSize}px;line-height:${LINE_HEIGHT}`;
+  for (const line of text.split(/\r?\n/)) {
+    const row = document.createElement("div");
+    if (!line) row.textContent = "\u00a0";
+    for (const piece of splitInlineMath(line)) {
+      if (piece.kind === "text") {
+        row.append(document.createTextNode(piece.value));
+      } else {
+        const span = document.createElement("span");
+        span.className = "mc-equation inline-block whitespace-nowrap mc-inline-math";
+        span.style.fontSize = `${fontSize}px`;
+        span.innerHTML = trustedMath(safeMarkup(piece.latex) || "&nbsp;") as string;
+        row.append(span);
+      }
+    }
+    probe.append(row);
+  }
+  document.body.append(probe);
+  const rect = probe.getBoundingClientRect();
+  probe.remove();
+  if (!rect.width || !rect.height) return null;
+  return { width: Math.ceil(rect.width), height: Math.ceil(rect.height) };
+});
 
 /**
  * The board's HTML layer (docs/canvas-plan.md, section 2 and step 5): equation glyphs and graphs, each at

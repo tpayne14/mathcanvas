@@ -147,7 +147,7 @@ describe("resizing", () => {
     });
   });
 
-  it("scales an equation's or text's font by the smaller stretch, centered in the dragged box", () => {
+  it("scales an equation's or text's font by the smaller stretch, its opposite corner staying put", () => {
     const eq = createEquation({ id: "e", latex: "x+1=2", position: { x: 0, y: 0 }, fontSize: 40 });
     const { width, height } = equationSize(eq);
     // Much further down than across: across (1.5 times) wins.
@@ -156,8 +156,8 @@ describe("resizing", () => {
     expect(change).toMatchObject({ patch: { fontSize: 60 } });
     const after = { ...eq, ...(change.kind === "update" ? change.patch : {}) } as DocObject;
     const b = drawnBounds(after);
-    expect((b.minX + b.maxX) / 2).toBeCloseTo(r.middle.x, 0);
-    expect((b.minY + b.maxY) / 2).toBeCloseTo(r.middle.y, 0);
+    expect(b.minX).toBeCloseTo(0, 0);
+    expect(b.minY).toBeCloseTo(0, 0);
     const text = createText({ id: "t", text: "hi", position: { x: 0, y: 0 }, fontSize: 20 });
     const tb = localBox(text);
     expect(resizeChange(text, resizeBy(text, 2, { x: tb.maxX * 2, y: tb.maxY * 2 }, false))).toMatchObject({
@@ -237,5 +237,39 @@ describe("rotating", () => {
     // About 7° right of up snaps to 0, or stays 7.1 with Alt.
     expect(rotationTo(obj, { x: 212.5, y: 50 }, false)).toBe(0);
     expect(rotationTo(obj, { x: 212.5, y: 50 }, true)).toBeCloseTo(7.1, 1);
+  });
+});
+
+describe("resizing text by a corner keeps the opposite corner (the owner's report, 4 December 2026)", () => {
+  it("never moves it, even when dragged past the smallest size", () => {
+    for (const rotation of [0, 30]) {
+      const text = {
+        ...createText({ id: "t", text: "hello there", position: { x: 100, y: 80 }, fontSize: 24 }),
+        rotation,
+      };
+      for (const corner of [0, 1, 2, 3] as const) {
+        const opposite = ((corner + 2) % 4) as 0 | 1 | 2 | 3;
+        const fixed = cornerPoint(text, opposite);
+        // Dragged right across the fixed corner, so the writing is as small as it goes.
+        const r = resizeBy(text, corner, { x: fixed.x, y: fixed.y }, true);
+        const change = resizeChange(text, r)!;
+        const after = { ...text, ...(change.kind === "update" ? change.patch : {}) } as DocObject;
+        expect(after.type === "text" && after.fontSize).toBe(8);
+        const now = cornerPoint(after, opposite);
+        expect(now.x).toBeCloseTo(fixed.x, 0);
+        expect(now.y).toBeCloseTo(fixed.y, 0);
+      }
+    }
+  });
+
+  it("scales the writing and its wrap width by the same amount, stopping together", () => {
+    const text = {
+      ...createText({ id: "t", text: "hello there friend", position: { x: 0, y: 0 }, fontSize: 24 }),
+      width: 40,
+    };
+    const r = resizeBy(text, 2, { x: 1, y: 1 }, true);
+    const change = resizeChange(text, r)!;
+    // The wrap width stops at its smallest (20), and the font stops with it.
+    expect(change).toMatchObject({ patch: { fontSize: 12, width: 20 } });
   });
 });
