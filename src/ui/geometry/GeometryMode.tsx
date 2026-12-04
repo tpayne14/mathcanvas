@@ -2920,10 +2920,10 @@ export function GeometryMode({ geometry, actions, dark, onClose, canvas, read, h
       aria-labelledby={titleId}
       data-testid="geometry-mode"
       data-keeps-editing=""
-      className="pointer-events-none absolute inset-0 z-(--mc-z-dialog) flex flex-col text-fg"
+      className="absolute inset-0 z-(--mc-z-dialog) flex flex-col text-fg"
     >
       {/* The rest of the board, dimmed; a press on it finishes. The zoom below puts this geometry under the plot. */}
-      <FocusFrame id={geometry.id} canvas={canvas} onDone={onClose} />
+      <FocusFrame id={geometry.id} canvas={canvas} onDone={onClose} catchPresses={false} />
       <header className="pointer-events-auto relative z-[1] flex flex-wrap items-center gap-1.5 border-b-2 border-border bg-bg p-2">
         <Button variant="primary" icon={<Check size={20} />} onClick={onClose} data-geometry-done="">
           Done
@@ -3197,7 +3197,13 @@ export function GeometryMode({ geometry, actions, dark, onClose, canvas, read, h
           </div>
         </div>
 
-        <div className="pointer-events-none relative flex min-h-0 min-w-0 flex-1 flex-col">
+        <div
+          className="relative flex min-h-0 min-w-0 flex-1 flex-col"
+          onPointerDown={(e) => {
+            // A press on the dimmed board, around the plot, finishes (the plot and panels stop their own).
+            if (e.target === e.currentTarget) onClose();
+          }}
+        >
           <p
             className="pointer-events-auto relative z-[1] bg-bg px-2 pt-1 text-center text-sm text-muted"
             aria-hidden="true"
@@ -3206,7 +3212,13 @@ export function GeometryMode({ geometry, actions, dark, onClose, canvas, read, h
             {hint}
           </p>
           <VoiceStrip className="absolute inset-x-0 bottom-0 z-10 pb-2" />
-          <div ref={stage} className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
+          <div
+            ref={stage}
+            className="relative min-h-0 min-w-0 flex-1 overflow-hidden"
+            onPointerDown={(e) => {
+              if (e.target === e.currentTarget) onClose();
+            }}
+          >
             <div
               className="pointer-events-auto absolute"
               style={{

@@ -23,6 +23,7 @@ export function FocusFrame({
   canvas,
   onDone,
   compact,
+  catchPresses = true,
 }: {
   id: ObjectId;
   /** "Quadrilateral ABCD": the hint says "Editing the …". Left out, there is no Done: the editor has its own. */
@@ -31,6 +32,8 @@ export function FocusFrame({
   onDone(): void;
   /** Phone: the hint is left out. */
   compact?: boolean;
+  /** A press on the dimmed board finishes (default). Off, the editor over it takes the press itself. */
+  catchPresses?: boolean;
 }) {
   const root = useRef<HTMLDivElement>(null);
   const strips = useRef<(HTMLDivElement | null)[]>([]);
@@ -93,7 +96,7 @@ export function FocusFrame({
           }}
           data-testid="focus-dim"
           aria-hidden="true"
-          className="pointer-events-auto absolute"
+          className={`absolute ${catchPresses ? "pointer-events-auto" : ""}`}
           onPointerDown={(e) => {
             e.preventDefault();
             e.stopPropagation();
