@@ -500,6 +500,30 @@ export function setCircleDisplay(content: GeoContent, figureIds: Iterable<string
   };
 }
 
+/** What's shown on a line, ray or segment: its points' letters, and its points' dots on the board. */
+export type SegmentDisplay = Pick<Extract<Figure, { type: "segment" }>, "lettersShown" | "pointsShown">;
+
+/** The lines, rays and segments among `figureIds` with `change` made to what they show (false is dropped). */
+export function setSegmentDisplay(
+  content: GeoContent,
+  figureIds: Iterable<string>,
+  change: SegmentDisplay,
+): GeoContent {
+  const wanted = new Set(figureIds);
+  return {
+    ...content,
+    figures: content.figures.map((f) => {
+      if (!wanted.has(f.id) || f.type !== "segment") return f;
+      const { lettersShown, pointsShown, ...rest } = { ...f, ...change };
+      return {
+        ...rest,
+        ...(lettersShown ? { lettersShown: true } : {}),
+        ...(pointsShown ? { pointsShown: true } : {}),
+      };
+    }),
+  };
+}
+
 /** A circle's radius changed (at least a hundredth). */
 export function setRadius(content: GeoContent, figureId: string, radius: number): GeoContent {
   const r = clean(Math.max(0.01, radius));

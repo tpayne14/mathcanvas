@@ -9,7 +9,7 @@ import {
   type GeoPoint,
   type LabelsShown,
 } from "../../doc/types";
-import type { CircleDisplay } from "../../math/geoEdits";
+import type { CircleDisplay, SegmentDisplay } from "../../math/geoEdits";
 import { constraintNoun, constraintOf } from "../../math/geoConstraints";
 import { groupName } from "../../math/geoDescribe";
 import { marksOf } from "../../math/geoMarks";
@@ -34,6 +34,7 @@ export function FigureMenu({
   onChange,
   onMarks,
   onCircle,
+  onSegment,
   onReset,
   onSnapWhole,
   onScale,
@@ -50,6 +51,8 @@ export function FigureMenu({
   onMarks(change: Partial<FigureMarks>): void;
   /** What circles show: their measures, center and letter. */
   onCircle?(change: CircleDisplay): void;
+  /** What lines show: their points' letters, and their points on the board. */
+  onSegment?(change: SegmentDisplay): void;
   /** Reset angles (equal angles) or Reset sides (equal sides). */
   onReset(what: "angles" | "sides"): void;
   /** Snap to whole sides: the nearest shape whose sides are all whole numbers. */
@@ -106,6 +109,7 @@ export function FigureMenu({
   ];
   const polygons = selected.every((f) => f.type === "polygon");
   const circles = selected.length > 0 && selected.every((f) => f.type === "circle");
+  const segments = selected.length > 0 && selected.every((f) => f.type === "segment");
   const shows = (f: Figure) => (f.type === "circle" ? (f.shows ?? []) : []);
   const fillable = selected.every((f) => f.type === "polygon" || f.type === "circle");
   const lined = selected.every((f) => f.type !== "point");
@@ -230,6 +234,34 @@ export function FigureMenu({
               label: "On",
               apply: () => onCircle?.({ letterHidden: false }),
               is: (f) => f.type === "circle" && !f.letterHidden,
+            },
+          ])}
+        </>
+      ) : null}
+      {segments ? (
+        <>
+          {group("Letters", [
+            {
+              label: "Off",
+              apply: () => onSegment?.({ lettersShown: false }),
+              is: (f) => f.type === "segment" && !f.lettersShown,
+            },
+            {
+              label: "On",
+              apply: () => onSegment?.({ lettersShown: true }),
+              is: (f) => f.type === "segment" && Boolean(f.lettersShown),
+            },
+          ])}
+          {group("Points on the board", [
+            {
+              label: "Hidden",
+              apply: () => onSegment?.({ pointsShown: false }),
+              is: (f) => f.type === "segment" && !f.pointsShown,
+            },
+            {
+              label: "Shown",
+              apply: () => onSegment?.({ pointsShown: true }),
+              is: (f) => f.type === "segment" && Boolean(f.pointsShown),
             },
           ])}
         </>

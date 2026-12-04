@@ -435,7 +435,17 @@ function figure(value: unknown, p: string, known: ReadonlySet<string>): Figure {
       const aId = pointRef(f.aId, `${p}.aId`);
       const bId = pointRef(f.bId, `${p}.bId`);
       if (aId === bId) fail(p, "needs two different points.");
-      return { id, type: "segment", kind: f.kind, aId, bId, style, ...(f.halves === true ? { halves: true } : {}) };
+      return {
+        id,
+        type: "segment",
+        kind: f.kind,
+        aId,
+        bId,
+        style,
+        ...(f.halves === true ? { halves: true } : {}),
+        ...(f.lettersShown === true ? { lettersShown: true } : {}),
+        ...(f.pointsShown === true ? { pointsShown: true } : {}),
+      };
     }
     default:
       fail(`${p}.type`, 'should be "polygon", "circle", "point" or "segment".');

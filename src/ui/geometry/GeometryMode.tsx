@@ -39,6 +39,7 @@ import {
   marksLabel,
   handMarkCount,
   circleDisplayLabel,
+  segmentDisplayLabel,
   measureName,
   UNIT_WORDS,
   freedLabel,
@@ -94,6 +95,7 @@ import {
   isGuide,
   setRadius,
   setCircleDisplay,
+  setSegmentDisplay,
   movePoints,
   nextPointNames,
   nudgedValue,
@@ -3536,6 +3538,16 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
                 change,
               ),
               circleDisplayLabel(selected, byId, change, selected[0]?.type === "circle" ? selected[0].shows : []),
+            )
+          }
+          onSegment={(change) =>
+            save(
+              setSegmentDisplay(
+                content,
+                selected.map((f) => f.id),
+                change,
+              ),
+              segmentDisplayLabel(selected, byId, change),
             )
           }
           onReset={(what) => reset(what, selected)}

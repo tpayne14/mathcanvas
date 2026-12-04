@@ -24,6 +24,8 @@ export const ALL_MEASUREMENTS: FigureMarks = { lengths: "all", angles: "all", eq
 
 export function marksOf(figure: Figure): FigureMarks {
   if (figure.type === "circle" && figure.letterHidden) return { ...NO_MEASUREMENTS, letters: false };
+  // A line, ray or segment's letters are off unless asked for.
+  if (figure.type === "segment") return { ...NO_MEASUREMENTS, letters: Boolean(figure.lettersShown) };
   return figure.type === "polygon" ? (figure.marks ?? NO_MEASUREMENTS) : NO_MEASUREMENTS;
 }
 

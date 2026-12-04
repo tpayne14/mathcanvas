@@ -227,6 +227,36 @@ test.describe("Geometry mode: measuring, constructing and moving shapes", () => 
     }
   });
 
+  test("a line's letters and points are hidden until switched on in its options", async ({ page }) => {
+    await openApp(page);
+    await page.getByRole("button", { name: "Geometry", exact: true }).click();
+    await page.mouse.click(420, 420);
+    await expect(mode(page)).toBeVisible();
+    await page.locator('[data-geometry-tool="line"]').click();
+    const box = (await page.getByTestId("geometry-plot").boundingBox())!;
+    await page.mouse.click(box.x + box.width * 0.25, box.y + box.height * 0.4);
+    await page.mouse.click(box.x + box.width * 0.7, box.y + box.height * 0.6);
+    const plotted = page.getByTestId("geometry-plot");
+    const letters = plotted.locator("text", { hasText: /^[AB]$/ });
+    await expect(letters).toHaveCount(0);
+    await handle(page, /^Line AB, the whole line/).focus();
+    await page.keyboard.press("Enter");
+    const options = menu(page);
+    await expect(options.getByRole("group", { name: "Letters" }).getByRole("button", { name: "Off" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await options.getByRole("group", { name: "Letters" }).getByRole("button", { name: "On" }).click();
+    await expect.poll(() => lastAnnouncement(page)).toBe("Showed the letters of Line AB");
+    await expect(letters).toHaveCount(2);
+    await options.getByRole("group", { name: "Points on the board" }).getByRole("button", { name: "Shown" }).click();
+    await expect.poll(() => lastAnnouncement(page)).toBe("Showed the points of Line AB on the board");
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Done" }).click();
+    // On the board now: its two points are dots, and its letters are written.
+    await expect(page.locator('circle[r="5.5"]')).toHaveCount(2);
+  });
+
   test("Measure reads a distance between any two points, and the angle at the middle of three", async ({ page }) => {
     await withTriangle(page);
     await page.locator('[data-geometry-tool="measure"]').click();

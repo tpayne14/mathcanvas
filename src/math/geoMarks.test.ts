@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createGeometry } from "../doc/factories";
 import type { Point } from "../doc/types";
 import { describeFigure, describeSide, describeVertex, handMarkLabel, sideReadout, vertexReadout } from "./geoDescribe";
-import { addPolygon, setHandMark, setLabel, setMarks } from "./geoEdits";
+import { addLine, addPolygon, setHandMark, setLabel, setMarks, setSegmentDisplay } from "./geoEdits";
 import { ALL_MEASUREMENTS, fewestArcs, marksOf, measureLabel, NO_MEASUREMENTS, polygonMarks } from "./geoMarks";
 import { pointsById } from "./geoMeasure";
 
@@ -267,5 +267,43 @@ describe("arcs and ticks chosen by hand", () => {
     const usual = polygonMarks(drawn(rightTriangle), rightTriangle, ALL_MEASUREMENTS);
     const big = polygonMarks(drawn(rightTriangle), rightTriangle, ALL_MEASUREMENTS, { textScale: 2 });
     expect(big.sides[0]!.labelAt.y - 300).toBeCloseTo(2 * (usual.sides[0]!.labelAt.y - 300));
+  });
+});
+
+describe("a line's letters and points", () => {
+  const start = () => createGeometry({ position: { x: 0, y: 0 } });
+  const lineOf = () => {
+    const { content, figure } = addLine(start(), { x: 0, y: 0 }, { x: 4, y: 1 }, style, ids);
+    return { content, id: figure.id };
+  };
+
+  it("are hidden until asked for", () => {
+    const { content, id } = lineOf();
+    const f = content.figures.find((x) => x.id === id)!;
+    expect(marksOf(f).letters).toBe(false);
+    expect(f.type === "segment" && f.pointsShown).toBeFalsy();
+  });
+
+  it("show their letters and points once set, and drop the flag again when turned off", () => {
+    const { content, id } = lineOf();
+    const on = setSegmentDisplay(content, [id], { lettersShown: true, pointsShown: true });
+    const f = on.figures.find((x) => x.id === id)!;
+    expect(marksOf(f).letters).toBe(true);
+    expect(f).toMatchObject({ lettersShown: true, pointsShown: true });
+    const off = setSegmentDisplay(on, [id], { lettersShown: false });
+    expect(off.figures.find((x) => x.id === id)).not.toHaveProperty("lettersShown");
+    expect(off.figures.find((x) => x.id === id)).toHaveProperty("pointsShown", true);
+  });
+
+  it("leave a polygon's own letters alone", () => {
+    const { content } = addPolygon(start(), rightTriangle, style, ids);
+    const before = content.figures.map((f) => marksOf(f).letters);
+    expect(
+      setSegmentDisplay(
+        content,
+        content.figures.map((f) => f.id),
+        { lettersShown: true },
+      ).figures.map((f) => marksOf(f).letters),
+    ).toEqual(before);
   });
 });

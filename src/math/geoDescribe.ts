@@ -480,6 +480,20 @@ export function circleDisplayLabel(
   return `Changed what ${who} shows`;
 }
 
+/** What changing a line's display did: "Showed the letters of Line AB", "Hid the points of Line AB on the board". */
+export function segmentDisplayLabel(
+  figures: readonly Figure[],
+  byId: ReadonlyMap<string, GeoPoint>,
+  change: Pick<Extract<Figure, { type: "segment" }>, "lettersShown" | "pointsShown">,
+): string {
+  const who = groupName(figures, byId);
+  if (change.lettersShown !== undefined)
+    return change.lettersShown ? `Showed the letters of ${who}` : `Hid the letters of ${who}`;
+  if (change.pointsShown !== undefined)
+    return change.pointsShown ? `Showed the points of ${who} on the board` : `Hid the points of ${who} on the board`;
+  return `Changed what ${who} shows`;
+}
+
 /** A measurement's name: "side AB of Triangle ABC", "angle B of Triangle ABC". */
 export function measureName(
   content: Pick<Geometry, "geoPoints">,

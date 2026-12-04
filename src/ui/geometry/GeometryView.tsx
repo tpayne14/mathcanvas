@@ -458,7 +458,8 @@ export const GeometryView = memo(function GeometryView({
     for (const p of figurePoints(f, byId)) {
       if (!colorOf.has(p.id)) colorOf.set(p.id, f.style.color);
       if (marksOf(f).letters) lettered.add(p.id);
-      if (f.type === "point" || (f.type === "circle" && !f.centerHidden)) dotted.add(p.id);
+      if (f.type === "point" || (f.type === "circle" && !f.centerHidden) || (f.type === "segment" && f.pointsShown))
+        dotted.add(p.id);
     }
   // A circle's center hidden: no dot on the board; in Geometry mode a hollow one, to grab it by.
   const hollow = new Set(

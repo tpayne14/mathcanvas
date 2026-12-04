@@ -463,6 +463,10 @@ export type Figure =
       readonly style: FigureStyle;
       /** An angle bisector's two halves are marked, each with its arc and degrees. Missing: not. */
       readonly halves?: boolean;
+      /** The letters of its two points are written. Missing: hidden (a line is drawn bare, as on a worksheet). */
+      readonly lettersShown?: boolean;
+      /** Its two points are drawn as dots on the board. Missing: hidden. (In Geometry mode they're always drawn, to grab it by.) */
+      readonly pointsShown?: boolean;
     };
 
 /**
