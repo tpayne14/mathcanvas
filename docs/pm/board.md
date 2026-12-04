@@ -24,7 +24,7 @@ The owner's own items, from the roadmap. (The prototype testing, 0.3, was judged
 
 ## In progress
 
-- **Step 7** (4 December 2026, this session: https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL): GeometryMode in place, with Step 6's zoom, dim and Done wired in.
+- **Step 8** (4 December 2026, this session: https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL): drag graph points on the board.
 
 ---
 
@@ -34,15 +34,14 @@ In order. Each step leaves the branch working.
 
 Phase 1 (1.1 to 1.7), steps in [`phase1-plan.md`](../phase1-plan.md), decided 4 December 2026:
 
-1. **Step 8:** drag graph points on the board (1.4).
-2. **Step 9:** graphing focus in place on small screens (1.4).
-3. **Step 10:** solving steps under the equation (1.5).
-4. **Step 11:** course workspaces, Simple and Advanced (1.6).
-5. **Step 12:** teacher and student modes (1.7).
-6. **Step 13:** whole-suite and accessibility checks; the screen-reader checklist.
-7. **Step 14:** ask the owner whether to open the PR.
-8. **2.9, the rest:** link a table of values to a graph, both ways; and Link Function to Graph (select just an equation and a graph, right-click): the graph follows the equation as it's typed. The owner chose to build it here, after 1.1 and 1.2 (1 December 2026), logged in the roadmap's Decisions.
-9. **Sync: a shape left out after a rare merge.** The random three-store sync test (`sync.test.ts`) still finds, about once in 25,000 runs, a shape that merges into one with no `size`, so it's left out of the board. The test's Yjs client ids now come from its seed (28 November 2026), so a failure replays from the seed fast-check prints; 125,000 seeded runs haven't hit it yet. When CI or a stress run does, replay it, find which commands do it and keep that object whole as `shapeContent` does for kind and points. Low priority: about 1 in 25,000 runs, and it can no longer take CI down. The test no longer shrinks a failure, so it can't run CI out of memory meanwhile.
+1. **Step 9:** graphing focus in place on small screens (1.4).
+2. **Step 10:** solving steps under the equation (1.5).
+3. **Step 11:** course workspaces, Simple and Advanced (1.6).
+4. **Step 12:** teacher and student modes (1.7).
+5. **Step 13:** whole-suite and accessibility checks; the screen-reader checklist.
+6. **Step 14:** ask the owner whether to open the PR.
+7. **2.9, the rest:** link a table of values to a graph, both ways; and Link Function to Graph (select just an equation and a graph, right-click): the graph follows the equation as it's typed. The owner chose to build it here, after 1.1 and 1.2 (1 December 2026), logged in the roadmap's Decisions.
+8. **Sync: a shape left out after a rare merge.** The random three-store sync test (`sync.test.ts`) still finds, about once in 25,000 runs, a shape that merges into one with no `size`, so it's left out of the board. The test's Yjs client ids now come from its seed (28 November 2026), so a failure replays from the seed fast-check prints; 125,000 seeded runs haven't hit it yet. When CI or a stress run does, replay it, find which commands do it and keep that object whole as `shapeContent` does for kind and points. Low priority: about 1 in 25,000 runs, and it can no longer take CI down. The test no longer shrinks a failure, so it can't run CI out of memory meanwhile.
 
 ---
 
@@ -50,6 +49,7 @@ Phase 1 (1.1 to 1.7), steps in [`phase1-plan.md`](../phase1-plan.md), decided 4 
 
 Latest first. Keep the last 15; the git history has the rest.
 
+- **4 December 2026:** Phase 1, Step 7: Geometry mode now opens over the board: the board zooms to the figure, the rest is dimmed, Done is at the top left, and closing zooms back. Its tools stay in its header and shapes panel (not yet in the floating bar). Only on `redesign`.
 - **4 December 2026:** Phase 1, Step 6: the board can zoom to an object and back, with a dim and a Done button ready (not shown yet; they appear with Step 7, when Geometry mode moves onto the board). Only on `redesign`.
 - **4 December 2026:** Phase 1, Step 5: the style controls moved into the contextual bar (the old floating style bar is gone), with Solve step by step on equations, Listen and Make square on graphs, and a longer More menu. Text size, graph Describe, table, picture, frame and align controls are still in Details, listed as follow-ups. Only on `redesign`.
 - **4 December 2026:** Phase 1, Step 4: a bar floats over the selected object, named for its type, with Edit, Read aloud, Delete and More (Duplicate, Lock, Details); arrow keys move along it and Esc returns to the object. Per-type controls come in Step 5. Only on `redesign`.

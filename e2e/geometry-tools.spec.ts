@@ -405,7 +405,9 @@ test.describe("Geometry mode: measuring, constructing and moving shapes", () => 
     await expect(body).toHaveAccessibleName(/perimeter 12 cm, area 6 square cm; its angles add up to 180 degrees/);
 
     // Coordinates beside each point, and typed in the shape's options.
-    await mode(page).getByTestId("show-coordinates").click();
+    // The shape's options may be open over this button now that the plot sits higher: use it by keyboard.
+    await mode(page).getByTestId("show-coordinates").focus();
+    await page.keyboard.press("Enter");
     await expect(page.getByTestId("geometry-plot").getByTestId("point-coordinates")).toHaveText([
       " (-2, -1)",
       " (2, -1)",
