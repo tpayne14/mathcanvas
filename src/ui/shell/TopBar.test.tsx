@@ -12,6 +12,7 @@ function bar(props: Partial<TopBarProps> = {}) {
     menuItems: [{ label: "New board", icon: null, onSelect: () => {} }],
     menuFooter: <p>Saved</p>,
     onCommand: () => {},
+    onClass: () => {},
     readLabel: "Read board",
     speechSupported: true,
     speaking: false,
@@ -52,6 +53,23 @@ describe("TopBar", () => {
     await user.click(screen.getByRole("button", { name: "List" }));
     await user.click(screen.getByRole("button", { name: "Read board" }));
     expect([onCommand, onToggleList, onRead].map((f) => f.mock.calls.length)).toEqual([1, 1, 1]);
+  });
+
+  it("starts as Student with no Class button; Teacher mode sets the Advanced view and adds Class", async () => {
+    const user = userEvent.setup();
+    const onClass = vi.fn();
+    useSettings.setState({ view: "advanced" });
+    bar({ onClass });
+    await user.click(screen.getByRole("button", { name: /^Aa/ }));
+    expect(screen.getByRole("radio", { name: "Student" })).toBeChecked();
+    expect(screen.queryByRole("button", { name: "Class" })).toBeNull();
+    await user.click(screen.getByRole("radio", { name: "Teacher" }));
+    expect(useSettings.getState()).toMatchObject({ mode: "teacher", view: "advanced" });
+    await user.click(screen.getByRole("radio", { name: "Student" }));
+    expect(useSettings.getState()).toMatchObject({ mode: "student", view: "simple" });
+    await user.click(screen.getByRole("radio", { name: "Teacher" }));
+    await user.click(screen.getByRole("button", { name: "Class" }));
+    expect(onClass).toHaveBeenCalledTimes(1);
   });
 
   it("Stop is unavailable until something is being read", () => {

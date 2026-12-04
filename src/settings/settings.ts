@@ -46,6 +46,8 @@ export interface SettingsValues {
   listOpen: boolean;
   /** The course workspace whose tools the dock shows after the everyday ones ("all": every tool). */
   workspace: string;
+  /** Who is using the board: a student (Simple view) or a teacher (Advanced view, and the Class button). */
+  mode: "student" | "teacher";
   /** Simple: the contextual bar's main actions and More. Advanced: all of its controls. */
   view: "simple" | "advanced";
   /** The Details drawer is open (on wide screens). Closed by default. */
@@ -114,6 +116,7 @@ export const DEFAULT_SETTINGS: SettingsValues = {
   listOpen: false,
   workspace: "all",
   view: "advanced",
+  mode: "student",
   detailsOpen: false,
   buttonSize: "compact",
   stylusOnly: false,
@@ -147,7 +150,7 @@ export const useSettings = create<SettingsState>()(
     }),
     {
       name: "mathcanvas-settings",
-      version: 7,
+      version: 8,
       storage: createJSONStorage(() => localStorage),
       migrate: migrateSettings,
       partialize: ({ update: _update, reset: _reset, ...values }): SettingsValues => values,
@@ -182,6 +185,7 @@ export function migrateSettings(persisted: unknown, version: number): Partial<Se
   // Version 6 added the remembered text sizes: settings saved before simply have none (the default `{}`).
   // Version 7 added the course workspace and the Simple or Advanced view: saved settings take the defaults
   // (All tools, Advanced), so nobody loses a tool or a control.
+  // Version 8 added the Student or Teacher mode: saved settings start as Student, keeping the view they have.
   return values;
 }
 

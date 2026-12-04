@@ -1,13 +1,16 @@
-import { Command, Fullscreen, List, Minimize, PanelRight, Square, Volume2 } from "lucide-react";
+import { Command, Fullscreen, List, Minimize, PanelRight, Square, Users, Volume2 } from "lucide-react";
 import type { ReactNode, RefObject } from "react";
 import { Button } from "../base";
 import { MainMenu, type MenuItem } from "../MainMenu";
 import { useFullscreen } from "../useFullscreen";
 import { VoiceButton } from "../VoiceControls";
 import { WorkspaceSelect } from "./WorkspaceSelect";
+import { useSettings } from "../../settings/settings";
 import { AaMenu } from "./AaMenu";
 
 export interface TopBarProps {
+  /** The Class button (Teacher mode): opens what says classes are coming. */
+  onClass(): void;
   /** The main menu's items and its save-status footer. */
   menuItems: readonly MenuItem[];
   menuFooter: ReactNode;
@@ -46,6 +49,7 @@ export interface TopBarProps {
 export function TopBar(props: TopBarProps) {
   const fullscreen = useFullscreen();
   const { compact } = props;
+  const mode = useSettings((s) => s.mode);
   /** A button with its word, or (compact) only its icon, the word kept as its name. */
   const words = (label: string, icon: ReactNode, extra: ButtonExtra = {}) =>
     compact ? (
@@ -138,6 +142,11 @@ export function TopBar(props: TopBarProps) {
             onClick: props.onToggleDetails,
           },
         })}
+        {mode === "teacher" && !compact
+          ? words("Class", <Users size={20} />, {
+              props: { onClick: props.onClass, "aria-haspopup": "dialog" },
+            })
+          : null}
         <AaMenu compact={compact} />
       </div>
     </header>

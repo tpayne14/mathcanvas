@@ -52,7 +52,7 @@ import { OutlinePanel } from "./ui/OutlinePanel";
 import { ReadingStrip } from "./ui/ReadingStrip";
 import { SettingsDialog } from "./ui/SettingsDialog";
 import { ShortcutsDialog } from "./ui/ShortcutsDialog";
-import { Button as BaseButton, Drawer } from "./ui/base";
+import { Button as BaseButton, Dialog, Drawer } from "./ui/base";
 import { ToolDock } from "./ui/shell/ToolDock";
 import { ZoomBar } from "./ui/shell/ZoomBar";
 import { stepScale } from "./ui/shell/textScale";
@@ -270,6 +270,8 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   );
   /** Drawers open when the page loads (saved open) don't take the focus; ones the student opens do. */
   const [quietDrawers, setQuietDrawers] = useState(true);
+  /** The Class dialog (Teacher mode): classes come in Phase 3. */
+  const [classOpen, setClassOpen] = useState(false);
   const bodyRef = useRef<HTMLElement | null>(document.body);
   /** Opens a drawer if it's closed (the Details one by default), then focuses an element in it. */
   const focusInSidebar = useCallback(
@@ -1155,6 +1157,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
             menuItems={menuItems}
             menuFooter={menuFooter}
             onCommand={() => setCommandOpen(true)}
+            onClass={() => setClassOpen(true)}
             readLabel={selection.length ? "Read selected" : "Read board"}
             speechSupported={reader.supported}
             speaking={reader.speaking}
@@ -1496,6 +1499,19 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
           </div>
           <div className={geometryOpen || graphing || solving ? "hidden" : "contents"}>{rowDock ? dock : null}</div>
         </div>
+        <Dialog
+          open={classOpen}
+          onClose={() => setClassOpen(false)}
+          title="Classes"
+          description="Classes come in Phase 3 of the roadmap."
+          footer={<BaseButton onClick={() => setClassOpen(false)}>Close</BaseButton>}
+        >
+          <p>
+            Soon you will be able to make a class, give students a code to join, and share a board with all of them.
+            Nothing about a class is saved yet, and nothing about students is stored: the board you are on stays on this
+            device.
+          </p>
+        </Dialog>
       </div>
 
       <LiveRegions />

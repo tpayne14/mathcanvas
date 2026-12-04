@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { BUTTON_SIZES, useSettings, type ButtonSize } from "../../settings/settings";
 import { announce } from "../../a11y/announcer";
 import { Button, SegmentedControl, Switch } from "../base";
+import { ModeControl } from "./ModeControl";
 import { stepScale } from "./textScale";
 import { WorkspaceSelect } from "./WorkspaceSelect";
 
@@ -123,6 +124,7 @@ export function AaMenu({ compact = false }: { compact?: boolean }) {
               announce(`${value === "simple" ? "Simple" : "Advanced"} view`);
             }}
           />
+          <ModeControl />
           {compact ? <WorkspaceSelect className="flex-wrap" /> : null}
           <Switch
             label="High contrast"
