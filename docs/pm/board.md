@@ -24,7 +24,6 @@ The owner's own items, from the roadmap. (The prototype testing, 0.3, was judged
 
 ## In progress
 
-- **Step 4** (4 December 2026, this session: https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL): the contextual bar, placement and keyboard.
 
 ---
 
@@ -34,17 +33,16 @@ In order. Each step leaves the branch working.
 
 Phase 1 (1.1 to 1.7), steps in [`phase1-plan.md`](../phase1-plan.md), decided 4 December 2026:
 
-1. **Step 4:** the contextual bar, placement and keyboard (1.2).
-2. **Step 5:** controls per object type; the style bar leaves the shell (1.2).
-3. **Step 6:** geometry focus in place, zoom and dim (1.3).
-4. **Step 7:** GeometryMode in place (1.3).
-5. **Step 8:** drag graph points on the board (1.4).
-6. **Step 9:** graphing focus in place on small screens (1.4).
-7. **Step 10:** solving steps under the equation (1.5).
-8. **Step 11:** course workspaces, Simple and Advanced (1.6).
-9. **Step 12:** teacher and student modes (1.7).
-10. **Step 13:** whole-suite and accessibility checks; the screen-reader checklist.
-11. **Step 14:** ask the owner whether to open the PR.
+1. **Step 5:** controls per object type; the style bar leaves the shell (1.2).
+2. **Step 6:** geometry focus in place, zoom and dim (1.3).
+3. **Step 7:** GeometryMode in place (1.3).
+4. **Step 8:** drag graph points on the board (1.4).
+5. **Step 9:** graphing focus in place on small screens (1.4).
+6. **Step 10:** solving steps under the equation (1.5).
+7. **Step 11:** course workspaces, Simple and Advanced (1.6).
+8. **Step 12:** teacher and student modes (1.7).
+9. **Step 13:** whole-suite and accessibility checks; the screen-reader checklist.
+10. **Step 14:** ask the owner whether to open the PR.
 12. **2.9, the rest:** link a table of values to a graph, both ways; and Link Function to Graph (select just an equation and a graph, right-click): the graph follows the equation as it's typed. The owner chose to build it here, after 1.1 and 1.2 (1 December 2026), logged in the roadmap's Decisions.
 13. **Sync: a shape left out after a rare merge.** The random three-store sync test (`sync.test.ts`) still finds, about once in 25,000 runs, a shape that merges into one with no `size`, so it's left out of the board. The test's Yjs client ids now come from its seed (28 November 2026), so a failure replays from the seed fast-check prints; 125,000 seeded runs haven't hit it yet. When CI or a stress run does, replay it, find which commands do it and keep that object whole as `shapeContent` does for kind and points. Low priority: about 1 in 25,000 runs, and it can no longer take CI down. The test no longer shrinks a failure, so it can't run CI out of memory meanwhile.
 
@@ -54,6 +52,7 @@ Phase 1 (1.1 to 1.7), steps in [`phase1-plan.md`](../phase1-plan.md), decided 4 
 
 Latest first. Keep the last 15; the git history has the rest.
 
+- **4 December 2026:** Phase 1, Step 4: a bar floats over the selected object, named for its type, with Edit, Read aloud, Delete and More (Duplicate, Lock, Details); arrow keys move along it and Esc returns to the object. Per-type controls come in Step 5. Only on `redesign`.
 - **4 December 2026:** Phase 1, Step 3: the "What do you want to do?" box: `/`, Ctrl/⌘+K (not on the canvas, where it still links), or the top bar button; tools, adding things, voice commands, typed math (add or solve it) and "graph y = 3x − 2", all through the same runner as spoken commands. Ctrl + K on the canvas keeps its link job (a call for the owner to overrule). Only on `redesign`.
 - **4 December 2026:** Phase 1, Step 2: the tool dock (icon above word, always), zoom and undo bottom left, the outline and details as List and Details drawers (closed by default), and the phone layouts; `e2e/shell.spec.ts` added. Only on `redesign`.
 - **4 December 2026:** Phase 1, Steps 0 and 1: the decision, the plan ([`phase1-plan.md`](../phase1-plan.md)) and the new top bar (menu, command box button, read aloud, mic, full screen, List, Aa). 271 e2e and 2075 unit tests pass. Only on `redesign`.

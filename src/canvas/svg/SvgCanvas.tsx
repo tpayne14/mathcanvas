@@ -2352,6 +2352,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
       setDrawingStyle: (style) => {
         s.drawingStyle = { ...s.drawingStyle, ...style };
       },
+      runAction: (action) => boardAction.current(action),
     };
   }, []);
 

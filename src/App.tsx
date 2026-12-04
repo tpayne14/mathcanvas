@@ -70,6 +70,7 @@ import { makeGraphSquare } from "./ui/math/squareGraph";
 import { centredEdit, centredPlacement, type InlineEdit, type Placed } from "./ui/inlineEdit";
 import { InlineMathEditor, PlacementLayer } from "./ui/Placement";
 import { LinkIcon } from "./ui/LinkIcon";
+import { ContextBar } from "./ui/shell/ContextBar";
 import { OpenLink } from "./ui/OpenLink";
 import { StyleBar, type TextStyleKey } from "./ui/StyleBar";
 import { VoiceStrip } from "./ui/VoiceControls";
@@ -1328,6 +1329,19 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                   name={displayName(linked)}
                   canvas={canvas}
                   onOpen={() => focusInSidebar(() => firstField.current ?? nameField.current)}
+                />
+              ) : null}
+              {selectedObjects.length && canvasReady && tool === "select" && !boardInert ? (
+                <ContextBar
+                  objects={selectedObjects}
+                  canvas={canvas}
+                  pinned={compact && !shortScreen}
+                  hidden={Boolean(placement || inlineEdit || graphEdit)}
+                  onEdit={(id) => editOnBoard(id)}
+                  onRead={reader.supported ? (objects) => reader.read(textForObjects(objects)) : undefined}
+                  onDetails={() => {
+                    setDrawer("details", true);
+                  }}
                 />
               ) : null}
               {webLinked && canvasReady ? (

@@ -1,0 +1,28 @@
+import { describe, expect, it } from "vitest";
+import { placeBar } from "./contextBarPlacement";
+
+const area = { left: 0, top: 0, width: 800, height: 600 };
+const bar = { width: 200, height: 52 };
+
+describe("placeBar", () => {
+  it("centres the bar above the object with a 10 px gap", () => {
+    const at = placeBar({ left: 300, top: 300, width: 100, height: 80 }, bar, area, false);
+    expect(at).toEqual({ left: 250, top: 300 - 10 - 52 });
+  });
+  it("keeps 8 px inside the board's sides", () => {
+    expect(placeBar({ left: 0, top: 300, width: 20, height: 20 }, bar, area, false).left).toBe(8);
+    expect(placeBar({ left: 790, top: 300, width: 10, height: 20 }, bar, area, false).left).toBe(800 - 8 - 200);
+  });
+  it("goes below the object when there's no room above", () => {
+    const at = placeBar({ left: 300, top: 20, width: 100, height: 80 }, bar, area, false);
+    expect(at.top).toBe(20 + 80 + 10);
+  });
+  it("stays at the top edge when the object fills the board", () => {
+    const at = placeBar({ left: 0, top: 0, width: 800, height: 600 }, bar, area, false);
+    expect(at.top).toBe(8);
+  });
+  it("is pinned to the bottom edge, centred, on a portrait phone", () => {
+    const at = placeBar({ left: 10, top: 10, width: 20, height: 20 }, bar, area, true);
+    expect(at).toEqual({ left: 300, top: 600 - 8 - 52 });
+  });
+});

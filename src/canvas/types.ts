@@ -1,5 +1,6 @@
 import type { Ref } from "react";
 import type { ObjectChange } from "../doc/actions";
+import type { BoardAction } from "./svg/boardActions";
 import type { Bounds } from "../doc/geometry";
 import type { ObjectId, ObjectStyle, Point, WorkspaceDocument } from "../doc/types";
 
@@ -104,4 +105,6 @@ export interface CanvasController {
   boundsOf(ids: readonly ObjectId[]): Bounds | null;
   /** The color, fill and line width new drawings get. */
   setDrawingStyle(style: Partial<ObjectStyle>): void;
+  /** Does what the right-click menu does (duplicate, lock, delete…) to the selection: one undo step. */
+  runAction(action: BoardAction): void;
 }

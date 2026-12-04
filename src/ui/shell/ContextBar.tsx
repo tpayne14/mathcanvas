@@ -1,0 +1,199 @@
+import { Copy, Lock, LockOpen, MoreHorizontal, PanelRight, Pencil, Trash2, Volume2 } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
+import { announce } from "../../a11y/announcer";
+import type { CanvasController } from "../../canvas";
+import { typeName } from "../../doc/naming";
+import type { DocObject } from "../../doc/types";
+import { Button } from "../base/Button";
+import { Menu, type MenuItem } from "../base/Menu";
+import { placeBar } from "./contextBarPlacement";
+
+/**
+ * The bar that floats over the selected object (docs/design-system.md; the prototype's contextual bar): what
+ * you can do to this object, within reach of it. It follows the object as the board moves, is hidden while
+ * the object is being dragged or edited in place, and sits at the board's bottom edge on a portrait phone.
+ *
+ * Keyboard: one Tab stop (its first or last-used button), then the arrow keys move along it (wrapping),
+ * Home and End go to the ends, and Escape returns to the object. Name: "<Type> tools".
+ */
+export function ContextBar({
+  objects,
+  canvas,
+  pinned,
+  hidden,
+  onEdit,
+  onRead,
+  onDetails,
+  inert,
+}: {
+  objects: readonly DocObject[];
+  canvas: RefObject<CanvasController | null>;
+  /** Portrait phone: at the board's bottom edge. */
+  pinned: boolean;
+  /** The object is being moved, resized or edited in place. */
+  hidden: boolean;
+  onEdit?(id: string): void;
+  onRead?(objects: readonly DocObject[]): void;
+  onDetails(): void;
+  inert?: boolean;
+}) {
+  const bar = useRef<HTMLDivElement>(null);
+  const [dragging, setDragging] = useState(false);
+  const [active, setActive] = useState(0);
+  const ids = objects.map((o) => o.id);
+  const key = ids.join(",");
+  const only = objects.length === 1 ? objects[0]! : null;
+  const allLocked = objects.length > 0 && objects.every((o) => o.locked);
+  const label = only ? typeName(only) : `${objects.length} objects`;
+
+  // A press on the board hides it until the press ends: it would be in the way of a drag.
+  useEffect(() => {
+    const down = (e: PointerEvent) => {
+      if (
+        e.target instanceof Element &&
+        e.target.closest("#canvas-region") &&
+        !e.target.closest("[data-testid=context-bar]")
+      )
+        setDragging(true);
+    };
+    const up = () => setDragging(false);
+    window.addEventListener("pointerdown", down, true);
+    window.addEventListener("pointerup", up, true);
+    window.addEventListener("pointercancel", up, true);
+    return () => {
+      window.removeEventListener("pointerdown", down, true);
+      window.removeEventListener("pointerup", up, true);
+      window.removeEventListener("pointercancel", up, true);
+    };
+  }, []);
+
+  // Follows the selection, frame by frame (the board may pan, zoom or animate under it).
+  const visible = !hidden && !dragging && objects.length > 0;
+  useLayoutEffect(() => {
+    let frame = 0;
+    const place = () => {
+      const el = bar.current;
+      if (el) {
+        const box = visible ? canvas.current?.screenBounds(ids[0]!) : null;
+        const union = visible && ids.length > 1 ? boundsUnion(canvas.current, ids) : box;
+        const area = document.getElementById("canvas-region")?.getBoundingClientRect();
+        if (union && area) {
+          const at = placeBar(
+            union,
+            { width: el.offsetWidth, height: el.offsetHeight },
+            { left: area.left, top: area.top, width: area.width, height: area.height },
+            pinned,
+          );
+          el.style.visibility = "visible";
+          el.style.transform = `translate(${Math.round(at.left)}px, ${Math.round(at.top)}px)`;
+        } else el.style.visibility = "hidden";
+      }
+      frame = requestAnimationFrame(place);
+    };
+    place();
+    return () => cancelAnimationFrame(frame);
+    // `key` stands for the ids.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canvas, key, visible, pinned]);
+
+  const buttons = () => [...(bar.current?.querySelectorAll<HTMLButtonElement>("[data-bar-item]") ?? [])];
+  const focusItem = (index: number) => {
+    const list = buttons();
+    if (!list.length) return;
+    const to = (index + list.length) % list.length;
+    setActive(to);
+    list[to]!.focus();
+  };
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+    // Keys inside the open More menu belong to the menu.
+    if ((e.target as Element).closest("[role=menu]")) return;
+    const list = buttons();
+    const at = list.indexOf(e.target as HTMLButtonElement);
+    if (at < 0) return;
+    const go = (index: number) => {
+      e.preventDefault();
+      focusItem(index);
+    };
+    if (e.key === "ArrowRight") go(at + 1);
+    else if (e.key === "ArrowLeft") go(at - 1);
+    else if (e.key === "Home") go(0);
+    else if (e.key === "End") go(list.length - 1);
+    else if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      canvas.current?.focus();
+    }
+  };
+
+  const run = (action: "duplicate" | "lock" | "delete") => canvas.current?.runAction(action);
+  const remove = () => {
+    run("delete");
+    announce(`Deleted ${label}. Press Ctrl + Z to undo.`, "polite");
+  };
+
+  const more: MenuItem[] = [
+    {
+      label: "Duplicate",
+      icon: <Copy size={18} />,
+      onSelect: () => run("duplicate"),
+      shortcut: { label: "Ctrl + D", keys: "Control+D" },
+    },
+    {
+      label: allLocked ? "Unlock" : "Lock",
+      icon: allLocked ? <LockOpen size={18} /> : <Lock size={18} />,
+      onSelect: () => run("lock"),
+      shortcut: { label: "Ctrl + Shift + L", keys: "Control+Shift+L" },
+    },
+    { label: "Details", icon: <PanelRight size={18} />, onSelect: onDetails },
+  ];
+
+  const tab = (i: number) => (active === i ? 0 : -1);
+  let n = 0;
+  return (
+    <div
+      ref={bar}
+      role="toolbar"
+      aria-label={`${label} tools`}
+      data-testid="context-bar"
+      data-floating-bar=""
+      inert={inert}
+      onKeyDown={onKeyDown}
+      className="fixed top-0 left-0 z-(--mc-z-bar) flex max-w-[calc(100vw-1rem)] items-center gap-2 overflow-x-auto rounded-lg border border-border bg-bg p-1 shadow-md"
+      style={{ visibility: "hidden" }}
+    >
+      {only && onEdit && (only.type === "equation" || only.type === "graph" || only.type === "geometry") ? (
+        <Button data-bar-item="" tabIndex={tab(n++)} icon={<Pencil size={18} />} onClick={() => onEdit(only.id)}>
+          Edit
+        </Button>
+      ) : null}
+      {onRead ? (
+        <Button data-bar-item="" tabIndex={tab(n++)} icon={<Volume2 size={18} />} onClick={() => onRead(objects)}>
+          Read aloud
+        </Button>
+      ) : null}
+      <Button data-bar-item="" tabIndex={tab(n++)} variant="danger" icon={<Trash2 size={18} />} onClick={remove}>
+        Delete
+      </Button>
+      <Menu data-bar-item="" tabIndex={tab(n++)} align="end" icon={<MoreHorizontal size={18} />} items={more}>
+        More
+      </Menu>
+    </div>
+  );
+}
+
+function boundsUnion(canvas: CanvasController | null, ids: readonly string[]) {
+  let left = Infinity;
+  let top = Infinity;
+  let right = -Infinity;
+  let bottom = -Infinity;
+  for (const id of ids) {
+    const b = canvas?.screenBounds(id);
+    if (!b) continue;
+    left = Math.min(left, b.left);
+    top = Math.min(top, b.top);
+    right = Math.max(right, b.left + b.width);
+    bottom = Math.max(bottom, b.top + b.height);
+  }
+  return left === Infinity ? null : { left, top, width: right - left, height: bottom - top };
+}
