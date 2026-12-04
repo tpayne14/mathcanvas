@@ -160,7 +160,7 @@ import { ConstructMenu } from "./ConstructMenu";
 import { geoFrame } from "./geoFrame";
 import { GeometryView, type GeometryPicture, type PolygonDraft } from "./GeometryView";
 import { LabelEditor } from "./LabelEditor";
-import { crossingLayout, marksLayout, type CrossingSpot } from "./marksLayout";
+import { crossingLayout, marksLayout, placeCrossings, type CrossingSpot } from "./marksLayout";
 import { textSizeOptions } from "./units";
 import { placeReadout, type Shape } from "../graphing/dragReadout";
 import { takesText } from "../keys";
@@ -2677,14 +2677,38 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
   const labelSpots = tool === "select" ? labelSpotsOf(shown, scale) : [];
   // Where lines cross: a button on each angle and length (a grey + until it's shown).
   const crossLaid = tool === "select" ? crossingLayout(shown, scale) : [];
+  const allHandles = handlesOf(draft, geometry.lengthUnit);
+  // A + is a button at least 44 pixels tall (its drawn size stays 28). Buttons are kept 8 pixels apart by their
+  // drawn sizes, so no button's hit area covers another's middle.
+  const crossSize = (c: CrossingSpot) => {
+    const box = labelBox(c.label.kind === "hidden" ? "+" : c.label.text);
+    return { w: Math.max(box.width, HANDLE / scale), h: Math.max(box.height, HANDLE / scale) };
+  };
+  // A + that would crowd another button (a corner, a measurement, another +) is nudged away from what it
+  // marks until it's clear; the keyboard-only grab spots (bodies) never take the pointer, so they move aside.
+  const crossSpots =
+    tool === "select"
+      ? placeCrossings(
+          crossLaid,
+          [
+            ...allHandles
+              .filter((h) => h.target.kind !== "body")
+              .map((h) => ({ ...frame.toBox(h.at), w: HANDLE / scale, h: HANDLE / scale })),
+            ...labelSpots.map((l) => ({ x: l.at.x, y: l.at.y, ...sizeOf(labelBox(l.text)) })),
+          ],
+          (c) => sizeOf(labelBox(c.label.kind === "hidden" ? "+" : c.label.text)),
+          8 / scale,
+          16 / scale,
+        )
+      : [];
   const handles =
     tool === "select" || tool === "pan"
-      ? clearBodies(handlesOf(draft, geometry.lengthUnit), [
+      ? clearBodies(allHandles, [
           ...labelSpots,
-          ...crossLaid.map((c) => ({ at: c.labelAt, text: c.label.kind === "hidden" ? "+" : c.label.text })),
+          ...crossSpots.map((c) => ({ at: c.labelAt, text: c.label.kind === "hidden" ? "+" : c.label.text })),
         ])
       : picking
-        ? handlesOf(draft, geometry.lengthUnit).filter((h) => {
+        ? allHandles.filter((h) => {
             const t = h.target;
             // A line's own grab spot too, with Parallel or Perpendicular line: Enter on it picks the line.
             if (t.kind === "body")
@@ -2695,31 +2719,6 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
             return t.kind !== "radius";
           })
         : [];
-  // A + that would crowd another button (a corner, a measurement, another +) is left out until zoomed in;
-  // one shown always stays.
-  const crossSpots = (() => {
-    // Buttons apart, not overlapping: each is at least 28 pixels, past the 24 a touch target needs.
-    const gap = 1 / scale;
-    const taken = [
-      ...handles.map((h) => ({ ...frame.toBox(h.at), w: HANDLE / scale, h: HANDLE / scale })),
-      ...labelSpots.map((l) => ({ x: l.at.x, y: l.at.y, ...sizeOf(labelBox(l.text)) })),
-    ];
-    const kept: CrossingSpot[] = [];
-    for (const c of [...crossLaid].sort(
-      (a, b) => Number(a.label.kind === "hidden") - Number(b.label.kind === "hidden"),
-    )) {
-      const { w, h } = sizeOf(labelBox(c.label.kind === "hidden" ? "+" : c.label.text));
-      const clear = taken.every(
-        (t) =>
-          Math.abs(c.labelAt.x - t.x) * 2 >= w + t.w + gap * 2 || Math.abs(c.labelAt.y - t.y) * 2 >= h + t.h + gap * 2,
-      );
-      if (!clear && c.label.kind === "hidden") continue;
-      kept.push(c);
-      taken.push({ x: c.labelAt.x, y: c.labelAt.y, w, h });
-    }
-    // Back in their own order, so Tab goes through them as they're laid out.
-    return crossLaid.filter((c) => kept.includes(c));
-  })();
   const editing = labelEdit ? content.figures.find((f) => f.id === labelEdit.figureId) : undefined;
   const highlight =
     drag?.kind === "move"
@@ -3175,6 +3174,7 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
                   highlight={highlight}
                   pressable={tool === "select"}
                   linesPressable={tool === "parallel" || tool === "perpendicular"}
+                  crossings={tool === "select" ? crossSpots : undefined}
                   draft={
                     polygonDraft ??
                     (tool === "line" && lineStart
@@ -3277,7 +3277,7 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
                   })}
                   {crossSpots.map((c) => {
                     const hidden = c.label.kind === "hidden";
-                    const { width, height } = labelBox(hidden ? "+" : c.label.text);
+                    const { w: width, h: height } = crossSize(c);
                     const name = `${c.name.charAt(0).toUpperCase()}${c.name.slice(1)}`;
                     const said = hidden
                       ? "not shown"

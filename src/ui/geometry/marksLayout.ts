@@ -56,6 +56,8 @@ export interface CrossingSpot {
   /** What's written: its value, text in its place, or (hidden) its + in Geometry mode. */
   readonly label: MeasureLabel;
   readonly labelAt: Point;
+  /** The crossing (an angle's corner) or the length's middle: where its button is nudged away from. */
+  readonly anchor: Point;
   readonly arcs: readonly (readonly Point[])[];
   /** A right angle's square, when it's marked and 90 degrees. */
   readonly square: readonly Point[] | null;
@@ -130,6 +132,7 @@ export function crossingLayout(geometry: GeometryPicture, scale?: number): Cross
       value: crossingDegrees(a),
       label: shown,
       labelAt: { x: p.x + out1 * Math.cos(middle), y: p.y + out1 * Math.sin(middle) },
+      anchor: p,
       arcs,
       square: square
         ? [
@@ -166,10 +169,69 @@ export function crossingLayout(geometry: GeometryPicture, scale?: number): Cross
       value: formatMeasure(l.length),
       label: label(l.key, formatMeasure(l.length)),
       labelAt: { x: middle.x + across.x * off, y: middle.y + across.y * off },
+      anchor: middle,
       arcs: [],
       square: null,
       ticks,
     });
   }
   return out;
+}
+
+/** A box in a geometry's drawing units: its center and size. */
+export interface Taken {
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+}
+
+/**
+ * Which buttons on angles and lengths where lines cross Geometry mode keeps, and where. A faint + that
+ * would crowd another button (`taken`: corners, measurements) is nudged along its own direction, away from
+ * its crossing or length (or a little to either side of that), a step at a time until it's clear; only if no spot within `tries` steps is clear
+ * is it left out. A value already shown always stays where it is. `size` is each button's hit area, `gap`
+ * the room kept between buttons, `step` how far one nudge goes (all in drawing units). Kept in layout order.
+ */
+export function placeCrossings(
+  laid: readonly CrossingSpot[],
+  taken: readonly Taken[],
+  size: (spot: CrossingSpot) => { w: number; h: number },
+  gap: number,
+  step: number,
+  tries = 8,
+): CrossingSpot[] {
+  const placed = [...taken];
+  const result = new Map<CrossingSpot, CrossingSpot>();
+  const clearAt = (at: Point, w: number, h: number) =>
+    placed.every((t) => Math.abs(at.x - t.x) * 2 >= w + t.w + gap || Math.abs(at.y - t.y) * 2 >= h + t.h + gap);
+  // Values first, so a + gives way to what's written rather than the other way round.
+  const order = [...laid].sort((a, b) => Number(a.label.kind === "hidden") - Number(b.label.kind === "hidden"));
+  for (const c of order) {
+    const { w, h } = size(c);
+    const hidden = c.label.kind === "hidden";
+    let spot: CrossingSpot | null = null;
+    if (!hidden) spot = c;
+    else {
+      const dx = c.labelAt.x - c.anchor.x;
+      const dy = c.labelAt.y - c.anchor.y;
+      const d = Math.hypot(dx, dy) || 1;
+      // Straight out first, then a little to either side of that line.
+      for (let k = 0; k <= tries && !spot; k++)
+        for (const side of [0, 1, -1]) {
+          const at = {
+            x: c.labelAt.x + (dx / d) * step * k - (dy / d) * step * side * 0.75,
+            y: c.labelAt.y + (dy / d) * step * k + (dx / d) * step * side * 0.75,
+          };
+          if (clearAt(at, w, h)) {
+            spot = k === 0 && side === 0 ? c : { ...c, labelAt: at };
+            break;
+          }
+        }
+    }
+    if (!spot) continue;
+    result.set(c, spot);
+    placed.push({ x: spot.labelAt.x, y: spot.labelAt.y, w, h });
+  }
+  return laid.flatMap((c) => result.get(c) ?? []);
 }

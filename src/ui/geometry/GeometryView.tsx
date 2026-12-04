@@ -17,7 +17,7 @@ import { marksOf } from "../../math/geoMarks";
 import { geoFrame } from "./geoFrame";
 import { BisectorHalves, KeptBadges, MeasureOverlay } from "./GeometryExtras";
 import { CrossingMarks, GeometryMarks } from "./GeometryMarks";
-import { crossingLayout, marksLayout } from "./marksLayout";
+import { crossingLayout, marksLayout, type CrossingSpot } from "./marksLayout";
 
 /** What GeometryView draws: a geometry's view and content (a draft of it while something's dragged). */
 export type GeometryPicture = Pick<
@@ -49,6 +49,11 @@ export interface GeometryViewProps {
   draft?: PolygonDraft | null;
   /** Lines (not other shapes) can be pressed, to pick one: with Parallel or Perpendicular line. */
   linesPressable?: boolean;
+  /**
+   * In Geometry mode: the angles and lengths where lines cross that have a button, as placed (nudged
+   * clear of other buttons), so a + is drawn only where it can be pressed. Left out: all, as laid out.
+   */
+  crossings?: readonly CrossingSpot[];
   /** Written in the middle while there are no shapes (on the board). */
   emptyHint?: string;
   /** Hidden measurements show as a faint "+" (in Geometry mode, where they can be brought back). */
@@ -426,6 +431,7 @@ export const GeometryView = memo(function GeometryView({
   pressable = false,
   draft = null,
   linesPressable = false,
+  crossings,
   emptyHint,
   showHidden = false,
   ring = null,
@@ -529,7 +535,11 @@ export const GeometryView = memo(function GeometryView({
           })
         : null}
       <GeometryMarks figures={geometry.figures} layout={layout} showHidden={showHidden} textScale={textScale} />
-      <CrossingMarks spots={crossingLayout(geometry, scale)} showHidden={showHidden} textScale={textScale} />
+      <CrossingMarks
+        spots={crossings ?? crossingLayout(geometry, scale)}
+        showHidden={showHidden}
+        textScale={textScale}
+      />
       <BisectorHalves figures={geometry.figures} byId={byId} toBox={toBox} textScale={textScale} />
       {kept ? (
         <KeptBadges figures={geometry.figures} byId={byId} toBox={toBox} scale={scale ?? 1} textSize={textSize} />

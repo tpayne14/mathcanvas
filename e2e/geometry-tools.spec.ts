@@ -205,6 +205,28 @@ test.describe("Geometry mode: measuring, constructing and moving shapes", () => 
     await expect(board.locator("[data-label-kind=custom]")).toHaveText("x");
   });
 
+  test("a line across a triangle's side keeps every + clickable, each opening its menu", async ({ page }) => {
+    await withTriangle(page);
+    const box = (await page.getByTestId("geometry-plot").boundingBox())!;
+    const unit = box.width / 12;
+    // A line down through the middle of side AB (and across the long side).
+    await page.locator('[data-geometry-tool="line"]').click();
+    await page.mouse.click(box.x + unit * 6, box.y + unit * 1);
+    await page.mouse.click(box.x + unit * 6, box.y + unit * 8);
+    await page.locator('[data-geometry-tool="select"]').click();
+    const spots = page.getByTestId("crossing-spot");
+    const count = await spots.count();
+    expect(count).toBe(13);
+    // Every + drawn has a button on it, and every button opens its menu.
+    await expect(page.getByTestId("geometry-plot").locator("[data-label-kind=hidden]")).toHaveCount(count);
+    for (let i = 0; i < count; i++) {
+      await spots.nth(i).click();
+      await expect(page.getByTestId("label-editor")).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(page.getByTestId("label-editor")).toHaveCount(0);
+    }
+  });
+
   test("Measure reads a distance between any two points, and the angle at the middle of three", async ({ page }) => {
     await withTriangle(page);
     await page.locator('[data-geometry-tool="measure"]').click();
