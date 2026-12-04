@@ -7,8 +7,10 @@ import {
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
+  type RefObject,
 } from "react";
 import { announce } from "../../a11y/announcer";
+import type { CanvasController } from "../../canvas";
 import type { WorkspaceActions } from "../../doc/actions";
 import { graphLineWidth, graphTextSize, newId, numberLineRow } from "../../doc/factories";
 import { displayName } from "../../doc/naming";
@@ -18,6 +20,7 @@ import { showsNumberLine } from "../../math/numberLine";
 import { useMediaQuery, useSettings } from "../../settings/settings";
 import { Button } from "../Button";
 import { Island } from "../Island";
+import { FocusFrame } from "../shell/FocusFrame";
 import { GraphSliders } from "../math/GraphSliders";
 import { GraphView } from "../math/GraphView";
 import { gridSpacing } from "../math/gridSteps";
@@ -75,6 +78,8 @@ export interface InteractiveGraphingProps {
   /** The board is dark: the graph is drawn inverted, as on the board. */
   dark: boolean;
   onClose(): void;
+  /** The board it's open over: it zooms to this graph, dims the rest and goes back when closed. */
+  canvas: RefObject<CanvasController | null>;
   read: { supported: boolean; speaking: boolean; read(): void; stop(): void };
   history: { canUndo: boolean; canRedo: boolean; undoLabel?: string; redoLabel?: string };
 }
@@ -192,7 +197,15 @@ function pointedRay(piece: Piece, drag: Drag | undefined | null): Piece {
  * Every piece also has a grab spot that takes keyboard focus: arrow keys move
  * it a gridline, Enter opens its options, Delete removes it.
  */
-export function InteractiveGraphing({ graph, actions, dark, onClose, read, history }: InteractiveGraphingProps) {
+export function InteractiveGraphing({
+  graph,
+  actions,
+  dark,
+  onClose,
+  canvas,
+  read,
+  history,
+}: InteractiveGraphingProps) {
   const titleId = useId();
   const keysId = useId();
   const phone = useMediaQuery("(width < 48rem)");
@@ -244,6 +257,28 @@ export function InteractiveGraphing({ graph, actions, dark, onClose, read, histo
       b();
     };
   }, []);
+
+  // The board zooms to this graph so it lies under its card (the stage's size fits it the same way), and goes
+  // back to where it was when this closes.
+  useEffect(() => {
+    const board = document.getElementById("canvas-region")?.getBoundingClientRect();
+    const area = stage.current?.getBoundingClientRect();
+    if (!board || !area || !stageSize.width) return;
+    canvas.current?.zoomToObject(graph.id, {
+      margin: {
+        left: area.left - board.left + MARGIN,
+        right: board.right - area.right + MARGIN,
+        top: area.top - board.top + MARGIN,
+        bottom: board.bottom - area.bottom + MARGIN,
+      },
+    });
+  }, [canvas, graph.id, stageSize.width, stageSize.height]);
+  useEffect(
+    () => () => {
+      canvas.current?.restoreView();
+    },
+    [canvas],
+  );
 
   // The graph as it is on the board, scaled up to fit: the same view and shape.
   // A number line with typed rows gets a row for placed pieces, if it hasn't one yet.
@@ -876,11 +911,17 @@ export function InteractiveGraphing({ graph, actions, dark, onClose, read, histo
       aria-labelledby={titleId}
       data-testid="interactive-graphing"
       data-keeps-editing=""
-      className="fixed inset-0 z-[30] flex flex-col bg-bg text-fg"
+      className="absolute inset-0 z-(--mc-z-dialog) flex flex-col text-fg"
     >
-      <header className="flex flex-wrap items-center gap-2 border-b-2 border-border p-2">
+      {/* The rest of the board, dimmed. The zoom below puts this graph under its card. */}
+      <FocusFrame id={graph.id} canvas={canvas} onDone={onClose} catchPresses={false} />
+      <header className="relative z-[1] flex flex-wrap items-center gap-2 border-b-2 border-border bg-bg p-2">
+        <Button variant="primary" icon={<Check size={20} />} onClick={onClose} data-graphing-done="">
+          Done
+        </Button>
         <h2 id={titleId} className="mr-auto px-1 text-lg font-bold">
           Interactive graphing: {name}
+          <span className="sr-only"> (Escape also goes back)</span>
         </h2>
         <Island role="group" aria-label="History" className="shadow-none">
           <Button
@@ -919,9 +960,6 @@ export function InteractiveGraphing({ graph, actions, dark, onClose, read, histo
             )}
           </Island>
         ) : null}
-        <Button variant="primary" icon={<Check size={20} />} onClick={onClose} data-graphing-done="">
-          Done
-        </Button>
       </header>
       <div className="flex flex-col gap-1 empty:hidden">
         <ReadingStrip />
@@ -935,7 +973,7 @@ export function InteractiveGraphing({ graph, actions, dark, onClose, read, histo
           aria-orientation={phone ? "horizontal" : "vertical"}
           data-testid="graphing-sidebar"
           data-removing={drag?.kind === "move" && drag.overSidebar ? "" : undefined}
-          className={`flex shrink-0 gap-1 border-border bg-surface p-2 ${
+          className={`relative z-[1] flex shrink-0 gap-1 border-border bg-surface p-2 ${
             phone ? "flex-row flex-wrap justify-center border-t-2" : "w-44 flex-col overflow-y-auto border-r-2"
           } ${drag?.kind === "move" && drag.moved ? "outline-4 -outline-offset-4 outline-danger outline-dashed" : ""}`}
         >
@@ -970,13 +1008,29 @@ export function InteractiveGraphing({ graph, actions, dark, onClose, read, histo
           ))}
         </div>
 
-        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-surface-2">
-          <p className="px-2 pt-1 text-center text-sm text-muted" aria-hidden="true" data-testid="graphing-hint">
+        <div
+          className="relative flex min-h-0 min-w-0 flex-1 flex-col"
+          onPointerDown={(e) => {
+            // A press on the dimmed board, around the card, finishes.
+            if (e.target === e.currentTarget) onClose();
+          }}
+        >
+          <p
+            className="relative z-[1] bg-bg px-2 pt-1 text-center text-sm text-muted"
+            aria-hidden="true"
+            data-testid="graphing-hint"
+          >
             {hint}
           </p>
           {/* Voice input's pill floats at the bottom of the graph's area, so the graph never moves for it. */}
           <VoiceStrip className="absolute inset-x-0 bottom-0 z-10 pb-2" />
-          <div ref={stage} className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
+          <div
+            ref={stage}
+            className="relative min-h-0 min-w-0 flex-1 overflow-hidden"
+            onPointerDown={(e) => {
+              if (e.target === e.currentTarget) onClose();
+            }}
+          >
             <div
               className="absolute"
               style={{
