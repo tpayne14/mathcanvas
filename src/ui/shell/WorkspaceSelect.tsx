@@ -10,11 +10,12 @@ export function WorkspaceSelect({ className = "" }: { className?: string }) {
   const update = useSettings((s) => s.update);
   return (
     <span className={`flex items-center gap-2 ${className}`}>
-      <label htmlFor={id} className="font-semibold">
+      <label htmlFor={id} className="sr-only">
         Workspace
       </label>
       <select
         id={id}
+        title="Workspace: the tools for a course"
         value={workspaceOf(workspace).id}
         onChange={(e) => {
           update({ workspace: e.target.value });

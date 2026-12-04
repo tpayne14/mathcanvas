@@ -17,7 +17,9 @@ test.describe("the command box", () => {
     await expectAccessible(page, testInfo, "command-box");
 
     await page.keyboard.type("rect");
-    await expect(page.getByRole("option").first()).toHaveAccessibleName(/Rectangle/);
+    await expect(
+      page.getByRole("dialog", { name: "What do you want to do?" }).getByRole("option").first(),
+    ).toHaveAccessibleName(/Rectangle/);
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog", { name: "What do you want to do?" })).toHaveCount(0);
 
@@ -46,7 +48,9 @@ test.describe("the command box", () => {
     await focusBoard(page);
     await page.keyboard.press("/");
     await page.keyboard.type("graph y = 3x − 2");
-    await expect(page.getByRole("option").first()).toHaveAccessibleName(/Graph y = 3x − 2/);
+    await expect(
+      page.getByRole("dialog", { name: "What do you want to do?" }).getByRole("option").first(),
+    ).toHaveAccessibleName(/Graph y = 3x − 2/);
     await page.keyboard.press("Enter");
     await expect(page.getByTestId("inline-math")).toBeVisible();
     await expect(page.getByTestId("inline-math")).toContainText("3");
