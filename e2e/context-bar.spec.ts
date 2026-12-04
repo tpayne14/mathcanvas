@@ -13,8 +13,8 @@ test.describe("the contextual bar", () => {
     await addText(page);
     const bar = page.getByRole("toolbar", { name: "Text tools" });
     await expect(bar).toBeVisible();
-    await expect(bar.getByRole("button", { name: "Delete" })).toBeVisible();
-    await expect(bar.getByRole("button", { name: "More" })).toBeVisible();
+    await expect(bar.getByRole("button", { name: "Delete", exact: true })).toBeVisible();
+    await expect(bar.getByRole("button", { name: "More", exact: true })).toBeVisible();
     const box = await bar.boundingBox();
     const canvas = await page.locator("#canvas-region").boundingBox();
     expect(box!.x).toBeGreaterThanOrEqual(canvas!.x);
@@ -28,10 +28,13 @@ test.describe("the contextual bar", () => {
   test("Delete removes the object (one undo step) and More has Duplicate and Lock", async ({ page }) => {
     await addText(page);
     const bar = page.getByRole("toolbar", { name: "Text tools" });
-    await bar.getByRole("button", { name: "More" }).click();
+    await bar.getByRole("button", { name: "More", exact: true }).click();
     await page.getByRole("menuitem", { name: /Duplicate/ }).click();
     await expect.poll(async () => (await boardObjects(page)).length).toBe(2);
-    await page.getByRole("toolbar", { name: "Text tools" }).getByRole("button", { name: "Delete" }).click();
+    await page
+      .getByRole("toolbar", { name: "Text tools" })
+      .getByRole("button", { name: "Delete", exact: true })
+      .click();
     await expect.poll(async () => (await boardObjects(page)).length).toBe(1);
     await page.getByRole("button", { name: "Undo" }).click();
     await expect.poll(async () => (await boardObjects(page)).length).toBe(2);
@@ -41,12 +44,13 @@ test.describe("the contextual bar", () => {
     await addText(page);
     await focusBoard(page);
     const bar = page.getByRole("toolbar", { name: "Text tools" });
-    const first = bar.getByRole("button").first();
+    const items = bar.locator("[data-bar-item]");
+    const first = items.first();
     await first.focus();
     await page.keyboard.press("ArrowRight");
-    await expect(bar.getByRole("button").nth(1)).toBeFocused();
+    await expect(items.nth(1)).toBeFocused();
     await page.keyboard.press("End");
-    await expect(bar.getByRole("button", { name: "More" })).toBeFocused();
+    await expect(bar.getByRole("button", { name: "More", exact: true })).toBeFocused();
     await page.keyboard.press("ArrowRight");
     await expect(first).toBeFocused();
     await page.keyboard.press("Escape");

@@ -97,7 +97,7 @@ export function StyleBar({
       role="group"
       aria-label={label}
       data-testid="style-bar"
-      className="max-w-full flex-wrap justify-center gap-0.5"
+      className="max-w-full flex-wrap justify-center gap-2"
     >
       {parts.stroke ? (
         <ColorGroup
@@ -187,7 +187,7 @@ function Divider() {
 function Group({ title, children }: { title: string; children: React.ReactNode }) {
   const id = useId();
   return (
-    <div role="group" aria-labelledby={id} className="flex items-center gap-0.5">
+    <div role="group" aria-labelledby={id} className="flex items-center gap-2">
       <span id={id} className="px-1 text-xs text-muted">
         {title}
       </span>
@@ -362,7 +362,10 @@ function MoreColors(props: {
         className="fixed z-20 rounded-lg border-2 border-border bg-bg p-2 shadow-lg"
         style={at ? { left: at.left, top: at.top } : undefined}
       >
-        <div className="grid gap-0.5" style={{ gridTemplateColumns: `repeat(${rows[1]!.length}, var(--mc-target))` }}>
+        <div
+          className="grid gap-2"
+          style={{ gridTemplateColumns: `repeat(${rows[1]!.length}, var(--mc-size-target))` }}
+        >
           {rows.map((row, r) =>
             row.map((c, col) => (
               <Button

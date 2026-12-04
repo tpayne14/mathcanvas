@@ -122,7 +122,7 @@ export function ContextBar({
     const place = () => {
       const el = bar.current;
       if (el) {
-        const area = document.getElementById("canvas-region")?.getBoundingClientRect();
+        const area = boardArea();
         // With no selection (a drawing tool in hand) it sits at the top middle of the board.
         const union = !visible
           ? null
@@ -132,12 +132,7 @@ export function ContextBar({
               ? { left: area.left + area.width / 2, top: area.top, width: 0, height: 0 }
               : null;
         if (union && area) {
-          const at = placeBar(
-            union,
-            { width: el.offsetWidth, height: el.offsetHeight },
-            { left: area.left, top: area.top, width: area.width, height: area.height },
-            pinned,
-          );
+          const at = placeBar(union, { width: el.offsetWidth, height: el.offsetHeight }, area, pinned);
           el.style.visibility = "visible";
           el.style.transform = `translate(${Math.round(at.left)}px, ${Math.round(at.top)}px)`;
         } else el.style.visibility = "hidden";
@@ -263,4 +258,16 @@ function boundsUnion(canvas: CanvasController | null, ids: readonly string[]) {
     bottom = Math.max(bottom, b.top + b.height);
   }
   return left === Infinity ? null : { left, top, width: right - left, height: bottom - top };
+}
+
+/** The board's visible area: its box, less the List and Details drawers when they're open over its right edge. */
+function boardArea() {
+  const board = document.getElementById("canvas-region")?.getBoundingClientRect();
+  if (!board) return undefined;
+  let right = board.right;
+  for (const drawer of document.querySelectorAll<HTMLElement>("aside[id$=-drawer]")) {
+    const box = drawer.getBoundingClientRect();
+    if (box.width > 0 && box.left < right && box.right > board.left) right = Math.max(board.left, box.left);
+  }
+  return { left: board.left, top: board.top, width: right - board.left, height: board.height };
 }
