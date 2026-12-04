@@ -4,6 +4,7 @@ import { BUTTON_SIZES, useSettings, type ButtonSize } from "../../settings/setti
 import { announce } from "../../a11y/announcer";
 import { Button, SegmentedControl, Switch } from "../base";
 import { stepScale } from "./textScale";
+import { WorkspaceSelect } from "./WorkspaceSelect";
 
 /** The new interface never goes below Standard (docs/design-system.md), so Compact isn't offered. */
 const SIZE_OPTIONS = BUTTON_SIZES.filter((s) => s.value !== "compact").map((s) => ({
@@ -26,6 +27,7 @@ export function AaMenu({ compact = false }: { compact?: boolean }) {
   const buttonSize = useSettings((s) => s.buttonSize);
   const theme = useSettings((s) => s.theme);
   const update = useSettings((s) => s.update);
+  const view = useSettings((s) => s.view);
 
   useEffect(() => {
     if (!open) return;
@@ -90,7 +92,7 @@ export function AaMenu({ compact = false }: { compact?: boolean }) {
         <div
           id={panelId}
           role="group"
-          aria-label="Text and buttons"
+          aria-label="Text, buttons and view"
           className="absolute end-0 top-full z-40 mt-2 flex w-72 max-w-[calc(100vw-1rem)] flex-col gap-3 rounded-lg border-2 border-border bg-bg p-3 shadow-lg"
         >
           <div role="group" aria-label="Text size" className="flex items-center justify-between gap-2">
@@ -109,6 +111,19 @@ export function AaMenu({ compact = false }: { compact?: boolean }) {
             value={buttonSize === "compact" ? "standard" : buttonSize}
             onValueChange={(value) => update({ buttonSize: value })}
           />
+          <SegmentedControl<"simple" | "advanced">
+            label="View"
+            options={[
+              { value: "simple", label: "Simple" },
+              { value: "advanced", label: "Advanced" },
+            ]}
+            value={view}
+            onValueChange={(value) => {
+              update({ view: value });
+              announce(`${value === "simple" ? "Simple" : "Advanced"} view`);
+            }}
+          />
+          {compact ? <WorkspaceSelect className="flex-wrap" /> : null}
           <Switch
             label="High contrast"
             checked={theme === "high-contrast"}

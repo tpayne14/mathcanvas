@@ -1,9 +1,20 @@
 import { boardCommand, type BoardCommand } from "../../voice/commands";
 import { TOOL_INFO, TOOLS, type AppTool } from "../tools";
+import { WORKSPACES } from "./workspaces";
 
 /** What only the shell can do, which voice has no words for. */
 export type ShellAction =
-  "list" | "details" | "settings" | "fullscreen" | "shortcuts" | "textBigger" | "textSmaller" | "highContrast";
+  | "list"
+  | "details"
+  | "settings"
+  | "fullscreen"
+  | "shortcuts"
+  | "textBigger"
+  | "textSmaller"
+  | "highContrast"
+  | "simpleView"
+  | "advancedView"
+  | `workspace:${string}`;
 
 /** What running a row does. A board command goes through the same runner as a spoken one. */
 export type Run =
@@ -102,6 +113,11 @@ export function allSuggestions(): Suggestion[] {
     shell("text-smaller", "Make the text smaller", "font size aa", "textSmaller"),
     shell("high-contrast", "High contrast on or off", "dark colors see aa theme", "highContrast"),
     shell("settings", "Settings", "preferences options", "settings"),
+    shell("view-simple", "Simple view", "fewer buttons easy", "simpleView"),
+    shell("view-advanced", "Advanced view", "all buttons more", "advancedView"),
+    ...WORKSPACES.map((w) =>
+      shell(`workspace-${w.id}`, `Workspace: ${w.label}`, "course class subject tools", `workspace:${w.id}`),
+    ),
     board("help", "Keyboard shortcuts and what you can say", "Screen", "help keys voice commands", { kind: "help" }),
   ];
 }

@@ -2,25 +2,15 @@ import { Plus } from "lucide-react";
 import { useSettings } from "../../settings/settings";
 import { Button, ToolButton } from "../base";
 import { TOOL_INFO, type AppTool } from "../tools";
+import { workspaceOf, workspaceTools } from "./workspaces";
 
 /**
  * The prototype's order: the five tools used most first (Select, Pen, Highlighter, Text, Formula), then the rest.
  * Every tool of `TOOL_INFO` is here once, with its own name and shortcut.
  */
 const FIXED: readonly AppTool[] = ["select", "freehand", "highlighter", "text", "formula"];
-const REST: readonly AppTool[] = [
-  "hand",
-  "eraser",
-  "rectangle",
-  "ellipse",
-  "diamond",
-  "line",
-  "arrow",
-  "graph",
-  "numberLine",
-  "geometry",
-  "table",
-];
+/** Move and Eraser, the other everyday tools, come right after the line. */
+const EVERYDAY_REST: readonly AppTool[] = ["hand", "eraser"];
 
 export interface ToolDockProps {
   tool: AppTool;
@@ -41,6 +31,7 @@ export interface ToolDockProps {
  */
 export function ToolDock({ tool, onTool, onAdd, canvasReady, layout, iconOnly, inert }: ToolDockProps) {
   const letters = useSettings((s) => s.letterShortcuts);
+  const workspace = workspaceOf(useSettings((s) => s.workspace));
   const row = layout === "row";
   const button = (t: AppTool) => {
     const info = TOOL_INFO[t];
@@ -83,7 +74,13 @@ export function ToolDock({ tool, onTool, onAdd, canvasReady, layout, iconOnly, i
       >
         {FIXED.map(button)}
         {divider}
-        {REST.map(button)}
+        {EVERYDAY_REST.map(button)}
+        {divider}
+        {workspace.id === "all" ? null : (
+          // The course's name, then only its tools. The other tools stay reachable from the command box and by key.
+          <span className="px-1 text-center text-sm leading-tight font-semibold text-muted">{workspace.label}</span>
+        )}
+        {workspaceTools(workspace.id).map(button)}
         {divider}
         {iconOnly ? (
           <Button

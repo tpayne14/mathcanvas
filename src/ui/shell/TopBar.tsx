@@ -4,6 +4,7 @@ import { Button } from "../base";
 import { MainMenu, type MenuItem } from "../MainMenu";
 import { useFullscreen } from "../useFullscreen";
 import { VoiceButton } from "../VoiceControls";
+import { WorkspaceSelect } from "./WorkspaceSelect";
 import { AaMenu } from "./AaMenu";
 
 export interface TopBarProps {
@@ -58,7 +59,7 @@ export function TopBar(props: TopBarProps) {
     <header
       data-canvas-bar="top"
       inert={props.inert}
-      className="relative z-[25] flex shrink-0 flex-wrap items-center gap-2 border-b-2 border-border bg-bg p-2"
+      className="relative z-(--mc-z-top) flex shrink-0 flex-wrap items-center gap-2 border-b-2 border-border bg-bg p-2"
     >
       <MainMenu items={props.menuItems} footer={props.menuFooter} />
       {compact ? null : (
@@ -94,6 +95,7 @@ export function TopBar(props: TopBarProps) {
           </kbd>
         </Button>
       )}
+      {compact ? null : <WorkspaceSelect />}
       <div className="ms-auto flex flex-wrap items-center gap-2">
         <div role="group" aria-label="Read aloud" className="flex items-center gap-2">
           {words(props.readLabel, <Volume2 size={20} />, {

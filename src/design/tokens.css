@@ -73,7 +73,7 @@
   /* Layers, lowest first */
   --mc-z-dock: 5;
   --mc-z-bar: 20; /* the contextual bar */
-  --mc-z-top: 25; /* the top bar */
+  --mc-z-top: 35; /* the top bar: above the drawers, so the Aa panel and menus it opens are not covered by them */
   --mc-z-drawer: 30;
   --mc-z-dialog: 40;
   --mc-z-toast: 50;

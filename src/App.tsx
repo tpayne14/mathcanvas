@@ -71,6 +71,7 @@ import { centredEdit, centredPlacement, type InlineEdit, type Placed } from "./u
 import { InlineMathEditor, PlacementLayer } from "./ui/Placement";
 import { LinkIcon } from "./ui/LinkIcon";
 import { ContextBar } from "./ui/shell/ContextBar";
+import { workspaceOf } from "./ui/shell/workspaces";
 import { OpenLink } from "./ui/OpenLink";
 import { StyleBar, type TextStyleKey } from "./ui/StyleBar";
 import { VoiceStrip } from "./ui/VoiceControls";
@@ -1057,6 +1058,12 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
           if (run.solve) openSolving(obj.id);
           else announce(`Added the equation ${run.latex}`);
         } else {
+          if (run.action.startsWith("workspace:")) {
+            const chosen = workspaceOf(run.action.slice("workspace:".length));
+            useSettings.getState().update({ workspace: chosen.id });
+            announce(`${chosen.label} workspace`);
+            return;
+          }
           switch (run.action) {
             case "list":
               toggleDrawer("list");
@@ -1078,6 +1085,13 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
               const next = stepScale(useSettings.getState().textScale, run.action === "textBigger" ? 1 : -1);
               useSettings.getState().update({ textScale: next });
               announce(`Text size ${Math.round(next * 100)}%`);
+              break;
+            }
+            case "simpleView":
+            case "advancedView": {
+              const simple = run.action === "simpleView";
+              useSettings.getState().update({ view: simple ? "simple" : "advanced" });
+              announce(simple ? "Simple view" : "Advanced view");
               break;
             }
             case "highContrast": {

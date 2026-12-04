@@ -44,6 +44,10 @@ export interface SettingsValues {
   sidebarOpen: boolean;
   /** The List drawer (the outline) is open (on wide screens). Closed by default. */
   listOpen: boolean;
+  /** The course workspace whose tools the dock shows after the everyday ones ("all": every tool). */
+  workspace: string;
+  /** Simple: the contextual bar's main actions and More. Advanced: all of its controls. */
+  view: "simple" | "advanced";
   /** The Details drawer is open (on wide screens). Closed by default. */
   detailsOpen: boolean;
   /** How big buttons and fields are: 36, 44, 56 or 64 pixels, for touch and motor needs. */
@@ -108,6 +112,8 @@ export const DEFAULT_SETTINGS: SettingsValues = {
   letterShortcuts: true,
   sidebarOpen: false,
   listOpen: false,
+  workspace: "all",
+  view: "advanced",
   detailsOpen: false,
   buttonSize: "compact",
   stylusOnly: false,
@@ -141,7 +147,7 @@ export const useSettings = create<SettingsState>()(
     }),
     {
       name: "mathcanvas-settings",
-      version: 6,
+      version: 7,
       storage: createJSONStorage(() => localStorage),
       migrate: migrateSettings,
       partialize: ({ update: _update, reset: _reset, ...values }): SettingsValues => values,
@@ -174,6 +180,8 @@ export function migrateSettings(persisted: unknown, version: number): Partial<Se
   // Up to version 4 a hidden setting chose the board; since 1.8 removed Excalidraw there's only one.
   if (version < 5) delete (values as { canvas?: unknown }).canvas;
   // Version 6 added the remembered text sizes: settings saved before simply have none (the default `{}`).
+  // Version 7 added the course workspace and the Simple or Advanced view: saved settings take the defaults
+  // (All tools, Advanced), so nobody loses a tool or a control.
   return values;
 }
 

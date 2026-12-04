@@ -26,6 +26,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
+import { useSettings } from "../../settings/settings";
 import { announce } from "../../a11y/announcer";
 import type { CanvasController } from "../../canvas";
 import { canLink } from "../../doc/links";
@@ -80,6 +81,7 @@ export function ContextBar({
   const [dragging, setDragging] = useState(false);
   const [active, setActive] = useState(0);
   const [adding, setAdding] = useState(false);
+  const simple = useSettings((s) => s.view) === "simple";
   const ids = objects.map((o) => o.id);
   const key = ids.join(",");
   const only = objects.length === 1 ? objects[0]! : null;
@@ -227,7 +229,7 @@ export function ContextBar({
       className="fixed top-0 left-0 z-(--mc-z-bar) flex flex-wrap items-center justify-center gap-2 rounded-lg border border-border bg-bg p-1 shadow-md"
       style={{ visibility: "hidden" }}
     >
-      {style}
+      {simple && objects.length ? null : style}
       {objects.length ? (
         <>
           {only && onEdit && (only.type === "equation" || only.type === "graph" || only.type === "geometry") ? (
@@ -255,7 +257,7 @@ export function ContextBar({
               Listen
             </Button>
           ) : null}
-          {only?.type === "graph" && only.display !== "numberLine" && onCommand ? (
+          {!simple && only?.type === "graph" && only.display !== "numberLine" && onCommand ? (
             <Button
               data-bar-item=""
               tabIndex={tab(n++)}
