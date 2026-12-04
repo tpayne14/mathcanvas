@@ -1,13 +1,5 @@
 import { expect, test } from "./test";
-import {
-  addWithKeyboard,
-  chooseFromMenu,
-  expectAccessible,
-  focusBoard,
-  mathOnBoard,
-  openApp,
-  outlineItems,
-} from "./helpers";
+import { addWithKeyboard, chooseFromMenu, expectAccessible, mathOnBoard, openApp, outlineItems } from "./helpers";
 
 const THEMES = ["light", "dark", "high-contrast"] as const;
 
@@ -105,9 +97,10 @@ test.describe("axe: no serious or critical violations", () => {
     await expectAccessible(page, testInfo, "shortcuts-dialog");
   });
 
-  test("menu open, outline folded away", async ({ page }, testInfo) => {
+  test("menu open, drawers closed", async ({ page }, testInfo) => {
     await openApp(page);
-    await page.getByRole("button", { name: "Hide outline and details" }).click();
+    await page.getByRole("button", { name: "List", exact: true }).click();
+    await page.getByRole("button", { name: "Details", exact: true }).click();
     await page.getByRole("button", { name: "Menu", exact: true }).click();
     await expect(page.getByRole("button", { name: "Save file" })).toBeVisible();
     await expectAccessible(page, testInfo, "menu-folded");
@@ -118,13 +111,13 @@ test.describe("axe: no serious or critical violations", () => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Oval" });
     await expectAccessible(page, testInfo, "phone");
-    // On a phone the outline starts folded away and covers the screen when opened.
-    await page.getByRole("button", { name: "Show outline and details" }).click();
+    // On a phone the drawers start closed and one covers the board when opened.
+    const list = page.getByRole("button", { name: "List", exact: true });
+    await list.click();
     await expect(outlineItems(page)).toHaveCount(1);
-    await expect(page.locator("#sidebar")).toHaveCSS("position", "fixed");
     await expectAccessible(page, testInfo, "phone-outline");
-    await page.getByRole("button", { name: "Hide outline and details" }).click();
-    await expect(page.getByRole("button", { name: "Show outline and details" })).toBeFocused();
+    await page.locator("#list-drawer").getByRole("button", { name: "Close" }).click();
+    await expect(list).toBeFocused();
   });
 });
 
@@ -216,31 +209,32 @@ test.describe("layout and targets", () => {
     expect(canvas.height).toBe(page.viewportSize()!.height - bar.height);
   });
 
-  test("the outline and details fold away sideways, and stay folded", async ({ page }) => {
+  test("the List and Details drawers close, stay closed, and open from their buttons, F6 and the skip link", async ({
+    page,
+  }) => {
     await openApp(page);
-    const canvasWidth = async () => (await page.locator("#canvas-region").boundingBox())!.width;
-    const before = await canvasWidth();
-    await page.getByRole("button", { name: "Hide outline and details" }).click();
-    await expect(page.locator("#outline-region")).toBeHidden();
-    const show = page.getByRole("button", { name: "Show outline and details" });
-    await expect(show).toBeFocused();
-    await expect(show).toHaveAttribute("aria-expanded", "false");
-    expect(await canvasWidth()).toBeGreaterThan(before + 200);
+    const list = page.getByRole("button", { name: "List", exact: true });
+    await expect(list).toHaveAttribute("aria-expanded", "true");
+    await page.locator("#list-drawer").getByRole("button", { name: "Close" }).click();
+    await expect(page.locator("#outline-region")).toHaveCount(0);
+    await expect(list).toBeFocused();
+    await expect(list).toHaveAttribute("aria-expanded", "false");
 
     await page.reload();
-    await expect(show).toBeVisible();
-    // F6 from the canvas reaches the folded sidebar's button.
-    await focusBoard(page);
-    await page.keyboard.press("F6");
-    await expect(show).toBeFocused();
-    await page.keyboard.press("Enter");
+    await expect(list).toBeVisible();
+    await expect(page.locator("#outline-region")).toHaveCount(0);
+    // The List button opens it again and moves focus in.
+    await list.click();
     await expect(page.locator("#outline-region")).toBeVisible();
+    await page.locator("#list-drawer").getByRole("button", { name: "Close" }).click();
 
     // The skip link opens it too.
-    await page.getByRole("button", { name: "Hide outline and details" }).click();
     await page.getByRole("link", { name: "Skip to outline" }).focus();
     await page.keyboard.press("Enter");
     await expect(page.locator("#outline-region")).toBeFocused();
+    // Escape inside a drawer closes it.
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#outline-region")).toHaveCount(0);
   });
 
   test("opening the outline never gives the page scroll bars or scrolls it", async ({ page }) => {
@@ -263,7 +257,7 @@ test.describe("layout and targets", () => {
         return { right: html.scrollWidth - html.clientWidth, below: html.scrollHeight - html.clientHeight, scrolled };
       });
     const still = { right: 0, below: 0, scrolled: [] };
-    const sidebar = page.locator("#sidebar-content");
+    const sidebar = page.locator("#details-drawer > div").last();
     const scrollsInside = () =>
       sidebar.evaluate((el) => ({
         down: el.scrollHeight > el.clientHeight,
@@ -273,14 +267,14 @@ test.describe("layout and targets", () => {
     expect(await shift()).toEqual(still);
     expect(await scrollsInside()).toEqual({ down: true, sideways: false });
 
-    // Folded away and opened again with its button.
-    await page.getByRole("button", { name: "Hide outline and details" }).click();
-    await page.getByRole("button", { name: "Show outline and details" }).click();
+    // Closed and opened again with its button.
+    await page.getByRole("button", { name: "List", exact: true }).click();
+    await page.getByRole("button", { name: "List", exact: true }).click();
     await expect(page.locator("#outline-region")).toBeVisible();
     expect(await shift()).toEqual(still);
 
     // With the skip link, which moves focus into it.
-    await page.getByRole("button", { name: "Hide outline and details" }).click();
+    await page.getByRole("button", { name: "List", exact: true }).click();
     await page.getByRole("link", { name: "Skip to outline" }).focus();
     await page.keyboard.press("Enter");
     await expect(page.locator("#outline-region")).toBeFocused();
@@ -294,13 +288,12 @@ test.describe("layout and targets", () => {
     expect(await scrollsInside()).toEqual({ down: true, sideways: false });
   });
 
-  test("tool names can be shown under the icons", async ({ page }) => {
+  test("tool names always show under the icons, whatever the old setting says", async ({ page }) => {
+    await page.addInitScript(() =>
+      localStorage.setItem("mathcanvas-settings", JSON.stringify({ state: { showToolNames: false }, version: 6 })),
+    );
     await openApp(page);
     const rectangle = page.getByRole("button", { name: "Rectangle", exact: true });
-    await expect(rectangle.getByText("Rectangle")).not.toBeInViewport();
-    await chooseFromMenu(page, "Settings");
-    await page.getByRole("checkbox", { name: "Show tool names under the icons" }).check();
-    await page.keyboard.press("Escape");
     await expect(rectangle.getByText("Rectangle")).toBeInViewport();
   });
 

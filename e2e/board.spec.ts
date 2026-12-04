@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
-import { expectAccessible, focusBoard, lastAnnouncement } from "./helpers";
+import { expectAccessible, focusBoard, lastAnnouncement, openDrawers } from "./helpers";
 
 /**
  * MathCanvas's own board (docs/canvas-plan.md), opened with ?canvas=svg. Step 1: the empty board, pan and
@@ -275,6 +275,7 @@ test.describe("the SVG board", () => {
   test("the Highlighter draws a wide, see-through stroke over anything, in its own color (the owner's request)", async ({
     page,
   }) => {
+    await openDrawers(page);
     await openBoard(page);
     const box = (await page.locator(".mc-board").boundingBox())!;
     // H picks it; its style bar starts on yellow, with marker colors.
@@ -951,6 +952,7 @@ test.describe("the SVG board", () => {
   test("Select picks objects by pointer: click, Shift + click, a Shift + drag box, Ctrl + A, Escape", async ({
     page,
   }, testInfo) => {
+    await openDrawers(page);
     await openEveryType(page);
     const board = (await page.locator(".mc-board").boundingBox())!;
     await expect.poll(async () => (await view(page)).tx).not.toBe(0);
@@ -1448,6 +1450,7 @@ test.describe("the SVG board", () => {
   test("the Table tool places a table of values, filled in on the board and in its details", async ({
     page,
   }, testInfo) => {
+    await openDrawers(page);
     await openBoard(page);
     const cells = () =>
       page.evaluate(() => {
@@ -1837,6 +1840,7 @@ test.describe("the SVG board", () => {
         text: "",
       },
     ];
+    await openDrawers(page);
     await openSaved(page, two);
     await expect.poll(async () => (await view(page)).tx).not.toBe(0);
     const v = await view(page);
@@ -1988,6 +1992,7 @@ test.describe("the SVG board", () => {
   const READING = ["frame", "rect", "oval", "diamond", "arrow", "pic", "line", "pen", "text"];
 
   test("Tab and Shift + Tab walk the objects in reading order; focus selects; Delete and undo", async ({ page }) => {
+    await openDrawers(page);
     await openEveryType(page);
     const focusedId = () => page.evaluate(() => document.activeElement?.getAttribute("data-object-id") ?? null);
     const ring = page.locator(".mc-focus-ring");

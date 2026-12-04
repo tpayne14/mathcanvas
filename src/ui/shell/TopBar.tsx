@@ -1,5 +1,5 @@
 import { Command, Fullscreen, List, Minimize, PanelRight, Square, Volume2 } from "lucide-react";
-import type { ReactNode } from "react";
+import type { ReactNode, RefObject } from "react";
 import { Button } from "../base";
 import { MainMenu, type MenuItem } from "../MainMenu";
 import { useFullscreen } from "../useFullscreen";
@@ -28,6 +28,9 @@ export interface TopBarProps {
   onToggleDetails(): void;
   /** A phone either way up: every button is its icon, and the wordmark and board name are hidden. */
   compact: boolean;
+  /** The List and Details buttons, which the drawers return focus to when they close. */
+  listRef?: RefObject<HTMLButtonElement | null>;
+  detailsRef?: RefObject<HTMLButtonElement | null>;
   inert?: boolean;
 }
 
@@ -118,10 +121,16 @@ export function TopBar(props: TopBarProps) {
           />
         ) : null}
         {words("List", <List size={20} />, {
-          props: { "aria-expanded": props.listOpen, "aria-controls": "list-drawer", onClick: props.onToggleList },
+          props: {
+            ref: props.listRef,
+            "aria-expanded": props.listOpen,
+            "aria-controls": "list-drawer",
+            onClick: props.onToggleList,
+          },
         })}
         {words("Details", <PanelRight size={20} />, {
           props: {
+            ref: props.detailsRef,
             "aria-expanded": props.detailsOpen,
             "aria-controls": "details-drawer",
             onClick: props.onToggleDetails,

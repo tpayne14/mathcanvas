@@ -24,15 +24,19 @@ export interface SceneElement {
 /** Where drags start, below the floating toolbars. */
 const CANVAS_TOP = 140;
 
-export async function openApp(page: Page) {
-  // The List and Details drawers start closed (the new shell), but most tests work in them: open them unless
-  // the page's saved settings already say otherwise. A test of the shell itself uses `openShell`.
+export async function openDrawers(page: Page) {
   await page.addInitScript(() => {
     const key = "mathcanvas-settings";
     const saved = JSON.parse(localStorage.getItem(key) ?? '{"state":{},"version":6}');
     saved.state = { listOpen: true, detailsOpen: true, ...saved.state };
     localStorage.setItem(key, JSON.stringify(saved));
   });
+}
+
+export async function openApp(page: Page) {
+  // The List and Details drawers start closed (the new shell), but most tests work in them: open them unless
+  // the page's saved settings already say otherwise. A test of the shell itself uses `openShell`.
+  await openDrawers(page);
   await page.goto("/");
   // Drawing tools are enabled once the canvas has loaded its scene.
   await expect(page.getByRole("button", { name: "Rectangle" })).toBeEnabled({ timeout: 30_000 });

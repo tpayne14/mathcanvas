@@ -685,7 +685,7 @@ test.describe("the link icon", () => {
     await openApp(page);
     await newGraph(page, "y=x");
     // With the outline and details open, it isn't needed (the owner's request): they're closed first.
-    await page.getByRole("button", { name: "Hide outline and details" }).click();
+    await page.getByRole("button", { name: "Details", exact: true }).click();
     await page.getByRole("button", { name: "Formula", exact: true }).click();
     await page.mouse.click(700, 300);
     await expect(page.getByTestId("inline-math")).toBeFocused();
@@ -719,7 +719,7 @@ test.describe("the link icon", () => {
     await expect(details(page).locator("math-field").first()).toBeFocused();
     // Now the details are open: no icon.
     await expect(icon).toHaveCount(0);
-    await page.getByRole("button", { name: "Hide outline and details" }).click();
+    await page.getByRole("button", { name: "Details", exact: true }).click();
 
     // Hidden while the graph is being edited on the board.
     await page.mouse.dblclick(graph.x + graph.width / 2, graph.y + graph.height / 2);

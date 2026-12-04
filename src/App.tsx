@@ -1010,6 +1010,10 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
       {saveNote}
     </p>
   );
+  /** The board and its tools are out of reach while a drawer covers them (a phone) or an editor does. */
+  const boardInert = (phone && (listOpen || detailsOpen)) || covered;
+  const listButton = useRef<HTMLButtonElement>(null);
+  const detailsButton = useRef<HTMLButtonElement>(null);
   const dock = (
     <ToolDock
       tool={shownTool}
@@ -1059,6 +1063,8 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
           onRead={() => reader.read(selectedObjects.length ? textForObjects(selectedObjects) : textForBoard(doc))}
           onStopReading={reader.stop}
           compact={compact}
+          listRef={listButton}
+          detailsRef={detailsButton}
           listOpen={listOpen}
           onToggleList={() => toggleDrawer("list")}
           detailsOpen={detailsOpen}
@@ -1073,8 +1079,9 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
             inert={(phone && (listOpen || detailsOpen)) || covered}
           >
             <div
-              className="pointer-events-none absolute inset-0 z-10 flex flex-col justify-between gap-2 p-2"
+              className={`pointer-events-none absolute inset-0 z-10 flex flex-col justify-between gap-2 p-2 ${(listOpen || detailsOpen) && !phone ? "pe-[24.5rem]" : ""}`}
               data-floating-bar=""
+              inert={boardInert}
             >
               <div className="flex flex-col gap-2" data-canvas-bar="tools">
                 <div className="flex w-full flex-col items-center gap-1.5">
@@ -1152,6 +1159,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
               aria-labelledby="canvas-heading"
               aria-describedby="canvas-help"
               className="absolute inset-0"
+              inert={boardInert}
               onDoubleClickCapture={(e) => {
                 // Double-clicking an equation or graph edits it right there, like text; a geometry opens in Geometry mode.
                 // Only with Select or Move in hand: with a drawing tool, a double-click is drawing (the owner's request).
@@ -1257,6 +1265,8 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
               initialFocus={quietDrawers ? bodyRef : undefined}
               className={listOpen && detailsOpen && !phone ? "bottom-1/2! border-b-2!" : ""}
               id="list-drawer"
+              inert={covered}
+              returnFocus={listButton}
             >
               <div id="outline-region" tabIndex={-1} className="flex shrink-0 flex-col">
                 <OutlinePanel
@@ -1278,6 +1288,8 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
               initialFocus={quietDrawers ? bodyRef : undefined}
               className={listOpen && detailsOpen && !phone ? "top-1/2!" : ""}
               id="details-drawer"
+              inert={covered}
+              returnFocus={detailsButton}
             >
               <div id="details-region">
                 <Inspector

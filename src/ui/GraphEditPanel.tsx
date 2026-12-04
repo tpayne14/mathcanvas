@@ -52,10 +52,14 @@ function editingArea(): Box {
   // The top bar sits above the board; the tools float over its top edge, so those are what to clear.
   const top = document.querySelector("[data-canvas-bar=tools]")?.getBoundingClientRect();
   const bottom = document.querySelector("[data-canvas-bar=bottom]")?.getBoundingClientRect();
+  // An open drawer covers the board's right edge: the panel stays clear of it.
+  const drawerLeft = Math.min(
+    ...Array.from(document.querySelectorAll("#list-drawer, #details-drawer"), (d) => d.getBoundingClientRect().left),
+  );
   return {
     left: (region?.left ?? 0) + GAP,
     top: Math.max(region?.top ?? 0, top?.bottom ?? 0) + GAP,
-    right: (region?.right ?? window.innerWidth) - GAP,
+    right: Math.min(region?.right ?? window.innerWidth, drawerLeft) - GAP,
     bottom: Math.min(region?.bottom ?? window.innerHeight, bottom?.top ?? Number.POSITIVE_INFINITY) - GAP,
   };
 }

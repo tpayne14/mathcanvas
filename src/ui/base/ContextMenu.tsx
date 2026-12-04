@@ -120,7 +120,7 @@ export function ContextMenu({ at, label, items, onClose, container }: ContextMen
       onContextMenu={(event) => event.preventDefault()}
       style={{ left: place.x, top: place.y }}
       className={[
-        "fixed z-(--mc-z-drawer) flex max-h-[calc(100dvh-16px)] w-max min-w-48 flex-col gap-(--mc-size-gap) overflow-y-auto p-1",
+        "fixed z-(--mc-z-dialog) flex max-h-[calc(100dvh-16px)] w-max min-w-48 flex-col gap-(--mc-size-gap) overflow-y-auto p-1",
         "rounded-(--mc-radius) border-(length:--mc-border-width) border-solid border-border bg-bg shadow-(--mc-shadow)",
         FOCUS_RING,
       ].join(" ")}
