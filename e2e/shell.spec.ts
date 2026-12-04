@@ -69,13 +69,14 @@ test.describe("the shell", () => {
         expect(overlap(bar, zoom)).toBe(false);
 
         // Words: always under the tools' icons, except on a phone held sideways, where they're still the names.
-        const rectangle = page.getByRole("button", { name: "Rectangle", exact: true });
-        if (layout.words) await expect(rectangle.getByText("Rectangle")).toBeInViewport();
-        else await expect(rectangle.getByText("Rectangle")).not.toBeInViewport();
+        const select = page.getByRole("button", { name: "Select", exact: true });
+        if (layout.words) await expect(select.getByText("Select")).toBeInViewport();
+        else await expect(select.getByText("Select")).not.toBeInViewport();
         await expect(page.getByRole("button", { name: "What do you want to do?" })).toBeVisible();
         // The wordmark shows only when there is room.
-        if (layout.width >= 1000) await expect(page.locator("header[data-canvas-bar=top]")).toContainText("MathCanvas");
-        else await expect(page.locator("header[data-canvas-bar=top]")).not.toContainText("MathCanvas");
+        const wordmark = page.locator("header[data-canvas-bar=top] span[aria-hidden=true]", { hasText: "MathCanvas" });
+        if (layout.width >= 1000) await expect(wordmark).toBeVisible();
+        else await expect(wordmark).toHaveCount(0);
       });
 
       test("every control is at least 44 px, and no two overlap", async ({ page }) => {
@@ -140,7 +141,7 @@ test.describe("the shell", () => {
 
     await list.click();
     await expect(page.getByRole("complementary", { name: "List" })).toBeVisible();
-    await expect(page.getByRole("listbox", { name: /Outline/ })).toBeVisible();
+    await expect(page.locator("#outline-region")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.locator("#list-drawer")).toHaveCount(0);
     await expect(list).toBeFocused();
@@ -156,12 +157,12 @@ test.describe("the shell", () => {
     await page.getByRole("button", { name: "Aa", exact: true }).click();
     await page.getByRole("button", { name: "Bigger text" }).click();
     await expect(page.locator("html")).toHaveCSS("--mc-text-scale", "1.25");
-    await page.getByRole("radio", { name: "Large" }).click();
+    await page.getByRole("radio", { name: "Large", exact: true }).click();
     await expect(page.locator("html")).toHaveAttribute("data-targets", "large");
     await page.getByRole("switch", { name: "High contrast" }).click();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "high-contrast");
     await page.keyboard.press("Escape");
-    await expect(page.getByRole("radio", { name: "Large" })).toHaveCount(0);
+    await expect(page.getByRole("radio", { name: "Large", exact: true })).toHaveCount(0);
   });
 
   for (const theme of ["light", "dark", "high-contrast"] as const) {

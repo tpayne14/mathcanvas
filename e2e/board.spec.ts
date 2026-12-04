@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
-import { expectAccessible, focusBoard, lastAnnouncement, openDrawers } from "./helpers";
+import { expectAccessible, focusBoard, lastAnnouncement, openDrawers, selectedIds } from "./helpers";
 
 /**
  * MathCanvas's own board (docs/canvas-plan.md), opened with ?canvas=svg. Step 1: the empty board, pan and
@@ -952,7 +952,6 @@ test.describe("the SVG board", () => {
   test("Select picks objects by pointer: click, Shift + click, a Shift + drag box, Ctrl + A, Escape", async ({
     page,
   }, testInfo) => {
-    await openDrawers(page);
     await openEveryType(page);
     const board = (await page.locator(".mc-board").boundingBox())!;
     await expect.poll(async () => (await view(page)).tx).not.toBe(0);
@@ -962,13 +961,13 @@ test.describe("the SVG board", () => {
       page
         .locator(".mc-selection-outline")
         .evaluateAll((els) => els.map((el) => (el as SVGElement).dataset.selectedId));
-    const selected = page.locator("#outline-region [aria-selected=true]");
+    const selected = { toHaveCount: (n: number) => expect.poll(async () => (await selectedIds(page)).length).toBe(n) };
 
     // The middle of the unfilled oval (360, 60, 100 by 60) picks it; so does the line, near but not on it.
     let p = at(410, 90);
     await page.mouse.click(p.x, p.y);
     await expect.poll(outlined).toEqual(["oval"]);
-    await expect(selected).toHaveCount(1);
+    await selected.toHaveCount(1);
     p = at(440, 280);
     await page.mouse.click(p.x, p.y + 5);
     await expect.poll(outlined).toEqual(["line"]);
@@ -978,7 +977,7 @@ test.describe("the SVG board", () => {
     await page.mouse.click(p.x, p.y);
     await page.keyboard.up("Shift");
     await expect.poll(outlined).toEqual(["line", "pic"]);
-    await expect(selected).toHaveCount(2);
+    await selected.toHaveCount(2);
     p = at(700, 20);
     await page.mouse.click(p.x, p.y);
     await expect.poll(outlined).toEqual([]);

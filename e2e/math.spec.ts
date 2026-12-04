@@ -878,7 +878,7 @@ test.describe("editing math on the board", () => {
     const below = async () => (await box()).y >= graph.y + graph.height - 1;
     await expect.poll(above).toBe(true);
 
-    // Rows are added until the panel no longer fits above: then it goes below.
+    // Rows are added until the panel no longer fits above (the board now starts below the top bar, so there is more room above): then it goes below.
     for (let i = 0; i < 8 && !(await below()); i++) {
       await panel.getByRole("button", { name: "Add function" }).click();
       await expect(panel.getByTestId("graph-function").last()).toBeFocused();

@@ -46,15 +46,13 @@ import {
   useSettings,
 } from "./settings/settings";
 import { AddObjectDialog, type AddRequest } from "./ui/AddObjectDialog";
-import { Button } from "./ui/Button";
 import { Inspector } from "./ui/Inspector";
-import { Island } from "./ui/Island";
 import { type MenuItem } from "./ui/MainMenu";
 import { OutlinePanel } from "./ui/OutlinePanel";
 import { ReadingStrip } from "./ui/ReadingStrip";
 import { SettingsDialog } from "./ui/SettingsDialog";
 import { ShortcutsDialog } from "./ui/ShortcutsDialog";
-import { Drawer } from "./ui/base";
+import { Button as BaseButton, Drawer } from "./ui/base";
 import { ToolDock } from "./ui/shell/ToolDock";
 import { ZoomBar } from "./ui/shell/ZoomBar";
 import { TopBar } from "./ui/shell/TopBar";
@@ -1076,7 +1074,6 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
           {rowDock ? null : dock}
           <div
             className="@container relative min-h-0 min-w-0 flex-1"
-            inert={(phone && (listOpen || detailsOpen)) || covered}
           >
             <div
               className={`pointer-events-none absolute inset-0 z-10 flex flex-col justify-between gap-2 p-2 ${(listOpen || detailsOpen) && !phone ? "pe-[24.5rem]" : ""}`}
@@ -1135,19 +1132,17 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                 </div>
                 <div className="flex items-end gap-2">
                   {/* On a phone the shortcuts are in the menu; keyboards are rare there. */}
-                  <Island className="@max-md:hidden">
-                    <Button
-                      variant="ghost"
-                      icon={<CircleHelp size={22} />}
+                  <div className="pointer-events-auto rounded-lg border-2 border-border bg-bg p-1 shadow-md @max-md:hidden">
+                    <BaseButton
                       iconOnly
+                      icon={<CircleHelp size={22} />}
+                      aria-label="Keyboard shortcuts"
                       onClick={() => setShortcutsOpen(true)}
                       aria-haspopup="dialog"
                       aria-keyshortcuts="?"
                       title="Keyboard shortcuts (?)"
-                    >
-                      Keyboard shortcuts
-                    </Button>
-                  </Island>
+                    />
+                  </div>
                 </div>
               </div>
             </div>
