@@ -25,12 +25,12 @@ export function FocusFrame({
   compact,
 }: {
   id: ObjectId;
-  /** "Quadrilateral ABCD": the hint says "Editing the …". */
-  name: string;
+  /** "Quadrilateral ABCD": the hint says "Editing the …". Left out, there is no Done: the editor has its own. */
+  name?: string;
   canvas: RefObject<CanvasController | null>;
   onDone(): void;
   /** Phone: the hint is left out. */
-  compact: boolean;
+  compact?: boolean;
 }) {
   const root = useRef<HTMLDivElement>(null);
   const strips = useRef<(HTMLDivElement | null)[]>([]);
@@ -101,24 +101,26 @@ export function FocusFrame({
           }}
         />
       ))}
-      <div
-        className="pointer-events-none absolute flex items-center gap-3"
-        style={{ left: DONE_INSET, top: DONE_INSET }}
-      >
-        <Button
-          variant="primary"
-          icon={<Check size={20} />}
-          className="pointer-events-auto min-h-(--mc-size-target-key)"
-          onClick={onDone}
+      {name === undefined ? null : (
+        <div
+          className="pointer-events-none absolute flex items-center gap-3"
+          style={{ left: DONE_INSET, top: DONE_INSET }}
         >
-          Done
-        </Button>
-        {compact ? null : (
-          <span className="pointer-events-none rounded-md bg-bg px-3 py-1 text-(length:--mc-text-base) text-fg">
-            Editing the {name} · Esc also goes back
-          </span>
-        )}
-      </div>
+          <Button
+            variant="primary"
+            icon={<Check size={20} />}
+            className="pointer-events-auto min-h-(--mc-size-target-key)"
+            onClick={onDone}
+          >
+            Done
+          </Button>
+          {compact ? null : (
+            <span className="pointer-events-none rounded-md bg-bg px-3 py-1 text-(length:--mc-text-base) text-fg">
+              Editing the {name} · Esc also goes back
+            </span>
+          )}
+        </div>
+      )}
     </div>
   );
 }

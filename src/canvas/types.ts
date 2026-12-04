@@ -105,9 +105,12 @@ export interface CanvasController {
   boundsOf(ids: readonly ObjectId[]): Bounds | null;
   /**
    * Zooms the board to this object (about 0.45 s, at once with Reduce motion) so it fills the board inside
-   * `margin` pixels on each side and below `top` pixels kept clear. Remembers the view it left.
+   * `margin` pixels (all round, or each side) and below `top` more pixels kept clear. Remembers the view it left.
    */
-  zoomToObject(id: ObjectId, options: { margin: number; top: number }): void;
+  zoomToObject(
+    id: ObjectId,
+    options: { margin: number | { left: number; right: number; top: number; bottom: number }; top?: number },
+  ): void;
   /** Goes back to the view `zoomToObject` left, the same way. Does nothing if it wasn't used. */
   restoreView(): void;
   /** The color, fill and line width new drawings get. */

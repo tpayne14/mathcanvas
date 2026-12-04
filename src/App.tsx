@@ -1352,6 +1352,28 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                 <OpenLink key={webLinked.id} id={webLinked.id} link={webLinked.link} canvas={canvas} />
               ) : null}
             </main>
+            {geometryOpen ? (
+              <GeometryMode
+                key={geometryOpen}
+                geometry={doc.objects[geometryOpen] as Geometry}
+                actions={actions}
+                dark={resolved.canvasTheme === "dark"}
+                onClose={closeGeometry}
+                canvas={canvas}
+                read={{
+                  supported: reader.supported,
+                  speaking: reader.speaking,
+                  read: (text) => reader.read(text),
+                  stop: reader.stop,
+                }}
+                history={{
+                  canUndo: Boolean(lastPast),
+                  canRedo: Boolean(lastFuture),
+                  undoLabel: lastPast,
+                  redoLabel: lastFuture,
+                }}
+              />
+            ) : null}
             <Drawer
               open={listOpen}
               onClose={() => setDrawer("list", false)}
@@ -1427,27 +1449,6 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
             supported: reader.supported,
             speaking: reader.speaking,
             read: () => reader.read(textForObjects([doc.objects[graphing]!])),
-            stop: reader.stop,
-          }}
-          history={{
-            canUndo: Boolean(lastPast),
-            canRedo: Boolean(lastFuture),
-            undoLabel: lastPast,
-            redoLabel: lastFuture,
-          }}
-        />
-      ) : null}
-      {geometryOpen ? (
-        <GeometryMode
-          key={geometryOpen}
-          geometry={doc.objects[geometryOpen] as Geometry}
-          actions={actions}
-          dark={resolved.canvasTheme === "dark"}
-          onClose={closeGeometry}
-          read={{
-            supported: reader.supported,
-            speaking: reader.speaking,
-            read: (text) => reader.read(text),
             stop: reader.stop,
           }}
           history={{

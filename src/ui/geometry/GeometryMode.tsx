@@ -7,7 +7,10 @@ import {
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
+  type RefObject,
 } from "react";
+import type { CanvasController } from "../../canvas";
+import { FocusFrame } from "../shell/FocusFrame";
 import { announce } from "../../a11y/announcer";
 import { focusNextFrameIfLost } from "../base/behaviour";
 import type { WorkspaceActions } from "../../doc/actions";
@@ -307,6 +310,8 @@ export interface GeometryModeProps {
   /** The board is dark: the shapes are drawn inverted, as on the board. */
   dark: boolean;
   onClose(): void;
+  /** The board it's open over: it zooms to this geometry, dims the rest and goes back when closed. */
+  canvas: RefObject<CanvasController | null>;
   read: { supported: boolean; speaking: boolean; read(text: string): void; stop(): void };
   history: { canUndo: boolean; canRedo: boolean; undoLabel?: string; redoLabel?: string };
 }
@@ -552,7 +557,7 @@ function movedLabel(after: GeoContent, target: Target): string {
  * Every corner, side and shape also has a grab spot that takes keyboard focus:
  * arrow keys move it a gridline, Enter opens its options, Delete removes the shape.
  */
-export function GeometryMode({ geometry, actions, dark, onClose, read, history }: GeometryModeProps) {
+export function GeometryMode({ geometry, actions, dark, onClose, canvas, read, history }: GeometryModeProps) {
   const titleId = useId();
   const keysId = useId();
   const phone = useMediaQuery("(width < 48rem)");
@@ -646,6 +651,28 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
+
+  // The board zooms to this geometry so it lies exactly under the plot (the stage's size fits it the same way),
+  // and goes back to where it was when this closes.
+  useEffect(() => {
+    const board = document.getElementById("canvas-region")?.getBoundingClientRect();
+    const area = stage.current?.getBoundingClientRect();
+    if (!board || !area || !stageSize.width) return;
+    canvas.current?.zoomToObject(geometry.id, {
+      margin: {
+        left: area.left - board.left + MARGIN,
+        right: board.right - area.right + MARGIN,
+        top: area.top - board.top + MARGIN,
+        bottom: board.bottom - area.bottom + MARGIN,
+      },
+    });
+  }, [canvas, geometry.id, stageSize.width, stageSize.height]);
+  useEffect(
+    () => () => {
+      canvas.current?.restoreView();
+    },
+    [canvas],
+  );
 
   // The geometry as it is on the board, scaled up to fit: the same view and shape.
   const scale = Math.max(0.1, Math.min((stageSize.width - 2 * MARGIN) / W, (stageSize.height - 2 * MARGIN) / H));
@@ -2893,11 +2920,17 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
       aria-labelledby={titleId}
       data-testid="geometry-mode"
       data-keeps-editing=""
-      className="fixed inset-0 z-[30] flex flex-col bg-bg text-fg"
+      className="pointer-events-none absolute inset-0 z-(--mc-z-dialog) flex flex-col text-fg"
     >
-      <header className="flex flex-wrap items-center gap-1.5 border-b-2 border-border p-2">
+      {/* The rest of the board, dimmed; a press on it finishes. The zoom below puts this geometry under the plot. */}
+      <FocusFrame id={geometry.id} canvas={canvas} onDone={onClose} />
+      <header className="pointer-events-auto relative flex flex-wrap items-center gap-1.5 border-b-2 border-border bg-bg p-2">
+        <Button variant="primary" icon={<Check size={20} />} onClick={onClose} data-geometry-done="">
+          Done
+        </Button>
         <h2 id={titleId} className="mr-auto px-1 text-lg font-bold">
           Geometry: {name}
+          <span className="sr-only"> (Escape also goes back)</span>
         </h2>
         {/* First after the title: the bar is pushed right, so this coming and going moves nothing else. */}
         {selected.some((f) => f.type === "polygon") ? (
@@ -2991,9 +3024,6 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
             )}
           </Island>
         ) : null}
-        <Button variant="primary" icon={<Check size={20} />} onClick={onClose} data-geometry-done="">
-          Done
-        </Button>
       </header>
       <div className="flex flex-col gap-1 empty:hidden">
         <ReadingStrip />
@@ -3006,7 +3036,7 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
           aria-label="Shapes"
           aria-orientation={phone ? "horizontal" : "vertical"}
           data-testid="geometry-sidebar"
-          className={`flex shrink-0 gap-1 border-border bg-surface p-2 ${
+          className={`pointer-events-auto flex shrink-0 gap-1 border-border bg-surface p-2 ${
             phone ? "flex-row flex-wrap justify-center border-t-2" : "w-52 flex-col overflow-y-auto border-r-2"
           } ${holdingShape ? "outline-4 -outline-offset-4 outline-danger outline-dashed" : ""}`}
         >
@@ -3167,14 +3197,18 @@ export function GeometryMode({ geometry, actions, dark, onClose, read, history }
           </div>
         </div>
 
-        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-surface-2">
-          <p className="px-2 pt-1 text-center text-sm text-muted" aria-hidden="true" data-testid="geometry-hint">
+        <div className="pointer-events-none relative flex min-h-0 min-w-0 flex-1 flex-col">
+          <p
+            className="pointer-events-auto bg-bg px-2 pt-1 text-center text-sm text-muted"
+            aria-hidden="true"
+            data-testid="geometry-hint"
+          >
             {hint}
           </p>
           <VoiceStrip className="absolute inset-x-0 bottom-0 z-10 pb-2" />
           <div ref={stage} className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
             <div
-              className="absolute"
+              className="pointer-events-auto absolute"
               style={{
                 width: W * scale,
                 height: H * scale,
