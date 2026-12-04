@@ -77,7 +77,7 @@ export function FocusFrame({
   }, [canvas, id]);
 
   return (
-    <div ref={root} data-testid="focus-frame" className="pointer-events-none fixed z-(--mc-z-bar)">
+    <div ref={root} data-testid="focus-frame" className="pointer-events-none fixed z-0">
       {/* The dim: a shadow thrown outward from the object's box, so the object stays clear. */}
       <div
         ref={hole}

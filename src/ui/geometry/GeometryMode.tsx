@@ -2924,7 +2924,7 @@ export function GeometryMode({ geometry, actions, dark, onClose, canvas, read, h
     >
       {/* The rest of the board, dimmed; a press on it finishes. The zoom below puts this geometry under the plot. */}
       <FocusFrame id={geometry.id} canvas={canvas} onDone={onClose} />
-      <header className="pointer-events-auto relative flex flex-wrap items-center gap-1.5 border-b-2 border-border bg-bg p-2">
+      <header className="pointer-events-auto relative z-[1] flex flex-wrap items-center gap-1.5 border-b-2 border-border bg-bg p-2">
         <Button variant="primary" icon={<Check size={20} />} onClick={onClose} data-geometry-done="">
           Done
         </Button>
@@ -3036,7 +3036,7 @@ export function GeometryMode({ geometry, actions, dark, onClose, canvas, read, h
           aria-label="Shapes"
           aria-orientation={phone ? "horizontal" : "vertical"}
           data-testid="geometry-sidebar"
-          className={`pointer-events-auto flex shrink-0 gap-1 border-border bg-surface p-2 ${
+          className={`pointer-events-auto relative z-[1] flex shrink-0 gap-1 border-border bg-surface p-2 ${
             phone ? "flex-row flex-wrap justify-center border-t-2" : "w-52 flex-col overflow-y-auto border-r-2"
           } ${holdingShape ? "outline-4 -outline-offset-4 outline-danger outline-dashed" : ""}`}
         >
@@ -3199,7 +3199,7 @@ export function GeometryMode({ geometry, actions, dark, onClose, canvas, read, h
 
         <div className="pointer-events-none relative flex min-h-0 min-w-0 flex-1 flex-col">
           <p
-            className="pointer-events-auto bg-bg px-2 pt-1 text-center text-sm text-muted"
+            className="pointer-events-auto relative z-[1] bg-bg px-2 pt-1 text-center text-sm text-muted"
             aria-hidden="true"
             data-testid="geometry-hint"
           >
