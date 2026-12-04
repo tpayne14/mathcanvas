@@ -4,6 +4,7 @@ import { Modal } from "./Modal";
 import { TOOL_INFO, TOOLS } from "./tools";
 
 const SHORTCUTS: [string, string][] = [
+  ["/ (outside a field), or Ctrl + K away from the canvas and outline", "Open “What do you want to do?”: type a command, an equation or a tool"],
   ["Ctrl + Z", "Undo"],
   ["Ctrl + Y or Ctrl + Shift + Z", "Redo"],
   ["F6 / Shift + F6", "Jump between the toolbar, canvas, outline and details"],

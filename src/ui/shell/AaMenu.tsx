@@ -1,23 +1,15 @@
 import { ALargeSmall, Minus, Plus } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
-import { BUTTON_SIZES, TEXT_SCALES, useSettings, type ButtonSize } from "../../settings/settings";
+import { BUTTON_SIZES, useSettings, type ButtonSize } from "../../settings/settings";
 import { announce } from "../../a11y/announcer";
 import { Button, SegmentedControl, Switch } from "../base";
+import { stepScale } from "./textScale";
 
 /** The new interface never goes below Standard (docs/design-system.md), so Compact isn't offered. */
 const SIZE_OPTIONS = BUTTON_SIZES.filter((s) => s.value !== "compact").map((s) => ({
   value: s.value,
   label: s.label,
 }));
-
-/** The nearest step of the text size list, so a saved value off the list still steps sensibly. */
-function stepScale(current: number, direction: 1 | -1): number {
-  const index = TEXT_SCALES.reduce(
-    (best, scale, i) => (Math.abs(scale - current) < Math.abs(TEXT_SCALES[best]! - current) ? i : best),
-    0,
-  );
-  return TEXT_SCALES[Math.min(TEXT_SCALES.length - 1, Math.max(0, index + direction))]!;
-}
 
 /**
  * "Aa": text size, button size and high contrast, the settings a student changes while working. A

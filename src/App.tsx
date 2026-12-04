@@ -55,6 +55,9 @@ import { ShortcutsDialog } from "./ui/ShortcutsDialog";
 import { Button as BaseButton, Drawer } from "./ui/base";
 import { ToolDock } from "./ui/shell/ToolDock";
 import { ZoomBar } from "./ui/shell/ZoomBar";
+import { stepScale } from "./ui/shell/textScale";
+import { CommandBox } from "./ui/shell/CommandBox";
+import type { Run } from "./ui/shell/commands";
 import { TopBar } from "./ui/shell/TopBar";
 import { setCanvasZoom } from "./ui/canvasZoom";
 import { startEditing, stopEditing } from "./ui/canvasEditing";
@@ -72,7 +75,14 @@ import { StyleBar, type TextStyleKey } from "./ui/StyleBar";
 import { VoiceStrip } from "./ui/VoiceControls";
 import { useFullscreen } from "./ui/useFullscreen";
 import { runBoardCommand, type BoardContext } from "./voice/boardCommands";
-import { capitalize, setBoardCommands, setBoardDictation, useVoiceShortcut, wordsToInsert } from "./voice/voice";
+import {
+  capitalize,
+  runTypedCommand,
+  setBoardCommands,
+  setBoardDictation,
+  useVoiceShortcut,
+  wordsToInsert,
+} from "./voice/voice";
 import { isPlacementTool, TOOL_INFO, TOOL_STYLE, toolForKey, type AppTool, type PlacementTool } from "./ui/tools";
 
 const UNSUPPORTED_NAMES: Record<string, string> = {
@@ -226,6 +236,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   const covered = Boolean(graphing || solving || geometryOpen);
   const [canvasReady, setCanvasReady] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
+  const [commandOpen, setCommandOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   // On a phone a drawer covers the board, so they start closed there each visit.
@@ -429,6 +440,13 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
         if (only?.type === "graph") openGraphingRef.current(only.id);
         else if (only?.type === "geometry") openGeometryRef.current(only.id);
         else announce("Select a graph or a geometry first, then press I to open it enlarged.");
+        return;
+      }
+      // "/" opens the command box (a single-character shortcut, so Settings can turn it off with the letters).
+      if (letters && e.key === "/") {
+        e.preventDefault();
+        e.stopPropagation();
+        setCommandOpen(true);
         return;
       }
       const next = letters && canvasReady ? toolForKey(e.key) : undefined;
@@ -715,7 +733,14 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key.toLowerCase() !== "k" || !(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
-      if (!(e.target instanceof Element) || !e.target.closest("#canvas-region, #outline-region")) return;
+      if (document.querySelector("dialog[open]")) return;
+      // Away from the board and the outline, Ctrl + K opens the command box. On them it stays "link" (below).
+      if (!(e.target instanceof Element) || !e.target.closest("#canvas-region, #outline-region")) {
+        e.preventDefault();
+        e.stopPropagation();
+        setCommandOpen(true);
+        return;
+      }
       if (isTextEntry(e.target)) return;
       e.preventDefault();
       e.stopPropagation();
@@ -1008,6 +1033,64 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
       {saveNote}
     </p>
   );
+  /** Carries out the row chosen in the command box, once the box has closed. */
+  const runFromCommandBox = (run: Run, text: string) => {
+    // Two frames: the dialog closes and the page stops being inert, then focus has gone back.
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        if (run.type === "board") {
+          runTypedCommand(run.heard || text, run.command);
+        } else if (run.type === "tool") {
+          chooseTool(run.tool);
+          announce(`${TOOL_INFO[run.tool].label} tool`);
+          if (!isPlacementTool(run.tool)) canvas.current?.focus();
+        } else if (run.type === "typedMath") {
+          const center = canvas.current?.getViewportCenter() ?? { x: 200, y: 150 };
+          const obj = actions.addEquation({
+            latex: run.latex,
+            position: { x: Math.round(center.x - 80), y: Math.round(center.y - 30) },
+            fontSize: rememberedTextSize("equation", DEFAULT_EQUATION_FONT_SIZE),
+          });
+          setFocusRequest({ id: obj.id, seq: Date.now() });
+          canvas.current?.scrollToObjects([obj.id]);
+          if (run.solve) openSolving(obj.id);
+          else announce(`Added the equation ${run.latex}`);
+        } else {
+          switch (run.action) {
+            case "list":
+              toggleDrawer("list");
+              break;
+            case "details":
+              toggleDrawer("details");
+              break;
+            case "settings":
+              setSettingsOpen(true);
+              break;
+            case "fullscreen":
+              fullscreen.toggle();
+              break;
+            case "shortcuts":
+              setShortcutsOpen(true);
+              break;
+            case "textBigger":
+            case "textSmaller": {
+              const next = stepScale(useSettings.getState().textScale, run.action === "textBigger" ? 1 : -1);
+              useSettings.getState().update({ textScale: next });
+              announce(`Text size ${Math.round(next * 100)}%`);
+              break;
+            }
+            case "highContrast": {
+              const on = useSettings.getState().theme === "high-contrast";
+              useSettings.getState().update({ theme: on ? "system" : "high-contrast" });
+              announce(on ? "High contrast off" : "High contrast on");
+              break;
+            }
+          }
+        }
+      }),
+    );
+  };
+
   /** The board and its tools are out of reach while a drawer covers them (a phone) or an editor does. */
   const boardInert = (phone && (listOpen || detailsOpen)) || covered;
   const listButton = useRef<HTMLButtonElement>(null);
@@ -1054,7 +1137,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
         <TopBar
           menuItems={menuItems}
           menuFooter={menuFooter}
-          onCommand={openAdd}
+          onCommand={() => setCommandOpen(true)}
           readLabel={selection.length ? "Read selected" : "Read board"}
           speechSupported={reader.supported}
           speaking={reader.speaking}
@@ -1378,6 +1461,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
         />
       ) : null}
       <LiveRegions />
+      <CommandBox open={commandOpen} onClose={() => setCommandOpen(false)} onRun={runFromCommandBox} />
       <AddObjectDialog open={addOpen} onClose={() => setAddOpen(false)} onAdd={onAdd} defaultPosition={addPosition} />
       <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
       <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />

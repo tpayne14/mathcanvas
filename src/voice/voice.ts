@@ -90,6 +90,34 @@ export function setBoardCommands(handler: BoardCommands | null) {
 }
 
 /**
+ * Runs a command the student typed (the command box) through the same path as one said aloud: the same
+ * parser, the same runner, the same result in the voice strip and the same announcement. `command` is given
+ * when the box already chose one (a suggestion); otherwise `text` is read as a command. Returns whether it ran.
+ */
+export function runTypedCommand(text: string, command?: BoardCommand): boolean {
+  if (!boardCommands) return false;
+  let chosen = command;
+  if (!chosen) {
+    const parsed = boardCommand([text]);
+    if (!parsed) return false;
+    if (parsed.kind === "error") {
+      fail(parsed.heard, parsed.message);
+      return true;
+    }
+    chosen = parsed.command;
+  }
+  const outcome = boardCommands(chosen);
+  if (!outcome.ok) {
+    fail(text, outcome.message);
+    return true;
+  }
+  lastCommandMath = outcome.latex ?? null;
+  show({ kind: "command", heard: text, latex: outcome.latex, message: outcome.message });
+  if (outcome.announce) announce(outcome.message);
+  return true;
+}
+
+/**
  * Carries out what was said while something covers the board (Interactive
  * graphing): its own commands instead of the board's. Null: it wasn't one.
  */
