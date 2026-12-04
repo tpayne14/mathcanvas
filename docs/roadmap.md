@@ -4,7 +4,7 @@ MathCanvas should give every math class, from counting to calculus, what it need
 
 Sizes are rough: **S** is days, **M** is a couple of weeks, **L** is a month or more. Statuses are **Done**, **In progress**, **Next** and **Planned**.
 
-**Last updated:** 1 December 2026. **Where we are:** Phase 0. The big decisions are made (see Decisions below), the first UI prototype is up for testing and has had its first round of feedback, and the full security and privacy design is written ([`docs/security-design.md`](security-design.md)), approved by the owner, and waiting for an independent cryptographer's review. The design system (0.2) and the license (0.6) are done, the board runs on Yjs (0.4), the new canvas (1.0) is built and, with Excalidraw removed (1.8), is the only one, and all redesign work happens on the shared `redesign` branch.
+**Last updated:** 4 December 2026 (geometry: crossings always clickable, line letters and points off by default, origin in the middle, bold axes, snap to edges; remembered text sizes; text box ring and corner resize fixed; Full screen button). **Where we are:** Phase 0. The big decisions are made (see Decisions below), the first UI prototype is up for testing and has had its first round of feedback, and the full security and privacy design is written ([`docs/security-design.md`](security-design.md)), approved by the owner, and waiting for an independent cryptographer's review. The design system (0.2) and the license (0.6) are done, the board runs on Yjs (0.4), the new canvas (1.0) is built and, with Excalidraw removed (1.8), is the only one, and all redesign work happens on the shared `redesign` branch.
 
 ### Keeping this roadmap current
 

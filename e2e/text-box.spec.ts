@@ -6,7 +6,7 @@ import { expect, test } from "./test";
 const STYLE = { stroke: "#1e1e1e", fill: null, strokeWidth: 2 };
 const base = (id: string, x: number, y: number) => ({ id, position: { x, y }, rotation: 0, label: "", style: STYLE });
 
-async function openSaved(page: Page, objects: readonly { id: string }[]) {
+async function openSaved(page: Page, objects: readonly ({ id: string } & Record<string, unknown>)[]) {
   await page.goto("/");
   await expect(page.getByRole("group", { name: "Board" })).toBeVisible({ timeout: 30_000 });
   const document = {
