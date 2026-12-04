@@ -1337,6 +1337,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                     ) : undefined
                   }
                   onLink={() => focusInSidebar(() => linkField.current)}
+                  onCommand={(text) => runTypedCommand(text)}
                   canvas={canvas}
                   pinned={compact && !shortScreen}
                   hidden={Boolean(placement || inlineEdit || graphEdit)}

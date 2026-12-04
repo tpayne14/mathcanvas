@@ -64,4 +64,20 @@ test.describe("the contextual bar", () => {
     await page.keyboard.press("Escape");
     await expect(page.getByRole("toolbar", { name: /tools$/ }).filter({ hasText: "Delete" })).toHaveCount(0);
   });
+
+  test("an equation's bar solves it step by step; a graph's listens and squares it", async ({ page }) => {
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Equation", latex: "2x+5=13" });
+    const equation = page.getByRole("toolbar", { name: "Equation tools" });
+    await expect(equation.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
+    await equation.getByRole("button", { name: "Solve step by step" }).click();
+    await expect(page.getByTestId("solve-steps")).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    await addWithKeyboard(page, { kind: "Graph", latex: "y=x" });
+    const graph = page.getByRole("toolbar", { name: "Graph tools" });
+    await expect(graph.getByRole("button", { name: "Listen" })).toBeVisible();
+    await expect(graph.getByRole("button", { name: "Make square" })).toBeVisible();
+    await expect(graph.getByRole("button", { name: "Solve step by step" })).toHaveCount(0);
+  });
 });

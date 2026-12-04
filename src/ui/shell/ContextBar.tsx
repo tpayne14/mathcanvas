@@ -3,6 +3,9 @@ import {
   ArrowUp,
   ChevronsDown,
   ChevronsUp,
+  Headphones,
+  ListChecks,
+  Square,
   Copy,
   Image as ImageIcon,
   Link,
@@ -53,6 +56,7 @@ export function ContextBar({
   title,
   style,
   onLink,
+  onCommand,
 }: {
   objects: readonly DocObject[];
   canvas: RefObject<CanvasController | null>;
@@ -69,6 +73,8 @@ export function ContextBar({
   /** The style controls (color, fill, width), shown first. */
   style?: ReactNode;
   onLink?(id: string): void;
+  /** Runs a typed or spoken command ("solve", "play") as the command box would. */
+  onCommand?(text: string): void;
 }) {
   const bar = useRef<HTMLDivElement>(null);
   const [dragging, setDragging] = useState(false);
@@ -226,7 +232,37 @@ export function ContextBar({
         <>
           {only && onEdit && (only.type === "equation" || only.type === "graph" || only.type === "geometry") ? (
             <Button data-bar-item="" tabIndex={tab(n++)} icon={<Pencil size={18} />} onClick={() => onEdit(only.id)}>
-              Edit
+              {only.type === "geometry" ? "Edit shape" : "Edit"}
+            </Button>
+          ) : null}
+          {only?.type === "equation" && onCommand ? (
+            <Button
+              data-bar-item=""
+              tabIndex={tab(n++)}
+              icon={<ListChecks size={18} />}
+              onClick={() => onCommand("solve")}
+            >
+              Solve step by step
+            </Button>
+          ) : null}
+          {only?.type === "graph" && onCommand ? (
+            <Button
+              data-bar-item=""
+              tabIndex={tab(n++)}
+              icon={<Headphones size={18} />}
+              onClick={() => onCommand("play")}
+            >
+              Listen
+            </Button>
+          ) : null}
+          {only?.type === "graph" && only.display !== "numberLine" && onCommand ? (
+            <Button
+              data-bar-item=""
+              tabIndex={tab(n++)}
+              icon={<Square size={18} />}
+              onClick={() => onCommand("make square")}
+            >
+              Make square
             </Button>
           ) : null}
           {onRead ? (

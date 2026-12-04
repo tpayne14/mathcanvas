@@ -24,8 +24,6 @@ The owner's own items, from the roadmap. (The prototype testing, 0.3, was judged
 
 ## In progress
 
-- **Step 5** (4 December 2026, this session: https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL): controls per object type; the style bar leaves the shell.
-
 ---
 
 ## Up next
@@ -52,6 +50,7 @@ Phase 1 (1.1 to 1.7), steps in [`phase1-plan.md`](../phase1-plan.md), decided 4 
 
 Latest first. Keep the last 15; the git history has the rest.
 
+- **4 December 2026:** Phase 1, Step 5: the style controls moved into the contextual bar (the old floating style bar is gone), with Solve step by step on equations, Listen and Make square on graphs, and a longer More menu. Text size, graph Describe, table, picture, frame and align controls are still in Details, listed as follow-ups. Only on `redesign`.
 - **4 December 2026:** Phase 1, Step 4: a bar floats over the selected object, named for its type, with Edit, Read aloud, Delete and More (Duplicate, Lock, Details); arrow keys move along it and Esc returns to the object. Per-type controls come in Step 5. Only on `redesign`.
 - **4 December 2026:** Phase 1, Step 3: the "What do you want to do?" box: `/`, Ctrl/⌘+K (not on the canvas, where it still links), or the top bar button; tools, adding things, voice commands, typed math (add or solve it) and "graph y = 3x − 2", all through the same runner as spoken commands. Ctrl + K on the canvas keeps its link job (a call for the owner to overrule). Only on `redesign`.
 - **4 December 2026:** Phase 1, Step 2: the tool dock (icon above word, always), zoom and undo bottom left, the outline and details as List and Details drawers (closed by default), and the phone layouts; `e2e/shell.spec.ts` added. Only on `redesign`.
