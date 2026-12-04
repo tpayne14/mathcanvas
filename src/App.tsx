@@ -1136,7 +1136,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Geometry mode has the whole screen (the top bar and dock, out of reach anyway, step aside), as before. */}
-        <div className={geometryOpen || graphing ? "hidden" : "contents"}>
+        <div className={geometryOpen || graphing || solving ? "hidden" : "contents"}>
           <TopBar
             menuItems={menuItems}
             menuFooter={menuFooter}
@@ -1158,7 +1158,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
         </div>
         {/* The canvas fills this area; the tools float over it until the tool dock (Step 2) replaces them. */}
         <div className={`flex min-h-0 flex-1 ${rowDock ? "flex-col" : "flex-row"}`}>
-          <div className={geometryOpen || graphing ? "hidden" : "contents"}>{rowDock ? null : dock}</div>
+          <div className={geometryOpen || graphing || solving ? "hidden" : "contents"}>{rowDock ? null : dock}</div>
           <div className="@container relative min-h-0 min-w-0 flex-1">
             <div
               className={`pointer-events-none absolute inset-0 z-10 flex flex-col justify-between gap-2 p-2 ${(listOpen || detailsOpen) && !phone ? "pe-[24.5rem]" : ""}`}
@@ -1399,6 +1399,27 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                 }}
               />
             ) : null}
+            {solving ? (
+              <SolveSteps
+                key={solving}
+                equation={doc.objects[solving] as Equation}
+                actions={actions}
+                onClose={closeSolving}
+                canvas={canvas}
+                read={{
+                  supported: reader.supported,
+                  speaking: reader.speaking,
+                  read: (text) => reader.read(text),
+                  stop: reader.stop,
+                }}
+                history={{
+                  canUndo: Boolean(lastPast),
+                  canRedo: Boolean(lastFuture),
+                  undoLabel: lastPast,
+                  redoLabel: lastFuture,
+                }}
+              />
+            ) : null}
             <Drawer
               open={listOpen}
               onClose={() => setDrawer("list", false)}
@@ -1459,30 +1480,10 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
               </div>
             </Drawer>
           </div>
-          <div className={geometryOpen || graphing ? "hidden" : "contents"}>{rowDock ? dock : null}</div>
+          <div className={geometryOpen || graphing || solving ? "hidden" : "contents"}>{rowDock ? dock : null}</div>
         </div>
       </div>
 
-      {solving ? (
-        <SolveSteps
-          key={solving}
-          equation={doc.objects[solving] as Equation}
-          actions={actions}
-          onClose={closeSolving}
-          read={{
-            supported: reader.supported,
-            speaking: reader.speaking,
-            read: (text) => reader.read(text),
-            stop: reader.stop,
-          }}
-          history={{
-            canUndo: Boolean(lastPast),
-            canRedo: Boolean(lastFuture),
-            undoLabel: lastPast,
-            redoLabel: lastFuture,
-          }}
-        />
-      ) : null}
       <LiveRegions />
       <CommandBox open={commandOpen} onClose={() => setCommandOpen(false)} onRun={runFromCommandBox} />
       <AddObjectDialog open={addOpen} onClose={() => setAddOpen(false)} onAdd={onAdd} defaultPosition={addPosition} />

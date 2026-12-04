@@ -190,6 +190,10 @@ describe("focusView and blendViews", () => {
     expect(focusView({ minX: 0, minY: 0, maxX: 50, maxY: 50 }, 800, 600, { margin: 32, top: 60 }).s).toBeGreaterThan(5);
   });
 
+  it("never zooms in past maxZoom", () => {
+    expect(focusView({ minX: 0, minY: 0, maxX: 50, maxY: 50 }, 800, 600, { margin: 32, maxZoom: 1.5 }).s).toBe(1.5);
+  });
+
   it("blends from the start to the end, easing, and ends exactly on them", () => {
     const a = { tx: 0, ty: 0, s: 1 };
     const b = { tx: 100, ty: -50, s: 4 };

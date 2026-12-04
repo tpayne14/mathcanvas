@@ -178,6 +178,8 @@ export interface FocusOptions {
   readonly margin: number | { left: number; right: number; top: number; bottom: number };
   /** Extra room kept clear along the top, for the Done button and its hint. */
   readonly top?: number;
+  /** The most it zooms in (a wide, short equation shouldn't be blown up to fill the room). */
+  readonly maxZoom?: number;
 }
 
 /**
@@ -195,7 +197,7 @@ export function focusView(box: CanvasBox, width: number, height: number, options
   const h = Math.max(box.maxY - box.minY, 1);
   const roomW = Math.max(width - m.left - m.right, 1);
   const roomH = Math.max(height - top - m.bottom, 1);
-  const s = clampZoom(Math.min(roomW / w, roomH / h));
+  const s = clampZoom(Math.min(roomW / w, roomH / h, options.maxZoom ?? MAX_ZOOM));
   const cx = (box.minX + box.maxX) / 2;
   const cy = (box.minY + box.maxY) / 2;
   return { s, tx: m.left + roomW / 2 - cx * s, ty: top + roomH / 2 - cy * s };

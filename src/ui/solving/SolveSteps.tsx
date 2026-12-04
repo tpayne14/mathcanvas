@@ -1,7 +1,8 @@
 import type { MathfieldElement } from "mathlive";
 import { Check, CircleHelp, Lightbulb, Redo2, Square, Undo2, Volume2, X } from "lucide-react";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type RefObject } from "react";
 import { announce } from "../../a11y/announcer";
+import type { CanvasController } from "../../canvas";
 import type { WorkspaceActions } from "../../doc/actions";
 import { displayName } from "../../doc/naming";
 import type { Equation } from "../../doc/types";
@@ -26,12 +27,15 @@ import { focusField } from "../focusField";
 import { EquationView } from "../math/EquationView";
 import { MathField } from "../math/MathField";
 import { ReadingStrip } from "../ReadingStrip";
+import { FocusFrame } from "../shell/FocusFrame";
 import { VoiceIsland, VoiceStrip } from "../VoiceControls";
 
 export interface SolveStepsProps {
   equation: Equation;
   actions: WorkspaceActions;
   onClose(): void;
+  /** The board it's open over: it zooms to the equation (above the steps), dims the rest and goes back when closed. */
+  canvas?: RefObject<CanvasController | null>;
   read: { supported: boolean; speaking: boolean; read(text: string): void; stop(): void };
   history: { canUndo: boolean; canRedo: boolean; undoLabel?: string; redoLabel?: string };
 }
@@ -83,7 +87,8 @@ export function PhraseView({ phrase }: { phrase: Phrase }) {
  * to check. Covers the board like Interactive graphing; steps are kept on the
  * equation, one undo step each.
  */
-export function SolveSteps({ equation, actions, onClose, read, history }: SolveStepsProps) {
+export function SolveSteps({ equation, actions, onClose, canvas, read, history }: SolveStepsProps) {
+  const equationArea = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const name = displayName(equation);
   const variables = useMemo(() => solvingVariables(equation.latex), [equation.latex]);
@@ -303,6 +308,28 @@ export function SolveSteps({ equation, actions, onClose, read, history }: SolveS
     return () => setModeCommands(null);
   }, []);
 
+  // The board zooms to this equation, in the room above the steps, and goes back when this closes.
+  useEffect(() => {
+    const board = document.getElementById("canvas-region")?.getBoundingClientRect();
+    const area = equationArea.current?.getBoundingClientRect();
+    if (!canvas || !board || !area || !area.height) return;
+    canvas.current?.zoomToObject(equation.id, {
+      margin: {
+        left: area.left - board.left + 32,
+        right: board.right - area.right + 32,
+        top: area.top - board.top + 16,
+        bottom: board.bottom - area.bottom + 16,
+      },
+      maxZoom: 1.5,
+    });
+  }, [canvas, equation.id]);
+  useEffect(
+    () => () => {
+      canvas?.current?.restoreView();
+    },
+    [canvas],
+  );
+
   const hintLabel =
     hint?.kind === "hint"
       ? hintLevel === 0
@@ -320,11 +347,16 @@ export function SolveSteps({ equation, actions, onClose, read, history }: SolveS
       aria-labelledby={titleId}
       data-testid="solve-steps"
       data-keeps-editing=""
-      className="fixed inset-0 z-[30] flex flex-col bg-bg text-fg"
+      className="absolute inset-0 z-(--mc-z-dialog) flex flex-col text-fg"
     >
-      <header className="flex flex-wrap items-center gap-2 border-b-2 border-border p-2">
+      {canvas ? <FocusFrame id={equation.id} canvas={canvas} onDone={onClose} catchPresses={false} /> : null}
+      <header className="relative z-[1] flex flex-wrap items-center gap-2 border-b-2 border-border bg-bg p-2">
+        <Button variant="primary" icon={<Check size={20} />} onClick={onClose} data-solve-done="">
+          Done
+        </Button>
         <h2 id={titleId} className="mr-auto px-1 text-lg font-bold">
           Solve step by step: {name}
+          <span className="sr-only"> (Escape also goes back)</span>
         </h2>
         <Island role="group" aria-label="History" className="shadow-none">
           <Button
@@ -362,15 +394,14 @@ export function SolveSteps({ equation, actions, onClose, read, history }: SolveS
             )}
           </Island>
         ) : null}
-        <Button variant="primary" icon={<Check size={20} />} onClick={onClose} data-solve-done="">
-          Done
-        </Button>
       </header>
-      <div className="flex flex-col gap-1 empty:hidden">
+      <div className="relative z-[1] flex flex-col gap-1 empty:hidden">
         <ReadingStrip />
       </div>
+      {/* Where the equation is on the board: the board zooms to put it here, with the steps below it. */}
+      <div ref={equationArea} aria-hidden="true" className="h-40 shrink-0" data-testid="solve-equation-area" />
 
-      <div className="relative min-h-0 flex-1 overflow-y-auto bg-surface-2">
+      <div className="relative z-[1] min-h-0 flex-1 overflow-y-auto border-t-4 border-fg bg-bg">
         <div className="mx-auto flex max-w-3xl flex-col gap-4 p-4 pb-24" data-solve-steps="">
           {problem ? (
             <p className="rounded-md border-2 border-border bg-bg p-3" data-testid="solve-problem">

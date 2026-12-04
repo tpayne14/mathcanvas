@@ -109,7 +109,11 @@ export interface CanvasController {
    */
   zoomToObject(
     id: ObjectId,
-    options: { margin: number | { left: number; right: number; top: number; bottom: number }; top?: number },
+    options: {
+      margin: number | { left: number; right: number; top: number; bottom: number };
+      top?: number;
+      maxZoom?: number;
+    },
   ): void;
   /** Goes back to the view `zoomToObject` left, the same way. Does nothing if it wasn't used. */
   restoreView(): void;
