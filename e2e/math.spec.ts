@@ -885,7 +885,7 @@ test.describe("editing math on the board", () => {
       await page.keyboard.type("y=x+1");
       await page.waitForTimeout(50);
     }
-    expect(await below()).toBe(true);
+    await expect.poll(below).toBe(true);
     // Removing one would let it fit above again, but it stays where it is.
     const rows = await panel.getByTestId("graph-function").count();
     await panel.getByRole("button", { name: `Remove function ${rows}` }).click();

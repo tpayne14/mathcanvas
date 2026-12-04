@@ -91,7 +91,7 @@ test.describe("solving step by step", () => {
     await expectAccessible(page, testInfo, "solving");
 
     // The board and sidebar are out of reach while it's open; Escape leaves.
-    await expect(page.locator("#canvas-region").locator("..")).toHaveAttribute("inert", "");
+    await expect(page.locator("#canvas-region")).toHaveAttribute("inert", "");
     await page.keyboard.press("Escape");
     await expect(screen(page)).toHaveCount(0);
 
