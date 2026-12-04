@@ -2,7 +2,7 @@
 
 Kept by the project manager, as [its playbook](playbook.md) says. Any session that takes on work claims it under "In progress" first, so two sessions don't do the same thing.
 
-**Last updated:** 4 December 2026.
+**Last updated:** 4 December 2026 (Phase 1 plan).
 
 ---
 
@@ -12,10 +12,9 @@ Decisions and blockers only the owner can clear. Each says what it holds up.
 
 ### Not holding anything up yet
 
-The owner's own items, from the roadmap. They're listed so nothing is forgotten; the project manager won't send notifications about them until they hold up work.
+The owner's own items, from the roadmap. (The prototype testing, 0.3, was judged good enough on 4 December 2026 and is off this list. The screen-reader checks of Phase 1 will join it at Step 13.) They're listed so nothing is forgotten; the project manager won't send notifications about them until they hold up work.
 
 - **The cryptographer's review of the security design (0.1):** needed before any code that handles keys (Phase 3). The email asking two or three reviewers for a fixed-price quote, who to ask and what to attach are ready in [`security-review-request.md`](../security-review-request.md), for the owner to send when they choose.
-- **Testing the prototype with teachers and students (0.3):** needed to finish Phase 0, and before Phase 1's UI. The session plan is ready: [`prototype-testing.md`](../prototype-testing.md). The prototype is private right now (checked 23 November 2026), so teachers and students can't open it: before the first session, share it by link from its Share menu. The project manager is first fixing the keyboard gaps it found (Up next).
 - **Sharing the teacher page:** it's private too (checked 23 November 2026), so share it by link from its Share menu before sending it to teachers.
 - **The final name:** before the teacher page is shared widely.
 - **The free tier's limits:** before Phase 3.
@@ -25,7 +24,7 @@ The owner's own items, from the roadmap. They're listed so nothing is forgotten;
 
 ## In progress
 
-Nothing claimed.
+- **Step 0** (4 December 2026, this session: https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL): the Phase 1 decision, plan and docs.
 
 ---
 
@@ -33,12 +32,24 @@ Nothing claimed.
 
 In order. Each step leaves the branch working.
 
-1. **1.1, the app shell (D7):** plan it from the prototype (the slim top bar, the tool dock, the "What do you want to do?" box, zoom, tool names as words, phone layouts) into steps in the canvas plan, then build them.
-2. **1.2, the contextual bar (D7):** a bar beside what's selected, for every object type, in place of the style bar and the details for sighted users.
-3. **2.9, the rest:** link a table of values to a graph, both ways; and Link Function to Graph (select just an equation and a graph, right-click): the graph follows the equation as it's typed. The owner chose to build it here, after 1.1 and 1.2 (1 December 2026), logged in the roadmap's Decisions.
-4. **Sync: a shape left out after a rare merge.** The random three-store sync test (`sync.test.ts`) still finds, about once in 25,000 runs, a shape that merges into one with no `size`, so it's left out of the board. The test's Yjs client ids now come from its seed (28 November 2026), so a failure replays from the seed fast-check prints; 125,000 seeded runs haven't hit it yet. When CI or a stress run does, replay it, find which commands do it and keep that object whole as `shapeContent` does for kind and points. Low priority: about 1 in 25,000 runs, and it can no longer take CI down. The test no longer shrinks a failure, so it can't run CI out of memory meanwhile.
+Phase 1 (1.1 to 1.7), steps in [`phase1-plan.md`](../phase1-plan.md), decided 4 December 2026:
 
-1.3 to 1.7 wait for the prototype tests (0.3).
+1. **Step 1:** the top bar (1.1).
+2. **Step 2:** the tool dock, zoom and drawers (1.1).
+3. **Step 3:** the command box (1.1).
+4. **Step 4:** the contextual bar, placement and keyboard (1.2).
+5. **Step 5:** controls per object type; the style bar leaves the shell (1.2).
+6. **Step 6:** geometry focus in place, zoom and dim (1.3).
+7. **Step 7:** GeometryMode in place (1.3).
+8. **Step 8:** drag graph points on the board (1.4).
+9. **Step 9:** graphing focus in place on small screens (1.4).
+10. **Step 10:** solving steps under the equation (1.5).
+11. **Step 11:** course workspaces, Simple and Advanced (1.6).
+12. **Step 12:** teacher and student modes (1.7).
+13. **Step 13:** whole-suite and accessibility checks; the screen-reader checklist.
+14. **Step 14:** ask the owner whether to open the PR.
+15. **2.9, the rest:** link a table of values to a graph, both ways; and Link Function to Graph (select just an equation and a graph, right-click): the graph follows the equation as it's typed. The owner chose to build it here, after 1.1 and 1.2 (1 December 2026), logged in the roadmap's Decisions.
+16. **Sync: a shape left out after a rare merge.** The random three-store sync test (`sync.test.ts`) still finds, about once in 25,000 runs, a shape that merges into one with no `size`, so it's left out of the board. The test's Yjs client ids now come from its seed (28 November 2026), so a failure replays from the seed fast-check prints; 125,000 seeded runs haven't hit it yet. When CI or a stress run does, replay it, find which commands do it and keep that object whole as `shapeContent` does for kind and points. Low priority: about 1 in 25,000 runs, and it can no longer take CI down. The test no longer shrinks a failure, so it can't run CI out of memory meanwhile.
 
 ---
 

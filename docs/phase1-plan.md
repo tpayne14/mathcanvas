@@ -1,0 +1,108 @@
+# Phase 1: the new interface (1.1 to 1.7)
+
+**Written:** 4 December 2026. **Last updated:** 4 December 2026 (Step 0 done). **Roadmap items:** 1.1 to 1.7. Like [`canvas-plan.md`](canvas-plan.md), each step leaves the branch working, and a "Done" note is added to it as it lands.
+
+The owner decided on 4 December 2026 that the prototype testing (0.3) is good enough, so the rest of Phase 1 is built now, to the prototype ([`docs/prototype/ui-prototype.html`](prototype/ui-prototype.html), published at https://claude.ai/artifact/GGC7wwHPSYTxHm3QDhzZ3D) as it stands. Testing continues on the real app. 1.0 and 1.8 are done.
+
+**Done when:** a student can write, graph, build a shape and solve a step without a separate screen (geometry zooms in place), axe passes, and screen readers have been checked.
+
+## Ground rules
+
+- Work on `redesign` only; never force-push, never open a PR unasked.
+- Read `docs/pm/board.md` first; claim each step under "In progress" (date, session link) and push the claim; move it to "Done" with one line.
+- One step at a time. Each ends with `npm run lint`, `format:check`, `typecheck`, `npm test` and `npm run test:e2e -- --trace off` passing, then commit, push, check CI.
+- With each step: update the roadmap item and "Last updated", the teacher page (statuses, "We are here", "What MathCanvas can do today", both dates) and republish it; update and republish the prototype if the design deviates.
+- Keep what works: every keyboard shortcut, voice command (`src/voice/boardCommands.ts`), screen-reader name and outline feature. A moved control keeps its accessible name where possible; a changed e2e selector is updated in the same commit. Never skip or delete a test to get green.
+- Design rules: targets at least 44 px and 8 px apart, Compact ignored (`buttonSize` at least Standard), color never the only cue, nothing under 14 px, tokens only. Layers: dock 5, contextual bar 20, top bar 25, drawers 30, dialogs 40, messages 50.
+- Ask the owner only for something students or teachers will see that the prototype, roadmap and design system don't settle.
+
+## Code map (on `origin/redesign`, 4 December 2026)
+
+- `src/App.tsx` holds the whole shell: floating islands (about L985 to L1110), the right `Sidebar` with `OutlinePanel` and `Inspector` (L1219 to L1271), three full-screen editors (L1273 to L1335: `InteractiveGraphing`, `GeometryMode`, `SolveSteps`), `covered` (L227), `phone` (L233), the F6 `REGIONS` list (L115) and the letter-shortcut handler (L396 to L433, `header` hard-coded at L402 and L426). When the shell moves, keep those ids or update both.
+- Tools: `TOOL_INFO` / `TOOLS` in `src/ui/tools.tsx`; 16 tools with keys S, M, R, D, O, A, L, P, H, T, F, G, N, Y, B, E; `ToolIsland` in `src/ui/Toolbar.tsx` also has Add object.
+- Style and details: `StyleBar` (`src/ui/StyleBar.tsx`, parts from `styleParts` in `src/doc/style.ts`) and `Inspector` with panels in `src/ui/inspector/`. The Inspector registers focus targets (`registerFirstField`, `registerNameField`, `registerLinkField`) that App uses; keep them working in the details drawer.
+- Commands: `boardCommand` (`src/voice/commands.ts`), `runBoardCommand` and `findObjects` (`src/voice/boardCommands.ts`), `VOICE_COMMANDS`, `AddObjectDialog`'s `onAdd`. Typed and spoken commands are one code path.
+- Placement: `controller.screenBounds(id)`, `boundsOf`, `toClient()`, `panelBeside`, `useBesideSpot`, `LinkIcon.tsx`'s rAF follow pattern; `GraphEditPanel` clamps against `[data-canvas-bar=top|bottom]`, so keep those attributes.
+- Base components: `src/ui/base/` (Button, ToggleButton, ToolButton, ButtonGroup, SegmentedControl, Switch, Field, Menu, ContextMenu, Dialog, Drawer). New shell parts use them; migrating old panels isn't required.
+- e2e: names to keep stable are the tool names (`openApp` waits for an enabled "Rectangle"), the "Tools" group, Add object, Menu, Zoom in/out, Undo, Redo, Keyboard shortcuts, Full screen (`data-testid=fullscreen`), the Pen style and Highlighter style groups, inspector field labels and the Outline listbox. `dragOnCanvas` uses `CANVAS_TOP = 140`: recompute it from the board's box when the bars move. `voice.spec.ts` L202 checks the bars don't overlap; `a11y.spec.ts` L211 measures the Tools group.
+
+## Steps
+
+**Step 0. Record the decision and the plan (docs only).** Decisions row, 0.3 Done, Phase 1 In progress, this file, the board, the teacher page.
+
+### 1.1 The app shell
+
+**Step 1. The top bar.** `src/ui/shell/TopBar.tsx`, a solid `<header data-canvas-bar="top">` at z 25, replacing the top islands. In order: menu button (the existing `MainMenu` items and save status), "MathCanvas", the board's name (the doc's title, else nothing), the command box button ("What do you want to do?", `/` hint; opens Add object until Step 3), the course workspace select (not rendered until Step 11), Read aloud (one button with a word, "Read selected" or "Read board"), Hold to talk (`data-testid=mic`), Full screen (`useFullscreen` / `FullscreenButton`, moved from the bottom right), List (toggles the outline drawer), Class (Step 12), Aa (a menu: Text size A− / A+, Button size, High contrast), and the Student/Teacher control (not rendered until Step 12). `ReadingStrip`, the file error alert and `VoiceStrip` stay below it.
+
+**Step 2. The tool dock, zoom and drawers.**
+
+- `src/ui/shell/ToolDock.tsx`: a left `nav aria-label="Tools"` with an inner `role="group" aria-label="Tools"`, built from `ToolButton`, icon above a word always (the `showToolNames` key stays so old saves load, but is ignored). Order: Select, Pen, Highlighter, Text, Formula (word may read "Math"; accessible name unchanged), then Move, Eraser, Rectangle, Oval, Diamond, Line, Arrow, Graph, Number line, Geometry, Table, then Add object.
+- Undo/redo and a joined − / % (fit) / + zoom group at the bottom left; Keyboard shortcuts stays bottom right on wide screens.
+- The right `Sidebar` is replaced by `Drawer`s: List holds `OutlinePanel`; the details (`Inspector`) open from the contextual bar's More, Details and from today's shortcut. `sidebarOpen` defaults to false in the new shell.
+- Layouts by the prototype's breakpoints (compact is width at most 760 or height at most 520): portrait phone has a two-row top bar and a horizontally scrolling dock along the bottom; landscape phone has one slim row and an icon-only dock (names kept for screen readers, shown on hover and focus); compact hides the wordmark, board name and button words.
+- Tests: update the helpers and specs for moved controls; add `e2e/shell.spec.ts` (each layout at 1280x800, 390x844 and 844x390; every control at least 44 px; no overlap between bar, dock and zoom; axe in light, dark and high contrast).
+
+**Step 3. The command box.** `src/ui/shell/CommandBox.tsx`, a combobox dialog like the prototype's `#palette`. Opens with `/` outside a field, Ctrl/⌘+K and the top bar button; ↑/↓ choose, Enter runs, Esc closes and returns focus. Placeholder "Type or say it: graph y = 3x − 2, solve, add text…"; empty state "Nothing matches yet. Try “graph y = 3x − 2” or “solve”." `src/ui/shell/commands.ts` lists suggestions as `{label, kind, words, command}` where `command` is a `BoardCommand` or a shell action (settings, list, full screen, workspace, mode). Free text that matches nothing goes through `boardCommand([text])`; if it parses, that is the top row. Running a row calls `runBoardCommand` with the `BoardContext` App builds for voice (lifted out of the voice effect, L761 to L793, into a hook both use). Covers every tool; add equation, graph, text, table; "graph <expr>" (new graph, or adds to the selected graph); typed math such as `2x+5=13` (Add the equation, Solve step by step); read aloud, undo/redo, zoom, fit, full screen, settings, list; Aa options and workspace/mode once they exist. Results are announced through the existing live regions. Unit tests for matching; an e2e test for `/`, typing, choosing and running.
+
+### 1.2 The contextual bar
+
+**Step 4. The bar, placement and keyboard.** `src/ui/shell/ContextBar.tsx`, `role="toolbar"`, `aria-label="<type> tools"`, z 20. Centered above the selection's screen box, 10 px gap, clamped 8 px inside the board; flips below if no room, never covers the selection; pinned above the dock on portrait phones; hidden while the object is moved, resized, edited in place or the view animates; follows pan and zoom. One Tab stop right after its object, buttons `tabindex=-1`, ←/→ wrap, Home/End, Esc returns to the object; overflow scrolls sideways, buttons never shrink, a More `Menu` holds the rest. F6 still cycles regions. Delete shows a message with Undo for about 7 s, through the existing announcer.
+
+**Step 5. Controls per type.** Everything today's `StyleBar` and `Inspector` offer moves into the bar:
+
+- Text: Edit, Read aloud, Bigger, Smaller, B/I/U, Color, More. Equation: Edit, Solve step by step, Read aloud, Color terms, More. Graph: Edit function, Listen, Describe, More (Make square, …). Geometry: Edit shape (primary), Describe, More.
+- Pen and highlighter: color and width. Shape, line, arrow: stroke, fill, line style, arrowheads. Table: Edit, add/remove row or column, text size. Number line: Edit, text size. Picture: Describe (alt text), Replace. Frame: Rename, Empty frame. Multiple selection: shared style controls, Align, Group/Frame, Delete.
+- More, for every type: Duplicate, Delete, Lock, Link, Copy as picture, Bring forward/back, Details (opens the Inspector drawer).
+- Then remove `StyleBar` from the shell; the `Inspector` stays as the details drawer (the screen-reader and keyboard path; the roadmap says the bar replaces it for sighted users).
+- Tests: a unit test per type's action list; e2e selects each type, Tabs to the bar and runs one action.
+
+### 1.3 Focus in place for geometry
+
+**Step 6. Zoom and dim.** Edit shape, Enter, double-click or the command opens editing. A new `zoomToObject(id, {margin})` on the controller animates the view to fit (about 0.45 s, instant with Reduce motion, 32 px sides, 40 compact, room left for Done). A dim layer covers the rest, with pointer events off the other objects; a press on it exits. Done (primary, `--mc-size-target-key`) is pinned top-left at 12 px in every layout, with "Editing the <name> · Esc also goes back" beside it (hidden in compact). Esc or Done zooms back, focuses the object and says "Back to the board."
+
+**Step 7. GeometryMode in place.** `GeometryMode` renders inside the object's on-screen box and follows the board's zoom. Its toolbars (`geometryTools.tsx`, `SnapSwitches.tsx`, `FigureMenu.tsx`) become the contextual bar's contents while focused, at the top next to Done. Remove the full-screen overlay mount; keep all logic and tests (a layout change, not a rewrite). The ten geometry e2e specs pass, with chrome selectors updated.
+
+### 1.4 Graphing on the board
+
+**Step 8. Drag on the board.** With a graph selected, its points, line handles and pieces drag on the board's `GraphPlot` (`src/math/plot.ts`, `src/ui/graphing/`), with the same edits `InteractiveGraphing` uses; handles are `role="slider"` with arrow keys, PageUp/PageDown, Home/End. One undo step per drag. Piece tools move to the graph's contextual bar. "Edit function" edits in place in the bar or in a field under the graph.
+
+**Step 9. Small screens only.** `InteractiveGraphing` is used only in compact layouts, redone as focus in place (Step 6's zoom, dim and Done). On wide screens the overlay mount goes. `graphing.spec.ts` and `graph-grid.spec.ts` pass.
+
+### 1.5 Solving on the board
+
+**Step 10. Steps under the equation.** `SolveSteps` renders in the board's HTML layer under its equation, as a "Step by step" section with a left accent border and "Close the steps": each accepted step as math with a ✓ chip naming the move; a "Next step" math field with Check and Hint ("Hint 1 of 3"); feedback beside it with `role="status"`, an icon and words. Steps are saved with the equation as today. Controls stay at least 44 px on screen when zoomed out: on a compact screen, zoom to 100% around the equation when solving starts; otherwise keep their screen size with an inverse scale. No full-screen mode. `solving.spec.ts` passes.
+
+### 1.6 Course workspaces, and Simple and Advanced
+
+**Step 11.** Settings `workspace` (Elementary, Middle school, Algebra, Geometry, Precalculus/Calculus, Statistics, All tools) and `view` (Simple | Advanced), both persisted with a settings version bump. A workspace select in the top bar. The dock keeps the fixed group, then a label with the workspace name, then only that workspace's tools that exist today: Elementary: Number line, Table. Middle school: Number line, Graph, Table, Geometry. Algebra: Graph, Table, Number line. Geometry: Geometry, Shapes, Line. Precalculus/Calculus: Graph, Table. Statistics: Table. The prototype's placeholders (algebra tiles, fraction bars, spinner…) are left out. "All tools" is the default, so nobody loses a tool. Simple shows the bar's first group plus More; Advanced shows all. Every tool stays reachable from the command box and its shortcut in any workspace. Locking a workspace for a class is Phase 3.
+
+### 1.7 Teacher and student modes
+
+**Step 12.** Setting `mode` (student | teacher, default student, persisted); a Student/Teacher `SegmentedControl` at the right of the top bar. Student mode is the cleaner one: the Simple view by default, no teacher-only items. Teacher mode unlocks Advanced by default, shows board-authoring extras (frames, locking objects, links) and a "Class" button opening a drawer saying classes come in Phase 3. Both modes are announced; an e2e test covers switching.
+
+### Finishing Phase 1
+
+**Step 13. Checks.** Whole e2e suite in Chromium and WebKit; `e2e/a11y.spec.ts` covers the shell, the bar, focus in place, graph handles and the steps in each theme; a Phase 1 section in `docs/screen-reader-checklist.md` for the owner to run with NVDA and VoiceOver (on the board as not holding anything up); Phase 1 items Done in the roadmap and teacher page, republished; the prototype updated and republished where the build differs.
+
+**Step 14. Ask the owner about the merge.** On the board's "Waiting on the owner": "Phase 1 is on `redesign`: open a PR to put it on the test link?" Notify per the playbook. Never open the PR unasked.
+
+## Gaps the prototype leaves, and the calls made here
+
+The owner can overrule any of them.
+
+- **Bars for pen, shape, table, number line, picture, frame and multi-select:** today's style-bar and details controls, as words.
+- **Planned tools:** not shown in workspaces until they exist.
+- **Existing users:** "All tools" is the default workspace, so nothing disappears.
+- **The Inspector** stays as a details drawer, for screen readers and keyboards.
+- **Teacher mode** before Phase 3 only shows authoring extras and Advanced.
+
+## Verification
+
+- Each step: lint, format, typecheck, unit tests and e2e pass, CI green on the push.
+- Manual check at 1280x800, 390x844 and 844x390 with screenshots at deviceScaleFactor 1: bar, dock and zoom placement; the contextual bar beside each type, never covering it; geometry focus (zoom, dim, Done top-left, Esc back); a graph point dragged on the board; two steps solved under an equation with controls at least 44 px on a phone.
+- Keyboard-only run: Tab to an object, Tab to its bar, ←/→, Enter, Esc; `/` command box; F6 regions.
+- The prototype's "Things to try" work in the real app: solve 2x + 5 = 13 on the board, drag a graph dot, Edit shape and drag a corner, `/` then "graph y = 3x − 2", keyboard-only, switch to Teacher.
+
+## Progress
+
+- **Step 0:** done 4 December 2026 (this plan, the decision, the board and the teacher page).
