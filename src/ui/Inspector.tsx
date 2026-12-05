@@ -22,8 +22,7 @@ import { TableDetails } from "./inspector/TableDetails";
 import { GraphEditor } from "./inspector/GraphEditor";
 import { LinkDetails } from "./inspector/LinkDetails";
 import { rememberTextSize } from "../settings/settings";
-
-const FONT_SIZES = [16, 20, 28, 36, 48, 64] as const;
+import { FONT_SIZES } from "./shell/textSizes";
 
 export interface InspectorProps {
   objects: readonly DocObject[];

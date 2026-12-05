@@ -4,6 +4,9 @@ import {
   ChevronsDown,
   ChevronsUp,
   Headphones,
+  ALargeSmall,
+  ArrowDownToLine,
+  Frame,
   ListChecks,
   Square,
   Copy,
@@ -36,6 +39,8 @@ import { Button } from "../base/Button";
 import { Menu, type MenuItem } from "../base/Menu";
 import type { BoardAction } from "../../canvas/svg/boardActions";
 import { placeBar } from "./contextBarPlacement";
+import { stepFontSize } from "./textSizes";
+import { rememberTextSize } from "../../settings/settings";
 
 /**
  * The bar that floats over the selected object (docs/design-system.md; the prototype's contextual bar): what
@@ -58,6 +63,8 @@ export function ContextBar({
   style,
   onLink,
   onCommand,
+  onFontSize,
+  onGroup,
 }: {
   objects: readonly DocObject[];
   canvas: RefObject<CanvasController | null>;
@@ -76,6 +83,10 @@ export function ContextBar({
   onLink?(id: string): void;
   /** Runs a typed or spoken command ("solve", "play") as the command box would. */
   onCommand?(text: string): void;
+  /** Sets a text or equation's size (Bigger and Smaller). */
+  onFontSize?(id: string, size: number): void;
+  /** Puts the selected objects in a new frame (Group). */
+  onGroup?(ids: readonly string[]): void;
 }) {
   const bar = useRef<HTMLDivElement>(null);
   const [dragging, setDragging] = useState(false);
@@ -265,6 +276,39 @@ export function ContextBar({
               onClick={() => onCommand("make square")}
             >
               Make square
+            </Button>
+          ) : null}
+          {only && onFontSize && (only.type === "text" || only.type === "equation")
+            ? ([1, -1] as const).map((d) => (
+                <Button
+                  key={d}
+                  data-bar-item=""
+                  tabIndex={tab(n++)}
+                  icon={<ALargeSmall size={18} />}
+                  onClick={() => {
+                    const size = stepFontSize(only.fontSize, d);
+                    rememberTextSize(only.type === "equation" ? "equation" : "text", size);
+                    onFontSize(only.id, size);
+                    announce(`Text size ${size}`);
+                  }}
+                >
+                  {d === 1 ? "Bigger" : "Smaller"}
+                </Button>
+              ))
+            : null}
+          {only?.type === "frame" ? (
+            <Button
+              data-bar-item=""
+              tabIndex={tab(n++)}
+              icon={<ArrowDownToLine size={18} />}
+              onClick={() => run("emptyFrame")}
+            >
+              Empty frame
+            </Button>
+          ) : null}
+          {!simple && objects.length > 0 && !objects.some((o) => o.type === "frame") && onGroup ? (
+            <Button data-bar-item="" tabIndex={tab(n++)} icon={<Frame size={18} />} onClick={() => onGroup(ids)}>
+              Put in a frame
             </Button>
           ) : null}
           {onRead ? (

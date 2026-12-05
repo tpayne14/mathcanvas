@@ -1358,6 +1358,8 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                   }
                   onLink={() => focusInSidebar(() => linkField.current)}
                   onCommand={(text) => runTypedCommand(text)}
+                  onFontSize={(id, size) => actions.setFontSize(id, size)}
+                  onGroup={wrapInFrame}
                   canvas={canvas}
                   pinned={compact && !shortScreen}
                   hidden={Boolean(placement || inlineEdit || graphEdit)}

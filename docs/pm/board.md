@@ -29,7 +29,7 @@ The owner's own items, from the roadmap. (The prototype testing, 0.3, was judged
 
 ## In progress
 
-Nothing: Phase 1 waits on the owner's answer about the pull request (above); the follow-ups listed in the plan can be taken meanwhile.
+- **Phase 1 follow-ups** (5 December 2026, this session: https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL), at the owner's word to carry on before the pull request: bar controls (first part done), then dragging graph points on the board, then solving steps on the board.
 
 ---
 

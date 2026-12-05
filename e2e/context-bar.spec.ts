@@ -57,6 +57,25 @@ test.describe("the contextual bar", () => {
     await expect(page.locator(".mc-board")).toBeFocused();
   });
 
+  test("Bigger and Smaller change a text's size; Put in a frame groups, and Empty frame frees what is inside", async ({
+    page,
+  }) => {
+    await addText(page);
+    const bar = page.getByRole("toolbar", { name: "Text tools" });
+    const size = async () => (await boardObjects(page))[0]!.fontSize;
+    const before = await size();
+    await bar.getByRole("button", { name: "Bigger", exact: true }).click();
+    await expect.poll(size).toBeGreaterThan(before);
+    await bar.getByRole("button", { name: "Smaller", exact: true }).click();
+    await expect.poll(size).toBe(before);
+
+    await bar.getByRole("button", { name: "Put in a frame", exact: true }).click();
+    await expect.poll(async () => (await boardObjects(page)).some((o) => o.type === "frame")).toBe(true);
+    await expect(page.getByRole("toolbar", { name: "Frame tools" })).toBeVisible();
+    await page.getByRole("toolbar", { name: "Frame tools" }).getByRole("button", { name: "Empty frame" }).click();
+    await expect.poll(async () => (await boardObjects(page)).filter((o) => o.type !== "frame").length).toBe(1);
+  });
+
   test("is gone when nothing is selected", async ({ page }) => {
     await addText(page);
     await expect(page.getByRole("toolbar", { name: "Text tools" })).toBeVisible();
