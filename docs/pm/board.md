@@ -12,7 +12,7 @@ Decisions and blockers only the owner can clear. Each says what it holds up.
 
 ### Needs a decision
 
-- **Phase 1 is on `redesign`: open a pull request to put it on the test link?** The new top bar, tool dock, bar over a selection, Geometry, graphing and solving opened in place, course workspaces, and Student and Teacher modes are all on `redesign`; every check passes (unit tests, the whole e2e suite in Chromium and WebKit, accessibility checks in all three themes). It would replace what students and teachers see on `main` today, so it is your call. Still to do after it (listed in [`phase1-plan.md`](../phase1-plan.md)): a few controls in the bar, dragging a graph's points on the board, and drawing solving steps on the board. Nothing is held up while this waits: work goes on in `redesign`. Say "open the PR" and the next session does.
+Nothing now. The owner asked for the pull request on 5 December 2026: [pull request 19](https://github.com/tpayne14/mathcanvas/pull/19), Phase 1 into `main`. Merging it is the owner's.
 
 ### Not holding anything up yet
 
