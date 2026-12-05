@@ -12,10 +12,11 @@ Decisions and blockers only the owner can clear. Each says what it holds up.
 
 ### Not holding anything up yet
 
-The owner's own items, from the roadmap. (The prototype testing, 0.3, was judged good enough on 4 December 2026 and is off this list. The screen-reader checks of Phase 1 will join it at Step 13.) They're listed so nothing is forgotten; the project manager won't send notifications about them until they hold up work.
+The owner's own items, from the roadmap. (The prototype testing, 0.3, was judged good enough on 4 December 2026 and is off this list. The screen-reader checks of Phase 1 are below.) They're listed so nothing is forgotten; the project manager won't send notifications about them until they hold up work.
 
 - **The cryptographer's review of the security design (0.1):** needed before any code that handles keys (Phase 3). The email asking two or three reviewers for a fixed-price quote, who to ask and what to attach are ready in [`security-review-request.md`](../security-review-request.md), for the owner to send when they choose.
 - **Sharing the teacher page:** it's private too (checked 23 November 2026), so share it by link from its Share menu before sending it to teachers.
+- **The screen-reader checks of the new interface:** section 11 of [`screen-reader-checklist.md`](../screen-reader-checklist.md), with NVDA and VoiceOver, when you have time. Nothing is held up on it.
 - **The final name:** before the teacher page is shared widely.
 - **The free tier's limits:** before Phase 3.
 - **Trying the new board on an iPad:** open the test link (the new board is on it since 28 November 2026) and pan a full board, draw, select, move and type. In CI's WebKit (no GPU) a 500-object board pans in about 150 ms against 30 ms in Chrome, which may only be the missing GPU ([canvas plan](../canvas-plan.md), section 8). Best before 1.8.

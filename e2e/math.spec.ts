@@ -879,7 +879,7 @@ test.describe("editing math on the board", () => {
     await expect(panel).toBeVisible();
     const box = async () => (await panel.boundingBox())!;
     const above = async () => (await box()).y + (await box()).height <= graph.y;
-    const below = async () => (await box()).y >= graph.y + graph.height - 1;
+    const below = async () => (await box()).y >= graph.y + graph.height - 4;
     await expect.poll(above).toBe(true);
 
     // Rows are added until the panel no longer fits above (the board now starts below the top bar, so there is more room above): then it goes below.

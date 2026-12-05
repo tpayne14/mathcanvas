@@ -121,6 +121,65 @@ test.describe("axe: no serious or critical violations", () => {
   });
 });
 
+/** The Phase 1 shell (roadmap 1.1 to 1.7) in every theme: the top bar and its panels, the bar over a selection, and editing in place. */
+test.describe("axe: the Phase 1 shell", () => {
+  for (const theme of THEMES) {
+    test(`top bar panels, command box and the bar over a selection, ${theme} theme`, async ({ page }, testInfo) => {
+      await openApp(page);
+      await setTheme(page, theme);
+      await openApp(page);
+      await page.getByRole("button", { name: "Aa", exact: true }).click();
+      await page.getByRole("radio", { name: "Teacher" }).click();
+      await expect(page.getByRole("radio", { name: "Teacher" })).toBeChecked();
+      await expectAccessible(page, testInfo, `aa-panel-${theme}`);
+      await page.keyboard.press("Escape");
+      await page.getByRole("combobox", { name: "Workspace" }).selectOption("algebra");
+      await expectAccessible(page, testInfo, `workspace-${theme}`);
+      await page.getByRole("button", { name: "Class", exact: true }).click();
+      await expect(page.getByRole("dialog", { name: "Classes" })).toBeVisible();
+      await expectAccessible(page, testInfo, `class-${theme}`);
+      await page.keyboard.press("Escape");
+      await page.getByRole("button", { name: /^What do you want to do/ }).click();
+      await page.keyboard.type("graph y = 3x");
+      await expect(
+        page.getByRole("dialog", { name: "What do you want to do?" }).getByRole("option").first(),
+      ).toBeVisible();
+      await expectAccessible(page, testInfo, `command-box-${theme}`);
+      await page.keyboard.press("Escape");
+      await addWithKeyboard(page, { kind: "Rectangle", text: "Area" });
+      await expect(page.getByRole("toolbar", { name: "Rectangle tools" })).toBeVisible();
+      await expectAccessible(page, testInfo, `bar-${theme}`);
+    });
+
+    test(`geometry, graphing and solving in place, ${theme} theme`, async ({ page }, testInfo) => {
+      await openApp(page);
+      await setTheme(page, theme);
+      await openApp(page);
+      await page.getByRole("button", { name: "Geometry", exact: true }).click();
+      await page.mouse.click(420, 420);
+      await expect(page.getByRole("heading", { name: "Geometry: Geometry 1" })).toBeVisible();
+      await expect(page.getByTestId("focus-frame")).toBeVisible();
+      await expectAccessible(page, testInfo, `geometry-in-place-${theme}`);
+      await page.getByRole("button", { name: "Done", exact: true }).click();
+      await expect(page.getByTestId("focus-frame")).toHaveCount(0);
+
+      await page.getByRole("button", { name: "Graph", exact: true }).click();
+      await page.mouse.click(300, 260);
+      await expect(page.getByTestId("inline-math")).toBeFocused();
+      await page.keyboard.type("y=x");
+      await page.getByRole("button", { name: "Interactive graphing" }).click();
+      await expect(page.getByRole("heading", { name: /^Interactive graphing/ })).toBeVisible();
+      await expectAccessible(page, testInfo, `graphing-in-place-${theme}`);
+      await page.getByRole("button", { name: "Done", exact: true }).click();
+
+      await addWithKeyboard(page, { kind: "Equation", latex: "2x+3=7", x: 200, y: 20 });
+      await page.locator("#details-region").getByRole("button", { name: "Solve step by step" }).click();
+      await expect(page.getByTestId("solve-steps")).toBeVisible();
+      await expectAccessible(page, testInfo, `solving-in-place-${theme}`);
+    });
+  }
+});
+
 test.describe("layout and targets", () => {
   for (const [setting, size] of [
     ["compact", 36],
