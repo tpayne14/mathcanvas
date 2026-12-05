@@ -29,7 +29,7 @@ The owner's own items, from the roadmap. (The prototype testing, 0.3, was judged
 
 ## In progress
 
-- **Phase 1 follow-ups** (5 December 2026, this session: https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL), at the owner's word to carry on before the pull request: bar controls (first part done), dragging graph points on the board (done), then solving steps on the board.
+- **Phase 1 follow-ups** (5 December 2026, this session: https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL), at the owner's word to carry on before the pull request: bar controls (first part done), dragging graph points on the board (done), solving steps on the board (checked: already there). Left in 1.2 and 1.3: a graph's Describe and Edit function, table rows and columns, picture Describe and Replace, frame Rename, Align, and Geometry's tools in the floating bar.
 
 ---
 
