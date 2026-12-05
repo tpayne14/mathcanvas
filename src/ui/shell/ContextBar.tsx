@@ -143,13 +143,15 @@ export function ContextBar({
       if (el) {
         const area = boardArea();
         // With no selection (a drawing tool in hand) it sits at the top middle of the board.
-        const union = !visible
-          ? null
-          : ids.length
-            ? boundsUnion(canvas.current, ids)
-            : area
-              ? { left: area.left + area.width / 2, top: area.top, width: 0, height: 0 }
-              : null;
+        // A table being filled in on the board has its own buttons under it: the bar would cover them.
+        const union =
+          !visible || document.querySelector(".mc-table-editor")
+            ? null
+            : ids.length
+              ? boundsUnion(canvas.current, ids)
+              : area
+                ? { left: area.left + area.width / 2, top: area.top, width: 0, height: 0 }
+                : null;
         if (union && area) {
           // Never wider than the board it floats over (the drawers take the right of it): it wraps instead.
           el.style.maxWidth = `${Math.max(0, area.width - 16)}px`;
