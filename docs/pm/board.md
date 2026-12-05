@@ -2,13 +2,17 @@
 
 Kept by the project manager, as [its playbook](playbook.md) says. Any session that takes on work claims it under "In progress" first, so two sessions don't do the same thing.
 
-**Last updated:** 4 December 2026 (Phase 1 Step 1).
+**Last updated:** 5 December 2026 (Phase 1 Steps 0 to 13 done; Step 14 asks the owner).
 
 ---
 
 ## Waiting on the owner
 
 Decisions and blockers only the owner can clear. Each says what it holds up.
+
+### Needs a decision
+
+- **Phase 1 is on `redesign`: open a pull request to put it on the test link?** The new top bar, tool dock, bar over a selection, Geometry, graphing and solving opened in place, course workspaces, and Student and Teacher modes are all on `redesign`; every check passes (unit tests, the whole e2e suite in Chromium and WebKit, accessibility checks in all three themes). It would replace what students and teachers see on `main` today, so it is your call. Still to do after it (listed in [`phase1-plan.md`](../phase1-plan.md)): a few controls in the bar, dragging a graph's points on the board, and drawing solving steps on the board. Nothing is held up while this waits: work goes on in `redesign`. Say "open the PR" and the next session does.
 
 ### Not holding anything up yet
 
@@ -25,7 +29,7 @@ The owner's own items, from the roadmap. (The prototype testing, 0.3, was judged
 
 ## In progress
 
-- **Step 13** (4 December 2026, this session: https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL): whole-suite and accessibility checks; the screen-reader checklist.
+Nothing: Phase 1 waits on the owner's answer about the pull request (above); the follow-ups listed in the plan can be taken meanwhile.
 
 ---
 
@@ -35,13 +39,14 @@ In order. Each step leaves the branch working.
 
 Phase 1 (1.1 to 1.7), steps in [`phase1-plan.md`](../phase1-plan.md), decided 4 December 2026:
 
-1. **Step 14:** ask the owner whether to open the PR.
-2. **2.9, the rest:** link a table of values to a graph, both ways; and Link Function to Graph (select just an equation and a graph, right-click): the graph follows the equation as it's typed. The owner chose to build it here, after 1.1 and 1.2 (1 December 2026), logged in the roadmap's Decisions.
-3. **Sync: a shape left out after a rare merge.** The random three-store sync test (`sync.test.ts`) still finds, about once in 25,000 runs, a shape that merges into one with no `size`, so it's left out of the board. The test's Yjs client ids now come from its seed (28 November 2026), so a failure replays from the seed fast-check prints; 125,000 seeded runs haven't hit it yet. When CI or a stress run does, replay it, find which commands do it and keep that object whole as `shapeContent` does for kind and points. Low priority: about 1 in 25,000 runs, and it can no longer take CI down. The test no longer shrinks a failure, so it can't run CI out of memory meanwhile.
+1. **2.9, the rest:** link a table of values to a graph, both ways; and Link Function to Graph (select just an equation and a graph, right-click): the graph follows the equation as it's typed. The owner chose to build it here, after 1.1 and 1.2 (1 December 2026), logged in the roadmap's Decisions.
+2. **Sync: a shape left out after a rare merge.** The random three-store sync test (`sync.test.ts`) still finds, about once in 25,000 runs, a shape that merges into one with no `size`, so it's left out of the board. The test's Yjs client ids now come from its seed (28 November 2026), so a failure replays from the seed fast-check prints; 125,000 seeded runs haven't hit it yet. When CI or a stress run does, replay it, find which commands do it and keep that object whole as `shapeContent` does for kind and points. Low priority: about 1 in 25,000 runs, and it can no longer take CI down. The test no longer shrinks a failure, so it can't run CI out of memory meanwhile.
 
 ---
 
 ## Done
+
+- **5 December 2026:** Phase 1, Step 13: the whole suite passes in Chromium and WebKit; accessibility checks cover the new shell in every theme; the screen-reader checklist has a section for the new interface (section 11); the roadmap and the teacher page show what is done and what is still to come. Only on `redesign`.
 
 - **4 December 2026:** Phase 1, Steps 11 and 12: course workspaces (the dock shows a course's tools), a Simple view that trims the bar over a selection, and Student and Teacher modes (in the Aa panel; Teacher adds a Class button that says classes come in Phase 3). Student starts in the Simple view, Teacher in Advanced. Only on `redesign`.
 
