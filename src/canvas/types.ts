@@ -119,6 +119,8 @@ export interface CanvasController {
   restoreView(): void;
   /** The color, fill and line width new drawings get. */
   setDrawingStyle(style: Partial<ObjectStyle>): void;
+  /** Starts editing an object's text or a table's cells in place (what Enter or a double-click does). False if it has none. */
+  edit(id: ObjectId): boolean;
   /** Does what the right-click menu does (duplicate, lock, delete…) to the selection: one undo step. */
   runAction(action: BoardAction): void;
 }

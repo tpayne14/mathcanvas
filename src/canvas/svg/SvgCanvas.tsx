@@ -2391,6 +2391,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
         if (back) animateTo(back);
       },
       runAction: (action) => boardAction.current(action),
+      edit: (id) => startTextEdit.current(id) !== false,
     };
   }, []);
 

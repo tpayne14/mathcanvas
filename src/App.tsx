@@ -70,7 +70,9 @@ import { makeGraphSquare } from "./ui/math/squareGraph";
 import { centredEdit, centredPlacement, type InlineEdit, type Placed } from "./ui/inlineEdit";
 import { InlineMathEditor, PlacementLayer } from "./ui/Placement";
 import { LinkIcon } from "./ui/LinkIcon";
+import { boardSize, readPicture } from "./ui/pictures";
 import { ContextBar } from "./ui/shell/ContextBar";
+import { ALIGNMENTS, alignMoves, type Align } from "./ui/shell/alignObjects";
 import { workspaceOf } from "./ui/shell/workspaces";
 import { OpenLink } from "./ui/OpenLink";
 import { StyleBar, type TextStyleKey } from "./ui/StyleBar";
@@ -369,6 +371,39 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     const objects = ids.map((id) => current.objects[id]).filter((o): o is DocObject => Boolean(o));
     const bounds = canvas.current?.boundsOf(ids) ?? estimatedBounds(objects);
     if (bounds) actions.wrapInFrame(ids, bounds);
+  };
+
+  /** Align (the bar): lines the selected objects up, as one undo step. */
+  const alignSelected = (how: Align) => {
+    const ids = store.getState().selection;
+    const current = store.getState().doc;
+    const boxes = ids.flatMap((id) => {
+      const box = canvas.current?.boundsOf([id]);
+      return box ? [{ id, box }] : [];
+    });
+    const changes = alignMoves(boxes, how).flatMap(({ id, dx, dy }) => {
+      const o = current.objects[id];
+      return o
+        ? [{ kind: "update" as const, id, patch: { position: { x: o.position.x + dx, y: o.position.y + dy } } }]
+        : [];
+    });
+    if (!changes.length) {
+      announce("Already lined up.");
+      return;
+    }
+    actions.applyChanges(changes);
+    announce(`Aligned ${ALIGNMENTS.find((a) => a.how === how)?.label.toLowerCase() ?? how}`);
+  };
+
+  /** Replace (the bar): another picture file in the picture's place, its description kept. */
+  const replacePicture = (id: ObjectId, file: File) => {
+    readPicture(file).then(
+      (p) => {
+        actions.update(id, { src: p.src, size: boardSize(p.width, p.height) }, "Replaced the picture");
+        announce("Replaced the picture. Check that its description still fits.");
+      },
+      () => announce("That file isn't a picture this browser can show."),
+    );
   };
 
   /** The board's "Add link" (its right-click menu, Ctrl + K): the object's Link field in the details panel. */
@@ -1360,6 +1395,13 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                   onCommand={(text) => runTypedCommand(text)}
                   onFontSize={(id, size) => actions.setFontSize(id, size)}
                   onGroup={wrapInFrame}
+                  onAlign={alignSelected}
+                  onDescribe={(obj) => {
+                    if (obj.type === "image") focusInSidebar(() => firstField.current);
+                    else announce(textForObjects([obj]));
+                  }}
+                  onRename={() => focusInSidebar(() => nameField.current)}
+                  onReplace={replacePicture}
                   canvas={canvas}
                   pinned={compact && !shortScreen}
                   hidden={Boolean(placement || inlineEdit || graphEdit)}

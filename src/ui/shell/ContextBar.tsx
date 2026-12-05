@@ -4,7 +4,12 @@ import {
   ChevronsDown,
   ChevronsUp,
   Headphones,
+  AlignStartVertical,
   ALargeSmall,
+  FileText,
+  ImagePlus,
+  Table2,
+  TextCursorInput,
   ArrowDownToLine,
   Frame,
   ListChecks,
@@ -40,6 +45,7 @@ import { Menu, type MenuItem } from "../base/Menu";
 import type { BoardAction } from "../../canvas/svg/boardActions";
 import { placeBar } from "./contextBarPlacement";
 import { stepFontSize } from "./textSizes";
+import { ALIGNMENTS, type Align } from "./alignObjects";
 import { rememberTextSize } from "../../settings/settings";
 
 /**
@@ -65,6 +71,10 @@ export function ContextBar({
   onCommand,
   onFontSize,
   onGroup,
+  onAlign,
+  onDescribe,
+  onRename,
+  onReplace,
 }: {
   objects: readonly DocObject[];
   canvas: RefObject<CanvasController | null>;
@@ -87,7 +97,16 @@ export function ContextBar({
   onFontSize?(id: string, size: number): void;
   /** Puts the selected objects in a new frame (Group). */
   onGroup?(ids: readonly string[]): void;
+  /** Lines the selected objects up (Align, for two or more). */
+  onAlign?(how: Align): void;
+  /** Describe: a picture's alt text field, or a graph said in words. */
+  onDescribe?(obj: DocObject): void;
+  /** Rename: the Name field of a frame. */
+  onRename?(id: string): void;
+  /** Replace: another picture file in the same place. */
+  onReplace?(id: string, file: File): void;
 }) {
+  const fileInput = useRef<HTMLInputElement>(null);
   const bar = useRef<HTMLDivElement>(null);
   const [dragging, setDragging] = useState(false);
   const [active, setActive] = useState(0);
@@ -279,6 +298,66 @@ export function ContextBar({
             >
               Make square
             </Button>
+          ) : null}
+          {only?.type === "table" ? (
+            <Button
+              data-bar-item=""
+              tabIndex={tab(n++)}
+              icon={<Table2 size={18} />}
+              onClick={() => canvas.current?.edit(only.id)}
+            >
+              Edit table
+            </Button>
+          ) : null}
+          {only && (only.type === "image" || only.type === "graph") && onDescribe ? (
+            <Button data-bar-item="" tabIndex={tab(n++)} icon={<FileText size={18} />} onClick={() => onDescribe(only)}>
+              Describe
+            </Button>
+          ) : null}
+          {only?.type === "image" && onReplace ? (
+            <>
+              <input
+                ref={fileInput}
+                type="file"
+                accept="image/*"
+                className="sr-only"
+                tabIndex={-1}
+                aria-label="Choose a picture to put here"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = "";
+                  if (file) onReplace(only.id, file);
+                }}
+              />
+              <Button
+                data-bar-item=""
+                tabIndex={tab(n++)}
+                icon={<ImagePlus size={18} />}
+                onClick={() => fileInput.current?.click()}
+              >
+                Replace
+              </Button>
+            </>
+          ) : null}
+          {only?.type === "frame" && onRename ? (
+            <Button
+              data-bar-item=""
+              tabIndex={tab(n++)}
+              icon={<TextCursorInput size={18} />}
+              onClick={() => onRename(only.id)}
+            >
+              Rename
+            </Button>
+          ) : null}
+          {objects.length > 1 && onAlign ? (
+            <Menu
+              data-bar-item=""
+              tabIndex={tab(n++)}
+              icon={<AlignStartVertical size={18} />}
+              items={ALIGNMENTS.map((a) => ({ label: a.label, onSelect: () => onAlign(a.how) }))}
+            >
+              Align
+            </Menu>
           ) : null}
           {only && onFontSize && (only.type === "text" || only.type === "equation")
             ? ([1, -1] as const).map((d) => (
