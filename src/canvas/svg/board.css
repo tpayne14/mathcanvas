@@ -122,6 +122,12 @@
   pointer-events: none !important;
 }
 
+/* A graph's points drag right on the board with the Select tool (roadmap 1.4), though the rest of the plot is inert. */
+.mc-board[data-tool="select"] .mc-board-plot [data-drag-point] {
+  pointer-events: auto !important;
+  cursor: move;
+}
+
 /* A graph's plot is see-through, as on the Excalidraw board, so strokes under it show. */
 .mc-board-plot .mc-graph.jxgbox {
   background-color: transparent;

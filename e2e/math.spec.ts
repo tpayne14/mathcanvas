@@ -131,6 +131,40 @@ test.describe("graphs", () => {
     await expect(details(page)).toContainText("Point A at (1, 3)");
   });
 
+  test("a point can be dragged straight on the board with the Select tool, without opening the graph", async ({
+    page,
+  }) => {
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 100, y: 100 });
+    await page.getByRole("button", { name: "Add point" }).click();
+    await expect(details(page)).toContainText("Point A at (0, 0)");
+    await expect(page.getByTestId("graph-edit")).toHaveCount(0);
+
+    const point = (await page.locator("[data-testid=graph-pieces] [data-point]").elementHandle())!;
+    const centre = async () => {
+      const box = (await point.boundingBox())!;
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    };
+    const board = (await page.getByTestId("graph-pieces").boundingBox())!;
+    const step = board.width / 20;
+    const start = await centre();
+    const target = { x: start.x + step * 3, y: start.y - step };
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.move(target.x, target.y, { steps: 8 });
+    await expect
+      .poll(async () => {
+        const now = await centre();
+        return Math.hypot(now.x - target.x, now.y - target.y);
+      })
+      .toBeLessThan(step / 4);
+    await page.mouse.up();
+    await expect(details(page)).toContainText("Point A at (3, 1)");
+    await expect(page.getByTestId("graph-edit")).toHaveCount(0);
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(details(page)).toContainText("Point A at (0, 0)");
+  });
+
   test("a point can be dragged on the canvas graph while the graph is being edited", async ({ page }) => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 100, y: 100 });

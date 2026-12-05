@@ -183,6 +183,7 @@ function GraphBox({ obj, onEdit, onSetParameter, onTypeParameter }: { obj: Graph
             id={obj.id}
             svg
             interactive={editing}
+            draggablePoints
             onViewChange={(viewport) => onEdit(obj.id, { viewport })}
             onMovePoint={(pointId, x, y) =>
               onEdit(obj.id, { plotPoints: obj.plotPoints.map((p) => (p.id === pointId ? { ...p, x, y } : p)) })
