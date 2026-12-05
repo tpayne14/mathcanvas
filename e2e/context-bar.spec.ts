@@ -62,7 +62,7 @@ test.describe("the contextual bar", () => {
   }) => {
     await addText(page);
     const bar = page.getByRole("toolbar", { name: "Text tools" });
-    const size = async () => (await boardObjects(page))[0]!.fontSize;
+    const size = async () => ((await boardObjects(page))[0] as unknown as { fontSize: number }).fontSize;
     const before = await size();
     await bar.getByRole("button", { name: "Bigger", exact: true }).click();
     await expect.poll(size).toBeGreaterThan(before);
