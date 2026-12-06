@@ -14,6 +14,8 @@ import { focusField } from "./focusField";
 import { rememberedTextSize } from "../settings/settings";
 import type { InlineEdit, Placed } from "./inlineEdit";
 import type { PlacementTool } from "./tools";
+import { onVirtualReturn } from "./math/virtualReturn";
+import { useKeyboardInset } from "./math/useKeyboardInset";
 
 /** A drag shorter than this (screen pixels) is a click: the graph gets its default size. */
 const CLICK_SLOP = 8;
@@ -154,6 +156,8 @@ export function InlineMathEditor(props: {
   onInteractive?(latex: string): void;
 }) {
   const { edit, at, zoom } = props;
+  // On a phone the math keyboard is half the screen: the field moves up above it.
+  const keyboardInset = useKeyboardInset();
   const field = useRef<MathfieldElement | null>(null);
   const holder = useRef<HTMLDivElement>(null);
   const finished = useRef(false);
@@ -204,12 +208,14 @@ export function InlineMathEditor(props: {
     };
     el.addEventListener("keydown", onKeyDown, true);
     el.addEventListener("focusout", onFocusOut);
+    const stopReturn = onVirtualReturn(el, () => finish(true));
     finishRef.current = finish;
     // If something takes focus as the field opens (the end of the click or tap
     // that placed it, or a busy computer), it's given back until the field has it.
     const stopFocusing = focusField(el, () => finished.current);
     return () => {
       stopFocusing();
+      stopReturn();
       el.removeEventListener("keydown", onKeyDown, true);
       el.removeEventListener("focusout", onFocusOut);
     };
@@ -250,7 +256,11 @@ export function InlineMathEditor(props: {
           style={{ left: at.x, top: at.y, width: edit.size.width * zoom, height: edit.size.height * zoom }}
         />
       ) : null}
-      <div ref={holder} className="fixed z-[7] flex flex-col items-start gap-1" style={{ left: at.x, top: at.y }}>
+      <div
+        ref={holder}
+        className="fixed z-[7] flex flex-col items-start gap-1"
+        style={{ left: at.x, top: keyboardInset ? Math.min(at.y, window.innerHeight - keyboardInset - 96) : at.y }}
+      >
         <math-field
           ref={field}
           aria-label={label}

@@ -72,7 +72,6 @@ import { InlineMathEditor, PlacementLayer } from "./ui/Placement";
 import { LinkIcon } from "./ui/LinkIcon";
 import { boardSize, readPicture } from "./ui/pictures";
 import { ContextBar } from "./ui/shell/ContextBar";
-import { HideKeyboard } from "./ui/shell/HideKeyboard";
 import { ALIGNMENTS, alignMoves, type Align } from "./ui/shell/alignObjects";
 import { workspaceOf } from "./ui/shell/workspaces";
 import { OpenLink } from "./ui/OpenLink";
@@ -1544,7 +1543,6 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
           </div>
           <div className={geometryOpen || graphing || solving ? "hidden" : "contents"}>{rowDock ? dock : null}</div>
         </div>
-        <HideKeyboard />
         <Dialog
           open={classOpen}
           onClose={() => setClassOpen(false)}

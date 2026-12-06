@@ -29,6 +29,8 @@ import { MathField } from "../math/MathField";
 import { ReadingStrip } from "../ReadingStrip";
 import { FocusFrame } from "../shell/FocusFrame";
 import { VoiceIsland, VoiceStrip } from "../VoiceControls";
+import { onVirtualReturn } from "../math/virtualReturn";
+import { useKeyboardInset } from "../math/useKeyboardInset";
 
 export interface SolveStepsProps {
   equation: Equation;
@@ -214,7 +216,9 @@ export function SolveSteps({ equation, actions, onClose, canvas, read, history }
     el.addEventListener("keydown", onKeyDown, true);
     el.addEventListener("input", onInput);
     el.addEventListener(SOLVE_HINT_EVENT, onHint);
+    const stopReturn = onVirtualReturn(el, () => handlers.current.check());
     return () => {
+      stopReturn();
       el.removeEventListener("keydown", onKeyDown, true);
       el.removeEventListener("input", onInput);
       el.removeEventListener(SOLVE_HINT_EVENT, onHint);
@@ -339,6 +343,11 @@ export function SolveSteps({ equation, actions, onClose, canvas, read, history }
           : "Show me the next step"
       : "Hint";
   const showKeep = feedback?.canKeep && feedback.latex === draft.trim();
+  const keyboardInset = useKeyboardInset();
+  // When the keyboard opens, the box being typed in is brought into view above it.
+  useEffect(() => {
+    if (keyboardInset) field.current?.scrollIntoView({ block: "nearest" });
+  }, [keyboardInset]);
 
   return (
     <div
@@ -348,58 +357,68 @@ export function SolveSteps({ equation, actions, onClose, canvas, read, history }
       data-testid="solve-steps"
       data-keeps-editing=""
       className="absolute inset-0 z-(--mc-z-dialog) flex flex-col text-fg"
+      // The keyboard covers the bottom of the screen: the steps and the box are kept above it.
+      style={{ paddingBottom: keyboardInset }}
     >
       {canvas ? <FocusFrame id={equation.id} canvas={canvas} onDone={onClose} catchPresses={false} /> : null}
       <header className="relative z-[1] flex flex-wrap items-center gap-2 border-b-2 border-border bg-bg p-2">
         <Button variant="primary" icon={<Check size={20} />} onClick={onClose} data-solve-done="">
           Done
         </Button>
-        <h2 id={titleId} className="mr-auto px-1 text-lg font-bold">
+        <h2 id={titleId} className="mr-auto min-w-0 flex-1 px-1 text-lg font-bold">
           Solve step by step: {name}
           <span className="sr-only"> (Escape also goes back)</span>
         </h2>
-        <Island role="group" aria-label="History" className="shadow-none">
-          <Button
-            variant="ghost"
-            iconOnly
-            icon={<Undo2 size={22} />}
-            disabled={!history.canUndo}
-            title={history.undoLabel ? `Undo: ${history.undoLabel}` : "Undo"}
-            onClick={() => actions.undo()}
-          >
-            Undo
-          </Button>
-          <Button
-            variant="ghost"
-            iconOnly
-            icon={<Redo2 size={22} />}
-            disabled={!history.canRedo}
-            title={history.redoLabel ? `Redo: ${history.redoLabel}` : "Redo"}
-            onClick={() => actions.redo()}
-          >
-            Redo
-          </Button>
-        </Island>
-        <VoiceIsland />
-        {read.supported ? (
-          <Island role="group" aria-label="Read aloud" className="shadow-none">
-            {read.speaking ? (
-              <Button variant="ghost" icon={<Square size={18} />} onClick={read.stop}>
-                Stop
-              </Button>
-            ) : (
-              <Button variant="ghost" icon={<Volume2 size={20} />} onClick={() => read.read(readAloud())}>
-                Read steps
-              </Button>
-            )}
+        {/* On a narrow screen the tools are one row that scrolls sideways, not three rows of the screen. */}
+        <div className="flex max-w-full min-w-0 items-center gap-2 overflow-x-auto">
+          <Island role="group" aria-label="History" className="shrink-0 shadow-none">
+            <Button
+              variant="ghost"
+              iconOnly
+              icon={<Undo2 size={22} />}
+              disabled={!history.canUndo}
+              title={history.undoLabel ? `Undo: ${history.undoLabel}` : "Undo"}
+              onClick={() => actions.undo()}
+            >
+              Undo
+            </Button>
+            <Button
+              variant="ghost"
+              iconOnly
+              icon={<Redo2 size={22} />}
+              disabled={!history.canRedo}
+              title={history.redoLabel ? `Redo: ${history.redoLabel}` : "Redo"}
+              onClick={() => actions.redo()}
+            >
+              Redo
+            </Button>
           </Island>
-        ) : null}
+          <VoiceIsland />
+          {read.supported ? (
+            <Island role="group" aria-label="Read aloud" className="shadow-none">
+              {read.speaking ? (
+                <Button variant="ghost" icon={<Square size={18} />} onClick={read.stop}>
+                  Stop
+                </Button>
+              ) : (
+                <Button variant="ghost" icon={<Volume2 size={20} />} onClick={() => read.read(readAloud())}>
+                  Read steps
+                </Button>
+              )}
+            </Island>
+          ) : null}
+        </div>
       </header>
       <div className="relative z-[1] flex flex-col gap-1 empty:hidden">
         <ReadingStrip />
       </div>
       {/* Where the equation is on the board: the board zooms to put it here, with the steps below it. */}
-      <div ref={equationArea} aria-hidden="true" className="h-40 shrink-0" data-testid="solve-equation-area" />
+      <div
+        ref={equationArea}
+        aria-hidden="true"
+        className="h-40 shrink-0 max-sm:h-28"
+        data-testid="solve-equation-area"
+      />
 
       <div className="relative z-[1] min-h-0 flex-1 overflow-y-auto border-t-4 border-fg bg-bg">
         <div className="mx-auto flex max-w-3xl flex-col gap-4 p-4 pb-24" data-solve-steps="">

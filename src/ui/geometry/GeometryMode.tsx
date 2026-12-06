@@ -2932,98 +2932,101 @@ export function GeometryMode({ geometry, actions, dark, onClose, canvas, read, h
           Geometry: {name}
           <span className="sr-only"> (Escape also goes back)</span>
         </h2>
-        {/* First after the title: the bar is pushed right, so this coming and going moves nothing else. */}
-        {selected.some((f) => f.type === "polygon") ? (
-          <Island role="group" aria-label="Tidy up" className="shadow-none" data-keeps-menu="">
-            <Button
-              variant="ghost"
-              title={`Make every angle of ${groupName(selected, byId)} the same${letters ? " (R)" : ""}`}
-              onClick={() => reset("angles")}
-              data-testid="reset-angles"
-            >
-              Reset angles
-            </Button>
-            <Button
-              variant="ghost"
-              title={`Make every side of ${groupName(selected, byId)} the same length${letters ? " (E)" : ""}`}
-              onClick={() => reset("sides")}
-              data-testid="reset-sides"
-            >
-              Reset sides
-            </Button>
-          </Island>
-        ) : null}
-        <Island role="group" aria-label="History" className="shadow-none">
-          <Button
-            variant="ghost"
-            iconOnly
-            icon={<Undo2 size={22} />}
-            disabled={!history.canUndo}
-            title={history.undoLabel ? `Undo: ${history.undoLabel}` : "Undo"}
-            onClick={() => actions.undo()}
-          >
-            Undo
-          </Button>
-          <Button
-            variant="ghost"
-            iconOnly
-            icon={<Redo2 size={22} />}
-            disabled={!history.canRedo}
-            title={history.redoLabel ? `Redo: ${history.redoLabel}` : "Redo"}
-            onClick={() => actions.redo()}
-          >
-            Redo
-          </Button>
-        </Island>
-        <SnapSwitches
-          grid={snapGrid}
-          edges={snapEdges}
-          sides={snapSides}
-          angles={snapAngles}
-          suspended={loose}
-          onChange={(which, on) => actions.setSnapping(geometry.id, which, on)}
-        />
-        <Island role="group" aria-label="Coordinates" className="shadow-none">
-          <Button
-            variant="tool"
-            aria-pressed={Boolean(geometry.showCoordinates)}
-            title={`Write each point's coordinates beside it${letters ? " (C)" : ""}`}
-            onClick={() => actions.setShowCoordinates(geometry.id, !geometry.showCoordinates)}
-            data-testid="show-coordinates"
-          >
-            Coordinates
-          </Button>
-          <Button
-            variant="tool"
-            aria-pressed={Boolean(geometry.axesBold)}
-            title="Bold axes: draw the x and y axes dark and thick"
-            onClick={() => actions.setAxesBold(geometry.id, !geometry.axesBold)}
-            data-testid="bold-axes"
-          >
-            Axes
-          </Button>
-        </Island>
-        <VoiceIsland />
-        {read.supported ? (
-          <Island role="group" aria-label="Read aloud" className="shadow-none">
-            {/* Icon only, so the top bar stays on one row with four snapping switches. */}
-            {read.speaking ? (
-              <Button variant="ghost" iconOnly icon={<Square size={18} />} title="Stop reading" onClick={read.stop}>
-                Stop
-              </Button>
-            ) : (
+        {/* On a phone the controls are one row that scrolls sideways, not rows of the screen. */}
+        <div className={phone ? "flex w-full min-w-0 items-center gap-1.5 overflow-x-auto" : "contents"}>
+          {/* First after the title: the bar is pushed right, so this coming and going moves nothing else. */}
+          {selected.some((f) => f.type === "polygon") ? (
+            <Island role="group" aria-label="Tidy up" className="shadow-none" data-keeps-menu="">
               <Button
                 variant="ghost"
-                iconOnly
-                icon={<Volume2 size={20} />}
-                title={selected.length ? "Read shape aloud" : "Read shapes aloud"}
-                onClick={() => read.read(readText())}
+                title={`Make every angle of ${groupName(selected, byId)} the same${letters ? " (R)" : ""}`}
+                onClick={() => reset("angles")}
+                data-testid="reset-angles"
               >
-                {selected.length ? "Read shape" : "Read shapes"}
+                Reset angles
               </Button>
-            )}
+              <Button
+                variant="ghost"
+                title={`Make every side of ${groupName(selected, byId)} the same length${letters ? " (E)" : ""}`}
+                onClick={() => reset("sides")}
+                data-testid="reset-sides"
+              >
+                Reset sides
+              </Button>
+            </Island>
+          ) : null}
+          <Island role="group" aria-label="History" className="shadow-none">
+            <Button
+              variant="ghost"
+              iconOnly
+              icon={<Undo2 size={22} />}
+              disabled={!history.canUndo}
+              title={history.undoLabel ? `Undo: ${history.undoLabel}` : "Undo"}
+              onClick={() => actions.undo()}
+            >
+              Undo
+            </Button>
+            <Button
+              variant="ghost"
+              iconOnly
+              icon={<Redo2 size={22} />}
+              disabled={!history.canRedo}
+              title={history.redoLabel ? `Redo: ${history.redoLabel}` : "Redo"}
+              onClick={() => actions.redo()}
+            >
+              Redo
+            </Button>
           </Island>
-        ) : null}
+          <SnapSwitches
+            grid={snapGrid}
+            edges={snapEdges}
+            sides={snapSides}
+            angles={snapAngles}
+            suspended={loose}
+            onChange={(which, on) => actions.setSnapping(geometry.id, which, on)}
+          />
+          <Island role="group" aria-label="Coordinates" className="shadow-none">
+            <Button
+              variant="tool"
+              aria-pressed={Boolean(geometry.showCoordinates)}
+              title={`Write each point's coordinates beside it${letters ? " (C)" : ""}`}
+              onClick={() => actions.setShowCoordinates(geometry.id, !geometry.showCoordinates)}
+              data-testid="show-coordinates"
+            >
+              Coordinates
+            </Button>
+            <Button
+              variant="tool"
+              aria-pressed={Boolean(geometry.axesBold)}
+              title="Bold axes: draw the x and y axes dark and thick"
+              onClick={() => actions.setAxesBold(geometry.id, !geometry.axesBold)}
+              data-testid="bold-axes"
+            >
+              Axes
+            </Button>
+          </Island>
+          <VoiceIsland />
+          {read.supported ? (
+            <Island role="group" aria-label="Read aloud" className="shadow-none">
+              {/* Icon only, so the top bar stays on one row with four snapping switches. */}
+              {read.speaking ? (
+                <Button variant="ghost" iconOnly icon={<Square size={18} />} title="Stop reading" onClick={read.stop}>
+                  Stop
+                </Button>
+              ) : (
+                <Button
+                  variant="ghost"
+                  iconOnly
+                  icon={<Volume2 size={20} />}
+                  title={selected.length ? "Read shape aloud" : "Read shapes aloud"}
+                  onClick={() => read.read(readText())}
+                >
+                  {selected.length ? "Read shape" : "Read shapes"}
+                </Button>
+              )}
+            </Island>
+          ) : null}
+        </div>
       </header>
       <div className="flex flex-col gap-1 empty:hidden">
         <ReadingStrip />
@@ -3037,7 +3040,9 @@ export function GeometryMode({ geometry, actions, dark, onClose, canvas, read, h
           aria-orientation={phone ? "horizontal" : "vertical"}
           data-testid="geometry-sidebar"
           className={`pointer-events-auto relative z-[1] flex shrink-0 gap-1 border-border bg-surface p-2 ${
-            phone ? "flex-row flex-wrap justify-center border-t-2" : "w-52 flex-col overflow-y-auto border-r-2"
+            phone
+              ? "flex-row flex-nowrap items-center justify-start overflow-x-auto overflow-y-hidden border-t-2"
+              : "w-52 flex-col overflow-y-auto border-r-2"
           } ${holdingShape ? "outline-4 -outline-offset-4 outline-danger outline-dashed" : ""}`}
         >
           {holdingShape ? (
@@ -3053,7 +3058,7 @@ export function GeometryMode({ geometry, actions, dark, onClose, canvas, read, h
                 title={`${t.label}: ${t.hint}${letters ? ` (${t.key})` : ""}`}
                 data-geometry-tool={t.tool}
                 icon={t.icon}
-                className={`touch-none select-none ${phone ? "flex-col gap-0 px-1.5 text-xs" : "justify-start whitespace-nowrap"}`}
+                className={`${phone ? "touch-pan-x" : "touch-none"} select-none ${phone ? "shrink-0 flex-col gap-0 px-1.5 text-sm" : "justify-start whitespace-nowrap"}`}
                 onPointerDown={(e) => onToolPointerDown(e, t.tool)}
                 onClick={(e) => {
                   if (sidebarPress.current?.dragged) {
@@ -3075,7 +3080,7 @@ export function GeometryMode({ geometry, actions, dark, onClose, canvas, read, h
             title={`${CIRCLE_TOOL.label}: ${CIRCLE_TOOL.hint}${letters ? ` (${CIRCLE_TOOL.key})` : ""}`}
             data-geometry-tool="circle"
             icon={CIRCLE_TOOL.icon}
-            className={`select-none ${phone ? "flex-col gap-0 px-1.5 text-xs" : "justify-start whitespace-nowrap"}`}
+            className={`select-none ${phone ? "shrink-0 flex-col gap-0 px-1.5 text-sm" : "justify-start whitespace-nowrap"}`}
             onClick={(e) => chooseTool("circle", e.detail === 0)}
           >
             Circle
@@ -3087,7 +3092,7 @@ export function GeometryMode({ geometry, actions, dark, onClose, canvas, read, h
             title={`${LINE_TOOL.label}: ${LINE_TOOL.hint}${letters ? ` (${LINE_TOOL.key})` : ""}`}
             data-geometry-tool="line"
             icon={LINE_TOOL.icon}
-            className={`select-none ${phone ? "flex-col gap-0 px-1.5 text-xs" : "justify-start whitespace-nowrap"}`}
+            className={`select-none ${phone ? "shrink-0 flex-col gap-0 px-1.5 text-sm" : "justify-start whitespace-nowrap"}`}
             onClick={(e) => chooseTool("line", e.detail === 0)}
           >
             Line
@@ -3101,7 +3106,7 @@ export function GeometryMode({ geometry, actions, dark, onClose, canvas, read, h
             title={`More shapes: right triangles, squares, rectangles, rhombuses, kites, regular polygons…${letters ? " (6)" : ""}`}
             data-testid="more-shapes-button"
             icon={<Shapes size={26} aria-hidden="true" />}
-            className={`select-none ${phone ? "flex-col gap-0 px-1.5 text-xs" : "justify-start whitespace-nowrap"}`}
+            className={`select-none ${phone ? "shrink-0 flex-col gap-0 px-1.5 text-sm" : "justify-start whitespace-nowrap"}`}
             onClick={(e) => openMore(e.detail === 0)}
           >
             More shapes
@@ -3114,7 +3119,7 @@ export function GeometryMode({ geometry, actions, dark, onClose, canvas, read, h
             title={`${MEASURE_TOOL.label}: ${MEASURE_TOOL.hint}${letters ? ` (${MEASURE_TOOL.key})` : ""}`}
             data-geometry-tool="measure"
             icon={MEASURE_TOOL.icon}
-            className={`select-none ${phone ? "flex-col gap-0 px-1.5 text-xs" : "justify-start whitespace-nowrap"}`}
+            className={`select-none ${phone ? "shrink-0 flex-col gap-0 px-1.5 text-sm" : "justify-start whitespace-nowrap"}`}
             onClick={() => chooseTool("measure", false)}
           >
             Measure
@@ -3128,7 +3133,7 @@ export function GeometryMode({ geometry, actions, dark, onClose, canvas, read, h
             title={`Construct: midpoints, bisectors, parallel and perpendicular lines${letters ? " (8)" : ""}`}
             data-testid="construct-button"
             icon={CONSTRUCT_ICON}
-            className={`select-none ${phone ? "flex-col gap-0 px-1.5 text-xs" : "justify-start whitespace-nowrap"}`}
+            className={`select-none ${phone ? "shrink-0 flex-col gap-0 px-1.5 text-sm" : "justify-start whitespace-nowrap"}`}
             onClick={(e) => openConstruct(e.detail === 0)}
           >
             {isConstruction(tool) ? toolInfo(tool).label : "Construct"}
@@ -3166,7 +3171,7 @@ export function GeometryMode({ geometry, actions, dark, onClose, canvas, read, h
                     </svg>
                   )
                 }
-                className={`select-none ${phone ? "flex-col gap-0 px-1.5 text-xs" : "justify-start whitespace-nowrap"}`}
+                className={`select-none ${phone ? "shrink-0 flex-col gap-0 px-1.5 text-sm" : "justify-start whitespace-nowrap"}`}
                 onClick={() => toggleMarks(kind)}
               >
                 {label}
@@ -3205,8 +3210,9 @@ export function GeometryMode({ geometry, actions, dark, onClose, canvas, read, h
           }}
         >
           <p
-            className="pointer-events-auto relative z-[1] bg-bg px-2 pt-1 text-center text-sm text-muted"
+            className="pointer-events-auto relative z-[1] bg-bg px-2 pt-1 text-center text-sm text-muted max-md:truncate"
             aria-hidden="true"
+            title={hint}
             data-testid="geometry-hint"
           >
             {hint}

@@ -1365,11 +1365,12 @@ test.describe("touch screens", () => {
     await page.waitForTimeout(100);
     await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
 
-    // The fingers ended 4 times as far apart. Zooming started once they'd moved 32 px apart (at 1.3 times the
-    // start, the second move), so it's 4 / 1.3 times the zoom. A gesture zooms or pans, never both (the owner's
-    // report): nothing moved until it was a pinch, and the board stayed put under where the fingers' middle
-    // began.
-    await expect.poll(async () => (await view()).zoom).toBeCloseTo(4 / 1.3, 2);
+    // The fingers ended 4 times as far apart (447 px from 112). With one finger still, the gesture is told to be
+    // a pinch once the moving finger has gone 48 px (the third move, at 162 px apart: it can't be told from a
+    // pan whose fingers set off one after the other any sooner), so it zooms by 447 / 162. A gesture zooms or
+    // pans, never both (the owner's report): nothing moved until it was a pinch, and the board stayed put under
+    // where the fingers' middle began.
+    await expect.poll(async () => (await view()).zoom).toBeCloseTo(447.2 / 162.1, 1);
     const after = await sceneUnder(start.x, start.y);
     expect(after.x).toBeCloseTo(before.x, 0);
     expect(after.y).toBeCloseTo(before.y, 0);

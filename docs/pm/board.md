@@ -29,7 +29,7 @@ The owner's own items, from the roadmap. (The prototype testing, 0.3, was judged
 
 ## In progress
 
-- **Phase 1 follow-ups** (5 December 2026, this session: https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL), at the owner's word to carry on before the pull request: bar controls (first part done), dragging graph points on the board (done), solving steps on the board (checked: already there). The rest of the bar is done too. Geometry's tools stay in its own column (a decision for the owner to overrule, in the plan).
+- **Phase 1 follow-ups** (5 December 2026, this session: https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL), at the owner's word to carry on before the pull request: bar controls (first part done), dragging graph points on the board (done), solving steps on the board (checked: already there). The rest of the bar is done too. Geometry's tools stay in its own column (a decision for the owner to overrule, in the plan). Also (6 December 2026): the owner's iPhone report, fixed as far as Chromium's phone emulation shows (follow-up 5 in the plan); it needs a retry on the iPhone.
 
 ---
 

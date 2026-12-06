@@ -923,43 +923,46 @@ export function InteractiveGraphing({
           Interactive graphing: {name}
           <span className="sr-only"> (Escape also goes back)</span>
         </h2>
-        <Island role="group" aria-label="History" className="shadow-none">
-          <Button
-            variant="ghost"
-            iconOnly
-            icon={<Undo2 size={22} />}
-            disabled={!history.canUndo}
-            title={history.undoLabel ? `Undo: ${history.undoLabel}` : "Undo"}
-            onClick={() => actions.undo()}
-          >
-            Undo
-          </Button>
-          <Button
-            variant="ghost"
-            iconOnly
-            icon={<Redo2 size={22} />}
-            disabled={!history.canRedo}
-            title={history.redoLabel ? `Redo: ${history.redoLabel}` : "Redo"}
-            onClick={() => actions.redo()}
-          >
-            Redo
-          </Button>
-        </Island>
-        <VoiceIsland />
-        <FullscreenIsland />
-        {read.supported ? (
-          <Island role="group" aria-label="Read aloud" className="shadow-none">
-            {read.speaking ? (
-              <Button variant="ghost" icon={<Square size={18} />} onClick={read.stop}>
-                Stop
-              </Button>
-            ) : (
-              <Button variant="ghost" icon={<Volume2 size={20} />} onClick={read.read}>
-                Read graph
-              </Button>
-            )}
+        {/* On a phone the controls are one row that scrolls sideways, not rows of the screen. */}
+        <div className={phone ? "flex w-full min-w-0 items-center gap-2 overflow-x-auto" : "contents"}>
+          <Island role="group" aria-label="History" className="shadow-none">
+            <Button
+              variant="ghost"
+              iconOnly
+              icon={<Undo2 size={22} />}
+              disabled={!history.canUndo}
+              title={history.undoLabel ? `Undo: ${history.undoLabel}` : "Undo"}
+              onClick={() => actions.undo()}
+            >
+              Undo
+            </Button>
+            <Button
+              variant="ghost"
+              iconOnly
+              icon={<Redo2 size={22} />}
+              disabled={!history.canRedo}
+              title={history.redoLabel ? `Redo: ${history.redoLabel}` : "Redo"}
+              onClick={() => actions.redo()}
+            >
+              Redo
+            </Button>
           </Island>
-        ) : null}
+          <VoiceIsland />
+          <FullscreenIsland />
+          {read.supported ? (
+            <Island role="group" aria-label="Read aloud" className="shadow-none">
+              {read.speaking ? (
+                <Button variant="ghost" icon={<Square size={18} />} onClick={read.stop}>
+                  Stop
+                </Button>
+              ) : (
+                <Button variant="ghost" icon={<Volume2 size={20} />} onClick={read.read}>
+                  Read graph
+                </Button>
+              )}
+            </Island>
+          ) : null}
+        </div>
       </header>
       <div className="flex flex-col gap-1 empty:hidden">
         <ReadingStrip />
@@ -974,7 +977,9 @@ export function InteractiveGraphing({
           data-testid="graphing-sidebar"
           data-removing={drag?.kind === "move" && drag.overSidebar ? "" : undefined}
           className={`relative z-[1] flex shrink-0 gap-1 border-border bg-surface p-2 ${
-            phone ? "flex-row flex-wrap justify-center border-t-2" : "w-44 flex-col overflow-y-auto border-r-2"
+            phone
+              ? "flex-row flex-nowrap items-center justify-start overflow-x-auto overflow-y-hidden border-t-2"
+              : "w-44 flex-col overflow-y-auto border-r-2"
           } ${drag?.kind === "move" && drag.moved ? "outline-4 -outline-offset-4 outline-danger outline-dashed" : ""}`}
         >
           {drag?.kind === "move" && drag.moved ? (
@@ -990,7 +995,7 @@ export function InteractiveGraphing({
                 title={`${t.label}: ${t.hint}${letters ? ` (${t.key})` : ""}`}
                 data-graphing-tool={t.tool}
                 icon={t.icon}
-                className={`touch-none select-none ${phone ? "flex-col gap-0 px-1.5 text-xs" : "justify-start"}`}
+                className={`${phone ? "touch-pan-x" : "touch-none"} select-none ${phone ? "shrink-0 flex-col gap-0 px-1.5 text-sm" : "justify-start"}`}
                 onPointerDown={(e) => onToolPointerDown(e, t.tool)}
                 onContextMenu={(e) => e.ctrlKey && e.preventDefault()}
                 onClick={(e) => {

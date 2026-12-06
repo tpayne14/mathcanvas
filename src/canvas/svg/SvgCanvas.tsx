@@ -1133,11 +1133,15 @@ export default function SvgCanvas(props: CanvasViewProps) {
     // The view follows two fingers once a frame, after both fingers' moves for it are in: worked out from each
     // move, with the other finger's last place, it jumped about when they moved fast (the owner's report).
     let pinchFrame = 0;
+    // When a finger's tap on the empty board last cleared the selection. A phone browser may hand the focus back to
+    // the object that had it a moment later, and focusing an object selects it: that put the same object back
+    // at once (the owner's report from an iPhone), so for a moment after, focus alone doesn't select.
+    let touchClearedAt = -Infinity;
     const followFingers = () => {
       pinchFrame = 0;
       if (!pinch || touches.size < 2) return;
-      const { middle, distance } = twoFingers();
-      const { scale, middle: at } = pinch.gesture.update(vp.local(middle.x, middle.y), distance);
+      const { middle, distance, fingers } = twoFingers();
+      const { scale, middle: at } = pinch.gesture.update(vp.local(middle.x, middle.y), distance, fingers);
       vp.set(pinchView(pinch.zoom, pinch.anchor, at, scale));
     };
 
@@ -1147,7 +1151,11 @@ export default function SvgCanvas(props: CanvasViewProps) {
     };
     const twoFingers = () => {
       const [a, b] = [...touches.values()];
-      return { middle: { x: (a!.x + b!.x) / 2, y: (a!.y + b!.y) / 2 }, distance: fingerDistance(a!, b!) };
+      return {
+        middle: { x: (a!.x + b!.x) / 2, y: (a!.y + b!.y) / 2 },
+        distance: fingerDistance(a!, b!),
+        fingers: [a!, b!] as const,
+      };
     };
     const startDrag = (id: number, at: ScreenPoint) => {
       drag = { id, last: at, start: at };
@@ -1308,9 +1316,9 @@ export default function SvgCanvas(props: CanvasViewProps) {
             stroke = null;
             setDraft(null);
           }
-          const { middle, distance } = twoFingers();
+          const { middle, distance, fingers } = twoFingers();
           const m = vp.local(middle.x, middle.y);
-          pinch = { zoom: s.view.s, gesture: new TwoFingerGesture(m, distance), anchor: toScene(s.view, m) };
+          pinch = { zoom: s.view.s, gesture: new TwoFingerGesture(m, distance, fingers), anchor: toScene(s.view, m) };
           setPanning(true);
           return;
         }
@@ -1832,6 +1840,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
           const next = box.shift ? addToSelection(selection, picked) : picked;
           if (next.join() !== selection.join()) latest.current.onSelectionChange(next);
         } else if (e.type === "pointerup" && !box.shift && latest.current.selection.length) {
+          if (e.pointerType === "touch") touchClearedAt = performance.now();
           latest.current.onSelectionChange([]);
         }
         box = null;
@@ -1845,6 +1854,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
           !moved(drag.start, at) &&
           latest.current.selection.length
         ) {
+          if (e.pointerType === "touch") touchClearedAt = performance.now();
           latest.current.onSelectionChange([]);
         }
         drag = null;
@@ -2008,6 +2018,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
       const { width, height } = vp.size();
       const box = boundsOfObjects([obj])!;
       if (!isInView(s.view, box, width, height)) vp.set(centeredOn(s.view, box, width, height));
+      if (!lastKey && performance.now() - touchClearedAt < 1000) return;
       if (selection.length !== 1 || selection[0] !== s.focused) {
         latest.current.onSelectionChange([s.focused], s.quietFocus ? { quiet: true } : undefined);
       }
