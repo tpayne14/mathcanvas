@@ -289,6 +289,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
   /** Above the top drawing layer: the editors (text, a table) being typed in. */
   const htmlTopLayer = useRef<HTMLDivElement>(null);
   const topViewLayer = useRef<SVGGElement>(null);
+  const chromeViewLayer = useRef<SVGGElement>(null);
   const ring = useRef<SVGPolygonElement>(null);
   const eraserRing = useRef<SVGCircleElement>(null);
   const outlines = useRef<SVGGElement>(null);
@@ -975,6 +976,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
         viewLayer.current?.setAttribute("transform", viewTransform(view));
         drawGrid.current();
         topViewLayer.current?.setAttribute("transform", viewTransform(view));
+        chromeViewLayer.current?.setAttribute("transform", viewTransform(view));
         for (const layer of [htmlLayer.current, htmlTopLayer.current]) {
           if (layer) layer.style.transform = `translate(${view.tx}px, ${view.ty}px) scale(${view.s})`;
         }
@@ -2424,9 +2426,9 @@ export default function SvgCanvas(props: CanvasViewProps) {
 
   return (
     <div ref={board} className="mc-board" tabIndex={-1} data-tool="select" data-theme={props.theme}>
-      <svg className="mc-board-svg" role="group" aria-label="Board">
-        {props.grid ? (
-          <g className="mc-grid" aria-hidden="true" data-testid="board-grid">
+      {props.grid ? (
+        <svg className="mc-board-grid" aria-hidden="true">
+          <g className="mc-grid" data-testid="board-grid">
             <defs>
               <pattern id={gridId} ref={gridPattern} patternUnits="userSpaceOnUse" width={GRID_STEP} height={GRID_STEP}>
                 <path d={`M ${GRID_STEP} 0 L 0 0 0 ${GRID_STEP}`} />
@@ -2434,7 +2436,9 @@ export default function SvgCanvas(props: CanvasViewProps) {
             </defs>
             <rect width="100%" height="100%" fill={`url(#${gridId})`} />
           </g>
-        ) : null}
+        </svg>
+      ) : null}
+      <svg className="mc-board-svg" role="group" aria-label="Board">
         <g className="mc-view" ref={viewLayer} transform={viewTransform(INITIAL_VIEWPORT)}>
           <g className="mc-objects">
             <Objects doc={shown} except={aboveMath} />
@@ -2457,6 +2461,13 @@ export default function SvgCanvas(props: CanvasViewProps) {
               {drawObject(draft)}
             </g>
           ) : null}
+        </g>
+      </svg>
+      {/* What isn't the student's drawing (alignment guides, attach points, the selection and its handles) is in
+          its own layer, so the dark theme's inversion of the drawing, which is on the layers above, leaves
+          it alone. */}
+      <svg className="mc-board-chrome" aria-hidden="true">
+        <g className="mc-view-chrome" ref={chromeViewLayer} transform={viewTransform(INITIAL_VIEWPORT)}>
           {guides.length ? (
             <g className="mc-align-guides" aria-hidden="true">
               {guides.map((g) => (

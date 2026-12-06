@@ -30,9 +30,9 @@ export function CommandBox({ open, onClose, onRun }: CommandBoxProps) {
       title="What do you want to do?"
       bodyClassName="p-0"
       initialFocus={input}
-      // On a phone the box sits at the top and its list scrolls in what's left above the phone's own keyboard,
-      // which doesn't shrink the page: centered, the keyboard covered the list (the owner's report).
-      className="max-md:mt-4! max-md:mb-auto! max-md:max-h-[50dvh]!"
+      // On a phone the box sits at the top, so the phone's own keyboard (which doesn't shrink the page) doesn't
+      // cover it: centered, it did (the owner's report). Its list is kept short (below) so it stays above it.
+      className="max-md:mt-4! max-md:mb-auto!"
     >
       {open ? <Inner onClose={onClose} onRun={onRun} input={input} /> : null}
     </Dialog>
@@ -96,7 +96,12 @@ function Inner({
           className="min-h-(--mc-size-target) min-w-0 flex-1 bg-transparent text-(length:--mc-text-base) text-fg outline-none placeholder:text-muted"
         />
       </div>
-      <div id={`${id}-list`} role="listbox" aria-label="Things to do" className="p-2">
+      <div
+        id={`${id}-list`}
+        role="listbox"
+        aria-label="Things to do"
+        className="p-2 max-md:max-h-56 max-md:overflow-y-auto"
+      >
         {rows.map((row, i) => (
           // Keyboard users choose with the arrow keys from the box; the rows are for pointers and touch.
           // eslint-disable-next-line jsx-a11y/click-events-have-key-events

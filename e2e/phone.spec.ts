@@ -165,4 +165,17 @@ test.describe("on a phone", () => {
     await page.touchscreen.tap(now.x + now.width / 2, now.y + now.height / 2);
     await expect.poll(async () => (await selectedIds(page)).length).toBe(1);
   });
+
+  test("the command box is at the top, with its whole text field showing", async ({ page }) => {
+    await openApp(page);
+    await page.getByRole("button", { name: /^What do you want to do/ }).tap();
+    const dialog = page.getByRole("dialog", { name: "What do you want to do?" });
+    await expect(dialog).toBeVisible();
+    await page.keyboard.type("graph");
+    const box = (await dialog.boundingBox())!;
+    const field = (await dialog.getByRole("combobox").or(dialog.getByRole("textbox")).first().boundingBox())!;
+    expect(box.y).toBeLessThan(PHONE.height / 4);
+    expect(field.y).toBeGreaterThanOrEqual(box.y);
+    expect(field.y + field.height).toBeLessThanOrEqual(box.y + box.height + 1);
+  });
 });

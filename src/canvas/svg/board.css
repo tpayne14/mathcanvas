@@ -34,13 +34,21 @@
   outline-offset: calc(-1 * var(--mc-focus-width));
 }
 
-.mc-board-svg {
+.mc-board-svg,
+.mc-board-grid,
+.mc-board-chrome {
   position: absolute;
   inset: 0;
   display: block;
   width: 100%;
   height: 100%;
   overflow: visible;
+}
+
+/* The grid and the selection layers take no pointer of their own (the selection's handles do, below). */
+.mc-board-grid,
+.mc-board-chrome {
+  pointer-events: none;
 }
 
 /* Equation glyphs and graph sliders (step 5), placed with the same transform as the drawing. */
@@ -59,9 +67,11 @@
 }
 
 /* The dark theme darkens the drawing with the inversion the Excalidraw board and its embeds use
-   (mc-embed-dark), so the document's palette colors look as they do there. The chrome uses tokens. */
-.mc-board[data-theme="dark"] .mc-objects,
-.mc-board[data-theme="dark"] .mc-draft {
+   (mc-embed-dark), so the document's palette colors look as they do there. The chrome uses tokens, and is in
+   layers of its own (.mc-board-grid and .mc-board-chrome). The filter is on the SVG layers, not on groups
+   inside them: Safari doesn't apply a CSS filter to an SVG group, so on the iPhone the dark board was drawn
+   as the light one (dark text and lines on the dark page: the owner's report). */
+.mc-board[data-theme="dark"] .mc-board-svg {
   filter: invert(93%) hue-rotate(180deg);
 }
 
@@ -524,7 +534,7 @@
   pointer-events: none;
 }
 .mc-board-top .mc-objects > [data-object-id],
-.mc-board-top .mc-handles {
+.mc-board-chrome .mc-handles {
   /* As in the drawing below (SVG's own default), so each part takes the pointer the same way. */
   pointer-events: visiblePainted;
 }
