@@ -102,7 +102,7 @@ export function SegmentedControl<T extends string>(props: SegmentedControlProps<
             onClick={() => choose(index)}
             onKeyDown={(event) => handleKeyDown(event, index)}
             className={[
-              "relative inline-flex items-center justify-center gap-2 px-4 font-sans leading-tight text-(length:--mc-text-base) text-fg",
+              "relative inline-flex min-w-0 items-center justify-center gap-2 px-3 text-center [overflow-wrap:anywhere] font-sans leading-tight text-(length:--mc-text-base) text-fg",
               TARGET,
               TRANSITION,
               FOCUS_RING,

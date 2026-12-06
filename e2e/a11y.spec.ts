@@ -144,6 +144,8 @@ test.describe("axe: the Phase 1 shell", () => {
       await expect(
         page.getByRole("dialog", { name: "What do you want to do?" }).getByRole("option").first(),
       ).toBeVisible();
+      // The box fades in: its colors are measured once it has (mid-fade, axe sometimes read the muted text as too faint).
+      await page.waitForTimeout(400);
       await expectAccessible(page, testInfo, `command-box-${theme}`);
       await page.keyboard.press("Escape");
       await addWithKeyboard(page, { kind: "Rectangle", text: "Area" });

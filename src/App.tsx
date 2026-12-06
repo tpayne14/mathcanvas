@@ -1195,9 +1195,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
             onClass={() => setClassOpen(true)}
             readLabel={selection.length ? "Read selected" : "Read board"}
             speechSupported={reader.supported}
-            speaking={reader.speaking}
             onRead={() => reader.read(selectedObjects.length ? textForObjects(selectedObjects) : textForBoard(doc))}
-            onStopReading={reader.stop}
             compact={compact}
             listRef={listButton}
             detailsRef={detailsButton}

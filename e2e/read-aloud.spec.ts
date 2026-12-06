@@ -10,7 +10,7 @@ test.describe("read aloud", () => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Text", text: "hello there" });
     await expect(page.getByTestId("reading-strip")).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Stop", exact: true })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Stop", exact: true })).toHaveCount(0);
   });
 
   test("reads the selected object with the current word highlighted, and stops", async ({ page }, testInfo) => {

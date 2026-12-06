@@ -15,9 +15,7 @@ function bar(props: Partial<TopBarProps> = {}) {
     onClass: () => {},
     readLabel: "Read board",
     speechSupported: true,
-    speaking: false,
     onRead: () => {},
-    onStopReading: () => {},
     listOpen: false,
     detailsOpen: false,
     onToggleDetails: () => {},
@@ -37,7 +35,7 @@ describe("TopBar", () => {
     expect(header).toHaveAttribute("data-canvas-bar", "top");
     const buttons = Array.from(header.querySelectorAll("button"));
     expect(buttons[0]).toHaveAccessibleName("Menu");
-    for (const name of ["What do you want to do?", "Read board", "Stop", "List", "Aa"]) {
+    for (const name of ["What do you want to do?", "Read board", "List", "Aa"]) {
       expect(screen.getByRole("button", { name: new RegExp(`^${name}`) })).toBeInTheDocument();
     }
     expect(screen.getByTestId("mic")).toBeInTheDocument();
@@ -72,12 +70,9 @@ describe("TopBar", () => {
     expect(onClass).toHaveBeenCalledTimes(1);
   });
 
-  it("Stop is unavailable until something is being read", () => {
-    const { unmount } = bar();
-    expect(screen.getByRole("button", { name: "Stop" })).toHaveAttribute("aria-disabled", "true");
-    unmount();
-    bar({ speaking: true });
-    expect(screen.getByRole("button", { name: "Stop" })).not.toHaveAttribute("aria-disabled");
+  it("has no Stop button: the reading strip has its own", () => {
+    bar();
+    expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
   });
 
   it("Aa steps the text size, sets the button size and turns high contrast on and off", async () => {

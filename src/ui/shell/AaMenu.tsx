@@ -1,5 +1,5 @@
 import { ALargeSmall, Minus, Plus } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { BUTTON_SIZES, useSettings, type ButtonSize } from "../../settings/settings";
 import { announce } from "../../a11y/announcer";
 import { Button, SegmentedControl, Switch } from "../base";
@@ -23,6 +23,7 @@ export function AaMenu({ compact = false }: { compact?: boolean }) {
   const [open, setOpen] = useState(false);
   const wrapper = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
   const panelId = useId();
   const textScale = useSettings((s) => s.textScale);
   const buttonSize = useSettings((s) => s.buttonSize);
@@ -53,6 +54,38 @@ export function AaMenu({ compact = false }: { compact?: boolean }) {
       document.removeEventListener("pointerdown", onPointerDown, true);
       document.removeEventListener("keydown", onKeyDown, true);
       el?.removeEventListener("focusout", onFocusOut);
+    };
+  }, [open]);
+
+  // The panel hangs from its button's right edge, which on a phone (where the button is at the left) sent it off
+  // the screen, and bigger buttons or text widen it (the owner's report from an iPhone: with Largest the panel
+  // went off screen and couldn't be reached to set it back). Whenever it changes it's moved back inside.
+  useLayoutEffect(() => {
+    const el = panel.current;
+    if (!open || !el) return;
+    const place = () => {
+      el.style.translate = "";
+      // However tall the top bar has grown, the panel gets the room below it and scrolls inside that.
+      el.style.maxHeight = "";
+      const top = el.getBoundingClientRect().top;
+      el.style.maxHeight = `${Math.max(160, window.innerHeight - top - 8)}px`;
+      const box = el.getBoundingClientRect();
+      const margin = 8;
+      let dx = 0;
+      if (box.right > window.innerWidth - margin) dx = window.innerWidth - margin - box.right;
+      if (box.left + dx < margin) dx = margin - box.left;
+      if (dx) el.style.translate = `${dx}px 0`;
+    };
+    place();
+    // Bigger text or buttons change the layout after this render, so it's placed again when anything moves.
+    const watcher = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(place);
+    watcher?.observe(el);
+    watcher?.observe(document.documentElement);
+    if (wrapper.current) watcher?.observe(wrapper.current);
+    window.addEventListener("resize", place);
+    return () => {
+      watcher?.disconnect();
+      window.removeEventListener("resize", place);
     };
   }, [open]);
 
@@ -92,9 +125,10 @@ export function AaMenu({ compact = false }: { compact?: boolean }) {
       {open ? (
         <div
           id={panelId}
+          ref={panel}
           role="group"
           aria-label="Text, buttons and view"
-          className="absolute end-0 top-full z-40 mt-2 flex w-72 max-w-[calc(100vw-1rem)] flex-col gap-3 rounded-lg border-2 border-border bg-bg p-3 shadow-lg"
+          className="absolute end-0 top-full z-40 mt-2 flex w-[min(24rem,calc(100vw-1rem))] flex-col overflow-y-auto gap-3 rounded-lg border-2 border-border bg-bg p-3 shadow-lg"
         >
           <div role="group" aria-label="Text size" className="flex items-center justify-between gap-2">
             <span className="font-semibold">Text size</span>

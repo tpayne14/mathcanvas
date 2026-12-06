@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
-import { addWithKeyboard, boardView, openApp } from "./helpers";
+import { addWithKeyboard, boardView, openApp, selectedIds } from "./helpers";
 
 /** Phone screens (the owner's report from an iPhone, 5 December 2026): the editors that open over the board fit, and touch moves the board. */
 
@@ -56,6 +56,50 @@ test.describe("on a phone", () => {
       .toBeLessThan(keyboardTop);
   });
 
+  test("Return on the math keyboard closes it for good, though the field stays", async ({ page }) => {
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Equation", latex: "5x=30", x: 20, y: 20 });
+    await page
+      .getByRole("toolbar", { name: /tools$/ })
+      .getByRole("button", { name: "Solve step by step" })
+      .click();
+    const field = page.getByTestId("solve-steps").locator("math-field");
+    await field.tap();
+    const visible = () =>
+      page.evaluate(() =>
+        Boolean((window as unknown as { mathVirtualKeyboard?: { visible: boolean } }).mathVirtualKeyboard?.visible),
+      );
+    await expect.poll(visible).toBe(true);
+    await page.locator('.ML__keyboard [data-command*="commit"]').first().tap();
+    await expect.poll(visible).toBe(false);
+    // MathLive shows the keyboard again 300 ms after a focus: it must not.
+    await page.waitForTimeout(900);
+    expect(await visible()).toBe(false);
+  });
+
+  test("the Aa panel stays on the screen, and its words fit their buttons, at the largest sizes", async ({ page }) => {
+    await openApp(page);
+    await page.getByRole("button", { name: "Aa", exact: true }).click();
+    const panel = page.getByRole("group", { name: "Text, buttons and view" });
+    await panel.getByRole("radio", { name: "Largest" }).click();
+    const bigger = panel.getByRole("button", { name: "Bigger text" });
+    for (let i = 0; i < 8; i++) if (await bigger.isEnabled()) await bigger.click();
+    const inside = async () => {
+      const box = (await panel.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(PHONE.width);
+    };
+    await inside();
+    // Every choice's words stay inside its own button.
+    const overflowing = await panel
+      .locator('[role="radio"]')
+      .evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.textContent));
+    expect(overflowing).toEqual([]);
+    // And it can be set back.
+    await panel.getByRole("radio", { name: "Standard" }).click();
+    await inside();
+  });
+
   test("two fingers going the same way pan the board, even when one sets off first", async ({ page }) => {
     await openApp(page);
     await page.getByRole("button", { name: "Rectangle", exact: true }).tap();
@@ -78,5 +122,37 @@ test.describe("on a phone", () => {
     const after = await boardView(page);
     expect(after.zoom).toBeCloseTo(before.zoom, 5);
     expect(after.scrollY).not.toBeCloseTo(before.scrollY, 0);
+  });
+
+  test("a pan that starts with a finger over an object selects nothing, and a tap on it does", async ({ page }) => {
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Text", text: "hello there", x: 40, y: 200 });
+    const box = (await page.locator(".mc-objects > g").first().boundingBox())!;
+    const over = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    const other = { x: over.x + 80, y: over.y + 150 };
+    // What was just added is selected: a tap on empty board lets go of it.
+    await page.touchscreen.tap(330, 160);
+    await expect.poll(async () => (await selectedIds(page)).length).toBe(0);
+    const touch = await touches(page);
+    // The first finger lands on the object, and 40 ms later the second: the two pan.
+    await touch("touchStart", [over]);
+    await page.waitForTimeout(40);
+    // A finger down on an object doesn't select it yet (its bar would flash up and away under a pan).
+    expect(await selectedIds(page)).toEqual([]);
+    await touch("touchStart", [over, other]);
+    await page.waitForTimeout(300);
+    expect(await selectedIds(page)).toEqual([]);
+    for (let i = 1; i <= 5; i++)
+      await touch("touchMove", [
+        { x: over.x, y: over.y + i * 20 },
+        { x: other.x, y: other.y + i * 20 },
+      ]);
+    await touch("touchEnd", []);
+    await page.waitForTimeout(300);
+    expect(await selectedIds(page)).toEqual([]);
+    // A tap on it still selects it.
+    const now = (await page.locator(".mc-objects > g").first().boundingBox())!;
+    await page.touchscreen.tap(now.x + now.width / 2, now.y + now.height / 2);
+    await expect.poll(async () => (await selectedIds(page)).length).toBe(1);
   });
 });

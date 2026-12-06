@@ -1035,6 +1035,12 @@ export default function SvgCanvas(props: CanvasViewProps) {
       alone?: boolean;
       /** Shift + pressed while selected: a click (not a drag) takes it out of the selection. */
       takeOut?: boolean;
+      /**
+       * A finger's press on an object doesn't select it yet: it does once the finger lifts without moving, or
+       * starts dragging it. A second finger landing first (a pan or pinch that began over an object, the
+       * owner's report from an iPhone) leaves the selection, and its bar, as they were.
+       */
+      deferred?: readonly ObjectId[];
       /** Where it was pressed on the board, so a move follows the pointer while the view moves under it. */
       startScene: Point;
       /** The pointer now, and Shift, for moving the view at the board's edge. */
@@ -1443,8 +1449,10 @@ export default function SvgCanvas(props: CanvasViewProps) {
           // takes it out.
           const takeOut = e.shiftKey && selection.includes(object);
           const next = takeOut ? selection : clickSelection(selection, object, e.shiftKey);
-          if (next !== selection) latest.current.onSelectionChange(next);
+          const byFinger = e.pointerType === "touch" && next !== selection && !takeOut;
+          if (next !== selection && !byFinger) latest.current.onSelectionChange(next);
           press = {
+            ...(byFinger ? { deferred: next } : {}),
             id: e.pointerId,
             object,
             shift: e.shiftKey,
@@ -1630,8 +1638,13 @@ export default function SvgCanvas(props: CanvasViewProps) {
         const at = { x: e.clientX, y: e.clientY };
         const { document: doc, selection } = latest.current;
         if (!press.moving) {
-          if (!moved(press.start, at) || !selection.includes(press.object)) return;
-          const ids = movingIds(doc, selection);
+          const chosen = press.deferred ?? selection;
+          if (!moved(press.start, at) || !chosen.includes(press.object)) return;
+          if (press.deferred) {
+            latest.current.onSelectionChange(press.deferred);
+            press.deferred = undefined;
+          }
+          const ids = movingIds(doc, chosen);
           press.moving = { ids, dx: 0, dy: 0, joined: hasJoinedLines(doc, ids), ...alignTargets(doc, ids) };
           el.dataset.moving = "";
         }
@@ -1803,7 +1816,10 @@ export default function SvgCanvas(props: CanvasViewProps) {
           return;
         }
         // A click (not a drag) on an object in a larger selection makes it the only one.
-        if (!moved(press.start, at)) {
+        if (!moved(press.start, at) && press.deferred) {
+          // A tap by finger: the selection it waited for (nothing, if the touch was cancelled).
+          if (e.type === "pointerup") latest.current.onSelectionChange(press.deferred);
+        } else if (!moved(press.start, at)) {
           const { selection } = latest.current;
           const next = clickSelection(selection, press.object, press.shift, true);
           if ((!press.shift || press.takeOut) && next.join() !== selection.join())

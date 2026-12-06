@@ -291,10 +291,14 @@
   mix-blend-mode: multiply;
 }
 
-/* The dark theme inverts the drawing, which turns a light marker color dark: a stronger band keeps it
-   showing on the dark board (writing under it stays light either way). */
+/* The dark theme inverts the drawing, which turned a light marker color dark: a yellow highlighter was brown
+   on the dark board, hardly there (the owner's report from an iPhone). The band is inverted once more first, so
+   the drawing's own inversion brings back (about) the color that was picked, paler for yellows, which that
+   inversion can't reach; the writing under it is still darkened by the blend, so it stays sharp. The 190 and
+   1.5 were fitted over the five quick picks. */
 .mc-board[data-theme="dark"] [data-part="highlight"] {
-  fill-opacity: 0.75;
+  filter: invert(100%) hue-rotate(190deg) saturate(1.5);
+  fill-opacity: 0.85;
 }
 
 /* The shape tools draw (step 11): a crosshair, and the shape being drawn shown as it will be. */

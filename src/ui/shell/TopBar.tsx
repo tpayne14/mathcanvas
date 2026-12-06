@@ -1,4 +1,4 @@
-import { Command, Fullscreen, List, Minimize, PanelRight, Square, Users, Volume2 } from "lucide-react";
+import { Command, Fullscreen, List, Minimize, PanelRight, Users, Volume2 } from "lucide-react";
 import type { ReactNode, RefObject } from "react";
 import { Button } from "../base";
 import { MainMenu, type MenuItem } from "../MainMenu";
@@ -21,9 +21,7 @@ export interface TopBarProps {
   /** "Read selected" or "Read board". */
   readLabel: string;
   speechSupported: boolean;
-  speaking: boolean;
   onRead(): void;
-  onStopReading(): void;
   /** The outline list (a sidebar for now, a drawer in Step 2). */
   listOpen: boolean;
   onToggleList(): void;
@@ -101,20 +99,10 @@ export function TopBar(props: TopBarProps) {
       )}
       {compact ? null : <WorkspaceSelect />}
       <div className="ms-auto flex flex-wrap items-center gap-2">
-        <div role="group" aria-label="Read aloud" className="flex items-center gap-2">
-          {words(props.readLabel, <Volume2 size={20} />, {
-            title: props.speechSupported ? props.readLabel : "This browser can't read aloud",
-            props: { onClick: props.onRead, disabled: !props.speechSupported },
-          })}
-          <Button
-            iconOnly
-            icon={<Square size={20} />}
-            aria-label="Stop"
-            title="Stop reading"
-            onClick={props.onStopReading}
-            disabled={!props.speaking}
-          />
-        </div>
+        {words(props.readLabel, <Volume2 size={20} />, {
+          title: props.speechSupported ? props.readLabel : "This browser can't read aloud",
+          props: { onClick: props.onRead, disabled: !props.speechSupported },
+        })}
         <VoiceButton compact={compact} />
         {fullscreen.supported ? (
           <Button
