@@ -46,7 +46,7 @@ import type { BoardAction } from "../../canvas/svg/boardActions";
 import { placeBar } from "./contextBarPlacement";
 import { stepFontSize } from "./textSizes";
 import { ALIGNMENTS, type Align } from "./alignObjects";
-import { rememberTextSize } from "../../settings/settings";
+import { rememberTextSize, useMediaQuery } from "../../settings/settings";
 
 /**
  * The bar that floats over the selected object (docs/design-system.md; the prototype's contextual bar): what
@@ -112,6 +112,8 @@ export function ContextBar({
   const [active, setActive] = useState(0);
   const [adding, setAdding] = useState(false);
   const simple = useSettings((s) => s.view) === "simple";
+  // On a phone the bar is one row that scrolls sideways, not several that cover the board (the owner's report).
+  const phone = useMediaQuery("(width < 48rem)");
   const ids = objects.map((o) => o.id);
   const key = ids.join(",");
   const only = objects.length === 1 ? objects[0]! : null;
@@ -249,6 +251,22 @@ export function ContextBar({
 
   const tab = (i: number) => (active === i ? 0 : -1);
   let n = 0;
+  const alignMenu = () =>
+    objects.length > 1 && onAlign ? (
+      <Menu
+        data-bar-item=""
+        tabIndex={tab(n++)}
+        icon={<AlignStartVertical size={18} />}
+        items={ALIGNMENTS.map((a) => ({ label: a.label, onSelect: () => onAlign(a.how) }))}
+      >
+        Align
+      </Menu>
+    ) : null;
+  const moreMenu = () => (
+    <Menu data-bar-item="" tabIndex={tab(n++)} align="end" icon={<MoreHorizontal size={18} />} items={more}>
+      More
+    </Menu>
+  );
   return (
     <div
       ref={bar}
@@ -258,151 +276,163 @@ export function ContextBar({
       data-floating-bar=""
       inert={inert}
       onKeyDown={onKeyDown}
-      className="fixed top-0 left-0 z-(--mc-z-bar) flex flex-wrap items-center justify-center gap-2 rounded-lg border border-border bg-bg p-1 shadow-md"
+      className={`fixed top-0 left-0 z-(--mc-z-bar) flex items-center gap-2 rounded-lg border border-border bg-bg p-1 shadow-md ${
+        phone ? "flex-nowrap" : "flex-wrap justify-center"
+      }`}
       style={{ visibility: "hidden" }}
     >
-      {simple && objects.length ? null : style}
-      {objects.length ? (
-        <>
-          {only && onEdit && (only.type === "equation" || only.type === "graph" || only.type === "geometry") ? (
-            <Button data-bar-item="" tabIndex={tab(n++)} icon={<Pencil size={18} />} onClick={() => onEdit(only.id)}>
-              {only.type === "geometry" ? "Edit shape" : "Edit"}
-            </Button>
-          ) : null}
-          {only?.type === "equation" && onCommand ? (
-            <Button
-              data-bar-item=""
-              tabIndex={tab(n++)}
-              icon={<ListChecks size={18} />}
-              onClick={() => onCommand("solve")}
-            >
-              Solve step by step
-            </Button>
-          ) : null}
-          {only?.type === "graph" && onCommand ? (
-            <Button
-              data-bar-item=""
-              tabIndex={tab(n++)}
-              icon={<Headphones size={18} />}
-              onClick={() => onCommand("play")}
-            >
-              Listen
-            </Button>
-          ) : null}
-          {!simple && only?.type === "graph" && only.display !== "numberLine" && onCommand ? (
-            <Button
-              data-bar-item=""
-              tabIndex={tab(n++)}
-              icon={<Square size={18} />}
-              onClick={() => onCommand("make square")}
-            >
-              Make square
-            </Button>
-          ) : null}
-          {only?.type === "table" ? (
-            <Button
-              data-bar-item=""
-              tabIndex={tab(n++)}
-              icon={<Table2 size={18} />}
-              onClick={() => canvas.current?.edit(only.id)}
-            >
-              Edit table
-            </Button>
-          ) : null}
-          {only && (only.type === "image" || only.type === "graph") && onDescribe ? (
-            <Button data-bar-item="" tabIndex={tab(n++)} icon={<FileText size={18} />} onClick={() => onDescribe(only)}>
-              Describe
-            </Button>
-          ) : null}
-          {only?.type === "image" && onReplace ? (
-            <>
-              <input
-                ref={fileInput}
-                type="file"
-                accept="image/*"
-                className="sr-only"
-                tabIndex={-1}
-                aria-label="Choose a picture to put here"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  e.target.value = "";
-                  if (file) onReplace(only.id, file);
-                }}
-              />
+      {/* On a phone everything but the menus (which open outside it, so they aren't cut off) is in a row that scrolls. */}
+      <div
+        className={
+          phone
+            ? "flex min-w-0 flex-1 touch-pan-x items-center gap-2 overflow-x-auto overflow-y-hidden overscroll-x-contain [&>*]:shrink-0 [&_[data-testid=style-bar]]:flex-nowrap"
+            : "contents"
+        }
+        data-testid="context-bar-row"
+      >
+        {simple && objects.length ? null : style}
+        {objects.length ? (
+          <>
+            {only && onEdit && (only.type === "equation" || only.type === "graph" || only.type === "geometry") ? (
+              <Button data-bar-item="" tabIndex={tab(n++)} icon={<Pencil size={18} />} onClick={() => onEdit(only.id)}>
+                {only.type === "geometry" ? "Edit shape" : "Edit"}
+              </Button>
+            ) : null}
+            {only?.type === "equation" && onCommand ? (
               <Button
                 data-bar-item=""
                 tabIndex={tab(n++)}
-                icon={<ImagePlus size={18} />}
-                onClick={() => fileInput.current?.click()}
+                icon={<ListChecks size={18} />}
+                onClick={() => onCommand("solve")}
               >
-                Replace
+                Solve step by step
               </Button>
-            </>
-          ) : null}
-          {only?.type === "frame" && onRename ? (
-            <Button
-              data-bar-item=""
-              tabIndex={tab(n++)}
-              icon={<TextCursorInput size={18} />}
-              onClick={() => onRename(only.id)}
-            >
-              Rename
-            </Button>
-          ) : null}
-          {objects.length > 1 && onAlign ? (
-            <Menu
-              data-bar-item=""
-              tabIndex={tab(n++)}
-              icon={<AlignStartVertical size={18} />}
-              items={ALIGNMENTS.map((a) => ({ label: a.label, onSelect: () => onAlign(a.how) }))}
-            >
-              Align
-            </Menu>
-          ) : null}
-          {only && onFontSize && (only.type === "text" || only.type === "equation")
-            ? ([1, -1] as const).map((d) => (
+            ) : null}
+            {only?.type === "graph" && onCommand ? (
+              <Button
+                data-bar-item=""
+                tabIndex={tab(n++)}
+                icon={<Headphones size={18} />}
+                onClick={() => onCommand("play")}
+              >
+                Listen
+              </Button>
+            ) : null}
+            {!simple && only?.type === "graph" && only.display !== "numberLine" && onCommand ? (
+              <Button
+                data-bar-item=""
+                tabIndex={tab(n++)}
+                icon={<Square size={18} />}
+                onClick={() => onCommand("make square")}
+              >
+                Make square
+              </Button>
+            ) : null}
+            {only?.type === "table" ? (
+              <Button
+                data-bar-item=""
+                tabIndex={tab(n++)}
+                icon={<Table2 size={18} />}
+                onClick={() => canvas.current?.edit(only.id)}
+              >
+                Edit table
+              </Button>
+            ) : null}
+            {only && (only.type === "image" || only.type === "graph") && onDescribe ? (
+              <Button
+                data-bar-item=""
+                tabIndex={tab(n++)}
+                icon={<FileText size={18} />}
+                onClick={() => onDescribe(only)}
+              >
+                Describe
+              </Button>
+            ) : null}
+            {only?.type === "image" && onReplace ? (
+              <>
+                <input
+                  ref={fileInput}
+                  type="file"
+                  accept="image/*"
+                  className="sr-only"
+                  tabIndex={-1}
+                  aria-label="Choose a picture to put here"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = "";
+                    if (file) onReplace(only.id, file);
+                  }}
+                />
                 <Button
-                  key={d}
                   data-bar-item=""
                   tabIndex={tab(n++)}
-                  icon={<ALargeSmall size={18} />}
-                  onClick={() => {
-                    const size = stepFontSize(only.fontSize, d);
-                    rememberTextSize(only.type === "equation" ? "equation" : "text", size);
-                    onFontSize(only.id, size);
-                    announce(`Text size ${size}`);
-                  }}
+                  icon={<ImagePlus size={18} />}
+                  onClick={() => fileInput.current?.click()}
                 >
-                  {d === 1 ? "Bigger" : "Smaller"}
+                  Replace
                 </Button>
-              ))
-            : null}
-          {only?.type === "frame" ? (
-            <Button
-              data-bar-item=""
-              tabIndex={tab(n++)}
-              icon={<ArrowDownToLine size={18} />}
-              onClick={() => run("emptyFrame")}
-            >
-              Empty frame
+              </>
+            ) : null}
+            {only?.type === "frame" && onRename ? (
+              <Button
+                data-bar-item=""
+                tabIndex={tab(n++)}
+                icon={<TextCursorInput size={18} />}
+                onClick={() => onRename(only.id)}
+              >
+                Rename
+              </Button>
+            ) : null}
+            {phone ? null : alignMenu()}
+            {only && onFontSize && (only.type === "text" || only.type === "equation")
+              ? ([1, -1] as const).map((d) => (
+                  <Button
+                    key={d}
+                    data-bar-item=""
+                    tabIndex={tab(n++)}
+                    icon={<ALargeSmall size={18} />}
+                    onClick={() => {
+                      const size = stepFontSize(only.fontSize, d);
+                      rememberTextSize(only.type === "equation" ? "equation" : "text", size);
+                      onFontSize(only.id, size);
+                      announce(`Text size ${size}`);
+                    }}
+                  >
+                    {d === 1 ? "Bigger" : "Smaller"}
+                  </Button>
+                ))
+              : null}
+            {only?.type === "frame" ? (
+              <Button
+                data-bar-item=""
+                tabIndex={tab(n++)}
+                icon={<ArrowDownToLine size={18} />}
+                onClick={() => run("emptyFrame")}
+              >
+                Empty frame
+              </Button>
+            ) : null}
+            {!simple && objects.length > 0 && !objects.some((o) => o.type === "frame") && onGroup ? (
+              <Button data-bar-item="" tabIndex={tab(n++)} icon={<Frame size={18} />} onClick={() => onGroup(ids)}>
+                Put in a frame
+              </Button>
+            ) : null}
+            {onRead ? (
+              <Button data-bar-item="" tabIndex={tab(n++)} icon={<Volume2 size={18} />} onClick={() => onRead(objects)}>
+                Read aloud
+              </Button>
+            ) : null}
+            <Button data-bar-item="" tabIndex={tab(n++)} variant="danger" icon={<Trash2 size={18} />} onClick={remove}>
+              Delete
             </Button>
-          ) : null}
-          {!simple && objects.length > 0 && !objects.some((o) => o.type === "frame") && onGroup ? (
-            <Button data-bar-item="" tabIndex={tab(n++)} icon={<Frame size={18} />} onClick={() => onGroup(ids)}>
-              Put in a frame
-            </Button>
-          ) : null}
-          {onRead ? (
-            <Button data-bar-item="" tabIndex={tab(n++)} icon={<Volume2 size={18} />} onClick={() => onRead(objects)}>
-              Read aloud
-            </Button>
-          ) : null}
-          <Button data-bar-item="" tabIndex={tab(n++)} variant="danger" icon={<Trash2 size={18} />} onClick={remove}>
-            Delete
-          </Button>
-          <Menu data-bar-item="" tabIndex={tab(n++)} align="end" icon={<MoreHorizontal size={18} />} items={more}>
-            More
-          </Menu>
+            {phone ? null : moreMenu()}
+          </>
+        ) : null}
+      </div>
+      {phone && objects.length ? (
+        <>
+          {alignMenu()}
+          {moreMenu()}
         </>
       ) : null}
     </div>

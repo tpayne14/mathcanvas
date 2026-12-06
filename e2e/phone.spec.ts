@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
-import { addWithKeyboard, boardView, openApp, selectedIds } from "./helpers";
+import { addWithKeyboard, boardView, mathOnBoard, openApp, selectedIds } from "./helpers";
 
 /** Phone screens (the owner's report from an iPhone, 5 December 2026): the editors that open over the board fit, and touch moves the board. */
 
@@ -177,5 +177,66 @@ test.describe("on a phone", () => {
     expect(box.y).toBeLessThan(PHONE.height / 4);
     expect(field.y).toBeGreaterThanOrEqual(box.y);
     expect(field.y + field.height).toBeLessThanOrEqual(box.y + box.height + 1);
+  });
+
+  test("the bar over a selected object is one row that scrolls sideways, and its menus open whole", async ({
+    page,
+  }) => {
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Text", text: "hello there", x: 40, y: 200 });
+    const bar = page.getByTestId("context-bar");
+    await expect(bar).toBeVisible();
+    const box = (await bar.boundingBox())!;
+    expect(box.height).toBeLessThan(110);
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(PHONE.width);
+    const row = page.getByTestId("context-bar-row");
+    expect(await row.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+    await bar.getByRole("button", { name: "More", exact: true }).click();
+    const menu = page.getByRole("menu");
+    await expect(menu).toBeVisible();
+    const m = (await menu.boundingBox())!;
+    expect(m.x).toBeGreaterThanOrEqual(0);
+    expect(m.x + m.width).toBeLessThanOrEqual(PHONE.width);
+    await expect(menu.getByRole("menuitem", { name: "Details" })).toBeInViewport();
+  });
+});
+
+/** A phone whose main pointer is a finger, as an iPhone's is (the graph editor leaves its field alone then). */
+test.describe("on a phone, with a coarse pointer", () => {
+  test.use({ viewport: PHONE, hasTouch: true, isMobile: true });
+
+  test("editing a graph: centered, no field focused until touched, and the keyboard goes when a setting is touched", async ({
+    page,
+  }) => {
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 20, y: 120 });
+    const graph = mathOnBoard(page);
+    let g = (await graph.boundingBox())!;
+    // What was just added is selected: its bar's Edit opens the editor, as it does for a finger.
+    await page.getByTestId("context-bar").getByRole("button", { name: "Edit", exact: true }).tap();
+    const panel = page.getByRole("group", { name: /^Edit Graph/ });
+    await expect(panel).toBeVisible();
+    await page.waitForTimeout(700);
+    g = (await graph.boundingBox())!;
+    expect(Math.abs(g.x + g.width / 2 - PHONE.width / 2)).toBeLessThan(12);
+    const visible = () =>
+      page.evaluate(() =>
+        Boolean((window as unknown as { mathVirtualKeyboard?: { visible: boolean } }).mathVirtualKeyboard?.visible),
+      );
+    console.log(
+      "COARSE",
+      await page.evaluate(() => [
+        matchMedia("(pointer: coarse)").matches,
+        document.activeElement?.tagName,
+        document.querySelectorAll("[data-testid=graph-function]").length,
+      ]),
+    );
+    expect(await page.evaluate(() => document.activeElement?.tagName.toLowerCase())).not.toBe("math-field");
+    expect(await visible()).toBe(false);
+    await panel.locator("math-field").first().tap();
+    await expect.poll(visible).toBe(true);
+    await panel.getByRole("button", { name: /^View/ }).tap();
+    await expect.poll(visible, { timeout: 4000 }).toBe(false);
   });
 });

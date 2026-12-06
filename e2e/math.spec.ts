@@ -1319,8 +1319,13 @@ test.describe("touch screens", () => {
     const panel = page.getByTestId("graph-edit");
     const fn = panel.locator("math-field").first();
     await expect(panel).toBeVisible();
+    // On a touch screen the editor leaves its field alone, so the math keyboard doesn't cover the graph until the
+    // field is touched (the owner's request, 6 December 2026): typing starts once it is.
+    await expect(fn).not.toBeFocused();
+    await fn.click();
     await expect(fn).toBeFocused();
     await page.waitForTimeout(300);
+    await page.keyboard.press("End");
     await page.keyboard.type("+1");
     await expect.poll(() => fn.evaluate((m) => (m as HTMLInputElement).value)).toBe("y=x+1");
     await page.keyboard.press("Escape");

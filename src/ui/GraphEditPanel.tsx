@@ -99,7 +99,12 @@ export function GraphEditPanel({
   });
   // The row to focus once it's drawn: the first at the start (or the one added by
   // voice), a new one after "Add function".
-  const [focusId, setFocusId] = useState<string | null>(() => (addFunction ? rows.at(-1) : rows[0])?.id ?? null);
+  // On a touch screen nothing is focused to begin with: focusing a field opens the math keyboard, over the graph,
+  // and someone there may only want the other settings (the owner's request). It opens when they touch the field.
+  const [focusId, setFocusId] = useState<string | null>(
+    () =>
+      (addFunction ? rows.at(-1) : window.matchMedia("(pointer: coarse)").matches ? undefined : rows[0])?.id ?? null,
+  );
   const panel = useRef<HTMLDivElement>(null);
   const finished = useRef(false);
   // The fields themselves: finishing reads what they hold, so a key typed just
@@ -153,17 +158,41 @@ export function GraphEditPanel({
       const size = { width: el.offsetWidth, height: el.offsetHeight };
       const area = editingArea();
       let placed = placePanel(object, size, area, side.current);
+      // On a phone the graph is centered across the screen while it's edited, not left where it was.
+      const centering = wantRoom && window.matchMedia("(width < 48rem)").matches;
+      const toCenter = (left: number, right: number) =>
+        centering && right - left <= area.right - area.left ? (area.left + area.right) / 2 - (left + right) / 2 : 0;
+      let centered = false;
       if (!placed.clear && wantRoom) {
         const room = makeRoom(object, size, area);
         if (room) {
-          view.setZoom(zoom * room.scale, room.around, { x: room.dx, y: room.dy });
           // Where the graph will be: the board only reports its new view on its next render.
-          const moved = (x: number, y: number) => ({
-            x: room.around.x + (x - room.around.x) * room.scale + room.dx,
+          const moved = (x: number, y: number, dx: number) => ({
+            x: room.around.x + (x - room.around.x) * room.scale + dx,
             y: room.around.y + (y - room.around.y) * room.scale + room.dy,
           });
-          const [from, to] = [moved(object.left, object.top), moved(object.right, object.bottom)];
+          const first = [moved(object.left, object.top, room.dx), moved(object.right, object.bottom, room.dx)];
+          const dx = room.dx + toCenter(first[0]!.x, first[1]!.x);
+          view.setZoom(zoom * room.scale, room.around, { x: dx, y: room.dy });
+          const [from, to] = [moved(object.left, object.top, dx), moved(object.right, object.bottom, dx)];
           placed = placePanel({ left: from.x, top: from.y, right: to.x, bottom: to.y }, size, area, side.current);
+          centered = true;
+        }
+      }
+      if (!centered) {
+        const dx = toCenter(object.left, object.right);
+        if (Math.abs(dx) > 1) {
+          view.setZoom(
+            zoom,
+            { x: (object.left + object.right) / 2, y: (object.top + object.bottom) / 2 },
+            { x: dx, y: 0 },
+          );
+          placed = placePanel(
+            { ...object, left: object.left + dx, right: object.right + dx },
+            size,
+            area,
+            side.current,
+          );
         }
       }
       wantRoom = false;
@@ -184,8 +213,13 @@ export function GraphEditPanel({
       place();
     });
     if (panel.current) resized.observe(panel.current);
+    // Not for every resize: a phone sends one as its browser bars slide away while it's scrolled, and each made the
+    // board move and zoom out to make room again (what the owner saw as the screen zooming way out).
+    let size = [window.innerWidth, window.innerHeight];
     const onWindowResize = () => {
-      wantRoom = true;
+      const now = [window.innerWidth, window.innerHeight];
+      if (now[0] !== size[0] || Math.abs(now[1]! - size[1]!) > 120) wantRoom = true;
+      size = now;
     };
     window.addEventListener("resize", onWindowResize);
     return () => {
@@ -230,7 +264,19 @@ export function GraphEditPanel({
     const onFocusOut = (e: FocusEvent) => {
       if (e.relatedTarget && !inside(e.relatedTarget)) finishRef.current(false);
     };
+    // A touch in the panel but not on a field puts the math keyboard away: a tap on iOS doesn't take the focus
+    // off a field by itself, so the keyboard stayed over the settings (the owner's report).
+    const onPanelTouch = (e: PointerEvent) => {
+      if (e.pointerType === "mouse") return;
+      if (e.target instanceof Element && e.target.closest("math-field")) return;
+      const active = document.activeElement;
+      if (active instanceof HTMLElement && active.closest("math-field")) {
+        active.blur();
+        window.mathVirtualKeyboard?.hide();
+      }
+    };
     const el = panel.current;
+    el?.addEventListener("pointerdown", onPanelTouch, true);
     document.addEventListener("pointerdown", onPointerDown, true);
     window.addEventListener("keydown", onKeyDown, true);
     el?.addEventListener("focusout", onFocusOut);
@@ -238,6 +284,7 @@ export function GraphEditPanel({
       document.removeEventListener("pointerdown", onPointerDown, true);
       window.removeEventListener("keydown", onKeyDown, true);
       el?.removeEventListener("focusout", onFocusOut);
+      el?.removeEventListener("pointerdown", onPanelTouch, true);
     };
   }, [graph.id]);
 
