@@ -17,6 +17,7 @@ import {
   clipFrameOf,
   clipIdFor,
   cornerRadius,
+  darkHighlighterColor,
   diamondPoints,
   drawnBounds,
   drawnStrokeWidth,
@@ -184,5 +185,24 @@ describe("drawing geometry for the SVG board", () => {
     expect(clipFrameOf(doc, inside)).toBe("f");
     expect(clipFrameOf(doc, lost)).toBeUndefined();
     expect(clipFrameOf(doc, frame)).toBeUndefined();
+  });
+});
+
+describe("darkHighlighterColor", () => {
+  const lightness = (hex: string) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+    return (r! + g! + b!) / 3;
+  };
+
+  it("makes the band dark, so the dark theme's inversion makes it light", () => {
+    for (const picked of ["#ffec99", "#b2f2bb", "#a5d8ff", "#fcc2d7", "#ffd8a8"]) {
+      expect(darkHighlighterColor(picked)).toMatch(/^#[0-9a-f]{6}$/);
+      expect(lightness(darkHighlighterColor(picked))).toBeLessThan(0.5);
+    }
+  });
+
+  it("reads short hex, and returns what it can't read as it was", () => {
+    expect(darkHighlighterColor("#fff")).toBe(darkHighlighterColor("#ffffff"));
+    expect(darkHighlighterColor("rebeccapurple")).toBe("rebeccapurple");
   });
 });

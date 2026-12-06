@@ -90,11 +90,23 @@ test.describe("on a phone", () => {
       expect(box.x + box.width).toBeLessThanOrEqual(PHONE.width);
     };
     await inside();
-    // Every choice's words stay inside its own button.
-    const overflowing = await panel
-      .locator('[role="radio"]')
-      .evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.textContent));
-    expect(overflowing).toEqual([]);
+    // Every choice's words stay inside its own button, on one line (a word broken in two was the owner's report).
+    const squeezed = await panel.locator('[role="radio"]').evaluateAll((els) =>
+      els
+        .filter((el) => {
+          const lines = new Set<number>();
+          for (const node of el.childNodes) {
+            if (node.nodeType !== Node.TEXT_NODE) continue;
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            for (const r of range.getClientRects()) lines.add(Math.round(r.top));
+          }
+          return el.scrollWidth > el.clientWidth || lines.size > 1;
+        })
+        .map((el) => el.textContent),
+    );
+    expect(squeezed).toEqual([]);
+
     // And it can be set back.
     await panel.getByRole("radio", { name: "Standard" }).click();
     await inside();

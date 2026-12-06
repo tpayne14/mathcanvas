@@ -31,6 +31,44 @@ export const HIGHLIGHTER_SIZE_PER_WIDTH = 10;
 /** How see-through a highlighter stroke is drawn: what's under it shows through. */
 export const HIGHLIGHTER_OPACITY = 0.4;
 
+/**
+ * The color to draw a highlighter band in so that the dark theme's inversion of the whole drawing (board.css:
+ * invert 93% and hue-rotate 180) brings back about the color that was picked. Without it a light marker comes
+ * out dark on the dark board (the owner's report from an iPhone). It's worked out here, not by a CSS filter on
+ * the band, which Safari doesn't apply to an SVG shape. The steps are invert, hue-rotate 190 and saturate 1.5,
+ * fitted over the five quick picks so each keeps its hue; a yellow can't be reached exactly and comes out pale.
+ * A color it can't read is returned as it was.
+ */
+export function darkHighlighterColor(color: string): string {
+  const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(color.trim());
+  if (!m) return color;
+  const hex = m[1]!.length === 3 ? m[1]!.replace(/./g, (c) => c + c) : m[1]!;
+  const clamp = (v: number) => Math.min(1, Math.max(0, v));
+  let rgb = [0, 2, 4].map((i) => 1 - parseInt(hex.slice(i, i + 2), 16) / 255);
+  const apply = (rows: number[][]) =>
+    (rgb = rows.map((r) => clamp(r[0]! * rgb[0]! + r[1]! * rgb[1]! + r[2]! * rgb[2]!)));
+  const angle = (190 * Math.PI) / 180;
+  const [c, sn] = [Math.cos(angle), Math.sin(angle)];
+  apply([
+    [0.213 + c * 0.787 - sn * 0.213, 0.715 - c * 0.715 - sn * 0.715, 0.072 - c * 0.072 + sn * 0.928],
+    [0.213 - c * 0.213 + sn * 0.143, 0.715 + c * 0.285 + sn * 0.14, 0.072 - c * 0.072 - sn * 0.283],
+    [0.213 - c * 0.213 - sn * 0.787, 0.715 - c * 0.715 + sn * 0.715, 0.072 + c * 0.928 + sn * 0.072],
+  ]);
+  const k = 1.5;
+  apply([
+    [0.213 + 0.787 * k, 0.715 - 0.715 * k, 0.072 - 0.072 * k],
+    [0.213 - 0.213 * k, 0.715 + 0.285 * k, 0.072 - 0.072 * k],
+    [0.213 - 0.213 * k, 0.715 - 0.715 * k, 0.072 + 0.928 * k],
+  ]);
+  return `#${rgb
+    .map((v) =>
+      Math.round(v * 255)
+        .toString(16)
+        .padStart(2, "0"),
+    )
+    .join("")}`;
+}
+
 /** How wide a pen or highlighter stroke is drawn, in canvas units. */
 export function freehandSize(obj: Pick<Freehand, "style" | "highlighter">): number {
   return obj.style.strokeWidth * (obj.highlighter ? HIGHLIGHTER_SIZE_PER_WIDTH : PEN_SIZE_PER_WIDTH);

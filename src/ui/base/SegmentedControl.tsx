@@ -82,7 +82,7 @@ export function SegmentedControl<T extends string>(props: SegmentedControlProps<
       role="radiogroup"
       aria-label={label}
       aria-disabled={disabled || undefined}
-      className={`inline-grid auto-cols-fr grid-flow-col rounded-(--mc-radius) border-(length:--mc-border-width) border-solid border-border bg-bg aria-disabled:opacity-50 ${className}`}
+      className={`inline-grid auto-cols-[minmax(min-content,1fr)] grid-flow-col rounded-(--mc-radius) border-(length:--mc-border-width) border-solid border-border bg-bg aria-disabled:opacity-50 ${className}`}
       {...rest}
     >
       {options.map((option, index) => {
@@ -102,7 +102,7 @@ export function SegmentedControl<T extends string>(props: SegmentedControlProps<
             onClick={() => choose(index)}
             onKeyDown={(event) => handleKeyDown(event, index)}
             className={[
-              "relative inline-flex min-w-0 items-center justify-center gap-2 px-3 text-center [overflow-wrap:anywhere] font-sans leading-tight text-(length:--mc-text-base) text-fg",
+              "relative inline-flex min-w-0 items-center justify-center gap-2 px-2 text-center font-sans leading-tight text-(length:--mc-text-base) text-fg",
               TARGET,
               TRANSITION,
               FOCUS_RING,

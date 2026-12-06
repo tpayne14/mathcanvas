@@ -13,6 +13,9 @@ const SIZE_OPTIONS = BUTTON_SIZES.filter((s) => s.value !== "compact").map((s) =
   label: s.label,
 }));
 
+/** In the panel the choices take a second row when they can't all fit in one, as at the largest sizes on a phone. */
+export const WRAPPING_CHOICES = "w-full grid-flow-row! grid-cols-[repeat(auto-fit,minmax(min-content,1fr))]!";
+
 /**
  * "Aa": text size, button size and high contrast, the settings a student changes while working. A
  * disclosure (a button that shows a panel), since a `role="menu"` can't hold a switch or a choice
@@ -130,7 +133,7 @@ export function AaMenu({ compact = false }: { compact?: boolean }) {
           aria-label="Text, buttons and view"
           className="absolute end-0 top-full z-40 mt-2 flex w-[min(24rem,calc(100vw-1rem))] flex-col overflow-y-auto gap-3 rounded-lg border-2 border-border bg-bg p-3 shadow-lg"
         >
-          <div role="group" aria-label="Text size" className="flex items-center justify-between gap-2">
+          <div role="group" aria-label="Text size" className="flex flex-wrap items-center justify-between gap-2">
             <span className="font-semibold">Text size</span>
             <span className="flex items-center gap-2">
               <Button iconOnly icon={<Minus size={20} />} aria-label="Smaller text" onClick={() => setScale(-1)} />
@@ -142,12 +145,14 @@ export function AaMenu({ compact = false }: { compact?: boolean }) {
           </div>
           <SegmentedControl<ButtonSize>
             label="Button size"
+            className={WRAPPING_CHOICES}
             options={SIZE_OPTIONS}
             value={buttonSize === "compact" ? "standard" : buttonSize}
             onValueChange={(value) => update({ buttonSize: value })}
           />
           <SegmentedControl<"simple" | "advanced">
             label="View"
+            className={WRAPPING_CHOICES}
             options={[
               { value: "simple", label: "Simple" },
               { value: "advanced", label: "Advanced" },
@@ -158,7 +163,7 @@ export function AaMenu({ compact = false }: { compact?: boolean }) {
               announce(`${value === "simple" ? "Simple" : "Advanced"} view`);
             }}
           />
-          <ModeControl />
+          <ModeControl className={WRAPPING_CHOICES} />
           {compact ? <WorkspaceSelect className="flex-wrap" /> : null}
           <Switch
             label="High contrast"

@@ -1,5 +1,5 @@
 import { hasInlineMath } from "../../doc/inlineMath";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { PICTURE_DATA } from "../../doc/validate";
 import {
   isLineKind,
@@ -20,6 +20,7 @@ import {
   diamondPoints,
   drawnStrokeWidth,
   freehandPath,
+  darkHighlighterColor,
   HIGHLIGHTER_OPACITY,
   HIGHLIGHTER_SIZE_PER_WIDTH,
   LABEL_FONT_SIZE,
@@ -240,6 +241,7 @@ function drawFreehand(obj: Extract<DocObject, { type: "freehand" }>): ReactNode 
           d={freehandPath(obj.points, obj.style.strokeWidth, HIGHLIGHTER_SIZE_PER_WIDTH)}
           fill={obj.style.stroke}
           fillOpacity={HIGHLIGHTER_OPACITY}
+          style={{ "--mc-dark-fill": darkHighlighterColor(obj.style.stroke) } as CSSProperties}
           stroke="none"
         />
       ) : (
