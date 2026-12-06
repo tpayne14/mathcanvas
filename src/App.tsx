@@ -56,6 +56,7 @@ import { Button as BaseButton, Dialog, Drawer } from "./ui/base";
 import { ToolDock } from "./ui/shell/ToolDock";
 import { ZoomBar } from "./ui/shell/ZoomBar";
 import { stepScale } from "./ui/shell/textScale";
+import { useKeyboardGuard } from "./ui/math/useKeyboardGuard";
 import { CommandBox } from "./ui/shell/CommandBox";
 import type { Run } from "./ui/shell/commands";
 import { TopBar } from "./ui/shell/TopBar";
@@ -163,6 +164,7 @@ export interface AppProps {
 }
 
 export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
+  useKeyboardGuard();
   const { store, actions } = workspace;
   const doc = useWorkspace((s) => s.doc, workspace);
   const selection = useWorkspace((s) => s.selection, workspace);

@@ -46,9 +46,7 @@ test.describe("on a phone", () => {
       .click();
     const field = page.getByTestId("solve-steps").locator("math-field");
     await expect(field).toBeVisible();
-    await page.evaluate(() =>
-      (window as unknown as { mathVirtualKeyboard?: { show(): void } }).mathVirtualKeyboard?.show(),
-    );
+    await field.tap();
     await expect(page.locator(".ML__keyboard .MLK__plate").first()).toBeVisible();
     const keyboardTop = (await page.locator(".ML__keyboard .MLK__plate").first().boundingBox())!.y;
     await expect

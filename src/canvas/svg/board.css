@@ -293,11 +293,14 @@
 
 /* The dark theme inverts the drawing, which turned a light marker color dark: a yellow highlighter was brown
    on the dark board, hardly there (the owner's report from an iPhone). The band is drawn in a color worked out
-   to come back (about) as picked once inverted (darkHighlighterColor); the writing under it is still darkened
-   by the blend, so it stays sharp. */
+   to come back (about) as picked once inverted (darkHighlighterColor). It doesn't multiply as it does on the
+   light board: on the iPhone multiplying with the dark page behind it made it vanish (it came back at
+   half-faded, when the Eraser touched it and the object was drawn as its own layer). A see-through band over
+   the dark board instead, which the writing shows through. */
 .mc-board[data-theme="dark"] [data-part="highlight"] {
+  mix-blend-mode: normal;
   fill: var(--mc-dark-fill);
-  fill-opacity: 0.95;
+  fill-opacity: 0.75;
 }
 
 /* The shape tools draw (step 11): a crosshair, and the shape being drawn shown as it will be. */

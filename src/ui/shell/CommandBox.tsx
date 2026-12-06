@@ -24,7 +24,16 @@ export interface CommandBoxProps {
 export function CommandBox({ open, onClose, onRun }: CommandBoxProps) {
   const input = useRef<HTMLInputElement>(null);
   return (
-    <Dialog open={open} onClose={onClose} title="What do you want to do?" bodyClassName="p-0" initialFocus={input}>
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title="What do you want to do?"
+      bodyClassName="p-0"
+      initialFocus={input}
+      // On a phone the box sits at the top and its list scrolls in what's left above the phone's own keyboard,
+      // which doesn't shrink the page: centered, the keyboard covered the list (the owner's report).
+      className="max-md:mt-4! max-md:mb-auto! max-md:max-h-[50dvh]!"
+    >
       {open ? <Inner onClose={onClose} onRun={onRun} input={input} /> : null}
     </Dialog>
   );
