@@ -192,6 +192,10 @@ test.describe("on a phone", () => {
     expect(box.x + box.width).toBeLessThanOrEqual(PHONE.width);
     const row = page.getByTestId("context-bar-row");
     expect(await row.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+    // More is one of the scrolling options, right before Delete (the owner's request).
+    const names = await row.getByRole("button").evaluateAll((els) => els.map((e) => e.textContent?.trim()));
+    expect(names.at(-1)).toBe("Delete");
+    expect(names.at(-2)).toBe("More");
     await bar.getByRole("button", { name: "More", exact: true }).click();
     const menu = page.getByRole("menu");
     await expect(menu).toBeVisible();
@@ -224,19 +228,38 @@ test.describe("on a phone, with a coarse pointer", () => {
       page.evaluate(() =>
         Boolean((window as unknown as { mathVirtualKeyboard?: { visible: boolean } }).mathVirtualKeyboard?.visible),
       );
-    console.log(
-      "COARSE",
-      await page.evaluate(() => [
-        matchMedia("(pointer: coarse)").matches,
-        document.activeElement?.tagName,
-        document.querySelectorAll("[data-testid=graph-function]").length,
-      ]),
-    );
     expect(await page.evaluate(() => document.activeElement?.tagName.toLowerCase())).not.toBe("math-field");
     expect(await visible()).toBe(false);
     await panel.locator("math-field").first().tap();
     await expect.poll(visible).toBe(true);
     await panel.getByRole("button", { name: /^View/ }).tap();
     await expect.poll(visible, { timeout: 4000 }).toBe(false);
+    // And it stays away: it used to come back on its own, and again after every press elsewhere.
+    await page.waitForTimeout(1200);
+    expect(await visible()).toBe(false);
+    await panel.tap({ position: { x: 4, y: 4 } });
+    await page.waitForTimeout(1000);
+    expect(await visible()).toBe(false);
+  });
+
+  test("a number line doesn't move when a tool is chosen in Interactive graphing", async ({ page }) => {
+    await openApp(page);
+    await page.getByRole("button", { name: "Number line", exact: true }).click();
+    await page.mouse.click(195, 300);
+    await page.keyboard.type("x>3");
+    await page.getByRole("button", { name: "Interactive graphing" }).tap();
+    const card = page.getByTestId("graphing-card");
+    await expect(card).toBeVisible();
+    await page.waitForTimeout(800);
+    const before = (await card.boundingBox())!;
+    for (const name of ["ray", "pan", "select"]) {
+      await page.locator(`[data-graphing-tool="${name}"]`).tap();
+      for (let i = 0; i < 6; i++) {
+        await page.waitForTimeout(100);
+        const now = (await card.boundingBox())!;
+        expect(Math.abs(now.x - before.x) + Math.abs(now.y - before.y)).toBeLessThan(0.5);
+        expect(Math.abs(now.width - before.width)).toBeLessThan(0.5);
+      }
+    }
   });
 });

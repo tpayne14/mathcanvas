@@ -21,6 +21,7 @@ import { startEditing, stopEditing } from "./canvasEditing";
 import { focusField } from "./focusField";
 import { GAP, makeRoom, placePanel, type Box, type Side } from "./panelPlacement";
 import { isSquareGraph } from "./math/squareGraph";
+import { manageKeyboard } from "./math/keyboardPolicy";
 import { onVirtualReturn } from "./math/virtualReturn";
 
 export interface GraphEditPanelProps {
@@ -631,7 +632,7 @@ function FunctionRow(props: {
     handlers.current.register(el);
     el.placeholder = handlers.current.placeholder;
     plainLetters(el);
-    el.mathVirtualKeyboardPolicy = "auto";
+    const stopKeyboard = manageKeyboard(el);
     const onInput = () => handlers.current.onInput(el.value);
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Enter" && !e.shiftKey) {
@@ -646,6 +647,7 @@ function FunctionRow(props: {
     const stopReturn = onVirtualReturn(el, () => handlers.current.onEnter());
     return () => {
       stopReturn();
+      stopKeyboard();
       el.removeEventListener("input", onInput);
       el.removeEventListener("keydown", onKeyDown, true);
       handlers.current.register(null);

@@ -1021,7 +1021,8 @@ export function InteractiveGraphing({
           }}
         >
           <p
-            className="relative z-[1] bg-bg px-2 pt-1 text-center text-sm text-muted"
+            // Room for its longest wording, so choosing a tool never changes the graph's space (it would move).
+            className="relative z-[1] min-h-[calc(3lh+0.25rem)] bg-bg px-2 pt-1 text-center text-sm text-muted md:min-h-[calc(2lh+0.25rem)]"
             aria-hidden="true"
             data-testid="graphing-hint"
           >

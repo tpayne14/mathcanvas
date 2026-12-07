@@ -178,7 +178,9 @@ export function ContextBar({
           el.style.maxWidth = `${Math.max(0, area.width - 16)}px`;
           const at = placeBar(union, { width: el.offsetWidth, height: el.offsetHeight }, area, pinned);
           el.style.visibility = "visible";
-          el.style.transform = `translate(${Math.round(at.left)}px, ${Math.round(at.top)}px)`;
+          // left and top, not a transform: a transform would make the menus (fixed to the screen) follow the bar.
+          el.style.left = `${Math.round(at.left)}px`;
+          el.style.top = `${Math.round(at.top)}px`;
         } else el.style.visibility = "hidden";
       }
       frame = requestAnimationFrame(place);
@@ -276,12 +278,12 @@ export function ContextBar({
       data-floating-bar=""
       inert={inert}
       onKeyDown={onKeyDown}
-      className={`fixed top-0 left-0 z-(--mc-z-bar) flex items-center gap-2 rounded-lg border border-border bg-bg p-1 shadow-md ${
+      className={`fixed top-0 left-0 z-(--mc-z-bar) flex w-max items-center gap-2 rounded-lg border border-border bg-bg p-1 shadow-md [&_[data-testid=style-bar]]:rounded-none [&_[data-testid=style-bar]]:border-0 [&_[data-testid=style-bar]]:p-0 [&_[data-testid=style-bar]]:shadow-none ${
         phone ? "flex-nowrap" : "flex-wrap justify-center"
       }`}
       style={{ visibility: "hidden" }}
     >
-      {/* On a phone everything but the menus (which open outside it, so they aren't cut off) is in a row that scrolls. */}
+      {/* On a phone everything is in one row that scrolls (menus are fixed to the screen, so the row does not cut them off). */}
       <div
         className={
           phone
@@ -383,7 +385,7 @@ export function ContextBar({
                 Rename
               </Button>
             ) : null}
-            {phone ? null : alignMenu()}
+            {alignMenu()}
             {only && onFontSize && (only.type === "text" || only.type === "equation")
               ? ([1, -1] as const).map((d) => (
                   <Button
@@ -422,19 +424,13 @@ export function ContextBar({
                 Read aloud
               </Button>
             ) : null}
+            {moreMenu()}
             <Button data-bar-item="" tabIndex={tab(n++)} variant="danger" icon={<Trash2 size={18} />} onClick={remove}>
               Delete
             </Button>
-            {phone ? null : moreMenu()}
           </>
         ) : null}
       </div>
-      {phone && objects.length ? (
-        <>
-          {alignMenu()}
-          {moreMenu()}
-        </>
-      ) : null}
     </div>
   );
 }

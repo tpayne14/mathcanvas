@@ -50,7 +50,7 @@ test.describe("the contextual bar", () => {
     await page.keyboard.press("ArrowRight");
     await expect(items.nth(1)).toBeFocused();
     await page.keyboard.press("End");
-    await expect(bar.getByRole("button", { name: "More", exact: true })).toBeFocused();
+    await expect(bar.getByRole("button", { name: "Delete", exact: true })).toBeFocused();
     await page.keyboard.press("ArrowRight");
     await expect(first).toBeFocused();
     await page.keyboard.press("Escape");
