@@ -350,13 +350,21 @@ test.describe("layout and targets", () => {
     expect(await scrollsInside()).toEqual({ down: true, sideways: false });
   });
 
-  test("tool names always show under the icons, whatever the old setting says", async ({ page }) => {
-    await page.addInitScript(() =>
-      localStorage.setItem("mathcanvas-settings", JSON.stringify({ state: { showToolNames: false }, version: 6 })),
-    );
+  test("tool names are a tooltip in Compact and show under the icons with Accessible sizes", async ({ page }) => {
     await openApp(page);
-    const rectangle = page.getByRole("button", { name: "Rectangle", exact: true });
-    await expect(rectangle.getByText("Rectangle")).toBeInViewport();
+    const pen = page.getByRole("button", { name: "Pen", exact: true });
+    await expect(pen.getByText("Pen")).not.toBeInViewport();
+    // The tooltip shows on keyboard focus, with the key, and Escape hides it.
+    await pen.focus();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Shift+Tab");
+    await expect(page.getByRole("tooltip")).toContainText("Pen");
+    await expect(page.getByRole("tooltip")).toContainText("P");
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("tooltip")).toHaveCount(0);
+
+    await page.evaluate(() => (document.documentElement.dataset.targets = "accessible"));
+    await expect(pen.getByText("Pen")).toBeInViewport();
   });
 
   test("follows the device's dark and reduced-motion preferences", async ({ page }) => {

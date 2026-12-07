@@ -1,8 +1,8 @@
-import { ALargeSmall, Minus, Plus } from "lucide-react";
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { useSettings } from "../../settings/settings";
+import { List, Minus, PanelRight, Plus, Users } from "lucide-react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useSettings, type ThemeSetting } from "../../settings/settings";
 import { announce } from "../../a11y/announcer";
-import { Button, SegmentedControl, Switch } from "../base";
+import { Button, SegmentedControl, Switch, ToolButton } from "../base";
 import { ModeControl } from "./ModeControl";
 import { stepScale } from "./textScale";
 import { WorkspaceSelect } from "./WorkspaceSelect";
@@ -10,13 +10,42 @@ import { WorkspaceSelect } from "./WorkspaceSelect";
 /** In the panel the choices take a second row when they can't all fit in one, as at the largest sizes on a phone. */
 export const WRAPPING_CHOICES = "w-full grid-flow-row! grid-cols-[repeat(auto-fit,minmax(min-content,1fr))]!";
 
+export interface AaMenuProps {
+  /** A portrait phone: List, Details and Class are in the panel, not at the top. */
+  phone?: boolean;
+  listRef?: RefObject<HTMLButtonElement | null>;
+  detailsRef?: RefObject<HTMLButtonElement | null>;
+  listOpen?: boolean;
+  detailsOpen?: boolean;
+  onToggleList?(): void;
+  onToggleDetails?(): void;
+  onClass?(): void;
+}
+
+const THEMES: { value: ThemeSetting; label: string }[] = [
+  { value: "system", label: "System" },
+  { value: "light", label: "Light" },
+  { value: "dark", label: "Dark" },
+  { value: "high-contrast", label: "High contrast" },
+];
+
 /**
- * "Aa": text size, button size and high contrast, the settings a student changes while working. A
+ * The Display menu, "Aa" (Compact UI, Step 7; the design's Dock-Display): the theme, text size, Accessible sizes,
+ * View, Mode and the course workspace, the settings a student changes while working., button size and high contrast, the settings a student changes while working. A
  * disclosure (a button that shows a panel), since a `role="menu"` can't hold a switch or a choice
- * (the base Menu says so). Settings, in the main menu, keeps the rest. Escape, a press outside or tabbing
- * away closes it.
+ * (the base Menu says so). Settings, in the main menu, keeps the rest (font, motion, voice). Escape, a press
+ * outside or tabbing away closes it.
  */
-export function AaMenu({ compact = false }: { compact?: boolean }) {
+export function AaMenu({
+  phone = false,
+  listRef,
+  detailsRef,
+  listOpen,
+  detailsOpen,
+  onToggleList,
+  onToggleDetails,
+  onClass,
+}: AaMenuProps) {
   const [open, setOpen] = useState(false);
   const wrapper = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -27,6 +56,7 @@ export function AaMenu({ compact = false }: { compact?: boolean }) {
   const theme = useSettings((s) => s.theme);
   const update = useSettings((s) => s.update);
   const view = useSettings((s) => s.view);
+  const mode = useSettings((s) => s.mode);
 
   useEffect(() => {
     if (!open) return;
@@ -95,30 +125,22 @@ export function AaMenu({ compact = false }: { compact?: boolean }) {
 
   return (
     <div ref={wrapper} className="relative">
-      {compact ? (
-        <Button
-          ref={button}
-          iconOnly
-          icon={<ALargeSmall size={20} />}
-          aria-label="Aa"
-          aria-expanded={open}
-          aria-controls={open ? panelId : undefined}
-          aria-haspopup="true"
-          onClick={() => setOpen((o) => !o)}
-          title="Text size, accessible sizes and high contrast"
-        />
-      ) : (
-        <Button
-          ref={button}
-          aria-expanded={open}
-          aria-controls={open ? panelId : undefined}
-          aria-haspopup="true"
-          onClick={() => setOpen((o) => !o)}
-          title="Text size, accessible sizes and high contrast"
-        >
-          Aa
-        </Button>
-      )}
+      <ToolButton
+        ref={button}
+        nameBySize
+        label="Display"
+        icon={
+          <span aria-hidden="true" className="text-(length:--mc-text-base) leading-none font-bold">
+            Aa
+          </span>
+        }
+        pressed={null}
+        aria-expanded={open}
+        aria-controls={open ? panelId : undefined}
+        aria-haspopup="true"
+        onSelect={() => setOpen((o) => !o)}
+        className="shrink-0 aria-expanded:border-accent aria-expanded:bg-selected aria-expanded:font-bold"
+      />
       {open ? (
         <div
           id={panelId}
@@ -127,6 +149,13 @@ export function AaMenu({ compact = false }: { compact?: boolean }) {
           aria-label="Text, buttons and view"
           className="absolute end-0 top-full z-40 mt-2 flex w-[min(24rem,calc(100vw-1rem))] flex-col overflow-y-auto gap-3 rounded-lg border-2 border-border bg-bg p-3 shadow-lg"
         >
+          <SegmentedControl<ThemeSetting>
+            label="Theme"
+            className={WRAPPING_CHOICES}
+            options={THEMES}
+            value={theme}
+            onValueChange={(value) => update({ theme: value })}
+          />
           <div role="group" aria-label="Text size" className="flex flex-wrap items-center justify-between gap-2">
             <span className="font-semibold">Text size</span>
             <span className="flex items-center gap-2">
@@ -168,12 +197,47 @@ export function AaMenu({ compact = false }: { compact?: boolean }) {
             }}
           />
           <ModeControl className={WRAPPING_CHOICES} />
-          {compact ? <WorkspaceSelect className="flex-wrap" /> : null}
-          <Switch
-            label="High contrast"
-            checked={theme === "high-contrast"}
-            onCheckedChange={(on) => update({ theme: on ? "high-contrast" : "system" })}
-          />
+          <WorkspaceSelect className="flex-wrap" />
+          {phone ? (
+            <div role="group" aria-label="Panels" className="flex flex-wrap gap-(--mc-size-gap)">
+              <Button
+                ref={listRef}
+                icon={<List size={20} />}
+                aria-expanded={listOpen}
+                aria-controls="list-drawer"
+                onClick={() => {
+                  setOpen(false);
+                  onToggleList?.();
+                }}
+              >
+                List
+              </Button>
+              <Button
+                ref={detailsRef}
+                icon={<PanelRight size={20} />}
+                aria-expanded={detailsOpen}
+                aria-controls="details-drawer"
+                onClick={() => {
+                  setOpen(false);
+                  onToggleDetails?.();
+                }}
+              >
+                Details
+              </Button>
+              {mode === "teacher" ? (
+                <Button
+                  icon={<Users size={20} />}
+                  aria-haspopup="dialog"
+                  onClick={() => {
+                    setOpen(false);
+                    onClass?.();
+                  }}
+                >
+                  Class
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
         </div>
       ) : null}
     </div>

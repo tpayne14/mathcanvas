@@ -1,5 +1,4 @@
 import {
-  CircleHelp,
   CloudOff,
   Download,
   FilePlus,
@@ -54,12 +53,11 @@ import { SettingsDialog } from "./ui/SettingsDialog";
 import { ShortcutsDialog } from "./ui/ShortcutsDialog";
 import { Button as BaseButton, Dialog, Drawer } from "./ui/base";
 import { ToolDock } from "./ui/shell/ToolDock";
-import { ZoomBar } from "./ui/shell/ZoomBar";
+import { HistoryBar, ZoomBar } from "./ui/shell/ZoomBar";
 import { stepScale } from "./ui/shell/textScale";
 import { useKeyboardGuard } from "./ui/math/useKeyboardGuard";
-import { CommandBox } from "./ui/shell/CommandBox";
 import type { Run } from "./ui/shell/commands";
-import { TopBar } from "./ui/shell/TopBar";
+import { TopCorners } from "./ui/shell/TopCorners";
 import { setCanvasZoom } from "./ui/canvasZoom";
 import { startEditing, stopEditing } from "./ui/canvasEditing";
 import { GraphEditPanel } from "./ui/GraphEditPanel";
@@ -76,7 +74,8 @@ import { ContextBar } from "./ui/shell/ContextBar";
 import { ALIGNMENTS, alignMoves, type Align } from "./ui/shell/alignObjects";
 import { workspaceOf } from "./ui/shell/workspaces";
 import { OpenLink } from "./ui/OpenLink";
-import { StyleBar, type TextStyleKey } from "./ui/StyleBar";
+import { SelectionStyle, type TextStyleKey } from "./ui/shell/SelectionStyle";
+import { ToolStyleBar } from "./ui/shell/ToolStyleBar";
 import { VoiceStrip } from "./ui/VoiceControls";
 import { useFullscreen } from "./ui/useFullscreen";
 import { runBoardCommand, type BoardContext } from "./voice/boardCommands";
@@ -242,7 +241,8 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   const covered = Boolean(graphing || solving || geometryOpen);
   const [canvasReady, setCanvasReady] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
-  const [commandOpen, setCommandOpen] = useState(false);
+  /** Counts requests to focus the command field (the `/` key, Ctrl or ⌘ + K, and the commands that open it). */
+  const [commandRequest, setCommandRequest] = useState(0);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   // On a phone a drawer covers the board, so they start closed there each visit.
@@ -250,8 +250,11 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   // The prototype's layouts: compact is a phone either way up; a portrait phone has its tools in a row along
   // the bottom, and a phone held sideways (or any screen as short) has an icon-only column.
   const compact = useMediaQuery("(width <= 760px), (height <= 520px)");
+  // On a wide screen the zoom and undo corners sit at the dock's level; otherwise they're a row above it.
+  const wideScreen = useMediaQuery("(width >= 80rem)");
   const shortScreen = useMediaQuery("(height <= 520px)");
-  const rowDock = compact && !shortScreen;
+  const rememberedText = useSettings((s) => s.textSizes.text);
+  const buttonSize = useSettings((s) => s.buttonSize);
   const listSetting = useSettings((s) => s.listOpen);
   const detailsSetting = useSettings((s) => s.detailsOpen);
   const stylusOnly = useSettings((s) => s.stylusOnly);
@@ -487,7 +490,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
       if (letters && e.key === "/") {
         e.preventDefault();
         e.stopPropagation();
-        setCommandOpen(true);
+        setCommandRequest((n) => n + 1);
         return;
       }
       const next = letters && canvasReady ? toolForKey(e.key) : undefined;
@@ -779,7 +782,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
       if (!(e.target instanceof Element) || !e.target.closest("#canvas-region, #outline-region")) {
         e.preventDefault();
         e.stopPropagation();
-        setCommandOpen(true);
+        setCommandRequest((n) => n + 1);
         return;
       }
       if (isTextEntry(e.target)) return;
@@ -992,25 +995,15 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   // The style toolbar: for the drawing tool in hand, or for what's selected.
   const toolStyle = placement ? undefined : TOOL_STYLE[tool];
   const styled = tool === "select" && !placement ? selectedObjects.filter((o) => styleParts(o) !== NO_STYLE) : [];
-  const styleBar = toolStyle
+  const styleBar = styled.length
     ? {
-        label: `${TOOL_INFO[tool].label} style`,
-        parts: toolStyle,
-        value:
-          tool === "highlighter"
-            ? { stroke: highlightStyle.stroke, fill: null, strokeWidth: highlightStyle.strokeWidth }
-            : { stroke: drawStyle.stroke, fill: drawStyle.fill, strokeWidth: drawStyle.strokeWidth },
-        ...(tool === "highlighter" ? { strokePicks: HIGHLIGHTER_COLORS } : {}),
+        label: styled.length === 1 ? `Style of ${displayName(styled[0]!)}` : `Style of ${styled.length} objects`,
+        parts: styled.map(styleParts).reduce(combineParts, NO_STYLE),
+        value: shownStyleOf(styled),
       }
-    : styled.length
-      ? {
-          label: styled.length === 1 ? `Style of ${displayName(styled[0]!)}` : `Style of ${styled.length} objects`,
-          parts: styled.map(styleParts).reduce(combineParts, NO_STYLE),
-          value: shownStyleOf(styled),
-        }
-      : null;
+    : null;
   // Bold, italics and underline for the text selected (the owner's request), each on, off or mixed.
-  const styledText = toolStyle ? [] : styled.filter((o) => o.type === "text");
+  const styledText = styled.filter((o) => o.type === "text");
   const textStyle =
     styledText.length && styledText.length === styled.length
       ? (Object.fromEntries(
@@ -1147,18 +1140,11 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
 
   /** The board and its tools are out of reach while a drawer covers them (a phone) or an editor does. */
   const boardInert = (phone && (listOpen || detailsOpen)) || covered;
+  const cornersBesideDock = wideScreen && buttonSize === "compact" && !((listOpen || detailsOpen) && !phone);
   const listButton = useRef<HTMLButtonElement>(null);
   const detailsButton = useRef<HTMLButtonElement>(null);
   const dock = (
-    <ToolDock
-      tool={shownTool}
-      onTool={chooseTool}
-      onAdd={openAdd}
-      canvasReady={canvasReady}
-      layout={rowDock ? "row" : "column"}
-      iconOnly={shortScreen}
-      inert={covered}
-    />
+    <ToolDock tool={shownTool} onTool={chooseTool} onAdd={openAdd} canvasReady={canvasReady} inert={covered} />
   );
 
   const toggleDrawer = (which: "list" | "details") => {
@@ -1188,85 +1174,105 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
       <h1 className="sr-only">MathCanvas</h1>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Geometry mode has the whole screen (the top bar and dock, out of reach anyway, step aside), as before. */}
-        <div className={geometryOpen || graphing || solving ? "hidden" : "contents"}>
-          <TopBar
-            menuItems={menuItems}
-            menuFooter={menuFooter}
-            onCommand={() => setCommandOpen(true)}
-            onClass={() => setClassOpen(true)}
-            readLabel={selection.length ? "Read selected" : "Read board"}
-            speechSupported={reader.supported}
-            onRead={() => reader.read(selectedObjects.length ? textForObjects(selectedObjects) : textForBoard(doc))}
-            compact={compact}
-            listRef={listButton}
-            detailsRef={detailsButton}
-            listOpen={listOpen}
-            onToggleList={() => toggleDrawer("list")}
-            detailsOpen={detailsOpen}
-            onToggleDetails={() => toggleDrawer("details")}
-            inert={covered}
-          />
-        </div>
         {/* The canvas fills this area; the tools float over it until the tool dock (Step 2) replaces them. */}
-        <div className={`flex min-h-0 flex-1 ${rowDock ? "flex-col" : "flex-row"}`}>
-          <div className={geometryOpen || graphing || solving ? "hidden" : "contents"}>{rowDock ? null : dock}</div>
+        <div className="flex min-h-0 flex-1 flex-row">
           <div className="@container relative min-h-0 min-w-0 flex-1">
             <div
               className={`pointer-events-none absolute inset-0 z-10 flex flex-col justify-between gap-2 p-2 ${(listOpen || detailsOpen) && !phone ? "pe-[24.5rem]" : ""}`}
               data-floating-bar=""
               inert={boardInert}
             >
-              <div className="flex flex-col gap-2" data-canvas-bar="tools">
-                <div className="flex w-full flex-col items-center gap-1.5"></div>
-                {fileError ? (
-                  <p
-                    role="alert"
-                    className="pointer-events-auto mx-auto rounded-md border-2 border-danger bg-bg px-3 py-2 font-semibold text-danger shadow-md"
-                  >
-                    {fileError}
-                  </p>
-                ) : null}
-                <ReadingStrip />
-              </div>
-
-              <div className="relative flex flex-wrap items-end justify-between gap-2" data-canvas-bar="bottom">
-                {/* Voice input's pill floats just above the zoom and undo buttons, taking no room. */}
-                <VoiceStrip className="absolute inset-x-0 bottom-full mb-2" />
-                <div className="flex flex-wrap items-end gap-2">
-                  <ZoomBar
-                    canvasReady={canvasReady}
-                    onZoomIn={() => canvas.current?.zoomIn()}
-                    onZoomOut={() => canvas.current?.zoomOut()}
-                    onResetZoom={() => canvas.current?.resetZoom()}
-                    onFit={() => canvas.current?.fitToContent()}
-                    canUndo={Boolean(lastPast)}
-                    canRedo={Boolean(lastFuture)}
-                    undoLabel={lastPast}
-                    redoLabel={lastFuture}
-                    onUndo={() => actions.undo()}
-                    onRedo={() => actions.redo()}
+              <div className="flex flex-col gap-2">
+                <div className={geometryOpen || graphing || solving ? "hidden" : "contents"}>
+                  <TopCorners
+                    menuItems={menuItems}
+                    menuFooter={menuFooter}
+                    focusRequest={commandRequest}
+                    onRun={runFromCommandBox}
+                    onReturnFocus={() => canvas.current?.focus()}
+                    onClass={() => setClassOpen(true)}
+                    readLabel={selection.length ? "Read selected" : "Read board"}
+                    speechSupported={reader.supported}
+                    onRead={() =>
+                      reader.read(selectedObjects.length ? textForObjects(selectedObjects) : textForBoard(doc))
+                    }
+                    phone={phone}
+                    listRef={listButton}
+                    detailsRef={detailsButton}
+                    listOpen={listOpen}
+                    onToggleList={() => toggleDrawer("list")}
+                    detailsOpen={detailsOpen}
+                    onToggleDetails={() => toggleDrawer("details")}
+                    inert={covered}
                   />
-                  {/* Saving is silent; only a browser that can't save gets a warning on screen. */}
-                  {saveStatus === "unavailable" ? (
-                    <p className="pointer-events-auto flex items-center gap-1 self-center rounded-md border-2 border-danger bg-bg px-2 py-1 text-sm font-semibold text-danger">
-                      {saveNote}
+                </div>
+                <div className="flex flex-col gap-2" data-canvas-bar="tools">
+                  <div className="flex w-full flex-col items-center gap-1.5"></div>
+                  {fileError ? (
+                    <p
+                      role="alert"
+                      className="pointer-events-auto mx-auto rounded-md border-2 border-danger bg-bg px-3 py-2 font-semibold text-danger shadow-md"
+                    >
+                      {fileError}
                     </p>
                   ) : null}
+                  <ReadingStrip />
                 </div>
-                <div className="flex items-end gap-2">
-                  {/* On a phone the shortcuts are in the menu; keyboards are rare there. */}
-                  <div className="pointer-events-auto rounded-lg border-2 border-border bg-bg p-1 shadow-md @max-md:hidden">
-                    <BaseButton
-                      iconOnly
-                      icon={<CircleHelp size={22} />}
-                      aria-label="Keyboard shortcuts"
-                      onClick={() => setShortcutsOpen(true)}
-                      aria-haspopup="dialog"
-                      aria-keyshortcuts="?"
-                      title="Keyboard shortcuts (?)"
+              </div>
+
+              <div className="relative flex flex-col gap-2" data-canvas-bar="bottom">
+                {/* Voice input's pill floats just above everything at the bottom, taking no room. */}
+                <VoiceStrip className="absolute inset-x-0 bottom-full mb-2" />
+                {/* The corners: on a wide screen at the dock's level, otherwise in a row above it. */}
+                <div
+                  className={
+                    cornersBesideDock
+                      ? "absolute inset-x-0 bottom-0 flex items-end justify-between gap-2"
+                      : "flex flex-wrap items-end justify-between gap-2"
+                  }
+                >
+                  <div className="flex flex-wrap items-end gap-2">
+                    <ZoomBar
+                      canvasReady={canvasReady}
+                      onZoomIn={() => canvas.current?.zoomIn()}
+                      onZoomOut={() => canvas.current?.zoomOut()}
+                      onResetZoom={() => canvas.current?.resetZoom()}
+                      onFit={() => canvas.current?.fitToContent()}
+                    />
+                    {/* Saving is silent; only a browser that can't save gets a warning on screen. */}
+                    {saveStatus === "unavailable" ? (
+                      <p className="pointer-events-auto flex items-center gap-1 self-center rounded-md border-2 border-danger bg-bg px-2 py-1 text-sm font-semibold text-danger">
+                        {saveNote}
+                      </p>
+                    ) : null}
+                  </div>
+                  <div className="flex items-end gap-2">
+                    <HistoryBar
+                      canUndo={Boolean(lastPast)}
+                      canRedo={Boolean(lastFuture)}
+                      undoLabel={lastPast}
+                      redoLabel={lastFuture}
+                      onUndo={() => actions.undo()}
+                      onRedo={() => actions.redo()}
                     />
                   </div>
+                </div>
+                {/* The tool style bar (for the drawing tool in hand) just above the dock, which is centered. */}
+                <div
+                  className={`flex min-w-0 flex-col items-center gap-2 ${cornersBesideDock ? "mx-auto max-w-[calc(100%-39rem)]" : ""} ${geometryOpen || graphing || solving ? "hidden" : ""}`}
+                >
+                  {toolStyle && !placement && tool !== "select" && canvasReady && !boardInert ? (
+                    <ToolStyleBar
+                      tool={tool}
+                      style={tool === "highlighter" ? highlightStyle : drawStyle}
+                      onStyle={onStyle}
+                      onTool={chooseTool}
+                      dark={resolved.canvasTheme === "dark"}
+                      textSize={rememberedText ?? DEFAULT_FONT_SIZE}
+                      onTextSize={(size) => rememberTextSize("text", size)}
+                    />
+                  ) : null}
+                  {dock}
                 </div>
               </div>
             </div>
@@ -1373,19 +1379,18 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                   onOpen={() => focusInSidebar(() => firstField.current ?? nameField.current)}
                 />
               ) : null}
-              {canvasReady && !boardInert && ((tool === "select" && selectedObjects.length) || toolStyle) ? (
+              {canvasReady && !boardInert && tool === "select" && selectedObjects.length ? (
                 <ContextBar
                   objects={tool === "select" ? selectedObjects : []}
                   title={TOOL_INFO[tool].label}
                   style={
                     styleBar ? (
-                      <StyleBar
+                      <SelectionStyle
                         label={styleBar.label}
                         parts={styleBar.parts}
                         value={styleBar.value}
                         dark={resolved.canvasTheme === "dark"}
                         onChange={onStyle}
-                        strokePicks={"strokePicks" in styleBar ? styleBar.strokePicks : undefined}
                         textStyle={textStyle}
                         onTextStyle={onTextStyle}
                       />
@@ -1541,7 +1546,6 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
               </div>
             </Drawer>
           </div>
-          <div className={geometryOpen || graphing || solving ? "hidden" : "contents"}>{rowDock ? dock : null}</div>
         </div>
         <Dialog
           open={classOpen}
@@ -1559,7 +1563,6 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
       </div>
 
       <LiveRegions />
-      <CommandBox open={commandOpen} onClose={() => setCommandOpen(false)} onRun={runFromCommandBox} />
       <AddObjectDialog open={addOpen} onClose={() => setAddOpen(false)} onAdd={onAdd} defaultPosition={addPosition} />
       <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
       <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />

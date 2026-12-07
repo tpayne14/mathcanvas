@@ -15,10 +15,11 @@ export const GAP_BELOW = 34;
 export const BAR_MARGIN = 8;
 
 /**
- * Where the contextual bar goes, in client pixels: centred above the object, clear of its rotation handle, kept 8 px
- * inside the board; below the object when there's no room above, and at the top edge when there's none
- * below either (a tall object). `pinned` (a portrait phone) puts it at the board's bottom edge instead,
- * just above the dock.
+ * Where the contextual bar goes, in client pixels: centred under the object, clear of its corner handles,
+ * kept 8 px inside the board; above the object (clear of its rotation handle) only when there's no room
+ * below, and at the top edge when there's none above either (a tall object). The board area ends where the
+ * dock begins, so the bar never covers the dock. `pinned` (a portrait phone) puts it at the board's bottom
+ * edge instead, just above the dock.
  */
 export function placeBar(object: Box, bar: { width: number; height: number }, area: Box, pinned: boolean) {
   const minLeft = area.left + BAR_MARGIN;
@@ -35,6 +36,6 @@ export function placeBar(object: Box, bar: { width: number; height: number }, ar
   const below = object.top + object.height + GAP_BELOW;
   const minTop = area.top + BAR_MARGIN;
   const maxTop = area.top + area.height - BAR_MARGIN - bar.height;
-  const top = above >= minTop ? above : below <= maxTop ? below : minTop;
+  const top = below <= maxTop ? below : above >= minTop ? above : minTop;
   return { left, top };
 }

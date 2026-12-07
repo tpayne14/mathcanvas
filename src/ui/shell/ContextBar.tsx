@@ -47,6 +47,7 @@ import { placeBar } from "./contextBarPlacement";
 import { stepFontSize } from "./textSizes";
 import { ALIGNMENTS, type Align } from "./alignObjects";
 import { rememberTextSize, useMediaQuery } from "../../settings/settings";
+import { TextSizeChoice } from "./StyleControls";
 
 /**
  * The bar that floats over the selected object (docs/design-system.md; the prototype's contextual bar): what
@@ -112,6 +113,8 @@ export function ContextBar({
   const [active, setActive] = useState(0);
   const [adding, setAdding] = useState(false);
   const simple = useSettings((s) => s.view) === "simple";
+  // Accessible sizes (or Largest) put words on every action; Compact keeps them for the primary action only.
+  const names = useSettings((s) => s.buttonSize) !== "compact";
   // On a phone the bar is one row that scrolls sideways, not several that cover the board (the owner's report).
   const phone = useMediaQuery("(width < 48rem)");
   const ids = objects.map((o) => o.id);
@@ -253,6 +256,28 @@ export function ContextBar({
 
   const tab = (i: number) => (active === i ? 0 : -1);
   let n = 0;
+  /** An action in the bar: icon only with a tooltip in Compact (its words with Accessible sizes), or its words as the primary action. */
+  const action = (
+    label: string,
+    icon: ReactNode,
+    onClick: () => void,
+    options: { primary?: boolean; danger?: boolean; shortcut?: string; key?: string } = {},
+  ) => {
+    const common = {
+      "data-bar-item": "",
+      tabIndex: tab(n++),
+      icon,
+      onClick,
+      variant: options.danger ? ("danger" as const) : ("default" as const),
+    };
+    return options.primary || names ? (
+      <Button key={options.key ?? label} {...common}>
+        {label}
+      </Button>
+    ) : (
+      <Button key={options.key ?? label} {...common} iconOnly aria-label={label} shortcut={options.shortcut} />
+    );
+  };
   const alignMenu = () =>
     objects.length > 1 && onAlign ? (
       <Menu
@@ -260,15 +285,20 @@ export function ContextBar({
         tabIndex={tab(n++)}
         icon={<AlignStartVertical size={18} />}
         items={ALIGNMENTS.map((a) => ({ label: a.label, onSelect: () => onAlign(a.how) }))}
-      >
-        Align
-      </Menu>
+        {...(names ? { children: "Align" } : { iconOnly: true, "aria-label": "Align" })}
+      />
     ) : null;
   const moreMenu = () => (
-    <Menu data-bar-item="" tabIndex={tab(n++)} align="end" icon={<MoreHorizontal size={18} />} items={more}>
-      More
-    </Menu>
+    <Menu
+      data-bar-item=""
+      tabIndex={tab(n++)}
+      align="end"
+      icon={<MoreHorizontal size={18} />}
+      items={more}
+      {...(names ? { children: "More" } : { iconOnly: true, "aria-label": "More" })}
+    />
   );
+  const editsWithWord = only?.type === "equation" ? false : true;
   return (
     <div
       ref={bar}
@@ -278,7 +308,7 @@ export function ContextBar({
       data-floating-bar=""
       inert={inert}
       onKeyDown={onKeyDown}
-      className={`fixed top-0 left-0 z-(--mc-z-bar) flex w-max items-center gap-2 rounded-lg border border-border bg-bg p-1 shadow-md [&_[data-testid=style-bar]]:rounded-none [&_[data-testid=style-bar]]:border-0 [&_[data-testid=style-bar]]:p-0 [&_[data-testid=style-bar]]:shadow-none ${
+      className={`fixed top-0 left-0 z-(--mc-z-bar) flex w-max items-center gap-(--mc-size-gap) rounded-[14px] border border-line bg-bg p-1.5 shadow-(--mc-shadow) [&_[data-testid=style-bar]]:rounded-none [&_[data-testid=style-bar]]:border-0 [&_[data-testid=style-bar]]:p-0 [&_[data-testid=style-bar]]:shadow-none ${
         phone ? "flex-nowrap" : "flex-wrap justify-center"
       }`}
       style={{ visibility: "hidden" }}
@@ -287,7 +317,7 @@ export function ContextBar({
       <div
         className={
           phone
-            ? "flex min-w-0 flex-1 touch-pan-x items-center gap-2 overflow-x-auto overflow-y-hidden overscroll-x-contain [&>*]:shrink-0 [&_[data-testid=style-bar]]:w-max [&_[data-testid=style-bar]]:max-w-none [&_[data-testid=style-bar]]:flex-nowrap [&_[data-testid=style-bar]]:justify-start"
+            ? "flex min-w-0 flex-1 touch-pan-x items-center gap-(--mc-size-gap) overflow-x-auto overflow-y-hidden overscroll-x-contain [&>*]:shrink-0 [&_[data-testid=style-bar]]:w-max [&_[data-testid=style-bar]]:max-w-none [&_[data-testid=style-bar]]:flex-nowrap [&_[data-testid=style-bar]]:justify-start"
             : "contents"
         }
         data-testid="context-bar-row"
@@ -295,61 +325,26 @@ export function ContextBar({
         {simple && objects.length ? null : style}
         {objects.length ? (
           <>
-            {only && onEdit && (only.type === "equation" || only.type === "graph" || only.type === "geometry") ? (
-              <Button data-bar-item="" tabIndex={tab(n++)} icon={<Pencil size={18} />} onClick={() => onEdit(only.id)}>
-                {only.type === "geometry" ? "Edit shape" : "Edit"}
-              </Button>
-            ) : null}
-            {only?.type === "equation" && onCommand ? (
-              <Button
-                data-bar-item=""
-                tabIndex={tab(n++)}
-                icon={<ListChecks size={18} />}
-                onClick={() => onCommand("solve")}
-              >
-                Solve step by step
-              </Button>
-            ) : null}
-            {only?.type === "graph" && onCommand ? (
-              <Button
-                data-bar-item=""
-                tabIndex={tab(n++)}
-                icon={<Headphones size={18} />}
-                onClick={() => onCommand("play")}
-              >
-                Listen
-              </Button>
-            ) : null}
-            {!simple && only?.type === "graph" && only.display !== "numberLine" && onCommand ? (
-              <Button
-                data-bar-item=""
-                tabIndex={tab(n++)}
-                icon={<Square size={18} />}
-                onClick={() => onCommand("make square")}
-              >
-                Make square
-              </Button>
-            ) : null}
-            {only?.type === "table" ? (
-              <Button
-                data-bar-item=""
-                tabIndex={tab(n++)}
-                icon={<Table2 size={18} />}
-                onClick={() => canvas.current?.edit(only.id)}
-              >
-                Edit table
-              </Button>
-            ) : null}
-            {only && (only.type === "image" || only.type === "graph") && onDescribe ? (
-              <Button
-                data-bar-item=""
-                tabIndex={tab(n++)}
-                icon={<FileText size={18} />}
-                onClick={() => onDescribe(only)}
-              >
-                Describe
-              </Button>
-            ) : null}
+            {only && onEdit && (only.type === "equation" || only.type === "graph" || only.type === "geometry")
+              ? action(only.type === "geometry" ? "Edit shape" : "Edit", <Pencil size={18} />, () => onEdit(only.id), {
+                  primary: editsWithWord,
+                })
+              : null}
+            {only?.type === "equation" && onCommand
+              ? action("Solve step by step", <ListChecks size={18} />, () => onCommand("solve"), { primary: true })
+              : null}
+            {only?.type === "graph" && onCommand
+              ? action("Listen", <Headphones size={18} />, () => onCommand("play"))
+              : null}
+            {!simple && only?.type === "graph" && only.display !== "numberLine" && onCommand
+              ? action("Make square", <Square size={18} />, () => onCommand("make square"))
+              : null}
+            {only?.type === "table"
+              ? action("Edit table", <Table2 size={18} />, () => canvas.current?.edit(only.id), { primary: true })
+              : null}
+            {only && (only.type === "image" || only.type === "graph") && onDescribe
+              ? action("Describe", <FileText size={18} />, () => onDescribe(only), { primary: only.type === "image" })
+              : null}
             {only?.type === "image" && onReplace ? (
               <>
                 <input
@@ -365,69 +360,49 @@ export function ContextBar({
                     if (file) onReplace(only.id, file);
                   }}
                 />
-                <Button
-                  data-bar-item=""
-                  tabIndex={tab(n++)}
-                  icon={<ImagePlus size={18} />}
-                  onClick={() => fileInput.current?.click()}
-                >
-                  Replace
-                </Button>
+                {/* The click handler reads the ref only when pressed, never while rendering. */}
+                {/* eslint-disable-next-line react-hooks/refs */}
+                {action("Replace", <ImagePlus size={18} />, () => fileInput.current?.click())}
               </>
             ) : null}
-            {only?.type === "frame" && onRename ? (
-              <Button
-                data-bar-item=""
-                tabIndex={tab(n++)}
-                icon={<TextCursorInput size={18} />}
-                onClick={() => onRename(only.id)}
-              >
-                Rename
-              </Button>
-            ) : null}
+            {only?.type === "frame" && onRename
+              ? action("Rename", <TextCursorInput size={18} />, () => onRename(only.id), { primary: true })
+              : null}
             {alignMenu()}
-            {only && onFontSize && (only.type === "text" || only.type === "equation")
-              ? ([1, -1] as const).map((d) => (
-                  <Button
-                    key={d}
-                    data-bar-item=""
-                    tabIndex={tab(n++)}
-                    icon={<ALargeSmall size={18} />}
-                    onClick={() => {
+            {only && onFontSize && only.type === "text" ? (
+              <TextSizeChoice
+                size={only.fontSize}
+                onPick={(size) => {
+                  rememberTextSize("text", size);
+                  onFontSize(only.id, size);
+                  announce(`Text size ${size}`);
+                }}
+              />
+            ) : null}
+            {only && onFontSize && only.type === "equation"
+              ? ([1, -1] as const).map((d) =>
+                  action(
+                    d === 1 ? "Bigger" : "Smaller",
+                    <ALargeSmall size={18} />,
+                    () => {
                       const size = stepFontSize(only.fontSize, d);
-                      rememberTextSize(only.type === "equation" ? "equation" : "text", size);
+                      rememberTextSize("equation", size);
                       onFontSize(only.id, size);
                       announce(`Text size ${size}`);
-                    }}
-                  >
-                    {d === 1 ? "Bigger" : "Smaller"}
-                  </Button>
-                ))
+                    },
+                    { key: d === 1 ? "bigger" : "smaller" },
+                  ),
+                )
               : null}
-            {only?.type === "frame" ? (
-              <Button
-                data-bar-item=""
-                tabIndex={tab(n++)}
-                icon={<ArrowDownToLine size={18} />}
-                onClick={() => run("emptyFrame")}
-              >
-                Empty frame
-              </Button>
-            ) : null}
-            {!simple && objects.length > 0 && !objects.some((o) => o.type === "frame") && onGroup ? (
-              <Button data-bar-item="" tabIndex={tab(n++)} icon={<Frame size={18} />} onClick={() => onGroup(ids)}>
-                Put in a frame
-              </Button>
-            ) : null}
-            {onRead ? (
-              <Button data-bar-item="" tabIndex={tab(n++)} icon={<Volume2 size={18} />} onClick={() => onRead(objects)}>
-                Read aloud
-              </Button>
-            ) : null}
+            {only?.type === "frame"
+              ? action("Empty frame", <ArrowDownToLine size={18} />, () => run("emptyFrame"))
+              : null}
+            {!simple && objects.length > 0 && !objects.some((o) => o.type === "frame") && onGroup
+              ? action("Put in a frame", <Frame size={18} />, () => onGroup(ids))
+              : null}
+            {onRead ? action("Read aloud", <Volume2 size={18} />, () => onRead(objects)) : null}
             {moreMenu()}
-            <Button data-bar-item="" tabIndex={tab(n++)} variant="danger" icon={<Trash2 size={18} />} onClick={remove}>
-              Delete
-            </Button>
+            {action("Delete", <Trash2 size={18} />, remove, { danger: true, shortcut: "Delete" })}
           </>
         ) : null}
       </div>
@@ -451,7 +426,10 @@ function boundsUnion(canvas: CanvasController | null, ids: readonly string[]) {
   return left === Infinity ? null : { left, top, width: right - left, height: bottom - top };
 }
 
-/** The board's visible area: its box, less the List and Details drawers when they're open over its right edge. */
+/**
+ * The board's visible area: its box, less the List and Details drawers when they're open over its right edge,
+ * and less the dock and corners along its bottom (the bar never covers them).
+ */
 function boardArea() {
   const board = document.getElementById("canvas-region")?.getBoundingClientRect();
   if (!board) return undefined;
@@ -460,5 +438,8 @@ function boardArea() {
     const box = drawer.getBoundingClientRect();
     if (box.width > 0 && box.left < right && box.right > board.left) right = Math.max(board.left, box.left);
   }
-  return { left: board.left, top: board.top, width: right - board.left, height: board.height };
+  let bottom = board.bottom;
+  const below = document.querySelector<HTMLElement>("[data-canvas-bar=bottom]")?.getBoundingClientRect();
+  if (below && below.height > 0 && below.top > board.top) bottom = Math.min(bottom, below.top - 8);
+  return { left: board.left, top: board.top, width: right - board.left, height: Math.max(0, bottom - board.top) };
 }

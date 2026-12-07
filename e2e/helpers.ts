@@ -39,13 +39,13 @@ export async function openApp(page: Page) {
   await openDrawers(page);
   await page.goto("/");
   // Drawing tools are enabled once the canvas has loaded its scene.
-  await expect(page.getByRole("button", { name: "Rectangle" })).toBeEnabled({ timeout: 30_000 });
+  await expect(page.getByRole("button", { name: "Shapes" })).toBeEnabled({ timeout: 30_000 });
 }
 
 /** Opens the app as a new visitor sees it: nothing saved, so both drawers are closed. */
 export async function openShell(page: Page) {
   await page.goto("/");
-  await expect(page.getByRole("button", { name: "Rectangle" })).toBeEnabled({ timeout: 30_000 });
+  await expect(page.getByRole("button", { name: "Shapes" })).toBeEnabled({ timeout: 30_000 });
 }
 
 /** The board the page shows: Excalidraw, or MathCanvas's own (`?canvas=svg`). */
@@ -532,4 +532,14 @@ export async function say(page: Page, ...alternatives: string[]) {
     () => (window as unknown as { __recognition?: { running: boolean } }).__recognition?.running,
   );
   await page.evaluate((alts) => (window as unknown as { __say(a: string[]): void }).__say(alts), alternatives);
+}
+
+/**
+ * Chooses a shape tool (Rectangle, Oval, Diamond, Line or Arrow). They share the dock's Shapes button; its kinds
+ * are in the tool style bar above the dock once a shape tool is in hand.
+ */
+export async function chooseShape(page: Page, name: "Rectangle" | "Oval" | "Diamond" | "Line" | "Arrow") {
+  const kind = page.getByRole("group", { name: "Shape", exact: true }).getByRole("button", { name, exact: true });
+  if (!(await kind.isVisible())) await page.getByRole("button", { name: "Shapes", exact: true }).click();
+  await kind.click();
 }

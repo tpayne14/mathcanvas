@@ -19,7 +19,7 @@ test.describe("saving, export and import", () => {
     await addWithKeyboard(page, { kind: "Arrow" });
     await page.reload();
     await expect(outlineItems(page)).toHaveCount(2);
-    await expect(page.getByRole("button", { name: "Rectangle" })).toBeEnabled();
+    await expect(page.getByRole("button", { name: "Shapes" })).toBeEnabled();
     // The canvas shows the restored objects too (not just the outline).
     await expect.poll(async () => (await drawnObjects(page)).length).toBe(2);
   });

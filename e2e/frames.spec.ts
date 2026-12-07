@@ -13,6 +13,7 @@ import {
   openApp,
   outlineItems,
   outlineName,
+  chooseShape,
 } from "./helpers";
 
 /**
@@ -129,9 +130,9 @@ test.describe("frames", () => {
     page,
   }, testInfo) => {
     await openApp(page);
-    await page.getByRole("button", { name: "Rectangle" }).click();
+    await chooseShape(page, "Rectangle");
     await dragOnCanvas(page, [100, 100], [260, 200]);
-    await page.getByRole("button", { name: "Oval" }).click();
+    await chooseShape(page, "Oval");
     await dragOnCanvas(page, [320, 100], [440, 220]);
     await expect(outlineItems(page)).toHaveCount(2);
 
@@ -177,7 +178,7 @@ test.describe("frames", () => {
     // It's saved: after a reload it's there, with both shapes in it.
     await expect(page.getByTestId("save-status")).toHaveAttribute("data-status", "saved");
     await page.reload();
-    await expect(page.getByRole("button", { name: "Rectangle" })).toBeEnabled();
+    await expect(page.getByRole("button", { name: "Shapes" })).toBeEnabled();
     await expect(outlineItems(page)).toHaveCount(3);
     await expect(outlineItems(page).first()).toHaveAccessibleName(outlineName("Frame 1, Frame"));
     await expect.poll(async () => (await frames(page)).length).toBe(1);

@@ -108,7 +108,6 @@ export function VoiceButton({ compact = false }: { compact?: boolean }) {
   const shared = {
     disabled: !supported,
     "aria-pressed": listening,
-    title,
     "data-testid": "mic",
     className: "aria-pressed:border-fg aria-pressed:bg-selected aria-pressed:font-bold",
     ...handlers,
@@ -116,9 +115,9 @@ export function VoiceButton({ compact = false }: { compact?: boolean }) {
   return (
     <div role="group" aria-label="Voice input" data-keeps-editing="">
       {compact ? (
-        <BaseButton iconOnly icon={icon} aria-label={word} {...shared} />
+        <BaseButton iconOnly icon={icon} aria-label={word} tooltip={title} {...shared} />
       ) : (
-        <BaseButton icon={icon} {...shared}>
+        <BaseButton icon={icon} title={title} {...shared}>
           <MicWord word={word} />
         </BaseButton>
       )}

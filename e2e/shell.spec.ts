@@ -8,9 +8,9 @@ import { expectAccessible, openShell } from "./helpers";
  */
 
 const LAYOUTS = [
-  { name: "wide", width: 1280, height: 800, dock: "column", words: true },
-  { name: "portrait phone", width: 390, height: 844, dock: "row", words: true },
-  { name: "landscape phone", width: 844, height: 390, dock: "column", words: false },
+  { name: "wide", width: 1280, height: 800, scrolls: false },
+  { name: "portrait phone", width: 390, height: 844, scrolls: true },
+  { name: "landscape phone", width: 844, height: 390, scrolls: false },
 ] as const;
 
 const box = async (locator: Locator) => (await locator.boundingBox())!;
@@ -53,25 +53,22 @@ test.describe("the shell", () => {
         const history = await box(page.getByRole("group", { name: "History" }));
 
         expect(bar.y).toBe(0);
-        if (layout.dock === "column") {
-          expect(dockBox.x).toBe(0);
-          expect(dockBox.y).toBeGreaterThanOrEqual(bar.height - 1);
-          expect(dockBox.height).toBeLessThanOrEqual(layout.height - bar.height + 1);
-        } else {
-          // A row along the bottom of the screen.
-          expect(Math.round(dockBox.y + dockBox.height)).toBe(layout.height);
-          expect(dockBox.width).toBe(layout.width);
-        }
+        // The dock is one island at the bottom center on every layout, clear of the screen's edge.
+        expect(dockBox.y + dockBox.height).toBeLessThanOrEqual(layout.height);
+        expect(dockBox.y).toBeGreaterThan(layout.height / 2);
+        expect(Math.abs(dockBox.x + dockBox.width / 2 - layout.width / 2)).toBeLessThanOrEqual(2);
+        // It scrolls sideways only where it doesn't fit.
+        const scrolls = await dock.evaluate((el) => el.scrollWidth > el.clientWidth + 1);
+        expect(scrolls).toBe(layout.scrolls);
         expect(overlap(bar, dockBox)).toBe(false);
         expect(overlap(dockBox, zoom)).toBe(false);
         expect(overlap(dockBox, history)).toBe(false);
         expect(overlap(zoom, history)).toBe(false);
         expect(overlap(bar, zoom)).toBe(false);
 
-        // Words: always under the tools' icons, except on a phone held sideways, where they're still the names.
+        // Compact: icons only, named by a tooltip.
         const select = page.getByRole("button", { name: "Select", exact: true });
-        if (layout.words) await expect(select.getByText("Select")).toBeInViewport();
-        else await expect(select.getByText("Select")).not.toBeInViewport();
+        await expect(select.getByText("Select")).not.toBeInViewport();
         await expect(page.getByRole("button", { name: "What do you want to do?" })).toBeVisible();
         // The wordmark shows only when there is room.
         const wordmark = page.locator("header[data-canvas-bar=top] span[aria-hidden=true]", { hasText: "MathCanvas" });
@@ -104,21 +101,17 @@ test.describe("the shell", () => {
       .evaluateAll((els) => els.map((el) => el.textContent?.trim()));
     expect(names).toEqual([
       "Select",
+      "Move",
       "Pen",
       "Highlighter",
+      "Eraser",
       "Text",
       "Formula",
-      "Move",
-      "Eraser",
-      "Rectangle",
-      "Oval",
-      "Diamond",
-      "Line",
-      "Arrow",
       "Graph",
       "Number line",
       "Geometry",
       "Table",
+      "Shapes",
       "Add object",
     ]);
     // A tool far down the dock is chosen by pressing it, and by its letter.

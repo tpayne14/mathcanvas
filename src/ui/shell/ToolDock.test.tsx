@@ -1,0 +1,128 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { DEFAULT_SETTINGS, useSettings } from "../../settings/settings";
+import { axeViolations } from "../../test/axe";
+import type { AppTool } from "../tools";
+import { ToolDock } from "./ToolDock";
+
+beforeEach(() => {
+  useSettings.setState({ ...DEFAULT_SETTINGS });
+});
+
+function dock(tool: AppTool = "select", handlers: { onTool?(t: AppTool): void; onAdd?(): void } = {}) {
+  return render(
+    <ToolDock tool={tool} onTool={handlers.onTool ?? (() => {})} onAdd={handlers.onAdd ?? (() => {})} canvasReady />,
+  );
+}
+
+const names = () =>
+  within(screen.getByRole("group", { name: "Tools" }))
+    .getAllByRole("button")
+    .map((b) => b.textContent);
+
+describe("ToolDock", () => {
+  it("lists the tools in groups, with Shapes standing for the five shapes", () => {
+    dock();
+    expect(names()).toEqual([
+      "Select",
+      "Move",
+      "Pen",
+      "Highlighter",
+      "Eraser",
+      "Text",
+      "Formula",
+      "Graph",
+      "Number line",
+      "Geometry",
+      "Table",
+      "Shapes",
+      "Add object",
+    ]);
+  });
+
+  it("presses the tool in use, lifted and filled, and only that one", () => {
+    dock("freehand");
+    const pressed = screen.getAllByRole("button", { pressed: true });
+    expect(pressed.map((b) => b.textContent)).toEqual(["Pen"]);
+    expect(pressed[0]!.className).toContain("aria-pressed:bg-accent");
+    expect(pressed[0]!.className).toContain("aria-pressed:-translate-y-1");
+  });
+
+  it("shows the names only with Accessible sizes, and every tool is still named", () => {
+    dock();
+    const pen = screen.getByRole("button", { name: "Pen" });
+    expect(within(pen).getByText("Pen").className).toContain("sr-only");
+    expect(within(pen).getByText("Pen").className).toContain("names:not-sr-only");
+  });
+
+  it("presses Shapes whenever a shape is the tool, and Shapes picks the last shape used", async () => {
+    const user = userEvent.setup();
+    const onTool = vi.fn();
+    const { rerender } = dock("select", { onTool });
+    expect(screen.getByRole("button", { name: "Shapes" })).toHaveAttribute("aria-pressed", "false");
+    await user.click(screen.getByRole("button", { name: "Shapes" }));
+    expect(onTool).toHaveBeenLastCalledWith("rectangle");
+    rerender(<ToolDock tool="ellipse" onTool={onTool} onAdd={() => {}} canvasReady />);
+    expect(screen.getByRole("button", { name: "Shapes" })).toHaveAttribute("aria-pressed", "true");
+    rerender(<ToolDock tool="select" onTool={onTool} onAdd={() => {}} canvasReady />);
+    await user.click(screen.getByRole("button", { name: "Shapes" }));
+    expect(onTool).toHaveBeenLastCalledWith("ellipse");
+  });
+
+  it("shows a course's tools only, the shapes only where the course has them, and its name", () => {
+    useSettings.setState({ workspace: "algebra" });
+    dock();
+    expect(names()).toEqual([
+      "Select",
+      "Move",
+      "Pen",
+      "Highlighter",
+      "Eraser",
+      "Text",
+      "Formula",
+      "Graph",
+      "Table",
+      "Number line",
+      "Add object",
+    ]);
+    expect(screen.getByText("Algebra")).toBeInTheDocument();
+  });
+
+  it("puts Geometry's shape tools in the Shapes flyout", () => {
+    useSettings.setState({ workspace: "geometry" });
+    dock();
+    expect(names()).toEqual([
+      "Select",
+      "Move",
+      "Pen",
+      "Highlighter",
+      "Eraser",
+      "Text",
+      "Formula",
+      "Geometry",
+      "Shapes",
+      "Add object",
+    ]);
+  });
+
+  it("chooses a tool and opens Add object, and gives each tool's key to its tooltip and aria-keyshortcuts", async () => {
+    const user = userEvent.setup();
+    const onTool = vi.fn();
+    const onAdd = vi.fn();
+    dock("select", { onTool, onAdd });
+    await user.click(screen.getByRole("button", { name: "Pen" }));
+    expect(onTool).toHaveBeenCalledWith("freehand");
+    expect(screen.getByRole("button", { name: "Pen" })).toHaveAttribute("aria-keyshortcuts", "P");
+    await user.click(screen.getByRole("button", { name: "Add object" }));
+    expect(onAdd).toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Add object" })).not.toHaveAttribute("aria-pressed");
+    await user.tab();
+    expect(screen.getAllByRole("tooltip").at(-1)).toBeInTheDocument();
+  });
+
+  it("passes axe", async () => {
+    const { container } = dock("freehand");
+    expect(await axeViolations(container)).toEqual([]);
+  });
+});

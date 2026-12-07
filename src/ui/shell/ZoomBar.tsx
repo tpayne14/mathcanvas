@@ -1,6 +1,8 @@
-import { Maximize, Redo2, Undo2, ZoomIn, ZoomOut } from "lucide-react";
+import { Fullscreen, Maximize, Minimize, Redo2, Undo2, ZoomIn, ZoomOut } from "lucide-react";
 import { Button, ButtonGroup } from "../base";
+import { ISLAND } from "../base/styles";
 import { useCanvasZoom } from "../canvasZoom";
+import { useFullscreen } from "../useFullscreen";
 
 export interface ZoomBarProps {
   canvasReady: boolean;
@@ -8,6 +10,9 @@ export interface ZoomBarProps {
   onZoomOut(): void;
   onResetZoom(): void;
   onFit(): void;
+}
+
+export interface HistoryBarProps {
   canUndo: boolean;
   canRedo: boolean;
   undoLabel?: string;
@@ -22,62 +27,81 @@ function ZoomPercent() {
   return <>{Math.round(zoom * 100)}%</>;
 }
 
-/** Zoom (− / % / + and fit) and undo and redo, at the bottom left of the board. */
+/** Zoom (− / % / + and Fit all) and Full screen, an island at the bottom left of the board. */
 export function ZoomBar(props: ZoomBarProps) {
   const { canvasReady } = props;
+  const fullscreen = useFullscreen();
   return (
-    <>
-      <ButtonGroup label="Zoom" className="pointer-events-auto rounded-lg border-2 border-border bg-bg p-1 shadow-md">
-        <Button
-          iconOnly
-          icon={<ZoomOut size={20} />}
-          aria-label="Zoom out"
-          onClick={props.onZoomOut}
-          disabled={!canvasReady}
-        />
-        <Button onClick={props.onResetZoom} disabled={!canvasReady} title="Reset zoom to 100%" className="tabular-nums">
-          <span className="sr-only">Reset zoom, currently </span>
-          <ZoomPercent />
-        </Button>
-        <Button
-          iconOnly
-          icon={<ZoomIn size={20} />}
-          aria-label="Zoom in"
-          onClick={props.onZoomIn}
-          disabled={!canvasReady}
-        />
-        <Button
-          iconOnly
-          icon={<Maximize size={20} />}
-          aria-label="Fit all"
-          onClick={props.onFit}
-          disabled={!canvasReady}
-          title="Fit everything on the board in view"
-        />
-      </ButtonGroup>
-      <ButtonGroup
-        label="History"
-        className="pointer-events-auto rounded-lg border-2 border-border bg-bg p-1 shadow-md"
+    <ButtonGroup label="Zoom" className={ISLAND}>
+      <Button
+        iconOnly
+        icon={<ZoomOut size={20} />}
+        aria-label="Zoom out"
+        onClick={props.onZoomOut}
+        disabled={!canvasReady}
+      />
+      <Button
+        onClick={props.onResetZoom}
+        disabled={!canvasReady}
+        title="Reset zoom to 100%"
+        className="px-2 tabular-nums"
       >
+        <span className="sr-only">Reset zoom, currently </span>
+        <ZoomPercent />
+      </Button>
+      <Button
+        iconOnly
+        icon={<ZoomIn size={20} />}
+        aria-label="Zoom in"
+        onClick={props.onZoomIn}
+        disabled={!canvasReady}
+      />
+      <Button
+        iconOnly
+        icon={<Maximize size={20} />}
+        aria-label="Fit all"
+        tooltip="Fit everything on the board in view"
+        onClick={props.onFit}
+        disabled={!canvasReady}
+      />
+      {fullscreen.supported ? (
         <Button
           iconOnly
-          icon={<Undo2 size={20} />}
-          aria-label="Undo"
-          onClick={props.onUndo}
-          disabled={!props.canUndo}
-          aria-keyshortcuts="Control+Z"
-          title={props.undoLabel ? `Undo: ${props.undoLabel} (Ctrl+Z)` : "Undo (Ctrl+Z)"}
+          icon={fullscreen.on ? <Minimize size={20} /> : <Fullscreen size={20} />}
+          aria-label={fullscreen.on ? "Leave full screen" : "Full screen"}
+          aria-pressed={fullscreen.on}
+          data-testid="fullscreen"
+          onClick={fullscreen.toggle}
         />
-        <Button
-          iconOnly
-          icon={<Redo2 size={20} />}
-          aria-label="Redo"
-          onClick={props.onRedo}
-          disabled={!props.canRedo}
-          aria-keyshortcuts="Control+Y Control+Shift+Z"
-          title={props.redoLabel ? `Redo: ${props.redoLabel} (Ctrl+Y)` : "Redo (Ctrl+Y)"}
-        />
-      </ButtonGroup>
-    </>
+      ) : null}
+    </ButtonGroup>
+  );
+}
+
+/** Undo and redo, an island at the bottom right of the board. */
+export function HistoryBar(props: HistoryBarProps) {
+  return (
+    <ButtonGroup label="History" className={ISLAND}>
+      <Button
+        iconOnly
+        icon={<Undo2 size={20} />}
+        aria-label="Undo"
+        tooltip={props.undoLabel ? `Undo: ${props.undoLabel}` : "Undo"}
+        shortcut="Ctrl + Z"
+        onClick={props.onUndo}
+        disabled={!props.canUndo}
+        aria-keyshortcuts="Control+Z"
+      />
+      <Button
+        iconOnly
+        icon={<Redo2 size={20} />}
+        aria-label="Redo"
+        tooltip={props.redoLabel ? `Redo: ${props.redoLabel}` : "Redo"}
+        shortcut="Ctrl + Y"
+        onClick={props.onRedo}
+        disabled={!props.canRedo}
+        aria-keyshortcuts="Control+Y Control+Shift+Z"
+      />
+    </ButtonGroup>
   );
 }

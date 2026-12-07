@@ -11,7 +11,7 @@ test.describe("course workspaces", () => {
   }, testInfo) => {
     await openShell(page);
     await expect(page.getByRole("combobox", { name: "Workspace" })).toHaveValue("all");
-    await expect(dock(page).getByRole("button", { name: "Rectangle", exact: true })).toBeVisible();
+    await expect(dock(page).getByRole("button", { name: "Shapes", exact: true })).toBeVisible();
 
     await page.getByRole("combobox", { name: "Workspace" }).selectOption("algebra");
     await expect(dock(page).getByText("Algebra", { exact: true })).toBeVisible();
@@ -28,7 +28,7 @@ test.describe("course workspaces", () => {
       "Number line",
     ])
       await expect(dock(page).getByRole("button", { name, exact: true })).toBeVisible();
-    for (const name of ["Rectangle", "Oval", "Geometry"])
+    for (const name of ["Shapes", "Geometry"])
       await expect(dock(page).getByRole("button", { name, exact: true })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Add object" })).toBeVisible();
     await expectAccessible(page, testInfo, "algebra workspace");

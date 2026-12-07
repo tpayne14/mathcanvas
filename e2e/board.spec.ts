@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
-import { expectAccessible, focusBoard, lastAnnouncement, openDrawers, selectedIds } from "./helpers";
+import { expectAccessible, focusBoard, lastAnnouncement, openDrawers, selectedIds, chooseShape } from "./helpers";
 
 /**
  * MathCanvas's own board (docs/canvas-plan.md), opened with ?canvas=svg. Step 1: the empty board, pan and
@@ -10,7 +10,7 @@ import { expectAccessible, focusBoard, lastAnnouncement, openDrawers, selectedId
 async function openBoard(page: Page) {
   await page.goto("/?canvas=svg");
   await expect(page.getByRole("group", { name: "Board" })).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByRole("button", { name: "Rectangle" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Shapes" })).toBeEnabled();
 }
 
 /** The view's transform: where canvas point (0, 0) is drawn on the board, and the zoom. */
@@ -169,7 +169,7 @@ test.describe("the SVG board", () => {
     if (clipboard) await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await openBoard(page);
     // A rectangle drawn with the tool, then focused from the keyboard.
-    await page.getByRole("button", { name: "Rectangle" }).click();
+    await chooseShape(page, "Rectangle");
     const box = (await page.locator(".mc-board").boundingBox())!;
     await page.mouse.move(box.x + 200, box.y + 200);
     await page.mouse.down();
@@ -211,7 +211,7 @@ test.describe("the SVG board", () => {
     test.skip(browserName !== "chromium", "WebKit's Playwright can't grant clipboard access.");
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await openBoard(page);
-    await page.getByRole("button", { name: "Rectangle" }).click();
+    await chooseShape(page, "Rectangle");
     const box = (await page.locator(".mc-board").boundingBox())!;
     await page.mouse.move(box.x + 200, box.y + 200);
     await page.mouse.down();
@@ -246,7 +246,7 @@ test.describe("the SVG board", () => {
       [200, 200],
       [420, 200],
     ] as const) {
-      await page.getByRole("button", { name: "Rectangle" }).click();
+      await chooseShape(page, "Rectangle");
       await page.mouse.move(box.x + x, box.y + y);
       await page.mouse.down();
       await page.mouse.move(box.x + x + 120, box.y + y + 80, { steps: 4 });
@@ -322,7 +322,7 @@ test.describe("the SVG board", () => {
     await openBoard(page);
     const box = (await page.locator(".mc-board").boundingBox())!;
     // Three pen strokes, up and down, and a rectangle under the second.
-    await page.getByRole("button", { name: "Rectangle" }).click();
+    await chooseShape(page, "Rectangle");
     await page.mouse.move(box.x + 320, box.y + 200);
     await page.mouse.down();
     await page.mouse.move(box.x + 420, box.y + 280, { steps: 4 });
@@ -413,7 +413,7 @@ test.describe("the SVG board", () => {
     const board = page.locator(".mc-board");
     const outline = () => board.evaluate((el) => getComputedStyle(el).outlineStyle);
     // A tool chosen with its letter, then the board clicked: focused, but no outline round the whole board.
-    await page.getByRole("button", { name: "Rectangle" }).click();
+    await chooseShape(page, "Rectangle");
     await page.keyboard.press("o");
     const box = (await board.boundingBox())!;
     await page.mouse.click(box.x + 300, box.y + 300);
@@ -531,7 +531,7 @@ test.describe("the SVG board", () => {
     const box = (await page.locator(".mc-board").boundingBox())!;
     // Two filled-in boxes overlapping: the second drawn is in front.
     for (const x of [200, 260]) {
-      await page.getByRole("button", { name: "Rectangle" }).click();
+      await chooseShape(page, "Rectangle");
       await page.mouse.move(box.x + x, box.y + 200);
       await page.mouse.down();
       await page.mouse.move(box.x + x + 150, box.y + 300, { steps: 4 });
@@ -1691,7 +1691,7 @@ test.describe("the SVG board", () => {
     await expect(page.getByRole("menu", { name: "Board" })).toHaveCount(0);
 
     // A line ending inside a frame isn't pulled to the frame's edge: it ends where it was let go.
-    await page.getByRole("button", { name: "Line", exact: true }).click();
+    await chooseShape(page, "Line");
     const f = (await page.locator('.mc-objects > [data-object-id="frame"]').boundingBox())!;
     const start = { x: f.x + 60, y: f.y + 200 };
     const end = { x: f.x + 160, y: f.y + 150 };
@@ -1729,13 +1729,13 @@ test.describe("the SVG board", () => {
         const { doc } = hook.workspace.store.getState();
         return doc.order.map((id) => doc.objects[id]!);
       });
-    await page.getByRole("button", { name: "Diamond", exact: true }).click();
+    await chooseShape(page, "Diamond");
     await page.mouse.click(middle.x - 200, middle.y);
     await expect.poll(async () => (await objects()).map((o) => o.kind)).toEqual(["diamond"]);
     expect(await lastAnnouncement(page)).toBe("Drew Diamond 1");
     await expect(page.getByRole("button", { name: "Select", exact: true })).toHaveAttribute("aria-pressed", "true");
 
-    await page.getByRole("button", { name: "Arrow", exact: true }).click();
+    await chooseShape(page, "Arrow");
     await page.mouse.click(middle.x, middle.y);
     await page.mouse.move(middle.x + 60, middle.y + 20, { steps: 3 });
     await expect(page.locator(".mc-draft")).toBeVisible();
@@ -1868,7 +1868,7 @@ test.describe("the SVG board", () => {
 
     // Drawn from the rectangle's middle to near the oval's left side's middle: the start, away from any
     // attachment point, isn't joined; the end, a few pixels off one, goes onto it and is joined there.
-    await page.getByRole("button", { name: "Arrow", exact: true }).click();
+    await chooseShape(page, "Arrow");
     const a = at(150, 130);
     const b = at(403, 132);
     await page.mouse.move(a.x, a.y);

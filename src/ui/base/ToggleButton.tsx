@@ -20,6 +20,8 @@ export type ToggleButtonProps = Omit<ComponentPropsWithRef<"button">, "children"
     pressed: boolean;
     /** The button's key ("B"), shown in its tooltip when it's icon-only. */
     shortcut?: string;
+    /** What its tooltip says when that is more than its aria-label. */
+    tooltip?: string;
     /** Some of what it controls is on and some off (a selection with bold and plain text): `aria-pressed="mixed"`. */
     mixed?: boolean;
     /** Called with the new state when the button is pressed (click, Space or Enter). */
@@ -46,6 +48,7 @@ export function ToggleButton(props: ToggleButtonProps) {
     onClick,
     title,
     shortcut,
+    tooltip,
     mixed,
     ...rest
   } = props;
@@ -67,7 +70,7 @@ export function ToggleButton(props: ToggleButtonProps) {
   );
   // An icon-only button names itself in a tooltip, on hover and on keyboard focus (Compact UI, Step 2).
   return iconOnly && label && !title ? (
-    <Tooltip label={label} shortcut={shortcut}>
+    <Tooltip label={tooltip ?? label} shortcut={shortcut}>
       {button}
     </Tooltip>
   ) : (

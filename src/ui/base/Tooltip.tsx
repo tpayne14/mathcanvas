@@ -138,7 +138,7 @@ export function Tooltip({ label, shortcut, placement = "top", children }: Toolti
               id={id}
               role="tooltip"
               style={{ left: spot?.left ?? 0, top: spot?.top ?? 0, opacity: spot ? 1 : 0 }}
-              className="pointer-events-none fixed z-(--mc-z-toast) flex items-center gap-2 whitespace-nowrap rounded-(--mc-radius) bg-toast-bg px-3 py-1.5 font-sans text-(length:--mc-text-sm) leading-tight text-toast-fg shadow-(--mc-shadow) transition-opacity duration-(--mc-duration-fast) ease-(--mc-ease)"
+              className="pointer-events-none fixed z-(--mc-z-toast) flex max-w-[min(24rem,calc(100vw-1rem))] items-center gap-2 rounded-(--mc-radius) bg-toast-bg px-3 py-1.5 font-sans text-(length:--mc-text-sm) leading-tight text-toast-fg shadow-(--mc-shadow) transition-opacity duration-(--mc-duration-fast) ease-(--mc-ease)"
             >
               <span>{label}</span>
               {shortcut ? (

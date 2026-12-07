@@ -29,6 +29,8 @@ export type ButtonProps = Omit<ComponentPropsWithRef<"button">, "children"> &
     size?: keyof typeof SIZES;
     /** The button's key ("Ctrl + Z"), shown in its tooltip when it's icon-only. */
     shortcut?: string;
+    /** What its tooltip says when that is more than its aria-label ("Undo: Resized Oval"). */
+    tooltip?: string;
   };
 
 /**
@@ -50,6 +52,7 @@ export function Button(props: ButtonProps) {
     onClick,
     title,
     shortcut,
+    tooltip,
     ...rest
   } = props;
   const label = rest["aria-label"];
@@ -69,7 +72,7 @@ export function Button(props: ButtonProps) {
   );
   // An icon-only button names itself in a tooltip, on hover and on keyboard focus (Compact UI, Step 2).
   return iconOnly && label && !title ? (
-    <Tooltip label={label} shortcut={shortcut}>
+    <Tooltip label={tooltip ?? label} shortcut={shortcut}>
       {button}
     </Tooltip>
   ) : (
