@@ -1,17 +1,11 @@
 import { ALargeSmall, Minus, Plus } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { BUTTON_SIZES, useSettings, type ButtonSize } from "../../settings/settings";
+import { useSettings } from "../../settings/settings";
 import { announce } from "../../a11y/announcer";
 import { Button, SegmentedControl, Switch } from "../base";
 import { ModeControl } from "./ModeControl";
 import { stepScale } from "./textScale";
 import { WorkspaceSelect } from "./WorkspaceSelect";
-
-/** The new interface never goes below Standard (docs/design-system.md), so Compact isn't offered. */
-const SIZE_OPTIONS = BUTTON_SIZES.filter((s) => s.value !== "compact").map((s) => ({
-  value: s.value,
-  label: s.label,
-}));
 
 /** In the panel the choices take a second row when they can't all fit in one, as at the largest sizes on a phone. */
 export const WRAPPING_CHOICES = "w-full grid-flow-row! grid-cols-[repeat(auto-fit,minmax(min-content,1fr))]!";
@@ -111,7 +105,7 @@ export function AaMenu({ compact = false }: { compact?: boolean }) {
           aria-controls={open ? panelId : undefined}
           aria-haspopup="true"
           onClick={() => setOpen((o) => !o)}
-          title="Text size, button size and high contrast"
+          title="Text size, accessible sizes and high contrast"
         />
       ) : (
         <Button
@@ -120,7 +114,7 @@ export function AaMenu({ compact = false }: { compact?: boolean }) {
           aria-controls={open ? panelId : undefined}
           aria-haspopup="true"
           onClick={() => setOpen((o) => !o)}
-          title="Text size, button size and high contrast"
+          title="Text size, accessible sizes and high contrast"
         >
           Aa
         </Button>
@@ -143,13 +137,23 @@ export function AaMenu({ compact = false }: { compact?: boolean }) {
               <Button iconOnly icon={<Plus size={20} />} aria-label="Bigger text" onClick={() => setScale(1)} />
             </span>
           </div>
-          <SegmentedControl<ButtonSize>
-            label="Button size"
-            className={WRAPPING_CHOICES}
-            options={SIZE_OPTIONS}
-            value={buttonSize === "compact" ? "standard" : buttonSize}
-            onValueChange={(value) => update({ buttonSize: value })}
+          <Switch
+            label="Accessible sizes"
+            description="Buttons 56 px and 8 px apart, with names under every tool"
+            checked={buttonSize !== "compact"}
+            onCheckedChange={(on) => update({ buttonSize: on ? "accessible" : "compact" })}
           />
+          {buttonSize !== "compact" ? (
+            <label className="flex min-h-(--mc-size-target) items-center gap-3 ps-3">
+              <input
+                type="checkbox"
+                className="size-5 accent-(--mc-accent)"
+                checked={buttonSize === "largest"}
+                onChange={(e) => update({ buttonSize: e.target.checked ? "largest" : "accessible" })}
+              />
+              <span>Largest (64 px)</span>
+            </label>
+          ) : null}
           <SegmentedControl<"simple" | "advanced">
             label="View"
             className={WRAPPING_CHOICES}

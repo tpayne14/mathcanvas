@@ -79,13 +79,13 @@ test.describe("the shell", () => {
         else await expect(wordmark).toHaveCount(0);
       });
 
-      test("every control is at least 44 px, and no two overlap", async ({ page }) => {
+      test("every control is at least 40 px (compact), and no two overlap", async ({ page }) => {
         await openShell(page);
         const all = await controls(page);
         expect(all.length).toBeGreaterThan(20);
         for (const c of all) {
-          expect(c.width, `${c.name} width`).toBeGreaterThanOrEqual(44);
-          expect(c.height, `${c.name} height`).toBeGreaterThanOrEqual(44);
+          expect(c.width, `${c.name} width`).toBeGreaterThanOrEqual(40);
+          expect(c.height, `${c.name} height`).toBeGreaterThanOrEqual(40);
         }
         for (const [i, a] of all.entries()) {
           for (const b of all.slice(i + 1)) {
@@ -157,12 +157,14 @@ test.describe("the shell", () => {
     await page.getByRole("button", { name: "Aa", exact: true }).click();
     await page.getByRole("button", { name: "Bigger text" }).click();
     await expect(page.locator("html")).toHaveCSS("--mc-text-scale", "1.25");
-    await page.getByRole("radio", { name: "Large", exact: true }).click();
-    await expect(page.locator("html")).toHaveAttribute("data-targets", "large");
+    await page.getByRole("switch", { name: "Accessible sizes" }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-targets", "accessible");
+    await page.getByRole("checkbox", { name: "Largest (64 px)" }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-targets", "largest");
     await page.getByRole("switch", { name: "High contrast" }).click();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "high-contrast");
     await page.keyboard.press("Escape");
-    await expect(page.getByRole("radio", { name: "Large", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("switch", { name: "Accessible sizes" })).toHaveCount(0);
   });
 
   for (const theme of ["light", "dark", "high-contrast"] as const) {

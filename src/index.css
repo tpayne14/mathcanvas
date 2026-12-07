@@ -27,6 +27,9 @@
   --font-sans: var(--mc-font);
 }
 
+/* names: true with Accessible sizes or Largest, when each tool shows its name (docs/design-system.md section 1). */
+@custom-variant names (&:where([data-targets="accessible"] *, [data-targets="largest"] *));
+
 body {
   margin: 0;
   background: var(--mc-bg);

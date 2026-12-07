@@ -11,16 +11,15 @@ export type ResolvedTheme = "light" | "dark" | "high-contrast";
 export const TEXT_SCALES = [1, 1.25, 1.5, 1.75, 2] as const;
 
 /**
- * How big buttons and fields are (src/design/tokens.css). Compact is the current UI's
- * default, as the owner chose; the new UI never goes below Standard (docs/design-system.md).
+ * How big buttons and fields are (src/design/tokens.css). Compact is the default for everyone; Accessible
+ * sizes turns on 56 pixel targets, 8 pixels apart, with names under every tool; Largest is a step above.
  */
-export type ButtonSize = "compact" | "standard" | "large" | "largest";
+export type ButtonSize = "compact" | "accessible" | "largest";
 
 export const BUTTON_SIZES: readonly { value: ButtonSize; label: string; hint: string }[] = [
-  { value: "compact", label: "Compact", hint: "36 pixels, like Excalidraw's" },
-  { value: "standard", label: "Standard", hint: "44 pixels, easier on touch screens" },
-  { value: "large", label: "Large", hint: "56 pixels, for a shaky hand" },
-  { value: "largest", label: "Largest", hint: "64 pixels, for eye gaze or a head pointer" },
+  { value: "compact", label: "Compact", hint: "40 pixels, with a tooltip on each tool" },
+  { value: "accessible", label: "Accessible sizes", hint: "56 pixels, 8 pixels apart, with names under every tool" },
+  { value: "largest", label: "Largest (64 px)", hint: "64 pixels, for eye gaze, a head pointer or a switch" },
 ];
 
 const isButtonSize = (value: unknown): value is ButtonSize => BUTTON_SIZES.some((s) => s.value === value);
@@ -52,7 +51,7 @@ export interface SettingsValues {
   view: "simple" | "advanced";
   /** The Details drawer is open (on wide screens). Closed by default. */
   detailsOpen: boolean;
-  /** How big buttons and fields are: 36, 44, 56 or 64 pixels, for touch and motor needs. */
+  /** How big buttons and fields are: 40, 56 or 64 pixels, for touch and motor needs. */
   buttonSize: ButtonSize;
   /**
    * Once a stylus is used, only it draws: fingers move and zoom the board, so a
@@ -150,7 +149,7 @@ export const useSettings = create<SettingsState>()(
     }),
     {
       name: "mathcanvas-settings",
-      version: 8,
+      version: 9,
       storage: createJSONStorage(() => localStorage),
       migrate: migrateSettings,
       partialize: ({ update: _update, reset: _reset, ...values }): SettingsValues => values,
@@ -179,13 +178,20 @@ export function migrateSettings(persisted: unknown, version: number): Partial<Se
   // Whoever still has it there gets the new default; any other choice is kept.
   if (version < 2 && values.micSensitivity === "normal") values.micSensitivity = "highest";
   // Version 2 had an on/off "Larger buttons" (44 pixels), which is now the Standard button size.
-  if (version < 3 && largeTargets) values.buttonSize = "standard";
+  if (version < 3 && largeTargets) values.buttonSize = "compact";
   // Up to version 4 a hidden setting chose the board; since 1.8 removed Excalidraw there's only one.
   if (version < 5) delete (values as { canvas?: unknown }).canvas;
   // Version 6 added the remembered text sizes: settings saved before simply have none (the default `{}`).
   // Version 7 added the course workspace and the Simple or Advanced view: saved settings take the defaults
   // (All tools, Advanced), so nobody loses a tool or a control.
   // Version 8 added the Student or Teacher mode: saved settings start as Student, keeping the view they have.
+  // Version 9 turned Button size into Compact, Accessible sizes or Largest: Compact and Standard become Compact
+  // (the default for everyone), Large becomes Accessible, and Largest stays.
+  if (version < 9) {
+    const old = (values as { buttonSize?: string }).buttonSize;
+    if (old === "large") values.buttonSize = "accessible";
+    else if (old === "standard" || old === "compact") values.buttonSize = "compact";
+  }
   return values;
 }
 

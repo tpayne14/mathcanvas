@@ -1061,10 +1061,10 @@ test.describe("the SVG board", () => {
     const targets = page.locator(".mc-handles .mc-handle-target");
     const radius = async () => Number(await targets.first().getAttribute("r"));
 
-    // Compact (44), Large (56) and Largest (64): the handles grow with the setting, never under 44.
+    // Compact (40), Accessible (56) and Largest (64): the handles grow with the setting, never under 44 (touch).
     for (const [targets_, r] of [
       ["compact", 22],
-      ["large", 28],
+      ["accessible", 28],
       ["largest", 32],
     ] as const) {
       await page.evaluate((t) => (document.documentElement.dataset.targets = t), targets_);

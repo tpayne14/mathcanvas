@@ -1,6 +1,6 @@
 # Compact UI: Direction C in the app (roadmap 1.9)
 
-**Written:** 7 December 2026. **Last updated:** 7 December 2026 (Step 0 done). **Roadmap item:** 1.9. Like [`phase1-plan.md`](phase1-plan.md), each step leaves the branch working, and a "Done" note is added under Progress as it lands.
+**Written:** 7 December 2026. **Last updated:** 7 December 2026 (Steps 0 and 1 done). **Roadmap item:** 1.9. Like [`phase1-plan.md`](phase1-plan.md), each step leaves the branch working, and a "Done" note is added under Progress as it lands.
 
 The owner finds the Phase 1 toolbars and settings clunky: they take too much room, and MathCanvas has to look and feel like a modern product to be sold. Three directions were drawn on the Design canvas (https://claude.ai/artifact/EmqLxKwq9AmfMbt83Ucsa8). On 7 December 2026 the owner chose **Direction C, the bottom dock, for every device**, as revised (the canvas's second row: `Dock.dc.html`, `Dock-Pen`, `Dock-Shapes`, `Dock-Command`, `Dock-Display`). That canvas is the spec for the look.
 
@@ -77,3 +77,4 @@ Logged in the roadmap's Decisions:
 ## Progress
 
 - **Step 0 (7 December 2026): done.** Decisions, roadmap item 1.9, this plan, the design system.
+- **Step 1 (7 December 2026): done.** `buttonSize` is Compact (default, 40 px), Accessible sizes (56 px, 8 px gaps) or Largest (64 px); settings v9 migrates the old four values; `--mc-size-swatch` and the `names` variant are in; the Aa panel has an Accessible sizes switch with a Largest checkbox under it (the rest of Step 7 comes later). The unit tests and the whole Chromium suite pass (run with `PW_CHROMIUM=/opt/pw-browsers/chromium` in this container). Board handles stay at least 44 px for touch.

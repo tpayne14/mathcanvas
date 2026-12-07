@@ -20,7 +20,7 @@ test.describe("the contextual bar", () => {
     expect(box!.x).toBeGreaterThanOrEqual(canvas!.x);
     expect(box!.x + box!.width).toBeLessThanOrEqual(canvas!.x + canvas!.width);
     for (const b of await bar.getByRole("button").all()) {
-      expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(40);
     }
     await expectAccessible(page, testInfo, "context-bar");
   });

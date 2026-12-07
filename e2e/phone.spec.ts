@@ -79,7 +79,8 @@ test.describe("on a phone", () => {
     await openApp(page);
     await page.getByRole("button", { name: "Aa", exact: true }).click();
     const panel = page.getByRole("group", { name: "Text, buttons and view" });
-    await panel.getByRole("radio", { name: "Largest" }).click();
+    await panel.getByRole("switch", { name: "Accessible sizes" }).click();
+    await panel.getByRole("checkbox", { name: "Largest (64 px)" }).check();
     const bigger = panel.getByRole("button", { name: "Bigger text" });
     for (let i = 0; i < 8; i++) if (await bigger.isEnabled()) await bigger.click();
     const inside = async () => {
@@ -106,7 +107,7 @@ test.describe("on a phone", () => {
     expect(squeezed).toEqual([]);
 
     // And it can be set back.
-    await panel.getByRole("radio", { name: "Standard" }).click();
+    await panel.getByRole("switch", { name: "Accessible sizes" }).click();
     await inside();
   });
 

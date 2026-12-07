@@ -184,9 +184,8 @@ test.describe("axe: the Phase 1 shell", () => {
 
 test.describe("layout and targets", () => {
   for (const [setting, size] of [
-    ["compact", 36],
-    ["standard", 44],
-    ["large", 56],
+    ["compact", 40],
+    ["accessible", 56],
     ["largest", 64],
   ] as const) {
     test(`every visible button and option is at least ${size} by ${size} pixels (${setting})`, async ({ page }) => {
@@ -217,14 +216,16 @@ test.describe("layout and targets", () => {
     });
   }
 
-  test("Larger buttons, saved before button sizes, becomes the Standard size", async ({ page }) => {
+  test("Larger buttons, saved before button sizes, becomes Compact, the Standard size's successor", async ({
+    page,
+  }) => {
     await page.addInitScript(() =>
       localStorage.setItem("mathcanvas-settings", JSON.stringify({ state: { largeTargets: true }, version: 2 })),
     );
     await openApp(page);
-    await expect(page.locator("html")).toHaveAttribute("data-targets", "standard");
+    await expect(page.locator("html")).toHaveAttribute("data-targets", "compact");
     await chooseFromMenu(page, "Settings");
-    await expect(page.getByRole("radio", { name: /^Standard/ })).toBeChecked();
+    await expect(page.getByRole("radio", { name: /^Compact/ })).toBeChecked();
     await page.getByRole("radio", { name: /^Largest/ }).check();
     await expect(page.locator("html")).toHaveAttribute("data-targets", "largest");
   });

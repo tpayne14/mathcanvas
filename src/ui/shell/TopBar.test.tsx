@@ -84,8 +84,13 @@ describe("TopBar", () => {
     await user.click(screen.getByRole("button", { name: "Smaller text" }));
     expect(useSettings.getState().textScale).toBe(1);
     expect(screen.queryByRole("radio", { name: "Compact" })).toBeNull();
-    await user.click(screen.getByRole("radio", { name: "Large" }));
-    expect(useSettings.getState().buttonSize).toBe("large");
+    await user.click(screen.getByRole("switch", { name: "Accessible sizes" }));
+    expect(useSettings.getState().buttonSize).toBe("accessible");
+    await user.click(screen.getByRole("checkbox", { name: "Largest (64 px)" }));
+    expect(useSettings.getState().buttonSize).toBe("largest");
+    await user.click(screen.getByRole("checkbox", { name: "Largest (64 px)" }));
+    await user.click(screen.getByRole("switch", { name: "Accessible sizes" }));
+    expect(useSettings.getState().buttonSize).toBe("compact");
     await user.click(screen.getByRole("switch", { name: "High contrast" }));
     expect(useSettings.getState().theme).toBe("high-contrast");
     await user.click(screen.getByRole("switch", { name: "High contrast" }));
