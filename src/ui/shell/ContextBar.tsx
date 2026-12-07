@@ -287,7 +287,7 @@ export function ContextBar({
       <div
         className={
           phone
-            ? "flex min-w-0 flex-1 touch-pan-x items-center gap-2 overflow-x-auto overflow-y-hidden overscroll-x-contain [&>*]:shrink-0 [&_[data-testid=style-bar]]:flex-nowrap"
+            ? "flex min-w-0 flex-1 touch-pan-x items-center gap-2 overflow-x-auto overflow-y-hidden overscroll-x-contain [&>*]:shrink-0 [&_[data-testid=style-bar]]:w-max [&_[data-testid=style-bar]]:max-w-none [&_[data-testid=style-bar]]:flex-nowrap [&_[data-testid=style-bar]]:justify-start"
             : "contents"
         }
         data-testid="context-bar-row"

@@ -11,6 +11,7 @@ import {
 } from "react";
 import { announce } from "../../a11y/announcer";
 import type { CanvasController } from "../../canvas";
+import { FOCUS_MS } from "../../canvas/svg/viewport";
 import type { WorkspaceActions } from "../../doc/actions";
 import { graphLineWidth, graphTextSize, newId, numberLineRow } from "../../doc/factories";
 import { displayName } from "../../doc/naming";
@@ -233,6 +234,13 @@ export function InteractiveGraphing({
   const stage = useRef<HTMLDivElement>(null);
   const plot = useRef<HTMLDivElement>(null);
   const sidebar = useRef<HTMLDivElement>(null);
+  // The graph on the board is what zooms in (the owner's request): this bigger copy of it, drawn over it, waits
+  // until the zoom is done, so there is only ever one graph to see moving.
+  const [settled, setSettled] = useState(() => document.documentElement.dataset.motion === "reduce");
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(true), FOCUS_MS + 60);
+    return () => clearTimeout(timer);
+  }, []);
   const [stageSize, setStageSize] = useState({ width: 0, height: 0 });
   const [plotSize, setPlotSize] = useState({ width: 0, height: 0 });
   const name = displayName(graph);
@@ -1038,8 +1046,9 @@ export function InteractiveGraphing({
             }}
           >
             <div
-              className="absolute"
+              className="absolute transition-opacity duration-150"
               style={{
+                opacity: settled ? 1 : 0,
                 width: content.width * scale,
                 height: content.height * scale,
                 left: Math.max(MARGIN, (stageSize.width - content.width * scale) / 2),

@@ -263,3 +263,37 @@ test.describe("on a phone, with a coarse pointer", () => {
     }
   });
 });
+
+test.describe("on a phone: tool colors and the graph editor's sections", () => {
+  test.use({ viewport: PHONE, hasTouch: true, isMobile: true, colorScheme: "dark" });
+
+  test("the pen's black and the highlighter's yellow are on the bar, reachable from its start", async ({ page }) => {
+    await openApp(page);
+    for (const [tool, first] of [
+      ["Pen", "Black"],
+      ["Highlighter", "Medium yellow"],
+    ] as const) {
+      await page.getByRole("button", { name: tool, exact: true }).click();
+      const swatch = page.getByTestId("style-bar").getByRole("button", { name: first, exact: true });
+      await expect(swatch).toBeVisible();
+      const x = (await swatch.boundingBox())!.x;
+      expect(x).toBeGreaterThanOrEqual(0);
+    }
+  });
+
+  test("View and Lines and numbers don't both stay open", async ({ page }) => {
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 20, y: 120 });
+    await page.getByTestId("context-bar").getByRole("button", { name: "Edit", exact: true }).tap();
+    const panel = page.getByRole("group", { name: /^Edit Graph/ });
+    const view = panel.getByRole("button", { name: /^View/ });
+    const look = panel.getByRole("button", { name: /^Lines and numbers/ });
+    await view.tap();
+    await expect(view).toHaveAttribute("aria-expanded", "true");
+    await look.tap();
+    await expect(look).toHaveAttribute("aria-expanded", "true");
+    await expect(view).toHaveAttribute("aria-expanded", "false");
+    await view.tap();
+    await expect(look).toHaveAttribute("aria-expanded", "false");
+  });
+});

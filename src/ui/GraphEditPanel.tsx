@@ -335,13 +335,20 @@ export function GraphEditPanel({
           label="View"
           open={viewOpen}
           controls={viewId}
-          onToggle={() => setViewOpen((viewOpenBefore = !viewOpen))}
+          onToggle={() => {
+            // One of the two at a time: opening one closes the other.
+            setViewOpen((viewOpenBefore = !viewOpen));
+            if (!viewOpen) setLookOpen((lookOpenBefore = false));
+          }}
         />
         <Fold
           label="Lines and numbers"
           open={lookOpen}
           controls={lookId}
-          onToggle={() => setLookOpen((lookOpenBefore = !lookOpen))}
+          onToggle={() => {
+            setLookOpen((lookOpenBefore = !lookOpen));
+            if (!lookOpen) setViewOpen((viewOpenBefore = false));
+          }}
         />
         {onInteractive ? (
           // Short on screen, so the editor stays as small as it was; its name is the whole thing.
