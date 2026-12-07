@@ -12,7 +12,7 @@ Decisions and blockers only the owner can clear. Each says what it holds up.
 
 ### Needs a decision
 
-- **Which compact direction, and accessible sizes as a setting** (asked 7 December 2026): three directions are on the Design canvas https://claude.ai/artifact/EmqLxKwq9AmfMbt83Ucsa8 (A: one floating tool island at the top and a properties panel on the left, like Excalidraw; B: a slim left rail, the command box as the hub, a small bar over the selection; C: a bottom dock with flyouts). Each is compact by default (36 to 40 px, icons with tooltips) with an "Accessible sizes" switch that puts back 56 px targets, 8 px gaps and names under every tool. That would change two design-system rules (44 px minimum, and words under every tool) from always-on to a setting, so it needs the owner's word, and holds up restyling the shell.
+- **Which compact direction, and accessible sizes as a setting** (asked 7 December 2026): the owner prefers C, the bottom dock, on every device, keeping the shared Display menu (theme, text size, accessible sizes, mode), with the mic inside the command box, which widens while in use, and colors and widths above the dock for Pen, Highlight, Text and Shapes. C is revised on the Design canvas https://claude.ai/artifact/EmqLxKwq9AmfMbt83Ucsa8 (second row: pen, shapes, command box, Display menu with accessible sizes on). Still to confirm: C as revised, and whether compact or accessible sizes is the default (two design-system rules, the 44 px minimum and names under every tool, would become a setting). Holds up restyling the shell.
 
 Nothing now. The owner asked for the pull request on 5 December 2026: [pull request 19](https://github.com/tpayne14/mathcanvas/pull/19), Phase 1 into `main`. Merging it is the owner's.
 
