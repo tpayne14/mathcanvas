@@ -18,20 +18,20 @@ Change a value in `tokens.css` and the prototype together, and this document whe
 ## 1. Principles
 
 1. **Motor needs first.** Big targets with space between them. Nothing needs precise pointing, dragging, double-taps or quick timing. Everything works by keyboard, switch, voice or eye gaze too.
-2. **Words, not just icons.** Tools show their names. An icon alone is allowed only where space forces it (a phone held sideways), and then it has an accessible name and a tooltip.
+2. **Names for everyone who needs them.** Compact, the default, shows icons only, so every icon-only control has an accessible name and a tooltip that appears on hover and on keyboard focus, giving its name and key. Turning on Accessible sizes shows the name under every tool.
 3. **Color is never the only cue.** Pressed, selected, correct, "check this" and errors each have a shape, a mark or words as well (WCAG 1.4.1).
 4. **The board comes first.** The chrome around it is quiet: light dividers, and shadows only on what floats over the board.
 5. **Same layout in every theme.** Themes change colors, never where things are, so a student who switches theme doesn't have to relearn the screen.
 
 ## 2. Themes and personal settings
 
-| Setting       | Choices                                                         | How it works                                                                                                                                                        |
-| ------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Theme         | System (follows the device), Light, Dark, High contrast         | `data-theme` on the page; each theme sets every color itself                                                                                                        |
-| Font          | Atkinson Hyperlegible (default), OpenDyslexic, the device's own | `data-font`                                                                                                                                                         |
-| Text size     | 100% to 200%                                                    | `--mc-text-scale`. Sizes are in rem, so targets grow with the text                                                                                                  |
-| Button size   | Compact, Standard, Large, Largest                               | `data-targets`: 36, 44, 56 or 64px in the current UI. The new UI starts at 44px, so Compact and Standard are the same there; Largest is the large-target mode (2.3) |
-| Reduce motion | System, on, off                                                 | `data-motion="reduce"` stops all animation                                                                                                                          |
+| Setting       | Choices                                                         | How it works                                                                                                                                                                    |
+| ------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Theme         | System (follows the device), Light, Dark, High contrast         | `data-theme` on the page; each theme sets every color itself                                                                                                                    |
+| Font          | Atkinson Hyperlegible (default), OpenDyslexic, the device's own | `data-font`                                                                                                                                                                     |
+| Text size     | 100% to 200%                                                    | `--mc-text-scale`. Sizes are in rem, so targets grow with the text                                                                                                              |
+| Button size   | Compact (default), Accessible, Largest                          | `data-targets`: 40, 56 or 64px. Accessible also puts names under every tool and 8px between targets; Largest (under the Accessible sizes switch) is the large-target mode (2.3) |
+| Reduce motion | System, on, off                                                 | `data-motion="reduce"` stops all animation                                                                                                                                      |
 
 High contrast is white and yellow on black, with 7:1 contrast for all text, solid edges instead of shadows and a 4px focus ring.
 
@@ -79,20 +79,21 @@ Every color is a role, not a hue: components use `--mc-accent`, never `#1d4ed8`.
 
 ## 5. Sizes and spacing
 
-| Token                  | Compact and Standard | Large | Largest | Used for                                                       |
-| ---------------------- | -------------------- | ----- | ------- | -------------------------------------------------------------- |
-| `--mc-size-target`     | 44px                 | 56px  | 64px    | The smallest thing anyone presses or types in (SPEC section 7) |
-| `--mc-size-target-key` | 48px                 | 56px  | 64px    | Done, and the main action in a bar                             |
-| `--mc-size-gap`        | 8px                  | 12px  | 16px    | The least space between two separate targets                   |
-| `--mc-size-icon`       | 1.35em               |       |         | Icons, beside or above their names                             |
+| Token                  | Compact | Accessible | Largest | Used for                                                       |
+| ---------------------- | ------- | ---------- | ------- | -------------------------------------------------------------- |
+| `--mc-size-target`     | 40px    | 56px       | 64px    | The smallest thing anyone presses or types in (SPEC section 7) |
+| `--mc-size-target-key` | 44px    | 56px       | 64px    | Done, and the main action in a bar                             |
+| `--mc-size-gap`        | 4px     | 8px        | 16px    | The least space between two separate targets                   |
+| `--mc-size-swatch`     | 28px    | 44px       | 56px    | A color swatch in a style bar                                  |
+| `--mc-size-icon`       | 1.35em  |            |         | Icons, beside or above their names                             |
 
-- **All in rem,** so at 150% text a standard target is 66px.
-- **Separate targets never touch.** At least 8px apart, so a hand that shakes doesn't press the neighbor. On a phone held sideways, where height is short, 4px is allowed.
-- **Joined groups are one control:** a segmented control (Student / Teacher) or the zoom buttons (− / Fit / +). Their parts share an edge with a divider between them, and each part is still at least 44px.
-- **Controls that sit on the board,** like the step box, Check and Hint under an equation being solved, are 44px at 100% zoom and must stay at least 44px on screen when the board is zoomed out. The prototype doesn't do that yet (on a phone, where the board fits at about 50%, they're half size), so solving on the board (1.5) has to: by keeping their screen size, or by zooming the board to 100% when solving starts.
+- **All in rem,** so at 150% text a compact target is 60px.
+- **Separate targets never touch.** At least 4px apart in compact and 8px in Accessible sizes, so a hand that shakes doesn't press the neighbor.
+- **Joined groups are one control:** a segmented control (Student / Teacher) or the zoom buttons (− / Fit / +). Their parts share an edge with a divider between them, and each part is still a full target.
+- **Controls that sit on the board,** like the step box, Check and Hint under an equation being solved, are at least 44px at 100% zoom and must stay at least 44px on screen when the board is zoomed out. The prototype doesn't do that yet (on a phone, where the board fits at about 50%, they're half size), so solving on the board (1.5) has to: by keeping their screen size, or by zooming the board to 100% when solving starts.
 - **Objects on the board** are as big as their content. The board as a list (the outline) is the way to reach them without pointing.
 - **Spacing** uses Tailwind's 4px steps: 4, 8, 12, 16, 24 and 32px for nearly everything.
-- **Settings → Button size** chooses the column (Compact, Standard, Large or Largest). The current UI uses `--mc-target`: 36, 44, 56 or 64px, with Compact its default, as the owner chose (README). The new UI uses `--mc-size-target` and never goes below 44px, and `--mc-target` goes with the current UI (1.8). The prototype has the same choice in its Aa menu (Standard, Large, Largest).
+- **Aa → Accessible sizes** switches from the Compact column to Accessible, and its "Largest (64 px)" option to the third. The old Standard and Large settings map to Compact and Accessible (settings v9). Compact is the default for everyone, Student mode included (the owner, 7 December 2026).
 
 ## 6. Shape and depth
 
@@ -136,23 +137,28 @@ Dividers between areas are 1px in `line`.
 
 The prototype shows each of these. **Next in 0.2:** build them as React components in `src/ui/base/`, each with unit tests and an axe check, so the new shell (1.1) and the contextual bar (1.2) are made from them.
 
-| Component         | What it is                                         | Rules beyond the ones above                                                                                                                | Today                                 |
-| ----------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------- |
-| Button            | Words, with an icon if it helps                    | 44px tall; a primary one in `accent`                                                                                                       | `src/ui/Button.tsx` (36px by default) |
-| Toggle button     | On or off, like Bold                               | `aria-pressed`; the pressed state as in section 7                                                                                          | The `tool` variant of `Button`        |
-| Tool button       | A tool in the dock                                 | Icon above its name; one tool at a time is pressed                                                                                         | `src/ui/Toolbar.tsx`                  |
-| Segmented control | Two to four choices joined, like Student / Teacher | A radio group; the chosen part filled with `accent`                                                                                        | Not yet                               |
-| Switch            | A setting that's on or off                         | `role="switch"`; says On or Off in words too                                                                                               | `src/ui/geometry/SnapSwitches.tsx`    |
-| Contextual bar    | The one bar beside whatever is selected (1.2)      | Floats with `--mc-shadow`; never covers the selection; scrolls sideways rather than shrinking its buttons; reachable by keyboard and voice | Prototype only                        |
-| Done              | Leaves focus in place (1.3)                        | Always in the top-left corner, at `--mc-size-target-key`; Escape does the same                                                             | Prototype only                        |
-| Command box       | "What do you want to do?"                          | A combobox; opened with / or by voice                                                                                                      | Prototype only                        |
-| Menu              | A list of actions that opens from a button         | Arrow keys move, Escape closes and returns focus                                                                                           | Several, built separately             |
-| Field             | Text, numbers or math                              | A visible label, never only a placeholder; errors under the field                                                                          | `src/ui/fields.tsx`                   |
-| Dialog and drawer | A panel over the board                             | Focus moves in and is kept there, and returns when it closes                                                                               | `src/ui/Modal.tsx`                    |
-| Message           | Says what just happened                            | `role="status"`; stays while hovered or focused; never the only place something important is said                                          | The voice pill                        |
-| Chip              | A short status, like "Stuck" or "Done"             | Words always, with an icon if it helps                                                                                                     | Prototype only                        |
-| Step feedback     | ✓ or "Check this step" beside a solving step       | `ok` or `warn`, with an icon and words                                                                                                     | `src/ui/solving`                      |
-| Zoom              | − / Fit / +                                        | A joined group; pinch and Ctrl + scroll also zoom                                                                                          | `src/ui/canvasZoom.ts`                |
+| Component         | What it is                                         | Rules beyond the ones above                                                                                                                    | Today                                 |
+| ----------------- | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| Button            | Words, with an icon if it helps                    | 44px tall; a primary one in `accent`                                                                                                           | `src/ui/Button.tsx` (36px by default) |
+| Toggle button     | On or off, like Bold                               | `aria-pressed`; the pressed state as in section 7                                                                                              | The `tool` variant of `Button`        |
+| Tool button       | A tool in the dock                                 | Icon above its name; one tool at a time is pressed                                                                                             | `src/ui/Toolbar.tsx`                  |
+| Segmented control | Two to four choices joined, like Student / Teacher | A radio group; the chosen part filled with `accent`                                                                                            | Not yet                               |
+| Switch            | A setting that's on or off                         | `role="switch"`; says On or Off in words too                                                                                                   | `src/ui/geometry/SnapSwitches.tsx`    |
+| Contextual bar    | The one bar beside whatever is selected (1.2)      | Floats with `--mc-shadow`; never covers the selection; scrolls sideways rather than shrinking its buttons; reachable by keyboard and voice     | Prototype only                        |
+| Done              | Leaves focus in place (1.3)                        | Always in the top-left corner, at `--mc-size-target-key`; Escape does the same                                                                 | Prototype only                        |
+| Command box       | "What do you want to do?"                          | A combobox; opened with / or by voice                                                                                                          | Prototype only                        |
+| Menu              | A list of actions that opens from a button         | Arrow keys move, Escape closes and returns focus                                                                                               | Several, built separately             |
+| Field             | Text, numbers or math                              | A visible label, never only a placeholder; errors under the field                                                                              | `src/ui/fields.tsx`                   |
+| Dialog and drawer | A panel over the board                             | Focus moves in and is kept there, and returns when it closes                                                                                   | `src/ui/Modal.tsx`                    |
+| Message           | Says what just happened                            | `role="status"`; stays while hovered or focused; never the only place something important is said                                              | The voice pill                        |
+| Chip              | A short status, like "Stuck" or "Done"             | Words always, with an icon if it helps                                                                                                         | Prototype only                        |
+| Step feedback     | ✓ or "Check this step" beside a solving step       | `ok` or `warn`, with an icon and words                                                                                                         | `src/ui/solving`                      |
+| Zoom              | − / Fit / +                                        | A joined group; pinch and Ctrl + scroll also zoom                                                                                              | `src/ui/canvasZoom.ts`                |
+| Tooltip           | The name and key of an icon-only control           | Shows on hover (after 400 ms) and at once on keyboard focus; Escape hides it; never takes the pointer; `role="tooltip"` and `aria-describedby` | Compact UI, Step 2                    |
+| Dock              | The tools, in one island at the bottom center      | Centered when it fits, scrolls sideways only when it doesn't; the chosen tool is lifted, filled and `aria-pressed`                             | Compact UI, Step 3                    |
+| Flyout            | Similar tools behind one dock button (Shapes)      | The button shows the last-used kind and is pressed when any kind is the tool; its kinds open in the tool style bar                             | Compact UI, Step 3                    |
+| Tool style bar    | Colors, widths, fill and text size for a tool      | Floats just above the dock while a drawing tool is chosen and nothing is selected; the chosen swatch has a ring and a check mark               | Compact UI, Step 4                    |
+| Command field     | The command box as a field with the mic inside     | A combobox in the top-left island; widens in use; `/` and Ctrl or ⌘ + K focus it; Escape empties it                                            | Compact UI, Step 6                    |
 
 ## 10. Checks
 
