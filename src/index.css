@@ -148,3 +148,10 @@ dialog .ML__keyboard .MLK__plate {
 .mc-solve-field math-field {
   font-size: 1.75rem;
 }
+
+/* Shows a light-drawn thing (a graph or figure card, a color swatch) as the dark board draws it: the same
+   inversion as the board's layers. The class stayed in the code after the old board went, but its rule
+   didn't, so those showed light in the dark theme (the owner's report on Interactive graphing). */
+.mc-embed-dark {
+  filter: invert(93%) hue-rotate(180deg);
+}

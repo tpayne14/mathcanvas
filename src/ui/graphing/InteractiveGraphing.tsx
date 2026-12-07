@@ -1046,7 +1046,7 @@ export function InteractiveGraphing({
             }}
           >
             <div
-              className="absolute transition-opacity duration-150"
+              className="absolute transition-opacity duration-300"
               style={{
                 opacity: settled ? 1 : 0,
                 width: content.width * scale,

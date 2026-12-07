@@ -296,4 +296,15 @@ test.describe("on a phone: tool colors and the graph editor's sections", () => {
     await view.tap();
     await expect(look).toHaveAttribute("aria-expanded", "false");
   });
+
+  test("Interactive graphing's graph is drawn dark in the dark theme, as on the board", async ({ page }) => {
+    await openApp(page);
+    await page.getByRole("button", { name: "Graph", exact: true }).click();
+    await page.mouse.click(195, 300);
+    await page.keyboard.type("y=x");
+    await page.getByRole("button", { name: "Interactive graphing" }).tap();
+    const card = page.getByTestId("graphing-card");
+    await expect(card).toBeVisible();
+    expect(await card.evaluate((el) => getComputedStyle(el).filter)).toContain("invert");
+  });
 });
