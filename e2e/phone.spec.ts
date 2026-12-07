@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
-import { addWithKeyboard, boardView, mathOnBoard, openApp, selectedIds } from "./helpers";
+import { addWithKeyboard, boardView, chooseShape, mathOnBoard, openApp, selectedIds } from "./helpers";
 
 /** Phone screens (the owner's report from an iPhone, 5 December 2026): the editors that open over the board fit, and touch moves the board. */
 
@@ -75,18 +75,24 @@ test.describe("on a phone", () => {
     expect(await visible()).toBe(false);
   });
 
-  test("the Aa panel stays on the screen, and its words fit their buttons, at the largest sizes", async ({ page }) => {
+  test("the Display panel stays on the screen, and its words fit their buttons, at the largest sizes", async ({
+    page,
+  }) => {
     await openApp(page);
-    await page.getByRole("button", { name: "Aa", exact: true }).click();
+    await page.getByRole("button", { name: "Display", exact: true }).click();
     const panel = page.getByRole("group", { name: "Text, buttons and view" });
     await panel.getByRole("switch", { name: "Accessible sizes" }).click();
     await panel.getByRole("checkbox", { name: "Largest (64 px)" }).check();
     const bigger = panel.getByRole("button", { name: "Bigger text" });
     for (let i = 0; i < 8; i++) if (await bigger.isEnabled()) await bigger.click();
+    // The panel is placed again a moment after the layout changes.
     const inside = async () => {
-      const box = (await panel.boundingBox())!;
-      expect(box.x).toBeGreaterThanOrEqual(0);
-      expect(box.x + box.width).toBeLessThanOrEqual(PHONE.width);
+      await expect
+        .poll(async () => {
+          const box = (await panel.boundingBox())!;
+          return box.x >= 0 && box.x + box.width <= PHONE.width;
+        })
+        .toBe(true);
     };
     await inside();
     // Every choice's words stay inside its own button, on one line (a word broken in two was the owner's report).
@@ -113,7 +119,7 @@ test.describe("on a phone", () => {
 
   test("two fingers going the same way pan the board, even when one sets off first", async ({ page }) => {
     await openApp(page);
-    await page.getByRole("button", { name: "Rectangle", exact: true }).tap();
+    await chooseShape(page, "Rectangle");
     const before = await boardView(page);
     // Two fingers 100 px apart; the left one gets 40 px ahead before the right one moves.
     const a = { x: 150, y: 400 };
@@ -169,12 +175,15 @@ test.describe("on a phone", () => {
 
   test("the command box is at the top, with its whole text field showing", async ({ page }) => {
     await openApp(page);
-    await page.getByRole("button", { name: /^What do you want to do/ }).tap();
-    const dialog = page.getByRole("dialog", { name: "What do you want to do?" });
-    await expect(dialog).toBeVisible();
+    // A search icon at the top left; it opens the field across the top.
+    await page.getByRole("button", { name: "What do you want to do?" }).tap();
+    const field_ = page.getByRole("combobox", { name: "What do you want to do?" });
+    await expect(field_).toBeFocused();
     await page.keyboard.type("graph");
+    await expect(page.getByRole("listbox", { name: "Things to do" })).toBeVisible();
+    const dialog = page.getByTestId("command-field");
     const box = (await dialog.boundingBox())!;
-    const field = (await dialog.getByRole("combobox").or(dialog.getByRole("textbox")).first().boundingBox())!;
+    const field = (await field_.boundingBox())!;
     expect(box.y).toBeLessThan(PHONE.height / 4);
     expect(field.y).toBeGreaterThanOrEqual(box.y);
     expect(field.y + field.height).toBeLessThanOrEqual(box.y + box.height + 1);
@@ -194,7 +203,9 @@ test.describe("on a phone", () => {
     const row = page.getByTestId("context-bar-row");
     expect(await row.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
     // More is one of the scrolling options, right before Delete (the owner's request).
-    const names = await row.getByRole("button").evaluateAll((els) => els.map((e) => e.textContent?.trim()));
+    const names = await row
+      .getByRole("button")
+      .evaluateAll((els) => els.map((e) => e.getAttribute("aria-label") ?? e.textContent?.trim()));
     expect(names.at(-1)).toBe("Delete");
     expect(names.at(-2)).toBe("More");
     await bar.getByRole("button", { name: "More", exact: true }).click();
@@ -271,8 +282,8 @@ test.describe("on a phone: tool colors and the graph editor's sections", () => {
   test("the pen's black and the highlighter's yellow are on the bar, reachable from its start", async ({ page }) => {
     await openApp(page);
     for (const [tool, first] of [
-      ["Pen", "Black"],
-      ["Highlighter", "Medium yellow"],
+      ["Pen", "Black, chosen"],
+      ["Highlighter", "Medium yellow, chosen"],
     ] as const) {
       await page.getByRole("button", { name: tool, exact: true }).click();
       const swatch = page.getByTestId("style-bar").getByRole("button", { name: first, exact: true });

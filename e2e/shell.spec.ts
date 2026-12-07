@@ -52,7 +52,8 @@ test.describe("the shell", () => {
         const zoom = await box(page.getByRole("group", { name: "Zoom" }));
         const history = await box(page.getByRole("group", { name: "History" }));
 
-        expect(bar.y).toBe(0);
+        // The top corners float 8 px in from the screen's edge.
+        expect(bar.y).toBe(8);
         // The dock is one island at the bottom center on every layout, clear of the screen's edge.
         expect(dockBox.y + dockBox.height).toBeLessThanOrEqual(layout.height);
         expect(dockBox.y).toBeGreaterThan(layout.height / 2);
@@ -69,7 +70,7 @@ test.describe("the shell", () => {
         // Compact: icons only, named by a tooltip.
         const select = page.getByRole("button", { name: "Select", exact: true });
         await expect(select.getByText("Select")).not.toBeInViewport();
-        await expect(page.getByRole("button", { name: "What do you want to do?" })).toBeVisible();
+        await expect(page.getByRole("combobox", { name: "What do you want to do?" })).toBeVisible();
         // The wordmark shows only when there is room.
         const wordmark = page.locator("header[data-canvas-bar=top] span[aria-hidden=true]", { hasText: "MathCanvas" });
         if (layout.width >= 1000) await expect(wordmark).toBeVisible();
@@ -147,14 +148,14 @@ test.describe("the shell", () => {
 
   test("the Aa menu changes the text size, the button size and high contrast", async ({ page }) => {
     await openShell(page);
-    await page.getByRole("button", { name: "Aa", exact: true }).click();
+    await page.getByRole("button", { name: "Display", exact: true }).click();
     await page.getByRole("button", { name: "Bigger text" }).click();
     await expect(page.locator("html")).toHaveCSS("--mc-text-scale", "1.25");
     await page.getByRole("switch", { name: "Accessible sizes" }).click();
     await expect(page.locator("html")).toHaveAttribute("data-targets", "accessible");
     await page.getByRole("checkbox", { name: "Largest (64 px)" }).click();
     await expect(page.locator("html")).toHaveAttribute("data-targets", "largest");
-    await page.getByRole("switch", { name: "High contrast" }).click();
+    await page.getByRole("radio", { name: "High contrast" }).click();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "high-contrast");
     await page.keyboard.press("Escape");
     await expect(page.getByRole("switch", { name: "Accessible sizes" })).toHaveCount(0);

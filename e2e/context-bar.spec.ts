@@ -20,6 +20,8 @@ test.describe("the contextual bar", () => {
     expect(box!.x).toBeGreaterThanOrEqual(canvas!.x);
     expect(box!.x + box!.width).toBeLessThanOrEqual(canvas!.x + canvas!.width);
     for (const b of await bar.getByRole("button").all()) {
+      // Color swatches are the one exemption (28 px, with 8 px between).
+      if ((await b.getAttribute("data-swatch")) !== null) continue;
       expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(40);
     }
     await expectAccessible(page, testInfo, "context-bar");
@@ -63,11 +65,11 @@ test.describe("the contextual bar", () => {
     await addText(page);
     const bar = page.getByRole("toolbar", { name: "Text tools" });
     const size = async () => ((await boardObjects(page))[0] as unknown as { fontSize: number }).fontSize;
-    const before = await size();
-    await bar.getByRole("button", { name: "Bigger", exact: true }).click();
-    await expect.poll(size).toBeGreaterThan(before);
-    await bar.getByRole("button", { name: "Smaller", exact: true }).click();
-    await expect.poll(size).toBe(before);
+    // A text's size is one of S, M, L and XL; an equation's is Bigger and Smaller.
+    await bar.getByRole("button", { name: "XL, extra large", exact: true }).click();
+    await expect.poll(size).toBe(48);
+    await bar.getByRole("button", { name: "S, small", exact: true }).click();
+    await expect.poll(size).toBe(20);
 
     await bar.getByRole("button", { name: "Put in a frame", exact: true }).click();
     await expect.poll(async () => (await boardObjects(page)).some((o) => o.type === "frame")).toBe(true);

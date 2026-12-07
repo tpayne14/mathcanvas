@@ -3,6 +3,7 @@ import {
   addWithKeyboard,
   boardElement,
   chooseFromMenu,
+  chooseShape,
   drawnObjects,
   focusBoard,
   lastAnnouncement,
@@ -181,7 +182,7 @@ test.describe("tool shortcuts", () => {
     // owner's report). A clicked one too.
     await expect(tool("Pen")).not.toBeFocused();
     await expect(boardElement(page)).toBeFocused();
-    await tool("Rectangle").click();
+    await chooseShape(page, "Rectangle");
     await page.keyboard.press("o");
     await expect(tool("Oval")).toHaveAttribute("aria-pressed", "true");
     await expect(tool("Rectangle")).not.toBeFocused();

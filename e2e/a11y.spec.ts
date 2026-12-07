@@ -92,7 +92,7 @@ test.describe("axe: no serious or critical violations", () => {
 
   test("Keyboard shortcuts dialog", async ({ page }, testInfo) => {
     await openApp(page);
-    await page.getByRole("button", { name: "Keyboard shortcuts" }).click();
+    await chooseFromMenu(page, "Keyboard shortcuts");
     await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toContainText("Rectangle: Draw a rectangle");
     await expectAccessible(page, testInfo, "shortcuts-dialog");
   });
@@ -112,12 +112,14 @@ test.describe("axe: no serious or critical violations", () => {
     await addWithKeyboard(page, { kind: "Oval" });
     await expectAccessible(page, testInfo, "phone");
     // On a phone the drawers start closed and one covers the board when opened.
-    const list = page.getByRole("button", { name: "List", exact: true });
+    // On a phone List and Details are in the Display panel.
+    await page.getByRole("button", { name: "Display", exact: true }).click();
+    const list = page.getByRole("group", { name: "Panels" }).getByRole("button", { name: "List", exact: true });
     await list.click();
     await expect(outlineItems(page)).toHaveCount(1);
     await expectAccessible(page, testInfo, "phone-outline");
     await page.locator("#list-drawer").getByRole("button", { name: "Close" }).click();
-    await expect(list).toBeFocused();
+    await expect(page.getByRole("button", { name: "Display", exact: true })).toBeFocused();
   });
 });
 
@@ -128,22 +130,22 @@ test.describe("axe: the Phase 1 shell", () => {
       await openApp(page);
       await setTheme(page, theme);
       await openApp(page);
-      await page.getByRole("button", { name: "Aa", exact: true }).click();
+      await page.getByRole("button", { name: "Display", exact: true }).click();
       await page.getByRole("radio", { name: "Teacher" }).click();
       await expect(page.getByRole("radio", { name: "Teacher" })).toBeChecked();
       await expectAccessible(page, testInfo, `aa-panel-${theme}`);
       await page.keyboard.press("Escape");
+      await page.getByRole("button", { name: "Display", exact: true }).click();
       await page.getByRole("combobox", { name: "Workspace" }).selectOption("algebra");
+      await page.keyboard.press("Escape");
       await expectAccessible(page, testInfo, `workspace-${theme}`);
       await page.getByRole("button", { name: "Class", exact: true }).click();
       await expect(page.getByRole("dialog", { name: "Classes" })).toBeVisible();
       await expectAccessible(page, testInfo, `class-${theme}`);
       await page.keyboard.press("Escape");
-      await page.getByRole("button", { name: /^What do you want to do/ }).click();
+      await page.getByRole("combobox", { name: "What do you want to do?" }).click();
       await page.keyboard.type("graph y = 3x");
-      await expect(
-        page.getByRole("dialog", { name: "What do you want to do?" }).getByRole("option").first(),
-      ).toBeVisible();
+      await expect(page.getByRole("listbox", { name: "Things to do" }).getByRole("option").first()).toBeVisible();
       // The box fades in: its colors are measured once it has (mid-fade, axe sometimes read the muted text as too faint).
       await page.waitForTimeout(400);
       await expectAccessible(page, testInfo, `command-box-${theme}`);
@@ -203,7 +205,7 @@ test.describe("layout and targets", () => {
               "button, [role=option], select, input:not([type=radio]):not([type=file]), textarea, label:has(input[type=radio])",
             ),
           ]
-            .filter((el) => !el.closest(".excalidraw"))
+            .filter((el) => !el.closest(".excalidraw") && !el.hasAttribute("data-swatch"))
             .map((el) => ({ el, r: el.getBoundingClientRect() }))
             .filter(({ r }) => r.width > 0 && r.height > 0 && (r.width < min - 0.5 || r.height < min - 0.5))
             .map(
@@ -262,13 +264,14 @@ test.describe("layout and targets", () => {
 
   test("the canvas fills the screen below the top bar, with the tools floating over it", async ({ page }) => {
     await openApp(page);
-    const bar = (await page.locator("header[data-canvas-bar=top]").boundingBox())!;
     const canvas = (await page.locator("#canvas-region").boundingBox())!;
     const tools = (await page.getByRole("group", { name: "Tools" }).boundingBox())!;
-    expect(bar.y).toBe(0);
-    expect(canvas.y).toBe(bar.height);
-    expect(tools.y).toBeLessThan(canvas.y + 150);
-    expect(canvas.height).toBe(page.viewportSize()!.height - bar.height);
+    const view = page.viewportSize()!;
+    // The board fills the screen; the islands float over it, the tools in a dock at the bottom.
+    expect(canvas.y).toBe(0);
+    expect(canvas.height).toBe(view.height);
+    expect(tools.y + tools.height).toBeGreaterThan(view.height - 120);
+    expect(tools.y).toBeGreaterThan(canvas.y + view.height / 2);
   });
 
   test("the List and Details drawers close, stay closed, and open from their buttons, F6 and the skip link", async ({

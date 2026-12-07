@@ -1,7 +1,7 @@
 import { expect, test } from "./test";
 import { expectAccessible, openShell } from "./helpers";
 
-/** Student and Teacher modes (Phase 1, 1.7): the choice is in the Aa panel, the Class button is Teacher's. */
+/** Student and Teacher modes (Phase 1, 1.7): the choice is in the Display panel, the Class button is Teacher's. */
 
 test.describe("student and teacher modes", () => {
   test("Student is the start; Teacher sets the Advanced view and opens the Class button; both are announced", async ({
@@ -9,11 +9,11 @@ test.describe("student and teacher modes", () => {
   }, testInfo) => {
     await openShell(page);
     const choose = async (name: "Student" | "Teacher") => {
-      await page.getByRole("button", { name: "Aa", exact: true }).click();
+      await page.getByRole("button", { name: "Display", exact: true }).click();
       await page.getByRole("radio", { name }).click();
     };
-    const aa = page.getByRole("button", { name: "Aa", exact: true });
-    await aa.click();
+    const display = page.getByRole("button", { name: "Display", exact: true });
+    await display.click();
     await expect(page.getByRole("radio", { name: "Student" })).toBeChecked();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("button", { name: "Class", exact: true })).toHaveCount(0);
@@ -38,7 +38,7 @@ test.describe("student and teacher modes", () => {
 
     // Remembered for the next visit.
     await page.reload();
-    await aa.click();
+    await display.click();
     await expect(page.getByRole("radio", { name: "Teacher" })).toBeChecked();
   });
 });

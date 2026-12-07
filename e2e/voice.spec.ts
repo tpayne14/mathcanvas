@@ -174,7 +174,7 @@ test.describe("voice input", () => {
     await fakeRecognition(page, { supported: false });
     await openApp(page);
     await expect(mic(page)).toBeDisabled();
-    await expect(mic(page)).toHaveAttribute("title", /can't take voice input/);
+    await expect(mic(page)).toHaveAttribute("aria-label", /can't take voice input/);
   });
 
   test("the mic and the voice strip pass axe", async ({ page }, testInfo) => {

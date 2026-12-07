@@ -195,7 +195,7 @@ export function TextSizeChoice({ size, onPick }: { size: number | null | undefin
           <ToggleButton
             variant="quiet"
             pressed={chosen === c.size}
-            aria-label={c.name}
+            aria-label={`${c.label}, ${c.name.toLowerCase()}`}
             onPressedChange={() => onPick(c.size)}
             className="px-2"
           >

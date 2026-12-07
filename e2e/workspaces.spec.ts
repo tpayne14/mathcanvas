@@ -3,6 +3,10 @@ import { addWithKeyboard, expectAccessible, focusBoard, openApp, openShell } fro
 
 /** Course workspaces and the Simple and Advanced views (Phase 1, 1.6). */
 
+/** The Display panel (Aa), where the workspace is chosen. */
+const openDisplay = (page: import("@playwright/test").Page) =>
+  page.getByRole("button", { name: "Display", exact: true }).click();
+
 const dock = (page: import("@playwright/test").Page) => page.getByRole("group", { name: "Tools" });
 
 test.describe("course workspaces", () => {
@@ -10,10 +14,12 @@ test.describe("course workspaces", () => {
     page,
   }, testInfo) => {
     await openShell(page);
+    await openDisplay(page);
     await expect(page.getByRole("combobox", { name: "Workspace" })).toHaveValue("all");
     await expect(dock(page).getByRole("button", { name: "Shapes", exact: true })).toBeVisible();
 
     await page.getByRole("combobox", { name: "Workspace" }).selectOption("algebra");
+    await page.keyboard.press("Escape");
     await expect(dock(page).getByText("Algebra", { exact: true })).toBeVisible();
     for (const name of [
       "Select",
@@ -35,21 +41,25 @@ test.describe("course workspaces", () => {
 
     // Remembered for the next visit.
     await page.reload();
+    await openDisplay(page);
     await expect(page.getByRole("combobox", { name: "Workspace" })).toHaveValue("algebra");
   });
 
   test("a tool a course doesn't show is still one command away", async ({ page }) => {
     await openShell(page);
+    await openDisplay(page);
     await page.getByRole("combobox", { name: "Workspace" }).selectOption("statistics");
+    await page.keyboard.press("Escape");
     await expect(dock(page).getByRole("button", { name: "Graph", exact: true })).toHaveCount(0);
-    await page.getByRole("button", { name: /What do you want to do/ }).click();
+    await page.getByRole("combobox", { name: "What do you want to do?" }).click();
     await page.keyboard.type("graph tool");
     await page.keyboard.press("Enter");
-    await expect(page.getByRole("dialog", { name: "What do you want to do?" })).toHaveCount(0);
+    await expect(page.getByRole("listbox", { name: "Things to do" })).toHaveCount(0);
     // And the command box changes the workspace too.
-    await page.getByRole("button", { name: /What do you want to do/ }).click();
+    await page.getByRole("combobox", { name: "What do you want to do?" }).click();
     await page.keyboard.type("workspace algebra");
     await page.keyboard.press("Enter");
+    await openDisplay(page);
     await expect(page.getByRole("combobox", { name: "Workspace" })).toHaveValue("algebra");
   });
 
@@ -59,15 +69,15 @@ test.describe("course workspaces", () => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Text", text: "Hello" });
     const bar = page.getByRole("toolbar", { name: "Text tools" });
-    await expect(bar.getByRole("button", { name: "Black", exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "Aa", exact: true }).click();
+    await expect(bar.getByRole("button", { name: /^Black/ })).toBeVisible();
+    await page.getByRole("button", { name: "Display", exact: true }).click();
     await page.getByRole("radio", { name: "Simple", exact: true }).click();
-    await expect(
-      page.getByRole("toolbar", { name: "Text tools" }).getByRole("button", { name: "Black", exact: true }),
-    ).toHaveCount(0);
+    await expect(page.getByRole("toolbar", { name: "Text tools" }).getByRole("button", { name: /^Black/ })).toHaveCount(
+      0,
+    );
     await expect(bar.getByRole("button", { name: "More", exact: true })).toBeVisible();
     await page.getByRole("radio", { name: "Advanced", exact: true }).click();
-    await expect(bar.getByRole("button", { name: "Black", exact: true })).toBeVisible();
+    await expect(bar.getByRole("button", { name: /^Black/ })).toBeVisible();
     await focusBoard(page);
   });
 
@@ -75,7 +85,7 @@ test.describe("course workspaces", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await openShell(page);
     await expect(page.getByRole("combobox", { name: "Workspace" })).toHaveCount(0);
-    await page.getByRole("button", { name: "Aa", exact: true }).click();
+    await page.getByRole("button", { name: "Display", exact: true }).click();
     await page.getByRole("combobox", { name: "Workspace" }).selectOption("middle");
     await expect(page.getByRole("combobox", { name: "Workspace" })).toHaveValue("middle");
   });

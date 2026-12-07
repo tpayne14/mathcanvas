@@ -126,7 +126,14 @@ export function AaMenu({
   return (
     <div ref={wrapper} className="relative">
       <ToolButton
-        ref={button}
+        ref={(el) => {
+          button.current = el;
+          // On a phone List and Details are inside this panel, so closing a drawer returns focus to this button.
+          if (phone) {
+            if (listRef) listRef.current = el;
+            if (detailsRef) detailsRef.current = el;
+          }
+        }}
         nameBySize
         label="Display"
         icon={
@@ -201,7 +208,6 @@ export function AaMenu({
           {phone ? (
             <div role="group" aria-label="Panels" className="flex flex-wrap gap-(--mc-size-gap)">
               <Button
-                ref={listRef}
                 icon={<List size={20} />}
                 aria-expanded={listOpen}
                 aria-controls="list-drawer"
@@ -213,7 +219,6 @@ export function AaMenu({
                 List
               </Button>
               <Button
-                ref={detailsRef}
                 icon={<PanelRight size={20} />}
                 aria-expanded={detailsOpen}
                 aria-controls="details-drawer"

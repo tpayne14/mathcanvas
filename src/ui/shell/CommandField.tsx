@@ -48,6 +48,8 @@ export function CommandField({ focusRequest, onRun, onReturnFocus, phone = false
     seen.current = focusRequest;
     returnTo.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setSearching(true);
+    // On a wide screen the field is already there: take focus at once, so the first typed letter isn't lost.
+    input.current?.focus();
   }, [focusRequest]);
   useEffect(() => {
     if (searching) input.current?.focus();

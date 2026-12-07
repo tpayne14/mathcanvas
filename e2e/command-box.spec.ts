@@ -3,7 +3,7 @@ import { expectAccessible, focusBoard, openApp, outlineItems } from "./helpers";
 
 /** The "What do you want to do?" box (Phase 1, step 3): typed commands run the same way spoken ones do. */
 
-const box = (page: import("@playwright/test").Page) => page.getByRole("combobox", { name: /what you want to do/i });
+const box = (page: import("@playwright/test").Page) => page.getByRole("combobox", { name: "What do you want to do?" });
 
 test.describe("the command box", () => {
   test("/ opens it from the board, arrow keys choose, Enter runs, and Escape gives focus back", async ({
@@ -12,16 +12,16 @@ test.describe("the command box", () => {
     await openApp(page);
     await focusBoard(page);
     await page.keyboard.press("/");
-    await expect(page.getByRole("dialog", { name: "What do you want to do?" })).toBeVisible();
+    await expect(page.getByRole("listbox", { name: "Things to do" })).toBeVisible();
     await expect(box(page)).toBeFocused();
     await expectAccessible(page, testInfo, "command-box");
 
     await page.keyboard.type("rect");
-    await expect(
-      page.getByRole("dialog", { name: "What do you want to do?" }).getByRole("option").first(),
-    ).toHaveAccessibleName(/Rectangle/);
+    await expect(page.getByRole("listbox", { name: "Things to do" }).getByRole("option").first()).toHaveAccessibleName(
+      /Rectangle/,
+    );
     await page.keyboard.press("Escape");
-    await expect(page.getByRole("dialog", { name: "What do you want to do?" })).toHaveCount(0);
+    await expect(page.getByRole("listbox", { name: "Things to do" })).toHaveCount(0);
 
     await focusBoard(page);
     await page.keyboard.press("/");
@@ -30,9 +30,9 @@ test.describe("the command box", () => {
     await expect(page.getByRole("button", { name: "Rectangle", exact: true })).toHaveAttribute("aria-pressed", "true");
   });
 
-  test("the top bar button and Ctrl + K open it too, and an empty search says so", async ({ page }) => {
+  test("the field and Ctrl + K open it too, and an empty search says so", async ({ page }) => {
     await openApp(page);
-    await page.getByRole("button", { name: /What do you want to do/ }).click();
+    await page.getByRole("combobox", { name: "What do you want to do?" }).click();
     await expect(box(page)).toBeFocused();
     await page.keyboard.type("qwertyuiop");
     await expect(page.getByText("Nothing matches yet. Try “graph y = 3x − 2” or “solve”.")).toBeVisible();
@@ -48,9 +48,9 @@ test.describe("the command box", () => {
     await focusBoard(page);
     await page.keyboard.press("/");
     await page.keyboard.type("graph y = 3x − 2");
-    await expect(
-      page.getByRole("dialog", { name: "What do you want to do?" }).getByRole("option").first(),
-    ).toHaveAccessibleName(/Graph y = 3x − 2/);
+    await expect(page.getByRole("listbox", { name: "Things to do" }).getByRole("option").first()).toHaveAccessibleName(
+      /Graph y = 3x − 2/,
+    );
     await page.keyboard.press("Enter");
     await expect(page.getByTestId("inline-math")).toBeVisible();
     await expect(page.getByTestId("inline-math")).toContainText("3");

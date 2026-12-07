@@ -598,7 +598,8 @@ test.describe("the SVG board", () => {
     // shape a drawing tool's first press drew before going back to Select (Rectangle, Line).
     for (const tool of ["Eraser", "Rectangle", "Line", "Pen"]) {
       for (const spot of [onGraph, onText]) {
-        await page.getByRole("button", { name: tool, exact: true }).click();
+        if (tool === "Rectangle" || tool === "Line") await chooseShape(page, tool);
+        else await page.getByRole("button", { name: tool, exact: true }).click();
         await page.mouse.dblclick(spot.x, spot.y);
         await page.waitForTimeout(300);
         await expect(graphEditor, tool).toHaveCount(0);
@@ -1259,7 +1260,8 @@ test.describe("the SVG board", () => {
         return doc.order.map((id) => doc.objects[id]!);
       });
     const drag = async (tool: string, x: number, y: number, dx: number, dy: number) => {
-      await page.getByRole("button", { name: tool, exact: true }).click();
+      if (["Rectangle", "Oval", "Line"].includes(tool)) await chooseShape(page, tool as "Rectangle");
+      else await page.getByRole("button", { name: tool, exact: true }).click();
       await page.keyboard.down("Shift");
       await page.mouse.move(box.x + x, box.y + y);
       await page.mouse.down();
@@ -1418,9 +1420,12 @@ test.describe("the SVG board", () => {
     await expect.poll(async () => (await state()).selection.length).toBe(3);
 
     // A grid on the board, from its menu or Ctrl + ', remembered in Settings.
-    await page.mouse.click(m.x + 400, m.y + 400);
+    // Somewhere empty: the board fills the screen now, so the objects, fitted to it, can cover m + 400.
+    const boardBox = (await page.locator(".mc-board").boundingBox())!;
+    const empty = { x: boardBox.x + boardBox.width * 0.5, y: boardBox.y + 24 };
+    await page.mouse.click(empty.x, empty.y);
     await expect.poll(async () => (await state()).selection).toEqual([]);
-    await page.mouse.click(m.x + 400, m.y + 400, { button: "right" });
+    await page.mouse.click(empty.x, empty.y, { button: "right" });
     await page.getByRole("menuitem", { name: "Show grid" }).click();
     await expect(page.getByTestId("board-grid")).toBeVisible();
     await page.locator(".mc-board").focus();
@@ -1978,7 +1983,7 @@ test.describe("the SVG board", () => {
       target.dispatchEvent(event("pointerup", from.x, from.y + 100));
     }, inRect);
     await expect.poll(async () => (await objects())[0]!.position.y).toBeGreaterThan(100);
-    await expect(page.getByRole("button", { name: "Arrow", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Shapes", exact: true })).toBeVisible();
     const moved = (await objects())[0]!;
     expect((await objects())[2]!.position).toEqual({ x: moved.position.x + 100, y: moved.position.y });
     expect(errors).toEqual([]);

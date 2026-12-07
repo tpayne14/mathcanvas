@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
+import { fillFor } from "../src/ui/shell/styleHelpers";
 import {
   addWithKeyboard,
   boardElement,
@@ -19,6 +20,7 @@ import {
   outlineName,
   sceneElements,
   typeMath,
+  chooseShape,
 } from "./helpers";
 
 function details(page: Page) {
@@ -901,12 +903,12 @@ test.describe("editing math on the board", () => {
   test("the graph editor keeps its side of the graph while it still fits there", async ({ page }) => {
     await openApp(page);
     // Room above it for the editor with one function, and below it for a few.
-    await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 300, y: 260 });
+    await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 300, y: 300 });
     const height = page.getByRole("spinbutton", { name: "Height" });
-    await height.fill("250");
+    await height.fill("150");
     await height.press("Enter");
     const container = mathOnBoard(page);
-    await expect.poll(async () => Math.round((await container.boundingBox())!.height)).toBe(250);
+    await expect.poll(async () => Math.round((await container.boundingBox())!.height)).toBe(150);
     const graph = (await container.boundingBox())!;
     await page.mouse.dblclick(graph.x + graph.width * 0.25, graph.y + graph.height * 0.25);
     const panel = page.getByRole("group", { name: "Edit Graph 1" });
@@ -1059,14 +1061,17 @@ test.describe("style toolbar", () => {
     await page.getByRole("button", { name: "Pen", exact: true }).click();
     const bar = page.getByRole("group", { name: "Pen style" });
     await expect(bar).toBeVisible();
-    await expect(bar.getByRole("button", { name: "Black", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(bar.getByRole("button", { name: "Black, chosen", exact: true })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
     await expect(bar.getByRole("button", { name: "Medium", exact: true })).toHaveAttribute("aria-pressed", "true");
     // A pen stroke has no fill.
     await expect(bar.getByRole("button", { name: "No fill" })).toHaveCount(0);
 
     await bar.getByRole("button", { name: "Red", exact: true }).click();
     await bar.getByRole("button", { name: "Thick", exact: true }).click();
-    await expect(bar.getByRole("button", { name: "Red", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(bar.getByRole("button", { name: "Red, chosen", exact: true })).toHaveAttribute("aria-pressed", "true");
     await dragOnCanvas(page, [300, 200], [450, 260]);
     if ((await boardKind(page)) === "svg") {
       // The new board draws it in red with no fill, Thick, as the board file keeps it.
@@ -1094,10 +1099,11 @@ test.describe("style toolbar", () => {
     await addWithKeyboard(page, { kind: "Rectangle" });
     const bar = page.getByRole("group", { name: "Style of Rectangle 1" });
     await expect(bar).toBeVisible();
-    await expect(bar.getByRole("button", { name: "No fill" })).toHaveAttribute("aria-pressed", "true");
+    await expect(bar.getByRole("radio", { name: "No fill" })).toBeChecked();
 
-    await bar.getByRole("button", { name: "Light blue", exact: true }).click();
-    expect(await lastAnnouncement(page)).toBe("Filled Rectangle 1 light blue");
+    // Fill is a pale tint of the line's color.
+    await bar.getByRole("radio", { name: "Fill", exact: true }).check();
+    expect(await lastAnnouncement(page)).toMatch(/^Filled Rectangle 1/);
 
     // The palette: black and white, then a row per shade with the twelve hues across.
     const more = bar.getByRole("button", { name: "More colors", exact: true });
@@ -1110,16 +1116,16 @@ test.describe("style toolbar", () => {
     await expect(palette.getByRole("button", { name: "Teal", exact: true })).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(palette).toBeHidden();
-    expect(await lastAnnouncement(page)).toBe("Colored Rectangle 1 teal");
+    expect(await lastAnnouncement(page)).toMatch(/^(Colored|Restyled) Rectangle 1/);
     await expect(bar.getByRole("button", { name: "More colors, teal chosen" })).toBeFocused();
     // The board draws the new colors.
     if ((await boardKind(page)) === "svg") {
       const outline = page.locator(".mc-objects > [data-object-type=shape] > g > rect").first();
       await expect(outline).toHaveAttribute("stroke", "#099268");
-      await expect(outline).toHaveAttribute("fill", "#a5d8ff");
+      await expect(outline).toHaveAttribute("fill", fillFor("#099268"));
     } else {
       const [rect] = await sceneElements(page);
-      expect(rect).toMatchObject({ strokeColor: "#099268", backgroundColor: "#a5d8ff" });
+      expect(rect).toMatchObject({ strokeColor: "#099268", backgroundColor: fillFor("#099268") });
     }
 
     // Escape closes it without choosing.
@@ -1131,9 +1137,9 @@ test.describe("style toolbar", () => {
     // Each change is its own undo step.
     await outlineItems(page).first().focus();
     await page.keyboard.press("ControlOrMeta+Z");
-    expect(await lastAnnouncement(page)).toBe("Undid: Colored Rectangle 1 teal");
+    expect(await lastAnnouncement(page)).toMatch(/^Undid: (Colored|Restyled) Rectangle 1/);
     await page.keyboard.press("ControlOrMeta+Z");
-    expect(await lastAnnouncement(page)).toBe("Undid: Filled Rectangle 1 light blue");
+    expect(await lastAnnouncement(page)).toMatch(/^Undid: Filled Rectangle 1/);
   });
 
   test("lines and shapes are drawn as thick as the pen at the same line width", async ({ page }) => {
@@ -1144,7 +1150,8 @@ test.describe("style toolbar", () => {
       { tool: "Rectangle", from: [100, 220], to: [300, 300] },
     ] as const;
     for (const { tool, from, to } of drawn) {
-      await page.getByRole("button", { name: tool, exact: true }).click();
+      if (tool === "Pen") await page.getByRole("button", { name: tool, exact: true }).click();
+      else await chooseShape(page, tool);
       await page.getByTestId("style-bar").getByRole("button", { name: "Thick", exact: true }).click();
       await dragOnCanvas(page, [...from], [...to]);
       await page.keyboard.press("Escape");

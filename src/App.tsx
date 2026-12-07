@@ -1207,7 +1207,6 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                   />
                 </div>
                 <div className="flex flex-col gap-2" data-canvas-bar="tools">
-                  <div className="flex w-full flex-col items-center gap-1.5"></div>
                   {fileError ? (
                     <p
                       role="alert"

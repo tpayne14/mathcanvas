@@ -115,7 +115,7 @@ export function VoiceButton({ compact = false }: { compact?: boolean }) {
   return (
     <div role="group" aria-label="Voice input" data-keeps-editing="">
       {compact ? (
-        <BaseButton iconOnly icon={icon} aria-label={word} tooltip={title} {...shared} />
+        <BaseButton iconOnly icon={icon} aria-label={supported ? word : title} tooltip={title} {...shared} />
       ) : (
         <BaseButton icon={icon} title={title} {...shared}>
           <MicWord word={word} />
