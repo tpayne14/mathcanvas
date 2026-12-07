@@ -77,7 +77,7 @@ describe("ToolStyleBar", () => {
     const user = userEvent.setup();
     const { onTextSize } = bar("text");
     const sizes = within(screen.getByRole("group", { name: "Text size" }));
-    expect(sizes.getByRole("button", { name: "Medium", pressed: true })).toHaveTextContent("M");
+    expect(sizes.getByRole("button", { name: "M, medium", pressed: true })).toHaveTextContent("M");
     await user.click(sizes.getByRole("button", { name: "XL, extra large" }));
     expect(onTextSize).toHaveBeenCalledWith(48);
     expect(screen.queryByRole("group", { name: "Line width" })).toBeNull();
