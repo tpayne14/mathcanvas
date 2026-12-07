@@ -12,6 +12,8 @@ Decisions and blockers only the owner can clear. Each says what it holds up.
 
 ### Needs a decision
 
+- **Which compact direction, and accessible sizes as a setting** (asked 7 December 2026): three directions are on the Design canvas https://claude.ai/artifact/EmqLxKwq9AmfMbt83Ucsa8 (A: one floating tool island at the top and a properties panel on the left, like Excalidraw; B: a slim left rail, the command box as the hub, a small bar over the selection; C: a bottom dock with flyouts). Each is compact by default (36 to 40 px, icons with tooltips) with an "Accessible sizes" switch that puts back 56 px targets, 8 px gaps and names under every tool. That would change two design-system rules (44 px minimum, and words under every tool) from always-on to a setting, so it needs the owner's word, and holds up restyling the shell.
+
 Nothing now. The owner asked for the pull request on 5 December 2026: [pull request 19](https://github.com/tpayne14/mathcanvas/pull/19), Phase 1 into `main`. Merging it is the owner's.
 
 ### Not holding anything up yet
@@ -29,7 +31,6 @@ The owner's own items, from the roadmap. (The prototype testing, 0.3, was judged
 
 ## In progress
 
-- **Compact UI directions** (7 December 2026, this session: https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ), at the owner's request: two or three sleeker visual directions for the toolbars and settings, as Design artifacts on the existing tokens, with the accessibility sizes as a setting. Design only, no app code yet.
 - **Phase 1 follow-ups** (5 December 2026, this session: https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL), at the owner's word to carry on before the pull request: bar controls (first part done), dragging graph points on the board (done), solving steps on the board (checked: already there). The rest of the bar is done too. Geometry's tools stay in its own column (a decision for the owner to overrule, in the plan). Also (6 December 2026): the owner's iPhone report, fixed as far as Chromium's phone emulation shows (follow-up 5 in the plan); it needs a retry on the iPhone. A second iPhone report (pan selecting objects, Return not hiding the keyboard, the Stop button, the dark-theme highlighter, the Aa panel going off screen) is follow-up 6 in the plan, same caveat. Still open from it: the context bar is tall on a phone and covers the board. A sixth iPhone report (keyboard re-showing in the graph editor, More in the scrolling row, one box in the bar, number line moving in Interactive graphing) is follow-up 11, 7 December 2026.
 
 ---
@@ -46,6 +47,8 @@ Phase 1 (1.1 to 1.7), steps in [`phase1-plan.md`](../phase1-plan.md), decided 4 
 ---
 
 ## Done
+
+- **7 December 2026:** The owner's request: three compact directions for the toolbars and settings, on the existing tokens, each with an Accessible sizes switch, on a Design canvas (https://claude.ai/artifact/EmqLxKwq9AmfMbt83Ucsa8). The choice is under "Needs a decision". No app code changed.
 
 - **5 December 2026:** Phase 1, Step 13: the whole suite passes in Chromium and WebKit; accessibility checks cover the new shell in every theme; the screen-reader checklist has a section for the new interface (section 11); the roadmap and the teacher page show what is done and what is still to come. Only on `redesign`.
 
