@@ -120,7 +120,7 @@ describe("ToggleButton", () => {
   it("allows an icon alone only with an aria-label", () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     render(<ToggleButton pressed={false} onPressedChange={() => {}} iconOnly icon={<Icon />} aria-label="Bold" />);
-    expect(screen.getByRole("button", { name: "Bold" })).toHaveAttribute("title", "Bold");
+    expect(screen.getByRole("button", { name: "Bold" })).not.toHaveAttribute("title");
     expect(error).not.toHaveBeenCalled();
     // @ts-expect-error An icon-only toggle must have an aria-label.
     render(<ToggleButton pressed={false} onPressedChange={() => {}} iconOnly icon={<Icon />} />);

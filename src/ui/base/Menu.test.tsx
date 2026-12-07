@@ -230,7 +230,7 @@ describe("Menu", () => {
         items={[{ label: "Duplicate", icon: <Icon />, onSelect: () => {} }]}
       />,
     );
-    expect(trigger()).toHaveAttribute("title", "More");
+    expect(trigger()).not.toHaveAttribute("title");
     await user.click(trigger());
     expect(screen.getByRole("menu", { name: "More" })).toBeInTheDocument();
     const icon = item("Duplicate").querySelector("[data-testid=icon]");
