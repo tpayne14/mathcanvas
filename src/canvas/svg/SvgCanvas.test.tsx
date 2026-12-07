@@ -131,7 +131,7 @@ describe("the SVG board", () => {
     expect(controller().toClient({ x: 0, y: 0 })).toEqual({ x: 140, y: 30 });
   });
 
-  it("pans or pinch-zooms with two fingers, never both in one gesture (the owner's report)", async () => {
+  it("pans or pinch-zooms with two fingers; a pan's one-frame spread doesn't zoom, a pinch follows the middle", async () => {
     const { board, controller } = renderBoard();
     const c = controller();
     c.setTool("rectangle");
@@ -157,7 +157,7 @@ describe("the SVG board", () => {
     expect(board).not.toHaveAttribute("data-panning");
 
     // A new gesture spread apart: a zoom, from where it passed the threshold (300 apart), about where the
-    // fingers' middle began, which stays put.
+    // fingers' middle began, which then goes with the middle.
     touch("pointerDown", 1, 300, 300);
     touch("pointerDown", 2, 500, 300);
     const middle = c.toScene(400, 300);
@@ -170,7 +170,7 @@ describe("the SVG board", () => {
     expect(c.getZoom()).toBeCloseTo(600 / 300);
     const kept = c.toClient(middle);
     expect(kept.x).toBeCloseTo(400);
-    expect(kept.y).toBeCloseTo(300);
+    expect(kept.y).toBeCloseTo(330);
     touch("pointerUp", 1, 100, 330);
     touch("pointerUp", 2, 700, 330);
   });

@@ -1344,7 +1344,9 @@ test.describe("touch screens", () => {
     expect((await boardObjects(page)).map((o) => o.type)).toEqual(["graph", "equation"]);
   });
 
-  test("a pinch with one finger held still zooms about where it began, without panning", async ({ page }) => {
+  test("a pinch with one finger held still zooms, the board under the fingers' middle going with it", async ({
+    page,
+  }) => {
     await openApp(page);
     const cdp = await page.context().newCDPSession(page);
     const view = () => boardView(page);
@@ -1372,11 +1374,11 @@ test.describe("touch screens", () => {
 
     // The fingers ended 4 times as far apart (447 px from 112). With one finger still, the gesture is told to be
     // a pinch once the moving finger has gone 48 px (the third move, at 162 px apart: it can't be told from a
-    // pan whose fingers set off one after the other any sooner), so it zooms by 447 / 162. A gesture zooms or
-    // pans, never both (the owner's report): nothing moved until it was a pinch, and the board stayed put under
-    // where the fingers' middle began.
+    // pan whose fingers set off one after the other any sooner), so it zooms by 447 / 162. A pinch also follows
+    // the fingers' middle (the owner's request): the point that was under it stays under it as it moves.
     await expect.poll(async () => (await view()).zoom).toBeCloseTo(447.2 / 162.1, 1);
-    const after = await sceneUnder(start.x, start.y);
+    const end = { x: (still.x + moving.x + 20 * 15) / 2, y: (still.y + moving.y + 20 * 7.5) / 2 };
+    const after = await sceneUnder(end.x, end.y);
     expect(after.x).toBeCloseTo(before.x, 0);
     expect(after.y).toBeCloseTo(before.y, 0);
   });
@@ -1440,5 +1442,33 @@ test.describe("touch screens", () => {
     await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     expect([...zooms]).toEqual([before.zoom]);
     await expect.poll(async () => (await state()).scrollX).toBeGreaterThan(before.scrollX + 100);
+  });
+
+  test("two fingers can pan and zoom in one gesture: together first, then apart while still moving", async ({
+    page,
+  }) => {
+    await openApp(page);
+    const cdp = await page.context().newCDPSession(page);
+    const state = () => boardView(page);
+    const before = await state();
+    const at = (i: number, spread: number) => [
+      { x: 300 - spread, y: 300 + i * 8, id: 1 },
+      { x: 420 + spread, y: 300 + i * 8, id: 2 },
+    ];
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [at(0, 0)[0]!] });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at(0, 0) });
+    for (let i = 1; i <= 8; i++)
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(i, 0) });
+    await page.waitForTimeout(100);
+    const panned = await state();
+    expect(panned.zoom).toBe(before.zoom);
+    expect(panned.scrollY).not.toBe(before.scrollY);
+    for (let i = 9; i <= 30; i++)
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(i, (i - 8) * 8) });
+    await page.waitForTimeout(100);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    const after = await state();
+    expect(after.zoom).toBeGreaterThan(before.zoom * 1.5);
+    expect(after.scrollY).not.toBe(panned.scrollY);
   });
 });

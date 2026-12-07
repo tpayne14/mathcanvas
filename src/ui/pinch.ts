@@ -51,22 +51,31 @@ const ONE_FINGER_MOVED_PX = 48;
 /** How alike (or opposite) the fingers' directions have to be to say pan (or pinch): the cosine of the angle between. */
 const SAME_WAY = 0.35;
 
+/** How far the spacing has to keep changing the same way, over several frames, for a pan to turn into a pinch too. */
+const OPPOSITE_TRAVEL_PX = 24;
+
 /**
- * One two-finger gesture on the board, which either pans or zooms, never both (the owner's report: a fast
- * two-finger pan zoomed too, and jumped about). Until the fingers have moved enough to tell, nothing moves;
- * then whichever they did more decides it for the rest of the gesture: their middle moving pans (the zoom
- * stays as it was), their spacing changing zooms (about where the pinch began, without panning).
+ * One two-finger gesture on the board. Until the fingers have moved enough to tell, nothing moves; then
+ * their directions decide: both the same way pans (the zoom stays as it was), opposite ways zooms. A zooming
+ * gesture also follows the fingers' middle, as maps do, so pinching while moving pans and zooms together.
+ * A panning gesture turns into a pinch too if the fingers then really go opposite ways (a sustained spread,
+ * not the spacing wobbling or one finger a frame behind, which made the view shimmer: the owner's report).
  */
 export class TwoFingerGesture {
   private decided: "pan" | "zoom" | null = null;
   private from = 1;
+  private lastDistance: number;
+  private run = 0;
+  private runFrames = 0;
 
   constructor(
     private readonly startMiddle: { x: number; y: number },
     private readonly startDistance: number,
     /** Where each finger started. With them, the gesture is told apart by which way the fingers move (below). */
     private readonly startFingers?: readonly [Point, Point],
-  ) {}
+  ) {
+    this.lastDistance = startDistance;
+  }
 
   /** What the gesture has turned out to be so far. */
   get mode(): "pan" | "zoom" | null {
@@ -117,7 +126,30 @@ export class TwoFingerGesture {
       } else if (travel >= PAN_START_PX && travel >= spread) this.decided = "pan";
       else return { scale: 1, middle: this.startMiddle };
     }
+    if (this.decided === "pan") {
+      // A pan turns into a pinch too when the spacing keeps growing (or shrinking) over several frames: a
+      // wobble reverses, and a finger a frame behind catches up, so neither adds up.
+      const change = distance - this.lastDistance;
+      if (Math.abs(change) >= 1) {
+        if (Math.sign(change) === Math.sign(this.run)) {
+          this.run += change;
+          this.runFrames += 1;
+        } else {
+          this.run = change;
+          this.runFrames = 1;
+        }
+      }
+      if (
+        Math.abs(this.run) >= OPPOSITE_TRAVEL_PX &&
+        this.runFrames >= 3 &&
+        Math.abs(distance - this.startDistance) >= PINCH_START_PX
+      ) {
+        this.decided = "zoom";
+        this.from = Math.max(1, distance);
+      }
+    }
+    this.lastDistance = distance;
     if (this.decided === "pan") return { scale: 1, middle };
-    return { scale: Math.max(1, distance) / this.from, middle: this.startMiddle };
+    return { scale: Math.max(1, distance) / this.from, middle };
   }
 }
