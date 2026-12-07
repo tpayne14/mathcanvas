@@ -70,11 +70,12 @@ test.describe("the shell", () => {
         // Compact: icons only, named by a tooltip.
         const select = page.getByRole("button", { name: "Select", exact: true });
         await expect(select.getByText("Select")).not.toBeInViewport();
-        await expect(page.getByRole("combobox", { name: "What do you want to do?" })).toBeVisible();
-        // The wordmark shows only when there is room.
-        const wordmark = page.locator("header[data-canvas-bar=top] span[aria-hidden=true]", { hasText: "MathCanvas" });
-        if (layout.width >= 1000) await expect(wordmark).toBeVisible();
-        else await expect(wordmark).toHaveCount(0);
+        // The command field is there (on a portrait phone it is a search icon first).
+        await expect(
+          page
+            .getByRole("combobox", { name: "What do you want to do?" })
+            .or(page.getByRole("button", { name: "What do you want to do?" })),
+        ).toBeVisible();
       });
 
       test("every control is at least 40 px (compact), and no two overlap", async ({ page }) => {

@@ -1091,7 +1091,9 @@ test.describe("the SVG board", () => {
     await page.locator('.mc-objects > [data-object-id="oval"]').focus();
     await expect(page.locator('.mc-handles [data-board-handle="2"]')).toHaveCount(1);
     const before = await size("oval");
-    const corner = (await page.locator('.mc-handles [data-board-handle="2"] .mc-handle-target').boundingBox())!;
+    const cornerTarget = page.locator('.mc-handles [data-board-handle="2"] .mc-handle-target');
+    await expect(cornerTarget).toBeVisible();
+    const corner = (await cornerTarget.boundingBox())!;
     const c = { x: corner.x + corner.width / 2, y: corner.y + corner.height / 2 };
     await page.mouse.move(c.x, c.y);
     await page.mouse.down();
