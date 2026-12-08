@@ -1,10 +1,11 @@
-import { Check, Trash, X } from "lucide-react";
-import { useEffect } from "react";
+import { Check, Trash } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { colorName } from "../../doc/palette";
 import { formatPair } from "../../math/format";
 import { endOpen } from "../../math/pieces";
-import { Button } from "../Button";
-import { useBesideSpot, useCloseOnOutsidePress, type Spot } from "../floatingMenu";
+import { Button, SegmentedControl } from "../base";
+import { ISLAND } from "../base/styles";
+import { useCloseOnOutsidePress, type Spot } from "../floatingMenu";
 import { groupName, PIECE_COLORS, pieceName, type Piece, type Pieces, type Restyle } from "./pieceEdits";
 
 export type { Spot } from "../floatingMenu";
@@ -45,7 +46,7 @@ export function PieceMenu({
   onDelete(): void;
   onClose(): void;
 }) {
-  const { menu, at } = useBesideSpot(anchor);
+  const { menu, at } = useUnderSpot(anchor);
   const single = selected.length === 1 ? selected[0]! : null;
   const name = single ? pieceName(pieces, single) : groupName(selected);
   const title = name.charAt(0).toUpperCase() + name.slice(1);
@@ -53,7 +54,7 @@ export function PieceMenu({
   // Opens with its first choice focused, so the keyboard and screen readers land in it.
   const ids = selected.map((p) => p.value.id).join(" ");
   useEffect(() => {
-    menu.current?.querySelector<HTMLElement>("button")?.focus();
+    menu.current?.querySelector<HTMLElement>("button, [role=radio]")?.focus();
   }, [ids, menu]);
 
   // Tapping anywhere else closes it (Escape is handled by Interactive graphing, which closes it first).
@@ -104,47 +105,28 @@ export function PieceMenu({
     });
   }
 
-  const group = (label: string, children: React.ReactNode) => (
-    <div key={label} role="group" aria-label={label} className="flex flex-wrap items-center gap-1">
-      <span aria-hidden="true" className="min-w-16 text-sm text-muted">
-        {label}
-      </span>
-      {children}
-    </div>
-  );
-  // A choice is pressed when every selected piece has it.
-  const pressed = (is: (p: Piece) => boolean) => all(is);
+  // A choice is pressed when every selected piece has it; with a mix, none is.
   const color = selected.every((p) => p.value.color === selected[0]?.value.color) ? selected[0]?.value.color : null;
 
   return (
     <div
       ref={menu}
-      role="dialog"
+      role="toolbar"
       aria-label={`${title} options`}
       data-testid="piece-menu"
-      className="fixed z-[40] flex max-w-[min(22rem,calc(100vw-1rem))] flex-col gap-2 rounded-lg border-2 border-accent bg-bg p-2 text-fg shadow-lg"
+      className={`${ISLAND} fixed z-[40] max-w-[calc(100vw-1rem)] flex-wrap gap-x-3 gap-y-1 text-fg`}
       style={{ left: at.left, top: at.top }}
     >
-      <div className="flex items-center justify-between gap-2">
-        <p className="font-bold">{title}</p>
-        <Button variant="ghost" iconOnly icon={<X size={18} />} title="Close" onClick={onClose}>
-          Close options
-        </Button>
-      </div>
-      {options.map((o) =>
-        group(
-          o.label,
-          o.choices.map((c) => (
-            <Button key={c.label} variant="tool" aria-pressed={pressed(c.is)} onClick={() => onChange(c.change)}>
-              {c.label}
-            </Button>
-          )),
-        ),
-      )}
-      <div role="group" aria-label="Color" className="flex flex-wrap items-center gap-1">
-        <span aria-hidden="true" className="min-w-16 text-sm text-muted">
-          Color
-        </span>
+      {options.map((o) => (
+        <SegmentedControl
+          key={o.label}
+          label={o.label}
+          options={o.choices.map((c) => ({ value: c.label, label: c.label }))}
+          value={o.choices.find((c) => all(c.is))?.label ?? ""}
+          onValueChange={(v) => onChange(o.choices.find((c) => c.label === v)!.change)}
+        />
+      ))}
+      <div role="group" aria-label="Color" className="flex items-center">
         {PIECE_COLORS.map((c) => (
           <button
             key={c}
@@ -153,7 +135,7 @@ export function PieceMenu({
             aria-label={colorName(c)}
             title={colorName(c)}
             onClick={() => onChange({ color: c })}
-            className="flex size-(--mc-target) items-center justify-center rounded-md border-2 border-transparent hover:bg-surface-2 aria-pressed:border-fg"
+            className="flex size-(--mc-size-target) items-center justify-center rounded-(--mc-radius) border-2 border-transparent hover:bg-surface-2 aria-pressed:border-fg"
           >
             <span
               aria-hidden="true"
@@ -165,10 +147,33 @@ export function PieceMenu({
           </button>
         ))}
       </div>
-      <Button variant="danger" icon={<Trash size={18} />} onClick={onDelete} className="self-start">
-        Delete {name}
-      </Button>
-      {single ? null : <p className="text-sm text-muted">Delete or Backspace removes them all.</p>}
+      <span aria-hidden="true" className="mx-1 my-1.5 w-px self-stretch bg-line" />
+      <Button
+        variant="danger"
+        iconOnly
+        icon={<Trash size={20} />}
+        aria-label={`Delete ${name}`}
+        tooltip={single ? undefined : "Delete or Backspace removes them all"}
+        onClick={onDelete}
+      />
     </div>
   );
+}
+
+/** Where the bar goes: centered under the pieces (over them if there's no room), kept on screen. */
+function useUnderSpot(anchor: Spot) {
+  const menu = useRef<HTMLDivElement>(null);
+  const [at, setAt] = useState({ left: anchor.left, top: anchor.bottom + 12 });
+  const { left: aLeft, top: aTop, right: aRight, bottom: aBottom } = anchor;
+  useLayoutEffect(() => {
+    const el = menu.current;
+    if (!el) return;
+    const { offsetWidth: w, offsetHeight: h } = el;
+    const { innerWidth: width, innerHeight: height } = window;
+    const gap = aRight - aLeft < 1 ? 28 : 12;
+    const left = Math.min(width - w - 8, Math.max(8, (aLeft + aRight) / 2 - w / 2));
+    const top = aBottom + gap + h <= height - 8 ? aBottom + gap : Math.max(8, aTop - gap - h);
+    setAt({ left, top });
+  }, [aLeft, aTop, aRight, aBottom]);
+  return { menu, at };
 }

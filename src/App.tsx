@@ -1276,11 +1276,11 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                 {phone ? <VoiceStrip className="absolute inset-x-0 bottom-full mb-2" /> : null}
                 {/* The corners: on a wide screen at the dock's level, otherwise in a row above it. */}
                 <div
-                  className={
+                  className={`${covered ? "invisible " : ""}${
                     cornersBesideDock
                       ? "absolute inset-x-0 bottom-0 flex items-end justify-between gap-2"
                       : "flex flex-wrap items-end justify-between gap-2"
-                  }
+                  }`}
                 >
                   <div className="flex flex-wrap items-end gap-2">
                     <ZoomBar

@@ -16,6 +16,22 @@ import {
 const mode = (page: Page) => page.getByTestId("interactive-graphing");
 const details = (page: Page) => page.locator("#details-region");
 const tool = (page: Page, name: string) => page.locator(`[data-graphing-tool="${name}"]`);
+/**
+ * Makes a tool the one its flyout's button stands for (Points and Lines hold several), and gives that button.
+ * Pieces are dragged out of it, so it's the one to use.
+ */
+async function use(page: Page, name: string) {
+  const button = tool(page, name);
+  if (!(await button.count())) {
+    const flyout = name === "closedPoint" || name === "openPoint" ? "Points" : "Lines";
+    await page.getByRole("button", { name: new RegExp(`^${flyout}: `) }).focus();
+    await page.keyboard.press("ArrowUp");
+    await page.getByRole("menu", { name: flyout }).locator(`[data-graphing-tool="${name}"]`).click();
+    // Choosing it made it the tool in use; Escape puts the tool back to Select, keeping the button as it is.
+    await page.keyboard.press("Escape");
+  }
+  return button;
+}
 const handles = (page: Page) => page.locator("[data-handle]");
 
 /** Where (x, y) is on screen in the enlarged graph, for the standard view of -10 to 10 both ways. */
@@ -86,8 +102,9 @@ test.describe("Interactive graphing", () => {
     await expect(tool(page, "select")).toHaveAttribute("aria-pressed", "true");
 
     // Tap a tool, then tap the graph: a dashed line, its points 2 apart at slope 1.
-    await tool(page, "dashedLine").click();
-    await expect(tool(page, "dashedLine")).toHaveAttribute("aria-pressed", "true");
+    const dashed = await use(page, "dashedLine");
+    await dashed.click();
+    await expect(dashed).toHaveAttribute("aria-pressed", "true");
     const start = await at(page, -4, -2);
     await page.mouse.click(start.x, start.y);
     await expect.poll(() => lastAnnouncement(page)).toBe("Added a dashed line through (-4, -2) and (-2, 0) to Graph 1");
@@ -108,9 +125,9 @@ test.describe("Interactive graphing", () => {
     // Tap the point for its options: make it open.
     const point = await centreOf(page, '[data-handle][data-part="point"]');
     await page.mouse.click(point.x, point.y);
-    const menu = page.getByRole("dialog", { name: "Point A options" });
+    const menu = page.getByRole("toolbar", { name: "Point A options" });
     await expect(menu).toBeVisible();
-    await menu.getByRole("button", { name: "Open", exact: true }).click();
+    await menu.getByRole("radio", { name: "Open", exact: true }).click();
     await expect.poll(() => lastAnnouncement(page)).toBe("Made point A an open circle");
     await expectAccessible(page, testInfo, "interactive graphing with a menu");
     await page.keyboard.press("Escape");
@@ -246,7 +263,11 @@ test.describe("Interactive graphing", () => {
     await expect(tool(page, "select")).toHaveAttribute("aria-pressed", "true");
 
     // A segment slid by its middle with Ctrl held moves by just as much as it's dragged.
-    await drag(page, await centreOf(page, '[data-graphing-tool="segment"]'), await at(page, -6, -6));
+    await drag(
+      page,
+      (await use(page, "segment"), await centreOf(page, '[data-graphing-tool="segment"]')),
+      await at(page, -6, -6),
+    );
     await expect
       .poll(() => lastAnnouncement(page))
       .toBe("Added a solid segment between (-6, -6) and (-4, -4) to Graph 1");
@@ -269,7 +290,11 @@ test.describe("Interactive graphing", () => {
   test("dragging a piece back onto the sidebar removes it, and every change is its own undo step", async ({ page }) => {
     await openApp(page);
     await newGraphInMode(page);
-    await drag(page, await centreOf(page, '[data-graphing-tool="segment"]'), await at(page, 1, 1));
+    await drag(
+      page,
+      (await use(page, "segment"), await centreOf(page, '[data-graphing-tool="segment"]')),
+      await at(page, 1, 1),
+    );
     await expect(handles(page)).toHaveCount(3);
     await drag(
       page,
@@ -304,9 +329,10 @@ test.describe("Interactive graphing", () => {
     await expect.poll(() => lastAnnouncement(page)).toBe("Moved point A to (1, 6)");
 
     await page.keyboard.press("Enter");
-    const menu = page.getByRole("dialog", { name: "Point A options" });
+    const menu = page.getByRole("toolbar", { name: "Point A options" });
     await expect(menu).toBeVisible();
-    await expect(menu.getByRole("button", { name: "Close options" })).toBeFocused();
+    // The bar opens with its first choice focused.
+    await expect(menu.locator("button, [role=radio]").first()).toBeFocused();
     await menu.getByRole("button", { name: "green" }).click();
     await expect.poll(() => lastAnnouncement(page)).toBe("Made point A green");
     await page.keyboard.press("Escape");
@@ -340,23 +366,23 @@ test.describe("Interactive graphing", () => {
     const pieces = mode(page).getByTestId("graph-pieces");
 
     // A segment from the keyboard, in the middle; Enter opens its options.
-    await tool(page, "segment").focus();
+    await (await use(page, "segment")).focus();
     await page.keyboard.press("Enter");
     await expect(page.getByRole("button", { name: "Segment 1, solid segment, from (0, 0) to (2, 2)" })).toBeFocused();
     await page.keyboard.press("Enter");
-    const menu = page.getByRole("dialog", { name: "Segment 1 options" });
+    const menu = page.getByRole("toolbar", { name: "Segment 1 options" });
     await expect(menu).toBeVisible();
     // No choice to turn it into a whole line.
     await expect(menu.getByRole("group", { name: "Goes" })).toHaveCount(0);
     await expect(menu.getByRole("button", { name: /Across|Between/ })).toHaveCount(0);
 
-    const first = menu.getByRole("group", { name: "First point (0, 0)" });
-    const second = menu.getByRole("group", { name: "Second point (2, 2)" });
-    await expect(first.getByRole("button", { name: "Closed" })).toHaveAttribute("aria-pressed", "true");
-    await first.getByRole("button", { name: "Open" }).click();
+    const first = menu.getByRole("radiogroup", { name: "First point (0, 0)" });
+    const second = menu.getByRole("radiogroup", { name: "Second point (2, 2)" });
+    await expect(first.getByRole("radio", { name: "Closed" })).toHaveAttribute("aria-checked", "true");
+    await first.getByRole("radio", { name: "Open" }).click();
     await expect.poll(() => lastAnnouncement(page)).toBe("Made the first point of Segment 1 open");
-    await expect(first.getByRole("button", { name: "Open" })).toHaveAttribute("aria-pressed", "true");
-    await expect(second.getByRole("button", { name: "Closed" })).toHaveAttribute("aria-pressed", "true");
+    await expect(first.getByRole("radio", { name: "Open" })).toHaveAttribute("aria-checked", "true");
+    await expect(second.getByRole("radio", { name: "Closed" })).toHaveAttribute("aria-checked", "true");
     await expect(pieces.locator('[data-line-point][data-end="open"]')).toHaveCount(1);
     await expect(pieces.locator('[data-line-point][data-end="closed"]')).toHaveCount(1);
     await expectAccessible(page, testInfo, "segment options");
@@ -365,12 +391,14 @@ test.describe("Interactive graphing", () => {
     await expect(page.getByRole("button", { name: "First point of Segment 1, open, at (0, 0)" })).toHaveCount(1);
 
     // A whole line's options have neither ends nor a choice to make it a segment.
-    await tool(page, "line").focus();
+    await (await use(page, "line")).focus();
     await page.keyboard.press("Enter");
     await page.keyboard.press("Enter");
-    const lineMenu = page.getByRole("dialog", { name: "Line 1 options" });
+    const lineMenu = page.getByRole("toolbar", { name: "Line 1 options" });
     await expect(lineMenu).toBeVisible();
-    await expect(lineMenu.getByRole("group")).toHaveText([/^Line/, /^Color/]);
+    await expect(lineMenu.getByRole("radiogroup")).toHaveCount(1);
+    await expect(lineMenu.getByRole("radiogroup", { name: "Line" })).toBeVisible();
+    await expect(lineMenu.getByRole("group", { name: "Color" })).toBeVisible();
     await page.keyboard.press("Escape");
 
     // A line's points are drawn as big as a placed point.
@@ -418,26 +446,26 @@ test.describe("Interactive graphing", () => {
     await expect(page.getByRole("heading", { name: "Interactive graphing: Number line 1" })).toBeVisible();
     await expect(tool(page, "shade")).toHaveCount(0);
 
-    await tool(page, "ray").focus();
+    await (await use(page, "ray")).focus();
     await page.keyboard.press("Enter");
     await page.keyboard.press("ArrowLeft");
     await page.keyboard.press("Enter");
-    const menu = page.getByRole("dialog", { name: "Ray 1 options" });
-    await menu.getByRole("button", { name: "Open", exact: true }).click();
-    await menu.getByRole("button", { name: "Left", exact: true }).click();
+    const menu = page.getByRole("toolbar", { name: "Ray 1 options" });
+    await menu.getByRole("radio", { name: "Open", exact: true }).click();
+    await menu.getByRole("radio", { name: "Left", exact: true }).click();
     await page.keyboard.press("Escape");
 
     // A ray pressed on the line starts there and points the way it's dragged (the owner's request): pressed
     // at 0 and dragged left, it points left; a tap points right.
     const plot = (await page.getByTestId("graphing-plot").boundingBox())!;
     const zero = { x: plot.x + plot.width / 2, y: plot.y + plot.height / 2 };
-    await tool(page, "ray").click();
+    await (await use(page, "ray")).click();
     await page.mouse.move(zero.x, zero.y);
     await page.mouse.down();
     await page.mouse.move(zero.x - 120, zero.y, { steps: 6 });
     await page.mouse.up();
     await expect.poll(() => lastAnnouncement(page)).toBe("Added a ray from 0 to the left to Number line 1");
-    await tool(page, "ray").click();
+    await (await use(page, "ray")).click();
     await page.mouse.click(zero.x, zero.y);
     await expect.poll(() => lastAnnouncement(page)).toBe("Added a ray from 0 to the right to Number line 1");
     await page.getByRole("button", { name: "Done" }).click();
@@ -560,7 +588,7 @@ test.describe("Interactive graphing", () => {
       ["openPoint", 4, 1],
       ["segment", -8, -8],
     ] as const) {
-      await tool(page, name).click();
+      await (await use(page, name)).click();
       const spot = await at(page, x, y);
       await page.mouse.click(spot.x, spot.y);
     }
@@ -576,16 +604,17 @@ test.describe("Interactive graphing", () => {
     await page.mouse.up();
     await expect(page.getByTestId("graphing-box")).toHaveCount(0);
     await expect.poll(() => lastAnnouncement(page)).toBe("Selected point A and point B. Delete removes them.");
-    const menu = page.getByRole("dialog", { name: "2 points options" });
+    const menu = page.getByRole("toolbar", { name: "2 points options" });
     await expect(menu).toBeVisible();
     // What they share: closed or open (one of each, so neither is pressed), and color.
-    await expect(menu.getByRole("group")).toHaveCount(2);
-    const look = menu.getByRole("group", { name: "Point" });
-    await expect(look.getByRole("button", { name: "Closed" })).toHaveAttribute("aria-pressed", "false");
-    await expect(look.getByRole("button", { name: "Open" })).toHaveAttribute("aria-pressed", "false");
-    await look.getByRole("button", { name: "Open" }).click();
+    await expect(menu.getByRole("radiogroup")).toHaveCount(1);
+    await expect(menu.getByRole("group", { name: "Color" })).toBeVisible();
+    const look = menu.getByRole("radiogroup", { name: "Point" });
+    await expect(look.getByRole("radio", { name: "Closed" })).toHaveAttribute("aria-checked", "false");
+    await expect(look.getByRole("radio", { name: "Open" })).toHaveAttribute("aria-checked", "false");
+    await look.getByRole("radio", { name: "Open" }).click();
     await expect.poll(() => lastAnnouncement(page)).toBe("Made 2 points open circles");
-    await expect(look.getByRole("button", { name: "Open" })).toHaveAttribute("aria-pressed", "true");
+    await expect(look.getByRole("radio", { name: "Open" })).toHaveAttribute("aria-checked", "true");
     await menu.getByRole("button", { name: "black" }).click();
     await expect.poll(() => lastAnnouncement(page)).toBe("Made 2 points black");
     await expect(mode(page).locator('[data-look="open"][stroke="#1e1e1e"]')).toHaveCount(2);
@@ -602,14 +631,14 @@ test.describe("Interactive graphing", () => {
     // Shift + tap adds a piece to what's selected.
     const a = await at(page, 4, 1);
     await page.mouse.click(a.x, a.y);
-    await expect(page.getByRole("dialog", { name: "Point B options" })).toBeVisible();
+    await expect(page.getByRole("toolbar", { name: "Point B options" })).toBeVisible();
     const segment = await centreOf(page, '[data-handle][data-part="a"]');
     await page.keyboard.down("Shift");
     await page.mouse.click(segment.x, segment.y);
     await page.keyboard.up("Shift");
     await expect.poll(() => lastAnnouncement(page)).toBe("Selected point B and Segment 1. Delete removes them.");
     // A point and a segment share only their color.
-    await expect(page.getByRole("dialog", { name: "2 pieces options" }).getByRole("group")).toHaveCount(1);
+    await expect(page.getByRole("toolbar", { name: "2 pieces options" }).getByRole("radiogroup")).toHaveCount(0);
 
     // Ctrl + A selects everything; Delete removes it all.
     await page.keyboard.press("Escape");
@@ -634,12 +663,12 @@ test.describe("Interactive graphing", () => {
     }
     const first = await at(page, 2, 3);
     await page.mouse.click(first.x, first.y);
-    await expect(page.getByRole("dialog", { name: "Point A options" })).toBeVisible();
+    await expect(page.getByRole("toolbar", { name: "Point A options" })).toBeVisible();
     await page.keyboard.press("Delete");
     await expect.poll(() => lastAnnouncement(page)).toBe("Removed point A");
     const second = await at(page, -4, -4);
     await page.mouse.click(second.x, second.y);
-    await expect(page.getByRole("dialog", { name: "Point B options" })).toBeVisible();
+    await expect(page.getByRole("toolbar", { name: "Point B options" })).toBeVisible();
     await page.keyboard.press("Backspace");
     await expect.poll(() => lastAnnouncement(page)).toBe("Removed point B");
     await expect(handles(page)).toHaveCount(0);

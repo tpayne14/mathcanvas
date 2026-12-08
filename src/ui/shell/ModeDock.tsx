@@ -45,8 +45,10 @@ export interface ModeFlyout {
   /** A title over the members (optional). */
   title?: string;
   members: readonly ModeTool[];
-  /** `data-*` attributes for the flyout's button (`construct-button`), and its test id. */
-  buttonProps?: ModeButtonProps;
+  /** `data-*` attributes for the flyout's button (`construct-button`), and its test id. A function gets the member it stands for now. */
+  buttonProps?: ModeButtonProps | ((chosen: ModeTool) => ModeButtonProps);
+  /** Asked before the button acts on a click: true skips it (a press that was a drag of the chosen member). */
+  skipPress?: () => boolean;
   /** The menu's `data-testid` (`construct-menu`). */
   menuTestId?: string;
   /** Shown instead of the last member's own icon (rarely needed). */
@@ -170,6 +172,8 @@ function FlyoutButton({
 }) {
   const [open, setOpen] = useState(false);
   const [index, setIndex] = useState(0);
+  // How it was pressed: a keyboard press arrives as a click with no pointer (detail 0).
+  const detail = useRef(1);
   const [place, setPlace] = useState<{ left: number; bottom: number } | null>(null);
   const trigger = useRef<HTMLButtonElement | null>(null);
   const menu = useRef<HTMLDivElement>(null);
@@ -250,16 +254,20 @@ function FlyoutButton({
         aria-expanded={open}
         aria-controls={open ? id : undefined}
         className="shrink-0"
-        {...item.buttonProps}
+        {...(typeof item.buttonProps === "function" ? item.buttonProps(chosen) : item.buttonProps)}
         onKeyDown={(e) => {
           if (e.key === "ArrowUp") {
             e.preventDefault();
             show();
           }
         }}
+        onClick={(e) => {
+          detail.current = e.detail;
+        }}
         onSelect={() => {
+          if (item.skipPress?.()) return;
           // Not in use: the member last used is chosen. In use: its members open.
-          if (!inside) onSelect(chosen.id, false);
+          if (!inside) onSelect(chosen.id, detail.current === 0);
           else if (open) close(false);
           else show();
         }}
