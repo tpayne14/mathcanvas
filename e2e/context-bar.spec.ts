@@ -98,7 +98,7 @@ test.describe("the contextual bar", () => {
     const table = page.getByRole("toolbar", { name: "Table tools" });
     await table.getByRole("button", { name: "Edit table" }).click();
     await expect(page.locator(".mc-table-editor")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Add row" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Insert row below" })).toBeVisible();
   });
 
   test("Rename on a frame goes to its Name field; Describe on a picture goes to its description", async ({ page }) => {

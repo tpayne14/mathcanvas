@@ -6,6 +6,9 @@ import {
   sameCells,
   sizeFor,
   tableShape,
+  withColumnCleared,
+  withRowCleared,
+  withTableCleared,
   withCell,
   withColumnAdded,
   withColumnRemoved,
@@ -41,6 +44,55 @@ describe("tables of values", () => {
     ]);
     expect(sizeFor(table, withShape(filled, 2, 3))).toEqual({ width: 240, height: 72 });
     expect(sameCells(filled, withCell(filled, 1, 0, "-2"))).toBe(true);
+  });
+
+  it("insert and take away in the middle, at any index, and stop at the limits", () => {
+    const grid = [
+      ["x", "y"],
+      ["1", "2"],
+      ["3", "4"],
+    ];
+    expect(withRowAdded(grid, 2)).toEqual([
+      ["x", "y"],
+      ["1", "2"],
+      ["", ""],
+      ["3", "4"],
+    ]);
+    expect(withRowAdded(grid, 3)[3]).toEqual(["", ""]);
+    expect(withRowRemoved(grid, 1)).toEqual([
+      ["x", "y"],
+      ["3", "4"],
+    ]);
+    expect(withColumnAdded(grid, 1)).toEqual([
+      ["x", "", "y"],
+      ["1", "", "2"],
+      ["3", "", "4"],
+    ]);
+    expect(withColumnRemoved(grid, 1)).toEqual([["x"], ["1"], ["3"]]);
+    const full = withShape(grid, TABLE_MAX_ROWS, TABLE_MAX_COLUMNS);
+    expect(withRowAdded(full, 1)).toHaveLength(TABLE_MAX_ROWS);
+    expect(withColumnAdded(full, 1)[0]).toHaveLength(TABLE_MAX_COLUMNS);
+    expect(withColumnRemoved([["a"], ["b"]], 0)).toEqual([["a"], ["b"]]);
+  });
+
+  it("empty a row, a column or the whole table without changing its shape", () => {
+    const grid = [
+      ["x", "y"],
+      ["1", "2"],
+    ];
+    expect(withRowCleared(grid, 1)).toEqual([
+      ["x", "y"],
+      ["", ""],
+    ]);
+    expect(withColumnCleared(grid, 0)).toEqual([
+      ["", "y"],
+      ["", "2"],
+    ]);
+    expect(withTableCleared(grid)).toEqual([
+      ["", ""],
+      ["", ""],
+    ]);
+    expect(grid[1]).toEqual(["1", "2"]);
   });
 
   it("are read row by row, and name each cell by its column's heading", () => {

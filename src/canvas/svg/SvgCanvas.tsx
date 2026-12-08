@@ -2504,6 +2504,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
             table={objectOf(props.document, tableEdit) as Table}
             onChange={(cells, coalesce) => changeTable(tableEdit, cells, coalesce)}
             onFinish={() => finishTableEdit(tableEdit)}
+            onDetails={() => latest.current.onEditRequest?.(tableEdit)}
           />
         ) : null}
         {textEdit ? (

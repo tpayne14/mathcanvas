@@ -31,6 +31,10 @@ const SHORTCUTS: [string, string][] = [
   ["Ctrl + ' (canvas)", "Show or hide a grid on the board"],
   ["Ctrl + B, Ctrl + I, Ctrl + U (text, on the canvas or while typing it)", "Bold, italics, underline"],
   ["Click or drag with the Text tool", "Click: text as wide as you type. Drag: a text box its lines wrap in"],
+  [
+    "Editing a table (Tab, Enter, Esc)",
+    "Tab: next cell. Enter: next row (a new one at the bottom). Arrow keys: move between cells, at the text's edge. Ctrl + Enter: insert a row below. Ctrl + Shift + Backspace: delete the row. Esc: done",
+  ],
   ["Shift + drag (canvas, a shape or line tool)", "Squares, circles, and lines level, upright or at 45°"],
   ["Shift + Space (hold)", "Talk: say words, math into a math field, or a voice command (Settings can turn this off)"],
   [

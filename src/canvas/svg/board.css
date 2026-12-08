@@ -481,13 +481,17 @@
   pointer-events: none;
 }
 
-/* A table being edited in place (TableEditor): a field over each cell, buttons below. */
+/* A table being edited in place (TableEditor; the Design canvas's Table-Edit): quiet lines, the headings on a
+   filled row, one accent outline round the table, a ring in the current cell and a faint tint along its row
+   and column. Text is the theme's own ink (the editor is not inverted as the drawing is in the dark theme). */
 .mc-table-editor {
   position: absolute;
   pointer-events: auto;
 }
 .mc-table-editor-cells {
   display: grid;
+  outline: 2px solid var(--mc-accent);
+  outline-offset: 0;
 }
 .mc-table-editor-cells input {
   box-sizing: border-box;
@@ -495,37 +499,75 @@
   height: 100%;
   margin: 0;
   padding: 0 4px;
-  border: 1px solid var(--mc-accent);
+  border: 1px solid var(--mc-line);
   background: var(--mc-bg);
+  color: var(--mc-fg);
   font-family: var(--mc-font);
   text-align: center;
   outline: none;
 }
+.mc-table-editor-cells input[data-band] {
+  background: var(--mc-surface);
+}
+.mc-table-editor-cells input[data-heading] {
+  background: var(--mc-surface-2);
+  font-weight: 700;
+}
+.mc-table-editor-cells input:focus,
 .mc-table-editor-cells input:focus-visible {
-  outline: var(--mc-focus-width) solid var(--mc-focus);
+  outline: 2px solid var(--mc-accent);
   outline-offset: -2px;
 }
-.mc-table-editor-buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+/* The bar under the table (the shared island look comes from its classes). */
+.mc-table-editor-bar {
+  width: max-content;
   margin-top: 8px;
 }
-.mc-table-editor-button {
-  min-height: var(--mc-size-target);
-  padding: 0 12px;
-  border: var(--mc-border-width) solid var(--mc-border);
-  border-radius: var(--mc-radius);
-  background: var(--mc-surface);
+/* The grips: the hit area is --mc-size-target on its short side, the pill you see is 24px. */
+.mc-table-grip {
+  position: absolute;
+  display: flex;
+}
+.mc-table-grip-column {
+  top: calc(-1 * var(--mc-size-target));
+  height: var(--mc-size-target);
+  align-items: flex-end;
+  justify-content: center;
+}
+.mc-table-grip-row {
+  left: calc(-1 * var(--mc-size-target));
+  width: var(--mc-size-target);
+  align-items: center;
+  justify-content: flex-end;
+}
+.mc-table-grip-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid var(--mc-border);
+  border-radius: 8px;
+  background: var(--mc-surface-2);
   color: var(--mc-fg);
-  font-family: var(--mc-font);
-  font-size: var(--mc-text-base);
+  min-width: 24px;
+  min-height: 24px;
 }
-.mc-table-editor-button:disabled {
-  opacity: 0.5;
+.mc-table-grip-column .mc-table-grip-button {
+  width: min(100%, 48px);
+  height: 24px;
+  margin-bottom: 4px;
 }
-.mc-table-editor-button:focus-visible {
+.mc-table-grip-row .mc-table-grip-button {
+  width: 24px;
+  height: min(100%, 48px);
+  margin-right: 4px;
+}
+.mc-table-grip-button:hover {
+  background: var(--mc-selected);
+}
+.mc-table-grip-button:focus-visible {
   outline: var(--mc-focus-width) solid var(--mc-focus);
+  outline-offset: var(--mc-focus-offset);
 }
 
 /* The drawing above the HTML layer (newer than any equation or graph) takes the pointer only on its objects

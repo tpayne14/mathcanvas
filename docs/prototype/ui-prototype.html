@@ -37,6 +37,7 @@
     --ok-bg: #e2f5e7;
     --warn: #7a4300;
     --warn-bg: #fcefd2;
+    --danger: #b42318;
     --toast-bg: #16181d;
     --toast-fg: #ffffff;
     --shadow: 0 1px 2px rgb(16 24 40 / 0.08), 0 8px 24px rgb(16 24 40 / 0.12);
@@ -64,6 +65,7 @@
       --ok-bg: #12301c;
       --warn: #fcd34d;
       --warn-bg: #33290b;
+      --danger: #ff9b8f;
       --toast-bg: #f2f4f7;
       --toast-fg: #111317;
       --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 10px 28px rgb(0 0 0 / 0.5);
@@ -90,6 +92,7 @@
     --ok-bg: #12301c;
     --warn: #fcd34d;
     --warn-bg: #33290b;
+    --danger: #ff9b8f;
     --toast-bg: #f2f4f7;
     --toast-fg: #111317;
     --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 10px 28px rgb(0 0 0 / 0.5);
@@ -116,6 +119,7 @@
     --ok-bg: #000000;
     --warn: #ffc040;
     --warn-bg: #000000;
+    --danger: #ff8080;
     --toast-bg: #ffffff;
     --toast-fg: #000000;
     color-scheme: dark;
@@ -1494,6 +1498,119 @@
       transition: none;
     }
   }
+
+  /* ---------- Key hint (Table and hints plan, Step 1): one quiet line at the top center ---------- */
+  .key-hint {
+    position: absolute;
+    top: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 12;
+    max-width: calc(100% - 24px);
+    margin: 0;
+    color: var(--muted);
+    font-size: max(14px, 0.875rem);
+    text-align: center;
+    pointer-events: none;
+    transition: opacity 200ms;
+  }
+  .key-hint kbd {
+    font-family: var(--font);
+    font-weight: 700;
+    color: var(--fg);
+  }
+  .key-hint[hidden] {
+    display: none;
+  }
+  #app.focusing .key-hint,
+  body:has(.menu:not([hidden]), dialog[open], .palette:not([hidden])) .key-hint {
+    opacity: 0;
+  }
+
+  /* ---------- Table editing (Table-Edit on the Design canvas): quiet grid, a bar under it, grips ---------- */
+  .tbl-edit,
+  .tbl-static {
+    position: absolute;
+    z-index: 9;
+  }
+  .tbl-cells {
+    display: grid;
+    outline: 2px solid var(--accent);
+  }
+  .tbl-cells input,
+  .tbl-static td {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    height: calc(36px * var(--tgt));
+    margin: 0;
+    padding: 0 4px;
+    border: 1px solid var(--line);
+    background: var(--bg);
+    color: var(--fg);
+    font: inherit;
+    font-size: 1.1em;
+    text-align: center;
+    outline: none;
+  }
+  .tbl-cells input[data-band] {
+    background: var(--surface);
+  }
+  .tbl-cells input[data-heading],
+  .tbl-static th {
+    background: var(--surface-2);
+    font-weight: 700;
+  }
+  .tbl-cells input:focus {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+  .tbl-static {
+    border-collapse: collapse;
+  }
+  .tbl-static th,
+  .tbl-static td {
+    width: 80px;
+    border: 1px solid var(--line);
+    padding: 0.3em 0.6em;
+    color: var(--fg);
+  }
+  .tbl-bar {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    width: max-content;
+    margin-top: 8px;
+    padding: 6px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--bg);
+    box-shadow: var(--shadow);
+  }
+  .tbl-bar .sep {
+    align-self: stretch;
+    width: 1px;
+    background: var(--line);
+  }
+  .tbl-bar .icon-btn.danger {
+    color: var(--danger);
+  }
+  .tbl-grip {
+    position: absolute;
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 24px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface-2);
+    color: var(--fg);
+    padding: 0;
+  }
+  .tbl-grip.row {
+    width: 24px;
+    height: 48px;
+  }
 </style>
 
 <div id="app">
@@ -1565,6 +1682,7 @@
   <div class="main">
     <nav class="dock" id="dock" aria-label="Tools"></nav>
     <div class="stage" id="stage">
+      <p class="key-hint" id="key-hint" aria-hidden="true"></p>
       <div
         class="world"
         id="world"
@@ -1687,6 +1805,10 @@
       text: '<path d="M5 6V4h14v2M12 4v16M9 20h6"/>',
       math: '<path d="M3 13h3l3 7 5-16h7"/>',
       graph: '<path d="M4 4v16h16"/><path d="M7 16c3-1 4-9 7-10s3 5 6 3"/>',
+      rowAdd: '<rect x="3.5" y="4" width="17" height="7" rx="1.5"/><path d="M12 14v6M9 17h6"/>',
+      colAdd: '<rect x="4" y="3.5" width="7" height="17" rx="1.5"/><path d="M14 12h6M17 9v6"/>',
+      rowDel: '<rect x="3.5" y="4" width="17" height="7" rx="1.5"/><path d="M9 17h6"/>',
+      colDel: '<rect x="4" y="3.5" width="7" height="17" rx="1.5"/><path d="M14 12h6"/>',
       table: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 10h17M3.5 15h17M10 4.5v15"/>',
       tiles:
         '<rect x="3.5" y="3.5" width="9" height="9" rx="1"/><rect x="14" y="3.5" width="3" height="9" rx="1"/><rect x="14" y="14" width="3" height="3" rx="1"/><rect x="3.5" y="14" width="9" height="3" rx="1"/>',
@@ -2806,7 +2928,11 @@
     stage.addEventListener("pointerdown", (e) => {
       if (e.button !== 0) return;
       const t = e.target;
-      if (t.closest(".ctxbar, .menu, .try, .toast, .steps, .zoom, .focus-top, input, textarea, button, .handle"))
+      if (
+        t.closest(
+          ".ctxbar, .menu, .try, .toast, .steps, .zoom, .focus-top, .tbl-edit, input, textarea, button, .handle",
+        )
+      )
         return;
       // A second finger while the board is being moved: pinch to zoom.
       if (gesture.pts.size && e.pointerType !== "mouse" && !state.focus) {
@@ -2816,6 +2942,12 @@
       }
       closeMenu();
       const objEl = t.closest(".obj");
+      if (state.tool === "table") {
+        e.preventDefault();
+        const p = toWorld(e.clientX, e.clientY);
+        openTable(p.x - 10, p.y - 20);
+        return;
+      }
       if (state.tool === "text" || state.tool === "math") {
         if (objEl) return;
         e.preventDefault();
@@ -3337,6 +3469,216 @@
       readOut(text);
     }
 
+    // ---------- Key hints (src/ui/hints.ts in the app): one line at the top center for what's in hand ----------
+    const HINTS = {
+      select: [
+        ["", "Click to select"],
+        ["Shift", "click to add"],
+        ["", "Drag to move"],
+      ],
+      pen: [["", "Drag to draw"]],
+      highlight: [["", "Drag over anything to highlight it"]],
+      text: [["", "Click to type"]],
+      math: [
+        ["", "Click where the math goes"],
+        ["", "then type it"],
+      ],
+      graph: [
+        ["", "Drag a box"],
+        ["", "then type a function"],
+      ],
+      table: [["", "Click to place a table"]],
+      selection: [
+        ["Enter", "to edit"],
+        ["Del", "to delete"],
+        ["Arrows", "to nudge"],
+      ],
+      editText: [
+        ["Enter", "new line"],
+        ["Esc", "done"],
+      ],
+      editMath: [
+        ["", "Type the math"],
+        ["Enter", "done"],
+        ["Esc", "done"],
+      ],
+      editTable: [
+        ["Tab", "next cell"],
+        ["Enter", "next row"],
+        ["Ctrl+Enter", "insert row"],
+        ["Esc", "done"],
+      ],
+    };
+    const hintEl = $("#key-hint");
+    function updateHint() {
+      let k = HINTS[state.tool] ? state.tool : "select";
+      if (tbl) k = "editTable";
+      else if (state.editing) k = obj(state.editing)?.type === "eq" ? "editMath" : "editText";
+      else if (state.sel && state.tool === "select") k = "selection";
+      hintEl.innerHTML = HINTS[k]
+        .map(([key, text]) => (key ? `<kbd>${esc(key)}</kbd> ${esc(text)}` : esc(text)))
+        .join(" · ");
+    }
+    ["click", "keyup", "focusin", "focusout", "pointerup"].forEach((ev) =>
+      document.addEventListener(ev, () => requestAnimationFrame(updateHint)),
+    );
+
+    // ---------- Editing a table in place (the Design canvas's Table-Edit) ----------
+    // A demo: the real app's TableEditor (src/canvas/svg/TableEditor.tsx) keeps the table in the board.
+    let tbl = null;
+    function openTable(x, y) {
+      closeTable(true);
+      tbl = {
+        x,
+        y,
+        cells: [
+          ["x", "y"],
+          ["", ""],
+          ["", ""],
+          ["", ""],
+        ],
+        cur: { r: 1, c: 0 },
+        el: document.createElement("div"),
+      };
+      tbl.el.className = "tbl-edit";
+      tbl.el.setAttribute("role", "group");
+      tbl.el.setAttribute(
+        "aria-label",
+        "Editing the table. Tab goes along the cells, Enter down a column; Escape finishes.",
+      );
+      tbl.el.style.left = x + "px";
+      tbl.el.style.top = y + "px";
+      world.appendChild(tbl.el);
+      drawTable(1, 0);
+      setTool("select");
+      updateHint();
+    }
+    function drawTable(fr, fc) {
+      const { cells, cur } = tbl;
+      const rows = cells.length;
+      const cols = cells[0].length;
+      const label = (r, c) =>
+        r === 0 ? `Heading of column ${c + 1}` : `${cells[0][c] || "Column " + (c + 1)}, row ${r}`;
+      const bar = (name, ic, act, danger, off) =>
+        `<button class="icon-btn${danger ? " danger" : ""}" data-tact="${act}" aria-label="${name}" title="${name}"${off ? ' aria-disabled="true"' : ""}>${icon(ic)}</button>`;
+      tbl.el.innerHTML =
+        `<div class="tbl-cells" style="grid-template-columns:repeat(${cols},80px)">` +
+        cells
+          .map((row, r) =>
+            row
+              .map(
+                (v, c) =>
+                  `<input data-r="${r}" data-c="${c}" ${r === 0 ? "data-heading" : ""} ${r === cur.r || c === cur.c ? "data-band" : ""} aria-label="${esc(label(r, c))}" value="${esc(v)}" spellcheck="false">`,
+              )
+              .join(""),
+          )
+          .join("") +
+        `</div>` +
+        `<div class="tbl-bar" role="group" aria-label="Table actions">` +
+        bar("Insert row below", "rowAdd", "addRow") +
+        bar("Insert column right", "colAdd", "addCol") +
+        `<span class="sep" aria-hidden="true"></span>` +
+        bar("Delete row", "rowDel", "delRow", true, cur.r === 0 || rows <= 1) +
+        bar("Delete column", "colDel", "delCol", true, cols <= 1) +
+        `<span class="sep" aria-hidden="true"></span>` +
+        `<button class="btn primary" data-tact="done">${icon("done")}Done</button></div>`;
+      tbl.el.querySelector(`input[data-r="${fr}"][data-c="${fc}"]`)?.focus();
+    }
+    function closeTable(silent) {
+      if (!tbl) return;
+      const { cells, x, y, el } = tbl;
+      el.remove();
+      tbl = null;
+      const st = document.createElement("table");
+      st.className = "tbl-static";
+      st.setAttribute("aria-label", "Table of values");
+      st.style.left = x + "px";
+      st.style.top = y + "px";
+      st.innerHTML = cells
+        .map(
+          (row, r) =>
+            `<tr>${row.map((v) => (r === 0 ? `<th scope="col">${esc(v)}</th>` : `<td>${esc(v)}</td>`)).join("")}</tr>`,
+        )
+        .join("");
+      world.appendChild(st);
+      if (!silent) say("Table kept on the board.");
+      updateHint();
+    }
+    function tableAct(act) {
+      const { cells, cur } = tbl;
+      const copy = () => cells.map((r) => [...r]);
+      if (act === "done") return closeTable();
+      if (act === "addRow") {
+        const n = copy();
+        n.splice(
+          cur.r + 1,
+          0,
+          cells[0].map(() => ""),
+        );
+        tbl.cells = n;
+        tbl.cur = { r: cur.r + 1, c: cur.c };
+      } else if (act === "addCol") {
+        tbl.cells = cells.map((r) => [...r.slice(0, cur.c + 1), "", ...r.slice(cur.c + 1)]);
+        tbl.cur = { r: cur.r, c: cur.c + 1 };
+      } else if (act === "delRow" && cur.r > 0 && cells.length > 1) {
+        tbl.cells = cells.filter((_, i) => i !== cur.r);
+        tbl.cur = { r: Math.min(cur.r, tbl.cells.length - 1), c: cur.c };
+      } else if (act === "delCol" && cells[0].length > 1) {
+        tbl.cells = cells.map((r) => r.filter((_, j) => j !== cur.c));
+        tbl.cur = { r: cur.r, c: Math.min(cur.c, tbl.cells[0].length - 1) };
+      } else return;
+      drawTable(tbl.cur.r, tbl.cur.c);
+    }
+    world.addEventListener("mousedown", (e) => {
+      if (tbl && e.target.closest(".tbl-bar")) e.preventDefault();
+    });
+    world.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-tact]");
+      if (tbl && b && b.getAttribute("aria-disabled") !== "true") tableAct(b.dataset.tact);
+    });
+    world.addEventListener("focusin", (e) => {
+      const i = e.target.closest(".tbl-cells input");
+      if (!tbl || !i) return;
+      tbl.cur = { r: +i.dataset.r, c: +i.dataset.c };
+      tbl.el.querySelectorAll(".tbl-cells input").forEach((el) => {
+        el.toggleAttribute("data-band", +el.dataset.r === tbl.cur.r || +el.dataset.c === tbl.cur.c);
+      });
+    });
+    world.addEventListener("input", (e) => {
+      const i = e.target.closest(".tbl-cells input");
+      if (tbl && i) tbl.cells[+i.dataset.r][+i.dataset.c] = i.value;
+    });
+    world.addEventListener("keydown", (e) => {
+      const i = e.target.closest(".tbl-cells input");
+      if (!tbl || !i) return;
+      const r = +i.dataset.r;
+      const c = +i.dataset.c;
+      if (e.key === "Escape") {
+        e.preventDefault();
+        closeTable();
+        stage.focus?.();
+      } else if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+        e.preventDefault();
+        tbl.cur = { r, c };
+        tableAct("addRow");
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        if (r + 1 >= tbl.cells.length) {
+          tbl.cells.push(tbl.cells[0].map(() => ""));
+          drawTable(r + 1, c);
+        } else tbl.el.querySelector(`input[data-r="${r + 1}"][data-c="${c}"]`)?.focus();
+      } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        tbl.el.querySelector(`input[data-r="${r + (e.key === "ArrowDown" ? 1 : -1)}"][data-c="${c}"]`)?.focus();
+      } else if (
+        (e.key === "ArrowRight" && i.selectionStart === i.value.length) ||
+        (e.key === "ArrowLeft" && i.selectionEnd === 0)
+      ) {
+        const to = tbl.el.querySelector(`input[data-r="${r}"][data-c="${c + (e.key === "ArrowRight" ? 1 : -1)}"]`);
+        if (to) (e.preventDefault(), to.focus());
+      }
+    });
+
     // ---------- Tools dock and workspaces ----------
     const TOOLS = {
       select: { label: "Select", icon: "select", works: true },
@@ -3345,7 +3687,7 @@
       text: { label: "Text", icon: "text", works: true },
       math: { label: "Math", icon: "math", works: true },
       graph: { label: "Graph", icon: "graph" },
-      table: { label: "Table", icon: "table", phase: 2 },
+      table: { label: "Table", icon: "table", works: true },
       tiles: { label: "Algebra tiles", icon: "tiles", phase: 2 },
       shape: { label: "Shapes", icon: "shape" },
       measure: { label: "Measure", icon: "measure" },
@@ -3377,8 +3719,9 @@
     }
     function setTool(k) {
       state.tool = k;
-      stage.classList.toggle("placing", k === "text" || k === "math");
+      stage.classList.toggle("placing", k === "text" || k === "math" || k === "table");
       renderDock();
+      updateHint();
     }
     $("#dock").addEventListener("click", (e) => {
       const b = e.target.closest(".tool");
@@ -3387,8 +3730,10 @@
       const t = TOOLS[k];
       if (t.works) {
         setTool(k);
-        if (k === "text" || k === "math")
-          say(`Click on the board to place ${k === "math" ? "an equation" : "text"} and type it right there.`);
+        if (k === "text" || k === "math" || k === "table")
+          say(
+            `Click on the board to place ${k === "math" ? "an equation" : k === "table" ? "a table" : "text"} and type it right there.`,
+          );
         return;
       }
       if (k === "graph") {
@@ -3861,6 +4206,7 @@
 
     // ---------- Start ----------
     renderDock();
+    updateHint();
     for (const o of state.objects) makeObj(o);
     if (compact()) setTryOpen(false);
     fitView(false);

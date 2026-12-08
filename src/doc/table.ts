@@ -47,6 +47,17 @@ export function withColumnRemoved(cells: Cells, at: number): string[][] {
   return cells.map((r) => r.filter((_, j) => j !== at));
 }
 
+/** A row, a column or the whole table emptied, keeping its shape. */
+export function withRowCleared(cells: Cells, at: number): string[][] {
+  return cells.map((r, i) => r.map((v) => (i === at ? "" : v)));
+}
+export function withColumnCleared(cells: Cells, at: number): string[][] {
+  return cells.map((r) => r.map((v, j) => (j === at ? "" : v)));
+}
+export function withTableCleared(cells: Cells): string[][] {
+  return cells.map((r) => r.map(() => ""));
+}
+
 /** The box a table's new cells take: each cell keeps the size it has now. */
 export function sizeFor(table: Pick<Table, "size" | "cells">, cells: Cells): Size {
   const before = tableShape(table.cells);
