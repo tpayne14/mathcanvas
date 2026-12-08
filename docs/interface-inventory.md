@@ -2,7 +2,7 @@
 
 **Written:** 8 December 2026, at the owner's request ("they will all need to be updated to match the new design").
 **Design system:** the MathCanvas Design System artifact, https://claude.ai/artifact/S6oaoFJ95YN4tFkux6msfg. It sits alongside `docs/design-system.md` and `src/design/tokens.css`; where they disagree, the tokens and `docs/design-system.md` win.
-**Design canvas:** https://claude.ai/artifact/EmqLxKwq9AmfMbt83Ucsa8 (Direction C, rows 2 and 3).
+**Design canvas:** https://claude.ai/artifact/EmqLxKwq9AmfMbt83Ucsa8 (Direction C, rows 2 and 3; one design per interface below, on its own pages, from 8 December 2026).
 
 Status: **Done** means it already follows Direction C. **Planned** means a plan covers it. **To do** means it still uses the old look.
 
@@ -57,7 +57,7 @@ What "the new design" means for every row:
 
 | Interface | Files | Status |
 | --- | --- | --- |
-| **Settings** (theme, font, motion, voice, mic, speech, geometry, shortcuts, stylus, …) | `SettingsDialog.tsx` | **To do:** the biggest dialog, on `Modal` and the old `Button`. Move it onto `base/Dialog.tsx` with sections in a left list (a single column on phones), `SegmentedControl` for the choices and `Switch` for on and off. Show tool names under the icons now duplicates Accessible sizes: ask the owner whether to remove it. |
+| **Settings** (theme, font, motion, voice, mic, speech, geometry, shortcuts, stylus, …) | `SettingsDialog.tsx` | **To do:** the biggest dialog, on `Modal` and the old `Button`. Move it onto `base/Dialog.tsx` with sections in a left list (a single column on phones), `SegmentedControl` for the choices and `Switch` for on and off. Remove Show tool names under the icons (the owner, 8 December 2026): Accessible sizes does it. |
 | **Keyboard shortcuts** | `ShortcutsDialog.tsx` | **To do:** on `Modal`. `base/Dialog.tsx`, with keys in the key-hint `<kbd>` style; it should be built from `hints.ts` and `TOOL_INFO`, so it can't drift from them. |
 | **Add object** (type, X, Y, Width, Height, End X, End Y) | `AddObjectDialog.tsx` | **To do:** on `Modal`. `base/Dialog.tsx` and `Field`, with the object type as a grid of icon tiles. |
 | **Error screen** (Show the board again, Reload, Save a copy) | `ErrorBoundary.tsx` | **To do:** a centered card with one primary action. It must not depend on anything that might itself have crashed: plain markup with the token classes. |
@@ -68,7 +68,7 @@ What "the new design" means for every row:
 | Interface | Files | Status |
 | --- | --- | --- |
 | Focus frame (Done at the top left, the dim, the zoom) | `shell/FocusFrame.tsx` | Done. Its "Esc also goes back" pill becomes the key hint (planned). |
-| **Geometry mode**: its tool column, figure menu, construct menu, more shapes, snap switches, dimension chips, label editor | `geometry/GeometryMode.tsx`, `FigureTools.tsx`, `FigureMenu.tsx`, `ConstructMenu.tsx`, `MoreShapes.tsx`, `SnapSwitches.tsx`, `DimensionChips.tsx`, `LabelEditor.tsx` | **To do (largest):** all on the old `Button` and `Island`. Its tools go into a **mode dock** at the bottom with the same look and behavior as the main dock (Geometry's own tools, with flyouts for constructions and shapes). Snap switches go into the Display-style popover, the figure options into the contextual bar, and the hint line into the key hint. This needs the owner's word: on 5 December 2026 the call was that Geometry's tools stay in their own column. |
+| **Geometry mode**: its tool column, figure menu, construct menu, more shapes, snap switches, dimension chips, label editor | `geometry/GeometryMode.tsx`, `FigureTools.tsx`, `FigureMenu.tsx`, `ConstructMenu.tsx`, `MoreShapes.tsx`, `SnapSwitches.tsx`, `DimensionChips.tsx`, `LabelEditor.tsx` | **To do (largest):** all on the old `Button` and `Island`. Its tools go into a **mode dock** at the bottom with the same look and behavior as the main dock (Geometry's own tools, with flyouts for constructions and shapes). Snap switches go into the Display-style popover, the figure options into the contextual bar, and the hint line into the key hint. The owner agreed on 8 December 2026 (logged in the roadmap's Decisions). |
 | **Interactive graphing**: its toolbar, piece menu, sliders | `graphing/InteractiveGraphing.tsx`, `PieceMenu.tsx`, `graphingTools.tsx`, `math/GraphSliders.tsx` | **To do:** the same as Geometry: a mode dock, the piece menu on `base/Menu.tsx`, sliders with the token track and thumb, and the hint into the key hint. |
 | **Graph edit panel** (the function editor beside a graph) | `GraphEditPanel.tsx` | **To do:** 700 lines on the old `Button`. An island beside the graph with `Field` rows for each function and icon buttons for add, remove and color. |
 | **Solving step by step** (the steps, Check, Hint, Next step, History, Read aloud) | `solving/SolveSteps.tsx` | **To do:** `Island` and the old `Button`. The steps become a card list; Check is the primary action; ✓ and "Check this step" use the Step feedback style; History is an island like the main one. |
@@ -91,5 +91,5 @@ Each item is one change, its own plan step, with e2e green:
 4. Placement and the inline math editor.
 5. Solving step by step.
 6. The graph edit panel and Interactive graphing.
-7. Geometry mode, once the owner decides about the mode dock.
+7. Geometry mode, with the mode dock.
 8. Retire `Button`, `Island`, `Modal`, `FullscreenButton` and `--mc-target`.
