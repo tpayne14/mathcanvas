@@ -4,7 +4,7 @@ import { useSettings, useMediaQuery } from "../../settings/settings";
 
 /**
  * A key hint (docs/design-system.md, "Key hint"): one quiet line saying how to use what's in hand. No box,
- * no shadow; `muted` text at --mc-text-sm with the keys in bold; parts separated by " · ". `aria-hidden`,
+ * no shadow; `--mc-hint` text at --mc-text-sm (`--mc-fg` with Accessible sizes) with the keys in regular weight; parts separated by " · ". `aria-hidden`,
  * because the same help is in the labels and #canvas-help. It never takes the pointer.
  */
 export function KeyHint({
@@ -24,12 +24,12 @@ export function KeyHint({
     <p
       aria-hidden="true"
       data-testid={testId}
-      className={`mc-key-hint pointer-events-none text-center text-(length:--mc-text-sm) text-muted ${className}`}
+      className={`mc-key-hint pointer-events-none text-center text-(length:--mc-text-sm) text-(color:--mc-hint) names:text-fg ${className}`}
     >
       {parts.map((part, i) => (
         <Fragment key={i}>
           {i ? " · " : null}
-          {part.key ? <kbd className="font-sans font-bold text-fg">{part.key}</kbd> : null}
+          {part.key ? <kbd className="font-sans">{part.key}</kbd> : null}
           {part.key ? " " : null}
           {part.text}
         </Fragment>
@@ -39,8 +39,8 @@ export function KeyHint({
 }
 
 /**
- * The shell's hint, centered just under the top corners (not between them: the command field grows to about
- * 520 px). It follows the context the shell gives it, fades with --mc-duration, and goes while the command
+ * The shell's hint, in the top row between the two corner islands (owner's review, 8 December 2026): it truncates
+ * with an ellipsis when short of room. It follows the context the shell gives it, fades with --mc-duration, and goes while the command
  * field, a menu or a dialog is open (index.css) or when the Key hints setting is off.
  */
 export function ShellKeyHint({ context }: { context: HintContext | null }) {
@@ -48,5 +48,5 @@ export function ShellKeyHint({ context }: { context: HintContext | null }) {
   const phone = useMediaQuery("(width < 48rem)");
   const hint = context ? hintFor(context) : null;
   if (!on || !hint) return null;
-  return <KeyHint hint={hint} max={phone ? 2 : undefined} className="mx-auto" testId="key-hint" />;
+  return <KeyHint hint={hint} max={phone ? 2 : undefined} className="mx-auto truncate" testId="key-hint" />;
 }

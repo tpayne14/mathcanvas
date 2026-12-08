@@ -15,6 +15,7 @@
   --mc-surface-2: #e7eaef; /* hover, and a panel inside a panel */
   --mc-fg: #16181d; /* text and icons */
   --mc-muted: #474d5c; /* secondary text, still 4.5:1 */
+  --mc-hint: #6b7280; /* the key hint at the top: quieter than muted, still 4.5:1 on the board */
   --mc-border: #5f6675; /* the edge of anything that can be pressed or typed in (3:1) */
   --mc-line: #d3d8e0; /* dividers between areas (decoration) */
   --mc-gridline: #e6e9ef; /* the board's grid (decoration) */
@@ -89,6 +90,7 @@
   --mc-surface-2: #272b35;
   --mc-fg: #f2f4f7;
   --mc-muted: #b9bfcb;
+  --mc-hint: #9ca3af;
   --mc-border: #8f97a8;
   --mc-line: #343a46;
   --mc-gridline: #232832;
@@ -118,6 +120,7 @@
   --mc-surface-2: #1a1a1a;
   --mc-fg: #ffffff;
   --mc-muted: #ffffff;
+  --mc-hint: #ffffff;
   --mc-border: #ffffff;
   --mc-line: #ffffff;
   --mc-gridline: #3a3a3a;

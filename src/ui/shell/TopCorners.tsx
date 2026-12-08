@@ -28,6 +28,8 @@ export interface TopCornersProps extends Pick<CommandFieldProps, "onRun" | "onRe
   /** The List and Details buttons, which the drawers return focus to when they close. */
   listRef?: RefObject<HTMLButtonElement | null>;
   detailsRef?: RefObject<HTMLButtonElement | null>;
+  /** The key hint, shown in the top row between the islands. */
+  hint?: ReactNode;
   inert?: boolean;
 }
 
@@ -68,6 +70,7 @@ export function TopCorners(props: TopCornersProps) {
           onReturnFocus={props.onReturnFocus}
         />
       </header>
+      <div className="min-w-0 flex-1 self-center">{props.hint}</div>
       <div data-canvas-bar="top" inert={props.inert} className={`${ISLAND} z-(--mc-z-top)`}>
         <ToolButton
           nameBySize

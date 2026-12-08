@@ -41,6 +41,7 @@ const TEXT_PAIRS: [string, string][] = [
   ["fg", "selected"],
   ["fg", "ok-bg"],
   ["fg", "warn-bg"],
+  ["hint", "bg"],
   ["muted", "bg"],
   ["muted", "surface"],
   ["muted", "surface-2"],

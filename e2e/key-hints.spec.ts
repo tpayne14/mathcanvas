@@ -11,11 +11,16 @@ test.describe("key hints", () => {
     await expect(hint(page)).toContainText("Click to select");
     await page.getByRole("button", { name: "Pen", exact: true }).click();
     await expect(hint(page)).toContainText("Drag to draw");
-    const corners = (await page.getByTestId("top-corners").boundingBox())!;
+    // In the top row, centered between the two islands and touching neither.
+    const islands = page.locator('[data-testid="top-corners"] [data-canvas-bar="top"]');
+    const left = (await islands.first().boundingBox())!;
+    const right = (await islands.last().boundingBox())!;
     const line = (await hint(page).boundingBox())!;
     const view = page.viewportSize()!;
-    expect(line.y).toBeGreaterThanOrEqual(corners.y + corners.height - 1);
-    expect(Math.abs(line.x + line.width / 2 - view.width / 2)).toBeLessThan(40);
+    expect(line.x).toBeGreaterThanOrEqual(left.x + left.width);
+    expect(line.x + line.width).toBeLessThanOrEqual(right.x + 0.5);
+    expect(line.y).toBeLessThan(left.y + left.height);
+    expect(Math.abs(line.x + line.width / 2 - view.width / 2)).toBeLessThan(120);
     // It's decoration: aria-hidden, never takes the pointer, and at least 14 px.
     await expect(hint(page)).toHaveAttribute("aria-hidden", "true");
     expect(await hint(page).evaluate((el) => getComputedStyle(el).pointerEvents)).toBe("none");

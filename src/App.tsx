@@ -1212,6 +1212,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                     onRead={() =>
                       reader.read(selectedObjects.length ? textForObjects(selectedObjects) : textForBoard(doc))
                     }
+                    hint={<ShellKeyHint context={hintContext} />}
                     phone={phone}
                     listRef={listButton}
                     detailsRef={detailsButton}
@@ -1231,7 +1232,6 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                       {fileError}
                     </p>
                   ) : null}
-                  <ShellKeyHint context={hintContext} />
                   <ReadingStrip />
                 </div>
               </div>
