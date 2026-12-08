@@ -158,9 +158,11 @@ function GraphBox({ obj, onEdit, onSetParameter, onTypeParameter }: { obj: Graph
   // zooms, gets a border, and plots its functions as they're typed.
   const editing = useCanvasEditing((e) => e.id === obj.id);
   const draft = useCanvasEditing((e) => (e.id === obj.id ? e.draft : null));
+  const typed = useCanvasEditing((e) => (e.id === obj.id ? e.parameters : null));
   const graph = useMemo(
-    () => (draft ? { ...obj, functions: draft, parameters: parametersFor(draft, obj.parameters) } : obj),
-    [obj, draft],
+    () =>
+      draft ? { ...obj, functions: draft, parameters: typed ?? parametersFor(draft, obj.parameters) } : obj,
+    [obj, draft, typed],
   );
   return (
     <div
@@ -194,6 +196,9 @@ function GraphBox({ obj, onEdit, onSetParameter, onTypeParameter }: { obj: Graph
       {graph.parameters.length ? (
         <GraphSliders
           parameters={graph.parameters}
+          // While it's edited the same sliders are in the editor's panel; these keep their room so the graph
+          // doesn't change size, but can't be used or found twice.
+          idle={editing}
           onChange={(name, value) => onSetParameter(obj.id, name, value)}
           onType={(name, value) => onTypeParameter(obj.id, name, value)}
         />

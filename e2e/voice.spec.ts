@@ -68,7 +68,7 @@ test.describe("voice input", () => {
     const graph = (await mathOnBoard(page).boundingBox())!;
     await page.mouse.dblclick(graph.x + graph.width * 0.25, graph.y + graph.height * 0.25);
     const panel = page.getByRole("group", { name: "Edit Graph 1" });
-    await panel.getByRole("button", { name: "Add function" }).click();
+    await panel.getByRole("button", { name: "Add a function" }).click();
     const second = panel.getByTestId("graph-function").nth(1);
     await expect(second).toBeFocused();
 

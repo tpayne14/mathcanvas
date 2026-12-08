@@ -63,8 +63,7 @@ test.describe("axe: no serious or critical violations", () => {
       const graph = (await mathOnBoard(page).boundingBox())!;
       await page.mouse.dblclick(graph.x + graph.width * 0.25, graph.y + graph.height * 0.25);
       await expect(page.getByTestId("graph-edit")).toBeVisible();
-      await page.getByTestId("graph-edit").getByRole("button", { name: "View", exact: true }).click();
-      await expect(page.getByRole("textbox", { name: "x from" })).toBeVisible();
+      await expect(page.getByTestId("graph-edit").getByTestId("graph-sliders")).toBeVisible();
       await expectAccessible(page, testInfo, `graph-edit-${theme}`);
       await page.keyboard.press("Escape");
       await page.getByRole("button", { name: "Pen", exact: true }).click();

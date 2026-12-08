@@ -21,7 +21,16 @@ import {
 import { estimatedBounds } from "./doc/frameActions";
 import { canLink, linkOf } from "./doc/links";
 import { combineParts, NO_STYLE, shownStyleOf, styleParts } from "./doc/style";
-import type { DocObject, Equation, Geometry, Graph, GraphFunction, ObjectId, ObjectStyle } from "./doc/types";
+import type {
+  DocObject,
+  Equation,
+  Geometry,
+  Graph,
+  GraphFunction,
+  GraphParameter,
+  ObjectId,
+  ObjectStyle,
+} from "./doc/types";
 import { ErrorBoundary } from "./ui/ErrorBoundary";
 import { HIGHLIGHTER_COLORS } from "./doc/palette";
 import { useWorkspace, workspace as defaultWorkspace, type Workspace } from "./doc/workspace";
@@ -58,7 +67,6 @@ import { InteractiveGraphing } from "./ui/graphing/InteractiveGraphing";
 import { GeometryMode } from "./ui/geometry/GeometryMode";
 import { SolveSteps } from "./ui/solving/SolveSteps";
 import { pasteMathIntoFields } from "./ui/math/pasteMath";
-import { makeGraphSquare } from "./ui/math/squareGraph";
 import { centredEdit, centredPlacement, type InlineEdit, type Placed } from "./ui/inlineEdit";
 import { InlineMathEditor, PlacementLayer } from "./ui/Placement";
 import { LinkIcon } from "./ui/LinkIcon";
@@ -589,7 +597,12 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     setGraphEdit(id);
   };
 
-  const finishGraphEdit = (id: ObjectId, functions: readonly GraphFunction[], refocus: boolean) => {
+  const finishGraphEdit = (
+    id: ObjectId,
+    functions: readonly GraphFunction[],
+    refocus: boolean,
+    parameters: readonly GraphParameter[] = [],
+  ) => {
     setGraphEdit(null);
     stopEditing();
     const graph = store.getState().doc.objects[id];
@@ -597,8 +610,22 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     const typed = functions.filter((fn) => fn.latex.trim());
     const changed =
       typed.length !== graph.functions.length ||
-      typed.some((fn, i) => fn.id !== graph.functions[i]?.id || fn.latex !== graph.functions[i]?.latex);
+      typed.some(
+        (fn, i) =>
+          fn.id !== graph.functions[i]?.id ||
+          fn.latex !== graph.functions[i]?.latex ||
+          Boolean(fn.dash) !== Boolean(graph.functions[i]?.dash),
+      );
     if (changed) actions.setGraphFunctions(id, typed);
+    // Sliders moved in the editor: each its own change, widening the track when a typed value is past its end.
+    for (const moved of parameters) {
+      const now = (store.getState().doc.objects[id] as Graph | undefined)?.parameters.find(
+        (p) => p.name === moved.name,
+      );
+      if (!now || now.value === moved.value) continue;
+      if (moved.value < now.min || moved.value > now.max) actions.typeParameter(id, moved.name, moved.value);
+      else actions.setParameter(id, moved.name, moved.value);
+    }
     if (refocus) refocusBoard();
   };
 
@@ -1154,14 +1181,14 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     : solving
       ? { kind: "mode", mode: "solving" }
       : inlineEdit
-      ? { kind: "editing", editor: "formula" }
-      : graphEdit
-        ? { kind: "editing", editor: "graph" }
-        : boardEditing
-          ? { kind: "editing", editor: boardEditing }
-          : shownTool === "select" && selection.length
-            ? { kind: "selection" }
-            : { kind: "tool", tool: shownTool };
+        ? { kind: "editing", editor: "formula" }
+        : graphEdit
+          ? { kind: "editing", editor: "graph" }
+          : boardEditing
+            ? { kind: "editing", editor: boardEditing }
+            : shownTool === "select" && selection.length
+              ? { kind: "selection" }
+              : { kind: "tool", tool: shownTool };
   const boardInert = (phone && (listOpen || detailsOpen)) || covered;
   const cornersBesideDock = wideScreen && buttonSize === "compact" && !((listOpen || detailsOpen) && !phone);
   const listButton = useRef<HTMLButtonElement>(null);
@@ -1381,16 +1408,11 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                   graph={doc.objects[graphEdit] as Graph}
                   canvas={canvas}
                   addFunction={graphAddition}
-                  onDone={(functions, refocus) => finishGraphEdit(graphEdit, functions, refocus)}
-                  onSetView={(viewport) => actions.setViewport(graphEdit, viewport)}
-                  onResetView={() => actions.resetGraphView(graphEdit)}
-                  onMakeSquare={() => makeGraphSquare(actions, doc.objects[graphEdit] as Graph)}
-                  onSetLook={(look) => {
-                    if (look.textSize !== undefined) rememberTextSize("graph", look.textSize);
-                    actions.setGraphLook(graphEdit, look);
-                  }}
-                  onInteractive={(functions) => {
-                    finishGraphEdit(graphEdit, functions, false);
+                  onDone={(functions, refocus, parameters) =>
+                    finishGraphEdit(graphEdit, functions, refocus, parameters)
+                  }
+                  onInteractive={(functions, parameters) => {
+                    finishGraphEdit(graphEdit, functions, false, parameters);
                     openGraphing(graphEdit);
                   }}
                 />

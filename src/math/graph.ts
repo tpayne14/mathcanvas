@@ -414,7 +414,8 @@ export function describeFunction(fn: GraphFunction, graph: Described): string {
   if (!parsed.ok) return `can't be graphed: ${functionProblem(fn.latex, graph)}`;
   const values = parameterValues(graph.parameters);
   const curve = describeCurve(parsed, values, graph.viewport);
-  if (!parsed.inequality) return curve;
+  // A function drawn dashed on purpose says so (an inequality's own edge is described below).
+  if (!parsed.inequality) return fn.dash ? `${curve}, drawn dashed` : curve;
   const edge = parsed.inequality.strict ? "dashed: not included" : "solid: included";
   return `${shadedSide(parsed, parsed.inequality, values, graph.viewport)}, which is ${edge}. Boundary: ${curve}`;
 }

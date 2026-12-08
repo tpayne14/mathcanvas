@@ -250,7 +250,9 @@ export function createMathActions({ get, execute, autoLabel }: Context): MathAct
       const label =
         change.latex !== undefined
           ? `Changed a function on ${displayName(g)} to ${speakLatex(change.latex) || "nothing"}`
-          : `Recolored ${speakLatex(current.latex)} on ${displayName(g)}`;
+          : change.dash !== undefined
+            ? `Made ${speakLatex(current.latex)} on ${displayName(g)} ${change.dash ? "dashed" : "solid"}`
+            : `Recolored ${speakLatex(current.latex)} on ${displayName(g)}`;
       return actions.setGraphFunctions(id, next, label);
     },
 

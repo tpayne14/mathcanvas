@@ -148,6 +148,11 @@ export interface GraphFunction {
   readonly id: string;
   readonly latex: string;
   readonly color: string;
+  /**
+   * Drawn as a dashed line (the owner's decision, 8 December 2026). Missing: solid. A strict inequality's edge is
+   * dashed whatever this says.
+   */
+  readonly dash?: boolean;
 }
 
 /** A named point the student placed on a graph. */

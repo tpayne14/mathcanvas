@@ -274,7 +274,8 @@ test.describe("on a phone, with a coarse pointer", () => {
     expect(await visible()).toBe(false);
     await panel.locator("math-field").first().tap();
     await expect.poll(visible).toBe(true);
-    await panel.getByRole("button", { name: /^View/ }).tap();
+    // A setting in the panel (a function's line style) takes the keyboard away.
+    await panel.getByRole("button", { name: /^Function 1: solid line/ }).tap();
     await expect.poll(visible, { timeout: 4000 }).toBe(false);
     // And it stays away: it used to come back on its own, and again after every press elsewhere.
     await page.waitForTimeout(1200);
@@ -323,22 +324,6 @@ test.describe("on a phone: tool colors and the graph editor's sections", () => {
       const x = (await swatch.boundingBox())!.x;
       expect(x).toBeGreaterThanOrEqual(0);
     }
-  });
-
-  test("View and Lines and numbers don't both stay open", async ({ page }) => {
-    await openApp(page);
-    await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 20, y: 120 });
-    await page.getByTestId("context-bar").getByRole("button", { name: "Edit", exact: true }).tap();
-    const panel = page.getByRole("group", { name: /^Edit Graph/ });
-    const view = panel.getByRole("button", { name: /^View/ });
-    const look = panel.getByRole("button", { name: /^Lines and numbers/ });
-    await view.tap();
-    await expect(view).toHaveAttribute("aria-expanded", "true");
-    await look.tap();
-    await expect(look).toHaveAttribute("aria-expanded", "true");
-    await expect(view).toHaveAttribute("aria-expanded", "false");
-    await view.tap();
-    await expect(look).toHaveAttribute("aria-expanded", "false");
   });
 
   test("Interactive graphing's graph is drawn dark in the dark theme, as on the board", async ({ page }) => {
