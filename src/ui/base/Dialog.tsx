@@ -46,9 +46,9 @@ export type DialogProps = Omit<
   bodyClassName?: string;
   /**
    * `md` (default): up to 40rem wide. `lg`: 820 × 640 px, for a dialog with sections beside its content
-   * (Settings); it fills the screen on a phone.
+   * (Settings); it fills the screen on a phone. `xl`: 920 × 680 px, three columns of shortcuts; same on a phone.
    */
-  size?: "md" | "lg";
+  size?: "md" | "lg" | "xl";
   /**
    * The dialog draws its own header and body (a section list beside the content): `children` is then a
    * function given the id for the element that names the dialog, and `close` (which respects `cannotClose`).
@@ -219,9 +219,11 @@ function OpenDialog(props: DialogProps) {
       }}
       className={[
         "z-(--mc-z-dialog) m-auto flex-col p-0 open:flex",
-        size === "lg"
-          ? "h-[min(40rem,90dvh)] max-h-[90dvh] w-[min(51.25rem,calc(100vw-2rem))] max-md:h-dvh max-md:max-h-none max-md:w-screen max-md:max-w-none max-md:rounded-none"
-          : "max-h-[90dvh] w-[min(40rem,calc(100vw-2rem))]",
+        size === "xl"
+          ? "h-[min(42.5rem,90dvh)] max-h-[90dvh] w-[min(57.5rem,calc(100vw-2rem))] max-md:h-dvh max-md:max-h-none max-md:w-screen max-md:max-w-none max-md:rounded-none"
+          : size === "lg"
+            ? "h-[min(40rem,90dvh)] max-h-[90dvh] w-[min(51.25rem,calc(100vw-2rem))] max-md:h-dvh max-md:max-h-none max-md:w-screen max-md:max-w-none max-md:rounded-none"
+            : "max-h-[90dvh] w-[min(40rem,calc(100vw-2rem))]",
         "rounded-(--mc-radius-lg) border-(length:--mc-border-width) border-solid border-border bg-bg shadow-(--mc-shadow)",
         "font-sans text-(length:--mc-text-base) leading-(--mc-leading) text-fg",
         "backdrop:bg-(--mc-scrim)",

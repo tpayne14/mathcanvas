@@ -2,7 +2,6 @@ import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./test";
 import {
   addWithKeyboard,
-  chooseFromMenu,
   expectAccessible,
   fakeRecognition,
   fakeSpeech,
@@ -429,7 +428,7 @@ test.describe("voice commands", () => {
     await openApp(page);
     await focusBoard(page);
     await talk(page, "what can I say");
-    const dialog = page.getByRole("dialog", { name: "Keyboard shortcuts and voice commands" });
+    const dialog = page.getByRole("dialog", { name: "Keyboard shortcuts" });
     await expect(dialog).toBeVisible();
     await expect(dialog.getByTestId("voice-commands")).toContainText("plot y equals x squared");
     await expectAccessible(page, testInfo, "voice-commands-list");

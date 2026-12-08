@@ -249,6 +249,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   const [commandRequest, setCommandRequest] = useState(0);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [shortcutsView, setShortcutsView] = useState<"keys" | "voice">("keys");
   // On a phone a drawer covers the board, so they start closed there each visit.
   const phone = useMediaQuery("(width < 48rem)");
   // The prototype's layouts: compact is a phone either way up; a portrait phone has its tools in a row along
@@ -511,6 +512,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
         if (!inCanvas && target instanceof HTMLButtonElement && target.closest("header, [data-floating-bar]"))
           canvas.current?.focus();
       } else if (letters && e.key === "?") {
+        setShortcutsView("keys");
         setShortcutsOpen(true);
       }
     };
@@ -874,7 +876,10 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
       openSolving: (id) => openSolving(id),
       read: (text) => reader.read(text),
       stopReading: () => reader.stop(),
-      openHelp: () => setShortcutsOpen(true),
+      openHelp: () => {
+        setShortcutsView("voice");
+        setShortcutsOpen(true);
+      },
     };
   });
   useEffect(() => {
@@ -1064,7 +1069,15 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
         ]
       : []),
     { label: "Settings", icon: <Settings size={20} />, onSelect: () => setSettingsOpen(true), dialog: true },
-    { label: "Keyboard shortcuts", icon: <Keyboard size={20} />, onSelect: () => setShortcutsOpen(true), dialog: true },
+    {
+      label: "Keyboard shortcuts",
+      icon: <Keyboard size={20} />,
+      onSelect: () => {
+        setShortcutsView("keys");
+        setShortcutsOpen(true);
+      },
+      dialog: true,
+    },
   ];
   const menuFooter = (
     <p className="flex items-start gap-1" data-testid="save-status" data-status={saveStatus}>
@@ -1114,6 +1127,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
               fullscreen.toggle();
               break;
             case "shortcuts":
+              setShortcutsView("keys");
               setShortcutsOpen(true);
               break;
             case "textBigger":
@@ -1586,10 +1600,24 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
         onClose={() => setSettingsOpen(false)}
         onShortcuts={() => {
           setSettingsOpen(false);
+          setShortcutsView("keys");
           setShortcutsOpen(true);
         }}
       />
-      <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+      <ShortcutsDialog
+        open={shortcutsOpen}
+        view={shortcutsView}
+        onClose={() => setShortcutsOpen(false)}
+        onSettings={() => {
+          setShortcutsOpen(false);
+          try {
+            sessionStorage.setItem("mathcanvas-settings-section", "keys");
+          } catch {
+            /* storage can be unavailable */
+          }
+          setSettingsOpen(true);
+        }}
+      />
       <input
         ref={fileInput}
         type="file"

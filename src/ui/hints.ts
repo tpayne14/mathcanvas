@@ -52,7 +52,7 @@ export const TOOL_HINTS: Record<AppTool, Hint> = {
   eraser: [words("Drag over a pen drawing to erase it")],
 };
 
-const EDITOR_HINTS: Record<EditorKind, Hint> = {
+export const EDITOR_HINTS: Record<EditorKind, Hint> = {
   text: [key("Enter", "new line"), key("Esc", "done")],
   formula: [words("Type the math"), key("Enter", "done"), key("Esc", "done")],
   table: [key("Tab", "next cell"), key("Enter", "next row"), key("Ctrl+Enter", "insert row"), key("Esc", "done")],

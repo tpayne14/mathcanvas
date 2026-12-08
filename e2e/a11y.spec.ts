@@ -101,7 +101,7 @@ test.describe("axe: no serious or critical violations", () => {
   test("Keyboard shortcuts dialog", async ({ page }, testInfo) => {
     await openApp(page);
     await chooseFromMenu(page, "Keyboard shortcuts");
-    await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toContainText("Rectangle: Draw a rectangle");
+    await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toContainText("Draw a rectangle");
     await expectAccessible(page, testInfo, "shortcuts-dialog");
   });
 
