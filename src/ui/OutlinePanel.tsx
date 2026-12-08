@@ -233,7 +233,7 @@ export function OutlinePanel({
             <label className="flex h-(--mc-size-target) min-w-0 flex-1 items-center gap-2 rounded-(--mc-radius) bg-surface ps-2.5 pe-2">
               <Search size={18} aria-hidden="true" className="shrink-0 text-muted" />
               <input
-                className="min-w-0 flex-1 bg-transparent text-fg outline-none placeholder:text-muted"
+                className="min-h-(--mc-size-target) min-w-0 flex-1 bg-transparent text-fg outline-none placeholder:text-muted"
                 aria-label="Find on the board"
                 placeholder="Find"
                 value={query}

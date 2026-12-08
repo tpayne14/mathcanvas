@@ -1,7 +1,7 @@
 import { Search, X } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Button } from "../base";
-import { VoiceButton } from "../VoiceControls";
+import { VoiceButton, VoiceStrip } from "../VoiceControls";
 import { allSuggestions, rowsFor, type Run } from "./commands";
 
 export interface CommandFieldProps {
@@ -33,6 +33,8 @@ export function CommandField({ focusRequest, onRun, onReturnFocus, phone = false
   const [text, setText] = useState("");
   const [active, setActive] = useState(0);
   const [focused, setFocused] = useState(false);
+  // Voice input is showing what it hears (or did) in the field: it widens as when typing.
+  const [voice, setVoice] = useState(false);
   // A phone's search icon opens the field before it has focus.
   const [searching, setSearching] = useState(false);
   const id = useId();
@@ -116,7 +118,7 @@ export function CommandField({ focusRequest, onRun, onReturnFocus, phone = false
       className={`flex flex-col transition-[width] duration-200 ease-(--mc-ease) ${
         phone
           ? "pointer-events-auto fixed inset-x-2 top-2 z-(--mc-z-top) rounded-[14px] border border-line bg-bg p-1.5 shadow-(--mc-shadow)"
-          : open
+          : open || voice
             ? "w-[min(32.5rem,calc(100vw-2rem))]"
             : "w-70"
       }`}
@@ -129,7 +131,7 @@ export function CommandField({ focusRequest, onRun, onReturnFocus, phone = false
       }}
     >
       <div
-        className={`flex min-h-(--mc-size-target) items-center gap-1.5 rounded-[10px] ps-2.5 ${
+        className={`relative flex min-h-(--mc-size-target) items-center gap-1.5 rounded-[10px] ps-2.5 ${
           open ? "bg-bg shadow-[inset_0_0_0_2px_var(--mc-accent)]" : "bg-surface-2"
         }`}
       >
@@ -166,6 +168,11 @@ export function CommandField({ focusRequest, onRun, onReturnFocus, phone = false
           >
             /
           </kbd>
+        )}
+        {/* What the mic hears, then what it did, shown in the field itself (the canvas's Voice and reading aloud):
+            over the typing part, leaving the mic free to stop it. */}
+        {phone || open ? null : (
+          <VoiceStrip field onShown={setVoice} className="absolute inset-y-0 start-0 end-(--mc-size-target)" />
         )}
         <VoiceButton compact />
         {phone ? (

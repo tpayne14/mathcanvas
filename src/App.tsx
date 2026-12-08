@@ -1,14 +1,4 @@
-import {
-  CloudOff,
-  Download,
-  FilePlus,
-  FolderOpen,
-  Fullscreen,
-  Keyboard,
-  Minimize,
-  Settings,
-  ShieldCheck,
-} from "lucide-react";
+import { CloudOff, Download, FilePlus, FolderOpen, Keyboard, Settings, ShieldCheck } from "lucide-react";
 import { Suspense, useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
 import { flushSync } from "react-dom";
 import { announce } from "./a11y/announcer";
@@ -1062,19 +1052,17 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     },
     { label: "Open file", icon: <FolderOpen size={20} />, onSelect: () => fileInput.current?.click() },
     { label: "Save file", icon: <Download size={20} />, onSelect: onExport },
-    ...(fullscreen.supported
-      ? [
-          {
-            label: fullscreen.on ? "Leave full screen" : "Full screen",
-            icon: fullscreen.on ? <Minimize size={20} /> : <Fullscreen size={20} />,
-            onSelect: fullscreen.toggle,
-          },
-        ]
-      : []),
-    { label: "Settings", icon: <Settings size={20} />, onSelect: () => setSettingsOpen(true), dialog: true },
+    {
+      label: "Settings",
+      icon: <Settings size={20} />,
+      onSelect: () => setSettingsOpen(true),
+      dialog: true,
+      groupStart: true,
+    },
     {
       label: "Keyboard shortcuts",
       icon: <Keyboard size={20} />,
+      shortcut: "?",
       onSelect: () => {
         setShortcutsView("keys");
         setShortcutsOpen(true);
@@ -1211,7 +1199,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
         <div className="flex min-h-0 flex-1 flex-row">
           <div className="@container relative min-h-0 min-w-0 flex-1">
             <div
-              className={`pointer-events-none absolute inset-0 z-10 flex flex-col justify-between gap-2 p-2 ${(listOpen || detailsOpen) && !phone ? "pe-[24.5rem]" : ""}`}
+              className={`pointer-events-none absolute inset-0 z-(--mc-z-top) flex flex-col justify-between gap-2 p-2 ${(listOpen || detailsOpen) && !phone ? "pe-[24.5rem]" : ""}`}
               data-floating-bar=""
               inert={boardInert}
             >
@@ -1254,8 +1242,9 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
               </div>
 
               <div className="relative flex flex-col gap-2" data-canvas-bar="bottom">
-                {/* Voice input's pill floats just above everything at the bottom, taking no room. */}
-                <VoiceStrip className="absolute inset-x-0 bottom-full mb-2" />
+                {/* On a wide screen what the mic hears shows in the command field (top left); on a phone, whose field
+                    is a search icon, it floats just above everything at the bottom, taking no room. */}
+                {phone ? <VoiceStrip className="absolute inset-x-0 bottom-full mb-2" /> : null}
                 {/* The corners: on a wide screen at the dock's level, otherwise in a row above it. */}
                 <div
                   className={

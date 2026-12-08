@@ -106,8 +106,8 @@ export function SegmentedControl<T extends string>(props: SegmentedControlProps<
             onKeyDown={(event) => handleKeyDown(event, index)}
             className={[
               "relative inline-flex min-w-0 items-center justify-center gap-2 px-3 text-center font-sans leading-tight whitespace-nowrap text-(length:--mc-text-sm) text-fg",
-              // The tray's 2px padding and 1px edge make the whole control --mc-size-target tall.
-              "min-h-[calc(var(--mc-size-target)-0.375rem)] rounded-(--mc-radius-sm)",
+              // Each part is a whole target; the tray's padding and edge go round them.
+              "min-h-(--mc-size-target) rounded-(--mc-radius-sm)",
               TRANSITION,
               FOCUS_RING,
               // The ring is drawn over the neighbors rather than under them.

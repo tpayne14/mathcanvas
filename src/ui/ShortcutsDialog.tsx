@@ -246,7 +246,7 @@ export function ShortcutsDialog({
           <label className="flex h-(--mc-size-target) w-75 items-center gap-2 rounded-(--mc-radius) bg-surface ps-2.5 pe-2 max-md:order-last max-md:w-full">
             <Search size={18} aria-hidden="true" className="shrink-0 text-muted" />
             <input
-              className="min-w-0 flex-1 bg-transparent text-fg outline-none placeholder:text-muted"
+              className="min-h-(--mc-size-target) min-w-0 flex-1 bg-transparent text-fg outline-none placeholder:text-muted"
               aria-label="Find a shortcut"
               placeholder="Find a shortcut"
               value={query}

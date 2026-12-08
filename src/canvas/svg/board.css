@@ -198,18 +198,26 @@
   cursor: grab;
 }
 
-.mc-handle-dot {
-  r: calc(var(--mc-focus-width) * 2.5);
-  fill: var(--mc-accent);
-  stroke: var(--mc-bg);
-  stroke-width: var(--mc-border-width);
+/* The canvas's Selection, links and text editing: a 10px square on the board's color with a 2px accent edge, the
+   same in every theme. */
+rect.mc-handle-dot {
+  x: -5px;
+  y: -5px;
+  width: 10px;
+  height: 10px;
+  rx: 2.5px;
+  fill: var(--mc-bg);
+  stroke: var(--mc-accent);
+  stroke-width: 2px;
   pointer-events: none;
 }
 
 .mc-handle-dot.mc-handle-rotate {
+  r: 6px;
   fill: var(--mc-bg);
   stroke: var(--mc-accent);
-  stroke-width: var(--mc-focus-width);
+  stroke-width: 2px;
+  pointer-events: none;
 }
 
 .mc-board:not([data-tool="select"]) .mc-handles,
@@ -219,8 +227,8 @@
 
 @media (forced-colors: active) {
   .mc-handle-dot {
-    fill: Highlight;
-    stroke: Canvas;
+    fill: Canvas;
+    stroke: Highlight;
   }
   .mc-handle-dot.mc-handle-rotate {
     fill: Canvas;

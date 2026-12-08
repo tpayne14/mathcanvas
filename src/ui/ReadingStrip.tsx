@@ -1,7 +1,7 @@
-import { Square } from "lucide-react";
+import { Square, Volume2 } from "lucide-react";
 import { stopSpeaking, useReading } from "../audio/speech";
 import { useSettings } from "../settings/settings";
-import { Button } from "./Button";
+import { Button } from "./base";
 
 /**
  * Shows what is being read aloud, with the current word highlighted (bold,
@@ -17,9 +17,11 @@ export function ReadingStrip() {
     <section
       aria-label="Reading aloud"
       data-testid="reading-strip"
-      className="pointer-events-auto mx-auto flex max-h-48 w-full max-w-3xl items-start gap-3 overflow-y-auto rounded-md border-2 border-fg bg-bg p-3 text-lg shadow-lg"
+      // The canvas's Voice and reading aloud: one island under the top corners, what's read in words, and Stop.
+      className="pointer-events-auto mx-auto flex max-h-32 w-fit max-w-3xl items-center gap-2 overflow-y-auto rounded-(--mc-radius-lg) border border-solid border-line bg-bg py-1 ps-3.5 pe-1 shadow-(--mc-shadow)"
     >
-      <p className="flex-1 whitespace-pre-line">
+      <Volume2 size={20} aria-hidden="true" className="shrink-0 text-accent" />
+      <p className="m-0 min-w-0 flex-1 px-1 whitespace-pre-line">
         {hasWord ? (
           <>
             {text.slice(0, wordStart)}
@@ -32,9 +34,8 @@ export function ReadingStrip() {
           text
         )}
       </p>
-      <Button icon={<Square size={20} />} onClick={stopSpeaking}>
-        Stop reading
-      </Button>
+      <span aria-hidden="true" className="w-px shrink-0 self-stretch bg-line" />
+      <Button variant="quiet" iconOnly icon={<Square size={20} />} aria-label="Stop reading" onClick={stopSpeaking} />
     </section>
   );
 }

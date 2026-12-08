@@ -121,7 +121,7 @@ describe("SegmentedControl", () => {
     render(<Sizes />);
     const group = screen.getByRole("radiogroup");
     const part = radio("Large");
-    expect(part.className).toContain("min-h-[calc(var(--mc-size-target)-0.375rem)]");
+    expect(part.className).toContain("min-h-(--mc-size-target)");
     expect(part.className).toContain("text-(length:--mc-text-sm)");
     expect(part.className).toContain("focus-visible:outline-(length:--mc-focus-width)");
     expect(group.className).toContain("bg-surface");
