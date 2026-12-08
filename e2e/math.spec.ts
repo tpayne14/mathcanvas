@@ -1478,3 +1478,24 @@ test.describe("touch screens", () => {
     expect(after.scrollY).not.toBe(panned.scrollY);
   });
 });
+
+test.describe("the math keyboard on a desktop", () => {
+  // A desktop or laptop with a touch screen reports touch points, but its pointer is a mouse: the keyboard
+  // must stay down when the graph editor opens and focuses its field, and come up only from its icon.
+  test.use({ hasTouch: true });
+  test("stays down when the graph editor opens, and comes up from the keyboard icon", async ({ page }) => {
+    const keyboardUp = () => page.evaluate(() => window.mathVirtualKeyboard?.visible ?? false);
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Graph", latex: "y=2x" });
+    await page.getByRole("button", { name: "Edit", exact: true }).first().click();
+    await expect(page.getByTestId("graph-edit")).toBeVisible();
+    await page.waitForTimeout(500);
+    expect(await keyboardUp()).toBe(false);
+    await page.getByTestId("graph-function").first().click();
+    await page.waitForTimeout(300);
+    expect(await keyboardUp()).toBe(false);
+    await page.getByTestId("graph-function").first().locator("[part=virtual-keyboard-toggle]").click();
+    await page.waitForTimeout(500);
+    await expect.poll(keyboardUp).toBe(true);
+  });
+});
