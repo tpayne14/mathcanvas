@@ -31,7 +31,6 @@ The owner's own items, from the roadmap. (The prototype testing, 0.3, was judged
 
 ## In progress
 
-- **The dialogs made to match their designs exactly** (8 December 2026, this session: https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ), at the owner's word after the first build didn't match (text wrapping, the Keys / Voice commands control): Settings, Keyboard shortcuts, Add object and the error screens, checked against the canvas's Dialogs page by screenshot. The dialogs entry below hands its look to this one.
 - **Key hint into the top row, then the dialogs in Direction C** (8 December 2026, this session: https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL), at the owner's word. The hint move first (a small change), then [`dialogs-plan.md`](../dialogs-plan.md), Steps 1 to 4. The table editor and key hints entry below now only waits on this.
 - **Table editor redesign and key hints everywhere** (8 December 2026, this session: https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL), at the owner's word. Plan: [`table-and-hints-plan.md`](../table-and-hints-plan.md), Steps 0 to 3: all coded and green in Chromium (8 December 2026); the prototype and teacher page are republished. Left: WebKit in CI, then moving this to Done.
 - **Compact UI, Direction C (the bottom dock) on every device** (7 December 2026, this session: https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL), at the owner's word. Plan: [`compact-ui-plan.md`](../compact-ui-plan.md), Steps 0 to 9. Steps 0 to 8 done in the app and green in Chromium (7 December 2026). The prototype and teacher page are republished. Left: WebKit, a look by eye in each theme, the owner's iPad and iPhone check.
@@ -55,6 +54,8 @@ Phase 1 (1.1 to 1.7), steps in [`phase1-plan.md`](../phase1-plan.md), decided 4 
 ---
 
 ## Done
+
+- **8 December 2026:** The dialogs now look as designed (the owner's report on Keyboard shortcuts): a quiet Close X, segmented controls in a tray with the choice ringed, switches as drawn, caption labels; Keyboard shortcuts in one-line rows with key caps, the search and Keys / Voice commands in the header; Settings' text size and font as segmented controls; Add object's tiles. Checked by screenshot against the canvas in light, dark and on a phone. 2160 unit and 343 of 344 e2e tests pass in Chromium; the one failure, keyboard.spec's "skip links are the first things on the page", fails the same before this change (in the e2e build only: the first Tab doesn't reach Skip to outline) and is left for whoever has the shell.
 
 - **8 December 2026:** Designs for every "To do" interface in [`interface-inventory.md`](../interface-inventory.md): 16 artboards on the design canvas (https://claude.ai/artifact/EmqLxKwq9AmfMbt83Ucsa8), on Dialogs, Drawers, On the board and Modes pages, each with its reasoning in a note. Next: the owner's review, then a plan per interface, in the inventory's suggested order.
 
