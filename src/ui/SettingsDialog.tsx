@@ -223,6 +223,12 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose(): vo
           label="Single-letter tool shortcuts"
           hint="Press a tool's first letter to pick it, like R for Rectangle. Turn off if you use speech recognition or press letters by accident."
         />
+        <Toggle
+          checked={settings.keyHints}
+          onChange={(keyHints) => settings.update({ keyHints })}
+          label="Key hints"
+          hint="A quiet line at the top of the board saying how to use the tool or editor you're in. Turn off if you know the keys."
+        />
       </Section>
 
       <Section title="Drawing">

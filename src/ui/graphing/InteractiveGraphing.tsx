@@ -22,6 +22,7 @@ import { useMediaQuery, useSettings } from "../../settings/settings";
 import { Button } from "../Button";
 import { Island } from "../Island";
 import { FocusFrame } from "../shell/FocusFrame";
+import { KeyHint } from "../shell/KeyHint";
 import { GraphSliders } from "../math/GraphSliders";
 import { GraphView } from "../math/GraphView";
 import { gridSpacing } from "../math/gridSteps";
@@ -1028,14 +1029,12 @@ export function InteractiveGraphing({
             if (e.target === e.currentTarget) onClose();
           }}
         >
-          <p
-            // Room for its longest wording, so choosing a tool never changes the graph's space (it would move).
-            className="relative z-[1] min-h-[calc(3lh+0.25rem)] bg-bg px-2 pt-1 text-center text-sm text-muted md:min-h-[calc(2lh+0.25rem)]"
-            aria-hidden="true"
-            data-testid="graphing-hint"
-          >
-            {hint}
-          </p>
+          {/* Room for its longest wording, so choosing a tool never changes the graph's space (it would move). */}
+          <KeyHint
+            hint={[{ text: hint }]}
+            className="relative z-[1] min-h-[calc(3lh+0.25rem)] bg-bg px-2 pt-1 md:min-h-[calc(2lh+0.25rem)]"
+            testId="graphing-hint"
+          />
           {/* Voice input's pill floats at the bottom of the graph's area, so the graph never moves for it. */}
           <VoiceStrip className="absolute inset-x-0 bottom-0 z-10 pb-2" />
           <div

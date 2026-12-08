@@ -1,0 +1,46 @@
+import { act, render, screen } from "@testing-library/react";
+import { beforeEach, describe, expect, it } from "vitest";
+import { DEFAULT_SETTINGS, useSettings } from "../../settings/settings";
+import { axeViolations } from "../../test/axe";
+import { KeyHint, ShellKeyHint } from "./KeyHint";
+
+beforeEach(() => useSettings.setState({ ...DEFAULT_SETTINGS }));
+
+describe("KeyHint", () => {
+  it("shows keys in key caps, parts joined by dots, and is hidden from screen readers", async () => {
+    const { container } = render(
+      <KeyHint
+        hint={[
+          { key: "Tab", text: "next cell" },
+          { key: "Esc", text: "done" },
+        ]}
+        testId="h"
+      />,
+    );
+    const hint = screen.getByTestId("h");
+    expect(hint).toHaveAttribute("aria-hidden", "true");
+    expect(hint.textContent).toBe("Tab next cell · Esc done");
+    expect(hint.querySelectorAll("kbd")).toHaveLength(2);
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("can show just the first parts", () => {
+    render(<KeyHint hint={[{ text: "a" }, { text: "b" }, { text: "c" }]} max={2} testId="h" />);
+    expect(screen.getByTestId("h").textContent).toBe("a · b");
+  });
+});
+
+describe("ShellKeyHint", () => {
+  it("says what the tool in hand does, and goes with the Key hints setting", async () => {
+    const { container } = render(<ShellKeyHint context={{ kind: "tool", tool: "freehand" }} />);
+    expect(screen.getByTestId("key-hint").textContent).toContain("Drag to draw");
+    expect(await axeViolations(container)).toEqual([]);
+    act(() => useSettings.setState({ keyHints: false }));
+    expect(screen.queryByTestId("key-hint")).toBeNull();
+  });
+
+  it("says nothing without a context", () => {
+    render(<ShellKeyHint context={null} />);
+    expect(screen.queryByTestId("key-hint")).toBeNull();
+  });
+});

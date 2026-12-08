@@ -158,3 +158,20 @@ dialog .ML__keyboard .MLK__plate {
 .mc-embed-dark {
   filter: invert(93%) hue-rotate(180deg);
 }
+
+/* The key hint (ShellKeyHint) fades while the command field, a menu or a dialog is open, and on a phone
+   while a field has the keyboard up. */
+.mc-key-hint {
+  transition: opacity var(--mc-duration) var(--mc-ease);
+}
+body:has(dialog[open], [data-canvas-bar] [aria-expanded="true"]) [data-testid="key-hint"] {
+  opacity: 0;
+}
+@media (width < 48rem) {
+  body:has(input:focus, textarea:focus, math-field:focus-within) [data-testid="key-hint"] {
+    display: none;
+  }
+}
+html[data-motion="reduce"] .mc-key-hint {
+  transition: none;
+}

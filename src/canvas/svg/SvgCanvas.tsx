@@ -608,6 +608,11 @@ export default function SvgCanvas(props: CanvasViewProps) {
   // Text being edited in place (step 13), and the object it's for.
   const [textEdit, setTextEdit] = useState<TextEdit | null>(null);
   const editing = useRef<TextEdit | null>(null);
+  // The key hint at the top follows what's being edited.
+  const editingKind = tableEdit ? "table" : textEdit ? "text" : null;
+  useEffect(() => {
+    latest.current.onEditingChange?.(editingKind);
+  }, [editingKind]);
   /** Starts editing a text object's text or a shape's, in place (Enter, a double-click), or new text at a point. */
   const startTextEdit = useRef((id: ObjectId | null, at?: Point, width?: number, formula?: number) => {
     const { document: doc } = latest.current;

@@ -11,6 +11,7 @@ import {
 } from "react";
 import type { CanvasController } from "../../canvas";
 import { FocusFrame } from "../shell/FocusFrame";
+import { KeyHint } from "../shell/KeyHint";
 import { announce } from "../../a11y/announcer";
 import { focusNextFrameIfLost } from "../base/behaviour";
 import type { WorkspaceActions } from "../../doc/actions";
@@ -3209,14 +3210,11 @@ export function GeometryMode({ geometry, actions, dark, onClose, canvas, read, h
             if (e.target === e.currentTarget) onClose();
           }}
         >
-          <p
-            className="pointer-events-auto relative z-[1] bg-bg px-2 pt-1 text-center text-sm text-muted max-md:truncate"
-            aria-hidden="true"
-            title={hint}
-            data-testid="geometry-hint"
-          >
-            {hint}
-          </p>
+          <KeyHint
+            hint={[{ text: hint }]}
+            className="relative z-[1] bg-bg px-2 pt-1 max-md:truncate"
+            testId="geometry-hint"
+          />
           <VoiceStrip className="absolute inset-x-0 bottom-0 z-10 pb-2" />
           <div
             ref={stage}

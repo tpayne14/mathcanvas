@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef, type RefObject } from "react";
 import type { CanvasController } from "../../canvas";
 import type { ObjectId } from "../../doc/types";
 import { Button } from "../base/Button";
+import { KeyHint } from "./KeyHint";
 
 /** The Done button's distance from the board's top left corner (pixels). */
 export const DONE_INSET = 12;
@@ -118,9 +119,10 @@ export function FocusFrame({
             Done
           </Button>
           {compact ? null : (
-            <span className="pointer-events-none rounded-md bg-bg px-3 py-1 text-(length:--mc-text-base) text-fg">
-              Editing the {name} · Esc also goes back
-            </span>
+            <KeyHint
+              hint={[{ text: `Editing the ${name}` }, { key: "Esc", text: "also goes back" }]}
+              className="rounded-md bg-bg px-3 py-1"
+            />
           )}
         </div>
       )}

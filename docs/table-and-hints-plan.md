@@ -36,6 +36,7 @@ The owner's report (8 December 2026): editing a table shows five stacked full-wi
 **Step 0. Plan, rule, decisions.** This file; the Decisions in the roadmap (8 December 2026); the standing rule in `docs/design-system.md` §1 and §9 and in `CLAUDE.md`.
 
 **Step 1. Key hint component and one source of hints.**
+
 - `src/ui/hints.ts`: `hintFor(context): Hint | null`, a `Hint` being a list of parts `{ key?: string; text: string }`. Contexts: each `AppTool`; one object selected; editing text, a formula or a table; placement; focus in place. Wording uses the real keys from each handler; never invent a key.
 - `src/ui/shell/KeyHint.tsx`: one line, centered just under the top corners. No box and no shadow; `--mc-muted` at `--mc-text-sm`, keys in `<kbd>` bold in `--mc-fg`, parts separated by " · ". `aria-hidden`, `pointer-events: none`, fades with `--mc-duration`. Hidden while the command field is open, while a dialog or menu is open, and on phones with the keyboard up; on phones shortened to its first two parts.
 - A **Key hints** setting (on by default).
@@ -43,6 +44,7 @@ The owner's report (8 December 2026): editing a table shows five stacked full-wi
 - Tests: `hints.test.ts` (every `AppTool` in `TOOL_INFO` and every editor context has a hint: this enforces the rule), `KeyHint.test.tsx` with axe.
 
 **Step 2. Table editor, as on the canvas.**
+
 - Cells: quiet `--mc-line` lines, heading row on `--mc-surface-2` in bold `--mc-fg`, one 2 px accent outline round the table, a 2 px accent ring in the current cell, a faint tint on the current row and column.
 - A bar under the table, inside the editor, from base components: Insert row below, Insert column right | Delete row, Delete column (danger, at the current cell) | Read aloud, More (Clear table, Details) | Done. Compact: icons with `Tooltip`; Accessible: names under. `onMouseDown preventDefault` keeps the cell's focus. No edge pills.
 - Grips left of the current row and above the current column, each opening a menu (insert before and after, clear, delete in danger after a divider); arrow keys and Escape; focus returns to the cell. The heading row can't be deleted.
@@ -68,3 +70,4 @@ The owner's report (8 December 2026): editing a table shows five stacked full-wi
 ## Progress
 
 - **Step 0 (8 December 2026): done.** This plan, the Decisions, the standing rule in the design system and `CLAUDE.md`.
+- **Step 1 (8 December 2026): done in the app.** `src/ui/hints.ts` is the one list (`hintFor`, `TOOL_HINTS`, editors, modes); `ShellKeyHint` sits centered under the top corners and follows the tool, the selection, or the editor the canvas reports (`onEditingChange`); `KeyHint` renders Geometry's, Interactive graphing's and the focus frame's lines. Key hints setting added (on by default). `hints.test.ts` fails for any tool without a hint; `KeyHint.test.tsx` has axe; `e2e/key-hints.spec.ts` covers the tool line, a selection, the command field and the setting. Pen's hint says only what's real (Shift does nothing for the pen, so it isn't named).

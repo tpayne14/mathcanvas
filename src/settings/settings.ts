@@ -39,6 +39,8 @@ export interface SettingsValues {
   showToolNames: boolean;
   /** Single-letter tool shortcuts (R for Rectangle…). Speech-input users may need them off (WCAG 2.1.4). */
   letterShortcuts: boolean;
+  /** A one-line key hint at the top center for the tool, mode or editor in hand (docs/design-system.md). */
+  keyHints: boolean;
   /** The old sidebar (before the List and Details drawers); kept so settings saved with it still load. */
   sidebarOpen: boolean;
   /** The List drawer (the outline) is open (on wide screens). Closed by default. */
@@ -111,6 +113,7 @@ export const DEFAULT_SETTINGS: SettingsValues = {
   highlightWords: true,
   showToolNames: false,
   letterShortcuts: true,
+  keyHints: true,
   sidebarOpen: false,
   listOpen: false,
   workspace: "all",

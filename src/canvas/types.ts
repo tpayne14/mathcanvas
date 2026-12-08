@@ -63,6 +63,8 @@ export interface CanvasViewProps {
   onEmptyFrame?(frameId: ObjectId): void;
   /** "Add link" or "Edit link" on the right-click menu, or Ctrl + K: the selected object's link field. */
   onEditLink?(id: ObjectId): void;
+  /** Text or a table is being edited in place on the board (null: neither): the key hint follows it. */
+  onEditingChange?(editing: "text" | "table" | null): void;
   onReady?(): void;
   readonly ref?: Ref<CanvasController>;
 }

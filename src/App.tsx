@@ -58,6 +58,8 @@ import { stepScale } from "./ui/shell/textScale";
 import { useKeyboardGuard } from "./ui/math/useKeyboardGuard";
 import type { Run } from "./ui/shell/commands";
 import { TopCorners } from "./ui/shell/TopCorners";
+import { ShellKeyHint } from "./ui/shell/KeyHint";
+import type { HintContext } from "./ui/hints";
 import { setCanvasZoom } from "./ui/canvasZoom";
 import { startEditing, stopEditing } from "./ui/canvasEditing";
 import { GraphEditPanel } from "./ui/GraphEditPanel";
@@ -240,6 +242,8 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   /** Something covers the board and sidebar: they're out of reach until it closes. */
   const covered = Boolean(graphing || solving || geometryOpen);
   const [canvasReady, setCanvasReady] = useState(false);
+  /** Text or a table being edited in place on the board (reported by the canvas). */
+  const [boardEditing, setBoardEditing] = useState<"text" | "table" | null>(null);
   const [addOpen, setAddOpen] = useState(false);
   /** Counts requests to focus the command field (the `/` key, Ctrl or ⌘ + K, and the commands that open it). */
   const [commandRequest, setCommandRequest] = useState(0);
@@ -1139,6 +1143,18 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   };
 
   /** The board and its tools are out of reach while a drawer covers them (a phone) or an editor does. */
+  // What the key hint at the top says (src/ui/hints.ts): the editor, else the tool, else the selection.
+  const hintContext: HintContext | null = covered
+    ? null
+    : inlineEdit
+      ? { kind: "editing", editor: "formula" }
+      : graphEdit
+        ? { kind: "editing", editor: "graph" }
+        : boardEditing
+          ? { kind: "editing", editor: boardEditing }
+          : shownTool === "select" && selection.length
+            ? { kind: "selection" }
+            : { kind: "tool", tool: shownTool };
   const boardInert = (phone && (listOpen || detailsOpen)) || covered;
   const cornersBesideDock = wideScreen && buttonSize === "compact" && !((listOpen || detailsOpen) && !phone);
   const listButton = useRef<HTMLButtonElement>(null);
@@ -1215,6 +1231,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                       {fileError}
                     </p>
                   ) : null}
+                  <ShellKeyHint context={hintContext} />
                   <ReadingStrip />
                 </div>
               </div>
@@ -1322,6 +1339,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                     onZoomChange={setCanvasZoom}
                     onUnsupported={onUnsupported}
                     onReady={() => setCanvasReady(true)}
+                    onEditingChange={setBoardEditing}
                     onSetParameter={(id, name, value) => actions.setParameter(id, name, value)}
                     onTypeParameter={(id, name, value) => actions.typeParameter(id, name, value)}
                     onEditRequest={(id) => {

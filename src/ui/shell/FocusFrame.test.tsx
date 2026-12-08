@@ -15,12 +15,14 @@ describe("FocusFrame", () => {
   it("has a Done button and a hint naming what's edited", () => {
     render(<FocusFrame id="g" name="Quadrilateral ABCD" canvas={canvas()} onDone={() => {}} compact={false} />);
     expect(screen.getByRole("button", { name: "Done" })).toBeInTheDocument();
-    expect(screen.getByText("Editing the Quadrilateral ABCD · Esc also goes back")).toBeInTheDocument();
+    expect(document.querySelector(".mc-key-hint")?.textContent).toBe(
+      "Editing the Quadrilateral ABCD · Esc also goes back",
+    );
   });
 
   it("leaves the hint out when compact", () => {
     render(<FocusFrame id="g" name="Shape" canvas={canvas()} onDone={() => {}} compact />);
-    expect(screen.queryByText(/Esc also goes back/)).toBeNull();
+    expect(document.querySelector(".mc-key-hint")).toBeNull();
   });
 
   it("Done and a press on the dimmed board both finish", () => {
