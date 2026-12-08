@@ -8,7 +8,6 @@ import {
   boardObjects,
   boardSelection,
   boardView,
-  chooseFromMenu,
   dragOnCanvas,
   drawnObjects,
   equationsOnBoard,
@@ -21,6 +20,7 @@ import {
   sceneElements,
   typeMath,
   chooseShape,
+  openSettings,
 } from "./helpers";
 
 function details(page: Page) {
@@ -1275,10 +1275,9 @@ test.describe("touch screens", () => {
     await expect.poll(strokes).toBe(2);
 
     // With "Only a stylus draws" on, a finger no longer draws.
-    await chooseFromMenu(page, "Settings");
-    const settings = page.getByRole("dialog", { name: "Settings" });
-    await settings.getByRole("checkbox", { name: "Only a stylus draws" }).check();
-    await settings.getByRole("button", { name: "Done" }).click();
+    const settings = await openSettings(page, "Drawing");
+    await settings.getByRole("switch", { name: "Only a stylus draws" }).check();
+    await settings.getByRole("button", { name: "Close settings" }).click();
     await canvas.focus();
     await page.keyboard.press("p");
     await finger(300, 600);

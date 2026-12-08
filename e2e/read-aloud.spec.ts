@@ -1,5 +1,5 @@
 import { expect, test } from "./test";
-import { addWithKeyboard, chooseFromMenu, expectAccessible, fakeSpeech, openApp, outlineItems } from "./helpers";
+import { addWithKeyboard, expectAccessible, fakeSpeech, openApp, outlineItems, openSettings } from "./helpers";
 
 test.describe("read aloud", () => {
   test.beforeEach(async ({ page }) => {
@@ -107,18 +107,17 @@ test.describe("read aloud", () => {
 
   test("speed, voice and highlighting are remembered", async ({ page }) => {
     await openApp(page);
-    await chooseFromMenu(page, "Settings");
-    const dialog = page.getByRole("dialog", { name: "Settings" });
+    const dialog = await openSettings(page, "Reading aloud");
     await dialog.getByRole("combobox", { name: "Voice" }).selectOption("test-voice");
     await dialog.getByRole("slider", { name: /Speed/ }).focus();
     await page.keyboard.press("ArrowRight");
     await expect(dialog.getByText("Speed: 1.25×")).toBeVisible();
-    await dialog.getByRole("checkbox", { name: "Highlight each word as it's read" }).uncheck();
+    await dialog.getByRole("switch", { name: "Highlight each word as it's read" }).uncheck();
     await page.reload();
-    await chooseFromMenu(page, "Settings");
+    await openSettings(page, "Reading aloud");
     await expect(page.getByRole("combobox", { name: "Voice" })).toHaveValue("test-voice");
     await expect(page.getByText("Speed: 1.25×")).toBeVisible();
-    await expect(page.getByRole("checkbox", { name: "Highlight each word as it's read" })).not.toBeChecked();
+    await expect(page.getByRole("switch", { name: "Highlight each word as it's read" })).not.toBeChecked();
   });
 });
 
@@ -129,7 +128,7 @@ test.describe("read aloud with an online voice", () => {
   test("the most natural voice is the default, and Settings says it's online", async ({ page }) => {
     await fakeSpeech(page, { voices: [local, google], reportsWords: false });
     await openApp(page);
-    await chooseFromMenu(page, "Settings");
+    await openSettings(page, "Reading aloud");
     const voice = page.getByRole("combobox", { name: "Voice" });
     await expect(voice.locator("option").first()).toHaveText("Most natural: Google US English");
     await expect(voice).toHaveAccessibleDescription(/Google US English is an online voice.*sent to Google/);

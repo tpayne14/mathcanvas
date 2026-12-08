@@ -1,5 +1,13 @@
 import { expect, test } from "./test";
-import { addWithKeyboard, chooseFromMenu, expectAccessible, mathOnBoard, openApp, outlineItems } from "./helpers";
+import {
+  addWithKeyboard,
+  chooseFromMenu,
+  expectAccessible,
+  mathOnBoard,
+  openApp,
+  outlineItems,
+  openSettings,
+} from "./helpers";
 
 const THEMES = ["light", "dark", "high-contrast"] as const;
 
@@ -226,9 +234,10 @@ test.describe("layout and targets", () => {
     );
     await openApp(page);
     await expect(page.locator("html")).toHaveAttribute("data-targets", "compact");
-    await chooseFromMenu(page, "Settings");
-    await expect(page.getByRole("radio", { name: /^Compact/ })).toBeChecked();
-    await page.getByRole("radio", { name: /^Largest/ }).check();
+    await openSettings(page, "Look and text");
+    await expect(page.getByRole("switch", { name: "Accessible sizes" })).not.toBeChecked();
+    await page.getByRole("switch", { name: "Accessible sizes" }).click();
+    await page.getByRole("switch", { name: "Largest (64 px)" }).click();
     await expect(page.locator("html")).toHaveAttribute("data-targets", "largest");
   });
 

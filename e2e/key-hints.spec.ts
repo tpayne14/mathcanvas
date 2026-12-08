@@ -1,5 +1,5 @@
 import { expect, test } from "./test";
-import { chooseFromMenu, chooseShape, dragOnCanvas, expectAccessible, focusBoard, openShell } from "./helpers";
+import { chooseShape, dragOnCanvas, expectAccessible, focusBoard, openShell, openSettings } from "./helpers";
 
 /** The key hint (docs/design-system.md, "Key hint"): one quiet line at the top center for the tool in hand. */
 
@@ -51,13 +51,12 @@ test.describe("key hints", () => {
 
   test("the Key hints setting turns it off and on", async ({ page }) => {
     await openShell(page);
-    await chooseFromMenu(page, "Settings");
-    const dialog = page.getByRole("dialog", { name: "Settings" });
-    await dialog.getByLabel("Key hints").uncheck();
+    const dialog = await openSettings(page, "Keys and shortcuts");
+    await dialog.getByRole("switch", { name: "Key hints" }).click();
     await page.keyboard.press("Escape");
     await expect(hint(page)).toHaveCount(0);
-    await chooseFromMenu(page, "Settings");
-    await page.getByRole("dialog", { name: "Settings" }).getByLabel("Key hints").check();
+    const again = await openSettings(page, "Keys and shortcuts");
+    await again.getByRole("switch", { name: "Key hints" }).click();
     await page.keyboard.press("Escape");
     await expect(hint(page)).toBeVisible();
   });

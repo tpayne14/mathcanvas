@@ -10,6 +10,7 @@ import {
   openApp,
   outlineItems,
   outlineName,
+  openSettings,
 } from "./helpers";
 
 test.describe("keyboard-only use", () => {
@@ -192,8 +193,8 @@ test.describe("tool shortcuts", () => {
 
   test("letter shortcuts can be turned off for speech input", async ({ page }) => {
     await openApp(page);
-    await chooseFromMenu(page, "Settings");
-    await page.getByRole("checkbox", { name: /Single-letter tool shortcuts/ }).uncheck();
+    await openSettings(page, "Keys and shortcuts");
+    await page.getByRole("switch", { name: /Single-letter tool shortcuts/ }).uncheck();
     await page.keyboard.press("Escape");
     await focusBoard(page);
     await page.keyboard.press("r");

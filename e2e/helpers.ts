@@ -251,6 +251,14 @@ export async function chooseFromMenu(page: Page, item: string) {
   await page.getByRole("button", { name: item, exact: true }).click();
 }
 
+/** Opens Settings on one of its sections (they show one at a time) and returns the dialog. */
+export async function openSettings(page: Page, section = "Look and text") {
+  await chooseFromMenu(page, "Settings");
+  const dialog = page.getByRole("dialog", { name: "Settings" });
+  await dialog.getByRole("button", { name: section, exact: true }).click();
+  return dialog;
+}
+
 /**
  * Drags on the board in screen pixels, measured from the board's top-left
  * corner but below the floating toolbars (which take up to two rows there).

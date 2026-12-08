@@ -1,16 +1,15 @@
-import type { CSSProperties, ReactNode } from "react";
+import type { CSSProperties, KeyboardEvent, ReactNode } from "react";
 import {
-  BUTTON_SIZES,
   GRAPH_SOUND_LENGTHS,
   TEXT_SCALES,
+  useMediaQuery,
   useSettings,
-  type ButtonSize,
   type FontSetting,
   type GeometryMeasurements,
   type MotionSetting,
   type ThemeSetting,
 } from "../settings/settings";
-import { Mic, Volume2 } from "lucide-react";
+import { ArrowLeft, Keyboard, Mic, Volume2, X } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { announce } from "../a11y/announcer";
 import { chooseVoice, isOnlineVoice, speak, speechSupported, useVoices, voiceProvider } from "../audio/speech";
@@ -26,9 +25,8 @@ import {
 } from "../voice/microphone";
 import { speechInputSupported } from "../voice/recognition";
 import { useVoice } from "../voice/voice";
-import { Button } from "./Button";
+import { Button, Dialog, SegmentedControl, Switch } from "./base";
 import { MicMeter } from "./MicMeter";
-import { Modal } from "./Modal";
 
 function Choice<T extends string | number>(props: {
   legend: string;
@@ -65,221 +63,400 @@ function Choice<T extends string | number>(props: {
   );
 }
 
-function Toggle(props: { checked: boolean; onChange(checked: boolean): void; label: string; hint?: string }) {
+/** One section's controls, stacked. */
+function Section({ children }: { children: ReactNode }) {
+  return <div className="flex flex-col gap-5">{children}</div>;
+}
+
+/** A choice made with a segmented control, under a visible name. */
+function Segment<T extends string | number>(props: {
+  legend: string;
+  value: T;
+  options: readonly { value: T; label: string }[];
+  onChange(value: T): void;
+  caption?: string;
+}) {
+  const id = useId();
   return (
-    <label className="flex min-h-(--mc-target) cursor-pointer items-center gap-2">
-      <input
-        type="checkbox"
-        checked={props.checked}
-        onChange={(e) => props.onChange(e.target.checked)}
-        className="size-5 shrink-0"
-      />
-      <span>
-        {props.label}
-        {props.hint ? <span className="block text-sm text-muted">{props.hint}</span> : null}
+    <div className="flex flex-col gap-1.5">
+      <span id={id} className="font-bold">
+        {props.legend}
       </span>
-    </label>
+      <SegmentedControl
+        aria-labelledby={id}
+        options={props.options.map((o) => ({ value: String(o.value), label: o.label }))}
+        value={String(props.value)}
+        onValueChange={(v) => props.onChange(props.options.find((o) => String(o.value) === v)!.value)}
+      />
+      {props.caption ? <span className="text-muted">{props.caption}</span> : null}
+    </div>
   );
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="flex flex-col gap-2">
-      <h3 className="text-lg font-bold">{title}</h3>
-      {children}
-    </section>
-  );
+const Divider = () => <div role="separator" className="border-0 border-t border-solid border-line" />;
+
+const SECTIONS = [
+  { id: "look", label: "Look and text" },
+  { id: "reading", label: "Reading aloud" },
+  { id: "voice", label: "Voice input" },
+  { id: "keys", label: "Keys and shortcuts" },
+  { id: "drawing", label: "Drawing" },
+  { id: "sounds", label: "Graph sounds" },
+  { id: "geometry", label: "Geometry" },
+  { id: "privacy", label: "Privacy" },
+] as const;
+type SectionId = (typeof SECTIONS)[number]["id"];
+const LAST_SECTION = "mathcanvas-settings-section";
+
+/** The section last used in this visit (sessionStorage), else the first. */
+function lastSection(): SectionId {
+  try {
+    const saved = sessionStorage.getItem(LAST_SECTION);
+    if (SECTIONS.some((s) => s.id === saved)) return saved as SectionId;
+  } catch {
+    /* storage can be unavailable */
+  }
+  return "look";
 }
 
-export function SettingsDialog({ open, onClose }: { open: boolean; onClose(): void }) {
+/**
+ * Settings, in Direction C (docs/dialogs-plan.md, Step 1; the design canvas's Settings): the sections down the
+ * left, one at a time on the right, no Save button (every change applies at once). Up and Down move between
+ * the sections, Enter opens one, Tab goes into it. On a phone the list is the first screen and a section opens
+ * over it, with Back.
+ */
+export function SettingsDialog({
+  open,
+  onClose,
+  onShortcuts,
+}: {
+  open: boolean;
+  onClose(): void;
+  /** "See all shortcuts" in Keys and shortcuts: the app closes Settings and opens the shortcuts dialog. */
+  onShortcuts?(): void;
+}) {
   const settings = useSettings();
+  const phone = useMediaQuery("(width < 48rem)");
+  const [section, setSection] = useState<SectionId>(lastSection);
+  // On a phone: whether a section is open over the list.
+  const [sectionOpen, setSectionOpen] = useState(false);
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (!open) setSectionOpen(false);
+  }
+  const items = useRef<(HTMLButtonElement | null)[]>([]);
+  const current = SECTIONS.find((s) => s.id === section)!;
+  const choose = (id: SectionId) => {
+    setSection(id);
+    setSectionOpen(true);
+    try {
+      sessionStorage.setItem(LAST_SECTION, id);
+    } catch {
+      /* storage can be unavailable */
+    }
+  };
+  const onNavKey = (e: KeyboardEvent, index: number) => {
+    const last = SECTIONS.length - 1;
+    const to =
+      e.key === "ArrowDown"
+        ? (index + 1) % SECTIONS.length
+        : e.key === "ArrowUp"
+          ? (index + last) % SECTIONS.length
+          : e.key === "Home"
+            ? 0
+            : e.key === "End"
+              ? last
+              : -1;
+    if (to < 0) return;
+    e.preventDefault();
+    items.current[to]?.focus();
+  };
+
   return (
-    <Modal
-      open={open}
-      title="Settings"
-      onClose={onClose}
-      footer={
-        <div className="flex justify-between gap-2">
-          <Button onClick={settings.reset}>Reset to defaults</Button>
-          <Button variant="primary" onClick={onClose}>
-            Done
-          </Button>
-        </div>
-      }
-    >
-      <p className="text-muted">Changes apply right away and are remembered on this device.</p>
-      <Choice<ThemeSetting>
-        legend="Colors"
-        name="theme"
-        value={settings.theme}
-        onChange={(theme) => settings.update({ theme })}
-        options={[
-          { value: "system", label: "Match my device" },
-          { value: "light", label: "Light" },
-          { value: "dark", label: "Dark" },
-          { value: "high-contrast", label: "High contrast", hint: "White and yellow on black" },
-        ]}
-      />
-      <Choice<number>
-        legend="Text size"
-        name="text-scale"
-        value={settings.textScale}
-        onChange={(textScale) => settings.update({ textScale })}
-        options={TEXT_SCALES.map((s) => ({ value: s, label: `${Math.round(s * 100)}%` }))}
-      />
-      <Choice<FontSetting>
-        legend="Font"
-        name="font"
-        value={settings.font}
-        onChange={(font) => settings.update({ font })}
-        options={[
-          {
-            value: "hyperlegible",
-            label: "Atkinson Hyperlegible",
-            hint: "Easy to tell letters apart",
-            style: { fontFamily: '"Atkinson Hyperlegible", sans-serif' },
-          },
-          {
-            value: "opendyslexic",
-            label: "OpenDyslexic",
-            hint: "Weighted letters for dyslexia",
-            style: { fontFamily: '"OpenDyslexic", sans-serif' },
-          },
-          { value: "system", label: "My device's font", style: { fontFamily: "system-ui, sans-serif" } },
-        ]}
-      />
-      <Choice<MotionSetting>
-        legend="Motion"
-        name="motion"
-        value={settings.motion}
-        onChange={(motion) => settings.update({ motion })}
-        options={[
-          { value: "system", label: "Match my device" },
-          { value: "reduce", label: "Reduce motion", hint: "No animated zooming or scrolling" },
-          { value: "full", label: "Allow motion" },
-        ]}
-      />
-      <p className="text-sm text-muted">
-        The font setting changes the menus and outline. Text on the canvas uses Nunito.
-      </p>
-
-      <ReadingSettings />
-
-      <Section title="Graph sounds">
-        <Choice<number>
-          legend="How long a graph takes to play"
-          name="graph-sound-seconds"
-          value={settings.graphSoundSeconds}
-          onChange={(graphSoundSeconds) => settings.update({ graphSoundSeconds })}
-          options={GRAPH_SOUND_LENGTHS}
-        />
-        <Toggle
-          checked={settings.sayPoints}
-          onChange={(sayPoints) => settings.update({ sayPoints })}
-          label="Say each point aloud while exploring a graph"
-          hint="Uses the reading voice. Turn off if a screen reader already reads them."
-        />
-        <p className="text-sm text-muted">
-          Graph sounds are made on this device and only play when you press Play or explore a graph.
-        </p>
-      </Section>
-
-      <Section title="Geometry">
-        <Choice<GeometryMeasurements>
-          legend="Show measurements on new shapes"
-          name="geometry-measurements"
-          value={settings.geometryMeasurements}
-          onChange={(geometryMeasurements) => settings.update({ geometryMeasurements })}
-          options={[
-            { value: "ready", label: "Ready-made shapes", hint: "Not polygons drawn corner by corner" },
-            { value: "all", label: "All new shapes" },
-            { value: "none", label: "No new shapes" },
-          ]}
-        />
-        <Toggle
-          checked={settings.snapRightAngles}
-          onChange={(snapRightAngles) => settings.update({ snapRightAngles })}
-          label="Snap angles near 90 degrees to right angles"
-          hint="While dragging a corner, an angle within 2 degrees of 90 becomes exactly 90."
-        />
-      </Section>
-
-      <Section title="Toolbar">
-        <Choice<ButtonSize>
-          legend="Button size"
-          name="button-size"
-          value={settings.buttonSize}
-          onChange={(buttonSize) => settings.update({ buttonSize })}
-          options={BUTTON_SIZES}
-        />
-        <Toggle
-          checked={settings.showToolNames}
-          onChange={(showToolNames) => settings.update({ showToolNames })}
-          label="Show tool names under the icons"
-        />
-        <Toggle
-          checked={settings.letterShortcuts}
-          onChange={(letterShortcuts) => settings.update({ letterShortcuts })}
-          label="Single-letter tool shortcuts"
-          hint="Press a tool's first letter to pick it, like R for Rectangle. Turn off if you use speech recognition or press letters by accident."
-        />
-        <Toggle
-          checked={settings.keyHints}
-          onChange={(keyHints) => settings.update({ keyHints })}
-          label="Key hints"
-          hint="A quiet line at the top of the board saying how to use the tool or editor you're in. Turn off if you know the keys."
-        />
-      </Section>
-
-      <Section title="Drawing">
-        <Toggle
-          checked={settings.stylusOnly}
-          onChange={(stylusOnly) => settings.update({ stylusOnly })}
-          label="Only a stylus draws"
-          hint="After you use a stylus, fingers move and zoom the board instead of drawing, so a hand resting on the screen leaves no marks. When off, fingers always draw."
-        />
-      </Section>
-
-      <Section title="Voice input">
-        <Toggle
-          checked={settings.voiceShortcut}
-          onChange={(voiceShortcut) => settings.update({ voiceShortcut })}
-          label="Hold Shift + Space to talk"
-          hint="Talk without reaching for the mic button, even while typing in a box. Turn off if it gets in the way of typing, or if you use speech recognition software."
-        />
-        <Toggle
-          checked={settings.voiceTap}
-          onChange={(voiceTap) => settings.update({ voiceTap })}
-          label="Tap to start and stop the mic"
-          hint="Press the mic (or Shift + Space) once to start listening and again to stop, instead of holding it down."
-        />
-        <Toggle
-          checked={settings.voiceCommands}
-          onChange={(voiceCommands) => settings.update({ voiceCommands })}
-          label="Voice commands"
-          hint="Say “add equation”, “plot y equals x squared”, “undo” or “done”, and more (say “what can I say” for the list). Turn off to have everything you say typed as words or math."
-        />
-        <MicrophoneSettings open={open} />
-        <p className="text-sm text-muted">
-          Voice input uses your browser's speech recognition. Chrome and Edge send what you say to Google or Microsoft
-          to turn it into words. The microphone is on only while you hold the mic or test it, and nothing is sent during
-          a test.
-        </p>
-      </Section>
-
-      <Section title="Privacy">
-        <p>
-          MathCanvas has no accounts, no tracking and no ads. Your board is saved only in this browser on this device.
-          Use <strong>Save file</strong> to keep a copy or move it to another device.
-        </p>
-        <p>
-          Online voices for reading aloud send the words being read to Google or Microsoft to turn them into speech.
-          Choose a voice marked "on this device" to keep everything here.
-        </p>
-        <p>Voice input sends what you say to Google or Microsoft in Chrome and Edge, only while you hold the mic.</p>
-      </Section>
-    </Modal>
+    <Dialog open={open} onClose={onClose} title="Settings" size="lg" bare closeOnBackdrop>
+      {({ titleId, close }) => {
+        const showList = !phone || !sectionOpen;
+        const showSection = !phone || sectionOpen;
+        const closeButton = <Button iconOnly icon={<X size={20} />} aria-label="Close settings" onClick={close} />;
+        return (
+          <div className="grid min-h-0 flex-1 md:grid-cols-[13.75rem_minmax(0,1fr)]">
+            {showList ? (
+              <nav
+                aria-label="Settings sections"
+                className="flex min-h-0 flex-col gap-0.5 overflow-y-auto border-0 border-e border-solid border-line bg-surface p-2.5"
+              >
+                <div className="mb-3.5 flex items-center justify-between ps-3">
+                  <h2 id={titleId} className="m-0 text-(length:--mc-text-lg) font-bold">
+                    Settings
+                  </h2>
+                  {phone ? closeButton : null}
+                </div>
+                {SECTIONS.map((s, i) => {
+                  const here = s.id === section;
+                  return (
+                    <button
+                      key={s.id}
+                      ref={(el) => {
+                        items.current[i] = el;
+                      }}
+                      type="button"
+                      tabIndex={here ? 0 : -1}
+                      aria-current={here ? "page" : undefined}
+                      onClick={() => choose(s.id)}
+                      onKeyDown={(e) => onNavKey(e, i)}
+                      className={`relative flex min-h-(--mc-size-target) w-full items-center rounded-(--mc-radius) border-0 px-3 text-start font-sans text-(length:--mc-text-base) text-fg ${
+                        here && !phone
+                          ? "bg-selected font-bold before:absolute before:inset-y-1.5 before:start-0 before:w-[3px] before:rounded-sm before:bg-accent"
+                          : "bg-transparent hover:bg-surface-2"
+                      }`}
+                    >
+                      {s.label}
+                    </button>
+                  );
+                })}
+              </nav>
+            ) : null}
+            {showSection ? (
+              <div className="flex min-h-0 min-w-0 flex-col">
+                {/* On a phone the list (with the visible title) is behind the section: keep the dialog named. */}
+                {showList ? null : (
+                  <h2 id={titleId} className="sr-only">
+                    Settings
+                  </h2>
+                )}
+                <header className="flex items-center justify-between gap-2 ps-7 pe-4 pt-4 pb-2 max-md:ps-3">
+                  <div className="flex min-w-0 items-center gap-2">
+                    {phone ? (
+                      <Button icon={<ArrowLeft size={20} />} onClick={() => setSectionOpen(false)}>
+                        Back
+                      </Button>
+                    ) : null}
+                    <h3 className="m-0 text-(length:--mc-text-lg) font-bold">{current.label}</h3>
+                  </div>
+                  {phone ? null : closeButton}
+                </header>
+                <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-7 pt-2 pb-6 max-md:px-4">
+                  <SectionBody id={section} open={open} onShortcuts={onShortcuts} />
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 border-0 border-t border-solid border-line px-7 py-3 text-(length:--mc-text-sm) text-muted max-md:px-4">
+                  <span>Changes apply straight away and are saved on this device.</span>
+                  <Button onClick={settings.reset}>Reset to defaults</Button>
+                </div>
+              </div>
+            ) : null}
+          </div>
+        );
+      }}
+    </Dialog>
   );
+}
+
+function SectionBody({ id, open, onShortcuts }: { id: SectionId; open: boolean; onShortcuts?(): void }) {
+  const settings = useSettings();
+  switch (id) {
+    case "look":
+      return (
+        <Section>
+          <Segment<ThemeSetting>
+            legend="Colors"
+            value={settings.theme}
+            onChange={(theme) => settings.update({ theme })}
+            options={[
+              { value: "system", label: "Match my device" },
+              { value: "light", label: "Light" },
+              { value: "dark", label: "Dark" },
+              { value: "high-contrast", label: "High contrast" },
+            ]}
+            caption="High contrast is white and yellow on black."
+          />
+          <Choice<number>
+            legend="Text size"
+            name="text-scale"
+            value={settings.textScale}
+            onChange={(textScale) => settings.update({ textScale })}
+            options={TEXT_SCALES.map((s) => ({ value: s, label: `${Math.round(s * 100)}%` }))}
+          />
+          <Choice<FontSetting>
+            legend="Font"
+            name="font"
+            value={settings.font}
+            onChange={(font) => settings.update({ font })}
+            options={[
+              {
+                value: "hyperlegible",
+                label: "Atkinson Hyperlegible",
+                hint: "Easy to tell letters apart",
+                style: { fontFamily: '"Atkinson Hyperlegible", sans-serif' },
+              },
+              {
+                value: "opendyslexic",
+                label: "OpenDyslexic",
+                hint: "Weighted letters for dyslexia",
+                style: { fontFamily: '"OpenDyslexic", sans-serif' },
+              },
+              { value: "system", label: "My device's font", style: { fontFamily: "system-ui, sans-serif" } },
+            ]}
+          />
+          <Segment<MotionSetting>
+            legend="Motion"
+            value={settings.motion}
+            onChange={(motion) => settings.update({ motion })}
+            options={[
+              { value: "system", label: "Match my device" },
+              { value: "reduce", label: "Reduce motion" },
+              { value: "full", label: "Allow motion" },
+            ]}
+            caption="Reduce motion stops animated zooming and scrolling."
+          />
+          <Divider />
+          <Switch
+            label="Accessible sizes"
+            description="Buttons 56 px and 8 px apart, with names under every tool. Also in the Aa menu."
+            checked={settings.buttonSize !== "compact"}
+            onCheckedChange={(on) => settings.update({ buttonSize: on ? "accessible" : "compact" })}
+          />
+          {settings.buttonSize !== "compact" ? (
+            <div className="ps-6">
+              <Switch
+                label="Largest (64 px)"
+                description="For eye gaze, a head pointer or a switch."
+                checked={settings.buttonSize === "largest"}
+                onCheckedChange={(on) => settings.update({ buttonSize: on ? "largest" : "accessible" })}
+              />
+            </div>
+          ) : null}
+          <p className="m-0 text-(length:--mc-text-sm) text-muted">
+            The font setting changes the menus and outline. Text on the canvas uses Nunito.
+          </p>
+        </Section>
+      );
+    case "reading":
+      return <ReadingSettings />;
+    case "voice":
+      return (
+        <Section>
+          <Switch
+            label="Voice commands"
+            description="Say “add equation”, “plot y equals x squared”, “undo” or “done” (say “what can I say” for the list). Off, everything you say is typed."
+            checked={settings.voiceCommands}
+            onCheckedChange={(voiceCommands) => settings.update({ voiceCommands })}
+          />
+          <Switch
+            label="Hold Shift + Space to talk"
+            description="Talk without reaching for the mic button, even while typing in a box. Turn off if you use speech recognition software."
+            checked={settings.voiceShortcut}
+            onCheckedChange={(voiceShortcut) => settings.update({ voiceShortcut })}
+          />
+          <Switch
+            label="Tap to start and stop the mic"
+            description="Press the mic (or Shift + Space) once to listen and again to stop, instead of holding it."
+            checked={settings.voiceTap}
+            onCheckedChange={(voiceTap) => settings.update({ voiceTap })}
+          />
+          <Divider />
+          <MicrophoneSettings open={open} />
+          <p className="m-0 text-(length:--mc-text-sm) text-muted">
+            Voice input uses your browser's speech recognition. Chrome and Edge send what you say to Google or Microsoft
+            to turn it into words. The microphone is on only while you hold the mic or test it, and nothing is sent
+            during a test.
+          </p>
+        </Section>
+      );
+    case "keys":
+      return (
+        <Section>
+          <Switch
+            label="Single-letter tool shortcuts"
+            description="Press a tool's first letter to pick it, like R for Rectangle. Turn off if you use speech recognition or press letters by accident."
+            checked={settings.letterShortcuts}
+            onCheckedChange={(letterShortcuts) => settings.update({ letterShortcuts })}
+          />
+          <Switch
+            label="Key hints"
+            description="A quiet line at the top of the board saying how to use the tool or editor you're in. Turn off if you know the keys."
+            checked={settings.keyHints}
+            onCheckedChange={(keyHints) => settings.update({ keyHints })}
+          />
+          {onShortcuts ? (
+            <div>
+              <Button icon={<Keyboard size={20} />} onClick={onShortcuts}>
+                See all shortcuts
+              </Button>
+            </div>
+          ) : null}
+        </Section>
+      );
+    case "drawing":
+      return (
+        <Section>
+          <Switch
+            label="Only a stylus draws"
+            description="After you use a stylus, fingers move and zoom the board instead of drawing, so a hand resting on the screen leaves no marks. Off, fingers always draw."
+            checked={settings.stylusOnly}
+            onCheckedChange={(stylusOnly) => settings.update({ stylusOnly })}
+          />
+        </Section>
+      );
+    case "sounds":
+      return (
+        <Section>
+          <Segment<number>
+            legend="How long a graph takes to play"
+            value={settings.graphSoundSeconds}
+            onChange={(graphSoundSeconds) => settings.update({ graphSoundSeconds })}
+            options={GRAPH_SOUND_LENGTHS}
+          />
+          <Switch
+            label="Say each point aloud while exploring a graph"
+            description="Uses the reading voice. Turn off if a screen reader already reads them."
+            checked={settings.sayPoints}
+            onCheckedChange={(sayPoints) => settings.update({ sayPoints })}
+          />
+          <p className="m-0 text-(length:--mc-text-sm) text-muted">
+            Graph sounds are made on this device and only play when you press Play or explore a graph.
+          </p>
+        </Section>
+      );
+    case "geometry":
+      return (
+        <Section>
+          <Segment<GeometryMeasurements>
+            legend="Show measurements on new shapes"
+            value={settings.geometryMeasurements}
+            onChange={(geometryMeasurements) => settings.update({ geometryMeasurements })}
+            options={[
+              { value: "ready", label: "Ready-made shapes" },
+              { value: "all", label: "All new shapes" },
+              { value: "none", label: "No new shapes" },
+            ]}
+            caption="Ready-made shapes leaves out polygons drawn corner by corner."
+          />
+          <Switch
+            label="Snap angles near 90 degrees to right angles"
+            description="While dragging a corner, an angle within 2 degrees of 90 becomes exactly 90."
+            checked={settings.snapRightAngles}
+            onCheckedChange={(snapRightAngles) => settings.update({ snapRightAngles })}
+          />
+        </Section>
+      );
+    case "privacy":
+      return (
+        <Section>
+          <p className="m-0">
+            MathCanvas has no accounts, no tracking and no ads. Your board is saved only in this browser on this device.
+            Use <strong>Save file</strong> to keep a copy or move it to another device.
+          </p>
+          <p className="m-0">
+            Online voices for reading aloud send the words being read to Google or Microsoft to turn them into speech.
+            Choose a voice marked "on this device" to keep everything here.
+          </p>
+          <p className="m-0">
+            Voice input sends what you say to Google or Microsoft in Chrome and Edge, only while you hold the mic.
+          </p>
+        </Section>
+      );
+  }
 }
 
 function ReadingSettings() {
@@ -295,7 +472,7 @@ function ReadingSettings() {
   const onDevice = voices.filter((v) => !isOnlineVoice(v));
   const voiceName = (v: SpeechSynthesisVoice) => `${v.name} (${v.lang})`;
   return (
-    <Section title="Reading aloud">
+    <Section>
       {!supported ? (
         <p className="font-semibold">This browser can't read aloud. Chrome, Edge and Safari can.</p>
       ) : (
@@ -353,15 +530,11 @@ function ReadingSettings() {
                 : "This voice works on this device: nothing is sent anywhere."}
             </p>
           </div>
-          <label className="flex min-h-(--mc-target) cursor-pointer items-center gap-2">
-            <input
-              type="checkbox"
-              checked={settings.highlightWords}
-              onChange={(e) => settings.update({ highlightWords: e.target.checked })}
-              className="size-5"
-            />
-            Highlight each word as it's read
-          </label>
+          <Switch
+            label="Highlight each word as it's read"
+            checked={settings.highlightWords}
+            onCheckedChange={(highlightWords) => settings.update({ highlightWords })}
+          />
           <div>
             <Button
               icon={<Volume2 size={20} />}
@@ -453,15 +626,15 @@ function MicrophoneSettings({ open }: { open: boolean }) {
           </p>
         )}
       </div>
-      <Choice<MicSensitivity>
+      <Segment<MicSensitivity>
         legend="Mic sensitivity"
-        name="mic-sensitivity"
         value={settings.micSensitivity}
         onChange={(micSensitivity) => settings.update({ micSensitivity })}
         options={SENSITIVITIES}
+        caption={SENSITIVITIES.find((o) => o.value === settings.micSensitivity)?.hint}
       />
       <MicTest open={open} onOpened={refresh} />
-      <p className="text-sm text-muted">
+      <p className="m-0 text-(length:--mc-text-sm) text-muted">
         MathCanvas turns on your browser's automatic volume and noise reduction for the microphone, and Mic sensitivity
         turns it up further. If it still can't hear you, turn the microphone up in your device's sound settings.
       </p>

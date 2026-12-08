@@ -126,4 +126,4 @@ The design is `ErrorScreen`.
 
 ## Progress
 
-- Not started.
+- **Step 1, Settings (8 December 2026): done in the app, green in Chromium.** `Dialog` gained `size="lg"` (820 × 640, full screen on a phone) and `bare` (the content draws its own header and gets `titleId` and `close`). Settings has the eight sections in the plan's order (arrow keys move, Enter opens, last section kept in `sessionStorage`; on a phone the list is the first screen, with Back), base `Switch` and `SegmentedControl`, no Save button, and "See all shortcuts". Button size and Show tool names are gone from the dialog (the fields stay in the store, noted in `settings.ts`). Kept calls: text size (five choices) and Font stay as radio cards, since a segmented control takes at most four; Mic sensitivity keeps Normal, High and Highest; Settings closes on a press outside, as before; Reset to defaults stays in the footer. The specs use `openSettings(page, section)`, switches instead of checkboxes and Close settings instead of Done; `e2e/settings-dialog.spec.ts` is new. Found and fixed on the way: on a phone the dialog lost its name when a section replaced the list.

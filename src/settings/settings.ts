@@ -35,7 +35,7 @@ export interface SettingsValues {
   voiceURI: string;
   /** Highlight each word in the reading strip as it is spoken. */
   highlightWords: boolean;
-  /** Show each tool's name under its icon (otherwise names show on hover). */
+  /** Ignored since 8 December 2026 (Accessible sizes shows names): kept so settings saved with it still load. */
   showToolNames: boolean;
   /** Single-letter tool shortcuts (R for Rectangle…). Speech-input users may need them off (WCAG 2.1.4). */
   letterShortcuts: boolean;
@@ -53,7 +53,7 @@ export interface SettingsValues {
   view: "simple" | "advanced";
   /** The Details drawer is open (on wide screens). Closed by default. */
   detailsOpen: boolean;
-  /** How big buttons and fields are: 40, 56 or 64 pixels, for touch and motor needs. */
+  /** How big buttons and fields are: 40, 56 or 64 pixels. Set from Aa and Settings → Look and text (Accessible sizes, Largest). */
   buttonSize: ButtonSize;
   /**
    * Once a stylus is used, only it draws: fingers move and zoom the board, so a

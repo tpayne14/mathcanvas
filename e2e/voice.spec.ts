@@ -14,6 +14,7 @@ import {
   outlineName,
   say,
   watchMicrophone,
+  openSettings,
 } from "./helpers";
 
 const mic = (page: Page) => page.getByTestId("mic");
@@ -149,11 +150,10 @@ test.describe("voice input", () => {
     await name.press("Shift+Space");
     await expect(name).toHaveValue("ab");
 
-    await chooseFromMenu(page, "Settings");
-    const settings = page.getByRole("dialog", { name: "Settings" });
-    await settings.getByRole("checkbox", { name: "Hold Shift + Space to talk" }).uncheck();
-    await settings.getByRole("checkbox", { name: "Tap to start and stop the mic" }).check();
-    await settings.getByRole("button", { name: "Done" }).click();
+    const settings = await openSettings(page, "Voice input");
+    await settings.getByRole("switch", { name: "Hold Shift + Space to talk" }).uncheck();
+    await settings.getByRole("switch", { name: "Tap to start and stop the mic" }).check();
+    await settings.getByRole("button", { name: "Close settings" }).click();
 
     await name.focus();
     await name.press("End");
@@ -413,10 +413,9 @@ test.describe("voice commands", () => {
     await talk(page, "scratch that");
     await expect(name).toHaveValue("Notes");
 
-    await chooseFromMenu(page, "Settings");
-    const settings = page.getByRole("dialog", { name: "Settings" });
-    await settings.getByRole("checkbox", { name: "Voice commands" }).uncheck();
-    await settings.getByRole("button", { name: "Done" }).click();
+    const settings = await openSettings(page, "Voice input");
+    await settings.getByRole("switch", { name: "Voice commands" }).uncheck();
+    await settings.getByRole("button", { name: "Close settings" }).click();
     await focusBoard(page);
     await talk(page, "undo");
     await expect(strip(page)).toHaveAttribute("data-kind", "text");
@@ -535,15 +534,16 @@ test.describe("microphone", () => {
       }
     });
     await openApp(page);
-    await chooseFromMenu(page, "Settings");
-    const settings = page.getByRole("dialog", { name: "Settings" });
+    const settings = await openSettings(page, "Voice input");
     await expect(settings.getByRole("radio", { name: /^Highest/ })).toBeChecked();
     // Everything else saved is kept.
+    await settings.getByRole("button", { name: "Look and text", exact: true }).click();
     await expect(settings.getByRole("radio", { name: /^Dark/ })).toBeChecked();
+    await settings.getByRole("button", { name: "Voice input", exact: true }).click();
     // A choice made now stays.
     await settings.getByRole("radio", { name: /^Normal/ }).check();
     await openApp(page);
-    await chooseFromMenu(page, "Settings");
+    await openSettings(page, "Voice input");
     await expect(settings.getByRole("radio", { name: /^Normal/ })).toBeChecked();
   });
 
@@ -551,8 +551,7 @@ test.describe("microphone", () => {
     await fakeRecognition(page, { takesTrack: true });
     await watchMicrophone(page);
     await openApp(page);
-    await chooseFromMenu(page, "Settings");
-    const settings = page.getByRole("dialog", { name: "Settings" });
+    const settings = await openSettings(page, "Voice input");
     const picker = settings.getByRole("combobox", { name: "Microphone" });
     await expect(picker).toHaveValue("");
 
@@ -580,11 +579,11 @@ test.describe("microphone", () => {
     // Closing Settings during a test ends it.
     await settings.getByRole("button", { name: "Test the microphone" }).click();
     await expect(meter).toBeVisible();
-    await settings.getByRole("button", { name: "Done" }).click();
-    await chooseFromMenu(page, "Settings");
+    await settings.getByRole("button", { name: "Close settings" }).click();
+    await openSettings(page, "Voice input");
     await expect(settings.getByRole("button", { name: "Test the microphone" })).toBeVisible();
     await expect(meter).toBeHidden();
-    await settings.getByRole("button", { name: "Done" }).click();
+    await settings.getByRole("button", { name: "Close settings" }).click();
 
     // Voice input uses the chosen microphone.
     await focusBoard(page);
@@ -606,8 +605,7 @@ test.describe("microphone", () => {
     await expect(strip(page)).toContainText("Added a new text box");
     expect(await micRequests(page)).toHaveLength(0);
 
-    await chooseFromMenu(page, "Settings");
-    const settings = page.getByRole("dialog", { name: "Settings" });
+    const settings = await openSettings(page, "Voice input");
     await expect(settings.getByTestId("mic-untuned")).toContainText(
       "turn the microphone up in your device's sound settings",
     );
