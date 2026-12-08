@@ -1,7 +1,6 @@
-import { Check } from "lucide-react";
-import { useRef, type ComponentPropsWithRef, type KeyboardEvent, type ReactNode } from "react";
+import { useRef, type ComponentPropsWithRef, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { stepIndex } from "./behaviour";
-import { FOCUS_RING, ICON, TARGET, TRANSITION } from "./styles";
+import { FOCUS_RING, ICON, TRANSITION } from "./styles";
 
 export type SegmentedOption<T extends string = string> = {
   value: T;
@@ -9,6 +8,8 @@ export type SegmentedOption<T extends string = string> = {
   label: string;
   /** An icon beside the words, if it helps. Hidden from screen readers. */
   icon?: ReactNode;
+  /** Styles for the words, e.g. a font choice shown in that font. */
+  style?: CSSProperties;
   /** This choice can't be made now. It stays in place, at 50% opacity, and arrow keys pass over it. */
   disabled?: boolean;
 };
@@ -21,7 +22,7 @@ export type SegmentedControlProps<T extends string = string> = Omit<
   "role" | "aria-label" | "aria-labelledby" | "children" | "onChange" | "defaultValue"
 > &
   GroupLabel & {
-    /** Two to four choices, in order. */
+    /** Two to five short choices, in order. */
     options: readonly SegmentedOption<T>[];
     /** The chosen value. Controlled: the control only asks for a change, through `onValueChange`. */
     value: NoInfer<T>;
@@ -43,8 +44,9 @@ const KEY_STEPS: Record<string, 1 | -1> = { ArrowRight: 1, ArrowDown: 1, ArrowLe
  * with Home and End for the first and last. Space (and Enter, since each segment is a native button)
  * chooses the focused segment. Arrow keys pass over unavailable choices.
  *
- * Looks (sections 5 and 7): one control with one edge and a divider between parts, each part at least
- * --mc-size-target. The chosen part is filled with `accent`, in bold, with a check mark, so not color alone.
+ * Looks (sections 5 and 7): the parts sit in one surface tray, the whole control at least
+ * --mc-size-target. The chosen part is the page's background in a surface tray, bold, with a 2px `accent` ring
+ * (the Direction C design), so not color alone.
  */
 export function SegmentedControl<T extends string>(props: SegmentedControlProps<T>) {
   const { options, value, onValueChange, disabled = false, label, className = "", ...rest } = props;
@@ -82,7 +84,7 @@ export function SegmentedControl<T extends string>(props: SegmentedControlProps<
       role="radiogroup"
       aria-label={label}
       aria-disabled={disabled || undefined}
-      className={`inline-grid auto-cols-[minmax(min-content,1fr)] grid-flow-col rounded-(--mc-radius) border-(length:--mc-border-width) border-solid border-border bg-bg aria-disabled:opacity-50 ${className}`}
+      className={`inline-grid auto-cols-[minmax(min-content,1fr)] grid-flow-col gap-0.5 rounded-(--mc-radius) border border-solid border-line bg-surface p-0.5 aria-disabled:opacity-50 ${className}`}
       {...rest}
     >
       {options.map((option, index) => {
@@ -99,30 +101,26 @@ export function SegmentedControl<T extends string>(props: SegmentedControlProps<
             aria-checked={checked}
             aria-disabled={unavailable || undefined}
             tabIndex={index === tabStop ? 0 : -1}
+            style={option.style}
             onClick={() => choose(index)}
             onKeyDown={(event) => handleKeyDown(event, index)}
             className={[
-              "relative inline-flex min-w-0 items-center justify-center gap-2 px-2 text-center font-sans leading-tight text-(length:--mc-text-base) text-fg",
-              TARGET,
+              "relative inline-flex min-w-0 items-center justify-center gap-2 px-3 text-center font-sans leading-tight whitespace-nowrap text-(length:--mc-text-sm) text-fg",
+              // The tray's 2px padding and 1px edge make the whole control --mc-size-target tall.
+              "min-h-[calc(var(--mc-size-target)-0.375rem)] rounded-(--mc-radius-sm)",
               TRANSITION,
               FOCUS_RING,
               // The ring is drawn over the neighbors rather than under them.
               "focus-visible:z-10",
-              // Each part is rounded on the outside only, and parts after the first have a divider.
-              "first:rounded-s-(--mc-radius) last:rounded-e-(--mc-radius)",
-              "not-first:border-s-(length:--mc-border-width) not-first:border-solid not-first:border-border",
-              "aria-checked:bg-accent aria-checked:font-bold aria-checked:text-accent-fg",
+              // The chosen part (the Direction C design): the page's background in the surface tray, bold, with a
+              // 2px accent ring, so not color alone.
+              "aria-checked:bg-bg aria-checked:font-bold aria-checked:shadow-[0_0_0_2px_var(--mc-accent)]",
               "not-aria-disabled:not-aria-checked:hover:bg-surface-2",
               "aria-disabled:cursor-not-allowed",
               // A whole unavailable control is dimmed once, on the group, not again on each part.
               option.disabled && !disabled ? "opacity-50" : "",
             ].join(" ")}
           >
-            {checked ? (
-              <span aria-hidden="true" className={ICON}>
-                <Check data-testid="segment-check" />
-              </span>
-            ) : null}
             {option.icon ? (
               <span aria-hidden="true" className={ICON}>
                 {option.icon}
@@ -138,9 +136,9 @@ export function SegmentedControl<T extends string>(props: SegmentedControlProps<
 
 /** Warns in development when a segmented control has fewer than two or more than four choices (section 9). */
 function checkOptionCount(count: number) {
-  if (import.meta.env.DEV && (count < 2 || count > 4)) {
+  if (import.meta.env.DEV && (count < 2 || count > 5)) {
     console.error(
-      `SegmentedControl: has ${count} choices; it's for two to four (docs/design-system.md, section 9). Use a menu or radio list for more.`,
+      `SegmentedControl: has ${count} choices; it's for two to five short ones (docs/design-system.md, section 9). Use a menu or radio list for more.`,
     );
   }
 }

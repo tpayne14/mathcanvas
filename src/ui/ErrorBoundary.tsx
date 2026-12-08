@@ -58,8 +58,8 @@ function workKept(): string {
  * can fail the way the app just did, so it still draws when the rest has crashed.
  */
 const BUTTON =
-  "inline-flex min-h-(--mc-size-target) items-center justify-center rounded-(--mc-radius-md) border-(length:--mc-border-width) border-solid px-4 text-(length:--mc-text-base) cursor-pointer";
-const PRIMARY = `${BUTTON} border-accent bg-accent text-accent-fg`;
+  "inline-flex min-h-(--mc-size-target) items-center justify-center rounded-(--mc-radius) border-(length:--mc-border-width) border-solid px-4 text-(length:--mc-text-base) cursor-pointer";
+const PRIMARY = `${BUTTON} min-h-(--mc-size-target-key) border-accent bg-accent font-bold text-accent-fg`;
 const PLAIN = `${BUTTON} border-border bg-bg text-fg`;
 
 function save() {
@@ -86,7 +86,7 @@ function ErrorCard({
       <section
         role="alert"
         aria-labelledby={`${testId}-title`}
-        className="flex w-130 max-w-full flex-col gap-4 rounded-(--mc-radius-lg) border-(length:--mc-border-width) border-solid border-border bg-bg p-8 shadow-(--mc-shadow)"
+        className="flex w-130 max-w-full flex-col gap-4 rounded-(--mc-radius-lg) border border-solid border-line bg-bg p-8 shadow-(--mc-shadow)"
       >
         <svg
           viewBox="0 0 24 24"
@@ -100,10 +100,10 @@ function ErrorCard({
         >
           <path d="M12 4l9 16H3zM12 10v4M12 17h.01" />
         </svg>
-        <h1 id={`${testId}-title`} className="text-(length:--mc-text-xl) font-bold">
+        <h1 id={`${testId}-title`} className="m-0 text-(length:--mc-text-xl) leading-tight font-bold">
           {title}
         </h1>
-        <p>{words}</p>
+        <p className="m-0">{words}</p>
         <div className="flex flex-wrap gap-2">{buttons}</div>
         <details className="text-(length:--mc-text-sm) text-muted">
           <summary className="flex min-h-(--mc-size-target) cursor-pointer items-center">

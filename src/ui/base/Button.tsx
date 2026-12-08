@@ -4,7 +4,7 @@ import { ButtonContent } from "./ButtonContent";
 import { Tooltip } from "./Tooltip";
 import { BUTTON_BASE, TARGET } from "./styles";
 
-export type ButtonVariant = "default" | "primary" | "danger";
+export type ButtonVariant = "default" | "primary" | "danger" | "quiet";
 
 const VARIANTS: Record<ButtonVariant, string> = {
   // A `border` edge on the page's background, as in the prototype (.btn).
@@ -14,6 +14,8 @@ const VARIANTS: Record<ButtonVariant, string> = {
   primary: "border-accent bg-accent text-accent-fg not-aria-disabled:hover:underline",
   // Deleting: `danger` words and edge. The words say what happens ("Delete the graph"), so not color alone.
   danger: "border-danger bg-bg text-danger not-aria-disabled:hover:bg-surface-2",
+  // No edge: Cancel beside a primary action, and Close in a dialog's corner (the Dialog design).
+  quiet: "border-transparent bg-transparent text-fg not-aria-disabled:hover:bg-surface-2",
 };
 
 const SIZES = {

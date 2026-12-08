@@ -55,6 +55,8 @@ export type DialogProps = Omit<
    * There is no built-in title row or Close button, so the content must supply both.
    */
   bare?: boolean;
+  /** Controls in the header row, between the title and Close (a search field, a view switch). */
+  headerExtras?: ReactNode;
   // Hyphenated props escape TypeScript's excess-property check, so refused by name: the title is the name.
   "aria-label"?: never;
   "aria-labelledby"?: never;
@@ -106,6 +108,7 @@ function OpenDialog(props: DialogProps) {
     bodyClassName = "",
     size = "md",
     bare = false,
+    headerExtras,
     className = "",
     id: givenId,
     ref,
@@ -224,7 +227,7 @@ function OpenDialog(props: DialogProps) {
           : size === "lg"
             ? "h-[min(40rem,90dvh)] max-h-[90dvh] w-[min(51.25rem,calc(100vw-2rem))] max-md:h-dvh max-md:max-h-none max-md:w-screen max-md:max-w-none max-md:rounded-none"
             : "max-h-[90dvh] w-[min(40rem,calc(100vw-2rem))]",
-        "rounded-(--mc-radius-lg) border-(length:--mc-border-width) border-solid border-border bg-bg shadow-(--mc-shadow)",
+        "overflow-hidden rounded-(--mc-radius-lg) border border-solid border-line bg-bg shadow-(--mc-shadow)",
         "font-sans text-(length:--mc-text-base) leading-(--mc-leading) text-fg",
         "backdrop:bg-(--mc-scrim)",
         "transition-[opacity,translate] duration-(--mc-duration) ease-(--mc-ease) starting:open:translate-y-2 starting:open:opacity-0",
@@ -240,8 +243,10 @@ function OpenDialog(props: DialogProps) {
         )
       ) : (
         <>
-          <div className="flex items-start justify-between gap-(--mc-size-gap) border-0 border-b border-solid border-line p-4">
-            <div className="flex min-w-0 flex-col gap-1">
+          <div
+            className={`flex flex-wrap items-center gap-x-4 gap-y-2 ${size === "md" ? "px-5 pt-3" : "border-0 border-b border-solid border-line px-7 py-3 pe-4"}`}
+          >
+            <div className="me-auto flex min-w-0 flex-col gap-1">
               <h2 id={titleId} className="m-0 text-(length:--mc-text-lg) leading-tight font-bold">
                 {title}
               </h2>
@@ -251,20 +256,25 @@ function OpenDialog(props: DialogProps) {
                 </p>
               ) : null}
             </div>
+            {headerExtras}
             <Button
+              variant="quiet"
+              iconOnly
               icon={<X />}
+              aria-label="Close"
               onClick={requestClose}
               aria-describedby={refused && cannotClose ? reasonId : undefined}
-            >
-              Close
-            </Button>
+            />
           </div>
           {cannotClose ? (
             <p id={reasonId} role="status" className="m-0 px-4 font-bold text-(length:--mc-text-base) text-fg">
               {refused ? cannotClose : ""}
             </p>
           ) : null}
-          <div ref={body} className={`min-h-0 flex-1 overflow-y-auto p-4 ${bodyClassName}`}>
+          <div
+            ref={body}
+            className={`min-h-0 flex-1 overflow-y-auto ${size === "md" ? "px-5 py-4" : "p-0"} ${bodyClassName}`}
+          >
             {typeof children === "function" ? null : children}
           </div>
         </>
@@ -272,7 +282,7 @@ function OpenDialog(props: DialogProps) {
       {footer ? (
         <div
           ref={footerEl}
-          className="flex flex-wrap justify-end gap-(--mc-size-gap) border-0 border-t border-solid border-line p-4"
+          className={`flex flex-wrap items-center justify-end gap-(--mc-size-gap) ${size === "md" ? "px-5 pb-5" : "border-0 border-t border-solid border-line px-7 py-3"}`}
         >
           {footer}
         </div>

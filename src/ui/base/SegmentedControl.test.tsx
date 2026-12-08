@@ -109,26 +109,22 @@ describe("SegmentedControl", () => {
     expect(checkedName()).toBe("Large");
   });
 
-  it("shows the chosen part by more than color: an accent fill, bold words and a check mark", () => {
+  it("shows the chosen part by more than color: a 2px accent ring and bold words on the page's background", () => {
     render(<Sizes />);
     const classes = radio("Standard").className;
-    expect(classes).toContain("aria-checked:bg-accent");
-    expect(classes).toContain("aria-checked:text-accent-fg");
+    expect(classes).toContain("aria-checked:bg-bg");
+    expect(classes).toContain("aria-checked:shadow-[0_0_0_2px_var(--mc-accent)]");
     expect(classes).toContain("aria-checked:font-bold");
-    expect(screen.getAllByTestId("segment-check")).toHaveLength(1);
-    expect(radio("Standard")).toContainElement(screen.getByTestId("segment-check"));
-    expect(screen.getByTestId("segment-check").parentElement).toHaveAttribute("aria-hidden", "true");
   });
 
   it("uses the target-size, focus and color tokens, never literal values", () => {
     render(<Sizes />);
     const group = screen.getByRole("radiogroup");
     const part = radio("Large");
-    expect(part.className).toContain("min-h-(--mc-size-target)");
-    expect(part.className).toContain("min-w-(--mc-size-target)");
-    expect(part.className).toContain("text-(length:--mc-text-base)");
+    expect(part.className).toContain("min-h-[calc(var(--mc-size-target)-0.375rem)]");
+    expect(part.className).toContain("text-(length:--mc-text-sm)");
     expect(part.className).toContain("focus-visible:outline-(length:--mc-focus-width)");
-    expect(group.className).toContain("border-border");
+    expect(group.className).toContain("bg-surface");
     const all = [group, ...screen.getAllByRole("radio")].map((el) => el.className).join(" ");
     expect(all).not.toMatch(/#[0-9a-f]{3,8}\b|\[\d+px\]/i);
   });
@@ -220,10 +216,10 @@ describe("SegmentedControl", () => {
     expect(screen.getAllByRole("radiogroup")).toHaveLength(4);
   });
 
-  it("warns in development with fewer than two or more than four choices", () => {
+  it("warns in development with fewer than two or more than five choices", () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     render(<SegmentedControl label="Size" options={SIZES.slice(0, 1)} value="standard" onValueChange={() => {}} />);
-    expect(error).toHaveBeenCalledWith(expect.stringContaining("two to four"));
+    expect(error).toHaveBeenCalledWith(expect.stringContaining("two to five"));
     error.mockRestore();
   });
 

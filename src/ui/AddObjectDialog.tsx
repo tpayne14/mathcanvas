@@ -66,10 +66,13 @@ export function AddObjectDialog({ open, onClose, onAdd, defaultPosition }: AddOb
       open={open}
       title="Add object"
       onClose={onClose}
+      className="md:!w-[min(44rem,calc(100vw-2rem))]"
       footer={
         <>
-          <Button onClick={onClose}>Cancel</Button>
-          <Button type="submit" form={FORM_ID} variant="primary">
+          <Button variant="quiet" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" form={FORM_ID} variant="primary" size="key">
             Add the {adds}
           </Button>
         </>
@@ -195,7 +198,7 @@ function AddForm({
   return (
     <form id={FORM_ID} onSubmit={submit} className="flex flex-col gap-4" noValidate>
       <div className="flex flex-col gap-2">
-        <span id={`${textId}-kinds`} className="font-semibold">
+        <span id={`${textId}-kinds`} className="sr-only">
           What to add
         </span>
         <div
@@ -213,7 +216,7 @@ function AddForm({
               tabIndex={kind === k.value ? 0 : -1}
               onClick={() => chooseKind(k.value)}
               onKeyDown={tileKeys}
-              className="flex min-h-(--mc-size-target) flex-col items-center justify-center gap-1 rounded-(--mc-radius-md) border-(length:--mc-border-width) border-solid border-border bg-bg px-1 py-2 text-center text-(length:--mc-text-sm) text-fg hover:bg-surface-2 aria-checked:border-fg aria-checked:bg-selected aria-checked:font-bold aria-checked:ring-2 aria-checked:ring-fg focus-visible:outline-(length:--mc-focus-width) focus-visible:outline-offset-2 focus-visible:outline-focus"
+              className="flex h-19 flex-col items-center justify-center gap-1.5 rounded-(--mc-radius) border border-solid border-line bg-bg px-0.5 text-center text-(length:--mc-text-sm) whitespace-nowrap text-fg hover:bg-surface-2 aria-checked:bg-selected aria-checked:font-bold aria-checked:shadow-[inset_0_0_0_2px_var(--mc-accent)] focus-visible:outline-(length:--mc-focus-width) focus-visible:outline-offset-2 focus-visible:outline-focus [&_svg]:size-6"
             >
               <span aria-hidden="true">{k.icon}</span>
               {k.label}
@@ -250,7 +253,7 @@ function AddForm({
         <div className="flex flex-col gap-1">
           {isPicture ? (
             <div className="mb-2 flex flex-col gap-1">
-              <label htmlFor={fileId} className="font-semibold">
+              <label htmlFor={fileId} className="text-(length:--mc-text-sm) text-muted">
                 Picture file
               </label>
               <input
@@ -269,7 +272,7 @@ function AddForm({
               ) : null}
             </div>
           ) : null}
-          <label htmlFor={textId} className="font-semibold">
+          <label htmlFor={textId} className="text-(length:--mc-text-sm) text-muted">
             {kind === "text"
               ? "Text"
               : isPicture

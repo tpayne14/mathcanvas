@@ -54,15 +54,13 @@ describe("Switch", () => {
     expect(theSwitch()).toHaveAttribute("aria-checked", "false");
   });
 
-  it("says On or Off in words too, and moves the thumb, without adding them to the name", async () => {
+  it("shows its state by the thumb's side and the track's fill, hidden from the name", async () => {
     const user = userEvent.setup();
     render(<HighContrast />);
-    expect(theSwitch()).toHaveTextContent("Off");
     await user.click(theSwitch());
-    expect(theSwitch()).toHaveTextContent("On");
-    expect(screen.getByText("On").closest("[aria-hidden]")).toHaveAttribute("aria-hidden", "true");
-    const thumb = screen.getByTestId("switch-thumb").className;
-    expect(thumb).toContain("group-aria-checked:translate-x-4");
+    expect(theSwitch()).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByTestId("switch-track")).toHaveAttribute("aria-hidden", "true");
+    expect(screen.getByTestId("switch-thumb").className).toContain("group-aria-checked:translate-x-5.5");
     expect(screen.getByTestId("switch-track").className).toContain("group-aria-checked:bg-accent");
   });
 
