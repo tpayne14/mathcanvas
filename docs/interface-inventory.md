@@ -81,6 +81,20 @@ These go once nothing above uses them:
 - `src/ui/FullscreenButton.tsx`: used only by Interactive graphing.
 - `--mc-target` in `tokens.css`.
 
+## Designs (8 December 2026)
+
+One artboard per "To do" interface is on the design canvas, https://claude.ai/artifact/EmqLxKwq9AmfMbt83Ucsa8, by page. Each has a note beside it saying the choices made. They're for prototyping, then a plan each.
+
+| Page | Artboards |
+| --- | --- |
+| Dialogs | Settings (sections on the left, Voice input shown), Keyboard shortcuts, Add object, Error screen |
+| Drawers | List drawer, Details: a shape, Details: a graph |
+| On the board | Main menu, Right-click menus (object and empty board), Voice and reading aloud, Placing a formula, Selection, links and text editing |
+| Modes | Geometry mode (mode dock, constructions flyout, snap panel), Interactive graphing (mode dock, piece bar, sliders), Graph edit panel, Solving step by step |
+| Shared parts | Chrome: the shell the other artboards reuse |
+
+Shortcut keys and some option names in the designs are sketches; each plan takes the real ones from the code.
+
 ## Suggested order
 
 Each item is one change, its own plan step, with e2e green:
