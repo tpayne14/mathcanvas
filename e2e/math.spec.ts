@@ -1484,7 +1484,11 @@ test.describe("the math keyboard on a desktop", () => {
   // must stay down when the graph editor opens and focuses its field, and come up only from its icon.
   test.use({ hasTouch: true });
   test("stays down when the graph editor opens, and comes up from the keyboard icon", async ({ page }) => {
-    const keyboardUp = () => page.evaluate(() => window.mathVirtualKeyboard?.visible ?? false);
+    const keyboardUp = () =>
+      page.evaluate(
+        () =>
+          (window as unknown as { mathVirtualKeyboard?: { visible: boolean } }).mathVirtualKeyboard?.visible ?? false,
+      );
     await openApp(page);
     await addWithKeyboard(page, { kind: "Graph", latex: "y=2x" });
     await page.getByRole("button", { name: "Edit", exact: true }).first().click();
