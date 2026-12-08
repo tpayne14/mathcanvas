@@ -1067,7 +1067,7 @@ test.describe("style toolbar", () => {
     );
     await expect(bar.getByRole("button", { name: "Medium", exact: true })).toHaveAttribute("aria-pressed", "true");
     // A pen stroke has no fill.
-    await expect(bar.getByRole("button", { name: "No fill" })).toHaveCount(0);
+    await expect(bar.getByRole("button", { name: "Fill", exact: true })).toHaveCount(0);
 
     await bar.getByRole("button", { name: "Red", exact: true }).click();
     await bar.getByRole("button", { name: "Thick", exact: true }).click();
@@ -1099,10 +1099,10 @@ test.describe("style toolbar", () => {
     await addWithKeyboard(page, { kind: "Rectangle" });
     const bar = page.getByRole("group", { name: "Style of Rectangle 1" });
     await expect(bar).toBeVisible();
-    await expect(bar.getByRole("radio", { name: "No fill" })).toBeChecked();
+    await expect(bar.getByRole("button", { name: "Fill", exact: true })).toHaveAttribute("aria-pressed", "false");
 
     // Fill is a pale tint of the line's color.
-    await bar.getByRole("radio", { name: "Fill", exact: true }).check();
+    await bar.getByRole("button", { name: "Fill", exact: true }).click();
     expect(await lastAnnouncement(page)).toMatch(/^Filled Rectangle 1/);
 
     // The palette: black and white, then a row per shade with the twelve hues across.

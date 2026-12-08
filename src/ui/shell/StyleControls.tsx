@@ -10,7 +10,7 @@ import {
 } from "react";
 import { BLACK, colorName, HUES, STROKE_WIDTHS, WHITE, type NamedColor } from "../../doc/palette";
 import { useMediaQuery } from "../../settings/settings";
-import { SegmentedControl, ToggleButton, Tooltip } from "../base";
+import { ToggleButton, Tooltip } from "../base";
 import { FOCUS_RING, TRANSITION } from "../base/styles";
 import { capital, fillFor, same, TEXT_SIZE_CHOICES } from "./styleHelpers";
 
@@ -163,7 +163,7 @@ export function WidthChoices({ value, onPick }: { value: number | null | undefin
   );
 }
 
-/** No fill or Fill: Fill is a pale tint of the line's color. */
+/** Fill, one toggle like the line widths: pressed fills with a pale tint of the line's color, off leaves it empty. */
 export function FillChoice({
   fill,
   stroke,
@@ -173,16 +173,34 @@ export function FillChoice({
   stroke: string | null;
   onPick(fill: string | null): void;
 }) {
+  const on = Boolean(fill);
   return (
-    <SegmentedControl<"none" | "fill">
-      label="Fill"
-      options={[
-        { value: "none", label: "No fill" },
-        { value: "fill", label: "Fill" },
-      ]}
-      value={fill ? "fill" : "none"}
-      onValueChange={(v) => onPick(v === "fill" ? fillFor(stroke ?? BLACK.value) : null)}
-    />
+    <ControlGroup title="Fill">
+      <Tooltip label={on ? "Fill, on" : "Fill, off"}>
+        <ToggleButton
+          variant="quiet"
+          pressed={on}
+          aria-label="Fill"
+          onPressedChange={(pressed) => onPick(pressed ? fillFor(stroke ?? BLACK.value) : null)}
+          className="flex-col gap-1 px-1"
+        >
+          <svg width="22" height="14" viewBox="0 0 22 14" aria-hidden="true">
+            <rect
+              x="3"
+              y="2"
+              width="16"
+              height="10"
+              rx="2.5"
+              fill={on ? "currentColor" : "none"}
+              fillOpacity={on ? 0.28 : 0}
+              stroke="currentColor"
+              strokeWidth="1.8"
+            />
+          </svg>
+          <span className="hidden text-(length:--mc-text-sm) names:block">Fill</span>
+        </ToggleButton>
+      </Tooltip>
+    </ControlGroup>
   );
 }
 

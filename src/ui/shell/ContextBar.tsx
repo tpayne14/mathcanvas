@@ -20,6 +20,7 @@ import {
   Lock,
   LockOpen,
   MoreHorizontal,
+  Palette,
   PanelRight,
   Pencil,
   Trash2,
@@ -112,6 +113,12 @@ export function ContextBar({
   const [dragging, setDragging] = useState(false);
   const [active, setActive] = useState(0);
   const [adding, setAdding] = useState(false);
+  // On a phone the style controls (color, width, fill) open in a floater from a Style button, not in the row.
+  // The selection it was opened for: another selection starts with it closed.
+  const [styleOpenFor, setStyleOpenFor] = useState<string | null>(null);
+  const [floaterAt, setFloaterAt] = useState<{ top?: number; bottom?: number }>({});
+  const floater = useRef<HTMLDivElement>(null);
+  const styleButton = useRef<HTMLButtonElement>(null);
   const simple = useSettings((s) => s.view) === "simple";
   // Accessible sizes (or Largest) put words on every action; Compact keeps them for the primary action only.
   const names = useSettings((s) => s.buttonSize) !== "compact";
@@ -119,6 +126,9 @@ export function ContextBar({
   const phone = useMediaQuery("(width < 48rem)");
   const ids = objects.map((o) => o.id);
   const key = ids.join(",");
+  const styleOpen = styleOpenFor === key;
+  const setStyleOpen = (open: boolean | ((o: boolean) => boolean)) =>
+    setStyleOpenFor((was) => ((typeof open === "function" ? open(was === key) : open) ? key : null));
   const only = objects.length === 1 ? objects[0]! : null;
   const allLocked = objects.length > 0 && objects.every((o) => o.locked);
   const label = only ? typeName(only) : objects.length ? `${objects.length} objects` : (title ?? "Drawing");
@@ -193,6 +203,33 @@ export function ContextBar({
     // `key` stands for the ids.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canvas, key, visible, pinned]);
+
+  // The floater opens above the bar (below it when there's no room above), and a press outside or Escape closes it.
+  useLayoutEffect(() => {
+    if (!styleOpen || !bar.current) return;
+    const rect = bar.current.getBoundingClientRect();
+    setFloaterAt(rect.top > 220 ? { bottom: window.innerHeight - rect.top + 8 } : { top: rect.bottom + 8 });
+  }, [styleOpen, phone, key]);
+  useEffect(() => {
+    if (!styleOpen) return;
+    const down = (e: PointerEvent) => {
+      const t = e.target as Node;
+      if (floater.current?.contains(t) || styleButton.current?.contains(t)) return;
+      setStyleOpenFor(null);
+    };
+    const esc = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      setStyleOpenFor(null);
+      styleButton.current?.focus();
+    };
+    document.addEventListener("pointerdown", down, true);
+    document.addEventListener("keydown", esc, true);
+    return () => {
+      document.removeEventListener("pointerdown", down, true);
+      document.removeEventListener("keydown", esc, true);
+    };
+  }, [styleOpen]);
 
   const buttons = () => [...(bar.current?.querySelectorAll<HTMLButtonElement>("[data-bar-item]") ?? [])];
   const focusItem = (index: number) => {
@@ -322,7 +359,21 @@ export function ContextBar({
         }
         data-testid="context-bar-row"
       >
-        {simple && objects.length ? null : style}
+        {simple && objects.length ? null : phone && style ? (
+          <Button
+            ref={styleButton}
+            data-bar-item=""
+            tabIndex={tab(n++)}
+            icon={<Palette size={18} />}
+            aria-expanded={styleOpen}
+            aria-haspopup="dialog"
+            onClick={() => setStyleOpen((o) => !o)}
+          >
+            Style
+          </Button>
+        ) : (
+          style
+        )}
         {objects.length ? (
           <>
             {only && onEdit && (only.type === "equation" || only.type === "graph" || only.type === "geometry")
@@ -406,6 +457,18 @@ export function ContextBar({
           </>
         ) : null}
       </div>
+      {phone && style && styleOpen ? (
+        <div
+          ref={floater}
+          role="group"
+          aria-label="Style"
+          data-testid="style-floater"
+          className="fixed inset-x-2 z-(--mc-z-bar) mx-auto flex max-w-md justify-center [&_span.w-px]:hidden rounded-[14px] border border-line bg-bg p-2 shadow-(--mc-shadow)"
+          style={floaterAt}
+        >
+          {style}
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
-import { addWithKeyboard, boardView, chooseShape, mathOnBoard, openApp, selectedIds } from "./helpers";
+import { addWithKeyboard, boardObjects, boardView, chooseShape, mathOnBoard, openApp, selectedIds } from "./helpers";
 
 /** Phone screens (the owner's report from an iPhone, 5 December 2026): the editors that open over the board fit, and touch moves the board. */
 
@@ -189,6 +189,36 @@ test.describe("on a phone", () => {
     expect(field.y + field.height).toBeLessThanOrEqual(box.y + box.height + 1);
   });
 
+  test("a selected shape's colors, width and Fill open in a floater from the bar's Style button", async ({ page }) => {
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Rectangle", x: 40, y: 200 });
+    const bar = page.getByTestId("context-bar");
+    await expect(bar).toBeVisible();
+    // The controls aren't in the row: one Style button is.
+    await expect(bar.getByTestId("context-bar-row").getByRole("group", { name: "Color" })).toHaveCount(0);
+    const style = bar.getByRole("button", { name: "Style", exact: true });
+    await expect(style).toHaveAttribute("aria-expanded", "false");
+    await style.click();
+    const floater = page.getByTestId("style-floater");
+    await expect(floater).toBeVisible();
+    const box = (await floater.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(PHONE.width);
+    await floater.getByRole("button", { name: "Red", exact: true }).click();
+    await floater.getByRole("button", { name: "Thick", exact: true }).click();
+    await floater.getByRole("button", { name: "Fill", exact: true }).click();
+    await expect
+      .poll(async () => (await boardObjects(page))[0])
+      .toMatchObject({
+        style: { stroke: "#e03131", strokeWidth: 4 },
+      });
+    expect(((await boardObjects(page))[0] as unknown as { style: { fill: string | null } }).style.fill).not.toBeNull();
+    // Escape closes it and gives the focus back to the button.
+    await page.keyboard.press("Escape");
+    await expect(floater).toHaveCount(0);
+    await expect(style).toBeFocused();
+  });
+
   test("the bar over a selected object is one row that scrolls sideways, and its menus open whole", async ({
     page,
   }) => {
@@ -288,6 +318,8 @@ test.describe("on a phone: tool colors and the graph editor's sections", () => {
       await page.getByRole("button", { name: tool, exact: true }).click();
       const swatch = page.getByTestId("style-bar").getByRole("button", { name: first, exact: true });
       await expect(swatch).toBeVisible();
+      // The highlighter's swatches show their own colors in the dark theme (the board dims the band itself).
+      if (tool === "Highlighter") await expect(swatch.locator(".mc-embed-dark")).toHaveCount(0);
       const x = (await swatch.boundingBox())!.x;
       expect(x).toBeGreaterThanOrEqual(0);
     }

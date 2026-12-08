@@ -57,7 +57,8 @@ export function SelectionStyle({
         <ColorSwatches
           picks={strokePicks}
           value={value.stroke}
-          dark={dark}
+          // A highlight's swatches always show their own colors; the board dims them on a dark canvas.
+          dark={dark && strokePicks === STROKE_PICKS}
           onPick={(stroke) => onChange(colorPatch({ stroke: value.stroke, fill: value.fill }, stroke))}
         />
       ) : null}

@@ -42,7 +42,7 @@ describe("ToolStyleBar", () => {
     expect(widths.getByRole("button", { name: "Medium", pressed: true })).toBeInTheDocument();
     await user.click(widths.getByRole("button", { name: "Thick" }));
     expect(onStyle).toHaveBeenLastCalledWith({ strokeWidth: 4 });
-    expect(screen.queryByRole("radiogroup", { name: "Fill" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "Fill" })).toBeNull();
   });
 
   it("offers the highlighter's own colors", () => {
@@ -69,7 +69,7 @@ describe("ToolStyleBar", () => {
     await user.click(kinds.getByRole("button", { name: "Oval" }));
     expect(onTool).toHaveBeenCalledWith("ellipse");
     // Fill is a pale tint of the line's color; No fill puts it back.
-    await user.click(screen.getByRole("radio", { name: "Fill" }));
+    await user.click(screen.getByRole("button", { name: "Fill" }));
     expect(onStyle).toHaveBeenLastCalledWith({ fill: "#dddddd" });
   });
 

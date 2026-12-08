@@ -100,7 +100,7 @@ async function textWithMathCopy(obj: TextBlock, parent: HTMLElement, fonts: Font
         parts.push(`<image x="${num(x)}" y="${num(y)}" width="${num(w)}" height="${num(h)}" href="${picture}"/>`);
     } else if (piece.textContent) {
       parts.push(
-        `<text x="${num(x)}" y="${num(y + h / 2)}" dominant-baseline="central" font-size="${obj.fontSize}" ` +
+        `<text x="${num(x)}" y="${num(y + h / 2 + obj.fontSize * 0.35)}" font-size="${obj.fontSize}" ` +
           `fill="${escapeAttr(obj.style.stroke)}" style="font-family:${escapeAttr(style.fontFamily)};white-space:pre">` +
           `${escapeText(piece.textContent)}</text>`,
       );
