@@ -140,21 +140,25 @@ function OpenDrawer(props: DrawerProps) {
         className,
       ].join(" ")}
     >
-      <div className="flex items-start justify-between gap-(--mc-size-gap) p-4 pb-2">
+      {/* The Direction C design: the title with a quiet note after it, a quiet X, and a hairline under them. */}
+      <div className="flex items-center gap-2 border-0 border-b border-solid border-line py-3 ps-5 pe-3">
         <h2
           ref={heading}
           id={titleId}
           tabIndex={-1}
-          className={`m-0 min-w-0 text-(length:--mc-text-lg) leading-tight font-bold text-balance ${FOCUS_RING}`}
+          className={`m-0 me-auto flex min-w-0 items-baseline gap-2 text-(length:--mc-text-lg) leading-tight font-bold ${FOCUS_RING}`}
         >
           {title}
-          {titleExtra ? <> {titleExtra}</> : null}
+          {titleExtra ? (
+            <>
+              {" "}
+              <span className="text-(length:--mc-text-sm) font-normal text-muted">{titleExtra}</span>
+            </>
+          ) : null}
         </h2>
-        <Button icon={<X />} onClick={onClose}>
-          Close
-        </Button>
+        <Button variant="quiet" iconOnly icon={<X />} aria-label="Close" onClick={onClose} />
       </div>
-      <div className={`min-h-0 flex-1 overflow-y-auto px-4 pb-6 ${bodyClassName}`}>{children}</div>
+      <div className={`min-h-0 flex-1 overflow-y-auto ${bodyClassName || "px-5 py-4"}`}>{children}</div>
     </aside>
   );
 }

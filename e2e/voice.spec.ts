@@ -191,7 +191,9 @@ test.describe("voice input", () => {
     await expectAccessible(page, testInfo, "voice-result");
   });
 
-  test("the voice pill floats over the board: nothing moves when it shows or goes", async ({ page }) => {
+  test("what the mic hears shows in the command field: nothing on the board moves when it shows or goes", async ({
+    page,
+  }) => {
     await fakeRecognition(page);
     await openApp(page);
     // The canvas (Excalidraw's, or the SVG board's), and the toolbars along its top and bottom.
@@ -213,13 +215,16 @@ test.describe("voice input", () => {
     await expect(strip(page)).toContainText("Let go to finish");
     await expect(strip(page).getByTestId("voice-recording")).toBeVisible();
     expect(await boxes()).toEqual(before);
-    // Only the pill itself takes the pointer, and it stays clear of the toolbars and the zoom buttons.
+    // On a wide screen the words show in the command field itself (the Direction C design), not over the board:
+    // only the words take the pointer, and the mic beside them stays free to stop.
     await expect(strip(page).locator("..")).toHaveCSS("pointer-events", "none");
     await expect(strip(page)).toHaveCSS("pointer-events", "auto");
     const pill = (await strip(page).boundingBox())!;
-    const [, , top, bottom] = before;
-    expect(pill.y).toBeGreaterThanOrEqual(top!.y + top!.height);
-    expect(pill.y + pill.height).toBeLessThanOrEqual(bottom!.y);
+    const field = (await page.getByTestId("command-field").boundingBox())!;
+    expect(pill.y).toBeGreaterThanOrEqual(field.y - 0.5);
+    expect(pill.y + pill.height).toBeLessThanOrEqual(field.y + field.height + 0.5);
+    const mic = (await page.getByTestId("command-field").getByTestId("mic").boundingBox())!;
+    expect(pill.x + pill.width).toBeLessThanOrEqual(mic.x + 0.5);
 
     await say(page, "x squared");
     await page.keyboard.up("Space");

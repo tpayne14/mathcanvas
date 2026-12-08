@@ -1,4 +1,5 @@
 import { Plus, Trash } from "lucide-react";
+import { GROUP, GROUP_TITLE } from "./sections";
 import { announce } from "../../a11y/announcer";
 import type { WorkspaceActions } from "../../doc/actions";
 import { newId } from "../../doc/factories";
@@ -70,7 +71,11 @@ function usePieceEdits(graph: Graph, actions: WorkspaceActions) {
 }
 
 function Row({ children }: { children: React.ReactNode }) {
-  return <div className="flex flex-col gap-2 border-b-2 border-border pb-3 last:border-b-0 last:pb-0">{children}</div>;
+  return (
+    <div className="flex flex-col gap-2 border-0 border-b border-solid border-line pb-3 last:border-b-0 last:pb-0">
+      {children}
+    </div>
+  );
 }
 
 /**
@@ -96,8 +101,8 @@ export function PlanePiecesEditor({ graph, actions }: { graph: Graph; actions: W
 
   return (
     <>
-      <fieldset className="flex flex-col gap-3 rounded-md border-2 border-border p-3">
-        <legend className="px-1 text-lg font-bold">Lines and segments</legend>
+      <fieldset className={GROUP}>
+        <legend className={GROUP_TITLE}>Lines and segments</legend>
         {plotLines.length === 0 ? <p className="text-muted">No lines yet.</p> : null}
         {plotLines.map((line) => {
           const name = names.get(line.id) ?? "Line";
@@ -188,8 +193,8 @@ export function PlanePiecesEditor({ graph, actions }: { graph: Graph; actions: W
         </div>
       </fieldset>
 
-      <fieldset className="flex flex-col gap-3 rounded-md border-2 border-border p-3">
-        <legend className="px-1 text-lg font-bold">Shading</legend>
+      <fieldset className={GROUP}>
+        <legend className={GROUP_TITLE}>Shading</legend>
         <p className="text-sm text-muted">
           Shading fills the region between the whole lines that holds its point. Move the point to shade another region.
         </p>
@@ -298,8 +303,8 @@ export function NumberLinePiecesEditor({ graph, actions }: { graph: Graph; actio
   };
 
   return (
-    <fieldset className="flex flex-col gap-3 rounded-md border-2 border-border p-3">
-      <legend className="px-1 text-lg font-bold">Placed on the line</legend>
+    <fieldset className={GROUP}>
+      <legend className={GROUP_TITLE}>Placed on the line</legend>
       {placed.length === 0 ? <p className="text-muted">Nothing placed yet.</p> : null}
       {placed.map((p) => {
         const name = names.get(p.id) ?? "Piece";

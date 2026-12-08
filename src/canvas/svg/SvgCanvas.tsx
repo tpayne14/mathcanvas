@@ -14,7 +14,7 @@ import {
   DEFAULT_TABLE_FONT_SIZE,
 } from "../../doc/factories";
 import { rememberedTextSize } from "../../settings/settings";
-import { displayName } from "../../doc/naming";
+import { displayName, typeName } from "../../doc/naming";
 import { measureBoxesWith, nearestAnchor } from "../../doc/bindings";
 import {
   ATTACH_REACH_PX,
@@ -896,7 +896,8 @@ export default function SvgCanvas(props: CanvasViewProps) {
       const hit = document.createElementNS(SVG_NS, "circle");
       hit.setAttribute("class", "mc-handle-target");
       hit.setAttribute("r", String(target / 2));
-      const dot = document.createElementNS(SVG_NS, "circle");
+      // Resize and point handles are small squares, as the design draws them; the rotation handle a hollow circle.
+      const dot = document.createElementNS(SVG_NS, name === "rotate" ? "circle" : "rect");
       dot.setAttribute("class", name === "rotate" ? "mc-handle-dot mc-handle-rotate" : "mc-handle-dot");
       const title = document.createElementNS(SVG_NS, "title");
       title.textContent = label;
@@ -2520,6 +2521,12 @@ export default function SvgCanvas(props: CanvasViewProps) {
         <ContextMenu
           at={menu}
           label="Board"
+          title={(() => {
+            // What it's for, as the design titles it: the one thing selected, or how many, or the board.
+            const picked = props.selection.map((id) => props.document.objects[id]).filter(Boolean);
+            if (picked.length === 1) return typeName(picked[0]!);
+            return picked.length > 1 ? `${picked.length} objects` : "Board";
+          })()}
           container={menu.region}
           items={menuItems(props.document, props.selection, copiedStyle !== null, {
             wrap: Boolean(props.onWrapInFrame),

@@ -22,60 +22,63 @@ interface Shortcut {
   detail?: string;
 }
 
+// Short rows, one line each, as the design draws them (the canvas's Shortcuts artboard): the longer word is
+// `detail`, read by screen readers and shown on hover, and found by the search.
 const EVERYWHERE: Shortcut[] = [
   {
     what: "What do you want to do?",
-    keys: ["/", "Ctrl + K"],
-    detail: "Type a command, an equation or a tool. Ctrl + K works away from the canvas and outline.",
+    keys: ["/"],
+    detail: "Type a command, an equation or a tool. Ctrl + K works too, away from the canvas and outline.",
   },
-  {
-    what: "Talk",
-    keys: ["Shift + Space"],
-    detail: "Hold it and say words, math or a voice command (Settings can turn this off).",
-  },
+  { what: "Talk", keys: ["Shift + Space"], detail: "Hold it and say words, math or a voice command." },
   { what: "Undo", keys: ["Ctrl + Z"] },
-  { what: "Redo", keys: ["Ctrl + Y", "Ctrl + Shift + Z"] },
-  { what: "Jump between the toolbar, canvas, outline and details", keys: ["F6", "Shift + F6"] },
-  { what: "This list", keys: ["?"] },
-  { what: "Show or hide a grid", keys: ["Ctrl + '"] },
+  { what: "Redo", keys: ["Ctrl + Y"], detail: "Ctrl + Shift + Z works too." },
   {
-    what: "Move around the board",
-    keys: ["Arrows"],
-    detail: "On the canvas with nothing selected. Add Shift to move further.",
+    what: "Next area",
+    keys: ["F6"],
+    detail: "Jumps between the toolbar, canvas, outline and details. Shift + F6 goes back.",
   },
-  { what: "Draw level, upright or at 45°", keys: ["Shift + drag"], detail: "With a shape or line tool." },
+  { what: "Move around the board", keys: ["Arrows"], detail: "With nothing selected. Add Shift to move further." },
+  { what: "Straight, or at 45°", keys: ["Shift + drag"], detail: "With a shape or line tool." },
+  { what: "Show or hide the grid", keys: ["Ctrl + '"] },
+  { what: "This list", keys: ["?"] },
+];
+
+const OUTLINE: Shortcut[] = [
+  { what: "Move between objects", keys: ["Arrows"], detail: "Shift + arrows adds to the selection." },
+  { what: "Select or unselect", keys: ["Space"] },
+  { what: "Edit its details", keys: ["Enter"] },
+  { what: "Rename", keys: ["F2"] },
+  { what: "Move it 10 steps", keys: ["Alt + Arrows"], detail: "Add Shift for 1 step." },
 ];
 
 const SELECTED: Shortcut[] = [
   {
     what: "Edit it",
     keys: ["Enter"],
-    detail:
-      "An equation or graph edits on the board; a geometry opens in Geometry mode. Double-click or double-tap does the same.",
+    detail: "An equation or graph edits on the board; a geometry opens in Geometry mode. Double-click does the same.",
   },
   { what: "Delete it", keys: ["Delete"] },
-  { what: "Nudge it", keys: ["Arrows"], detail: "In the outline, Alt + arrows move it 10 steps (add Shift for 1)." },
+  { what: "Nudge it", keys: ["Arrows"] },
   { what: "Duplicate", keys: ["Ctrl + D"] },
   { what: "Lock or unlock", keys: ["Ctrl + Shift + L"], detail: "Locked objects stay put and clicks go through them." },
-  { what: "Bring forward, send backward", keys: ["Ctrl + ]", "Ctrl + ["], detail: "Add Shift for the front or back." },
-  { what: "Copy and paste styles", keys: ["Ctrl + Alt + C", "Ctrl + Alt + V"] },
+  { what: "Bring forward", keys: ["Ctrl + ]"], detail: "Add Shift to bring it to the front." },
+  { what: "Send backward", keys: ["Ctrl + ["], detail: "Add Shift to send it to the back." },
+  { what: "Copy its style", keys: ["Ctrl + Alt + C"] },
+  { what: "Paste a style", keys: ["Ctrl + Alt + V"] },
   {
-    what: "Link it to a web address",
+    what: "Link it",
     keys: ["Ctrl + K"],
-    detail: "Canvas or outline, one object selected. Ctrl + click on the canvas opens a link.",
+    detail: "To a web address. Ctrl + click on the canvas opens a link.",
   },
-  { what: "Everything you can do to it", keys: ["Right-click", "Shift + F10", "Menu"] },
+  { what: "Its menu", keys: ["Shift + F10"], detail: "Or right-click, or the Menu key: everything you can do to it." },
   {
-    what: "Bold, italics, underline",
-    keys: ["Ctrl + B", "Ctrl + I", "Ctrl + U"],
-    detail: "In text, on the canvas or while typing it.",
+    what: "Bold",
+    keys: ["Ctrl + B"],
+    detail: "In text, on the canvas or while typing it. Ctrl + I italics, Ctrl + U underline.",
   },
-  {
-    what: "Outline: move, select, rename",
-    keys: ["Arrows", "Space", "F2"],
-    detail:
-      "Arrows move between objects (Shift adds to the selection), Space selects, Enter edits details, F2 renames.",
-  },
+  { what: "Italic", keys: ["Ctrl + I"] },
+  { what: "Underline", keys: ["Ctrl + U"] },
 ];
 
 const EDITOR_NAMES: Record<EditorKind, string> = {
@@ -119,17 +122,18 @@ const MODES: Shortcut[] = [
 
 const caps = (combo: string) => combo.split(" + ");
 
+/** A key cap, as the design draws it: 28px tall, a hairline edge, the surface fill, bold. */
+const CAP =
+  "inline-flex h-7 min-w-7 items-center justify-center rounded-(--mc-radius-sm) border border-solid border-line bg-surface px-2 font-sans text-(length:--mc-text-sm) font-bold text-fg";
+
 function Keys({ keys }: { keys: readonly string[] }) {
   return (
-    <span className="flex flex-wrap items-center justify-end gap-x-1 gap-y-1">
+    <span className="flex items-center justify-end gap-1 whitespace-nowrap">
       {keys.map((combo, i) => (
         <span key={combo} className="flex items-center gap-1">
-          {i > 0 ? <span className="text-(color:--mc-muted)">or</span> : null}
+          {i > 0 ? <span className="text-(length:--mc-text-sm) text-muted">or</span> : null}
           {caps(combo).map((k) => (
-            <kbd
-              key={k}
-              className="inline-block min-w-7 rounded-(--mc-radius-sm) border border-(color:--mc-border) bg-(color:--mc-surface) px-2 py-0.5 text-center font-sans text-(length:--mc-text-sm) text-(color:--mc-fg)"
-            >
+            <kbd key={k} className={CAP}>
               {k}
             </kbd>
           ))}
@@ -141,14 +145,15 @@ function Keys({ keys }: { keys: readonly string[] }) {
 
 function Rows({ rows }: { rows: readonly Shortcut[] }) {
   return (
-    <dl className="flex flex-col gap-3">
+    <dl className="m-0 flex flex-col gap-2 text-[0.9375rem]">
       {rows.map((r) => (
-        <div key={r.what + r.keys.join()} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5">
-          <dt>{r.what}</dt>
-          <dd className="justify-self-end">{r.keys.length ? <Keys keys={r.keys} /> : null}</dd>
-          {r.detail ? (
-            <dd className="col-span-2 text-(length:--mc-text-sm) text-(color:--mc-muted)">{r.detail}</dd>
-          ) : null}
+        // Each row its own grid, so a long key in one row doesn't squeeze every other row's words.
+        <div key={r.what + r.keys.join()} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4">
+          <dt title={r.detail}>
+            {r.what}
+            {r.detail ? <span className="sr-only">. {r.detail}</span> : null}
+          </dt>
+          <dd className="m-0">{r.keys.length ? <Keys keys={r.keys} /> : null}</dd>
         </div>
       ))}
     </dl>
@@ -164,7 +169,7 @@ const matches = (query: string, ...texts: string[]) => {
 function Column({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="flex flex-col gap-3">
-      <h3 className="text-(length:--mc-text-base) font-bold">{title}</h3>
+      <h3 className="m-0 text-(length:--mc-text-sm) font-bold text-muted">{title}</h3>
       {children}
     </section>
   );
@@ -205,26 +210,29 @@ export function ShortcutsDialog({
     detail: TOOL_INFO[t].hint,
   }));
   tools.push({
-    what: "Interactive graphing or Geometry mode",
+    what: "Drag points, or Geometry",
     keys: ["I"],
-    detail: "For the selected graph, or the selected geometry.",
+    detail: "Interactive graphing for the selected graph, or Geometry mode for the selected geometry.",
   });
   const pick = (rows: Shortcut[]) => rows.filter((r) => matches(query, r.what, r.detail ?? "", r.keys.join(" ")));
   const toolRows = letters ? pick(tools) : [];
   const everywhere = pick(EVERYWHERE);
   const selected = pick(SELECTED);
+  const outline = pick(OUTLINE);
   const modes = pick(MODES);
   const editors = EDITORS.map((e) => ({
     e,
     parts: EDITOR_HINTS[e].filter((p) => matches(query, EDITOR_NAMES[e], p.key ?? "", p.text)),
   })).filter((x) => x.parts.length > 0);
-  const none = !toolRows.length && !everywhere.length && !selected.length && !modes.length && !editors.length;
+  const none =
+    !toolRows.length && !everywhere.length && !outline.length && !selected.length && !modes.length && !editors.length;
 
   const voiceGroups = VOICE_COMMANDS.map((g) => ({
     where: g.where,
     rows: g.rows.filter(([say, what]) => matches(query, g.where, say, what)),
   })).filter((g) => g.rows.length > 0);
 
+  const column = "flex min-w-0 flex-col gap-6 px-6 py-5";
   return (
     <Dialog
       open={open}
@@ -233,65 +241,68 @@ export function ShortcutsDialog({
       size="xl"
       initialFocus={start}
       closeOnBackdrop
-      bodyClassName="flex flex-col gap-4"
+      headerExtras={
+        <>
+          <label className="flex h-(--mc-size-target) w-75 items-center gap-2 rounded-(--mc-radius) bg-surface ps-2.5 pe-2 max-md:order-last max-md:w-full">
+            <Search size={18} aria-hidden="true" className="shrink-0 text-muted" />
+            <input
+              className="min-h-(--mc-size-target) min-w-0 flex-1 bg-transparent text-fg outline-none placeholder:text-muted"
+              aria-label="Find a shortcut"
+              placeholder="Find a shortcut"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </label>
+          <SegmentedControl
+            label="Show"
+            value={view}
+            onValueChange={setView}
+            options={[
+              { value: "keys", label: "Keys" },
+              { value: "voice", label: "Voice commands" },
+            ]}
+          />
+        </>
+      }
       footer={
-        <p className="mr-auto text-(length:--mc-text-sm) text-(color:--mc-muted)">
+        <p className="m-0 me-auto text-(length:--mc-text-sm) text-muted">
           The same keys show at the top of the board as you work.{" "}
           {onSettings ? (
-            <button type="button" className="underline" onClick={onSettings}>
+            <button type="button" className="cursor-pointer text-fg underline" onClick={onSettings}>
               Turn single-letter keys off in Settings
             </button>
           ) : null}
         </p>
       }
     >
-      <div className="flex flex-wrap items-center gap-3">
-        <label className="flex min-w-60 flex-1 items-center gap-2 rounded-(--mc-radius-md) border border-(color:--mc-border) px-3">
-          <Search size={18} aria-hidden="true" />
-          <input
-            className="min-h-(--mc-size-target) w-full bg-transparent outline-none"
-            aria-label="Find a shortcut"
-            placeholder="Find a shortcut"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-        </label>
-        <SegmentedControl
-          label="Show"
-          value={view}
-          onValueChange={setView}
-          options={[
-            { value: "keys", label: "Keys" },
-            { value: "voice", label: "Voice commands" },
-          ]}
-        />
-      </div>
-      <div ref={start} tabIndex={-1} className="outline-none" aria-label="Shortcuts" role="group">
+      <div ref={start} tabIndex={-1} className="h-full outline-none" aria-label="Shortcuts" role="group">
         {view === "keys" ? (
-          <div className="grid gap-6 md:grid-cols-3" data-testid="key-list">
-            <div className="flex flex-col gap-6">
-              {letters ? (
-                toolRows.length ? (
-                  <Column title="Tools">
-                    <Rows rows={toolRows} />
-                  </Column>
-                ) : null
-              ) : (
-                <Column title="Tools">
-                  <p className="text-(color:--mc-muted)">
-                    Single-letter tool shortcuts are off. Turn them on in Settings.
-                  </p>
-                </Column>
-              )}
+          <div
+            className="grid min-h-full divide-line md:grid-cols-3 md:divide-x max-md:divide-y"
+            data-testid="key-list"
+          >
+            <div className={column}>
+              <Column title="Tools">
+                {letters ? (
+                  <Rows rows={toolRows} />
+                ) : (
+                  <p className="m-0 text-muted">Single-letter tool shortcuts are off. Turn them on in Settings.</p>
+                )}
+              </Column>
             </div>
-            <div className="flex flex-col gap-6">
+            <div className={column}>
               {everywhere.length ? (
                 <Column title="Everywhere">
                   <Rows rows={everywhere} />
                 </Column>
               ) : null}
+              {outline.length ? (
+                <Column title="In the outline">
+                  <Rows rows={outline} />
+                </Column>
+              ) : null}
             </div>
-            <div className="flex flex-col gap-6">
+            <div className={column}>
               {selected.length ? (
                 <Column title="With something selected">
                   <Rows rows={selected} />
@@ -299,42 +310,49 @@ export function ShortcutsDialog({
               ) : null}
               {editors.map(({ e, parts }) => (
                 <Column key={e} title={EDITOR_NAMES[e]}>
-                  <Rows rows={parts.map((p) => ({ what: p.text, keys: p.key ? [p.key.replace("+", " + ")] : [] }))} />
+                  <Rows
+                    rows={parts.map((p) => ({
+                      what: p.text.charAt(0).toUpperCase() + p.text.slice(1),
+                      keys: p.key ? [p.key.replace("+", " + ")] : [],
+                    }))}
+                  />
                 </Column>
               ))}
               {modes.length ? (
                 <Column title="In the modes">
-                  <Rows rows={modes} />
+                  {modes.map((m) => (
+                    <details key={m.what} className="text-[0.9375rem]">
+                      <summary className="cursor-pointer">{m.what}</summary>
+                      <p className="m-0 mt-2 text-(length:--mc-text-sm) leading-snug text-muted">{m.detail}</p>
+                    </details>
+                  ))}
                 </Column>
               ) : null}
             </div>
-            {none ? <p className="md:col-span-3">No shortcut matches “{query}”.</p> : null}
+            {none ? <p className="m-0 px-6 py-5 md:col-span-3">No shortcut matches “{query}”.</p> : null}
           </div>
         ) : (
-          <div className="flex flex-col gap-4" data-testid="voice-commands">
-            {commands ? (
-              <p className="text-(color:--mc-muted)">
-                Hold the mic (or Shift + Space) and say one of these on its own. Anything else is typed as words, or as
-                math in a math field.
-              </p>
-            ) : (
-              <p className="text-(color:--mc-muted)">
-                Voice commands are off, so everything you say is typed. Turn them on in Settings.
-              </p>
-            )}
-            {voiceGroups.map((group) => (
-              <Column key={group.where} title={group.where}>
-                <dl className="grid grid-cols-1 gap-x-6 gap-y-2 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-                  {group.rows.map(([say, what]) => (
-                    <div key={say} className="contents">
-                      <dt className="font-semibold">{say}</dt>
-                      <dd>{what}</dd>
-                    </div>
-                  ))}
-                </dl>
-              </Column>
-            ))}
-            {!voiceGroups.length ? <p>No voice command matches “{query}”.</p> : null}
+          <div className="flex flex-col gap-6 px-6 py-5" data-testid="voice-commands">
+            <p className="m-0 text-muted">
+              {commands
+                ? "Hold the mic (or Shift + Space) and say one of these on its own. Anything else is typed as words, or as math in a math field."
+                : "Voice commands are off, so everything you say is typed. Turn them on in Settings."}
+            </p>
+            <div className="grid gap-x-10 gap-y-6 md:grid-cols-2">
+              {voiceGroups.map((group) => (
+                <Column key={group.where} title={group.where}>
+                  <dl className="m-0 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-x-4 gap-y-2 text-[0.9375rem]">
+                    {group.rows.map(([say, what]) => (
+                      <div key={say} className="contents">
+                        <dt className="font-bold">{say}</dt>
+                        <dd className="m-0 text-muted">{what}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </Column>
+              ))}
+            </div>
+            {!voiceGroups.length ? <p className="m-0">No voice command matches “{query}”.</p> : null}
           </div>
         )}
       </div>

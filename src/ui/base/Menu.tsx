@@ -1,4 +1,5 @@
 import {
+  Fragment,
   useEffect,
   useId,
   useLayoutEffect,
@@ -10,7 +11,8 @@ import {
 } from "react";
 import { Button, type ButtonProps, type ButtonVariant } from "./Button";
 import { isUnavailable, setRef, stepIndex, type Labelled } from "./behaviour";
-import { FOCUS_RING, ICON, TARGET, TRANSITION, UNAVAILABLE } from "./styles";
+import { ICON } from "./styles";
+import { dangerous, MENU_ITEM, MENU_KEY, MENU_PANEL, MENU_SEPARATOR } from "./menuStyles";
 
 export type MenuItem = {
   /** The words on the item, and its name ("Delete the graph"). Always given: never an icon alone. */
@@ -226,40 +228,36 @@ export function Menu(props: MenuProps) {
           tabIndex={-1}
           onKeyDown={handleMenuKeyDown}
           style={placement ? { left: placement.left, top: placement.top } : { left: 0, top: 0, visibility: "hidden" }}
-          className={[
-            "fixed z-(--mc-z-drawer) flex w-max min-w-48 flex-col gap-(--mc-size-gap) p-1",
-            "rounded-(--mc-radius) border-(length:--mc-border-width) border-solid border-border bg-bg shadow-(--mc-shadow)",
-            FOCUS_RING,
-          ].join(" ")}
+          className={`fixed z-(--mc-z-drawer) ${MENU_PANEL}`}
         >
           {items.map((item, index) => (
-            <button
-              key={index}
-              ref={(el) => {
-                itemEls.current[index] = el;
-              }}
-              type="button"
-              role="menuitem"
-              tabIndex={-1}
-              aria-disabled={item.disabled || undefined}
-              onClick={() => choose(index)}
-              className={[
-                "flex w-full items-center gap-2 px-3 text-start",
-                "rounded-(--mc-radius) border-0 bg-transparent font-sans leading-tight text-(length:--mc-text-base) text-fg",
-                TARGET,
-                TRANSITION,
-                FOCUS_RING,
-                UNAVAILABLE,
-                "not-aria-disabled:hover:bg-surface-2 focus-visible:bg-surface-2",
-              ].join(" ")}
-            >
-              {item.icon ? (
-                <span aria-hidden="true" className={ICON}>
-                  {item.icon}
-                </span>
-              ) : null}
-              {item.label}
-            </button>
+            <Fragment key={index}>
+              {item.groupStart && index > 0 ? <div role="separator" className={MENU_SEPARATOR} /> : null}
+              <button
+                ref={(el) => {
+                  itemEls.current[index] = el;
+                }}
+                type="button"
+                role="menuitem"
+                tabIndex={-1}
+                aria-disabled={item.disabled || undefined}
+                aria-keyshortcuts={item.shortcut?.keys}
+                onClick={() => choose(index)}
+                className={`${MENU_ITEM} ${dangerous(item.label) ? "text-danger" : ""}`}
+              >
+                {item.icon ? (
+                  <span aria-hidden="true" className={ICON}>
+                    {item.icon}
+                  </span>
+                ) : null}
+                {item.label}
+                {item.shortcut ? (
+                  <span aria-hidden="true" className={MENU_KEY}>
+                    {item.shortcut.label}
+                  </span>
+                ) : null}
+              </button>
+            </Fragment>
           ))}
         </div>
       ) : null}

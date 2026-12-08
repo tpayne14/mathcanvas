@@ -59,25 +59,26 @@ export function Switch(props: SwitchProps) {
       {...rest}
     >
       <span className="flex flex-col gap-1">
-        <span id={labelId}>{label}</span>
+        <span id={labelId} className="font-bold">
+          {label}
+        </span>
         {description ? (
-          <span id={descriptionId} className="text-(length:--mc-text-sm) text-muted">
+          <span id={descriptionId} className="text-(length:--mc-text-sm) leading-snug text-muted">
             {description}
           </span>
         ) : null}
       </span>
-      {/* The state, seen: the word and the track. aria-checked says it to screen readers. */}
-      <span aria-hidden="true" className="flex shrink-0 items-center gap-2">
-        <span className="min-w-[3ch] text-end group-aria-checked:font-bold">{checked ? "On" : "Off"}</span>
+      {/* The state, seen: the knob's side and the track's fill (the Direction C design). aria-checked says it
+          to screen readers. */}
+      <span
+        aria-hidden="true"
+        data-testid="switch-track"
+        className={`relative box-border h-7.5 w-13 shrink-0 rounded-(--mc-radius-full) border-(length:--mc-border-width) border-solid border-border bg-bg ${TRANSITION} group-aria-checked:border-accent group-aria-checked:bg-accent`}
+      >
         <span
-          data-testid="switch-track"
-          className={`box-content flex h-4 w-8 items-center rounded-(--mc-radius-full) border-(length:--mc-border-width) border-solid border-border bg-surface-2 p-0.5 ${TRANSITION} group-aria-checked:border-accent group-aria-checked:bg-accent`}
-        >
-          <span
-            data-testid="switch-thumb"
-            className="size-4 rounded-(--mc-radius-full) bg-border transition-[transform,background-color] duration-(--mc-duration-fast) ease-(--mc-ease) group-aria-checked:translate-x-4 group-aria-checked:bg-accent-fg rtl:group-aria-checked:-translate-x-4"
-          />
-        </span>
+          data-testid="switch-thumb"
+          className="absolute top-[0.1875rem] left-[0.1875rem] size-5.25 rounded-(--mc-radius-full) bg-border transition-[transform,background-color] duration-(--mc-duration-fast) ease-(--mc-ease) group-aria-checked:translate-x-5.5 group-aria-checked:bg-accent-fg rtl:group-aria-checked:-translate-x-5.5"
+        />
       </span>
     </button>
   );

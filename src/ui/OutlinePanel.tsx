@@ -15,6 +15,8 @@ import {
   Type,
 } from "lucide-react";
 import { useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
+import { Search } from "lucide-react";
+import { SegmentedControl } from "./base";
 import { describeInDocument } from "../doc/describe";
 import { frameContentsByFrame, frameOf, outlineOrder } from "../doc/frames";
 import { showsNumberLine } from "../math/numberLine";
@@ -36,7 +38,7 @@ export interface OutlinePanelProps {
   focusRequest?: { id: ObjectId; seq: number } | null;
 }
 
-const ICON_SIZE = 20;
+const ICON_SIZE = 18;
 
 function iconFor(obj: DocObject): ReactNode {
   if (obj.type === "text") return <Type size={ICON_SIZE} />;
@@ -87,8 +89,26 @@ export function OutlinePanel({
   const [hasFocus, setHasFocus] = useState(false);
   const [seenSelection, setSeenSelection] = useState(selection);
   // Stacking order, with each frame followed by what's in it (shown indented under it).
-  const order = outlineOrder(doc);
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<"board" | "az">("board");
+  const boardOrder = outlineOrder(doc);
   const contents = frameContentsByFrame(doc);
+  // What the list shows: everything, or what matches the search; in board order (frames hold their contents),
+  // or A to Z by name. Arrow keys move through what's shown.
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const matching = words.length
+    ? boardOrder.filter((id) => {
+        const obj = doc.objects[id]!;
+        const text = `${displayName(obj)} ${typeName(obj)}`.toLowerCase();
+        return words.every((w) => text.includes(w));
+      })
+    : boardOrder;
+  const order =
+    sort === "az"
+      ? [...matching].sort((a, b) =>
+          displayName(doc.objects[a]!).localeCompare(displayName(doc.objects[b]!), undefined, { numeric: true }),
+        )
+      : matching;
   const selected = new Set(selection);
 
   // When the selection changes elsewhere (e.g. on the canvas), Tab into the
@@ -198,18 +218,39 @@ export function OutlinePanel({
   };
 
   return (
-    <section aria-labelledby="outline-heading" className="flex flex-col gap-2">
-      <h2 id="outline-heading" tabIndex={-1} className="text-lg font-bold">
-        Outline{" "}
-        <span className="font-normal text-muted">({order.length === 1 ? "1 object" : `${order.length} objects`})</span>
+    <section aria-labelledby="outline-heading" className="flex min-h-0 flex-1 flex-col">
+      <h2 id="outline-heading" tabIndex={-1} className="sr-only">
+        Outline, {boardOrder.length === 1 ? "1 object" : `${boardOrder.length} objects`}
       </h2>
-      {order.length === 0 ? (
-        <p className="rounded-md border-2 border-dashed border-border p-3 text-muted">
+      {boardOrder.length === 0 ? (
+        <p className="m-0 px-5 py-4 text-muted">
           Nothing on the board yet. Use <strong className="text-fg">Add object</strong> or a drawing tool to start.
         </p>
       ) : (
         <>
-          <p id="outline-help" className="text-sm text-muted">
+          {/* The canvas's ListDrawer: find on the board, and the order to list it in. */}
+          <div className="flex items-center gap-2 border-0 border-b border-solid border-line px-4 py-3">
+            <label className="flex h-(--mc-size-target) min-w-0 flex-1 items-center gap-2 rounded-(--mc-radius) bg-surface ps-2.5 pe-2">
+              <Search size={18} aria-hidden="true" className="shrink-0 text-muted" />
+              <input
+                className="min-h-(--mc-size-target) min-w-0 flex-1 bg-transparent text-fg outline-none placeholder:text-muted"
+                aria-label="Find on the board"
+                placeholder="Find"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            </label>
+            <SegmentedControl
+              label="Order"
+              value={sort}
+              onValueChange={setSort}
+              options={[
+                { value: "board", label: "Board order" },
+                { value: "az", label: "A–Z" },
+              ]}
+            />
+          </div>
+          <p id="outline-help" className="sr-only">
             Arrow keys: move between objects. Enter: edit. F2: rename. Delete: remove. Alt + arrow keys: move on the
             board.
           </p>
@@ -224,15 +265,15 @@ export function OutlinePanel({
             onBlur={(e) => {
               if (!e.currentTarget.contains(e.relatedTarget)) setHasFocus(false);
             }}
-            // `relative`: the hidden text in items scrolled out of sight stays inside the list.
-            className="relative flex max-h-[45dvh] flex-col gap-1 overflow-y-auto p-1"
+            className="relative flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2.5 py-2"
           >
+            {order.length === 0 ? <p className="m-0 px-2.5 py-2 text-muted">Nothing matches “{query}”.</p> : null}
             {order.map((id) => {
               const obj = doc.objects[id]!;
               const isSelected = selected.has(id);
               const name = displayName(obj);
               const kind = typeName(obj);
-              const inFrame = Boolean(frameOf(doc, obj));
+              const inFrame = sort === "board" && !words.length && Boolean(frameOf(doc, obj));
               return (
                 <div
                   key={id}
@@ -249,41 +290,40 @@ export function OutlinePanel({
                     onSelect(additive ? (isSelected ? selection.filter((s) => s !== id) : [...selection, id]) : [id]);
                   }}
                   onDoubleClick={() => onEdit(id)}
-                  className={`flex min-h-(--mc-target) shrink-0 cursor-pointer items-start gap-2 rounded-md border-2 px-2 py-1.5 ${
-                    isSelected ? "border-fg bg-selected" : "border-transparent hover:bg-surface-2"
-                  } ${inFrame ? "ml-6" : ""}`}
+                  className={`flex min-h-(--mc-size-target) shrink-0 cursor-pointer items-center gap-2.5 rounded-(--mc-radius-sm) ps-2.5 pe-2 text-[0.9375rem] ${
+                    isSelected
+                      ? "bg-selected font-bold shadow-[inset_0_0_0_2px_var(--mc-accent)]"
+                      : "hover:bg-surface-2"
+                  } ${inFrame ? "ms-7" : ""}`}
                 >
-                  <span aria-hidden="true" className="mt-0.5 shrink-0">
+                  <span aria-hidden="true" className="flex shrink-0 text-muted">
                     {iconFor(obj)}
                   </span>
-                  <span className="min-w-0 flex-1">
-                    {/* The option's name comes from this visible text (WCAG 2.5.3, label in name). */}
-                    <span className="flex items-baseline gap-2">
-                      {/* `relative`: the hidden comma stays inside the shortened name, not past the list's edge. */}
-                      <span className={`relative truncate ${isSelected ? "font-bold" : "font-semibold"}`}>
-                        {name}
-                        {name !== kind ? <span className="sr-only">,</span> : null}
-                      </span>
-                      {name !== kind ? <span className="shrink-0 text-sm text-muted">{kind}</span> : null}
-                      {isSelected ? (
-                        <span aria-hidden="true" className="ml-auto shrink-0 text-sm font-bold">
-                          ✓ Selected
-                        </span>
-                      ) : null}
-                    </span>
-                    {/* Hidden from the name, but still read as the description via aria-describedby. */}
-                    <span
-                      id={`${outlineItemId(id)}-desc`}
-                      aria-hidden="true"
-                      className="line-clamp-2 text-sm text-muted"
-                    >
-                      {describeInDocument(doc, obj, contents.get(id))}
-                    </span>
+                  {/* The option's name comes from this visible text (WCAG 2.5.3, label in name). */}
+                  {/* `relative`: the hidden comma stays inside the shortened name, not past the list's edge. */}
+                  <span className="relative min-w-0 truncate">
+                    {name}
+                    {name !== kind ? <span className="sr-only">,</span> : null}
+                  </span>
+                  {name !== kind ? (
+                    <span className="ms-auto shrink-0 text-(length:--mc-text-sm) font-normal text-muted">{kind}</span>
+                  ) : null}
+                  {/* Hidden from the name, but still read as the description via aria-describedby. */}
+                  <span id={`${outlineItemId(id)}-desc`} aria-hidden="true" className="sr-only">
+                    {describeInDocument(doc, obj, contents.get(id))}
                   </span>
                 </div>
               );
             })}
           </div>
+          <p
+            aria-hidden="true"
+            className="m-0 border-0 border-t border-solid border-line px-5 py-3 text-(length:--mc-text-sm) text-(color:--mc-hint)"
+          >
+            <kbd className="rounded border border-solid border-line px-1 font-sans">Arrows</kbd> move ·{" "}
+            <kbd className="rounded border border-solid border-line px-1 font-sans">Enter</kbd> edit ·{" "}
+            <kbd className="rounded border border-solid border-line px-1 font-sans">Del</kbd> delete
+          </p>
         </>
       )}
     </section>

@@ -28,67 +28,38 @@ import { useVoice } from "../voice/voice";
 import { Button, Dialog, SegmentedControl, Switch } from "./base";
 import { MicMeter } from "./MicMeter";
 
-function Choice<T extends string | number>(props: {
-  legend: string;
-  name: string;
-  value: T;
-  options: readonly { value: T; label: string; hint?: string; style?: CSSProperties }[];
-  onChange(value: T): void;
-}) {
-  return (
-    <fieldset className="flex flex-col gap-2">
-      <legend className="mb-1 font-semibold">{props.legend}</legend>
-      <div className="grid gap-2 sm:grid-cols-2">
-        {props.options.map((o) => (
-          <label
-            key={String(o.value)}
-            style={o.style}
-            className="flex min-h-(--mc-target) cursor-pointer items-center gap-2 rounded-md border-2 border-border px-3 py-1 has-checked:border-fg has-checked:bg-selected has-checked:font-bold"
-          >
-            <input
-              type="radio"
-              name={props.name}
-              checked={props.value === o.value}
-              onChange={() => props.onChange(o.value)}
-              className="size-5 shrink-0"
-            />
-            <span>
-              {o.label}
-              {o.hint ? <span className="block text-sm font-normal text-muted">{o.hint}</span> : null}
-            </span>
-          </label>
-        ))}
-      </div>
-    </fieldset>
-  );
-}
-
 /** One section's controls, stacked. */
 function Section({ children }: { children: ReactNode }) {
-  return <div className="flex flex-col gap-5">{children}</div>;
+  // Switch rows have their own hover padding: pull them out by it, so their words line up with the rest.
+  return (
+    <div className="flex flex-col gap-5 [&_[role=switch]]:-mx-3 [&_[role=switch]]:w-[calc(100%+1.5rem)]">
+      {children}
+    </div>
+  );
 }
 
 /** A choice made with a segmented control, under a visible name. */
 function Segment<T extends string | number>(props: {
   legend: string;
   value: T;
-  options: readonly { value: T; label: string }[];
+  options: readonly { value: T; label: string; style?: CSSProperties }[];
   onChange(value: T): void;
   caption?: string;
 }) {
   const id = useId();
   return (
     <div className="flex flex-col gap-1.5">
-      <span id={id} className="font-bold">
+      <span id={id} className="text-(length:--mc-text-sm) text-muted">
         {props.legend}
       </span>
       <SegmentedControl
         aria-labelledby={id}
-        options={props.options.map((o) => ({ value: String(o.value), label: o.label }))}
+        className="self-start"
+        options={props.options.map((o) => ({ value: String(o.value), label: o.label, style: o.style }))}
         value={String(props.value)}
         onValueChange={(v) => props.onChange(props.options.find((o) => String(o.value) === v)!.value)}
       />
-      {props.caption ? <span className="text-muted">{props.caption}</span> : null}
+      {props.caption ? <span className="text-(length:--mc-text-sm) text-muted">{props.caption}</span> : null}
     </div>
   );
 }
@@ -178,7 +149,9 @@ export function SettingsDialog({
       {({ titleId, close }) => {
         const showList = !phone || !sectionOpen;
         const showSection = !phone || sectionOpen;
-        const closeButton = <Button iconOnly icon={<X size={20} />} aria-label="Close settings" onClick={close} />;
+        const closeButton = (
+          <Button variant="quiet" iconOnly icon={<X size={20} />} aria-label="Close settings" onClick={close} />
+        );
         return (
           <div className="grid min-h-0 flex-1 md:grid-cols-[13.75rem_minmax(0,1fr)]">
             {showList ? (
@@ -270,29 +243,25 @@ function SectionBody({ id, open, onShortcuts }: { id: SectionId; open: boolean; 
             ]}
             caption="High contrast is white and yellow on black."
           />
-          <Choice<number>
+          <Segment<number>
             legend="Text size"
-            name="text-scale"
             value={settings.textScale}
             onChange={(textScale) => settings.update({ textScale })}
             options={TEXT_SCALES.map((s) => ({ value: s, label: `${Math.round(s * 100)}%` }))}
           />
-          <Choice<FontSetting>
+          <Segment<FontSetting>
             legend="Font"
-            name="font"
             value={settings.font}
             onChange={(font) => settings.update({ font })}
             options={[
               {
                 value: "hyperlegible",
                 label: "Atkinson Hyperlegible",
-                hint: "Easy to tell letters apart",
                 style: { fontFamily: '"Atkinson Hyperlegible", sans-serif' },
               },
               {
                 value: "opendyslexic",
                 label: "OpenDyslexic",
-                hint: "Weighted letters for dyslexia",
                 style: { fontFamily: '"OpenDyslexic", sans-serif' },
               },
               { value: "system", label: "My device's font", style: { fontFamily: "system-ui, sans-serif" } },
@@ -478,7 +447,7 @@ function ReadingSettings() {
       ) : (
         <>
           <div className="flex flex-col gap-1">
-            <label htmlFor={speedId} className="font-semibold">
+            <label htmlFor={speedId} className="text-(length:--mc-text-sm) text-muted">
               Speed: {settings.speechRate}×
             </label>
             <input
@@ -494,7 +463,7 @@ function ReadingSettings() {
             />
           </div>
           <div className="flex flex-col gap-1">
-            <label htmlFor={voiceId} className="font-semibold">
+            <label htmlFor={voiceId} className="text-(length:--mc-text-sm) text-muted">
               Voice
             </label>
             <select
@@ -502,7 +471,7 @@ function ReadingSettings() {
               value={settings.voiceURI}
               aria-describedby={voiceNoteId}
               onChange={(e) => settings.update({ voiceURI: e.target.value })}
-              className="min-h-(--mc-target) w-full rounded-md border-2 border-border bg-bg px-2 text-base text-fg"
+              className="min-h-(--mc-size-target) w-full rounded-(--mc-radius) border-(length:--mc-border-width) border-solid border-border bg-bg px-2.5 text-(length:--mc-text-base) text-fg"
             >
               <option value="">{automatic ? `Most natural: ${automatic.name}` : "Most natural voice available"}</option>
               {online.length ? (
@@ -600,7 +569,7 @@ function MicrophoneSettings({ open }: { open: boolean }) {
   return (
     <>
       <div className="flex flex-col gap-1">
-        <label htmlFor={micId} className="font-semibold">
+        <label htmlFor={micId} className="text-(length:--mc-text-sm) text-muted">
           Microphone
         </label>
         <select
@@ -608,7 +577,7 @@ function MicrophoneSettings({ open }: { open: boolean }) {
           value={settings.micDeviceId}
           aria-describedby={microphones.length ? undefined : micNoteId}
           onChange={(e) => settings.update({ micDeviceId: e.target.value })}
-          className="min-h-(--mc-target) w-full rounded-md border-2 border-border bg-bg px-2 text-base text-fg"
+          className="min-h-(--mc-size-target) w-full rounded-(--mc-radius) border-(length:--mc-border-width) border-solid border-border bg-bg px-2.5 text-(length:--mc-text-base) text-fg"
         >
           <option value="">The browser's default microphone</option>
           {microphones.map((m) => (

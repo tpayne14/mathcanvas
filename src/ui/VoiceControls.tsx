@@ -154,9 +154,12 @@ function VoicePill({
   kind,
   fading = false,
   onHold,
+  field = false,
   children,
 }: {
   className: string;
+  /** Drawn inside the command field (the Direction C design) rather than as a pill over the board. */
+  field?: boolean;
   kind?: string;
   /** Fading away: its time is up. */
   fading?: boolean;
@@ -170,7 +173,7 @@ function VoicePill({
   // Placed again whenever its size changes (a font loading, words wrapping).
   useLayoutEffect(() => {
     const el = pill.current;
-    if (!el) return;
+    if (!el || field) return;
     const place = () => {
       el.style.translate = "";
       const p = el.getBoundingClientRect();
@@ -214,7 +217,7 @@ function VoicePill({
     };
   }, []);
   return (
-    <div className={`pointer-events-none flex justify-center px-2 ${className}`}>
+    <div className={`pointer-events-none flex ${field ? "" : "justify-center px-2"} ${className}`}>
       <section
         ref={pill}
         aria-label="Voice input"
@@ -222,9 +225,17 @@ function VoicePill({
         data-keeps-editing=""
         data-kind={kind}
         data-fading={fading ? "" : undefined}
-        className={`mc-voice-pill pointer-events-auto flex max-w-xl min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 rounded-2xl border bg-bg/90 px-3 py-1 text-sm text-fg shadow-md backdrop-blur-sm ${
-          kind === "error" ? "border-danger/60" : "border-border/40"
-        }`}
+        className={
+          field
+            ? `mc-voice-pill pointer-events-auto flex min-h-(--mc-size-target) w-full min-w-0 flex-nowrap items-center gap-2 overflow-hidden rounded-[10px] bg-bg ps-2.5 pe-1 text-(length:--mc-text-base) text-fg ${
+                kind === "error"
+                  ? "shadow-[inset_0_0_0_2px_var(--mc-danger)]"
+                  : "shadow-[inset_0_0_0_2px_var(--mc-accent)]"
+              } [&_p]:truncate`
+            : `mc-voice-pill pointer-events-auto flex max-w-xl min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 rounded-2xl border bg-bg/90 px-3 py-1 text-sm text-fg shadow-md backdrop-blur-sm ${
+                kind === "error" ? "border-danger/60" : "border-border/40"
+              }`
+        }
         style={{ opacity: fading ? 0 : 1, transition: `opacity ${FADE_MS}ms ease-in` }}
       >
         {children}
@@ -239,7 +250,17 @@ function VoicePill({
  * positioned there). Not a live region: the same news is announced once
  * through the app's announcer.
  */
-export function VoiceStrip({ className = "" }: { className?: string }) {
+export function VoiceStrip({
+  className = "",
+  field = false,
+  onShown,
+}: {
+  className?: string;
+  /** Inside the command field, in place of what's typed there (the top-left island): no floating pill. */
+  field?: boolean;
+  /** Told whether it shows, so the command field can widen for it. */
+  onShown?(shown: boolean): void;
+}) {
   const status = useVoice((s) => s.status);
   const heard = useVoice((s) => s.heard);
   const result = useVoice((s) => s.result);
@@ -274,15 +295,17 @@ export function VoiceStrip({ className = "" }: { className?: string }) {
     else setReleasedAt(Date.now());
   };
   const shownResult = result && hidden !== result ? result : null;
+  const shows = status !== "idle" || Boolean(shownResult);
+  useEffect(() => onShown?.(shows), [shows, onShown]);
 
-  if (status === "idle" && !shownResult) return null;
+  if (!shows) return null;
 
   if (status !== "idle") {
     const listening = status === "listening";
     const label =
       status === "starting" ? "Starting the mic…" : status === "finishing" ? "Working it out…" : "Listening…";
     return (
-      <VoicePill className={className}>
+      <VoicePill className={className} field={field}>
         {/* Recording: a red dot that slowly pulses (still, with reduced motion). */}
         <span
           aria-hidden="true"
@@ -298,7 +321,7 @@ export function VoiceStrip({ className = "" }: { className?: string }) {
         </p>
         {listening && metered ? <MicMeter level={micLevel} compact /> : null}
         {listening ? (
-          <span className="shrink-0 text-xs text-muted">
+          <span className={`shrink-0 text-xs text-muted ${field ? "sr-only" : ""}`}>
             {tap ? "Press the mic again to finish" : "Let go to finish"}
           </span>
         ) : null}
@@ -308,7 +331,7 @@ export function VoiceStrip({ className = "" }: { className?: string }) {
 
   const r = shownResult!;
   return (
-    <VoicePill className={className} kind={r.kind} fading={fading === r && !held} onHold={hold}>
+    <VoicePill className={className} kind={r.kind} fading={fading === r && !held} onHold={hold} field={field}>
       {r.kind === "error" ? (
         <>
           <CircleAlert size={16} aria-hidden="true" className="shrink-0 text-danger" />

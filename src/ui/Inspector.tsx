@@ -1,9 +1,9 @@
-import { LocateFixed, Trash, Volume2 } from "lucide-react";
+import { LocateFixed, Trash } from "lucide-react";
 import type { WorkspaceActions } from "../doc/actions";
 import { describe, describeInDocument } from "../doc/describe";
 import { canLink } from "../doc/links";
 import { displayName, typeName } from "../doc/naming";
-import { colorName, FILL_COLORS, STROKE_COLORS } from "../doc/palette";
+import { shownStyleOf, styleParts } from "../doc/style";
 import {
   BOX_KINDS,
   isBoxKind,
@@ -23,12 +23,14 @@ import { GraphEditor } from "./inspector/GraphEditor";
 import { LinkDetails } from "./inspector/LinkDetails";
 import { rememberTextSize } from "../settings/settings";
 import { FONT_SIZES } from "./shell/textSizes";
+import { SelectionStyle } from "./shell/SelectionStyle";
+import { SECTION, SECTION_TITLE } from "./inspector/sections";
 
 export interface InspectorProps {
   objects: readonly DocObject[];
   actions: WorkspaceActions;
   onShowOnCanvas(ids: readonly ObjectId[]): void;
-  /** Reads objects aloud; absent when the browser has no speech. */
+  /** Reads objects aloud; absent when the browser has no speech. (Read aloud is in the contextual bar now.) */
   onRead?(objects: readonly DocObject[]): void;
   /** Registers the first editable field so Enter in the outline can jump to it. */
   registerFirstField(el: HTMLElement | null): void;
@@ -45,16 +47,8 @@ export interface InspectorProps {
   doc?: WorkspaceDocument;
   /** Puts objects in a new frame around them (it needs the canvas to measure them). */
   onWrapInFrame?(ids: readonly ObjectId[]): void;
-}
-
-function colorOptions(colors: typeof STROKE_COLORS, current: string | null, none?: string) {
-  const capital = (name: string) => name[0]!.toUpperCase() + name.slice(1);
-  const options = colors.map((c) => ({ value: c.value, label: capital(c.name) }));
-  if (current && !colors.some((c) => c.value.toLowerCase() === current.toLowerCase())) {
-    const name = colorName(current);
-    options.push({ value: current, label: name === "a custom color" ? `Custom (${current})` : capital(name) });
-  }
-  return none ? [{ value: "none", label: none }, ...options] : options;
+  /** The board is dark: the color swatches show as they look on it. */
+  dark?: boolean;
 }
 
 /**
@@ -65,7 +59,6 @@ export function Inspector({
   objects,
   actions,
   onShowOnCanvas,
-  onRead,
   registerFirstField,
   registerNameField,
   registerLinkField,
@@ -74,14 +67,17 @@ export function Inspector({
   onSolve,
   doc,
   onWrapInFrame,
+  dark = false,
 }: InspectorProps) {
   if (objects.length === 0) {
     return (
-      <section aria-labelledby="details-heading" className="flex flex-col gap-2">
-        <h2 id="details-heading" className="text-lg font-bold">
+      <section aria-labelledby="details-heading" className="flex flex-col gap-2 px-5 py-4">
+        <h2 id="details-heading" className="sr-only">
           Details
         </h2>
-        <p className="text-muted">Select an object in the outline or on the canvas to see and change its details.</p>
+        <p className="m-0 text-muted">
+          Select an object in the outline or on the canvas to see and change its details.
+        </p>
       </section>
     );
   }
@@ -89,11 +85,11 @@ export function Inspector({
   if (objects.length > 1) {
     const ids = objects.map((o) => o.id);
     return (
-      <section aria-labelledby="details-heading" className="flex flex-col gap-3">
-        <h2 id="details-heading" className="text-lg font-bold">
-          Details: {objects.length} objects selected
+      <section aria-labelledby="details-heading" className={SECTION}>
+        <h2 id="details-heading" className={SECTION_TITLE}>
+          {objects.length} objects selected
         </h2>
-        <ul className="list-disc pl-6">
+        <ul className="m-0 list-disc ps-6">
           {objects.map((o) => (
             <li key={o.id}>{displayName(o)}</li>
           ))}
@@ -127,85 +123,109 @@ export function Inspector({
     obj.type === "table";
   const textLike = obj.type === "text" || obj.type === "equation";
 
+  const styled =
+    !(obj.type === "graph" || obj.type === "geometry" || obj.type === "image" || obj.type === "frame") &&
+    Object.values(styleParts(obj)).some(Boolean);
+  const pointGroup = "m-0 grid min-w-0 grid-cols-2 gap-3 border-0 p-0";
+
+  // The canvas's DetailsShape and DetailsGraph: full-width sections split by hairlines, never boxes.
   return (
-    <section aria-labelledby="details-heading" className="flex flex-col gap-3" key={id}>
-      <h2 id="details-heading" className="text-lg font-bold">
+    <section aria-labelledby="details-heading" className="flex flex-col" key={id}>
+      <h2 id="details-heading" className="sr-only">
         Details: {displayName(obj)}
       </h2>
-      <p className="text-muted" data-testid="details-description">
+      {/* Said by screen readers, and read by the tests; the fields below show the same on screen. */}
+      <p className="sr-only" data-testid="details-description">
         {doc ? describeInDocument(doc, obj) : describe(obj)}.
       </p>
-      {onRead ? (
-        <div>
-          <Button icon={<Volume2 size={20} />} onClick={() => onRead([obj])}>
-            Read aloud
-          </Button>
+
+      <div className={SECTION}>
+        {hasText ? (
+          <TextAreaField
+            label={obj.type === "text" ? "Text" : `Text on the ${typeName(obj).toLowerCase()}`}
+            value={obj.text}
+            onCommit={(text) => actions.setText(id, text)}
+            inputRef={registerFirstField}
+          />
+        ) : null}
+
+        {obj.type === "image" ? (
+          <TextAreaField
+            label="Description (alt text)"
+            value={obj.alt}
+            hint="What the picture shows, in a sentence or two. Screen readers and Read aloud say it."
+            onCommit={(alt) => actions.describePicture(id, alt)}
+            inputRef={registerFirstField}
+          />
+        ) : null}
+
+        {obj.type === "table" ? (
+          <TableDetails table={obj} actions={actions} registerFirstField={registerFirstField} />
+        ) : null}
+
+        {obj.type === "equation" ? (
+          <EquationEditor
+            equation={obj}
+            actions={actions}
+            registerFirstField={registerFirstField}
+            onSolve={onSolve ? () => onSolve(obj.id) : undefined}
+          />
+        ) : null}
+
+        <TextField
+          label="Name"
+          value={obj.label}
+          placeholder={displayName({ ...obj, label: "" })}
+          hint="What a screen reader calls this object."
+          onCommit={(label) => actions.rename(id, label)}
+          inputRef={(el) => {
+            registerNameField(el);
+            const ownFirst = ["equation", "graph", "geometry", "image", "table"].includes(obj.type);
+            if (!hasText && !ownFirst) {
+              registerFirstField(el);
+            }
+          }}
+        />
+
+        {canLink(obj) ? <LinkDetails obj={obj} actions={actions} inputRef={registerLinkField} /> : null}
+      </div>
+
+      {obj.type === "graph" ? (
+        <div className={SECTION}>
+          <GraphEditor
+            graph={obj}
+            actions={actions}
+            registerFirstField={registerFirstField}
+            onInteractive={onInteractive ? () => onInteractive(obj.id) : undefined}
+          />
         </div>
       ) : null}
 
-      {hasText ? (
-        <TextAreaField
-          label={obj.type === "text" ? "Text" : `Text on the ${typeName(obj).toLowerCase()}`}
-          value={obj.text}
-          onCommit={(text) => actions.setText(id, text)}
-          inputRef={registerFirstField}
-        />
+      {obj.type === "geometry" ? (
+        <div className={SECTION}>
+          <GeometryDetails
+            geometry={obj}
+            actions={actions}
+            registerFirstField={registerFirstField}
+            onGeometry={onGeometry ? () => onGeometry(obj.id) : undefined}
+          />
+        </div>
       ) : null}
 
-      {obj.type === "image" ? (
-        <TextAreaField
-          label="Description (alt text)"
-          value={obj.alt}
-          hint="What the picture shows, in a sentence or two. Screen readers and Read aloud say it."
-          onCommit={(alt) => actions.describePicture(id, alt)}
-          inputRef={registerFirstField}
-        />
-      ) : null}
-
-      {obj.type === "table" ? (
-        <TableDetails table={obj} actions={actions} registerFirstField={registerFirstField} />
-      ) : null}
-
-      {obj.type === "equation" ? (
-        <EquationEditor
-          equation={obj}
-          actions={actions}
-          registerFirstField={registerFirstField}
-          onSolve={onSolve ? () => onSolve(obj.id) : undefined}
-        />
-      ) : null}
-
-      <TextField
-        label="Name"
-        value={obj.label}
-        placeholder={displayName({ ...obj, label: "" })}
-        hint="What a screen reader calls this object."
-        onCommit={(label) => actions.rename(id, label)}
-        inputRef={(el) => {
-          registerNameField(el);
-          const ownFirst = ["equation", "graph", "geometry", "image", "table"].includes(obj.type);
-          if (!hasText && !ownFirst) {
-            registerFirstField(el);
-          }
-        }}
-      />
-
-      {canLink(obj) ? <LinkDetails obj={obj} actions={actions} inputRef={registerLinkField} /> : null}
-
-      {obj.type === "shape" && isBoxKind(obj.kind) ? (
-        <SelectField<BoxKind>
-          label="Shape"
-          value={obj.kind}
-          options={BOX_KINDS.map((k) => ({ value: k, label: k[0]!.toUpperCase() + k.slice(1) }))}
-          onChange={(kind) => actions.update(id, { kind })}
-        />
-      ) : null}
-
-      <fieldset className="flex flex-col gap-2">
-        <legend className="font-semibold">
-          {isLine || obj.type === "freehand" ? "Start point" : "Position (top-left corner)"}
-        </legend>
-        <div className="grid grid-cols-2 gap-2">
+      <div className={SECTION}>
+        <h3 className={SECTION_TITLE}>Size and place</h3>
+        {obj.type === "shape" && isBoxKind(obj.kind) ? (
+          <SelectField<BoxKind>
+            label="Shape"
+            value={obj.kind}
+            options={BOX_KINDS.map((k) => ({ value: k, label: k[0]!.toUpperCase() + k.slice(1) }))}
+            onChange={(kind) => actions.update(id, { kind })}
+          />
+        ) : null}
+        <fieldset className={pointGroup}>
+          <legend className="sr-only">
+            {isLine || obj.type === "freehand" ? "Start point" : "Position (top-left corner)"}
+          </legend>
           <NumberField
             label="X"
             value={obj.position.x}
@@ -216,13 +236,10 @@ export function Inspector({
             value={obj.position.y}
             onCommit={(y) => actions.moveTo(id, { x: obj.position.x, y })}
           />
-        </div>
-      </fieldset>
-
-      {hasSize ? (
-        <fieldset className="flex flex-col gap-2">
-          <legend className="font-semibold">Size</legend>
-          <div className="grid grid-cols-2 gap-2">
+        </fieldset>
+        {hasSize ? (
+          <fieldset className={pointGroup}>
+            <legend className="sr-only">Size</legend>
             <NumberField
               label="Width"
               min={0}
@@ -235,78 +252,53 @@ export function Inspector({
               value={obj.size.height}
               onCommit={(height) => actions.resize(id, { width: obj.size.width, height })}
             />
-          </div>
-        </fieldset>
-      ) : null}
-
-      {doc && obj.type === "frame" ? <FrameContents frame={obj} doc={doc} actions={actions} /> : null}
-      {doc && obj.type !== "frame" ? <FrameChoice obj={obj} doc={doc} actions={actions} /> : null}
-
-      {/* A frame can't be turned. */}
-      <div className="grid grid-cols-2 gap-2" hidden={obj.type === "frame"}>
-        <NumberField
-          label="Rotation (degrees)"
-          value={obj.rotation}
-          step={15}
-          onCommit={(deg) => actions.rotate(id, deg)}
-        />
-        {textLike ? (
-          <SelectField
-            label={obj.type === "equation" ? "Equation size" : "Text size"}
-            value={String(obj.fontSize)}
-            options={[
-              ...(FONT_SIZES.includes(obj.fontSize as (typeof FONT_SIZES)[number])
-                ? []
-                : [{ value: String(obj.fontSize), label: String(Math.round(obj.fontSize)) }]),
-              ...FONT_SIZES.map((s) => ({ value: String(s), label: String(s) })),
-            ]}
-            onChange={(size) => {
-              rememberTextSize(obj.type === "equation" ? "equation" : "text", Number(size));
-              actions.setFontSize(id, Number(size));
-            }}
-          />
+          </fieldset>
         ) : null}
+        {/* A frame can't be turned. */}
+        <div className="grid grid-cols-2 gap-3" hidden={obj.type === "frame"}>
+          <NumberField
+            label="Rotation (degrees)"
+            value={obj.rotation}
+            step={15}
+            onCommit={(deg) => actions.rotate(id, deg)}
+          />
+          {textLike ? (
+            <SelectField
+              label={obj.type === "equation" ? "Equation size" : "Text size"}
+              value={String(obj.fontSize)}
+              options={[
+                ...(FONT_SIZES.includes(obj.fontSize as (typeof FONT_SIZES)[number])
+                  ? []
+                  : [{ value: String(obj.fontSize), label: String(Math.round(obj.fontSize)) }]),
+                ...FONT_SIZES.map((s) => ({ value: String(s), label: String(s) })),
+              ]}
+              onChange={(size) => {
+                rememberTextSize(obj.type === "equation" ? "equation" : "text", Number(size));
+                actions.setFontSize(id, Number(size));
+              }}
+            />
+          ) : null}
+        </div>
+        {doc && obj.type === "frame" ? <FrameContents frame={obj} doc={doc} actions={actions} /> : null}
+        {doc && obj.type !== "frame" ? <FrameChoice obj={obj} doc={doc} actions={actions} /> : null}
       </div>
 
-      {obj.type === "graph" ? (
-        <GraphEditor
-          graph={obj}
-          actions={actions}
-          registerFirstField={registerFirstField}
-          onInteractive={onInteractive ? () => onInteractive(obj.id) : undefined}
-        />
-      ) : null}
-
-      {obj.type === "geometry" ? (
-        <GeometryDetails
-          geometry={obj}
-          actions={actions}
-          registerFirstField={registerFirstField}
-          onGeometry={onGeometry ? () => onGeometry(obj.id) : undefined}
-        />
-      ) : null}
-
-      <div
-        className="grid grid-cols-2 gap-2"
-        hidden={obj.type === "graph" || obj.type === "geometry" || obj.type === "image" || obj.type === "frame"}
-      >
-        <SelectField
-          label={textLike ? "Color" : "Outline color"}
-          value={obj.style.stroke}
-          options={colorOptions(STROKE_COLORS, obj.style.stroke)}
-          onChange={(stroke) => actions.setStyle(id, { stroke })}
-        />
-        {obj.type === "shape" && !isLine ? (
-          <SelectField
-            label="Fill"
-            value={obj.style.fill ?? "none"}
-            options={colorOptions(FILL_COLORS, obj.style.fill, "No fill")}
-            onChange={(fill) => actions.setStyle(id, { fill: fill === "none" ? null : fill })}
+      {styled ? (
+        <div className={SECTION}>
+          <h3 className={SECTION_TITLE}>Style</h3>
+          <SelectionStyle
+            label="Style"
+            testId="details-style"
+            align="start"
+            parts={styleParts(obj)}
+            value={shownStyleOf([obj])}
+            dark={dark}
+            onChange={(style) => actions.setStyle(id, style)}
           />
-        ) : null}
-      </div>
+        </div>
+      ) : null}
 
-      <div className="flex flex-wrap gap-2">
+      <div className={`${SECTION} flex-row flex-wrap border-b-0`}>
         <Button icon={<LocateFixed size={20} />} onClick={() => onShowOnCanvas([id])}>
           Show on canvas
         </Button>

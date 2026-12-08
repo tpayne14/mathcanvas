@@ -1,5 +1,5 @@
 import type { MathfieldElement } from "mathlive";
-import { Hand } from "lucide-react";
+import { Check, Hand, Keyboard } from "lucide-react";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
 import type { CanvasController } from "../canvas";
 import {
@@ -9,13 +9,21 @@ import {
   DEFAULT_NUMBER_LINE_SIZE,
 } from "../doc/factories";
 import { plainLetters } from "../math/mathlive-setup";
-import { Button } from "./Button";
+import { Button } from "./base";
 import { focusField } from "./focusField";
 import { rememberedTextSize } from "../settings/settings";
 import type { InlineEdit, Placed } from "./inlineEdit";
 import type { PlacementTool } from "./tools";
 import { onVirtualReturn } from "./math/virtualReturn";
 import { useKeyboardInset } from "./math/useKeyboardInset";
+
+/** What the island under a formula inserts (the canvas's Placing a formula). */
+const INSERTS = [
+  { name: "Fraction", shown: "a⁄b", latex: "\\frac{#@}{#?}" },
+  { name: "Power", shown: "x²", latex: "#@^{#?}" },
+  { name: "Square root", shown: "√", latex: "\\sqrt{#0}" },
+  { name: "Pi", shown: "π", latex: "\\pi" },
+] as const;
 
 /** A drag shorter than this (screen pixels) is a click: the graph gets its default size. */
 const CLICK_SLOP = 8;
@@ -256,47 +264,89 @@ export function InlineMathEditor(props: {
           style={{ left: at.x, top: at.y, width: edit.size.width * zoom, height: edit.size.height * zoom }}
         />
       ) : null}
+      {/* Escape is caught here for the island's buttons; the div itself isn't a control. */}
+      {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions */}
       <div
         ref={holder}
-        className="fixed z-[7] flex flex-col items-start gap-1"
+        className="fixed z-[7] flex flex-col items-start gap-2"
+        onKeyDown={(e) => {
+          // Escape from the island's buttons finishes too, as it does in the field.
+          if (e.key === "Escape" && e.target !== field.current) {
+            e.preventDefault();
+            finishRef.current(true);
+          }
+        }}
         style={{ left: at.x, top: keyboardInset ? Math.min(at.y, window.innerHeight - keyboardInset - 96) : at.y }}
       >
         <math-field
           ref={field}
           aria-label={label}
           data-testid="inline-math"
-          className="mc-inline-math min-w-24 rounded-md border-2 border-accent bg-bg px-1 text-fg shadow-md"
+          className="min-w-24 rounded-(--mc-radius) border-0 bg-bg px-2 py-0.5 text-fg shadow-[0_0_0_2px_var(--mc-accent),var(--mc-shadow)]"
           style={{ fontSize: isGraph ? undefined : Math.max(16, edit.fontSize * zoom) }}
         />
-        {interactive ? (
+        {/* The canvas's Placing a formula: a small island under the field for what's hard to type, and Done. No
+            Cancel: clicking away or Escape does that. Pressing these never takes the focus from the field. */}
+        <div
+          role="toolbar"
+          aria-label="Formula"
+          className="flex flex-wrap items-center gap-(--mc-size-gap) rounded-(--mc-radius-lg) border border-solid border-line bg-bg p-1 shadow-(--mc-shadow)"
+          // On a narrow screen it wraps rather than run off the edge.
+          style={{ maxWidth: Math.max(160, window.innerWidth - at.x - 8) }}
+          onMouseDown={(e) => e.preventDefault()}
+        >
+          {INSERTS.map((item) => (
+            <Button
+              key={item.name}
+              variant="quiet"
+              aria-label={item.name}
+              tooltip={item.name}
+              className="px-1.5 font-sans text-[1.0625rem]"
+              onClick={() => {
+                field.current?.executeCommand(["insert", item.latex]);
+                field.current?.focus();
+              }}
+            >
+              <span aria-hidden="true">{item.shown}</span>
+            </Button>
+          ))}
           <Button
-            variant="default"
-            icon={<Hand size={18} />}
-            className="text-sm shadow-md"
-            title="Place points, lines and shading by dragging them onto a bigger graph"
-            data-inline-interactive=""
-            // Focus stays in the field until the click lands, so pressing it isn't "clicking away".
-            onMouseDown={(e) => e.preventDefault()}
+            variant="quiet"
+            iconOnly
+            icon={<Keyboard size={20} />}
+            aria-label="Math keyboard"
             onClick={() => {
-              if (finished.current) return;
-              finished.current = true;
-              interactive(field.current?.value ?? "");
+              const keyboard = window.mathVirtualKeyboard;
+              if (keyboard.visible) keyboard.hide();
+              else keyboard.show();
+              field.current?.focus();
             }}
-            onKeyDown={(e) => {
-              if (e.key === "Escape") {
-                e.preventDefault();
-                finishRef.current(true);
+          />
+          <span aria-hidden="true" className="mx-0.5 w-px self-stretch bg-line" />
+          {interactive ? (
+            <Button
+              variant="quiet"
+              icon={<Hand size={18} />}
+              title="Place points, lines and shading by dragging them onto a bigger graph"
+              data-inline-interactive=""
+              onClick={() => {
+                if (finished.current) return;
+                finished.current = true;
+                interactive(field.current?.value ?? "");
+              }}
+              onBlur={() =>
+                requestAnimationFrame(() => {
+                  if (!holder.current?.contains(document.activeElement)) finishRef.current(false);
+                })
               }
-            }}
-            onBlur={() =>
-              requestAnimationFrame(() => {
-                if (!holder.current?.contains(document.activeElement)) finishRef.current(false);
-              })
-            }
-          >
-            Interactive graphing
+            >
+              Interactive graphing
+            </Button>
+          ) : null}
+          <Button variant="primary" icon={<Check size={18} />} onClick={() => finishRef.current(false)}>
+            Done
           </Button>
-        ) : null}
+        </div>
       </div>
     </>
   );

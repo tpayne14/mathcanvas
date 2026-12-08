@@ -3,9 +3,9 @@ import type { ComponentPropsWithRef, ReactNode } from "react";
 type Variant = "default" | "primary" | "danger" | "tool" | "ghost";
 
 const VARIANTS: Record<Variant, string> = {
-  default: "border-border bg-surface text-fg hover:bg-surface-2",
+  default: "border-border bg-bg text-fg hover:bg-surface-2",
   primary: "border-accent bg-accent text-accent-fg hover:opacity-90",
-  danger: "border-danger bg-surface text-danger hover:bg-surface-2",
+  danger: "border-danger bg-bg text-danger hover:bg-surface-2",
   // Toggle buttons on a floating toolbar: no border until pressed. The pressed state shows a
   // border, filled background and bold text, so it is never conveyed by color alone.
   tool: "border-transparent bg-transparent text-fg hover:bg-surface-2 aria-pressed:border-fg aria-pressed:bg-selected aria-pressed:font-bold aria-pressed:outline-2 aria-pressed:outline-fg aria-pressed:-outline-offset-4",
@@ -33,7 +33,7 @@ export function Button({
   return (
     <button
       type={type}
-      className={`inline-flex min-h-(--mc-target) min-w-(--mc-target) items-center justify-center gap-2 rounded-md border-2 px-2.5 py-1 leading-tight disabled:cursor-not-allowed disabled:opacity-50 ${VARIANTS[variant]} ${className}`}
+      className={`inline-flex min-h-(--mc-size-target) min-w-(--mc-size-target) items-center justify-center gap-2 rounded-(--mc-radius) border-(length:--mc-border-width) border-solid px-3 py-1 leading-tight disabled:cursor-not-allowed disabled:opacity-50 ${VARIANTS[variant]} ${className}`}
       {...rest}
     >
       {icon ? (

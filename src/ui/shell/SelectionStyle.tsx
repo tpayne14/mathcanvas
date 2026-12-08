@@ -30,6 +30,10 @@ export interface SelectionStyleProps {
   /** Bold, italics and underline for the text selected: each on, off, or mixed (null). Missing: not shown. */
   textStyle?: Record<TextStyleKey, boolean | null>;
   onTextStyle?(key: TextStyleKey, on: boolean): void;
+  /** The test id: "style-bar" in the contextual bar, another where the same controls show elsewhere (Details). */
+  testId?: string;
+  /** Where the controls sit: centered in the bar, or from the start of a drawer's section. */
+  align?: "center" | "start";
 }
 
 /**
@@ -45,13 +49,15 @@ export function SelectionStyle({
   strokePicks = STROKE_PICKS,
   textStyle,
   onTextStyle,
+  testId = "style-bar",
+  align = "center",
 }: SelectionStyleProps) {
   return (
     <div
       role="group"
       aria-label={label}
-      data-testid="style-bar"
-      className="flex max-w-full flex-wrap items-center justify-center gap-(--mc-size-gap)"
+      data-testid={testId}
+      className={`flex max-w-full flex-wrap items-center gap-(--mc-size-gap) ${align === "start" ? "justify-start" : "justify-center"}`}
     >
       {parts.stroke ? (
         <ColorSwatches
