@@ -1377,29 +1377,30 @@ function relationAt(latex: string): { at: number; length: number } | null {
   return null;
 }
 
-/** Text safe inside \text{…}. */
-function textLatex(text: string): string {
-  return text.replace(/[\\{}$&#^_%~]/g, "");
+/** A line cut at its top-level relation sign ("2x+3=7" into "2x+3", "=", "7"), or null when it has none. */
+export function splitRelation(latex: string): { left: string; relation: string; right: string } | null {
+  const at = relationAt(latex);
+  if (!at) return null;
+  return {
+    left: latex.slice(0, at.at).trim(),
+    relation: latex.slice(at.at, at.at + at.length),
+    right: latex.slice(at.at + at.length).trim(),
+  };
 }
 
 /**
  * An equation with its steps as one piece of LaTeX for the board: each step on
- * a line of its own under the one before, lined up at the equals sign, with
- * its note beside it.
+ * a line of its own under the one before, lined up at the equals sign.
  */
 export function workedLatex(
   latex: string,
   solving: { variable: string; steps: readonly StepLike[] } | undefined,
 ): string {
   if (!solving?.steps.length) return latex;
-  const rows: string[] = [];
-  let previous = latex;
-  [latex, ...solving.steps.map((s) => s.latex)].forEach((line, i) => {
+  // No notes beside the lines (the owner's decision, 8 December 2026): the lines alone, lined up on the sign.
+  const rows = [latex, ...solving.steps.map((s) => s.latex)].map((line) => {
     const split = relationAt(line);
-    const aligned = split ? `${line.slice(0, split.at)}&${line.slice(split.at)}` : `&${line}`;
-    const note = i === 0 ? "" : stepNote(previous, line, solving.variable).text;
-    rows.push(note ? `${aligned}&&\\textcolor{#5c5c5c}{\\text{${textLatex(note)}}}` : aligned);
-    previous = line;
+    return split ? `${line.slice(0, split.at)}&${line.slice(split.at)}` : `&${line}`;
   });
   return `\\begin{aligned}${rows.join("\\\\")}\\end{aligned}`;
 }

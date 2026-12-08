@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { ToolButton } from "../base";
+import { setRef } from "../base/behaviour";
 import { MENU_ITEM, MENU_PANEL, MENU_TITLE } from "../base/menuStyles";
 import { ICON, ISLAND } from "../base/styles";
 
@@ -88,7 +89,9 @@ export function ModeDock({ label, groups, active, onSelect, testId, className = 
         setLast((prev) => ({ ...prev, [item.flyout]: active }));
 
   useEffect(() => {
-    nav.current?.querySelector<HTMLElement>("[aria-pressed=true]")?.scrollIntoView?.({ inline: "nearest", block: "nearest" });
+    nav.current
+      ?.querySelector<HTMLElement>("[aria-pressed=true]")
+      ?.scrollIntoView?.({ inline: "nearest", block: "nearest" });
   }, [active]);
 
   const divider = <span aria-hidden="true" className="mx-1 my-1.5 w-px shrink-0 self-stretch bg-line" />;
@@ -97,8 +100,7 @@ export function ModeDock({ label, groups, active, onSelect, testId, className = 
       {...navProps}
       ref={(el) => {
         nav.current = el;
-        if (typeof navRef === "function") navRef(el);
-        else if (navRef) (navRef as { current: HTMLElement | null }).current = el;
+        setRef(navRef, el);
       }}
       aria-label={label}
       data-floating-bar=""
@@ -129,15 +131,7 @@ export function ModeDock({ label, groups, active, onSelect, testId, className = 
   );
 }
 
-function ToolItem({
-  tool,
-  active,
-  onSelect,
-}: {
-  tool: ModeTool;
-  active: string;
-  onSelect: ModeDockProps["onSelect"];
-}) {
+function ToolItem({ tool, active, onSelect }: { tool: ModeTool; active: string; onSelect: ModeDockProps["onSelect"] }) {
   // How it was pressed: a keyboard press arrives as a click with no pointer (detail 0).
   const detail = useRef(1);
   return (
@@ -275,6 +269,7 @@ function FlyoutButton({
           ref={menu}
           id={id}
           role="menu"
+          tabIndex={-1}
           aria-label={item.flyout}
           data-testid={item.menuTestId}
           onKeyDown={onKey}

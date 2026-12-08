@@ -41,6 +41,13 @@ export interface SettingsValues {
   letterShortcuts: boolean;
   /** A one-line key hint at the top center for the tool, mode or editor in hand (docs/design-system.md). */
   keyHints: boolean;
+  /**
+   * Solving step by step shows a green check or a red X beside each line (the owner's decision, 8 December 2026).
+   * A teacher's choice for now; it moves to class settings in Phase 3.
+   */
+  solveMarks: boolean;
+  /** Solving step by step offers hints. A teacher's choice for now; it moves to class settings in Phase 3. */
+  solveHints: boolean;
   /** The old sidebar (before the List and Details drawers); kept so settings saved with it still load. */
   sidebarOpen: boolean;
   /** The List drawer (the outline) is open (on wide screens). Closed by default. */
@@ -114,6 +121,8 @@ export const DEFAULT_SETTINGS: SettingsValues = {
   showToolNames: false,
   letterShortcuts: true,
   keyHints: true,
+  solveMarks: true,
+  solveHints: true,
   sidebarOpen: false,
   listOpen: false,
   workspace: "all",

@@ -63,7 +63,7 @@ export const EDITOR_HINTS: Record<EditorKind, Hint> = {
 const MODE_HINTS: Record<ModeKind, Hint> = {
   geometry: [words("Drag a shape from the sidebar"), key("Esc", "back")],
   graphing: [words("Drag a piece from the sidebar onto the graph"), key("Esc", "back")],
-  solving: [words("Editing the equation"), key("Esc", "back")],
+  solving: [words("Write the next line"), key("Tab", "other side"), key("Enter", "check"), key("Esc", "stop")],
 };
 
 const SELECTION: Hint = [key("Enter", "to edit"), key("Del", "to delete"), key("Arrows", "to nudge")];

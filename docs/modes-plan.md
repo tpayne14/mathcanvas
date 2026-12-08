@@ -97,4 +97,9 @@ Delete `src/ui/Island.tsx`, and `src/ui/Button.tsx` if nothing else uses it (lis
 
 ## Progress
 
-- 8 December 2026: plan saved, claimed on the board. Nothing built yet.
+- 8 December 2026: plan saved, claimed on the board.
+- **Step 1 done** (shared pieces): `ModeDock` (with flyouts), `ModeTop`, `ModePanel`, `ModeCorners`; `ZoomBar` takes an optional `percent` and an optional Fit. `Menu` items can carry `data-*` (`MenuItem.data`). Unit tests in `ModeDock.test.tsx`.
+- **Step 2 done** (Solving on the board), checked by screenshot against the artboard in light and dark (1440×900): `SolveSteps.tsx` is rewritten as an overlay on the equation's own box (one CSS grid `auto auto auto 1fr`, two MathLive fields for the new line, marks, one hint line, the `Equation tools` bar with Check, Hint, Read aloud and More). Settings → Solving has the two switches (`solveMarks`, `solveHints`). `workedLatex` no longer writes notes on the board; `splitRelation` is new. `MODE_HINTS.solving` has the new wording. The dialog, its header, its Read steps island, `solve-equation-area` and the Solve for select are gone.
+  - Decisions inside the plan's room: a wrong line stays, and the next line is checked against the last line that was *not* wrong (otherwise a correct line after a mistake would be marked wrong). A sign typed or said in the left field moves the rest to the right side. The inequality sign menu is out of the Tab order (Tab goes from side to side) and the same choices are in More. A line that can't be read shows a red X and is not kept.
+  - Test changes: `e2e/solving.spec.ts` rewritten (7 tests, the "=" alignment by bounding boxes included); `e2e/phone.spec.ts` solving tests use `solve-left`; `solve-feedback`, `solve-keep` and the "Take back the last step" button are gone with the dialog (Take back is a More item with `data-solve-take-back`). The unit test checks structure, because jsdom has no layout.
+  - **Not done:** `docs/prototype/ui-prototype.html` still shows its own older solving panel (with step notes); updating it to the new look is left for a later change.

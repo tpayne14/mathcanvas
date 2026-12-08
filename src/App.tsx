@@ -231,7 +231,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   const solving = solvingId && doc.objects[solvingId]?.type === "equation" ? solvingId : null;
   const geometryOpen = geometryId && doc.objects[geometryId]?.type === "geometry" ? geometryId : null;
   /** Something covers the board and sidebar: they're out of reach until it closes. */
-  const covered = Boolean(graphing || solving || geometryOpen);
+  const covered = Boolean(graphing || geometryOpen);
   const [canvasReady, setCanvasReady] = useState(false);
   /** Text or a table being edited in place on the board (reported by the canvas). */
   const [boardEditing, setBoardEditing] = useState<"text" | "table" | null>(null);
@@ -1151,7 +1151,9 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   // What the key hint at the top says (src/ui/hints.ts): the editor, else the tool, else the selection.
   const hintContext: HintContext | null = covered
     ? null
-    : inlineEdit
+    : solving
+      ? { kind: "mode", mode: "solving" }
+      : inlineEdit
       ? { kind: "editing", editor: "formula" }
       : graphEdit
         ? { kind: "editing", editor: "graph" }
@@ -1204,7 +1206,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
               inert={boardInert}
             >
               <div className="flex flex-col gap-2">
-                <div className={geometryOpen || graphing || solving ? "hidden" : "contents"}>
+                <div className={geometryOpen || graphing ? "hidden" : "contents"}>
                   <TopCorners
                     menuItems={menuItems}
                     menuFooter={menuFooter}
@@ -1281,7 +1283,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                 </div>
                 {/* The tool style bar (for the drawing tool in hand) just above the dock, which is centered. */}
                 <div
-                  className={`flex min-w-0 flex-col items-center gap-2 ${cornersBesideDock ? "mx-auto max-w-[calc(100%-39rem)]" : ""} ${geometryOpen || graphing || solving ? "hidden" : ""}`}
+                  className={`flex min-w-0 flex-col items-center gap-2 ${cornersBesideDock ? "mx-auto max-w-[calc(100%-39rem)]" : ""} ${geometryOpen || graphing ? "hidden" : ""}`}
                 >
                   {toolStyle && !placement && tool !== "select" && canvasReady && !boardInert ? (
                     <ToolStyleBar
@@ -1432,7 +1434,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                   onReplace={replacePicture}
                   canvas={canvas}
                   pinned={compact && !shortScreen}
-                  hidden={Boolean(placement || inlineEdit || graphEdit)}
+                  hidden={Boolean(placement || inlineEdit || graphEdit || solving)}
                   onEdit={(id) => editOnBoard(id)}
                   onRead={reader.supported ? (objects) => reader.read(textForObjects(objects)) : undefined}
                   onDetails={() => {
@@ -1500,12 +1502,6 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                   speaking: reader.speaking,
                   read: (text) => reader.read(text),
                   stop: reader.stop,
-                }}
-                history={{
-                  canUndo: Boolean(lastPast),
-                  canRedo: Boolean(lastFuture),
-                  undoLabel: lastPast,
-                  redoLabel: lastFuture,
                 }}
               />
             ) : null}

@@ -74,6 +74,7 @@ const SECTIONS = [
   { id: "drawing", label: "Drawing" },
   { id: "sounds", label: "Graph sounds" },
   { id: "geometry", label: "Geometry" },
+  { id: "solving", label: "Solving" },
   { id: "privacy", label: "Privacy" },
 ] as const;
 type SectionId = (typeof SECTIONS)[number]["id"];
@@ -406,6 +407,26 @@ function SectionBody({ id, open, onShortcuts }: { id: SectionId; open: boolean; 
             description="While dragging a corner, an angle within 2 degrees of 90 becomes exactly 90."
             checked={settings.snapRightAngles}
             onCheckedChange={(snapRightAngles) => settings.update({ snapRightAngles })}
+          />
+        </Section>
+      );
+    case "solving":
+      return (
+        <Section>
+          <p className="m-0 text-(length:--mc-text-sm) text-muted">
+            For teachers. These will move to class settings.
+          </p>
+          <Switch
+            label="Show right or wrong marks"
+            description="A green check or a red X beside each line of a step-by-step solution. Off, Check still accepts the line and shows no mark."
+            checked={settings.solveMarks}
+            onCheckedChange={(solveMarks) => settings.update({ solveMarks })}
+          />
+          <Switch
+            label="Allow hints"
+            description="A Hint button that says where to look, then the move to make, then the next line. Off, there is no Hint button or hint line."
+            checked={settings.solveHints}
+            onCheckedChange={(solveHints) => settings.update({ solveHints })}
           />
         </Section>
       );

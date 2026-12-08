@@ -9,6 +9,7 @@ import {
   solvedMessage,
   solvedState,
   solvingVariables,
+  splitRelation,
   stepNote,
   workedLatex,
   type Phrase,
@@ -261,8 +262,14 @@ describe("on the board", () => {
         steps: [{ latex: "2x=4" }, { latex: "x\\le 2" }],
       }),
     ).toBe(
-      "\\begin{aligned}2x+3&=7\\\\2x&=4&&\\textcolor{#5c5c5c}{\\text{subtract 3 from both sides}}\\\\x&\\le 2&&\\textcolor{#5c5c5c}{\\text{not the same answer}}\\end{aligned}",
+      "\\begin{aligned}2x+3&=7\\\\2x&=4\\\\x&\\le 2\\end{aligned}",
     );
+  });
+
+  it("cuts a line at its relation sign", () => {
+    expect(splitRelation("2x+3=7")).toEqual({ left: "2x+3", relation: "=", right: "7" });
+    expect(splitRelation("x\\le 2")).toEqual({ left: "x", relation: "\\le", right: "2" });
+    expect(splitRelation("\\frac{a=b}{2}")).toBeNull();
   });
 });
 

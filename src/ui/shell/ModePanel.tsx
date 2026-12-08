@@ -31,6 +31,8 @@ export function ModePanel({
     returnFocus?.current?.focus();
   };
   return (
+    // Escape is caught here as it bubbles from whatever inside the panel has focus.
+    // eslint-disable-next-line jsx-a11y/no-static-element-interactions
     <section
       {...rest}
       data-floating-bar=""

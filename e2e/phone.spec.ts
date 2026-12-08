@@ -44,7 +44,7 @@ test.describe("on a phone", () => {
       .getByRole("toolbar", { name: /tools$/ })
       .getByRole("button", { name: "Solve step by step" })
       .click();
-    const field = page.getByTestId("solve-steps").locator("math-field");
+    const field = page.getByTestId("solve-left");
     await expect(field).toBeVisible();
     await field.tap();
     await expect(page.locator(".ML__keyboard .MLK__plate").first()).toBeVisible();
@@ -61,7 +61,7 @@ test.describe("on a phone", () => {
       .getByRole("toolbar", { name: /tools$/ })
       .getByRole("button", { name: "Solve step by step" })
       .click();
-    const field = page.getByTestId("solve-steps").locator("math-field");
+    const field = page.getByTestId("solve-left");
     await field.tap();
     const visible = () =>
       page.evaluate(() =>

@@ -177,3 +177,26 @@ body:has(dialog[open], [data-canvas-bar] [aria-expanded="true"]) [data-testid="k
 html[data-motion="reduce"] .mc-key-hint {
   transition: none;
 }
+
+/* Solving on the board (docs/modes-plan.md, Step 2): a line's two sides are math fields drawn as underlined
+   blanks in the equation's own size. The active one is on the formula highlight with an accent underline. */
+.mc-solve-side {
+  min-width: 2.2em;
+  padding: 0 0.15em;
+  border: 0;
+  border-bottom: 2px solid var(--mc-border);
+  border-radius: 2px;
+  background: transparent;
+  color: var(--mc-fg);
+  font-size: inherit;
+  outline: none;
+  --_placeholder-color: var(--mc-muted);
+}
+.mc-solve-side:focus-within {
+  background: var(--mc-math-highlight);
+  border-bottom-color: var(--mc-accent);
+}
+.mc-solve-side::part(virtual-keyboard-toggle),
+.mc-solve-side::part(menu-toggle) {
+  display: none;
+}

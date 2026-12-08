@@ -2,29 +2,43 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
 import {
   addWithKeyboard,
-  boardKind,
   equationsOnBoard,
   expectAccessible,
   fakeRecognition,
   focusBoard,
   lastAnnouncement,
-  mathOnBoard,
   openApp,
   outlineItems,
   say,
   typeMath,
 } from "./helpers";
 
-const screen = (page: Page) => page.getByTestId("solve-steps");
-const stepField = (page: Page) => screen(page).locator("math-field");
-const feedback = (page: Page) => page.getByTestId("solve-feedback");
-const steps = (page: Page) => page.getByTestId("solve-step-list").getByRole("listitem");
+/** Solving step by step on the board (docs/modes-plan.md, Step 2): no dialog, the equation grows downward. */
+const card = (page: Page) => page.getByTestId("solve-steps");
+const left = (page: Page) => page.getByTestId("solve-left");
+const right = (page: Page) => page.getByTestId("solve-right");
+const lines = (page: Page) =>
+  page
+    .getByTestId("solve-step-list")
+    .getByRole("listitem")
+    .filter({ hasNot: page.getByTestId("solve-new-line") });
+const marks = (page: Page) => card(page).locator("[data-mark]");
+const bar = (page: Page) => page.getByRole("toolbar", { name: "Equation tools" });
 const details = (page: Page) => page.locator("#details-region");
 
-/** Types a step into the step box and checks it with Enter. */
-async function tryStep(page: Page, keys: string) {
-  await typeMath(page, stepField(page), keys);
+/** Writes the two sides of the next line (Tab moves from the left to the right) and checks it with Enter. */
+async function tryLine(page: Page, l: string, r: string) {
+  await typeMath(page, left(page), l);
+  await page.keyboard.press("Tab");
+  await expect(right(page)).toBeFocused();
+  await page.keyboard.type(r);
   await page.keyboard.press("Enter");
+}
+
+async function startSolving(page: Page, latex: string, y?: number) {
+  await addWithKeyboard(page, { kind: "Formula", latex, ...(y ? { y } : {}) });
+  await details(page).getByRole("button", { name: "Solve step by step" }).click();
+  await expect(card(page)).toBeVisible();
 }
 
 /** Says something with Shift + Space held, to the fake recognizer, and waits for it to be carried out. */
@@ -37,138 +51,172 @@ async function talk(page: Page, ...words: string[]) {
   await expect(page.getByTestId("mic").last()).toHaveAttribute("aria-pressed", "false");
 }
 
-test.describe("solving step by step", () => {
-  test("each step is checked, a mistake is explained, hints lead on, and the steps stay on the board", async ({
+test.describe("solving step by step, on the board", () => {
+  test("two fields, Tab between them, marks, a hint line, and the steps stay when it stops", async ({
     page,
   }, testInfo) => {
     await openApp(page);
-    await addWithKeyboard(page, { kind: "Formula", latex: "2x+3=7" });
-    await details(page).getByRole("button", { name: "Solve step by step" }).click();
+    await startSolving(page, "2x+3=7");
 
-    await expect(screen(page)).toBeVisible();
-    await expect(screen(page).getByRole("heading")).toHaveText(/Solve step by step: 2 x plus 3 equals 7/);
-    // The last step (so far, the equation) is in the box, ready to be changed into the next.
-    await expect(stepField(page)).toBeFocused();
-    await expect(stepField(page)).toHaveJSProperty("value", "2x+3=7");
+    // On the board, not over it: no dialog, the shell and its key hint are there, the first field has focus, empty.
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.getByTestId("key-hint")).toContainText("Write the next line");
+    await expect(left(page)).toBeFocused();
+    await expect(left(page)).toHaveJSProperty("value", "");
+    await expect(right(page)).toHaveJSProperty("value", "");
 
-    // A wrong step isn't kept: what went wrong is said, and it can be kept anyway.
-    await tryStep(page, "2x=10");
-    await expect(feedback(page)).toHaveAttribute("data-tone", "wrong");
-    await expect(feedback(page)).toContainText("On the left you subtracted");
-    expect(await lastAnnouncement(page, "assertive")).toBe(
-      "Not quite: that changes the answer. On the left you subtracted 3, but on the right you added 3. Do the same to both sides. Try again, or ask for a hint.",
-    );
-    await expect(page.locator("[data-solve-keep]")).toBeVisible();
-    await expect(steps(page)).toHaveCount(1);
+    // A wrong line stays, marked with an X and no words; the next line opens under it.
+    await tryLine(page, "2x", "10");
+    await expect(lines(page)).toHaveCount(2);
+    await expect(marks(page)).toHaveCount(1);
+    await expect(marks(page).first()).toHaveAttribute("data-mark", "wrong");
+    await expect(marks(page).first()).toHaveAccessibleName("Not right yet");
+    await expect(card(page)).not.toContainText(/same answer|subtract|you /i);
+    await expect(left(page)).toBeFocused();
+    await expect(left(page)).toHaveJSProperty("value", "");
     await testInfo.attach("mistake", { body: await page.screenshot(), contentType: "image/png" });
 
-    // A right one is kept, with what it did.
-    await tryStep(page, "2x=4");
-    await expect(feedback(page)).toHaveAttribute("data-tone", "right");
-    expect(await lastAnnouncement(page)).toBe("Yes, that keeps the same answer. You subtracted 3 from both sides.");
-    await expect(steps(page)).toHaveCount(2);
-    await expect(steps(page).nth(1)).toContainText("Step 1");
-    await expect(steps(page).nth(1)).toContainText("Subtract");
-    await expect(page.locator("[data-solve-keep]")).toHaveCount(0);
+    // The next line is checked against the last line that was not wrong: 2x = 4 is right.
+    await tryLine(page, "2x", "4");
+    await expect(lines(page)).toHaveCount(3);
+    await expect(marks(page).nth(1)).toHaveAttribute("data-mark", "ok");
+    await expect(marks(page).nth(1)).toHaveAccessibleName("Correct");
 
-    // Hints go further each time: where to look, the move, then the step itself, to check.
+    // Hints go further each time, under the lines, as one quiet line.
     const hint = page.locator("[data-solve-hint]");
     await hint.click();
+    await expect(page.getByTestId("solve-hints")).toContainText("Hint:");
     await expect(page.getByTestId("solve-hints")).toContainText("is being multiplied by");
-    await expect(hint).toHaveText("Another hint");
     await hint.click();
     await expect(page.getByTestId("solve-hints")).toContainText("Divide both sides by");
     await hint.click();
-    await expect(stepField(page)).toHaveJSProperty("value", "x=2");
-    await expect(stepField(page)).toBeFocused();
+    await expect(left(page)).toHaveJSProperty("value", "x");
+    await expect(right(page)).toHaveJSProperty("value", "2");
     await page.keyboard.press("Enter");
     await expect(page.getByTestId("solve-solved")).toContainText("Solved");
-    await expect(page.getByTestId("solve-solved")).toContainText("so they match");
-    expect(await lastAnnouncement(page)).toMatch(
-      /^Yes, that keeps the same answer\. You divided both sides by 2\. Solved: x equals 2\./,
-    );
+    await expect(marks(page).last()).toHaveAttribute("data-mark", "ok");
     await testInfo.attach("solved", { body: await page.screenshot(), contentType: "image/png" });
     await expectAccessible(page, testInfo, "solving");
 
-    // The board and sidebar are out of reach while it's open; Escape leaves.
-    await expect(page.locator("#canvas-region")).toHaveAttribute("inert", "");
+    // Escape stops; the lines stay on the equation, on the board and in its description.
     await page.keyboard.press("Escape");
-    await expect(screen(page)).toHaveCount(0);
+    await expect(card(page)).toHaveCount(0);
+    await expect(outlineItems(page).first()).toHaveAccessibleDescription(/Solving for x in 3 steps/);
+    await expect(equationsOnBoard(page)).not.toContainText("subtract");
 
-    // The steps are kept on the equation: on the board, lined up, and in its description.
-    const embed = equationsOnBoard(page);
-    const worked = /2 x plus 3 equals 7.*2 x equals 4.*x equals 2/;
-    // Excalidraw's live math is named with its steps; the new board's equation is named as in the outline
-    // and described with its steps, as the outline describes it.
-    if ((await boardKind(page)) === "svg") await expect(embed).toHaveAccessibleDescription(worked);
-    else await expect(embed).toHaveAccessibleName(worked);
-    await expect(mathOnBoard(page)).toContainText("subtract 3 from both sides");
-    await expect(outlineItems(page).first()).toHaveAccessibleDescription(
-      /Solving for x in 2 steps\. Step 1: 2 x equals 4, subtract 3 from both sides\. Step 2: x equals 2, divide both sides by 2\. Solved: x equals 2/,
-    );
-    await testInfo.attach("board", { body: await page.screenshot(), contentType: "image/png" });
-
-    // Each step is its own undo step.
+    // Each line is its own undo step.
     await focusBoard(page);
     await page.keyboard.press("ControlOrMeta+Z");
-    await expect(embed).not.toContainText("divide both sides");
-    expect(await lastAnnouncement(page)).toBe("Undid: Added step 2, x equals 2, to 2 x plus 3 equals 7");
+    expect(await lastAnnouncement(page)).toMatch(/^Undid: Added step 3/);
 
-    // Enter on an equation with steps goes on solving it.
+    // Enter on an equation with steps goes on solving it, from the last line.
     await page.keyboard.press("Enter");
-    await expect(screen(page)).toBeVisible();
-    await expect(steps(page)).toHaveCount(2);
-    await expect(stepField(page)).toHaveJSProperty("value", "2x=4");
-    await page.locator("[data-solve-take-back]").click();
-    await expect(steps(page)).toHaveCount(1);
-    await expect(stepField(page)).toHaveJSProperty("value", "2x+3=7");
-    await page.locator("[data-solve-done]").click();
-    await expect(screen(page)).toHaveCount(0);
-    await expect(details(page).getByRole("button", { name: "Solve step by step" })).toBeVisible();
+    await expect(card(page)).toBeVisible();
+    await expect(lines(page)).toHaveCount(4);
+    await bar(page).getByRole("button", { name: "More" }).click();
+    await page.getByRole("menuitem", { name: "Take back" }).click();
+    await expect(lines(page)).toHaveCount(3);
+    await bar(page).getByRole("button", { name: "More" }).click();
+    await page.getByRole("menuitem", { name: "Stop solving" }).click();
+    await expect(card(page)).toHaveCount(0);
   });
 
-  test("inequalities flip their sign for a negative number, and solving for another letter", async ({ page }) => {
+  test("every line is lined up on the equals sign, the one being written too", async ({ page }) => {
     await openApp(page);
-    await addWithKeyboard(page, { kind: "Formula", latex: "-2x<6" });
+    await startSolving(page, "2x+3=7");
+    await tryLine(page, "2x", "4");
+    await tryLine(page, "x", "2");
+    const xs = await page
+      .getByTestId("solve-step-list")
+      .locator('[data-side="relation"]')
+      .evaluateAll((cells) => cells.map((c) => Math.round(c.getBoundingClientRect().left)));
+    expect(xs).toHaveLength(4);
+    expect(new Set(xs).size).toBe(1);
+    // The left sides end at the same place too: right-aligned.
+    const ends = await page
+      .getByTestId("solve-step-list")
+      .locator('[data-side="left"]')
+      .evaluateAll((cells) => cells.map((c) => Math.round(c.getBoundingClientRect().right)));
+    expect(new Set(ends).size).toBe(1);
+  });
+
+  test("with the marks off Check still accepts the line and shows none; with hints off there is no Hint", async ({
+    page,
+  }) => {
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Formula", latex: "2x+3=7" });
+    await page.getByRole("button", { name: "Menu", exact: true }).click();
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Settings" });
+    await dialog.getByRole("button", { name: "Solving" }).click();
+    await expect(dialog).toContainText("For teachers. These will move to class settings.");
+    await dialog.getByRole("switch", { name: "Show right or wrong marks" }).click();
+    await dialog.getByRole("switch", { name: "Allow hints" }).click();
+    await page.keyboard.press("Escape");
+
+    await focusBoard(page);
+    await page.keyboard.press("Enter");
     await details(page).getByRole("button", { name: "Solve step by step" }).click();
-    await tryStep(page, "x<-3");
-    await expect(feedback(page)).toContainText("flip the inequality sign");
-    await tryStep(page, "x>-3");
-    await expect(feedback(page)).toHaveAttribute("data-tone", "right");
+    await expect(card(page)).toBeVisible();
+    await expect(page.locator("[data-solve-hint]")).toHaveCount(0);
+    await tryLine(page, "2x", "10");
+    await expect(lines(page)).toHaveCount(2);
+    await expect(marks(page)).toHaveCount(0);
+  });
+
+  test("an inequality keeps its sign, and solving for another letter is in More", async ({ page }) => {
+    await openApp(page);
+    await startSolving(page, "-2x<6");
+    await expect(page.getByRole("button", { name: /Relation: less than$/ })).toBeVisible();
+    await tryLine(page, "x", "-3");
+    await expect(marks(page).first()).toHaveAttribute("data-mark", "wrong");
+    await page.getByRole("button", { name: /Relation:/ }).click();
+    await page.getByRole("menuitem", { name: /greater than$/ }).click();
+    await tryLine(page, "x", "-3");
+    await expect(marks(page).last()).toHaveAttribute("data-mark", "ok");
     await expect(page.getByTestId("solve-solved")).toContainText("Solved");
     await page.keyboard.press("Escape");
 
-    await addWithKeyboard(page, { kind: "Formula", latex: "2x+y=5", y: 300 });
-    await details(page).getByRole("button", { name: "Solve step by step" }).click();
-    await screen(page).getByRole("combobox", { name: "Solve for" }).selectOption("y");
-    await tryStep(page, "y=5-2x");
-    await expect(feedback(page)).toHaveAttribute("data-tone", "right");
-    await expect(page.getByTestId("solve-solved")).toContainText("Solved");
+    await startSolving(page, "2x+y=5", 300);
+    await bar(page).getByRole("button", { name: "More" }).click();
+    await page.getByRole("menuitem", { name: "Solve for y" }).click();
+    await tryLine(page, "y", "5-2x");
+    await expect(marks(page).last()).toHaveAttribute("data-mark", "ok");
   });
 
-  test("by voice: “solve this”, the step said aloud, “hint” and “done”", async ({ page }) => {
+  test("a press away from the lines stops it, and the lines stay", async ({ page }) => {
+    await openApp(page);
+    await startSolving(page, "2x+3=7");
+    await tryLine(page, "2x", "4");
+    await expect(marks(page)).toHaveCount(1);
+    await page.mouse.click(900, 650);
+    await expect(card(page)).toHaveCount(0);
+    await expect(outlineItems(page).first()).toHaveAccessibleDescription(/Solving for x in 1 step/);
+  });
+
+  test("by voice: “solve this”, the line said aloud, “hint” and “done”", async ({ page }) => {
     await fakeRecognition(page);
     await openApp(page);
     await addWithKeyboard(page, { kind: "Formula", latex: "x+5=9" });
     await focusBoard(page);
 
     await talk(page, "solve this");
-    await expect(screen(page)).toBeVisible();
-    await expect(stepField(page)).toBeFocused();
-    // In the step box, "hint" asks for one; anything else is math.
+    await expect(card(page)).toBeVisible();
+    await expect(left(page)).toBeFocused();
     await talk(page, "hint");
     await expect(page.getByTestId("solve-hints")).toBeVisible();
-    // A whole step said aloud takes the place of the one in the box.
+    // A whole line said aloud goes into the two fields.
     await talk(page, "x equals 4");
-    await expect(stepField(page)).toHaveJSProperty("value", "x=4");
+    await expect(left(page)).toHaveJSProperty("value", "x");
+    await expect(right(page)).toHaveJSProperty("value", "4");
+    // In a field “done” presses Enter, which checks the line.
     await talk(page, "done");
-    await expect(feedback(page)).toHaveAttribute("data-tone", "right");
+    await expect(marks(page).last()).toHaveAttribute("data-mark", "ok");
     await expect(page.getByTestId("solve-solved")).toContainText("Solved");
-
-    // Away from the box, "done" closes it.
+    // Away from the fields, “done” stops.
     await page.locator("[data-solve-hint]").focus();
     await talk(page, "done");
-    await expect(screen(page)).toHaveCount(0);
+    await expect(card(page)).toHaveCount(0);
   });
 
   test("an expression without an equals sign can't be solved, and says why", async ({ page }) => {

@@ -27,6 +27,8 @@ export type MenuItem = {
   shortcut?: { label: string; keys: string };
   /** Starts a new group: a line above it (ContextMenu only). */
   groupStart?: boolean;
+  /** `data-*` attributes for the item (a hook for specs, such as `data-solve-take-back`). */
+  data?: Record<`data-${string}`, string>;
 };
 
 export type MenuProps = Omit<
@@ -242,6 +244,7 @@ export function Menu(props: MenuProps) {
                 tabIndex={-1}
                 aria-disabled={item.disabled || undefined}
                 aria-keyshortcuts={item.shortcut?.keys}
+                {...item.data}
                 onClick={() => choose(index)}
                 className={`${MENU_ITEM} ${dangerous(item.label) ? "text-danger" : ""}`}
               >
