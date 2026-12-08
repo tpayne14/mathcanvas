@@ -142,7 +142,7 @@ function SoundRow({
 
   if ("error" in trace) {
     return (
-      <div className="flex flex-col gap-1 border-t-2 border-border pt-3">
+      <div className="flex flex-col gap-1 border-0 border-t border-solid border-line pt-3">
         <p className="font-semibold">{title}</p>
         <p className="text-sm text-muted">Can't be played: {trace.error}</p>
       </div>

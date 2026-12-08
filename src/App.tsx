@@ -16,7 +16,7 @@ import { LiveRegions } from "./a11y/LiveRegions";
 import { textForBoard, textForObjects, useReadAloud } from "./audio/useReadAloud";
 import { Canvas, type CanvasController, type CanvasTool } from "./canvas";
 import type { ObjectChange } from "./doc/actions";
-import { displayName } from "./doc/naming";
+import { displayName, typeName } from "./doc/naming";
 import type { WorkspaceEvent } from "./doc/store";
 import {
   createFrame,
@@ -1524,13 +1524,15 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
               open={listOpen}
               onClose={() => setDrawer("list", false)}
               title="List"
+              titleExtra={`${doc.order.length} ${doc.order.length === 1 ? "thing" : "things"}`}
+              bodyClassName="flex flex-col p-0"
               initialFocus={quietDrawers ? bodyRef : undefined}
-              className={listOpen && detailsOpen && !phone ? "bottom-1/2! border-b-2!" : ""}
+              className={listOpen && detailsOpen && !phone ? "bottom-1/2! border-b!" : ""}
               id="list-drawer"
               inert={covered}
               returnFocus={listButton}
             >
-              <div id="outline-region" tabIndex={-1} className="flex shrink-0 flex-col">
+              <div id="outline-region" tabIndex={-1} className="flex min-h-0 flex-1 flex-col">
                 <OutlinePanel
                   doc={doc}
                   selection={selection}
@@ -1547,6 +1549,8 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
               open={detailsOpen}
               onClose={() => setDrawer("details", false)}
               title="Details"
+              titleExtra={selectedObjects.length === 1 ? typeName(selectedObjects[0]!) : undefined}
+              bodyClassName="p-0"
               initialFocus={quietDrawers ? bodyRef : undefined}
               className={listOpen && detailsOpen && !phone ? "top-1/2!" : ""}
               id="details-drawer"
@@ -1557,6 +1561,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                 <Inspector
                   objects={selectedObjects}
                   actions={actions}
+                  dark={resolved.canvasTheme === "dark"}
                   onShowOnCanvas={(ids) => {
                     if (phone) setDrawer("details", false);
                     canvas.current?.scrollToObjects(ids);

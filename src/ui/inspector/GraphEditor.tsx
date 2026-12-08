@@ -32,6 +32,7 @@ import { isSquareGraph, makeGraphSquare } from "../math/squareGraph";
 import { GraphSound } from "./GraphSound";
 import { NumberLinePiecesEditor, PlanePiecesEditor, PointLookFields } from "./PiecesEditor";
 import { rememberTextSize } from "../../settings/settings";
+import { GROUP, GROUP_TITLE } from "./sections";
 
 const ICON = 20;
 
@@ -39,8 +40,8 @@ function Section({ title, hidden, children }: { title: string; hidden?: boolean;
   if (hidden) return null;
   return (
     // min-w-0: a fieldset is never narrower than its contents by default, which pushed it past the sidebar's edge.
-    <fieldset className="flex min-w-0 flex-col gap-3 rounded-md border-2 border-border p-3">
-      <legend className="px-1 text-lg font-bold">{title}</legend>
+    <fieldset className={GROUP}>
+      <legend className={GROUP_TITLE}>{title}</legend>
       {children}
     </fieldset>
   );

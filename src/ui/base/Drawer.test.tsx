@@ -216,7 +216,8 @@ describe("Drawer", () => {
     expect(drawer.className).toContain("z-(--mc-z-drawer)");
     expect(drawer.className).toContain("duration-(--mc-duration)");
     expect(screen.getByText("The same board, as a list.").parentElement?.className).toContain("overflow-y-auto");
-    expect(closeButton()).toHaveTextContent("Close");
+    expect(closeButton()).toHaveAccessibleName("Close");
+    expect(closeButton().className).toContain("border-transparent");
     expect(closeButton().className).toContain("min-h-(--mc-size-target)");
     expect(closeButton().className).toContain("min-w-(--mc-size-target)");
     expect(screen.getByRole("heading").className).toContain("text-(length:--mc-text-lg)");
