@@ -135,6 +135,8 @@ dialog .ML__keyboard {
   height: 100% !important;
   overflow: visible !important;
   pointer-events: none;
+  /* The active tab's blue is too light on the keyboard's grey backdrop (axe, serious). */
+  --keyboard-toolbar-text-active: #0a4a94;
 }
 
 dialog .ML__keyboard .MLK__plate {

@@ -135,7 +135,7 @@ test.describe("saving, export and import", () => {
     await addWithKeyboard(page, { kind: "Text", text: "fonts load locally" });
     // Math fonts, the Compute Engine and the math keyboard must all be self-hosted too.
     await addWithKeyboard(page, { kind: "Formula", latex: "\\sqrt{x}+\\frac{1}{2}" });
-    await page.getByRole("button", { name: "Math keyboard for Formula" }).click();
+    await page.getByRole("button", { name: "Math keyboard for Equation" }).click();
     await addWithKeyboard(page, { kind: "Graph", latex: "y=mx+b" });
     await expect(mathOnBoard(page).locator(".ML__latex").first()).toBeVisible();
     await openSettings(page, "Look and text");
