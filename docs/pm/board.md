@@ -31,6 +31,7 @@ The owner's own items, from the roadmap. (The prototype testing, 0.3, was judged
 
 ## In progress
 
+- **The board items in Direction C** (8 December 2026, this session: https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ), at the owner's word: the main menu, the right-click menus, voice and reading aloud, placing a formula, and the marks on the board, to the canvas's On the board page. Step 3 and 4 of the order in `interface-inventory.md`.
 - **The drawers in Direction C** (8 December 2026, this session: https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ), at the owner's word: the List drawer (outline) and the Details drawer with its per-type details, built to the canvas's Drawers page (ListDrawer, DetailsShape, DetailsGraph). Step 2 of the order in `interface-inventory.md`.
 - **Key hint into the top row, then the dialogs in Direction C** (8 December 2026, this session: https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL), at the owner's word. The hint move first (a small change), then [`dialogs-plan.md`](../dialogs-plan.md), Steps 1 to 4. The table editor and key hints entry below now only waits on this.
 - **Table editor redesign and key hints everywhere** (8 December 2026, this session: https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL), at the owner's word. Plan: [`table-and-hints-plan.md`](../table-and-hints-plan.md), Steps 0 to 3: all coded and green in Chromium (8 December 2026); the prototype and teacher page are republished. Left: WebKit in CI, then moving this to Done.
