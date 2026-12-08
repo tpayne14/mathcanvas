@@ -92,7 +92,7 @@ One artboard per "To do" interface is on the design canvas, https://claude.ai/ar
 | Dialogs      | Settings (sections on the left, Voice input shown), Keyboard shortcuts, Add object, Error screen                                                          |
 | Drawers      | List drawer, Details: a shape, Details: a graph                                                                                                           |
 | On the board | Main menu, Right-click menus (object and empty board), Voice and reading aloud, Placing a formula, Selection, links and text editing                      |
-| Modes        | Geometry mode (mode dock, constructions flyout, snap panel), Interactive graphing (mode dock, piece bar, sliders), Graph edit panel, Solving step by step |
+| Modes        | Geometry mode (mode dock, constructions flyout, snap panel), Interactive graphing (mode dock, piece bar, sliders), Graph edit panel (sliders made by themselves, "Interactive" button), Solving step by step (the equation grows downward on the board; no mode) |
 | Shared parts | Chrome: the shell the other artboards reuse                                                                                                               |
 
 Shortcut keys and some option names in the designs are sketches; each plan takes the real ones from the code.
