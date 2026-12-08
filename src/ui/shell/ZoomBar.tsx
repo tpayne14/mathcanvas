@@ -9,7 +9,10 @@ export interface ZoomBarProps {
   onZoomIn(): void;
   onZoomOut(): void;
   onResetZoom(): void;
-  onFit(): void;
+  /** Left out in a mode, which has no "fit all". */
+  onFit?(): void;
+  /** A mode's own zoom, as a fraction (1 = 100%). Left out, the board's zoom shows. */
+  percent?: number;
 }
 
 export interface HistoryBarProps {
@@ -22,9 +25,9 @@ export interface HistoryBarProps {
 }
 
 /** The zoom as a percentage: the only part of the app redrawn as the board zooms. */
-function ZoomPercent() {
+function ZoomPercent({ own }: { own?: number }) {
   const zoom = useCanvasZoom((s) => s.zoom);
-  return <>{Math.round(zoom * 100)}%</>;
+  return <>{Math.round((own ?? zoom) * 100)}%</>;
 }
 
 /** Zoom (− / % / + and Fit all) and Full screen, an island at the bottom left of the board. */
@@ -47,7 +50,7 @@ export function ZoomBar(props: ZoomBarProps) {
         className="px-2 tabular-nums"
       >
         <span className="sr-only">Reset zoom, currently </span>
-        <ZoomPercent />
+        <ZoomPercent own={props.percent} />
       </Button>
       <Button
         iconOnly
@@ -56,6 +59,7 @@ export function ZoomBar(props: ZoomBarProps) {
         onClick={props.onZoomIn}
         disabled={!canvasReady}
       />
+      {props.onFit ? (
       <Button
         iconOnly
         icon={<Maximize size={20} />}
@@ -64,6 +68,7 @@ export function ZoomBar(props: ZoomBarProps) {
         onClick={props.onFit}
         disabled={!canvasReady}
       />
+      ) : null}
       {fullscreen.supported ? (
         <Button
           iconOnly
