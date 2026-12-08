@@ -43,6 +43,8 @@ In order. Each step leaves the branch working.
 
 **First, small: move the key hint into the top row** (the owner, 8 December 2026, logged in the roadmap's Decisions). `ShellKeyHint` in `src/ui/shell/KeyHint.tsx` sits under the top corners today. Move it into the top row of `TopCorners`, centered between the two islands (it must not overlap them: ellipsis when short of room), and fade it out (`--mc-duration`) while `CommandField` is widened. Add a `--mc-hint` token (light #6b7280, dark #9ca3af, high contrast #ffffff; `tokens.test.ts` must still pass 4.5:1) and use it for the hint, keys in regular weight; with Accessible sizes the hint is `--mc-fg`. Mode screens (Geometry, graphing) show theirs in the same row. The design: the canvas's Geometry, Placement and Solving artboards.
 
+**Then: the dialogs in Direction C** ([`dialogs-plan.md`](../dialogs-plan.md), 8 December 2026): Settings (sections on the left; Button size and Show tool names go), Keyboard shortcuts (keys as caps, from the same list as the key hints), Add object (a grid of kinds), the error screens; then `Modal.tsx` is deleted. Step 1 of the restyle order in [`interface-inventory.md`](../interface-inventory.md).
+
 Phase 1 (1.1 to 1.7), steps in [`phase1-plan.md`](../phase1-plan.md), decided 4 December 2026:
 
 1. **2.9, the rest:** link a table of values to a graph, both ways; and Link Function to Graph (select just an equation and a graph, right-click): the graph follows the equation as it's typed. The owner chose to build it here, after 1.1 and 1.2 (1 December 2026), logged in the roadmap's Decisions.

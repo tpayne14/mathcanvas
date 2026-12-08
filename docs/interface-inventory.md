@@ -101,7 +101,7 @@ Shortcut keys and some option names in the designs are sketches; each plan takes
 
 Each item is one change, its own plan step, with e2e green:
 
-1. Dialogs: Settings, Shortcuts, Add object and the error screen. They are self-contained, and they retire `Modal`.
+1. Dialogs: Settings, Shortcuts, Add object and the error screen. They are self-contained, and they retire `Modal`. Plan: [`dialogs-plan.md`](dialogs-plan.md).
 2. The Details drawer and per-type details; the List drawer.
 3. The main menu panel, the right-click menu, the voice and reading strips, and the open-link chip.
 4. Placement and the inline math editor.
