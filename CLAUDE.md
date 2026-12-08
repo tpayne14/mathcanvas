@@ -39,6 +39,8 @@ The owner's decisions are logged in the Decisions section of `docs/roadmap.md` (
 
 UI work follows the design system: the rules in `docs/design-system.md` and the values in `src/design/tokens.css` (targets at least 44 px and 8 px apart, color never the only cue, nothing under 14 px). Use the tokens, not literal colors or sizes. When a value changes, change the prototype's to match: `src/design/tokens.test.ts` checks contrast in every theme and that the prototype's colors match.
 
+Every new tool, mode or editor adds its key hint to `src/ui/hints.ts` in the same change (the top-center line that says how to use it); `src/ui/hints.test.ts` fails without one.
+
 ## Security and privacy
 
 Anything that touches accounts, classes or student data follows the decided design in the appendix of `docs/roadmap.md`: end-to-end encryption, a display name as the only thing stored about a student, standards and audited libraries only, never home-made cryptography. The full design, with the threat model, keys and recovery, is `docs/security-design.md`. Keep it current when that design changes, and don't write code that handles keys until its review (section 11) is done.

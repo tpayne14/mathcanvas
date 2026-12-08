@@ -21,7 +21,8 @@ Change a value in `tokens.css` and the prototype together, and this document whe
 2. **Names for everyone who needs them.** Compact, the default, shows icons only, so every icon-only control has an accessible name and a tooltip that appears on hover and on keyboard focus, giving its name and key. Turning on Accessible sizes shows the name under every tool.
 3. **Color is never the only cue.** Pressed, selected, correct, "check this" and errors each have a shape, a mark or words as well (WCAG 1.4.1).
 4. **The board comes first.** The chrome around it is quiet: light dividers, and shadows only on what floats over the board.
-5. **Same layout in every theme.** Themes change colors, never where things are, so a student who switches theme doesn't have to relearn the screen.
+5. **Every tool and mode says how to use it.** A one-line key hint at the top center, from the shared hint list (`src/ui/hints.ts`). New features add theirs in the same change; a test fails without one.
+6. **Same layout in every theme.** Themes change colors, never where things are, so a student who switches theme doesn't have to relearn the screen.
 
 ## 2. Themes and personal settings
 
@@ -158,6 +159,7 @@ The prototype shows each of these. **Next in 0.2:** build them as React componen
 | Dock              | The tools, in one island at the bottom center      | Centered when it fits, scrolls sideways only when it doesn't; the chosen tool is lifted, filled and `aria-pressed`                             | Compact UI, Step 3                    |
 | Flyout            | Similar tools behind one dock button (Shapes)      | The button shows the last-used kind and is pressed when any kind is the tool; its kinds open in the tool style bar                             | Compact UI, Step 3                    |
 | Tool style bar    | Colors, widths, fill and text size for a tool      | Floats just above the dock while a drawing tool is chosen and nothing is selected; the chosen swatch has a ring and a check mark               | Compact UI, Step 4                    |
+| Key hint          | One quiet line saying how to use the current tool, mode or editor | Top center under the corners; `--mc-muted` at 14 px, keys in `<kbd>`; no box; `aria-hidden`; never takes the pointer; from `src/ui/hints.ts`; a Key hints setting hides it | Table and hints, Step 1 |
 | Command field     | The command box as a field with the mic inside     | A combobox in the top-left island; widens in use; `/` and Ctrl or ⌘ + K focus it; Escape empties it                                            | Compact UI, Step 6                    |
 
 ## 10. Checks
