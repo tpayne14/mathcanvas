@@ -303,7 +303,7 @@ export async function addWithKeyboard(
     await page.keyboard.press("ControlOrMeta+A");
     await page.keyboard.type(String(options.y));
   }
-  await dialog.getByRole("button", { name: "Add to board" }).focus();
+  await dialog.getByRole("button", { name: /^Add the / }).focus();
   await page.keyboard.press("Enter");
   await expect(dialog).toBeHidden();
 }

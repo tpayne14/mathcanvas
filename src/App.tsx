@@ -19,6 +19,7 @@ import type { ObjectChange } from "./doc/actions";
 import { displayName } from "./doc/naming";
 import type { WorkspaceEvent } from "./doc/store";
 import {
+  createFrame,
   createTable,
   DEFAULT_EQUATION_FONT_SIZE,
   DEFAULT_FONT_SIZE,
@@ -946,7 +947,9 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                   ? actions.addObjects([
                       createTable({ position, fontSize: rememberedTextSize("table", DEFAULT_TABLE_FONT_SIZE) }),
                     ])[0]!
-                  : actions.addShape({ kind, position, size, text: request.text });
+                  : kind === "frame"
+                    ? actions.addObjects([createFrame({ position, size, label: request.text.trim() })])[0]!
+                    : actions.addShape({ kind, position, size, text: request.text });
     setAddOpen(false);
     // Wait for the dialog to close (and the page to stop being inert) before moving focus.
     requestAnimationFrame(() => {

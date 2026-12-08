@@ -15,7 +15,7 @@ test.describe("read aloud", () => {
 
   test("reads the selected object with the current word highlighted, and stops", async ({ page }, testInfo) => {
     await openApp(page);
-    await addWithKeyboard(page, { kind: "Equation", latex: "2x+3=7" });
+    await addWithKeyboard(page, { kind: "Formula", latex: "2x+3=7" });
     // Slow the fake voice so the strip is still up while axe scans it.
     await page.evaluate(() => ((window as unknown as { __speechWordMs: number }).__speechWordMs = 3000));
     await page.getByRole("button", { name: "Read selected" }).click();
@@ -75,7 +75,7 @@ test.describe("read aloud", () => {
     await page.getByRole("button", { name: "Stop reading" }).click();
     await page.evaluate(() => ((window as unknown as { __speechWordMs: number }).__speechWordMs = 150));
 
-    await addWithKeyboard(page, { kind: "Equation", latex: "y=0.5x+1.25" });
+    await addWithKeyboard(page, { kind: "Formula", latex: "y=0.5x+1.25" });
     expect(await readSelected()).toEqual(["y equals 0.5 x plus 1.25"]);
 
     await addWithKeyboard(page, { kind: "Graph", latex: "y=0.5x+1.25" });

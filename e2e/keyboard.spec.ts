@@ -152,7 +152,7 @@ test.describe("keyboard-only use", () => {
     await openApp(page);
     await page.getByRole("button", { name: "Add object" }).click();
     const dialog = page.getByRole("dialog", { name: "Add object" });
-    await dialog.getByRole("button", { name: "Add to board" }).click();
+    await dialog.getByRole("button", { name: /^Add the / }).click();
     await expect(dialog.getByRole("alert")).toHaveText("Type the text you want to add.");
   });
 });

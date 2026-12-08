@@ -42,7 +42,7 @@ test.describe("solving step by step", () => {
     page,
   }, testInfo) => {
     await openApp(page);
-    await addWithKeyboard(page, { kind: "Equation", latex: "2x+3=7" });
+    await addWithKeyboard(page, { kind: "Formula", latex: "2x+3=7" });
     await details(page).getByRole("button", { name: "Solve step by step" }).click();
 
     await expect(screen(page)).toBeVisible();
@@ -129,7 +129,7 @@ test.describe("solving step by step", () => {
 
   test("inequalities flip their sign for a negative number, and solving for another letter", async ({ page }) => {
     await openApp(page);
-    await addWithKeyboard(page, { kind: "Equation", latex: "-2x<6" });
+    await addWithKeyboard(page, { kind: "Formula", latex: "-2x<6" });
     await details(page).getByRole("button", { name: "Solve step by step" }).click();
     await tryStep(page, "x<-3");
     await expect(feedback(page)).toContainText("flip the inequality sign");
@@ -138,7 +138,7 @@ test.describe("solving step by step", () => {
     await expect(page.getByTestId("solve-solved")).toContainText("Solved");
     await page.keyboard.press("Escape");
 
-    await addWithKeyboard(page, { kind: "Equation", latex: "2x+y=5", y: 300 });
+    await addWithKeyboard(page, { kind: "Formula", latex: "2x+y=5", y: 300 });
     await details(page).getByRole("button", { name: "Solve step by step" }).click();
     await screen(page).getByRole("combobox", { name: "Solve for" }).selectOption("y");
     await tryStep(page, "y=5-2x");
@@ -149,7 +149,7 @@ test.describe("solving step by step", () => {
   test("by voice: “solve this”, the step said aloud, “hint” and “done”", async ({ page }) => {
     await fakeRecognition(page);
     await openApp(page);
-    await addWithKeyboard(page, { kind: "Equation", latex: "x+5=9" });
+    await addWithKeyboard(page, { kind: "Formula", latex: "x+5=9" });
     await focusBoard(page);
 
     await talk(page, "solve this");
@@ -173,7 +173,7 @@ test.describe("solving step by step", () => {
 
   test("an expression without an equals sign can't be solved, and says why", async ({ page }) => {
     await openApp(page);
-    await addWithKeyboard(page, { kind: "Equation", latex: "2x+3" });
+    await addWithKeyboard(page, { kind: "Formula", latex: "2x+3" });
     const button = details(page).getByRole("button", { name: "Solve step by step" });
     await expect(button).toBeDisabled();
     await expect(button).toHaveAccessibleDescription(/needs an equation or inequality/);

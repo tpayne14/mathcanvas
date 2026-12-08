@@ -129,7 +129,7 @@ test.describe("the contextual bar", () => {
 
   test("an equation's bar solves it step by step; a graph's listens and squares it", async ({ page }) => {
     await openApp(page);
-    await addWithKeyboard(page, { kind: "Equation", latex: "2x+5=13" });
+    await addWithKeyboard(page, { kind: "Formula", latex: "2x+5=13" });
     const equation = page.getByRole("toolbar", { name: "Equation tools" });
     await expect(equation.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
     await equation.getByRole("button", { name: "Solve step by step" }).click();

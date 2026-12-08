@@ -30,7 +30,7 @@ function details(page: Page) {
 test.describe("equations", () => {
   test("type an equation, see it typeset on the canvas, edit it and undo", async ({ page }) => {
     await openApp(page);
-    await addWithKeyboard(page, { kind: "Equation", latex: "x^2+3x=10" });
+    await addWithKeyboard(page, { kind: "Formula", latex: "x^2+3x=10" });
 
     await expect(outlineItems(page).first()).toHaveAccessibleName(
       outlineName("x squared plus 3 x equals 10, Equation"),
@@ -61,7 +61,7 @@ test.describe("equations", () => {
   // Reads the equation's measured box as the board draws it.
   test("resizing an equation's text size changes its box on the canvas", async ({ page }) => {
     await openApp(page);
-    await addWithKeyboard(page, { kind: "Equation", latex: "a+b" });
+    await addWithKeyboard(page, { kind: "Formula", latex: "a+b" });
     await expect.poll(async () => (await drawnObjects(page)).length).toBe(1);
     const before = (await drawnObjects(page))[0]!.height;
     await page.getByRole("combobox", { name: "Equation size" }).selectOption("64");
@@ -621,7 +621,7 @@ test.describe("editing math on the board", () => {
 
   test("resizing an equation on the board scales its math live, keeping its proportions", async ({ page }) => {
     await openApp(page);
-    await addWithKeyboard(page, { kind: "Equation", latex: "x+1=2", x: 300, y: 200 });
+    await addWithKeyboard(page, { kind: "Formula", latex: "x+1=2", x: 300, y: 200 });
     const container = mathOnBoard(page).first();
     const start = (await container.boundingBox())!;
     await page.mouse.click(start.x + start.width * 0.15, start.y + start.height * 0.2);
@@ -796,7 +796,7 @@ test.describe("editing math on the board", () => {
   test("a click selects an equation or graph and drags it; Enter edits it, like a double-click", async ({ page }) => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 200, y: 150 });
-    await addWithKeyboard(page, { kind: "Equation", latex: "x+1=2", x: 700, y: 200 });
+    await addWithKeyboard(page, { kind: "Formula", latex: "x+1=2", x: 700, y: 200 });
     // The equation just added is selected, and its bar floats over the board beside the graph: a click on
     // empty board clears it first, so the bar isn't in the way of the graph's middle.
     await page.mouse.click(300, 820);
@@ -980,8 +980,8 @@ test.describe("copying math", () => {
 
   test("a formula copied from the board pastes into a graph's function field as its math", async ({ page }) => {
     await openApp(page);
-    await addWithKeyboard(page, { kind: "Equation", latex: "y=2x+1", x: 100, y: 200 });
-    await addWithKeyboard(page, { kind: "Equation", latex: "y=x^2", x: 100, y: 350 });
+    await addWithKeyboard(page, { kind: "Formula", latex: "y=2x+1", x: 100, y: 200 });
+    await addWithKeyboard(page, { kind: "Formula", latex: "y=x^2", x: 100, y: 350 });
     await addWithKeyboard(page, { kind: "Graph", x: 500, y: 150 });
     /** Where the two formulas and the graph are on screen now (editing the graph can move the board). */
     const measure = () =>
@@ -1309,7 +1309,7 @@ test.describe("touch screens", () => {
     await page.addInitScript(() => Object.defineProperty(Navigator.prototype, "platform", { get: () => "iPad" }));
     await openApp(page);
     await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 300, y: 200 });
-    await addWithKeyboard(page, { kind: "Equation", latex: "a+b", x: 800, y: 200 });
+    await addWithKeyboard(page, { kind: "Formula", latex: "a+b", x: 800, y: 200 });
     await focusBoard(page);
     await page.keyboard.press("Escape");
     const cdp = await page.context().newCDPSession(page);

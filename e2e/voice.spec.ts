@@ -387,7 +387,7 @@ test.describe("voice commands", () => {
     await expect(strip(page)).toContainText("Stopped the graph's sound");
     await expect(page.getByRole("button", { name: "Play function 1" })).toBeVisible();
 
-    await addWithKeyboard(page, { kind: "Equation", latex: "a+b", x: 600, y: 100 });
+    await addWithKeyboard(page, { kind: "Formula", latex: "a+b", x: 600, y: 100 });
     await talk(page, "play it");
     await expect(strip(page)).toHaveAttribute("data-kind", "error");
     await expect(strip(page)).toContainText("isn't a graph, so it has no sound");
@@ -444,7 +444,7 @@ test.describe("voice commands", () => {
     await fakeSpeech(page);
     await fakeRecognition(page);
     await openApp(page);
-    await addWithKeyboard(page, { kind: "Equation", latex: "y=2x+1", x: 100, y: 100 });
+    await addWithKeyboard(page, { kind: "Formula", latex: "y=2x+1", x: 100, y: 100 });
     await talk(page, "read this");
     await expect(page.getByTestId("reading-strip")).toContainText("y equals 2 x plus 1");
     await talk(page, "stop reading");

@@ -258,7 +258,7 @@ test.describe("frames", () => {
   }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await openApp(page);
-    await addWithKeyboard(page, { kind: "Equation", latex: "x^2=9", x: 100, y: 100 });
+    await addWithKeyboard(page, { kind: "Formula", latex: "x^2=9", x: 100, y: 100 });
     await addWithKeyboard(page, { kind: "Rectangle", x: 100, y: 220 });
     await dropPicture(page);
     await expect(outlineItems(page)).toHaveCount(3);

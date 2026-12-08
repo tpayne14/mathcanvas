@@ -1,27 +1,31 @@
 import type { MathfieldElement } from "mathlive";
-import { useId, useRef, useState, type FormEvent } from "react";
+import { Frame as FrameIcon, Image as ImageIcon } from "lucide-react";
+import { useId, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { DEFAULT_BOX_SIZE, DEFAULT_GEOMETRY_SIZE, DEFAULT_GRAPH_SIZE, DEFAULT_LINE_LENGTH } from "../doc/factories";
 import type { Point, ShapeKind } from "../doc/types";
-import { Button } from "./Button";
+import { Button, Dialog, Field } from "./base";
 import { MathField } from "./math/MathField";
-import { Modal } from "./Modal";
 import { boardSize, readPicture } from "./pictures";
+import { TOOL_INFO } from "./tools";
 
-export type AddKind = "text" | "equation" | "graph" | "numberLine" | "geometry" | "picture" | "table" | ShapeKind;
+export type AddKind =
+  "text" | "equation" | "graph" | "numberLine" | "geometry" | "picture" | "table" | "frame" | ShapeKind;
 
-const KINDS: { value: AddKind; label: string }[] = [
-  { value: "text", label: "Text" },
-  { value: "equation", label: "Equation" },
-  { value: "graph", label: "Graph" },
-  { value: "numberLine", label: "Number line" },
-  { value: "geometry", label: "Geometry" },
-  { value: "table", label: "Table of values" },
-  { value: "picture", label: "Picture" },
-  { value: "rectangle", label: "Rectangle" },
-  { value: "ellipse", label: "Oval" },
-  { value: "diamond", label: "Diamond" },
-  { value: "arrow", label: "Arrow" },
-  { value: "line", label: "Line" },
+/** The tiles, in the Design canvas's order, then Picture (which the canvas leaves out but the dialog keeps). */
+const KINDS: { value: AddKind; label: string; adds: string; icon: ReactNode }[] = [
+  { value: "rectangle", label: "Rectangle", adds: "rectangle", icon: TOOL_INFO.rectangle.icon },
+  { value: "ellipse", label: "Oval", adds: "oval", icon: TOOL_INFO.ellipse.icon },
+  { value: "diamond", label: "Diamond", adds: "diamond", icon: TOOL_INFO.diamond.icon },
+  { value: "line", label: "Line", adds: "line", icon: TOOL_INFO.line.icon },
+  { value: "arrow", label: "Arrow", adds: "arrow", icon: TOOL_INFO.arrow.icon },
+  { value: "text", label: "Text", adds: "text", icon: TOOL_INFO.text.icon },
+  { value: "equation", label: "Formula", adds: "formula", icon: TOOL_INFO.formula.icon },
+  { value: "graph", label: "Graph", adds: "graph", icon: TOOL_INFO.graph.icon },
+  { value: "numberLine", label: "Number line", adds: "number line", icon: TOOL_INFO.numberLine.icon },
+  { value: "table", label: "Table", adds: "table", icon: TOOL_INFO.table.icon },
+  { value: "geometry", label: "Geometry", adds: "geometry", icon: TOOL_INFO.geometry.icon },
+  { value: "frame", label: "Frame", adds: "frame", icon: <FrameIcon size={20} /> },
+  { value: "picture", label: "Picture", adds: "picture", icon: <ImageIcon size={20} /> },
 ];
 
 export interface AddRequest {
@@ -45,38 +49,42 @@ export interface AddObjectDialogProps {
   defaultPosition: Point;
 }
 
-const INPUT = "min-h-(--mc-target) w-full rounded-md border-2 border-border bg-bg px-2 py-1 text-base text-fg";
+const TEXT_AREA =
+  "min-h-(--mc-size-target) w-full rounded-(--mc-radius-md) border-(length:--mc-border-width) border-solid border-border bg-bg px-3 py-2 text-(length:--mc-text-base) text-fg";
 
-function NumberInput(props: { label: string; value: string; onChange(v: string): void; hint?: string }) {
-  const id = useId();
-  return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="font-semibold">
-        {props.label}
-      </label>
-      <input
-        id={id}
-        type="number"
-        inputMode="decimal"
-        required
-        className={INPUT}
-        value={props.value}
-        onChange={(e) => props.onChange(e.target.value)}
-      />
-    </div>
-  );
-}
+const FORM_ID = "add-object-form";
 
-/** The keyboard and switch-friendly way to put anything on the board: no dragging. */
+/**
+ * Put anything on the board by numbers, without dragging (docs/dialogs-plan.md, step 3; the design canvas's
+ * Add object): the kinds as a grid of tiles, then the fields that kind needs, then a button that names what
+ * it adds.
+ */
 export function AddObjectDialog({ open, onClose, onAdd, defaultPosition }: AddObjectDialogProps) {
+  const [adds, setAdds] = useState("text");
   return (
-    <Modal open={open} title="Add object" onClose={onClose}>
-      {open ? <AddForm onAdd={onAdd} defaultPosition={defaultPosition} /> : null}
-    </Modal>
+    <Dialog
+      open={open}
+      title="Add object"
+      onClose={onClose}
+      footer={
+        <>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button type="submit" form={FORM_ID} variant="primary">
+            Add the {adds}
+          </Button>
+        </>
+      }
+    >
+      {open ? <AddForm onAdd={onAdd} defaultPosition={defaultPosition} onKind={setAdds} /> : null}
+    </Dialog>
   );
 }
 
-function AddForm({ onAdd, defaultPosition }: Pick<AddObjectDialogProps, "onAdd" | "defaultPosition">) {
+function AddForm({
+  onAdd,
+  defaultPosition,
+  onKind,
+}: Pick<AddObjectDialogProps, "onAdd" | "defaultPosition"> & { onKind(adds: string): void }) {
   const textId = useId();
   const [kind, setKind] = useState<AddKind>("text");
   const [text, setText] = useState("");
@@ -95,7 +103,7 @@ function AddForm({ onAdd, defaultPosition }: Pick<AddObjectDialogProps, "onAdd" 
   const isLine = kind === "arrow" || kind === "line";
   const isMath = kind === "equation" || kind === "graph" || kind === "numberLine";
   const isPicture = kind === "picture";
-  const isBox = !isLine && kind !== "text" && kind !== "equation" && !isPicture;
+  const isBox = !isLine && kind !== "text" && kind !== "equation" && kind !== "table" && !isPicture;
 
   const choosePicture = async (file: File | undefined) => {
     setPicture(null);
@@ -121,6 +129,7 @@ function AddForm({ onAdd, defaultPosition }: Pick<AddObjectDialogProps, "onAdd" 
       setHeight(String(size.height));
     }
     setKind(next);
+    onKind(KINDS.find((k) => k.value === next)!.adds);
   };
 
   const submit = (event: FormEvent) => {
@@ -168,29 +177,50 @@ function AddForm({ onAdd, defaultPosition }: Pick<AddObjectDialogProps, "onAdd" 
     });
   };
 
+  const tileKeys = (event: KeyboardEvent<HTMLButtonElement>) => {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+    const here = KINDS.findIndex((k) => k.value === kind);
+    const next = event.key === "Home" ? 0 : event.key === "End" ? KINDS.length - 1 : step ? here + step : -1;
+    if (next < 0 && event.key !== "Home") return;
+    event.preventDefault();
+    const target = KINDS[(next + KINDS.length) % KINDS.length]!;
+    chooseKind(target.value);
+    requestAnimationFrame(() => document.getElementById(`add-kind-${target.value}`)?.focus());
+  };
+
+  const number = (label: string, value: string, onChange: (v: string) => void) => (
+    <Field label={label} type="number" inputMode="decimal" value={value} onChange={(e) => onChange(e.target.value)} />
+  );
+
   return (
-    <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
-      <fieldset className="flex flex-col gap-2">
-        <legend className="font-semibold">What to add</legend>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+    <form id={FORM_ID} onSubmit={submit} className="flex flex-col gap-4" noValidate>
+      <div className="flex flex-col gap-2">
+        <span id={`${textId}-kinds`} className="font-semibold">
+          What to add
+        </span>
+        <div
+          role="radiogroup"
+          aria-labelledby={`${textId}-kinds`}
+          className="grid grid-cols-3 gap-2 sm:grid-cols-5 md:grid-cols-7"
+        >
           {KINDS.map((k) => (
-            <label
+            <button
               key={k.value}
-              className="flex min-h-(--mc-target) cursor-pointer items-center gap-2 rounded-md border-2 border-border px-3 has-checked:border-fg has-checked:bg-selected has-checked:font-bold"
+              id={`add-kind-${k.value}`}
+              type="button"
+              role="radio"
+              aria-checked={kind === k.value}
+              tabIndex={kind === k.value ? 0 : -1}
+              onClick={() => chooseKind(k.value)}
+              onKeyDown={tileKeys}
+              className="flex min-h-(--mc-size-target) flex-col items-center justify-center gap-1 rounded-(--mc-radius-md) border-(length:--mc-border-width) border-solid border-border bg-bg px-1 py-2 text-center text-(length:--mc-text-sm) text-fg hover:bg-surface-2 aria-checked:border-fg aria-checked:bg-selected aria-checked:font-bold aria-checked:ring-2 aria-checked:ring-fg focus-visible:outline-(length:--mc-focus-width) focus-visible:outline-offset-2 focus-visible:outline-focus"
             >
-              <input
-                type="radio"
-                name="add-kind"
-                value={k.value}
-                checked={kind === k.value}
-                onChange={() => chooseKind(k.value)}
-                className="size-5"
-              />
+              <span aria-hidden="true">{k.icon}</span>
               {k.label}
-            </label>
+            </button>
           ))}
         </div>
-      </fieldset>
+      </div>
 
       {kind === "geometry" ? (
         <p className="text-muted">An empty geometry object. It opens in Geometry mode to add shapes.</p>
@@ -201,7 +231,7 @@ function AddForm({ onAdd, defaultPosition }: Pick<AddObjectDialogProps, "onAdd" 
       ) : isMath ? (
         <MathField
           label={
-            kind === "equation" ? "Equation" : kind === "numberLine" ? "Inequality (optional)" : "Function (optional)"
+            kind === "equation" ? "Formula" : kind === "numberLine" ? "Inequality (optional)" : "Function (optional)"
           }
           value={latex}
           onInput={setLatex}
@@ -227,7 +257,7 @@ function AddForm({ onAdd, defaultPosition }: Pick<AddObjectDialogProps, "onAdd" 
                 id={fileId}
                 type="file"
                 accept="image/*"
-                className={INPUT}
+                className={TEXT_AREA}
                 onChange={(e) => void choosePicture(e.target.files?.[0])}
               />
               {picture ? (
@@ -240,53 +270,47 @@ function AddForm({ onAdd, defaultPosition }: Pick<AddObjectDialogProps, "onAdd" 
             </div>
           ) : null}
           <label htmlFor={textId} className="font-semibold">
-            {kind === "text" ? "Text" : isPicture ? "Description (alt text)" : "Text on it (optional)"}
+            {kind === "text"
+              ? "Text"
+              : isPicture
+                ? "Description (alt text)"
+                : kind === "frame"
+                  ? "Name (optional)"
+                  : "Text on it (optional)"}
           </label>
-          <textarea id={textId} rows={2} className={INPUT} value={text} onChange={(e) => setText(e.target.value)} />
+          <textarea id={textId} rows={2} className={TEXT_AREA} value={text} onChange={(e) => setText(e.target.value)} />
         </div>
       )}
 
-      <fieldset className="flex flex-col gap-2">
-        <legend className="font-semibold">{isLine ? "Start point" : "Position (top-left corner)"}</legend>
-        <div className="grid grid-cols-2 gap-2">
-          <NumberInput label="X" value={x} onChange={setX} />
-          <NumberInput label="Y" value={y} onChange={setY} />
-        </div>
-      </fieldset>
+      <div
+        role="group"
+        aria-label={isLine ? "Start and end points" : isBox ? "Position and size" : "Position"}
+        className="grid grid-cols-2 gap-3 sm:grid-cols-4"
+      >
+        {number("X", x, setX)}
+        {number("Y", y, setY)}
+        {isLine ? (
+          <>
+            {number("End X", endX, setEndX)}
+            {number("End Y", endY, setEndY)}
+          </>
+        ) : isBox ? (
+          <>
+            {number("Width", width, setWidth)}
+            {number("Height", height, setHeight)}
+          </>
+        ) : null}
+      </div>
 
-      {isBox ? (
-        <fieldset className="flex flex-col gap-2">
-          <legend className="font-semibold">Size</legend>
-          <div className="grid grid-cols-2 gap-2">
-            <NumberInput label="Width" value={width} onChange={setWidth} />
-            <NumberInput label="Height" value={height} onChange={setHeight} />
-          </div>
-        </fieldset>
-      ) : null}
-
-      {isLine ? (
-        <fieldset className="flex flex-col gap-2">
-          <legend className="font-semibold">End point</legend>
-          <div className="grid grid-cols-2 gap-2">
-            <NumberInput label="End X" value={endX} onChange={setEndX} />
-            <NumberInput label="End Y" value={endY} onChange={setEndY} />
-          </div>
-        </fieldset>
-      ) : null}
-
-      <p className="text-sm text-muted">On the board, X grows to the right and Y grows downward.</p>
+      <p className="text-(length:--mc-text-sm) text-muted">
+        Starts where the board's middle is now. You can move it after. X grows to the right and Y grows downward.
+      </p>
 
       {error ? (
         <p role="alert" className="font-semibold text-danger">
           {error}
         </p>
       ) : null}
-
-      <div className="flex justify-end gap-2">
-        <Button type="submit" variant="primary">
-          Add to board
-        </Button>
-      </div>
     </form>
   );
 }

@@ -139,7 +139,7 @@ test.describe("pictures", () => {
     });
     await expect(dialog.locator("img")).toBeVisible();
     await dialog.getByRole("textbox", { name: "Description (alt text)" }).fill("An orange rectangle");
-    await dialog.getByRole("button", { name: "Add to board" }).click();
+    await dialog.getByRole("button", { name: /^Add the / }).click();
     await expect(outlineItems(page).first()).toHaveAccessibleName(outlineName("Picture 1, Picture"));
     await expect(details(page)).toContainText("Picture 200 wide by 120 tall");
     await expect(details(page)).toContainText("showing “An orange rectangle”");

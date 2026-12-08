@@ -45,7 +45,7 @@ test.describe("axe: no serious or critical violations", () => {
       await openApp(page);
       await setTheme(page, theme);
       await openApp(page);
-      await addWithKeyboard(page, { kind: "Equation", latex: "x^2+3x=10", x: 0, y: 0 });
+      await addWithKeyboard(page, { kind: "Formula", latex: "x^2+3x=10", x: 0, y: 0 });
       await expect(page.locator("#details-region math-field")).toBeVisible();
       await expectAccessible(page, testInfo, `equation-${theme}`);
       await addWithKeyboard(page, { kind: "Graph", latex: "y=mx+b", x: 300, y: 0 });
@@ -77,8 +77,8 @@ test.describe("axe: no serious or critical violations", () => {
   test("math keyboard open in the Add dialog", async ({ page }, testInfo) => {
     await openApp(page);
     await page.getByRole("button", { name: "Add object" }).click();
-    await page.getByRole("radio", { name: "Equation" }).check();
-    await page.getByRole("button", { name: "Math keyboard for Equation" }).click();
+    await page.getByRole("radio", { name: "Formula" }).check();
+    await page.getByRole("button", { name: "Math keyboard for Formula" }).click();
     await expect(page.locator("dialog .ML__keyboard .MLK__plate")).toBeVisible();
     await expectAccessible(page, testInfo, "math-keyboard");
   });
@@ -184,7 +184,7 @@ test.describe("axe: the Phase 1 shell", () => {
       await expectAccessible(page, testInfo, `graphing-in-place-${theme}`);
       await page.getByRole("button", { name: "Done", exact: true }).click();
 
-      await addWithKeyboard(page, { kind: "Equation", latex: "2x+3=7", x: 200, y: 20 });
+      await addWithKeyboard(page, { kind: "Formula", latex: "2x+3=7", x: 200, y: 20 });
       await page.locator("#details-region").getByRole("button", { name: "Solve step by step" }).click();
       await expect(page.getByTestId("solve-steps")).toBeVisible();
       await expectAccessible(page, testInfo, `solving-in-place-${theme}`);

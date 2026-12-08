@@ -39,7 +39,7 @@ test.describe("on a phone", () => {
 
   test("the box being typed in while solving stays above the math keyboard", async ({ page }) => {
     await openApp(page);
-    await addWithKeyboard(page, { kind: "Equation", latex: "5x=30", x: 20, y: 20 });
+    await addWithKeyboard(page, { kind: "Formula", latex: "5x=30", x: 20, y: 20 });
     await page
       .getByRole("toolbar", { name: /tools$/ })
       .getByRole("button", { name: "Solve step by step" })
@@ -56,7 +56,7 @@ test.describe("on a phone", () => {
 
   test("Return on the math keyboard closes it for good, though the field stays", async ({ page }) => {
     await openApp(page);
-    await addWithKeyboard(page, { kind: "Equation", latex: "5x=30", x: 20, y: 20 });
+    await addWithKeyboard(page, { kind: "Formula", latex: "5x=30", x: 20, y: 20 });
     await page
       .getByRole("toolbar", { name: /tools$/ })
       .getByRole("button", { name: "Solve step by step" })
