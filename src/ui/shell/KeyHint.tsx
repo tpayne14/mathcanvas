@@ -1,5 +1,5 @@
 import { Fragment } from "react";
-import { hintFor, touchHintFor, type Hint, type HintContext } from "../hints";
+import { DWELL_HINT, hintFor, touchHintFor, type Hint, type HintContext } from "../hints";
 import { useSettings, useMediaQuery } from "../../settings/settings";
 
 /**
@@ -52,7 +52,10 @@ export function ShellKeyHint({ context }: { context: HintContext | null }) {
   const phone = useMediaQuery("(width < 48rem)");
   // A phone or tablet with only touch has no keys: the hint says what a finger does.
   const touchOnly = useMediaQuery("(pointer: coarse) and (hover: none)");
-  const hint = context ? (touchOnly ? touchHintFor(context) : hintFor(context)) : null;
+  const dwell = useSettings((s) => s.dwell);
+  const own = context ? (touchOnly ? touchHintFor(context) : hintFor(context)) : null;
+  // With dwell on, the line starts by saying how to press (the keys are still there to read after it).
+  const hint = dwell ? [...DWELL_HINT, ...(own ?? [])] : own;
   if (!on || !hint) return null;
   return <KeyHint hint={hint} max={phone ? 2 : undefined} className="-my-1 mx-auto truncate py-1" testId="key-hint" />;
 }

@@ -82,6 +82,9 @@ export function hintFor(context: HintContext): Hint | null {
   }
 }
 
+/** While dwell is on (Settings → Drawing → Dwell to click): shown with, or instead of, the hint for what is in hand. */
+export const DWELL_HINT: Hint = [words("Rest on a button to press it")];
+
 /** The hint as one sentence, for tests and tooltips: "Enter to edit · Del to delete". */
 export function hintText(hint: Hint): string {
   return hint.map((p) => (p.key ? `${p.key} ${p.text}` : p.text)).join(" · ");

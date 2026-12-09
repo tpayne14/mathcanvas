@@ -135,12 +135,12 @@ describe("settings versions 10 and 11 (profiles, repeat guard)", () => {
   });
 
   it("drops a profile list that is not a list, and profiles that are damaged or repeated", () => {
-    expect(migrateSettings({ profiles: "nope" }, 11)).toEqual({});
+    expect(migrateSettings({ profiles: "nope" }, 12)).toEqual({});
     const good = { id: "a", name: "A", values: { textScale: 2 } };
     expect(
       migrateSettings(
         { profiles: [good, good, { id: 3 }, null, { id: "b", name: "B" }, { id: "c", name: " ", values: {} }] },
-        11,
+        12,
       ),
     ).toEqual({
       profiles: [good, { id: "c", name: "My profile", values: {} }],
@@ -148,9 +148,9 @@ describe("settings versions 10 and 11 (profiles, repeat guard)", () => {
   });
 
   it("forgets an active profile that no longer exists", () => {
-    expect(migrateSettings({ profiles: [], activeProfile: "gone" }, 11)).toEqual({ profiles: [], activeProfile: "" });
-    expect(migrateSettings({ activeProfile: "ready-voice" }, 11)).toEqual({ activeProfile: "ready-voice" });
-    expect(migrateSettings({ activeProfile: 4 }, 11)).toEqual({ activeProfile: "" });
+    expect(migrateSettings({ profiles: [], activeProfile: "gone" }, 12)).toEqual({ profiles: [], activeProfile: "" });
+    expect(migrateSettings({ activeProfile: "ready-voice" }, 12)).toEqual({ activeProfile: "ready-voice" });
+    expect(migrateSettings({ activeProfile: 4 }, 12)).toEqual({ activeProfile: "" });
   });
 
   it("loads version 9 settings saved on the device with the ready-made profiles and none in use", async () => {
@@ -170,7 +170,7 @@ describe("settings versions 10 and 11 (profiles, repeat guard)", () => {
     useSettings.setState({ ...DEFAULT_SETTINGS });
     const id = useSettings.getState().makeProfile("Saved");
     const saved = JSON.parse(localStorage.getItem("mathcanvas-settings")!);
-    expect(saved.version).toBe(11);
+    expect(saved.version).toBe(12);
     expect(saved.state.activeProfile).toBe(id);
     expect(saved.state.profiles.some((p: { name: string }) => p.name === "Saved")).toBe(true);
     expect(Object.values(saved.state).every((v) => typeof v !== "function")).toBe(true);
@@ -204,9 +204,9 @@ describe("settings version 11 (repeat guard)", () => {
   });
 
   it("drops a saved repeat guard that isn't a time, and keeps one that is", () => {
-    expect(migrateSettings({ repeatGuardMs: "soon" }, 11)).toEqual({});
-    expect(migrateSettings({ repeatGuardMs: -5 }, 11)).toEqual({});
-    expect(migrateSettings({ repeatGuardMs: 1000 }, 11)).toEqual({ repeatGuardMs: 1000 });
+    expect(migrateSettings({ repeatGuardMs: "soon" }, 12)).toEqual({});
+    expect(migrateSettings({ repeatGuardMs: -5 }, 12)).toEqual({});
+    expect(migrateSettings({ repeatGuardMs: 1000 }, 12)).toEqual({ repeatGuardMs: 1000 });
     expect(migrateSettings({ textScale: 2 }, 10)).toEqual({ textScale: 2 });
   });
 
@@ -220,5 +220,43 @@ describe("settings version 11 (repeat guard)", () => {
     expect(useSettings.getState().repeatGuardMs).toBe(500);
     useSettings.getState().switchProfile(id);
     expect(useSettings.getState().repeatGuardMs).toBe(2000);
+  });
+});
+
+describe("settings version 12 (dwell)", () => {
+  it("has dwell off by default for a second, and on only in the Eye gaze profile, with Largest", () => {
+    expect(DEFAULT_SETTINGS.dwell).toBe(false);
+    expect(DEFAULT_SETTINGS.dwellMs).toBe(1000);
+    const eye = DEFAULT_SETTINGS.profiles.find((p) => p.id === "ready-eye-gaze")!;
+    expect(eye.values.dwell).toBe(true);
+    expect(eye.values.buttonSize).toBe("largest");
+    for (const p of DEFAULT_SETTINGS.profiles.filter((p) => p.id !== "ready-eye-gaze"))
+      expect(p.values.dwell, p.name).toBe(false);
+  });
+
+  it("gives profiles saved in version 11 dwell: the Eye gaze one on, the rest off, a saved time kept", () => {
+    const saved = [
+      { id: "ready-eye-gaze", name: "Eye gaze", values: { textScale: 1.25 } },
+      { id: "mine", name: "Mine", values: { dwellMs: 2000 } },
+      { id: "kept", name: "Kept", values: { dwell: true } },
+    ];
+    const { profiles } = migrateSettings({ profiles: saved }, 11) as { profiles: typeof saved };
+    const dwell = profiles.map((p) => p.values as unknown as { dwell: boolean; dwellMs?: number });
+    expect(dwell.map((v) => v.dwell)).toEqual([true, false, true]);
+    expect(dwell.map((v) => v.dwellMs)).toEqual([1000, 2000, undefined]);
+  });
+
+  it("drops a saved dwell that isn't on or off or a time, and keeps one that is", () => {
+    expect(migrateSettings({ dwell: "yes", dwellMs: 50 }, 12)).toEqual({});
+    expect(migrateSettings({ dwell: true, dwellMs: 1500 }, 12)).toEqual({ dwell: true, dwellMs: 1500 });
+  });
+
+  it("switching to the Eye gaze profile turns dwell on, and another turns it off", () => {
+    useSettings.setState({ ...DEFAULT_SETTINGS });
+    useSettings.getState().switchProfile("ready-eye-gaze");
+    expect(useSettings.getState().dwell).toBe(true);
+    expect(useSettings.getState().buttonSize).toBe("largest");
+    useSettings.getState().switchProfile("ready-voice");
+    expect(useSettings.getState().dwell).toBe(false);
   });
 });

@@ -60,6 +60,7 @@ import { stepScale } from "./ui/shell/textScale";
 import { useKeyboardGuard } from "./ui/math/useKeyboardGuard";
 import type { Run } from "./ui/shell/commands";
 import { TopCorners } from "./ui/shell/TopCorners";
+import { useDwell } from "./access/useDwell";
 import { ShellKeyHint } from "./ui/shell/KeyHint";
 import type { HintContext } from "./ui/hints";
 import { setCanvasZoom } from "./ui/canvasZoom";
@@ -203,6 +204,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   useApplySettings(resolved);
 
   const canvas = useRef<CanvasController>(null);
+  useDwell(canvas, (id) => actions.select([id]));
   const fileInput = useRef<HTMLInputElement>(null);
   const firstField = useRef<HTMLElement | null>(null);
   const nameField = useRef<HTMLElement | null>(null);

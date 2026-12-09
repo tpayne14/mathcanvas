@@ -20,6 +20,8 @@ export const ACCOMMODATION_KEYS = [
   "keyHints",
   "solveHints",
   "repeatGuardMs",
+  "dwell",
+  "dwellMs",
 ] as const satisfies readonly (keyof SettingsValues)[];
 
 export type AccommodationKey = (typeof ACCOMMODATION_KEYS)[number];
@@ -110,6 +112,7 @@ export function readyMadeProfiles(defaults: Accommodations): Profile[] {
       motion: "reduce",
       voiceTap: true,
       repeatGuardMs: 500,
+      dwell: true,
     }),
     // Voice: tap to talk, commands on, names under every tool so there is something to say.
     make("ready-voice", "Voice", { buttonSize: "accessible", voiceTap: true, voiceCommands: true }),

@@ -26,6 +26,7 @@ import {
 import { speechInputSupported } from "../voice/recognition";
 import { useVoice } from "../voice/voice";
 import { Button, Dialog, SegmentedControl, Switch } from "./base";
+import { DWELL_TIMES } from "../access/dwell";
 import { MicMeter } from "./MicMeter";
 import { ProfilesSettings } from "./ProfilesSettings";
 
@@ -382,6 +383,20 @@ function SectionBody({ id, open, onShortcuts }: { id: SectionId; open: boolean; 
             onChange={(repeatGuardMs) => settings.update({ repeatGuardMs })}
             options={REPEAT_GUARDS}
             caption="For a tremor or a switch that bounces: a second press on the same button within this time is ignored."
+          />
+          <Divider />
+          <Switch
+            label="Dwell to click"
+            description="Rest the pointer on a button, a menu item or an object to press it. For eye gaze, a head pointer or a mouse that can't click. Dwell never draws."
+            checked={settings.dwell}
+            onCheckedChange={(dwell) => settings.update({ dwell })}
+          />
+          <Segment<number>
+            legend="How long to rest"
+            value={settings.dwellMs}
+            onChange={(dwellMs) => settings.update({ dwellMs })}
+            options={DWELL_TIMES}
+            caption="A ring fills while it waits. Move away to cancel."
           />
         </Section>
       );
