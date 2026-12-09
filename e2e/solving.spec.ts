@@ -17,11 +17,10 @@ import {
 const card = (page: Page) => page.getByTestId("solve-steps");
 const left = (page: Page) => page.getByTestId("solve-left");
 const right = (page: Page) => page.getByTestId("solve-right");
+// The written lines: the start and each step, not the "Next line" item (which is itself the new-line test id,
+// so `hasNot` on it, which looks only inside an item, would still count it).
 const lines = (page: Page) =>
-  page
-    .getByTestId("solve-step-list")
-    .getByRole("listitem")
-    .filter({ hasNot: page.getByTestId("solve-new-line") });
+  page.getByTestId("solve-step-list").locator('[role="listitem"]:not([data-testid="solve-new-line"])');
 const marks = (page: Page) => card(page).locator("[data-mark]");
 const bar = (page: Page) => page.getByRole("toolbar", { name: "Equation tools" });
 const details = (page: Page) => page.locator("#details-region");
@@ -33,6 +32,8 @@ async function tryLine(page: Page, l: string, r: string) {
   await expect(right(page)).toBeFocused();
   await page.keyboard.type(r);
   await page.keyboard.press("Enter");
+  // The line is checked a frame after Enter and the boxes are emptied: wait for that before the next keys.
+  await expect(left(page)).toHaveJSProperty("value", "");
 }
 
 async function startSolving(page: Page, latex: string, y?: number) {
@@ -112,10 +113,10 @@ test.describe("solving step by step, on the board", () => {
     // Enter on an equation with steps goes on solving it, from the last line.
     await page.keyboard.press("Enter");
     await expect(card(page)).toBeVisible();
-    await expect(lines(page)).toHaveCount(4);
+    await expect(lines(page)).toHaveCount(3);
     await bar(page).getByRole("button", { name: "More" }).click();
     await page.getByRole("menuitem", { name: "Take back" }).click();
-    await expect(lines(page)).toHaveCount(3);
+    await expect(lines(page)).toHaveCount(2);
     await expect(page.getByRole("menu")).toHaveCount(0);
     await bar(page).getByRole("button", { name: "More" }).click();
     await page.getByRole("menuitem", { name: "Stop solving" }).click();
@@ -127,6 +128,8 @@ test.describe("solving step by step, on the board", () => {
     await startSolving(page, "2x+3=7");
     await tryLine(page, "2x", "4");
     await tryLine(page, "x", "2");
+    // Wait for both lines to land (a line is checked a frame after Enter) before measuring.
+    await expect(lines(page)).toHaveCount(3);
     const xs = await page
       .getByTestId("solve-step-list")
       .locator('[data-side="relation"]')
