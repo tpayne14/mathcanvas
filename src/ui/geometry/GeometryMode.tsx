@@ -3058,6 +3058,9 @@ export function GeometryMode({ geometry, actions, dark, onClose, canvas, read, h
       className="absolute inset-y-0 start-0 z-(--mc-z-dialog) flex flex-col text-fg"
       style={{ right: drawerInset }}
     >
+      {/* The editable figure here is the one to see: the board's own drawing of it (which is still zooming into
+          place under this) is hidden, in every theme, so a copy never shows moving behind it. */}
+      <style>{`.mc-board [data-object-id="${CSS.escape(geometry.id)}"] { visibility: hidden !important; }`}</style>
       {/* The rest of the board, dimmed; a press on it finishes. The zoom below puts this geometry under the plot. */}
       <FocusFrame id={geometry.id} canvas={canvas} onDone={onClose} catchPresses={false} />
       <ModeTop

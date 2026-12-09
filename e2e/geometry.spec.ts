@@ -123,9 +123,13 @@ test.describe("Geometry mode", () => {
     await mode(page).getByRole("button", { name: "Redo" }).click();
     await expect(handle(page, /^Vertex A /)).toHaveAccessibleName(slid);
 
+    // Only the editable figure shows: the board's own drawing of it (zooming into place beneath) is hidden.
+    await expect(page.locator(".mc-board .mc-objects > [data-object-id]")).toHaveCSS("visibility", "hidden");
+
     // Done: back on the board, where the outline and details describe it.
     await page.getByRole("button", { name: "Done" }).click();
     await expect(mode(page)).toHaveCount(0);
+    await expect(page.locator(".mc-board .mc-objects > [data-object-id]")).toHaveCSS("visibility", "visible");
     await expect(outlineItems(page)).toHaveCount(1);
     await expect(outlineItems(page).first()).toContainText(
       "Geometry with 2 shapes, on a unit grid. Triangle ABC, blue",
