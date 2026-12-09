@@ -202,4 +202,4 @@ In the roadmap's order: 2.8 (systems and quadratics), then 2.10 to 2.15, then 2.
 ## Progress
 
 - Step M1: not started.
-- Step G1: not started.
+- Step G1: done 9 December 2026 — a table or an equation holds an optional `graphLink` (the graph's id, in its own Yjs map), set and cleared only by the new `linkGraph` and `unlinkGraph` commands; deleting either end drops the link and undo restores both; load and the live board drop a link to a missing graph; no UI yet (G2 to G4).

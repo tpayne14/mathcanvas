@@ -41,6 +41,9 @@ function expectConverged(stores: readonly WorkspaceStore[]): WorkspaceDocument {
       const obj = doc.objects[id]!;
       expect(json(validateObject(obj, id))).toEqual(json(obj));
       if (obj.frameId !== undefined) expect(doc.objects[obj.frameId]?.type).toBe("frame");
+      // A link is only ever to a graph that's there, even when the other store deleted it meanwhile.
+      const graph = obj.type === "table" || obj.type === "equation" ? obj.graphLink : undefined;
+      if (graph !== undefined) expect(doc.objects[graph]?.type).toBe("graph");
     }
   }
   return first;

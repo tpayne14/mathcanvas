@@ -82,6 +82,10 @@ export function pasteCopies(
       if (o.from !== undefined && ids.has(o.from)) copy.from = ids.get(o.from);
       if (o.to !== undefined && ids.has(o.to)) copy.to = ids.get(o.to);
     }
+    // A pasted table or equation stays linked only to a graph pasted with it.
+    delete copy.graphLink;
+    if ((o.type === "table" || o.type === "equation") && o.graphLink !== undefined && ids.has(o.graphLink))
+      copy.graphLink = ids.get(o.graphLink);
     return copy as unknown as DocObject;
   });
 }
