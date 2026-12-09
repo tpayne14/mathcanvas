@@ -2,6 +2,16 @@ import { useEffect, useSyncExternalStore } from "react";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import type { MicSensitivity } from "../voice/microphone";
+import {
+  makeProfile,
+  profileSettings,
+  readyMadeProfiles,
+  sanitizeProfiles,
+  touchesAccommodations,
+  uniqueProfileName,
+  updatedProfile,
+  type Profile,
+} from "./profiles";
 
 export type ThemeSetting = "system" | "light" | "dark" | "high-contrast";
 export type FontSetting = "hyperlegible" | "opendyslexic" | "system";
@@ -96,6 +106,13 @@ export interface SettingsValues {
    * owner's request, 4 December 2026). Missing: the kind's own default.
    */
   textSizes: TextSizes;
+  /**
+   * Accommodation profiles (roadmap 2.1): named snapshots of the accommodation settings, on this device only.
+   * They start with the ready-made ones (Switch, Eye gaze, Voice, Keyboard only).
+   */
+  profiles: Profile[];
+  /** The profile in use ("" for none): changing an accommodation setting updates it. */
+  activeProfile: string;
 }
 
 /** The kinds of object whose text size is remembered. */
@@ -110,7 +127,7 @@ export const GRAPH_SOUND_LENGTHS = [
   { value: 8, label: "8 seconds (slow)" },
 ] as const;
 
-export const DEFAULT_SETTINGS: SettingsValues = {
+const BASE_SETTINGS: Omit<SettingsValues, "profiles" | "activeProfile"> = {
   theme: "system",
   font: "hyperlegible",
   textScale: 1,
@@ -145,26 +162,78 @@ export const DEFAULT_SETTINGS: SettingsValues = {
   textSizes: {},
 };
 
+export const DEFAULT_SETTINGS: SettingsValues = {
+  ...BASE_SETTINGS,
+  profiles: readyMadeProfiles(BASE_SETTINGS),
+  activeProfile: "",
+};
+
 interface SettingsState extends SettingsValues {
   update(values: Partial<SettingsValues>): void;
   reset(): void;
+  /** Saves the current accommodations as a new profile and makes it the active one. Returns its id. */
+  makeProfile(name: string): string;
+  /** Applies a profile's settings and makes it active ("" stops using one, keeping the settings as they are). */
+  switchProfile(id: string): void;
+  renameProfile(id: string, name: string): void;
+  deleteProfile(id: string): void;
+  /** Puts back any ready-made profile that was deleted. */
+  restoreReadyMadeProfiles(): void;
 }
 
 /** Display preferences, kept in this browser only (localStorage). */
 export const useSettings = create<SettingsState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       ...DEFAULT_SETTINGS,
-      update: (values) => set(values),
-      // The board choice is hidden from Settings, so resetting the settings there doesn't change it.
-      reset: () => set({ ...DEFAULT_SETTINGS }),
+      // While a profile is active, a change to an accommodation setting goes into the profile too.
+      update: (values) =>
+        set((s) => {
+          const active = s.profiles.find((p) => p.id === s.activeProfile);
+          if (!active || !touchesAccommodations(values)) return values;
+          const next = { ...s, ...values };
+          return { ...values, profiles: s.profiles.map((p) => (p === active ? updatedProfile(p, next) : p)) };
+        }),
+      // The board choice is hidden from Settings, so resetting the settings there doesn't change it. The
+      // student's profiles stay (they are not a setting to reset), but none is active any more.
+      reset: () => set({ ...DEFAULT_SETTINGS, profiles: get().profiles, activeProfile: "" }),
+      makeProfile: (name) => {
+        const { profiles } = get();
+        const profile = makeProfile(uniqueProfileName(name, profiles), get());
+        set({ profiles: [...profiles, profile], activeProfile: profile.id });
+        return profile.id;
+      },
+      switchProfile: (id) => {
+        const profile = get().profiles.find((p) => p.id === id);
+        set(profile ? { ...profileSettings(profile), activeProfile: id } : { activeProfile: "" });
+      },
+      renameProfile: (id, name) =>
+        set((s) => ({
+          profiles: s.profiles.map((p) => (p.id === id ? { ...p, name: uniqueProfileName(name, s.profiles, id) } : p)),
+        })),
+      deleteProfile: (id) =>
+        set((s) => ({
+          profiles: s.profiles.filter((p) => p.id !== id),
+          activeProfile: s.activeProfile === id ? "" : s.activeProfile,
+        })),
+      restoreReadyMadeProfiles: () =>
+        set((s) => ({
+          profiles: [
+            ...s.profiles,
+            ...readyMadeProfiles(BASE_SETTINGS).filter((r) => !s.profiles.some((p) => p.id === r.id)),
+          ],
+        })),
     }),
     {
       name: "mathcanvas-settings",
-      version: 9,
+      version: 10,
       storage: createJSONStorage(() => localStorage),
       migrate: migrateSettings,
-      partialize: ({ update: _update, reset: _reset, ...values }): SettingsValues => values,
+      // Only the values, not the actions.
+      partialize: (state): SettingsValues =>
+        Object.fromEntries(
+          Object.entries(state).filter(([, v]) => typeof v !== "function"),
+        ) as unknown as SettingsValues,
     },
   ),
 );
@@ -203,6 +272,20 @@ export function migrateSettings(persisted: unknown, version: number): Partial<Se
     const old = (values as { buttonSize?: string }).buttonSize;
     if (old === "large") values.buttonSize = "accessible";
     else if (old === "standard" || old === "compact") values.buttonSize = "compact";
+  }
+  // Version 10 added accommodation profiles and the active one. Saved settings have none, so they start with
+  // the ready-made profiles (the defaults fill in what is missing) and no profile active. Whatever is stored is
+  // checked: a profile list that isn't one is dropped, and the active profile must still exist.
+  const stored = values as Partial<SettingsValues>;
+  if ("profiles" in stored) {
+    const profiles = sanitizeProfiles(stored.profiles);
+    if (profiles) stored.profiles = profiles;
+    else delete stored.profiles;
+  }
+  if ("activeProfile" in stored) {
+    const known = stored.profiles ?? DEFAULT_SETTINGS.profiles;
+    if (typeof stored.activeProfile !== "string" || !known.some((p) => p.id === stored.activeProfile))
+      stored.activeProfile = "";
   }
   return values;
 }

@@ -4,6 +4,7 @@ import { useSettings, type ThemeSetting } from "../../settings/settings";
 import { announce } from "../../a11y/announcer";
 import { Button, SegmentedControl, Switch, ToolButton } from "../base";
 import { ModeControl } from "./ModeControl";
+import { ProfileSelect } from "./ProfileSelect";
 import { stepScale } from "./textScale";
 import { WorkspaceSelect } from "./WorkspaceSelect";
 
@@ -156,6 +157,7 @@ export function AaMenu({
           aria-label="Text, buttons and view"
           className="absolute end-0 top-full z-40 mt-2 flex w-[min(24rem,calc(100vw-1rem))] flex-col overflow-y-auto gap-3 rounded-(--mc-radius) border-(length:--mc-border-width) border-solid border-border bg-bg p-3 shadow-lg"
         >
+          <ProfileSelect className="flex-wrap justify-between" />
           <SegmentedControl<ThemeSetting>
             label="Theme"
             className={WRAPPING_CHOICES}

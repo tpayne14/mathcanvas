@@ -30,7 +30,7 @@ The owner's own items, from the roadmap. (The prototype testing, 0.3, was judged
 
 ## In progress
 
-- **M1. Accommodation profiles (2.1)** (9 December 2026, Sonnet worker for the project manager session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ), Track M.
+Nothing claimed now.
 
 ---
 
@@ -63,6 +63,7 @@ Phase 2, in two tracks at once (the owner's decision, 9 December 2026). Steps ar
 
 ## Done
 
+- **9 December 2026:** Phase 2, Step M1 (accommodation profiles, 2.1): a profile saves the text size, button size, font, motion, reading aloud, voice and key-hint settings under a name; Settings has a Profiles section (make from current, use, rename, delete) with four ready-made profiles (Switch, Eye gaze, Voice, Keyboard only), the Aa menu has a Profile select, and the active profile follows changes to those settings. Settings is now version 10; profiles stay on the device. Unit tests and `e2e/profiles.spec.ts`. Only on `redesign`.
 - **9 December 2026:** Phase 1 is merged into `main` (pull requests 19 and 20), and CI is green on both branches. The owner decided: `redesign` stays the shared branch; Phase 2 runs in two tracks (2.1 to 2.7, and the rest of 2.9); Sonnet agents build, one per track. Logged in the roadmap's Decisions; `CLAUDE.md` and the playbook say so; [`phase2-plan.md`](../phase2-plan.md) written; the teacher page shows Phase 2 in progress (republished).
 - **9 December 2026:** Closed the Phase 1 claims: the compact UI (Direction C) and the Phase 1 follow-ups are done in the app, with WebKit covered by CI; the owner's device retries are under "Not holding anything up".
 

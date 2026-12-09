@@ -27,6 +27,7 @@ import { speechInputSupported } from "../voice/recognition";
 import { useVoice } from "../voice/voice";
 import { Button, Dialog, SegmentedControl, Switch } from "./base";
 import { MicMeter } from "./MicMeter";
+import { ProfilesSettings } from "./ProfilesSettings";
 
 /** One section's controls, stacked. */
 function Section({ children }: { children: ReactNode }) {
@@ -75,6 +76,7 @@ const SECTIONS = [
   { id: "sounds", label: "Graph sounds" },
   { id: "geometry", label: "Geometry" },
   { id: "solving", label: "Solving" },
+  { id: "profiles", label: "Profiles" },
   { id: "privacy", label: "Privacy" },
   { id: "about", label: "About and source code" },
 ] as const;
@@ -429,6 +431,8 @@ function SectionBody({ id, open, onShortcuts }: { id: SectionId; open: boolean; 
           />
         </Section>
       );
+    case "profiles":
+      return <ProfilesSettings />;
     case "privacy":
       return (
         <Section>
