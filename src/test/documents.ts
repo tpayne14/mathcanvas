@@ -6,6 +6,7 @@ import fc from "fast-check";
 import {
   createEquation,
   createFrame,
+  createTable,
   createFreehand,
   createGeometry,
   createGraph,
@@ -220,6 +221,7 @@ const KIND_TYPES: readonly DocObject["type"][] = [
   "geometry",
   "image",
   "frame",
+  "table",
 ];
 
 /** Random objects with this id, one arbitrary per kind (frameId set later). */
@@ -269,6 +271,14 @@ function objectKinds(id: string): fc.Arbitrary<DocObject>[] {
       ...withCommon(createFrame({ id, position: c.position, size: s, label: c.label }), c),
       rotation: 0,
     })),
+    fc
+      .tuple(common, fc.integer({ min: 1, max: 4 }), fc.integer({ min: 1, max: 3 }), fc.array(text, { maxLength: 12 }))
+      .map(([c, rows, columns, words]) => {
+        const cells = Array.from({ length: rows }, (_, r) =>
+          Array.from({ length: columns }, (_, col) => words[r * columns + col] ?? ""),
+        );
+        return withCommon(createTable({ id, position: c.position, cells, label: c.label }), c);
+      }),
   ];
 }
 

@@ -8,7 +8,7 @@ import fc from "fast-check";
 import { applyCommand, patchable, type Command } from "../doc/commands";
 import { deepEqual } from "../doc/equality";
 import type { DocObject, ObjectId, ObjectPatch, WorkspaceDocument } from "../doc/types";
-import { validateObject } from "../doc/validate";
+import { keepGraphLinksThatExist, validateObject } from "../doc/validate";
 import { anyObject, validDocument } from "./documents";
 
 const json = (value: unknown) => JSON.parse(JSON.stringify(value)) as unknown;
@@ -189,12 +189,32 @@ export function replaceCommand(doc: WorkspaceDocument): fc.Arbitrary<Command> {
           objects.set(id, rest as DocObject);
         }
       }
+      // A link to a graph that isn't there (or was renamed) isn't one to keep.
+      keepGraphLinksThatExist(objects);
       const ids = [...objects.keys()];
       return fc.shuffledSubarray(ids, { minLength: ids.length, maxLength: ids.length }).map((order): Command => ({
         type: "replace",
         doc: { schemaVersion: 1, objects: Object.fromEntries(objects), order },
       }));
     });
+}
+
+/**
+ * Links a table or an equation to a graph (sometimes one it is linked to already, or to another), or takes a
+ * link away. Only for a document with a table or equation and a graph.
+ */
+export function linkCommand(doc: WorkspaceDocument): fc.Arbitrary<Command> {
+  const sources = doc.order.filter((id) => ["table", "equation"].includes(doc.objects[id]!.type));
+  const graphs = doc.order.filter((id) => doc.objects[id]!.type === "graph");
+  if (sources.length === 0 || graphs.length === 0) return fc.constant({ type: "batch", commands: [] });
+  return fc
+    .oneof(
+      { arbitrary: fc.tuple(fc.constantFrom(...sources), fc.constantFrom(...graphs)), weight: 3 },
+      { arbitrary: fc.tuple(fc.constantFrom(...sources), fc.constant(undefined)), weight: 1 },
+    )
+    .map(([source, graph]): Command =>
+      graph === undefined ? { type: "unlinkGraph", source } : { type: "linkGraph", source, graph },
+    );
 }
 
 /** Commands one after another, each made for the document the ones before it leave. */
@@ -213,7 +233,7 @@ export function batchCommand(doc: WorkspaceDocument, depth = 1): fc.Arbitrary<Co
     .map((commands): Command => ({ type: "batch", commands }));
 }
 
-/** Any valid command for `doc`: add, delete, update, setOrder, replace or batch (nested up to `depth`). */
+/** Any valid command for `doc`: add, delete, update, setOrder, linkGraph, unlinkGraph, replace or batch (nested up to `depth`). */
 export function anyCommand(doc: WorkspaceDocument, depth = 1): fc.Arbitrary<Command> {
   const empty = doc.order.length === 0;
   return fc.oneof(
@@ -221,6 +241,7 @@ export function anyCommand(doc: WorkspaceDocument, depth = 1): fc.Arbitrary<Comm
     { arbitrary: deleteCommand(doc), weight: 2 },
     ...(empty ? [] : [{ arbitrary: updateCommand(doc), weight: 5 }]),
     { arbitrary: setOrderCommand(doc), weight: 3 },
+    { arbitrary: linkCommand(doc), weight: 3 },
     { arbitrary: replaceCommand(doc), weight: 1 },
     ...(depth > 0 ? [{ arbitrary: batchCommand(doc, depth), weight: 1 }] : []),
   );

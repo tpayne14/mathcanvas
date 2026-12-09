@@ -22,6 +22,10 @@ export type Command =
     }
   | { readonly type: "setOrder"; readonly order: readonly ObjectId[] }
   | { readonly type: "replace"; readonly doc: WorkspaceDocument }
+  /** Links a table or an equation to a graph (replacing any link it has). The only way a link is made. */
+  | { readonly type: "linkGraph"; readonly source: ObjectId; readonly graph: ObjectId }
+  /** Takes a table's or equation's link to its graph away. The only way a link is removed besides deleting an end. */
+  | { readonly type: "unlinkGraph"; readonly source: ObjectId }
   | { readonly type: "batch"; readonly commands: readonly Command[] };
 
 export interface ApplyResult {
@@ -131,6 +135,12 @@ function applyAdd(doc: WorkspaceDocument, cmd: Extract<Command, { type: "add" }>
     const at = index === undefined ? order.length : Math.max(0, Math.min(index, order.length));
     order.splice(at, 0, object.id);
   }
+  // A link is made only by linkGraph, to a graph that's there once the whole command is applied.
+  for (const { object } of cmd.entries) {
+    const target = graphLinkOf(object);
+    if (target !== undefined && objectOf({ objects }, target)?.type !== "graph")
+      throw new CommandError(`"${object.id}" is linked to "${target}", which is not a graph on the board.`);
+  }
   return {
     doc: { ...doc, objects, order },
     inverse: { type: "delete", ids: cmd.entries.map((e) => e.object.id) },
@@ -158,10 +168,21 @@ function applyDelete(doc: WorkspaceDocument, cmd: Extract<Command, { type: "dele
     setObject(objects, id, rest as DocObject);
     released.push({ type: "update", id, patch: { frameId } });
   }
+  // A table or equation linked to a deleted graph is no longer linked; undo links it again.
+  const unlinked: Command[] = [];
+  for (const id of doc.order) {
+    const obj = objectOf({ objects }, id);
+    const graph = obj ? graphLinkOf(obj) : undefined;
+    if (!obj || graph === undefined || !targets.has(graph)) continue;
+    const { graphLink: _gone, ...rest } = obj as DocObject & { graphLink?: ObjectId };
+    setObject(objects, id, rest as DocObject);
+    unlinked.push({ type: "linkGraph", source: id, graph });
+  }
   const readd: Command = { type: "add", entries: restored };
+  const after = [...released, ...unlinked];
   return {
     doc: { ...doc, objects, order: doc.order.filter((id) => !targets.has(id)) },
-    inverse: released.length ? { type: "batch", commands: [readd, ...released] } : readd,
+    inverse: after.length ? { type: "batch", commands: [readd, ...after] } : readd,
     changed: true,
   };
 }
@@ -228,6 +249,41 @@ function applySetOrder(doc: WorkspaceDocument, cmd: Extract<Command, { type: "se
   };
 }
 
+/** The graph a table or equation is linked to, if it is one and has a link. */
+export function graphLinkOf(obj: DocObject): ObjectId | undefined {
+  return obj.type === "table" || obj.type === "equation" ? obj.graphLink : undefined;
+}
+
+function applyLinkGraph(doc: WorkspaceDocument, cmd: Extract<Command, { type: "linkGraph" }>): ApplyResult {
+  const source = objectOf(doc, cmd.source);
+  if (!source) throw new CommandError(`No object with id "${cmd.source}".`);
+  if (source.type !== "table" && source.type !== "equation")
+    throw new CommandError("Only a table or an equation can be linked to a graph.");
+  if (objectOf(doc, cmd.graph)?.type !== "graph") throw new CommandError(`"${cmd.graph}" is not a graph on the board.`);
+  if (source.graphLink === cmd.graph) return noChange(doc);
+  const objects = { ...doc.objects };
+  setObject(objects, cmd.source, { ...source, graphLink: cmd.graph });
+  return {
+    doc: { ...doc, objects },
+    inverse:
+      source.graphLink === undefined
+        ? { type: "unlinkGraph", source: cmd.source }
+        : { type: "linkGraph", source: cmd.source, graph: source.graphLink },
+    changed: true,
+  };
+}
+
+function applyUnlinkGraph(doc: WorkspaceDocument, cmd: Extract<Command, { type: "unlinkGraph" }>): ApplyResult {
+  const source = objectOf(doc, cmd.source);
+  if (!source) throw new CommandError(`No object with id "${cmd.source}".`);
+  const graph = graphLinkOf(source);
+  if (graph === undefined) return noChange(doc);
+  const { graphLink: _gone, ...rest } = source as DocObject & { graphLink?: ObjectId };
+  const objects = { ...doc.objects };
+  setObject(objects, cmd.source, rest as DocObject);
+  return { doc: { ...doc, objects }, inverse: { type: "linkGraph", source: cmd.source, graph }, changed: true };
+}
+
 function applyBatch(doc: WorkspaceDocument, cmd: Extract<Command, { type: "batch" }>): ApplyResult {
   let current = doc;
   const inverses: Command[] = [];
@@ -256,6 +312,10 @@ export function applyCommand(doc: WorkspaceDocument, cmd: Command): ApplyResult 
     case "replace":
       if (cmd.doc === doc) return noChange(doc);
       return { doc: cmd.doc, inverse: { type: "replace", doc }, changed: true };
+    case "linkGraph":
+      return applyLinkGraph(doc, cmd);
+    case "unlinkGraph":
+      return applyUnlinkGraph(doc, cmd);
     case "batch":
       return applyBatch(doc, cmd);
   }

@@ -16,7 +16,7 @@
  */
 import * as Y from "yjs";
 import { createStore, type StoreApi } from "zustand/vanilla";
-import { applyCommand, type Command } from "./commands";
+import { applyCommand, graphLinkOf, type Command } from "./commands";
 import { deepEqual } from "./equality";
 import { type DocObject, emptyDocument, type ObjectId, objectOf, type WorkspaceDocument } from "./types";
 import { DocumentFormatError } from "./validate";
@@ -221,9 +221,11 @@ export function createWorkspaceStore(
   function rebuild(previous: WorkspaceDocument, expected?: WorkspaceDocument): WorkspaceDocument {
     if (dirty.size === 0 && !orderDirty) return previous;
     let framesChanged = false;
+    let graphsChanged = false;
     for (const id of dirty) {
       const had = read.get(id);
       if (had?.obj.type === "frame") framesChanged = true;
+      if (had?.obj.type === "graph") graphsChanged = true;
       const value = objects.get(id);
       read.delete(id);
       if (value !== undefined) {
@@ -231,6 +233,7 @@ export function createWorkspaceStore(
           const entry = readObject(value, id);
           read.set(id, entry);
           if (entry.obj.type === "frame") framesChanged = true;
+          if (entry.obj.type === "graph") graphsChanged = true;
         } catch (error) {
           if (!(error instanceof DocumentFormatError)) throw error;
           console.warn(`An object on the board couldn't be read and was left out (${id}).`, error);
@@ -243,6 +246,13 @@ export function createWorkspaceStore(
     const affected = new Set(dirty);
     if (framesChanged) {
       for (const [id, { obj }] of read) if (obj.frameId !== undefined && dirty.has(obj.frameId)) affected.add(id);
+    }
+    // A graph that came or went changes whether the tables and equations linked to it are.
+    if (graphsChanged) {
+      for (const [id, { obj }] of read) {
+        const graph = graphLinkOf(obj);
+        if (graph !== undefined && dirty.has(graph)) affected.add(id);
+      }
     }
     dirty.clear();
 
@@ -257,6 +267,11 @@ export function createWorkspaceStore(
       let obj = entry.obj;
       if (obj.frameId !== undefined && read.get(obj.frameId)?.obj.type !== "frame") {
         const { frameId: _missing, ...rest } = obj;
+        obj = rest as DocObject;
+      }
+      const link = graphLinkOf(obj);
+      if (link !== undefined && read.get(link)?.obj.type !== "graph") {
+        const { graphLink: _missing, ...rest } = obj as DocObject & { graphLink?: ObjectId };
         obj = rest as DocObject;
       }
       const hoped = expected && own(expected.objects, id);

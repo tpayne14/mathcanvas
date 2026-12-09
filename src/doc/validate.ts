@@ -555,6 +555,7 @@ function object(value: unknown, path: string, expectedId: string): DocObject {
         latex: string(o.latex, `${path}.latex`),
         fontSize: o.fontSize === undefined ? DEFAULT_EQUATION_FONT_SIZE : finite(o.fontSize, `${path}.fontSize`),
         ...(o.solving === undefined ? {} : { solving: solving(o.solving, `${path}.solving`) }),
+        ...(o.graphLink === undefined ? {} : { graphLink: string(o.graphLink, `${path}.graphLink`) }),
       };
     case "graph":
       return {
@@ -649,6 +650,7 @@ function object(value: unknown, path: string, expectedId: string): DocObject {
         size: size(o.size, `${path}.size`),
         cells,
         fontSize: o.fontSize === undefined ? DEFAULT_TABLE_FONT_SIZE : positive(o.fontSize, `${path}.fontSize`),
+        ...(o.graphLink === undefined ? {} : { graphLink: string(o.graphLink, `${path}.graphLink`) }),
       };
     }
     case "frame": {
@@ -709,6 +711,20 @@ export function keepBindingsThatExist(objects: Map<string, DocObject>) {
   }
 }
 
+/**
+ * A table or equation stays linked to a graph only if that graph is in the document (Phase 2, step G1). One
+ * whose graph is missing, or isn't a graph, is simply not linked: nothing else about it is wrong, so the file
+ * still opens. Changes `objects` in place.
+ */
+export function keepGraphLinksThatExist(objects: Map<string, DocObject>) {
+  for (const [id, obj] of objects) {
+    if ((obj.type !== "table" && obj.type !== "equation") || obj.graphLink === undefined) continue;
+    if (objects.get(obj.graphLink)?.type === "graph") continue;
+    const { graphLink: _missing, ...rest } = obj;
+    objects.set(id, rest as DocObject);
+  }
+}
+
 /** An attachment point read from a file: fractions of a box from 0 to 1, or undefined if it isn't one. */
 function anchorOf(value: unknown): { x: number; y: number } | undefined {
   if (typeof value !== "object" || value === null) return undefined;
@@ -741,5 +757,6 @@ export function validateDocument(value: unknown): WorkspaceDocument {
   if (extra) fail(`objects["${extra}"]`, "is not listed in the order.");
   keepFramesThatExist(objects);
   keepBindingsThatExist(objects);
+  keepGraphLinksThatExist(objects);
   return { schemaVersion: 1, objects: Object.fromEntries(objects), order };
 }

@@ -30,7 +30,7 @@ The owner's own items, from the roadmap. (The prototype testing, 0.3, was judged
 
 ## In progress
 
-Nothing claimed now.
+- **G2. Table to graph** (9 December 2026, Sonnet worker for the project manager session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ), Track G.
 
 ---
 
@@ -51,11 +51,9 @@ Phase 2, in two tracks at once (the owner's decision, 9 December 2026). Steps ar
 
 **Track G, the rest of 2.9 (in order):**
 
-1. **G1. Links in the document.**
-2. **G2. Table to graph.**
-3. **G3. Graph to table.**
-4. **G4. Link Function to Graph** (the owner's request, 1 December 2026).
-5. **G5. Check the track.**
+1. **G3. Graph to table.**
+2. **G4. Link Function to Graph** (the owner's request, 1 December 2026).
+3. **G5. Check the track.**
 
 **Low priority, whenever it turns up:** **Sync: a shape left out after a rare merge.** The random three-store sync test (`sync.test.ts`) finds, about once in 25,000 runs, a shape that merges into one with no `size`. Its client ids come from the seed, so a failure replays from the seed fast-check prints: replay it, find the commands, and keep that object whole as `shapeContent` does for kind and points.
 
@@ -64,6 +62,7 @@ Phase 2, in two tracks at once (the owner's decision, 9 December 2026). Steps ar
 ## Done
 
 - **9 December 2026:** Phase 2, Step M1 (accommodation profiles, 2.1): a profile saves the text size, button size, font, motion, reading aloud, voice and key-hint settings under a name; Settings has a Profiles section (make from current, use, rename, delete) with four ready-made profiles (Switch, Eye gaze, Voice, Keyboard only), the Aa menu has a Profile select, and the active profile follows changes to those settings. Settings is now version 10; profiles stay on the device. Unit tests and `e2e/profiles.spec.ts`. Only on `redesign`.
+- **9 December 2026:** Phase 2, Step G1 (links in the document): a table or an equation can be linked to a graph in the document (`graphLink`, set by the new `linkGraph` and `unlinkGraph` commands only); deleting either end removes the link and undo restores both; loading drops a link to a missing graph; the random sync test now makes tables and link commands. No UI yet (G2 to G4). Unit tests pass; Chromium e2e passes (one flaky context-bar test passed on rerun).
 - **9 December 2026:** Phase 1 is merged into `main` (pull requests 19 and 20), and CI is green on both branches. The owner decided: `redesign` stays the shared branch; Phase 2 runs in two tracks (2.1 to 2.7, and the rest of 2.9); Sonnet agents build, one per track. Logged in the roadmap's Decisions; `CLAUDE.md` and the playbook say so; [`phase2-plan.md`](../phase2-plan.md) written; the teacher page shows Phase 2 in progress (republished).
 - **9 December 2026:** Closed the Phase 1 claims: the compact UI (Direction C) and the Phase 1 follow-ups are done in the app, with WebKit covered by CI; the owner's device retries are under "Not holding anything up".
 

@@ -124,6 +124,11 @@ export interface Equation extends ObjectBase {
   readonly fontSize: number;
   /** The steps written solving it step by step, shown under it. Missing: none yet. */
   readonly solving?: Solving;
+  /**
+   * The graph this equation is linked to (Phase 2, step G1): the graph that follows it. Set and cleared only by
+   * the `linkGraph` and `unlinkGraph` commands; missing: not linked. Dropped on load if the graph isn't there.
+   */
+  readonly graphLink?: ObjectId;
 }
 
 /** One step written while solving an equation: the whole equation as it stands after it, as LaTeX. */
@@ -582,6 +587,11 @@ export interface Table extends ObjectBase {
   readonly cells: readonly (readonly string[])[];
   /** How big its writing is, in board units. */
   readonly fontSize: number;
+  /**
+   * The graph this table is linked to (Phase 2, step G1): its rows are plotted there. Set and cleared only by
+   * the `linkGraph` and `unlinkGraph` commands; missing: not linked. Dropped on load if the graph isn't there.
+   */
+  readonly graphLink?: ObjectId;
 }
 
 /** How many rows and columns a table can have. */

@@ -22,7 +22,13 @@
 import { generateKeyBetween, generateNKeysBetween } from "fractional-indexing";
 import * as Y from "yjs";
 import { type DocObject, type ObjectId, objectOf, type WorkspaceDocument } from "./types";
-import { DocumentFormatError, keepFramesThatExist, keepBindingsThatExist, validateObject } from "./validate";
+import {
+  DocumentFormatError,
+  keepFramesThatExist,
+  keepBindingsThatExist,
+  keepGraphLinksThatExist,
+  validateObject,
+} from "./validate";
 
 /** The transaction origin of a whole document written by toYDoc (not something to undo). */
 export const LOAD_ORIGIN = Symbol("mathcanvas load");
@@ -216,5 +222,6 @@ export function fromYDoc(
   const objects = new Map(read.map(({ id, obj }) => [id, obj]));
   keepFramesThatExist(objects);
   keepBindingsThatExist(objects);
+  keepGraphLinksThatExist(objects);
   return { schemaVersion: 1, objects: Object.fromEntries(objects), order: read.map(({ id }) => id) };
 }
