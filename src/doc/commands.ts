@@ -1,5 +1,13 @@
 import { deepEqual } from "./equality";
-import { objectOf, setObject, type DocObject, type ObjectId, type ObjectPatch, type WorkspaceDocument } from "./types";
+import {
+  objectOf,
+  setObject,
+  withoutGraphLink,
+  type DocObject,
+  type ObjectId,
+  type ObjectPatch,
+  type WorkspaceDocument,
+} from "./types";
 
 /**
  * Every change to the document is a Command: plain data that can be applied,
@@ -23,7 +31,13 @@ export type Command =
   | { readonly type: "setOrder"; readonly order: readonly ObjectId[] }
   | { readonly type: "replace"; readonly doc: WorkspaceDocument }
   /** Links a table or an equation to a graph (replacing any link it has). The only way a link is made. */
-  | { readonly type: "linkGraph"; readonly source: ObjectId; readonly graph: ObjectId }
+  | {
+      readonly type: "linkGraph";
+      readonly source: ObjectId;
+      readonly graph: ObjectId;
+      /** A table's y column is filled from the graph's function (G3). Missing: it's typed. */
+      readonly fill?: boolean;
+    }
   /** Takes a table's or equation's link to its graph away. The only way a link is removed besides deleting an end. */
   | { readonly type: "unlinkGraph"; readonly source: ObjectId }
   | { readonly type: "batch"; readonly commands: readonly Command[] };
@@ -174,9 +188,8 @@ function applyDelete(doc: WorkspaceDocument, cmd: Extract<Command, { type: "dele
     const obj = objectOf({ objects }, id);
     const graph = obj ? graphLinkOf(obj) : undefined;
     if (!obj || graph === undefined || !targets.has(graph)) continue;
-    const { graphLink: _gone, ...rest } = obj as DocObject & { graphLink?: ObjectId };
-    setObject(objects, id, rest as DocObject);
-    unlinked.push({ type: "linkGraph", source: id, graph });
+    setObject(objects, id, withoutGraphLink(obj));
+    unlinked.push({ type: "linkGraph", source: id, graph, ...(fills(obj) ? { fill: true } : {}) });
   }
   const readd: Command = { type: "add", entries: restored };
   const after = [...released, ...unlinked];
@@ -254,21 +267,28 @@ export function graphLinkOf(obj: DocObject): ObjectId | undefined {
   return obj.type === "table" || obj.type === "equation" ? obj.graphLink : undefined;
 }
 
+/** Whether a table's y column is filled from its graph. */
+const fills = (obj: DocObject) => obj.type === "table" && obj.fillY === true;
+
 function applyLinkGraph(doc: WorkspaceDocument, cmd: Extract<Command, { type: "linkGraph" }>): ApplyResult {
   const source = objectOf(doc, cmd.source);
   if (!source) throw new CommandError(`No object with id "${cmd.source}".`);
   if (source.type !== "table" && source.type !== "equation")
     throw new CommandError("Only a table or an equation can be linked to a graph.");
   if (objectOf(doc, cmd.graph)?.type !== "graph") throw new CommandError(`"${cmd.graph}" is not a graph on the board.`);
-  if (source.graphLink === cmd.graph) return noChange(doc);
+  if (cmd.fill && source.type !== "table")
+    throw new CommandError("Only a table's y column can be filled from a graph.");
+  const fill = Boolean(cmd.fill);
+  if (source.graphLink === cmd.graph && fills(source) === fill) return noChange(doc);
   const objects = { ...doc.objects };
-  setObject(objects, cmd.source, { ...source, graphLink: cmd.graph });
+  const { fillY: _was, ...bare } = source as DocObject & { fillY?: true };
+  setObject(objects, cmd.source, { ...bare, graphLink: cmd.graph, ...(fill ? { fillY: true } : {}) } as DocObject);
   return {
     doc: { ...doc, objects },
     inverse:
       source.graphLink === undefined
         ? { type: "unlinkGraph", source: cmd.source }
-        : { type: "linkGraph", source: cmd.source, graph: source.graphLink },
+        : { type: "linkGraph", source: cmd.source, graph: source.graphLink, ...(fills(source) ? { fill: true } : {}) },
     changed: true,
   };
 }
@@ -278,10 +298,13 @@ function applyUnlinkGraph(doc: WorkspaceDocument, cmd: Extract<Command, { type: 
   if (!source) throw new CommandError(`No object with id "${cmd.source}".`);
   const graph = graphLinkOf(source);
   if (graph === undefined) return noChange(doc);
-  const { graphLink: _gone, ...rest } = source as DocObject & { graphLink?: ObjectId };
   const objects = { ...doc.objects };
-  setObject(objects, cmd.source, rest as DocObject);
-  return { doc: { ...doc, objects }, inverse: { type: "linkGraph", source: cmd.source, graph }, changed: true };
+  setObject(objects, cmd.source, withoutGraphLink(source));
+  return {
+    doc: { ...doc, objects },
+    inverse: { type: "linkGraph", source: cmd.source, graph, ...(fills(source) ? { fill: true } : {}) },
+    changed: true,
+  };
 }
 
 function applyBatch(doc: WorkspaceDocument, cmd: Extract<Command, { type: "batch" }>): ApplyResult {

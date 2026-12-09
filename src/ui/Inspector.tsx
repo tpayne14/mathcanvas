@@ -19,6 +19,7 @@ import { EquationEditor } from "./inspector/EquationEditor";
 import { FrameChoice, FrameContents, WrapInFrameButton } from "./inspector/FrameDetails";
 import { GeometryDetails } from "./inspector/GeometryDetails";
 import { TableDetails } from "./inspector/TableDetails";
+import { effectiveTable } from "../doc/tablePoints";
 import { GraphEditor } from "./inspector/GraphEditor";
 import { LinkDetails } from "./inspector/LinkDetails";
 import { rememberTextSize } from "../settings/settings";
@@ -160,7 +161,12 @@ export function Inspector({
         ) : null}
 
         {obj.type === "table" ? (
-          <TableDetails table={obj} actions={actions} registerFirstField={registerFirstField} />
+          <TableDetails
+            table={obj}
+            shown={doc ? effectiveTable(doc, obj) : obj}
+            actions={actions}
+            registerFirstField={registerFirstField}
+          />
         ) : null}
 
         {obj.type === "equation" ? (

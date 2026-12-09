@@ -36,6 +36,7 @@ import {
   type Viewport,
   type WorkspaceDocument,
   TABLE_MAX_COLUMNS,
+  withoutGraphLink,
   TABLE_MAX_ROWS,
 } from "./types";
 import { canLink, webLink } from "./links";
@@ -651,6 +652,7 @@ function object(value: unknown, path: string, expectedId: string): DocObject {
         cells,
         fontSize: o.fontSize === undefined ? DEFAULT_TABLE_FONT_SIZE : positive(o.fontSize, `${path}.fontSize`),
         ...(o.graphLink === undefined ? {} : { graphLink: string(o.graphLink, `${path}.graphLink`) }),
+        ...(o.graphLink !== undefined && o.fillY === true ? { fillY: true as const } : {}),
       };
     }
     case "frame": {
@@ -720,8 +722,7 @@ export function keepGraphLinksThatExist(objects: Map<string, DocObject>) {
   for (const [id, obj] of objects) {
     if ((obj.type !== "table" && obj.type !== "equation") || obj.graphLink === undefined) continue;
     if (objects.get(obj.graphLink)?.type === "graph") continue;
-    const { graphLink: _missing, ...rest } = obj;
-    objects.set(id, rest as DocObject);
+    objects.set(id, withoutGraphLink(obj));
   }
 }
 

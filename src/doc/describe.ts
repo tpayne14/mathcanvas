@@ -1,4 +1,5 @@
 import { describeGeometry } from "../math/geoDescribe";
+import { listPhrase } from "../math/format";
 import { describeGraph } from "../math/graph";
 import { describeSolving, workedSpeech } from "../math/solving";
 import { speakLatex } from "../math/speech";
@@ -8,7 +9,10 @@ import { colorName } from "./palette";
 import { framePhrase } from "./frames";
 import { withMathAs } from "./inlineMath";
 import { linkName, linkOf } from "./links";
+import { effectiveTable, readTableRows, skippedNote, tablesLinkedTo } from "./tablePoints";
 import { isLineKind, objectOf, type DocObject, type Shape, type Table, type WorkspaceDocument } from "./types";
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 function rotationPhrase(rotation: number): string {
   const deg = Math.round(((rotation % 360) + 360) % 360);
@@ -109,12 +113,40 @@ function describeUncached(obj: DocObject): string {
  */
 export function describeInDocument(doc: WorkspaceDocument, obj: DocObject, contents?: readonly DocObject[]): string {
   const phrases = [
-    describe(obj),
+    describe(shownObject(doc, obj)),
     joinPhrase(doc, obj),
+    graphLinkPhrase(doc, obj),
     framePhrase(doc, obj, contents),
     obj.locked ? "Locked" : "",
   ].filter(Boolean);
   return phrases.join(". ");
+}
+
+/** A table as it reads: its y column filled from its graph's function when it is set to (Phase 2, step G3). */
+function shownObject(doc: WorkspaceDocument, obj: DocObject): DocObject {
+  return obj.type === "table" ? effectiveTable(doc, obj) : obj;
+}
+
+/**
+ * What a graph and a table linked to it say about the link (Phase 2, steps G2 and G3): a graph, how many points
+ * each linked table plots on it ("3 points from Table 1"); a table, the graph it is plotted on, whether its y
+ * column comes from the graph's function, and the rows left out because they aren't numbers.
+ */
+export function graphLinkPhrase(doc: WorkspaceDocument, obj: DocObject): string {
+  if (obj.type === "graph") {
+    const parts = tablesLinkedTo(doc, obj.id).map((table) => {
+      const n = readTableRows(effectiveTable(doc, table).cells).points.length;
+      return `${n === 0 ? "no points yet" : plural(n, "point")} from ${displayName(table)}`;
+    });
+    return parts.length ? listPhrase(parts) : "";
+  }
+  if (obj.type !== "table" || obj.graphLink === undefined) return "";
+  const graph = objectOf(doc, obj.graphLink);
+  if (graph?.type !== "graph") return "";
+  const shown = effectiveTable(doc, obj);
+  const note = skippedNote(readTableRows(shown.cells).skipped);
+  const fill = shown !== obj ? ", its y column filled in from the graph's function" : "";
+  return `Plotted on ${displayName(graph)}${fill}${note ? `. ${note.replace(/\.$/, "")}` : ""}`;
 }
 
 /** What a line's ends are joined to ("Joins Rectangle 1 to Text 1", "Joined at its start to Oval 1"), if anything. */
@@ -133,6 +165,17 @@ function joinPhrase(doc: WorkspaceDocument, obj: DocObject): string {
  * equations, the full description for everything else.
  */
 export function readAloudText(obj: DocObject): string {
+  return readAloudTextIn(undefined, obj);
+}
+
+/** Read-aloud for an object on a board: its words, and what its links say (3 points from Table 1). */
+export function readAloudTextIn(doc: WorkspaceDocument | undefined, obj: DocObject): string {
+  const text = readAloudBase(doc ? shownObject(doc, obj) : obj);
+  const link = doc ? graphLinkPhrase(doc, obj) : "";
+  return link ? `${text.replace(/\.?$/, ".")} ${link}.` : text;
+}
+
+function readAloudBase(obj: DocObject): string {
   switch (obj.type) {
     case "text":
       return withMathAs(obj.text, speakLatex).trim() || "Empty text";

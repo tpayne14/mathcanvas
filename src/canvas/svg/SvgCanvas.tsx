@@ -31,6 +31,7 @@ import { AttachPoints } from "./AttachPoints";
 import { ringTouches } from "./erasing";
 import { ALIGN_REACH_PX, alignMove, type Box, type Guide } from "./aligning";
 import { canLink } from "../../doc/links";
+import { effectiveTable, isFilled, withFilledTables } from "../../doc/tablePoints";
 import {
   objectOf,
   type DocObject,
@@ -349,7 +350,8 @@ export default function SvgCanvas(props: CanvasViewProps) {
     return () => fonts.removeEventListener?.("loadingdone", refresh);
   }, []);
   const shown = useMemo(() => {
-    let doc = props.document;
+    // A table whose y column is filled from its graph is drawn with those values.
+    let doc = withFilledTables(props.document);
     if (fontsVersion) {
       const objects = { ...doc.objects };
       for (const id of Object.keys(objects)) {
@@ -2517,7 +2519,8 @@ export default function SvgCanvas(props: CanvasViewProps) {
         {tableEdit && objectOf(props.document, tableEdit)?.type === "table" ? (
           <TableEditor
             key={tableEdit}
-            table={objectOf(props.document, tableEdit) as Table}
+            table={effectiveTable(props.document, objectOf(props.document, tableEdit) as Table)}
+            yFilled={isFilled(props.document, objectOf(props.document, tableEdit) as Table)}
             onChange={(cells, coalesce) => changeTable(tableEdit, cells, coalesce)}
             onFinish={() => finishTableEdit(tableEdit)}
             onDetails={() => latest.current.onEditRequest?.(tableEdit)}

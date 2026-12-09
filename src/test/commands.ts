@@ -212,9 +212,12 @@ export function linkCommand(doc: WorkspaceDocument): fc.Arbitrary<Command> {
       { arbitrary: fc.tuple(fc.constantFrom(...sources), fc.constantFrom(...graphs)), weight: 3 },
       { arbitrary: fc.tuple(fc.constantFrom(...sources), fc.constant(undefined)), weight: 1 },
     )
-    .map(([source, graph]): Command =>
-      graph === undefined ? { type: "unlinkGraph", source } : { type: "linkGraph", source, graph },
-    );
+    .chain(([source, graph]) => fc.tuple(fc.constant(source), fc.constant(graph), fc.boolean()))
+    .map(([source, graph, fill]): Command => {
+      if (graph === undefined) return { type: "unlinkGraph", source };
+      // Only a table's y column can be filled from the graph.
+      return { type: "linkGraph", source, graph, ...(fill && doc.objects[source]!.type === "table" ? { fill } : {}) };
+    });
 }
 
 /** Commands one after another, each made for the document the ones before it leave. */

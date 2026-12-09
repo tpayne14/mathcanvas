@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
-import { boardObjects, expectAccessible, openApp } from "./helpers";
+import { addWithKeyboard, boardObjects, expectAccessible, openApp } from "./helpers";
 
 /** A table linked to a graph (Phase 2, step G2): its rows are plotted as points, live as cells are typed. */
 
@@ -85,7 +85,7 @@ test.describe("a table linked to a graph", () => {
     await page.mouse.click(700, 250);
     await page.keyboard.press("Escape");
     await expect(page.locator('[data-object-type="graph"], [data-math="graph"]').first()).toBeVisible();
-    await page.mouse.click(300, 300, { button: "right" });
+    await page.mouse.click(340, 340, { button: "right" });
     await page.getByRole("menuitem", { name: "Link to graph…" }).click();
     const dialog = page.getByRole("dialog", { name: "Link to graph" });
     await dialog
@@ -95,5 +95,53 @@ test.describe("a table linked to a graph", () => {
     await expect(points(page)).toHaveCount(1);
     const graph = (await boardObjects(page)).find((o) => o.type === "graph")!;
     expect((await boardObjects(page)).find((o) => o.type === "table")).toMatchObject({ graphLink: graph.id });
+  });
+
+  test("a table filled from the graph's function: typing an x adds its y, and Ctrl + Z takes it back", async ({
+    page,
+  }, testInfo) => {
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Graph", latex: "y=2x+1", x: 500, y: 0 });
+    await page.getByRole("button", { name: "Table", exact: true }).click();
+    await page.mouse.click(300, 300);
+    const editor = page.locator(".mc-table-editor");
+    await expect(editor.getByRole("textbox", { name: "x, row 1" })).toBeFocused();
+    await page.keyboard.type("2");
+    await page.keyboard.press("Escape");
+
+    const bar = page.getByRole("toolbar", { name: "Table tools" });
+    await bar.getByRole("button", { name: "More", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Link to graph…" }).click();
+    const dialog = page.getByRole("dialog", { name: "Link to graph" });
+    await dialog.getByRole("switch", { name: /Fill the y column from the graph/ }).click();
+    await dialog
+      .getByRole("button", { name: /^Graph/ })
+      .first()
+      .click();
+    await expect(points(page)).toHaveCount(1);
+
+    await bar.getByRole("button", { name: "Edit table", exact: true }).click();
+    // y = 2 * 2 + 1, filled in, and not something to type in.
+    const y1 = editor.getByRole("textbox", { name: /^y, row 1/ });
+    await expect(y1).toHaveValue("5");
+    await expect(y1).toHaveJSProperty("readOnly", true);
+    await expect(editor.getByTestId("table-y-filled")).toBeVisible();
+    await expectAccessible(page, testInfo, "a table with its y column filled from a graph");
+
+    // A new x, and its y and its point appear; one undo step takes them away.
+    await editor.getByRole("textbox", { name: "x, row 2" }).click();
+    await page.keyboard.type("3");
+    await expect(editor.getByRole("textbox", { name: /^y, row 2/ })).toHaveValue("7");
+    await expect(points(page)).toHaveCount(2);
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(editor.getByRole("textbox", { name: /^y, row 2/ })).toHaveValue("");
+    await expect(points(page)).toHaveCount(1);
+    // The graph's own data holds none of it: the stored table has just the x it was typed.
+    const table = (await boardObjects(page)).find((o) => o.type === "table") as unknown as {
+      cells: string[][];
+      fillY: boolean;
+    };
+    expect(table.fillY).toBe(true);
+    expect(table.cells[1]![0]).toBe("2");
   });
 });

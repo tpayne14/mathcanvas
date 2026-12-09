@@ -69,6 +69,7 @@ export function TableEditor({
   onChange,
   onFinish,
   onDetails,
+  yFilled = false,
 }: {
   table: Table;
   /** The cells changed; `coalesce` joins a run of typing in one cell into one undo step. */
@@ -76,6 +77,8 @@ export function TableEditor({
   onFinish(): void;
   /** More → Details: leave the editor and go to the table's details. */
   onDetails?(): void;
+  /** The y column is worked out from the linked graph's function: it shows its values and can't be typed in. */
+  yFilled?: boolean;
 }) {
   const cells = table.cells;
   const rows = cells.length;
@@ -390,7 +393,10 @@ export function TableEditor({
               data-column={col}
               data-heading={r === 0 ? "" : undefined}
               data-band={r === cur.row || col === cur.column ? "" : undefined}
-              aria-label={cellName(cells, r, col)}
+              aria-label={
+                yFilled && r > 0 && col === 1 ? `${cellName(cells, r, col)}, from the graph` : cellName(cells, r, col)
+              }
+              readOnly={yFilled && r > 0 && col === 1}
               value={value}
               spellCheck={false}
               style={{ fontSize: table.fontSize }}
@@ -405,6 +411,15 @@ export function TableEditor({
       {table.graphLink !== undefined && skipped.length ? (
         <div role="status" className="sr-only">
           {skippedNote(skipped)}
+        </div>
+      ) : null}
+      {yFilled ? (
+        <div
+          data-testid="table-y-filled"
+          className="pointer-events-none absolute flex items-center whitespace-nowrap"
+          style={{ left: size.width + 10, top: 0, height: h, fontSize: 16, color: "var(--mc-muted)" }}
+        >
+          y comes from the graph
         </div>
       ) : null}
       {/* Rows a table linked to a graph doesn't plot, named in words beside them. */}
