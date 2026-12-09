@@ -48,11 +48,11 @@ What "the new design" means for every row:
 
 ## 3. Drawers
 
-| Interface                                                                                                | Files                                                                                                                                                                     | Status                                                                                                                                                         |
-| -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **List drawer** (the outline of the board)                                                               | `base/Drawer.tsx`, `OutlinePanel.tsx`                                                                                                                                     | **To do:** the drawer frame is base, but its rows, the row buttons and the empty state need the compact look (40 px rows, icon buttons with tooltips).         |
-| **Details drawer** (Inspector: Name, X, Y, Width, Height, Rotation, Text size, Color, Fill, Description) | `Inspector.tsx`, `fields.tsx`                                                                                                                                             | **To do:** old `Button`. Fields on `base/Field.tsx`; colors from `StyleControls` (the same swatches as the bars); X, Y, Width and Height in a two-column grid. |
-| Per-type details                                                                                         | `inspector/EquationEditor.tsx`, `GraphEditor.tsx`, `PiecesEditor.tsx`, `GraphSound.tsx`, `GeometryDetails.tsx`, `TableDetails.tsx`, `FrameDetails.tsx`, `LinkDetails.tsx` | **To do:** all but TableDetails use the old `Button`. Same field and button rules as the Inspector, with sections divided by `--mc-line`, not boxes.           |
+| Interface                                                                                                | Files                                                                                                                                                                     | Status                                                                                                                                                                                        |
+| -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **List drawer** (the outline of the board)                                                               | `base/Drawer.tsx`, `OutlinePanel.tsx`                                                                                                                                     | **To do:** the drawer frame is base, but its rows, the row buttons and the empty state need the compact look (40 px rows, icon buttons with tooltips).                                        |
+| **Details drawer** (Inspector: Name, X, Y, Width, Height, Rotation, Text size, Color, Fill, Description) | `Inspector.tsx`, `fields.tsx`                                                                                                                                             | **To do:** old `Button`. Fields on `base/Field.tsx`; colors from `StyleControls` (the same swatches as the bars); X, Y, Width and Height in a two-column grid.                                |
+| Per-type details                                                                                         | `inspector/EquationEditor.tsx`, `GraphEditor.tsx`, `PiecesEditor.tsx`, `GraphSound.tsx`, `GeometryDetails.tsx`, `TableDetails.tsx`, `FrameDetails.tsx`, `LinkDetails.tsx` | **Done (9 December 2026):** all use the base `Button`, with the shared field and slider looks. Same field and button rules as the Inspector, with sections divided by `--mc-line`, not boxes. |
 
 ## 4. Dialogs
 
@@ -78,10 +78,12 @@ What "the new design" means for every row:
 
 These go once nothing above uses them:
 
-- `src/ui/Island.tsx`: deleted (9 December 2026, with the unused `VoiceIsland`). `src/ui/Button.tsx` is still used by 13 files (the Inspector and its editors, `MathField`, Geometry's `FigureTools`, `MoreShapes`, `DimensionChips`, `LabelEditor`); they move to the base `Button` with the Inspector work.
-- `src/ui/Modal.tsx`: used by Settings, Shortcuts and Add object.
+- `src/ui/Island.tsx`: deleted (9 December 2026, with the unused `VoiceIsland`). `src/ui/Button.tsx`: deleted (9 December 2026, [`shared-parts-plan.md`](shared-parts-plan.md)); its 13 users moved to the base `Button` and `ToggleButton`.
+- `src/ui/Modal.tsx`: deleted (8 December 2026, with the dialogs work).
 - `src/ui/FullscreenButton.tsx`: deleted (8 December 2026); full screen is in the zoom bar.
-- `--mc-target` in `tokens.css`.
+- `--mc-target`: removed (9 December 2026); every component uses `--mc-size-target`. The hand-made input look is gone too: fields share `FIELD_LOOK` and `FIELD_SIZE` in `fields.tsx`, and every range input uses the `.mc-range` slider look in `index.css`.
+
+Everything in this section is retired.
 
 ## Designs (8 December 2026)
 

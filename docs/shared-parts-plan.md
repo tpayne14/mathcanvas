@@ -31,4 +31,10 @@
 
 ## Progress
 
-- 9 December 2026: plan saved, claimed on the board. Nothing built yet.
+- 9 December 2026: plan saved, claimed on the board.
+- **Step 1 done.** The 13 files use the base `Button` / `ToggleButton`; `src/ui/Button.tsx` is deleted. Icon-only buttons keep their names as `aria-label`, with a tooltip where they had a `title`. Spec change: `GraphSound.test.tsx` checks `aria-disabled="true"` instead of `toBeDisabled()`.
+- **Step 2 done.** `FIELD_LOOK` and `FIELD_SIZE` in `fields.tsx` replace every `rounded-md border-2 border-border` input; `--mc-target` is gone (css, test, components); the range inputs share a `.mc-range` slider look in `index.css` (there was no shared slider component or spec, so it is new, from tokens).
+- **Step 3 done.**
+  - `solving.spec.ts:55`: the cause was the test, twice. Its `lines` locator used `hasNot: solve-new-line`, which looks only inside an item, so the Next line itself was counted and the count passed only when it ran before the line landed (the check runs a frame after Enter). The locator now excludes it, counts are corrected, and `tryLine` waits for the boxes to empty. A real race too: `focusField` kept taking focus for half a second, so opening More right after Take back got its menu closed; it now stops on any press elsewhere. 175 of 175 runs pass at 25 repeats.
+  - Skip-link test (`keyboard.spec.ts:107`): passes (10 of 10 and in the full run); it no longer fails in the e2e build, so I made no change for it. I did not find what had caused it.
+  - Phone (390×844) and Accessible-sizes (1440×900) screenshots, light and dark, of Solving, the Functions panel, Interactive graphing and Geometry: nothing overlaps, the dock scrolls sideways on a phone, names show under the dock's icons with Accessible sizes. One fix: Solving's bar ran off the right edge on a phone when the equation was near it; the card is now kept on screen (`SolveSteps.tsx`).

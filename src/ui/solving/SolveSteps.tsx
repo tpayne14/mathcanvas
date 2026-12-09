@@ -140,7 +140,9 @@ export function SolveSteps({ equation, actions, onClose, canvas, read }: SolveSt
       const el = root.current;
       const box = canvas.current?.screenBounds(equation.id);
       if (el && box) {
-        el.style.left = `${Math.max(0, box.left - PAD)}px`;
+        // Kept on screen: a bar that is wider than the card (on a phone) would otherwise run off the right edge.
+        const fits = window.innerWidth - el.offsetWidth - 8;
+        el.style.left = `${Math.max(0, Math.min(box.left - PAD, fits))}px`;
         // The on-screen keyboard covers the bottom of the screen: the lines and bar are kept above it.
         const above = window.innerHeight - inset.current - el.offsetHeight - 8;
         const top = inset.current ? Math.max(0, Math.min(box.top - PAD, above)) : Math.max(0, box.top - PAD);
