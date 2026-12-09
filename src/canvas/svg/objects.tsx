@@ -152,7 +152,7 @@ function drawTable(obj: Table): ReactNode {
               x={width + 10}
               y={(row + 0.5) * h}
               fontSize={Math.max(14, Math.min(obj.fontSize, 18))}
-              fill={SKIPPED_ROW_COLOR}
+              style={{ fill: SKIPPED_ROW_COLOR }}
               dominantBaseline="central"
             >
               ⚠ Not plotted
@@ -163,8 +163,8 @@ function drawTable(obj: Table): ReactNode {
   );
 }
 
-/** The mark beside a row a linked table doesn't plot: a dark orange that reads on light and dark boards. */
-export const SKIPPED_ROW_COLOR = "#c2410c";
+/** The mark beside a row a linked table doesn't plot: it is interface, so it follows the theme (and high contrast). */
+export const SKIPPED_ROW_COLOR = "var(--mc-warn)";
 
 const tidyNumber = (n: number) => Math.round(n * 100) / 100;
 
