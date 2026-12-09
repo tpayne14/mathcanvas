@@ -295,7 +295,7 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
     case "read": {
       const objects = command.what === "selection" ? selected(doc, selection) : [];
       if (objects.length) {
-        ctx.read(textForObjects(objects));
+        ctx.read(textForObjects(objects, doc));
         return { ok: true, message: `Reading ${namesOf(objects)}`, announce: false };
       }
       ctx.read(textForBoard(doc));

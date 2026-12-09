@@ -13,8 +13,11 @@ export function TableDetails({
   table,
   actions,
   registerFirstField,
+  shown = table,
 }: {
   table: Table;
+  /** The table as it reads (its y column filled from the graph's function when it is set to); default: the table. */
+  shown?: Table;
   actions: WorkspaceActions;
   registerFirstField(el: HTMLElement | null): void;
 }) {
@@ -58,14 +61,19 @@ export function TableDetails({
           <tbody>
             {table.cells.map((row, r) => (
               <tr key={r}>
-                {row.map((value, c) => (
+                {(shown.cells[r] ?? row).map((value, c) => (
                   <td key={c} className="p-0.5">
                     <CellField
                       // Re-made when the cell changes elsewhere (the board), so it shows what's there.
                       key={value}
                       value={value}
-                      name={cellName(table.cells, r, c)}
+                      name={
+                        shown !== table && r > 0 && c === 1
+                          ? `${cellName(table.cells, r, c)}, from the graph`
+                          : cellName(table.cells, r, c)
+                      }
                       heading={r === 0}
+                      readOnly={shown !== table && r > 0 && c === 1}
                       register={r === 0 && c === 0 ? registerFirstField : undefined}
                       onCommit={(v) => v !== value && change(withCell(table.cells, r, c, v))}
                     />
@@ -84,12 +92,14 @@ function CellField({
   value,
   name,
   heading,
+  readOnly,
   register,
   onCommit,
 }: {
   value: string;
   name: string;
   heading: boolean;
+  readOnly?: boolean;
   register?: (el: HTMLElement | null) => void;
   onCommit(value: string): void;
 }) {
@@ -97,6 +107,7 @@ function CellField({
     <input
       ref={register}
       aria-label={name}
+      readOnly={readOnly}
       defaultValue={value}
       onBlur={(e) => onCommit(e.target.value)}
       onKeyDown={(e) => {

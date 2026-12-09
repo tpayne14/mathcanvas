@@ -18,7 +18,14 @@ import * as Y from "yjs";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import { applyCommand, graphLinkOf, type Command } from "./commands";
 import { deepEqual } from "./equality";
-import { type DocObject, emptyDocument, type ObjectId, objectOf, type WorkspaceDocument } from "./types";
+import {
+  type DocObject,
+  emptyDocument,
+  type ObjectId,
+  objectOf,
+  withoutGraphLink,
+  type WorkspaceDocument,
+} from "./types";
 import { DocumentFormatError } from "./validate";
 import { writeDiff } from "./ydiff";
 import { compareOrder, LOAD_ORIGIN, objectEntries, objectsOf, readObject, toYDoc } from "./ydoc";
@@ -271,8 +278,7 @@ export function createWorkspaceStore(
       }
       const link = graphLinkOf(obj);
       if (link !== undefined && read.get(link)?.obj.type !== "graph") {
-        const { graphLink: _missing, ...rest } = obj as DocObject & { graphLink?: ObjectId };
-        obj = rest as DocObject;
+        obj = withoutGraphLink(obj);
       }
       const hoped = expected && own(expected.objects, id);
       const was = own(previous.objects, id);

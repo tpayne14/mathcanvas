@@ -44,6 +44,8 @@ function expectConverged(stores: readonly WorkspaceStore[]): WorkspaceDocument {
       // A link is only ever to a graph that's there, even when the other store deleted it meanwhile.
       const graph = obj.type === "table" || obj.type === "equation" ? obj.graphLink : undefined;
       if (graph !== undefined) expect(doc.objects[graph]?.type).toBe("graph");
+      // A table is filled from a graph only while linked to one.
+      if (obj.type === "table" && obj.fillY) expect(obj.graphLink).toBeDefined();
     }
   }
   return first;

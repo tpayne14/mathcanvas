@@ -225,3 +225,58 @@ describe("pasting", () => {
     expect(graphLinkOf(together[1]!)).toBe(together[0]!.id);
   });
 });
+
+describe("filling a table's y column (step G3)", () => {
+  const fills = (doc: ReturnType<typeof board>, id: string) => {
+    const obj = doc.objects[id]!;
+    return obj.type === "table" && obj.fillY === true;
+  };
+  const linked = () => applyCommand(board(), { type: "linkGraph", source: "t", graph: "g", fill: true });
+
+  it("links with fill, and the inverse takes it back to a plain link, then to none", () => {
+    const first = applyCommand(board(), { type: "linkGraph", source: "t", graph: "g" });
+    const filled = applyCommand(first.doc, { type: "linkGraph", source: "t", graph: "g", fill: true });
+    expect(filled.changed).toBe(true);
+    expect(fills(filled.doc, "t")).toBe(true);
+    const plain = applyCommand(filled.doc, filled.inverse).doc;
+    expect(linkOf(plain, "t")).toBe("g");
+    expect(fills(plain, "t")).toBe(false);
+    expect(linkOf(applyCommand(plain, first.inverse).doc, "t")).toBeUndefined();
+    // The same link again, with the same fill, changes nothing.
+    expect(applyCommand(filled.doc, { type: "linkGraph", source: "t", graph: "g", fill: true }).changed).toBe(false);
+  });
+
+  it("only a table can fill", () => {
+    expect(() => applyCommand(board(), { type: "linkGraph", source: "e", graph: "g", fill: true })).toThrow(
+      CommandError,
+    );
+  });
+
+  it("unlinking and deleting the graph take the fill away, and undo brings it back", () => {
+    const before = linked().doc;
+    const unlinked = applyCommand(before, { type: "unlinkGraph", source: "t" });
+    expect(fills(unlinked.doc, "t")).toBe(false);
+    expect(fills(applyCommand(unlinked.doc, unlinked.inverse).doc, "t")).toBe(true);
+    const deleted = applyCommand(before, { type: "delete", ids: ["g"] });
+    expect(fills(deleted.doc, "t")).toBe(false);
+    expect(linkOf(deleted.doc, "t")).toBeUndefined();
+    const restored = applyCommand(deleted.doc, deleted.inverse).doc;
+    expect(linkOf(restored, "t")).toBe("g");
+    expect(fills(restored, "t")).toBe(true);
+  });
+
+  it("moving the link to another graph keeps the fill only if asked", () => {
+    const moved = applyCommand(linked().doc, { type: "linkGraph", source: "t", graph: "g2" });
+    expect(linkOf(moved.doc, "t")).toBe("g2");
+    expect(fills(moved.doc, "t")).toBe(false);
+    expect(fills(applyCommand(moved.doc, moved.inverse).doc, "t")).toBe(true);
+  });
+
+  it("loading keeps a fill that has its link and drops one that has none", () => {
+    const base = board().objects;
+    const raw = (t: unknown) => JSON.parse(JSON.stringify({ ...board(), objects: { ...base, t } })) as unknown;
+    expect(fills(validateDocument(raw({ ...base.t, graphLink: "g", fillY: true })), "t")).toBe(true);
+    expect(fills(validateDocument(raw({ ...base.t, fillY: true })), "t")).toBe(false);
+    expect(fills(validateDocument(raw({ ...base.t, graphLink: "gone", fillY: true })), "t")).toBe(false);
+  });
+});

@@ -425,15 +425,20 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   const askForGraph = (id: ObjectId) => {
     if (store.getState().doc.objects[id]?.type === "table") setLinkingTable(id);
   };
-  const linkTableTo = (table: ObjectId, graph: ObjectId) => {
+  const linkTableTo = (table: ObjectId, graph: ObjectId, fill: boolean) => {
     setLinkingTable(null);
-    if (actions.linkGraph(table, graph)) announce("Linked the table to the graph. Its rows are plotted there.");
+    if (actions.linkGraph(table, graph, fill))
+      announce(
+        fill
+          ? "Linked the table to the graph. Its y column is filled from the graph's function, and its rows are plotted there."
+          : "Linked the table to the graph. Its rows are plotted there.",
+      );
     // The dialog's focus returns to where it opened; the board is where the table is.
     canvas.current?.focus();
   };
-  const linkTableToNewGraph = (table: ObjectId) => {
+  const linkTableToNewGraph = (table: ObjectId, fill: boolean) => {
     setLinkingTable(null);
-    const graph = actions.linkToNewGraph(table);
+    const graph = actions.linkToNewGraph(table, fill);
     if (graph) announce("Made a graph beside the table and linked them. Its rows are plotted there.");
     canvas.current?.focus();
   };
@@ -1272,7 +1277,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                     readLabel={selection.length ? "Read selected" : "Read board"}
                     speechSupported={reader.supported}
                     onRead={() =>
-                      reader.read(selectedObjects.length ? textForObjects(selectedObjects) : textForBoard(doc))
+                      reader.read(selectedObjects.length ? textForObjects(selectedObjects, doc) : textForBoard(doc))
                     }
                     hint={
                       phoneDrawerOpen ? (
@@ -1498,7 +1503,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                   onAlign={alignSelected}
                   onDescribe={(obj) => {
                     if (obj.type === "image") focusInSidebar(() => firstField.current);
-                    else announce(textForObjects([obj]));
+                    else announce(textForObjects([obj], doc));
                   }}
                   onRename={() => focusInSidebar(() => nameField.current)}
                   onReplace={replacePicture}
@@ -1506,7 +1511,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                   pinned={compact && !shortScreen}
                   hidden={Boolean(placement || inlineEdit || graphEdit || solving)}
                   onEdit={(id) => editOnBoard(id)}
-                  onRead={reader.supported ? (objects) => reader.read(textForObjects(objects)) : undefined}
+                  onRead={reader.supported ? (objects) => reader.read(textForObjects(objects, doc)) : undefined}
                   onDetails={() => {
                     setDrawer("details", true);
                   }}
@@ -1549,7 +1554,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                 read={{
                   supported: reader.supported,
                   speaking: reader.speaking,
-                  read: () => reader.read(textForObjects([doc.objects[graphing]!])),
+                  read: () => reader.read(textForObjects([doc.objects[graphing]!], doc)),
                   stop: reader.stop,
                 }}
                 history={{
@@ -1621,7 +1626,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                     if (phone) setDrawer("details", false);
                     canvas.current?.scrollToObjects(ids);
                   }}
-                  onRead={reader.supported ? (objects) => reader.read(textForObjects(objects)) : undefined}
+                  onRead={reader.supported ? (objects) => reader.read(textForObjects(objects, doc)) : undefined}
                   registerFirstField={(el) => {
                     firstField.current = el;
                   }}

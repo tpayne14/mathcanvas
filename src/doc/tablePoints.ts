@@ -1,6 +1,8 @@
+import { parameterValues } from "../math/graph";
+import { parseFunction } from "../math/functions";
 import type { Cells } from "./table";
-import type { GraphPoint, ObjectId, Table, Viewport, WorkspaceDocument } from "./types";
-import { objectOf } from "./types";
+import type { Graph, GraphPoint, ObjectId, Table, Viewport, WorkspaceDocument } from "./types";
+import { objectOf, setObject } from "./types";
 
 /**
  * A table linked to a graph (Phase 2, step G2): its rows are plotted on the graph as points. The points are
@@ -71,6 +73,69 @@ export function tablePoints(table: Pick<Table, "id" | "cells">): GraphPoint[] {
   }));
 }
 
+/**
+ * The function a table's y column is filled from (Phase 2, step G3): the first of the graph's functions that
+ * is a plain y = f(x), skipping inequalities, curves solved for x, and empty or unreadable ones. Null when the
+ * graph has none (or is a number line): the y column then stays as typed.
+ */
+export function fillFunction(graph: Graph): ((x: number) => number) | null {
+  if (graph.display === "numberLine") return null;
+  const values = parameterValues(graph.parameters);
+  for (const fn of graph.functions) {
+    if (!fn.latex.trim()) continue;
+    const parsed = parseFunction(fn.latex);
+    if (parsed.ok && parsed.kind === "y" && parsed.inequality === null) return (x) => parsed.evaluate(x, values);
+  }
+  return null;
+}
+
+const tidyValue = (n: number) => String(Math.round(n * 1e6) / 1e6);
+
+/**
+ * The table's cells with the y column worked out from `f`: each row whose x is a number gets f(x) (empty where
+ * the function isn't defined there), every other row's y is empty, and the headings stay.
+ */
+export function filledCells(cells: Cells, f: (x: number) => number): string[][] {
+  return cells.map((row, r) => {
+    if (r === 0 || row.length < 2) return [...row];
+    const x = cellNumber(row[0] ?? "");
+    const y = x === null ? Number.NaN : f(x);
+    return row.map((cell, c) => (c === 1 ? (Number.isFinite(y) ? tidyValue(y) : "") : cell));
+  });
+}
+
+/** The function a table is filled from, if it is set to fill, is linked, and the graph has a function to fill from. */
+function fillSource(doc: WorkspaceDocument, table: Table): ((x: number) => number) | null {
+  if (!table.fillY || table.graphLink === undefined) return null;
+  const graph = objectOf(doc, table.graphLink);
+  return graph?.type === "graph" ? fillFunction(graph) : null;
+}
+
+/** Whether this table's y column is being filled in right now (so it can't be typed in). */
+export function isFilled(doc: WorkspaceDocument, table: Table): boolean {
+  return fillSource(doc, table) !== null;
+}
+
+/** The table as it's shown and read: with its y column filled from the graph's function when it is set to. */
+export function effectiveTable(doc: WorkspaceDocument, table: Table): Table {
+  const f = fillSource(doc, table);
+  return f ? { ...table, cells: filledCells(table.cells, f) } : table;
+}
+
+/** The document with every filled table replaced by what it shows; the same document when none is. */
+export function withFilledTables(doc: WorkspaceDocument): WorkspaceDocument {
+  let objects: Record<ObjectId, WorkspaceDocument["objects"][ObjectId]> | null = null;
+  for (const id of doc.order) {
+    const obj = objectOf(doc, id);
+    if (obj?.type !== "table" || !obj.fillY) continue;
+    const shown = effectiveTable(doc, obj);
+    if (shown === obj) continue;
+    objects ??= { ...doc.objects };
+    setObject(objects, id, shown);
+  }
+  return objects ? { ...doc, objects } : doc;
+}
+
 /** The tables in the document linked to this graph, in the board's order. */
 export function tablesLinkedTo(doc: WorkspaceDocument, graphId: ObjectId): Table[] {
   return doc.order.flatMap((id) => {
@@ -81,7 +146,7 @@ export function tablesLinkedTo(doc: WorkspaceDocument, graphId: ObjectId): Table
 
 /** Every point the tables linked to this graph plot. */
 export function pointsPlottedOn(doc: WorkspaceDocument, graphId: ObjectId): GraphPoint[] {
-  return tablesLinkedTo(doc, graphId).flatMap(tablePoints);
+  return tablesLinkedTo(doc, graphId).flatMap((table) => tablePoints(effectiveTable(doc, table)));
 }
 
 /**

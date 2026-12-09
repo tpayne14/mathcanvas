@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { readAloudText } from "../doc/describe";
+import { readAloudTextIn } from "../doc/describe";
 import { outlineOrder } from "../doc/frames";
 import { typeName } from "../doc/naming";
 import type { DocObject, WorkspaceDocument } from "../doc/types";
@@ -7,9 +7,9 @@ import { useSettings } from "../settings/settings";
 import { speak, speechSupported, stopSpeaking, useReading } from "./speech";
 
 /** What "Read aloud" says for a list of objects: each one's words, labelled by kind when there are several. */
-export function textForObjects(objects: readonly DocObject[]): string {
-  if (objects.length === 1) return readAloudText(objects[0]!);
-  return objects.map((o) => `${typeName(o)}. ${readAloudText(o)}`).join("\n");
+export function textForObjects(objects: readonly DocObject[], doc?: WorkspaceDocument): string {
+  if (objects.length === 1) return readAloudTextIn(doc, objects[0]!);
+  return objects.map((o) => `${typeName(o)}. ${readAloudTextIn(doc, o)}`).join("\n");
 }
 
 /** The whole board, top to bottom of the outline. */
@@ -19,7 +19,7 @@ export function textForBoard(doc: WorkspaceDocument): string {
     .filter((o): o is DocObject => Boolean(o));
   if (objects.length === 0) return "The board is empty.";
   const count = objects.length === 1 ? "1 object" : `${objects.length} objects`;
-  return `The board has ${count}.\n${textForObjects(objects)}`;
+  return `The board has ${count}.\n${textForObjects(objects, doc)}`;
 }
 
 export function useReadAloud() {

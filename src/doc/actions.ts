@@ -108,14 +108,14 @@ export interface WorkspaceActions extends MathActions, FrameActions, GeometryAct
     textSize?: number;
   }): DocObject;
   /** Links a table to a graph: its rows plot there. One undo step. False if it changed nothing. */
-  linkGraph(source: ObjectId, graph: ObjectId): boolean;
+  linkGraph(source: ObjectId, graph: ObjectId, fill?: boolean): boolean;
   /** Takes a table's or equation's link to its graph away. One undo step. */
   unlinkGraph(source: ObjectId): boolean;
   /**
    * Makes a new graph beside a table, showing its points, and links the table to it, in one undo step.
    * Returns the new graph, or null if there's no such table.
    */
-  linkToNewGraph(table: ObjectId): DocObject | null;
+  linkToNewGraph(table: ObjectId, fill?: boolean): DocObject | null;
   /** A new, empty geometry object, to add shapes to in Geometry mode. */
   addGeometry(input: { position: Point; size?: Size; textSize?: number; label?: string }): DocObject;
   /**
@@ -231,13 +231,16 @@ export function createActions(store: WorkspaceStore): WorkspaceActions {
       return added ?? obj;
     },
 
-    linkGraph(source, graph) {
+    linkGraph(source, graph, fill = false) {
       const obj = get(source);
       const target = get(graph);
       if (!obj || target?.type !== "graph") return false;
-      return execute({ type: "linkGraph", source, graph }, `Linked ${displayName(obj)} to ${displayName(target)}`, [
-        source,
-      ]);
+      const filled = fill && obj.type === "table";
+      return execute(
+        { type: "linkGraph", source, graph, ...(filled ? { fill: true } : {}) },
+        `Linked ${displayName(obj)} to ${displayName(target)}${filled ? ", its y column filled from the graph" : ""}`,
+        [source],
+      );
     },
 
     unlinkGraph(source) {
@@ -252,7 +255,7 @@ export function createActions(store: WorkspaceStore): WorkspaceActions {
       );
     },
 
-    linkToNewGraph(tableId) {
+    linkToNewGraph(tableId, fill = false) {
       const table = get(tableId);
       if (table?.type !== "table") return null;
       const viewport = viewportAround(readTableRows(table.cells).points);
@@ -268,7 +271,7 @@ export function createActions(store: WorkspaceStore): WorkspaceActions {
           type: "batch",
           commands: [
             { type: "add", entries: [{ object: graph! }] },
-            { type: "linkGraph", source: tableId, graph: graph!.id },
+            { type: "linkGraph", source: tableId, graph: graph!.id, ...(fill ? { fill: true } : {}) },
           ],
         },
         `Made ${displayName(graph!)} for ${displayName(table)}`,

@@ -2,8 +2,14 @@ import { describe, expect, it } from "vitest";
 import { createActions } from "./actions";
 import { createGraph, createTable } from "./factories";
 import { createWorkspaceStore } from "./store";
+import { describeInDocument, readAloudTextIn } from "./describe";
 import {
   cellNumber,
+  effectiveTable,
+  fillFunction,
+  filledCells,
+  isFilled,
+  withFilledTables,
   isTablePointId,
   pointsPlottedOn,
   readTableRows,
@@ -216,5 +222,133 @@ describe("skippedNote", () => {
     expect(skippedNote([])).toBe("");
     expect(skippedNote([3])).toBe("Row 3 is not plotted: x and y must both be numbers.");
     expect(skippedNote([2, 5])).toBe("Rows 2, 5 are not plotted: x and y must both be numbers.");
+  });
+});
+
+describe("filling the y column from the graph (step G3)", () => {
+  const graphWith = (...functions: string[]) => createGraph({ id: "g", position: at, functions });
+  const filledTable = (rows: string[][]) => ({ ...table(rows), graphLink: "g", fillY: true as const });
+
+  it("uses the first plain y = f(x), skipping inequalities, x = curves and empty or unreadable ones", () => {
+    expect(fillFunction(graphWith("y=2x+1"))!(3)).toBe(7);
+    expect(fillFunction(graphWith("y<x", "x=3", "", "y=x^2"))!(3)).toBe(9);
+    expect(fillFunction(graphWith("y<x", "x^2+y^2=25"))).toBeNull();
+    expect(fillFunction(graphWith())).toBeNull();
+  });
+
+  it("works out y for each row with a number for x, and leaves the rest empty", () => {
+    const f = fillFunction(graphWith("y=2x+1"))!;
+    expect(
+      filledCells(
+        table([
+          ["1", "99"],
+          ["", "5"],
+          ["two", "6"],
+          ["-3", ""],
+          ["0.5", ""],
+        ]).cells,
+        f,
+      ),
+    ).toEqual([
+      ["x", "y"],
+      ["1", "3"],
+      ["", ""],
+      ["two", ""],
+      ["-3", "-5"],
+      ["0.5", "2"],
+    ]);
+  });
+
+  it("leaves a value empty where the function isn't defined, so that row isn't plotted", () => {
+    const f = fillFunction(graphWith("y=1/x"))!;
+    const cells = filledCells(
+      table([
+        ["0", ""],
+        ["2", ""],
+      ]).cells,
+      f,
+    );
+    expect(cells[1]).toEqual(["0", ""]);
+    expect(cells[2]).toEqual(["2", "0.5"]);
+    expect(readTableRows(cells)).toMatchObject({ skipped: [1], points: [{ row: 2, x: 2, y: 0.5 }] });
+  });
+
+  it("shows the table filled and plots it, only while set to fill and the graph has a function", () => {
+    const doc = documentOf([
+      graphWith("y=2x"),
+      filledTable([
+        ["1", ""],
+        ["4", "x"],
+      ]),
+    ]);
+    const shown = effectiveTable(doc, doc.objects.t as never);
+    expect(shown.cells.map((r) => r[1])).toEqual(["y", "2", "8"]);
+    expect(isFilled(doc, doc.objects.t as never)).toBe(true);
+    expect(pointsPlottedOn(doc, "g").map((p) => [p.x, p.y])).toEqual([
+      [1, 2],
+      [4, 8],
+    ]);
+    expect(withFilledTables(doc).objects.t).toEqual(shown);
+    // The typed y values stay in the table itself.
+    expect((doc.objects.t as unknown as { cells: string[][] }).cells[2]![1]).toBe("x");
+
+    const noFunction = documentOf([graphWith(), filledTable([["1", "7"]])]);
+    expect(isFilled(noFunction, noFunction.objects.t as never)).toBe(false);
+    expect(withFilledTables(noFunction)).toBe(noFunction);
+    expect(pointsPlottedOn(noFunction, "g").map((p) => [p.x, p.y])).toEqual([[1, 7]]);
+
+    const plain = documentOf([graphWith("y=2x"), { ...table([["1", "7"]]), graphLink: "g" }]);
+    expect(withFilledTables(plain)).toBe(plain);
+  });
+
+  it("follows the function when it changes, and the slider's value", () => {
+    const store = createWorkspaceStore(documentOf([graphWith("y=2x"), filledTable([["3", ""]])]));
+    const actions = createActions(store);
+    const y = () => effectiveTable(store.getState().doc, store.getState().doc.objects.t as never).cells[1]![1];
+    expect(y()).toBe("6");
+    actions.update("g", { functions: [{ id: "f", latex: "y=x+1", color: "#000" }] });
+    expect(y()).toBe("4");
+    actions.update("g", { functions: [] });
+    expect(isFilled(store.getState().doc, store.getState().doc.objects.t as never)).toBe(false);
+  });
+
+  it("typing an x is one undo step that adds its y", () => {
+    const store = createWorkspaceStore(documentOf([graphWith("y=3x"), filledTable([["", ""]])]));
+    const actions = createActions(store);
+    const t = () => store.getState().doc.objects.t as unknown as { cells: string[][] };
+    actions.update("t", { cells: [t().cells[0]!, ["5", ""]] });
+    expect(store.getState().past).toHaveLength(1);
+    expect(effectiveTable(store.getState().doc, t() as never).cells[1]).toEqual(["5", "15"]);
+    actions.undo();
+    expect(effectiveTable(store.getState().doc, t() as never).cells[1]).toEqual(["", ""]);
+  });
+
+  it("is said in the description and read aloud: the table's rows filled, and how many points the graph has", () => {
+    const store = createWorkspaceStore(
+      documentOf([
+        graphWith("y=2x"),
+        filledTable([
+          ["1", ""],
+          ["x", ""],
+          ["3", ""],
+        ]),
+      ]),
+    );
+    const { doc } = store.getState();
+    const graphLine = describeInDocument(doc, doc.objects.g!);
+    expect(graphLine).toContain("2 points from Table");
+    expect(readAloudTextIn(doc, doc.objects.g!)).toContain("2 points from Table.");
+    const tableLine = describeInDocument(doc, doc.objects.t!);
+    expect(tableLine).toContain("row 1: 1, 2");
+    expect(tableLine).toContain("Plotted on Graph, its y column filled in from the graph's function");
+    expect(tableLine).toContain("Row 2 is not plotted");
+    expect(readAloudTextIn(doc, doc.objects.t!)).toContain("row 3: 3, 6");
+  });
+
+  it("says one point, and no points yet", () => {
+    const one = documentOf([graphWith("y=x"), { ...table([["1", "1"]]), graphLink: "g" }]);
+    expect(describeInDocument(one, one.objects.g!)).toContain("1 point from Table");
+    const none = documentOf([graphWith("y=x"), { ...table([]), graphLink: "g" }]);
+    expect(describeInDocument(none, none.objects.g!)).toContain("no points yet from Table");
   });
 });

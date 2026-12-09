@@ -30,7 +30,7 @@ The owner's own items, from the roadmap. (The prototype testing, 0.3, was judged
 
 ## In progress
 
-- **G3. Graph to table** (9 December 2026, Sonnet worker for the project manager session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ), Track G.
+Nothing claimed now.
 
 ---
 
@@ -60,6 +60,7 @@ Phase 2, in two tracks at once (the owner's decision, 9 December 2026). Steps ar
 ## Done
 
 - **9 December 2026:** Phase 2, Step M2 (no precision or timing, 2.5): Settings → Drawing has "Ignore a repeated press" (off, 0.5, 1 or 2 seconds; a second press on the same button within it does nothing), on in the Switch and Eye gaze profiles; the bar's Move and resize menu moves an object left, right, up or down and makes it bigger or smaller with taps (a run is one undo step); graph points, graph pieces and geometry points already had typed coordinates, and Enter or the bar's Edit already start editing a graph. Settings is now version 11. Unit tests and `e2e/no-precision.spec.ts`. Only on `redesign`.
+- **9 December 2026:** Phase 2, Step G3 (graph to table): in the link dialog a switch fills a table's y column from the graph's first plain y = f(x) function; each x typed gets its y (one undo step), it follows changes to the function, the y cells can't be typed in, and the graph's points follow. Details and read-aloud now say "3 points from Table 1" and what a table is plotted on. Also: the "Not plotted" mark follows the theme (`var(--mc-warn)`). Unit tests and e2e pass in Chromium; `geometry-tools.spec.ts:301` still flakes (about 1 run in 4 to 8 under load), and it does so on the Step G1 commit too.
 - **9 December 2026:** Phase 2, Step G2 (table to graph): a table's More menu and right-click menu link it to a graph on the board (or make a new one beside it, fitted to its points), change the graph, or unlink; the graph draws the table's rows as points live as cells are typed, and rows that aren't numbers are skipped and marked "Not plotted". Unit tests and the new e2e pass in Chromium; `geometry-tools.spec.ts:301` is flaky about 1 run in 8 under load (a tap in Geometry mode is missed; it doesn't touch this change).
 - **9 December 2026:** Phase 2, Step M1 (accommodation profiles, 2.1): a profile saves the text size, button size, font, motion, reading aloud, voice and key-hint settings under a name; Settings has a Profiles section (make from current, use, rename, delete) with four ready-made profiles (Switch, Eye gaze, Voice, Keyboard only), the Aa menu has a Profile select, and the active profile follows changes to those settings. Settings is now version 10; profiles stay on the device. Unit tests and `e2e/profiles.spec.ts`. Only on `redesign`.
 - **9 December 2026:** Phase 2, Step G1 (links in the document): a table or an equation can be linked to a graph in the document (`graphLink`, set by the new `linkGraph` and `unlinkGraph` commands only); deleting either end removes the link and undo restores both; loading drops a link to a missing graph; the random sync test now makes tables and link commands. No UI yet (G2 to G4). Unit tests pass; Chromium e2e passes (one flaky context-bar test passed on rerun).

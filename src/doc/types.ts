@@ -592,6 +592,11 @@ export interface Table extends ObjectBase {
    * the `linkGraph` and `unlinkGraph` commands; missing: not linked. Dropped on load if the graph isn't there.
    */
   readonly graphLink?: ObjectId;
+  /**
+   * Its y column is worked out from the linked graph's function (Phase 2, step G3): each x typed gets its y, and
+   * it changes with the function. True only with a `graphLink`; missing: y is typed.
+   */
+  readonly fillY?: true;
 }
 
 /** How many rows and columns a table can have. */
@@ -633,6 +638,14 @@ export function isBoxKind(kind: ShapeKind): kind is BoxKind {
 
 export function isLineKind(kind: ShapeKind): kind is LineKind {
   return (LINE_KINDS as readonly string[]).includes(kind);
+}
+
+/** A table or equation without its graph link (and a table's fill, which only means something with one). */
+export function withoutGraphLink(obj: DocObject): DocObject {
+  if (obj.type !== "table" && obj.type !== "equation") return obj;
+  const { graphLink: _link, ...rest } = obj as DocObject & { graphLink?: ObjectId; fillY?: true };
+  const { fillY: _fill, ...bare } = rest as typeof rest & { fillY?: true };
+  return bare as DocObject;
 }
 
 export function emptyDocument(): WorkspaceDocument {
