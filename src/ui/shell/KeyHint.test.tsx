@@ -39,6 +39,19 @@ describe("ShellKeyHint", () => {
     expect(screen.queryByTestId("key-hint")).toBeNull();
   });
 
+  it("says to rest on a button to press it while dwell is on, then the hint for what is in hand", () => {
+    render(<ShellKeyHint context={{ kind: "tool", tool: "freehand" }} />);
+    expect(screen.getByTestId("key-hint").textContent).not.toContain("Rest on a button");
+    act(() => useSettings.setState({ dwell: true }));
+    expect(screen.getByTestId("key-hint").textContent).toMatch(/^Rest on a button to press it · Drag to draw/);
+  });
+
+  it("says that much with dwell on even where there is no hint for the context", () => {
+    useSettings.setState({ dwell: true });
+    render(<ShellKeyHint context={null} />);
+    expect(screen.getByTestId("key-hint").textContent).toBe("Rest on a button to press it");
+  });
+
   it("says nothing without a context", () => {
     render(<ShellKeyHint context={null} />);
     expect(screen.queryByTestId("key-hint")).toBeNull();

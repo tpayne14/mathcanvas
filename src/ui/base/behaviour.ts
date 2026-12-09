@@ -1,4 +1,5 @@
 import type { MouseEvent, MouseEventHandler, ReactNode, Ref } from "react";
+import { useSettings } from "../../settings/settings";
 
 /**
  * The words-or-icon rule (design system principle 2), as types: a button has words (children), with an
@@ -29,10 +30,28 @@ export function checkIconOnlyLabel(component: string, iconOnly: boolean | undefi
   }
 }
 
+/** When each control was last pressed (not counting presses the repeat guard ignored). */
+const lastPressed = new WeakMap<Element, number>();
+
+/**
+ * The repeat guard (roadmap 2.5, Settings → Drawing → Ignore a repeated press): with `repeatGuardMs` above 0, a
+ * second press on the same control within that many milliseconds is ignored, so a tremor or a switch that
+ * bounces doesn't press twice. A press that is ignored doesn't start the wait again. Off by default.
+ * Returns true when this press is to be ignored; otherwise notes it.
+ */
+export function repeatBlocked(control: Element | null, now: number = Date.now()): boolean {
+  const wait = useSettings.getState().repeatGuardMs;
+  if (!control || !(wait > 0)) return false;
+  const before = lastPressed.get(control);
+  if (before !== undefined && now - before < wait) return true;
+  lastPressed.set(control, now);
+  return false;
+}
+
 /**
  * A click handler that does nothing while the button is unavailable (it uses `aria-disabled`, not
- * `disabled`, so it stays focusable and can say why), and otherwise calls `onClick` and then `then`,
- * unless `onClick` called `preventDefault()`.
+ * `disabled`, so it stays focusable and can say why), or when the repeat guard ignores the press, and
+ * otherwise calls `onClick` and then `then`, unless `onClick` called `preventDefault()`.
  */
 export function guardedClick(
   unavailable: boolean,
@@ -40,7 +59,7 @@ export function guardedClick(
   then?: () => void,
 ): MouseEventHandler<HTMLButtonElement> {
   return (event: MouseEvent<HTMLButtonElement>) => {
-    if (unavailable) {
+    if (unavailable || repeatBlocked(event.currentTarget)) {
       event.preventDefault();
       return;
     }

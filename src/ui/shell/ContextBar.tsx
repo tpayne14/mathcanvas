@@ -1,5 +1,10 @@
 import {
   ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  Maximize2,
+  Move,
+  Minimize2,
   ArrowUp,
   ChevronsDown,
   ChevronsUp,
@@ -45,7 +50,7 @@ import { typeName } from "../../doc/naming";
 import type { DocObject } from "../../doc/types";
 import { Button } from "../base/Button";
 import { Menu, type MenuItem } from "../base/Menu";
-import type { BoardAction } from "../../canvas/svg/boardActions";
+import { STEP_LABELS, type BoardAction, type StepAction } from "../../canvas/svg/boardActions";
 import { placeBar } from "./contextBarPlacement";
 import { stepFontSize } from "./textSizes";
 import { ALIGNMENTS, type Align } from "./alignObjects";
@@ -363,6 +368,32 @@ export function ContextBar({
       <Button key={options.key ?? label} {...common} iconOnly aria-label={label} shortcut={options.shortcut} />
     );
   };
+  // Moving and resizing without a drag: taps, for a student who can't aim (roadmap 2.5). Its own short menu, before
+  // More, so More stays short enough to open whole on a phone.
+  const stepItems: MenuItem[] = (
+    [
+      ["moveLeft", <ArrowLeft key="l" size={18} />],
+      ["moveRight", <ArrowRight key="r" size={18} />],
+      ["moveUp", <ArrowUp key="u" size={18} />],
+      ["moveDown", <ArrowDown key="d" size={18} />],
+      ["bigger", <Maximize2 key="b" size={18} />],
+      ["smaller", <Minimize2 key="s" size={18} />],
+    ] as [StepAction, ReactNode][]
+  ).map(([step, icon]) => ({
+    label: STEP_LABELS[step].menu,
+    icon,
+    onSelect: () => run(step),
+    groupStart: step === "bigger",
+  }));
+  const stepMenu = () => (
+    <Menu
+      data-bar-item=""
+      tabIndex={tab(n++)}
+      icon={<Move size={18} />}
+      items={stepItems}
+      {...(names ? { children: "Move" } : { iconOnly: true, "aria-label": "Move and resize" })}
+    />
+  );
   const alignMenu = () =>
     objects.length > 1 && onAlign ? (
       <Menu
@@ -500,6 +531,7 @@ export function ContextBar({
               ? action("Put in a frame", <Frame size={18} />, () => onGroup(ids))
               : null}
             {onRead ? action("Read aloud", <Volume2 size={18} />, () => onRead(objects)) : null}
+            {stepMenu()}
             {moreMenu()}
             {action("Delete", <Trash2 size={18} />, remove, { danger: true, shortcut: "Delete" })}
           </>

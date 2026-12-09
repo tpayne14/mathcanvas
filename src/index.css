@@ -183,6 +183,40 @@ html[data-motion="reduce"] .mc-key-hint {
   transition: none;
 }
 
+/* Dwell to click (src/access/dwell.ts): a ring over what the pointer rests on, filling left to right over the wait.
+   The thick outline and the filling are the cue, not the color; with Reduce motion the outline is dashed and
+   stays still, with no fill. */
+.mc-dwell-ring {
+  position: fixed;
+  z-index: var(--mc-z-toast);
+  box-sizing: border-box;
+  overflow: hidden;
+  pointer-events: none;
+  border-radius: var(--mc-radius);
+  outline: var(--mc-focus-width) solid var(--mc-focus);
+  outline-offset: var(--mc-focus-offset);
+}
+.mc-dwell-fill {
+  position: absolute;
+  inset: 0;
+  background: var(--mc-accent);
+  opacity: 0.3;
+  transform: scaleX(0);
+  transform-origin: left center;
+  animation: mc-dwell-fill var(--mc-dwell-ms, 1000ms) linear forwards;
+}
+@keyframes mc-dwell-fill {
+  to {
+    transform: scaleX(1);
+  }
+}
+html[data-motion="reduce"] .mc-dwell-ring {
+  outline-style: dashed;
+}
+html[data-motion="reduce"] .mc-dwell-fill {
+  display: none;
+}
+
 /* Solving on the board (docs/modes-plan.md, Step 2): a line's two sides are math fields drawn as underlined
    blanks in the equation's own size. The active one is on the formula highlight with an accent underline. */
 .mc-solve-side {

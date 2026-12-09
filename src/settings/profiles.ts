@@ -19,6 +19,9 @@ export const ACCOMMODATION_KEYS = [
   "voiceCommands",
   "keyHints",
   "solveHints",
+  "repeatGuardMs",
+  "dwell",
+  "dwellMs",
 ] as const satisfies readonly (keyof SettingsValues)[];
 
 export type AccommodationKey = (typeof ACCOMMODATION_KEYS)[number];
@@ -95,9 +98,22 @@ export function readyMadeProfiles(defaults: Accommodations): Profile[] {
   });
   return [
     // A switch can press but not hold: tap to talk, the biggest targets, no animation, and no hints about keys.
-    make("ready-switch", "Switch", { buttonSize: "largest", motion: "reduce", voiceTap: true, keyHints: false }),
+    make("ready-switch", "Switch", {
+      buttonSize: "largest",
+      motion: "reduce",
+      voiceTap: true,
+      keyHints: false,
+      repeatGuardMs: 500,
+    }),
     // Eye gaze needs the biggest targets and text, steady screens and a mic that does not need holding.
-    make("ready-eye-gaze", "Eye gaze", { buttonSize: "largest", textScale: 1.25, motion: "reduce", voiceTap: true }),
+    make("ready-eye-gaze", "Eye gaze", {
+      buttonSize: "largest",
+      textScale: 1.25,
+      motion: "reduce",
+      voiceTap: true,
+      repeatGuardMs: 500,
+      dwell: true,
+    }),
     // Voice: tap to talk, commands on, names under every tool so there is something to say.
     make("ready-voice", "Voice", { buttonSize: "accessible", voiceTap: true, voiceCommands: true }),
     // Keyboard only: the hints say which key does what; speech commands are out of the way.

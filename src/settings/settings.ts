@@ -111,6 +111,18 @@ export interface SettingsValues {
    * They start with the ready-made ones (Switch, Eye gaze, Voice, Keyboard only).
    */
   profiles: Profile[];
+  /**
+   * The repeat guard (roadmap 2.5): a second press on the same control within this many milliseconds is ignored.
+   * 0 is off, the default. Kept in profiles.
+   */
+  repeatGuardMs: number;
+  /**
+   * Dwell to click (roadmap 2.3): resting the pointer on a button, a menu item or an object for `dwellMs` presses
+   * it (src/access/dwell.ts), for eye gaze, a head pointer or a mouse that can't click. Off by default; kept in profiles.
+   */
+  dwell: boolean;
+  /** How long the pointer rests before dwell presses, in milliseconds. */
+  dwellMs: number;
   /** The profile in use ("" for none): changing an accommodation setting updates it. */
   activeProfile: string;
 }
@@ -160,6 +172,9 @@ const BASE_SETTINGS: Omit<SettingsValues, "profiles" | "activeProfile"> = {
   geometryMeasurements: "ready",
   snapRightAngles: true,
   textSizes: {},
+  repeatGuardMs: 0,
+  dwell: false,
+  dwellMs: 1000,
 };
 
 export const DEFAULT_SETTINGS: SettingsValues = {
@@ -226,7 +241,7 @@ export const useSettings = create<SettingsState>()(
     }),
     {
       name: "mathcanvas-settings",
-      version: 10,
+      version: 12,
       storage: createJSONStorage(() => localStorage),
       migrate: migrateSettings,
       // Only the values, not the actions.
@@ -287,6 +302,29 @@ export function migrateSettings(persisted: unknown, version: number): Partial<Se
     if (typeof stored.activeProfile !== "string" || !known.some((p) => p.id === stored.activeProfile))
       stored.activeProfile = "";
   }
+  // Version 11 added the repeat guard (off) and put it in profiles: a profile saved before has it off, except
+  // the ready-made ones, which have their own value. A saved value that isn't a time from 0 up is dropped.
+  if (version < 11 && Array.isArray(stored.profiles)) {
+    stored.profiles = stored.profiles.map((p) => {
+      if (p.values.repeatGuardMs !== undefined) return p;
+      const ready = readyMadeProfiles(DEFAULT_SETTINGS).find((r) => r.id === p.id);
+      return { ...p, values: { ...p.values, repeatGuardMs: ready?.values.repeatGuardMs ?? 0 } };
+    });
+  }
+  if ("repeatGuardMs" in stored && !(typeof stored.repeatGuardMs === "number" && stored.repeatGuardMs >= 0))
+    delete stored.repeatGuardMs;
+  // Version 12 added dwell (off, 1 second) and put it in profiles: a profile saved before has it off, except the
+  // ready-made ones, which have their own. A saved dwell that isn't on or off, or a time under a third of a
+  // second, is dropped (the defaults then apply).
+  if (version < 12 && Array.isArray(stored.profiles)) {
+    stored.profiles = stored.profiles.map((p) => {
+      if (p.values.dwell !== undefined) return p;
+      const ready = readyMadeProfiles(DEFAULT_SETTINGS).find((r) => r.id === p.id);
+      return { ...p, values: { ...p.values, dwell: ready?.values.dwell ?? false, dwellMs: p.values.dwellMs ?? 1000 } };
+    });
+  }
+  if ("dwell" in stored && typeof stored.dwell !== "boolean") delete stored.dwell;
+  if ("dwellMs" in stored && !(typeof stored.dwellMs === "number" && stored.dwellMs >= 300)) delete stored.dwellMs;
   return values;
 }
 

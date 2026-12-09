@@ -11,6 +11,7 @@ import {
   menuShortcut,
   pasteStyleChanges,
   reorderChange,
+  stepChanges,
   unlockAllChanges,
   unlockedIds,
 } from "./boardActions";
@@ -130,5 +131,40 @@ describe("a geometry's grid on the board (the owner's request)", () => {
     const shown = { ...geo, background: "dots" as const, backgroundOnBoard: true };
     expect(geometryGridChange(docOf(shown), "g")).toMatchObject({ patch: { backgroundOnBoard: false } });
     expect(geometryGridChange(docOf(box("a", 0)), "a")).toBeNull();
+  });
+});
+
+describe("moving and resizing in steps", () => {
+  it("moves by the arrow keys' step, one update each, leaving locked objects", () => {
+    const doc = docOf(box("a", 0), box("b", 50, true));
+    expect(stepChanges(doc, ["a", "b"], "moveRight")).toEqual([
+      { kind: "update", id: "a", patch: { position: { x: 10, y: 0 } } },
+    ]);
+    expect(stepChanges(doc, ["a"], "moveLeft")).toEqual([
+      { kind: "update", id: "a", patch: { position: { x: -10, y: 0 } } },
+    ]);
+    expect(stepChanges(doc, ["a"], "moveUp")).toEqual([
+      { kind: "update", id: "a", patch: { position: { x: 0, y: -10 } } },
+    ]);
+    expect(stepChanges(doc, ["a"], "moveDown")).toEqual([
+      { kind: "update", id: "a", patch: { position: { x: 0, y: 10 } } },
+    ]);
+  });
+
+  it("makes an object a tenth bigger or smaller, its top left corner staying put", () => {
+    const doc = docOf(box("a", 0), box("b", 50, true));
+    const bigger = stepChanges(doc, ["a", "b"], "bigger");
+    expect(bigger).toHaveLength(1);
+    expect(bigger[0]).toMatchObject({ id: "a", patch: { size: { width: 22, height: 11 }, position: { x: 0, y: 0 } } });
+    const smaller = stepChanges(doc, ["a"], "smaller");
+    const patch = (smaller[0] as { patch: { size: { width: number; height: number } } }).patch;
+    expect(patch.size.width).toBeCloseTo(18.18, 1);
+    expect(patch.size.height).toBeCloseTo(9.09, 1);
+  });
+
+  it("does nothing to a selection that is all locked", () => {
+    const doc = docOf(box("b", 50, true));
+    expect(stepChanges(doc, ["b"], "bigger")).toEqual([]);
+    expect(stepChanges(doc, ["b"], "moveLeft")).toEqual([]);
   });
 });

@@ -26,6 +26,7 @@ import {
 import { speechInputSupported } from "../voice/recognition";
 import { useVoice } from "../voice/voice";
 import { Button, Dialog, SegmentedControl, Switch } from "./base";
+import { DWELL_TIMES } from "../access/dwell";
 import { MicMeter } from "./MicMeter";
 import { ProfilesSettings } from "./ProfilesSettings";
 
@@ -64,6 +65,13 @@ function Segment<T extends string | number>(props: {
     </div>
   );
 }
+
+const REPEAT_GUARDS = [
+  { value: 0, label: "Off" },
+  { value: 500, label: "0.5 seconds" },
+  { value: 1000, label: "1 second" },
+  { value: 2000, label: "2 seconds" },
+] as const;
 
 const Divider = () => <div role="separator" className="border-0 border-t border-solid border-line" />;
 
@@ -368,6 +376,27 @@ function SectionBody({ id, open, onShortcuts }: { id: SectionId; open: boolean; 
             description="After you use a stylus, fingers move and zoom the board instead of drawing, so a hand resting on the screen leaves no marks. Off, fingers always draw."
             checked={settings.stylusOnly}
             onCheckedChange={(stylusOnly) => settings.update({ stylusOnly })}
+          />
+          <Segment<number>
+            legend="Ignore a repeated press"
+            value={settings.repeatGuardMs}
+            onChange={(repeatGuardMs) => settings.update({ repeatGuardMs })}
+            options={REPEAT_GUARDS}
+            caption="For a tremor or a switch that bounces: a second press on the same button within this time is ignored."
+          />
+          <Divider />
+          <Switch
+            label="Dwell to click"
+            description="Rest the pointer on a button, a menu item or an object to press it. For eye gaze, a head pointer or a mouse that can't click. Dwell never draws."
+            checked={settings.dwell}
+            onCheckedChange={(dwell) => settings.update({ dwell })}
+          />
+          <Segment<number>
+            legend="How long to rest"
+            value={settings.dwellMs}
+            onChange={(dwellMs) => settings.update({ dwellMs })}
+            options={DWELL_TIMES}
+            caption="A ring fills while it waits. Move away to cancel."
           />
         </Section>
       );
