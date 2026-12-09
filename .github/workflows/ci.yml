@@ -6,6 +6,13 @@ on:
     paths-ignore:
       - "docs/**"
       - "**/*.md"
+  # A pull request from a fork doesn't make a push here, so it runs the checks (without secrets, and never the
+  # deploy). One from a branch of this repository is already covered by that branch's push.
+  pull_request:
+    branches: [main]
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
   # Lets you deploy again from the Actions tab without a new commit (for example after adding the Cloudflare secret).
   workflow_dispatch:
 
@@ -24,6 +31,7 @@ defaults:
 
 jobs:
   check:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -46,6 +54,7 @@ jobs:
     # docs/canvas-plan.md, step 17). Excalidraw, and its own project, went in 1.8.
     # After check, so a lint or format slip stops the run before the slow browser jobs start.
     needs: check
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
@@ -78,7 +87,7 @@ jobs:
     # Skipped until the repository has the CLOUDFLARE_ACCOUNT_ID variable and CLOUDFLARE_API_TOKEN secret
     # (docs/hosting.md).
     needs: [check, e2e]
-    if: vars.CLOUDFLARE_ACCOUNT_ID != ''
+    if: github.event_name != 'pull_request' && vars.CLOUDFLARE_ACCOUNT_ID != ''
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
