@@ -312,7 +312,9 @@ test.describe("graphs", () => {
     await page.mouse.down();
     await page.mouse.move(cx - box.width / 4, cy + 30, { steps: 5 });
     await page.mouse.up();
-    await expect(page.locator("#details-region").getByRole("spinbutton", { name: "From", exact: true })).not.toHaveValue("-6");
+    await expect(
+      page.locator("#details-region").getByRole("spinbutton", { name: "From", exact: true }),
+    ).not.toHaveValue("-6");
     await expect(page.locator("#details-region").getByRole("spinbutton", { name: "y from" })).toHaveCount(0);
 
     // No "Show as" any more: Graph and Number line are tools of their own (the owner's request).
@@ -933,7 +935,9 @@ test.describe("editing math on the board", () => {
     expect(await moved()).toBe(true);
   });
 
-  test("the view's range is set and reset in Details (the graph editor no longer has a View section)", async ({ page }) => {
+  test("the view's range is set and reset in Details (the graph editor no longer has a View section)", async ({
+    page,
+  }) => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 100, y: 100 });
     const graph = (await mathOnBoard(page).boundingBox())!;

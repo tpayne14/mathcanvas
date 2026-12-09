@@ -413,9 +413,7 @@ function SectionBody({ id, open, onShortcuts }: { id: SectionId; open: boolean; 
     case "solving":
       return (
         <Section>
-          <p className="m-0 text-(length:--mc-text-sm) text-muted">
-            For teachers. These will move to class settings.
-          </p>
+          <p className="m-0 text-(length:--mc-text-sm) text-muted">For teachers. These will move to class settings.</p>
           <Switch
             label="Show right or wrong marks"
             description="A green check or a red X beside each line of a step-by-step solution. Off, Check still accepts the line and shows no mark."

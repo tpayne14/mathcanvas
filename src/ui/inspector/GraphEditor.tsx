@@ -287,21 +287,29 @@ export function GraphEditor({
               Make square
             </Button>
           )}
-          <Button icon={<ArrowLeft size={ICON} />} iconOnly
+          <Button
+            icon={<ArrowLeft size={ICON} />}
+            iconOnly
             aria-label="Show more to the left"
             onClick={() => actions.panGraph(graph.id, -0.25, 0)}
           />
-          <Button icon={<ArrowRight size={ICON} />} iconOnly
+          <Button
+            icon={<ArrowRight size={ICON} />}
+            iconOnly
             aria-label="Show more to the right"
             onClick={() => actions.panGraph(graph.id, 0.25, 0)}
           />
           {numberLine ? null : (
             <>
-              <Button icon={<ArrowUp size={ICON} />} iconOnly
+              <Button
+                icon={<ArrowUp size={ICON} />}
+                iconOnly
                 aria-label="Show more above"
                 onClick={() => actions.panGraph(graph.id, 0, 0.25)}
               />
-              <Button icon={<ArrowDown size={ICON} />} iconOnly
+              <Button
+                icon={<ArrowDown size={ICON} />}
+                iconOnly
                 aria-label="Show more below"
                 onClick={() => actions.panGraph(graph.id, 0, -0.25)}
               />

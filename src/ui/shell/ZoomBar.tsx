@@ -60,14 +60,14 @@ export function ZoomBar(props: ZoomBarProps) {
         disabled={!canvasReady}
       />
       {props.onFit ? (
-      <Button
-        iconOnly
-        icon={<Maximize size={20} />}
-        aria-label="Fit all"
-        tooltip="Fit everything on the board in view"
-        onClick={props.onFit}
-        disabled={!canvasReady}
-      />
+        <Button
+          iconOnly
+          icon={<Maximize size={20} />}
+          aria-label="Fit all"
+          tooltip="Fit everything on the board in view"
+          onClick={props.onFit}
+          disabled={!canvasReady}
+        />
       ) : null}
       {fullscreen.supported ? (
         <Button

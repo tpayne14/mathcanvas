@@ -261,9 +261,7 @@ describe("on the board", () => {
         variable: "x",
         steps: [{ latex: "2x=4" }, { latex: "x\\le 2" }],
       }),
-    ).toBe(
-      "\\begin{aligned}2x+3&=7\\\\2x&=4\\\\x&\\le 2\\end{aligned}",
-    );
+    ).toBe("\\begin{aligned}2x+3&=7\\\\2x&=4\\\\x&\\le 2\\end{aligned}");
   });
 
   it("cuts a line at its relation sign", () => {

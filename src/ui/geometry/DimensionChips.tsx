@@ -5,8 +5,7 @@ import { Button } from "../base";
 import { FIELD_LOOK, FIELD_SIZE } from "../fields";
 import { useBesideSpot, useCloseOnOutsidePress, type Spot } from "../floatingMenu";
 
-const INPUT =
-  `${FIELD_SIZE} w-20 ${FIELD_LOOK}`;
+const INPUT = `${FIELD_SIZE} w-20 ${FIELD_LOOK}`;
 
 /**
  * A ready-made shape's numbers, beside it just after it's placed

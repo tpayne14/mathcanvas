@@ -160,8 +160,7 @@ function GraphBox({ obj, onEdit, onSetParameter, onTypeParameter }: { obj: Graph
   const draft = useCanvasEditing((e) => (e.id === obj.id ? e.draft : null));
   const typed = useCanvasEditing((e) => (e.id === obj.id ? e.parameters : null));
   const graph = useMemo(
-    () =>
-      draft ? { ...obj, functions: draft, parameters: typed ?? parametersFor(draft, obj.parameters) } : obj,
+    () => (draft ? { ...obj, functions: draft, parameters: typed ?? parametersFor(draft, obj.parameters) } : obj),
     [obj, draft, typed],
   );
   return (

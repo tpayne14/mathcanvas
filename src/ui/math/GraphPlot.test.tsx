@@ -9,7 +9,15 @@ import { GraphPlot } from "./GraphPlot";
 const VIEW = { xMin: -10, xMax: 10, yMin: -10, yMax: 10 };
 const plot = (functions: GraphFunction[]) =>
   render(
-    <GraphPlot functions={functions} parameters={[]} view={VIEW} width={400} height={400} lineWidth={3} textSize={14} />,
+    <GraphPlot
+      functions={functions}
+      parameters={[]}
+      view={VIEW}
+      width={400}
+      height={400}
+      lineWidth={3}
+      textSize={14}
+    />,
   );
 
 describe("a function's line style", () => {
@@ -28,9 +36,9 @@ describe("a function's line style", () => {
   });
 
   it("is said aloud as dashed, and changing it is one undo step with its own name", () => {
-    expect(describeFunction({ id: "f", latex: "y=x", color: "#000", dash: true }, { parameters: [], viewport: VIEW })).toMatch(
-      /, drawn dashed$/,
-    );
+    expect(
+      describeFunction({ id: "f", latex: "y=x", color: "#000", dash: true }, { parameters: [], viewport: VIEW }),
+    ).toMatch(/, drawn dashed$/);
     expect(describeFunction({ id: "f", latex: "y=x", color: "#000" }, { parameters: [], viewport: VIEW })).not.toMatch(
       /dashed/,
     );

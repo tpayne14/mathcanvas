@@ -21,15 +21,19 @@ import { Button, ToggleButton } from "../base";
 import { FIELD_LOOK, FIELD_SIZE, NumberField } from "../fields";
 import { UNIT_OPTIONS } from "./units";
 
-const INPUT =
-  `${FIELD_SIZE} w-20 ${FIELD_LOOK}`;
+const INPUT = `${FIELD_SIZE} w-20 ${FIELD_LOOK}`;
 const SELECT = `${FIELD_SIZE} max-w-full ${FIELD_LOOK}`;
 
 /** A folded part of a shape's options: its heading opens it (native, so Enter and Space work). */
 function Section({ title, children, testId }: { title: string; children: ReactNode; testId: string }) {
   return (
-    <details className="group rounded-(--mc-radius) border-(length:--mc-border-width) border-solid border-border" data-testid={testId}>
-      <summary className="flex min-h-(--mc-size-target) cursor-pointer items-center px-2 font-semibold">{title}</summary>
+    <details
+      className="group rounded-(--mc-radius) border-(length:--mc-border-width) border-solid border-border"
+      data-testid={testId}
+    >
+      <summary className="flex min-h-(--mc-size-target) cursor-pointer items-center px-2 font-semibold">
+        {title}
+      </summary>
       <div className="flex flex-col gap-2 p-2 pt-0">{children}</div>
     </details>
   );
@@ -84,11 +88,7 @@ export function MeasuresSection({
         );
       })}
       {polygons.length ? (
-        <ToggleButton
-          pressed={angleSumShown}
-          className="self-start"
-          onPressedChange={() => onAngleSum(!angleSumShown)}
-        >
+        <ToggleButton pressed={angleSumShown} className="self-start" onPressedChange={() => onAngleSum(!angleSumShown)}>
           Show the angle sum
         </ToggleButton>
       ) : null}

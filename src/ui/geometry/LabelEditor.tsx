@@ -5,8 +5,7 @@ import { Button, ToggleButton } from "../base";
 import { FIELD_LOOK, FIELD_SIZE } from "../fields";
 import { useBesideSpot, useCloseOnOutsidePress, type Spot } from "../floatingMenu";
 
-const INPUT =
-  `${FIELD_SIZE} w-24 ${FIELD_LOOK}`;
+const INPUT = `${FIELD_SIZE} w-24 ${FIELD_LOOK}`;
 
 /**
  * A measurement's own options, beside it (docs/geometry-spec.md, sections 4.3
