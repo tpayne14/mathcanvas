@@ -2,6 +2,10 @@ name: CI
 
 on:
   push:
+    # Notes and designs alone don't change the app, so they don't need the tests (and the minutes they cost).
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
   # Lets you deploy again from the Actions tab without a new commit (for example after adding the Cloudflare secret).
   workflow_dispatch:
 
@@ -40,6 +44,8 @@ jobs:
   e2e:
     # Side by side: every test on MathCanvas's own board in Chromium, and board.spec.ts in WebKit (webkit-board,
     # docs/canvas-plan.md, step 17). Excalidraw, and its own project, went in 1.8.
+    # After check, so a lint or format slip stops the run before the slow browser jobs start.
+    needs: check
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
