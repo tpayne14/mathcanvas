@@ -166,6 +166,8 @@ export type BoardAction =
   | "copyStyles"
   | "pasteStyles"
   | "link"
+  | "linkGraph"
+  | "unlinkGraph"
   | "wrap"
   | "emptyFrame"
   | Layer

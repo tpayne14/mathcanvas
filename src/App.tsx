@@ -30,6 +30,7 @@ import type {
   GraphParameter,
   ObjectId,
   ObjectStyle,
+  Table,
 } from "./doc/types";
 import { ErrorBoundary } from "./ui/ErrorBoundary";
 import { HIGHLIGHTER_COLORS } from "./doc/palette";
@@ -45,6 +46,7 @@ import {
   useSettings,
 } from "./settings/settings";
 import { AddObjectDialog, type AddRequest } from "./ui/AddObjectDialog";
+import { LinkGraphDialog } from "./ui/LinkGraphDialog";
 import { Inspector } from "./ui/Inspector";
 import { type MenuItem } from "./ui/MainMenu";
 import { OutlinePanel } from "./ui/OutlinePanel";
@@ -246,6 +248,8 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   /** Text or a table being edited in place on the board (reported by the canvas). */
   const [boardEditing, setBoardEditing] = useState<"text" | "table" | null>(null);
   const [addOpen, setAddOpen] = useState(false);
+  /** The table whose "Link to graph…" dialog is open. */
+  const [linkingTable, setLinkingTable] = useState<ObjectId | null>(null);
   /** Counts requests to focus the command field (the `/` key, Ctrl or ⌘ + K, and the commands that open it). */
   const [commandRequest, setCommandRequest] = useState(0);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -415,6 +419,26 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
       },
       () => announce("That file isn't a picture this browser can show."),
     );
+  };
+
+  /** "Link to graph…" on a table's menus: the dialog that picks the graph. */
+  const askForGraph = (id: ObjectId) => {
+    if (store.getState().doc.objects[id]?.type === "table") setLinkingTable(id);
+  };
+  const linkTableTo = (table: ObjectId, graph: ObjectId) => {
+    setLinkingTable(null);
+    if (actions.linkGraph(table, graph)) announce("Linked the table to the graph. Its rows are plotted there.");
+    // The dialog's focus returns to where it opened; the board is where the table is.
+    canvas.current?.focus();
+  };
+  const linkTableToNewGraph = (table: ObjectId) => {
+    setLinkingTable(null);
+    const graph = actions.linkToNewGraph(table);
+    if (graph) announce("Made a graph beside the table and linked them. Its rows are plotted there.");
+    canvas.current?.focus();
+  };
+  const unlinkTable = (id: ObjectId) => {
+    if (actions.unlinkGraph(id)) announce("Unlinked the table from its graph.");
   };
 
   /** The board's "Add link" (its right-click menu, Ctrl + K): the object's Link field in the details panel. */
@@ -1405,6 +1429,8 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                     }}
                     onWrapInFrame={wrapInFrame}
                     onEditLink={editLink}
+                    onLinkGraph={askForGraph}
+                    onUnlinkGraph={unlinkTable}
                     onEmptyFrame={(frameId) => {
                       const current = store.getState().doc;
                       const inside = current.order.filter((id) => current.objects[id]?.frameId === frameId);
@@ -1631,6 +1657,13 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
       </div>
 
       <LiveRegions />
+      <LinkGraphDialog
+        doc={doc}
+        table={linkingTable ? ((doc.objects[linkingTable] as Table | undefined) ?? null) : null}
+        onClose={() => setLinkingTable(null)}
+        onPick={linkTableTo}
+        onNew={linkTableToNewGraph}
+      />
       <AddObjectDialog open={addOpen} onClose={() => setAddOpen(false)} onAdd={onAdd} defaultPosition={addPosition} />
       <SettingsDialog
         open={settingsOpen}

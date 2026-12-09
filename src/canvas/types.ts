@@ -63,6 +63,10 @@ export interface CanvasViewProps {
   onEmptyFrame?(frameId: ObjectId): void;
   /** "Add link" or "Edit link" on the right-click menu, or Ctrl + K: the selected object's link field. */
   onEditLink?(id: ObjectId): void;
+  /** "Link to graph…" on a table's menus: choose the graph its rows are plotted on. */
+  onLinkGraph?(id: ObjectId): void;
+  /** "Unlink from graph" on a linked table's menus (one undo step). */
+  onUnlinkGraph?(id: ObjectId): void;
   /** Text or a table is being edited in place on the board (null: neither): the key hint follows it. */
   onEditingChange?(editing: "text" | "table" | null): void;
   onReady?(): void;

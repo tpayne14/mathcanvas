@@ -9,6 +9,8 @@ import {
   FileText,
   ImagePlus,
   Table2,
+  ChartLine,
+  Unlink,
   TextCursorInput,
   ArrowDownToLine,
   Frame,
@@ -282,6 +284,27 @@ export function ContextBar({
     },
     ...(only && onLink && canLink(only)
       ? [{ label: "Link", icon: <Link size={18} />, onSelect: () => onLink(only.id) }]
+      : []),
+    ...(only?.type === "table"
+      ? [
+          {
+            label: only.graphLink ? "Change graph…" : "Link to graph…",
+            icon: <ChartLine size={18} />,
+            groupStart: true,
+            onSelect: () => run("linkGraph"),
+            disabled: Boolean(only.locked),
+          },
+          ...(only.graphLink
+            ? [
+                {
+                  label: "Unlink from graph",
+                  icon: <Unlink size={18} />,
+                  onSelect: () => run("unlinkGraph"),
+                  disabled: Boolean(only.locked),
+                },
+              ]
+            : []),
+        ]
       : []),
     { label: "Copy as picture", icon: <ImageIcon size={18} />, onSelect: () => run("png"), groupStart: true },
     { label: "Bring forward", icon: <ArrowUp size={18} />, onSelect: () => run("forward"), groupStart: true },

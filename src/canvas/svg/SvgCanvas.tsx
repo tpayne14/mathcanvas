@@ -196,7 +196,7 @@ function menuItems(
   doc: WorkspaceDocument,
   selection: readonly ObjectId[],
   styleCopied: boolean,
-  can: { wrap: boolean; empty: boolean; link: boolean; grid?: boolean },
+  can: { wrap: boolean; empty: boolean; link: boolean; graphLink: boolean; grid?: boolean },
 ): MenuEntry[] {
   const chosen = selection.map((id) => objectOf(doc, id)).filter((o): o is DocObject => Boolean(o));
   if (!chosen.length) {
@@ -227,6 +227,11 @@ function menuItems(
   ];
   if (can.link && one && canLink(one))
     entries.push(["link", one.link ? "Edit link" : "Add link", { groupStart: true, ...off(Boolean(one.locked)) }]);
+  if (can.graphLink && one?.type === "table") {
+    const off1 = Boolean(one.locked);
+    entries.push(["linkGraph", one.graphLink ? "Change graph…" : "Link to graph…", { groupStart: true, ...off(off1) }]);
+    if (one.graphLink) entries.push(["unlinkGraph", "Unlink from graph", off(off1)]);
+  }
   if (one?.type === "geometry")
     entries.push([
       "geometryGrid",
@@ -512,6 +517,15 @@ export default function SvgCanvas(props: CanvasViewProps) {
         if (chosen.length === 1 && objectOf(doc, chosen[0]!) && canLink(objectOf(doc, chosen[0]!)!))
           latest.current.onEditLink?.(chosen[0]!);
         else announce("Select one text, shape, drawing or picture to give it a link.");
+        return;
+      case "linkGraph":
+        if (chosen.length === 1 && objectOf(doc, chosen[0]!)?.type === "table")
+          latest.current.onLinkGraph?.(chosen[0]!);
+        else announce("Select one table to link it to a graph.");
+        return;
+      case "unlinkGraph":
+        if (chosen.length === 1 && objectOf(doc, chosen[0]!)?.type === "table")
+          latest.current.onUnlinkGraph?.(chosen[0]!);
         return;
       case "wrap": {
         const loose = unlockedIds(doc, chosen).filter((id) => objectOf(doc, id)?.type !== "frame");
@@ -2533,6 +2547,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
             wrap: Boolean(props.onWrapInFrame),
             empty: Boolean(props.onEmptyFrame),
             link: Boolean(props.onEditLink),
+            graphLink: Boolean(props.onLinkGraph),
             grid: props.onGridChange ? Boolean(props.grid) : undefined,
           }).map(([action, label, extra]) => ({
             label,

@@ -12,6 +12,7 @@ import {
   snapPoint,
   type PlanePieces as Pieces,
 } from "../../math/pieces";
+import { isTablePointId } from "../../doc/tablePoints";
 import { arrowheads } from "./arrowheads";
 import { gridSpacing } from "./gridSteps";
 
@@ -362,14 +363,18 @@ export function PlanePieces({
         key={`point-${point.id}`}
         data-point={point.id}
         data-look={point.open ? "open" : filled ? "closed" : "plain"}
-        data-drag-point={draggable ? point.id : undefined}
+        data-drag-point={draggable && !isTablePointId(point.id) ? point.id : undefined}
         cx={cx}
         cy={cy}
         r={sizes.point}
         fill={filled ? color : "#ffffff"}
         stroke={color}
         strokeWidth={sizes.pointStroke}
-        style={draggable ? { pointerEvents: "auto", cursor: "move", touchAction: "none" } : undefined}
+        style={
+          draggable && !isTablePointId(point.id)
+            ? { pointerEvents: "auto", cursor: "move", touchAction: "none" }
+            : undefined
+        }
       />,
     );
     if (!point.hideName && point.name) {

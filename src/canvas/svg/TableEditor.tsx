@@ -43,6 +43,8 @@ import { Button } from "../../ui/base/Button";
 import { Tooltip } from "../../ui/base/Tooltip";
 import { useMediaQuery } from "../../settings/settings";
 import { rotationCenter } from "./drawing";
+import { SKIPPED_ROW_COLOR } from "./objects";
+import { readTableRows, skippedNote } from "../../doc/tablePoints";
 
 /**
  * Editing a table of values in place on the board (the owner's request, 30 November 2026; redesigned 8
@@ -175,6 +177,7 @@ export function TableEditor({
   }, []);
 
   const size = sizeFor(table, cells);
+  const skipped = readTableRows(cells).skipped;
   const w = size.width / columns;
   const h = size.height / rows;
   const c = rotationCenter(table);
@@ -398,6 +401,25 @@ export function TableEditor({
           )),
         )}
       </div>
+
+      {table.graphLink !== undefined && skipped.length ? (
+        <div role="status" className="sr-only">
+          {skippedNote(skipped)}
+        </div>
+      ) : null}
+      {/* Rows a table linked to a graph doesn't plot, named in words beside them. */}
+      {table.graphLink !== undefined
+        ? skipped.map((row) => (
+            <div
+              key={`skipped-${row}`}
+              data-testid="table-skipped-row"
+              className="pointer-events-none absolute flex items-center whitespace-nowrap"
+              style={{ left: size.width + 10, top: row * h, height: h, fontSize: 16, color: SKIPPED_ROW_COLOR }}
+            >
+              ⚠ Not plotted
+            </div>
+          ))
+        : null}
 
       {/* The grips: above the current column and beside the current row. Their menus are the same actions. */}
       <div className="mc-table-grip mc-table-grip-column" style={{ left: cur.column * w, width: w }}>
