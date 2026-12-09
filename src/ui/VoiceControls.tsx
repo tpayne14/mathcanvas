@@ -13,8 +13,6 @@ import { useSettings } from "../settings/settings";
 import { speechInputSupported } from "../voice/recognition";
 import { micLevel, startVoice, stopVoice, toggleVoice, useVoice, type VoiceResult } from "../voice/voice";
 import { Button as BaseButton } from "./base";
-import { Button } from "./Button";
-import { Island } from "./Island";
 import { EquationView } from "./math/EquationView";
 import { MicMeter } from "./MicMeter";
 
@@ -78,26 +76,6 @@ function MicWord({ word }: { word: string }) {
         {word}
       </span>
     </span>
-  );
-}
-
-/** The mic, in an island (the editors' bars). */
-export function VoiceIsland() {
-  const { listening, supported, title, handlers, word } = useMic();
-  return (
-    <Island role="group" aria-label="Voice input" data-keeps-editing="">
-      <Button
-        variant="tool"
-        icon={supported ? <Mic size={ICON} /> : <MicOff size={ICON} />}
-        disabled={!supported}
-        aria-pressed={listening}
-        title={title}
-        data-testid="mic"
-        {...handlers}
-      >
-        <MicWord word={word} />
-      </Button>
-    </Island>
   );
 }
 

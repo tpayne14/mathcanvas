@@ -78,7 +78,7 @@ What "the new design" means for every row:
 
 These go once nothing above uses them:
 
-- `src/ui/Button.tsx` and `src/ui/Island.tsx`: still used by about 30 files.
+- `src/ui/Island.tsx`: deleted (9 December 2026, with the unused `VoiceIsland`). `src/ui/Button.tsx` is still used by 13 files (the Inspector and its editors, `MathField`, Geometry's `FigureTools`, `MoreShapes`, `DimensionChips`, `LabelEditor`); they move to the base `Button` with the Inspector work.
 - `src/ui/Modal.tsx`: used by Settings, Shortcuts and Add object.
 - `src/ui/FullscreenButton.tsx`: deleted (8 December 2026); full screen is in the zoom bar.
 - `--mc-target` in `tokens.css`.
