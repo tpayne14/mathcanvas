@@ -447,9 +447,32 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     if (graph) announce("Made a graph beside the table and linked them. Its rows are plotted there.");
     canvas.current?.focus();
   };
-  const unlinkTable = (id: ObjectId) => {
-    if (actions.unlinkGraph(id)) announce("Unlinked the table from its graph.");
+  const unlinkFromGraph = (id: ObjectId) => {
+    const kind = store.getState().doc.objects[id]?.type === "equation" ? "equation" : "table";
+    if (actions.unlinkGraph(id)) announce(`Unlinked the ${kind} from its graph.`);
   };
+  /** "Link Function to Graph" (an equation and a graph selected): the graph follows the equation as it's typed. */
+  const linkFunction = (equation: ObjectId, graph: ObjectId) => {
+    const target = store.getState().doc.objects[graph];
+    if (target?.type === "graph" && target.display === "numberLine") {
+      announce("That graph is a number line. An equation can only follow on a graph.");
+      return;
+    }
+    if (actions.linkGraph(equation, graph)) {
+      announce("Linked the equation to the graph. The graph follows it as you type.");
+      canvas.current?.focus();
+    }
+  };
+  /** The tables and equations linked to the selected graph, for its More menu's Unlink items. */
+  const linkedHere = (graph: DocObject | undefined) =>
+    graph?.type === "graph"
+      ? doc.order.flatMap((id) => {
+          const obj = doc.objects[id];
+          return (obj?.type === "table" || obj?.type === "equation") && obj.graphLink === graph.id
+            ? [{ id, name: displayName(obj) }]
+            : [];
+        })
+      : [];
 
   /** The board's "Add link" (its right-click menu, Ctrl + K): the object's Link field in the details panel. */
   const editLink = (id: ObjectId) => {
@@ -1440,7 +1463,8 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                     onWrapInFrame={wrapInFrame}
                     onEditLink={editLink}
                     onLinkGraph={askForGraph}
-                    onUnlinkGraph={unlinkTable}
+                    onLinkFunction={linkFunction}
+                    onUnlinkGraph={unlinkFromGraph}
                     onEmptyFrame={(frameId) => {
                       const current = store.getState().doc;
                       const inside = current.order.filter((id) => current.objects[id]?.frameId === frameId);
@@ -1513,6 +1537,8 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                   }}
                   onRename={() => focusInSidebar(() => nameField.current)}
                   onReplace={replacePicture}
+                  linkedHere={linkedHere(selectedObjects.length === 1 ? selectedObjects[0] : undefined)}
+                  onUnlink={unlinkFromGraph}
                   canvas={canvas}
                   pinned={compact && !shortScreen}
                   hidden={Boolean(placement || inlineEdit || graphEdit || solving)}

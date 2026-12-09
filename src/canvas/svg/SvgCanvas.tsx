@@ -230,6 +230,16 @@ function menuItems(
   ];
   if (can.link && one && canLink(one))
     entries.push(["link", one.link ? "Edit link" : "Add link", { groupStart: true, ...off(Boolean(one.locked)) }]);
+  // An equation and a graph, and nothing else, selected: the graph can follow the equation (the owner's request).
+  if (
+    can.graphLink &&
+    chosen.length === 2 &&
+    chosen.some((o) => o.type === "equation") &&
+    chosen.some((o) => o.type === "graph")
+  )
+    entries.push(["linkFunction", "Link Function to Graph", { groupStart: true, ...off(none) }]);
+  if (can.graphLink && one?.type === "equation" && one.graphLink)
+    entries.push(["unlinkGraph", "Unlink from graph", { groupStart: true, ...off(Boolean(one.locked)) }]);
   if (can.graphLink && one?.type === "table") {
     const off1 = Boolean(one.locked);
     entries.push(["linkGraph", one.graphLink ? "Change graph…" : "Link to graph…", { groupStart: true, ...off(off1) }]);
@@ -527,10 +537,19 @@ export default function SvgCanvas(props: CanvasViewProps) {
           latest.current.onLinkGraph?.(chosen[0]!);
         else announce("Select one table to link it to a graph.");
         return;
-      case "unlinkGraph":
-        if (chosen.length === 1 && objectOf(doc, chosen[0]!)?.type === "table")
-          latest.current.onUnlinkGraph?.(chosen[0]!);
+      case "linkFunction": {
+        const picked = chosen.map((id) => objectOf(doc, id)).filter(Boolean);
+        const equation = picked.find((o) => o?.type === "equation");
+        const graph = picked.find((o) => o?.type === "graph");
+        if (picked.length === 2 && equation && graph) latest.current.onLinkFunction?.(equation.id, graph.id);
+        else announce("Select one equation and one graph to link the equation to the graph.");
         return;
+      }
+      case "unlinkGraph": {
+        const only = chosen.length === 1 ? objectOf(doc, chosen[0]!) : undefined;
+        if (only?.type === "table" || only?.type === "equation") latest.current.onUnlinkGraph?.(only.id);
+        return;
+      }
       case "wrap": {
         const loose = unlockedIds(doc, chosen).filter((id) => objectOf(doc, id)?.type !== "frame");
         if (loose.length) latest.current.onWrapInFrame?.(loose);

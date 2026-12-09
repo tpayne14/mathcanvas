@@ -13,18 +13,33 @@ export interface CanvasEditing {
   readonly draft: readonly GraphFunction[] | null;
   /** Its sliders as they stand in the editor (a letter just typed has one, with the value it was given). */
   readonly parameters: readonly GraphParameter[] | null;
+  /**
+   * An equation's text as it is typed on the board, before it is saved: a graph linked to the equation shows
+   * it as it changes (Phase 2, step G4). Null when none is being typed.
+   */
+  readonly equationDraft: { readonly id: ObjectId; readonly latex: string } | null;
 }
 
-export const useCanvasEditing = create<CanvasEditing>(() => ({ id: null, draft: null, parameters: null }));
+export const useCanvasEditing = create<CanvasEditing>(() => ({
+  id: null,
+  draft: null,
+  parameters: null,
+  equationDraft: null,
+}));
 
 export function startEditing(
   id: ObjectId,
   draft: readonly GraphFunction[] | null = null,
   parameters: readonly GraphParameter[] | null = null,
 ) {
-  useCanvasEditing.setState({ id, draft, parameters });
+  useCanvasEditing.setState({ id, draft, parameters, equationDraft: null });
 }
 
 export function stopEditing() {
-  useCanvasEditing.setState({ id: null, draft: null, parameters: null });
+  useCanvasEditing.setState({ id: null, draft: null, parameters: null, equationDraft: null });
+}
+
+/** The equation `id` has this text typed in it so far (null: no longer being typed). */
+export function setEquationDraft(id: ObjectId, latex: string | null) {
+  useCanvasEditing.setState({ equationDraft: latex === null ? null : { id, latex } });
 }

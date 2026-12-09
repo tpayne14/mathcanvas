@@ -93,6 +93,8 @@ export function allSuggestions(): Suggestion[] {
     board("solve", "Solve the equation", "Math", "solving steps", { kind: "solve", target: null }),
     board("edit", "Edit what's selected", "Edit", "change", { kind: "edit", target: null }),
     board("square", "Make the graph square", "Edit", "circles round aspect", { kind: "square" }),
+    board("link-graph", "Link to graph", "Edit", "equation function table plot follow", { kind: "linkGraph" }),
+    board("unlink-graph", "Unlink from graph", "Edit", "equation function table", { kind: "unlinkGraph" }),
     board("play", "Play the graph's sound", "Listen", "hear audio sonify", { kind: "play", target: null }),
     board("read-selected", "Read the selection aloud", "Listen", "speak say hear", { kind: "read", what: "selection" }),
     board("read-board", "Read the board aloud", "Listen", "speak say hear everything", { kind: "read", what: "board" }),

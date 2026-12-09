@@ -70,6 +70,9 @@ describe("voice commands on the board", () => {
     ["set the slider h to -1", { kind: "setParameter", name: "h", value: -1 }],
     ["make it square", { kind: "square" }],
     ["Square the graph.", { kind: "square" }],
+    ["link to graph", { kind: "linkGraph" }],
+    ["Link function to graph.", { kind: "linkGraph" }],
+    ["unlink it from the graph", { kind: "unlinkGraph" }],
     ["make it a number line", { kind: "showAs", display: "numberLine" }],
     ["Show it on the coordinate plane.", { kind: "showAs", display: "plane" }],
     // The view, help, dialogs

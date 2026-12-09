@@ -36,6 +36,10 @@ export type BoardCommand =
   | { readonly kind: "zoom"; readonly how: "in" | "out" | "fit" | "reset" }
   /** Make square: the selected graph squared up, so circles look round. */
   | { readonly kind: "square" }
+  /** An equation or a table linked to a graph: the selected pair, or the one thing selected and the only graph. */
+  | { readonly kind: "linkGraph" }
+  /** The selected equation or table let go of its graph. */
+  | { readonly kind: "unlinkGraph" }
   /** The selected graph in Interactive graphing, to place points, lines and shading by dragging. */
   | { readonly kind: "graphing" }
   /** The selected geometry (or the only one) in Geometry mode. */
@@ -163,6 +167,32 @@ const BOARD_PHRASES = table<BoardCommand>([
       "square it up",
       "square the graph",
       "square up the graph",
+    ],
+  ],
+  [
+    { kind: "linkGraph" },
+    [
+      "link to graph",
+      "link to the graph",
+      "link it to the graph",
+      "link this to the graph",
+      "link to a graph",
+      "link function to graph",
+      "link function to the graph",
+      "link the function to the graph",
+      "link the equation to the graph",
+      "link the table to the graph",
+    ],
+  ],
+  [
+    { kind: "unlinkGraph" },
+    [
+      "unlink from graph",
+      "unlink from the graph",
+      "unlink it from the graph",
+      "unlink this from the graph",
+      "unlink the graph",
+      "unlink graph",
     ],
   ],
   [
@@ -524,6 +554,10 @@ export const VOICE_COMMANDS: { readonly where: string; readonly rows: readonly [
       ["“edit” (or “edit graph 1”)", "Edit what's selected"],
       ["“set m to 2”", "Set a slider on the selected graph"],
       ["“make it square”", "Square the selected graph, so circles look round"],
+      [
+        "“link to graph” (or “unlink from graph”)",
+        "With an equation and a graph selected, or a table and a graph, the graph follows the equation or plots the table; with only the equation or table selected, it links to the board's one graph",
+      ],
       [
         "“interactive mode”",
         "Open the selected graph in Interactive graphing, to place points, lines and shading by dragging",

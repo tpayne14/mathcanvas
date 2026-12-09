@@ -84,6 +84,8 @@ export function ContextBar({
   onDescribe,
   onRename,
   onReplace,
+  linkedHere,
+  onUnlink,
 }: {
   objects: readonly DocObject[];
   canvas: RefObject<CanvasController | null>;
@@ -114,6 +116,9 @@ export function ContextBar({
   onRename?(id: string): void;
   /** Replace: another picture file in the same place. */
   onReplace?(id: string, file: File): void;
+  /** For a selected graph: the tables and equations linked to it, each with an Unlink in More. */
+  linkedHere?: readonly { id: string; name: string }[];
+  onUnlink?(id: string): void;
 }) {
   const fileInput = useRef<HTMLInputElement>(null);
   const bar = useRef<HTMLDivElement>(null);
@@ -289,6 +294,26 @@ export function ContextBar({
     },
     ...(only && onLink && canLink(only)
       ? [{ label: "Link", icon: <Link size={18} />, onSelect: () => onLink(only.id) }]
+      : []),
+    ...(only?.type === "equation" && only.graphLink
+      ? [
+          {
+            label: "Unlink from graph",
+            icon: <Unlink size={18} />,
+            groupStart: true,
+            onSelect: () => run("unlinkGraph"),
+            disabled: Boolean(only.locked),
+          },
+        ]
+      : []),
+    // A graph lists what is linked to it, so each can be unlinked from here.
+    ...(only?.type === "graph" && onUnlink
+      ? (linkedHere ?? []).map((link, i) => ({
+          label: `Unlink ${link.name}`,
+          icon: <Unlink size={18} />,
+          groupStart: i === 0,
+          onSelect: () => onUnlink(link.id),
+        }))
       : []),
     ...(only?.type === "table"
       ? [

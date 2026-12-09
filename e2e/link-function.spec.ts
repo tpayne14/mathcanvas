@@ -1,0 +1,101 @@
+import type { Page } from "@playwright/test";
+import { expect, test } from "./test";
+import { addWithKeyboard, boardObjects, focusBoard, openApp, typeMath } from "./helpers";
+
+/** An equation linked to a graph (the owner's request, 1 December 2026; Phase 2, step G4). */
+
+async function equationAndGraph(page: Page) {
+  await openApp(page);
+  await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 500, y: 0 });
+  await addWithKeyboard(page, { kind: "Formula", latex: "y=2x+1", x: 30, y: 300 });
+  const objects = await boardObjects(page);
+  return {
+    graph: objects.find((o) => o.type === "graph")!.id,
+    equation: objects.find((o) => o.type === "equation")!.id,
+  };
+}
+
+/** The curves the linked equations add to a graph on the board (its own functions are `data-function` too). */
+const linkedCurves = (page: Page) => page.locator('[data-math="graph"] [data-function^="equation:"]');
+
+async function linkThem(page: Page) {
+  await focusBoard(page);
+  await page.keyboard.press("ControlOrMeta+A");
+  await expect(page.getByRole("toolbar", { name: "2 objects tools" })).toBeVisible();
+  await page.keyboard.press("Shift+F10");
+  await page.getByRole("menuitem", { name: "Link Function to Graph" }).click();
+}
+
+test.describe("Link Function to Graph", () => {
+  test("with an equation and a graph selected, the menu links them; the graph draws the equation, never stores it", async ({
+    page,
+  }) => {
+    const { graph, equation } = await equationAndGraph(page);
+    await expect(linkedCurves(page)).toHaveCount(0);
+    await linkThem(page);
+    await expect(linkedCurves(page)).toHaveCount(1);
+    const objects = await boardObjects(page);
+    expect(objects.find((o) => o.id === equation)).toMatchObject({ graphLink: graph });
+    expect(objects.find((o) => o.id === graph)).toMatchObject({
+      functions: [expect.objectContaining({ latex: "y=x" })],
+    });
+  });
+
+  test("Undo takes the link away and Redo brings it back; the graph's More menu unlinks what follows it", async ({
+    page,
+  }) => {
+    const { graph, equation } = await equationAndGraph(page);
+    await linkThem(page);
+    await expect(linkedCurves(page)).toHaveCount(1);
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(linkedCurves(page)).toHaveCount(0);
+    await page.getByRole("button", { name: "Redo" }).click();
+    await expect(linkedCurves(page)).toHaveCount(1);
+
+    // Select just the graph: its More menu offers Unlink for what follows it.
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.mouse.click(5, 5);
+    await page
+      .locator(`[data-object-id="${graph}"]`)
+      .first()
+      .click({ position: { x: 20, y: 20 } });
+    const graphBar = page.getByRole("toolbar", { name: /^Graph.* tools/ });
+    await graphBar.getByRole("button", { name: "More", exact: true }).click();
+    await page.getByRole("menuitem", { name: /^Unlink / }).click();
+    await expect(linkedCurves(page)).toHaveCount(0);
+    expect((await boardObjects(page)).find((o) => o.id === equation)).not.toHaveProperty("graphLink");
+  });
+
+  test("the command box's “link to graph” links the selected equation and graph", async ({ page }) => {
+    const { graph, equation } = await equationAndGraph(page);
+    await focusBoard(page);
+    await page.keyboard.press("ControlOrMeta+A");
+    await page.getByRole("combobox", { name: "What do you want to do?" }).fill("link to graph");
+    await page.keyboard.press("Enter");
+    await expect(linkedCurves(page)).toHaveCount(1);
+    expect((await boardObjects(page)).find((o) => o.id === equation)).toMatchObject({ graphLink: graph });
+  });
+
+  test("the graph follows the equation as it is typed, before it is saved", async ({ page }) => {
+    const { equation } = await equationAndGraph(page);
+    await linkThem(page);
+    const curve = linkedCurves(page);
+    await expect(curve).toHaveCount(1);
+    const before = await curve.getAttribute("d");
+
+    await page.mouse.click(5, 5);
+    await page.locator(`[data-object-id="${equation}"]`).first().click();
+    await page.getByTestId("context-bar").getByRole("button", { name: "Edit", exact: true }).click();
+    // Typing y = 3x in the equation's field: the graph's line changes with it, with the equation still open.
+    await typeMath(page, page.locator("math-field").first(), "y=3x");
+    await expect.poll(() => curve.getAttribute("d")).not.toBe(before);
+    expect((await boardObjects(page)).find((o) => o.id === equation)).toMatchObject({ latex: "y=2x+1" });
+    await page.keyboard.press("Enter");
+    await expect
+      .poll(async () => (await boardObjects(page)).find((o) => o.id === equation))
+      .toMatchObject({
+        latex: "y=3x",
+      });
+    await expect(linkedCurves(page)).toHaveCount(1);
+  });
+});
