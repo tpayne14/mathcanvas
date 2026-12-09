@@ -32,6 +32,8 @@ The owner's own items, from the roadmap. (The prototype testing, 0.3, was judged
 
 - **G4. Link Function to Graph** (9 December 2026, Sonnet worker for the project manager session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ), Track G.
 
+- **M4. Switch scanning: the engine and the shell (2.2)** (9 December 2026, Sonnet worker for the project manager session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ), Track M.
+
 ---
 
 ## Up next
@@ -40,12 +42,11 @@ Phase 2, in two tracks at once (the owner's decision, 9 December 2026). Steps ar
 
 **Track M, motor and writing (in order):**
 
-1. **M4. Switch scanning: the engine and the shell (2.2).**
-2. **M5. Switch scanning: the board and the contextual bar (2.2).**
-3. **M6. A big-key math keyboard (2.4).**
-4. **M7. More by voice (2.6).**
-5. **M8. Math prediction (2.7).**
-6. **M9. Check the track.**
+1. **M5. Switch scanning: the board and the contextual bar (2.2).**
+2. **M6. A big-key math keyboard (2.4).**
+3. **M7. More by voice (2.6).**
+4. **M8. Math prediction (2.7).**
+5. **M9. Check the track.**
 
 **Track G, the rest of 2.9 (in order):**
 
