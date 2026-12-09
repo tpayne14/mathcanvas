@@ -30,7 +30,7 @@ The owner's own items, from the roadmap. (The prototype testing, 0.3, was judged
 
 ## In progress
 
-Nothing claimed yet. Phase 2 starts with Step M1 and Step G1 below.
+- **M1. Accommodation profiles (2.1)** (9 December 2026, Sonnet worker for the project manager session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ), Track M.
 
 ---
 
@@ -40,15 +40,14 @@ Phase 2, in two tracks at once (the owner's decision, 9 December 2026). Steps ar
 
 **Track M, motor and writing (in order):**
 
-1. **M1. Accommodation profiles (2.1).**
-2. **M2. No precision or timing (2.5).**
-3. **M3. Dwell to click (2.3).**
-4. **M4. Switch scanning: the engine and the shell (2.2).**
-5. **M5. Switch scanning: the board and the contextual bar (2.2).**
-6. **M6. A big-key math keyboard (2.4).**
-7. **M7. More by voice (2.6).**
-8. **M8. Math prediction (2.7).**
-9. **M9. Check the track.**
+1. **M2. No precision or timing (2.5).**
+2. **M3. Dwell to click (2.3).**
+3. **M4. Switch scanning: the engine and the shell (2.2).**
+4. **M5. Switch scanning: the board and the contextual bar (2.2).**
+5. **M6. A big-key math keyboard (2.4).**
+6. **M7. More by voice (2.6).**
+7. **M8. Math prediction (2.7).**
+8. **M9. Check the track.**
 
 **Track G, the rest of 2.9 (in order):**
 
