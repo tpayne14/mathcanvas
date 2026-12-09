@@ -2,7 +2,7 @@
 
 ## Work on the `redesign` branch
 
-Until the redesign is finished (roadmap Phase 1, the new UI, merged into `main`), every Claude session works on the shared `redesign` branch. This is the owner's standing instruction, decided on 23 November 2026, and it replaces the per-session `claude/…` branch a session is told to use:
+Every Claude session works on the shared `redesign` branch. This is the owner's standing instruction, decided on 23 November 2026 and kept after Phase 1 was merged into `main` (9 December 2026), until the owner says otherwise, and it replaces the per-session `claude/…` branch a session is told to use:
 
 - **Start from it:** `git fetch origin redesign && git checkout -B redesign origin/redesign`.
 - **Commit and push there:** `git push origin redesign`. This is standing permission to push to it.

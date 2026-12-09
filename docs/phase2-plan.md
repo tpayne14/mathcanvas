@@ -1,0 +1,205 @@
+# Phase 2: motor and writing supports, and tables and equations linked to graphs
+
+**Written:** 9 December 2026. **Last updated:** 9 December 2026 (written; no step done yet). **Roadmap items:** 2.1 to 2.7 (track M) and the rest of 2.9 (track G). Like [`phase1-plan.md`](phase1-plan.md), each step leaves the branch working, and a "Done" note is added to Progress as it lands.
+
+Phase 1 is merged into `main` (9 December 2026). The owner decided the same day that Phase 2 runs in **two tracks at once**: the motor and writing supports, in the roadmap's order with 2.5 brought forward, and the rest of 2.9. Every step is built by a **Sonnet agent**, one per track, and the project manager reviews each pushed step.
+
+**Done when:** a student who finds writing or fine movement hard can set up their profile once and then do an Algebra 1 problem (type it, solve it a step at a time, graph it) with only a switch, only dwell, or only voice. A table or an equation can be linked to a graph, and each follows the other. Axe passes in every theme at Largest, and the screen-reader checklist has a Phase 2 section.
+
+## Ground rules
+
+- Work on `redesign` only. If a push is rejected, `git fetch origin redesign && git merge --no-edit origin/redesign`, then push again. Never force-push, and never open a pull request unasked.
+- Read `CLAUDE.md`, `docs/pm/board.md` and this file first. Claim the step under "In progress" (date, session link), push the claim, and move it to "Done" with one line when it lands.
+- One step at a time. Each step ends with these passing: `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test` and `npm run test:e2e -- --trace off`. Then commit, push and check CI.
+- Write the step's Progress line here. Tell the project manager what the roadmap and teacher page should say; it updates and republishes them, and the prototype when the design changes.
+- Design rules: tokens only. Target sizes come from `--mc-size-target`, `--mc-size-target-key` and `--mc-size-gap` in `src/design/tokens.css` (compact, accessible, and largest at 64 px). Color is never the only cue, and nothing is under 14 px.
+- Every new mode, editor or tool adds its hint to `src/ui/hints.ts` in the same step, with a touch hint (`src/ui/hints.test.ts` fails without one).
+- A new setting bumps the schema in `src/settings/settings.ts` (version 9 today), with a migration and a migration test.
+- Keep what works: every shortcut, voice command, accessible name and e2e test id. A changed selector is updated in the same commit. Never skip, delete or weaken a test.
+- Nothing is collected or sent anywhere. Accommodation settings stay on the device (`docs/security-design.md` treats them like health data).
+
+## Code map (on `origin/redesign`, 9 December 2026)
+
+- **Settings:** `src/settings/settings.ts`: the zustand `useSettings` store, persisted under `mathcanvas-settings` (v9), with `migrateSettings`, `DEFAULT_SETTINGS`, `update()` and `reset()`.
+  - `ButtonSize` is `"compact" | "accessible" | "largest"`.
+  - `useApplySettings` writes `data-theme`, `data-font`, `data-motion` and `data-targets` to `<html>`. `useResolvedSettings` resolves "system".
+- **Settings UI:**
+  - `src/ui/SettingsDialog.tsx` has a `SECTIONS` list and a `SectionBody`.
+  - `src/ui/shell/AaMenu.tsx` is the shared Display menu: theme, text size, Accessible sizes and Largest, View, Mode and Workspace.
+  - Covered by `e2e/settings-dialog.spec.ts`.
+- **Math input:** MathLive 0.111.4. Its virtual keyboard is managed by `manageKeyboard` in `src/ui/math/keyboardPolicy.ts`.
+  - Fields: `src/ui/math/MathField.tsx`, `src/canvas/svg/TextEditor.tsx`, `src/ui/Placement.tsx`, `GraphEditPanel` and `SolveSteps`.
+  - Set up once in `src/math/mathlive-setup.ts`.
+- **Voice:**
+  - `src/voice/recognition.ts` and `src/voice/voice.ts` (`useVoice`, `runTypedCommand`).
+  - `src/voice/commands.ts` (`boardCommand`, `fieldCommand`, `VOICE_COMMANDS`).
+  - `boardCommands.ts` (`runBoardCommand`, `findObjects`), plus `geometryCommands.ts`, `graphingCommands.ts`, `solvingCommands.ts` and `spokenMath.ts`.
+  - The command box: `src/ui/shell/CommandBox.tsx`, with suggestions in `src/ui/shell/commands.ts`.
+  - Read-aloud: `src/audio/speech.ts` and `useReadAloud.ts`.
+- **Focus:**
+  - `src/ui/shell/ContextBar.tsx` is a `role="toolbar"` with roving tabindex.
+  - Board Tab stops are in `src/canvas/svg/focus.ts` and `readingOrder.ts`, with `boardStops` in `SvgCanvas.tsx`.
+  - The F6 `REGIONS` and the skip links are in `src/App.tsx`.
+  - Shared button behaviour is in `src/ui/base/behaviour.ts`.
+- **Pointer-only paths today:**
+  - Double-click to edit (`SvgCanvas.tsx`, `doubleClick`). Enter and the bar's Edit cover most cases, but a graph still needs it to start dragging points.
+  - Drags: drawing, move, resize and rotate (`moving.ts`, `resizing.ts`), graph points, geometry vertices, and pan and zoom.
+  - There is no long press anywhere. Hold-to-talk has `voiceTap` as its alternative.
+- **Tables and graphs:**
+  - The table object and its editor come from Phase 1.10.
+  - Graphs are drawn by `GraphView`, and their functions are edited in `GraphEditPanel`.
+  - Every board change goes through the checked command layer and Yjs (`sync.test.ts`).
+- **Tests:**
+  - vitest with jsdom: `src/**/*.test.ts(x)`, with axe in `src/test/axe.ts`.
+  - Playwright in `e2e/`: Chromium locally, plus `webkit-board` in CI. Shared code is in `e2e/helpers.ts`.
+
+## Steps
+
+### Track M: motor and writing (one Sonnet worker)
+
+**Step M1. Accommodation profiles (2.1).**
+
+- **The model.** `src/settings/profiles.ts`: a profile is a name plus a snapshot of the accommodation fields:
+  - `buttonSize`, `textScale`, `font`, `motion`, `speechRate`, `voiceURI`, `highlightWords`, `voiceTap`, `voiceCommands`, `keyHints` and `solveHints`;
+  - later steps add their own fields (dwell, scanning, repeat guard, math keyboard, and turning time limits off).
+- **Settings v10** adds `profiles` and `activeProfile`. Changing an accommodation setting while a profile is active updates that profile.
+- **Settings** gets a "Profiles" section: make one from the current settings, switch, rename and delete.
+  - It comes with four ready-made profiles, named by input method: Switch, Eye gaze, Voice and Keyboard only.
+- **The Aa menu** gets a profile select.
+- Tests:
+  - unit tests for taking a snapshot, applying it and the v9 to v10 migration;
+  - an e2e that makes a profile, switches away and back, and reloads.
+
+**Step M2. No precision or timing (2.5).**
+
+- **Repeat guard.** A second press on the same control within `repeatGuardMs` is ignored (off by default). It is built once in `src/ui/base/behaviour.ts` and the toolbar handlers, and stored in profiles.
+- **No double-click or hold needed anywhere:**
+  - a graph can start editing from the bar's Edit or Enter;
+  - every hold has a tap alternative;
+  - `voiceTap` is on in the presets.
+- **Tap alternatives to drags:**
+  - Move and Resize get step buttons in the bar's More menu.
+  - Graph points and geometry vertices get typed coordinates wherever they lack them.
+- Tests:
+  - unit tests for the guard;
+  - `e2e/no-precision.spec.ts` does draw, move, resize, edit, graph a point and pan with taps and keys only.
+
+**Step M3. Dwell to click (2.3).**
+
+- `src/access/dwell.ts`: resting the pointer on a pressable element (a button, a menu item or `[data-dwell]`) for `dwellMs` presses it.
+  - A ring fills while it waits; with motion reduced, a static outline shows the wait.
+  - A cooldown follows each press, and nothing repeats until the pointer leaves.
+- On the board, dwell selects an object. Dwell never draws.
+- Settings: a Dwell switch and a time setting, both stored in profiles. The Eye gaze preset turns dwell on, with Largest (64 px).
+- Add the hint.
+- Tests: unit tests with fake timers, and an e2e that presses a dock button and a bar button by resting on them.
+
+**Step M4. Switch scanning, part 1: the engine and the shell (2.2).**
+
+- `src/access/scanning.ts` builds a scan tree (regions, then groups, then items) from the DOM.
+- **One switch:** scanning moves on its own every `scanIntervalMs`, and the switch selects.
+- **Two switches:** one switch moves to the next item, the other selects.
+- The switch keys are set in Settings. The defaults are Space and Enter, which most switch interfaces send.
+- The highlight is a thick ring with an outline pattern, so color is never the only cue.
+- Regions: the top corners, the dock and the bottom corners. Add the hint to `MODES` in `hints.ts`.
+- Tests: unit tests for the scan engine; an e2e that picks a tool with one switch and with two.
+
+**Step M5. Switch scanning, part 2: the board and the contextual bar (2.2).**
+
+- Scanning goes through the board's objects in `readingOrder.ts` order. Selecting one opens its contextual bar, which is scanned next.
+- Each level has a "Back" item and an "Exit scanning" item.
+- Tests: an e2e that selects a shape and recolors it with switches only.
+
+**Step M6. A big-key math keyboard (2.4).**
+
+- `src/ui/math/BigKeyboard.tsx`: keys sized by `--mc-size-target-key`, inserting with `executeCommand("insert", …)`.
+  - One-tap templates: fraction, exponent, square root and parentheses.
+  - While solving, step keys ("subtract from both sides", "divide both sides", and so on) work through `src/voice/solvingCommands.ts`.
+- A setting `mathKeyboard: "standard" | "big"`, stored in profiles. `keyboardPolicy.ts` shows the big keyboard instead of MathLive's when it is chosen.
+- The keyboard can be scanned (M4) and pressed by dwell (M3).
+- Tests: unit tests for what each key inserts; an e2e that types `\frac{x}{2}=3` and does one solving step.
+
+**Step M7. More by voice (2.6).**
+
+- Choosing tools by name.
+- "Press …" for any button in the dock or the contextual bar, by its accessible name.
+- Moving the cursor in a math field: left, right, "next term" and "out of the fraction".
+- Spoken punctuation in text: "period", "comma", "question mark" and "new line".
+- Extend `src/voice/commands.ts` and `VOICE_COMMANDS`, and update the README's Known limitations.
+- Tests: a unit test for each phrase; extend `e2e/voice.spec.ts`.
+
+**Step M8. Math prediction (2.7).**
+
+- A row of suggestions above the big keyboard, worked out by rules on the device. There is no model and nothing is collected.
+  - Suggestions: the closing bracket, the likely next symbol (for example "=" after a complete expression), and, while solving, the next move from the existing solver.
+- Each suggestion can be pressed, scanned, dwelled on, or chosen by voice ("choose two").
+- Tests: unit tests for the rules; an e2e that solves a step using a suggestion.
+
+**Step M9. Check the track.**
+
+- An e2e that solves one Algebra 1 problem with switches only, with dwell only, and with voice only (typed commands).
+- Axe in every theme at Largest.
+- A Phase 2 section in `docs/screen-reader-checklist.md`, for the owner.
+
+### Track G: 2.9, the rest (a second Sonnet worker, in parallel)
+
+**Step G1. Links in the document.**
+
+- A link record in the Yjs document joins a table, or an equation, to a graph. It is created and removed through the checked command layer, like every board change.
+- Deleting either object removes the link, and undo restores both.
+- Tests: unit tests, and the link added to the random sync test's commands.
+
+**Step G2. Table to graph.**
+
+- The table's More menu and its right-click menu get "Link to graph…": choose a graph on the board, or make a new one beside the table.
+- The table's rows are plotted as points on the graph, live as cells are typed. Rows that aren't numbers are skipped and shown as skipped.
+- Tests: unit tests for reading the points; an e2e that types a row and sees the point.
+
+**Step G3. Graph to table.**
+
+- A table linked to a function on a graph fills its y column from its x values, and updates when the function changes.
+- Typing an x adds its y. Each edit is one undo step.
+- Tests: unit and e2e.
+
+**Step G4. Link Function to Graph** (the owner's request, decided 1 December 2026).
+
+- With exactly an equation and a graph selected, the right-click menu has "Link Function to Graph". The graph follows the equation as it's typed.
+- "Unlink" is in both objects' More menus. Details and read-aloud say what each object is linked to.
+- Add a voice and command-box command ("link to graph") and its hint.
+- Tests: unit and e2e.
+
+**Step G5. Check the track.**
+
+- The whole e2e suite in Chromium; CI runs WebKit.
+- Axe on a board with links.
+- Roadmap 2.9 is Done.
+
+### After these
+
+In the roadmap's order: 2.8 (systems and quadratics), then 2.10 to 2.15, then 2.16 onward. The project manager refills the board from them as the tracks finish. The rare sync merge bug (on the board) stays low priority.
+
+## Calls made here (the owner can overrule)
+
+- Profiles stay on the device. Bringing them from the class comes in Phase 3, after the security review.
+- The ready-made profiles are named for how the student works the device (Switch, Eye gaze, Voice, Keyboard only), never for a diagnosis.
+- Dwell never draws. On the board it only selects.
+- The switch keys default to Space and Enter.
+- Prediction follows rules and never learns from the student.
+- The big keyboard is a setting, in profiles. MathLive's stays the default.
+- 2.5 comes before 2.3 and 2.2. It is small, and dwell and switch users need it first.
+
+## Verification
+
+- **Every step:** lint, format check, typecheck, `npm test` and `npm run test:e2e -- --trace off` pass locally, and CI on `redesign` is green. The board and Progress are updated.
+- **Track M by hand:** at 1280×800, 390×844 and 844×390, in light, dark and high contrast, at Compact and at Largest, try:
+  - each ready-made profile;
+  - dwell on the dock and on the bar;
+  - one-switch and two-switch scanning to a recolored shape;
+  - the big keyboard typing a fraction;
+  - "press Delete" by voice.
+- **Track G by hand:** link a table to a graph and type rows; link an equation to a graph and edit the equation; unlink, undo, reload.
+
+## Progress
+
+- Step M1: not started.
+- Step G1: not started.

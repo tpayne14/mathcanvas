@@ -2,7 +2,7 @@
 
 Kept by the project manager, as [its playbook](playbook.md) says. Any session that takes on work claims it under "In progress" first, so two sessions don't do the same thing.
 
-**Last updated:** 5 December 2026 (Phase 1 Steps 0 to 13 done; Step 14 asks the owner).
+**Last updated:** 9 December 2026 (Phase 1 merged into `main`; Phase 2 starts in two tracks, [`phase2-plan.md`](../phase2-plan.md)).
 
 ---
 
@@ -12,9 +12,7 @@ Decisions and blockers only the owner can clear. Each says what it holds up.
 
 ### Needs a decision
 
-- **Which compact direction, and accessible sizes as a setting** (asked 7 December 2026): the owner prefers C, the bottom dock, on every device, keeping the shared Display menu (theme, text size, accessible sizes, mode), with the mic inside the command box, which widens while in use, and colors and widths above the dock for Pen, Highlight, Text and Shapes. C is revised on the Design canvas https://claude.ai/artifact/EmqLxKwq9AmfMbt83Ucsa8 (second row: pen, shapes, command box, Display menu with accessible sizes on). Still to confirm: C as revised, and whether compact or accessible sizes is the default (two design-system rules, the 44 px minimum and names under every tool, would become a setting). Holds up restyling the shell.
-
-Nothing now. The owner asked for the pull request on 5 December 2026: [pull request 19](https://github.com/tpayne14/mathcanvas/pull/19), Phase 1 into `main`. Merging it is the owner's.
+Nothing now.
 
 ### Not holding anything up yet
 
@@ -25,29 +23,49 @@ The owner's own items, from the roadmap. (The prototype testing, 0.3, was judged
 - **The screen-reader checks of the new interface:** section 11 of [`screen-reader-checklist.md`](../screen-reader-checklist.md), with NVDA and VoiceOver, when you have time. Nothing is held up on it.
 - **The final name:** before the teacher page is shared widely.
 - **The free tier's limits:** before Phase 3.
+- **Retrying the iPhone reports, and a look by eye:** the Phase 1 follow-ups (iPhone reports 5, 6 and 11 in the plan, and the compact UI) were fixed as far as Chromium's phone emulation shows. Retry them on the iPhone and iPad when you can, with screenshots of anything still wrong. Still open from them: the context bar is tall on a phone; the Graph tool staying chosen after Return on the math keyboard; text in a graph not following the dark theme.
 - **Trying the new board on an iPad:** open the test link (the new board is on it since 28 November 2026) and pan a full board, draw, select, move and type. In CI's WebKit (no GPU) a 500-object board pans in about 150 ms against 30 ms in Chrome, which may only be the missing GPU ([canvas plan](../canvas-plan.md), section 8). Best before 1.8.
 
 ---
 
 ## In progress
 
-- **Compact UI, Direction C (the bottom dock) on every device** (7 December 2026, this session: https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL), at the owner's word. Plan: [`compact-ui-plan.md`](../compact-ui-plan.md), Steps 0 to 9. Steps 0 to 8 done in the app and green in Chromium (7 December 2026). The prototype and teacher page are republished. Left: WebKit, a look by eye in each theme, the owner's iPad and iPhone check.
-- **Phase 1 follow-ups** (5 December 2026, this session: https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL), at the owner's word to carry on before the pull request: bar controls (first part done), dragging graph points on the board (done), solving steps on the board (checked: already there). The rest of the bar is done too. Geometry's tools stay in its own column (a decision for the owner to overrule, in the plan). Also (6 December 2026): the owner's iPhone report, fixed as far as Chromium's phone emulation shows (follow-up 5 in the plan); it needs a retry on the iPhone. A second iPhone report (pan selecting objects, Return not hiding the keyboard, the Stop button, the dark-theme highlighter, the Aa panel going off screen) is follow-up 6 in the plan, same caveat. Still open from it: the context bar is tall on a phone and covers the board. A sixth iPhone report (keyboard re-showing in the graph editor, More in the scrolling row, one box in the bar, number line moving in Interactive graphing) is follow-up 11, 7 December 2026.
+Nothing claimed yet. Phase 2 starts with Step M1 and Step G1 below.
 
 ---
 
 ## Up next
 
-In order. Each step leaves the branch working.
+Phase 2, in two tracks at once (the owner's decision, 9 December 2026). Steps are in [`phase2-plan.md`](../phase2-plan.md); each is built by a Sonnet agent, one per track, and reviewed by the project manager.
 
-Phase 1 (1.1 to 1.7), steps in [`phase1-plan.md`](../phase1-plan.md), decided 4 December 2026:
+**Track M, motor and writing (in order):**
 
-1. **2.9, the rest:** link a table of values to a graph, both ways; and Link Function to Graph (select just an equation and a graph, right-click): the graph follows the equation as it's typed. The owner chose to build it here, after 1.1 and 1.2 (1 December 2026), logged in the roadmap's Decisions.
-2. **Sync: a shape left out after a rare merge.** The random three-store sync test (`sync.test.ts`) still finds, about once in 25,000 runs, a shape that merges into one with no `size`, so it's left out of the board. The test's Yjs client ids now come from its seed (28 November 2026), so a failure replays from the seed fast-check prints; 125,000 seeded runs haven't hit it yet. When CI or a stress run does, replay it, find which commands do it and keep that object whole as `shapeContent` does for kind and points. Low priority: about 1 in 25,000 runs, and it can no longer take CI down. The test no longer shrinks a failure, so it can't run CI out of memory meanwhile.
+1. **M1. Accommodation profiles (2.1).**
+2. **M2. No precision or timing (2.5).**
+3. **M3. Dwell to click (2.3).**
+4. **M4. Switch scanning: the engine and the shell (2.2).**
+5. **M5. Switch scanning: the board and the contextual bar (2.2).**
+6. **M6. A big-key math keyboard (2.4).**
+7. **M7. More by voice (2.6).**
+8. **M8. Math prediction (2.7).**
+9. **M9. Check the track.**
+
+**Track G, the rest of 2.9 (in order):**
+
+1. **G1. Links in the document.**
+2. **G2. Table to graph.**
+3. **G3. Graph to table.**
+4. **G4. Link Function to Graph** (the owner's request, 1 December 2026).
+5. **G5. Check the track.**
+
+**Low priority, whenever it turns up:** **Sync: a shape left out after a rare merge.** The random three-store sync test (`sync.test.ts`) finds, about once in 25,000 runs, a shape that merges into one with no `size`. Its client ids come from the seed, so a failure replays from the seed fast-check prints: replay it, find the commands, and keep that object whole as `shapeContent` does for kind and points.
 
 ---
 
 ## Done
+
+- **9 December 2026:** Phase 1 is merged into `main` (pull requests 19 and 20), and CI is green on both branches. The owner decided: `redesign` stays the shared branch; Phase 2 runs in two tracks (2.1 to 2.7, and the rest of 2.9); Sonnet agents build, one per track. Logged in the roadmap's Decisions; `CLAUDE.md` and the playbook say so; [`phase2-plan.md`](../phase2-plan.md) written; the teacher page shows Phase 2 in progress (republished).
+- **9 December 2026:** Closed the Phase 1 claims: the compact UI (Direction C) and the Phase 1 follow-ups are done in the app, with WebKit covered by CI; the owner's device retries are under "Not holding anything up".
 
 - **9 December 2026:** The owner's five fixes: key hints draw each key as a small boxed monospace key; text size goes down to 75% and 87.5%; the text context bar follows the box as lines are added; no resize handles or selection outline while typing (the editor's own outline shows the box); the command field's focus ring is one ring round the whole field. Unit tests and the shell and text-box e2e pass in Chromium.
 
