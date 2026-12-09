@@ -61,7 +61,7 @@ export function GraphSliders({ parameters, onChange, onType, idle }: GraphSlider
             value={p.value}
             data-parameter={p.name}
             onChange={(e) => onChange(p.name, Number(e.target.value))}
-            className="w-full min-w-0 accent-[#1971c2]"
+            className="mc-range"
           />
         </div>
       ))}

@@ -107,7 +107,6 @@ describe("design tokens", () => {
     const own = size === "compact" ? new Map<string, string>() : rules.get(`:root[data-targets="${size}"]`)!;
     expect(own, `a :root[data-targets="${size}"] rule`).toBeDefined();
     const props = new Map([...light, ...own]);
-    expect(rem(props.get("--mc-target"))).toBe(target);
     expect(rem(props.get("--mc-size-target"))).toBe(target);
     // Done and the main action in a bar are at least 44px in every size.
     expect(rem(props.get("--mc-size-target-key"))).toBe(key);

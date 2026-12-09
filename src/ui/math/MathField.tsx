@@ -2,7 +2,8 @@ import type { MathfieldElement } from "mathlive";
 import { Keyboard } from "lucide-react";
 import { useEffect, useId, useRef } from "react";
 import { plainLetters } from "../../math/mathlive-setup";
-import { Button } from "../Button";
+import { Button } from "../base";
+import { FIELD_LOOK, FIELD_SIZE } from "../fields";
 
 declare module "react" {
   // eslint-disable-next-line @typescript-eslint/no-namespace
@@ -91,11 +92,15 @@ export function MathField({ label, value, onInput, onCommit, hint, fieldRef }: M
           aria-labelledby={labelId}
           aria-describedby={hint ? hintId : undefined}
           // min-w-0: long math scrolls inside the field instead of widening the panel it's in.
-          className="mc-math-field min-h-(--mc-target) min-w-0 flex-1 rounded-md border-2 border-border bg-bg px-2 text-fg"
+          className={`mc-math-field ${FIELD_SIZE} min-w-0 flex-1 ${FIELD_LOOK}`}
         />
-        <Button icon={<Keyboard size={20} />} iconOnly onClick={showKeyboard} title="Show the math keyboard">
-          Math keyboard for {label}
-        </Button>
+        <Button
+          icon={<Keyboard size={20} />}
+          iconOnly
+          aria-label={`Math keyboard for ${label}`}
+          tooltip="Show the math keyboard"
+          onClick={showKeyboard}
+        />
       </div>
       {hint ? (
         <p id={hintId} className="text-sm text-muted">

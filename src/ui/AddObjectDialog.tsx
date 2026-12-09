@@ -267,7 +267,7 @@ function AddForm({
                 <img
                   src={picture.src}
                   alt=""
-                  className="max-h-32 self-start rounded-md border-2 border-border object-contain"
+                  className="max-h-32 self-start rounded-(--mc-radius) border-(length:--mc-border-width) border-solid border-border object-contain"
                 />
               ) : null}
             </div>

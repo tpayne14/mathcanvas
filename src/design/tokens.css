@@ -54,8 +54,6 @@
   --mc-size-gap: 0.25rem; /* 4px: the least space between two separate targets */
   --mc-size-swatch: 1.75rem; /* 28px: a color swatch in a style bar */
   --mc-size-icon: 1.35em; /* icons, beside or above their name */
-  /* The current UI's buttons (src/ui/Button.tsx), which follow the same setting. */
-  --mc-target: 2.5rem;
 
   /* Shape */
   --mc-radius-sm: 0.375rem; /* small marks: key hints, tags */
@@ -147,7 +145,6 @@
 /* Aa → Accessible sizes (src/settings/settings.ts): 56px targets, 8px apart, with names under every tool.
    Largest, under it, is Phase 2.3's large-target mode, for eye gaze, head pointers and dwell clicking. */
 :root[data-targets="accessible"] {
-  --mc-target: 3.5rem;
   --mc-size-target: 3.5rem;
   --mc-size-target-key: 3.5rem;
   --mc-size-gap: 0.5rem;
@@ -155,7 +152,6 @@
 }
 
 :root[data-targets="largest"] {
-  --mc-target: 4rem;
   --mc-size-target: 4rem;
   --mc-size-target-key: 4rem;
   --mc-size-gap: 1rem;

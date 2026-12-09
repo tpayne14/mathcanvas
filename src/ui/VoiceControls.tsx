@@ -344,7 +344,7 @@ export function VoiceStrip({
         type="button"
         title="Dismiss"
         onClick={() => setHidden(r)}
-        className="-mr-1.5 ml-auto inline-flex size-[calc(var(--mc-target)_-_0.5rem)] shrink-0 items-center justify-center rounded-full text-muted hover:bg-surface-2 hover:text-fg"
+        className="-mr-1.5 ml-auto inline-flex size-[calc(var(--mc-size-target)_-_0.5rem)] shrink-0 items-center justify-center rounded-full text-muted hover:bg-surface-2 hover:text-fg"
       >
         <X size={16} aria-hidden="true" />
         <span className="sr-only">Dismiss</span>

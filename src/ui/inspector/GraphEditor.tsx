@@ -25,7 +25,7 @@ import type { Graph, GraphParameter } from "../../doc/types";
 import { formatNumber } from "../../math/format";
 import { describeFunction, functionProblem } from "../../math/graph";
 import { showsNumberLine } from "../../math/numberLine";
-import { Button } from "../Button";
+import { Button } from "../base";
 import { NumberField, SelectField, TextField } from "../fields";
 import { MathField } from "../math/MathField";
 import { isSquareGraph, makeGraphSquare } from "../math/squareGraph";
@@ -63,7 +63,7 @@ function Slider({ graph, param, actions }: { graph: Graph; param: GraphParameter
         value={param.value}
         aria-valuetext={`${param.name} equals ${formatNumber(param.value)}`}
         onChange={(e) => actions.setParameter(graph.id, param.name, Number(e.target.value))}
-        className="h-(--mc-target) w-full accent-accent"
+        className="mc-range"
       />
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <NumberField
@@ -213,10 +213,9 @@ export function GraphEditor({
                 variant="danger"
                 icon={<Trash size={ICON} />}
                 iconOnly
+                aria-label={`Remove point ${p.name}`}
                 onClick={() => actions.removePlotPoint(graph.id, p.id)}
-              >
-                Remove point {p.name}
-              </Button>
+              />
             </div>
             <div className="grid grid-cols-2 gap-2">
               <PointLookFields graph={graph} actions={actions} pointId={p.id} />
@@ -288,20 +287,24 @@ export function GraphEditor({
               Make square
             </Button>
           )}
-          <Button icon={<ArrowLeft size={ICON} />} iconOnly onClick={() => actions.panGraph(graph.id, -0.25, 0)}>
-            Show more to the left
-          </Button>
-          <Button icon={<ArrowRight size={ICON} />} iconOnly onClick={() => actions.panGraph(graph.id, 0.25, 0)}>
-            Show more to the right
-          </Button>
+          <Button icon={<ArrowLeft size={ICON} />} iconOnly
+            aria-label="Show more to the left"
+            onClick={() => actions.panGraph(graph.id, -0.25, 0)}
+          />
+          <Button icon={<ArrowRight size={ICON} />} iconOnly
+            aria-label="Show more to the right"
+            onClick={() => actions.panGraph(graph.id, 0.25, 0)}
+          />
           {numberLine ? null : (
             <>
-              <Button icon={<ArrowUp size={ICON} />} iconOnly onClick={() => actions.panGraph(graph.id, 0, 0.25)}>
-                Show more above
-              </Button>
-              <Button icon={<ArrowDown size={ICON} />} iconOnly onClick={() => actions.panGraph(graph.id, 0, -0.25)}>
-                Show more below
-              </Button>
+              <Button icon={<ArrowUp size={ICON} />} iconOnly
+                aria-label="Show more above"
+                onClick={() => actions.panGraph(graph.id, 0, 0.25)}
+              />
+              <Button icon={<ArrowDown size={ICON} />} iconOnly
+                aria-label="Show more below"
+                onClick={() => actions.panGraph(graph.id, 0, -0.25)}
+              />
             </>
           )}
         </div>

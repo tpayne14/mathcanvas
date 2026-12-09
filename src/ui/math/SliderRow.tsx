@@ -31,7 +31,7 @@ export function SliderRow({
         value={param.value}
         data-parameter={param.name}
         onChange={(e) => onChange(Number(e.target.value))}
-        className="w-full min-w-0 accent-accent"
+        className="mc-range"
       />
       <input
         type="text"

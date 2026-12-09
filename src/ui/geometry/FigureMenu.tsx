@@ -15,6 +15,7 @@ import { groupName } from "../../math/geoDescribe";
 import { marksOf } from "../../math/geoMarks";
 import { Button, ToggleButton } from "../base";
 import { ISLAND } from "../base/styles";
+import { FIELD_LOOK, FIELD_SIZE } from "../fields";
 import { useCloseOnOutsidePress, useUnderSpot, type Spot } from "../floatingMenu";
 import { ModePanel } from "../shell/ModePanel";
 import { PIECE_COLORS } from "../graphing/pieceEdits";
@@ -371,7 +372,7 @@ export function FigureMenu({
                   </label>
                   <input
                     id={scaleId}
-                    className="min-h-(--mc-target) w-20 rounded-md border-2 border-border bg-bg px-2 py-1 text-base text-fg"
+                    className={`${FIELD_SIZE} w-20 ${FIELD_LOOK}`}
                     inputMode="decimal"
                     autoComplete="off"
                     value={scaleBy}

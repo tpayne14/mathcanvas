@@ -1,7 +1,10 @@
 import { useId, useState, type InputHTMLAttributes, type KeyboardEvent, type ReactNode } from "react";
 
-const INPUT =
-  "min-h-(--mc-size-target) w-full rounded-(--mc-radius) border-(length:--mc-border-width) border-solid border-border bg-bg px-3 py-1 text-(length:--mc-text-base) text-fg placeholder:text-muted";
+/** The one field look: the `--mc-border-width` border, `--mc-radius`, `border`, `bg` and the base text size. */
+export const FIELD_LOOK = "rounded-(--mc-radius) border-(length:--mc-border-width) border-solid border-border bg-bg text-(length:--mc-text-base) text-fg placeholder:text-muted";
+/** Where the field sits: at least --mc-size-target tall, padded. Add a width. */
+export const FIELD_SIZE = "min-h-(--mc-size-target) px-3 py-1";
+const INPUT = `${FIELD_SIZE} w-full ${FIELD_LOOK}`;
 
 /**
  * A field whose value only reaches the document when the student finishes

@@ -77,7 +77,7 @@ describe("listening to a graph", () => {
     vi.stubGlobal("AudioContext", undefined);
     render(<GraphSound graph={graph} />);
     expect(screen.getByText("This browser can't play sounds.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Play function 1" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Play function 1" })).toHaveAttribute("aria-disabled", "true");
   });
 
   it("plays a function, and the same button stops it", async () => {

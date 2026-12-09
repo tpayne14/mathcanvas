@@ -480,7 +480,7 @@ function ReadingSettings() {
               value={settings.speechRate}
               aria-valuetext={`${settings.speechRate} times normal speed`}
               onChange={(e) => settings.update({ speechRate: Number(e.target.value) })}
-              className="h-(--mc-target) w-full accent-accent"
+              className="mc-range"
             />
           </div>
           <div className="flex flex-col gap-1">

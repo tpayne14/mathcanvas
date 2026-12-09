@@ -13,7 +13,7 @@ import {
   type ObjectId,
   type WorkspaceDocument,
 } from "../doc/types";
-import { Button } from "./Button";
+import { Button } from "./base";
 import { NumberField, SelectField, TextAreaField, TextField } from "./fields";
 import { EquationEditor } from "./inspector/EquationEditor";
 import { FrameChoice, FrameContents, WrapInFrameButton } from "./inspector/FrameDetails";

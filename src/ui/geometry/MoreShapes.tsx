@@ -1,7 +1,7 @@
 import { X } from "lucide-react";
 import { useEffect } from "react";
 import { PRESETS, PRESET_GROUPS } from "../../math/geoPresets";
-import { Button } from "../Button";
+import { Button } from "../base";
 import { useBesideSpot, useCloseOnOutsidePress, type Spot } from "../floatingMenu";
 
 /**
@@ -37,9 +37,14 @@ export function MoreShapes({
     >
       <div className="flex items-center justify-between gap-2">
         <p className="font-bold">More shapes</p>
-        <Button variant="ghost" iconOnly icon={<X size={18} />} title="Close" onClick={onClose}>
-          Close more shapes
-        </Button>
+        <Button
+          variant="quiet"
+          iconOnly
+          icon={<X size={18} />}
+          aria-label="Close more shapes"
+          tooltip="Close"
+          onClick={onClose}
+        />
       </div>
       <p className="text-sm text-muted">Each has whole-number sides. One with … lets you type its sizes.</p>
       {PRESET_GROUPS.map((group) => (

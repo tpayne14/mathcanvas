@@ -154,7 +154,7 @@ export function AaMenu({
           ref={panel}
           role="group"
           aria-label="Text, buttons and view"
-          className="absolute end-0 top-full z-40 mt-2 flex w-[min(24rem,calc(100vw-1rem))] flex-col overflow-y-auto gap-3 rounded-lg border-2 border-border bg-bg p-3 shadow-lg"
+          className="absolute end-0 top-full z-40 mt-2 flex w-[min(24rem,calc(100vw-1rem))] flex-col overflow-y-auto gap-3 rounded-(--mc-radius) border-(length:--mc-border-width) border-solid border-border bg-bg p-3 shadow-lg"
         >
           <SegmentedControl<ThemeSetting>
             label="Theme"

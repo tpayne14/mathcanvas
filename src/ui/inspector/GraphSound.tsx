@@ -19,7 +19,7 @@ import { lineLatex, linesOf, pieceNames } from "../../math/pieces";
 import { describePoint, exploreStops, pitchesAt, traceFunction, traceLine, type Trace } from "../../math/sonify";
 import { speakLatex } from "../../math/speech";
 import { useSettings } from "../../settings/settings";
-import { Button } from "../Button";
+import { Button } from "../base";
 
 /**
  * Hear a graph (SPEC item 12): each function played as a tone whose pitch
@@ -41,7 +41,7 @@ export function GraphSound({ graph }: { graph: Graph }) {
         where it crosses the x-axis. Or step along it with the arrow keys on its slider.
       </p>
       {!supported ? <p className="font-semibold">This browser can't play sounds.</p> : null}
-      <label className="flex min-h-(--mc-target) cursor-pointer items-center gap-2">
+      <label className="flex min-h-(--mc-size-target) cursor-pointer items-center gap-2">
         <input
           type="checkbox"
           checked={sayPoints}
@@ -241,7 +241,7 @@ function Explorer({ graph, color, trace, label }: { graph: Graph; color: string;
           focused.current = false;
           if (useGraphSound.getState().cursor?.graphId === graph.id) showCursor(null);
         }}
-        className="h-(--mc-target) w-full accent-accent"
+        className="mc-range"
       />
       <p className="text-lg tabular-nums" aria-hidden="true" data-testid="graph-explore-point">
         {point}

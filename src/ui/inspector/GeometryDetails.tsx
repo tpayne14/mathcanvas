@@ -7,7 +7,7 @@ import { describeFigure, describeVertex, removedLabel } from "../../math/geoDesc
 import { textSizeOptions, UNIT_OPTIONS } from "../geometry/units";
 import { isGuide, removeFigures } from "../../math/geoEdits";
 import { figureName, figurePoints, pointsById } from "../../math/geoMeasure";
-import { Button } from "../Button";
+import { Button } from "../base";
 import { NumberField, SelectField } from "../fields";
 import { Switch } from "../base/Switch";
 import { rememberTextSize } from "../../settings/settings";

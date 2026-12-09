@@ -7,7 +7,7 @@ import { displayName } from "../../doc/naming";
 import { colorName } from "../../doc/palette";
 import type { Graph, GraphLine, NumberLinePiece } from "../../doc/types";
 import { describeLine, describeNumberLinePiece, describeRegion, endOpen, pieceNames } from "../../math/pieces";
-import { Button } from "../Button";
+import { Button } from "../base";
 import { NumberField, SelectField } from "../fields";
 import {
   addedLabel,

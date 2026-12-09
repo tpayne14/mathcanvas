@@ -200,3 +200,45 @@ html[data-motion="reduce"] .mc-key-hint {
 .mc-solve-side::part(menu-toggle) {
   display: none;
 }
+
+/* The slider look (every <input type="range">): a track in `surface-2` with a `border` edge, an `accent` thumb
+   with a `bg` ring, in a box at least --mc-size-target tall so the whole row is the target. Tokens only. */
+input[type="range"].mc-range {
+  appearance: none;
+  background: transparent;
+  height: var(--mc-size-target);
+  width: 100%;
+  min-width: 0;
+  cursor: pointer;
+}
+input[type="range"].mc-range::-webkit-slider-runnable-track {
+  height: 0.5rem;
+  border-radius: 999px;
+  background: var(--mc-surface-2);
+  border: var(--mc-border-width) solid var(--mc-border);
+}
+input[type="range"].mc-range::-moz-range-track {
+  height: 0.5rem;
+  border-radius: 999px;
+  background: var(--mc-surface-2);
+  border: var(--mc-border-width) solid var(--mc-border);
+}
+input[type="range"].mc-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 1.75rem;
+  height: 1.75rem;
+  margin-top: calc((0.5rem - 1.75rem) / 2 - var(--mc-border-width));
+  border-radius: 999px;
+  background: var(--mc-accent);
+  border: 3px solid var(--mc-bg);
+  box-shadow: 0 0 0 var(--mc-border-width) var(--mc-accent);
+}
+input[type="range"].mc-range::-moz-range-thumb {
+  width: 1.75rem;
+  height: 1.75rem;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: var(--mc-accent);
+  border: 3px solid var(--mc-bg);
+  box-shadow: 0 0 0 var(--mc-border-width) var(--mc-accent);
+}
