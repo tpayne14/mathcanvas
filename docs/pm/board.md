@@ -31,7 +31,6 @@ The owner's own items, from the roadmap. (The prototype testing, 0.3, was judged
 
 ## In progress
 
-- **iPhone fixes from the owner's report** (9 December 2026, this session: https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL): table bar centered and scrolling, touch-device key hints, pan to the object when solving on a phone, "Solve" as the name, no "Heard" pop-up unless voice was used, phone drawers hide the dock and zoom and offer Back to board.
 - **Compact UI, Direction C (the bottom dock) on every device** (7 December 2026, this session: https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL), at the owner's word. Plan: [`compact-ui-plan.md`](../compact-ui-plan.md), Steps 0 to 9. Steps 0 to 8 done in the app and green in Chromium (7 December 2026). The prototype and teacher page are republished. Left: WebKit, a look by eye in each theme, the owner's iPad and iPhone check.
 - **Phase 1 follow-ups** (5 December 2026, this session: https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL), at the owner's word to carry on before the pull request: bar controls (first part done), dragging graph points on the board (done), solving steps on the board (checked: already there). The rest of the bar is done too. Geometry's tools stay in its own column (a decision for the owner to overrule, in the plan). Also (6 December 2026): the owner's iPhone report, fixed as far as Chromium's phone emulation shows (follow-up 5 in the plan); it needs a retry on the iPhone. A second iPhone report (pan selecting objects, Return not hiding the keyboard, the Stop button, the dark-theme highlighter, the Aa panel going off screen) is follow-up 6 in the plan, same caveat. Still open from it: the context bar is tall on a phone and covers the board. A sixth iPhone report (keyboard re-showing in the graph editor, More in the scrolling row, one box in the bar, number line moving in Interactive graphing) is follow-up 11, 7 December 2026.
 
@@ -49,6 +48,8 @@ Phase 1 (1.1 to 1.7), steps in [`phase1-plan.md`](../phase1-plan.md), decided 4 
 ---
 
 ## Done
+
+- **9 December 2026:** The owner's iPhone report, six fixes: the table's bar is centered under the table and scrolls sideways; key hints say what a finger does on a touch-only device; Solve moves the equation to the top middle on a phone; "Solving step by step" is now "Solve"; no "Heard" strip for typed commands or buttons; on a phone the List and Details drawers hide the dock and zoom, start under the top row, and the hint becomes a "Back to board" button. 347 of 347 e2e pass in Chromium; needs a retry on the iPhone.
 
 - **9 December 2026:** Shared parts ([`shared-parts-plan.md`](../shared-parts-plan.md)): the old `Button` and `--mc-target` are gone, fields and sliders share one look, the flaky solving test is fixed (it was the test, and a focus race in the app), and the four modes are checked on a phone and with Accessible sizes. Waiting: CI's WebKit.
 
