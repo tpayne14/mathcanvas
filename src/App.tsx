@@ -1,4 +1,4 @@
-import { CloudOff, Download, FilePlus, FolderOpen, Keyboard, Settings, ShieldCheck } from "lucide-react";
+import { ArrowLeft, CloudOff, Download, FilePlus, FolderOpen, Keyboard, Settings, ShieldCheck } from "lucide-react";
 import { Suspense, useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
 import { flushSync } from "react-dom";
 import { announce } from "./a11y/announcer";
@@ -154,6 +154,8 @@ function cycleRegion(backwards: boolean) {
 }
 
 /** Two taps this close together in time (ms) and place (px) on the same equation or graph are a double-tap. */
+/** A drawer on a phone starts under the top row (menu, search, Aa), which stays on screen over it. */
+const PHONE_DRAWER = "pt-[calc(var(--mc-size-target)+2rem)]";
 const DOUBLE_TAP_MS = 400;
 const DOUBLE_TAP_SLOP = 30;
 
@@ -1189,7 +1191,9 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
             : shownTool === "select" && selection.length
               ? { kind: "selection" }
               : { kind: "tool", tool: shownTool };
-  const boardInert = (phone && (listOpen || detailsOpen)) || covered;
+  // On a phone a drawer covers the board: the dock and corners go, the top row stays, and its hint becomes a way back.
+  const phoneDrawerOpen = phone && (listOpen || detailsOpen);
+  const boardInert = phoneDrawerOpen || covered;
   const cornersBesideDock = wideScreen && buttonSize === "compact" && !((listOpen || detailsOpen) && !phone);
   const listButton = useRef<HTMLButtonElement>(null);
   const detailsButton = useRef<HTMLButtonElement>(null);
@@ -1230,7 +1234,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
             <div
               className={`pointer-events-none absolute inset-0 z-(--mc-z-top) flex flex-col justify-between gap-2 p-2 ${(listOpen || detailsOpen) && !phone ? "pe-[24.5rem]" : ""}`}
               data-floating-bar=""
-              inert={boardInert}
+              inert={covered}
             >
               <div className="flex flex-col gap-2">
                 <div className={geometryOpen || graphing ? "hidden" : "contents"}>
@@ -1246,7 +1250,22 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                     onRead={() =>
                       reader.read(selectedObjects.length ? textForObjects(selectedObjects) : textForBoard(doc))
                     }
-                    hint={<ShellKeyHint context={hintContext} />}
+                    hint={
+                      phoneDrawerOpen ? (
+                        <BaseButton
+                          icon={<ArrowLeft size={18} />}
+                          className="pointer-events-auto mx-auto bg-bg shadow-(--mc-shadow)"
+                          onClick={() => {
+                            setDrawer("list", false);
+                            setDrawer("details", false);
+                          }}
+                        >
+                          Back to board
+                        </BaseButton>
+                      ) : (
+                        <ShellKeyHint context={hintContext} />
+                      )
+                    }
                     phone={phone}
                     listRef={listButton}
                     detailsRef={detailsButton}
@@ -1270,7 +1289,10 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                 </div>
               </div>
 
-              <div className="relative flex flex-col gap-2" data-canvas-bar="bottom">
+              <div
+                className={`relative flex flex-col gap-2 ${phoneDrawerOpen ? "hidden" : ""}`}
+                data-canvas-bar="bottom"
+              >
                 {/* On a wide screen what the mic hears shows in the command field (top left); on a phone, whose field
                     is a search icon, it floats just above everything at the bottom, taking no room. */}
                 {phone ? <VoiceStrip className="absolute inset-x-0 bottom-full mb-2" /> : null}
@@ -1534,7 +1556,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
               titleExtra={`${doc.order.length} ${doc.order.length === 1 ? "thing" : "things"}`}
               bodyClassName="flex flex-col p-0"
               initialFocus={quietDrawers ? bodyRef : undefined}
-              className={listOpen && detailsOpen && !phone ? "bottom-1/2! border-b!" : ""}
+              className={listOpen && detailsOpen && !phone ? "bottom-1/2! border-b!" : phone ? PHONE_DRAWER : ""}
               id="list-drawer"
               inert={covered}
               returnFocus={listButton}
@@ -1559,7 +1581,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
               titleExtra={selectedObjects.length === 1 ? typeName(selectedObjects[0]!) : undefined}
               bodyClassName="p-0"
               initialFocus={quietDrawers ? bodyRef : undefined}
-              className={listOpen && detailsOpen && !phone ? "top-1/2!" : ""}
+              className={listOpen && detailsOpen && !phone ? "top-1/2!" : phone ? PHONE_DRAWER : ""}
               id="details-drawer"
               inert={covered}
               returnFocus={detailsButton}

@@ -41,7 +41,7 @@ export function EquationEditor({
               aria-describedby={solveHintId}
               data-solve-open=""
             >
-              {steps ? "Go on solving step by step" : "Solve step by step"}
+              {steps ? "Go on solving" : "Solve"}
             </Button>
             {steps ? (
               <Button variant="danger" onClick={() => actions.clearSolveSteps(equation.id)}>

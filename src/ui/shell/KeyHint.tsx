@@ -1,5 +1,5 @@
 import { Fragment } from "react";
-import { hintFor, type Hint, type HintContext } from "../hints";
+import { hintFor, touchHintFor, type Hint, type HintContext } from "../hints";
 import { useSettings, useMediaQuery } from "../../settings/settings";
 
 /**
@@ -46,7 +46,9 @@ export function KeyHint({
 export function ShellKeyHint({ context }: { context: HintContext | null }) {
   const on = useSettings((s) => s.keyHints);
   const phone = useMediaQuery("(width < 48rem)");
-  const hint = context ? hintFor(context) : null;
+  // A phone or tablet with only touch has no keys: the hint says what a finger does.
+  const touchOnly = useMediaQuery("(pointer: coarse) and (hover: none)");
+  const hint = context ? (touchOnly ? touchHintFor(context) : hintFor(context)) : null;
   if (!on || !hint) return null;
   return <KeyHint hint={hint} max={phone ? 2 : undefined} className="mx-auto truncate" testId="key-hint" />;
 }

@@ -50,7 +50,7 @@ describe("typed math", () => {
 
   it("offers to add and to solve an equation", () => {
     const rows = rowsForText("2x+5=13");
-    expect(labels(rows)).toEqual(["Add the equation 2x+5=13", "Solve 2x+5=13 step by step"]);
+    expect(labels(rows)).toEqual(["Add the equation 2x+5=13", "Solve 2x+5=13"]);
     expect(rows[1]!.run).toEqual({ type: "typedMath", latex: "2x+5=13", solve: true });
   });
 

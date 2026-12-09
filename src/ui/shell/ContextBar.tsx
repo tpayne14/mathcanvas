@@ -382,7 +382,7 @@ export function ContextBar({
                 })
               : null}
             {only?.type === "equation" && onCommand
-              ? action("Solve step by step", <ListChecks size={18} />, () => onCommand("solve"), { primary: true })
+              ? action("Solve", <ListChecks size={18} />, () => onCommand("solve"), { primary: true })
               : null}
             {only?.type === "graph" && onCommand
               ? action("Listen", <Headphones size={18} />, () => onCommand("play"))

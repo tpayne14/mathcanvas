@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EDITORS, MODES, TOOL_HINTS, hintFor, hintText } from "./hints";
+import { EDITORS, MODES, TOOL_HINTS, hintFor, hintText, touchHintFor, type HintContext } from "./hints";
 import { TOOLS } from "./tools";
 
 // This test is what makes the rule (docs/design-system.md, principle 5) bite: a new tool, mode or editor
@@ -25,5 +25,20 @@ describe("key hints", () => {
       "Tab next cell · Enter next row · Ctrl+Enter insert row · Esc done",
     );
     expect(hintText(hintFor({ kind: "selection" })!)).toContain("Del to delete");
+  });
+
+  it("has a touch hint with no keys and no clicking for everything that has a hint", () => {
+    const contexts: HintContext[] = [
+      ...TOOLS.map((tool) => ({ kind: "tool", tool }) as const),
+      ...EDITORS.map((editor) => ({ kind: "editing", editor }) as const),
+      ...MODES.map((mode) => ({ kind: "mode", mode }) as const),
+      { kind: "selection" },
+    ];
+    for (const context of contexts) {
+      const hint = touchHintFor(context);
+      expect(hint, JSON.stringify(context)).not.toBeNull();
+      expect(hint!.some((p) => p.key)).toBe(false);
+      expect(hintText(hint!)).not.toMatch(/click|esc\b|shift|enter|ctrl/i);
+    }
   });
 });

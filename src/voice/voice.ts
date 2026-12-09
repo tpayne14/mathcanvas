@@ -91,7 +91,7 @@ export function setBoardCommands(handler: BoardCommands | null) {
 
 /**
  * Runs a command the student typed (the command box) through the same path as one said aloud: the same
- * parser, the same runner, the same result in the voice strip and the same announcement. `command` is given
+ * parser, the same runner and the same announcement (no "Heard" strip, since nothing was heard). `command` is given
  * when the box already chose one (a suggestion); otherwise `text` is read as a command. Returns whether it ran.
  */
 export function runTypedCommand(text: string, command?: BoardCommand): boolean {
@@ -112,7 +112,7 @@ export function runTypedCommand(text: string, command?: BoardCommand): boolean {
     return true;
   }
   lastCommandMath = outcome.latex ?? null;
-  show({ kind: "command", heard: text, latex: outcome.latex, message: outcome.message });
+  // Typed, or chosen with a button: nothing was heard, so no "Heard …" strip. A failure still says why (above).
   if (outcome.announce) announce(outcome.message);
   return true;
 }

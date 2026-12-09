@@ -19,7 +19,7 @@ import {
   type Phrase,
 } from "../../math/solving";
 import { speakLatex } from "../../math/speech";
-import { useSettings } from "../../settings/settings";
+import { useMediaQuery, useSettings } from "../../settings/settings";
 import { setModeCommands, type ModeCommands } from "../../voice/voice";
 import { SOLVE_HINT_EVENT, solvingCommand } from "../../voice/solvingCommands";
 import { Button, Menu, type MenuItem } from "../base";
@@ -321,14 +321,30 @@ export function SolveSteps({ equation, actions, onClose, canvas, read }: SolveSt
     };
   }, [onClose]);
 
+  // On a phone the equation moves to the middle of the top of the screen, where the lines grow downward above
+  // the keyboard; the view goes back when this stops. (On a larger screen the equation stays where it is.)
+  const phone = useMediaQuery("(width < 48rem)");
+  useEffect(() => {
+    const board = document.getElementById("canvas-region")?.getBoundingClientRect();
+    if (!phone || !board) return;
+    const view = canvas.current;
+    view?.zoomToObject(equation.id, {
+      margin: { left: 16, right: 16, top: 88, bottom: Math.max(0, board.height * 0.55) },
+      maxZoom: 1.5,
+    });
+    return () => view?.restoreView();
+    // Once, when it opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phone]);
+
   // Starts in the left field, and gives focus back where it was when it stops.
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
     const stopFocusing = left.current ? focusField(left.current) : () => {};
     announce(
       problem
-        ? `Solve step by step: ${problem}`
-        : `Solving ${name} step by step. Write the next line: the left side, Tab, the right side, then press Enter to check it.`,
+        ? `Solve: ${problem}`
+        : `Solving ${name}. Write the next line: the left side, Tab, the right side, then press Enter to check it.`,
     );
     return () => {
       stopFocusing();
@@ -417,7 +433,7 @@ export function SolveSteps({ equation, actions, onClose, canvas, read }: SolveSt
     <div
       ref={root}
       role="group"
-      aria-label={`Solving ${name} step by step`}
+      aria-label={`Solving ${name}`}
       data-testid="solve-steps"
       data-solving=""
       data-solve-steps=""

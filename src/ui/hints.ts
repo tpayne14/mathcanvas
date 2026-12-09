@@ -86,3 +86,47 @@ export function hintFor(context: HintContext): Hint | null {
 export function hintText(hint: Hint): string {
   return hint.map((p) => (p.key ? `${p.key} ${p.text}` : p.text)).join(" · ");
 }
+
+/**
+ * The same hints for a device with only touch (a phone or tablet): no keys, "Tap" for "Click", and where the
+ * keys were the point (Enter to edit), what touch does instead. Parts that are only a key and its action
+ * (Shift for even sides, Esc to stop) go.
+ */
+const TOUCH_OVERRIDES: Partial<Record<string, Hint>> = {
+  selection: [words("Tap to select"), words("Drag to move"), words("Tap again for more")],
+  "editing:text": [words("Type"), words("tap outside when finished")],
+  "editing:formula": [words("Type the math"), words("tap Done when finished")],
+  "editing:table": [words("Tap a cell to type"), words("tap outside when finished")],
+  "editing:graph": [words("Type a function"), words("tap outside when finished")],
+  "mode:solving": [words("Write the next line"), words("Check to try it")],
+  "mode:geometry": [words("Drag a shape from the dock below"), words("tap Done when finished")],
+  "mode:graphing": [words("Drag a piece from the dock below onto the graph"), words("tap Done when finished")],
+  "tool:select": [words("Tap to select"), words("Drag to move")],
+  "tool:hand": [words("Drag to move around"), words("Pinch to zoom")],
+};
+
+function touchWords(hint: Hint): Hint | null {
+  const parts = hint
+    .filter((p) => !p.key)
+    .map((p) => ({ text: p.text.replace(/^Click\b/, "Tap").replace(/^Scroll or pinch/, "Pinch") }));
+  return parts.length ? parts : null;
+}
+
+/** `hintFor`, for a device with only touch: see TOUCH_OVERRIDES. */
+export function touchHintFor(context: HintContext): Hint | null {
+  const id = context.kind === "selection" ? "selection" : `${context.kind}:${contextName(context)}`;
+  return TOUCH_OVERRIDES[id] ?? (hintFor(context) ? touchWords(hintFor(context)!) : null);
+}
+
+function contextName(context: HintContext): string {
+  switch (context.kind) {
+    case "tool":
+      return context.tool;
+    case "editing":
+      return context.editor;
+    case "mode":
+      return context.mode;
+    case "selection":
+      return "";
+  }
+}

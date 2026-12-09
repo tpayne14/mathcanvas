@@ -11,8 +11,10 @@ import {
   Trash2,
   Volume2,
 } from "lucide-react";
+import { createPortal } from "react-dom";
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type CSSProperties,
@@ -39,6 +41,7 @@ import { TABLE_MAX_COLUMNS, TABLE_MAX_ROWS, type Table } from "../../doc/types";
 import { BUTTON_BASE, HOVER, ISLAND, TARGET } from "../../ui/base/styles";
 import { Button } from "../../ui/base/Button";
 import { Tooltip } from "../../ui/base/Tooltip";
+import { useMediaQuery } from "../../settings/settings";
 import { rotationCenter } from "./drawing";
 
 /**
@@ -86,6 +89,36 @@ export function TableEditor({
   // The cell the caret is in (the bar and the grips work on it), and the menu that's open.
   const [current, setCurrent] = useState<Spot>({ row: rows > 1 ? 1 : 0, column: 0 });
   const [open, setOpen] = useState<Open | null>(null);
+  const phone = useMediaQuery("(width < 48rem)");
+  const phoneBar = useRef<HTMLDivElement>(null);
+  // On a phone the bar is not part of the zoomed board (it would zoom with it and run off the screen): it is
+  // fixed to the screen under the table, centered, and scrolls sideways when it is wider than the screen.
+  useLayoutEffect(() => {
+    if (!phone) return;
+    let frame = 0;
+    const place = () => {
+      const el = phoneBar.current;
+      const table = box.current?.querySelector(".mc-table-editor-cells")?.getBoundingClientRect();
+      if (el && table) {
+        const vv = window.visualViewport;
+        const width = vv?.width ?? window.innerWidth;
+        const height = vv?.height ?? window.innerHeight;
+        const edge = 8;
+        const own = Math.min(el.firstElementChild?.scrollWidth ?? el.scrollWidth, width - 2 * edge);
+        el.style.width = `${own}px`;
+        el.style.left = `${(vv?.offsetLeft ?? 0) + (width - own) / 2}px`;
+        const top = Math.min(table.bottom + edge, height - el.offsetHeight - edge);
+        const at = (vv?.offsetTop ?? 0) + Math.max(edge, top);
+        el.style.top = `${at}px`;
+        // The More menu opens above the bar (fixed to the screen, so the bar's sideways scroll can't clip it).
+        el.style.setProperty("--mc-table-bar-top", `${at}px`);
+        el.style.visibility = "visible";
+      }
+      frame = requestAnimationFrame(place);
+    };
+    place();
+    return () => cancelAnimationFrame(frame);
+  }, [phone]);
   const cur: Spot = { row: Math.min(current.row, rows - 1), column: Math.min(current.column, columns - 1) };
 
   // Where the focus goes next, once the cells it's in are drawn (a new row's, say): once, then forgotten.
@@ -117,7 +150,9 @@ export function TableEditor({
     const el = box.current;
     if (!el) return;
     const out = (e: FocusEvent) => {
-      if (el.contains(e.relatedTarget as Node | null)) return;
+      // The bar on a phone is outside the editor's box (it is fixed to the screen), but is part of the editor.
+      const into = e.relatedTarget as Node | null;
+      if (el.contains(into) || phoneBar.current?.contains(into)) return;
       const from = e.target;
       // Going nowhere can mean the focused cell was taken away with its row or column, which isn't
       // clicking away. That shows once the change is drawn: then the editor stays, the focus on a cell
@@ -223,6 +258,100 @@ export function TableEditor({
     if (back) focusCell(cur.row, cur.column);
   };
 
+  const barEl = (
+    // A press on a bar button must not take the focus from the cell.
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
+    <div
+      className={`mc-table-editor-bar ${ISLAND} ${phone ? "max-w-full touch-pan-x overflow-x-auto overscroll-x-contain [&>*]:shrink-0" : ""}`}
+      role="group"
+      aria-label="Table actions"
+      onMouseDown={keepFocus}
+    >
+      <BarButton
+        label="Insert row below"
+        icon={<BetweenHorizontalEnd size={20} />}
+        shortcut="Ctrl + Enter"
+        disabled={!canAddRow}
+        reason={rowLimit}
+        onClick={() => addRow(cur.row + 1)}
+      />
+      <BarButton
+        label="Insert column right"
+        icon={<BetweenVerticalEnd size={20} />}
+        disabled={!canAddColumn}
+        reason={columnLimit}
+        onClick={() => addColumn(cur.column + 1)}
+      />
+      <Divider />
+      <BarButton
+        label="Delete row"
+        icon={<Rows3 size={20} />}
+        shortcut="Ctrl + Shift + Backspace"
+        danger
+        disabled={Boolean(rowDeleteReason(cur.row))}
+        reason={rowDeleteReason(cur.row) ?? undefined}
+        onClick={() => deleteRow(cur.row)}
+      />
+      <BarButton
+        label="Delete column"
+        icon={<Columns3 size={20} />}
+        danger
+        disabled={Boolean(columnDeleteReason)}
+        reason={columnDeleteReason ?? undefined}
+        onClick={() => deleteColumn(cur.column)}
+      />
+      <Divider />
+      {reader.supported ? (
+        <BarButton
+          label="Read aloud"
+          icon={<Volume2 size={20} />}
+          onClick={() => reader.read(textForObjects([table]))}
+        />
+      ) : null}
+      <div className="relative">
+        <BarButton
+          label="More"
+          icon={<MoreHorizontal size={20} />}
+          popup
+          expanded={open?.kind === "more"}
+          onClick={() => setOpen(open?.kind === "more" ? null : { kind: "more" })}
+        />
+        {open?.kind === "more" ? (
+          <EditorMenu
+            label="More"
+            style={
+              phone
+                ? { position: "fixed", right: 8, bottom: "calc(100dvh - var(--mc-table-bar-top, 0px) + 4px)" }
+                : { right: 0, bottom: "calc(100% + 4px)" }
+            }
+            onClose={closeMenu}
+            items={[
+              {
+                label: "Clear table",
+                icon: <Eraser size={18} />,
+                onSelect: () => clear(withTableCleared(cells)),
+              },
+              ...(onDetails ? [{ label: "Details", icon: null, onSelect: () => (finish(), onDetails()) }] : []),
+            ]}
+          />
+        ) : null}
+      </div>
+      <Divider />
+      <Button variant="primary" size="key" icon={<Check size={20} />} onClick={finish}>
+        Done
+      </Button>
+    </div>
+  );
+  const phoneBarEl = (
+    <div
+      ref={phoneBar}
+      data-floating-bar=""
+      className="fixed z-(--mc-z-bar) flex justify-center"
+      style={{ visibility: "hidden", left: 0, top: 0 }}
+    >
+      {barEl}
+    </div>
+  );
   return (
     // The keys and presses here are the editor's own: the group only names what the fields are part of.
     // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
@@ -385,79 +514,7 @@ export function TableEditor({
         ) : null}
       </div>
 
-      {/* A press on a bar button must not take the focus from the cell. */}
-      {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
-      <div className={`mc-table-editor-bar ${ISLAND}`} role="group" aria-label="Table actions" onMouseDown={keepFocus}>
-        <BarButton
-          label="Insert row below"
-          icon={<BetweenHorizontalEnd size={20} />}
-          shortcut="Ctrl + Enter"
-          disabled={!canAddRow}
-          reason={rowLimit}
-          onClick={() => addRow(cur.row + 1)}
-        />
-        <BarButton
-          label="Insert column right"
-          icon={<BetweenVerticalEnd size={20} />}
-          disabled={!canAddColumn}
-          reason={columnLimit}
-          onClick={() => addColumn(cur.column + 1)}
-        />
-        <Divider />
-        <BarButton
-          label="Delete row"
-          icon={<Rows3 size={20} />}
-          shortcut="Ctrl + Shift + Backspace"
-          danger
-          disabled={Boolean(rowDeleteReason(cur.row))}
-          reason={rowDeleteReason(cur.row) ?? undefined}
-          onClick={() => deleteRow(cur.row)}
-        />
-        <BarButton
-          label="Delete column"
-          icon={<Columns3 size={20} />}
-          danger
-          disabled={Boolean(columnDeleteReason)}
-          reason={columnDeleteReason ?? undefined}
-          onClick={() => deleteColumn(cur.column)}
-        />
-        <Divider />
-        {reader.supported ? (
-          <BarButton
-            label="Read aloud"
-            icon={<Volume2 size={20} />}
-            onClick={() => reader.read(textForObjects([table]))}
-          />
-        ) : null}
-        <div className="relative">
-          <BarButton
-            label="More"
-            icon={<MoreHorizontal size={20} />}
-            popup
-            expanded={open?.kind === "more"}
-            onClick={() => setOpen(open?.kind === "more" ? null : { kind: "more" })}
-          />
-          {open?.kind === "more" ? (
-            <EditorMenu
-              label="More"
-              style={{ right: 0, bottom: "calc(100% + 4px)" }}
-              onClose={closeMenu}
-              items={[
-                {
-                  label: "Clear table",
-                  icon: <Eraser size={18} />,
-                  onSelect: () => clear(withTableCleared(cells)),
-                },
-                ...(onDetails ? [{ label: "Details", icon: null, onSelect: () => (finish(), onDetails()) }] : []),
-              ]}
-            />
-          ) : null}
-        </div>
-        <Divider />
-        <Button variant="primary" size="key" icon={<Check size={20} />} onClick={finish}>
-          Done
-        </Button>
-      </div>
+      {phone ? createPortal(phoneBarEl, document.body) : barEl}
     </div>
   );
 }

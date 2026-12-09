@@ -184,7 +184,7 @@ test.describe("axe: the Phase 1 shell", () => {
       await page.getByRole("button", { name: "Done", exact: true }).click();
 
       await addWithKeyboard(page, { kind: "Formula", latex: "2x+3=7", x: 200, y: 20 });
-      await page.locator("#details-region").getByRole("button", { name: "Solve step by step" }).click();
+      await page.locator("#details-region").getByRole("button", { name: "Solve", exact: true }).click();
       await expect(page.getByTestId("solve-steps")).toBeVisible();
       await expectAccessible(page, testInfo, `solving-in-place-${theme}`);
     });

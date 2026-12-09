@@ -38,7 +38,7 @@ async function tryLine(page: Page, l: string, r: string) {
 
 async function startSolving(page: Page, latex: string, y?: number) {
   await addWithKeyboard(page, { kind: "Formula", latex, ...(y ? { y } : {}) });
-  await details(page).getByRole("button", { name: "Solve step by step" }).click();
+  await details(page).getByRole("button", { name: "Solve", exact: true }).click();
   await expect(card(page)).toBeVisible();
 }
 
@@ -160,7 +160,7 @@ test.describe("solving step by step, on the board", () => {
 
     await focusBoard(page);
     await page.keyboard.press("Enter");
-    await details(page).getByRole("button", { name: "Solve step by step" }).click();
+    await details(page).getByRole("button", { name: "Solve", exact: true }).click();
     await expect(card(page)).toBeVisible();
     await expect(page.locator("[data-solve-hint]")).toHaveCount(0);
     await tryLine(page, "2x", "10");
@@ -226,7 +226,7 @@ test.describe("solving step by step, on the board", () => {
   test("an expression without an equals sign can't be solved, and says why", async ({ page }) => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Formula", latex: "2x+3" });
-    const button = details(page).getByRole("button", { name: "Solve step by step" });
+    const button = details(page).getByRole("button", { name: "Solve", exact: true });
     await expect(button).toBeDisabled();
     await expect(button).toHaveAccessibleDescription(/needs an equation or inequality/);
   });

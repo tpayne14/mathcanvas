@@ -90,7 +90,7 @@ export function allSuggestions(): Suggestion[] {
     board("add-rectangle", "Add a rectangle", "Add", "shape box square", { kind: "addShape", shape: "rectangle" }),
     board("add-oval", "Add an oval", "Add", "shape circle ellipse", { kind: "addShape", shape: "ellipse" }),
     board("add-diamond", "Add a diamond", "Add", "shape", { kind: "addShape", shape: "diamond" }),
-    board("solve", "Solve the equation step by step", "Math", "solving steps", { kind: "solve", target: null }),
+    board("solve", "Solve the equation", "Math", "solving steps", { kind: "solve", target: null }),
     board("edit", "Edit what's selected", "Edit", "change", { kind: "edit", target: null }),
     board("square", "Make the graph square", "Edit", "circles round aspect", { kind: "square" }),
     board("play", "Play the graph's sound", "Listen", "hear audio sonify", { kind: "play", target: null }),
@@ -201,7 +201,7 @@ export function rowsForText(text: string): Suggestion[] {
     if (latex.includes("=")) {
       rows.push({
         id: "typed-solve",
-        label: `Solve ${t} step by step`,
+        label: `Solve ${t}`,
         kind: "Math",
         words: "",
         run: { type: "typedMath", latex, solve: true },
