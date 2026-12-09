@@ -1,4 +1,4 @@
-import { Check, Copy, Trash, Unlink, X } from "lucide-react";
+import { Check, Copy, MoreHorizontal, Trash, Unlink } from "lucide-react";
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
 import { colorName } from "../../doc/palette";
 import {
@@ -13,8 +13,10 @@ import type { CircleDisplay, SegmentDisplay } from "../../math/geoEdits";
 import { constraintNoun, constraintOf } from "../../math/geoConstraints";
 import { groupName } from "../../math/geoDescribe";
 import { marksOf } from "../../math/geoMarks";
-import { Button } from "../Button";
-import { useBesideSpot, useCloseOnOutsidePress, type Spot } from "../floatingMenu";
+import { Button, ToggleButton } from "../base";
+import { ISLAND } from "../base/styles";
+import { useCloseOnOutsidePress, useUnderSpot, type Spot } from "../floatingMenu";
+import { ModePanel } from "../shell/ModePanel";
 import { PIECE_COLORS } from "../graphing/pieceEdits";
 
 /**
@@ -67,7 +69,8 @@ export function FigureMenu({
   onDelete(): void;
   onClose(): void;
 }) {
-  const { menu, at } = useBesideSpot(anchor);
+  const { menu, at } = useUnderSpot(anchor);
+  const [more, setMore] = useState(false);
   const name = groupName(selected, byId);
   const title = name.charAt(0).toUpperCase() + name.slice(1);
   const all = (test: (f: Figure) => boolean) => selected.length > 0 && selected.every(test);
@@ -76,7 +79,7 @@ export function FigureMenu({
   // Opens with its first choice focused, so the keyboard and screen readers land in it.
   const ids = selected.map((f) => f.id).join(" ");
   useEffect(() => {
-    menu.current?.querySelector<HTMLElement>("button")?.focus();
+    menu.current?.querySelector<HTMLElement>("button, [role=radio]")?.focus();
   }, [ids, menu]);
   useCloseOnOutsidePress(menu, onClose);
 
@@ -86,9 +89,9 @@ export function FigureMenu({
         {label}
       </span>
       {choices.map((c) => (
-        <Button key={c.label} variant="tool" aria-pressed={all(c.is)} onClick={c.apply}>
+        <ToggleButton key={c.label} pressed={all(c.is)} onPressedChange={() => c.apply()}>
           {c.label}
-        </Button>
+        </ToggleButton>
       ))}
     </div>
   );
@@ -127,220 +130,271 @@ export function FigureMenu({
     setScaleError(onScale(scaleBy) ?? "");
   };
 
+  const toggle = (label: string, pressed: boolean, apply: () => void, title: string) => (
+    <ToggleButton key={label} variant="quiet" pressed={pressed} onPressedChange={apply} title={title}>
+      {label}
+    </ToggleButton>
+  );
+  const marksOnAll = (key: "lengths" | "angles") => all((f) => marksOf(f)[key] !== "none");
+
   return (
     <div
       ref={menu}
-      role="dialog"
+      role="group"
       aria-label={`${title} options`}
       data-testid="figure-menu"
-      className="fixed z-[40] flex max-h-[calc(100vh-1rem)] max-w-[min(22rem,calc(100vw-1rem))] flex-col gap-2 overflow-y-auto rounded-lg border-2 border-accent bg-bg p-2 text-fg shadow-lg"
+      className="fixed z-[40] flex w-max max-w-[min(44rem,calc(100vw-1rem))] flex-col items-center gap-2 text-fg"
       style={{ left: at.left, top: at.top }}
     >
-      <div className="flex items-center justify-between gap-2">
-        <p className="font-bold">{title}</p>
-        <Button variant="ghost" iconOnly icon={<X size={18} />} title="Close" onClick={onClose}>
-          Close options
-        </Button>
-      </div>
-      <div role="group" aria-label="Color" className="flex flex-wrap items-center gap-1">
-        <span aria-hidden="true" className="min-w-16 text-sm text-muted">
-          Color
-        </span>
-        {PIECE_COLORS.map((c) => (
-          <button
-            key={c}
-            type="button"
-            aria-pressed={color === c}
-            aria-label={colorName(c)}
-            title={colorName(c)}
-            onClick={() => onChange({ color: c })}
-            className="flex size-(--mc-target) items-center justify-center rounded-md border-2 border-transparent hover:bg-surface-2 aria-pressed:border-fg"
-          >
-            <span
-              aria-hidden="true"
-              className="flex size-6 items-center justify-center rounded-full text-white"
-              style={{ background: c }}
+      <div role="toolbar" aria-label="Shape actions" className={`${ISLAND} flex-wrap gap-x-2`}>
+        <div role="group" aria-label="Color" className="flex items-center">
+          {PIECE_COLORS.map((c) => (
+            <button
+              key={c}
+              type="button"
+              aria-pressed={color === c}
+              aria-label={colorName(c)}
+              title={colorName(c)}
+              onClick={() => onChange({ color: c })}
+              className="flex size-(--mc-size-target) items-center justify-center rounded-(--mc-radius) border-2 border-transparent hover:bg-surface-2 aria-pressed:border-fg"
             >
-              {color === c ? <Check size={16} strokeWidth={3} /> : null}
-            </span>
-          </button>
-        ))}
-      </div>
-      {/* Only a shape with an inside can be filled, and a point has no line to dash. */}
-      {fillable
-        ? group("Fill", [
-            style("None", { filled: false }, (f) => !f.style.filled),
-            style("Filled", { filled: true }, (f) => f.style.filled),
-          ])
-        : null}
-      {lined
-        ? group("Line", [
-            style("Solid", { dashed: false }, (f) => !f.style.dashed),
-            style("Dashed", { dashed: true }, (f) => f.style.dashed),
-          ])
-        : null}
-      {circles ? (
-        <>
-          {/* Any of its measures, each on or off; None takes them all off. */}
-          <div role="group" aria-label="Show" className="flex flex-wrap items-center gap-1">
-            <span aria-hidden="true" className="min-w-16 text-sm text-muted">
-              Show
-            </span>
+              <span
+                aria-hidden="true"
+                className="flex size-6 items-center justify-center rounded-full text-white"
+                style={{ background: c }}
+              >
+                {color === c ? <Check size={16} strokeWidth={3} /> : null}
+              </span>
+            </button>
+          ))}
+        </div>
+        {polygons ? (
+          <>
+            <span aria-hidden="true" className="mx-1 my-1.5 w-px self-stretch bg-line" />
+            {toggle(
+              "Letters",
+              all((f) => Boolean(marksOf(f).letters)),
+              () => onMarks({ letters: !all((f) => Boolean(marksOf(f).letters)) }),
+              "Write the letters on the corners",
+            )}
+            {toggle(
+              "Lengths",
+              marksOnAll("lengths"),
+              () => onMarks({ lengths: marksOnAll("lengths") ? "none" : "all" }),
+              "Write the side lengths",
+            )}
+            {toggle(
+              "Angles",
+              marksOnAll("angles"),
+              () => onMarks({ angles: marksOnAll("angles") ? "none" : "all" }),
+              "Write the angles",
+            )}
+            {toggle(
+              "Equal marks",
+              all((f) => Boolean(marksOf(f).equalMarks)),
+              () => onMarks({ equalMarks: !all((f) => Boolean(marksOf(f).equalMarks)) }),
+              "Mark equal sides and angles",
+            )}
+            <span aria-hidden="true" className="mx-1 my-1.5 w-px self-stretch bg-line" />
             <Button
-              variant="tool"
-              aria-pressed={all((f) => !shows(f).length)}
-              onClick={() => onCircle?.({ shows: [] })}
+              variant="quiet"
+              onClick={() => onReset("angles")}
+              title="Make every angle the same (R)"
+              data-reset="angles"
+              data-testid="reset-angles"
             >
-              None
-            </Button>
-            {CIRCLE_MEASURES.map((m) => {
-              const on = all((f) => shows(f).includes(m));
-              return (
-                <Button
-                  key={m}
-                  variant="tool"
-                  aria-pressed={on}
-                  data-circle-shows={m}
-                  onClick={() =>
-                    onCircle?.({
-                      shows: on ? shows(selected[0]!).filter((x) => x !== m) : [...shows(selected[0]!), m],
-                    })
-                  }
-                >
-                  {m.charAt(0).toUpperCase() + m.slice(1)}
-                </Button>
-              );
-            })}
-          </div>
-          {group("Center", [
-            {
-              label: "Shown",
-              apply: () => onCircle?.({ centerHidden: false }),
-              is: (f) => f.type === "circle" && !f.centerHidden,
-            },
-            {
-              label: "Hidden",
-              apply: () => onCircle?.({ centerHidden: true }),
-              is: (f) => f.type === "circle" && Boolean(f.centerHidden),
-            },
-          ])}
-          {group("Letter", [
-            {
-              label: "Off",
-              apply: () => onCircle?.({ letterHidden: true }),
-              is: (f) => f.type === "circle" && Boolean(f.letterHidden),
-            },
-            {
-              label: "On",
-              apply: () => onCircle?.({ letterHidden: false }),
-              is: (f) => f.type === "circle" && !f.letterHidden,
-            },
-          ])}
-        </>
-      ) : null}
-      {segments ? (
-        <>
-          {group("Letters", [
-            {
-              label: "Off",
-              apply: () => onSegment?.({ lettersShown: false }),
-              is: (f) => f.type === "segment" && !f.lettersShown,
-            },
-            {
-              label: "On",
-              apply: () => onSegment?.({ lettersShown: true }),
-              is: (f) => f.type === "segment" && Boolean(f.lettersShown),
-            },
-          ])}
-          {group("Points on the board", [
-            {
-              label: "Hidden",
-              apply: () => onSegment?.({ pointsShown: false }),
-              is: (f) => f.type === "segment" && !f.pointsShown,
-            },
-            {
-              label: "Shown",
-              apply: () => onSegment?.({ pointsShown: true }),
-              is: (f) => f.type === "segment" && Boolean(f.pointsShown),
-            },
-          ])}
-        </>
-      ) : null}
-      {polygons ? (
-        <>
-          {group("Lengths", shown("lengths"))}
-          {group("Angles", shown("angles"))}
-          {group("Equal marks", onOff("equalMarks"))}
-          {group("Letters", onOff("letters"))}
-          <div
-            role="group"
-            aria-label="Tidy up"
-            className="flex flex-wrap items-center gap-1 border-t-2 border-border pt-2"
-          >
-            <Button onClick={() => onReset("angles")} title="Make every angle the same (R)" data-reset="angles">
               Reset angles
             </Button>
-            <Button onClick={() => onReset("sides")} title="Make every side the same length (E)" data-reset="sides">
+            <Button
+              variant="quiet"
+              onClick={() => onReset("sides")}
+              title="Make every side the same length (E)"
+              data-reset="sides"
+              data-testid="reset-sides"
+            >
               Reset sides
             </Button>
-            <Button onClick={onSnapWhole} title="Move to the nearest shape whose sides are all whole numbers (W)">
-              Snap to whole sides
-            </Button>
-          </div>
-          {kept.some(Boolean) ? (
-            <div role="group" aria-label="Kept as" className="flex flex-wrap items-center gap-2">
-              {keptAs ? (
-                <span
-                  data-testid="kept-chip"
-                  className="rounded-full border-2 border-fg px-2 py-0.5 text-sm font-semibold"
-                  title={`Dragging a corner keeps it ${/^[aeiou]/.test(keptAs) ? "an" : "a"} ${keptAs}`}
-                >
-                  {keptAs.charAt(0).toUpperCase() + keptAs.slice(1)}
-                </span>
-              ) : null}
-              <Button icon={<Unlink size={18} />} onClick={onFree} title="Each corner moves on its own again">
-                Free this shape
-              </Button>
-            </div>
-          ) : null}
-          <form onSubmit={scale} className="flex flex-wrap items-end gap-2">
-            <div className="flex flex-col gap-1">
-              <label htmlFor={scaleId} className="text-sm font-semibold">
-                Scale by
-              </label>
-              <input
-                id={scaleId}
-                className="min-h-(--mc-target) w-20 rounded-md border-2 border-border bg-bg px-2 py-1 text-base text-fg"
-                inputMode="decimal"
-                autoComplete="off"
-                value={scaleBy}
-                aria-describedby={scaleError ? scaleErrorId : undefined}
-                aria-invalid={scaleError ? true : undefined}
-                onChange={(e) => {
-                  setScaleBy(e.target.value);
-                  setScaleError("");
-                }}
-              />
-            </div>
-            <Button type="submit">Scale</Button>
-          </form>
-          {scaleError ? (
-            <p id={scaleErrorId} role="alert" className="text-sm font-semibold text-danger">
-              {scaleError}
-            </p>
-          ) : null}
-        </>
-      ) : null}
-      {children}
-      <div className="flex flex-wrap gap-2">
-        <Button icon={<Copy size={18} />} onClick={onDuplicate}>
-          Duplicate
-        </Button>
-        <Button variant="danger" icon={<Trash size={18} />} onClick={onDelete}>
-          Delete {selected.length === 1 ? name : `${selected.length} shapes`}
-        </Button>
+          </>
+        ) : null}
+        <span aria-hidden="true" className="mx-1 my-1.5 w-px self-stretch bg-line" />
+        <ToggleButton
+          variant="quiet"
+          iconOnly
+          icon={<MoreHorizontal size={20} />}
+          aria-label="More options"
+          tooltip="More options for this shape"
+          aria-expanded={more}
+          pressed={more}
+          onPressedChange={setMore}
+        />
+        <Button variant="quiet" iconOnly icon={<Copy size={20} />} aria-label="Duplicate" onClick={onDuplicate} />
+        <Button
+          variant="danger"
+          iconOnly
+          icon={<Trash size={20} />}
+          aria-label={`Delete ${selected.length === 1 ? name : `${selected.length} shapes`}`}
+          tooltip={selected.length > 1 ? "Delete or Backspace removes them all" : undefined}
+          onClick={onDelete}
+        />
       </div>
-      {selected.length > 1 ? <p className="text-sm text-muted">Delete or Backspace removes them all.</p> : null}
+      {more ? (
+        <ModePanel
+          title={`More options for ${name}`}
+          testId="figure-more"
+          onClose={() => setMore(false)}
+          className="max-h-[50vh] overflow-y-auto"
+        >
+          {/* Only a shape with an inside can be filled, and a point has no line to dash. */}
+          {fillable
+            ? group("Fill", [
+                style("None", { filled: false }, (f) => !f.style.filled),
+                style("Filled", { filled: true }, (f) => f.style.filled),
+              ])
+            : null}
+          {lined
+            ? group("Line", [
+                style("Solid", { dashed: false }, (f) => !f.style.dashed),
+                style("Dashed", { dashed: true }, (f) => f.style.dashed),
+              ])
+            : null}
+          {circles ? (
+            <>
+              {/* Any of its measures, each on or off; None takes them all off. */}
+              <div role="group" aria-label="Show" className="flex flex-wrap items-center gap-1">
+                <span aria-hidden="true" className="min-w-16 text-sm text-muted">
+                  Show
+                </span>
+                <ToggleButton pressed={all((f) => !shows(f).length)} onPressedChange={() => onCircle?.({ shows: [] })}>
+                  None
+                </ToggleButton>
+                {CIRCLE_MEASURES.map((m) => {
+                  const on = all((f) => shows(f).includes(m));
+                  return (
+                    <ToggleButton
+                      key={m}
+                      pressed={on}
+                      data-circle-shows={m}
+                      onPressedChange={() =>
+                        onCircle?.({
+                          shows: on ? shows(selected[0]!).filter((x) => x !== m) : [...shows(selected[0]!), m],
+                        })
+                      }
+                    >
+                      {m.charAt(0).toUpperCase() + m.slice(1)}
+                    </ToggleButton>
+                  );
+                })}
+              </div>
+              {group("Center", [
+                {
+                  label: "Shown",
+                  apply: () => onCircle?.({ centerHidden: false }),
+                  is: (f) => f.type === "circle" && !f.centerHidden,
+                },
+                {
+                  label: "Hidden",
+                  apply: () => onCircle?.({ centerHidden: true }),
+                  is: (f) => f.type === "circle" && Boolean(f.centerHidden),
+                },
+              ])}
+              {group("Letter", [
+                {
+                  label: "Off",
+                  apply: () => onCircle?.({ letterHidden: true }),
+                  is: (f) => f.type === "circle" && Boolean(f.letterHidden),
+                },
+                {
+                  label: "On",
+                  apply: () => onCircle?.({ letterHidden: false }),
+                  is: (f) => f.type === "circle" && !f.letterHidden,
+                },
+              ])}
+            </>
+          ) : null}
+          {segments ? (
+            <>
+              {group("Letters", [
+                {
+                  label: "Off",
+                  apply: () => onSegment?.({ lettersShown: false }),
+                  is: (f) => f.type === "segment" && !f.lettersShown,
+                },
+                {
+                  label: "On",
+                  apply: () => onSegment?.({ lettersShown: true }),
+                  is: (f) => f.type === "segment" && Boolean(f.lettersShown),
+                },
+              ])}
+              {group("Points on the board", [
+                {
+                  label: "Hidden",
+                  apply: () => onSegment?.({ pointsShown: false }),
+                  is: (f) => f.type === "segment" && !f.pointsShown,
+                },
+                {
+                  label: "Shown",
+                  apply: () => onSegment?.({ pointsShown: true }),
+                  is: (f) => f.type === "segment" && Boolean(f.pointsShown),
+                },
+              ])}
+            </>
+          ) : null}
+          {polygons ? (
+            <>
+              {group("Lengths", shown("lengths"))}
+              {group("Angles", shown("angles"))}
+              {group("Equal marks", onOff("equalMarks"))}
+              {group("Letters", onOff("letters"))}
+              <Button onClick={onSnapWhole} title="Move to the nearest shape whose sides are all whole numbers (W)">
+                Snap to whole sides
+              </Button>
+              {kept.some(Boolean) ? (
+                <div role="group" aria-label="Kept as" className="flex flex-wrap items-center gap-2">
+                  {keptAs ? (
+                    <span
+                      data-testid="kept-chip"
+                      className="rounded-full border-2 border-fg px-2 py-0.5 text-sm font-semibold"
+                      title={`Dragging a corner keeps it ${/^[aeiou]/.test(keptAs) ? "an" : "a"} ${keptAs}`}
+                    >
+                      {keptAs.charAt(0).toUpperCase() + keptAs.slice(1)}
+                    </span>
+                  ) : null}
+                  <Button icon={<Unlink size={18} />} onClick={onFree} title="Each corner moves on its own again">
+                    Free this shape
+                  </Button>
+                </div>
+              ) : null}
+              <form onSubmit={scale} className="flex flex-wrap items-end gap-2">
+                <div className="flex flex-col gap-1">
+                  <label htmlFor={scaleId} className="text-sm font-semibold">
+                    Scale by
+                  </label>
+                  <input
+                    id={scaleId}
+                    className="min-h-(--mc-target) w-20 rounded-md border-2 border-border bg-bg px-2 py-1 text-base text-fg"
+                    inputMode="decimal"
+                    autoComplete="off"
+                    value={scaleBy}
+                    aria-describedby={scaleError ? scaleErrorId : undefined}
+                    aria-invalid={scaleError ? true : undefined}
+                    onChange={(e) => {
+                      setScaleBy(e.target.value);
+                      setScaleError("");
+                    }}
+                  />
+                </div>
+                <Button type="submit">Scale</Button>
+              </form>
+              {scaleError ? (
+                <p id={scaleErrorId} role="alert" className="text-sm font-semibold text-danger">
+                  {scaleError}
+                </p>
+              ) : null}
+            </>
+          ) : null}
+          {children}
+        </ModePanel>
+      ) : null}
     </div>
   );
 }

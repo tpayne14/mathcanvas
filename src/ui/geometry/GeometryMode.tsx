@@ -1,4 +1,4 @@
-import { Check, Redo2, Ruler, Shapes, Square, Undo2, Volume2 } from "lucide-react";
+import { Shapes, SlidersHorizontal, Square, Volume2 } from "lucide-react";
 import {
   useEffect,
   useId,
@@ -13,11 +13,11 @@ import type { CanvasController } from "../../canvas";
 import { FocusFrame } from "../shell/FocusFrame";
 import { KeyHint } from "../shell/KeyHint";
 import { announce } from "../../a11y/announcer";
-import { focusNextFrameIfLost } from "../base/behaviour";
 import type { WorkspaceActions } from "../../doc/actions";
 import { snapping } from "../../doc/geometryActions";
 import {
   DEFAULT_GEOMETRY_TEXT_SIZE,
+  DEFAULT_GEOMETRY_UNIT,
   GEOMETRY_TEXT_SIZES,
   geometryTextSize,
   newId,
@@ -137,13 +137,16 @@ import { clean, geoGridStep, shapeCorners, type ShapeTool } from "../../math/geo
 import { rememberTextSize, useMediaQuery, useSettings } from "../../settings/settings";
 import { geometryCommand } from "../../voice/geometryCommands";
 import { setModeCommands, type ModeCommands } from "../../voice/voice";
-import { Button } from "../Button";
+import { Button, ToggleButton } from "../base";
+import { ModeCorners } from "../shell/ModeCorners";
+import { ModeDock, type ModeDockItem, type ModeTool } from "../shell/ModeDock";
+import { ModeTop } from "../shell/ModeTop";
+import { useDrawerInset } from "../shell/useDrawerInset";
+import { SnapPanel } from "./SnapPanel";
 import { spotAt, type Spot } from "../floatingMenu";
-import { Island } from "../Island";
 import { ReadingStrip } from "../ReadingStrip";
-import { VoiceIsland, VoiceStrip } from "../VoiceControls";
+import { VoiceButton, VoiceStrip } from "../VoiceControls";
 import { DimensionChips } from "./DimensionChips";
-import { SnapSwitches } from "./SnapSwitches";
 import {
   CompareSection,
   CornersSection,
@@ -157,6 +160,8 @@ import { compareFigures } from "../../math/geoCompare";
 import { transformFigures, type Transform } from "../../math/geoTransform";
 import { FigureMenu } from "./FigureMenu";
 import { MoreShapes } from "./MoreShapes";
+import { CONSTRUCTIONS } from "../../math/geoConstruct";
+import { SHAPE_TOOLS } from "../../math/geoShapes";
 import {
   CIRCLE_TOOL,
   CONSTRUCT_ICON,
@@ -168,7 +173,6 @@ import {
   toolInfo,
   type GeometryTool,
 } from "./geometryTools";
-import { ConstructMenu } from "./ConstructMenu";
 import { geoFrame } from "./geoFrame";
 import { GeometryView, type GeometryPicture, type PolygonDraft } from "./GeometryView";
 import { LabelEditor } from "./LabelEditor";
@@ -592,8 +596,9 @@ export function GeometryMode({ geometry, actions, dark, onClose, canvas, read, h
   } | null>(null);
   const labelKeysId = useId();
   const crossKeysId = useId();
-  const textSizeId = useId();
   /** The More shapes flyout, open beside its button. */
+  /** Raised by key 8 to open the Constructions flyout. */
+  const [constructSignal, setConstructSignal] = useState(0);
   const [more, setMore] = useState<{ anchor: Spot; byKeyboard: boolean } | null>(null);
   /** A ready-made shape's sizes, open beside it just after it's placed. */
   const [chips, setChips] = useState<{
@@ -612,17 +617,14 @@ export function GeometryMode({ geometry, actions, dark, onClose, canvas, read, h
     fromView: View;
     progress: number;
   } | null>(null);
-  const moreButton = useRef<HTMLButtonElement>(null);
   /** Points and sides picked with Measure or a construction, in order. */
   const [picks, setPicks] = useState<readonly ToolPick[]>([]);
   /** The Construct flyout, open beside its button. */
-  const [constructMenu, setConstructMenu] = useState<{ anchor: Spot; byKeyboard: boolean } | null>(null);
-  const constructButton = useRef<HTMLButtonElement>(null);
   /** Measure or a construction: points and sides are picked, not moved. */
   const picking = tool === "measure" || isConstruction(tool);
   const stage = useRef<HTMLDivElement>(null);
   const plot = useRef<HTMLDivElement>(null);
-  const sidebar = useRef<HTMLDivElement>(null);
+  const sidebar = useRef<HTMLElement | null>(null);
   const [stageSize, setStageSize] = useState({ width: 0, height: 0 });
   const name = displayName(geometry);
   const savedView: View = { center: geometry.center, unit: geometry.unit };
@@ -975,7 +977,7 @@ export function GeometryMode({ geometry, actions, dark, onClose, canvas, read, h
     setMenu(null);
     setPoly(null);
     setChips(null);
-    const box = moreButton.current?.getBoundingClientRect();
+    const box = sidebar.current?.querySelector<HTMLElement>("[data-flyout=shapes]")?.getBoundingClientRect();
     setMore({
       anchor: box ? { left: box.left, top: box.top, right: box.right, bottom: box.bottom } : spotAt({ x: 0, y: 0 }),
       byKeyboard,
@@ -985,7 +987,7 @@ export function GeometryMode({ geometry, actions, dark, onClose, canvas, read, h
   const closeMore = () => {
     const open = more;
     setMore(null);
-    if (open?.byKeyboard) moreButton.current?.focus();
+    if (open?.byKeyboard) sidebar.current?.querySelector<HTMLElement>("[data-flyout=shapes]")?.focus();
   };
 
   /**
@@ -1142,7 +1144,6 @@ export function GeometryMode({ geometry, actions, dark, onClose, canvas, read, h
     const chosen = tool === next && next !== "select" && next !== "pan" ? "select" : next;
     setTool(chosen);
     setPicks([]);
-    setConstructMenu(null);
     if (chosen === "polygon") setPoly({ corners: [], hover: null, cursor: null });
     const info = toolInfo(chosen);
     announce(
@@ -1331,27 +1332,6 @@ export function GeometryMode({ geometry, actions, dark, onClose, canvas, read, h
     if (tool !== "parallel" && tool !== "perpendicular") return;
     const snapped = tidy(at, null, loose);
     pick({ kind: "spot", at: { x: snapped.x, y: snapped.y } });
-  };
-
-  const openConstruct = (byKeyboard: boolean) => {
-    if (constructMenu) {
-      setConstructMenu(null);
-      return;
-    }
-    setMenu(null);
-    setMore(null);
-    setPoly(null);
-    const box = constructButton.current?.getBoundingClientRect();
-    setConstructMenu({
-      anchor: box ? { left: box.left, top: box.top, right: box.right, bottom: box.bottom } : spotAt({ x: 0, y: 0 }),
-      byKeyboard,
-    });
-  };
-
-  const closeConstruct = () => {
-    const open = constructMenu;
-    setConstructMenu(null);
-    if (open?.byKeyboard) constructButton.current?.focus();
   };
 
   // ------------------------------------------------------------ pointer
@@ -2072,7 +2052,6 @@ export function GeometryMode({ geometry, actions, dark, onClose, canvas, read, h
         else if (crossEdit) closeCrossEdit();
         else if (chips) closeChips();
         else if (more) closeMore();
-        else if (constructMenu) closeConstruct();
         else if (picks.length) {
           setPicks([]);
           announce("Started again: nothing picked.");
@@ -2145,7 +2124,7 @@ export function GeometryMode({ geometry, actions, dark, onClose, canvas, read, h
         e.preventDefault();
         e.stopPropagation();
         if (e.key === "6") openMore(true);
-        else openConstruct(true);
+        else setConstructSignal((n) => n + 1);
         return;
       }
       if (e.key.toLowerCase() === "c") {
@@ -2713,12 +2692,22 @@ export function GeometryMode({ geometry, actions, dark, onClose, canvas, read, h
         const q = corners[(i + 1) % corners.length]!;
         return [frame.toBox(p), frame.toBox({ x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 })];
       });
-      for (const share of [0.25, 0.4, 0.55])
+      // Crowded everywhere: take the place with the most room left (so a measurement never covers most of it).
+      const room = (p: { x: number; y: number }) =>
+        Math.min(...boxes.map((b) => Math.max(Math.abs(p.x - b.x) * 2 - b.w, Math.abs(p.y - b.y) * 2 - b.h)), Infinity);
+      let best = middle;
+      let bestRoom = room(middle);
+      for (const share of [0.25, 0.4, 0.55, 0.7, 0.85])
         for (const goal of toward) {
           const spot = { x: middle.x + (goal.x - middle.x) * share, y: middle.y + (goal.y - middle.y) * share };
           if (clear(spot)) return { ...h, at: frame.fromBox(spot) };
+          const r = room(spot);
+          if (r > bestRoom) {
+            best = spot;
+            bestRoom = r;
+          }
         }
-      return h;
+      return best === middle ? h : { ...h, at: frame.fromBox(best) };
     });
   };
   const shown: GeometryPicture = { ...geometry, ...draft, ...view };
@@ -2823,7 +2812,7 @@ export function GeometryMode({ geometry, actions, dark, onClose, canvas, read, h
       ? drag.loose
         ? "Snapping is off while Ctrl is held: it goes just where you let go."
         : drag.target.kind === "body"
-          ? "Drop it on the sidebar to delete it."
+          ? "Drop it on the tools below to delete it."
           : "Only this corner or side moves; the rest of the shape stays put."
       : tool === "circle"
         ? "Tap where the circle's center goes. Then drag its edge to change its radius."
@@ -2852,8 +2841,8 @@ export function GeometryMode({ geometry, actions, dark, onClose, canvas, read, h
                         : "Tap the next corner. Backspace takes back the last one."
                       : "Tap where the first corner goes."
                     : isShapeTool(tool)
-                      ? `Tap where the ${shapeLabel(tool)} goes, or drag it from the sidebar.`
-                      : "Drag a shape from the sidebar. Drag a corner to reshape a shape, its middle to move it, or a side's middle to slide it; tap a shape for its options.";
+                      ? `Tap where the ${shapeLabel(tool)} goes, or drag it from the tools below.`
+                      : "Drag a shape from the tools below. Drag a corner to reshape a shape, its middle to move it, or a side's middle to slide it; tap a shape for its options.";
 
   // The readout goes beside what's held, never over it or under the pointer (see dragReadout.ts).
   const readout = useRef<HTMLDivElement>(null);
@@ -2910,6 +2899,151 @@ export function GeometryMode({ geometry, actions, dark, onClose, canvas, read, h
     el.style.top = `${place.top}px`;
   });
 
+  // ------------------------------------------------------------ the mode's own controls
+
+  // An open List or Details drawer covers the board's edge: the mode keeps clear of it.
+  const drawerInset = useDrawerInset();
+  const [panelOpen, setPanelOpen] = useState(false);
+  const panelButton = useRef<HTMLButtonElement | null>(null);
+  /** Lengths or angles are on for every polygon (the selected ones, or all). */
+  const marksOn = (kind: "lengths" | "angles") => {
+    const targets = (selected.length ? selected : content.figures).filter((f) => f.type === "polygon");
+    return targets.length > 0 && targets.every((f) => marksOf(f)[kind] !== "none");
+  };
+  /** Letters on points: shown on every figure that has them, hidden on every one, or a mix. */
+  const lettersState = (() => {
+    const flags = content.figures.flatMap((f) =>
+      f.type === "polygon"
+        ? [marksOf(f).letters]
+        : f.type === "segment"
+          ? [Boolean(f.lettersShown)]
+          : f.type === "circle"
+            ? [!f.letterHidden]
+            : [],
+    );
+    return flags.length && flags.every(Boolean) ? "show" : flags.length && !flags.some(Boolean) ? "hide" : "";
+  })() as "show" | "hide" | "";
+  const setLettersEverywhere = (on: boolean) => {
+    const ids = (type: Figure["type"]) => content.figures.filter((f) => f.type === type).map((f) => f.id);
+    let next = content;
+    if (ids("polygon").length) next = setMarks(next, ids("polygon"), { letters: on });
+    if (ids("segment").length) next = setSegmentDisplay(next, ids("segment"), { lettersShown: on });
+    if (ids("circle").length) next = setCircleDisplay(next, ids("circle"), { letterHidden: !on });
+    if (next === content) {
+      announce("There are no shapes yet");
+      return;
+    }
+    save(next, `${on ? "Showed" : "Hid"} the letters on every shape`);
+  };
+  const zoomView = (factor: number) =>
+    actions.setGeometryView(
+      geometry.id,
+      { center: view.center, unit: clampUnit(view.unit * factor) },
+      undefined,
+      `geo-view:${geometry.id}`,
+    );
+
+  /* eslint-disable react-hooks/refs -- the dock's handlers read the refs only when pressed, never while rendering */
+  // The dock: Select and Move | Shapes (a flyout), Polygon, Circle, Line | Constructions (a flyout), Measure.
+  const toolButtonProps = (t: GeometryTool, label: string, hint: string, drags: boolean) => ({
+    "data-geometry-tool": t,
+    title: `${label}${hint ? `: ${hint}` : ""}`,
+    ...(drags
+      ? {
+          onPointerDown: (e: React.PointerEvent) => onToolPointerDown(e, t),
+          onContextMenu: (e: React.MouseEvent) => {
+            if (e.ctrlKey) e.preventDefault();
+          },
+        }
+      : {}),
+  });
+  const dockTool = (info: {
+    tool: GeometryTool;
+    label: string;
+    hint: string;
+    icon: React.ReactNode;
+    key: string;
+  }): ModeTool => ({
+    id: info.tool,
+    label: info.label,
+    icon: info.icon,
+    key: letters ? info.key : undefined,
+    buttonProps: toolButtonProps(
+      info.tool,
+      info.label,
+      info.hint,
+      info.tool !== "circle" && info.tool !== "line" && info.tool !== "measure",
+    ),
+    onPress: ({ detail }) => {
+      if (sidebarPress.current?.dragged) {
+        sidebarPress.current = null;
+        return;
+      }
+      sidebarPress.current = null;
+      chooseTool(info.tool, detail === 0);
+    },
+  });
+  const byTool = (t: GeometryTool) => GEOMETRY_TOOLS.find((i) => i.tool === t)!;
+  const shapeMembers: ModeTool[] = [
+    ...SHAPE_TOOLS.map((t) => dockTool(byTool(t))),
+    {
+      id: "more-shapes",
+      label: "More shapes…",
+      icon: <Shapes size={26} aria-hidden="true" />,
+      key: letters ? "6" : undefined,
+      onPress: ({ detail }) => openMore(detail === 0),
+      buttonProps: {
+        "data-testid": "more-shapes-button",
+        title: "More shapes: right triangles, squares, rectangles, rhombuses, kites, regular polygons…",
+      },
+    },
+  ];
+  const dockGroups: ModeDockItem[][] = [
+    [dockTool(byTool("select")), dockTool(byTool("pan"))],
+    [
+      {
+        flyout: "Shapes",
+        members: shapeMembers,
+        buttonProps: (chosen) => ({
+          ...toolButtonProps(chosen.id as GeometryTool, chosen.label, "", true),
+          "data-flyout": "shapes",
+        }),
+        skipPress: () => {
+          if (!sidebarPress.current?.dragged) return false;
+          sidebarPress.current = null;
+          return true;
+        },
+      },
+      dockTool(byTool("polygon")),
+      dockTool(CIRCLE_TOOL),
+      dockTool(LINE_TOOL),
+    ],
+    [
+      {
+        flyout: "Constructions",
+        icon: CONSTRUCT_ICON,
+        members: CONSTRUCTIONS.map((c) => ({
+          id: c.id,
+          label: c.label,
+          icon: CONSTRUCT_ICON,
+          buttonProps: { title: `${c.label}: ${c.hint}` },
+          onPress: ({ detail }) => {
+            chooseTool(c.id, false);
+            // From the keyboard, on to the first point to pick, unless Tab got somewhere first.
+            if (detail === 0)
+              requestAnimationFrame(() => plot.current?.querySelector<HTMLElement>("[data-handle]")?.focus());
+          },
+        })),
+        buttonProps: { "data-testid": "construct-button" },
+        menuTestId: "construct-menu",
+        openSignal: constructSignal,
+      },
+      dockTool(MEASURE_TOOL),
+    ],
+  ];
+
+  /* eslint-enable react-hooks/refs */
+
   const chipsFigure = chips ? content.figures.find((f) => f.id === chips.figureId) : undefined;
   const chipsPreset = chips ? presetById(chips.presetId) : undefined;
   const chipsAnchor = chipsFigure ? chips?.anchor : null;
@@ -2921,288 +3055,76 @@ export function GeometryMode({ geometry, actions, dark, onClose, canvas, read, h
       aria-labelledby={titleId}
       data-testid="geometry-mode"
       data-keeps-editing=""
-      className="absolute inset-0 z-(--mc-z-dialog) flex flex-col text-fg"
+      className="absolute inset-y-0 start-0 z-(--mc-z-dialog) flex flex-col text-fg"
+      style={{ right: drawerInset }}
     >
       {/* The rest of the board, dimmed; a press on it finishes. The zoom below puts this geometry under the plot. */}
       <FocusFrame id={geometry.id} canvas={canvas} onDone={onClose} catchPresses={false} />
-      <header className="pointer-events-auto relative z-[1] flex flex-wrap items-center gap-1.5 border-b-2 border-border bg-bg p-2">
-        <Button variant="primary" icon={<Check size={20} />} onClick={onClose} data-geometry-done="">
-          Done
-        </Button>
-        <h2 id={titleId} className="mr-auto px-1 text-lg font-bold">
-          Geometry: {name}
-          <span className="sr-only"> (Escape also goes back)</span>
-        </h2>
-        {/* On a phone the controls are one row that scrolls sideways, not rows of the screen. */}
-        <div className={phone ? "flex w-full min-w-0 items-center gap-1.5 overflow-x-auto" : "contents"}>
-          {/* First after the title: the bar is pushed right, so this coming and going moves nothing else. */}
-          {selected.some((f) => f.type === "polygon") ? (
-            <Island role="group" aria-label="Tidy up" className="shadow-none" data-keeps-menu="">
-              <Button
-                variant="ghost"
-                title={`Make every angle of ${groupName(selected, byId)} the same${letters ? " (R)" : ""}`}
-                onClick={() => reset("angles")}
-                data-testid="reset-angles"
-              >
-                Reset angles
-              </Button>
-              <Button
-                variant="ghost"
-                title={`Make every side of ${groupName(selected, byId)} the same length${letters ? " (E)" : ""}`}
-                onClick={() => reset("sides")}
-                data-testid="reset-sides"
-              >
-                Reset sides
-              </Button>
-            </Island>
-          ) : null}
-          <Island role="group" aria-label="History" className="shadow-none">
-            <Button
-              variant="ghost"
-              iconOnly
-              icon={<Undo2 size={22} />}
-              disabled={!history.canUndo}
-              title={history.undoLabel ? `Undo: ${history.undoLabel}` : "Undo"}
-              onClick={() => actions.undo()}
-            >
-              Undo
-            </Button>
-            <Button
-              variant="ghost"
-              iconOnly
-              icon={<Redo2 size={22} />}
-              disabled={!history.canRedo}
-              title={history.redoLabel ? `Redo: ${history.redoLabel}` : "Redo"}
-              onClick={() => actions.redo()}
-            >
-              Redo
-            </Button>
-          </Island>
-          <SnapSwitches
-            grid={snapGrid}
-            edges={snapEdges}
-            sides={snapSides}
-            angles={snapAngles}
-            suspended={loose}
-            onChange={(which, on) => actions.setSnapping(geometry.id, which, on)}
+      <ModeTop
+        titleId={titleId}
+        heading={
+          <>
+            Geometry: {name}
+            <span> (Escape also goes back)</span>
+          </>
+        }
+        name={name}
+        onDone={onClose}
+        doneProps={{ "data-geometry-done": "" }}
+        phone={phone}
+        hint={
+          <KeyHint
+            hint={[{ text: hint }]}
+            className="min-h-[calc(3lh+0.25rem)] text-center md:min-h-[calc(2lh+0.25rem)]"
+            testId="geometry-hint"
           />
-          <Island role="group" aria-label="Coordinates" className="shadow-none">
-            <Button
-              variant="tool"
-              aria-pressed={Boolean(geometry.showCoordinates)}
-              title={`Write each point's coordinates beside it${letters ? " (C)" : ""}`}
-              onClick={() => actions.setShowCoordinates(geometry.id, !geometry.showCoordinates)}
-              data-testid="show-coordinates"
-            >
-              Coordinates
-            </Button>
-            <Button
-              variant="tool"
-              aria-pressed={Boolean(geometry.axesBold)}
-              title="Bold axes: draw the x and y axes dark and thick"
-              onClick={() => actions.setAxesBold(geometry.id, !geometry.axesBold)}
-              data-testid="bold-axes"
-            >
-              Axes
-            </Button>
-          </Island>
-          <VoiceIsland />
-          {read.supported ? (
-            <Island role="group" aria-label="Read aloud" className="shadow-none">
-              {/* Icon only, so the top bar stays on one row with four snapping switches. */}
-              {read.speaking ? (
-                <Button variant="ghost" iconOnly icon={<Square size={18} />} title="Stop reading" onClick={read.stop}>
-                  Stop
-                </Button>
+        }
+        actionsLabel="Describe, voice and labels"
+        actions={
+          <>
+            <VoiceButton compact />
+            {read.supported ? (
+              read.speaking ? (
+                <Button
+                  iconOnly
+                  variant="quiet"
+                  icon={<Square size={18} />}
+                  aria-label="Stop"
+                  tooltip="Stop reading"
+                  onClick={read.stop}
+                />
               ) : (
                 <Button
-                  variant="ghost"
                   iconOnly
+                  variant="quiet"
                   icon={<Volume2 size={20} />}
-                  title={selected.length ? "Read shape aloud" : "Read shapes aloud"}
+                  aria-label={selected.length ? "Read shape" : "Read shapes"}
+                  tooltip="Describe the figure aloud"
                   onClick={() => read.read(readText())}
-                >
-                  {selected.length ? "Read shape" : "Read shapes"}
-                </Button>
-              )}
-            </Island>
-          ) : null}
-        </div>
-      </header>
+                />
+              )
+            ) : null}
+            <Button
+              ref={panelButton}
+              iconOnly
+              variant="quiet"
+              icon={<SlidersHorizontal size={20} />}
+              aria-label="Snap and labels"
+              tooltip="Snap and labels"
+              aria-expanded={panelOpen}
+              aria-pressed={panelOpen}
+              data-testid="snap-labels-button"
+              className="aria-pressed:border-accent"
+              onClick={() => setPanelOpen((o) => !o)}
+            />
+          </>
+        }
+      />
       <div className="flex flex-col gap-1 empty:hidden">
         <ReadingStrip />
       </div>
 
-      <div className={`flex min-h-0 flex-1 ${phone ? "flex-col-reverse" : "flex-row"}`}>
-        <div
-          ref={sidebar}
-          role="toolbar"
-          aria-label="Shapes"
-          aria-orientation={phone ? "horizontal" : "vertical"}
-          data-testid="geometry-sidebar"
-          className={`pointer-events-auto relative z-[1] flex shrink-0 gap-1 border-border bg-surface p-2 ${
-            phone
-              ? "flex-row flex-nowrap items-center justify-start overflow-x-auto overflow-y-hidden border-t-2"
-              : "w-52 flex-col overflow-y-auto border-r-2"
-          } ${holdingShape ? "outline-4 -outline-offset-4 outline-danger outline-dashed" : ""}`}
-        >
-          {holdingShape ? (
-            <p className="p-1 text-center text-sm font-semibold text-danger">Drop here to delete</p>
-          ) : null}
-          {GEOMETRY_TOOLS.map((t, i) => (
-            <div key={t.tool} className="contents">
-              {i === 2 ? <hr aria-hidden="true" className={phone ? "hidden" : "my-1 border-border"} /> : null}
-              <Button
-                variant="tool"
-                aria-pressed={tool === t.tool}
-                aria-keyshortcuts={letters ? t.key : undefined}
-                title={`${t.label}: ${t.hint}${letters ? ` (${t.key})` : ""}`}
-                data-geometry-tool={t.tool}
-                icon={t.icon}
-                className={`${phone ? "touch-pan-x" : "touch-none"} select-none ${phone ? "shrink-0 flex-col gap-0 px-1.5 text-sm" : "justify-start whitespace-nowrap"}`}
-                onPointerDown={(e) => onToolPointerDown(e, t.tool)}
-                onClick={(e) => {
-                  if (sidebarPress.current?.dragged) {
-                    sidebarPress.current = null;
-                    return;
-                  }
-                  sidebarPress.current = null;
-                  chooseTool(t.tool, e.detail === 0);
-                }}
-              >
-                {t.label}
-              </Button>
-            </div>
-          ))}
-          <Button
-            variant="tool"
-            aria-pressed={tool === "circle"}
-            aria-keyshortcuts={letters ? CIRCLE_TOOL.key : undefined}
-            title={`${CIRCLE_TOOL.label}: ${CIRCLE_TOOL.hint}${letters ? ` (${CIRCLE_TOOL.key})` : ""}`}
-            data-geometry-tool="circle"
-            icon={CIRCLE_TOOL.icon}
-            className={`select-none ${phone ? "shrink-0 flex-col gap-0 px-1.5 text-sm" : "justify-start whitespace-nowrap"}`}
-            onClick={(e) => chooseTool("circle", e.detail === 0)}
-          >
-            Circle
-          </Button>
-          <Button
-            variant="tool"
-            aria-pressed={tool === "line"}
-            aria-keyshortcuts={letters ? LINE_TOOL.key : undefined}
-            title={`${LINE_TOOL.label}: ${LINE_TOOL.hint}${letters ? ` (${LINE_TOOL.key})` : ""}`}
-            data-geometry-tool="line"
-            icon={LINE_TOOL.icon}
-            className={`select-none ${phone ? "shrink-0 flex-col gap-0 px-1.5 text-sm" : "justify-start whitespace-nowrap"}`}
-            onClick={(e) => chooseTool("line", e.detail === 0)}
-          >
-            Line
-          </Button>
-          <Button
-            ref={moreButton}
-            variant="tool"
-            aria-pressed={Boolean(more)}
-            aria-haspopup="dialog"
-            aria-keyshortcuts={letters ? "6" : undefined}
-            title={`More shapes: right triangles, squares, rectangles, rhombuses, kites, regular polygons…${letters ? " (6)" : ""}`}
-            data-testid="more-shapes-button"
-            icon={<Shapes size={26} aria-hidden="true" />}
-            className={`select-none ${phone ? "shrink-0 flex-col gap-0 px-1.5 text-sm" : "justify-start whitespace-nowrap"}`}
-            onClick={(e) => openMore(e.detail === 0)}
-          >
-            More shapes
-          </Button>
-          <hr aria-hidden="true" className={phone ? "hidden" : "my-1 border-border"} />
-          <Button
-            variant="tool"
-            aria-pressed={tool === "measure"}
-            aria-keyshortcuts={letters ? MEASURE_TOOL.key : undefined}
-            title={`${MEASURE_TOOL.label}: ${MEASURE_TOOL.hint}${letters ? ` (${MEASURE_TOOL.key})` : ""}`}
-            data-geometry-tool="measure"
-            icon={MEASURE_TOOL.icon}
-            className={`select-none ${phone ? "shrink-0 flex-col gap-0 px-1.5 text-sm" : "justify-start whitespace-nowrap"}`}
-            onClick={() => chooseTool("measure", false)}
-          >
-            Measure
-          </Button>
-          <Button
-            ref={constructButton}
-            variant="tool"
-            aria-pressed={isConstruction(tool) || Boolean(constructMenu)}
-            aria-haspopup="dialog"
-            aria-keyshortcuts={letters ? "8" : undefined}
-            title={`Construct: midpoints, bisectors, parallel and perpendicular lines${letters ? " (8)" : ""}`}
-            data-testid="construct-button"
-            icon={CONSTRUCT_ICON}
-            className={`select-none ${phone ? "shrink-0 flex-col gap-0 px-1.5 text-sm" : "justify-start whitespace-nowrap"}`}
-            onClick={(e) => openConstruct(e.detail === 0)}
-          >
-            {isConstruction(tool) ? toolInfo(tool).label : "Construct"}
-          </Button>
-          <hr aria-hidden="true" className={phone ? "hidden" : "my-1 border-border"} />
-          {(["lengths", "angles"] as const).map((kind) => {
-            const targets = (selected.length ? selected : content.figures).filter((f) => f.type === "polygon");
-            const on = targets.length > 0 && targets.every((f) => marksOf(f)[kind] !== "none");
-            const label = kind === "lengths" ? "Side lengths" : "Angles";
-            const key = kind === "lengths" ? "L" : "A";
-            return (
-              <Button
-                key={kind}
-                variant="tool"
-                aria-pressed={on}
-                aria-keyshortcuts={letters ? key : undefined}
-                title={`${label}: write them on ${selected.length ? "the shapes selected" : "every shape"}, or take them off${letters ? ` (${key})` : ""}`}
-                data-geometry-marks={kind}
-                icon={
-                  kind === "lengths" ? (
-                    <Ruler size={26} aria-hidden="true" />
-                  ) : (
-                    <svg
-                      width={26}
-                      height={26}
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth={2.5}
-                      strokeLinecap="round"
-                      aria-hidden="true"
-                    >
-                      <path d="M4 20 L20 20 M4 20 L16 6" />
-                      <path d="M11 20 A7 7 0 0 0 9.3 14.4" />
-                    </svg>
-                  )
-                }
-                className={`select-none ${phone ? "shrink-0 flex-col gap-0 px-1.5 text-sm" : "justify-start whitespace-nowrap"}`}
-                onClick={() => toggleMarks(kind)}
-              >
-                {label}
-              </Button>
-            );
-          })}
-          <div className={`flex flex-col gap-0.5 px-1 ${phone ? "justify-center" : "mt-1"}`}>
-            <label htmlFor={textSizeId} className="text-sm font-semibold">
-              Text size
-            </label>
-            <select
-              id={textSizeId}
-              data-testid="geometry-text-size"
-              title="How big the letters and measurements are written"
-              className="min-h-(--mc-target) rounded-md border-2 border-border bg-bg px-2 py-1 text-base text-fg"
-              value={String(geometryTextSize(geometry))}
-              onChange={(e) => {
-                rememberTextSize("geometry", Number(e.target.value));
-                actions.setGeometryTextSize(geometry.id, Number(e.target.value));
-              }}
-            >
-              {textSizeOptions(geometryTextSize(geometry)).map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
+      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
         <div
           className="relative flex min-h-0 min-w-0 flex-1 flex-col"
           onPointerDown={(e) => {
@@ -3210,14 +3132,41 @@ export function GeometryMode({ geometry, actions, dark, onClose, canvas, read, h
             if (e.target === e.currentTarget) onClose();
           }}
         >
-          <KeyHint
-            hint={[{ text: hint }]}
-            className="relative z-[1] bg-bg px-2 pt-1 max-md:truncate"
-            testId="geometry-hint"
-          />
           <VoiceStrip className="absolute inset-x-0 bottom-0 z-10 pb-2" />
+          {panelOpen ? (
+            <div
+              className={`pointer-events-none absolute z-[3] ${phone ? "inset-x-3 top-0" : "end-3 top-0 w-[300px]"}`}
+            >
+              <SnapPanel
+                snapping={{ grid: snapGrid, edges: snapEdges, sides: snapSides, angles: snapAngles }}
+                suspended={loose}
+                onSnap={(which, on) => actions.setSnapping(geometry.id, which, on)}
+                letters={lettersState}
+                onLetters={setLettersEverywhere}
+                lengths={marksOn("lengths")}
+                onLengths={() => toggleMarks("lengths")}
+                angles={marksOn("angles")}
+                onAngles={() => toggleMarks("angles")}
+                coordinates={Boolean(geometry.showCoordinates)}
+                onCoordinates={() => actions.setShowCoordinates(geometry.id, !geometry.showCoordinates)}
+                axes={Boolean(geometry.axesBold)}
+                onAxes={() => actions.setAxesBold(geometry.id, !geometry.axesBold)}
+                textSize={String(geometryTextSize(geometry))}
+                textSizes={textSizeOptions(geometryTextSize(geometry))}
+                onTextSize={(size) => {
+                  rememberTextSize("geometry", size);
+                  actions.setGeometryTextSize(geometry.id, size);
+                }}
+                keys={letters}
+                onClose={() => setPanelOpen(false)}
+                returnFocus={panelButton}
+              />
+            </div>
+          ) : null}
           <div
             ref={stage}
+            // The Snap and labels panel takes the stage's right side while it is open, so it never covers the plot.
+            style={{ marginRight: panelOpen && !phone ? 312 : 0 }}
             className="relative min-h-0 min-w-0 flex-1 overflow-hidden"
             onPointerDown={(e) => {
               if (e.target === e.currentTarget) onClose();
@@ -3444,6 +3393,41 @@ export function GeometryMode({ geometry, actions, dark, onClose, canvas, read, h
             ) : null}
           </div>
         </div>
+        {/* The dock sits under the plot, centered; the corners' buttons are at its sides (above it on a phone). */}
+        <div className={`relative z-[1] flex justify-center px-3 ${phone ? "pb-[4.5rem]" : "pb-3"}`}>
+          <ModeDock
+            label="Geometry tools"
+            testId="geometry-sidebar"
+            groups={dockGroups}
+            active={tool}
+            onSelect={(id, byKeyboard) => chooseTool(id as GeometryTool, byKeyboard)}
+            navRef={sidebar}
+            className={holdingShape ? "outline-4 -outline-offset-4 outline-danger outline-dashed" : ""}
+          />
+        </div>
+        <ModeCorners
+          zoom={{
+            canvasReady: true,
+            percent: view.unit / DEFAULT_GEOMETRY_UNIT,
+            onZoomIn: () => zoomView(1.25),
+            onZoomOut: () => zoomView(1 / 1.25),
+            onResetZoom: () =>
+              actions.setGeometryView(
+                geometry.id,
+                { center: { x: 0, y: 0 }, unit: DEFAULT_GEOMETRY_UNIT },
+                undefined,
+                `geo-view:${geometry.id}`,
+              ),
+          }}
+          history={{
+            canUndo: history.canUndo,
+            canRedo: history.canRedo,
+            undoLabel: history.undoLabel,
+            redoLabel: history.redoLabel,
+            onUndo: () => actions.undo(),
+            onRedo: () => actions.redo(),
+          }}
+        />
       </div>
       <p id={crossKeysId} className="sr-only">
         Enter opens it: show its value, write something else in its place, or choose its arcs or tick marks. Delete
@@ -3562,20 +3546,6 @@ export function GeometryMode({ geometry, actions, dark, onClose, canvas, read, h
             );
           })()
         : null}
-      {constructMenu ? (
-        <ConstructMenu
-          anchor={constructMenu.anchor}
-          current={isConstruction(tool) ? tool : null}
-          onPick={(c, byKeyboard) => {
-            const fromKeys = byKeyboard || constructMenu.byKeyboard;
-            chooseTool(c, false);
-            setConstructMenu(null);
-            // From the keyboard, on to the first point to pick, unless Tab got somewhere first.
-            if (fromKeys) focusNextFrameIfLost(() => plot.current?.querySelector<HTMLElement>("[data-handle]"));
-          }}
-          onClose={closeConstruct}
-        />
-      ) : null}
       {more ? (
         <MoreShapes
           anchor={more.anchor}
@@ -3668,20 +3638,14 @@ export function GeometryMode({ geometry, actions, dark, onClose, canvas, read, h
                 />
               ) : null}
               {bisectorsIn(selected).length ? (
-                <Button
-                  variant="tool"
-                  aria-pressed={bisectorsIn(selected).every((f) => f.type === "segment" && Boolean(f.halves))}
+                <ToggleButton
+                  pressed={bisectorsIn(selected).every((f) => f.type === "segment" && Boolean(f.halves))}
                   className="self-start"
                   data-testid="show-halves"
-                  onClick={() =>
-                    void showHalves(
-                      selected,
-                      !bisectorsIn(selected).every((f) => f.type === "segment" && Boolean(f.halves)),
-                    )
-                  }
+                  onPressedChange={(on) => void showHalves(selected, on)}
                 >
                   Show the two angles
-                </Button>
+                </ToggleButton>
               ) : null}
               {selected.length === 1 && selected[0]!.type === "polygon" ? (
                 <HandMarksSection

@@ -1,6 +1,16 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./test";
-import { expectAccessible, fakeRecognition, focusBoard, lastAnnouncement, openApp, say } from "./helpers";
+import {
+  expectAccessible,
+  fakeRecognition,
+  focusBoard,
+  lastAnnouncement,
+  openApp,
+  say,
+  pickShape,
+  openMoreOptions,
+  openSnapPanel,
+} from "./helpers";
 
 const mode = (page: Page) => page.getByTestId("geometry-mode");
 const tool = (page: Page, name: string) => page.locator(`[data-geometry-tool="${name}"]`);
@@ -83,13 +93,14 @@ test.describe("Geometry: whole numbers and marks", () => {
     await expect.poll(() => written(page, "side-length")).toEqual([]);
 
     // The sidebar's Side lengths and Angles (L and A) write them on every shape.
+    await openSnapPanel(page);
     await marksToggle(page, "lengths").click();
     await expect.poll(() => lastAnnouncement(page)).toBe("Showed the side lengths of Triangle ABC");
     await page.getByTestId("geometry-plot").focus();
     await page.keyboard.press("a");
     await expect.poll(() => lastAnnouncement(page)).toBe("Showed the angles of Triangle ABC");
-    await expect(marksToggle(page, "lengths")).toHaveAttribute("aria-pressed", "true");
-    await expect(marksToggle(page, "angles")).toHaveAttribute("aria-pressed", "true");
+    await expect(marksToggle(page, "lengths")).toHaveAttribute("aria-checked", "true");
+    await expect(marksToggle(page, "angles")).toHaveAttribute("aria-checked", "true");
     await expect.poll(() => written(page, "side-length")).toEqual(["4", "3", "5"]);
     await expect.poll(() => written(page, "angle-size")).toEqual(["36.87°", "90°", "53.13°"]);
     await expect(page.getByTestId("geometry-plot").getByTestId("right-angle")).toHaveCount(1);
@@ -115,10 +126,12 @@ test.describe("Geometry: whole numbers and marks", () => {
   test("the snapping switches keep sides or angles whole, and holding Ctrl turns snapping off", async ({ page }) => {
     await openApp(page);
     await newGeometry(page);
+    await pickShape(page, "quadrilateral");
     await tool(page, "quadrilateral").focus();
     await page.keyboard.press("Enter");
     // A ready-made shape has its measurements written on it.
     await expect.poll(() => written(page, "side-length")).toEqual(["5", "4", "3", "4"]);
+    await openSnapPanel(page);
     const grid = page.getByTestId("snap-grid");
     const sides = page.getByTestId("snap-sides");
     const angles = page.getByTestId("snap-angles");
@@ -178,6 +191,7 @@ test.describe("Geometry: whole numbers and marks", () => {
     const plot = page.getByTestId("geometry-plot");
     await expect(plot.getByTestId("angle-arc")).toHaveCount(3);
 
+    await openSnapPanel(page);
     await marksToggle(page, "angles").click();
     await expect.poll(() => lastAnnouncement(page)).toBe("Hid the angles of Triangle ABC");
     await expect(plot.getByTestId("angle-arc")).toHaveCount(0);
@@ -216,6 +230,7 @@ test.describe("Geometry: whole numbers and marks", () => {
     await handle(page, /^Triangle ABC, the whole shape/).focus();
     await page.keyboard.press("Enter");
     const menu = page.getByTestId("figure-menu");
+    await openMoreOptions(menu);
     await menu.getByRole("group", { name: "Lengths" }).getByRole("button", { name: "None" }).click();
     await expect.poll(() => lastAnnouncement(page)).toBe("Hid the side lengths of Triangle ABC");
     await expect.poll(() => written(page, "side-length")).toEqual([]);
@@ -302,6 +317,7 @@ test.describe("Geometry: whole numbers and marks", () => {
     await talk(page, "hide the angles");
     await expect(page.getByTestId("geometry-plot").getByTestId("angle-arc")).toHaveCount(0);
     await talk(page, "whole number sides on");
+    await openSnapPanel(page);
     await expect(page.getByTestId("snap-sides")).toHaveAttribute("aria-checked", "true");
     await talk(page, "integer angles on");
     await expect(page.getByTestId("snap-angles")).toHaveAttribute("aria-checked", "true");

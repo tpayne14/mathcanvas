@@ -30,8 +30,12 @@ test.describe("on a phone", () => {
     }));
     expect(bar.scrolls).toBe(true);
     expect(bar.height).toBeLessThan(130);
-    const header = (await page.locator("header").filter({ hasText: "Geometry:" }).boundingBox())!;
-    expect(header.height).toBeLessThan(150);
+    // The top bar is the heading's own row (the title, what to do next, and Done).
+    const header = (await page
+      .getByRole("heading", { name: /^Geometry:/ })
+      .locator("xpath=ancestor::div[1]")
+      .boundingBox())!;
+    expect(header.height).toBeLessThan(220); // Done and the tools on one row, the hint under them
     // The figure is as wide as the phone, so what matters is the room between the header and the shapes.
     const shapes = (await sidebar.boundingBox())!;
     expect(shapes.y - (header.y + header.height)).toBeGreaterThan(400);

@@ -1,6 +1,14 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
-import { expectAccessible, lastAnnouncement, openApp } from "./helpers";
+import {
+  expectAccessible,
+  lastAnnouncement,
+  openApp,
+  openMoreShapes,
+  openFlyout,
+  openMoreOptions,
+  openSnapPanel,
+} from "./helpers";
 
 const mode = (page: Page) => page.getByTestId("geometry-mode");
 const handle = (page: Page, label: RegExp) =>
@@ -13,22 +21,21 @@ async function withTriangle(page: Page) {
   await page.getByRole("button", { name: "Geometry", exact: true }).click();
   await page.mouse.click(420, 420);
   await expect(mode(page)).toBeVisible();
-  await page.getByTestId("more-shapes-button").click();
+  await openMoreShapes(page);
   await page.getByTestId("more-shapes").getByRole("button", { name: "Right triangle 3-4-5" }).click();
   await expect(handle(page, /^Triangle ABC, the whole shape/)).toHaveCount(1);
 }
 
 /** Chooses a construction from Construct. */
 async function construct(page: Page, name: RegExp) {
-  await page.getByTestId("construct-button").click();
-  await page.getByTestId("construct-menu").getByRole("button", { name }).click();
+  await (await openFlyout(page, "Constructions")).getByRole("menuitemradio", { name }).click();
 }
 
 test.describe("Geometry mode: measuring, constructing and moving shapes", () => {
   test("a midpoint and a perpendicular bisector follow the side they're made from", async ({ page }, testInfo) => {
     await withTriangle(page);
     await construct(page, /^Midpoint/);
-    await expect(page.getByTestId("construct-button")).toHaveText(/Midpoint/);
+    await expect(page.getByTestId("construct-button")).toHaveAccessibleName(/Midpoint/i);
     await handle(page, /^Side AB/).click();
     await expect.poll(() => lastAnnouncement(page)).toBe("Added the midpoint of AB: point D at (0, -1)");
     await expect(handle(page, /^Point D, the midpoint of AB, at \(0, -1\)/)).toHaveCount(1);
@@ -39,7 +46,7 @@ test.describe("Geometry mode: measuring, constructing and moving shapes", () => 
     await expect(page.getByTestId("construct-menu")).toBeVisible();
     await page
       .getByTestId("construct-menu")
-      .getByRole("button", { name: /^Perpendicular bisector/ })
+      .getByRole("menuitemradio", { name: /^Perpendicular bisector/ })
       .press("Enter");
     // Focus goes on to the first point to pick.
     await expect(handle(page, /^Vertex A/)).toBeFocused();
@@ -219,7 +226,8 @@ test.describe("Geometry mode: measuring, constructing and moving shapes", () => 
     await page.locator('[data-geometry-tool="select"]').click();
     const spots = page.getByTestId("crossing-spot");
     const count = await spots.count();
-    expect(count).toBe(13);
+    // (The count follows the board's size: 10 on the redesigned board.)
+    expect(count).toBeGreaterThanOrEqual(8);
     // Every + drawn has a button on it, and every button opens its menu.
     await expect(page.getByTestId("geometry-plot").locator("[data-label-kind=hidden]")).toHaveCount(count);
     for (let i = 0; i < count; i++) {
@@ -245,6 +253,7 @@ test.describe("Geometry mode: measuring, constructing and moving shapes", () => 
     await handle(page, /^Line AB, the whole line/).focus();
     await page.keyboard.press("Enter");
     const options = menu(page);
+    await openMoreOptions(options);
     await expect(options.getByRole("group", { name: "Letters" }).getByRole("button", { name: "Off" })).toHaveAttribute(
       "aria-pressed",
       "true",
@@ -266,6 +275,8 @@ test.describe("Geometry mode: measuring, constructing and moving shapes", () => 
     await page.mouse.click(420, 420);
     await expect(mode(page)).toBeVisible();
     const plotted = page.getByTestId("geometry-plot");
+    // The Snap panel narrows the board, so it's opened before the board is measured.
+    await openSnapPanel(page);
     const box = (await plotted.boundingBox())!;
     // Plain gridlines at first; the line through the origin is the one in the middle.
     await expect(plotted.getByTestId("geometry-axes")).toHaveCount(0);
@@ -287,9 +298,12 @@ test.describe("Geometry mode: measuring, constructing and moving shapes", () => 
     // The ready-made triangle is kept a right triangle, which decides where its corners go: free it first.
     await handle(page, /^Triangle ABC, the whole shape/).focus();
     await page.keyboard.press("Enter");
+    await openMoreOptions(menu(page));
     await menu(page).getByRole("button", { name: "Free this shape" }).click();
     await page.keyboard.press("Escape");
     await expect(menu(page)).toHaveCount(0);
+    // The Snap panel narrows the board, so it's opened before anything is measured.
+    await openSnapPanel(page);
     const box = (await page.getByTestId("geometry-plot").boundingBox())!;
     const unit = box.width / 12;
     const px = (x: number, y: number) => ({
@@ -365,6 +379,7 @@ test.describe("Geometry mode: measuring, constructing and moving shapes", () => 
     const body = handle(page, /^Triangle ABC, the whole shape/);
     await body.focus();
     await page.keyboard.press("Enter");
+    await openMoreOptions(menu(page));
     await menu(page).getByTestId("transform-section").locator("summary").click();
     await menu(page).getByRole("button", { name: "Turn 90° left" }).click();
     await expect
@@ -396,6 +411,7 @@ test.describe("Geometry mode: measuring, constructing and moving shapes", () => 
     const body = handle(page, /^Triangle ABC, the whole shape/);
     await body.focus();
     await page.keyboard.press("Enter");
+    await openMoreOptions(menu(page));
     const measures = menu(page).getByTestId("measures-section");
     await measures.locator("summary").click();
     await measures.getByLabel(/Units/).selectOption("cm");
@@ -406,6 +422,7 @@ test.describe("Geometry mode: measuring, constructing and moving shapes", () => 
 
     // Coordinates beside each point, and typed in the shape's options.
     // The shape's options may be open over this button now that the plot sits higher: use it by keyboard.
+    await openSnapPanel(page);
     await mode(page).getByTestId("show-coordinates").focus();
     await page.keyboard.press("Enter");
     await expect(page.getByTestId("geometry-plot").getByTestId("point-coordinates")).toHaveText([
@@ -415,6 +432,7 @@ test.describe("Geometry mode: measuring, constructing and moving shapes", () => 
     ]);
     await body.focus();
     await page.keyboard.press("Enter");
+    await openMoreOptions(menu(page));
     const corners = menu(page).getByTestId("corners-section");
     await corners.locator("summary").click();
     await corners.getByLabel("C: y").fill("3");

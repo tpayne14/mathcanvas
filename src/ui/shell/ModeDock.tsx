@@ -47,6 +47,8 @@ export interface ModeFlyout {
   members: readonly ModeTool[];
   /** `data-*` attributes for the flyout's button (`construct-button`), and its test id. A function gets the member it stands for now. */
   buttonProps?: ModeButtonProps | ((chosen: ModeTool) => ModeButtonProps);
+  /** Raised by the mode (a key) to open the flyout's menu: it opens each time this number changes. */
+  openSignal?: number;
   /** Asked before the button acts on a click: true skips it (a press that was a drag of the chosen member). */
   skipPress?: () => boolean;
   /** The menu's `data-testid` (`construct-menu`). */
@@ -202,6 +204,12 @@ function FlyoutButton({
   useEffect(() => {
     if (open) rows.current[index]?.focus();
   }, [open, index]);
+  // Opens when the mode raises its signal (a key): the state is adjusted while rendering, as React advises.
+  const [seen, setSeen] = useState(item.openSignal ?? 0);
+  if (item.openSignal !== undefined && item.openSignal !== seen) {
+    setSeen(item.openSignal);
+    show();
+  }
   useEffect(() => {
     if (!open) return;
     const down = (e: PointerEvent) => {

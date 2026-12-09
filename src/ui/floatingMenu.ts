@@ -60,3 +60,32 @@ export function useCloseOnOutsidePress(menu: RefObject<HTMLElement | null>, onCl
     return () => document.removeEventListener("pointerdown", onDown, true);
   }, [menu]);
 }
+
+/**
+ * Where a bar or panel goes: centered under the pieces (over them if there's no room, and kept on screen
+ * if there's room nowhere). Measured before it's painted, and again whenever its own size changes (a panel
+ * opening under it).
+ */
+export function useUnderSpot(anchor: Spot) {
+  const menu = useRef<HTMLDivElement>(null);
+  const [at, setAt] = useState({ left: anchor.left, top: anchor.bottom + 12 });
+  const { left: aLeft, top: aTop, right: aRight, bottom: aBottom } = anchor;
+  useLayoutEffect(() => {
+    const el = menu.current;
+    if (!el) return;
+    const place = () => {
+      const { offsetWidth: w, offsetHeight: h } = el;
+      const { innerWidth: width, innerHeight: height } = window;
+      const gap = aRight - aLeft < 1 ? 28 : 12;
+      const left = Math.min(width - w - 8, Math.max(8, (aLeft + aRight) / 2 - w / 2));
+      const below = aBottom + gap;
+      const top = below + h <= height - 8 ? below : aTop - gap - h >= 8 ? aTop - gap - h : Math.max(8, height - h - 8);
+      setAt((prev) => (prev.left === left && prev.top === top ? prev : { left, top }));
+    };
+    place();
+    const observer = new ResizeObserver(place);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [aLeft, aTop, aRight, aBottom]);
+  return { menu, at };
+}

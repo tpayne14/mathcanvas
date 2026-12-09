@@ -1004,7 +1004,11 @@ export function InteractiveGraphing({
         phone={phone}
         hint={
           // Room for its longest wording, so choosing a tool never changes the graph's space (it would move).
-          <KeyHint hint={[{ text: hint }]} className="min-h-[calc(3lh+0.25rem)] text-center md:min-h-[calc(2lh+0.25rem)]" testId="graphing-hint" />
+          <KeyHint
+            hint={[{ text: hint }]}
+            className="min-h-[calc(3lh+0.25rem)] text-center md:min-h-[calc(2lh+0.25rem)]"
+            testId="graphing-hint"
+          />
         }
         actionsLabel="Read aloud and voice"
         actions={
@@ -1041,9 +1045,7 @@ export function InteractiveGraphing({
         {/* Voice input's pill floats at the bottom of the graph's area, so the graph never moves for it. */}
         <VoiceStrip className="absolute inset-x-0 bottom-0 z-10 pb-2" />
         {graph.parameters.length && slidersOpen ? (
-          <div
-            className={`pointer-events-none absolute z-[3] ${phone ? "inset-x-3 top-0" : "end-3 top-0 w-[300px]"}`}
-          >
+          <div className={`pointer-events-none absolute z-[3] ${phone ? "inset-x-3 top-0" : "end-3 top-0 w-[300px]"}`}>
             <ModePanel
               title={
                 <>
@@ -1068,6 +1070,8 @@ export function InteractiveGraphing({
         ) : null}
         <div
           ref={stage}
+          // The Sliders panel takes the stage's right side while it is open, so it never covers the graph.
+          style={{ marginRight: graph.parameters.length && slidersOpen && !phone ? 312 : 0 }}
           className="relative min-h-0 min-w-0 flex-1 overflow-hidden"
           onPointerDown={(e) => {
             if (e.target === e.currentTarget) onClose();
@@ -1220,7 +1224,9 @@ export function InteractiveGraphing({
             onSelect={(id, byKeyboard) => chooseTool(id as GraphingTool, byKeyboard)}
             navRef={sidebar}
             navProps={{ "data-removing": drag?.kind === "move" && drag.overSidebar ? "" : undefined }}
-            className={drag?.kind === "move" && drag.moved ? "outline-4 -outline-offset-4 outline-danger outline-dashed" : ""}
+            className={
+              drag?.kind === "move" && drag.moved ? "outline-4 -outline-offset-4 outline-danger outline-dashed" : ""
+            }
           />
         </div>
         <ModeCorners

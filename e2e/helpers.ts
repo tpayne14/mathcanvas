@@ -551,3 +551,38 @@ export async function chooseShape(page: Page, name: "Rectangle" | "Oval" | "Diam
   if (!(await kind.isVisible())) await page.getByRole("button", { name: "Shapes", exact: true }).click();
   await kind.click();
 }
+
+/** Opens a Geometry dock flyout ("Shapes", "Constructions") from the keyboard and gives its menu. */
+export async function openFlyout(page: Page, name: string) {
+  await page.getByRole("button", { name: new RegExp(`^${name}: `) }).focus();
+  await page.keyboard.press("ArrowUp");
+  return page.getByRole("menu", { name });
+}
+
+/** Opens the More shapes dialog, which is the last choice in the Shapes flyout. */
+export async function openMoreShapes(page: Page) {
+  const menu = await openFlyout(page, "Shapes");
+  await menu.getByTestId("more-shapes-button").click();
+}
+
+/**
+ * Makes a shape the one the Shapes flyout stands for (its button then has that shape's `data-geometry-tool`);
+ * Escape puts the tool back to Select, so the button is as it was before it was pressed.
+ */
+export async function pickShape(page: Page, shape: string) {
+  const menu = await openFlyout(page, "Shapes");
+  await menu.locator(`[data-geometry-tool="${shape}"]`).click();
+  await page.keyboard.press("Escape");
+}
+
+/** Opens a shape's "More options" panel (the bar under it has the main choices), if it isn't open. */
+export async function openMoreOptions(menu: Locator) {
+  const more = menu.getByRole("button", { name: "More options" });
+  if ((await more.getAttribute("aria-expanded")) !== "true") await more.click();
+}
+
+/** Opens Geometry's "Snap and labels" panel (closed to start with, so the figure has the room), if it isn't open. */
+export async function openSnapPanel(page: Page) {
+  const button = page.getByTestId("snap-labels-button");
+  if ((await button.getAttribute("aria-expanded")) !== "true") await button.click();
+}

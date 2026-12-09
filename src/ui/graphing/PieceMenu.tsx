@@ -1,11 +1,11 @@
 import { Check, Trash } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect } from "react";
 import { colorName } from "../../doc/palette";
 import { formatPair } from "../../math/format";
 import { endOpen } from "../../math/pieces";
 import { Button, SegmentedControl } from "../base";
 import { ISLAND } from "../base/styles";
-import { useCloseOnOutsidePress, type Spot } from "../floatingMenu";
+import { useCloseOnOutsidePress, useUnderSpot, type Spot } from "../floatingMenu";
 import { groupName, PIECE_COLORS, pieceName, type Piece, type Pieces, type Restyle } from "./pieceEdits";
 
 export type { Spot } from "../floatingMenu";
@@ -158,22 +158,4 @@ export function PieceMenu({
       />
     </div>
   );
-}
-
-/** Where the bar goes: centered under the pieces (over them if there's no room), kept on screen. */
-function useUnderSpot(anchor: Spot) {
-  const menu = useRef<HTMLDivElement>(null);
-  const [at, setAt] = useState({ left: anchor.left, top: anchor.bottom + 12 });
-  const { left: aLeft, top: aTop, right: aRight, bottom: aBottom } = anchor;
-  useLayoutEffect(() => {
-    const el = menu.current;
-    if (!el) return;
-    const { offsetWidth: w, offsetHeight: h } = el;
-    const { innerWidth: width, innerHeight: height } = window;
-    const gap = aRight - aLeft < 1 ? 28 : 12;
-    const left = Math.min(width - w - 8, Math.max(8, (aLeft + aRight) / 2 - w / 2));
-    const top = aBottom + gap + h <= height - 8 ? aBottom + gap : Math.max(8, aTop - gap - h);
-    setAt({ left, top });
-  }, [aLeft, aTop, aRight, aBottom]);
-  return { menu, at };
 }
