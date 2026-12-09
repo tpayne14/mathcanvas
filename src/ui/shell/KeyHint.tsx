@@ -54,5 +54,5 @@ export function ShellKeyHint({ context }: { context: HintContext | null }) {
   const touchOnly = useMediaQuery("(pointer: coarse) and (hover: none)");
   const hint = context ? (touchOnly ? touchHintFor(context) : hintFor(context)) : null;
   if (!on || !hint) return null;
-  return <KeyHint hint={hint} max={phone ? 2 : undefined} className="mx-auto truncate" testId="key-hint" />;
+  return <KeyHint hint={hint} max={phone ? 2 : undefined} className="-my-1 mx-auto truncate py-1" testId="key-hint" />;
 }
