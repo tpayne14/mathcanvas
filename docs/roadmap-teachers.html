@@ -478,14 +478,14 @@
       shows what it can do now, what's being built next, and how your students' privacy is protected.
     </p>
     <p class="updated">
-      <b>Last updated 4 December 2026.</b>
+      <b>Last updated 9 December 2026.</b>
       <span>This page is updated with every development.</span>
     </p>
 
     <div
       class="line-wrap"
       role="img"
-      aria-label="A number line of the seven phases, 0 to 6. We are in phase 0, Groundwork."
+      aria-label="A number line of the seven phases, 0 to 6. We are in phase 1, the new design."
     >
       <svg viewBox="0 0 900 150" aria-hidden="true">
         <line class="nl-axis" x1="30" y1="62" x2="872" y2="62" />
@@ -500,9 +500,9 @@
           <line class="nl-tick" x1="700" y1="50" x2="700" y2="74" />
           <line class="nl-tick" x1="826" y1="50" x2="826" y2="74" />
         </g>
-        <circle class="nl-dot" cx="70" cy="62" r="11" />
-        <circle class="nl-open" cx="196" cy="62" r="7" />
-        <text class="nl-here" x="70" y="30" text-anchor="middle">We are here</text>
+        <circle class="nl-dot" cx="196" cy="62" r="11" />
+        <circle class="nl-open" cx="322" cy="62" r="7" />
+        <text class="nl-here" x="196" y="30" text-anchor="middle">We are here</text>
         <g text-anchor="middle">
           <text class="nl-num" x="70" y="104">0</text>
           <text class="nl-num" x="196" y="104">1</text>
@@ -545,14 +545,66 @@
         lines, and the angles and lengths where they cross, to show or label x. Corners snap to the grid and to the
         edges of other shapes, the axes can be drawn bold, and it opens with the origin in the middle
       </li>
-      <li>A full screen button, at the bottom right of the board and in the graph editor</li>
+      <li>
+        A new top bar: the menu, a “What do you want to do?” button, Read aloud, Hold to talk, Full screen, a List of
+        what's on the board, and Aa for text size, button size and high contrast
+      </li>
+      <li>
+        A “What do you want to do?” box (press / or Ctrl + K): type or say what you want, like “graph y = 3x − 2”,
+        “solve” or “add text”, and pick from the matches
+      </li>
+      <li>
+        When you select something on the board, a small bar floats over it with what you can do to it: edit, read it
+        aloud, delete, duplicate or lock, and its colors and line width. An equation has Solve step by step, and a graph
+        has Listen. The arrow keys move along it and Escape goes back to the object
+      </li>
+      <li>
+        Editing a geometry figure now happens on the board: it zooms in on the figure, the rest of the board dims, and
+        Done at the top left (or Escape) zooms back out
+      </li>
+      <li>Interactive graphing works the same way: it zooms in on the graph on the board, with Done at the top left</li>
+      <li>
+        Solving step by step happens on the board itself, with no extra screen: the equation grows downward one line per
+        step, every line lined up on the equals sign, and the next line has a box for each side. After you check a line,
+        only a green check or a red X shows (a teacher can turn these off, and hints too, in Settings)
+      </li>
+      <li>
+        Course workspaces: choose Elementary, Middle school, Algebra, Geometry, Precalculus and calculus or Statistics,
+        and the tool column shows that course's tools (every tool is still one command away). A Simple view trims the
+        bar that floats over what you select
+      </li>
+      <li>
+        Student and Teacher modes, chosen in the Aa panel: Student starts with the Simple view and Teacher with the full
+        one, and Teacher adds a Class button (classes themselves come in Phase 3)
+      </li>
+      <li>
+        Every tool in a column down the left, each with its name under its icon, and zoom and undo at the bottom left.
+        The list of what's on the board and the details of what you select open from the top bar, and start closed. On a
+        phone the tools run along the bottom, and held sideways they shrink to icons
+      </li>
       <li>Text sizes are remembered for the next text, table, graph or geometry you add</li>
       <li>Solve linear equations step by step, with hints</li>
       <li>Voice commands, like “graph y equals 2x plus 1”</li>
-      <li>High contrast, a dyslexia-friendly font, and buttons in four sizes, up to 64 pixels</li>
+      <li>
+        A compact toolbar along the bottom of the screen, with names that show when you point at a button; an
+        “Accessible sizes” switch brings back big buttons (56 pixels, up to 64) with names under them
+      </li>
+      <li>High contrast and a dyslexia-friendly font</li>
       <li>Works with a keyboard alone and with a screen reader</li>
       <li>A new drawing board where a screen reader can reach every shape, equation and graph</li>
-      <li>Tables of values: add rows and columns, and fill them in on the board</li>
+      <li>
+        Tables of values: fill them in on the board, with a small bar to insert or delete a row or column where you are,
+        and arrow keys, Tab and Enter to move between cells. The first row is always the headings
+      </li>
+      <li>
+        Tidier dialogs: Settings has its sections down the left and no Save button (every change applies at once), the
+        shortcuts list has a search box and a second view for voice commands, Add object is a grid of pictures with a
+        button that says what it adds, and if something goes wrong a calm screen says your work is safe
+      </li>
+      <li>
+        A quiet hint at the top of the screen for whichever tool you're using (“Click to select · Shift click to add ·
+        Drag to move”), which you can turn off in Settings
+      </li>
       <li>Text that's bold, italic or underlined, in boxes you size yourself</li>
       <li>Lock what shouldn't move, and a grid behind the board</li>
       <li>A highlighter that marks over anything, and what's under it still shows</li>
@@ -583,9 +635,18 @@
                 >The full security plan: who holds which keys, and how to get back in after a lost device or card</span
               ><span class="chip now">Written, in review</span>
             </li>
-            <li><span>A clickable prototype of the new design</span><span class="chip now">In progress</span></li>
+            <li>
+              <span>A clickable prototype of the new design, tried out and judged good enough to build</span
+              ><span class="chip done">Done</span>
+            </li>
             <li>
               <span>Colors, themes and sizes for the new design: big buttons with space between them</span
+              ><span class="chip done">Done</span>
+            </li>
+            <li>
+              <span
+                >A compact design: the toolbar in a dock along the bottom, with an Accessible sizes switch for big
+                buttons</span
               ><span class="chip done">Done</span>
             </li>
             <li>
@@ -601,18 +662,20 @@
         </div>
       </li>
 
-      <li class="phase is-next">
+      <li class="phase is-now">
         <div class="marker" aria-hidden="true">1</div>
         <div class="phase-body">
           <div class="phase-top">
             <h3>Phase 1: A cleaner, simpler MathCanvas</h3>
-            <span class="chip now">Started</span>
+            <span class="chip now">In progress</span>
           </div>
           <p class="for-you">
             Everything is edited right where it is on the board. First came MathCanvas's own drawing canvas, underneath
             it all: it's built, and screen readers can reach every shape, equation and graph on it. It's now the only
-            canvas, and you can try it on the test link today. Next comes the new layout: a slim top bar and tools that
-            appear beside what you select. The rest waits until teachers and students have tried the prototype.
+            canvas, and you can try it on the test link today. The new layout is now built to the prototype: a slim top
+            bar, a tool column, course workspaces, Student and Teacher modes, and tools that appear beside what you
+            select. Editing in place works for shapes, graphs and solving. It's built and checked; it reaches the test
+            link when it's merged. Testing carries on with the real app as it grows.
           </p>
           <ul class="items">
             <li>
@@ -629,6 +692,35 @@
               <span>Switching everyone to the new canvas, and retiring the old one</span
               ><span class="chip done">Done</span>
             </li>
+            <li>
+              <span>The new layout: a slim top bar, a tool column, zoom, and the “What do you want to do?” box</span
+              ><span class="chip done">Done</span>
+            </li>
+            <li>
+              <span>Course workspaces, a Simple view, and Student and Teacher modes</span
+              ><span class="chip done">Done</span>
+            </li>
+            <li><span>Tools that appear beside what you select</span><span class="chip done">Done</span></li>
+            <li>
+              <span>Settings, Keyboard shortcuts, Add object and the “something went wrong” screens redesigned</span
+              ><span class="chip done">Done</span>
+            </li>
+            <li>
+              <span
+                >A tidier table editor (add or remove a row or column right where you are), and a one-line “how to use
+                this” hint at the top of the screen for every tool</span
+              ><span class="chip done">Done</span>
+            </li>
+            <li>
+              <span
+                >Editing in place for shapes, graphs and solving (graph points now drag straight on the board; solving
+                steps are written on the board under the equation; a graph's functions are edited in a small panel
+                beside it, where letters like a get a slider by themselves and each line can be solid or dashed;
+                Interactive graphing has its own tool bar, and a small bar of choices appears right under the point or
+                line you pick; Geometry has its tools in a bar along the bottom, with shapes and constructions in pop-up
+                lists, and its snapping and label choices in a small panel at the top right)</span
+              ><span class="chip done">Done</span>
+            </li>
           </ul>
           <ul>
             <li>Click anything and its tools appear right beside it. No panels to hunt through.</li>
@@ -636,7 +728,10 @@
               Shapes zoom up in place to be edited, with a Done button that always sits in the same corner. Points on a
               graph drag right on the board.
             </li>
-            <li>Solving steps are written down the board under the equation, like on paper.</li>
+            <li>
+              Solving steps are written down the board under the equation, like on paper, with a green check or red X
+              beside each line.
+            </li>
             <li>A “What do you want to do?” box that students can type or speak into.</li>
             <li>Tools sorted by course, and a simpler student view beside a teacher view.</li>
             <li>
@@ -861,7 +956,7 @@
 
   <footer>
     <p>
-      <b>Last updated 4 December 2026.</b> This page is updated with every development: when something is finished,
+      <b>Last updated 9 December 2026.</b> This page is updated with every development: when something is finished,
       changed or moved, it changes here too. If something here looks out of date, please tell the person who shared it
       with you.
     </p>

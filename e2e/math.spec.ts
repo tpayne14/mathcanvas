@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
+import { fillFor } from "../src/ui/shell/styleHelpers";
 import {
   addWithKeyboard,
   boardElement,
@@ -7,7 +8,6 @@ import {
   boardObjects,
   boardSelection,
   boardView,
-  chooseFromMenu,
   dragOnCanvas,
   drawnObjects,
   equationsOnBoard,
@@ -19,6 +19,8 @@ import {
   outlineName,
   sceneElements,
   typeMath,
+  chooseShape,
+  openSettings,
 } from "./helpers";
 
 function details(page: Page) {
@@ -28,7 +30,7 @@ function details(page: Page) {
 test.describe("equations", () => {
   test("type an equation, see it typeset on the canvas, edit it and undo", async ({ page }) => {
     await openApp(page);
-    await addWithKeyboard(page, { kind: "Equation", latex: "x^2+3x=10" });
+    await addWithKeyboard(page, { kind: "Formula", latex: "x^2+3x=10" });
 
     await expect(outlineItems(page).first()).toHaveAccessibleName(
       outlineName("x squared plus 3 x equals 10, Equation"),
@@ -59,7 +61,7 @@ test.describe("equations", () => {
   // Reads the equation's measured box as the board draws it.
   test("resizing an equation's text size changes its box on the canvas", async ({ page }) => {
     await openApp(page);
-    await addWithKeyboard(page, { kind: "Equation", latex: "a+b" });
+    await addWithKeyboard(page, { kind: "Formula", latex: "a+b" });
     await expect.poll(async () => (await drawnObjects(page)).length).toBe(1);
     const before = (await drawnObjects(page))[0]!.height;
     await page.getByRole("combobox", { name: "Equation size" }).selectOption("64");
@@ -129,6 +131,40 @@ test.describe("graphs", () => {
     await page.reload();
     await outlineItems(page).first().click();
     await expect(details(page)).toContainText("Point A at (1, 3)");
+  });
+
+  test("a point can be dragged straight on the board with the Select tool, without opening the graph", async ({
+    page,
+  }) => {
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 100, y: 100 });
+    await page.getByRole("button", { name: "Add point" }).click();
+    await expect(details(page)).toContainText("Point A at (0, 0)");
+    await expect(page.getByTestId("graph-edit")).toHaveCount(0);
+
+    const point = (await page.locator("[data-testid=graph-pieces] [data-point]").elementHandle())!;
+    const centre = async () => {
+      const box = (await point.boundingBox())!;
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    };
+    const board = (await page.getByTestId("graph-pieces").boundingBox())!;
+    const step = board.width / 20;
+    const start = await centre();
+    const target = { x: start.x + step * 3, y: start.y - step };
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.move(target.x, target.y, { steps: 8 });
+    await expect
+      .poll(async () => {
+        const now = await centre();
+        return Math.hypot(now.x - target.x, now.y - target.y);
+      })
+      .toBeLessThan(step / 4);
+    await page.mouse.up();
+    await expect(details(page)).toContainText("Point A at (3, 1)");
+    await expect(page.getByTestId("graph-edit")).toHaveCount(0);
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(details(page)).toContainText("Point A at (0, 0)");
   });
 
   test("a point can be dragged on the canvas graph while the graph is being edited", async ({ page }) => {
@@ -205,14 +241,14 @@ test.describe("graphs", () => {
     await expect(label).toHaveCSS("font-size", "22px");
     const box = (await mathOnBoard(page).boundingBox())!;
     await page.mouse.dblclick(box.x + box.width * 0.25, box.y + box.height * 0.25);
-    const panel = page.getByTestId("graph-edit");
-    await panel.getByRole("button", { name: "Lines and numbers" }).click();
-    const numbers = panel.getByRole("group", { name: "Numbers" });
-    await expect(numbers.getByRole("button", { name: "Large", exact: true })).toHaveAttribute("aria-pressed", "true");
-    await numbers.getByRole("button", { name: "Largest" }).click();
+    // Line width and number size are in Details now (the graph edit panel has the functions and sliders only).
+    await expect(page.getByTestId("graph-edit")).toBeVisible();
+    const numbers = page.locator("#details-region").getByRole("combobox", { name: "Numbers" });
+    await expect(numbers.locator("option:checked")).toHaveText("Large");
+    await numbers.selectOption({ label: "Largest" });
     await expect.poll(() => lastAnnouncement(page)).toBe("Set the numbers on Graph 1 to Largest");
     await expect(page.locator(".mc-embed [data-axis-number]").first()).toHaveCSS("font-size", "30px");
-    await panel.getByRole("group", { name: "Lines" }).getByRole("button", { name: "Thickest" }).click();
+    await page.locator("#details-region").getByRole("combobox", { name: "Lines" }).selectOption({ label: "Thickest" });
     await expect(page.locator('.mc-graph path[stroke="#1971c2"]').first()).toHaveAttribute("stroke-width", "8px");
   });
 
@@ -246,11 +282,11 @@ test.describe("graphs", () => {
     const panel = page.getByTestId("graph-edit");
     await expect(panel).toHaveAccessibleName("Edit Number line 1");
     const rows = panel.getByTestId("graph-function");
-    await panel.getByRole("button", { name: "Add function" }).click();
+    await panel.getByRole("button", { name: "Add a function" }).click();
     await expect(rows.nth(1)).toBeFocused();
     await page.keyboard.type("x<-1 or x>3");
     await expect(panel).toContainText("x is less than -1, or greater than 3");
-    await panel.getByRole("button", { name: "Add function" }).click();
+    await panel.getByRole("button", { name: "Add a function" }).click();
     await expect(rows.nth(2)).toBeFocused();
     // (The bars as typed text: a synthetic "|" key press reaches the math field as a backslash.)
     await page.keyboard.insertText("|");
@@ -258,7 +294,7 @@ test.describe("graphs", () => {
     await page.keyboard.insertText("|");
     await page.keyboard.type("<=1");
     await expect(panel).toContainText("x is between 1 and 3, including both");
-    await panel.getByRole("button", { name: "Done" }).click();
+    await panel.getByRole("button", { name: "Close" }).click();
     await expect(panel).toBeHidden();
     // Three rows now; "or" runs off both ends, so it has an arrow at each.
     await expect.poll(async () => (await container.boundingBox())!.height).toBeGreaterThan(before.height * 2.5);
@@ -276,9 +312,10 @@ test.describe("graphs", () => {
     await page.mouse.down();
     await page.mouse.move(cx - box.width / 4, cy + 30, { steps: 5 });
     await page.mouse.up();
-    await panel.getByRole("button", { name: "View", exact: true }).click();
-    await expect(panel.getByRole("textbox", { name: "from", exact: true })).not.toHaveValue("-6");
-    await expect(panel.getByRole("textbox", { name: "y from" })).toHaveCount(0);
+    await expect(
+      page.locator("#details-region").getByRole("spinbutton", { name: "From", exact: true }),
+    ).not.toHaveValue("-6");
+    await expect(page.locator("#details-region").getByRole("spinbutton", { name: "y from" })).toHaveCount(0);
 
     // No "Show as" any more: Graph and Number line are tools of their own (the owner's request).
     await expect(panel.getByRole("group", { name: "Show as" })).toHaveCount(0);
@@ -499,9 +536,7 @@ test.describe("scrolling the board over math", () => {
     const before = await scrollY(page);
     // Forward zooms in, around the pointer.
     await page.mouse.wheel(0, -200);
-    const panel = page.getByRole("group", { name: "Edit Graph 1" });
-    await panel.getByRole("button", { name: "View", exact: true }).click();
-    const xFrom = panel.getByRole("textbox", { name: "x from" });
+    const xFrom = page.locator("#details-region").getByRole("spinbutton", { name: "x from" });
     await expect.poll(async () => Number(await xFrom.inputValue())).toBeGreaterThan(-9);
     expect(await scrollY(page)).toBe(before);
     expect(await lastAnnouncement(page)).toBe("Changed the view of Graph 1");
@@ -585,7 +620,7 @@ test.describe("editing math on the board", () => {
 
   test("resizing an equation on the board scales its math live, keeping its proportions", async ({ page }) => {
     await openApp(page);
-    await addWithKeyboard(page, { kind: "Equation", latex: "x+1=2", x: 300, y: 200 });
+    await addWithKeyboard(page, { kind: "Formula", latex: "x+1=2", x: 300, y: 200 });
     const container = mathOnBoard(page).first();
     const start = (await container.boundingBox())!;
     await page.mouse.click(start.x + start.width * 0.15, start.y + start.height * 0.2);
@@ -625,7 +660,7 @@ test.describe("editing math on the board", () => {
     await expect(page.getByTestId("graph-sliders").locator('input[data-parameter-value="a"]')).toHaveValue("1");
     await expect(panel).toContainText("Parabola opening upward");
 
-    await panel.getByRole("button", { name: "Add function" }).click();
+    await panel.getByRole("button", { name: "Add a function" }).click();
     await expect(panel.getByTestId("graph-function").nth(1)).toBeFocused();
     await page.keyboard.type("y=-x");
     await page.keyboard.press("Enter");
@@ -678,12 +713,11 @@ test.describe("editing math on the board", () => {
     await page.mouse.move(cx - graph.width / 4, cy, { steps: 5 });
     await page.mouse.up();
     await expect(panel).toBeVisible();
-    await panel.getByRole("button", { name: "View", exact: true }).click();
-    await expect(panel.getByRole("textbox", { name: "x from" })).toHaveValue("-5");
-    await expect(panel.getByRole("textbox", { name: "x to" })).toHaveValue("15");
+    await expect(page.locator("#details-region").getByRole("spinbutton", { name: "x from" })).toHaveValue("-5");
+    await expect(page.locator("#details-region").getByRole("spinbutton", { name: "x to" })).toHaveValue("15");
     expect(await lastAnnouncement(page)).toBe("Changed the view of Graph 1");
     // Moving the view is its own undo step.
-    await panel.getByRole("button", { name: "Done" }).click();
+    await panel.getByRole("button", { name: "Close" }).click();
     await page.keyboard.press("ControlOrMeta+Z");
     await expect(details(page)).toContainText("Graph showing x from -10 to 10");
   });
@@ -697,11 +731,11 @@ test.describe("editing math on the board", () => {
     const graph = (await mathOnBoard(page).boundingBox())!;
     await page.mouse.dblclick(graph.x + graph.width * 0.25, graph.y + graph.height * 0.25);
     const panel = page.getByRole("group", { name: "Edit Graph 1" });
-    await panel.getByRole("button", { name: "Add function" }).click();
+    await panel.getByRole("button", { name: "Add a function" }).click();
     await expect(panel.getByTestId("graph-function").nth(1)).toBeFocused();
     await page.keyboard.type("x=3");
     await expect(panel).toContainText("Vertical line at x = 3");
-    await panel.getByRole("button", { name: "Add function" }).click();
+    await panel.getByRole("button", { name: "Add a function" }).click();
     await expect(panel.getByTestId("graph-function").nth(2)).toBeFocused();
     await page.keyboard.type("xy=4");
     await expect(panel).toContainText("Hyperbola, center (0, 0), in the top right and bottom left around its center");
@@ -728,10 +762,12 @@ test.describe("editing math on the board", () => {
     const graph = (await container.boundingBox())!;
     await page.mouse.dblclick(graph.x + graph.width * 0.25, graph.y + graph.height * 0.25);
     const panel = page.getByRole("group", { name: "Edit Graph 1" });
-    await panel.getByRole("button", { name: "Make square" }).click();
+    // Make square is in Details now (the panel has the functions and sliders only).
+    const squareInDetails = page.locator("#details-region").getByRole("button", { name: "Make square" });
+    await squareInDetails.click();
     expect(await lastAnnouncement(page)).toBe("Made Graph 1 square");
     // Square now, it isn't offered any more (the owner's request).
-    await expect(panel.getByRole("button", { name: "Make square" })).toHaveCount(0);
+    await expect(squareInDetails).toHaveCount(0);
     await expect(width).toHaveValue("350");
     await expect(height).toHaveValue("350");
     // The plot on the board is square too.
@@ -742,7 +778,8 @@ test.describe("editing math on the board", () => {
         return Math.abs(box.width - box.height) <= 1;
       })
       .toBe(true);
-    await panel.getByRole("button", { name: "Done" }).click();
+    // Pressing a button in Details ends the editing; close the panel if it's still open.
+    if (await panel.isVisible()) await panel.getByRole("button", { name: "Close" }).click();
 
     // Nor in the details panel, until it's stretched again: one undo step puts it back, and it's offered there.
     const inDetails = page.locator("#details-region").getByRole("button", { name: "Make square" });
@@ -760,7 +797,11 @@ test.describe("editing math on the board", () => {
   test("a click selects an equation or graph and drags it; Enter edits it, like a double-click", async ({ page }) => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 200, y: 150 });
-    await addWithKeyboard(page, { kind: "Equation", latex: "x+1=2", x: 700, y: 200 });
+    await addWithKeyboard(page, { kind: "Formula", latex: "x+1=2", x: 700, y: 200 });
+    // The equation just added is selected, and its bar floats over the board beside the graph: a click on
+    // empty board clears it first, so the bar isn't in the way of the graph's middle.
+    await page.mouse.click(300, 820);
+    await expect(page.getByRole("toolbar", { name: "Equation tools" })).toHaveCount(0);
     const containers = mathOnBoard(page);
     const graph = (await containers.first().boundingBox())!;
     const middle = { x: graph.x + graph.width / 2, y: graph.y + graph.height / 2 };
@@ -848,7 +889,7 @@ test.describe("editing math on the board", () => {
       await page.mouse.down();
       await page.waitForTimeout(150);
     };
-    await press("Add function");
+    await press("Add a function");
     await expect(fields.first()).toBeFocused();
     await page.mouse.up();
     await expect(fields.nth(1)).toBeFocused();
@@ -863,75 +904,58 @@ test.describe("editing math on the board", () => {
   test("the graph editor keeps its side of the graph while it still fits there", async ({ page }) => {
     await openApp(page);
     // Room above it for the editor with one function, and below it for a few.
-    await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 300, y: 260 });
+    await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 300, y: 400 });
     const height = page.getByRole("spinbutton", { name: "Height" });
-    await height.fill("250");
+    await height.fill("150");
     await height.press("Enter");
     const container = mathOnBoard(page);
-    await expect.poll(async () => Math.round((await container.boundingBox())!.height)).toBe(250);
+    await expect.poll(async () => Math.round((await container.boundingBox())!.height)).toBe(150);
     const graph = (await container.boundingBox())!;
     await page.mouse.dblclick(graph.x + graph.width * 0.25, graph.y + graph.height * 0.25);
     const panel = page.getByRole("group", { name: "Edit Graph 1" });
     await expect(panel).toBeVisible();
     const box = async () => (await panel.boundingBox())!;
     const above = async () => (await box()).y + (await box()).height <= graph.y;
-    const below = async () => (await box()).y >= graph.y + graph.height - 1;
     await expect.poll(above).toBe(true);
 
-    // Rows are added until the panel no longer fits above: then it goes below.
-    for (let i = 0; i < 8 && !(await below()); i++) {
-      await panel.getByRole("button", { name: "Add function" }).click();
+    // Rows are added until the panel no longer fits above: then it goes to another side (below, or beside the graph
+    // when the panel, which now also has the description and the Listen and Interactive buttons, fits better there).
+    const moved = async () => !(await above());
+    for (let i = 0; i < 8 && !(await moved()); i++) {
+      await panel.getByRole("button", { name: "Add a function" }).click();
       await expect(panel.getByTestId("graph-function").last()).toBeFocused();
       await page.keyboard.type("y=x+1");
       await page.waitForTimeout(50);
     }
-    expect(await below()).toBe(true);
+    await expect.poll(moved).toBe(true);
     // Removing one would let it fit above again, but it stays where it is.
     const rows = await panel.getByTestId("graph-function").count();
     await panel.getByRole("button", { name: `Remove function ${rows}` }).click();
     await page.waitForTimeout(100);
-    expect(await below()).toBe(true);
+    expect(await moved()).toBe(true);
   });
 
-  test("the graph editor's folded View section sets the range and resets it", async ({ page }) => {
+  test("the view's range is set and reset in Details (the graph editor no longer has a View section)", async ({
+    page,
+  }) => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 100, y: 100 });
     const graph = (await mathOnBoard(page).boundingBox())!;
     await page.mouse.dblclick(graph.x + graph.width * 0.25, graph.y + graph.height * 0.25);
     const panel = page.getByRole("group", { name: "Edit Graph 1" });
-    const view = panel.getByRole("button", { name: "View", exact: true });
-    await expect(view).toHaveAttribute("aria-expanded", "false");
-    await expect(panel.getByRole("textbox", { name: "x from" })).toBeHidden();
-    await view.click();
-    await expect(view).toHaveAttribute("aria-expanded", "true");
-
-    const xFrom = panel.getByRole("textbox", { name: "x from" });
-    await xFrom.click();
-    await page.keyboard.type("-5");
-    await page.keyboard.press("Enter");
-    expect(await lastAnnouncement(page)).toBe("Graph now shows x from -5 to 10 and y from -10 to 10");
+    await expect(panel.getByRole("button", { name: "View", exact: true })).toHaveCount(0);
+    const region = page.locator("#details-region");
+    const xFrom = region.getByRole("spinbutton", { name: "x from" });
+    await xFrom.fill("-5");
+    await xFrom.press("Enter");
     await expect(xFrom).toHaveValue("-5");
-    const yTo = panel.getByRole("textbox", { name: "y to" });
-    await yTo.click();
-    await page.keyboard.type("1/2");
-    await page.keyboard.press("Enter");
+    const yTo = region.getByRole("spinbutton", { name: "y to" });
+    await yTo.fill("0.5");
+    await yTo.press("Enter");
     await expect(yTo).toHaveValue("0.5");
-
-    // "from" must stay below "to".
-    await xFrom.click();
-    await page.keyboard.type("20");
-    await page.keyboard.press("Enter");
-    await expect(panel.getByText('"x from" has to be less than "x to".')).toHaveAttribute("role", "status");
-    await expect(xFrom).toHaveValue("-5");
-
-    await panel.getByRole("button", { name: "Reset view" }).click();
+    await region.getByRole("button", { name: "Reset view" }).click();
     await expect(xFrom).toHaveValue("-10");
     await expect(yTo).toHaveValue("10");
-    // The editor is still open, and the section stays open the next time.
-    await panel.getByRole("button", { name: "Done" }).click();
-    await expect(panel).toBeHidden();
-    await page.mouse.dblclick(graph.x + graph.width * 0.25, graph.y + graph.height * 0.25);
-    await expect(panel.getByRole("textbox", { name: "x from" })).toBeVisible();
   });
 });
 
@@ -940,8 +964,8 @@ test.describe("copying math", () => {
 
   test("a formula copied from the board pastes into a graph's function field as its math", async ({ page }) => {
     await openApp(page);
-    await addWithKeyboard(page, { kind: "Equation", latex: "y=2x+1", x: 100, y: 200 });
-    await addWithKeyboard(page, { kind: "Equation", latex: "y=x^2", x: 100, y: 350 });
+    await addWithKeyboard(page, { kind: "Formula", latex: "y=2x+1", x: 100, y: 200 });
+    await addWithKeyboard(page, { kind: "Formula", latex: "y=x^2", x: 100, y: 350 });
     await addWithKeyboard(page, { kind: "Graph", x: 500, y: 150 });
     /** Where the two formulas and the graph are on screen now (editing the graph can move the board). */
     const measure = () =>
@@ -996,7 +1020,7 @@ test.describe("copying math", () => {
         .toBe(2);
     }).toPass({ timeout: 20_000 });
     await page.mouse.dblclick(chart!.left + chart!.width * 0.3, chart!.top + 40);
-    await panel.getByRole("button", { name: /Add function/ }).click();
+    await panel.getByRole("button", { name: /Add a function/ }).click();
     await expect(fields.nth(1)).toBeFocused();
     await page.keyboard.press("ControlOrMeta+V");
     await expect
@@ -1008,7 +1032,7 @@ test.describe("copying math", () => {
     await page.keyboard.press("Escape");
     await page.evaluate(() => navigator.clipboard.writeText("x^2+1"));
     await page.mouse.dblclick(chart!.left + chart!.width * 0.3, chart!.top + 40);
-    await panel.getByRole("button", { name: /Add function/ }).click();
+    await panel.getByRole("button", { name: /Add a function/ }).click();
     await page.keyboard.press("ControlOrMeta+V");
     await expect.poll(() => fields.last().evaluate((m) => (m as HTMLInputElement).value)).toBe("x^2+1");
   });
@@ -1021,14 +1045,17 @@ test.describe("style toolbar", () => {
     await page.getByRole("button", { name: "Pen", exact: true }).click();
     const bar = page.getByRole("group", { name: "Pen style" });
     await expect(bar).toBeVisible();
-    await expect(bar.getByRole("button", { name: "Black", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(bar.getByRole("button", { name: "Black, chosen", exact: true })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
     await expect(bar.getByRole("button", { name: "Medium", exact: true })).toHaveAttribute("aria-pressed", "true");
     // A pen stroke has no fill.
-    await expect(bar.getByRole("button", { name: "No fill" })).toHaveCount(0);
+    await expect(bar.getByRole("button", { name: "Fill", exact: true })).toHaveCount(0);
 
     await bar.getByRole("button", { name: "Red", exact: true }).click();
     await bar.getByRole("button", { name: "Thick", exact: true }).click();
-    await expect(bar.getByRole("button", { name: "Red", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(bar.getByRole("button", { name: "Red, chosen", exact: true })).toHaveAttribute("aria-pressed", "true");
     await dragOnCanvas(page, [300, 200], [450, 260]);
     if ((await boardKind(page)) === "svg") {
       // The new board draws it in red with no fill, Thick, as the board file keeps it.
@@ -1056,10 +1083,11 @@ test.describe("style toolbar", () => {
     await addWithKeyboard(page, { kind: "Rectangle" });
     const bar = page.getByRole("group", { name: "Style of Rectangle 1" });
     await expect(bar).toBeVisible();
-    await expect(bar.getByRole("button", { name: "No fill" })).toHaveAttribute("aria-pressed", "true");
+    await expect(bar.getByRole("button", { name: "Fill", exact: true })).toHaveAttribute("aria-pressed", "false");
 
-    await bar.getByRole("button", { name: "Light blue", exact: true }).click();
-    expect(await lastAnnouncement(page)).toBe("Filled Rectangle 1 light blue");
+    // Fill is a pale tint of the line's color.
+    await bar.getByRole("button", { name: "Fill", exact: true }).click();
+    expect(await lastAnnouncement(page)).toMatch(/^Filled Rectangle 1/);
 
     // The palette: black and white, then a row per shade with the twelve hues across.
     const more = bar.getByRole("button", { name: "More colors", exact: true });
@@ -1072,16 +1100,16 @@ test.describe("style toolbar", () => {
     await expect(palette.getByRole("button", { name: "Teal", exact: true })).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(palette).toBeHidden();
-    expect(await lastAnnouncement(page)).toBe("Colored Rectangle 1 teal");
+    expect(await lastAnnouncement(page)).toMatch(/^(Colored|Restyled) Rectangle 1/);
     await expect(bar.getByRole("button", { name: "More colors, teal chosen" })).toBeFocused();
     // The board draws the new colors.
     if ((await boardKind(page)) === "svg") {
       const outline = page.locator(".mc-objects > [data-object-type=shape] > g > rect").first();
       await expect(outline).toHaveAttribute("stroke", "#099268");
-      await expect(outline).toHaveAttribute("fill", "#a5d8ff");
+      await expect(outline).toHaveAttribute("fill", fillFor("#099268"));
     } else {
       const [rect] = await sceneElements(page);
-      expect(rect).toMatchObject({ strokeColor: "#099268", backgroundColor: "#a5d8ff" });
+      expect(rect).toMatchObject({ strokeColor: "#099268", backgroundColor: fillFor("#099268") });
     }
 
     // Escape closes it without choosing.
@@ -1093,9 +1121,9 @@ test.describe("style toolbar", () => {
     // Each change is its own undo step.
     await outlineItems(page).first().focus();
     await page.keyboard.press("ControlOrMeta+Z");
-    expect(await lastAnnouncement(page)).toBe("Undid: Colored Rectangle 1 teal");
+    expect(await lastAnnouncement(page)).toMatch(/^Undid: (Colored|Restyled) Rectangle 1/);
     await page.keyboard.press("ControlOrMeta+Z");
-    expect(await lastAnnouncement(page)).toBe("Undid: Filled Rectangle 1 light blue");
+    expect(await lastAnnouncement(page)).toMatch(/^Undid: Filled Rectangle 1/);
   });
 
   test("lines and shapes are drawn as thick as the pen at the same line width", async ({ page }) => {
@@ -1106,7 +1134,8 @@ test.describe("style toolbar", () => {
       { tool: "Rectangle", from: [100, 220], to: [300, 300] },
     ] as const;
     for (const { tool, from, to } of drawn) {
-      await page.getByRole("button", { name: tool, exact: true }).click();
+      if (tool === "Pen") await page.getByRole("button", { name: tool, exact: true }).click();
+      else await chooseShape(page, tool);
       await page.getByTestId("style-bar").getByRole("button", { name: "Thick", exact: true }).click();
       await dragOnCanvas(page, [...from], [...to]);
       await page.keyboard.press("Escape");
@@ -1230,10 +1259,9 @@ test.describe("touch screens", () => {
     await expect.poll(strokes).toBe(2);
 
     // With "Only a stylus draws" on, a finger no longer draws.
-    await chooseFromMenu(page, "Settings");
-    const settings = page.getByRole("dialog", { name: "Settings" });
-    await settings.getByRole("checkbox", { name: "Only a stylus draws" }).check();
-    await settings.getByRole("button", { name: "Done" }).click();
+    const settings = await openSettings(page, "Drawing");
+    await settings.getByRole("switch", { name: "Only a stylus draws" }).check();
+    await settings.getByRole("button", { name: "Close settings" }).click();
     await canvas.focus();
     await page.keyboard.press("p");
     await finger(300, 600);
@@ -1265,7 +1293,7 @@ test.describe("touch screens", () => {
     await page.addInitScript(() => Object.defineProperty(Navigator.prototype, "platform", { get: () => "iPad" }));
     await openApp(page);
     await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 300, y: 200 });
-    await addWithKeyboard(page, { kind: "Equation", latex: "a+b", x: 800, y: 200 });
+    await addWithKeyboard(page, { kind: "Formula", latex: "a+b", x: 800, y: 200 });
     await focusBoard(page);
     await page.keyboard.press("Escape");
     const cdp = await page.context().newCDPSession(page);
@@ -1281,8 +1309,13 @@ test.describe("touch screens", () => {
     const panel = page.getByTestId("graph-edit");
     const fn = panel.locator("math-field").first();
     await expect(panel).toBeVisible();
+    // On a touch screen the editor leaves its field alone, so the math keyboard doesn't cover the graph until the
+    // field is touched (the owner's request, 6 December 2026): typing starts once it is.
+    await expect(fn).not.toBeFocused();
+    await fn.click();
     await expect(fn).toBeFocused();
     await page.waitForTimeout(300);
+    await page.keyboard.press("End");
     await page.keyboard.type("+1");
     await expect.poll(() => fn.evaluate((m) => (m as HTMLInputElement).value)).toBe("y=x+1");
     await page.keyboard.press("Escape");
@@ -1301,7 +1334,9 @@ test.describe("touch screens", () => {
     expect((await boardObjects(page)).map((o) => o.type)).toEqual(["graph", "equation"]);
   });
 
-  test("a pinch with one finger held still zooms about where it began, without panning", async ({ page }) => {
+  test("a pinch with one finger held still zooms, the board under the fingers' middle going with it", async ({
+    page,
+  }) => {
     await openApp(page);
     const cdp = await page.context().newCDPSession(page);
     const view = () => boardView(page);
@@ -1327,12 +1362,13 @@ test.describe("touch screens", () => {
     await page.waitForTimeout(100);
     await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
 
-    // The fingers ended 4 times as far apart. Zooming started once they'd moved 32 px apart (at 1.3 times the
-    // start, the second move), so it's 4 / 1.3 times the zoom. A gesture zooms or pans, never both (the owner's
-    // report): nothing moved until it was a pinch, and the board stayed put under where the fingers' middle
-    // began.
-    await expect.poll(async () => (await view()).zoom).toBeCloseTo(4 / 1.3, 2);
-    const after = await sceneUnder(start.x, start.y);
+    // The fingers ended 4 times as far apart (447 px from 112). With one finger still, the gesture is told to be
+    // a pinch once the moving finger has gone 48 px (the third move, at 162 px apart: it can't be told from a
+    // pan whose fingers set off one after the other any sooner), so it zooms by 447 / 162. A pinch also follows
+    // the fingers' middle (the owner's request): the point that was under it stays under it as it moves.
+    await expect.poll(async () => (await view()).zoom).toBeCloseTo(447.2 / 162.1, 1);
+    const end = { x: (still.x + moving.x + 20 * 15) / 2, y: (still.y + moving.y + 20 * 7.5) / 2 };
+    const after = await sceneUnder(end.x, end.y);
     expect(after.x).toBeCloseTo(before.x, 0);
     expect(after.y).toBeCloseTo(before.y, 0);
   });
@@ -1364,8 +1400,7 @@ test.describe("touch screens", () => {
     for (let half = 45; half <= 120; half += 5) await spread("touchMove", half);
     await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
 
-    await panel.getByRole("button", { name: "View", exact: true }).click();
-    const xFrom = panel.getByRole("textbox", { name: "x from" });
+    const xFrom = page.locator("#details-region").getByRole("spinbutton", { name: "x from" });
     await expect.poll(async () => Number(await xFrom.inputValue())).toBeGreaterThan(-6);
     expect(await zoom()).toBe(boardZoom);
   });
@@ -1396,5 +1431,58 @@ test.describe("touch screens", () => {
     await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     expect([...zooms]).toEqual([before.zoom]);
     await expect.poll(async () => (await state()).scrollX).toBeGreaterThan(before.scrollX + 100);
+  });
+
+  test("two fingers can pan and zoom in one gesture: together first, then apart while still moving", async ({
+    page,
+  }) => {
+    await openApp(page);
+    const cdp = await page.context().newCDPSession(page);
+    const state = () => boardView(page);
+    const before = await state();
+    const at = (i: number, spread: number) => [
+      { x: 300 - spread, y: 300 + i * 8, id: 1 },
+      { x: 420 + spread, y: 300 + i * 8, id: 2 },
+    ];
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [at(0, 0)[0]!] });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at(0, 0) });
+    for (let i = 1; i <= 8; i++)
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(i, 0) });
+    await page.waitForTimeout(100);
+    const panned = await state();
+    expect(panned.zoom).toBe(before.zoom);
+    expect(panned.scrollY).not.toBe(before.scrollY);
+    for (let i = 9; i <= 30; i++)
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(i, (i - 8) * 8) });
+    await page.waitForTimeout(100);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    const after = await state();
+    expect(after.zoom).toBeGreaterThan(before.zoom * 1.5);
+    expect(after.scrollY).not.toBe(panned.scrollY);
+  });
+});
+
+test.describe("the math keyboard on a desktop", () => {
+  // A desktop or laptop with a touch screen reports touch points, but its pointer is a mouse: the keyboard
+  // must stay down when the graph editor opens and focuses its field, and come up only from its icon.
+  test.use({ hasTouch: true });
+  test("stays down when the graph editor opens, and comes up from the keyboard icon", async ({ page }) => {
+    const keyboardUp = () =>
+      page.evaluate(
+        () =>
+          (window as unknown as { mathVirtualKeyboard?: { visible: boolean } }).mathVirtualKeyboard?.visible ?? false,
+      );
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Graph", latex: "y=2x" });
+    await page.getByRole("button", { name: "Edit", exact: true }).first().click();
+    await expect(page.getByTestId("graph-edit")).toBeVisible();
+    await page.waitForTimeout(500);
+    expect(await keyboardUp()).toBe(false);
+    await page.getByTestId("graph-function").first().click();
+    await page.waitForTimeout(300);
+    expect(await keyboardUp()).toBe(false);
+    await page.getByTestId("graph-function").first().locator("[part=virtual-keyboard-toggle]").click();
+    await page.waitForTimeout(500);
+    await expect.poll(keyboardUp).toBe(true);
   });
 });

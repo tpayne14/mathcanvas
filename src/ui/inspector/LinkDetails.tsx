@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { WorkspaceActions } from "../../doc/actions";
 import { linkInText, linkName, linkOf, webLink } from "../../doc/links";
 import type { DocObject } from "../../doc/types";
-import { Button } from "../Button";
+import { Button } from "../base";
 import { TextField } from "../fields";
 
 /**
@@ -58,7 +58,7 @@ export function LinkDetails({
             target="_blank"
             rel="noopener noreferrer"
             data-testid="open-link"
-            className="inline-flex min-h-(--mc-target) min-w-(--mc-target) items-center justify-center gap-2 rounded-md border-2 border-border bg-surface px-2.5 py-1 leading-tight text-fg underline hover:bg-surface-2"
+            className="inline-flex min-h-(--mc-size-target) min-w-(--mc-size-target) items-center justify-center gap-2 rounded-(--mc-radius) border-(length:--mc-border-width) border-solid border-border bg-surface px-2.5 py-1 leading-tight text-fg underline hover:bg-surface-2"
           >
             <ExternalLink size={18} aria-hidden="true" className="shrink-0" />
             Open {linkName(link)}

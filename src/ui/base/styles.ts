@@ -46,3 +46,10 @@ export const PRESSED =
 
 /** The icon beside or above a name, at --mc-size-icon. */
 export const ICON = "inline-flex shrink-0 items-center justify-center [&>svg]:size-(--mc-size-icon)";
+
+/**
+ * A floating island over the board (the dock, the style bars, the zoom and undo corners, as in the design's
+ * `.pn`): `bg`, a 1px `line` edge, radius 14 and `--mc-shadow` (solid edges instead of shadows in high contrast).
+ */
+export const ISLAND =
+  "pointer-events-auto flex items-center gap-(--mc-size-gap) rounded-[14px] border border-line bg-bg p-1.5 shadow-(--mc-shadow)";

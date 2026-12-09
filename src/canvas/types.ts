@@ -1,5 +1,6 @@
 import type { Ref } from "react";
 import type { ObjectChange } from "../doc/actions";
+import type { BoardAction } from "./svg/boardActions";
 import type { Bounds } from "../doc/geometry";
 import type { ObjectId, ObjectStyle, Point, WorkspaceDocument } from "../doc/types";
 
@@ -62,6 +63,8 @@ export interface CanvasViewProps {
   onEmptyFrame?(frameId: ObjectId): void;
   /** "Add link" or "Edit link" on the right-click menu, or Ctrl + K: the selected object's link field. */
   onEditLink?(id: ObjectId): void;
+  /** Text or a table is being edited in place on the board (null: neither): the key hint follows it. */
+  onEditingChange?(editing: "text" | "table" | null): void;
   onReady?(): void;
   readonly ref?: Ref<CanvasController>;
 }
@@ -102,6 +105,24 @@ export interface CanvasController {
   screenBounds(id: ObjectId): { left: number; top: number; width: number; height: number } | null;
   /** The box these objects take up as drawn, in canvas units; null if none of them is on the board. */
   boundsOf(ids: readonly ObjectId[]): Bounds | null;
+  /**
+   * Zooms the board to this object (about 0.45 s, at once with Reduce motion) so it fills the board inside
+   * `margin` pixels (all round, or each side) and below `top` more pixels kept clear. Remembers the view it left.
+   */
+  zoomToObject(
+    id: ObjectId,
+    options: {
+      margin: number | { left: number; right: number; top: number; bottom: number };
+      top?: number;
+      maxZoom?: number;
+    },
+  ): void;
+  /** Goes back to the view `zoomToObject` left, the same way. Does nothing if it wasn't used. */
+  restoreView(): void;
   /** The color, fill and line width new drawings get. */
   setDrawingStyle(style: Partial<ObjectStyle>): void;
+  /** Starts editing an object's text or a table's cells in place (what Enter or a double-click does). False if it has none. */
+  edit(id: ObjectId): boolean;
+  /** Does what the right-click menu does (duplicate, lock, delete…) to the selection: one undo step. */
+  runAction(action: BoardAction): void;
 }

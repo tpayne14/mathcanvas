@@ -1,6 +1,15 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./test";
-import { expectAccessible, focusBoard, lastAnnouncement, openApp, outlineItems } from "./helpers";
+import {
+  expectAccessible,
+  focusBoard,
+  lastAnnouncement,
+  openApp,
+  outlineItems,
+  openMoreOptions,
+  pickShape,
+  openSnapPanel,
+} from "./helpers";
 
 const mode = (page: Page) => page.getByTestId("geometry-mode");
 const tool = (page: Page, name: string) => page.locator(`[data-geometry-tool="${name}"]`);
@@ -49,7 +58,7 @@ test.describe("Geometry mode", () => {
     // The geometry fills most of the screen, and the board behind it is out of reach.
     const plot = (await page.getByTestId("geometry-plot").boundingBox())!;
     expect(plot.height).toBeGreaterThan(600);
-    await expect(page.locator("#canvas-region").locator("xpath=ancestor::*[@inert]")).toHaveCount(1);
+    await expect(page.locator("#canvas-region").locator("xpath=ancestor-or-self::*[@inert]")).toHaveCount(1);
 
     // Dragged out of the sidebar, a triangle with whole sides lands where it's let go.
     await drag(page, await middle(tool(page, "triangle")), await at(page, 4, 4));
@@ -65,6 +74,7 @@ test.describe("Geometry mode", () => {
     );
 
     // Tapped and then tapped on the grid, a quadrilateral goes there too.
+    await pickShape(page, "quadrilateral");
     await tool(page, "quadrilateral").click();
     await expect(tool(page, "quadrilateral")).toHaveAttribute("aria-pressed", "true");
     const q = await at(page, 9, 6);
@@ -166,6 +176,7 @@ test.describe("Geometry mode", () => {
     await expect(menu).toBeVisible();
     await menu.getByRole("button", { name: "red", exact: true }).click();
     await expect.poll(() => lastAnnouncement(page)).toBe("Made Triangle ABC red");
+    await openMoreOptions(menu);
     await menu.getByRole("button", { name: "Filled" }).click();
     await expect.poll(() => lastAnnouncement(page)).toBe("Filled Triangle ABC");
     // Escape closes the options and goes back to the shape.
@@ -341,6 +352,7 @@ test.describe("Geometry mode", () => {
   }) => {
     await openApp(page);
     await newGeometry(page);
+    await openSnapPanel(page);
     await expect(page.getByTestId("geometry-text-size")).toHaveValue("18");
     await page.getByTestId("geometry-text-size").selectOption("24");
     await expect(page.getByTestId("geometry-text-size")).toHaveValue("24");
@@ -356,11 +368,13 @@ test.describe("Geometry mode", () => {
       await expect(page.getByRole("heading", { name: `Geometry: Geometry ${n}` })).toBeVisible();
     };
     await startAnother(1);
+    await openSnapPanel(page);
     await expect(page.getByTestId("geometry-text-size")).toHaveValue("24");
     await page.getByTestId("geometry-text-size").selectOption("14");
     await page.getByRole("button", { name: "Done" }).click();
     await expect(mode(page)).toHaveCount(0);
     await startAnother(1);
+    await openSnapPanel(page);
     await expect(page.getByTestId("geometry-text-size")).toHaveValue("14");
   });
 
@@ -373,6 +387,7 @@ test.describe("Geometry mode", () => {
     await page.getByRole("button", { name: "Geometry", exact: true }).click();
     await page.mouse.click(195, 500);
     await expect(mode(page)).toBeVisible();
+    await pickShape(page, "hexagon");
     await tool(page, "hexagon").click();
     const p = await at(page, 6, 4.5);
     await page.mouse.click(p.x, p.y);

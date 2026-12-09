@@ -41,6 +41,7 @@ const TEXT_PAIRS: [string, string][] = [
   ["fg", "selected"],
   ["fg", "ok-bg"],
   ["fg", "warn-bg"],
+  ["hint", "bg"],
   ["muted", "bg"],
   ["muted", "surface"],
   ["muted", "surface-2"],
@@ -95,23 +96,22 @@ describe("design tokens", () => {
 
   const rem = (value: string | undefined) => Number(/^([\d.]+)rem$/.exec(value ?? "")?.[1] ?? NaN) * 16;
 
-  const SIZES: [string, number, number, number][] = [
-    // Button size, the current UI's buttons, the new UI's targets, and the space between them, in pixels.
-    ["compact", 36, 44, 8],
-    ["standard", 44, 44, 8],
-    ["large", 56, 56, 12],
-    ["largest", 64, 64, 16],
+  const SIZES: [string, number, number, number, number][] = [
+    // Button size, the target, the key action, the least space between targets and a swatch, in pixels.
+    ["compact", 40, 44, 4, 28],
+    ["accessible", 56, 56, 8, 44],
+    ["largest", 64, 64, 16, 56],
   ];
 
-  it.each(SIZES)("sizes buttons for the %s setting", (size, current, target, gap) => {
+  it.each(SIZES)("sizes buttons for the %s setting", (size, target, key, gap, swatch) => {
     const own = size === "compact" ? new Map<string, string>() : rules.get(`:root[data-targets="${size}"]`)!;
     expect(own, `a :root[data-targets="${size}"] rule`).toBeDefined();
     const props = new Map([...light, ...own]);
-    expect(rem(props.get("--mc-target"))).toBe(current);
-    // The new UI: never under 44px, Done and the main action at least 48px, and space between targets.
     expect(rem(props.get("--mc-size-target"))).toBe(target);
-    expect(rem(props.get("--mc-size-target-key"))).toBeGreaterThanOrEqual(Math.max(48, target));
+    // Done and the main action in a bar are at least 44px in every size.
+    expect(rem(props.get("--mc-size-target-key"))).toBe(key);
     expect(rem(props.get("--mc-size-gap"))).toBe(gap);
+    expect(rem(props.get("--mc-size-swatch"))).toBe(swatch);
   });
 
   it("makes Largest at least 64px, for eye gaze and head pointers (roadmap 2.3)", () => {

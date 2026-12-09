@@ -14,7 +14,7 @@ import {
   DEFAULT_TABLE_FONT_SIZE,
 } from "../../doc/factories";
 import { rememberedTextSize } from "../../settings/settings";
-import { displayName } from "../../doc/naming";
+import { displayName, typeName } from "../../doc/naming";
 import { measureBoxesWith, nearestAnchor } from "../../doc/bindings";
 import {
   ATTACH_REACH_PX,
@@ -97,7 +97,10 @@ import { drawnAboveMath } from "./layers";
 import { drawObject, FRAME_NAME_GAP, FRAME_NAME_SIZE, labelWidth } from "./objects";
 import {
   applyWheel,
+  blendViews,
   centeredOn,
+  FOCUS_MS,
+  focusView,
   fitView,
   isInView,
   dragBy,
@@ -286,6 +289,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
   /** Above the top drawing layer: the editors (text, a table) being typed in. */
   const htmlTopLayer = useRef<HTMLDivElement>(null);
   const topViewLayer = useRef<SVGGElement>(null);
+  const chromeViewLayer = useRef<SVGGElement>(null);
   const ring = useRef<SVGPolygonElement>(null);
   const eraserRing = useRef<SVGCircleElement>(null);
   const outlines = useRef<SVGGElement>(null);
@@ -604,6 +608,11 @@ export default function SvgCanvas(props: CanvasViewProps) {
   // Text being edited in place (step 13), and the object it's for.
   const [textEdit, setTextEdit] = useState<TextEdit | null>(null);
   const editing = useRef<TextEdit | null>(null);
+  // The key hint at the top follows what's being edited.
+  const editingKind = tableEdit ? "table" : textEdit ? "text" : null;
+  useEffect(() => {
+    latest.current.onEditingChange?.(editingKind);
+  }, [editingKind]);
   /** Starts editing a text object's text or a shape's, in place (Enter, a double-click), or new text at a point. */
   const startTextEdit = useRef((id: ObjectId | null, at?: Point, width?: number, formula?: number) => {
     const { document: doc } = latest.current;
@@ -771,6 +780,9 @@ export default function SvgCanvas(props: CanvasViewProps) {
     drawn: null as Viewport | null,
     reportedZoom: 1,
     frame: 0,
+    /** The view before zoomToObject, for restoreView, and the animation frame moving it. */
+    focusFrom: null as Viewport | null,
+    focusFrame: 0,
     tool: "select" as CanvasTool,
     /** The drawing style new objects will take (used from step 11, when shapes are drawn). */
     drawingStyle: {} as Partial<ObjectStyle>,
@@ -884,7 +896,8 @@ export default function SvgCanvas(props: CanvasViewProps) {
       const hit = document.createElementNS(SVG_NS, "circle");
       hit.setAttribute("class", "mc-handle-target");
       hit.setAttribute("r", String(target / 2));
-      const dot = document.createElementNS(SVG_NS, "circle");
+      // Resize and point handles are small squares, as the design draws them; the rotation handle a hollow circle.
+      const dot = document.createElementNS(SVG_NS, name === "rotate" ? "circle" : "rect");
       dot.setAttribute("class", name === "rotate" ? "mc-handle-dot mc-handle-rotate" : "mc-handle-dot");
       const title = document.createElementNS(SVG_NS, "title");
       title.textContent = label;
@@ -969,6 +982,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
         viewLayer.current?.setAttribute("transform", viewTransform(view));
         drawGrid.current();
         topViewLayer.current?.setAttribute("transform", viewTransform(view));
+        chromeViewLayer.current?.setAttribute("transform", viewTransform(view));
         for (const layer of [htmlLayer.current, htmlTopLayer.current]) {
           if (layer) layer.style.transform = `translate(${view.tx}px, ${view.ty}px) scale(${view.s})`;
         }
@@ -1029,6 +1043,12 @@ export default function SvgCanvas(props: CanvasViewProps) {
       alone?: boolean;
       /** Shift + pressed while selected: a click (not a drag) takes it out of the selection. */
       takeOut?: boolean;
+      /**
+       * A finger's press on an object doesn't select it yet: it does once the finger lifts without moving, or
+       * starts dragging it. A second finger landing first (a pan or pinch that began over an object, the
+       * owner's report from an iPhone) leaves the selection, and its bar, as they were.
+       */
+      deferred?: readonly ObjectId[];
       /** Where it was pressed on the board, so a move follows the pointer while the view moves under it. */
       startScene: Point;
       /** The pointer now, and Shift, for moving the view at the board's edge. */
@@ -1127,11 +1147,15 @@ export default function SvgCanvas(props: CanvasViewProps) {
     // The view follows two fingers once a frame, after both fingers' moves for it are in: worked out from each
     // move, with the other finger's last place, it jumped about when they moved fast (the owner's report).
     let pinchFrame = 0;
+    // When a finger's tap on the empty board last cleared the selection. A phone browser may hand the focus back to
+    // the object that had it a moment later, and focusing an object selects it: that put the same object back
+    // at once (the owner's report from an iPhone), so for a moment after, focus alone doesn't select.
+    let touchClearedAt = -Infinity;
     const followFingers = () => {
       pinchFrame = 0;
       if (!pinch || touches.size < 2) return;
-      const { middle, distance } = twoFingers();
-      const { scale, middle: at } = pinch.gesture.update(vp.local(middle.x, middle.y), distance);
+      const { middle, distance, fingers } = twoFingers();
+      const { scale, middle: at } = pinch.gesture.update(vp.local(middle.x, middle.y), distance, fingers);
       vp.set(pinchView(pinch.zoom, pinch.anchor, at, scale));
     };
 
@@ -1141,7 +1165,11 @@ export default function SvgCanvas(props: CanvasViewProps) {
     };
     const twoFingers = () => {
       const [a, b] = [...touches.values()];
-      return { middle: { x: (a!.x + b!.x) / 2, y: (a!.y + b!.y) / 2 }, distance: fingerDistance(a!, b!) };
+      return {
+        middle: { x: (a!.x + b!.x) / 2, y: (a!.y + b!.y) / 2 },
+        distance: fingerDistance(a!, b!),
+        fingers: [a!, b!] as const,
+      };
     };
     const startDrag = (id: number, at: ScreenPoint) => {
       drag = { id, last: at, start: at };
@@ -1302,9 +1330,9 @@ export default function SvgCanvas(props: CanvasViewProps) {
             stroke = null;
             setDraft(null);
           }
-          const { middle, distance } = twoFingers();
+          const { middle, distance, fingers } = twoFingers();
           const m = vp.local(middle.x, middle.y);
-          pinch = { zoom: s.view.s, gesture: new TwoFingerGesture(m, distance), anchor: toScene(s.view, m) };
+          pinch = { zoom: s.view.s, gesture: new TwoFingerGesture(m, distance, fingers), anchor: toScene(s.view, m) };
           setPanning(true);
           return;
         }
@@ -1429,8 +1457,10 @@ export default function SvgCanvas(props: CanvasViewProps) {
           // takes it out.
           const takeOut = e.shiftKey && selection.includes(object);
           const next = takeOut ? selection : clickSelection(selection, object, e.shiftKey);
-          if (next !== selection) latest.current.onSelectionChange(next);
+          const byFinger = e.pointerType === "touch" && next !== selection && !takeOut;
+          if (next !== selection && !byFinger) latest.current.onSelectionChange(next);
           press = {
+            ...(byFinger ? { deferred: next } : {}),
             id: e.pointerId,
             object,
             shift: e.shiftKey,
@@ -1616,8 +1646,13 @@ export default function SvgCanvas(props: CanvasViewProps) {
         const at = { x: e.clientX, y: e.clientY };
         const { document: doc, selection } = latest.current;
         if (!press.moving) {
-          if (!moved(press.start, at) || !selection.includes(press.object)) return;
-          const ids = movingIds(doc, selection);
+          const chosen = press.deferred ?? selection;
+          if (!moved(press.start, at) || !chosen.includes(press.object)) return;
+          if (press.deferred) {
+            latest.current.onSelectionChange(press.deferred);
+            press.deferred = undefined;
+          }
+          const ids = movingIds(doc, chosen);
           press.moving = { ids, dx: 0, dy: 0, joined: hasJoinedLines(doc, ids), ...alignTargets(doc, ids) };
           el.dataset.moving = "";
         }
@@ -1789,7 +1824,10 @@ export default function SvgCanvas(props: CanvasViewProps) {
           return;
         }
         // A click (not a drag) on an object in a larger selection makes it the only one.
-        if (!moved(press.start, at)) {
+        if (!moved(press.start, at) && press.deferred) {
+          // A tap by finger: the selection it waited for (nothing, if the touch was cancelled).
+          if (e.type === "pointerup") latest.current.onSelectionChange(press.deferred);
+        } else if (!moved(press.start, at)) {
           const { selection } = latest.current;
           const next = clickSelection(selection, press.object, press.shift, true);
           if ((!press.shift || press.takeOut) && next.join() !== selection.join())
@@ -1826,6 +1864,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
           const next = box.shift ? addToSelection(selection, picked) : picked;
           if (next.join() !== selection.join()) latest.current.onSelectionChange(next);
         } else if (e.type === "pointerup" && !box.shift && latest.current.selection.length) {
+          if (e.pointerType === "touch") touchClearedAt = performance.now();
           latest.current.onSelectionChange([]);
         }
         box = null;
@@ -1839,6 +1878,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
           !moved(drag.start, at) &&
           latest.current.selection.length
         ) {
+          if (e.pointerType === "touch") touchClearedAt = performance.now();
           latest.current.onSelectionChange([]);
         }
         drag = null;
@@ -2002,6 +2042,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
       const { width, height } = vp.size();
       const box = boundsOfObjects([obj])!;
       if (!isInView(s.view, box, width, height)) vp.set(centeredOn(s.view, box, width, height));
+      if (!lastKey && performance.now() - touchClearedAt < 1000) return;
       if (selection.length !== 1 || selection[0] !== s.focused) {
         latest.current.onSelectionChange([s.focused], s.quietFocus ? { quiet: true } : undefined);
       }
@@ -2256,6 +2297,25 @@ export default function SvgCanvas(props: CanvasViewProps) {
       v.set(zoomAround(s.view, zoom, at, shift));
     };
     const origin = () => vp()?.local(0, 0) ?? { x: 0, y: 0 };
+    /** Moves the view to `to`: eased over FOCUS_MS, or at once with Reduce motion. Any new move cancels it. */
+    const animateTo = (to: Viewport) => {
+      const v = vp();
+      if (!v) return;
+      cancelAnimationFrame(s.focusFrame);
+      s.focusFrame = 0;
+      if (latest.current.reducedMotion) {
+        v.set(to);
+        return;
+      }
+      const from = s.view;
+      const start = performance.now();
+      const step = (now: number) => {
+        const t = Math.min(1, (now - start) / FOCUS_MS);
+        v.set(blendViews(from, to, t));
+        s.focusFrame = t < 1 ? requestAnimationFrame(step) : 0;
+      };
+      s.focusFrame = requestAnimationFrame(step);
+    };
     const objectsOf = (ids: readonly string[]) => {
       const { objects } = latest.current.document;
       return ids.flatMap((id) => (objects[id] ? [objects[id]] : []));
@@ -2352,14 +2412,29 @@ export default function SvgCanvas(props: CanvasViewProps) {
       setDrawingStyle: (style) => {
         s.drawingStyle = { ...s.drawingStyle, ...style };
       },
+      zoomToObject: (id, options) => {
+        const v = vp();
+        const box = boundsOfObjects(objectsOf([id]));
+        if (!v || !box) return;
+        const { width, height } = v.size();
+        if (!s.focusFrom) s.focusFrom = s.view;
+        animateTo(focusView(box, width, height, options));
+      },
+      restoreView: () => {
+        const back = s.focusFrom;
+        s.focusFrom = null;
+        if (back) animateTo(back);
+      },
+      runAction: (action) => boardAction.current(action),
+      edit: (id) => startTextEdit.current(id) !== false,
     };
   }, []);
 
   return (
     <div ref={board} className="mc-board" tabIndex={-1} data-tool="select" data-theme={props.theme}>
-      <svg className="mc-board-svg" role="group" aria-label="Board">
-        {props.grid ? (
-          <g className="mc-grid" aria-hidden="true" data-testid="board-grid">
+      {props.grid ? (
+        <svg className="mc-board-grid" aria-hidden="true">
+          <g className="mc-grid" data-testid="board-grid">
             <defs>
               <pattern id={gridId} ref={gridPattern} patternUnits="userSpaceOnUse" width={GRID_STEP} height={GRID_STEP}>
                 <path d={`M ${GRID_STEP} 0 L 0 0 0 ${GRID_STEP}`} />
@@ -2367,7 +2442,9 @@ export default function SvgCanvas(props: CanvasViewProps) {
             </defs>
             <rect width="100%" height="100%" fill={`url(#${gridId})`} />
           </g>
-        ) : null}
+        </svg>
+      ) : null}
+      <svg className="mc-board-svg" role="group" aria-label="Board">
         <g className="mc-view" ref={viewLayer} transform={viewTransform(INITIAL_VIEWPORT)}>
           <g className="mc-objects">
             <Objects doc={shown} except={aboveMath} />
@@ -2390,6 +2467,13 @@ export default function SvgCanvas(props: CanvasViewProps) {
               {drawObject(draft)}
             </g>
           ) : null}
+        </g>
+      </svg>
+      {/* What isn't the student's drawing (alignment guides, attach points, the selection and its handles) is in
+          its own layer, so the dark theme's inversion of the drawing, which is on the layers above, leaves
+          it alone. */}
+      <svg className="mc-board-chrome" aria-hidden="true">
+        <g className="mc-view-chrome" ref={chromeViewLayer} transform={viewTransform(INITIAL_VIEWPORT)}>
           {guides.length ? (
             <g className="mc-align-guides" aria-hidden="true">
               {guides.map((g) => (
@@ -2421,6 +2505,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
             table={objectOf(props.document, tableEdit) as Table}
             onChange={(cells, coalesce) => changeTable(tableEdit, cells, coalesce)}
             onFinish={() => finishTableEdit(tableEdit)}
+            onDetails={() => latest.current.onEditRequest?.(tableEdit)}
           />
         ) : null}
         {textEdit ? (
@@ -2436,6 +2521,12 @@ export default function SvgCanvas(props: CanvasViewProps) {
         <ContextMenu
           at={menu}
           label="Board"
+          title={(() => {
+            // What it's for, as the design titles it: the one thing selected, or how many, or the board.
+            const picked = props.selection.map((id) => props.document.objects[id]).filter(Boolean);
+            if (picked.length === 1) return typeName(picked[0]!);
+            return picked.length > 1 ? `${picked.length} objects` : "Board";
+          })()}
           container={menu.region}
           items={menuItems(props.document, props.selection, copiedStyle !== null, {
             wrap: Boolean(props.onWrapInFrame),

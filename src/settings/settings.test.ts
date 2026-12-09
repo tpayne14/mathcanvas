@@ -9,15 +9,15 @@ import {
 } from "./settings";
 
 describe("settings", () => {
-  it("offers four button sizes, compact by default", () => {
-    expect(BUTTON_SIZES.map((s) => s.value)).toEqual(["compact", "standard", "large", "largest"]);
+  it("offers three button sizes, compact by default", () => {
+    expect(BUTTON_SIZES.map((s) => s.value)).toEqual(["compact", "accessible", "largest"]);
     expect(DEFAULT_SETTINGS.buttonSize).toBe("compact");
   });
 
-  it("turns version 2's Larger buttons into the Standard size, which is the same 44 pixels", () => {
+  it("turns version 2's Larger buttons into Compact, which the Standard size became", () => {
     expect(migrateSettings({ largeTargets: true, theme: "dark" }, 2)).toEqual({
       theme: "dark",
-      buttonSize: "standard",
+      buttonSize: "compact",
     });
     expect(migrateSettings({ largeTargets: false, theme: "dark" }, 2)).toEqual({ theme: "dark" });
   });
@@ -25,13 +25,25 @@ describe("settings", () => {
   it("still moves version 1's Normal mic sensitivity up to Highest", () => {
     expect(migrateSettings({ micSensitivity: "normal", largeTargets: true }, 1)).toEqual({
       micSensitivity: "highest",
-      buttonSize: "standard",
+      buttonSize: "compact",
     });
     expect(migrateSettings({ micSensitivity: "normal" }, 2)).toEqual({ micSensitivity: "normal" });
   });
 
+  it("maps version 8's button sizes onto Compact, Accessible sizes and Largest", () => {
+    for (const [old, now] of [
+      ["compact", "compact"],
+      ["standard", "compact"],
+      ["large", "accessible"],
+      ["largest", "largest"],
+    ])
+      expect(migrateSettings({ buttonSize: old }, 8)).toEqual({ buttonSize: now });
+    expect(migrateSettings({ theme: "dark" }, 8)).toEqual({ theme: "dark" });
+    expect(migrateSettings({ buttonSize: "accessible" }, 9)).toEqual({ buttonSize: "accessible" });
+  });
+
   it("leaves current settings alone", () => {
-    expect(migrateSettings({ buttonSize: "largest" }, 3)).toEqual({ buttonSize: "largest" });
+    expect(migrateSettings({ buttonSize: "largest" }, 9)).toEqual({ buttonSize: "largest" });
     expect(migrateSettings(undefined, 3)).toEqual({});
   });
 });

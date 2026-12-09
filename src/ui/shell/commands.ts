@@ -1,0 +1,234 @@
+import { boardCommand, type BoardCommand } from "../../voice/commands";
+import { TOOL_INFO, TOOLS, type AppTool } from "../tools";
+import { WORKSPACES } from "./workspaces";
+
+/** What only the shell can do, which voice has no words for. */
+export type ShellAction =
+  | "list"
+  | "details"
+  | "settings"
+  | "fullscreen"
+  | "shortcuts"
+  | "textBigger"
+  | "textSmaller"
+  | "highContrast"
+  | "simpleView"
+  | "advancedView"
+  | `workspace:${string}`;
+
+/** What running a row does. A board command goes through the same runner as a spoken one. */
+export type Run =
+  | { readonly type: "board"; readonly command: BoardCommand; readonly heard: string }
+  | { readonly type: "tool"; readonly tool: AppTool }
+  | { readonly type: "shell"; readonly action: ShellAction }
+  /** Typed math: add it as an equation, and with `solve` start solving it step by step. */
+  | { readonly type: "typedMath"; readonly latex: string; readonly solve: boolean };
+
+export interface Suggestion {
+  readonly id: string;
+  /** What the row says, and its name. */
+  readonly label: string;
+  /** A short group name, shown at the row's end. */
+  readonly kind: string;
+  /** Extra words that find it ("sketch plot function" for Graph). */
+  readonly words: string;
+  readonly run: Run;
+}
+
+const board = (id: string, label: string, kind: string, words: string, command: BoardCommand): Suggestion => ({
+  id,
+  label,
+  kind,
+  words,
+  run: { type: "board", command, heard: label },
+});
+
+const shell = (id: string, label: string, words: string, action: ShellAction): Suggestion => ({
+  id,
+  label,
+  kind: "Screen",
+  words,
+  run: { type: "shell", action },
+});
+
+/** Words each tool is also found by. */
+const TOOL_WORDS: Partial<Record<AppTool, string>> = {
+  select: "pointer choose move objects",
+  hand: "pan hand move around",
+  freehand: "draw pencil write",
+  highlighter: "highlight marker",
+  formula: "math equation type",
+  graph: "plot function chart",
+  numberLine: "inequality",
+  geometry: "shape triangle angle",
+  table: "values grid",
+  ellipse: "circle oval",
+  eraser: "rub out remove",
+};
+
+/** Every row the box can suggest, in the order shown when nothing is typed. */
+export function allSuggestions(): Suggestion[] {
+  const tools = TOOLS.map<Suggestion>((tool) => ({
+    id: `tool-${tool}`,
+    label: `${TOOL_INFO[tool].label} tool`,
+    kind: "Tool",
+    words: `${TOOL_WORDS[tool] ?? ""} ${TOOL_INFO[tool].hint}`,
+    run: { type: "tool", tool },
+  }));
+  return [
+    board("add-equation", "Add an equation", "Add", "formula math type write", { kind: "addEquation", latex: "" }),
+    board("add-graph", "Add a graph", "Add", "plot function chart", { kind: "addGraph", latex: "" }),
+    board("add-text", "Add text", "Add", "type write words note", { kind: "addText", words: "" }),
+    {
+      id: "add-table",
+      label: "Add a table",
+      kind: "Add",
+      words: "values grid rows columns",
+      run: { type: "tool", tool: "table" },
+    },
+    board("add-geometry", "Add geometry", "Add", "shape triangle angle", { kind: "addGeometry" }),
+    board("add-rectangle", "Add a rectangle", "Add", "shape box square", { kind: "addShape", shape: "rectangle" }),
+    board("add-oval", "Add an oval", "Add", "shape circle ellipse", { kind: "addShape", shape: "ellipse" }),
+    board("add-diamond", "Add a diamond", "Add", "shape", { kind: "addShape", shape: "diamond" }),
+    board("solve", "Solve the equation", "Math", "solving steps", { kind: "solve", target: null }),
+    board("edit", "Edit what's selected", "Edit", "change", { kind: "edit", target: null }),
+    board("square", "Make the graph square", "Edit", "circles round aspect", { kind: "square" }),
+    board("play", "Play the graph's sound", "Listen", "hear audio sonify", { kind: "play", target: null }),
+    board("read-selected", "Read the selection aloud", "Listen", "speak say hear", { kind: "read", what: "selection" }),
+    board("read-board", "Read the board aloud", "Listen", "speak say hear everything", { kind: "read", what: "board" }),
+    board("stop-reading", "Stop reading", "Listen", "quiet silence", { kind: "stopReading" }),
+    board("undo", "Undo", "Edit", "back take back", { kind: "undo" }),
+    board("redo", "Redo", "Edit", "again forward", { kind: "redo" }),
+    board("delete", "Delete what's selected", "Edit", "remove erase", { kind: "delete" }),
+    board("select-all", "Select everything", "Edit", "all", { kind: "select", target: { by: "all" } }),
+    board("zoom-in", "Zoom in", "View", "bigger closer magnify", { kind: "zoom", how: "in" }),
+    board("zoom-out", "Zoom out", "View", "smaller farther", { kind: "zoom", how: "out" }),
+    board("zoom-fit", "Fit everything in view", "View", "zoom all", { kind: "zoom", how: "fit" }),
+    board("zoom-reset", "Zoom to 100%", "View", "reset normal", { kind: "zoom", how: "reset" }),
+    ...tools,
+    shell("list", "Show or hide the list of the board", "outline objects", "list"),
+    shell("details", "Show or hide the details", "properties inspector", "details"),
+    shell("fullscreen", "Full screen", "maximize window", "fullscreen"),
+    shell("text-bigger", "Make the text bigger", "font size larger aa", "textBigger"),
+    shell("text-smaller", "Make the text smaller", "font size aa", "textSmaller"),
+    shell("high-contrast", "High contrast on or off", "dark colors see aa theme", "highContrast"),
+    shell("settings", "Settings", "preferences options", "settings"),
+    shell("view-simple", "Simple view", "fewer buttons easy", "simpleView"),
+    shell("view-advanced", "Advanced view", "all buttons more", "advancedView"),
+    ...WORKSPACES.map((w) =>
+      shell(`workspace-${w.id}`, `Workspace: ${w.label}`, "course class subject tools", `workspace:${w.id}`),
+    ),
+    board("help", "Keyboard shortcuts and what you can say", "Screen", "help keys voice commands", { kind: "help" }),
+  ];
+}
+
+const tokens = (text: string) =>
+  text
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+
+/**
+ * The suggestions that match what was typed, best first. Every typed word must start a word of the row (or
+ * be inside its label); rows whose label starts with the words come first, then rows where a word starts the
+ * label, then the rest, each in the order given. Nothing typed: the first few, as a starting list.
+ */
+export function matchSuggestions(query: string, suggestions: readonly Suggestion[], limit = 8): Suggestion[] {
+  const wanted = tokens(query);
+  if (!wanted.length) return suggestions.slice(0, limit);
+  const scored: { s: Suggestion; score: number; order: number }[] = [];
+  suggestions.forEach((s, order) => {
+    const label = tokens(s.label);
+    const all = [...label, ...tokens(s.words), ...tokens(s.kind)];
+    let score = 0;
+    for (const w of wanted) {
+      if (label[0]?.startsWith(w)) score += 3;
+      else if (label.some((l) => l.startsWith(w))) score += 2;
+      else if (all.some((a) => a.startsWith(w))) score += 1;
+      else if (s.label.toLowerCase().includes(w)) score += 0.5;
+      else return;
+    }
+    scored.push({ s, score, order });
+  });
+  return scored
+    .sort((a, b) => b.score - a.score || a.order - b.order)
+    .slice(0, limit)
+    .map((m) => m.s);
+}
+
+/** Typed math with minus signs, multiplication and division signs as LaTeX reads them. */
+function toLatex(text: string): string {
+  return text.trim().replace(/[−–—]/g, "-").replace(/[×·]/g, "\\cdot ").replace(/÷/g, "\\div ").replace(/\s+/g, " ");
+}
+
+/**
+ * Typed math: something with an equals sign, or an expression with numbers and operators, and no command words.
+ * Returns it as LaTeX, or null when it reads as words.
+ */
+export function parseTypedMath(text: string): string | null {
+  const t = text.trim();
+  if (!t || /[a-z]{4,}/i.test(t.replace(/\\[a-z]+/gi, ""))) return null;
+  if (!/[0-9a-z]/i.test(t) || !/^[0-9a-z\s+\-−–×÷*/^().,=<>≤≥·_{}\\]+$/i.test(t)) return null;
+  if (!/[=+\-−–×÷*/^<>≤≥]/.test(t)) return null;
+  return toLatex(t);
+}
+
+/** The rows made from the text itself, above the suggestions: "graph …", typed math, a command parsed as it was typed. */
+export function rowsForText(text: string): Suggestion[] {
+  const t = text.trim();
+  if (!t) return [];
+  const rows: Suggestion[] = [];
+  const graph = /^(?:graph|plot)\s+(.+)$/i.exec(t);
+  const graphLatex = graph ? parseTypedMath(graph[1]!) : null;
+  if (graphLatex) {
+    rows.push({
+      id: "typed-graph",
+      label: `Graph ${graph![1]!.trim()}`,
+      kind: "Graph",
+      words: "",
+      run: { type: "board", command: { kind: "plot", latex: graphLatex }, heard: t },
+    });
+  }
+  const latex = graph ? null : parseTypedMath(t);
+  if (latex) {
+    rows.push({
+      id: "typed-equation",
+      label: `Add the equation ${t}`,
+      kind: "Math",
+      words: "",
+      run: { type: "typedMath", latex, solve: false },
+    });
+    if (latex.includes("=")) {
+      rows.push({
+        id: "typed-solve",
+        label: `Solve ${t}`,
+        kind: "Math",
+        words: "",
+        run: { type: "typedMath", latex, solve: true },
+      });
+    }
+  }
+  if (!graphLatex && !latex) {
+    const parsed = boardCommand([t]);
+    if (parsed?.kind === "command") {
+      rows.push({
+        id: "typed-command",
+        label: `Run “${t}”`,
+        kind: "Command",
+        words: "",
+        run: { type: "board", command: parsed.command, heard: t },
+      });
+    }
+  }
+  return rows;
+}
+
+/** The rows to show for what's typed: its own rows first, then the matching suggestions without repeats. */
+export function rowsFor(text: string, suggestions: readonly Suggestion[]): Suggestion[] {
+  const own = rowsForText(text);
+  const taken = new Set(own.map((r) => (r.run.type === "board" ? JSON.stringify(r.run.command) : r.id)));
+  const rest = matchSuggestions(text, suggestions).filter(
+    (s) => !(s.run.type === "board" && taken.has(JSON.stringify(s.run.command))),
+  );
+  return [...own, ...rest].slice(0, 8);
+}

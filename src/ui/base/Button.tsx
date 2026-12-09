@@ -1,9 +1,10 @@
 import type { ComponentPropsWithRef } from "react";
 import { checkIconOnlyLabel, guardedClick, isUnavailable, type Labelled } from "./behaviour";
 import { ButtonContent } from "./ButtonContent";
+import { Tooltip } from "./Tooltip";
 import { BUTTON_BASE, TARGET } from "./styles";
 
-export type ButtonVariant = "default" | "primary" | "danger";
+export type ButtonVariant = "default" | "primary" | "danger" | "quiet";
 
 const VARIANTS: Record<ButtonVariant, string> = {
   // A `border` edge on the page's background, as in the prototype (.btn).
@@ -13,6 +14,8 @@ const VARIANTS: Record<ButtonVariant, string> = {
   primary: "border-accent bg-accent text-accent-fg not-aria-disabled:hover:underline",
   // Deleting: `danger` words and edge. The words say what happens ("Delete the graph"), so not color alone.
   danger: "border-danger bg-bg text-danger not-aria-disabled:hover:bg-surface-2",
+  // No edge: Cancel beside a primary action, and Close in a dialog's corner (the Dialog design).
+  quiet: "border-transparent bg-transparent text-fg not-aria-disabled:hover:bg-surface-2",
 };
 
 const SIZES = {
@@ -26,6 +29,10 @@ export type ButtonProps = Omit<ComponentPropsWithRef<"button">, "children"> &
   Labelled & {
     variant?: ButtonVariant;
     size?: keyof typeof SIZES;
+    /** The button's key ("Ctrl + Z"), shown in its tooltip when it's icon-only. */
+    shortcut?: string;
+    /** What its tooltip says when that is more than its aria-label ("Undo: Resized Oval"). */
+    tooltip?: string;
   };
 
 /**
@@ -46,21 +53,31 @@ export function Button(props: ButtonProps) {
     "aria-disabled": ariaDisabled,
     onClick,
     title,
+    shortcut,
+    tooltip,
     ...rest
   } = props;
   const label = rest["aria-label"];
   checkIconOnlyLabel("Button", iconOnly, label);
   const unavailable = isUnavailable(disabled, ariaDisabled);
-  return (
+  const button = (
     <button
       type={type}
       className={`${BUTTON_BASE} gap-2 text-(length:--mc-text-base) ${iconOnly ? "px-0" : "px-4"} ${SIZES[size]} ${VARIANTS[variant]} ${className}`}
       aria-disabled={unavailable || undefined}
-      title={title ?? (iconOnly ? label : undefined)}
+      title={title}
       onClick={guardedClick(unavailable, onClick)}
       {...rest}
     >
       <ButtonContent icon={icon}>{iconOnly ? null : children}</ButtonContent>
     </button>
+  );
+  // An icon-only button names itself in a tooltip, on hover and on keyboard focus (Compact UI, Step 2).
+  return iconOnly && label && !title ? (
+    <Tooltip label={tooltip ?? label} shortcut={shortcut}>
+      {button}
+    </Tooltip>
+  ) : (
+    button
   );
 }

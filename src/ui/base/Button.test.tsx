@@ -100,7 +100,7 @@ describe("Button", () => {
   it("allows an icon alone only with an aria-label, which is also its tooltip", () => {
     render(<Button iconOnly icon={<Icon />} aria-label="Close" />);
     const button = screen.getByRole("button", { name: "Close" });
-    expect(button).toHaveAttribute("title", "Close");
+    expect(button).not.toHaveAttribute("title");
     expect(button).toHaveTextContent("");
   });
 

@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
-import { addWithKeyboard, chooseFromMenu, expectAccessible, fakeSpeech, openApp } from "./helpers";
+import { addWithKeyboard, expectAccessible, fakeSpeech, openApp, openSettings } from "./helpers";
 
 const listen = (page: Page) => page.getByTestId("graph-sound");
 const spoken = (page: Page) => page.evaluate(() => (window as unknown as { __spoken?: string[] }).__spoken ?? []);
@@ -33,9 +33,9 @@ test.describe("graph sounds", () => {
 
   test("it stops by itself after the length chosen in Settings", async ({ page }) => {
     await openApp(page);
-    await chooseFromMenu(page, "Settings");
+    await openSettings(page, "Graph sounds");
     await page.getByRole("radio", { name: "2 seconds (quick)" }).check();
-    await page.getByRole("button", { name: "Done" }).click();
+    await page.getByRole("button", { name: "Close settings" }).click();
     await addWithKeyboard(page, { kind: "Graph", latex: "y=x" });
     const started = Date.now();
     await listen(page).getByRole("button", { name: "Play function 1" }).click();

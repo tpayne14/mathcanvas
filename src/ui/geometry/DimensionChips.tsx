@@ -1,11 +1,11 @@
 import { X } from "lucide-react";
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { pythagorean, readField, type Preset } from "../../math/geoPresets";
-import { Button } from "../Button";
+import { Button } from "../base";
+import { FIELD_LOOK, FIELD_SIZE } from "../fields";
 import { useBesideSpot, useCloseOnOutsidePress, type Spot } from "../floatingMenu";
 
-const INPUT =
-  "min-h-(--mc-target) w-20 rounded-md border-2 border-border bg-bg px-2 py-1 text-base text-fg placeholder:text-muted";
+const INPUT = `${FIELD_SIZE} w-20 ${FIELD_LOOK}`;
 
 /**
  * A ready-made shape's numbers, beside it just after it's placed
@@ -86,9 +86,14 @@ export function DimensionChips({
         <p className="font-bold">
           {preset.label.replace("…", "")}: {name}
         </p>
-        <Button variant="ghost" iconOnly icon={<X size={18} />} title="Close" onClick={onClose}>
-          Close sizes
-        </Button>
+        <Button
+          variant="quiet"
+          iconOnly
+          icon={<X size={18} />}
+          aria-label="Close sizes"
+          tooltip="Close"
+          onClick={onClose}
+        />
       </div>
       <form onSubmit={apply} className="flex flex-wrap items-end gap-2">
         {preset.fields.map((f, i) => (

@@ -1,6 +1,14 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./test";
-import { expectAccessible, lastAnnouncement, openApp } from "./helpers";
+import {
+  expectAccessible,
+  lastAnnouncement,
+  openApp,
+  openMoreShapes,
+  pickShape,
+  openMoreOptions,
+  openSnapPanel,
+} from "./helpers";
 
 const mode = (page: Page) => page.getByTestId("geometry-mode");
 const tool = (page: Page, name: string) => page.locator(`[data-geometry-tool="${name}"]`);
@@ -34,7 +42,7 @@ async function newGeometry(page: Page) {
 
 /** A preset from More shapes, by its button's name. */
 async function addPreset(page: Page, name: string | RegExp) {
-  await page.getByTestId("more-shapes-button").click();
+  await openMoreShapes(page);
   await expect(more(page)).toBeVisible();
   await more(page).getByRole("button", { name }).click();
 }
@@ -61,6 +69,7 @@ test.describe("Geometry mode: presets, resets and whole sides", () => {
     await expect(plot.getByTestId("right-angle")).toHaveCount(1);
 
     // With Integer sides on, B slides along its leg to whole numbers, and the angle at A stays 90.
+    await openSnapPanel(page);
     await page.getByTestId("snap-sides").click();
     const b = handle(page, /^Vertex B/);
     const from = await middle(b);
@@ -87,6 +96,7 @@ test.describe("Geometry mode: presets, resets and whole sides", () => {
   }) => {
     await openApp(page);
     await newGeometry(page);
+    await pickShape(page, "quadrilateral");
     await tool(page, "quadrilateral").focus();
     await page.keyboard.press("Enter");
     const body = handle(page, /^Quadrilateral ABCD, the whole shape/);
@@ -185,6 +195,7 @@ test.describe("Geometry mode: presets, resets and whole sides", () => {
     // Snap to whole sides: the nearest whole-number right triangle.
     await body.focus();
     await page.keyboard.press("Enter");
+    await openMoreOptions(menu(page));
     await menu(page).getByRole("button", { name: "Snap to whole sides" }).click();
     await expect
       .poll(() => lastAnnouncement(page))
@@ -222,7 +233,7 @@ test.describe("Geometry mode: presets, resets and whole sides", () => {
     await expect(more(page)).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(more(page)).toBeHidden();
-    await expect(page.getByTestId("more-shapes-button")).toBeFocused();
+    await expect(page.getByRole("button", { name: /^Shapes: / })).toBeFocused();
   });
 
   test("a big preset zooms the view out to show it, in the same undo step", async ({ page }) => {

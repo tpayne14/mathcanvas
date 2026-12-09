@@ -8,6 +8,8 @@ export interface GraphSlidersProps {
   onChange(name: string, value: number): void;
   /** A value typed exactly (one outside the range widens it). */
   onType(name: string, value: number): void;
+  /** Keeps its room but can't be seen or used (the editor beside the graph has the same sliders). */
+  idle?: boolean;
 }
 
 /**
@@ -20,7 +22,7 @@ export interface GraphSlidersProps {
  * They're a pointer shortcut, hidden from screen readers and the tab order like
  * the plot itself: the details panel has the same sliders and exact-value fields.
  */
-export function GraphSliders({ parameters, onChange, onType }: GraphSlidersProps) {
+export function GraphSliders({ parameters, onChange, onType, idle }: GraphSlidersProps) {
   const strip = useRef<HTMLDivElement>(null);
 
   // Keys pressed in the strip belong to its sliders and fields, not the board
@@ -37,8 +39,9 @@ export function GraphSliders({ parameters, onChange, onType }: GraphSlidersProps
     <div
       ref={strip}
       aria-hidden="true"
-      data-testid="graph-sliders"
-      className="mc-graph-sliders flex shrink-0 flex-col border-t border-[#ced4da] bg-white px-3 py-1 text-[#1e1e1e]"
+      data-testid={idle ? undefined : "graph-sliders"}
+      inert={idle}
+      className={`${idle ? "invisible " : ""}mc-graph-sliders flex shrink-0 flex-col border-t border-[#ced4da] bg-white px-3 py-1 text-[#1e1e1e]`}
     >
       {parameters.map((p) => (
         <div
@@ -58,7 +61,7 @@ export function GraphSliders({ parameters, onChange, onType }: GraphSlidersProps
             value={p.value}
             data-parameter={p.name}
             onChange={(e) => onChange(p.name, Number(e.target.value))}
-            className="w-full min-w-0 accent-[#1971c2]"
+            className="mc-range"
           />
         </div>
       ))}

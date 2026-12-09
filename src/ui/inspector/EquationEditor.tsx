@@ -4,7 +4,7 @@ import type { WorkspaceActions } from "../../doc/actions";
 import type { Equation } from "../../doc/types";
 import { latexToMathJson } from "../../math/engine";
 import { cannotSolve, describeSolving } from "../../math/solving";
-import { Button } from "../Button";
+import { Button } from "../base";
 import { MathField } from "../math/MathField";
 
 export function EquationEditor({
@@ -41,7 +41,7 @@ export function EquationEditor({
               aria-describedby={solveHintId}
               data-solve-open=""
             >
-              {steps ? "Go on solving step by step" : "Solve step by step"}
+              {steps ? "Go on solving" : "Solve"}
             </Button>
             {steps ? (
               <Button variant="danger" onClick={() => actions.clearSolveSteps(equation.id)}>
@@ -57,8 +57,8 @@ export function EquationEditor({
           </p>
         </div>
       ) : null}
-      <details className="rounded-md border-2 border-border p-2">
-        <summary className="min-h-(--mc-target) cursor-pointer content-center font-semibold">
+      <details className="rounded-(--mc-radius) border-(length:--mc-border-width) border-solid border-border p-2">
+        <summary className="min-h-(--mc-size-target) cursor-pointer content-center font-semibold">
           Show LaTeX and MathJSON
         </summary>
         <dl className="mt-2 flex flex-col gap-2">

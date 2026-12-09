@@ -571,6 +571,7 @@ function object(value: unknown, path: string, expectedId: string): DocObject {
             id: string(fn.id, `${p}.id`),
             latex: string(fn.latex, `${p}.latex`),
             color: color(fn.color, `${p}.color`),
+            ...(fn.dash === undefined ? {} : { dash: flag(fn.dash, `${p}.dash`) }),
           };
         }),
         plotPoints: list(o.plotPoints ?? [], `${path}.plotPoints`, plotPoint),

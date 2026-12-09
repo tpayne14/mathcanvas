@@ -96,6 +96,36 @@ test.describe("pictures", () => {
     });
   }
 
+  test("the bar over a picture has Describe, which goes to its description, and Replace, which swaps the file", async ({
+    page,
+  }) => {
+    await openApp(page);
+    await sendPicture(page, "drop");
+    await outlineItems(page).first().click();
+    const bar = page.getByRole("toolbar", { name: "Picture tools" });
+    await bar.getByRole("button", { name: "Describe", exact: true }).click();
+    await expect(page.getByRole("textbox", { name: "Description (alt text)" })).toBeFocused();
+    await page.getByRole("textbox", { name: "Description (alt text)" }).fill("An orange rectangle");
+    await page.getByRole("textbox", { name: "Description (alt text)" }).press("Tab");
+
+    const jpeg = await page.evaluate(() => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 50;
+      canvas.height = 50;
+      canvas.getContext("2d")!.fillRect(0, 0, 50, 50);
+      return canvas.toDataURL("image/jpeg").split(",")[1]!;
+    });
+    await outlineItems(page).first().click();
+    await bar.getByLabel("Choose a picture to put here").setInputFiles({
+      name: "black.jpg",
+      mimeType: "image/jpeg",
+      buffer: Buffer.from(jpeg, "base64"),
+    });
+    await expect.poll(() => pictureFiles(page)).toEqual(["data:image/jpe"]);
+    await expect.poll(() => lastAnnouncement(page)).toMatch(/^Replaced the picture/);
+    await expect(details(page)).toContainText("showing “An orange rectangle”");
+  });
+
   test("Add object adds a picture from a file, with its description, sized to fit", async ({ page }) => {
     await openApp(page);
     const base64 = await pngBase64(page);
@@ -109,7 +139,7 @@ test.describe("pictures", () => {
     });
     await expect(dialog.locator("img")).toBeVisible();
     await dialog.getByRole("textbox", { name: "Description (alt text)" }).fill("An orange rectangle");
-    await dialog.getByRole("button", { name: "Add to board" }).click();
+    await dialog.getByRole("button", { name: /^Add the / }).click();
     await expect(outlineItems(page).first()).toHaveAccessibleName(outlineName("Picture 1, Picture"));
     await expect(details(page)).toContainText("Picture 200 wide by 120 tall");
     await expect(details(page)).toContainText("showing “An orange rectangle”");

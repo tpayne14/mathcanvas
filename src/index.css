@@ -27,6 +27,9 @@
   --font-sans: var(--mc-font);
 }
 
+/* names: true with Accessible sizes or Largest, when each tool shows its name (docs/design-system.md section 1). */
+@custom-variant names (&:where([data-targets="accessible"] *, [data-targets="largest"] *));
+
 body {
   margin: 0;
   background: var(--mc-bg);
@@ -132,6 +135,8 @@ dialog .ML__keyboard {
   height: 100% !important;
   overflow: visible !important;
   pointer-events: none;
+  /* The active tab's blue is too light on the keyboard's grey backdrop (axe, serious). */
+  --keyboard-toolbar-text-active: #0a4a94;
 }
 
 dialog .ML__keyboard .MLK__plate {
@@ -147,4 +152,93 @@ dialog .ML__keyboard .MLK__plate {
 /* Solving step by step: the step box's math as big as the steps above it. */
 .mc-solve-field math-field {
   font-size: 1.75rem;
+}
+
+/* Shows a light-drawn thing (a graph or figure card, a color swatch) as the dark board draws it: the same
+   inversion as the board's layers. The class stayed in the code after the old board went, but its rule
+   didn't, so those showed light in the dark theme (the owner's report on Interactive graphing). */
+.mc-embed-dark {
+  filter: invert(93%) hue-rotate(180deg);
+}
+
+/* The key hint (ShellKeyHint) fades while the command field, a menu or a dialog is open, and on a phone
+   while a field has the keyboard up. */
+.mc-key-hint {
+  transition: opacity var(--mc-duration) var(--mc-ease);
+}
+body:has(dialog[open], [data-canvas-bar] [aria-expanded="true"]) [data-testid="key-hint"] {
+  opacity: 0;
+}
+@media (width < 48rem) {
+  body:has(input:focus, textarea:focus, math-field:focus-within) [data-testid="key-hint"] {
+    display: none;
+  }
+}
+html[data-motion="reduce"] .mc-key-hint {
+  transition: none;
+}
+
+/* Solving on the board (docs/modes-plan.md, Step 2): a line's two sides are math fields drawn as underlined
+   blanks in the equation's own size. The active one is on the formula highlight with an accent underline. */
+.mc-solve-side {
+  min-width: 2.2em;
+  padding: 0 0.15em;
+  border: 0;
+  border-bottom: 2px solid var(--mc-border);
+  border-radius: 2px;
+  background: transparent;
+  color: var(--mc-fg);
+  font-size: inherit;
+  outline: none;
+  --_placeholder-color: var(--mc-muted);
+}
+.mc-solve-side:focus-within {
+  background: var(--mc-math-highlight);
+  border-bottom-color: var(--mc-accent);
+}
+.mc-solve-side::part(virtual-keyboard-toggle),
+.mc-solve-side::part(menu-toggle) {
+  display: none;
+}
+
+/* The slider look (every <input type="range">): a track in `surface-2` with a `border` edge, an `accent` thumb
+   with a `bg` ring, in a box at least --mc-size-target tall so the whole row is the target. Tokens only. */
+input[type="range"].mc-range {
+  appearance: none;
+  background: transparent;
+  height: var(--mc-size-target);
+  width: 100%;
+  min-width: 0;
+  cursor: pointer;
+}
+input[type="range"].mc-range::-webkit-slider-runnable-track {
+  height: 0.5rem;
+  border-radius: 999px;
+  background: var(--mc-surface-2);
+  border: var(--mc-border-width) solid var(--mc-border);
+}
+input[type="range"].mc-range::-moz-range-track {
+  height: 0.5rem;
+  border-radius: 999px;
+  background: var(--mc-surface-2);
+  border: var(--mc-border-width) solid var(--mc-border);
+}
+input[type="range"].mc-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 1.75rem;
+  height: 1.75rem;
+  margin-top: calc((0.5rem - 1.75rem) / 2 - var(--mc-border-width));
+  border-radius: 999px;
+  background: var(--mc-accent);
+  border: 3px solid var(--mc-bg);
+  box-shadow: 0 0 0 var(--mc-border-width) var(--mc-accent);
+}
+input[type="range"].mc-range::-moz-range-thumb {
+  width: 1.75rem;
+  height: 1.75rem;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: var(--mc-accent);
+  border: 3px solid var(--mc-bg);
+  box-shadow: 0 0 0 var(--mc-border-width) var(--mc-accent);
 }

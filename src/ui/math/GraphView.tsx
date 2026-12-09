@@ -30,6 +30,8 @@ export interface GraphViewProps {
   id?: string;
   /** Called when the student finishes dragging a point (already snapped). */
   onMovePoint?(pointId: string, x: number, y: number): void;
+  /** The points drag even when the graph is not `interactive` (on the board, with the Select tool). */
+  draggablePoints?: boolean;
   /**
    * The graph is being edited: dragging it (with a mouse or one finger) moves its
    * view, and a pinch or the mouse wheel zooms. Its points still drag as before.
@@ -188,6 +190,7 @@ export function GraphView({
   graph,
   id,
   onMovePoint,
+  draggablePoints = false,
   interactive = false,
   onViewChange,
   onLiveView,
@@ -398,7 +401,7 @@ export function GraphView({
         view={view}
         lineWidth={lineWidth}
         textSize={textSize}
-        onMovePoint={interactive ? onMovePoint : undefined}
+        onMovePoint={interactive || draggablePoints ? onMovePoint : undefined}
         hitWidth={piecesHitWidth}
         highlight={highlight}
         functions={graph.functions}

@@ -1,57 +1,50 @@
 import type { MathfieldElement } from "mathlive";
-import { Check, CircleHelp, Lightbulb, Redo2, Square, Undo2, Volume2, X } from "lucide-react";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { Check, Lightbulb, MoreHorizontal, Square, Volume2, X } from "lucide-react";
+import { Fragment, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { announce } from "../../a11y/announcer";
+import type { CanvasController } from "../../canvas";
 import type { WorkspaceActions } from "../../doc/actions";
 import { displayName } from "../../doc/naming";
 import type { Equation } from "../../doc/types";
 import {
   cannotSolve,
   checkStep,
+  describeSolving,
   hintFor,
   phraseText,
   solvedMessage,
   solvedState,
   solvingVariables,
-  stepNote,
+  splitRelation,
   type Phrase,
 } from "../../math/solving";
 import { speakLatex } from "../../math/speech";
+import { useMediaQuery, useSettings } from "../../settings/settings";
 import { setModeCommands, type ModeCommands } from "../../voice/voice";
 import { SOLVE_HINT_EVENT, solvingCommand } from "../../voice/solvingCommands";
-import { Button } from "../Button";
-import { SelectField } from "../fields";
-import { Island } from "../Island";
+import { Button, Menu, type MenuItem } from "../base";
+import { ISLAND } from "../base/styles";
+import { useCanvasZoom } from "../canvasZoom";
 import { focusField } from "../focusField";
 import { EquationView } from "../math/EquationView";
-import { MathField } from "../math/MathField";
-import { ReadingStrip } from "../ReadingStrip";
-import { VoiceIsland, VoiceStrip } from "../VoiceControls";
+import { manageKeyboard } from "../math/keyboardPolicy";
+import { onVirtualReturn } from "../math/virtualReturn";
+import { useKeyboardInset } from "../math/useKeyboardInset";
+import { plainLetters } from "../../math/mathlive-setup";
 
 export interface SolveStepsProps {
   equation: Equation;
   actions: WorkspaceActions;
   onClose(): void;
+  /** The board it's solved on: the equation's box, read each frame, says where the lines go. */
+  canvas: RefObject<CanvasController | null>;
   read: { supported: boolean; speaking: boolean; read(text: string): void; stop(): void };
-  history: { canUndo: boolean; canRedo: boolean; undoLabel?: string; redoLabel?: string };
 }
 
-/** What the last check or hint said, for the step that was in the field. */
-interface Feedback {
-  readonly tone: "right" | "wrong" | "note";
-  readonly phrase: Phrase;
-  /** Said by the announcer, when it says more than is shown here (the answer, shown in its own box). */
-  readonly spoken?: Phrase;
-  /** The step it's about. */
-  readonly latex: string;
-  /** It wasn't kept, but could be anyway (it changes the answer, or couldn't be checked). */
-  readonly canKeep: boolean;
-}
-
-/** Size of the steps' math, in pixels: big enough to read at a glance. */
-const STEP_SIZE = 30;
 /** Size of math inside sentences, in pixels. */
 const PHRASE_SIZE = 19;
+/** Room between the equation's box and the card's edge. */
+const PAD = 12;
 
 /** A sentence with bits of math in it: the math typeset, and said as words to screen readers. */
 export function PhraseView({ phrase }: { phrase: Phrase }) {
@@ -73,169 +66,285 @@ export function PhraseView({ phrase }: { phrase: Phrase }) {
   );
 }
 
+const RELATIONS: readonly { latex: string; glyph: string; name: string }[] = [
+  { latex: "<", glyph: "<", name: "less than" },
+  { latex: "\\le", glyph: "≤", name: "less than or equal to" },
+  { latex: ">", glyph: ">", name: "greater than" },
+  { latex: "\\ge", glyph: "≥", name: "greater than or equal to" },
+];
+
+/** A line cut at its relation sign: its two sides and the sign. A line with none is all on the left. */
+function partsOf(latex: string) {
+  const split = splitRelation(latex);
+  return split ? split : { left: latex, relation: "", right: "" };
+}
+
+type Mark = "ok" | "wrong" | null;
+
 /**
- * Solving an equation step by step (SPEC Phase 4, item 13): the steps so far,
- * one under another, and a field holding the last one for the student to
- * change into the next. Each step is checked when Enter is pressed: a right one
- * is kept, with what it did ("subtract 3 from both sides"); a wrong one isn't,
- * and the student is told what went wrong. Hints go a step further each time:
- * where to look, the move to make, then the next step itself, put in the field
- * to check. Covers the board like Interactive graphing; steps are kept on the
- * equation, one undo step each.
+ * Solving an equation step by step, on the board (docs/modes-plan.md, Step 2; the Solving design): the equation
+ * grows downward, one line per step, every line lined up on its sign. The line being written has a field for each
+ * side (Tab moves between them); Enter checks it. The only feedback is an optional green check or red X beside the
+ * line (a teacher setting), and a hint line, also optional. A wrong line stays, marked, and the next one opens under
+ * it. The steps are kept on the equation, one undo step each. Escape, or a press away from it, stops.
+ *
+ * It lies over the equation's own box (read each frame, so it follows the board) and hides it. The lines are one
+ * CSS grid of left side, sign, right side and mark, so every line, the one being written too, is on the same sign.
  */
-export function SolveSteps({ equation, actions, onClose, read, history }: SolveStepsProps) {
-  const titleId = useId();
+export function SolveSteps({ equation, actions, onClose, canvas, read }: SolveStepsProps) {
+  const marksOn = useSettings((s) => s.solveMarks);
+  const hintsOn = useSettings((s) => s.solveHints);
+  const zoom = useCanvasZoom((s) => s.zoom);
   const name = displayName(equation);
   const variables = useMemo(() => solvingVariables(equation.latex), [equation.latex]);
   const problem = cannotSolve(equation.latex);
   const [chosen, setChosen] = useState(equation.solving?.variable ?? variables[0] ?? "x");
   const variable = equation.solving?.variable ?? chosen;
   const steps = useMemo(() => equation.solving?.steps ?? [], [equation.solving]);
-  const last = steps.at(-1)?.latex ?? equation.latex;
+  // A wrong line stays on the board, marked, but the next one goes on from the last line that was not wrong.
+  const { lines, last } = useMemo(() => {
+    let base = equation.latex;
+    const all = [{ latex: equation.latex, ...partsOf(equation.latex), mark: null as Mark }];
+    for (const step of steps) {
+      const check = checkStep(base, step.latex, variable);
+      const mark: Mark = check.kind === "same" ? "ok" : check.kind === "different" ? "wrong" : null;
+      all.push({ latex: step.latex, ...partsOf(step.latex), mark });
+      if (check.kind !== "different") base = step.latex;
+    }
+    return { lines: all, last: base };
+  }, [equation.latex, steps, variable]);
   const solved = problem ? null : solvedState(last, variable);
-  const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const hint = useMemo(() => (problem ? null : hintFor(last, variable)), [problem, last, variable]);
   const [hints, setHints] = useState({ for: "", level: 0 });
   const hintLevel = hints.for === `${variable} ${last}` ? hints.level : 0;
-  const hint = useMemo(() => (problem ? null : hintFor(last, variable)), [problem, last, variable]);
-  const field = useRef<MathfieldElement | null>(null);
-  const [draft, setDraft] = useState(last);
+  const [relationChoice, setRelationChoice] = useState<{ after: string; latex: string } | null>(null);
+  const lastRelation = partsOf(last).relation || "=";
+  const relation = relationChoice?.after === last ? relationChoice.latex : lastRelation;
+  const [unreadable, setUnreadable] = useState(false);
+  const [draftEmpty, setDraftEmpty] = useState(true);
 
-  // Whatever changes the last step (a step kept, taken back, undone) puts it in the field to change next.
-  const shown = useRef(last);
+  const keyboardInset = useKeyboardInset();
+  const inset = useRef(0);
   useEffect(() => {
-    if (shown.current === last) return;
-    shown.current = last;
-    if (field.current && field.current.value !== last) field.current.value = last;
-    setDraft(last);
-  }, [last]);
+    inset.current = keyboardInset;
+  });
+  const root = useRef<HTMLDivElement>(null);
+  const card = useRef<HTMLDivElement>(null);
+  const left = useRef<MathfieldElement | null>(null);
+  const right = useRef<MathfieldElement | null>(null);
 
-  const say = (next: Feedback | null, priority: "polite" | "assertive" = "polite") => {
-    setFeedback(next);
-    if (next) announce(phraseText(next.spoken ?? next.phrase), priority);
+  // The card lies over the equation's box and follows it as the board moves; the bar goes under it.
+  useEffect(() => {
+    let frame = 0;
+    const place = () => {
+      const el = root.current;
+      const box = canvas.current?.screenBounds(equation.id);
+      if (el && box) {
+        // Kept on screen: a bar that is wider than the card (on a phone) would otherwise run off the right edge.
+        const fits = window.innerWidth - el.offsetWidth - 8;
+        el.style.left = `${Math.max(0, Math.min(box.left - PAD, fits))}px`;
+        // The on-screen keyboard covers the bottom of the screen: the lines and bar are kept above it.
+        const above = window.innerHeight - inset.current - el.offsetHeight - 8;
+        const top = inset.current ? Math.max(0, Math.min(box.top - PAD, above)) : Math.max(0, box.top - PAD);
+        el.style.top = `${top}px`;
+        el.style.minWidth = `${box.width + 2 * PAD}px`;
+        el.style.visibility = "visible";
+      }
+      frame = requestAnimationFrame(place);
+    };
+    place();
+    return () => cancelAnimationFrame(frame);
+  }, [canvas, equation.id]);
+
+  const writeInto = (latex: string) => {
+    const parts = splitRelation(latex);
+    if (left.current) left.current.value = parts ? parts.left : latex;
+    if (right.current) right.current.value = parts ? parts.right : "";
+    if (parts) setRelationChoice({ after: last, latex: parts.relation });
+    setDraftEmpty(!latex.trim());
+    setUnreadable(false);
+    if (left.current) focusField(parts && !parts.right ? right.current! : (right.current ?? left.current));
   };
 
-  const keep = (latex: string, said: Phrase) => {
-    actions.addSolveStep(equation.id, latex, variable);
-    shown.current = latex;
-    setDraft(latex);
-    const state = solvedState(latex, variable);
-    const done = state ? solvedMessage(state, variable, equation.latex) : [];
-    const spoken = done.length ? [...said, " ", ...done] : said;
-    say({ tone: "right", phrase: said, spoken, latex, canKeep: false });
+  /** Focus is in a menu (the bar's More): a person chose it on purpose, so a field must not take it back. */
+  const inMenu = () => !!document.activeElement?.closest('[role="menu"]');
+
+  const joined = () => {
+    const l = (left.current?.value ?? "").trim();
+    const r = (right.current?.value ?? "").trim();
+    return { l, r, latex: `${l} ${relation} ${r}`.trim() };
   };
 
   const check = () => {
-    const latex = (field.current?.value ?? draft).trim();
-    const result = checkStep(last, latex, variable);
-    switch (result.kind) {
-      case "same":
-        keep(latex, result.message);
-        return;
-      case "different":
-        say({ tone: "wrong", phrase: result.message, latex, canKeep: true }, "assertive");
-        return;
-      case "unchecked":
-        say({ tone: "note", phrase: result.message, latex, canKeep: true });
-        return;
-      default:
-        say({ tone: "note", phrase: result.message, latex, canKeep: false });
+    const { l, r, latex } = joined();
+    if (!l && !r) {
+      announce("Write the next line first.");
+      return;
     }
-  };
-
-  const keepAnyway = () => {
-    if (!feedback?.canKeep) return;
-    keep(feedback.latex, ["Kept it as it is."]);
+    const result = checkStep(last, latex, variable);
+    if (result.kind === "unreadable") {
+      setUnreadable(true);
+      announce(phraseText(result.message), "assertive");
+      return;
+    }
+    // Right or wrong, the line stays and the next one opens under it ("Keep it anyway" is the default now).
+    actions.addSolveStep(equation.id, latex, variable);
+    if (left.current) left.current.value = "";
+    if (right.current) right.current.value = "";
+    setDraftEmpty(true);
+    setUnreadable(false);
+    if (left.current) focusField(left.current, inMenu);
+    const state = solvedState(latex, variable);
+    const said = marksOn
+      ? result.kind === "same"
+        ? "Correct."
+        : result.kind === "different"
+          ? "Not right yet."
+          : "Added."
+      : "Added.";
+    const done = state ? ` ${phraseText(solvedMessage(state, variable, equation.latex))}` : "";
+    announce(`${said}${done}`, result.kind === "different" && marksOn ? "assertive" : "polite");
   };
 
   const takeBack = () => {
     if (!steps.length) return;
     actions.removeSolveStep(equation.id);
-    setFeedback(null);
-    if (field.current) focusField(field.current);
+    setUnreadable(false);
+    if (left.current) focusField(left.current, inMenu);
   };
 
   const nextHint = () => {
-    if (!hint) return;
+    if (!hintsOn || !hint) return;
     if (hint.kind !== "hint") {
-      say({ tone: "note", phrase: hint.message, latex: last, canKeep: false });
-      if (hint.kind === "done" && hint.next) putInField(hint.next);
+      announce(phraseText(hint.message));
+      if (hint.kind === "done" && hint.next) writeInto(hint.next);
       return;
     }
     const level = Math.min(3, hintLevel + 1);
     setHints({ for: `${variable} ${last}`, level });
-    setFeedback(null);
-    if (level === 1) announce(phraseText(hint.nudge));
-    else if (level === 2) announce(phraseText(hint.move));
+    if (level === 1) announce(`Hint: ${phraseText(hint.nudge)}`);
+    else if (level === 2) announce(`Hint: ${phraseText(hint.move)}`);
     else if (hint.next) {
-      putInField(hint.next);
-      announce(`The next step is in the box: ${speakLatex(hint.next)}. Press Enter to check it.`);
+      writeInto(hint.next);
+      announce(`The next line is in the boxes: ${speakLatex(hint.next)}. Press Enter to check it.`);
     }
   };
 
-  const putInField = (latex: string) => {
-    const el = field.current;
-    if (!el) return;
-    el.value = latex;
-    setDraft(latex);
-    focusField(el);
+  const showNextStep = () => {
+    if (!hintsOn || hint?.kind !== "hint" || !hint.next) return nextHint();
+    setHints({ for: `${variable} ${last}`, level: 3 });
+    writeInto(hint.next);
+    announce(`The next line is in the boxes: ${speakLatex(hint.next)}. Press Enter to check it.`);
   };
 
   const chooseVariable = (letter: string) => {
     if (equation.solving) actions.setSolveVariable(equation.id, letter);
     else setChosen(letter);
-    setFeedback(null);
   };
 
-  // Enter in the field checks the step; "hint" said in it gives a hint.
-  const handlers = useRef({ check, nextHint });
+  // The newest handlers, for the fields' listeners (set up once).
+  const handlers = useRef({ check, nextHint, last });
   useEffect(() => {
-    handlers.current = { check, nextHint };
+    handlers.current = { check, nextHint, last };
   });
-  const attachField = (el: MathfieldElement | null) => {
-    field.current = el;
+  const attach = (side: "left" | "right") => (el: MathfieldElement | null) => {
+    (side === "left" ? left : right).current = el;
   };
   useEffect(() => {
-    const el = field.current;
-    if (!el) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== "Enter" || e.shiftKey) return;
-      e.preventDefault();
-      e.stopPropagation();
-      // A frame later, once the math field has taken in every key typed before Enter.
-      requestAnimationFrame(() => handlers.current.check());
-    };
-    const onInput = () => setDraft(el.value);
-    const onHint = () => handlers.current.nextHint();
-    el.addEventListener("keydown", onKeyDown, true);
-    el.addEventListener("input", onInput);
-    el.addEventListener(SOLVE_HINT_EVENT, onHint);
-    return () => {
-      el.removeEventListener("keydown", onKeyDown, true);
-      el.removeEventListener("input", onInput);
-      el.removeEventListener(SOLVE_HINT_EVENT, onHint);
-    };
+    const cleanups: (() => void)[] = [];
+    for (const el of [left.current, right.current]) {
+      if (!el) continue;
+      plainLetters(el);
+      cleanups.push(manageKeyboard(el));
+      // The on-screen keyboard lives in the page, as MathField sets it (otherwise it may not be built at all).
+      const onFocusIn = () => {
+        if (window.mathVirtualKeyboard) window.mathVirtualKeyboard.container = document.body;
+      };
+      el.addEventListener("focusin", onFocusIn);
+      cleanups.push(() => el.removeEventListener("focusin", onFocusIn));
+      const onKeyDown = (e: KeyboardEvent) => {
+        if (e.key !== "Enter" || e.shiftKey) return;
+        e.preventDefault();
+        e.stopPropagation();
+        // A frame later, once the math field has taken in every key typed before Enter.
+        requestAnimationFrame(() => handlers.current.check());
+      };
+      const onInput = () => {
+        // A sign typed or said in the left field (“x equals 4”) moves the rest to the right side.
+        if (el === left.current) {
+          const parts = splitRelation(el.value);
+          if (parts && right.current) {
+            el.value = parts.left;
+            right.current.value = parts.right;
+            setRelationChoice({ after: handlers.current.last, latex: parts.relation });
+            focusField(right.current);
+          }
+        }
+        setUnreadable(false);
+        setDraftEmpty(!(left.current?.value.trim() || right.current?.value.trim()));
+      };
+      const onHint = () => handlers.current.nextHint();
+      el.addEventListener("keydown", onKeyDown, true);
+      el.addEventListener("input", onInput);
+      el.addEventListener(SOLVE_HINT_EVENT, onHint);
+      const stopReturn = onVirtualReturn(el, () => handlers.current.check());
+      cleanups.push(() => {
+        stopReturn();
+        el.removeEventListener("keydown", onKeyDown, true);
+        el.removeEventListener("input", onInput);
+        el.removeEventListener(SOLVE_HINT_EVENT, onHint);
+      });
+    }
+    return () => cleanups.forEach((c) => c());
   }, [problem]);
 
-  // Escape leaves (once the math keyboard, if it's up, is put away).
+  // Escape stops (once the math keyboard, if it's up, is put away); so does a press away from the lines and bar.
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || window.mathVirtualKeyboard?.visible) return;
+      // A menu of the bar's takes its own Escape.
+      if ((e.target as Element | null)?.closest?.('[role="menu"]')) return;
       e.preventDefault();
       e.stopPropagation();
       onClose();
     };
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as Element | null;
+      if (!target || target.closest("[data-solving], .ML__keyboard, [role='tooltip']")) return;
+      onClose();
+    };
     window.addEventListener("keydown", onKeyDown, true);
-    return () => window.removeEventListener("keydown", onKeyDown, true);
+    document.addEventListener("pointerdown", onPointerDown, true);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown, true);
+      document.removeEventListener("pointerdown", onPointerDown, true);
+    };
   }, [onClose]);
 
-  // Starts in the field, and gives focus back where it was when it closes.
+  // On a phone the equation moves to the middle of the top of the screen, where the lines grow downward above
+  // the keyboard; the view goes back when this stops. (On a larger screen the equation stays where it is.)
+  const phone = useMediaQuery("(width < 48rem)");
+  useEffect(() => {
+    const board = document.getElementById("canvas-region")?.getBoundingClientRect();
+    if (!phone || !board) return;
+    const view = canvas.current;
+    view?.zoomToObject(equation.id, {
+      margin: { left: 16, right: 16, top: 88, bottom: Math.max(0, board.height * 0.55) },
+      maxZoom: 1.5,
+    });
+    return () => view?.restoreView();
+    // Once, when it opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phone]);
+
+  // Starts in the left field, and gives focus back where it was when it stops.
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
-    const stopFocusing = field.current ? focusField(field.current) : () => {};
+    const stopFocusing = left.current ? focusField(left.current) : () => {};
     announce(
       problem
-        ? `Solve step by step: ${problem}`
-        : `Solving ${name} step by step. The last step is in the box: change it into the next step, then press Enter to check it. Ask for a hint if you're stuck.`,
+        ? `Solve: ${problem}`
+        : `Solving ${name}. Write the next line: the left side, Tab, the right side, then press Enter to check it.`,
     );
     return () => {
       stopFocusing();
@@ -244,19 +353,10 @@ export function SolveSteps({ equation, actions, onClose, read, history }: SolveS
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when it opens
   }, []);
 
-  const readAloud = () => {
-    const lines = [`${name}: ${speakLatex(equation.latex) || "empty"}.`];
-    let previous = equation.latex;
-    steps.forEach((step, i) => {
-      const note = phraseText(stepNote(previous, step.latex, variable).spoken);
-      lines.push(`Step ${i + 1}: ${speakLatex(step.latex)}. ${note}`);
-      previous = step.latex;
-    });
-    if (solved) lines.push(phraseText(solvedMessage(solved, variable, equation.latex)));
-    return lines.join(" ");
-  };
+  const readAloud = () =>
+    `${name}: ${speakLatex(equation.latex) || "empty"}. ${describeSolving(equation.latex, equation.solving)}`.trim();
 
-  // What's said while it's open, away from the field: "hint", "check", "take it back", "done", or the next step.
+  // What's said while it's open, away from the fields: "hint", "check", "take it back", "done", or the next line.
   const voice = useRef<ModeCommands>(() => null);
   const runVoice: ModeCommands = (alternatives) => {
     const resolved = solvingCommand(alternatives);
@@ -268,7 +368,7 @@ export function SolveSteps({ equation, actions, onClose, read, history }: SolveS
     switch (command.kind) {
       case "done":
         onClose();
-        return said(`Closed solving ${name}`, true);
+        return said(`Stopped solving ${name}`, true);
       case "undo":
         return actions.undo() ? said("Undid the last change") : { ok: false, message: "Nothing to undo", heard };
       case "redo":
@@ -281,18 +381,19 @@ export function SolveSteps({ equation, actions, onClose, read, history }: SolveS
         read.stop();
         return said("Stopped");
       case "hint":
+        if (!hintsOn) return { ok: false, message: "Hints are off in Settings.", heard };
         nextHint();
         return said("Hint");
       case "check":
         check();
-        return said("Checked the step");
+        return said("Checked the line");
       case "takeBack":
-        if (!steps.length) return { ok: false, message: "There are no steps to take back yet.", heard };
+        if (!steps.length) return { ok: false, message: "There are no lines to take back yet.", heard };
         takeBack();
-        return said("Took back the last step");
+        return said("Took back the last line");
       case "step":
-        putInField(command.latex);
-        return said(`Typed ${speakLatex(command.latex)}. Say “done” or press Enter to check it.`, true);
+        writeInto(command.latex);
+        return said(`Typed ${speakLatex(command.latex)}. Say “check” or press Enter to check it.`, true);
     }
   };
   useEffect(() => {
@@ -303,258 +404,222 @@ export function SolveSteps({ equation, actions, onClose, read, history }: SolveS
     return () => setModeCommands(null);
   }, []);
 
-  const hintLabel =
-    hint?.kind === "hint"
-      ? hintLevel === 0
-        ? "Hint"
-        : hintLevel === 1
-          ? "Another hint"
-          : "Show me the next step"
-      : "Hint";
-  const showKeep = feedback?.canKeep && feedback.latex === draft.trim();
+  const fontSize = Math.max(14, equation.fontSize * zoom);
+  const markFor = (mark: Mark) => (marksOn ? mark : null);
+  const more: MenuItem[] = [
+    { label: "Take back", disabled: !steps.length, onSelect: takeBack, data: { "data-solve-take-back": "" } },
+    ...(hintsOn && hint?.kind === "hint" && hint.next
+      ? [{ label: "Show me the next step", onSelect: showNextStep, data: { "data-solve-next": "" } } satisfies MenuItem]
+      : []),
+    ...(lastRelation !== "="
+      ? RELATIONS.filter((r) => r.latex !== relation).map(
+          (r) =>
+            ({
+              label: `Use ${r.glyph} (${r.name})`,
+              onSelect: () => setRelationChoice({ after: last, latex: r.latex }),
+            }) satisfies MenuItem,
+        )
+      : []),
+    ...variables
+      .filter((v) => v !== variable)
+      .map(
+        (v) => ({ label: `Solve for ${v}`, onSelect: () => chooseVariable(v), groupStart: false }) satisfies MenuItem,
+      ),
+    { label: "Stop solving", onSelect: onClose, data: { "data-solve-done": "" } },
+  ];
 
+  const cell = "py-1";
   return (
     <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby={titleId}
+      ref={root}
+      role="group"
+      aria-label={`Solving ${name}`}
       data-testid="solve-steps"
+      data-solving=""
+      data-solve-steps=""
       data-keeps-editing=""
-      className="fixed inset-0 z-[30] flex flex-col bg-bg text-fg"
+      className="pointer-events-none fixed z-(--mc-z-bar) flex flex-col items-start gap-3 text-fg"
+      style={{ visibility: "hidden" }}
     >
-      <header className="flex flex-wrap items-center gap-2 border-b-2 border-border p-2">
-        <h2 id={titleId} className="mr-auto px-1 text-lg font-bold">
-          Solve step by step: {name}
-        </h2>
-        <Island role="group" aria-label="History" className="shadow-none">
-          <Button
-            variant="ghost"
-            iconOnly
-            icon={<Undo2 size={22} />}
-            disabled={!history.canUndo}
-            title={history.undoLabel ? `Undo: ${history.undoLabel}` : "Undo"}
-            onClick={() => actions.undo()}
-          >
-            Undo
-          </Button>
-          <Button
-            variant="ghost"
-            iconOnly
-            icon={<Redo2 size={22} />}
-            disabled={!history.canRedo}
-            title={history.redoLabel ? `Redo: ${history.redoLabel}` : "Redo"}
-            onClick={() => actions.redo()}
-          >
-            Redo
-          </Button>
-        </Island>
-        <VoiceIsland />
-        {read.supported ? (
-          <Island role="group" aria-label="Read aloud" className="shadow-none">
-            {read.speaking ? (
-              <Button variant="ghost" icon={<Square size={18} />} onClick={read.stop}>
-                Stop
-              </Button>
-            ) : (
-              <Button variant="ghost" icon={<Volume2 size={20} />} onClick={() => read.read(readAloud())}>
-                Read steps
-              </Button>
-            )}
-          </Island>
-        ) : null}
-        <Button variant="primary" icon={<Check size={20} />} onClick={onClose} data-solve-done="">
-          Done
-        </Button>
-      </header>
-      <div className="flex flex-col gap-1 empty:hidden">
-        <ReadingStrip />
+      <div
+        ref={card}
+        data-testid="solve-card"
+        className="pointer-events-auto rounded-(--mc-radius-lg) border-2 border-accent bg-bg"
+        style={{ padding: PAD, fontSize }}
+      >
+        {problem ? (
+          <p className="max-w-80 text-(length:--mc-text-base)" data-testid="solve-problem">
+            {problem} Change the equation in the details panel, then try again.
+          </p>
+        ) : (
+          <>
+            <div
+              role="list"
+              aria-label="Steps"
+              data-testid="solve-step-list"
+              className="grid items-center gap-x-[0.35em]"
+              style={{ gridTemplateColumns: "auto auto auto 1fr" }}
+            >
+              {lines.map((line, i) => (
+                <Fragment key={i}>
+                  {i ? <Rule /> : null}
+                  <div
+                    role="listitem"
+                    aria-label={`${i === 0 ? "Start" : `Step ${i}`}: ${speakLatex(line.latex) || "empty"}`}
+                    data-step={i === 0 ? undefined : i}
+                    className="contents"
+                  >
+                    <span className={`${cell} justify-self-end`} data-side="left">
+                      <EquationView latex={line.left} fontSize={fontSize} decorative />
+                    </span>
+                    <span className={`${cell} px-[0.1em]`} data-side="relation">
+                      <EquationView latex={line.relation} fontSize={fontSize} decorative />
+                    </span>
+                    <span className={cell} data-side="right">
+                      <EquationView latex={line.right} fontSize={fontSize} decorative />
+                    </span>
+                    <span className="justify-self-end ps-3">
+                      <MarkView mark={markFor(line.mark)} />
+                    </span>
+                  </div>
+                </Fragment>
+              ))}
+              {lines.length ? <Rule /> : null}
+              <div role="listitem" aria-label="Next line" className="contents" data-testid="solve-new-line">
+                <span className={`${cell} justify-self-end`}>
+                  <math-field
+                    ref={attach("left")}
+                    aria-label="Left side"
+                    className="mc-solve-side"
+                    data-testid="solve-left"
+                  />
+                </span>
+                <span className={`${cell} px-[0.1em]`} data-side="relation">
+                  {lastRelation === "=" ? (
+                    <EquationView latex="=" fontSize={fontSize} decorative />
+                  ) : (
+                    <Menu
+                      aria-label={`Relation: ${RELATIONS.find((r) => r.latex === relation)?.name ?? "equal to"}`}
+                      variant="quiet"
+                      // Tab goes from one side to the other; the sign is changed here with the pointer, or in More.
+                      tabIndex={-1}
+                      className="px-2 text-[length:inherit]"
+                      items={RELATIONS.map((r) => ({
+                        label: `${r.glyph} ${r.name}`,
+                        onSelect: () => setRelationChoice({ after: last, latex: r.latex }),
+                      }))}
+                    >
+                      <span aria-hidden="true">{RELATIONS.find((r) => r.latex === relation)?.glyph ?? "="}</span>
+                    </Menu>
+                  )}
+                </span>
+                <span className={cell}>
+                  <math-field
+                    ref={attach("right")}
+                    aria-label="Right side"
+                    className="mc-solve-side"
+                    data-testid="solve-right"
+                  />
+                </span>
+                <span className="justify-self-end ps-3">
+                  {unreadable ? <MarkView mark={markFor("wrong")} /> : null}
+                </span>
+              </div>
+            </div>
+
+            {solved ? (
+              <section
+                aria-label="Solved"
+                data-testid="solve-solved"
+                className="mt-2 text-(length:--mc-text-base) font-semibold text-muted"
+              >
+                <PhraseView phrase={solvedMessage(solved, variable, equation.latex)} />
+              </section>
+            ) : null}
+            {hintsOn && hint?.kind === "hint" && hintLevel > 0 && !solved ? (
+              <p data-testid="solve-hints" className="mt-2 text-(length:--mc-text-base) text-muted">
+                <span>Hint: </span>
+                <PhraseView phrase={hintLevel === 1 ? hint.nudge : hint.move} />
+                {hintLevel > 2 && hint.next ? (
+                  <span> The next line is in the boxes. Press Enter to check it.</span>
+                ) : null}
+              </p>
+            ) : null}
+          </>
+        )}
       </div>
 
-      <div className="relative min-h-0 flex-1 overflow-y-auto bg-surface-2">
-        <div className="mx-auto flex max-w-3xl flex-col gap-4 p-4 pb-24" data-solve-steps="">
-          {problem ? (
-            <p className="rounded-md border-2 border-border bg-bg p-3" data-testid="solve-problem">
-              {problem} Change the equation in the details panel, then try again.
-            </p>
+      <div
+        role="toolbar"
+        aria-label="Equation tools"
+        data-floating-bar=""
+        data-testid="solve-bar"
+        className={`${ISLAND} pointer-events-auto`}
+      >
+        <Button
+          variant="primary"
+          icon={<Check size={20} />}
+          onClick={check}
+          disabled={Boolean(problem) || draftEmpty}
+          data-solve-check=""
+          className="min-h-(--mc-size-target-key)"
+        >
+          Check
+        </Button>
+        {hintsOn ? (
+          <Button
+            iconOnly
+            variant="quiet"
+            icon={<Lightbulb size={20} />}
+            aria-label={hintLevel >= 2 ? "Show me the next step" : hintLevel === 1 ? "Another hint" : "Hint"}
+            disabled={Boolean(problem) || !hint}
+            onClick={nextHint}
+            data-solve-hint=""
+          />
+        ) : null}
+        {read.supported ? (
+          read.speaking ? (
+            <Button
+              iconOnly
+              variant="quiet"
+              icon={<Square size={18} />}
+              aria-label="Stop reading"
+              onClick={read.stop}
+            />
           ) : (
-            <>
-              {variables.length > 1 ? (
-                <div className="max-w-60">
-                  <SelectField
-                    label="Solve for"
-                    value={variable}
-                    options={variables.map((v) => ({ value: v, label: v }))}
-                    onChange={chooseVariable}
-                  />
-                </div>
-              ) : (
-                <p className="text-muted">
-                  Solving for <PhraseView phrase={[{ math: variable }]} />
-                </p>
-              )}
-
-              <ol aria-label="Steps" className="flex flex-col gap-2" data-testid="solve-step-list">
-                <li className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md border-2 border-border bg-bg px-3 py-2">
-                  <span className="w-16 shrink-0 text-sm font-semibold text-muted">Start</span>
-                  <EquationView latex={equation.latex} fontSize={STEP_SIZE} />
-                </li>
-                {steps.map((step, i) => (
-                  <StepItem
-                    key={step.id}
-                    number={i + 1}
-                    previous={i === 0 ? equation.latex : steps[i - 1]!.latex}
-                    latex={step.latex}
-                    variable={variable}
-                  />
-                ))}
-              </ol>
-
-              {solved ? (
-                <section
-                  aria-label="Solved"
-                  data-testid="solve-solved"
-                  className="rounded-md border-2 border-fg bg-bg p-3 font-semibold"
-                >
-                  <PhraseView phrase={solvedMessage(solved, variable, equation.latex)} />
-                </section>
-              ) : null}
-
-              <section
-                aria-label="Next step"
-                className="flex flex-col gap-2 rounded-md border-2 border-border bg-bg p-3"
-              >
-                <div className="mc-solve-field">
-                  <MathField
-                    label={
-                      solved?.kind === "answer" || solved?.kind === "all" || solved?.kind === "none"
-                        ? "Another step (optional)"
-                        : "Next step"
-                    }
-                    value={last}
-                    fieldRef={attachField}
-                    hint="Change the last step into the next one, then press Enter to check it."
-                  />
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <Button variant="primary" icon={<Check size={20} />} onClick={check} data-solve-check="">
-                    Check
-                  </Button>
-                  <Button icon={<Lightbulb size={20} />} onClick={nextHint} data-solve-hint="">
-                    {hintLabel}
-                  </Button>
-                  {showKeep ? (
-                    <Button onClick={keepAnyway} data-solve-keep="">
-                      Keep it anyway
-                    </Button>
-                  ) : null}
-                  <Button
-                    icon={<Undo2 size={20} />}
-                    disabled={!steps.length}
-                    onClick={takeBack}
-                    data-solve-take-back=""
-                  >
-                    Take back the last step
-                  </Button>
-                </div>
-
-                {feedback ? (
-                  <p
-                    data-testid="solve-feedback"
-                    data-tone={feedback.tone}
-                    className={`flex items-start gap-2 rounded-md border-2 p-2 ${
-                      feedback.tone === "wrong"
-                        ? "border-danger"
-                        : feedback.tone === "right"
-                          ? "border-fg"
-                          : "border-border"
-                    }`}
-                  >
-                    <span aria-hidden="true" className="mt-1 shrink-0">
-                      {feedback.tone === "right" ? (
-                        <Check size={20} />
-                      ) : feedback.tone === "wrong" ? (
-                        <X size={20} className="text-danger" />
-                      ) : (
-                        <CircleHelp size={20} />
-                      )}
-                    </span>
-                    <span>
-                      <PhraseView phrase={feedback.phrase} />
-                    </span>
-                  </p>
-                ) : null}
-
-                {hint?.kind === "hint" && hintLevel > 0 ? (
-                  <div
-                    data-testid="solve-hints"
-                    className="flex flex-col gap-1 rounded-md border-2 border-dashed border-border p-2"
-                  >
-                    <p className="flex items-start gap-2">
-                      <Lightbulb size={20} aria-hidden="true" className="mt-1 shrink-0" />
-                      <span>
-                        <span className="sr-only">Hint: </span>
-                        <PhraseView phrase={hint.nudge} />
-                      </span>
-                    </p>
-                    {hintLevel > 1 ? (
-                      <p className="pl-7">
-                        <PhraseView phrase={hint.move} />
-                      </p>
-                    ) : null}
-                    {hintLevel > 2 && hint.next ? (
-                      <p className="pl-7 text-muted">The next step is in the box. Press Enter to check it.</p>
-                    ) : null}
-                  </div>
-                ) : null}
-              </section>
-            </>
-          )}
-        </div>
-        {/* Voice input's pill floats at the bottom, so nothing moves for it. */}
-        <VoiceStrip className="sticky inset-x-0 bottom-0 z-10 pb-2" />
+            <Button
+              iconOnly
+              variant="quiet"
+              icon={<Volume2 size={20} />}
+              aria-label="Read the steps aloud"
+              onClick={() => read.read(readAloud())}
+            />
+          )
+        ) : null}
+        <span aria-hidden="true" className="mx-1 my-1.5 w-px self-stretch bg-line" />
+        <Menu iconOnly variant="quiet" icon={<MoreHorizontal size={20} />} aria-label="More" items={more} />
       </div>
     </div>
   );
 }
 
-/** One kept step: its number, the step, and what it did (or that it changes the answer). */
-function StepItem({
-  number,
-  previous,
-  latex,
-  variable,
-}: {
-  number: number;
-  previous: string;
-  latex: string;
-  variable: string;
-}) {
-  const check = checkStep(previous, latex, variable);
-  const note = stepNote(previous, latex, variable);
-  const wrong = check.kind === "different";
-  const unchecked = check.kind === "unchecked" || check.kind === "unreadable";
+/** The dashed rule between lines. */
+function Rule() {
+  return <div aria-hidden="true" className="col-span-full border-t border-dashed border-line" />;
+}
+
+/** A line's mark: a green check ("Correct") or a red X ("Not right yet") on a 28 px disc. Shapes, so not color alone. */
+function MarkView({ mark }: { mark: Mark }) {
+  if (!mark) return null;
+  const ok = mark === "ok";
   return (
-    <li
-      className={`flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md border-2 bg-bg px-3 py-2 ${wrong ? "border-danger" : "border-border"}`}
-      data-step={number}
+    <span
+      role="img"
+      aria-label={ok ? "Correct" : "Not right yet"}
+      data-mark={mark}
+      className={`inline-flex size-7 items-center justify-center rounded-full ${ok ? "bg-ok-bg text-ok" : "bg-surface-2 text-danger"}`}
     >
-      <span className="w-16 shrink-0 text-sm font-semibold text-muted">Step {number}</span>
-      <EquationView latex={latex} fontSize={STEP_SIZE} />
-      <span className="flex items-center gap-1 text-muted">
-        <span aria-hidden="true">
-          {wrong ? <X size={18} className="text-danger" /> : unchecked ? <CircleHelp size={18} /> : <Check size={18} />}
-        </span>
-        {wrong ? (
-          <span className="font-semibold text-danger">Not the same answer as the step before</span>
-        ) : unchecked ? (
-          <span>Not checked</span>
-        ) : (
-          <span>
-            <span className="sr-only">Keeps the same answer. </span>
-            <PhraseView phrase={note.spoken} />
-          </span>
-        )}
-      </span>
-    </li>
+      {ok ? <Check size={16} strokeWidth={3} aria-hidden="true" /> : <X size={16} strokeWidth={3} aria-hidden="true" />}
+    </span>
   );
 }

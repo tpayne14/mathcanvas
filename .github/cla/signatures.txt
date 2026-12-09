@@ -1,0 +1,17 @@
+# People who have signed the MathCanvas Contributor License Agreement (CLA.md).
+#
+# To sign, add ONE line at the end, in a pull request that only you author, in this form:
+#
+#   your-github-username | Your Name | YYYY-MM-DD | CLA v1.0
+#
+# The line is public and permanent (it is in Git's history). Use the name you want credited.
+# Maintainers: check that the username on the line is the pull request's author.
+#
+# People and bots that need no signature (the project owner, who owns the code, and automatic updates):
+exempt: tpayne14
+# Commits the owner has Claude write (the owner's own work, directed and reviewed by them; the owner approved this):
+exempt: claude
+exempt: dependabot[bot]
+exempt: github-actions[bot]
+#
+# Signatures:

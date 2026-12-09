@@ -86,7 +86,8 @@ describe("ToolButton", () => {
   it("hides its name only visually when icon-only, and shows it as a tooltip", () => {
     render(<Dock iconOnly />);
     const pen = screen.getByRole("button", { name: "Pen" });
-    expect(pen).toHaveAttribute("title", "Pen");
+    // The native title is gone: a Tooltip shows the name on hover and on keyboard focus.
+    expect(pen).not.toHaveAttribute("title");
     expect(screen.getByText("Pen")).toHaveClass("sr-only");
   });
 

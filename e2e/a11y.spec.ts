@@ -3,10 +3,10 @@ import {
   addWithKeyboard,
   chooseFromMenu,
   expectAccessible,
-  focusBoard,
   mathOnBoard,
   openApp,
   outlineItems,
+  openSettings,
 } from "./helpers";
 
 const THEMES = ["light", "dark", "high-contrast"] as const;
@@ -45,7 +45,7 @@ test.describe("axe: no serious or critical violations", () => {
       await openApp(page);
       await setTheme(page, theme);
       await openApp(page);
-      await addWithKeyboard(page, { kind: "Equation", latex: "x^2+3x=10", x: 0, y: 0 });
+      await addWithKeyboard(page, { kind: "Formula", latex: "x^2+3x=10", x: 0, y: 0 });
       await expect(page.locator("#details-region math-field")).toBeVisible();
       await expectAccessible(page, testInfo, `equation-${theme}`);
       await addWithKeyboard(page, { kind: "Graph", latex: "y=mx+b", x: 300, y: 0 });
@@ -63,8 +63,7 @@ test.describe("axe: no serious or critical violations", () => {
       const graph = (await mathOnBoard(page).boundingBox())!;
       await page.mouse.dblclick(graph.x + graph.width * 0.25, graph.y + graph.height * 0.25);
       await expect(page.getByTestId("graph-edit")).toBeVisible();
-      await page.getByTestId("graph-edit").getByRole("button", { name: "View", exact: true }).click();
-      await expect(page.getByRole("textbox", { name: "x from" })).toBeVisible();
+      await expect(page.getByTestId("graph-edit").getByTestId("graph-sliders")).toBeVisible();
       await expectAccessible(page, testInfo, `graph-edit-${theme}`);
       await page.keyboard.press("Escape");
       await page.getByRole("button", { name: "Pen", exact: true }).click();
@@ -77,8 +76,8 @@ test.describe("axe: no serious or critical violations", () => {
   test("math keyboard open in the Add dialog", async ({ page }, testInfo) => {
     await openApp(page);
     await page.getByRole("button", { name: "Add object" }).click();
-    await page.getByRole("radio", { name: "Equation" }).check();
-    await page.getByRole("button", { name: "Math keyboard for Equation" }).click();
+    await page.getByRole("radio", { name: "Formula" }).check();
+    await page.getByRole("button", { name: "Math keyboard for Formula" }).click();
     await expect(page.locator("dialog .ML__keyboard .MLK__plate")).toBeVisible();
     await expectAccessible(page, testInfo, "math-keyboard");
   });
@@ -100,14 +99,15 @@ test.describe("axe: no serious or critical violations", () => {
 
   test("Keyboard shortcuts dialog", async ({ page }, testInfo) => {
     await openApp(page);
-    await page.getByRole("button", { name: "Keyboard shortcuts" }).click();
-    await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toContainText("Rectangle: Draw a rectangle");
+    await chooseFromMenu(page, "Keyboard shortcuts");
+    await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toContainText("Draw a rectangle");
     await expectAccessible(page, testInfo, "shortcuts-dialog");
   });
 
-  test("menu open, outline folded away", async ({ page }, testInfo) => {
+  test("menu open, drawers closed", async ({ page }, testInfo) => {
     await openApp(page);
-    await page.getByRole("button", { name: "Hide outline and details" }).click();
+    await page.getByRole("button", { name: "List", exact: true }).click();
+    await page.getByRole("button", { name: "Details", exact: true }).click();
     await page.getByRole("button", { name: "Menu", exact: true }).click();
     await expect(page.getByRole("button", { name: "Save file" })).toBeVisible();
     await expectAccessible(page, testInfo, "menu-folded");
@@ -118,21 +118,83 @@ test.describe("axe: no serious or critical violations", () => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Oval" });
     await expectAccessible(page, testInfo, "phone");
-    // On a phone the outline starts folded away and covers the screen when opened.
-    await page.getByRole("button", { name: "Show outline and details" }).click();
+    // On a phone the drawers start closed and one covers the board when opened.
+    // On a phone List and Details are in the Display panel.
+    await page.getByRole("button", { name: "Display", exact: true }).click();
+    const list = page.getByRole("group", { name: "Panels" }).getByRole("button", { name: "List", exact: true });
+    await list.click();
     await expect(outlineItems(page)).toHaveCount(1);
-    await expect(page.locator("#sidebar")).toHaveCSS("position", "fixed");
     await expectAccessible(page, testInfo, "phone-outline");
-    await page.getByRole("button", { name: "Hide outline and details" }).click();
-    await expect(page.getByRole("button", { name: "Show outline and details" })).toBeFocused();
+    await page.locator("#list-drawer").getByRole("button", { name: "Close" }).click();
+    await expect(page.getByRole("button", { name: "Display", exact: true })).toBeFocused();
   });
+});
+
+/** The Phase 1 shell (roadmap 1.1 to 1.7) in every theme: the top bar and its panels, the bar over a selection, and editing in place. */
+test.describe("axe: the Phase 1 shell", () => {
+  for (const theme of THEMES) {
+    test(`top bar panels, command box and the bar over a selection, ${theme} theme`, async ({ page }, testInfo) => {
+      await openApp(page);
+      await setTheme(page, theme);
+      await openApp(page);
+      await page.getByRole("button", { name: "Display", exact: true }).click();
+      await page.getByRole("radio", { name: "Teacher" }).click();
+      await expect(page.getByRole("radio", { name: "Teacher" })).toBeChecked();
+      await expectAccessible(page, testInfo, `aa-panel-${theme}`);
+      await page.keyboard.press("Escape");
+      await page.getByRole("button", { name: "Display", exact: true }).click();
+      await page.getByRole("combobox", { name: "Workspace" }).selectOption("algebra");
+      await page.keyboard.press("Escape");
+      await expectAccessible(page, testInfo, `workspace-${theme}`);
+      await page.getByRole("button", { name: "Class", exact: true }).click();
+      await expect(page.getByRole("dialog", { name: "Classes" })).toBeVisible();
+      await expectAccessible(page, testInfo, `class-${theme}`);
+      await page.keyboard.press("Escape");
+      await page.getByRole("combobox", { name: "What do you want to do?" }).click();
+      await page.keyboard.type("graph y = 3x");
+      await expect(page.getByRole("listbox", { name: "Things to do" }).getByRole("option").first()).toBeVisible();
+      // The box fades in: its colors are measured once it has (mid-fade, axe sometimes read the muted text as too faint).
+      await page.waitForTimeout(400);
+      await expectAccessible(page, testInfo, `command-box-${theme}`);
+      await page.keyboard.press("Escape");
+      await addWithKeyboard(page, { kind: "Rectangle", text: "Area" });
+      await expect(page.getByRole("toolbar", { name: "Rectangle tools" })).toBeVisible();
+      await expectAccessible(page, testInfo, `bar-${theme}`);
+    });
+
+    test(`geometry, graphing and solving in place, ${theme} theme`, async ({ page }, testInfo) => {
+      await openApp(page);
+      await setTheme(page, theme);
+      await openApp(page);
+      await page.getByRole("button", { name: "Geometry", exact: true }).click();
+      await page.mouse.click(420, 420);
+      await expect(page.getByRole("heading", { name: "Geometry: Geometry 1" })).toBeVisible();
+      await expect(page.getByTestId("focus-frame")).toBeVisible();
+      await expectAccessible(page, testInfo, `geometry-in-place-${theme}`);
+      await page.getByRole("button", { name: "Done", exact: true }).click();
+      await expect(page.getByTestId("focus-frame")).toHaveCount(0);
+
+      await page.getByRole("button", { name: "Graph", exact: true }).click();
+      await page.mouse.click(300, 260);
+      await expect(page.getByTestId("inline-math")).toBeFocused();
+      await page.keyboard.type("y=x");
+      await page.getByRole("button", { name: "Interactive graphing" }).click();
+      await expect(page.getByRole("heading", { name: /^Interactive graphing/ })).toBeVisible();
+      await expectAccessible(page, testInfo, `graphing-in-place-${theme}`);
+      await page.getByRole("button", { name: "Done", exact: true }).click();
+
+      await addWithKeyboard(page, { kind: "Formula", latex: "2x+3=7", x: 200, y: 20 });
+      await page.locator("#details-region").getByRole("button", { name: "Solve", exact: true }).click();
+      await expect(page.getByTestId("solve-steps")).toBeVisible();
+      await expectAccessible(page, testInfo, `solving-in-place-${theme}`);
+    });
+  }
 });
 
 test.describe("layout and targets", () => {
   for (const [setting, size] of [
-    ["compact", 36],
-    ["standard", 44],
-    ["large", 56],
+    ["compact", 40],
+    ["accessible", 56],
     ["largest", 64],
   ] as const) {
     test(`every visible button and option is at least ${size} by ${size} pixels (${setting})`, async ({ page }) => {
@@ -150,7 +212,7 @@ test.describe("layout and targets", () => {
               "button, [role=option], select, input:not([type=radio]):not([type=file]), textarea, label:has(input[type=radio])",
             ),
           ]
-            .filter((el) => !el.closest(".excalidraw"))
+            .filter((el) => !el.closest(".excalidraw") && !el.hasAttribute("data-swatch"))
             .map((el) => ({ el, r: el.getBoundingClientRect() }))
             .filter(({ r }) => r.width > 0 && r.height > 0 && (r.width < min - 0.5 || r.height < min - 0.5))
             .map(
@@ -163,15 +225,18 @@ test.describe("layout and targets", () => {
     });
   }
 
-  test("Larger buttons, saved before button sizes, becomes the Standard size", async ({ page }) => {
+  test("Larger buttons, saved before button sizes, becomes Compact, the Standard size's successor", async ({
+    page,
+  }) => {
     await page.addInitScript(() =>
       localStorage.setItem("mathcanvas-settings", JSON.stringify({ state: { largeTargets: true }, version: 2 })),
     );
     await openApp(page);
-    await expect(page.locator("html")).toHaveAttribute("data-targets", "standard");
-    await chooseFromMenu(page, "Settings");
-    await expect(page.getByRole("radio", { name: /^Standard/ })).toBeChecked();
-    await page.getByRole("radio", { name: /^Largest/ }).check();
+    await expect(page.locator("html")).toHaveAttribute("data-targets", "compact");
+    await openSettings(page, "Look and text");
+    await expect(page.getByRole("switch", { name: "Accessible sizes" })).not.toBeChecked();
+    await page.getByRole("switch", { name: "Accessible sizes" }).click();
+    await page.getByRole("switch", { name: "Largest (64 px)" }).click();
     await expect(page.locator("html")).toHaveAttribute("data-targets", "largest");
   });
 
@@ -205,40 +270,44 @@ test.describe("layout and targets", () => {
     });
   }
 
-  test("the canvas fills the screen, with the tools floating over it", async ({ page }) => {
+  test("the canvas fills the screen below the top bar, with the tools floating over it", async ({ page }) => {
     await openApp(page);
     const canvas = (await page.locator("#canvas-region").boundingBox())!;
     const tools = (await page.getByRole("group", { name: "Tools" }).boundingBox())!;
+    const view = page.viewportSize()!;
+    // The board fills the screen; the islands float over it, the tools in a dock at the bottom.
     expect(canvas.y).toBe(0);
-    expect(tools.y).toBeLessThan(canvas.y + 150);
-    expect(canvas.height).toBe(page.viewportSize()!.height);
+    expect(canvas.height).toBe(view.height);
+    expect(tools.y + tools.height).toBeGreaterThan(view.height - 120);
+    expect(tools.y).toBeGreaterThan(canvas.y + view.height / 2);
   });
 
-  test("the outline and details fold away sideways, and stay folded", async ({ page }) => {
+  test("the List and Details drawers close, stay closed, and open from their buttons, F6 and the skip link", async ({
+    page,
+  }) => {
     await openApp(page);
-    const canvasWidth = async () => (await page.locator("#canvas-region").boundingBox())!.width;
-    const before = await canvasWidth();
-    await page.getByRole("button", { name: "Hide outline and details" }).click();
-    await expect(page.locator("#outline-region")).toBeHidden();
-    const show = page.getByRole("button", { name: "Show outline and details" });
-    await expect(show).toBeFocused();
-    await expect(show).toHaveAttribute("aria-expanded", "false");
-    expect(await canvasWidth()).toBeGreaterThan(before + 200);
+    const list = page.getByRole("button", { name: "List", exact: true });
+    await expect(list).toHaveAttribute("aria-expanded", "true");
+    await page.locator("#list-drawer").getByRole("button", { name: "Close" }).click();
+    await expect(page.locator("#outline-region")).toHaveCount(0);
+    await expect(list).toBeFocused();
+    await expect(list).toHaveAttribute("aria-expanded", "false");
 
     await page.reload();
-    await expect(show).toBeVisible();
-    // F6 from the canvas reaches the folded sidebar's button.
-    await focusBoard(page);
-    await page.keyboard.press("F6");
-    await expect(show).toBeFocused();
-    await page.keyboard.press("Enter");
+    await expect(list).toBeVisible();
+    await expect(page.locator("#outline-region")).toHaveCount(0);
+    // The List button opens it again and moves focus in.
+    await list.click();
     await expect(page.locator("#outline-region")).toBeVisible();
+    await page.locator("#list-drawer").getByRole("button", { name: "Close" }).click();
 
     // The skip link opens it too.
-    await page.getByRole("button", { name: "Hide outline and details" }).click();
     await page.getByRole("link", { name: "Skip to outline" }).focus();
     await page.keyboard.press("Enter");
     await expect(page.locator("#outline-region")).toBeFocused();
+    // Escape inside a drawer closes it.
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#outline-region")).toHaveCount(0);
   });
 
   test("opening the outline never gives the page scroll bars or scrolls it", async ({ page }) => {
@@ -261,7 +330,7 @@ test.describe("layout and targets", () => {
         return { right: html.scrollWidth - html.clientWidth, below: html.scrollHeight - html.clientHeight, scrolled };
       });
     const still = { right: 0, below: 0, scrolled: [] };
-    const sidebar = page.locator("#sidebar-content");
+    const sidebar = page.locator("#details-drawer > div").last();
     const scrollsInside = () =>
       sidebar.evaluate((el) => ({
         down: el.scrollHeight > el.clientHeight,
@@ -271,14 +340,14 @@ test.describe("layout and targets", () => {
     expect(await shift()).toEqual(still);
     expect(await scrollsInside()).toEqual({ down: true, sideways: false });
 
-    // Folded away and opened again with its button.
-    await page.getByRole("button", { name: "Hide outline and details" }).click();
-    await page.getByRole("button", { name: "Show outline and details" }).click();
+    // Closed and opened again with its button.
+    await page.getByRole("button", { name: "List", exact: true }).click();
+    await page.getByRole("button", { name: "List", exact: true }).click();
     await expect(page.locator("#outline-region")).toBeVisible();
     expect(await shift()).toEqual(still);
 
     // With the skip link, which moves focus into it.
-    await page.getByRole("button", { name: "Hide outline and details" }).click();
+    await page.getByRole("button", { name: "List", exact: true }).click();
     await page.getByRole("link", { name: "Skip to outline" }).focus();
     await page.keyboard.press("Enter");
     await expect(page.locator("#outline-region")).toBeFocused();
@@ -292,14 +361,21 @@ test.describe("layout and targets", () => {
     expect(await scrollsInside()).toEqual({ down: true, sideways: false });
   });
 
-  test("tool names can be shown under the icons", async ({ page }) => {
+  test("tool names are a tooltip in Compact and show under the icons with Accessible sizes", async ({ page }) => {
     await openApp(page);
-    const rectangle = page.getByRole("button", { name: "Rectangle", exact: true });
-    await expect(rectangle.getByText("Rectangle")).not.toBeInViewport();
-    await chooseFromMenu(page, "Settings");
-    await page.getByRole("checkbox", { name: "Show tool names under the icons" }).check();
+    const pen = page.getByRole("button", { name: "Pen", exact: true });
+    await expect(pen.getByText("Pen")).not.toBeInViewport();
+    // The tooltip shows on keyboard focus, with the key, and Escape hides it.
+    await pen.focus();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Shift+Tab");
+    await expect(page.getByRole("tooltip")).toContainText("Pen");
+    await expect(page.getByRole("tooltip")).toContainText("P");
     await page.keyboard.press("Escape");
-    await expect(rectangle.getByText("Rectangle")).toBeInViewport();
+    await expect(page.getByRole("tooltip")).toHaveCount(0);
+
+    await page.evaluate(() => (document.documentElement.dataset.targets = "accessible"));
+    await expect(pen.getByText("Pen")).toBeInViewport();
   });
 
   test("follows the device's dark and reduced-motion preferences", async ({ page }) => {

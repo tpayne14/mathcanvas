@@ -1,5 +1,5 @@
 import { hasInlineMath } from "../../doc/inlineMath";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { PICTURE_DATA } from "../../doc/validate";
 import {
   isLineKind,
@@ -20,6 +20,7 @@ import {
   diamondPoints,
   drawnStrokeWidth,
   freehandPath,
+  darkHighlighterColor,
   HIGHLIGHTER_OPACITY,
   HIGHLIGHTER_SIZE_PER_WIDTH,
   LABEL_FONT_SIZE,
@@ -50,7 +51,9 @@ const UNNAMED_FRAME = "Frame";
 function lines(text: string, fontSize: number, x: number, top: number, anchor: "start" | "middle") {
   const step = fontSize * LINE_HEIGHT;
   return textLines(text).map((line, i) => (
-    <tspan key={i} x={x} y={top + step * (i + 0.5)} textAnchor={anchor}>
+    // Not `dominant-baseline: central` (Safari on an iPhone ignores it, so the text sat in the top of its box):
+    // the baseline is half a line down plus the 0.35 em that centers a line of text, as the editor's CSS does.
+    <tspan key={i} x={x} y={top + step * (i + 0.5)} dy="0.35em" textAnchor={anchor}>
       {/* An empty line still takes its space, so the lines after it stay where they were typed. */}
       {line || " "}
     </tspan>
@@ -67,7 +70,6 @@ function drawText(obj: TextBlock): ReactNode {
       className="mc-text"
       fontSize={obj.fontSize}
       fill={obj.style.stroke}
-      dominantBaseline="central"
       fontWeight={obj.bold ? 700 : undefined}
       fontStyle={obj.italic ? "italic" : undefined}
       textDecoration={obj.underline ? "underline" : undefined}
@@ -169,13 +171,7 @@ function shapeLabel(obj: Shape): ReactNode {
   const wrapped = labelLines(obj);
   const height = wrapped.length * LABEL_FONT_SIZE * LINE_HEIGHT;
   return (
-    <text
-      className="mc-text"
-      data-part="label"
-      fontSize={LABEL_FONT_SIZE}
-      fill={obj.style.stroke}
-      dominantBaseline="central"
-    >
+    <text className="mc-text" data-part="label" fontSize={LABEL_FONT_SIZE} fill={obj.style.stroke}>
       {lines(wrapped.join("\n"), LABEL_FONT_SIZE, middle.x, middle.y - height / 2, "middle")}
     </text>
   );
@@ -240,6 +236,7 @@ function drawFreehand(obj: Extract<DocObject, { type: "freehand" }>): ReactNode 
           d={freehandPath(obj.points, obj.style.strokeWidth, HIGHLIGHTER_SIZE_PER_WIDTH)}
           fill={obj.style.stroke}
           fillOpacity={HIGHLIGHTER_OPACITY}
+          style={{ "--mc-dark-fill": darkHighlighterColor(obj.style.stroke) } as CSSProperties}
           stroke="none"
         />
       ) : (

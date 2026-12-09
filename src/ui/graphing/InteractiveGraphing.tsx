@@ -1,4 +1,4 @@
-import { Check, Redo2, Square, Undo2, Volume2 } from "lucide-react";
+import { SlidersHorizontal, Square, Volume2 } from "lucide-react";
 import {
   useEffect,
   useId,
@@ -7,8 +7,11 @@ import {
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
+  type RefObject,
 } from "react";
 import { announce } from "../../a11y/announcer";
+import type { CanvasController } from "../../canvas";
+import { FOCUS_MS } from "../../canvas/svg/viewport";
 import type { WorkspaceActions } from "../../doc/actions";
 import { graphLineWidth, graphTextSize, newId, numberLineRow } from "../../doc/factories";
 import { displayName } from "../../doc/naming";
@@ -16,16 +19,21 @@ import type { Graph, Point, Viewport } from "../../doc/types";
 import type { Grid } from "../../math/pieces";
 import { showsNumberLine } from "../../math/numberLine";
 import { useMediaQuery, useSettings } from "../../settings/settings";
-import { Button } from "../Button";
-import { Island } from "../Island";
-import { GraphSliders } from "../math/GraphSliders";
+import { Button } from "../base";
+import { ModeCorners } from "../shell/ModeCorners";
+import { ModeDock, type ModeDockItem, type ModeTool } from "../shell/ModeDock";
+import { ModePanel } from "../shell/ModePanel";
+import { ModeTop } from "../shell/ModeTop";
+import { useDrawerInset } from "../shell/useDrawerInset";
+import { FocusFrame } from "../shell/FocusFrame";
+import { KeyHint } from "../shell/KeyHint";
+import { SliderRow } from "../math/SliderRow";
 import { GraphView } from "../math/GraphView";
 import { gridSpacing } from "../math/gridSteps";
 import { numberLineGeometry, numberLineRowsFor, numberLineSteps } from "../math/numberLineGeometry";
 import { NumberLineView } from "../math/NumberLineView";
 import { ReadingStrip } from "../ReadingStrip";
-import { VoiceIsland, VoiceStrip } from "../VoiceControls";
-import { FullscreenIsland } from "../FullscreenButton";
+import { VoiceButton, VoiceStrip } from "../VoiceControls";
 import { placeHeldReadout, placeReadout, readoutText, type Held, type ReadoutPlace } from "./dragReadout";
 import { graphingTools, isPieceTool } from "./graphingTools";
 import {
@@ -75,6 +83,8 @@ export interface InteractiveGraphingProps {
   /** The board is dark: the graph is drawn inverted, as on the board. */
   dark: boolean;
   onClose(): void;
+  /** The board it's open over: it zooms to this graph, dims the rest and goes back when closed. */
+  canvas: RefObject<CanvasController | null>;
   read: { supported: boolean; speaking: boolean; read(): void; stop(): void };
   history: { canUndo: boolean; canRedo: boolean; undoLabel?: string; redoLabel?: string };
 }
@@ -192,8 +202,18 @@ function pointedRay(piece: Piece, drag: Drag | undefined | null): Piece {
  * Every piece also has a grab spot that takes keyboard focus: arrow keys move
  * it a gridline, Enter opens its options, Delete removes it.
  */
-export function InteractiveGraphing({ graph, actions, dark, onClose, read, history }: InteractiveGraphingProps) {
+export function InteractiveGraphing({
+  graph,
+  actions,
+  dark,
+  onClose,
+  canvas,
+  read,
+  history,
+}: InteractiveGraphingProps) {
   const titleId = useId();
+  // An open List or Details drawer covers the board's edge: the mode keeps clear of it.
+  const drawerInset = useDrawerInset();
   const keysId = useId();
   const phone = useMediaQuery("(width < 48rem)");
   const letters = useSettings((s) => s.letterShortcuts);
@@ -219,7 +239,16 @@ export function InteractiveGraphing({ graph, actions, dark, onClose, read, histo
   const [focusRequest, setFocusRequest] = useState<{ id: string; part?: Part } | null>(null);
   const stage = useRef<HTMLDivElement>(null);
   const plot = useRef<HTMLDivElement>(null);
-  const sidebar = useRef<HTMLDivElement>(null);
+  const sidebar = useRef<HTMLElement | null>(null);
+  const slidersButton = useRef<HTMLElement | null>(null);
+  const [slidersOpen, setSlidersOpen] = useState(true);
+  // The graph on the board is what zooms in (the owner's request): this bigger copy of it, drawn over it, waits
+  // until the zoom is done, so there is only ever one graph to see moving.
+  const [settled, setSettled] = useState(() => document.documentElement.dataset.motion === "reduce");
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(true), FOCUS_MS + 60);
+    return () => clearTimeout(timer);
+  }, []);
   const [stageSize, setStageSize] = useState({ width: 0, height: 0 });
   const [plotSize, setPlotSize] = useState({ width: 0, height: 0 });
   const name = displayName(graph);
@@ -244,6 +273,28 @@ export function InteractiveGraphing({ graph, actions, dark, onClose, read, histo
       b();
     };
   }, []);
+
+  // The board zooms to this graph so it lies under its card (the stage's size fits it the same way), and goes
+  // back to where it was when this closes.
+  useEffect(() => {
+    const board = document.getElementById("canvas-region")?.getBoundingClientRect();
+    const area = stage.current?.getBoundingClientRect();
+    if (!board || !area || !stageSize.width) return;
+    canvas.current?.zoomToObject(graph.id, {
+      margin: {
+        left: area.left - board.left + MARGIN,
+        right: board.right - area.right + MARGIN,
+        top: area.top - board.top + MARGIN,
+        bottom: board.bottom - area.bottom + MARGIN,
+      },
+    });
+  }, [canvas, graph.id, stageSize.width, stageSize.height]);
+  useEffect(
+    () => () => {
+      canvas.current?.restoreView();
+    },
+    [canvas],
+  );
 
   // The graph as it is on the board, scaled up to fit: the same view and shape.
   // A number line with typed rows gets a row for placed pieces, if it hasn't one yet.
@@ -804,8 +855,8 @@ export function InteractiveGraphing({ graph, actions, dark, onClose, read, histo
     : tool === "pan"
       ? "Drag the graph to move its view. Pinch or scroll to zoom."
       : isPieceTool(tool)
-        ? `Tap the graph to place a ${tools.find((t) => t.tool === tool)!.label.toLowerCase()}, or drag it from the sidebar.`
-        : "Drag a piece from the sidebar onto the graph. Drag what's placed to move it; tap it for its options, or drag a box around several.";
+        ? `Tap the graph to place a ${tools.find((t) => t.tool === tool)!.label.toLowerCase()}, or drag it from the tools below.`
+        : "Drag a piece from the tools below onto the graph. Drag what's placed to move it; tap it for its options, or drag a box around several.";
 
   // The coordinates go beside what's held, never over it, nor under the pointer
   // (see dragReadout.ts): placed here, once their size is known, before they're painted.
@@ -869,6 +920,64 @@ export function InteractiveGraphing({ graph, actions, dark, onClose, read, histo
     el.style.top = `${place.top}px`;
   });
 
+  // The dock: Select and Move; Points and Lines as flyouts (the last one used shows); Shade; Sliders.
+  const dockTool = (t: GraphingTool): ModeTool => {
+    const info = tools.find((x) => x.tool === t)!;
+    return {
+      id: t,
+      label: info.label,
+      icon: info.icon,
+      key: letters ? info.key : undefined,
+      buttonProps: toolButtonProps(t, info.label, info.hint),
+      onPress: ({ detail }) => {
+        if (sidebarPress.current?.dragged) {
+          sidebarPress.current = null;
+          return;
+        }
+        sidebarPress.current = null;
+        chooseTool(t, detail === 0);
+      },
+    };
+  };
+  const toolButtonProps = (t: GraphingTool, label: string, hint: string) => ({
+    "data-graphing-tool": t,
+    title: `${label}: ${hint}`,
+    onPointerDown: (e: React.PointerEvent) => onToolPointerDown(e, t),
+    onContextMenu: (e: React.MouseEvent) => {
+      if (e.ctrlKey) e.preventDefault();
+    },
+  });
+  const flyout = (name: string, members: readonly GraphingTool[]): ModeDockItem => ({
+    flyout: name,
+    members: members.map(dockTool),
+    buttonProps: (chosen) => toolButtonProps(chosen.id as GraphingTool, chosen.label, ""),
+    skipPress: () => {
+      if (!sidebarPress.current?.dragged) return false;
+      sidebarPress.current = null;
+      return true;
+    },
+  });
+  const pieceTools = tools.filter((t) => isPieceTool(t.tool)).map((t) => t.tool);
+  const points = pieceTools.filter((t) => t === "closedPoint" || t === "openPoint");
+  const lines = pieceTools.filter((t) => t !== "closedPoint" && t !== "openPoint" && t !== "shade");
+  const groups: ModeDockItem[][] = [
+    [dockTool("select"), dockTool("pan")],
+    [flyout("Points", points), flyout("Lines", lines), ...(pieceTools.includes("shade") ? [dockTool("shade")] : [])],
+  ];
+  if (graph.parameters.length)
+    // eslint-disable-next-line react-hooks/refs -- the dock's handlers read the refs only when pressed, never while rendering
+    groups.push([
+      {
+        id: "sliders",
+        label: "Sliders",
+        icon: <SlidersHorizontal size={26} aria-hidden="true" />,
+        pressed: slidersOpen,
+        onPress: () => setSlidersOpen((o) => !o),
+        buttonProps: { "data-graphing-sliders": "" },
+      },
+    ]);
+  const percent = 20 / Math.max(1e-9, view.xMax - view.xMin);
+
   return (
     <div
       role="dialog"
@@ -876,251 +985,267 @@ export function InteractiveGraphing({ graph, actions, dark, onClose, read, histo
       aria-labelledby={titleId}
       data-testid="interactive-graphing"
       data-keeps-editing=""
-      className="fixed inset-0 z-[30] flex flex-col bg-bg text-fg"
+      className="absolute inset-y-0 start-0 z-(--mc-z-dialog) flex flex-col text-fg"
+      style={{ right: drawerInset }}
     >
-      <header className="flex flex-wrap items-center gap-2 border-b-2 border-border p-2">
-        <h2 id={titleId} className="mr-auto px-1 text-lg font-bold">
-          Interactive graphing: {name}
-        </h2>
-        <Island role="group" aria-label="History" className="shadow-none">
-          <Button
-            variant="ghost"
-            iconOnly
-            icon={<Undo2 size={22} />}
-            disabled={!history.canUndo}
-            title={history.undoLabel ? `Undo: ${history.undoLabel}` : "Undo"}
-            onClick={() => actions.undo()}
-          >
-            Undo
-          </Button>
-          <Button
-            variant="ghost"
-            iconOnly
-            icon={<Redo2 size={22} />}
-            disabled={!history.canRedo}
-            title={history.redoLabel ? `Redo: ${history.redoLabel}` : "Redo"}
-            onClick={() => actions.redo()}
-          >
-            Redo
-          </Button>
-        </Island>
-        <VoiceIsland />
-        <FullscreenIsland />
-        {read.supported ? (
-          <Island role="group" aria-label="Read aloud" className="shadow-none">
-            {read.speaking ? (
-              <Button variant="ghost" icon={<Square size={18} />} onClick={read.stop}>
-                Stop
-              </Button>
-            ) : (
-              <Button variant="ghost" icon={<Volume2 size={20} />} onClick={read.read}>
-                Read graph
-              </Button>
-            )}
-          </Island>
-        ) : null}
-        <Button variant="primary" icon={<Check size={20} />} onClick={onClose} data-graphing-done="">
-          Done
-        </Button>
-      </header>
+      {/* The rest of the board, dimmed. The zoom below puts this graph under its card. */}
+      <FocusFrame id={graph.id} canvas={canvas} onDone={onClose} catchPresses={false} />
+      <ModeTop
+        titleId={titleId}
+        heading={
+          <>
+            Interactive graphing: {name}
+            <span> (Escape also goes back)</span>
+          </>
+        }
+        name={name}
+        onDone={onClose}
+        doneProps={{ "data-graphing-done": "" }}
+        phone={phone}
+        hint={
+          // Room for its longest wording, so choosing a tool never changes the graph's space (it would move).
+          <KeyHint
+            hint={[{ text: hint }]}
+            className="min-h-[calc(3lh+0.25rem)] text-center md:min-h-[calc(2lh+0.25rem)]"
+            testId="graphing-hint"
+          />
+        }
+        actionsLabel="Read aloud and voice"
+        actions={
+          <>
+            <VoiceButton compact />
+            {read.supported ? (
+              read.speaking ? (
+                <Button iconOnly variant="quiet" icon={<Square size={18} />} aria-label="Stop" onClick={read.stop} />
+              ) : (
+                <Button
+                  iconOnly
+                  variant="quiet"
+                  icon={<Volume2 size={20} />}
+                  aria-label="Read graph"
+                  tooltip="Read the graph aloud"
+                  onClick={read.read}
+                />
+              )
+            ) : null}
+          </>
+        }
+      />
       <div className="flex flex-col gap-1 empty:hidden">
         <ReadingStrip />
       </div>
 
-      <div className={`flex min-h-0 flex-1 ${phone ? "flex-col-reverse" : "flex-row"}`}>
+      <div
+        className="relative flex min-h-0 min-w-0 flex-1 flex-col"
+        onPointerDown={(e) => {
+          // A press on the dimmed board, around the card, finishes.
+          if (e.target === e.currentTarget) onClose();
+        }}
+      >
+        {/* Voice input's pill floats at the bottom of the graph's area, so the graph never moves for it. */}
+        <VoiceStrip className="absolute inset-x-0 bottom-0 z-10 pb-2" />
+        {graph.parameters.length && slidersOpen ? (
+          <div className={`pointer-events-none absolute z-[3] ${phone ? "inset-x-3 top-0" : "end-3 top-0 w-[300px]"}`}>
+            <ModePanel
+              title={
+                <>
+                  Sliders
+                  {graph.functions[0]?.latex ? <> · {graph.functions[0].latex.replace(/\\/g, "")}</> : null}
+                </>
+              }
+              testId="graph-sliders"
+              onClose={() => setSlidersOpen(false)}
+              returnFocus={slidersButton}
+            >
+              {graph.parameters.map((p) => (
+                <SliderRow
+                  key={p.name}
+                  param={p}
+                  onChange={(v) => actions.setParameter(graph.id, p.name, v)}
+                  onType={(v) => actions.typeParameter(graph.id, p.name, v)}
+                />
+              ))}
+            </ModePanel>
+          </div>
+        ) : null}
         <div
-          ref={sidebar}
-          role="toolbar"
-          aria-label="Pieces"
-          aria-orientation={phone ? "horizontal" : "vertical"}
-          data-testid="graphing-sidebar"
-          data-removing={drag?.kind === "move" && drag.overSidebar ? "" : undefined}
-          className={`flex shrink-0 gap-1 border-border bg-surface p-2 ${
-            phone ? "flex-row flex-wrap justify-center border-t-2" : "w-44 flex-col overflow-y-auto border-r-2"
-          } ${drag?.kind === "move" && drag.moved ? "outline-4 -outline-offset-4 outline-danger outline-dashed" : ""}`}
+          ref={stage}
+          // The Sliders panel takes the stage's right side while it is open, so it never covers the graph.
+          style={{ marginRight: graph.parameters.length && slidersOpen && !phone ? 312 : 0 }}
+          className="relative min-h-0 min-w-0 flex-1 overflow-hidden"
+          onPointerDown={(e) => {
+            if (e.target === e.currentTarget) onClose();
+          }}
         >
-          {drag?.kind === "move" && drag.moved ? (
-            <p className="p-1 text-center text-sm font-semibold text-danger">Drop here to remove</p>
-          ) : null}
-          {tools.map((t, i) => (
-            <div key={t.tool} className="contents">
-              {i === 2 ? <hr aria-hidden="true" className={phone ? "hidden" : "my-1 border-border"} /> : null}
-              <Button
-                variant="tool"
-                aria-pressed={tool === t.tool}
-                aria-keyshortcuts={letters ? t.key : undefined}
-                title={`${t.label}: ${t.hint}${letters ? ` (${t.key})` : ""}`}
-                data-graphing-tool={t.tool}
-                icon={t.icon}
-                className={`touch-none select-none ${phone ? "flex-col gap-0 px-1.5 text-xs" : "justify-start"}`}
-                onPointerDown={(e) => onToolPointerDown(e, t.tool)}
-                onContextMenu={(e) => e.ctrlKey && e.preventDefault()}
-                onClick={(e) => {
-                  if (sidebarPress.current?.dragged) {
-                    sidebarPress.current = null;
-                    return;
-                  }
-                  sidebarPress.current = null;
-                  chooseTool(t.tool, e.detail === 0);
-                }}
-              >
-                {t.label}
-              </Button>
-            </div>
-          ))}
-        </div>
-
-        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-surface-2">
-          <p className="px-2 pt-1 text-center text-sm text-muted" aria-hidden="true" data-testid="graphing-hint">
-            {hint}
-          </p>
-          {/* Voice input's pill floats at the bottom of the graph's area, so the graph never moves for it. */}
-          <VoiceStrip className="absolute inset-x-0 bottom-0 z-10 pb-2" />
-          <div ref={stage} className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
+          <div
+            className="absolute transition-opacity duration-300"
+            style={{
+              opacity: settled ? 1 : 0,
+              width: content.width * scale,
+              height: content.height * scale,
+              left: Math.max(MARGIN, (stageSize.width - content.width * scale) / 2),
+              top: Math.max(MARGIN, (stageSize.height - content.height * scale) / 2),
+            }}
+          >
             <div
-              className="absolute"
+              data-testid="graphing-card"
+              className={`flex flex-col rounded-md bg-white shadow-md ${dark ? "mc-embed-dark" : ""}`}
               style={{
-                width: content.width * scale,
-                height: content.height * scale,
-                left: Math.max(MARGIN, (stageSize.width - content.width * scale) / 2),
-                top: Math.max(MARGIN, (stageSize.height - content.height * scale) / 2),
+                width: content.width,
+                height: content.height,
+                transform: `scale(${scale})`,
+                transformOrigin: "0 0",
+                color: "#1e1e1e",
               }}
             >
               <div
-                data-testid="graphing-card"
-                className={`flex flex-col rounded-md bg-white shadow-md ${dark ? "mc-embed-dark" : ""}`}
-                style={{
-                  width: content.width,
-                  height: content.height,
-                  transform: `scale(${scale})`,
-                  transformOrigin: "0 0",
-                  color: "#1e1e1e",
-                }}
+                ref={plot}
+                tabIndex={-1}
+                role="group"
+                data-testid="graphing-plot"
+                aria-label={`${name}. ${isPieceTool(tool) ? "Press Enter to place one in the middle." : ""}`}
+                className={`relative min-h-0 flex-1 outline-none ${tool === "pan" ? "cursor-grab" : isPieceTool(tool) ? "cursor-crosshair" : ""}`}
+                style={{ touchAction: "none", ["--mc-handle-ring" as string]: `${3 / scale}px` }}
               >
-                <div
-                  ref={plot}
-                  tabIndex={-1}
-                  role="group"
-                  data-testid="graphing-plot"
-                  aria-label={`${name}. ${isPieceTool(tool) ? "Press Enter to place one in the middle." : ""}`}
-                  className={`relative min-h-0 flex-1 outline-none ${tool === "pan" ? "cursor-grab" : isPieceTool(tool) ? "cursor-crosshair" : ""}`}
-                  style={{ touchAction: "none", ["--mc-handle-ring" as string]: `${3 / scale}px` }}
-                >
-                  <div className="absolute inset-0">
-                    {numberLine ? (
-                      <NumberLineView
-                        graph={graph}
-                        interactive={tool === "pan"}
-                        onViewChange={(viewport) => actions.setViewport(graph.id, viewport)}
-                        onLiveView={setLiveView}
-                        pieces={draft.numberLinePieces}
-                        piecesRow
-                        hitPieces={tool === "select"}
-                        highlight={highlight}
-                      />
-                    ) : (
-                      <GraphView
-                        graph={graph}
-                        id={graph.id}
-                        interactive={tool === "pan"}
-                        onViewChange={(viewport) => actions.setViewport(graph.id, viewport)}
-                        onLiveView={setLiveView}
-                        pieces={draft}
-                        piecesHitWidth={tool === "select" ? HANDLE / scale / 1.5 : undefined}
-                        highlight={highlight}
-                      />
-                    )}
-                  </div>
-                  <div
-                    className="absolute inset-0 overflow-hidden"
-                    style={{ pointerEvents: "none" }}
-                    data-testid="graphing-handles"
-                  >
-                    {handles.map((h) => {
-                      const local = toLocal(h.at);
-                      const size = HANDLE / scale;
-                      const region = h.piece.list === "shadedRegions";
-                      return (
-                        <button
-                          key={`${h.piece.value.id}-${h.part}`}
-                          type="button"
-                          data-handle=""
-                          data-piece={h.piece.value.id}
-                          data-part={h.part}
-                          aria-label={partLabel(draft, h.piece, h.part)}
-                          aria-describedby={keysId}
-                          className="mc-graphing-handle absolute flex items-center justify-center rounded-full"
-                          style={{
-                            left: local.left - size / 2,
-                            top: local.top - size / 2,
-                            width: size,
-                            height: size,
-                            pointerEvents: tool === "pan" ? "none" : "auto",
-                            cursor: tool === "select" ? "grab" : undefined,
-                            touchAction: "none",
-                          }}
-                          onKeyDown={(e) => onHandleKey(e, h)}
-                          onClick={(e) => {
-                            // A tap was handled as it was pressed; Enter or Space opens the options here.
-                            if (e.detail !== 0) return;
-                            const box = e.currentTarget.getBoundingClientRect();
-                            setMenu({
-                              ids: [h.piece.value.id],
-                              anchor: { left: box.left, top: box.top, right: box.right, bottom: box.bottom },
-                              byKeyboard: true,
-                            });
-                          }}
-                        >
-                          {region && tool === "select" ? (
-                            <span
-                              aria-hidden="true"
-                              className="block rounded-full border-2 bg-white"
-                              style={{
-                                width: size * 0.36,
-                                height: size * 0.36,
-                                borderColor: h.piece.value.color,
-                              }}
-                            />
-                          ) : null}
-                        </button>
-                      );
-                    })}
-                  </div>
+                <div className="absolute inset-0">
+                  {numberLine ? (
+                    <NumberLineView
+                      graph={graph}
+                      interactive={tool === "pan"}
+                      onViewChange={(viewport) => actions.setViewport(graph.id, viewport)}
+                      onLiveView={setLiveView}
+                      pieces={draft.numberLinePieces}
+                      piecesRow
+                      hitPieces={tool === "select"}
+                      highlight={highlight}
+                    />
+                  ) : (
+                    <GraphView
+                      graph={graph}
+                      id={graph.id}
+                      interactive={tool === "pan"}
+                      onViewChange={(viewport) => actions.setViewport(graph.id, viewport)}
+                      onLiveView={setLiveView}
+                      pieces={draft}
+                      piecesHitWidth={tool === "select" ? HANDLE / scale / 1.5 : undefined}
+                      highlight={highlight}
+                    />
+                  )}
                 </div>
-                {graph.parameters.length ? (
-                  <GraphSliders
-                    parameters={graph.parameters}
-                    onChange={(n, value) => actions.setParameter(graph.id, n, value)}
-                    onType={(n, value) => actions.typeParameter(graph.id, n, value)}
-                  />
-                ) : null}
+                <div
+                  className="absolute inset-0 overflow-hidden"
+                  style={{ pointerEvents: "none" }}
+                  data-testid="graphing-handles"
+                >
+                  {handles.map((h) => {
+                    const local = toLocal(h.at);
+                    const size = HANDLE / scale;
+                    const region = h.piece.list === "shadedRegions";
+                    return (
+                      <button
+                        key={`${h.piece.value.id}-${h.part}`}
+                        type="button"
+                        data-handle=""
+                        data-piece={h.piece.value.id}
+                        data-part={h.part}
+                        aria-label={partLabel(draft, h.piece, h.part)}
+                        aria-describedby={keysId}
+                        className="mc-graphing-handle absolute flex items-center justify-center rounded-full"
+                        style={{
+                          left: local.left - size / 2,
+                          top: local.top - size / 2,
+                          width: size,
+                          height: size,
+                          pointerEvents: tool === "pan" ? "none" : "auto",
+                          cursor: tool === "select" ? "grab" : undefined,
+                          touchAction: "none",
+                        }}
+                        onKeyDown={(e) => onHandleKey(e, h)}
+                        onClick={(e) => {
+                          // A tap was handled as it was pressed; Enter or Space opens the options here.
+                          if (e.detail !== 0) return;
+                          const box = e.currentTarget.getBoundingClientRect();
+                          setMenu({
+                            ids: [h.piece.value.id],
+                            anchor: { left: box.left, top: box.top, right: box.right, bottom: box.bottom },
+                            byKeyboard: true,
+                          });
+                        }}
+                      >
+                        {region && tool === "select" ? (
+                          <span
+                            aria-hidden="true"
+                            className="block rounded-full border-2 bg-white"
+                            style={{
+                              width: size * 0.36,
+                              height: size * 0.36,
+                              borderColor: h.piece.value.color,
+                            }}
+                          />
+                        ) : null}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </div>
-            {drag?.kind === "box" && drag.moved ? (
-              <div
-                aria-hidden="true"
-                data-testid="graphing-box"
-                className="pointer-events-none fixed z-[35] rounded-sm border-2 border-dashed border-accent bg-accent/10"
-                style={{
-                  left: Math.min(drag.from.x, drag.client.x),
-                  top: Math.min(drag.from.y, drag.client.y),
-                  width: Math.abs(drag.client.x - drag.from.x),
-                  height: Math.abs(drag.client.y - drag.from.y),
-                }}
-              />
-            ) : null}
-            {bubble && drag ? (
-              <div
-                ref={readout}
-                aria-hidden="true"
-                data-testid="graphing-bubble"
-                className="mc-drag-readout pointer-events-none fixed z-[35] px-1 text-xl font-bold whitespace-nowrap"
-              >
-                {bubble}
-              </div>
-            ) : null}
           </div>
+          {drag?.kind === "box" && drag.moved ? (
+            <div
+              aria-hidden="true"
+              data-testid="graphing-box"
+              className="pointer-events-none fixed z-[35] rounded-sm border-2 border-dashed border-accent bg-accent/10"
+              style={{
+                left: Math.min(drag.from.x, drag.client.x),
+                top: Math.min(drag.from.y, drag.client.y),
+                width: Math.abs(drag.client.x - drag.from.x),
+                height: Math.abs(drag.client.y - drag.from.y),
+              }}
+            />
+          ) : null}
+          {bubble && drag ? (
+            <div
+              ref={readout}
+              aria-hidden="true"
+              data-testid="graphing-bubble"
+              className="mc-drag-readout pointer-events-none fixed z-[35] px-1 text-xl font-bold whitespace-nowrap"
+            >
+              {bubble}
+            </div>
+          ) : null}
         </div>
+        {/* The dock sits under the graph, centered; the corners' buttons are at its sides (above it on a phone). */}
+        <div className={`relative z-[1] flex justify-center px-3 ${phone ? "pb-[4.5rem]" : "pb-3"}`}>
+          <ModeDock
+            label="Graphing tools"
+            testId="graphing-sidebar"
+            groups={groups}
+            active={tool}
+            onSelect={(id, byKeyboard) => chooseTool(id as GraphingTool, byKeyboard)}
+            navRef={sidebar}
+            navProps={{ "data-removing": drag?.kind === "move" && drag.overSidebar ? "" : undefined }}
+            className={
+              drag?.kind === "move" && drag.moved ? "outline-4 -outline-offset-4 outline-danger outline-dashed" : ""
+            }
+          />
+        </div>
+        <ModeCorners
+          zoom={{
+            canvasReady: true,
+            percent,
+            onZoomIn: () => actions.zoomGraph(graph.id, 2),
+            onZoomOut: () => actions.zoomGraph(graph.id, 0.5),
+            onResetZoom: () => actions.resetGraphView(graph.id),
+          }}
+          history={{
+            canUndo: history.canUndo,
+            canRedo: history.canRedo,
+            undoLabel: history.undoLabel,
+            redoLabel: history.redoLabel,
+            onUndo: () => actions.undo(),
+            onRedo: () => actions.redo(),
+          }}
+        />
       </div>
       <p id={keysId} className="sr-only">
         Arrow keys move it one gridline, Shift with an arrow key 5 gridlines. Enter opens its options. Delete removes

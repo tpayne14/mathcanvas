@@ -1,0 +1,116 @@
+import { Plus } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { useSettings } from "../../settings/settings";
+import { ToolButton } from "../base";
+import { ISLAND } from "../base/styles";
+import { TOOL_INFO, type AppTool } from "../tools";
+import { isShapeTool, type ShapeTool } from "./shapeTools";
+import { workspaceOf, workspaceTools } from "./workspaces";
+
+/** Select and Move, then the drawing tools, then Text and Formula: the tools every workspace has. */
+const POINTERS: readonly AppTool[] = ["select", "hand"];
+const DRAWING: readonly AppTool[] = ["freehand", "highlighter", "eraser"];
+const WRITING: readonly AppTool[] = ["text", "formula"];
+
+export interface ToolDockProps {
+  tool: AppTool;
+  onTool(tool: AppTool): void;
+  onAdd(): void;
+  canvasReady: boolean;
+  inert?: boolean;
+}
+
+/**
+ * The tool dock (docs/design-system.md, section 9; Compact UI, Step 3): one island at the bottom center
+ * on every device, as in the design's Dock. Icons with a tooltip, or with Accessible sizes the name under
+ * each. The tool in use is filled, lifted and `aria-pressed`. Similar tools share a flyout: Shapes stands
+ * for Rectangle, Diamond, Oval, Line and Arrow (its kinds open in the tool style bar above, and R, D, O,
+ * L and A still choose each). The dock is centered when it fits and scrolls sideways when it doesn't.
+ */
+export function ToolDock({ tool, onTool, onAdd, canvasReady, inert }: ToolDockProps) {
+  const letters = useSettings((s) => s.letterShortcuts);
+  const workspace = workspaceOf(useSettings((s) => s.workspace));
+  const nav = useRef<HTMLElement>(null);
+  const others = workspaceTools(workspace.id);
+  const inline = others.filter((t) => !isShapeTool(t));
+  const hasShapes = others.some(isShapeTool);
+
+  // The shape the Shapes button stands for: the last one used (Rectangle to start).
+  const [lastShape, setLastShape] = useState<ShapeTool>("rectangle");
+  if (isShapeTool(tool) && tool !== lastShape) setLastShape(tool);
+
+  // The chosen tool is kept in view when the dock scrolls (a phone, or a short list of room).
+  useEffect(() => {
+    const chosen = nav.current?.querySelector<HTMLElement>("[aria-pressed=true]");
+    chosen?.scrollIntoView?.({ inline: "nearest", block: "nearest" });
+  }, [tool]);
+
+  const button = (t: AppTool) => {
+    const info = TOOL_INFO[t];
+    return (
+      <ToolButton
+        key={t}
+        look="dock"
+        nameBySize
+        label={info.label}
+        icon={info.icon}
+        pressed={tool === t}
+        onSelect={() => onTool(t)}
+        disabled={!canvasReady}
+        shortcut={letters ? info.key : undefined}
+        aria-keyshortcuts={letters ? info.key : undefined}
+        className="shrink-0"
+      />
+    );
+  };
+  const divider = <span aria-hidden="true" className="mx-1 my-1.5 w-px shrink-0 self-stretch bg-line" />;
+  const shape = TOOL_INFO[lastShape];
+  return (
+    <nav
+      ref={nav}
+      aria-label="Tools"
+      data-floating-bar=""
+      inert={inert}
+      className={`${ISLAND} relative z-(--mc-z-dock) max-w-full overflow-x-auto`}
+    >
+      <div role="group" aria-label="Tools" className="flex w-max items-center gap-(--mc-size-gap)">
+        {POINTERS.map(button)}
+        {divider}
+        {DRAWING.map(button)}
+        {divider}
+        {WRITING.map(button)}
+        {inline.length || hasShapes ? divider : null}
+        {workspace.id === "all" ? null : (
+          // The course's name, then only its tools. The other tools stay reachable from the command box and by key.
+          <span className="shrink-0 px-2 text-(length:--mc-text-sm) leading-tight font-semibold text-muted">
+            {workspace.label}
+          </span>
+        )}
+        {inline.map(button)}
+        {hasShapes ? (
+          <ToolButton
+            look="dock"
+            nameBySize
+            label="Shapes"
+            icon={shape.icon}
+            pressed={isShapeTool(tool)}
+            onSelect={() => onTool(isShapeTool(tool) ? tool : lastShape)}
+            disabled={!canvasReady}
+            className="shrink-0"
+          />
+        ) : null}
+        {divider}
+        <ToolButton
+          look="dock"
+          nameBySize
+          label="Add object"
+          icon={<Plus size={20} />}
+          pressed={null}
+          onSelect={onAdd}
+          aria-haspopup="dialog"
+          className="shrink-0"
+        />
+      </div>
+    </nav>
+  );
+}

@@ -425,7 +425,7 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
       actions.select([obj.id]);
       if (obj.type === "equation" && obj.solving?.steps.length) {
         ctx.editOnBoard(obj.id);
-        return { ok: true, message: `Solving ${displayName(obj)} step by step`, announce: false };
+        return { ok: true, message: `Solving ${displayName(obj)}`, announce: false };
       }
       if (obj.type === "equation" || obj.type === "graph") {
         ctx.editOnBoard(obj.id);
@@ -517,7 +517,7 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
       }
       actions.select([equation.id]);
       ctx.openSolving(equation.id);
-      return { ok: true, message: `Solving ${displayName(equation)} step by step`, announce: false };
+      return { ok: true, message: `Solving ${displayName(equation)}`, announce: false };
     }
 
     case "showAs": {

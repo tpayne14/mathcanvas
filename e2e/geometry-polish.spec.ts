@@ -1,6 +1,16 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./test";
-import { expectAccessible, fakeRecognition, lastAnnouncement, openApp, say } from "./helpers";
+import {
+  expectAccessible,
+  fakeRecognition,
+  lastAnnouncement,
+  openApp,
+  say,
+  openMoreShapes,
+  openFlyout,
+  openMoreOptions,
+  openSnapPanel,
+} from "./helpers";
 
 const mode = (page: Page) => page.getByTestId("geometry-mode");
 const plot = (page: Page) => page.getByTestId("geometry-plot");
@@ -36,7 +46,7 @@ async function newGeometry(page: Page) {
 
 /** A 3-4-5 right triangle ABC from More shapes: A (4, 3), B (8, 3), C (4, 6), the right angle at A. */
 async function addTriangle(page: Page) {
-  await page.getByTestId("more-shapes-button").click();
+  await openMoreShapes(page);
   await page.getByTestId("more-shapes").getByRole("button", { name: "Right triangle 3-4-5" }).click();
   await expect(handle(page, /^Triangle ABC, the whole shape/)).toHaveCount(1);
 }
@@ -113,7 +123,7 @@ test.describe("Geometry: on the board, sizes, lines, marks and text", () => {
       // A little to one side of it: within a finger's width counts.
       await page.mouse.click(p.x + 6, p.y);
       await expect(menu(page)).toBeVisible();
-      await expect(menu(page).locator("p").first()).toHaveText("Parallel to CA through B");
+      await expect(menu(page)).toHaveAccessibleName("Parallel to CA through B options");
       await page.keyboard.press("Escape");
       await expect(menu(page)).toBeHidden();
     }
@@ -133,6 +143,7 @@ test.describe("Geometry: on the board, sizes, lines, marks and text", () => {
 
     await handle(page, /^Triangle ABC, the whole shape/).focus();
     await page.keyboard.press("Enter");
+    await openMoreOptions(menu(page));
     const section = menu(page).getByTestId("hand-marks-section");
     await section.locator("summary").click();
     await section.getByLabel("Angle B", { exact: true }).selectOption({ label: "None" });
@@ -152,6 +163,7 @@ test.describe("Geometry: on the board, sizes, lines, marks and text", () => {
     await page.keyboard.press("Escape");
 
     // With the angles taken off, the arcs chosen stay; the automatic one goes.
+    await openSnapPanel(page);
     await page.locator('[data-geometry-marks="angles"]').click();
     await expect(arcs).toHaveCount(2);
     await page.locator('[data-geometry-marks="angles"]').click();
@@ -201,6 +213,7 @@ test.describe("Geometry: on the board, sizes, lines, marks and text", () => {
     // Scaled down by a hundred, it's zoomed in by as much.
     await handle(page, /^Triangle ABC, the whole shape/).focus();
     await page.keyboard.press("Enter");
+    await openMoreOptions(menu(page));
     await menu(page).getByLabel("Scale by").fill("1/100");
     await menu(page).getByRole("button", { name: "Scale", exact: true }).click();
     await expect.poll(async () => (await geometries(page)).geometries[0]!.unit).toBeCloseTo(was!.unit * 10);
@@ -236,6 +249,7 @@ test.describe("Geometry: on the board, sizes, lines, marks and text", () => {
     await expect(letter).toHaveAttribute("font-size", "18");
     await expect(length).toHaveAttribute("font-size", "16");
 
+    await openSnapPanel(page);
     await page.getByTestId("geometry-text-size").selectOption({ label: "Largest" });
     await expect.poll(() => lastAnnouncement(page)).toBe("Set the text size of Geometry 1 to Largest");
     await expect(letter).toHaveAttribute("font-size", "32");
@@ -290,6 +304,7 @@ test.describe("Geometry: shortcuts, locks, menus, Measure, bisectors and lines t
     await page.keyboard.press("s");
     await expect(page.locator('[data-geometry-tool="select"]')).toHaveAttribute("aria-pressed", "true");
     // With a list of choices focused, a letter is still a tool's shortcut, not a jump to a choice.
+    await openSnapPanel(page);
     await page.getByTestId("geometry-text-size").focus();
     await page.keyboard.press("m");
     await expect(page.locator('[data-geometry-tool="pan"]')).toHaveAttribute("aria-pressed", "true");
@@ -307,6 +322,7 @@ test.describe("Geometry: shortcuts, locks, menus, Measure, bisectors and lines t
     await expect(badge).toHaveText("right triangle");
     await handle(page, /^Triangle ABC, the whole shape/).focus();
     await page.keyboard.press("Enter");
+    await openMoreOptions(menu(page));
     await menu(page).getByRole("button", { name: "Free this shape" }).click();
     await expect(badge).toHaveCount(0);
     // Not on the board.
@@ -343,6 +359,7 @@ test.describe("Geometry: shortcuts, locks, menus, Measure, bisectors and lines t
     // A line: its color and solid or dashed, but no fill or snapping.
     await handle(page, /^Parallel to AB through C, the whole line/).focus();
     await page.keyboard.press("Enter");
+    await openMoreOptions(menu(page));
     await expect(menu(page).getByRole("group", { name: "Line" })).toBeVisible();
     await expect(menu(page).getByRole("group", { name: "Fill" })).toHaveCount(0);
     await expect(menu(page).getByRole("button", { name: "Whole sides" })).toHaveCount(0);
@@ -363,11 +380,7 @@ test.describe("Geometry: shortcuts, locks, menus, Measure, bisectors and lines t
     await openApp(page);
     await newGeometry(page);
     await addTriangle(page);
-    await page.getByTestId("construct-button").click();
-    await page
-      .getByTestId("construct-menu")
-      .getByRole("button", { name: /^Angle bisector/ })
-      .click();
+    await (await openFlyout(page, "Constructions")).getByRole("menuitemradio", { name: /^Angle bisector/ }).click();
     await handle(page, /^Vertex B/).click();
     await expect.poll(() => lastAnnouncement(page)).toMatch(/^Added the bisector of angle ABC/);
     // B is 36.87 degrees: two halves of 18.43 (to 2 places).
@@ -375,6 +388,7 @@ test.describe("Geometry: shortcuts, locks, menus, Measure, bisectors and lines t
     await expect(halves).toHaveText(["18.43°", "18.43°"]);
     await handle(page, /^Bisector of angle ABC, the whole line/).focus();
     await page.keyboard.press("Enter");
+    await openMoreOptions(menu(page));
     const toggle = menu(page).getByTestId("show-halves");
     await expect(toggle).toHaveAttribute("aria-pressed", "true");
     await toggle.click();
@@ -386,11 +400,7 @@ test.describe("Geometry: shortcuts, locks, menus, Measure, bisectors and lines t
     await openApp(page);
     await newGeometry(page);
     await addTriangle(page);
-    await page.getByTestId("construct-button").click();
-    await page
-      .getByTestId("construct-menu")
-      .getByRole("button", { name: /^Parallel line/ })
-      .click();
+    await (await openFlyout(page, "Constructions")).getByRole("menuitemradio", { name: /^Parallel line/ }).click();
     await handle(page, /^Side AB/).click();
     // Somewhere with nothing there: (-4, 3), a gridline crossing.
     const spot = await at(page, -4, 3);
@@ -402,11 +412,7 @@ test.describe("Geometry: shortcuts, locks, menus, Measure, bisectors and lines t
     await expect(handle(page, /^Vertex D /)).toHaveCount(1);
 
     // The other way round: the spot first, then the side.
-    await page.getByTestId("construct-button").click();
-    await page
-      .getByTestId("construct-menu")
-      .getByRole("button", { name: /^Perpendicular line/ })
-      .click();
+    await (await openFlyout(page, "Constructions")).getByRole("menuitemradio", { name: /^Perpendicular line/ }).click();
     const other = await at(page, 4, -3);
     await page.mouse.click(other.x, other.y);
     await expect.poll(() => lastAnnouncement(page)).toMatch(/^A new point at \(4, -3\) picked/);

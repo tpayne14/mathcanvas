@@ -2,7 +2,6 @@ import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./test";
 import {
   addWithKeyboard,
-  chooseFromMenu,
   expectAccessible,
   fakeRecognition,
   fakeSpeech,
@@ -14,6 +13,7 @@ import {
   outlineName,
   say,
   watchMicrophone,
+  openSettings,
 } from "./helpers";
 
 const mic = (page: Page) => page.getByTestId("mic");
@@ -68,7 +68,7 @@ test.describe("voice input", () => {
     const graph = (await mathOnBoard(page).boundingBox())!;
     await page.mouse.dblclick(graph.x + graph.width * 0.25, graph.y + graph.height * 0.25);
     const panel = page.getByRole("group", { name: "Edit Graph 1" });
-    await panel.getByRole("button", { name: "Add function" }).click();
+    await panel.getByRole("button", { name: "Add a function" }).click();
     const second = panel.getByTestId("graph-function").nth(1);
     await expect(second).toBeFocused();
 
@@ -149,11 +149,10 @@ test.describe("voice input", () => {
     await name.press("Shift+Space");
     await expect(name).toHaveValue("ab");
 
-    await chooseFromMenu(page, "Settings");
-    const settings = page.getByRole("dialog", { name: "Settings" });
-    await settings.getByRole("checkbox", { name: "Hold Shift + Space to talk" }).uncheck();
-    await settings.getByRole("checkbox", { name: "Tap to start and stop the mic" }).check();
-    await settings.getByRole("button", { name: "Done" }).click();
+    const settings = await openSettings(page, "Voice input");
+    await settings.getByRole("switch", { name: "Hold Shift + Space to talk" }).uncheck();
+    await settings.getByRole("switch", { name: "Tap to start and stop the mic" }).check();
+    await settings.getByRole("button", { name: "Close settings" }).click();
 
     await name.focus();
     await name.press("End");
@@ -174,7 +173,7 @@ test.describe("voice input", () => {
     await fakeRecognition(page, { supported: false });
     await openApp(page);
     await expect(mic(page)).toBeDisabled();
-    await expect(mic(page)).toHaveAttribute("title", /can't take voice input/);
+    await expect(mic(page)).toHaveAttribute("aria-label", /can't take voice input/);
   });
 
   test("the mic and the voice strip pass axe", async ({ page }, testInfo) => {
@@ -192,14 +191,16 @@ test.describe("voice input", () => {
     await expectAccessible(page, testInfo, "voice-result");
   });
 
-  test("the voice pill floats over the board: nothing moves when it shows or goes", async ({ page }) => {
+  test("what the mic hears shows in the command field: nothing on the board moves when it shows or goes", async ({
+    page,
+  }) => {
     await fakeRecognition(page);
     await openApp(page);
     // The canvas (Excalidraw's, or the SVG board's), and the toolbars along its top and bottom.
     const board = "#canvas-region .mc-board-svg:not(.mc-board-top)";
     const boxes = () =>
       Promise.all(
-        ["#canvas-region", board, "[data-canvas-bar=top]", "[data-canvas-bar=bottom]"].map((selector) =>
+        ["#canvas-region", board, "[data-canvas-bar=tools]", "[data-canvas-bar=bottom]"].map((selector) =>
           page.locator(selector).boundingBox(),
         ),
       );
@@ -214,13 +215,16 @@ test.describe("voice input", () => {
     await expect(strip(page)).toContainText("Let go to finish");
     await expect(strip(page).getByTestId("voice-recording")).toBeVisible();
     expect(await boxes()).toEqual(before);
-    // Only the pill itself takes the pointer, and it stays clear of the toolbars and the zoom buttons.
+    // On a wide screen the words show in the command field itself (the Direction C design), not over the board:
+    // only the words take the pointer, and the mic beside them stays free to stop.
     await expect(strip(page).locator("..")).toHaveCSS("pointer-events", "none");
     await expect(strip(page)).toHaveCSS("pointer-events", "auto");
     const pill = (await strip(page).boundingBox())!;
-    const [, , top, bottom] = before;
-    expect(pill.y).toBeGreaterThanOrEqual(top!.y + top!.height);
-    expect(pill.y + pill.height).toBeLessThanOrEqual(bottom!.y);
+    const field = (await page.getByTestId("command-field").boundingBox())!;
+    expect(pill.y).toBeGreaterThanOrEqual(field.y - 0.5);
+    expect(pill.y + pill.height).toBeLessThanOrEqual(field.y + field.height + 0.5);
+    const mic = (await page.getByTestId("command-field").getByTestId("mic").boundingBox())!;
+    expect(pill.x + pill.width).toBeLessThanOrEqual(mic.x + 0.5);
 
     await say(page, "x squared");
     await page.keyboard.up("Space");
@@ -388,7 +392,7 @@ test.describe("voice commands", () => {
     await expect(strip(page)).toContainText("Stopped the graph's sound");
     await expect(page.getByRole("button", { name: "Play function 1" })).toBeVisible();
 
-    await addWithKeyboard(page, { kind: "Equation", latex: "a+b", x: 600, y: 100 });
+    await addWithKeyboard(page, { kind: "Formula", latex: "a+b", x: 600, y: 100 });
     await talk(page, "play it");
     await expect(strip(page)).toHaveAttribute("data-kind", "error");
     await expect(strip(page)).toContainText("isn't a graph, so it has no sound");
@@ -413,10 +417,9 @@ test.describe("voice commands", () => {
     await talk(page, "scratch that");
     await expect(name).toHaveValue("Notes");
 
-    await chooseFromMenu(page, "Settings");
-    const settings = page.getByRole("dialog", { name: "Settings" });
-    await settings.getByRole("checkbox", { name: "Voice commands" }).uncheck();
-    await settings.getByRole("button", { name: "Done" }).click();
+    const settings = await openSettings(page, "Voice input");
+    await settings.getByRole("switch", { name: "Voice commands" }).uncheck();
+    await settings.getByRole("button", { name: "Close settings" }).click();
     await focusBoard(page);
     await talk(page, "undo");
     await expect(strip(page)).toHaveAttribute("data-kind", "text");
@@ -430,7 +433,7 @@ test.describe("voice commands", () => {
     await openApp(page);
     await focusBoard(page);
     await talk(page, "what can I say");
-    const dialog = page.getByRole("dialog", { name: "Keyboard shortcuts and voice commands" });
+    const dialog = page.getByRole("dialog", { name: "Keyboard shortcuts" });
     await expect(dialog).toBeVisible();
     await expect(dialog.getByTestId("voice-commands")).toContainText("plot y equals x squared");
     await expectAccessible(page, testInfo, "voice-commands-list");
@@ -446,7 +449,7 @@ test.describe("voice commands", () => {
     await fakeSpeech(page);
     await fakeRecognition(page);
     await openApp(page);
-    await addWithKeyboard(page, { kind: "Equation", latex: "y=2x+1", x: 100, y: 100 });
+    await addWithKeyboard(page, { kind: "Formula", latex: "y=2x+1", x: 100, y: 100 });
     await talk(page, "read this");
     await expect(page.getByTestId("reading-strip")).toContainText("y equals 2 x plus 1");
     await talk(page, "stop reading");
@@ -535,15 +538,16 @@ test.describe("microphone", () => {
       }
     });
     await openApp(page);
-    await chooseFromMenu(page, "Settings");
-    const settings = page.getByRole("dialog", { name: "Settings" });
+    const settings = await openSettings(page, "Voice input");
     await expect(settings.getByRole("radio", { name: /^Highest/ })).toBeChecked();
     // Everything else saved is kept.
+    await settings.getByRole("button", { name: "Look and text", exact: true }).click();
     await expect(settings.getByRole("radio", { name: /^Dark/ })).toBeChecked();
+    await settings.getByRole("button", { name: "Voice input", exact: true }).click();
     // A choice made now stays.
     await settings.getByRole("radio", { name: /^Normal/ }).check();
     await openApp(page);
-    await chooseFromMenu(page, "Settings");
+    await openSettings(page, "Voice input");
     await expect(settings.getByRole("radio", { name: /^Normal/ })).toBeChecked();
   });
 
@@ -551,8 +555,7 @@ test.describe("microphone", () => {
     await fakeRecognition(page, { takesTrack: true });
     await watchMicrophone(page);
     await openApp(page);
-    await chooseFromMenu(page, "Settings");
-    const settings = page.getByRole("dialog", { name: "Settings" });
+    const settings = await openSettings(page, "Voice input");
     const picker = settings.getByRole("combobox", { name: "Microphone" });
     await expect(picker).toHaveValue("");
 
@@ -580,11 +583,11 @@ test.describe("microphone", () => {
     // Closing Settings during a test ends it.
     await settings.getByRole("button", { name: "Test the microphone" }).click();
     await expect(meter).toBeVisible();
-    await settings.getByRole("button", { name: "Done" }).click();
-    await chooseFromMenu(page, "Settings");
+    await settings.getByRole("button", { name: "Close settings" }).click();
+    await openSettings(page, "Voice input");
     await expect(settings.getByRole("button", { name: "Test the microphone" })).toBeVisible();
     await expect(meter).toBeHidden();
-    await settings.getByRole("button", { name: "Done" }).click();
+    await settings.getByRole("button", { name: "Close settings" }).click();
 
     // Voice input uses the chosen microphone.
     await focusBoard(page);
@@ -606,8 +609,7 @@ test.describe("microphone", () => {
     await expect(strip(page)).toContainText("Added a new text box");
     expect(await micRequests(page)).toHaveLength(0);
 
-    await chooseFromMenu(page, "Settings");
-    const settings = page.getByRole("dialog", { name: "Settings" });
+    const settings = await openSettings(page, "Voice input");
     await expect(settings.getByTestId("mic-untuned")).toContainText(
       "turn the microphone up in your device's sound settings",
     );

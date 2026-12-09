@@ -1,0 +1,132 @@
+import type { AppTool } from "./tools";
+
+/**
+ * The key hints (docs/design-system.md, principle 5): one quiet line at the top center saying how to use
+ * the tool, mode or editor in hand. This is the one list. A new tool, mode or editor adds its hint here in
+ * the same change; `hints.test.ts` fails without one. Wording uses the keys the handlers really read
+ * (SvgCanvas, TextEditor, TableEditor, Placement); never put in a key that does nothing.
+ */
+
+/** One part of a hint: a key (shown as a key cap) and what it does, or words on their own. */
+export interface HintPart {
+  key?: string;
+  text: string;
+}
+export type Hint = readonly HintPart[];
+
+/** Something being edited in place, or a mode over the board. */
+export const EDITORS = ["text", "formula", "table", "graph"] as const;
+export type EditorKind = (typeof EDITORS)[number];
+export const MODES = ["geometry", "graphing", "solving"] as const;
+export type ModeKind = (typeof MODES)[number];
+
+export type HintContext =
+  | { kind: "tool"; tool: AppTool }
+  /** The Select tool with something selected. */
+  | { kind: "selection" }
+  | { kind: "editing"; editor: EditorKind }
+  | { kind: "mode"; mode: ModeKind };
+
+const words = (text: string): HintPart => ({ text });
+const key = (k: string, text: string): HintPart => ({ key: k, text });
+
+const SHAPE: Hint = [words("Drag to draw"), key("Shift", "for even sides")];
+const STRAIGHT: Hint = [words("Drag to draw"), key("Shift", "level, upright or at 45°")];
+
+export const TOOL_HINTS: Record<AppTool, Hint> = {
+  select: [words("Click to select"), key("Shift", "click to add"), words("Drag to move")],
+  hand: [words("Drag to move around"), words("Scroll or pinch to zoom")],
+  rectangle: SHAPE,
+  diamond: SHAPE,
+  ellipse: SHAPE,
+  arrow: STRAIGHT,
+  line: STRAIGHT,
+  freehand: [words("Drag to draw"), key("Ctrl+Z", "to undo")],
+  highlighter: [words("Drag over anything to highlight it"), key("Ctrl+Z", "to undo")],
+  text: [words("Click to type"), words("Drag for a box the text wraps in")],
+  formula: [words("Click where the math goes"), words("then type it")],
+  graph: [words("Drag a box"), words("then type a function")],
+  numberLine: [words("Drag a line"), words("then type an inequality like x > 3")],
+  geometry: [words("Drag a box"), words("then add shapes in Geometry mode")],
+  table: [words("Click to place a table")],
+  eraser: [words("Drag over a pen drawing to erase it")],
+};
+
+export const EDITOR_HINTS: Record<EditorKind, Hint> = {
+  text: [key("Enter", "new line"), key("Esc", "done")],
+  formula: [words("Type the math"), key("Enter", "done"), key("Esc", "done")],
+  table: [key("Tab", "next cell"), key("Enter", "next row"), key("Ctrl+Enter", "insert row"), key("Esc", "done")],
+  graph: [words("Type a function"), key("Enter", "done"), key("Esc", "done")],
+};
+
+/** The modes' own lines (Geometry and Interactive graphing replace these with what the tool in hand does). */
+const MODE_HINTS: Record<ModeKind, Hint> = {
+  geometry: [words("Drag a shape from the sidebar"), key("Esc", "back")],
+  graphing: [words("Drag a piece from the sidebar onto the graph"), key("Esc", "back")],
+  solving: [words("Write the next line"), key("Tab", "other side"), key("Enter", "check"), key("Esc", "stop")],
+};
+
+const SELECTION: Hint = [key("Enter", "to edit"), key("Del", "to delete"), key("Arrows", "to nudge")];
+
+/** The hint for what the student is doing, or null where there's nothing to say. */
+export function hintFor(context: HintContext): Hint | null {
+  switch (context.kind) {
+    case "tool":
+      return TOOL_HINTS[context.tool];
+    case "selection":
+      return SELECTION;
+    case "editing":
+      return EDITOR_HINTS[context.editor];
+    case "mode":
+      return MODE_HINTS[context.mode];
+  }
+}
+
+/** The hint as one sentence, for tests and tooltips: "Enter to edit · Del to delete". */
+export function hintText(hint: Hint): string {
+  return hint.map((p) => (p.key ? `${p.key} ${p.text}` : p.text)).join(" · ");
+}
+
+/**
+ * The same hints for a device with only touch (a phone or tablet): no keys, "Tap" for "Click", and where the
+ * keys were the point (Enter to edit), what touch does instead. Parts that are only a key and its action
+ * (Shift for even sides, Esc to stop) go.
+ */
+const TOUCH_OVERRIDES: Partial<Record<string, Hint>> = {
+  selection: [words("Tap to select"), words("Drag to move"), words("Tap again for more")],
+  "editing:text": [words("Type"), words("tap outside when finished")],
+  "editing:formula": [words("Type the math"), words("tap Done when finished")],
+  "editing:table": [words("Tap a cell to type"), words("tap outside when finished")],
+  "editing:graph": [words("Type a function"), words("tap outside when finished")],
+  "mode:solving": [words("Write the next line"), words("Check to try it")],
+  "mode:geometry": [words("Drag a shape from the dock below"), words("tap Done when finished")],
+  "mode:graphing": [words("Drag a piece from the dock below onto the graph"), words("tap Done when finished")],
+  "tool:select": [words("Tap to select"), words("Drag to move")],
+  "tool:hand": [words("Drag to move around"), words("Pinch to zoom")],
+};
+
+function touchWords(hint: Hint): Hint | null {
+  const parts = hint
+    .filter((p) => !p.key)
+    .map((p) => ({ text: p.text.replace(/^Click\b/, "Tap").replace(/^Scroll or pinch/, "Pinch") }));
+  return parts.length ? parts : null;
+}
+
+/** `hintFor`, for a device with only touch: see TOUCH_OVERRIDES. */
+export function touchHintFor(context: HintContext): Hint | null {
+  const id = context.kind === "selection" ? "selection" : `${context.kind}:${contextName(context)}`;
+  return TOUCH_OVERRIDES[id] ?? (hintFor(context) ? touchWords(hintFor(context)!) : null);
+}
+
+function contextName(context: HintContext): string {
+  switch (context.kind) {
+    case "tool":
+      return context.tool;
+    case "editing":
+      return context.editor;
+    case "mode":
+      return context.mode;
+    case "selection":
+      return "";
+  }
+}

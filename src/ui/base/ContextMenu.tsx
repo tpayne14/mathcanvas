@@ -2,13 +2,17 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from
 import { createPortal } from "react-dom";
 import type { MenuItem } from "./Menu";
 import { stepIndex } from "./behaviour";
-import { FOCUS_RING, ICON, TARGET, TRANSITION, UNAVAILABLE } from "./styles";
+import { ICON } from "./styles";
+import { dangerous, MENU_ITEM, MENU_KEY, MENU_PANEL, MENU_SEPARATOR, MENU_TITLE } from "./menuStyles";
+import { Fragment } from "react";
 
 export interface ContextMenuProps {
   /** Where it opens, in page (client) pixels: its top-left corner, moved to stay on screen. */
   at: { x: number; y: number };
   /** What a screen reader calls it ("Board"). */
   label: string;
+  /** The small title shown at its top: what it's for ("Rectangle"). The label by default. */
+  title?: string;
   /** The actions, in order. */
   items: readonly MenuItem[];
   /**
@@ -30,7 +34,7 @@ export interface ContextMenuProps {
  * item starting with it, one key at a time; Enter or Space chooses and closes; Escape and Tab close. A click
  * outside, or focus leaving, closes it. Items are at least --mc-size-target tall and --mc-size-gap apart.
  */
-export function ContextMenu({ at, label, items, onClose, container }: ContextMenuProps) {
+export function ContextMenu({ at, label, title, items, onClose, container }: ContextMenuProps) {
   const menu = useRef<HTMLDivElement>(null);
   const itemEls = useRef<(HTMLButtonElement | null)[]>([]);
   const canUse = (index: number) => Boolean(items[index]) && !items[index]?.disabled;
@@ -119,48 +123,40 @@ export function ContextMenu({ at, label, items, onClose, container }: ContextMen
       onKeyDown={onKeyDown}
       onContextMenu={(event) => event.preventDefault()}
       style={{ left: place.x, top: place.y }}
-      className={[
-        "fixed z-(--mc-z-drawer) flex max-h-[calc(100dvh-16px)] w-max min-w-48 flex-col gap-(--mc-size-gap) overflow-y-auto p-1",
-        "rounded-(--mc-radius) border-(length:--mc-border-width) border-solid border-border bg-bg shadow-(--mc-shadow)",
-        FOCUS_RING,
-      ].join(" ")}
+      className={`fixed z-(--mc-z-dialog) max-h-[calc(100dvh-1rem)] overflow-y-auto ${MENU_PANEL}`}
       data-testid="context-menu"
     >
+      <div aria-hidden="true" className={MENU_TITLE}>
+        {title ?? label}
+      </div>
       {items.map((item, index) => (
-        <button
-          key={index}
-          ref={(el) => {
-            itemEls.current[index] = el;
-          }}
-          type="button"
-          role="menuitem"
-          tabIndex={-1}
-          aria-disabled={item.disabled || undefined}
-          aria-keyshortcuts={item.shortcut?.keys}
-          onClick={() => choose(index)}
-          className={[
-            "flex w-full shrink-0 items-center gap-2 px-3 text-start",
-            item.groupStart && index > 0 ? "mt-1 border-t-(length:--mc-border-width) border-solid border-border" : "",
-            "rounded-(--mc-radius) border-0 bg-transparent font-sans leading-tight text-(length:--mc-text-base) text-fg",
-            TARGET,
-            TRANSITION,
-            FOCUS_RING,
-            UNAVAILABLE,
-            "not-aria-disabled:hover:bg-surface-2 focus-visible:bg-surface-2",
-          ].join(" ")}
-        >
-          {item.icon ? (
-            <span aria-hidden="true" className={ICON}>
-              {item.icon}
-            </span>
-          ) : null}
-          {item.label}
-          {item.shortcut ? (
-            <span aria-hidden="true" className="ms-auto ps-6 text-(length:--mc-text-base) text-muted">
-              {item.shortcut.label}
-            </span>
-          ) : null}
-        </button>
+        <Fragment key={index}>
+          {item.groupStart && index > 0 ? <div role="separator" className={MENU_SEPARATOR} /> : null}
+          <button
+            ref={(el) => {
+              itemEls.current[index] = el;
+            }}
+            type="button"
+            role="menuitem"
+            tabIndex={-1}
+            aria-disabled={item.disabled || undefined}
+            aria-keyshortcuts={item.shortcut?.keys}
+            onClick={() => choose(index)}
+            className={`${MENU_ITEM} ${dangerous(item.label) ? "text-danger" : ""}`}
+          >
+            {item.icon ? (
+              <span aria-hidden="true" className={ICON}>
+                {item.icon}
+              </span>
+            ) : null}
+            {item.label}
+            {item.shortcut ? (
+              <span aria-hidden="true" className={MENU_KEY}>
+                {item.shortcut.label}
+              </span>
+            ) : null}
+          </button>
+        </Fragment>
       ))}
     </div>,
     container ?? document.body,

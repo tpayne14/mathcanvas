@@ -1,4 +1,5 @@
 import { Trash, Triangle } from "lucide-react";
+import { GROUP, GROUP_TITLE } from "./sections";
 import type { WorkspaceActions } from "../../doc/actions";
 import { geometryTextSize } from "../../doc/factories";
 import type { GeoBackground, Geometry } from "../../doc/types";
@@ -6,7 +7,7 @@ import { describeFigure, describeVertex, removedLabel } from "../../math/geoDesc
 import { textSizeOptions, UNIT_OPTIONS } from "../geometry/units";
 import { isGuide, removeFigures } from "../../math/geoEdits";
 import { figureName, figurePoints, pointsById } from "../../math/geoMeasure";
-import { Button } from "../Button";
+import { Button } from "../base";
 import { NumberField, SelectField } from "../fields";
 import { Switch } from "../base/Switch";
 import { rememberTextSize } from "../../settings/settings";
@@ -94,12 +95,8 @@ export function GeometryDetails({
         const name = figureName(figure, byId);
         return (
           // min-w-0: a fieldset is never narrower than its contents by default.
-          <fieldset
-            key={figure.id}
-            className="flex min-w-0 flex-col gap-3 rounded-md border-2 border-border p-3"
-            data-testid="geometry-figure"
-          >
-            <legend className="px-1 text-lg font-bold">{name}</legend>
+          <fieldset key={figure.id} className={GROUP} data-testid="geometry-figure">
+            <legend className={GROUP_TITLE}>{name}</legend>
             <p className="text-sm text-muted">{describeFigure(figure, byId, geometry.lengthUnit)}.</p>
             {figurePoints(figure, byId).map((p) =>
               // A guide sets a constructed line's direction; a constructed point follows others.

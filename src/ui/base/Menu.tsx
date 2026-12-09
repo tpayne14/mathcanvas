@@ -1,4 +1,5 @@
 import {
+  Fragment,
   useEffect,
   useId,
   useLayoutEffect,
@@ -10,7 +11,8 @@ import {
 } from "react";
 import { Button, type ButtonProps, type ButtonVariant } from "./Button";
 import { isUnavailable, setRef, stepIndex, type Labelled } from "./behaviour";
-import { FOCUS_RING, ICON, TARGET, TRANSITION, UNAVAILABLE } from "./styles";
+import { ICON } from "./styles";
+import { dangerous, MENU_ITEM, MENU_KEY, MENU_PANEL, MENU_SEPARATOR } from "./menuStyles";
 
 export type MenuItem = {
   /** The words on the item, and its name ("Delete the graph"). Always given: never an icon alone. */
@@ -25,6 +27,8 @@ export type MenuItem = {
   shortcut?: { label: string; keys: string };
   /** Starts a new group: a line above it (ContextMenu only). */
   groupStart?: boolean;
+  /** `data-*` attributes for the item (a hook for specs, such as `data-solve-take-back`). */
+  data?: Record<`data-${string}`, string>;
 };
 
 export type MenuProps = Omit<
@@ -85,7 +89,7 @@ export function Menu(props: MenuProps) {
   const menuId = `${triggerId}-menu`;
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
-  const [placement, setPlacement] = useState<{ above: boolean; shift: number }>({ above: false, shift: 0 });
+  const [placement, setPlacement] = useState<{ left: number; top: number } | null>(null);
   const wrapper = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement | null>(null);
   const menu = useRef<HTMLDivElement>(null);
@@ -100,7 +104,7 @@ export function Menu(props: MenuProps) {
     if (unavailable) return;
     const to = opening === "first" ? first() : last();
     setActive(canUse(to) ? to : -1);
-    setPlacement({ above: false, shift: 0 });
+    setPlacement(null);
     setOpen(true);
   };
   const close = (returnFocus: boolean) => {
@@ -138,18 +142,20 @@ export function Menu(props: MenuProps) {
     };
   }, [open]);
 
-  // Keep it on screen: shift it sideways, and put it above the trigger if it doesn't fit below but does above.
+  // Fixed to the screen (so a row that scrolls or clips can't cut it off), under the trigger or above it
+  // when there's no room below, and moved sideways to stay on screen.
   useLayoutEffect(() => {
     if (!open || !menu.current || !trigger.current) return;
     const edge = sizeGapPx();
     const box = menu.current.getBoundingClientRect();
     const from = trigger.current.getBoundingClientRect();
-    let shift = 0;
-    if (box.right > window.innerWidth - edge) shift = window.innerWidth - edge - box.right;
-    if (box.left + shift < edge) shift = edge - box.left;
-    const above = box.bottom > window.innerHeight - edge && from.top - box.height - edge >= 0;
-    if (shift !== 0 || above) setPlacement({ above, shift });
-  }, [open]);
+    let left = align === "end" ? from.right - box.width : from.left;
+    left = Math.min(left, window.innerWidth - edge - box.width);
+    left = Math.max(left, edge);
+    let top = from.bottom + 4;
+    if (top + box.height > window.innerHeight - edge && from.top - box.height - 4 >= 0) top = from.top - box.height - 4;
+    setPlacement({ left, top });
+  }, [open, align]);
 
   const handleTriggerKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
     onKeyDown?.(event);
@@ -223,43 +229,38 @@ export function Menu(props: MenuProps) {
           aria-labelledby={triggerId}
           tabIndex={-1}
           onKeyDown={handleMenuKeyDown}
-          style={placement.shift ? { translate: `${placement.shift}px` } : undefined}
-          className={[
-            "absolute z-(--mc-z-drawer) flex w-max min-w-48 flex-col gap-(--mc-size-gap) p-1",
-            placement.above ? "bottom-full mb-1" : "top-full mt-1",
-            align === "end" ? "end-0" : "start-0",
-            "rounded-(--mc-radius) border-(length:--mc-border-width) border-solid border-border bg-bg shadow-(--mc-shadow)",
-            FOCUS_RING,
-          ].join(" ")}
+          style={placement ? { left: placement.left, top: placement.top } : { left: 0, top: 0, visibility: "hidden" }}
+          className={`fixed z-(--mc-z-drawer) ${MENU_PANEL}`}
         >
           {items.map((item, index) => (
-            <button
-              key={index}
-              ref={(el) => {
-                itemEls.current[index] = el;
-              }}
-              type="button"
-              role="menuitem"
-              tabIndex={-1}
-              aria-disabled={item.disabled || undefined}
-              onClick={() => choose(index)}
-              className={[
-                "flex w-full items-center gap-2 px-3 text-start",
-                "rounded-(--mc-radius) border-0 bg-transparent font-sans leading-tight text-(length:--mc-text-base) text-fg",
-                TARGET,
-                TRANSITION,
-                FOCUS_RING,
-                UNAVAILABLE,
-                "not-aria-disabled:hover:bg-surface-2 focus-visible:bg-surface-2",
-              ].join(" ")}
-            >
-              {item.icon ? (
-                <span aria-hidden="true" className={ICON}>
-                  {item.icon}
-                </span>
-              ) : null}
-              {item.label}
-            </button>
+            <Fragment key={index}>
+              {item.groupStart && index > 0 ? <div role="separator" className={MENU_SEPARATOR} /> : null}
+              <button
+                ref={(el) => {
+                  itemEls.current[index] = el;
+                }}
+                type="button"
+                role="menuitem"
+                tabIndex={-1}
+                aria-disabled={item.disabled || undefined}
+                aria-keyshortcuts={item.shortcut?.keys}
+                {...item.data}
+                onClick={() => choose(index)}
+                className={`${MENU_ITEM} ${dangerous(item.label) ? "text-danger" : ""}`}
+              >
+                {item.icon ? (
+                  <span aria-hidden="true" className={ICON}>
+                    {item.icon}
+                  </span>
+                ) : null}
+                {item.label}
+                {item.shortcut ? (
+                  <span aria-hidden="true" className={MENU_KEY}>
+                    {item.shortcut.label}
+                  </span>
+                ) : null}
+              </button>
+            </Fragment>
           ))}
         </div>
       ) : null}

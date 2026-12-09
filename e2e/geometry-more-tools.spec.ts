@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
-import { expectAccessible, lastAnnouncement, openApp } from "./helpers";
+import { expectAccessible, lastAnnouncement, openApp, openMoreShapes, openMoreOptions, openSnapPanel } from "./helpers";
 
 const mode = (page: Page) => page.getByTestId("geometry-mode");
 const handle = (page: Page, label: RegExp) =>
@@ -16,7 +16,7 @@ async function newGeometry(page: Page) {
 
 /** A 3-4-5 right triangle ABC from More shapes: A (4, 3), B (8, 3), C (4, 6). */
 async function addTriangle(page: Page) {
-  await page.getByTestId("more-shapes-button").click();
+  await openMoreShapes(page);
   await page.getByTestId("more-shapes").getByRole("button", { name: "Right triangle 3-4-5" }).click();
   await expect(handle(page, /^Triangle ABC, the whole shape/)).toHaveCount(1);
 }
@@ -41,6 +41,7 @@ test.describe("Geometry mode: circles, triangle centers, dilations and comparing
       .toBe("Made the radius of Circle A 4: circumference 25.13, area 50.27");
 
     // Dragged with Integer sides on, the radius lands on a whole number.
+    await openSnapPanel(page);
     await page.getByTestId("snap-sides").click();
     const box = (await edge.boundingBox())!;
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -52,6 +53,7 @@ test.describe("Geometry mode: circles, triangle centers, dilations and comparing
     // Typed in its options, with an arc measured.
     await body.focus();
     await page.keyboard.press("Enter");
+    await openMoreOptions(menu(page));
     const measures = menu(page).getByTestId("measures-section");
     await measures.locator("summary").click();
     await measures.getByLabel("Radius").fill("2");
@@ -94,6 +96,7 @@ test.describe("Geometry mode: circles, triangle centers, dilations and comparing
     expect(await where()).toBe(before);
 
     // With Integer sides, the edge drags to whole numbers.
+    await openSnapPanel(page);
     await page.getByTestId("snap-sides").click();
     c = await ring();
     await page.mouse.move(c.x + c.r, c.y);
@@ -118,12 +121,14 @@ test.describe("Geometry mode: circles, triangle centers, dilations and comparing
     c = await ring();
     await page.mouse.move(c.x, c.y);
     await page.mouse.down();
-    // One unit right and one down, a little off: it lands on the crossing at (-2, 0).
-    const unit = c.r / 3;
+    // One unit right and one down, a little off: it lands on the crossing one right and one down.
+    const radius = Number(/radius (\d+)/.exec((await body.getAttribute("aria-label")) ?? "")?.[1] ?? 3);
+    const unit = c.r / radius;
     await page.mouse.move(c.x + unit + 4, c.y + unit - 3, { steps: 8 });
     await page.mouse.up();
     await expect.poll(where).not.toBe(before);
-    expect(await where()).toBe("Vertex A of Circle A at (-2, 0)");
+    const [cx, cy] = /at \((-?\d+), (-?\d+)\)/.exec(before)!.slice(1).map(Number);
+    expect(await where()).toBe(`Vertex A of Circle A at (${cx! + 1}, ${cy! - 1})`);
   });
 
   test("a circle shows its radius, diameter, circumference or area, or none, and can hide its center and letter", async ({
@@ -135,6 +140,7 @@ test.describe("Geometry mode: circles, triangle centers, dilations and comparing
     const body = handle(page, /^Circle A, the whole shape/);
     await body.focus();
     await page.keyboard.press("Enter");
+    await openMoreOptions(menu(page));
     const options = menu(page);
     const show = options.getByRole("group", { name: "Show" });
     await expect(show.getByRole("button", { name: "None" })).toHaveAttribute("aria-pressed", "true");
@@ -182,6 +188,7 @@ test.describe("Geometry mode: circles, triangle centers, dilations and comparing
     await addTriangle(page);
     await handle(page, /^Triangle ABC, the whole shape/).focus();
     await page.keyboard.press("Enter");
+    await openMoreOptions(menu(page));
     const section = menu(page).getByTestId("triangle-section");
     await section.locator("summary").click();
     await section.getByRole("button", { name: "Circumcenter" }).click();
@@ -217,6 +224,7 @@ test.describe("Geometry mode: circles, triangle centers, dilations and comparing
     await addTriangle(page);
     await handle(page, /^Triangle ABC, the whole shape/).focus();
     await page.keyboard.press("Enter");
+    await openMoreOptions(menu(page));
     const transform = menu(page).getByTestId("transform-section");
     await transform.locator("summary").click();
     await transform.getByLabel("Dilate by").fill("1/2");

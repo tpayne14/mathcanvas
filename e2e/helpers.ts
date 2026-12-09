@@ -24,10 +24,28 @@ export interface SceneElement {
 /** Where drags start, below the floating toolbars. */
 const CANVAS_TOP = 140;
 
+export async function openDrawers(page: Page) {
+  await page.addInitScript(() => {
+    const key = "mathcanvas-settings";
+    const saved = JSON.parse(localStorage.getItem(key) ?? '{"state":{},"version":6}');
+    saved.state = { listOpen: true, detailsOpen: true, ...saved.state };
+    localStorage.setItem(key, JSON.stringify(saved));
+  });
+}
+
 export async function openApp(page: Page) {
+  // The List and Details drawers start closed (the new shell), but most tests work in them: open them unless
+  // the page's saved settings already say otherwise. A test of the shell itself uses `openShell`.
+  await openDrawers(page);
   await page.goto("/");
   // Drawing tools are enabled once the canvas has loaded its scene.
-  await expect(page.getByRole("button", { name: "Rectangle" })).toBeEnabled({ timeout: 30_000 });
+  await expect(page.getByRole("button", { name: "Shapes" })).toBeEnabled({ timeout: 30_000 });
+}
+
+/** Opens the app as a new visitor sees it: nothing saved, so both drawers are closed. */
+export async function openShell(page: Page) {
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "Shapes" })).toBeEnabled({ timeout: 30_000 });
 }
 
 /** The board the page shows: Excalidraw, or MathCanvas's own (`?canvas=svg`). */
@@ -233,6 +251,14 @@ export async function chooseFromMenu(page: Page, item: string) {
   await page.getByRole("button", { name: item, exact: true }).click();
 }
 
+/** Opens Settings on one of its sections (they show one at a time) and returns the dialog. */
+export async function openSettings(page: Page, section = "Look and text") {
+  await chooseFromMenu(page, "Settings");
+  const dialog = page.getByRole("dialog", { name: "Settings" });
+  await dialog.getByRole("button", { name: section, exact: true }).click();
+  return dialog;
+}
+
 /**
  * Drags on the board in screen pixels, measured from the board's top-left
  * corner but below the floating toolbars (which take up to two rows there).
@@ -277,7 +303,7 @@ export async function addWithKeyboard(
     await page.keyboard.press("ControlOrMeta+A");
     await page.keyboard.type(String(options.y));
   }
-  await dialog.getByRole("button", { name: "Add to board" }).focus();
+  await dialog.getByRole("button", { name: /^Add the / }).focus();
   await page.keyboard.press("Enter");
   await expect(dialog).toBeHidden();
 }
@@ -514,4 +540,49 @@ export async function say(page: Page, ...alternatives: string[]) {
     () => (window as unknown as { __recognition?: { running: boolean } }).__recognition?.running,
   );
   await page.evaluate((alts) => (window as unknown as { __say(a: string[]): void }).__say(alts), alternatives);
+}
+
+/**
+ * Chooses a shape tool (Rectangle, Oval, Diamond, Line or Arrow). They share the dock's Shapes button; its kinds
+ * are in the tool style bar above the dock once a shape tool is in hand.
+ */
+export async function chooseShape(page: Page, name: "Rectangle" | "Oval" | "Diamond" | "Line" | "Arrow") {
+  const kind = page.getByRole("group", { name: "Shape", exact: true }).getByRole("button", { name, exact: true });
+  if (!(await kind.isVisible())) await page.getByRole("button", { name: "Shapes", exact: true }).click();
+  await kind.click();
+}
+
+/** Opens a Geometry dock flyout ("Shapes", "Constructions") from the keyboard and gives its menu. */
+export async function openFlyout(page: Page, name: string) {
+  await page.getByRole("button", { name: new RegExp(`^${name}: `) }).focus();
+  await page.keyboard.press("ArrowUp");
+  return page.getByRole("menu", { name });
+}
+
+/** Opens the More shapes dialog, which is the last choice in the Shapes flyout. */
+export async function openMoreShapes(page: Page) {
+  const menu = await openFlyout(page, "Shapes");
+  await menu.getByTestId("more-shapes-button").click();
+}
+
+/**
+ * Makes a shape the one the Shapes flyout stands for (its button then has that shape's `data-geometry-tool`);
+ * Escape puts the tool back to Select, so the button is as it was before it was pressed.
+ */
+export async function pickShape(page: Page, shape: string) {
+  const menu = await openFlyout(page, "Shapes");
+  await menu.locator(`[data-geometry-tool="${shape}"]`).click();
+  await page.keyboard.press("Escape");
+}
+
+/** Opens a shape's "More options" panel (the bar under it has the main choices), if it isn't open. */
+export async function openMoreOptions(menu: Locator) {
+  const more = menu.getByRole("button", { name: "More options" });
+  if ((await more.getAttribute("aria-expanded")) !== "true") await more.click();
+}
+
+/** Opens Geometry's "Snap and labels" panel (closed to start with, so the figure has the room), if it isn't open. */
+export async function openSnapPanel(page: Page) {
+  const button = page.getByTestId("snap-labels-button");
+  if ((await button.getAttribute("aria-expanded")) !== "true") await button.click();
 }

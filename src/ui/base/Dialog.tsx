@@ -28,7 +28,7 @@ export type DialogProps = Omit<
   /** A sentence under the title, saying what the dialog is for. Linked with aria-describedby. */
   description?: string;
   /** What's in the dialog. Scrolls when it's taller than the screen; the title and Close stay put. */
-  children?: ReactNode;
+  children?: ReactNode | ((parts: { titleId: string; close: () => void }) => ReactNode);
   /** The actions along the bottom (Save, Cancel…). Always in view. */
   footer?: ReactNode;
   /** What gets focus on opening. Otherwise the first thing in the content that Tab reaches, else the dialog. */
@@ -44,6 +44,19 @@ export type DialogProps = Omit<
   closeOnBackdrop?: boolean;
   /** Classes for the content area; `className` goes on the dialog itself. */
   bodyClassName?: string;
+  /**
+   * `md` (default): up to 40rem wide. `lg`: 820 × 640 px, for a dialog with sections beside its content
+   * (Settings); it fills the screen on a phone. `xl`: 920 × 680 px, three columns of shortcuts; same on a phone.
+   */
+  size?: "md" | "lg" | "xl";
+  /**
+   * The dialog draws its own header and body (a section list beside the content): `children` is then a
+   * function given the id for the element that names the dialog, and `close` (which respects `cannotClose`).
+   * There is no built-in title row or Close button, so the content must supply both.
+   */
+  bare?: boolean;
+  /** Controls in the header row, between the title and Close (a search field, a view switch). */
+  headerExtras?: ReactNode;
   // Hyphenated props escape TypeScript's excess-property check, so refused by name: the title is the name.
   "aria-label"?: never;
   "aria-labelledby"?: never;
@@ -93,6 +106,9 @@ function OpenDialog(props: DialogProps) {
     cannotClose,
     closeOnBackdrop = false,
     bodyClassName = "",
+    size = "md",
+    bare = false,
+    headerExtras,
     className = "",
     id: givenId,
     ref,
@@ -205,8 +221,13 @@ function OpenDialog(props: DialogProps) {
         pressedOnBackdrop.current = false;
       }}
       className={[
-        "z-(--mc-z-dialog) m-auto max-h-[90dvh] w-[min(40rem,calc(100vw-2rem))] flex-col p-0 open:flex",
-        "rounded-(--mc-radius-lg) border-(length:--mc-border-width) border-solid border-border bg-bg shadow-(--mc-shadow)",
+        "z-(--mc-z-dialog) m-auto flex-col p-0 open:flex",
+        size === "xl"
+          ? "h-[min(42.5rem,90dvh)] max-h-[90dvh] w-[min(57.5rem,calc(100vw-2rem))] max-md:h-dvh max-md:max-h-none max-md:w-screen max-md:max-w-none max-md:rounded-none"
+          : size === "lg"
+            ? "h-[min(40rem,90dvh)] max-h-[90dvh] w-[min(51.25rem,calc(100vw-2rem))] max-md:h-dvh max-md:max-h-none max-md:w-screen max-md:max-w-none max-md:rounded-none"
+            : "max-h-[90dvh] w-[min(40rem,calc(100vw-2rem))]",
+        "overflow-hidden rounded-(--mc-radius-lg) border border-solid border-line bg-bg shadow-(--mc-shadow)",
         "font-sans text-(length:--mc-text-base) leading-(--mc-leading) text-fg",
         "backdrop:bg-(--mc-scrim)",
         "transition-[opacity,translate] duration-(--mc-duration) ease-(--mc-ease) starting:open:translate-y-2 starting:open:opacity-0",
@@ -214,33 +235,54 @@ function OpenDialog(props: DialogProps) {
         className,
       ].join(" ")}
     >
-      <div className="flex items-start justify-between gap-(--mc-size-gap) border-0 border-b border-solid border-line p-4">
-        <div className="flex min-w-0 flex-col gap-1">
-          <h2 id={titleId} className="m-0 text-(length:--mc-text-lg) leading-tight font-bold">
-            {title}
-          </h2>
-          {description ? (
-            <p id={descriptionId} className="m-0 text-muted">
-              {description}
+      {bare ? (
+        typeof children === "function" ? (
+          children({ titleId, close: requestClose })
+        ) : (
+          children
+        )
+      ) : (
+        <>
+          <div
+            className={`flex flex-wrap items-center gap-x-4 gap-y-2 ${size === "md" ? "px-5 pt-3" : "border-0 border-b border-solid border-line px-7 py-3 pe-4"}`}
+          >
+            <div className="me-auto flex min-w-0 flex-col gap-1">
+              <h2 id={titleId} className="m-0 text-(length:--mc-text-lg) leading-tight font-bold">
+                {title}
+              </h2>
+              {description ? (
+                <p id={descriptionId} className="m-0 text-muted">
+                  {description}
+                </p>
+              ) : null}
+            </div>
+            {headerExtras}
+            <Button
+              variant="quiet"
+              iconOnly
+              icon={<X />}
+              aria-label="Close"
+              onClick={requestClose}
+              aria-describedby={refused && cannotClose ? reasonId : undefined}
+            />
+          </div>
+          {cannotClose ? (
+            <p id={reasonId} role="status" className="m-0 px-4 font-bold text-(length:--mc-text-base) text-fg">
+              {refused ? cannotClose : ""}
             </p>
           ) : null}
-        </div>
-        <Button icon={<X />} onClick={requestClose} aria-describedby={refused && cannotClose ? reasonId : undefined}>
-          Close
-        </Button>
-      </div>
-      {cannotClose ? (
-        <p id={reasonId} role="status" className="m-0 px-4 font-bold text-(length:--mc-text-base) text-fg">
-          {refused ? cannotClose : ""}
-        </p>
-      ) : null}
-      <div ref={body} className={`min-h-0 flex-1 overflow-y-auto p-4 ${bodyClassName}`}>
-        {children}
-      </div>
+          <div
+            ref={body}
+            className={`min-h-0 flex-1 overflow-y-auto ${size === "md" ? "px-5 py-4" : "p-0"} ${bodyClassName}`}
+          >
+            {typeof children === "function" ? null : children}
+          </div>
+        </>
+      )}
       {footer ? (
         <div
           ref={footerEl}
-          className="flex flex-wrap justify-end gap-(--mc-size-gap) border-0 border-t border-solid border-line p-4"
+          className={`flex flex-wrap items-center justify-end gap-(--mc-size-gap) ${size === "md" ? "px-5 pb-5" : "border-0 border-t border-solid border-line px-7 py-3"}`}
         >
           {footer}
         </div>

@@ -222,7 +222,7 @@ describe("Dialog", () => {
     expect(screen.getByRole("textbox", { name: "Name" })).toHaveFocus();
     await user.click(closeButton());
     expect(onClose).not.toHaveBeenCalled();
-    expect(closeButton()).toHaveAccessibleDescription("Save or discard your changes first.");
+    expect(closeButton()).toHaveAccessibleDescription(expect.stringContaining("Save or discard your changes first."));
     fireEvent.pointerDown(dialog, { clientX: -10, clientY: -10 });
     fireEvent.click(dialog, { clientX: -10, clientY: -10 });
     expect(onClose).not.toHaveBeenCalled();
@@ -318,11 +318,12 @@ describe("Dialog", () => {
     expect(document.body.style.overflow).toBe("");
   });
 
-  it("has a Close button with its word, at least --mc-size-target, and uses tokens, never literal values", async () => {
+  it("has a quiet X named Close (in a tooltip too), at least --mc-size-target, and uses tokens, never literal values", async () => {
     const user = userEvent.setup();
     render(<NameGraph description="Shown on the board." />);
     const dialog = await openIt(user);
-    expect(closeButton()).toHaveTextContent("Close");
+    expect(closeButton()).toHaveAccessibleName("Close");
+    expect(closeButton().className).toContain("border-transparent");
     expect(closeButton().className).toContain("min-h-(--mc-size-target)");
     expect(closeButton().className).toContain("min-w-(--mc-size-target)");
     expect(dialog.className).toContain("z-(--mc-z-dialog)");

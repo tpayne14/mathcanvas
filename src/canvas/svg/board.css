@@ -34,13 +34,21 @@
   outline-offset: calc(-1 * var(--mc-focus-width));
 }
 
-.mc-board-svg {
+.mc-board-svg,
+.mc-board-grid,
+.mc-board-chrome {
   position: absolute;
   inset: 0;
   display: block;
   width: 100%;
   height: 100%;
   overflow: visible;
+}
+
+/* The grid and the selection layers take no pointer of their own (the selection's handles do, below). */
+.mc-board-grid,
+.mc-board-chrome {
+  pointer-events: none;
 }
 
 /* Equation glyphs and graph sliders (step 5), placed with the same transform as the drawing. */
@@ -59,9 +67,11 @@
 }
 
 /* The dark theme darkens the drawing with the inversion the Excalidraw board and its embeds use
-   (mc-embed-dark), so the document's palette colors look as they do there. The chrome uses tokens. */
-.mc-board[data-theme="dark"] .mc-objects,
-.mc-board[data-theme="dark"] .mc-draft {
+   (mc-embed-dark), so the document's palette colors look as they do there. The chrome uses tokens, and is in
+   layers of its own (.mc-board-grid and .mc-board-chrome). The filter is on the SVG layers, not on groups
+   inside them: Safari doesn't apply a CSS filter to an SVG group, so on the iPhone the dark board was drawn
+   as the light one (dark text and lines on the dark page: the owner's report). */
+.mc-board[data-theme="dark"] .mc-board-svg {
   filter: invert(93%) hue-rotate(180deg);
 }
 
@@ -120,6 +130,12 @@
 .mc-board-plot,
 .mc-board-plot * {
   pointer-events: none !important;
+}
+
+/* A graph's points drag right on the board with the Select tool (roadmap 1.4), though the rest of the plot is inert. */
+.mc-board[data-tool="select"] .mc-board-plot [data-drag-point] {
+  pointer-events: auto !important;
+  cursor: move;
 }
 
 /* A graph's plot is see-through, as on the Excalidraw board, so strokes under it show. */
@@ -182,18 +198,26 @@
   cursor: grab;
 }
 
-.mc-handle-dot {
-  r: calc(var(--mc-focus-width) * 2.5);
-  fill: var(--mc-accent);
-  stroke: var(--mc-bg);
-  stroke-width: var(--mc-border-width);
+/* The canvas's Selection, links and text editing: a 10px square on the board's color with a 2px accent edge, the
+   same in every theme. */
+rect.mc-handle-dot {
+  x: -5px;
+  y: -5px;
+  width: 10px;
+  height: 10px;
+  rx: 2.5px;
+  fill: var(--mc-bg);
+  stroke: var(--mc-accent);
+  stroke-width: 2px;
   pointer-events: none;
 }
 
 .mc-handle-dot.mc-handle-rotate {
+  r: 6px;
   fill: var(--mc-bg);
   stroke: var(--mc-accent);
-  stroke-width: var(--mc-focus-width);
+  stroke-width: 2px;
+  pointer-events: none;
 }
 
 .mc-board:not([data-tool="select"]) .mc-handles,
@@ -203,8 +227,8 @@
 
 @media (forced-colors: active) {
   .mc-handle-dot {
-    fill: Highlight;
-    stroke: Canvas;
+    fill: Canvas;
+    stroke: Highlight;
   }
   .mc-handle-dot.mc-handle-rotate {
     fill: Canvas;
@@ -285,9 +309,15 @@
   mix-blend-mode: multiply;
 }
 
-/* The dark theme inverts the drawing, which turns a light marker color dark: a stronger band keeps it
-   showing on the dark board (writing under it stays light either way). */
+/* The dark theme inverts the drawing, which turned a light marker color dark: a yellow highlighter was brown
+   on the dark board, hardly there (the owner's report from an iPhone). The band is drawn in a color worked out
+   to come back (about) as picked once inverted (darkHighlighterColor). It doesn't multiply as it does on the
+   light board: on the iPhone multiplying with the dark page behind it made it vanish (it came back at
+   half-faded, when the Eraser touched it and the object was drawn as its own layer). A see-through band over
+   the dark board instead, which the writing shows through. */
 .mc-board[data-theme="dark"] [data-part="highlight"] {
+  mix-blend-mode: normal;
+  fill: var(--mc-dark-fill);
   fill-opacity: 0.75;
 }
 
@@ -459,13 +489,17 @@
   pointer-events: none;
 }
 
-/* A table being edited in place (TableEditor): a field over each cell, buttons below. */
+/* A table being edited in place (TableEditor; the Design canvas's Table-Edit): quiet lines, the headings on a
+   filled row, one accent outline round the table, a ring in the current cell and a faint tint along its row
+   and column. Text is the theme's own ink (the editor is not inverted as the drawing is in the dark theme). */
 .mc-table-editor {
   position: absolute;
   pointer-events: auto;
 }
 .mc-table-editor-cells {
   display: grid;
+  outline: 2px solid var(--mc-accent);
+  outline-offset: 0;
 }
 .mc-table-editor-cells input {
   box-sizing: border-box;
@@ -473,37 +507,75 @@
   height: 100%;
   margin: 0;
   padding: 0 4px;
-  border: 1px solid var(--mc-accent);
+  border: 1px solid var(--mc-line);
   background: var(--mc-bg);
+  color: var(--mc-fg);
   font-family: var(--mc-font);
   text-align: center;
   outline: none;
 }
+.mc-table-editor-cells input[data-band] {
+  background: var(--mc-surface);
+}
+.mc-table-editor-cells input[data-heading] {
+  background: var(--mc-surface-2);
+  font-weight: 700;
+}
+.mc-table-editor-cells input:focus,
 .mc-table-editor-cells input:focus-visible {
-  outline: var(--mc-focus-width) solid var(--mc-focus);
+  outline: 2px solid var(--mc-accent);
   outline-offset: -2px;
 }
-.mc-table-editor-buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+/* The bar under the table (the shared island look comes from its classes). */
+.mc-table-editor-bar {
+  width: max-content;
   margin-top: 8px;
 }
-.mc-table-editor-button {
-  min-height: var(--mc-size-target);
-  padding: 0 12px;
-  border: var(--mc-border-width) solid var(--mc-border);
-  border-radius: var(--mc-radius);
-  background: var(--mc-surface);
+/* The grips: the hit area is --mc-size-target on its short side, the pill you see is 24px. */
+.mc-table-grip {
+  position: absolute;
+  display: flex;
+}
+.mc-table-grip-column {
+  top: calc(-1 * var(--mc-size-target));
+  height: var(--mc-size-target);
+  align-items: flex-end;
+  justify-content: center;
+}
+.mc-table-grip-row {
+  left: calc(-1 * var(--mc-size-target));
+  width: var(--mc-size-target);
+  align-items: center;
+  justify-content: flex-end;
+}
+.mc-table-grip-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid var(--mc-border);
+  border-radius: 8px;
+  background: var(--mc-surface-2);
   color: var(--mc-fg);
-  font-family: var(--mc-font);
-  font-size: var(--mc-text-base);
+  min-width: 24px;
+  min-height: 24px;
 }
-.mc-table-editor-button:disabled {
-  opacity: 0.5;
+.mc-table-grip-column .mc-table-grip-button {
+  width: min(100%, 48px);
+  height: 24px;
+  margin-bottom: 4px;
 }
-.mc-table-editor-button:focus-visible {
+.mc-table-grip-row .mc-table-grip-button {
+  width: 24px;
+  height: min(100%, 48px);
+  margin-right: 4px;
+}
+.mc-table-grip-button:hover {
+  background: var(--mc-selected);
+}
+.mc-table-grip-button:focus-visible {
   outline: var(--mc-focus-width) solid var(--mc-focus);
+  outline-offset: var(--mc-focus-offset);
 }
 
 /* The drawing above the HTML layer (newer than any equation or graph) takes the pointer only on its objects
@@ -512,7 +584,7 @@
   pointer-events: none;
 }
 .mc-board-top .mc-objects > [data-object-id],
-.mc-board-top .mc-handles {
+.mc-board-chrome .mc-handles {
   /* As in the drawing below (SVG's own default), so each part takes the pointer the same way. */
   pointer-events: visiblePainted;
 }

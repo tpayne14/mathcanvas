@@ -3,7 +3,6 @@ import { workspace } from "../doc/workspace";
 import { announce } from "../a11y/announcer";
 import { useSaveStatus } from "../persistence/autosave";
 import { downloadDocument } from "../persistence/file";
-import { Button } from "./base";
 
 /**
  * The safety net for errors (the owner's request, 1 December 2026): an error while something is drawn no
@@ -21,13 +20,13 @@ type Props = {
   children: ReactNode;
 };
 
-type State = { failed: boolean };
+type State = { failed: boolean; error?: Error };
 
 export class ErrorBoundary extends Component<Props, State> {
   state: State = { failed: false };
 
-  static getDerivedStateFromError(): State {
-    return { failed: true };
+  static getDerivedStateFromError(error: Error): State {
+    return { failed: true, error };
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
@@ -37,9 +36,9 @@ export class ErrorBoundary extends Component<Props, State> {
   render() {
     if (!this.state.failed) return this.props.children;
     return this.props.scope === "board" ? (
-      <BoardStopped onRetry={() => this.setState({ failed: false })} />
+      <BoardStopped error={this.state.error} onRetry={() => this.setState({ failed: false, error: undefined })} />
     ) : (
-      <AppStopped />
+      <AppStopped error={this.state.error} />
     );
   }
 }
@@ -51,54 +50,113 @@ function workKept(): string {
     : "Your work is saved on this device.";
 }
 
-/** Saves the board to a file, as the menu's Save file does: always possible, whatever stopped. */
-function SaveCopy() {
-  return (
-    <Button
-      onClick={() => {
-        const name = downloadDocument(workspace.store.getState().doc);
-        announce(`Saved a copy named ${name} to your downloads.`);
-      }}
-    >
-      Save a copy to a file
-    </Button>
-  );
+/**
+ * The error screens (docs/dialogs-plan.md, step 4; the design canvas's ErrorScreen): one centered card, a
+ * warning icon with the words, one main action, and the details tucked away for a teacher or helper.
+ *
+ * Plain markup with the token classes only, on purpose: no base components, no settings hooks, nothing that
+ * can fail the way the app just did, so it still draws when the rest has crashed.
+ */
+const BUTTON =
+  "inline-flex min-h-(--mc-size-target) items-center justify-center rounded-(--mc-radius) border-(length:--mc-border-width) border-solid px-4 text-(length:--mc-text-base) cursor-pointer";
+const PRIMARY = `${BUTTON} min-h-(--mc-size-target-key) border-accent bg-accent font-bold text-accent-fg`;
+const PLAIN = `${BUTTON} border-border bg-bg text-fg`;
+
+function save() {
+  const name = downloadDocument(workspace.store.getState().doc);
+  announce(`Saved a copy named ${name} to your downloads.`);
 }
 
-function BoardStopped({ onRetry }: { onRetry(): void }) {
+function ErrorCard({
+  title,
+  words,
+  error,
+  testId,
+  buttons,
+}: {
+  title: string;
+  words: string;
+  error: Error | undefined;
+  testId: string;
+  buttons: ReactNode;
+}) {
+  const detail = `${error?.name ?? "Error"}: ${error?.message ?? "unknown"} · ${new Date().toLocaleString()}`;
   return (
-    <div className="flex h-full items-center justify-center p-4 pt-32" data-testid="board-stopped">
-      <div
+    <div className="flex min-h-full items-center justify-center bg-bg p-4 text-fg" data-testid={testId}>
+      <section
         role="alert"
-        className="max-w-prose space-y-4 rounded-(--mc-radius-lg) border border-border bg-bg p-6 text-fg"
+        aria-labelledby={`${testId}-title`}
+        className="flex w-130 max-w-full flex-col gap-4 rounded-(--mc-radius-lg) border border-solid border-line bg-bg p-8 shadow-(--mc-shadow)"
       >
-        <p className="text-(length:--mc-text-lg) font-bold">The board ran into a problem and stopped.</p>
-        <p>{workKept()} Show the board again to carry on. If it keeps stopping, reload the page.</p>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="primary" onClick={onRetry}>
-            Show the board again
-          </Button>
-          <Button onClick={() => window.location.reload()}>Reload the page</Button>
-          <SaveCopy />
-        </div>
-      </div>
+        <svg
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+          className="size-10 text-warn"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.75"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M12 4l9 16H3zM12 10v4M12 17h.01" />
+        </svg>
+        <h1 id={`${testId}-title`} className="m-0 text-(length:--mc-text-xl) leading-tight font-bold">
+          {title}
+        </h1>
+        <p className="m-0">{words}</p>
+        <div className="flex flex-wrap gap-2">{buttons}</div>
+        <details className="text-(length:--mc-text-sm) text-muted">
+          <summary className="flex min-h-(--mc-size-target) cursor-pointer items-center">
+            What happened (for a teacher or helper)
+          </summary>
+          <p className="mt-2 font-mono break-words">{detail}</p>
+        </details>
+      </section>
     </div>
   );
 }
 
-function AppStopped() {
+function BoardStopped({ onRetry, error }: { onRetry(): void; error: Error | undefined }) {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-bg p-4 text-fg" data-testid="app-stopped">
-      <div role="alert" className="max-w-prose space-y-4 rounded-(--mc-radius-lg) border border-border p-6">
-        <h1 className="text-(length:--mc-text-lg) font-bold">MathCanvas ran into a problem and stopped.</h1>
-        <p>{workKept()} Reload the page to carry on where you left off.</p>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="primary" onClick={() => window.location.reload()}>
-            Reload the page
-          </Button>
-          <SaveCopy />
-        </div>
-      </div>
-    </main>
+    <ErrorCard
+      testId="board-stopped"
+      error={error}
+      title="The board stopped"
+      words={`Something went wrong while drawing it. ${workKept()} Show the board again to carry on. If it keeps stopping, reload.`}
+      buttons={
+        <>
+          <button type="button" className={PRIMARY} onClick={onRetry}>
+            Show the board again
+          </button>
+          <button type="button" className={PLAIN} onClick={() => window.location.reload()}>
+            Reload
+          </button>
+          <button type="button" className={PLAIN} onClick={save}>
+            Save a copy
+          </button>
+        </>
+      }
+    />
+  );
+}
+
+function AppStopped({ error }: { error: Error | undefined }) {
+  return (
+    <ErrorCard
+      testId="app-stopped"
+      error={error}
+      title="MathCanvas stopped"
+      words={`Something went wrong. ${workKept()} Reload to carry on where you left off.`}
+      buttons={
+        <>
+          <button type="button" className={PRIMARY} onClick={() => window.location.reload()}>
+            Reload
+          </button>
+          <button type="button" className={PLAIN} onClick={save}>
+            Save a copy
+          </button>
+        </>
+      }
+    />
   );
 }

@@ -230,14 +230,14 @@ describe("Menu", () => {
         items={[{ label: "Duplicate", icon: <Icon />, onSelect: () => {} }]}
       />,
     );
-    expect(trigger()).toHaveAttribute("title", "More");
+    expect(trigger()).not.toHaveAttribute("title");
     await user.click(trigger());
     expect(screen.getByRole("menu", { name: "More" })).toBeInTheDocument();
     const icon = item("Duplicate").querySelector("[data-testid=icon]");
     expect(icon?.parentElement).toHaveAttribute("aria-hidden", "true");
   });
 
-  it("floats below the trigger, lined up with its start or end, on the drawer layer", async () => {
+  it("floats on the drawer layer, fixed to the screen", async () => {
     const user = userEvent.setup();
     render(
       <Menu items={moreItems().items} align="end">
@@ -246,8 +246,8 @@ describe("Menu", () => {
     );
     await user.click(trigger());
     const classes = screen.getByRole("menu").className;
-    expect(classes).toContain("top-full");
-    expect(classes).toContain("end-0");
+    // Fixed to the screen, so a row that scrolls can't cut it off; placed from the trigger's edge.
+    expect(classes).toContain("fixed");
     expect(classes).toContain("z-(--mc-z-drawer)");
     expect(classes).toContain("shadow-(--mc-shadow)");
   });
@@ -267,10 +267,10 @@ describe("Menu", () => {
     render(<More items={moreItems().items} />);
     await user.click(trigger());
     const menu = screen.getByRole("menu");
-    expect(menu.className).toContain("bottom-full");
-    expect(menu.className).not.toContain("top-full");
-    // 100px past the right edge, plus the 8px (--mc-size-gap) kept from it.
-    expect(menu.style.translate).toBe("-108px");
+    // 200px wide, so its left edge is 208px (its width plus the 8px --mc-size-gap) from the right edge;
+    // above the trigger (160px tall, 4px clear of it) as there's no room below.
+    expect(menu.style.left).toBe(`${window.innerWidth - 208}px`);
+    expect(menu.style.top).toBe(`${window.innerHeight - 90 - 160 - 4}px`);
     spy.mockRestore();
     document.documentElement.removeAttribute("style");
   });

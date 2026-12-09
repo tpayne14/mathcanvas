@@ -11,12 +11,13 @@ import {
   openApp,
   outlineItems,
   outlineName,
+  chooseShape,
 } from "./helpers";
 
 test.describe("canvas and outline stay in sync", () => {
   test("a shape drawn with the mouse appears in the outline, selected", async ({ page }) => {
     await openApp(page);
-    await page.getByRole("button", { name: "Rectangle" }).click();
+    await chooseShape(page, "Rectangle");
     await expect(page.getByRole("button", { name: "Rectangle" })).toHaveAttribute("aria-pressed", "true");
     await dragOnCanvas(page, [100, 100], [300, 220]);
 
@@ -63,7 +64,7 @@ test.describe("canvas and outline stay in sync", () => {
 
   test("dragging on the canvas is one undoable step, and undo moves it back", async ({ page }) => {
     await openApp(page);
-    await page.getByRole("button", { name: "Rectangle" }).click();
+    await chooseShape(page, "Rectangle");
     await dragOnCanvas(page, [100, 100], [300, 220]);
     await expect(outlineItems(page)).toHaveCount(1);
     const before = (await drawnObjects(page))[0]!;

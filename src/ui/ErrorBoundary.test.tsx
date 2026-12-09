@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
+import { axeViolations } from "../test/axe";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ErrorBoundary } from "./ErrorBoundary";
 
@@ -23,9 +24,9 @@ describe("the safety net for errors", () => {
       </div>,
     );
     expect(screen.getByText("The toolbar")).toBeInTheDocument();
-    expect(screen.getByRole("alert")).toHaveTextContent(/The board ran into a problem and stopped/);
+    expect(screen.getByRole("alert")).toHaveTextContent(/Something went wrong while drawing it/);
     expect(screen.getByRole("alert")).toHaveTextContent(/Your work is/);
-    expect(screen.getByRole("button", { name: "Save a copy to a file" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save a copy" })).toBeInTheDocument();
     broken = false;
     fireEvent.click(screen.getByRole("button", { name: "Show the board again" }));
     expect(screen.getByText("The board")).toBeInTheDocument();
@@ -40,7 +41,20 @@ describe("the safety net for errors", () => {
         <Board />
       </ErrorBoundary>,
     );
-    expect(screen.getByRole("heading", { name: "MathCanvas ran into a problem and stopped." })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Reload the page" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "MathCanvas stopped" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Reload" })).toBeInTheDocument();
+  });
+
+  it("is plain enough to pass an accessibility check, and says what happened for a helper", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    broken = true;
+    const { container } = render(
+      <ErrorBoundary scope="board">
+        <Board />
+      </ErrorBoundary>,
+    );
+    expect(screen.getByText(/Error: drawing failed/)).toBeInTheDocument();
+    expect(screen.getByTestId("board-stopped")).toBeInTheDocument();
+    expect(await axeViolations(container)).toEqual([]);
   });
 });

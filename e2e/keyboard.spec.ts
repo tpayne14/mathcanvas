@@ -3,12 +3,14 @@ import {
   addWithKeyboard,
   boardElement,
   chooseFromMenu,
+  chooseShape,
   drawnObjects,
   focusBoard,
   lastAnnouncement,
   openApp,
   outlineItems,
   outlineName,
+  openSettings,
 } from "./helpers";
 
 test.describe("keyboard-only use", () => {
@@ -150,7 +152,7 @@ test.describe("keyboard-only use", () => {
     await openApp(page);
     await page.getByRole("button", { name: "Add object" }).click();
     const dialog = page.getByRole("dialog", { name: "Add object" });
-    await dialog.getByRole("button", { name: "Add to board" }).click();
+    await dialog.getByRole("button", { name: /^Add the / }).click();
     await expect(dialog.getByRole("alert")).toHaveText("Type the text you want to add.");
   });
 });
@@ -181,7 +183,7 @@ test.describe("tool shortcuts", () => {
     // owner's report). A clicked one too.
     await expect(tool("Pen")).not.toBeFocused();
     await expect(boardElement(page)).toBeFocused();
-    await tool("Rectangle").click();
+    await chooseShape(page, "Rectangle");
     await page.keyboard.press("o");
     await expect(tool("Oval")).toHaveAttribute("aria-pressed", "true");
     await expect(tool("Rectangle")).not.toBeFocused();
@@ -191,8 +193,8 @@ test.describe("tool shortcuts", () => {
 
   test("letter shortcuts can be turned off for speech input", async ({ page }) => {
     await openApp(page);
-    await chooseFromMenu(page, "Settings");
-    await page.getByRole("checkbox", { name: /Single-letter tool shortcuts/ }).uncheck();
+    await openSettings(page, "Keys and shortcuts");
+    await page.getByRole("switch", { name: /Single-letter tool shortcuts/ }).uncheck();
     await page.keyboard.press("Escape");
     await focusBoard(page);
     await page.keyboard.press("r");

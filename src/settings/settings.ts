@@ -11,16 +11,15 @@ export type ResolvedTheme = "light" | "dark" | "high-contrast";
 export const TEXT_SCALES = [1, 1.25, 1.5, 1.75, 2] as const;
 
 /**
- * How big buttons and fields are (src/design/tokens.css). Compact is the current UI's
- * default, as the owner chose; the new UI never goes below Standard (docs/design-system.md).
+ * How big buttons and fields are (src/design/tokens.css). Compact is the default for everyone; Accessible
+ * sizes turns on 56 pixel targets, 8 pixels apart, with names under every tool; Largest is a step above.
  */
-export type ButtonSize = "compact" | "standard" | "large" | "largest";
+export type ButtonSize = "compact" | "accessible" | "largest";
 
 export const BUTTON_SIZES: readonly { value: ButtonSize; label: string; hint: string }[] = [
-  { value: "compact", label: "Compact", hint: "36 pixels, like Excalidraw's" },
-  { value: "standard", label: "Standard", hint: "44 pixels, easier on touch screens" },
-  { value: "large", label: "Large", hint: "56 pixels, for a shaky hand" },
-  { value: "largest", label: "Largest", hint: "64 pixels, for eye gaze or a head pointer" },
+  { value: "compact", label: "Compact", hint: "40 pixels, with a tooltip on each tool" },
+  { value: "accessible", label: "Accessible sizes", hint: "56 pixels, 8 pixels apart, with names under every tool" },
+  { value: "largest", label: "Largest (64 px)", hint: "64 pixels, for eye gaze, a head pointer or a switch" },
 ];
 
 const isButtonSize = (value: unknown): value is ButtonSize => BUTTON_SIZES.some((s) => s.value === value);
@@ -36,13 +35,32 @@ export interface SettingsValues {
   voiceURI: string;
   /** Highlight each word in the reading strip as it is spoken. */
   highlightWords: boolean;
-  /** Show each tool's name under its icon (otherwise names show on hover). */
+  /** Ignored since 8 December 2026 (Accessible sizes shows names): kept so settings saved with it still load. */
   showToolNames: boolean;
   /** Single-letter tool shortcuts (R for Rectangle…). Speech-input users may need them off (WCAG 2.1.4). */
   letterShortcuts: boolean;
-  /** The outline and details sidebar is open (on wide screens). */
+  /** A one-line key hint at the top center for the tool, mode or editor in hand (docs/design-system.md). */
+  keyHints: boolean;
+  /**
+   * Solving step by step shows a green check or a red X beside each line (the owner's decision, 8 December 2026).
+   * A teacher's choice for now; it moves to class settings in Phase 3.
+   */
+  solveMarks: boolean;
+  /** Solving step by step offers hints. A teacher's choice for now; it moves to class settings in Phase 3. */
+  solveHints: boolean;
+  /** The old sidebar (before the List and Details drawers); kept so settings saved with it still load. */
   sidebarOpen: boolean;
-  /** How big buttons and fields are: 36, 44, 56 or 64 pixels, for touch and motor needs. */
+  /** The List drawer (the outline) is open (on wide screens). Closed by default. */
+  listOpen: boolean;
+  /** The course workspace whose tools the dock shows after the everyday ones ("all": every tool). */
+  workspace: string;
+  /** Who is using the board: a student (Simple view) or a teacher (Advanced view, and the Class button). */
+  mode: "student" | "teacher";
+  /** Simple: the contextual bar's main actions and More. Advanced: all of its controls. */
+  view: "simple" | "advanced";
+  /** The Details drawer is open (on wide screens). Closed by default. */
+  detailsOpen: boolean;
+  /** How big buttons and fields are: 40, 56 or 64 pixels. Set from Aa and Settings → Look and text (Accessible sizes, Largest). */
   buttonSize: ButtonSize;
   /**
    * Once a stylus is used, only it draws: fingers move and zoom the board, so a
@@ -102,7 +120,15 @@ export const DEFAULT_SETTINGS: SettingsValues = {
   highlightWords: true,
   showToolNames: false,
   letterShortcuts: true,
-  sidebarOpen: true,
+  keyHints: true,
+  solveMarks: true,
+  solveHints: true,
+  sidebarOpen: false,
+  listOpen: false,
+  workspace: "all",
+  view: "advanced",
+  mode: "student",
+  detailsOpen: false,
   buttonSize: "compact",
   stylusOnly: false,
   boardGrid: false,
@@ -135,7 +161,7 @@ export const useSettings = create<SettingsState>()(
     }),
     {
       name: "mathcanvas-settings",
-      version: 6,
+      version: 9,
       storage: createJSONStorage(() => localStorage),
       migrate: migrateSettings,
       partialize: ({ update: _update, reset: _reset, ...values }): SettingsValues => values,
@@ -164,10 +190,20 @@ export function migrateSettings(persisted: unknown, version: number): Partial<Se
   // Whoever still has it there gets the new default; any other choice is kept.
   if (version < 2 && values.micSensitivity === "normal") values.micSensitivity = "highest";
   // Version 2 had an on/off "Larger buttons" (44 pixels), which is now the Standard button size.
-  if (version < 3 && largeTargets) values.buttonSize = "standard";
+  if (version < 3 && largeTargets) values.buttonSize = "compact";
   // Up to version 4 a hidden setting chose the board; since 1.8 removed Excalidraw there's only one.
   if (version < 5) delete (values as { canvas?: unknown }).canvas;
   // Version 6 added the remembered text sizes: settings saved before simply have none (the default `{}`).
+  // Version 7 added the course workspace and the Simple or Advanced view: saved settings take the defaults
+  // (All tools, Advanced), so nobody loses a tool or a control.
+  // Version 8 added the Student or Teacher mode: saved settings start as Student, keeping the view they have.
+  // Version 9 turned Button size into Compact, Accessible sizes or Largest: Compact and Standard become Compact
+  // (the default for everyone), Large becomes Accessible, and Largest stays.
+  if (version < 9) {
+    const old = (values as { buttonSize?: string }).buttonSize;
+    if (old === "large") values.buttonSize = "accessible";
+    else if (old === "standard" || old === "compact") values.buttonSize = "compact";
+  }
   return values;
 }
 

@@ -17,19 +17,23 @@ import { TRIANGLE_EXTRAS, type TriangleExtra } from "../../math/geoConstruct";
 import { parseScale } from "../../math/normalize";
 import type { Transform } from "../../math/geoTransform";
 import { parseTypedNumber } from "../../math/format";
-import { Button } from "../Button";
-import { NumberField } from "../fields";
+import { Button, ToggleButton } from "../base";
+import { FIELD_LOOK, FIELD_SIZE, NumberField } from "../fields";
 import { UNIT_OPTIONS } from "./units";
 
-const INPUT =
-  "min-h-(--mc-target) w-20 rounded-md border-2 border-border bg-bg px-2 py-1 text-base text-fg placeholder:text-muted";
-const SELECT = "min-h-(--mc-target) max-w-full rounded-md border-2 border-border bg-bg px-2 py-1 text-base text-fg";
+const INPUT = `${FIELD_SIZE} w-20 ${FIELD_LOOK}`;
+const SELECT = `${FIELD_SIZE} max-w-full ${FIELD_LOOK}`;
 
 /** A folded part of a shape's options: its heading opens it (native, so Enter and Space work). */
 function Section({ title, children, testId }: { title: string; children: ReactNode; testId: string }) {
   return (
-    <details className="group rounded-md border-2 border-border" data-testid={testId}>
-      <summary className="flex min-h-(--mc-target) cursor-pointer items-center px-2 font-semibold">{title}</summary>
+    <details
+      className="group rounded-(--mc-radius) border-(length:--mc-border-width) border-solid border-border"
+      data-testid={testId}
+    >
+      <summary className="flex min-h-(--mc-size-target) cursor-pointer items-center px-2 font-semibold">
+        {title}
+      </summary>
       <div className="flex flex-col gap-2 p-2 pt-0">{children}</div>
     </details>
   );
@@ -84,14 +88,9 @@ export function MeasuresSection({
         );
       })}
       {polygons.length ? (
-        <Button
-          variant="tool"
-          aria-pressed={angleSumShown}
-          className="self-start"
-          onClick={() => onAngleSum(!angleSumShown)}
-        >
+        <ToggleButton pressed={angleSumShown} className="self-start" onPressedChange={() => onAngleSum(!angleSumShown)}>
           Show the angle sum
-        </Button>
+        </ToggleButton>
       ) : null}
       <div className="flex flex-col gap-1">
         <label htmlFor={unitId} className="text-sm font-semibold">
@@ -290,7 +289,7 @@ export function TransformSection({
   };
   return (
     <Section title="Turn, flip or slide" testId="transform-section">
-      <label htmlFor={ids.copy} className="flex min-h-(--mc-target) items-center gap-2 text-sm">
+      <label htmlFor={ids.copy} className="flex min-h-(--mc-size-target) items-center gap-2 text-sm">
         <input
           id={ids.copy}
           type="checkbox"
@@ -516,16 +515,15 @@ export function TriangleSection({
     <Section title="Triangle centers and more" testId="triangle-section">
       <div className="flex flex-wrap gap-1">
         {TRIANGLE_EXTRAS.map((x) => (
-          <Button
+          <ToggleButton
             key={x.id}
-            variant="tool"
-            aria-pressed={has.has(x.id)}
+            pressed={has.has(x.id)}
             title={x.hint}
             data-extra={x.id}
-            onClick={() => onToggle(x.id)}
+            onPressedChange={() => onToggle(x.id)}
           >
             {x.label}
-          </Button>
+          </ToggleButton>
         ))}
       </div>
     </Section>

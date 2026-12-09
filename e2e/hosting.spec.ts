@@ -20,7 +20,7 @@ test.describe("hosting headers (public/_headers)", () => {
   test("fonts load from this site, so the blocked esm.sh fallback is never needed", async ({ page }) => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Text", text: "Solve for x" });
-    await addWithKeyboard(page, { kind: "Equation", latex: "\\frac{1}{2}" });
+    await addWithKeyboard(page, { kind: "Formula", latex: "\\frac{1}{2}" });
     await expect(mathOnBoard(page).locator(".ML__latex")).toBeVisible();
     const fonts = await page.evaluate(async () => {
       await document.fonts.ready;

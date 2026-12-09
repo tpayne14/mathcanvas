@@ -15,6 +15,7 @@
   --mc-surface-2: #e7eaef; /* hover, and a panel inside a panel */
   --mc-fg: #16181d; /* text and icons */
   --mc-muted: #474d5c; /* secondary text, still 4.5:1 */
+  --mc-hint: #6b7280; /* the key hint at the top: quieter than muted, still 4.5:1 on the board */
   --mc-border: #5f6675; /* the edge of anything that can be pressed or typed in (3:1) */
   --mc-line: #d3d8e0; /* dividers between areas (decoration) */
   --mc-gridline: #e6e9ef; /* the board's grid (decoration) */
@@ -46,14 +47,13 @@
   --mc-text-2xl: 2rem;
   --mc-leading: 1.5;
 
-  /* Sizes, in rem, so targets grow with the text size. */
-  --mc-size-target: 2.75rem; /* 44px: the smallest thing anyone presses or types in (SPEC section 7) */
-  --mc-size-target-key: 3rem; /* 48px: Done, and the main action in a bar */
-  --mc-size-gap: 0.5rem; /* 8px: the least space between two separate targets */
+  /* Sizes, in rem, so targets grow with the text size. Compact is the default (the owner, 7 December 2026);
+     Aa → Accessible sizes and Largest switch to the columns of docs/design-system.md section 5 below. */
+  --mc-size-target: 2.5rem; /* 40px: the smallest thing anyone presses or types in */
+  --mc-size-target-key: 2.75rem; /* 44px: Done, and the main action in a bar */
+  --mc-size-gap: 0.25rem; /* 4px: the least space between two separate targets */
+  --mc-size-swatch: 1.75rem; /* 28px: a color swatch in a style bar */
   --mc-size-icon: 1.35em; /* icons, beside or above their name */
-  /* The current UI's buttons, set by Settings → Button size: Compact (36px, like Excalidraw's) by the owner's
-     choice, up to Largest (64px). The new UI uses --mc-size-target instead, and this goes with the current UI (1.8). */
-  --mc-target: 2.25rem;
 
   /* Shape */
   --mc-radius-sm: 0.375rem; /* small marks: key hints, tags */
@@ -73,7 +73,7 @@
   /* Layers, lowest first */
   --mc-z-dock: 5;
   --mc-z-bar: 20; /* the contextual bar */
-  --mc-z-top: 25; /* the top bar */
+  --mc-z-top: 35; /* the top bar: above the drawers, so the Aa panel and menus it opens are not covered by them */
   --mc-z-drawer: 30;
   --mc-z-dialog: 40;
   --mc-z-toast: 50;
@@ -88,6 +88,7 @@
   --mc-surface-2: #272b35;
   --mc-fg: #f2f4f7;
   --mc-muted: #b9bfcb;
+  --mc-hint: #9ca3af;
   --mc-border: #8f97a8;
   --mc-line: #343a46;
   --mc-gridline: #232832;
@@ -117,6 +118,7 @@
   --mc-surface-2: #1a1a1a;
   --mc-fg: #ffffff;
   --mc-muted: #ffffff;
+  --mc-hint: #ffffff;
   --mc-border: #ffffff;
   --mc-line: #ffffff;
   --mc-gridline: #3a3a3a;
@@ -140,25 +142,20 @@
   color-scheme: dark;
 }
 
-/* Settings → Button size (src/settings/settings.ts). Compact, the default above, is the current UI's 36px;
-   the new UI never goes below Standard's 44px. Largest is Phase 2.3's large-target mode, for eye gaze, head
-   pointers and dwell clicking. */
-:root[data-targets="standard"] {
-  --mc-target: 2.75rem;
-}
-
-:root[data-targets="large"] {
-  --mc-target: 3.5rem;
+/* Aa → Accessible sizes (src/settings/settings.ts): 56px targets, 8px apart, with names under every tool.
+   Largest, under it, is Phase 2.3's large-target mode, for eye gaze, head pointers and dwell clicking. */
+:root[data-targets="accessible"] {
   --mc-size-target: 3.5rem;
   --mc-size-target-key: 3.5rem;
-  --mc-size-gap: 0.75rem;
+  --mc-size-gap: 0.5rem;
+  --mc-size-swatch: 2.75rem;
 }
 
 :root[data-targets="largest"] {
-  --mc-target: 4rem;
   --mc-size-target: 4rem;
   --mc-size-target-key: 4rem;
   --mc-size-gap: 1rem;
+  --mc-size-swatch: 3.5rem;
 }
 
 :root[data-font="opendyslexic"] {

@@ -3,7 +3,7 @@ import type { WorkspaceActions } from "../../doc/actions";
 import { frameContents, frameOf, framesOf } from "../../doc/frames";
 import { displayName } from "../../doc/naming";
 import type { DocObject, Frame, ObjectId, WorkspaceDocument } from "../../doc/types";
-import { Button } from "../Button";
+import { Button } from "../base";
 import { SelectField } from "../fields";
 
 /**

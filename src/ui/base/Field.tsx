@@ -66,7 +66,7 @@ export function Field(props: FieldProps) {
   const describedByIds = [invalid ? errorId : "", hint ? hintId : "", describedBy ?? ""].join(" ").trim();
   return (
     <div className={`flex flex-col gap-1 font-sans leading-tight ${containerClassName}`}>
-      <label htmlFor={id} className="text-(length:--mc-text-base) font-bold text-fg">
+      <label htmlFor={id} className="text-(length:--mc-text-sm) text-muted">
         {label}
       </label>
       {hint ? (

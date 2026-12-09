@@ -1,11 +1,11 @@
 import { Eye, EyeOff, X } from "lucide-react";
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { MAX_HAND_MARKS, type LabelOverride } from "../../doc/types";
-import { Button } from "../Button";
+import { Button, ToggleButton } from "../base";
+import { FIELD_LOOK, FIELD_SIZE } from "../fields";
 import { useBesideSpot, useCloseOnOutsidePress, type Spot } from "../floatingMenu";
 
-const INPUT =
-  "min-h-(--mc-target) w-24 rounded-md border-2 border-border bg-bg px-2 py-1 text-base text-fg placeholder:text-muted";
+const INPUT = `${FIELD_SIZE} w-24 ${FIELD_LOOK}`;
 
 /**
  * A measurement's own options, beside it (docs/geometry-spec.md, sections 4.3
@@ -92,9 +92,14 @@ export function LabelEditor({
     >
       <div className="flex items-center justify-between gap-2">
         <p className="font-bold">{title}</p>
-        <Button variant="ghost" iconOnly icon={<X size={18} />} title="Close" onClick={close}>
-          Close options
-        </Button>
+        <Button
+          variant="quiet"
+          iconOnly
+          icon={<X size={18} />}
+          aria-label="Close options"
+          tooltip="Close"
+          onClick={close}
+        />
       </div>
       {onSolve ? (
         <>
@@ -119,7 +124,7 @@ export function LabelEditor({
             </Button>
           </form>
           {side ? (
-            <label htmlFor={centerId} className="flex min-h-(--mc-target) items-center gap-2 text-sm">
+            <label htmlFor={centerId} className="flex min-h-(--mc-size-target) items-center gap-2 text-sm">
               <input
                 id={centerId}
                 type="checkbox"
@@ -168,10 +173,9 @@ export function LabelEditor({
           {side ? "Ticks" : "Arcs"}
         </span>
         {[null, 0, ...Array.from({ length: MAX_HAND_MARKS }, (_, i) => i + 1)].map((count) => (
-          <Button
+          <ToggleButton
             key={String(count)}
-            variant="tool"
-            aria-pressed={handMark === (count ?? undefined)}
+            pressed={handMark === (count ?? undefined)}
             aria-label={count ? `${count} ${side ? "tick mark" : "arc"}${count === 1 ? "" : "s"}` : undefined}
             title={
               count === null
@@ -180,10 +184,10 @@ export function LabelEditor({
                   : "An arc while the angles are shown, a square at 90 degrees"
                 : undefined
             }
-            onClick={() => onHandMark(count)}
+            onPressedChange={() => onHandMark(count)}
           >
             {count === null ? "Auto" : count === 0 ? "None" : String(count)}
-          </Button>
+          </ToggleButton>
         ))}
       </div>
       {override ? (

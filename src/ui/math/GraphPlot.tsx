@@ -108,7 +108,7 @@ export const GraphPlot = memo(function GraphPlot({
           id: fn.id,
           color: fn.color,
           d: pathOf(screen),
-          dashed: Boolean(parsed.inequality?.strict),
+          dashed: Boolean(fn.dash || parsed.inequality?.strict),
           arrows: heads.map((t) => `M ${t.map((p) => `${fmt(p.x)} ${fmt(p.y)}`).join(" L ")} Z`).join(" "),
         },
       ];
