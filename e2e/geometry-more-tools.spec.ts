@@ -12,6 +12,7 @@ async function newGeometry(page: Page) {
   await page.getByRole("button", { name: "Geometry", exact: true }).click();
   await page.mouse.click(420, 420);
   await expect(mode(page)).toBeVisible();
+  await expect(mode(page).locator("[data-zooming]")).toHaveCount(0);
 }
 
 /** A 3-4-5 right triangle ABC from More shapes: A (4, 3), B (8, 3), C (4, 6). */

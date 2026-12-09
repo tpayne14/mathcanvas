@@ -582,7 +582,13 @@ export async function openMoreOptions(menu: Locator) {
 }
 
 /** Opens Geometry's "Snap and labels" panel (closed to start with, so the figure has the room), if it isn't open. */
+/** Waits for the figure in Geometry mode to stop gliding with the board's zoom, so what is measured next holds still. */
+export async function zoomSettled(page: Page) {
+  await expect(page.locator("[data-zooming]")).toHaveCount(0);
+}
+
 export async function openSnapPanel(page: Page) {
   const button = page.getByTestId("snap-labels-button");
   if ((await button.getAttribute("aria-expanded")) !== "true") await button.click();
+  await zoomSettled(page);
 }

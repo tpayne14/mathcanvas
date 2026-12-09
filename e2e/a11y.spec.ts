@@ -169,6 +169,7 @@ test.describe("axe: the Phase 1 shell", () => {
       await page.getByRole("button", { name: "Geometry", exact: true }).click();
       await page.mouse.click(420, 420);
       await expect(page.getByRole("heading", { name: "Geometry: Geometry 1" })).toBeVisible();
+      await expect(page.getByTestId("geometry-mode").locator("[data-zooming]")).toHaveCount(0);
       await expect(page.getByTestId("focus-frame")).toBeVisible();
       await expectAccessible(page, testInfo, `geometry-in-place-${theme}`);
       await page.getByRole("button", { name: "Done", exact: true }).click();

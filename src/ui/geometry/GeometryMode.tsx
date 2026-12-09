@@ -624,6 +624,8 @@ export function GeometryMode({ geometry, actions, dark, onClose, canvas, read, h
   const picking = tool === "measure" || isConstruction(tool);
   const stage = useRef<HTMLDivElement>(null);
   const plot = useRef<HTMLDivElement>(null);
+  /** The figure's box over the stage: carried along the board's zoom, so it is the only copy seen while it runs. */
+  const figure = useRef<HTMLDivElement>(null);
   const sidebar = useRef<HTMLElement | null>(null);
   const [stageSize, setStageSize] = useState({ width: 0, height: 0 });
   const name = displayName(geometry);
@@ -669,6 +671,35 @@ export function GeometryMode({ geometry, actions, dark, onClose, canvas, read, h
         bottom: board.bottom - area.bottom + MARGIN,
       },
     });
+  }, [canvas, geometry.id, stageSize.width, stageSize.height]);
+  // While the board zooms to this geometry (its own drawing is hidden), the editable figure is carried along:
+  // scaled and moved onto where the board's drawing is each frame, until the two meet. The zoom is seen once.
+  useEffect(() => {
+    let frame = 0;
+    let still = 0;
+    const follow = () => {
+      const el = figure.current;
+      const now = canvas.current?.screenBounds(geometry.id);
+      if (el && now) {
+        el.style.transform = "";
+        const final = el.getBoundingClientRect();
+        if (final.width > 0) {
+          const k = now.width / final.width;
+          const dx = now.left - final.left;
+          const dy = now.top - final.top;
+          const settled = Math.abs(k - 1) < 0.002 && Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5;
+          if (settled) el.removeAttribute("data-zooming");
+          else {
+            el.style.transform = `translate(${dx}px, ${dy}px) scale(${k})`;
+            el.setAttribute("data-zooming", "");
+          }
+          still = settled ? still + 1 : 0;
+        }
+      }
+      if (still < 15) frame = requestAnimationFrame(follow);
+    };
+    follow();
+    return () => cancelAnimationFrame(frame);
   }, [canvas, geometry.id, stageSize.width, stageSize.height]);
   useEffect(
     () => () => {
@@ -3176,8 +3207,11 @@ export function GeometryMode({ geometry, actions, dark, onClose, canvas, read, h
             }}
           >
             <div
+              ref={figure}
+              data-zooming=""
               className="pointer-events-auto absolute"
               style={{
+                transformOrigin: "0 0",
                 width: W * scale,
                 height: H * scale,
                 left: Math.max(MARGIN, (stageSize.width - W * scale) / 2),

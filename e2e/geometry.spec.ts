@@ -9,6 +9,7 @@ import {
   openMoreOptions,
   pickShape,
   openSnapPanel,
+  zoomSettled,
 } from "./helpers";
 
 const mode = (page: Page) => page.getByTestId("geometry-mode");
@@ -20,6 +21,7 @@ const details = (page: Page) => page.locator("#details-region");
 
 /** The middle of something on screen. */
 async function middle(locator: Locator) {
+  await zoomSettled(locator.page());
   const box = (await locator.first().boundingBox())!;
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
@@ -29,6 +31,7 @@ const numbersIn = (text: string) => (text.match(/-?\d+(?:\.\d+)?/g) ?? []).map(N
 
 /** Where a point (in the geometry's units) is on screen, for a new geometry's view: 12 by 9 units around (0, 0), with a point's coordinates here (old ones) 6 left and 4 down of where it's drawn. */
 async function at(page: Page, x: number, y: number) {
+  await zoomSettled(page);
   const box = (await page.getByTestId("geometry-plot").boundingBox())!;
   return { x: box.x + (x / 12) * box.width, y: box.y + ((8.5 - y) / 9) * box.height };
 }
@@ -46,10 +49,36 @@ async function newGeometry(page: Page) {
   await page.getByRole("button", { name: "Geometry", exact: true }).click();
   await page.mouse.click(420, 420);
   await expect(mode(page)).toBeVisible();
+  await expect(mode(page).locator("[data-zooming]")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Geometry: Geometry 1" })).toBeVisible();
 }
 
 test.describe("Geometry mode", () => {
+  test("opening zooms the one figure into place: it grows from the board's drawing, never two copies", async ({
+    page,
+  }) => {
+    await openApp(page);
+    // Record the editable figure's width every frame from the moment it exists.
+    await page.evaluate(() => {
+      const widths: number[] = [];
+      (window as unknown as { __zoom: number[] }).__zoom = widths;
+      const tick = () => {
+        const el = document.querySelector('[data-testid="geometry-plot"]');
+        if (el) widths.push(el.getBoundingClientRect().width);
+        if (widths.length < 400) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+    await newGeometry(page);
+    await expect(page.locator(".mc-board .mc-objects > [data-object-id]")).toHaveCSS("visibility", "hidden");
+    await page.waitForTimeout(1500);
+    const widths = await page.evaluate(() => (window as unknown as { __zoom: number[] }).__zoom);
+    const final = widths[widths.length - 1]!;
+    // It started smaller than it ends (the board's drawing, zooming), and ended at full size.
+    expect(widths[0]!).toBeLessThan(final * 0.9);
+    expect(final).toBeGreaterThan(400);
+  });
+
   test("drag shapes onto an enlarged grid, reshape them by a corner, slide a side, move them, and undo", async ({
     page,
   }, testInfo) => {
@@ -146,6 +175,7 @@ test.describe("Geometry mode", () => {
     await page.keyboard.press("y");
     await page.keyboard.press("Enter");
     await expect(mode(page)).toBeVisible();
+    await expect(mode(page).locator("[data-zooming]")).toHaveCount(0);
     await expect(tool(page, "select")).toBeFocused();
 
     // Enter on a shape in the sidebar puts one in the middle, focused.
@@ -334,6 +364,7 @@ test.describe("Geometry mode", () => {
     // "Geometry mode" opens it again.
     await details(page).getByRole("button", { name: "Geometry mode" }).click();
     await expect(mode(page)).toBeVisible();
+    await expect(mode(page).locator("[data-zooming]")).toHaveCount(0);
     await expect(mode(page).getByTestId("geometry-dots")).toHaveCount(1);
     await page.getByRole("button", { name: "Done" }).click();
 
@@ -341,6 +372,7 @@ test.describe("Geometry mode", () => {
     await focusBoard(page);
     await page.keyboard.press("i");
     await expect(mode(page)).toBeVisible();
+    await expect(mode(page).locator("[data-zooming]")).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(mode(page)).toHaveCount(0);
 
@@ -391,6 +423,7 @@ test.describe("Geometry mode", () => {
     await page.getByRole("button", { name: "Geometry", exact: true }).click();
     await page.mouse.click(195, 500);
     await expect(mode(page)).toBeVisible();
+    await expect(mode(page).locator("[data-zooming]")).toHaveCount(0);
     await pickShape(page, "hexagon");
     await tool(page, "hexagon").click();
     const p = await at(page, 6, 4.5);

@@ -8,6 +8,7 @@ import {
   pickShape,
   openMoreOptions,
   openSnapPanel,
+  zoomSettled,
 } from "./helpers";
 
 const mode = (page: Page) => page.getByTestId("geometry-mode");
@@ -19,6 +20,7 @@ const chips = (page: Page) => page.getByTestId("dimension-chips");
 const menu = (page: Page) => page.getByTestId("figure-menu");
 
 async function middle(locator: Locator) {
+  await zoomSettled(locator.page());
   const box = (await locator.first().boundingBox())!;
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
@@ -38,6 +40,7 @@ async function newGeometry(page: Page) {
   await page.getByRole("button", { name: "Geometry", exact: true }).click();
   await page.mouse.click(420, 420);
   await expect(mode(page)).toBeVisible();
+  await expect(mode(page).locator("[data-zooming]")).toHaveCount(0);
 }
 
 /** A preset from More shapes, by its button's name. */
