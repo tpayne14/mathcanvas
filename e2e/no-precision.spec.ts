@@ -100,8 +100,13 @@ test.describe("no precision or timing", () => {
     const scale = () =>
       page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--mc-text-scale"));
     const dialog = await openSettings(page, "Drawing");
-    await expect(dialog.getByRole("radio", { name: "Off" })).toBeChecked();
-    await dialog.getByRole("radio", { name: "1 second" }).click();
+    await expect(
+      dialog.getByRole("radiogroup", { name: "Ignore a repeated press" }).getByRole("radio", { name: "Off" }),
+    ).toBeChecked();
+    await dialog
+      .getByRole("radiogroup", { name: "Ignore a repeated press" })
+      .getByRole("radio", { name: "1 second" })
+      .click();
     await dialog.getByRole("button", { name: "Close settings" }).click();
 
     await page.getByRole("button", { name: "Display" }).click();
@@ -116,7 +121,10 @@ test.describe("no precision or timing", () => {
     // Off again: two quick presses are two steps.
     await page.getByRole("button", { name: "Display" }).click();
     const again = await openSettings(page, "Drawing");
-    await again.getByRole("radio", { name: "Off" }).click();
+    await again
+      .getByRole("radiogroup", { name: "Ignore a repeated press" })
+      .getByRole("radio", { name: "Off" })
+      .click();
     await again.getByRole("button", { name: "Close settings" }).click();
     await page.getByRole("button", { name: "Display" }).click();
     await bigger.click();
@@ -131,7 +139,9 @@ test.describe("no precision or timing", () => {
     const dialog = await openSettings(page, "Profiles");
     await dialog.getByRole("button", { name: "Use Switch" }).click();
     await dialog.getByRole("button", { name: "Drawing", exact: true }).click();
-    await expect(dialog.getByRole("radio", { name: "0.5 seconds" })).toBeChecked();
+    await expect(
+      dialog.getByRole("radiogroup", { name: "Ignore a repeated press" }).getByRole("radio", { name: "0.5 seconds" }),
+    ).toBeChecked();
     await dialog.getByRole("button", { name: "Voice input", exact: true }).click();
     await expect(dialog.getByRole("switch", { name: "Tap to start and stop the mic" })).toBeChecked();
     await dialog.getByRole("button", { name: "Profiles", exact: true }).click();
@@ -139,6 +149,8 @@ test.describe("no precision or timing", () => {
     await dialog.getByRole("button", { name: "Voice input", exact: true }).click();
     await expect(dialog.getByRole("switch", { name: "Tap to start and stop the mic" })).not.toBeChecked();
     await dialog.getByRole("button", { name: "Drawing", exact: true }).click();
-    await expect(dialog.getByRole("radio", { name: "Off" })).toBeChecked();
+    await expect(
+      dialog.getByRole("radiogroup", { name: "Ignore a repeated press" }).getByRole("radio", { name: "Off" }),
+    ).toBeChecked();
   });
 });
