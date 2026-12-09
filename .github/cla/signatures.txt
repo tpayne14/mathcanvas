@@ -9,6 +9,8 @@
 #
 # People and bots that need no signature (the project owner, who owns the code, and automatic updates):
 exempt: tpayne14
+# Commits the owner has Claude write (the owner's own work, directed and reviewed by them; the owner approved this):
+exempt: claude
 exempt: dependabot[bot]
 exempt: github-actions[bot]
 #
