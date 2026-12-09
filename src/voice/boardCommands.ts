@@ -458,6 +458,53 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
       return { ok: true, message: lastChange(ctx, `Made ${displayName(graph)} square`), announce: false };
     }
 
+    case "linkGraph": {
+      const chosen = selected(doc, selection);
+      const graphs = doc.order.map((id) => doc.objects[id]).filter((o) => o?.type === "graph");
+      const isSource = (o: DocObject) => o.type === "equation" || o.type === "table";
+      const source =
+        chosen.length === 2 ? chosen.find(isSource) : chosen.length === 1 ? chosen.find(isSource) : undefined;
+      const graph =
+        chosen.length === 2 ? chosen.find((o) => o.type === "graph") : graphs.length === 1 ? graphs[0] : undefined;
+      if (!source || graph?.type !== "graph") {
+        return {
+          ok: false,
+          message: graphs.length
+            ? "Select an equation or a table and the graph, like “select equation 1”, then “select graph 1” with Shift."
+            : "There's no graph to link to. Say “add graph” first.",
+        };
+      }
+      if (graph.display === "numberLine" && source.type === "equation") {
+        return {
+          ok: false,
+          message: `${displayName(graph)} is a number line: an equation can only follow on a graph.`,
+        };
+      }
+      if (!actions.linkGraph(source.id, graph.id)) {
+        return {
+          ok: true,
+          message: `${displayName(source)} is linked to ${displayName(graph)} already`,
+          announce: true,
+        };
+      }
+      return {
+        ok: true,
+        message: lastChange(ctx, `Linked ${displayName(source)} to ${displayName(graph)}`),
+        announce: false,
+      };
+    }
+
+    case "unlinkGraph": {
+      const only = selection.length === 1 ? doc.objects[selection[0]!] : undefined;
+      if (only?.type !== "equation" && only?.type !== "table") {
+        return { ok: false, message: "Select the equation or table first, like “select equation 1”." };
+      }
+      if (!actions.unlinkGraph(only.id)) {
+        return { ok: true, message: `${displayName(only)} isn't linked to a graph`, announce: true };
+      }
+      return { ok: true, message: lastChange(ctx, `Unlinked ${displayName(only)}`), announce: false };
+    }
+
     case "geometryMode": {
       const only = selection.length === 1 ? doc.objects[selection[0]!] : undefined;
       const all = doc.order.map((id) => doc.objects[id]).filter((o) => o?.type === "geometry");

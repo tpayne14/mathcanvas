@@ -65,7 +65,9 @@ export interface CanvasViewProps {
   onEditLink?(id: ObjectId): void;
   /** "Link to graph…" on a table's menus: choose the graph its rows are plotted on. */
   onLinkGraph?(id: ObjectId): void;
-  /** "Unlink from graph" on a linked table's menus (one undo step). */
+  /** "Link Function to Graph" with an equation and a graph selected: the graph follows the equation. */
+  onLinkFunction?(equation: ObjectId, graph: ObjectId): void;
+  /** "Unlink from graph" on a linked table's or equation's menus (one undo step). */
   onUnlinkGraph?(id: ObjectId): void;
   /** Text or a table is being edited in place on the board (null: neither): the key hint follows it. */
   onEditingChange?(editing: "text" | "table" | null): void;

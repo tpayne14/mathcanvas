@@ -4,12 +4,14 @@ import type {
   DocObject,
   Equation,
   Graph,
+  GraphFunction,
   GraphPoint,
   ObjectId,
   ObjectPatch,
   TextBlock,
   WorkspaceDocument,
 } from "../../doc/types";
+import { linkedFunctions, stableFunctions } from "../../doc/linkedFunctions";
 import { pointsPlottedOn, stablePoints } from "../../doc/tablePoints";
 import { parametersFor } from "../../math/graph";
 import { showsNumberLine } from "../../math/numberLine";
@@ -166,20 +168,31 @@ function TextWithMath({ obj }: { obj: TextBlock }) {
 function GraphBox({
   obj,
   tablePoints,
+  linkedFunctions,
   onEdit,
   onSetParameter,
   onTypeParameter,
-}: { obj: Graph; tablePoints: readonly GraphPoint[] } & ItemCallbacks) {
+}: { obj: Graph; tablePoints: readonly GraphPoint[]; linkedFunctions: readonly GraphFunction[] } & ItemCallbacks) {
   // A graph being edited in place (step 14) takes the pointer, so its points drag and its plane moves and
   // zooms, gets a border, and plots its functions as they're typed.
   const editing = useCanvasEditing((e) => e.id === obj.id);
   const draft = useCanvasEditing((e) => (e.id === obj.id ? e.draft : null));
   const typed = useCanvasEditing((e) => (e.id === obj.id ? e.parameters : null));
+  const own = useMemo(
+    () => (draft ? { ...obj, functions: draft, parameters: typed ?? parametersFor(draft, obj.parameters) } : obj),
+    [obj, draft, typed],
+  );
   const graph = useMemo(() => {
-    const own = draft ? { ...obj, functions: draft, parameters: typed ?? parametersFor(draft, obj.parameters) } : obj;
-    // The points of the tables linked to it are plotted with its own, never stored in it.
-    return tablePoints.length ? { ...own, plotPoints: [...own.plotPoints, ...tablePoints] } : own;
-  }, [obj, draft, typed, tablePoints]);
+    // The points of the tables, and the functions of the equations, linked to it are drawn with its own, never
+    // stored in it. A linked equation's letters (m, b) take the value they have here, or 1.
+    const functions = linkedFunctions.length ? [...own.functions, ...linkedFunctions] : own.functions;
+    return {
+      ...own,
+      functions,
+      parameters: linkedFunctions.length ? parametersFor(functions, own.parameters) : own.parameters,
+      plotPoints: tablePoints.length ? [...own.plotPoints, ...tablePoints] : own.plotPoints,
+    };
+  }, [own, tablePoints, linkedFunctions]);
   return (
     <div
       data-object-id={obj.id}
@@ -209,9 +222,9 @@ function GraphBox({
           />
         )}
       </div>
-      {graph.parameters.length ? (
+      {own.parameters.length ? (
         <GraphSliders
-          parameters={graph.parameters}
+          parameters={own.parameters}
           // While it's edited the same sliders are in the editor's panel; these keep their room so the graph
           // doesn't change size, but can't be used or found twice.
           idle={editing}
@@ -229,18 +242,27 @@ type ItemCallbacks = Omit<MathLayerProps, "doc">;
 const MathItem = memo(function MathItem({
   obj,
   tablePoints,
+  linkedFunctions,
   ...callbacks
-}: { obj: DocObject; tablePoints: readonly GraphPoint[] } & ItemCallbacks) {
+}: {
+  obj: DocObject;
+  tablePoints: readonly GraphPoint[];
+  linkedFunctions: readonly GraphFunction[];
+} & ItemCallbacks) {
   if (obj.type === "equation") return <EquationGlyphs obj={obj} />;
   if (obj.type === "text") return hasInlineMath(obj.text) ? <TextWithMath obj={obj} /> : null;
-  if (obj.type === "graph") return <GraphBox obj={obj} tablePoints={tablePoints} {...callbacks} />;
+  if (obj.type === "graph")
+    return <GraphBox obj={obj} tablePoints={tablePoints} linkedFunctions={linkedFunctions} {...callbacks} />;
   return null;
 });
 
 const NO_POINTS: readonly GraphPoint[] = [];
+const NO_FUNCTIONS: readonly GraphFunction[] = [];
 
 /** Every equation and graph, bottom first, as the SVG stacks them. */
 export const MathLayer = memo(function MathLayer({ doc, ...callbacks }: MathLayerProps) {
+  // An equation being typed on the board: the graph linked to it follows as it's typed.
+  const equationDraft = useCanvasEditing((e) => e.equationDraft);
   return (
     <>
       {doc.order.map((id) => {
@@ -250,6 +272,9 @@ export const MathLayer = memo(function MathLayer({ doc, ...callbacks }: MathLaye
             key={id}
             obj={obj}
             tablePoints={obj.type === "graph" ? stablePoints(pointsPlottedOn(doc, id)) : NO_POINTS}
+            linkedFunctions={
+              obj.type === "graph" ? stableFunctions(linkedFunctions(doc, obj, equationDraft)) : NO_FUNCTIONS
+            }
             {...callbacks}
           />
         ) : null;

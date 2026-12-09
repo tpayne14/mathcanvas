@@ -12,6 +12,7 @@ import { plainLetters } from "../math/mathlive-setup";
 import { Button } from "./base";
 import { focusField } from "./focusField";
 import { rememberedTextSize } from "../settings/settings";
+import { setEquationDraft } from "./canvasEditing";
 import type { InlineEdit, Placed } from "./inlineEdit";
 import type { PlacementTool } from "./tools";
 import { onVirtualReturn } from "./math/virtualReturn";
@@ -214,6 +215,11 @@ export function InlineMathEditor(props: {
         if (!holder.current?.contains(document.activeElement)) finish(false);
       });
     };
+    // An equation being edited tells the graph linked to it what's typed, as it's typed.
+    const onInput = () => {
+      if (edit.kind === "formula" && edit.id) setEquationDraft(edit.id, el.value);
+    };
+    el.addEventListener("input", onInput);
     el.addEventListener("keydown", onKeyDown, true);
     el.addEventListener("focusout", onFocusOut);
     const stopReturn = onVirtualReturn(el, () => finish(true));
@@ -224,8 +230,10 @@ export function InlineMathEditor(props: {
     return () => {
       stopFocusing();
       stopReturn();
+      el.removeEventListener("input", onInput);
       el.removeEventListener("keydown", onKeyDown, true);
       el.removeEventListener("focusout", onFocusOut);
+      if (edit.kind === "formula" && edit.id) setEquationDraft(edit.id, null);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- one editor per edit
   }, []);
