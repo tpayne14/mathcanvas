@@ -116,6 +116,7 @@ test.describe("solving step by step, on the board", () => {
     await bar(page).getByRole("button", { name: "More" }).click();
     await page.getByRole("menuitem", { name: "Take back" }).click();
     await expect(lines(page)).toHaveCount(3);
+    await expect(page.getByRole("menu")).toHaveCount(0);
     await bar(page).getByRole("button", { name: "More" }).click();
     await page.getByRole("menuitem", { name: "Stop solving" }).click();
     await expect(card(page)).toHaveCount(0);
