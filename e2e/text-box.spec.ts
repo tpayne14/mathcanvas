@@ -55,6 +55,17 @@ test.describe("a text box's focus box and its resizing", () => {
     { id: "math", text: MATH_TEXT },
   ];
   for (const { id, text } of texts) {
+    test(`typing in ${id} shows no handles, outline or focus ring, only the editor's own box`, async ({ page }) => {
+      await openSaved(page, [{ ...base(id, 150, 150), type: "text", text, fontSize: 28 }]);
+      const node = page.locator(`.mc-objects > [data-object-id="${id}"]`);
+      await node.focus();
+      await node.press("Enter");
+      await expect(page.locator(".mc-text-editor")).toBeVisible();
+      await expect(page.locator(".mc-handles > *")).toHaveCount(0);
+      await expect(page.locator(".mc-selection-outline")).toHaveCount(0);
+      await expect(page.locator(".mc-focus-ring")).toBeHidden();
+    });
+
     test(`the focus box and handles of ${id} match the drawn text`, async ({ page }) => {
       await openSaved(page, [{ ...base(id, 150, 150), type: "text", text, fontSize: 28 }]);
       const node = page.locator(`.mc-objects > [data-object-id="${id}"]`);

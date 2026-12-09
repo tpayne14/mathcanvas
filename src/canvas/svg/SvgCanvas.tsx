@@ -805,7 +805,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
       ? (shownDoc.current.objects[s.focused] ?? latest.current.document.objects[s.focused])
       : undefined;
     if (!el) return;
-    if (!obj || !board.current) {
+    if (!obj || !board.current || editing.current) {
       el.setAttribute("visibility", "hidden");
       return;
     }
@@ -2277,7 +2277,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
     shownDoc.current = shown;
     drawSelection.current();
     if (state.current.focused) drawRing.current();
-  }, [shown, props.selection]);
+  }, [shown, props.selection, textEdit]);
 
   // The handles are as big as the Button size's target: redrawn when that setting (data-targets) changes.
   useEffect(() => {
