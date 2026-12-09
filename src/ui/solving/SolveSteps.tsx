@@ -166,6 +166,9 @@ export function SolveSteps({ equation, actions, onClose, canvas, read }: SolveSt
     if (left.current) focusField(parts && !parts.right ? right.current! : (right.current ?? left.current));
   };
 
+  /** Focus is in a menu (the bar's More): a person chose it on purpose, so a field must not take it back. */
+  const inMenu = () => !!document.activeElement?.closest('[role="menu"]');
+
   const joined = () => {
     const l = (left.current?.value ?? "").trim();
     const r = (right.current?.value ?? "").trim();
@@ -190,7 +193,7 @@ export function SolveSteps({ equation, actions, onClose, canvas, read }: SolveSt
     if (right.current) right.current.value = "";
     setDraftEmpty(true);
     setUnreadable(false);
-    if (left.current) focusField(left.current);
+    if (left.current) focusField(left.current, inMenu);
     const state = solvedState(latex, variable);
     const said = marksOn
       ? result.kind === "same"
@@ -207,7 +210,7 @@ export function SolveSteps({ equation, actions, onClose, canvas, read }: SolveSt
     if (!steps.length) return;
     actions.removeSolveStep(equation.id);
     setUnreadable(false);
-    if (left.current) focusField(left.current);
+    if (left.current) focusField(left.current, inMenu);
   };
 
   const nextHint = () => {

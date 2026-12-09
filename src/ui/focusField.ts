@@ -7,27 +7,20 @@ const TRIES = 30;
  * gives up if anything else took focus in between, so on a busy computer a
  * new field could otherwise be left without it, and what's typed or said next
  * would go somewhere else. Stops once the field has focus, or `done()` says
- * editing ended (focus was taken on purpose), or the person presses somewhere else (a menu opened in that
- * half second would otherwise lose focus to the field and close). Returns a function that stops it.
+ * editing ended (focus was taken on purpose). Returns a function that stops it.
  */
 export function focusField(el: HTMLElement, done: () => boolean = () => false): () => void {
   let frame = 0;
   let tries = 0;
-  const stop = () => {
-    cancelAnimationFrame(frame);
-    document.removeEventListener("pointerdown", stop, true);
-  };
   const attempt = () => {
     frame = 0;
-    if (done() || document.activeElement === el) return stop();
+    if (done() || document.activeElement === el) return;
     focusNow(el);
     if (++tries < TRIES) frame = requestAnimationFrame(attempt);
-    else stop();
   };
-  document.addEventListener("pointerdown", stop, true);
   focusNow(el);
   frame = requestAnimationFrame(attempt);
-  return stop;
+  return () => cancelAnimationFrame(frame);
 }
 
 /**
