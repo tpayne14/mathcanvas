@@ -1,18 +1,13 @@
 name: CI
 
 on:
+  # Every push and pull request runs the checks, notes and designs too: a required check that never ran (because
+  # a path filter skipped it) would leave a docs-only pull request waiting forever. Public repositories run free.
   push:
-    # Notes and designs alone don't change the app, so they don't need the tests (and the minutes they cost).
-    paths-ignore:
-      - "docs/**"
-      - "**/*.md"
   # A pull request from a fork doesn't make a push here, so it runs the checks (without secrets, and never the
   # deploy). One from a branch of this repository is already covered by that branch's push.
   pull_request:
     branches: [main]
-    paths-ignore:
-      - "docs/**"
-      - "**/*.md"
   # Lets you deploy again from the Actions tab without a new commit (for example after adding the Cloudflare secret).
   workflow_dispatch:
 
