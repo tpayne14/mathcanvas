@@ -159,7 +159,7 @@ export function CommandField({ focusRequest, onRun, onReturnFocus, phone = false
             setFocused(true);
           }}
           onKeyDown={onKeyDown}
-          className="min-h-(--mc-size-target) min-w-0 flex-1 bg-transparent text-(length:--mc-text-base) text-fg outline-none placeholder:text-muted"
+          className="mc-command-input min-h-(--mc-size-target) min-w-0 flex-1 bg-transparent text-(length:--mc-text-base) text-fg outline-none placeholder:text-muted"
         />
         {open ? null : (
           <kbd

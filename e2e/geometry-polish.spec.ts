@@ -10,6 +10,7 @@ import {
   openFlyout,
   openMoreOptions,
   openSnapPanel,
+  zoomSettled,
 } from "./helpers";
 
 const mode = (page: Page) => page.getByTestId("geometry-mode");
@@ -42,6 +43,7 @@ async function newGeometry(page: Page) {
   await page.getByRole("button", { name: "Geometry", exact: true }).click();
   await page.mouse.click(420, 420);
   await expect(mode(page)).toBeVisible();
+  await expect(mode(page).locator("[data-zooming]")).toHaveCount(0);
 }
 
 /** A 3-4-5 right triangle ABC from More shapes: A (4, 3), B (8, 3), C (4, 6), the right angle at A. */
@@ -53,11 +55,13 @@ async function addTriangle(page: Page) {
 
 /** Where a point (in the geometry's units) is on screen, for a new geometry's view: 12 by 9 units around (0, 0). */
 async function at(page: Page, x: number, y: number) {
+  await zoomSettled(page);
   const box = (await plot(page).boundingBox())!;
   return { x: box.x + ((x + 6) / 12) * box.width, y: box.y + ((4.5 - y) / 9) * box.height };
 }
 
 async function middle(locator: Locator) {
+  await zoomSettled(locator.page());
   const box = (await locator.boundingBox())!;
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
@@ -101,6 +105,7 @@ test.describe("Geometry: on the board, sizes, lines, marks and text", () => {
     // Emptied in Geometry mode and left, it's removed, as an undo step of its own.
     await page.getByRole("button", { name: "Geometry mode" }).click();
     await expect(mode(page)).toBeVisible();
+    await expect(mode(page).locator("[data-zooming]")).toHaveCount(0);
     await handle(page, /^Triangle ABC, the whole shape/).focus();
     await page.keyboard.press("Delete");
     await page.getByRole("button", { name: "Done" }).click();

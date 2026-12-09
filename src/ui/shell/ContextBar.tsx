@@ -182,7 +182,7 @@ export function ContextBar({
           !visible || document.querySelector(".mc-table-editor")
             ? null
             : ids.length
-              ? boundsUnion(canvas.current, ids)
+              ? (editorBox(ids) ?? boundsUnion(canvas.current, ids))
               : area
                 ? { left: area.left + area.width / 2, top: area.top, width: 0, height: 0 }
                 : null;
@@ -471,6 +471,17 @@ export function ContextBar({
       ) : null}
     </div>
   );
+}
+
+/** The box of the text being typed in place, which grows with each new line (the object's own bounds lag behind it). */
+function editorBox(ids: readonly string[]) {
+  for (const id of ids) {
+    const el = document.querySelector<HTMLElement>(`.mc-text-editor[data-editing-id="${CSS.escape(id)}"]`);
+    if (!el) continue;
+    const r = el.getBoundingClientRect();
+    return { left: r.left, top: r.top, width: r.width, height: r.height };
+  }
+  return null;
 }
 
 function boundsUnion(canvas: CanvasController | null, ids: readonly string[]) {

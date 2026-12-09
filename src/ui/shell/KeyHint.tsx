@@ -29,7 +29,11 @@ export function KeyHint({
       {parts.map((part, i) => (
         <Fragment key={i}>
           {i ? " · " : null}
-          {part.key ? <kbd className="font-sans">{part.key}</kbd> : null}
+          {part.key ? (
+            <kbd className="rounded-(--mc-radius-sm) border border-(color:--mc-hint) px-1 py-px font-mono text-[0.9em]">
+              {part.key}
+            </kbd>
+          ) : null}
           {part.key ? " " : null}
           {part.text}
         </Fragment>
@@ -50,5 +54,5 @@ export function ShellKeyHint({ context }: { context: HintContext | null }) {
   const touchOnly = useMediaQuery("(pointer: coarse) and (hover: none)");
   const hint = context ? (touchOnly ? touchHintFor(context) : hintFor(context)) : null;
   if (!on || !hint) return null;
-  return <KeyHint hint={hint} max={phone ? 2 : undefined} className="mx-auto truncate" testId="key-hint" />;
+  return <KeyHint hint={hint} max={phone ? 2 : undefined} className="-my-1 mx-auto truncate py-1" testId="key-hint" />;
 }

@@ -21,6 +21,7 @@ async function withTriangle(page: Page) {
   await page.getByRole("button", { name: "Geometry", exact: true }).click();
   await page.mouse.click(420, 420);
   await expect(mode(page)).toBeVisible();
+  await expect(mode(page).locator("[data-zooming]")).toHaveCount(0);
   await openMoreShapes(page);
   await page.getByTestId("more-shapes").getByRole("button", { name: "Right triangle 3-4-5" }).click();
   await expect(handle(page, /^Triangle ABC, the whole shape/)).toHaveCount(1);
@@ -92,6 +93,7 @@ test.describe("Geometry mode: measuring, constructing and moving shapes", () => 
     await page.getByRole("button", { name: "Geometry", exact: true }).click();
     await page.mouse.click(420, 420);
     await expect(mode(page)).toBeVisible();
+    await expect(mode(page).locator("[data-zooming]")).toHaveCount(0);
     const plot = page.getByTestId("geometry-plot");
     const box = (await plot.boundingBox())!;
     // A gridline is a twelfth of the way across, the origin in the middle: two taps on crossings, a little off.
@@ -149,6 +151,7 @@ test.describe("Geometry mode: measuring, constructing and moving shapes", () => 
     await page.getByRole("button", { name: "Geometry", exact: true }).click();
     await page.mouse.click(420, 420);
     await expect(mode(page)).toBeVisible();
+    await expect(mode(page).locator("[data-zooming]")).toHaveCount(0);
     const box = (await page.getByTestId("geometry-plot").boundingBox())!;
     const unit = box.width / 12;
     const tap = (x: number, y: number) => page.mouse.click(box.x + unit * x, box.y + unit * y);
@@ -243,6 +246,7 @@ test.describe("Geometry mode: measuring, constructing and moving shapes", () => 
     await page.getByRole("button", { name: "Geometry", exact: true }).click();
     await page.mouse.click(420, 420);
     await expect(mode(page)).toBeVisible();
+    await expect(mode(page).locator("[data-zooming]")).toHaveCount(0);
     await page.locator('[data-geometry-tool="line"]').click();
     const box = (await page.getByTestId("geometry-plot").boundingBox())!;
     await page.mouse.click(box.x + box.width * 0.25, box.y + box.height * 0.4);
@@ -274,6 +278,7 @@ test.describe("Geometry mode: measuring, constructing and moving shapes", () => 
     await page.getByRole("button", { name: "Geometry", exact: true }).click();
     await page.mouse.click(420, 420);
     await expect(mode(page)).toBeVisible();
+    await expect(mode(page).locator("[data-zooming]")).toHaveCount(0);
     const plotted = page.getByTestId("geometry-plot");
     // The Snap panel narrows the board, so it's opened before the board is measured.
     await openSnapPanel(page);

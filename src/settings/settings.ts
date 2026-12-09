@@ -8,7 +8,7 @@ export type FontSetting = "hyperlegible" | "opendyslexic" | "system";
 export type MotionSetting = "system" | "reduce" | "full";
 export type ResolvedTheme = "light" | "dark" | "high-contrast";
 
-export const TEXT_SCALES = [1, 1.25, 1.5, 1.75, 2] as const;
+export const TEXT_SCALES = [0.75, 0.875, 1, 1.25, 1.5, 1.75, 2] as const;
 
 /**
  * How big buttons and fields are (src/design/tokens.css). Compact is the default for everyone; Accessible

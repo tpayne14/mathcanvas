@@ -10,6 +10,7 @@ import {
   pickShape,
   openMoreOptions,
   openSnapPanel,
+  zoomSettled,
 } from "./helpers";
 
 const mode = (page: Page) => page.getByTestId("geometry-mode");
@@ -26,12 +27,14 @@ const written = (page: Page, kind: "side-length" | "angle-size") =>
   page.getByTestId("geometry-plot").locator(`[data-testid=${kind}] text`).allTextContents();
 
 async function middle(locator: Locator) {
+  await zoomSettled(locator.page());
   const box = (await locator.first().boundingBox())!;
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
 /** Where a point (in the geometry's units) is on screen, for a new geometry's view: 12 by 9 units from (0, 0). */
 async function at(page: Page, x: number, y: number) {
+  await zoomSettled(page);
   const box = (await page.getByTestId("geometry-plot").boundingBox())!;
   return { x: box.x + (x / 12) * box.width, y: box.y + ((9 - y) / 9) * box.height };
 }
@@ -55,6 +58,7 @@ async function newGeometry(page: Page) {
   await page.getByRole("button", { name: "Geometry", exact: true }).click();
   await page.mouse.click(420, 420);
   await expect(mode(page)).toBeVisible();
+  await expect(mode(page).locator("[data-zooming]")).toHaveCount(0);
 }
 
 /** A 3-4-5 right triangle, A at (1, 1), drawn corner by corner on gridline crossings. */
@@ -213,6 +217,7 @@ test.describe("Geometry: whole numbers and marks", () => {
     await focusBoard(page);
     await page.keyboard.press("i");
     await expect(mode(page)).toBeVisible();
+    await expect(mode(page).locator("[data-zooming]")).toHaveCount(0);
 
     // Back again from the keyboard: Enter on it, then Show.
     await label(page, /^Side AB /).focus();

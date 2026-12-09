@@ -76,6 +76,7 @@ const SECTIONS = [
   { id: "geometry", label: "Geometry" },
   { id: "solving", label: "Solving" },
   { id: "privacy", label: "Privacy" },
+  { id: "about", label: "About and source code" },
 ] as const;
 type SectionId = (typeof SECTIONS)[number]["id"];
 const LAST_SECTION = "mathcanvas-settings-section";
@@ -441,6 +442,35 @@ function SectionBody({ id, open, onShortcuts }: { id: SectionId; open: boolean; 
           </p>
           <p className="m-0">
             Voice input sends what you say to Google or Microsoft in Chrome and Edge, only while you hold the mic.
+          </p>
+        </Section>
+      );
+    case "about":
+      return (
+        <Section>
+          <p className="m-0">
+            MathCanvas is free software, released under the GNU Affero General Public License, version 3 or any later
+            version. You can read, run and change its source code.
+          </p>
+          <p className="m-0">
+            <a
+              href="https://github.com/tpayne14/mathcanvas"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold text-accent underline"
+            >
+              Source code (opens in a new tab)
+            </a>
+          </p>
+          <p className="m-0">
+            <a
+              href="https://github.com/tpayne14/mathcanvas/blob/main/LICENSE"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-accent underline"
+            >
+              The license (opens in a new tab)
+            </a>
           </p>
         </Section>
       );

@@ -18,8 +18,14 @@ test.describe("Settings", () => {
     await expect(dialog.getByRole("heading", { name: "Reading aloud" })).toBeVisible();
     await expect(nav.getByRole("button", { name: "Reading aloud" })).toHaveAttribute("aria-current", "page");
     await page.keyboard.press("End");
-    await expect(nav.getByRole("button", { name: "Privacy" })).toBeFocused();
+    await expect(nav.getByRole("button", { name: "About and source code" })).toBeFocused();
     await page.keyboard.press("Enter");
+    // The AGPL's source offer (section 13): a link to the code.
+    await expect(dialog.getByRole("link", { name: /Source code/ })).toHaveAttribute(
+      "href",
+      "https://github.com/tpayne14/mathcanvas",
+    );
+    await nav.getByRole("button", { name: "Privacy" }).click();
     await expect(dialog.getByText("no accounts, no tracking")).toBeVisible();
     // Closing returns focus, and opening again lands on the section used last.
     await dialog.getByRole("button", { name: "Close settings" }).click();
