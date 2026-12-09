@@ -85,6 +85,17 @@ export function hintFor(context: HintContext): Hint | null {
 /** While dwell is on (Settings → Drawing → Dwell to click): shown with, or instead of, the hint for what is in hand. */
 export const DWELL_HINT: Hint = [words("Rest on a button to press it")];
 
+/**
+ * While switch scanning is on, from the keys it really reads: "Switch scanning · Space to move · Enter to choose" (one
+ * switch: only the key that chooses). `keyName` turns " " into "Space".
+ */
+export function scanningHint(mode: "one" | "two", next: string, select: string): Hint {
+  const name = (k: string) => (k === " " ? "Space" : k.length === 1 ? k.toUpperCase() : k.replace(/^Arrow/, "Arrow "));
+  return mode === "two"
+    ? [words("Switch scanning"), key(name(next), "to move"), key(name(select), "to choose")]
+    : [words("Switch scanning"), key(name(select), "to choose")];
+}
+
 /** The hint as one sentence, for tests and tooltips: "Enter to edit · Del to delete". */
 export function hintText(hint: Hint): string {
   return hint.map((p) => (p.key ? `${p.key} ${p.text}` : p.text)).join(" · ");

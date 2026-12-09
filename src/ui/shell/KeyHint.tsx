@@ -1,5 +1,5 @@
 import { Fragment } from "react";
-import { DWELL_HINT, hintFor, touchHintFor, type Hint, type HintContext } from "../hints";
+import { DWELL_HINT, hintFor, scanningHint, touchHintFor, type Hint, type HintContext } from "../hints";
 import { useSettings, useMediaQuery } from "../../settings/settings";
 
 /**
@@ -55,7 +55,11 @@ export function ShellKeyHint({ context }: { context: HintContext | null }) {
   const dwell = useSettings((s) => s.dwell);
   const own = context ? (touchOnly ? touchHintFor(context) : hintFor(context)) : null;
   // With dwell on, the line starts by saying how to press (the keys are still there to read after it).
-  const hint = dwell ? [...DWELL_HINT, ...(own ?? [])] : own;
+  const scanning = useSettings((s) => s.scanning);
+  const nextKey = useSettings((s) => s.scanKeyNext);
+  const selectKey = useSettings((s) => s.scanKeySelect);
+  const scan = scanning === "off" ? [] : scanningHint(scanning, nextKey, selectKey);
+  const hint = dwell || scan.length ? [...scan, ...(dwell ? DWELL_HINT : []), ...(own ?? [])] : own;
   if (!on || !hint) return null;
   return <KeyHint hint={hint} max={phone ? 2 : undefined} className="-my-1 mx-auto truncate py-1" testId="key-hint" />;
 }

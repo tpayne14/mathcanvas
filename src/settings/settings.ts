@@ -123,6 +123,17 @@ export interface SettingsValues {
   dwell: boolean;
   /** How long the pointer rests before dwell presses, in milliseconds. */
   dwellMs: number;
+  /**
+   * Switch scanning (roadmap 2.2, src/access/scanning.ts): a ring moves over the screen and a switch chooses.
+   * "one": it moves by itself every `scanIntervalMs` and the select key chooses; "two": the next key moves it
+   * on and the select key chooses. Off by default; kept in profiles.
+   */
+  scanning: "off" | "one" | "two";
+  scanIntervalMs: number;
+  /** The key that moves the ring on (two switches), as `KeyboardEvent.key` (" " is Space). */
+  scanKeyNext: string;
+  /** The key that chooses. */
+  scanKeySelect: string;
   /** The profile in use ("" for none): changing an accommodation setting updates it. */
   activeProfile: string;
 }
@@ -175,6 +186,10 @@ const BASE_SETTINGS: Omit<SettingsValues, "profiles" | "activeProfile"> = {
   repeatGuardMs: 0,
   dwell: false,
   dwellMs: 1000,
+  scanning: "off",
+  scanIntervalMs: 1500,
+  scanKeyNext: " ",
+  scanKeySelect: "Enter",
 };
 
 export const DEFAULT_SETTINGS: SettingsValues = {
@@ -241,7 +256,7 @@ export const useSettings = create<SettingsState>()(
     }),
     {
       name: "mathcanvas-settings",
-      version: 12,
+      version: 13,
       storage: createJSONStorage(() => localStorage),
       migrate: migrateSettings,
       // Only the values, not the actions.
@@ -325,6 +340,28 @@ export function migrateSettings(persisted: unknown, version: number): Partial<Se
   }
   if ("dwell" in stored && typeof stored.dwell !== "boolean") delete stored.dwell;
   if ("dwellMs" in stored && !(typeof stored.dwellMs === "number" && stored.dwellMs >= 300)) delete stored.dwellMs;
+  // Version 13 added switch scanning (off, 1.5 seconds, Space to move and Enter to choose) and put it in profiles: a
+  // profile saved before has it off, except the ready-made Switch one, which has it on. Whatever is stored is
+  // checked: a mode that isn't one of the three, a time under a third of a second, a key that isn't one short
+  // key name, or the same key for both, is dropped (the defaults then apply).
+  if (version < 13 && Array.isArray(stored.profiles)) {
+    stored.profiles = stored.profiles.map((p) => {
+      if (p.values.scanning !== undefined) return p;
+      const ready = readyMadeProfiles(DEFAULT_SETTINGS).find((r) => r.id === p.id);
+      return { ...p, values: { ...p.values, scanning: ready?.values.scanning ?? "off" } };
+    });
+  }
+  if ("scanning" in stored && !["off", "one", "two"].includes(stored.scanning as string)) delete stored.scanning;
+  if ("scanIntervalMs" in stored && !(typeof stored.scanIntervalMs === "number" && stored.scanIntervalMs >= 300))
+    delete stored.scanIntervalMs;
+  for (const k of ["scanKeyNext", "scanKeySelect"] as const) {
+    const key = stored[k];
+    if (k in stored && !(typeof key === "string" && key.length > 0 && key.length <= 20)) delete stored[k];
+  }
+  if (stored.scanKeyNext !== undefined && stored.scanKeyNext === stored.scanKeySelect) {
+    delete stored.scanKeyNext;
+    delete stored.scanKeySelect;
+  }
   return values;
 }
 

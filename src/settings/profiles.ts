@@ -22,6 +22,10 @@ export const ACCOMMODATION_KEYS = [
   "repeatGuardMs",
   "dwell",
   "dwellMs",
+  "scanning",
+  "scanIntervalMs",
+  "scanKeyNext",
+  "scanKeySelect",
 ] as const satisfies readonly (keyof SettingsValues)[];
 
 export type AccommodationKey = (typeof ACCOMMODATION_KEYS)[number];
@@ -104,6 +108,7 @@ export function readyMadeProfiles(defaults: Accommodations): Profile[] {
       voiceTap: true,
       keyHints: false,
       repeatGuardMs: 500,
+      scanning: "one",
     }),
     // Eye gaze needs the biggest targets and text, steady screens and a mic that does not need holding.
     make("ready-eye-gaze", "Eye gaze", {
