@@ -80,6 +80,8 @@ function drawText(obj: TextBlock): ReactNode {
 }
 
 /** A table's headings row is shaded lightly, as tables of values are in textbooks. */
+import { readTableRows } from "../../doc/tablePoints";
+
 const TABLE_HEADING_FILL = "#eef1f5";
 
 /**
@@ -140,9 +142,29 @@ function drawTable(obj: Table): ReactNode {
         strokeWidth={2}
         vectorEffect="non-scaling-stroke"
       />
+      {/* A table linked to a graph says which rows aren't plotted, in words beside them (never by color alone). */}
+      {obj.graphLink !== undefined
+        ? readTableRows(obj.cells).skipped.map((row) => (
+            <text
+              key={`skipped-${row}`}
+              data-part="skipped"
+              className="mc-text"
+              x={width + 10}
+              y={(row + 0.5) * h}
+              fontSize={Math.max(14, Math.min(obj.fontSize, 18))}
+              style={{ fill: SKIPPED_ROW_COLOR }}
+              dominantBaseline="central"
+            >
+              ⚠ Not plotted
+            </text>
+          ))
+        : null}
     </>
   );
 }
+
+/** The mark beside a row a linked table doesn't plot: it is interface, so it follows the theme (and high contrast). */
+export const SKIPPED_ROW_COLOR = "var(--mc-warn)";
 
 const tidyNumber = (n: number) => Math.round(n * 100) / 100;
 

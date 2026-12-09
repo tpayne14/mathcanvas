@@ -1,4 +1,5 @@
-import type { Command } from "./commands";
+import { graphLinkOf, type Command } from "./commands";
+import { readTableRows, viewportAround } from "./tablePoints";
 import { deepEqual } from "./equality";
 import { createEquation, createGeometry, createGraph, createPicture, createShape, createText } from "./factories";
 import { createGeometryActions, type GeometryActions } from "./geometryActions";
@@ -106,6 +107,15 @@ export interface WorkspaceActions extends MathActions, FrameActions, GeometryAct
     /** How big its numbers are, in board units; missing: the default. */
     textSize?: number;
   }): DocObject;
+  /** Links a table to a graph: its rows plot there. One undo step. False if it changed nothing. */
+  linkGraph(source: ObjectId, graph: ObjectId): boolean;
+  /** Takes a table's or equation's link to its graph away. One undo step. */
+  unlinkGraph(source: ObjectId): boolean;
+  /**
+   * Makes a new graph beside a table, showing its points, and links the table to it, in one undo step.
+   * Returns the new graph, or null if there's no such table.
+   */
+  linkToNewGraph(table: ObjectId): DocObject | null;
   /** A new, empty geometry object, to add shapes to in Geometry mode. */
   addGeometry(input: { position: Point; size?: Size; textSize?: number; label?: string }): DocObject;
   /**
@@ -145,6 +155,9 @@ export interface WorkspaceActions extends MathActions, FrameActions, GeometryAct
   redo(): boolean;
   select(ids: readonly ObjectId[]): void;
 }
+
+/** How far a graph made for a table sits from its right edge, in board units. */
+const NEW_GRAPH_GAP = 40;
 
 export function createActions(store: WorkspaceStore): WorkspaceActions {
   const doc = () => store.getState().doc;
@@ -216,6 +229,52 @@ export function createActions(store: WorkspaceStore): WorkspaceActions {
       const obj = createGraph(input);
       const [added] = actions.addObjects([obj]);
       return added ?? obj;
+    },
+
+    linkGraph(source, graph) {
+      const obj = get(source);
+      const target = get(graph);
+      if (!obj || target?.type !== "graph") return false;
+      return execute({ type: "linkGraph", source, graph }, `Linked ${displayName(obj)} to ${displayName(target)}`, [
+        source,
+      ]);
+    },
+
+    unlinkGraph(source) {
+      const obj = get(source);
+      const graph = obj && graphLinkOf(obj);
+      if (!obj || graph === undefined) return false;
+      const target = get(graph);
+      return execute(
+        { type: "unlinkGraph", source },
+        `Unlinked ${displayName(obj)}${target ? ` from ${displayName(target)}` : ""}`,
+        [source],
+      );
+    },
+
+    linkToNewGraph(tableId) {
+      const table = get(tableId);
+      if (table?.type !== "table") return null;
+      const viewport = viewportAround(readTableRows(table.cells).points);
+      const [graph] = withAutoLabels(doc(), [
+        createGraph({
+          position: { x: table.position.x + table.size.width + NEW_GRAPH_GAP, y: table.position.y },
+          display: "plane",
+          ...(viewport ? { viewport } : {}),
+        }),
+      ]);
+      execute(
+        {
+          type: "batch",
+          commands: [
+            { type: "add", entries: [{ object: graph! }] },
+            { type: "linkGraph", source: tableId, graph: graph!.id },
+          ],
+        },
+        `Made ${displayName(graph!)} for ${displayName(table)}`,
+        [tableId],
+      );
+      return get(graph!.id) ?? graph!;
     },
 
     addGeometry(input) {

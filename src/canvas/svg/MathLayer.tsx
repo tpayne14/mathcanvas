@@ -1,6 +1,16 @@
 import { memo, useMemo, type CSSProperties } from "react";
 import { hasInlineMath, splitInlineMath } from "../../doc/inlineMath";
-import type { DocObject, Equation, Graph, ObjectId, ObjectPatch, TextBlock, WorkspaceDocument } from "../../doc/types";
+import type {
+  DocObject,
+  Equation,
+  Graph,
+  GraphPoint,
+  ObjectId,
+  ObjectPatch,
+  TextBlock,
+  WorkspaceDocument,
+} from "../../doc/types";
+import { pointsPlottedOn, stablePoints } from "../../doc/tablePoints";
 import { parametersFor } from "../../math/graph";
 import { showsNumberLine } from "../../math/numberLine";
 import { useCanvasEditing } from "../../ui/canvasEditing";
@@ -153,16 +163,23 @@ function TextWithMath({ obj }: { obj: TextBlock }) {
   );
 }
 
-function GraphBox({ obj, onEdit, onSetParameter, onTypeParameter }: { obj: Graph } & ItemCallbacks) {
+function GraphBox({
+  obj,
+  tablePoints,
+  onEdit,
+  onSetParameter,
+  onTypeParameter,
+}: { obj: Graph; tablePoints: readonly GraphPoint[] } & ItemCallbacks) {
   // A graph being edited in place (step 14) takes the pointer, so its points drag and its plane moves and
   // zooms, gets a border, and plots its functions as they're typed.
   const editing = useCanvasEditing((e) => e.id === obj.id);
   const draft = useCanvasEditing((e) => (e.id === obj.id ? e.draft : null));
   const typed = useCanvasEditing((e) => (e.id === obj.id ? e.parameters : null));
-  const graph = useMemo(
-    () => (draft ? { ...obj, functions: draft, parameters: typed ?? parametersFor(draft, obj.parameters) } : obj),
-    [obj, draft, typed],
-  );
+  const graph = useMemo(() => {
+    const own = draft ? { ...obj, functions: draft, parameters: typed ?? parametersFor(draft, obj.parameters) } : obj;
+    // The points of the tables linked to it are plotted with its own, never stored in it.
+    return tablePoints.length ? { ...own, plotPoints: [...own.plotPoints, ...tablePoints] } : own;
+  }, [obj, draft, typed, tablePoints]);
   return (
     <div
       data-object-id={obj.id}
@@ -209,12 +226,18 @@ function GraphBox({ obj, onEdit, onSetParameter, onTypeParameter }: { obj: Graph
 type ItemCallbacks = Omit<MathLayerProps, "doc">;
 
 /** One object's HTML, drawn again only when the object changes (commands keep unchanged objects the same). */
-const MathItem = memo(function MathItem({ obj, ...callbacks }: { obj: DocObject } & ItemCallbacks) {
+const MathItem = memo(function MathItem({
+  obj,
+  tablePoints,
+  ...callbacks
+}: { obj: DocObject; tablePoints: readonly GraphPoint[] } & ItemCallbacks) {
   if (obj.type === "equation") return <EquationGlyphs obj={obj} />;
   if (obj.type === "text") return hasInlineMath(obj.text) ? <TextWithMath obj={obj} /> : null;
-  if (obj.type === "graph") return <GraphBox obj={obj} {...callbacks} />;
+  if (obj.type === "graph") return <GraphBox obj={obj} tablePoints={tablePoints} {...callbacks} />;
   return null;
 });
+
+const NO_POINTS: readonly GraphPoint[] = [];
 
 /** Every equation and graph, bottom first, as the SVG stacks them. */
 export const MathLayer = memo(function MathLayer({ doc, ...callbacks }: MathLayerProps) {
@@ -223,7 +246,12 @@ export const MathLayer = memo(function MathLayer({ doc, ...callbacks }: MathLaye
       {doc.order.map((id) => {
         const obj = doc.objects[id];
         return obj && (obj.type === "equation" || obj.type === "graph" || obj.type === "text") ? (
-          <MathItem key={id} obj={obj} {...callbacks} />
+          <MathItem
+            key={id}
+            obj={obj}
+            tablePoints={obj.type === "graph" ? stablePoints(pointsPlottedOn(doc, id)) : NO_POINTS}
+            {...callbacks}
+          />
         ) : null;
       })}
     </>
