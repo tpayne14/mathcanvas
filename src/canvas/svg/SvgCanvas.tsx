@@ -827,7 +827,8 @@ export default function SvgCanvas(props: CanvasViewProps) {
     const { selection } = latest.current;
     const doc = shownDoc.current;
     const view = state.current.view;
-    const ids = selection.filter((id) => objectOf(doc, id));
+    // While text is typed in place only the editor's own outline shows its box.
+    const ids = editing.current ? [] : selection.filter((id) => objectOf(doc, id));
     while (group.childElementCount > ids.length) group.lastElementChild!.remove();
     ids.forEach((id, i) => {
       let el = group.children[i] as SVGPolygonElement | undefined;
@@ -853,7 +854,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
     const group = handles.current;
     if (!group) return;
     // A locked object has none: it can't be resized or turned until it's unlocked.
-    if (!obj || !board.current || obj.locked) {
+    if (!obj || !board.current || obj.locked || editing.current) {
       group.replaceChildren();
       return;
     }

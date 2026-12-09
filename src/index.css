@@ -44,6 +44,11 @@ body {
   outline-offset: var(--mc-focus-offset);
 }
 
+/* The command field's own ring is drawn round the whole field (CommandField.tsx), not the smaller input in it. */
+.mc-command-input:focus-visible {
+  outline: none;
+}
+
 /* Interactive graphing: each piece's grab spot sits in the enlarged graph,
    which is scaled up, so its focus ring is drawn at the scale's inverse
    (--mc-handle-ring) to stay a steady 3px on screen. */

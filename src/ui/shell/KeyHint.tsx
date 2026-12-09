@@ -29,7 +29,11 @@ export function KeyHint({
       {parts.map((part, i) => (
         <Fragment key={i}>
           {i ? " · " : null}
-          {part.key ? <kbd className="font-sans">{part.key}</kbd> : null}
+          {part.key ? (
+            <kbd className="rounded-(--mc-radius-sm) border border-(color:--mc-hint) px-1 py-px font-mono text-[0.9em]">
+              {part.key}
+            </kbd>
+          ) : null}
           {part.key ? " " : null}
           {part.text}
         </Fragment>
