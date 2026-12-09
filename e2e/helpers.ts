@@ -584,7 +584,8 @@ export async function openMoreOptions(menu: Locator) {
 /** Opens Geometry's "Snap and labels" panel (closed to start with, so the figure has the room), if it isn't open. */
 /** Waits for the figure in Geometry mode to stop gliding with the board's zoom, so what is measured next holds still. */
 export async function zoomSettled(page: Page) {
-  await expect(page.locator("[data-zooming]")).toHaveCount(0);
+  // `data-layout-stale`: the room it has just changed and the glide hasn't begun, so it is about to move.
+  await expect(page.locator("[data-zooming], [data-layout-stale]")).toHaveCount(0);
 }
 
 export async function openSnapPanel(page: Page) {

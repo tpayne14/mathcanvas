@@ -657,6 +657,17 @@ export function GeometryMode({ geometry, actions, dark, onClose, canvas, read, h
     return () => observer.disconnect();
   }, []);
 
+  // The stage's size changes (the Snap panel opening takes room from its right side) a moment before the
+  // observer above tells the state about it, and the glide below starts a frame or two after that. Until the
+  // glide has started, `data-layout-stale` says that the plot is about to move, so what is measured now (by a
+  // test, or anything else watching) isn't taken for where it stays. The glide's first step takes it away.
+  useLayoutEffect(() => {
+    const el = stage.current;
+    if (el && (el.offsetWidth !== stageSize.width || el.offsetHeight !== stageSize.height)) {
+      el.setAttribute("data-layout-stale", "");
+    }
+  });
+
   // The board zooms to this geometry so it lies exactly under the plot (the stage's size fits it the same way),
   // and goes back to where it was when this closes.
   useEffect(() => {
@@ -699,6 +710,8 @@ export function GeometryMode({ geometry, actions, dark, onClose, canvas, read, h
       if (still < 15) frame = requestAnimationFrame(follow);
     };
     follow();
+    // The glide has begun (or there is none): the plot is no longer waiting to move.
+    stage.current?.removeAttribute("data-layout-stale");
     return () => cancelAnimationFrame(frame);
   }, [canvas, geometry.id, stageSize.width, stageSize.height]);
   useEffect(
