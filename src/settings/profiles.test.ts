@@ -126,7 +126,7 @@ describe("profiles", () => {
   });
 });
 
-describe("settings version 10 (profiles)", () => {
+describe("settings versions 10 and 11 (profiles, repeat guard)", () => {
   it("leaves version 9 settings alone, so the ready-made profiles come from the defaults", () => {
     expect(migrateSettings({ textScale: 2, buttonSize: "largest" }, 9)).toEqual({
       textScale: 2,
@@ -135,12 +135,12 @@ describe("settings version 10 (profiles)", () => {
   });
 
   it("drops a profile list that is not a list, and profiles that are damaged or repeated", () => {
-    expect(migrateSettings({ profiles: "nope" }, 10)).toEqual({});
+    expect(migrateSettings({ profiles: "nope" }, 11)).toEqual({});
     const good = { id: "a", name: "A", values: { textScale: 2 } };
     expect(
       migrateSettings(
         { profiles: [good, good, { id: 3 }, null, { id: "b", name: "B" }, { id: "c", name: " ", values: {} }] },
-        10,
+        11,
       ),
     ).toEqual({
       profiles: [good, { id: "c", name: "My profile", values: {} }],
@@ -148,9 +148,9 @@ describe("settings version 10 (profiles)", () => {
   });
 
   it("forgets an active profile that no longer exists", () => {
-    expect(migrateSettings({ profiles: [], activeProfile: "gone" }, 10)).toEqual({ profiles: [], activeProfile: "" });
-    expect(migrateSettings({ activeProfile: "ready-voice" }, 10)).toEqual({ activeProfile: "ready-voice" });
-    expect(migrateSettings({ activeProfile: 4 }, 10)).toEqual({ activeProfile: "" });
+    expect(migrateSettings({ profiles: [], activeProfile: "gone" }, 11)).toEqual({ profiles: [], activeProfile: "" });
+    expect(migrateSettings({ activeProfile: "ready-voice" }, 11)).toEqual({ activeProfile: "ready-voice" });
+    expect(migrateSettings({ activeProfile: 4 }, 11)).toEqual({ activeProfile: "" });
   });
 
   it("loads version 9 settings saved on the device with the ready-made profiles and none in use", async () => {
@@ -170,10 +170,55 @@ describe("settings version 10 (profiles)", () => {
     useSettings.setState({ ...DEFAULT_SETTINGS });
     const id = useSettings.getState().makeProfile("Saved");
     const saved = JSON.parse(localStorage.getItem("mathcanvas-settings")!);
-    expect(saved.version).toBe(10);
+    expect(saved.version).toBe(11);
     expect(saved.state.activeProfile).toBe(id);
     expect(saved.state.profiles.some((p: { name: string }) => p.name === "Saved")).toBe(true);
     expect(Object.values(saved.state).every((v) => typeof v !== "function")).toBe(true);
     localStorage.clear();
+  });
+});
+
+describe("settings version 11 (repeat guard)", () => {
+  it("has it off by default, and the Switch and Eye gaze profiles on", () => {
+    expect(DEFAULT_SETTINGS.repeatGuardMs).toBe(0);
+    const guard = (id: string) => DEFAULT_SETTINGS.profiles.find((p) => p.id === id)!.values.repeatGuardMs;
+    expect(guard("ready-switch")).toBe(500);
+    expect(guard("ready-eye-gaze")).toBe(500);
+    expect(guard("ready-voice")).toBe(0);
+    expect(guard("ready-keyboard-only")).toBe(0);
+  });
+
+  it("turns voice tapping on in the ready-made profiles for switch, eye gaze and voice", () => {
+    for (const id of ["ready-switch", "ready-eye-gaze", "ready-voice"])
+      expect(DEFAULT_SETTINGS.profiles.find((p) => p.id === id)!.values.voiceTap).toBe(true);
+  });
+
+  it("gives profiles saved in version 10 the repeat guard: its own value for a ready-made one, off for the rest", () => {
+    const saved = [
+      { id: "ready-switch", name: "Switch", values: { textScale: 1 } },
+      { id: "mine", name: "Mine", values: { textScale: 2 } },
+      { id: "kept", name: "Kept", values: { repeatGuardMs: 1000 } },
+    ];
+    const { profiles } = migrateSettings({ profiles: saved }, 10) as { profiles: typeof saved };
+    expect(profiles.map((p) => (p.values as { repeatGuardMs: number }).repeatGuardMs)).toEqual([500, 0, 1000]);
+  });
+
+  it("drops a saved repeat guard that isn't a time, and keeps one that is", () => {
+    expect(migrateSettings({ repeatGuardMs: "soon" }, 11)).toEqual({});
+    expect(migrateSettings({ repeatGuardMs: -5 }, 11)).toEqual({});
+    expect(migrateSettings({ repeatGuardMs: 1000 }, 11)).toEqual({ repeatGuardMs: 1000 });
+    expect(migrateSettings({ textScale: 2 }, 10)).toEqual({ textScale: 2 });
+  });
+
+  it("is kept in a profile with the other accommodations", () => {
+    useSettings.setState({ ...DEFAULT_SETTINGS });
+    useSettings.getState().update({ repeatGuardMs: 2000 });
+    const id = useSettings.getState().makeProfile("Steady");
+    useSettings.getState().switchProfile("");
+    useSettings.getState().update({ repeatGuardMs: 0 });
+    useSettings.getState().switchProfile("ready-switch");
+    expect(useSettings.getState().repeatGuardMs).toBe(500);
+    useSettings.getState().switchProfile(id);
+    expect(useSettings.getState().repeatGuardMs).toBe(2000);
   });
 });

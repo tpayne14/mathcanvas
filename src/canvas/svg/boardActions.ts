@@ -8,6 +8,8 @@ import {
   type WorkspaceDocument,
 } from "../../doc/types";
 import { boundsOfObjects, localBox, placedBox } from "./drawing";
+import { ARROW_STEP, moveChanges, movingIds } from "./moving";
+import { cornerPoint, resizeBy, resizeChange } from "./resizing";
 
 /**
  * The right-click menu's object actions on MathCanvas's own board, as Excalidraw's menu has them (the owner's
@@ -180,7 +182,58 @@ export type BoardAction =
   | "geometryGrid"
   | "bold"
   | "italic"
-  | "underline";
+  | "underline"
+  | StepAction;
+
+/**
+ * Moving and resizing without a drag (roadmap 2.5, for a student who can't aim): a step of the arrow keys' size
+ * in a direction, or a tenth bigger or smaller, from the bar's More menu.
+ */
+export type StepAction = "moveLeft" | "moveRight" | "moveUp" | "moveDown" | "bigger" | "smaller";
+
+/** How much one Make bigger or Make smaller changes the size. */
+export const RESIZE_STEP = 1.1;
+
+/** The words for each, for the menu, and what is announced once done. */
+export const STEP_LABELS: Record<StepAction, { menu: string; done: string }> = {
+  moveLeft: { menu: "Move left", done: "Moved left" },
+  moveRight: { menu: "Move right", done: "Moved right" },
+  moveUp: { menu: "Move up", done: "Moved up" },
+  moveDown: { menu: "Move down", done: "Moved down" },
+  bigger: { menu: "Make bigger", done: "Made bigger" },
+  smaller: { menu: "Make smaller", done: "Made smaller" },
+};
+
+/**
+ * The changes one step makes to these objects (locked ones stay as they are): each moves by the arrow keys' step
+ * (a frame takes its contents), or is scaled a tenth about its top left corner, keeping its shape.
+ */
+export function stepChanges(doc: WorkspaceDocument, ids: readonly ObjectId[], action: StepAction): ObjectChange[] {
+  switch (action) {
+    case "moveLeft":
+      return moveChanges(doc, movingIds(doc, ids), -ARROW_STEP, 0);
+    case "moveRight":
+      return moveChanges(doc, movingIds(doc, ids), ARROW_STEP, 0);
+    case "moveUp":
+      return moveChanges(doc, movingIds(doc, ids), 0, -ARROW_STEP);
+    case "moveDown":
+      return moveChanges(doc, movingIds(doc, ids), 0, ARROW_STEP);
+    case "bigger":
+    case "smaller": {
+      const factor = action === "bigger" ? RESIZE_STEP : 1 / RESIZE_STEP;
+      return unlockedIds(doc, ids).flatMap((id) => {
+        const obj = objectOf(doc, id);
+        if (!obj) return [];
+        // The bottom right corner is dragged along the diagonal, as a corner handle would be, the top left staying put.
+        const from = cornerPoint(obj, 0);
+        const to = cornerPoint(obj, 2);
+        const pointer = { x: from.x + (to.x - from.x) * factor, y: from.y + (to.y - from.y) * factor };
+        const change = resizeChange(obj, resizeBy(obj, 2, pointer, true));
+        return change ? [change] : [];
+      });
+    }
+  }
+}
 
 /** The shortcuts shown on the menu, in words and as aria-keyshortcuts, as Excalidraw has them. */
 export const SHORTCUTS: Partial<Record<BoardAction, { label: string; keys: string }>> = {

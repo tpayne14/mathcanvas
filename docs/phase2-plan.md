@@ -1,6 +1,6 @@
 # Phase 2: motor and writing supports, and tables and equations linked to graphs
 
-**Written:** 9 December 2026. **Last updated:** 9 December 2026 (Steps M1 and G1 done). **Roadmap items:** 2.1 to 2.7 (track M) and the rest of 2.9 (track G). Like [`phase1-plan.md`](phase1-plan.md), each step leaves the branch working, and a "Done" note is added to Progress as it lands.
+**Written:** 9 December 2026. **Last updated:** 9 December 2026 (Steps M1, M2 and G1 done). **Roadmap items:** 2.1 to 2.7 (track M) and the rest of 2.9 (track G). Like [`phase1-plan.md`](phase1-plan.md), each step leaves the branch working, and a "Done" note is added to Progress as it lands.
 
 Phase 1 is merged into `main` (9 December 2026). The owner decided the same day that Phase 2 runs in **two tracks at once**: the motor and writing supports, in the roadmap's order with 2.5 brought forward, and the rest of 2.9. Every step is built by a **Sonnet agent**, one per track, and the project manager reviews each pushed step.
 
@@ -78,7 +78,7 @@ Phase 1 is merged into `main` (9 December 2026). The owner decided the same day 
   - every hold has a tap alternative;
   - `voiceTap` is on in the presets.
 - **Tap alternatives to drags:**
-  - Move and Resize get step buttons in the bar's More menu.
+  - Move and Resize get step buttons in the bar's Move and resize menu.
   - Graph points and geometry vertices get typed coordinates wherever they lack them.
 - Tests:
   - unit tests for the guard;
@@ -202,4 +202,5 @@ In the roadmap's order: 2.8 (systems and quadratics), then 2.10 to 2.15, then 2.
 ## Progress
 
 - Step M1: done 9 December 2026 — accommodation profiles: `src/settings/profiles.ts`, settings v10 (`profiles`, `activeProfile`; changing an accommodation setting updates the active profile), a Profiles section in Settings (make from current, use, rename, delete, bring back the ready-made ones), four ready-made profiles (Switch, Eye gaze, Voice, Keyboard only) and a Profile select in the Aa menu; unit tests and `e2e/profiles.spec.ts`.
+- Step M2: done 9 December 2026 — a repeat guard (`repeatGuardMs`, off by default, in profiles, 0.5 to 2 seconds in Settings → Drawing; settings v11) built once in `guardedClick` in `behaviour.ts`, so every base button, toggle, tool and switch has it, and on in the Switch and Eye gaze profiles; the bar has a Move and resize menu with Move left, right, up and down and Make bigger and smaller (new `stepChanges` in `boardActions.ts`; a run of taps is one undo step); the audit found typed coordinates already there for graph points and pieces, and for every geometry point, and Enter and the bar's Edit already start editing a graph, so nothing else was added; `voiceTap` was already on in the ready-made profiles for switch, eye gaze and voice; `e2e/no-precision.spec.ts`.
 - Step G1: done 9 December 2026 — a table or an equation holds an optional `graphLink` (the graph's id, in its own Yjs map), set and cleared only by the new `linkGraph` and `unlinkGraph` commands; deleting either end drops the link and undo restores both; load and the live board drop a link to a missing graph; no UI yet (G2 to G4).

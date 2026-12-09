@@ -84,6 +84,8 @@ import {
   reorderChange,
   textStyleChanges,
   SHORTCUTS,
+  STEP_LABELS,
+  stepChanges,
   unlockAllChanges,
   unlockedIds,
   type BoardAction,
@@ -543,6 +545,21 @@ export default function SvgCanvas(props: CanvasViewProps) {
       case "lock":
         apply(lockChanges(doc, chosen));
         return;
+      case "moveLeft":
+      case "moveRight":
+      case "moveUp":
+      case "moveDown":
+      case "bigger":
+      case "smaller": {
+        if (!chosen.length) return;
+        const free = unlockedIds(doc, chosen);
+        if (!free.length) return locked();
+        const changes = stepChanges(doc, free, action);
+        // A run of taps is one undo step, as a run of arrow keys is.
+        if (changes.length) latest.current.onChanges(changes, { coalesce: `step:${action}:${free.join(",")}` });
+        announce(changes.length ? STEP_LABELS[action].done : "It can't go any further that way.");
+        return;
+      }
       case "delete": {
         const doomed = unlockedIds(doc, chosen);
         if (doomed.length) apply(doomed.map((id) => ({ kind: "delete", id })));
