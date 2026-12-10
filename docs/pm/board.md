@@ -30,9 +30,8 @@ The owner's own items, from the roadmap. (The prototype testing, 0.3, was judged
 
 ## In progress
 
-- **A1. Quadratics: reading and checking (2.8)** (10 December 2026, Sonnet worker for the project manager session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ), Track A.
-
 - **M6. A big-key math keyboard (2.4), with two fixes first: typing with one switch, and Edit on a text bar** (10 December 2026, Sonnet worker for the project manager session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ), Track M.
+- **A2. Quadratics: hints, completing the square and the formula (2.8)** (10 December 2026, Sonnet worker for the project manager session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ), Track A.
 
 ---
 
@@ -48,10 +47,9 @@ Phase 2, in two tracks at once (the owner's decision, 9 December 2026). Steps ar
 
 **Track A, 2.8 systems and quadratics (in order, after the Track G follow-up):**
 
-1. **A2. Quadratics: hints, completing the square and the formula.**
-2. **A3. Systems: entering and substitution.**
-3. **A4. Systems: elimination, and the graph.**
-4. **A5. Check the track.**
+1. **A3. Systems: entering and substitution.**
+2. **A4. Systems: elimination, and the graph.**
+3. **A5. Check the track.**
 
 **Low priority, whenever it turns up:** **Sync: a shape left out after a rare merge.** The random three-store sync test (`sync.test.ts`) finds, about once in 25,000 runs, a shape that merges into one with no `size`. Its client ids come from the seed, so a failure replays from the seed fast-check prints: replay it, find the commands, and keep that object whole as `shapeContent` does for kind and points.
 
@@ -59,6 +57,7 @@ Phase 2, in two tracks at once (the owner's decision, 9 December 2026). Steps ar
 
 ## Done
 
+- **10 December 2026:** Phase 2, Step A1 (quadratics, reading and checking, 2.8): the solver reads degree-2 equations and checks each line by its exact answers, names expand, factor, move a term, divide, square root (± kept) and the zero-product split, and takes branches on one line joined by “or”; solved branches, surds and no real solution are known. Unit tests and one e2e.
 - **10 December 2026:** Phase 2, Step M5 (switch scanning, part 2: the board and the contextual bar, 2.2): scanning now goes through the board's objects in reading order; choosing one selects it and scans the bar over it next (so a shape can be recolored with two switches only); the List and Details drawers are scanned when open; Back and Exit scanning end every level. A student is never stuck in a text or math box: a small panel beside it has Done typing and Keyboard (MathLive's on-screen keyboard until the big-key one in M6), the ring goes to it, and the switch reaches it by holding Alt with its usual key (Esc and Alt + K are the typed keys). Unit tests and `e2e/switch-scanning-board.spec.ts`. Only on `redesign`.
 - **10 December 2026:** Fixed the flaky `table-graph.spec.ts:82` (2 runs in 12 under load without the fix, 12 of 12 with it): finishing a graph's field hands the focus back to the board a frame later (`refocusBoard`), and the test's right-click on the table opened its menu before that, so the handback closed the menu. The test now waits for the board to have the focus first. A test-side wait on the real condition; no app change.
 - **10 December 2026:** Track G follow-up: a linked equation's slider value is kept when the graph's own functions are edited (the edit used to drop the letter and reset it to 1). Unit test written to fail first; full Chromium e2e passes.

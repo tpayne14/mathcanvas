@@ -22,6 +22,7 @@ describe("voice commands while solving step by step", () => {
     ["done", { kind: "done" }],
     ["2x equals 4", { kind: "step", latex: "2x=4" }],
     ["x is greater than negative 3", { kind: "step", latex: "x>-3" }],
+    ["x plus 2 equals 0 or x plus 3 equals 0", { kind: "step", latex: "x+2=0\\lor x+3=0" }],
   ])("%s", (words, command) => {
     expect(said(words)).toEqual(command);
   });

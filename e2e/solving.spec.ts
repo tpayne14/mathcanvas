@@ -223,6 +223,38 @@ test.describe("solving step by step, on the board", () => {
     await expect(card(page)).toHaveCount(0);
   });
 
+  test("a quadratic: factor, split into branches with “or”, and solve each", async ({ page }, testInfo) => {
+    await openApp(page);
+    await startSolving(page, "x^2+5x+6=0");
+
+    await tryLine(page, "(x+2)(x+3)", "0");
+    await expect(marks(page).first()).toHaveAttribute("data-mark", "ok");
+
+    // Typing "or" in a field makes the math "or": the branches are one line, lined up on the first sign.
+    await tryLine(page, "x+2", "0 or x+3=0");
+    await expect(marks(page).nth(1)).toHaveAttribute("data-mark", "ok");
+    await expect(page.getByTestId("solve-solved")).toHaveCount(0);
+    await tryLine(page, "x", "-2 or x=-3");
+    await expect(lines(page)).toHaveCount(4);
+    await expect(marks(page).nth(2)).toHaveAttribute("data-mark", "ok");
+    await expect(page.getByTestId("solve-solved")).toContainText("Solved");
+    const xs = await page
+      .getByTestId("solve-step-list")
+      .locator('[data-side="relation"]')
+      .evaluateAll((cells) => cells.map((c) => Math.round(c.getBoundingClientRect().left)));
+    expect(new Set(xs).size).toBe(1);
+    await testInfo.attach("quadratic", { body: await page.screenshot(), contentType: "image/png" });
+    await expectAccessible(page, testInfo, "solving a quadratic");
+
+    // The moves are in the equation's description, for read-aloud.
+    await page.keyboard.press("Escape");
+    await expect(outlineItems(page).first()).toHaveAccessibleDescription(/factor the left side/);
+    await expect(outlineItems(page).first()).toHaveAccessibleDescription(/set each factor equal to 0/);
+    await expect(outlineItems(page).first()).toHaveAccessibleDescription(
+      /Solved: x equals minus 2 or x equals minus 3/,
+    );
+  });
+
   test("an expression without an equals sign can't be solved, and says why", async ({ page }) => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Formula", latex: "2x+3" });

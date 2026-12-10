@@ -11,6 +11,12 @@
  * underneath (where multiplying by x would add an answer). Other letters
  * (solving ax + b = c for x) are given several sets of made-up values.
  *
+ * Quadratics (degree 2 in one variable) are read as well: both steps' answers
+ * are found exactly from their coefficients (so x² = 400 is fine), the moves
+ * are named (expand, factor, move a term, divide, square root with ± kept,
+ * zero-product split), and a step may be several branches on one line joined
+ * by "or" (x + 2 = 0 or x + 3 = 0, or x = ±3, which is read as x = 3 or x = −3).
+ *
  * Naming a move ("subtract 3 from both sides"), spotting a mistake and giving
  * hints work on equations and inequalities whose sides are each a number times
  * the variable plus a number (once worked out): the linear ones of Algebra 1.
@@ -91,6 +97,8 @@ interface Simple {
 /** Comparisons joined by "and" or "or", or a chain like −2 < x ≤ 5. */
 interface Compound {
   readonly kind: "compound";
+  /** The equations of an "or" line, when each part is one equation: x + 2 = 0 or x + 3 = 0. */
+  readonly branches?: readonly Simple[];
 }
 
 interface Step {
@@ -125,6 +133,58 @@ function isRelation(node: Json): boolean {
   return head !== null && head in RELATION_HEADS && argsOf(node).length >= 2;
 }
 
+/** x = −2, x = −3 (a list of equations) says the same as x = −2 or x = −3. */
+function commaAsOr(node: Json): Json {
+  if (headOf(node) !== "Delimiter") return node;
+  const inner = argsOf(node)[0];
+  if (headOf(inner) !== "Sequence") return node;
+  const parts = argsOf(inner);
+  return parts.length > 1 && parts.every(isRelation) ? ["Or", ...parts] : node;
+}
+
+/** One equation inside an "or" line, or null if it's anything else. */
+function equationOf(node: Json): Simple | null {
+  const n = unwrapped(node);
+  const args = argsOf(n);
+  return headOf(n) === "Equal" && args.length === 2
+    ? { kind: "simple", relation: "=", left: unwrapped(args[0]), right: unwrapped(args[1]) }
+    : null;
+}
+
+/** Each way a ± can go in a piece of math: x = ±3 is x = 3 and x = −3. At most four ways. */
+function plusMinusWays(node: Json): Json[] {
+  if (!Array.isArray(node)) return [node];
+  const args = argsOf(node);
+  if (headOf(node) === "Measurement" && args.length === 2) {
+    const [a, b] = args;
+    const ways: Json[] = [];
+    for (const first of plusMinusWays(a))
+      for (const second of plusMinusWays(b))
+        ways.push(
+          a === 0 ? second : ["Add", first, second],
+          a === 0 ? ["Negate", second] : ["Subtract", first, second],
+        );
+    return ways;
+  }
+  let ways: Json[][] = [[]];
+  for (const arg of args) {
+    const options = plusMinusWays(arg);
+    ways = ways.flatMap((w) => options.map((o) => [...w, o]));
+    if (ways.length > 4) return [node];
+  }
+  return ways.map((w) => [node[0], ...w]);
+}
+
+/** A step with ± written out as "or": x = ±3 is read as x = 3 or x = −3. */
+function normalized(node: Json): Json {
+  const head = headOf(node);
+  const args = argsOf(node);
+  if (head === "Or" || head === "And") return [head, ...args.map(normalized)];
+  if (head !== "Equal" || args.length !== 2) return node;
+  const ways = plusMinusWays(node);
+  return ways.length > 1 ? ["Or", ...ways] : node;
+}
+
 const readCache = new Map<string, StepRead>();
 
 export function readStep(latex: string): StepRead {
@@ -142,7 +202,7 @@ function readStepUncached(latex: string): StepRead {
   const raw = readMathAsTyped(latex);
   if (raw === null)
     return { ok: false, message: ["MathCanvas couldn't read this as math. Check it for a missing number or bracket."] };
-  const json = unwrapped(raw);
+  const json = normalized(unwrapped(commaAsOr(raw)));
   if (!isRelation(json)) {
     return {
       ok: false,
@@ -157,10 +217,13 @@ function readStepUncached(latex: string): StepRead {
   }
   const head = headOf(json)!;
   const args = argsOf(json);
+  const branches = head === "Or" ? args.map(equationOf) : [];
   const statement: Simple | Compound =
     head in RELATION_HEADS && args.length === 2
       ? { kind: "simple", relation: RELATION_HEADS[head]!, left: unwrapped(args[0]), right: unwrapped(args[1]) }
-      : { kind: "compound" };
+      : branches.length && branches.every((b) => b !== null)
+        ? { kind: "compound", branches: branches as Simple[] }
+        : { kind: "compound" };
   return { ok: true, step: { json, statement, letters } };
 }
 
@@ -350,6 +413,8 @@ function pointsWithin(a: readonly Interval[], b: readonly Interval[]): boolean {
 interface Linear {
   readonly a: number;
   readonly b: number;
+  /** The number of x² when it has one (a quadratic): c·x² + a·x + b. */
+  readonly c?: number;
 }
 
 const PROBES = [0, 1, -2, 3.5, 0.37, -7.1];
@@ -408,6 +473,117 @@ function linearText(p: Linear, variable: string): string {
   }
   return out || "0";
 }
+
+// ------------------------------------------------------------------ quadratic sides
+
+/** A side worked out as c·x² + a·x + b: a polynomial of degree 2 or less in the one variable. */
+type Quad = Linear & { readonly c: number };
+
+/** A side as a polynomial of degree 2 or less in the variable (and no other letters), if it is one. */
+function quadOf(side: Json, variable: string): Quad | null {
+  let letters: string[];
+  try {
+    letters = unknownsOf(side);
+  } catch {
+    return null;
+  }
+  if (letters.some((n) => n !== variable)) return null;
+  const f = compiledSide(side);
+  if (!f) return null;
+  const at = (t: number) => f({ [variable]: t });
+  const [y0, y1, yMinus] = [at(0), at(1), at(-1)];
+  const c0 = y0;
+  const c2 = (y1 + yMinus) / 2 - y0;
+  const c1 = (y1 - yMinus) / 2;
+  if (![c0, c1, c2].every(Number.isFinite)) return null;
+  for (const t of [...PROBES, 2.5, -3.3, 11.7]) {
+    const y = at(t);
+    if (!Number.isFinite(y) || !near(y, c2 * t * t + c1 * t + c0, 1e-9)) return null;
+  }
+  return { c: tidy(c2), a: tidy(c1), b: tidy(c0) };
+}
+
+const quadMinus = (p: Quad, q: Quad): Quad => ({ c: tidy(p.c - q.c), a: tidy(p.a - q.a), b: tidy(p.b - q.b) });
+const quadTimes = (p: Quad, k: number): Quad => ({ c: tidy(p.c * k), a: tidy(p.a * k), b: tidy(p.b * k) });
+const sameQuad = (p: Quad, q: Quad) => near(p.c, q.c, 1e-9) && near(p.a, q.a, 1e-9) && near(p.b, q.b, 1e-9);
+const quadIsZero = (p: Quad) => p.c === 0 && p.a === 0 && p.b === 0;
+
+/** c·x² + a·x + b as LaTeX, the way it would be written: x^2+5x+6, -2x^2+3. */
+function quadLatex(p: Linear, variable: string): string {
+  const c = p.c ?? 0;
+  if (c === 0) return linearLatex(p, variable);
+  let out = c === 1 ? `${variable}^2` : c === -1 ? `-${variable}^2` : `${numberLatex(c)}${variable}^2`;
+  if (p.a !== 0) out += (p.a < 0 ? "-" : "+") + termLatex(Math.abs(p.a), variable);
+  if (p.b !== 0) out += p.b < 0 ? `-${numberLatex(-p.b)}` : `+${numberLatex(p.b)}`;
+  return out;
+}
+
+/** c·x² + a·x + b as plain text for the board: x² + 5x + 6. */
+function quadText(p: Linear, variable: string): string {
+  const c = p.c ?? 0;
+  if (c === 0) return linearText(p, variable);
+  let out = c === 1 ? `${variable}²` : c === -1 ? `−${variable}²` : `${numberText(c)}${variable}²`;
+  if (p.a !== 0) {
+    const mag = Math.abs(p.a);
+    out += `${p.a < 0 ? " − " : " + "}${mag === 1 ? variable : `${numberText(mag)}${variable}`}`;
+  }
+  if (p.b !== 0) out += `${p.b < 0 ? " − " : " + "}${numberText(Math.abs(p.b))}`;
+  return out;
+}
+
+/** A polynomial's leading number: the one that decides whether adding it reads as subtracting. */
+const leadingOf = (p: Linear) => ((p.c ?? 0) !== 0 ? p.c! : p.a !== 0 ? p.a : p.b);
+const polyLatex = (p: Linear, variable: string) => quadLatex(p, variable);
+const polyText = (p: Linear, variable: string) => quadText(p, variable);
+const negatedPoly = (p: Linear): Linear => ({ c: -(p.c ?? 0) || 0, a: -p.a || 0, b: -p.b || 0 });
+
+/** The exact answers of a step made of equations that are polynomials of degree 2 or less, or null if it isn't. */
+function exactAnswers(step: Step, variable: string): { answers: Interval[]; degree: number } | null {
+  if (step.letters.some((n) => n !== variable)) return null;
+  const equations =
+    step.statement.kind === "simple"
+      ? step.statement.relation === "="
+        ? [step.statement]
+        : null
+      : (step.statement.branches ?? null);
+  if (!equations) return null;
+  const roots: number[] = [];
+  let degree = 0;
+  for (const eq of equations) {
+    const left = quadOf(eq.left, variable);
+    const right = quadOf(eq.right, variable);
+    if (!left || !right) return null;
+    if (left.c !== 0 || right.c !== 0) degree = 2;
+    else if (left.a !== 0 || right.a !== 0) degree = Math.max(degree, 1);
+    const q = quadMinus(left, right);
+    if (q.c === 0) {
+      if (q.a === 0) {
+        if (q.b === 0) return { answers: [everyNumber()], degree };
+        continue;
+      }
+      roots.push(tidy(-q.b / q.a));
+      continue;
+    }
+    const d = q.a * q.a - 4 * q.c * q.b;
+    const eps = 1e-9 * Math.max(1, q.a * q.a, Math.abs(4 * q.c * q.b));
+    if (d < -eps) continue;
+    if (d <= eps) roots.push(tidy(-q.a / (2 * q.c)));
+    else {
+      // The stable way round: no cancelling when b is large.
+      const t = -(q.a + Math.sign(q.a || 1) * Math.sqrt(d)) / 2;
+      roots.push(tidy(t / q.c), tidy(q.b / t));
+    }
+  }
+  roots.sort((p, q) => p - q);
+  const answers: Interval[] = [];
+  for (const r of roots) {
+    if (answers.length && near(answers.at(-1)!.from, r, 1e-9)) continue;
+    answers.push({ from: r, to: r, fromIncluded: true, toIncluded: true });
+  }
+  return { answers, degree };
+}
+
+const everyNumber = (): Interval => ({ from: -Infinity, to: Infinity, fromIncluded: false, toIncluded: false });
 
 // ------------------------------------------------------------------ the way a side is written
 
@@ -490,6 +666,7 @@ function isWorkedOut(node: Json, variable: string): boolean {
   const head = headOf(n);
   const args = argsOf(n);
   if (head === "Negate") return headOf(unwrapped(args[0])) !== "Negate" && isWorkedOut(args[0], variable);
+  if (isSurdAnswer(n)) return true;
   if (head === "Divide" || head === "Rational") {
     const [p, q] = args.map((a) => compiledSide(a)?.({}));
     if (p === undefined || q === undefined || !Number.isInteger(p) || !Number.isInteger(q))
@@ -507,6 +684,61 @@ function isWorkedOut(node: Json, variable: string): boolean {
   return lettersOtherThan(n, variable);
 }
 
+/** An integer plus or minus a whole number of square roots of one non-square integer: 1 + √5, 3 − 2√7. */
+interface Surd {
+  readonly rat: number;
+  readonly coef: number;
+  readonly rad: number;
+}
+
+/** A whole number with no square factor but 1, so its square root can't be written any simpler: 5, 6, 7, 10. */
+function isSquareFree(v: number): boolean {
+  for (let f = 2; f * f <= v; f++) if (v % (f * f) === 0) return false;
+  return true;
+}
+
+function parseSurd(node: Json): Surd | null {
+  const n = unwrapped(node);
+  if (typeof n === "number") return Number.isInteger(n) ? { rat: n, coef: 0, rad: 0 } : null;
+  const head = headOf(n);
+  const args = argsOf(n);
+  if (head === "Negate" && args.length === 1) {
+    const p = parseSurd(args[0]);
+    return p ? { rat: -p.rat || 0, coef: -p.coef || 0, rad: p.rad } : null;
+  }
+  if (head === "Sqrt" && args.length === 1) {
+    const v = compiledSide(args[0])?.({});
+    return v !== undefined && Number.isInteger(v) && v > 1 && isSquareFree(v) ? { rat: 0, coef: 1, rad: v } : null;
+  }
+  if ((head === "Multiply" || head === "InvisibleOperator") && args.length === 2) {
+    const k = args[0];
+    const r = parseSurd(args[1]);
+    return typeof k === "number" && Number.isInteger(k) && r && r.rat === 0 && r.coef !== 0
+      ? { rat: 0, coef: r.coef * k, rad: r.rad }
+      : null;
+  }
+  if ((head === "Add" || head === "Subtract") && args.length === 2) {
+    const p = parseSurd(args[0]);
+    const q = parseSurd(args[1]);
+    if (!p || !q || (p.coef && q.coef && p.rad !== q.rad)) return null;
+    const sign = head === "Add" ? 1 : -1;
+    return { rat: p.rat + sign * q.rat, coef: p.coef + sign * q.coef, rad: p.rad || q.rad };
+  }
+  return null;
+}
+
+/** A worked-out answer with a surd in it, beyond a lone √n: 1 + √5, (−1 + √5)/2. It can't be simplified further. */
+function isSurdAnswer(node: Json): boolean {
+  const n = unwrapped(node);
+  const args = argsOf(n);
+  const divided = (headOf(n) === "Divide" || headOf(n) === "Rational") && args.length === 2;
+  const den = divided ? compiledSide(args[1])?.({}) : 1;
+  if (den === undefined || !Number.isInteger(den) || den < 1 || (divided && den < 2)) return false;
+  const surd = parseSurd(divided ? args[0] : n);
+  if (!surd || surd.coef === 0 || (surd.rat === 0 && den === 1)) return false;
+  return gcd(gcd(Math.abs(surd.rat), Math.abs(surd.coef)), den) === 1;
+}
+
 function lettersOtherThan(node: Json, variable: string): boolean {
   try {
     const letters = unknownsOf(node);
@@ -521,6 +753,26 @@ function isolated(simple: Simple, variable: string): { value: Json; onLeft: bool
   if (simple.left === variable && !uses(simple.right, variable)) return { value: simple.right, onLeft: true };
   if (simple.right === variable && !uses(simple.left, variable)) return { value: simple.left, onLeft: false };
   return null;
+}
+
+/** A side that's something with the variable in it, squared: x², (x + 1)². */
+function isSquareSide(node: Json, variable: string): boolean {
+  const n = unwrapped(node);
+  return headOf(n) === "Power" && argsOf(n)[1] === 2 && uses(argsOf(n)[0], variable);
+}
+
+/** A square equal to a negative number (x² = −4): no real number is an answer. */
+function squaredIsNegative(step: Step, variable: string): boolean {
+  const { statement } = step;
+  if (statement.kind !== "simple" || statement.relation !== "=") return false;
+  const [square, other] = isSquareSide(statement.left, variable)
+    ? [statement.left, statement.right]
+    : isSquareSide(statement.right, variable)
+      ? [statement.right, statement.left]
+      : [null, null];
+  if (!square || uses(other, variable) || lettersOf(other).length) return false;
+  const value = compiledSide(other)?.({});
+  return value !== undefined && Number.isFinite(value) && value < 0;
 }
 
 /** Each comparison in a step joined by "and" or "or", or a chain. */
@@ -552,6 +804,7 @@ export function solvedState(latex: string, variable: string): SolvedState | null
   const read = readStep(latex);
   if (!read.ok) return null;
   const { step } = read;
+  if (squaredIsNegative(step, variable)) return { kind: "none" };
   if (!step.letters.includes(variable)) {
     const answers = answersOf(step, variable, parameterSets(step.letters, variable));
     const first = answers?.[0];
@@ -639,9 +892,15 @@ export type Move =
   /** Wrote a side another way, keeping its value. */
   | {
       readonly kind: "rewrite";
-      readonly how: "parentheses" | "likeTerms" | "fractions" | "simplify";
+      readonly how: "parentheses" | "likeTerms" | "fractions" | "simplify" | "factor" | "expand";
       readonly side: Side;
-    };
+    }
+  /** Set each factor of a product equal to 0, because a product is 0 only when a factor is (the zero-product property). */
+  | { readonly kind: "split"; readonly solved: boolean }
+  /** Took the square root of both sides, keeping both the positive and the negative answer. */
+  | { readonly kind: "squareRoot" }
+  /** On a line of branches, did the same sort of thing to each branch. */
+  | { readonly kind: "eachBranch"; readonly moves: readonly Move[] };
 
 type Side = "left" | "right" | "both";
 
@@ -667,11 +926,11 @@ export function movePhrase(move: Move, tense: "do" | "did"): Phrase {
   switch (move.kind) {
     case "add": {
       const { amount, variable } = move;
-      const negative = amount.a < 0 || (amount.a === 0 && amount.b < 0);
-      const shown = negative ? times(amount, -1) : amount;
+      const negative = leadingOf(amount) < 0;
+      const shown = negative ? negatedPoly(amount) : amount;
       return negative
-        ? [verb("subtract"), " ", m(linearLatex(shown, variable)), " from both sides."]
-        : [verb("add"), " ", m(linearLatex(shown, variable)), " to both sides."];
+        ? [verb("subtract"), " ", m(polyLatex(shown, variable)), " from both sides."]
+        : [verb("add"), " ", m(polyLatex(shown, variable)), " to both sides."];
     }
     case "multiply": {
       const { verb: v, by } = factorWords(move.factor);
@@ -692,14 +951,41 @@ export function movePhrase(move: Move, tense: "do" | "did"): Phrase {
         likeTerms: `You combined like terms on ${where}.`,
         fractions: `You worked out the fractions on ${where}.`,
         simplify: `You simplified ${where}.`,
+        factor: `You factored ${where}.`,
+        expand: `You expanded ${where}: multiplied out the brackets.`,
       };
       const todo: Record<typeof move.how, string> = {
         parentheses: `Multiply out the parentheses on ${where}.`,
         likeTerms: `Combine like terms on ${where}.`,
         fractions: `Work out the fractions on ${where}.`,
         simplify: `Simplify ${where}.`,
+        factor: `Factor ${where}.`,
+        expand: `Expand ${where}: multiply out the brackets.`,
       };
       return [tense === "did" ? did[move.how] : todo[move.how]];
+    }
+    case "split":
+      return tense === "did"
+        ? [
+            move.solved
+              ? "You set each factor equal to 0 and solved each one, because a product is 0 only when one of its factors is."
+              : "You set each factor equal to 0, because a product is 0 only when one of its factors is.",
+          ]
+        : [
+            move.solved
+              ? "Set each factor equal to 0 and solve each one, because a product is 0 only when one of its factors is."
+              : "Set each factor equal to 0, because a product is 0 only when one of its factors is.",
+          ];
+    case "squareRoot":
+      return tense === "did"
+        ? ["You took the square root of both sides and kept both answers, the positive and the negative."]
+        : ["Take the square root of both sides, and keep both answers, the positive and the negative (±)."];
+    case "eachBranch": {
+      const first = move.moves[0]!;
+      const same = move.moves.every((mv) => sameJson(mv, first));
+      return same
+        ? [tense === "did" ? "In each branch: " : "In each branch: ", ...lowerFirst(movePhrase(first, tense))]
+        : [tense === "did" ? "You worked on each branch." : "Work on each branch."];
     }
   }
 }
@@ -709,8 +995,8 @@ function moveNote(move: Move): string {
   switch (move.kind) {
     case "add": {
       const { amount, variable } = move;
-      const negative = amount.a < 0 || (amount.a === 0 && amount.b < 0);
-      const shown = linearText(negative ? times(amount, -1) : amount, variable);
+      const negative = leadingOf(amount) < 0;
+      const shown = polyText(negative ? negatedPoly(amount) : amount, variable);
       return negative ? `subtract ${shown} from both sides` : `add ${shown} to both sides`;
     }
     case "multiply": {
@@ -725,8 +1011,26 @@ function moveNote(move: Move): string {
         likeTerms: "combine like terms",
         fractions: "work out the fractions",
         simplify: "simplify",
+        factor: "factor",
+        expand: "expand the brackets",
       }[move.how];
+    case "split":
+      return "set each factor equal to 0";
+    case "squareRoot":
+      return "take the square root of both sides, keeping ±";
+    case "eachBranch": {
+      const first = move.moves[0]!;
+      return move.moves.every((mv) => sameJson(mv, first))
+        ? `in each branch, ${moveNote(first)}`
+        : "work on each branch";
+    }
   }
+}
+
+/** A phrase with its first letter in lower case, to follow "In each branch: ". */
+function lowerFirst(phrase: Phrase): Phrase {
+  const [head, ...rest] = phrase;
+  return typeof head === "string" ? [head.charAt(0).toLowerCase() + head.slice(1), ...rest] : phrase;
 }
 
 function capitalized(text: string): string {
@@ -735,10 +1039,26 @@ function capitalized(text: string): string {
 
 /** How a side was rewritten, from the way it was written before and after. */
 function rewriteOf(before: Json, after: Json, variable: string): Extract<Move, { kind: "rewrite" }>["how"] {
+  if (!isFactored(before, variable) && isFactored(after, variable)) return "factor";
+  if (isFactored(before, variable) && !isFactored(after, variable)) return "expand";
   if (hasParentheses(before, variable) && !hasParentheses(after, variable)) return "parentheses";
   if (termsOf(after).length < termsOf(before).length) return "likeTerms";
   if (denominatorsOf(after).length < denominatorsOf(before).length) return "fractions";
   return "simplify";
+}
+
+/** A side that's a product with the variable in two of its factors, or a sum squared: (x + 2)(x + 3), x(x + 5), (x + 1)². */
+function isFactored(side: Json, variable: string): boolean {
+  const n = unwrapped(side);
+  const head = headOf(n);
+  const args = argsOf(n);
+  if (head === "Power") {
+    const base = headOf(unwrapped(args[0]));
+    return args[1] === 2 && (base === "Add" || base === "Subtract") && uses(args[0], variable);
+  }
+  if (head === "Negate" && args.length === 1) return isFactored(args[0], variable);
+  if (head !== "InvisibleOperator" && head !== "Multiply") return false;
+  return args.filter((arg) => uses(arg, variable)).length >= 2;
 }
 
 const sameJson = (a: Json, b: Json) => JSON.stringify(a) === JSON.stringify(b);
@@ -749,7 +1069,7 @@ function moveBetween(before: Simple, after: Simple, variable: string): Move | nu
   const R1 = linearOf(before.right, variable);
   const L2 = linearOf(after.left, variable);
   const R2 = linearOf(after.right, variable);
-  if (!L1 || !R1 || !L2 || !R2) return rewriteOnly(before, after, variable);
+  if (!L1 || !R1 || !L2 || !R2) return quadraticMove(before, after, variable) ?? rewriteOnly(before, after, variable);
   const dL = minus(L2, L1);
   const dR = minus(R2, R1);
   const sameRelation = after.relation === before.relation;
@@ -768,6 +1088,30 @@ function moveBetween(before: Simple, after: Simple, variable: string): Move | nu
   }
   if (sameLinear(L2, R1) && sameLinear(R2, L1) && after.relation === FLIPPED[before.relation]) return { kind: "swap" };
   return null;
+}
+
+/** The move from one quadratic comparison to another with the same answers, if it's one move: move a term, or divide. */
+function quadraticMove(before: Simple, after: Simple, variable: string): Move | null {
+  const sides = [before.left, before.right, after.left, after.right].map((side) => quadOf(side, variable));
+  if (sides.some((q) => !q)) return null;
+  const [L1, R1, L2, R2] = sides as Quad[];
+  const dL = quadMinus(L2!, L1!);
+  const dR = quadMinus(R2!, R1!);
+  const sameRelation = after.relation === before.relation;
+  if (!sameRelation || (quadIsZero(dL) && quadIsZero(dR))) return null;
+  if (sameQuad(dL, dR)) return { kind: "add", amount: dL, variable };
+  const [p, q] = [L1!, R1!];
+  const first = [p.c, p.a, p.b, q.c, q.a, q.b].findIndex((v) => v !== 0);
+  const [after6, before6] = [
+    [L2!.c, L2!.a, L2!.b, R2!.c, R2!.a, R2!.b],
+    [p.c, p.a, p.b, q.c, q.a, q.b],
+  ];
+  if (first < 0) return null;
+  const k = tidy(after6[first]! / before6[first]!);
+  if (!Number.isFinite(k) || k === 0 || k === 1 || !plainFactor(k)) return null;
+  return sameQuad(L2!, quadTimes(L1!, k)) && sameQuad(R2!, quadTimes(R1!, k))
+    ? { kind: "multiply", factor: k, flip: false }
+    : null;
 }
 
 /** Sides with the same values written another way (or swapped), without needing them to be linear. */
@@ -884,8 +1228,12 @@ function checkStepUncached(previous: string, next: string, variable: string): St
   }
   const letters = [...new Set([...before.step.letters, ...after.step.letters])];
   const sets = parameterSets(letters, variable);
-  const a = answersOf(before.step, variable, sets);
-  const b = answersOf(after.step, variable, sets);
+  // Quadratics (and what they turn into) are compared by their exact answers, wherever on the line they are.
+  const exactBefore = exactAnswers(before.step, variable);
+  const exactAfter = exactAnswers(after.step, variable);
+  const exact = exactBefore && exactAfter && (exactBefore.degree >= 2 || exactAfter.degree >= 2);
+  const a = exact ? [exactBefore.answers] : answersOf(before.step, variable, sets);
+  const b = exact ? [exactAfter.answers] : answersOf(after.step, variable, sets);
   if (!a || !b)
     return {
       kind: "unchecked",
@@ -895,16 +1243,50 @@ function checkStepUncached(previous: string, next: string, variable: string): St
     };
   const same = a.every((answers, i) => sameIntervals(answers, b[i]!));
   if (same) {
-    const move =
-      before.step.statement.kind === "simple" && after.step.statement.kind === "simple"
-        ? moveBetween(before.step.statement, after.step.statement, variable)
-        : null;
+    const move = moveAcross(before.step, after.step, variable);
     const message: Phrase = move
       ? ["Yes, that keeps the same answer. ", ...movePhrase(move, "did")]
       : ["Yes, that keeps the same answer."];
     return { kind: "same", move, message };
   }
   return { kind: "different", message: mistakeMessage(before.step, after.step, variable, a, b, previous) };
+}
+
+/** The move from one step to the next, if it's one move: within one comparison, or across a line of branches. */
+function moveAcross(before: Step, after: Step, variable: string): Move | null {
+  const from = before.statement;
+  const to = after.statement;
+  if (from.kind === "simple" && to.kind === "simple") return moveBetween(from, to, variable);
+  if (from.kind === "simple" && to.kind === "compound" && to.branches) return splitMove(from, to.branches, variable);
+  if (
+    from.kind === "compound" &&
+    to.kind === "compound" &&
+    from.branches &&
+    to.branches &&
+    from.branches.length === to.branches.length
+  ) {
+    const moves: Move[] = [];
+    for (let i = 0; i < to.branches.length; i++) {
+      if (sameJson(from.branches[i], to.branches[i])) continue;
+      const move = moveBetween(from.branches[i]!, to.branches[i]!, variable);
+      if (!move) return null;
+      moves.push(move);
+    }
+    return moves.length === 0 ? null : moves.length === 1 ? moves[0]! : { kind: "eachBranch", moves };
+  }
+  return null;
+}
+
+/** One equation turned into branches: a product equal to 0 split into its factors, or a square root with both signs. */
+function splitMove(before: Simple, branches: readonly Simple[], variable: string): Move | null {
+  if (before.relation !== "=" || branches.length < 2) return null;
+  const zeroSide = unwrapped(before.right) === 0 ? before.left : unwrapped(before.left) === 0 ? before.right : null;
+  if (zeroSide && isFactored(zeroSide, variable))
+    return { kind: "split", solved: branches.every((br) => isolated(br, variable) !== null) };
+  const squared = isSquareSide(before.left, variable) || isSquareSide(before.right, variable);
+  const other = isSquareSide(before.left, variable) ? before.right : before.left;
+  if (squared && !uses(other, variable) && branches.length === 2) return { kind: "squareRoot" };
+  return null;
 }
 
 function joinPhrases(parts: readonly { math: string }[]): (string | { math: string })[] {
@@ -914,6 +1296,17 @@ function joinPhrases(parts: readonly { math: string }[]): (string | { math: stri
     out.push(p);
   });
   return out;
+}
+
+const TWO_ROOTS =
+  "When you take a square root there are two answers, a positive one and a negative one: keep both, with “or” or ±.";
+
+/** Whether a step is a square equal to something, the kind where a square root has two answers. */
+function squareRootOf(step: Step): boolean {
+  const { statement } = step;
+  if (statement.kind !== "simple" || statement.relation !== "=") return false;
+  const variable = step.letters[0];
+  return variable !== undefined && (isSquareSide(statement.left, variable) || isSquareSide(statement.right, variable));
 }
 
 const NOT_QUITE = "Not quite: that changes the answer. ";
@@ -932,6 +1325,10 @@ function mistakeMessage(
     const found = linearMistake(before.statement, after.statement, variable);
     if (found) return [NOT_QUITE, ...found, AGAIN];
   }
+  if (before.statement.kind === "simple" && after.statement.kind === "simple") {
+    const found = quadraticMistake(before.statement, after.statement, variable);
+    if (found) return [NOT_QUITE, ...found, AGAIN];
+  }
   // Answers lost or added, with single numbers (x² = 9 to x = 3): said without giving them away.
   const lost = a.some((answers, i) => pointsWithin(b[i]!, answers) && answers.length > b[i]!.length);
   const added = a.some((answers, i) => pointsWithin(answers, b[i]!) && b[i]!.length > answers.length);
@@ -940,6 +1337,7 @@ function mistakeMessage(
       "Not quite: that loses an answer. There's a number that makes ",
       m(previous.trim()),
       " true but not this step.",
+      ...(squareRootOf(before) ? [" " + TWO_ROOTS] : []),
       AGAIN,
     ];
   if (added)
@@ -952,12 +1350,98 @@ function mistakeMessage(
   return [NOT_QUITE, "It doesn't have the same answer as ", m(previous.trim()), ".", AGAIN];
 }
 
+/** What a plain change to one side of a quadratic was: multiplied by a number, or something added. */
+function changeOfQuad(before: Quad, after: Quad, prefer?: SideChange["kind"]): SideChange | null {
+  const d = quadMinus(after, before);
+  if (quadIsZero(d)) return null;
+  const parts = [before.c, before.a, before.b];
+  const i = parts.findIndex((v) => v !== 0);
+  const k = tidy(i < 0 ? NaN : [after.c, after.a, after.b][i]! / parts[i]!);
+  const scaled = Number.isFinite(k) && k !== 0 && k !== 1 && sameQuad(after, quadTimes(before, k));
+  if (before.c === 0 && before.a === 0 && after.c === 0 && after.a === 0)
+    return scaled && prefer === "multiply" && plainFactor(k)
+      ? { kind: "multiply", factor: k }
+      : { kind: "add", amount: d };
+  if (scaled) return { kind: "multiply", factor: k };
+  // Adding one term is something a student does to a side; several at once isn't.
+  return [d.c, d.a, d.b].filter((v) => v !== 0).length === 1 ? { kind: "add", amount: d } : null;
+}
+
+/** A mistake in a step between quadratic comparisons, said plainly. Null if it isn't one of the usual ones. */
+function quadraticMistake(before: Simple, after: Simple, variable: string): Phrase | null {
+  const quads = [before.left, before.right, after.left, after.right].map((side) => quadOf(side, variable));
+  if (quads.some((q) => !q) || !quads.some((q) => q!.c !== 0)) return null;
+  const [L1, R1, L2, R2] = quads as [Quad, Quad, Quad, Quad];
+  const v = variable;
+
+  if (after.relation !== before.relation)
+    return [
+      "The sign changed from ",
+      m(RELATION_LATEX[before.relation]),
+      " to ",
+      m(RELATION_LATEX[after.relation]),
+      ". Keep the same sign from step to step.",
+    ];
+
+  // A side written another way (factored or multiplied out) that came out different.
+  for (const [side, was, now, wasQ, nowQ, otherSame] of [
+    ["left", before.left, after.left, L1, L2, sameQuad(R1, R2)],
+    ["right", before.right, after.right, R1, R2, sameQuad(L1, L2)],
+  ] as const) {
+    if (sameJson(was, now) || !otherSame || sameQuad(wasQ, nowQ)) continue;
+    if (!isFactored(was, v) && isFactored(now, v))
+      return [
+        "Multiply your factors back out on the ",
+        side,
+        " side: they come to ",
+        m(quadLatex(nowQ, v)),
+        ", not ",
+        m(quadLatex(wasQ, v)),
+        ". Check the numbers in your brackets.",
+      ];
+    if (isFactored(was, v) && !isFactored(now, v))
+      return [
+        "On the ",
+        side,
+        " side, multiplying out the brackets gives ",
+        m(quadLatex(wasQ, v)),
+        ", not ",
+        m(quadLatex(nowQ, v)),
+        ". Multiply every term in one bracket by every term in the other.",
+      ];
+  }
+
+  // The same thing wasn't done to both sides (only said between two quadratic lines).
+  if (!(L1.c !== 0 || R1.c !== 0) || !(L2.c !== 0 || R2.c !== 0)) return null;
+  const leftFirst = L1.c !== 0 || L1.a !== 0 || (R1.c === 0 && R1.a === 0);
+  const first = leftFirst ? changeOfQuad(L1, L2) : changeOfQuad(R1, R2);
+  const second = leftFirst ? changeOfQuad(R1, R2, first?.kind) : changeOfQuad(L1, L2, first?.kind);
+  const [leftChange, rightChange] = leftFirst ? [first, second] : [second, first];
+  if (!leftChange !== !rightChange) {
+    const side: "left" | "right" = leftChange ? "left" : "right";
+    return [
+      "You ",
+      ...didToSide((leftChange ?? rightChange)!, v),
+      ` on the ${side} side, but not on the ${side === "left" ? "right" : "left"}. Whatever you do to one side, do to the other side too.`,
+    ];
+  }
+  if (leftChange && rightChange)
+    return [
+      "On the left you ",
+      ...didToSide(leftChange, v),
+      ", but on the right you ",
+      ...didToSide(rightChange, v),
+      ". Do the same to both sides.",
+    ];
+  return null;
+}
+
 /** "subtracted 3", "added 2x", "multiplied by 2", for saying what was done to one side. */
 function didToSide(change: SideChange, variable: string): Phrase {
   if (change.kind === "add") {
-    const negative = change.amount.a < 0 || (change.amount.a === 0 && change.amount.b < 0);
-    const shown = negative ? times(change.amount, -1) : change.amount;
-    return [negative ? "subtracted " : "added ", m(linearLatex(shown, variable))];
+    const negative = leadingOf(change.amount) < 0;
+    const shown = negative ? negatedPoly(change.amount) : change.amount;
+    return [negative ? "subtracted " : "added ", m(polyLatex(shown, variable))];
   }
   const { verb, by } = factorWords(change.factor);
   return [`${VERB_PAST[verb]} by `, m(numberLatex(by))];
