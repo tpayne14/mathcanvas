@@ -31,6 +31,7 @@ The owner's own items, from the roadmap. (The prototype testing, 0.3, was judged
 ## In progress
 
 - **M5. Switch scanning: the board and the contextual bar (2.2)** (10 December 2026, Sonnet worker for the project manager session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ), Track M.
+- **A1. Quadratics: reading and checking (2.8)** (10 December 2026, Sonnet worker for the project manager session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ), Track A.
 
 ---
 
@@ -47,11 +48,10 @@ Phase 2, in two tracks at once (the owner's decision, 9 December 2026). Steps ar
 
 **Track A, 2.8 systems and quadratics (in order, after the Track G follow-up):**
 
-1. **A1. Quadratics: reading and checking.**
-2. **A2. Quadratics: hints, completing the square and the formula.**
-3. **A3. Systems: entering and substitution.**
-4. **A4. Systems: elimination, and the graph.**
-5. **A5. Check the track.**
+1. **A2. Quadratics: hints, completing the square and the formula.**
+2. **A3. Systems: entering and substitution.**
+3. **A4. Systems: elimination, and the graph.**
+4. **A5. Check the track.**
 
 **Low priority, whenever it turns up:** **Sync: a shape left out after a rare merge.** The random three-store sync test (`sync.test.ts`) finds, about once in 25,000 runs, a shape that merges into one with no `size`. Its client ids come from the seed, so a failure replays from the seed fast-check prints: replay it, find the commands, and keep that object whole as `shapeContent` does for kind and points.
 
