@@ -1,6 +1,9 @@
 import { defineConfig, devices } from "@playwright/test";
 
 // PW_PORT lets several checkouts run their own build at once; PW_CHROMIUM points at a Chromium already on the machine.
+// A server already on the port is never reused unless PW_REUSE_SERVER is set: with several checkouts sharing the default
+// port, a leftover server serves another checkout's older build, and tests for what is new fail as if the app were
+// broken (the Switch scanning section was missing that way). Now it stops with "port already used" instead.
 const PORT = Number(process.env.PW_PORT) || 4173;
 const CHROMIUM = process.env.PW_CHROMIUM || undefined;
 
@@ -44,7 +47,7 @@ export default defineConfig({
   webServer: {
     command: `npx vite build --mode e2e --outDir dist-e2e && npx vite preview --outDir dist-e2e --port ${PORT} --strictPort`,
     url: `http://localhost:${PORT}`,
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: Boolean(process.env.PW_REUSE_SERVER) && !process.env.CI,
     timeout: 300_000,
   },
 });

@@ -1,0 +1,140 @@
+import type { Page } from "@playwright/test";
+import { expect, test } from "./test";
+import { addWithKeyboard, boardObjects, focusBoard, openApp, openSettings, selectedIds } from "./helpers";
+
+/** Switch scanning, part 2 (roadmap 2.2, Step M5): the board's objects, the contextual bar, and typing in a box. */
+
+const label = (page: Page) => page.getByTestId("scan-label");
+const labelText = async (page: Page) => (await label(page).textContent())?.trim() ?? "";
+
+/** Moves the ring on with Space until it is on something whose name matches, then leaves it there. */
+async function scanTo(page: Page, name: RegExp | string, max = 60) {
+  const matches = (text: string) => (typeof name === "string" ? text === name : name.test(text));
+  for (let i = 0; i < max; i++) {
+    const text = await labelText(page);
+    if (matches(text)) return text;
+    await page.keyboard.press("Space");
+    await expect.poll(() => labelText(page)).not.toBe(text);
+  }
+  throw new Error(`The ring never reached ${String(name)}; it is on ${await labelText(page)}`);
+}
+
+async function turnScanningOn(page: Page, mode: "One switch" | "Two switches") {
+  const dialog = await openSettings(page, "Switch scanning");
+  await dialog.getByRole("radio", { name: mode }).click();
+  await dialog.getByRole("button", { name: "Close settings" }).click();
+  await expect(dialog).toBeHidden();
+}
+
+type Shape = { id: string; style: { stroke: string } };
+
+test.describe("switch scanning, the board and the contextual bar", () => {
+  test("selects a shape and recolors it with two switches only", async ({ page }) => {
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Rectangle", x: 100, y: 100 });
+    const [before] = (await boardObjects(page)) as unknown as Shape[];
+    await focusBoard(page);
+    await page.keyboard.press("Escape");
+    await expect.poll(() => selectedIds(page)).toHaveLength(0);
+    await turnScanningOn(page, "Two switches");
+    await focusBoard(page);
+
+    // From here on, only the two switches: Space moves, Enter chooses.
+    await page.keyboard.press("Enter");
+    await scanTo(page, "Board");
+    await page.keyboard.press("Enter");
+    await expect(label(page)).toHaveText(/Rectangle/);
+    await page.keyboard.press("Enter");
+    // Chosen: the object is selected, and its bar is scanned next.
+    await expect.poll(() => selectedIds(page)).toEqual([before!.id]);
+    await expect(label(page)).toContainText(/Color|Edit|Delete|More|Move/);
+    // On the bar's colors: a group, then a color that isn't the one it has.
+    await scanTo(page, /^Color/);
+    await page.keyboard.press("Enter");
+    await scanTo(page, "Red");
+    await page.keyboard.press("Enter");
+    await expect
+      .poll(async () => ((await boardObjects(page)) as unknown as Shape[])[0]!.style.stroke)
+      .not.toBe(before!.style.stroke);
+    const after = ((await boardObjects(page)) as unknown as Shape[])[0]!;
+    expect(after.style.stroke.toLowerCase()).toMatch(/#/);
+    // It starts again from the top.
+    await expect(label(page)).not.toHaveText("Red");
+  });
+
+  test("the List and Details drawers are scanned when they are open", async ({ page }) => {
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Rectangle", x: 100, y: 100 });
+    await turnScanningOn(page, "Two switches");
+    await focusBoard(page);
+    await page.keyboard.press("Enter");
+    await scanTo(page, "List");
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("button", { name: "Back", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Back", exact: true }).click();
+    await scanTo(page, "Details");
+  });
+
+  test("types in a text box, and leaves it with the switch", async ({ page }) => {
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Text", text: "Hello", x: 100, y: 100 });
+    await focusBoard(page);
+    await page.keyboard.press("Escape");
+    await turnScanningOn(page, "Two switches");
+    await focusBoard(page);
+    await page.keyboard.press("Enter");
+    // Open the text for editing by double-click (setup); the rest is the switch.
+    const text = (await boardObjects(page))[0] as unknown as { id: string };
+    await page.locator(`[data-object-id="${text.id}"]`).first().dblclick();
+    const editor = page.locator(".mc-text-editor");
+    await expect(editor).toBeVisible();
+    await expect(
+      page.locator(".mc-text-editor[contenteditable], .mc-text-editor [contenteditable]").first(),
+    ).toBeFocused();
+
+    // The panel beside the box, with the ring on it; the plain switch keys type.
+    const panel = page.getByTestId("typing-panel");
+    await expect(panel).toBeVisible();
+    await expect(panel).toContainText("Hold Alt and press Space to move, Enter to choose.");
+    await expect(label(page)).toHaveText("Done typing");
+    await page.keyboard.type(" a b");
+    await expect(editor).toContainText("a b");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("x");
+    await expect(editor).toContainText("x");
+
+    // Alt + Space moves the ring on, Alt + Enter chooses: Keyboard, then back to Done typing.
+    await page.keyboard.press("Alt+Space");
+    await expect(label(page)).toHaveText("Keyboard");
+    await page.keyboard.press("Alt+Space");
+    await expect(label(page)).toHaveText("Exit scanning");
+    await page.keyboard.press("Alt+Space");
+    await expect(label(page)).toHaveText("Done typing");
+    await page.keyboard.press("Alt+Enter");
+    await expect(editor).toBeHidden();
+    await expect(panel).toBeHidden();
+    // Back at the top, scanning goes on.
+    await expect(label(page)).toHaveText(/./);
+    await expect(page.locator(".mc-scan-ring")).toBeVisible();
+  });
+
+  test("Escape and Alt + K are typed keys for Done typing and Keyboard", async ({ page }) => {
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Text", text: "Hi", x: 100, y: 100 });
+    await focusBoard(page);
+    await page.keyboard.press("Escape");
+    await turnScanningOn(page, "One switch");
+    await focusBoard(page);
+    await page.keyboard.press("Enter");
+    const text = (await boardObjects(page))[0] as unknown as { id: string };
+    await page.locator(`[data-object-id="${text.id}"]`).first().dblclick();
+    const editor = page.locator(".mc-text-editor");
+    await expect(page.getByTestId("typing-panel")).toBeVisible();
+    // Alt + K in a text box (not a math box) says what the keyboard is for, and stays in the box.
+    await page.keyboard.press("Alt+K");
+    await expect(page.getByTestId("typing-panel")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(editor).toBeHidden();
+    await expect(page.getByTestId("typing-panel")).toBeHidden();
+  });
+});

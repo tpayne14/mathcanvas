@@ -23,7 +23,21 @@ export interface ScanNode {
   children?(): ScanNode[];
   /** An item: what choosing it does. */
   press?(): void;
+  /** A region: the selected object's contextual bar, which is scanned right after an object is chosen. */
+  tag?: "bar";
+  /** An item that selects a board object: its contextual bar is scanned next. */
+  opensBar?: boolean;
 }
+
+/** What scanning needs from the board: its objects in reading order, where each is, and how to select one. */
+export interface ScanBoard {
+  objects(): { id: string; label: string }[];
+  box(id: string): Box | null;
+  select(id: string): void;
+}
+
+/** How long after an object is chosen before its bar is looked for (it is placed once it has been drawn). */
+export const BAR_DELAY_MS = 80;
 
 /** Elements that split what is inside them into groups (a toolbar, a labelled group, a navigation). */
 const GROUPING = "nav,header,footer,fieldset,[role=group],[role=radiogroup],[role=toolbar],[role=menu],[role=list]";
@@ -189,14 +203,52 @@ function openPopup(root: ParentNode): { label: string; container: Element; trigg
   return null;
 }
 
-/** The top level: the open popup alone, else the shell's regions that have something to press. */
-export function buildScanTree(root: ParentNode = document): ScanNode[] {
+/** The board's objects, in reading order, as a region: choosing one selects it. */
+function boardNode(board: ScanBoard, root: ParentNode): ScanNode | null {
+  const objects = board.objects();
+  if (!objects.length) return null;
+  const surface = root.querySelector(".mc-board");
+  return {
+    label: "Board",
+    kind: "region",
+    box: () => (surface ? boxOf(surface) : null),
+    children: () =>
+      board.objects().map((o): ScanNode => ({
+        label: o.label,
+        kind: "item",
+        opensBar: true,
+        box: () => board.box(o.id),
+        press: () => board.select(o.id),
+      })),
+  };
+}
+
+/**
+ * The top level: the open popup alone, else the selected object's bar (when it is showing), the shell's regions,
+ * the board's objects, and the List and Details drawers when they are open: whichever have something to press.
+ */
+export function buildScanTree(root: ParentNode = document, board?: ScanBoard): ScanNode[] {
   const popup = openPopup(root);
   if (popup) return [regionNode(popup.label, [popup.container], popup.trigger ? [popup.trigger] : [], root)];
-  return SHELL_REGIONS.map((r) => ({ r, containers: r.find(root) }))
-    .filter(({ containers }) => containers.length > 0)
-    .map(({ r, containers }) => regionNode(r.label, containers, [], root))
-    .filter((node) => node.children!().length > 0);
+  const bars = [...root.querySelectorAll("[role=toolbar][data-floating-bar]")].filter(visible);
+  const regions: ScanNode[] = bars.map((bar) => ({
+    ...regionNode(bar.getAttribute("aria-label") || "Tools", [bar], [], root),
+    tag: "bar" as const,
+  }));
+  for (const r of SHELL_REGIONS) {
+    const containers = r.find(root);
+    if (containers.length) regions.push(regionNode(r.label, containers, [], root));
+  }
+  const objects = board ? boardNode(board, root) : null;
+  if (objects) regions.push(objects);
+  for (const [id, label] of [
+    ["list-drawer", "List"],
+    ["details-drawer", "Details"],
+  ] as const) {
+    const drawer = root.querySelector(`#${id}`);
+    if (drawer && visible(drawer)) regions.push(regionNode(label, [drawer], [], root));
+  }
+  return regions.filter((node) => node.children!().length > 0);
 }
 
 export interface ScanState {
@@ -206,12 +258,16 @@ export interface ScanState {
   label: string;
   /** How many levels down from the top. */
   depth: number;
+  /** A field is being typed in: the ring is on the typing panel. */
+  typing: boolean;
 }
 
 export interface ScannerOptions {
   mode(): ScanMode;
   intervalMs(): number;
   root?: ParentNode;
+  /** The board, if there is one: its objects are scanned, and choosing one selects it. */
+  board?: ScanBoard;
   /** Draws the ring over a box (null: hides it). */
   highlight?(box: Box | null, node: ScanNode | null): void;
   onState?(state: ScanState): void;
@@ -226,8 +282,15 @@ export interface Scanner {
   back(): void;
   /** Stops scanning; the next press starts it again. */
   exit(): void;
-  /** Holds scanning still (a text field is being typed in): no ring, no moving. */
+  /** Holds scanning still: no ring, no moving. */
   pause(on: boolean): void;
+  /**
+   * A text or math field has the focus (while scanning is running): the only level is the typing panel beside it
+   * (Done typing, Keyboard, Exit scanning), and the top level is back when the focus leaves.
+   */
+  typing(on: boolean): void;
+  /** Reads the level again, for what has appeared since (the typing panel, a bar that has been placed). */
+  refresh(): void;
   state(): ScanState;
   /** Ends it all. */
   destroy(): void;
@@ -252,7 +315,10 @@ export function createScanner(options: ScannerOptions): Scanner {
   let active = false;
   let paused = false;
   /** The levels from the top: what each holds and where the ring is in it. */
-  let stack: { nodes: ScanNode[]; index: number }[] = [];
+  let stack: { nodes: ScanNode[]; index: number; rebuild?: () => ScanNode[] }[] = [];
+  let typingMode = false;
+  /** Counts what has been done, so a bar looked for after an object was chosen is dropped if anything came between. */
+  let acts = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   const top = () => stack.at(-1);
@@ -260,9 +326,21 @@ export function createScanner(options: ScannerOptions): Scanner {
     const level = top();
     return level ? (level.nodes[level.index] ?? null) : null;
   };
-  const state = (): ScanState => ({ active, label: current()?.label ?? "", depth: Math.max(0, stack.length - 1) });
+  const state = (): ScanState => ({
+    active,
+    label: current()?.label ?? "",
+    depth: Math.max(0, stack.length - 1),
+    typing: typingMode,
+  });
   const withEnds = (nodes: ScanNode[], depth: number) => [...nodes, ...(depth > 0 ? [BACK] : []), EXIT];
-  const rootLevel = () => ({ nodes: withEnds(buildScanTree(root), 0), index: 0 });
+  const rootNodes = () => withEnds(buildScanTree(root, options.board), 0);
+  const rootLevel = () => ({ nodes: rootNodes(), index: 0, rebuild: rootNodes });
+  /** The typing panel's buttons, then Exit scanning. */
+  const typingNodes = () => {
+    const panel = root.querySelector("[data-scan-typing]");
+    return [...(panel ? pressablesIn([panel]).map(itemNode) : []), EXIT];
+  };
+  const typingLevel = () => ({ nodes: typingNodes(), index: 0, rebuild: typingNodes });
 
   const show = (spoken: boolean) => {
     const node = active && !paused ? current() : null;
@@ -286,16 +364,17 @@ export function createScanner(options: ScannerOptions): Scanner {
 
   /** Reads the level again: a menu may have opened or closed since. The ring keeps its place if it can. */
   const refresh = () => {
-    if (stack.length === 1) {
-      const fresh = rootLevel();
-      const keep = stack[0]!.index;
-      stack[0] = { nodes: fresh.nodes, index: Math.min(keep, fresh.nodes.length - 1) };
+    const level = top();
+    if (level?.rebuild && stack.length === 1) {
+      level.nodes = level.rebuild();
+      level.index = Math.min(level.index, level.nodes.length - 1);
     }
   };
 
   function next() {
     if (!active) return select();
     if (paused) return;
+    acts += 1;
     refresh();
     const level = top()!;
     level.index = (level.index + 1) % level.nodes.length;
@@ -305,6 +384,7 @@ export function createScanner(options: ScannerOptions): Scanner {
 
   function select() {
     if (paused) return;
+    acts += 1;
     if (!active) {
       active = true;
       stack = [rootLevel()];
@@ -325,15 +405,30 @@ export function createScanner(options: ScannerOptions): Scanner {
       startTimer();
       return;
     }
-    // An item: press it, and start again from the top, where a menu it opened is now the only region.
+    // An item: press it. Where it leaves things, a menu it opened is now the only region at the top; in a field,
+    // the typing panel stays; and a board object chosen goes on to its contextual bar.
     stopTimer();
     node.press?.();
-    stack = [rootLevel()];
+    stack = [typingMode ? typingLevel() : rootLevel()];
     show(true);
     startTimer();
+    if (node.opensBar && !typingMode) {
+      const mark = acts;
+      setTimeout(() => {
+        if (mark !== acts || !active || typingMode || stack.length !== 1) return;
+        refresh();
+        const bar = stack[0]!.nodes.find((n) => n.tag === "bar");
+        const items = bar?.children?.() ?? [];
+        if (!items.length) return;
+        stack.push({ nodes: withEnds(items, 1), index: 0 });
+        show(true);
+        startTimer();
+      }, BAR_DELAY_MS);
+    }
   }
 
   function back() {
+    acts += 1;
     if (!active || stack.length <= 1) return;
     stack.pop();
     show(true);
@@ -341,8 +436,10 @@ export function createScanner(options: ScannerOptions): Scanner {
   }
 
   function exit() {
+    acts += 1;
     stopTimer();
     active = false;
+    typingMode = false;
     stack = [];
     show(false);
     options.announce?.("Scanning stopped. Press the switch to start again.");
@@ -359,6 +456,21 @@ export function createScanner(options: ScannerOptions): Scanner {
       if (on) stopTimer();
       else startTimer();
       show(false);
+    },
+    refresh() {
+      if (!active || paused) return;
+      const before = current()?.label;
+      refresh();
+      show(current()?.label !== before);
+    },
+    typing(on) {
+      const now = on && active;
+      if (now === typingMode) return;
+      acts += 1;
+      typingMode = now;
+      stack = [now ? typingLevel() : rootLevel()];
+      show(true);
+      startTimer();
     },
     state,
     destroy() {

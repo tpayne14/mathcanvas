@@ -7,6 +7,7 @@ import { textForBoard, textForObjects, useReadAloud } from "./audio/useReadAloud
 import { Canvas, type CanvasController, type CanvasTool } from "./canvas";
 import type { ObjectChange } from "./doc/actions";
 import { displayName, typeName } from "./doc/naming";
+import { readingOrder } from "./canvas/svg/readingOrder";
 import type { WorkspaceEvent } from "./doc/store";
 import {
   createFrame,
@@ -207,7 +208,14 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
 
   const canvas = useRef<CanvasController>(null);
   useDwell(canvas, (id) => actions.select([id]));
-  useScanning();
+  useScanning({
+    objects: () => {
+      const current = store.getState().doc;
+      return readingOrder(current).map((id) => ({ id, label: displayName(current.objects[id]!) }));
+    },
+    box: (id) => canvas.current?.screenBounds(id) ?? null,
+    select: (id) => actions.select([id]),
+  });
   const fileInput = useRef<HTMLInputElement>(null);
   const firstField = useRef<HTMLElement | null>(null);
   const nameField = useRef<HTMLElement | null>(null);

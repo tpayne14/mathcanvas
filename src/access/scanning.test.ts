@@ -275,3 +275,145 @@ describe("keys", () => {
     document.body.innerHTML = "";
   });
 });
+
+describe("the board, the contextual bar, the drawers and typing", () => {
+  let scanner: Scanner;
+  let at: string[];
+  const here = () => at.at(-1);
+  const selected = vi.fn();
+  const board = {
+    objects: () => [
+      { id: "a", label: "Rectangle 1" },
+      { id: "b", label: "Oval 1" },
+    ],
+    box: () => null,
+    select: (id: string) => {
+      selected(id);
+      // Selecting puts the object's bar on the page.
+      if (!document.querySelector("[role=toolbar]"))
+        document.body.insertAdjacentHTML(
+          "beforeend",
+          `<div role="toolbar" data-floating-bar="" aria-label="Oval tools"><div role="group" aria-label="Color"><button aria-label="Red"></button><button aria-label="Blue"></button></div><button>Delete</button></div>`,
+        );
+    },
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    shell();
+    selected.mockClear();
+    at = [];
+    scanner = createScanner({
+      mode: () => "two",
+      intervalMs: () => 1000,
+      board,
+      highlight: (_box, node) => node && at.push(node.label),
+    });
+  });
+  afterEach(() => {
+    scanner.destroy();
+    vi.useRealTimers();
+    document.body.innerHTML = "";
+  });
+
+  it("has the board's objects as a region after the shell's, in the board's order", () => {
+    const tree = buildScanTree(document, board);
+    expect(labels(tree)).toEqual(["Top corners", "Dock", "Bottom corners", "Board"]);
+    expect(labels(tree[3]!.children!())).toEqual(["Rectangle 1", "Oval 1"]);
+  });
+
+  it("has the List and Details drawers when they are open, and not when they are not", () => {
+    document.body.insertAdjacentHTML(
+      "beforeend",
+      `<aside id="list-drawer"><button>Rectangle 1 row</button></aside><aside id="details-drawer" hidden><button>Size</button></aside>`,
+    );
+    expect(labels(buildScanTree(document))).toEqual(["Top corners", "Dock", "Bottom corners", "List"]);
+  });
+
+  it("puts the selected object's bar first, as a region of its own", () => {
+    board.select("b");
+    expect(labels(buildScanTree(document, board))[0]).toBe("Oval tools");
+  });
+
+  it("selects the object chosen, then scans its bar next, with Back to the top", () => {
+    scanner.select(); // Top corners
+    scanner.next();
+    scanner.next();
+    scanner.next();
+    expect(here()).toBe("Board");
+    scanner.select();
+    scanner.next();
+    expect(here()).toBe("Oval 1");
+    scanner.select();
+    expect(selected).toHaveBeenCalledWith("b");
+    vi.advanceTimersByTime(100);
+    expect(here()).toBe("Color, part 1");
+    expect(scanner.state().depth).toBe(1);
+    scanner.select();
+    expect(here()).toBe("Red");
+    scanner.select();
+    // Back at the top, where the bar is the first region.
+    expect(scanner.state().depth).toBe(0);
+    expect(here()).toBe("Oval tools");
+  });
+
+  it("does not go to the bar if something else was done in between", () => {
+    scanner.select();
+    scanner.next();
+    scanner.next();
+    scanner.next();
+    scanner.select();
+    scanner.select(); // Rectangle 1 chosen
+    scanner.next(); // moved on before the bar was looked for
+    vi.advanceTimersByTime(100);
+    expect(scanner.state().depth).toBe(0);
+  });
+
+  describe("in a box being typed in", () => {
+    const panel = () =>
+      document.body.insertAdjacentHTML(
+        "beforeend",
+        `<div role="group" data-scan-typing=""><button>Done typing</button><button>Keyboard</button></div>`,
+      );
+
+    it("goes to the typing panel, Done typing first, and back to the top when the box is left", () => {
+      scanner.select();
+      scanner.next();
+      expect(here()).toBe("Dock");
+      panel();
+      scanner.typing(true);
+      expect(here()).toBe("Done typing");
+      expect(scanner.state()).toMatchObject({ typing: true, depth: 0 });
+      scanner.next();
+      expect(here()).toBe("Keyboard");
+      scanner.next();
+      expect(here()).toBe("Exit scanning");
+      scanner.typing(false);
+      expect(scanner.state().typing).toBe(false);
+      expect(here()).toBe("Top corners");
+    });
+
+    it("reads the panel again once it is on the page", () => {
+      scanner.select();
+      scanner.typing(true);
+      expect(here()).toBe("Exit scanning");
+      panel();
+      scanner.refresh();
+      expect(here()).toBe("Done typing");
+    });
+
+    it("stays on the typing panel after a button is chosen, and does nothing if scanning is not running", () => {
+      const done = vi.fn();
+      scanner.select();
+      panel();
+      document.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => done(b.textContent)));
+      scanner.typing(true);
+      scanner.select();
+      expect(done).toHaveBeenCalledWith("Done typing");
+      expect(here()).toBe("Done typing");
+      scanner.exit();
+      scanner.typing(true);
+      expect(scanner.state()).toMatchObject({ active: false, typing: false });
+    });
+  });
+});

@@ -1,5 +1,7 @@
-import { ArrowLeft, X } from "lucide-react";
+import { ArrowLeft, Check, Keyboard, X } from "lucide-react";
 import { useScan } from "../../access/scanState";
+import { keyName } from "../../access/scanning";
+import { doneTyping, showKeyboard } from "../../access/typing";
 import { useSettings } from "../../settings/settings";
 import { Button } from "../base";
 import { ISLAND } from "../base/styles";
@@ -11,8 +13,18 @@ import { ISLAND } from "../base/styles";
  */
 export function ScanPanel() {
   const mode = useSettings((s) => s.scanning);
-  const { state, controls } = useScan();
   if (mode === "off") return null;
+  return (
+    <>
+      <TopPanel />
+      <TypingPanel />
+    </>
+  );
+}
+
+/** Where the ring is, with Back and Exit scanning. */
+function TopPanel() {
+  const { state, controls } = useScan();
   return (
     <div
       role="group"
@@ -32,6 +44,51 @@ export function ScanPanel() {
       <Button data-scan-exit="" icon={<X size={20} />} onClick={() => controls.exit?.()}>
         Exit scanning
       </Button>
+    </div>
+  );
+}
+
+/** A press on the panel leaves the focus in the box. */
+const keepFocus = (e: { preventDefault(): void }) => e.preventDefault();
+
+/**
+ * The panel beside a text or math box being typed in (Step M5), so a switch user is never stuck in it: Done typing
+ * (Escape) and Keyboard (Alt + K). The ring moves over them, and the switch chooses with Alt held, since the plain
+ * keys type; the panel says which keys. Clicking it doesn't take the focus out of the box.
+ */
+function TypingPanel() {
+  const { state, field } = useScan();
+  const scanning = useSettings((s) => s.scanning);
+  const next = useSettings((s) => s.scanKeyNext);
+  const select = useSettings((s) => s.scanKeySelect);
+  if (!state.typing || !field) return null;
+  const below = field.top + field.height + 8 + 140 < window.innerHeight;
+  const how =
+    scanning === "two"
+      ? `Hold Alt and press ${keyName(next)} to move, ${keyName(select)} to choose.`
+      : `Hold Alt and press ${keyName(select)} to choose.`;
+  return (
+    <div
+      role="group"
+      aria-label="Typing"
+
+      data-scan-typing=""
+      data-testid="typing-panel"
+      className={`${ISLAND} pointer-events-auto fixed z-(--mc-z-top) max-w-[min(26rem,calc(100vw-1rem))] flex-wrap items-center`}
+      style={{
+        left: Math.max(8, Math.min(field.left, window.innerWidth - 8 - 416)),
+        ...(below ? { top: field.top + field.height + 8 } : { bottom: window.innerHeight - field.top + 8 }),
+      }}
+    >
+      <Button icon={<Check size={20} />} onMouseDown={keepFocus} onClick={doneTyping}>
+        Done typing
+      </Button>
+      <Button icon={<Keyboard size={20} />} onMouseDown={keepFocus} onClick={showKeyboard}>
+        Keyboard
+      </Button>
+      <p className="m-0 basis-full px-1 text-(length:--mc-text-sm) text-muted">
+        {how} Typed: Esc is Done typing, Alt + K is Keyboard.
+      </p>
     </div>
   );
 }
