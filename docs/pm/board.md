@@ -30,7 +30,7 @@ The owner's own items, from the roadmap. (The prototype testing, 0.3, was judged
 
 ## In progress
 
-Nothing claimed now.
+- **G5. Check the track** (9 December 2026, Sonnet worker for the project manager session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ), Track G.
 
 ---
 
@@ -47,8 +47,6 @@ Phase 2, in two tracks at once (the owner's decision, 9 December 2026). Steps ar
 5. **M9. Check the track.**
 
 **Track G, the rest of 2.9 (in order):**
-
-1. **G5. Check the track.**
 
 **Low priority, whenever it turns up:** **Sync: a shape left out after a rare merge.** The random three-store sync test (`sync.test.ts`) finds, about once in 25,000 runs, a shape that merges into one with no `size`. Its client ids come from the seed, so a failure replays from the seed fast-check prints: replay it, find the commands, and keep that object whole as `shapeContent` does for kind and points.
 
