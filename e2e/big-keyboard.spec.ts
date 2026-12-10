@@ -35,11 +35,16 @@ const labelText = async (page: Page) => (await label(page).textContent())?.trim(
 
 const TICK_MS = 300_000;
 
-/** One step of the ring, for one switch: the clock goes forward by the scan interval, and the label changes. */
+/**
+ * One step of the ring, for one switch: the clock goes forward by the scan interval, and the page draws what that did.
+ * The label is not required to change: the ring's list is read again on a step, and a new first item (a bar that has
+ * just been drawn) can put the ring back on a name it was on.
+ */
 async function tick(page: Page) {
-  const before = await labelText(page);
   await page.clock.fastForward(TICK_MS);
-  await expect.poll(() => labelText(page)).not.toBe(before);
+  await page.evaluate(
+    () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+  );
 }
 
 /** One switch: lets the ring move on until it is on this, and stops there. */
