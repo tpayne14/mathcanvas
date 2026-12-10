@@ -30,7 +30,7 @@ The owner's own items, from the roadmap. (The prototype testing, 0.3, was judged
 
 ## In progress
 
-- **A2. Quadratics: hints, completing the square and the formula (2.8)** (10 December 2026, Sonnet worker for the project manager session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ), Track A.
+- **A3. Systems: entering and substitution (2.8)** (10 December 2026, Sonnet worker for the project manager session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ), Track A.
 
 ---
 
@@ -46,9 +46,8 @@ Phase 2, in two tracks at once (the owner's decision, 9 December 2026). Steps ar
 
 **Track A, 2.8 systems and quadratics (in order, after the Track G follow-up):**
 
-1. **A3. Systems: entering and substitution.**
-2. **A4. Systems: elimination, and the graph.**
-3. **A5. Check the track.**
+1. **A4. Systems: elimination, and the graph.**
+2. **A5. Check the track.**
 
 **Low priority, whenever it turns up:** **Sync: a shape left out after a rare merge.** The random three-store sync test (`sync.test.ts`) finds, about once in 25,000 runs, a shape that merges into one with no `size`. Its client ids come from the seed, so a failure replays from the seed fast-check prints: replay it, find the commands, and keep that object whole as `shapeContent` does for kind and points.
 
@@ -56,6 +55,7 @@ Phase 2, in two tracks at once (the owner's decision, 9 December 2026). Steps ar
 
 ## Done
 
+- **10 December 2026:** Phase 2, Step A2 (quadratics, hints and methods, 2.8): hints pick factoring, square roots, completing the square or the quadratic formula by the line's form, each method is a checked line-by-line sequence, and “factor”, “complete the square”, “use the quadratic formula” and “square root both sides” write the next line (said, or typed in the command box). Also gave the two random-run property tests a timeout that scales with their runs. Unit tests and one e2e.
 - **10 December 2026:** Phase 2, Step A1 (quadratics, reading and checking, 2.8): the solver reads degree-2 equations and checks each line by its exact answers, names expand, factor, move a term, divide, square root (± kept) and the zero-product split, and takes branches on one line joined by “or”; solved branches, surds and no real solution are known. Unit tests and one e2e.
 - **10 December 2026:** Phase 2, Step M6 (a big-key math keyboard, 2.4), with two fixes first: a setting, While typing, switch keys (keep scanning or type), so a single switch that cannot hold Alt can reach Done typing and the keyboard from inside a box (the Switch profile keeps scanning); and Edit on a text box's bar. The big keyboard (Settings → Keys and shortcuts, and in the Switch and Eye gaze profiles) has large keys in named groups, one-tap fraction, exponent, square root and parentheses, step keys while solving (add, subtract, multiply, divide both sides, Check the line) and a letters layout in a text box; the scanner reads it group by group and dwell presses its keys. Unit tests, and e2e that types `\frac{x}{2}=3` and does a step by pointer, one switch and dwell. Open: a text box reaches the keyboard only through the typing panel, so dwell alone has no keyboard button there.
 - **10 December 2026:** Phase 2, Step M5 (switch scanning, part 2: the board and the contextual bar, 2.2): scanning now goes through the board's objects in reading order; choosing one selects it and scans the bar over it next (so a shape can be recolored with two switches only); the List and Details drawers are scanned when open; Back and Exit scanning end every level. A student is never stuck in a text or math box: a small panel beside it has Done typing and Keyboard (MathLive's on-screen keyboard until the big-key one in M6), the ring goes to it, and the switch reaches it by holding Alt with its usual key (Esc and Alt + K are the typed keys). Unit tests and `e2e/switch-scanning-board.spec.ts`. Only on `redesign`.

@@ -1,6 +1,6 @@
 /** Writing commands into a Y.Doc (docs/yjs-plan.md, sections 2 and 3; step 2 of section 9). */
 import fc from "fast-check";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import * as Y from "yjs";
 import { applyCommand, type Command } from "./commands";
 import { createPicture, createShape, createText } from "./factories";
@@ -12,6 +12,10 @@ import { documentOf, sampleDocument, validDocument } from "../test/documents";
 import { validateDocument } from "./validate";
 
 const RUNS = Number(import.meta.env.FUZZ_RUNS ?? 150);
+
+// The random-run tests take about 1.7 s for 150 runs when the machine is idle, and several times that when other
+// test files are running at once: the timeout grows with the run count (about 100 ms a run) instead of staying at 5 s.
+vi.setConfig({ testTimeout: Math.max(15_000, RUNS * 100) });
 
 const json = (value: unknown) => JSON.parse(JSON.stringify(value)) as unknown;
 

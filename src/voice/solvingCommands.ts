@@ -8,7 +8,7 @@
  * only "hint" (and the math field's own commands, like "done") are commands there.
  */
 import { cleanUtterance, type Resolved } from "./commands";
-import { splitRelation } from "../math/solving";
+import { splitRelation, type QuadraticMove } from "../math/solving";
 import { spokenToLatex } from "./spokenMath";
 
 /** "hint" said in the step box: sent to the box as this event, for the solving screen to give one. */
@@ -16,6 +16,8 @@ export const SOLVE_HINT_EVENT = "mathcanvas:solve-hint";
 
 export type SolvingCommand =
   | { readonly kind: "done" | "undo" | "redo" | "read" | "stop" | "hint" | "check" | "takeBack" }
+  /** A way of solving a quadratic ("factor", "complete the square"): the next line of it goes in the step box. */
+  | { readonly kind: "move"; readonly move: QuadraticMove }
   /** A step said aloud, to put in the step box. */
   | { readonly kind: "step"; readonly latex: string };
 
@@ -43,6 +45,40 @@ const HINT_PHRASES = [
 ];
 
 const FIXED: [SolvingCommand, string[]][] = [
+  [
+    { kind: "move", move: "factor" },
+    ["factor", "factor it", "factor this", "factor the equation", "factor the left side", "use factoring"],
+  ],
+  [
+    { kind: "move", move: "completeSquare" },
+    [
+      "complete the square",
+      "complete the square on this",
+      "completing the square",
+      "use completing the square",
+      "complete it",
+    ],
+  ],
+  [
+    { kind: "move", move: "formula" },
+    [
+      "use the quadratic formula",
+      "quadratic formula",
+      "the quadratic formula",
+      "use the formula",
+      "apply the quadratic formula",
+    ],
+  ],
+  [
+    { kind: "move", move: "squareRoot" },
+    [
+      "square root both sides",
+      "square root of both sides",
+      "take the square root",
+      "take the square root of both sides",
+      "square root",
+    ],
+  ],
   [
     { kind: "done" },
     ["done", "i'm done", "im done", "all done", "finished", "finish", "close", "exit", "close this", "stop solving"],
