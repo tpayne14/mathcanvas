@@ -29,6 +29,7 @@ import { Button, Dialog, SegmentedControl, Switch } from "./base";
 import { DWELL_TIMES } from "../access/dwell";
 import { MicMeter } from "./MicMeter";
 import { ProfilesSettings } from "./ProfilesSettings";
+import { ScanningSettings } from "./ScanningSettings";
 
 /** One section's controls, stacked. */
 function Section({ children }: { children: ReactNode }) {
@@ -80,6 +81,7 @@ const SECTIONS = [
   { id: "reading", label: "Reading aloud" },
   { id: "voice", label: "Voice input" },
   { id: "keys", label: "Keys and shortcuts" },
+  { id: "scanning", label: "Switch scanning" },
   { id: "drawing", label: "Drawing" },
   { id: "sounds", label: "Graph sounds" },
   { id: "geometry", label: "Geometry" },
@@ -460,6 +462,8 @@ function SectionBody({ id, open, onShortcuts }: { id: SectionId; open: boolean; 
           />
         </Section>
       );
+    case "scanning":
+      return <ScanningSettings />;
     case "profiles":
       return <ProfilesSettings />;
     case "privacy":

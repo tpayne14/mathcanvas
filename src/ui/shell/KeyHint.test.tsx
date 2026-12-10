@@ -52,6 +52,18 @@ describe("ShellKeyHint", () => {
     expect(screen.getByTestId("key-hint").textContent).toBe("Rest on a button to press it");
   });
 
+  it("says what the switches do while scanning is on, from the keys it really reads", () => {
+    useSettings.setState({ scanning: "two" });
+    render(<ShellKeyHint context={{ kind: "tool", tool: "freehand" }} />);
+    expect(screen.getByTestId("key-hint").textContent).toMatch(
+      /^Switch scanning · Space to move · Enter to choose · Drag/,
+    );
+    act(() => useSettings.setState({ scanning: "one", scanKeySelect: "x" }));
+    expect(screen.getByTestId("key-hint").textContent).toMatch(/^Switch scanning · X to choose · Drag/);
+    act(() => useSettings.setState({ scanning: "two", scanKeyNext: "ArrowRight", scanKeySelect: "Enter" }));
+    expect(screen.getByTestId("key-hint").textContent).toContain("Arrow Right to move");
+  });
+
   it("says nothing without a context", () => {
     render(<ShellKeyHint context={null} />);
     expect(screen.queryByTestId("key-hint")).toBeNull();

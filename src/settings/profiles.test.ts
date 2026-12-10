@@ -135,12 +135,12 @@ describe("settings versions 10 and 11 (profiles, repeat guard)", () => {
   });
 
   it("drops a profile list that is not a list, and profiles that are damaged or repeated", () => {
-    expect(migrateSettings({ profiles: "nope" }, 12)).toEqual({});
+    expect(migrateSettings({ profiles: "nope" }, 13)).toEqual({});
     const good = { id: "a", name: "A", values: { textScale: 2 } };
     expect(
       migrateSettings(
         { profiles: [good, good, { id: 3 }, null, { id: "b", name: "B" }, { id: "c", name: " ", values: {} }] },
-        12,
+        13,
       ),
     ).toEqual({
       profiles: [good, { id: "c", name: "My profile", values: {} }],
@@ -148,9 +148,9 @@ describe("settings versions 10 and 11 (profiles, repeat guard)", () => {
   });
 
   it("forgets an active profile that no longer exists", () => {
-    expect(migrateSettings({ profiles: [], activeProfile: "gone" }, 12)).toEqual({ profiles: [], activeProfile: "" });
-    expect(migrateSettings({ activeProfile: "ready-voice" }, 12)).toEqual({ activeProfile: "ready-voice" });
-    expect(migrateSettings({ activeProfile: 4 }, 12)).toEqual({ activeProfile: "" });
+    expect(migrateSettings({ profiles: [], activeProfile: "gone" }, 13)).toEqual({ profiles: [], activeProfile: "" });
+    expect(migrateSettings({ activeProfile: "ready-voice" }, 13)).toEqual({ activeProfile: "ready-voice" });
+    expect(migrateSettings({ activeProfile: 4 }, 13)).toEqual({ activeProfile: "" });
   });
 
   it("loads version 9 settings saved on the device with the ready-made profiles and none in use", async () => {
@@ -170,7 +170,7 @@ describe("settings versions 10 and 11 (profiles, repeat guard)", () => {
     useSettings.setState({ ...DEFAULT_SETTINGS });
     const id = useSettings.getState().makeProfile("Saved");
     const saved = JSON.parse(localStorage.getItem("mathcanvas-settings")!);
-    expect(saved.version).toBe(12);
+    expect(saved.version).toBe(13);
     expect(saved.state.activeProfile).toBe(id);
     expect(saved.state.profiles.some((p: { name: string }) => p.name === "Saved")).toBe(true);
     expect(Object.values(saved.state).every((v) => typeof v !== "function")).toBe(true);
@@ -204,9 +204,9 @@ describe("settings version 11 (repeat guard)", () => {
   });
 
   it("drops a saved repeat guard that isn't a time, and keeps one that is", () => {
-    expect(migrateSettings({ repeatGuardMs: "soon" }, 12)).toEqual({});
-    expect(migrateSettings({ repeatGuardMs: -5 }, 12)).toEqual({});
-    expect(migrateSettings({ repeatGuardMs: 1000 }, 12)).toEqual({ repeatGuardMs: 1000 });
+    expect(migrateSettings({ repeatGuardMs: "soon" }, 13)).toEqual({});
+    expect(migrateSettings({ repeatGuardMs: -5 }, 13)).toEqual({});
+    expect(migrateSettings({ repeatGuardMs: 1000 }, 13)).toEqual({ repeatGuardMs: 1000 });
     expect(migrateSettings({ textScale: 2 }, 10)).toEqual({ textScale: 2 });
   });
 
@@ -247,8 +247,8 @@ describe("settings version 12 (dwell)", () => {
   });
 
   it("drops a saved dwell that isn't on or off or a time, and keeps one that is", () => {
-    expect(migrateSettings({ dwell: "yes", dwellMs: 50 }, 12)).toEqual({});
-    expect(migrateSettings({ dwell: true, dwellMs: 1500 }, 12)).toEqual({ dwell: true, dwellMs: 1500 });
+    expect(migrateSettings({ dwell: "yes", dwellMs: 50 }, 13)).toEqual({});
+    expect(migrateSettings({ dwell: true, dwellMs: 1500 }, 13)).toEqual({ dwell: true, dwellMs: 1500 });
   });
 
   it("switching to the Eye gaze profile turns dwell on, and another turns it off", () => {
@@ -258,5 +258,52 @@ describe("settings version 12 (dwell)", () => {
     expect(useSettings.getState().buttonSize).toBe("largest");
     useSettings.getState().switchProfile("ready-voice");
     expect(useSettings.getState().dwell).toBe(false);
+  });
+});
+
+describe("settings version 13 (switch scanning)", () => {
+  it("is off by default, with Space to move and Enter to choose, and on (one switch) in the Switch profile", () => {
+    expect(DEFAULT_SETTINGS).toMatchObject({
+      scanning: "off",
+      scanIntervalMs: 1500,
+      scanKeyNext: " ",
+      scanKeySelect: "Enter",
+    });
+    const guard = (id: string) => DEFAULT_SETTINGS.profiles.find((p) => p.id === id)!.values.scanning;
+    expect(guard("ready-switch")).toBe("one");
+    for (const id of ["ready-eye-gaze", "ready-voice", "ready-keyboard-only"]) expect(guard(id)).toBe("off");
+  });
+
+  it("gives profiles saved in version 12 scanning: the Switch one on, the rest off, a saved choice kept", () => {
+    const saved = [
+      { id: "ready-switch", name: "Switch", values: { textScale: 1 } },
+      { id: "mine", name: "Mine", values: { textScale: 2 } },
+      { id: "kept", name: "Kept", values: { scanning: "two" } },
+    ];
+    const { profiles } = migrateSettings({ profiles: saved }, 12) as { profiles: typeof saved };
+    expect(profiles.map((p) => (p.values as { scanning: string }).scanning)).toEqual(["one", "off", "two"]);
+  });
+
+  it("drops a saved mode, time or key that is not one, and the keys when both are the same", () => {
+    expect(migrateSettings({ scanning: "three", scanIntervalMs: 20, scanKeyNext: "", scanKeySelect: 4 }, 13)).toEqual(
+      {},
+    );
+    expect(
+      migrateSettings({ scanning: "two", scanIntervalMs: 2000, scanKeyNext: "a", scanKeySelect: "b" }, 13),
+    ).toEqual({
+      scanning: "two",
+      scanIntervalMs: 2000,
+      scanKeyNext: "a",
+      scanKeySelect: "b",
+    });
+    expect(migrateSettings({ scanKeyNext: "a", scanKeySelect: "a" }, 13)).toEqual({});
+  });
+
+  it("switching to the Switch profile turns scanning on, and another turns it off", () => {
+    useSettings.setState({ ...DEFAULT_SETTINGS });
+    useSettings.getState().switchProfile("ready-switch");
+    expect(useSettings.getState().scanning).toBe("one");
+    useSettings.getState().switchProfile("ready-voice");
+    expect(useSettings.getState().scanning).toBe("off");
   });
 });

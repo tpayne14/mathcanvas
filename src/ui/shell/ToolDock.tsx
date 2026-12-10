@@ -63,7 +63,9 @@ export function ToolDock({ tool, onTool, onAdd, canvasReady, inert }: ToolDockPr
       />
     );
   };
-  const divider = <span aria-hidden="true" className="mx-1 my-1.5 w-px shrink-0 self-stretch bg-line" />;
+  const divider = (
+    <span aria-hidden="true" data-scan-break="" className="mx-1 my-1.5 w-px shrink-0 self-stretch bg-line" />
+  );
   const shape = TOOL_INFO[lastShape];
   return (
     <nav

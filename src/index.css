@@ -210,6 +210,33 @@ html[data-motion="reduce"] .mc-key-hint {
     transform: scaleX(1);
   }
 }
+/* Switch scanning (src/access/scanning.ts): the ring over what is being scanned. A thick outline, a dashed inner edge
+   and a hatched fill, so it is seen by its shape and pattern as well as its color. It pulses gently; with Reduce
+   motion it is still. */
+.mc-scan-ring {
+  position: fixed;
+  z-index: var(--mc-z-toast);
+  box-sizing: border-box;
+  pointer-events: none;
+  border-radius: var(--mc-radius);
+  outline: calc(var(--mc-focus-width) * 2) solid var(--mc-focus);
+  outline-offset: var(--mc-focus-offset);
+  border: var(--mc-border-width) dashed var(--mc-fg);
+  background: repeating-linear-gradient(
+    45deg,
+    color-mix(in srgb, var(--mc-accent) 28%, transparent) 0 6px,
+    transparent 6px 12px
+  );
+  animation: mc-scan-pulse 0.9s ease-in-out infinite alternate;
+}
+@keyframes mc-scan-pulse {
+  to {
+    outline-offset: calc(var(--mc-focus-offset) + 3px);
+  }
+}
+html[data-motion="reduce"] .mc-scan-ring {
+  animation: none;
+}
 html[data-motion="reduce"] .mc-dwell-ring {
   outline-style: dashed;
 }
