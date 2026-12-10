@@ -3,7 +3,7 @@ import { announce } from "../a11y/announcer";
 import { useSettings } from "../settings/settings";
 import { scanKeysHeld, useScan } from "./scanState";
 import { createScanner, isTypingTarget, type Box, type ScanBoard, type ScanNode } from "./scanning";
-import { showKeyboard } from "./typing";
+import { showKeyboard, switchKey } from "./typing";
 
 /** The ring over what is being scanned: a thick outline with a hatched fill (`.mc-scan-ring` in index.css). */
 function createRing() {
@@ -50,9 +50,10 @@ function fieldBox(el: Element | null): Box | null {
 }
 
 /**
- * Switch scanning, while the setting is on (Settings → Switch scanning). The two keys belong to scanning, except
- * in a text or math field, where they type. There the ring goes to a small panel beside the box (Done typing,
- * Keyboard, Exit scanning), and the switch reaches it with Alt held: Alt + the key that chooses chooses, Alt + the
+ * Switch scanning, while the setting is on (Settings → Switch scanning). In a text or math field the ring goes to a
+ * small panel beside the box (Done typing, Keyboard, Exit scanning), then the on-screen keyboard once it is open.
+ * With "While typing, switch keys: keep scanning" the two keys still drive the ring there, so one switch is enough;
+ * with "type" they type, and the switch reaches the panel with Alt held: Alt + the key that chooses chooses, Alt + the
  * key that moves on (two switches) moves on; one switch's ring moves by itself. Escape is Done typing and Alt + K
  * is Keyboard, typed. Keys are held back from the page (no click on a focused button, no shortcut) so a switch
  * never does two things.
@@ -80,21 +81,17 @@ export function useScanning(board: ScanBoard): void {
     });
     useScan.setState({ controls: { back: scanner.back, exit: scanner.exit } });
 
-    const is = (e: KeyboardEvent, key: string) => e.key === key || (key === " " && e.code === "Space");
-    /** A key that is not typed in a box: the select key, or (two switches) the key that moves on. */
-    const which = (e: KeyboardEvent): "next" | "select" | null => {
-      const { scanning, scanKeyNext, scanKeySelect } = useSettings.getState();
-      if (e.ctrlKey || e.metaKey || e.altKey) return null;
-      if (e.key === scanKeySelect) return "select";
-      return scanning === "two" && e.key === scanKeyNext ? "next" : null;
-    };
-    /** In a box, with scanning running: Alt + a switch key, or Alt + K. */
-    const inField = (e: KeyboardEvent): "next" | "select" | "keyboard" | null => {
-      if (!scanner.state().active || !e.altKey || e.ctrlKey || e.metaKey) return null;
-      if (e.code === "KeyK") return "keyboard";
-      const { scanning, scanKeyNext, scanKeySelect } = useSettings.getState();
-      if (is(e, scanKeySelect)) return "select";
-      return scanning === "two" && is(e, scanKeyNext) ? "next" : null;
+    /** What this key is to scanning (see `switchKey`): the settings are read as they are now. */
+    const classify = (e: KeyboardEvent) => {
+      const { scanning, typingKeys, scanKeyNext, scanKeySelect } = useSettings.getState();
+      return switchKey(e, {
+        inField: isTypingTarget(e.target),
+        active: scanner.state().active,
+        scanning,
+        typingKeys,
+        scanKeyNext,
+        scanKeySelect,
+      });
     };
     const claim = (e: KeyboardEvent) => {
       e.preventDefault();
@@ -102,27 +99,21 @@ export function useScanning(board: ScanBoard): void {
     };
     const onKeyDown = (e: KeyboardEvent) => {
       if (scanKeysHeld()) return;
-      if (isTypingTarget(e.target)) {
-        const chord = inField(e);
-        if (!chord) return;
-        claim(e);
-        if (e.repeat) return;
-        if (chord === "keyboard") showKeyboard();
-        else if (chord === "next") scanner.next();
-        else scanner.select();
-        return;
-      }
-      const key = which(e);
+      const key = classify(e);
       if (!key) return;
       claim(e);
       if (e.repeat) return;
+      if (key === "keyboard") return showKeyboard();
+      const started = scanner.state().active;
       if (key === "next") scanner.next();
       else scanner.select();
+      // Started from inside a box: the ring goes to the typing panel, as if the box had just been focused.
+      if (!started && isTypingTarget(e.target)) onFocus();
     };
     // A key's release can click a focused button (Space does), so it is held back too.
     const onKeyUp = (e: KeyboardEvent) => {
       if (scanKeysHeld()) return;
-      if (isTypingTarget(e.target) ? inField(e) : which(e)) claim(e);
+      if (classify(e)) claim(e);
     };
     const onFocus = () => {
       const field = isTypingTarget(document.activeElement) ? document.activeElement : null;
