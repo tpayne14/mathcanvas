@@ -1,4 +1,5 @@
 import { graphLinkOf, type Command } from "./commands";
+import { linkedFunctions } from "./linkedFunctions";
 import { readTableRows, viewportAround } from "./tablePoints";
 import { deepEqual } from "./equality";
 import { createEquation, createGeometry, createGraph, createPicture, createShape, createText } from "./factories";
@@ -172,6 +173,7 @@ export function createActions(store: WorkspaceStore): WorkspaceActions {
       execute: (command, label, coalesce) =>
         store.getState().execute(command, label, coalesce ? { coalesce } : undefined),
       autoLabel: (obj) => nextAutoLabel(doc(), obj),
+      linked: (graph) => linkedFunctions(doc(), graph),
     }),
     ...createFrameActions({ doc, execute }),
     ...createGeometryActions({

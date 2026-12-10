@@ -222,9 +222,9 @@ function GraphBox({
           />
         )}
       </div>
-      {own.parameters.length ? (
+      {graph.parameters.length ? (
         <GraphSliders
-          parameters={own.parameters}
+          parameters={graph.parameters}
           // While it's edited the same sliders are in the editor's panel; these keep their room so the graph
           // doesn't change size, but can't be used or found twice.
           idle={editing}

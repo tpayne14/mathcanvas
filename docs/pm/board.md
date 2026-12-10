@@ -31,7 +31,6 @@ The owner's own items, from the roadmap. (The prototype testing, 0.3, was judged
 ## In progress
 
 - **M4. Switch scanning: the engine and the shell (2.2)** (9 December 2026, Sonnet worker for the project manager session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ), Track M.
-- **G5. Check the track** (9 December 2026, Sonnet worker for the project manager session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ), Track G.
 
 ---
 
@@ -49,13 +48,13 @@ Phase 2, in two tracks at once (the owner's decision, 9 December 2026). Steps ar
 
 **Track G, the rest of 2.9 (in order):**
 
-
 **Low priority, whenever it turns up:** **Sync: a shape left out after a rare merge.** The random three-store sync test (`sync.test.ts`) finds, about once in 25,000 runs, a shape that merges into one with no `size`. Its client ids come from the seed, so a failure replays from the seed fast-check prints: replay it, find the commands, and keep that object whole as `shapeContent` does for kind and points.
 
 ---
 
 ## Done
 
+- **10 December 2026:** Phase 2, Step G5 (check track G): Track G is done. Axe passes on a board with a linked table and a linked equation in all three themes; a linked equation's letters have sliders on the graph; the full Chromium e2e passes. Left open, none blocking, listed in Progress (the graph's edit panel and Interactive graphing don't show linked curves or points; the table fill uses only the first function).
 - **9 December 2026:** Fixed the flaky `geometry-tools.spec.ts:301` (and `:276`, the same cause): opening Geometry's Snap panel resizes the stage a moment before the app notices and starts the plot's glide, so the test's wait for the glide to finish returned too early and the clicks that followed (measured from the plot's old box) missed. The app now marks the stage `data-layout-stale` from the moment its room changes until the glide begins, and the e2e helper `zoomSettled` waits for that too. 20 of 20 clean repeats of the two tests; all 48 geometry e2e pass.
 - **9 December 2026:** Phase 2, Step G4 (Link Function to Graph, the owner's request): with an equation and a graph selected, the right-click menu links them; the graph draws the equation as one more function and follows it as it is typed; Unlink is in both objects' More menus; "link to graph" and "unlink from graph" work from the command box and by voice (a selected table too); Details and read-aloud say what each is linked to. Unit tests and e2e pass in Chromium.
 - **9 December 2026:** Phase 2, Step M3 (dwell to click, 2.3): Settings → Drawing has a Dwell to click switch and a time (0.5 to 3 seconds). With it on, resting the mouse, an eye tracker's pointer or a head pointer on a button, a menu item or a switch for that long presses it, and on the board it selects the object under it (Select tool only: dwell never draws). A ring fills while it waits (a still dashed outline with Reduce motion); after a press nothing repeats until the pointer has left. Dwell is kept in profiles and on in the Eye gaze profile; the key hint says "Rest on a button to press it". Settings is now version 12. Unit tests and `e2e/dwell.spec.ts`. Only on `redesign`.

@@ -121,6 +121,8 @@ interface Context {
   execute(command: Command, label: string, coalesce?: string): boolean;
   /** The next automatic label for an object like this one ("Number line 2"). */
   autoLabel?(obj: DocObject): string;
+  /** The functions that equations linked to this graph add to it (Phase 2, step G4): their letters have sliders too. */
+  linked?(graph: Graph): readonly GraphFunction[];
 }
 
 /** An automatic label, which follows the graph when it changes between a graph and a number line. */
@@ -135,10 +137,19 @@ function clampToRange(value: number, p: Pick<GraphParameter, "min" | "max">): nu
   return Math.min(p.max, Math.max(p.min, value));
 }
 
-export function createMathActions({ get, execute, autoLabel }: Context): MathActions {
+export function createMathActions({ get, execute, autoLabel, linked }: Context): MathActions {
   const graph = (id: ObjectId): Graph | undefined => {
     const obj = get(id);
     return obj?.type === "graph" ? obj : undefined;
+  };
+  /**
+   * The graph with the sliders it shows: its own functions' letters, and those of the equations linked to it
+   * (a letter that has none yet starts at the usual value), so a slider on the board for any of them can be moved.
+   */
+  const slidered = (id: ObjectId): Graph | undefined => {
+    const g = graph(id);
+    const extra = g && linked ? linked(g) : [];
+    return g && extra.length ? { ...g, parameters: parametersFor([...g.functions, ...extra], g.parameters) } : g;
   };
   /** The label for a graph shown another way: a new automatic one if it had one ("Graph 2" → "Number line 1"). */
   const relabel = (g: Graph, display: GraphDisplay): string =>
@@ -268,7 +279,7 @@ export function createMathActions({ get, execute, autoLabel }: Context): MathAct
     },
 
     setParameter(id, name, value) {
-      const g = graph(id);
+      const g = slidered(id);
       const param = g?.parameters.find((p) => p.name === name);
       if (!g || !param) return false;
       const clamped = clampToRange(value, param);
@@ -281,7 +292,7 @@ export function createMathActions({ get, execute, autoLabel }: Context): MathAct
     },
 
     typeParameter(id, name, value) {
-      const g = graph(id);
+      const g = slidered(id);
       const param = g?.parameters.find((p) => p.name === name);
       if (!g || !param || !Number.isFinite(value)) return false;
       const next = { ...param, value, min: Math.min(param.min, value), max: Math.max(param.max, value) };
@@ -299,7 +310,7 @@ export function createMathActions({ get, execute, autoLabel }: Context): MathAct
     },
 
     setParameterRange(id, name, range) {
-      const g = graph(id);
+      const g = slidered(id);
       const param = g?.parameters.find((p) => p.name === name);
       if (!g || !param) return false;
       const next = { ...param, ...range };

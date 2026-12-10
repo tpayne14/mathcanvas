@@ -98,4 +98,22 @@ test.describe("Link Function to Graph", () => {
       });
     await expect(linkedCurves(page)).toHaveCount(1);
   });
+
+  test("a linked equation's letters get sliders on the graph, and moving one moves the line", async ({ page }) => {
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 500, y: 0 });
+    await addWithKeyboard(page, { kind: "Formula", latex: "y=mx+b", x: 30, y: 300 });
+    await linkThem(page);
+    const curve = linkedCurves(page);
+    await expect(curve).toHaveCount(1);
+    const slider = page.locator('[data-math="graph"] [data-parameter="m"]');
+    await expect(slider).toBeVisible();
+    const before = await curve.getAttribute("d");
+    await slider.fill("3");
+    await expect.poll(() => curve.getAttribute("d")).not.toBe(before);
+    const graph = (await boardObjects(page)).find((o) => o.type === "graph") as unknown as {
+      parameters: { name: string; value: number }[];
+    };
+    expect(graph.parameters.find((p) => p.name === "m")?.value).toBe(3);
+  });
 });
