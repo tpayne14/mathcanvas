@@ -27,6 +27,21 @@ async function turnScanningOn(page: Page, mode: "One switch" | "Two switches", k
   await expect(dialog).toBeHidden();
 }
 
+/** From the top of the scan: the text box on the board, its bar, and Edit: only the two switches. */
+async function editTextWithSwitches(page: Page) {
+  await page.keyboard.press("Enter");
+  await scanTo(page, "Board");
+  await page.keyboard.press("Enter");
+  await expect(label(page)).toHaveText(/Hello|Hi|Text/);
+  await page.keyboard.press("Enter");
+  // Chosen: the text is selected and its bar is scanned. Edit is the first item of the bar's "Text tools" group.
+  await expect.poll(() => selectedIds(page)).toHaveLength(1);
+  await scanTo(page, /^Text tools/);
+  await page.keyboard.press("Enter");
+  await expect(label(page)).toHaveText("Edit");
+  await page.keyboard.press("Enter");
+}
+
 type Shape = { id: string; style: { stroke: string } };
 
 test.describe("switch scanning, the board and the contextual bar", () => {
@@ -83,10 +98,8 @@ test.describe("switch scanning, the board and the contextual bar", () => {
     await page.keyboard.press("Escape");
     await turnScanningOn(page, "Two switches");
     await focusBoard(page);
-    await page.keyboard.press("Enter");
-    // Open the text for editing by double-click (setup); the rest is the switch.
-    const text = (await boardObjects(page))[0] as unknown as { id: string };
-    await page.locator(`[data-object-id="${text.id}"]`).first().dblclick();
+    // Open the text for editing with Edit on its bar; every press is a switch.
+    await editTextWithSwitches(page);
     const editor = page.locator(".mc-text-editor");
     await expect(editor).toBeVisible();
     await expect(
@@ -127,8 +140,10 @@ test.describe("switch scanning, the board and the contextual bar", () => {
     await turnScanningOn(page, "One switch");
     await focusBoard(page);
     await page.keyboard.press("Enter");
+    // Select the text and press Edit on its bar (with the pointer: this test is about the keys in the box).
     const text = (await boardObjects(page))[0] as unknown as { id: string };
-    await page.locator(`[data-object-id="${text.id}"]`).first().dblclick();
+    await page.locator(`[data-object-id="${text.id}"]`).first().click();
+    await page.getByRole("toolbar", { name: "Text tools" }).getByRole("button", { name: "Edit", exact: true }).click();
     const editor = page.locator(".mc-text-editor");
     await expect(page.getByTestId("typing-panel")).toBeVisible();
     // Alt + K in a text box (not a math box) says what the keyboard is for, and stays in the box.
@@ -146,9 +161,7 @@ test.describe("switch scanning, the board and the contextual bar", () => {
     await page.keyboard.press("Escape");
     await turnScanningOn(page, "Two switches", true);
     await focusBoard(page);
-    await page.keyboard.press("Enter");
-    const text = (await boardObjects(page))[0] as unknown as { id: string };
-    await page.locator(`[data-object-id="${text.id}"]`).first().dblclick();
+    await editTextWithSwitches(page);
     const editor = page.locator(".mc-text-editor");
     await expect(editor).toBeVisible();
     const panel = page.getByTestId("typing-panel");
