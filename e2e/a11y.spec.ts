@@ -54,6 +54,49 @@ test.describe("axe: no serious or critical violations", () => {
       await expectAccessible(page, testInfo, `graph-${theme}`);
     });
 
+    test(`a linked table and a linked equation on a graph, ${theme} theme`, async ({ page }, testInfo) => {
+      await openApp(page);
+      await setTheme(page, theme);
+      await openApp(page);
+      await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 500, y: 100 });
+      await addWithKeyboard(page, { kind: "Formula", latex: "y=2x+1", x: 30, y: 400 });
+      await addWithKeyboard(page, { kind: "Table", x: 30, y: 120 });
+      // Link both to the graph (as the menus do), with a table row that isn't numbers so its mark shows.
+      await page.evaluate(() => {
+        type Obj = { id: string; type: string };
+        type Hook = {
+          workspace: {
+            store: { getState(): { doc: { order: string[]; objects: Record<string, Obj> } } };
+            actions: {
+              update(id: string, patch: unknown): boolean;
+              linkGraph(source: string, graph: string, fill?: boolean): boolean;
+            };
+          };
+        };
+        const { workspace } = (window as unknown as { __mathcanvas: Hook }).__mathcanvas;
+        const { doc } = workspace.store.getState();
+        const of = (type: string) => doc.objects[doc.order.find((id) => doc.objects[id]!.type === type)!]!;
+        const cells = [
+          ["x", "y"],
+          ["1", "2"],
+          ["three", "4"],
+          ["5", ""],
+          ["", ""],
+        ];
+        workspace.actions.update(of("table").id, { cells });
+        workspace.actions.linkGraph(of("table").id, of("graph").id);
+        workspace.actions.linkGraph(of("equation").id, of("graph").id);
+      });
+      await expect(page.locator('[data-math="graph"] [data-function^="equation:"]')).toHaveCount(1);
+      await expect(page.locator('[data-testid="graph-pieces"] [data-point^="table:"]')).toHaveCount(1);
+      await expect(page.locator('[data-part="skipped"]')).toHaveCount(2);
+      // The graph selected, then the table: each with its bar and Details saying what it is linked to.
+      await outlineItems(page).first().click();
+      await expectAccessible(page, testInfo, `linked-graph-${theme}`);
+      await outlineItems(page).nth(2).click();
+      await expectAccessible(page, testInfo, `linked-table-${theme}`);
+    });
+
     test(`editing a graph on the board, and the style toolbar, ${theme} theme`, async ({ page }, testInfo) => {
       await openApp(page);
       await setTheme(page, theme);

@@ -136,3 +136,42 @@ describe("“link to graph” by voice (step G4)", () => {
     expect(run("unlinkGraph")).toMatchObject({ ok: true, message: expect.stringContaining("isn't linked") });
   });
 });
+
+describe("sliders for a linked equation's letters (step G5)", () => {
+  const setup = () => {
+    const store = createWorkspaceStore(
+      documentOf([
+        createGraph({ id: "g", position: at, functions: ["y=x"] }),
+        { ...createEquation({ id: "e", position: at, latex: "y=mx+b" }), graphLink: "g" },
+      ]),
+    );
+    return { store, actions: createActions(store) };
+  };
+  const params = (store: ReturnType<typeof setup>["store"]) =>
+    (store.getState().doc.objects.g as unknown as { parameters: { name: string; value: number; max: number }[] })
+      .parameters;
+
+  it("moves a slider for a letter only the linked equation uses, as one undo step", () => {
+    const { store, actions } = setup();
+    expect(params(store)).toEqual([]);
+    expect(actions.setParameter("g", "m", 3)).toBe(true);
+    expect(params(store).find((p) => p.name === "m")?.value).toBe(3);
+    expect(params(store).map((p) => p.name)).toEqual(["b", "m"]);
+    expect(store.getState().past).toHaveLength(1);
+    actions.undo();
+    expect(params(store)).toEqual([]);
+  });
+
+  it("types a value past the range and sets the range, for those letters too", () => {
+    const { store, actions } = setup();
+    expect(actions.typeParameter("g", "b", 25)).toBe(true);
+    expect(params(store).find((p) => p.name === "b")).toMatchObject({ value: 25, max: 25 });
+    expect(actions.setParameterRange("g", "m", { max: 20 })).toBe(true);
+    expect(params(store).find((p) => p.name === "m")?.max).toBe(20);
+  });
+
+  it("still refuses a letter nothing uses", () => {
+    const { actions } = setup();
+    expect(actions.setParameter("g", "q", 2)).toBe(false);
+  });
+});

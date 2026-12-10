@@ -30,7 +30,7 @@ The owner's own items, from the roadmap. (The prototype testing, 0.3, was judged
 
 ## In progress
 
-- **G5. Check the track** (9 December 2026, Sonnet worker for the project manager session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ), Track G.
+Nothing claimed now.
 
 ---
 
@@ -54,6 +54,7 @@ Phase 2, in two tracks at once (the owner's decision, 9 December 2026). Steps ar
 
 ## Done
 
+- **10 December 2026:** Phase 2, Step G5 (check track G): Track G is done. Axe passes on a board with a linked table and a linked equation in all three themes; a linked equation's letters have sliders on the graph; the full Chromium e2e passes. Left open, none blocking, listed in Progress (the graph's edit panel and Interactive graphing don't show linked curves or points; the table fill uses only the first function).
 - **9 December 2026:** Phase 2, Step M4 (switch scanning, part 1: the engine and the shell, 2.2): Settings has a Switch scanning section (off, one switch, two switches; how long the ring stays on each item; the two keys, Space to move and Enter to choose by default, changed with a Change button). A ring (thick outline, dashed edge, hatched fill, still with Reduce motion) moves over the top corners, the dock and the bottom corners, then their groups, then their buttons; with one switch it moves by itself, with two one switch moves it and the other chooses; an open menu or dialog is scanned on its own. Every level ends with Back and Exit scanning. In a text or math box the keys type as usual and scanning waits. The Switch profile turns it on (one switch). The key hint says which keys do what. Settings is now version 13. The board and the contextual bar come in M5. Unit tests and `e2e/switch-scanning.spec.ts`. Only on `redesign`.
 - **9 December 2026:** Fixed the flaky `geometry-tools.spec.ts:301` (and `:276`, the same cause): opening Geometry's Snap panel resizes the stage a moment before the app notices and starts the plot's glide, so the test's wait for the glide to finish returned too early and the clicks that followed (measured from the plot's old box) missed. The app now marks the stage `data-layout-stale` from the moment its room changes until the glide begins, and the e2e helper `zoomSettled` waits for that too. 20 of 20 clean repeats of the two tests; all 48 geometry e2e pass.
 - **9 December 2026:** Phase 2, Step G4 (Link Function to Graph, the owner's request): with an equation and a graph selected, the right-click menu links them; the graph draws the equation as one more function and follows it as it is typed; Unlink is in both objects' More menus; "link to graph" and "unlink from graph" work from the command box and by voice (a selected table too); Details and read-aloud say what each is linked to. Unit tests and e2e pass in Chromium.
