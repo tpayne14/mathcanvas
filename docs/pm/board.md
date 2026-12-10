@@ -32,6 +32,8 @@ The owner's own items, from the roadmap. (The prototype testing, 0.3, was judged
 
 - **A1. Quadratics: reading and checking (2.8)** (10 December 2026, Sonnet worker for the project manager session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ), Track A.
 
+- **M6. A big-key math keyboard (2.4), with two fixes first: typing with one switch, and Edit on a text bar** (10 December 2026, Sonnet worker for the project manager session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ), Track M.
+
 ---
 
 ## Up next
@@ -40,10 +42,9 @@ Phase 2, in two tracks at once (the owner's decision, 9 December 2026). Steps ar
 
 **Track M, motor and writing (in order):**
 
-1. **M6. A big-key math keyboard (2.4).**
-2. **M7. More by voice (2.6).**
-3. **M8. Math prediction (2.7).**
-4. **M9. Check the track.**
+1. **M7. More by voice (2.6).**
+2. **M8. Math prediction (2.7).**
+3. **M9. Check the track.**
 
 **Track A, 2.8 systems and quadratics (in order, after the Track G follow-up):**
 
