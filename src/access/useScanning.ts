@@ -128,8 +128,8 @@ export function useScanning(board: ScanBoard): void {
       const field = isTypingTarget(document.activeElement) ? document.activeElement : null;
       scanner.typing(field !== null);
       useScan.setState({ field: field && scanner.state().typing ? fieldBox(field) : null });
-      // The panel is drawn after this: read the level again once it is there.
-      if (field) setTimeout(() => scanner.refresh(), 60);
+      // The panel is drawn (or a popup the box had open is gone) after this: read the level again once it is.
+      setTimeout(() => scanner.refresh(), 60);
     };
     const onBlur = () => setTimeout(onFocus);
     const onMove = () => {

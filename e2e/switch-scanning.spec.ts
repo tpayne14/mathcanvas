@@ -87,7 +87,9 @@ test.describe("switch scanning", () => {
     await expect(label(page)).toHaveText("Top corners");
   });
 
-  test("Back goes up a level, and the keys type as usual in a text box while scanning waits", async ({ page }) => {
+  test("Back goes up a level, and the keys type as usual in a text box while the ring waits on its panel", async ({
+    page,
+  }) => {
     await openApp(page);
     await turnScanningOn(page, "Two switches");
     await focusBoard(page);
@@ -105,12 +107,14 @@ test.describe("switch scanning", () => {
     await expect(box).toBeFocused();
     await page.keyboard.type("a b");
     await expect(box).toHaveValue("a b");
-    await expect(label(page)).toHaveText("Dock");
-    await expect(page.locator(".mc-scan-ring")).toHaveCount(0);
+    // The ring is on the typing panel beside the box (Step M5), not on the page behind it.
+    await expect(page.getByTestId("typing-panel")).toBeVisible();
+    await expect(label(page)).toHaveText("Done typing");
     await page.keyboard.press("Escape");
-    // Out of the box, scanning is back where it was.
+    // Out of the box, scanning is back at the top.
     await focusBoard(page);
-    await expect(label(page)).toHaveText("Dock");
+    await expect(page.getByTestId("typing-panel")).toBeHidden();
+    await expect(label(page)).toHaveText("Top corners");
     await expect(page.locator(".mc-scan-ring")).toBeVisible();
   });
 
