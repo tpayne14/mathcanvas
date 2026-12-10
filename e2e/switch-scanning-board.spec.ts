@@ -34,8 +34,10 @@ async function editTextWithSwitches(page: Page) {
   await page.keyboard.press("Enter");
   await expect(label(page)).toHaveText(/Hello|Hi|Text/);
   await page.keyboard.press("Enter");
-  // Chosen: the text is selected and its bar is scanned. Edit is the first item of the bar's "Text tools" group.
+  // Chosen: the text is selected and the ring goes into its bar, first to Color. Edit is the first item of the bar's
+  // "Text tools" group.
   await expect.poll(() => selectedIds(page)).toHaveLength(1);
+  await expect(label(page)).toHaveText(/^Color/);
   await scanTo(page, /^Text tools/);
   await page.keyboard.press("Enter");
   await expect(label(page)).toHaveText("Edit");

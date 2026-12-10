@@ -38,6 +38,8 @@ export interface ScanBoard {
 
 /** How long after an object is chosen before its bar is looked for (it is placed once it has been drawn). */
 export const BAR_DELAY_MS = 80;
+/** How many times it looks (BAR_DELAY_MS apart) before giving up and leaving the ring at the top. */
+export const BAR_TRIES = 12;
 
 /** Elements that split what is inside them into groups (a toolbar, a labelled group, a navigation). */
 const GROUPING = "nav,header,footer,fieldset,[role=group],[role=radiogroup],[role=toolbar],[role=menu],[role=list]";
@@ -422,16 +424,23 @@ export function createScanner(options: ScannerOptions): Scanner {
     startTimer();
     if (node.opensBar && !typingMode) {
       const mark = acts;
-      setTimeout(() => {
-        if (mark !== acts || !active || typingMode || stack.length !== 1) return;
-        refresh();
-        const bar = stack[0]!.nodes.find((n) => n.tag === "bar");
-        const items = bar?.children?.() ?? [];
-        if (!items.length) return;
-        stack.push({ nodes: withEnds(items, 1), index: 0 });
-        show(true);
-        startTimer();
-      }, BAR_DELAY_MS);
+      // The bar is drawn a little after the object is chosen (longer when the page is busy): look again, a few times,
+      // until it is there, as long as nothing else has been done.
+      const lookForBar = (tries: number) =>
+        setTimeout(() => {
+          if (mark !== acts || !active || typingMode || stack.length !== 1) return;
+          refresh();
+          const bar = stack[0]!.nodes.find((n) => n.tag === "bar");
+          const items = bar?.children?.() ?? [];
+          if (!items.length) {
+            if (tries > 1) lookForBar(tries - 1);
+            return;
+          }
+          stack.push({ nodes: withEnds(items, 1), index: 0 });
+          show(true);
+          startTimer();
+        }, BAR_DELAY_MS);
+      lookForBar(BAR_TRIES);
     }
   }
 

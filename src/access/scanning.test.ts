@@ -1,5 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { buildScanTree, createScanner, isTypingTarget, keyName, type Scanner } from "./scanning";
+import {
+  BAR_DELAY_MS,
+  BAR_TRIES,
+  buildScanTree,
+  createScanner,
+  isTypingTarget,
+  keyName,
+  type Scanner,
+} from "./scanning";
 
 /** A page shaped like the shell: two top islands, a dock with a divider, and two bottom islands. */
 function shell() {
@@ -355,6 +363,46 @@ describe("the board, the contextual bar, the drawers and typing", () => {
     // Back at the top, where the bar is the first region.
     expect(scanner.state().depth).toBe(0);
     expect(here()).toBe("Oval tools");
+  });
+
+  it("looks again for a bar that is drawn late, and goes into it once it is there", () => {
+    const late = { ...board, select: (id: string) => void selected(id) };
+    scanner.destroy();
+    scanner = createScanner({
+      mode: () => "two",
+      intervalMs: () => 1000,
+      board: late,
+      highlight: (_box, node) => node && at.push(node.label),
+    });
+    scanner.select();
+    scanner.next();
+    scanner.next();
+    scanner.next();
+    scanner.select();
+    scanner.select(); // Rectangle 1 chosen: no bar on the page yet
+    vi.advanceTimersByTime(BAR_DELAY_MS * 3);
+    expect(scanner.state().depth).toBe(0);
+    document.body.insertAdjacentHTML(
+      "beforeend",
+      `<div role="toolbar" data-floating-bar="" aria-label="Rectangle tools"><div role="group" aria-label="Color"><button aria-label="Red"></button></div></div>`,
+    );
+    vi.advanceTimersByTime(BAR_DELAY_MS * 2);
+    expect(scanner.state().depth).toBe(1);
+    expect(here()).toBe("Red");
+  });
+
+  it("gives up looking for a bar that never comes, leaving the ring at the top", () => {
+    const none = { ...board, select: (id: string) => void selected(id) };
+    scanner.destroy();
+    scanner = createScanner({ mode: () => "two", intervalMs: () => 1000, board: none, highlight: () => {} });
+    scanner.select();
+    scanner.next();
+    scanner.next();
+    scanner.next();
+    scanner.select();
+    scanner.select();
+    vi.advanceTimersByTime(BAR_DELAY_MS * (BAR_TRIES + 2));
+    expect(scanner.state().depth).toBe(0);
   });
 
   it("does not go to the bar if something else was done in between", () => {
