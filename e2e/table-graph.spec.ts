@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
-import { addWithKeyboard, boardObjects, expectAccessible, openApp } from "./helpers";
+import { addWithKeyboard, boardElement, boardObjects, expectAccessible, openApp } from "./helpers";
 
 /** A table linked to a graph (Phase 2, step G2): its rows are plotted as points, live as cells are typed. */
 
@@ -85,6 +85,9 @@ test.describe("a table linked to a graph", () => {
     await page.mouse.click(700, 250);
     await page.keyboard.press("Escape");
     await expect(page.locator('[data-object-type="graph"], [data-math="graph"]').first()).toBeVisible();
+    // Finishing the graph's field hands the focus back to the board a frame later; a menu opened before that
+    // is closed by it, so the right-click waits for the board to have the focus.
+    await expect(boardElement(page)).toBeFocused();
     await page.mouse.click(340, 340, { button: "right" });
     await page.getByRole("menuitem", { name: "Link to graph…" }).click();
     const dialog = page.getByRole("dialog", { name: "Link to graph" });
