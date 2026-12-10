@@ -6,6 +6,10 @@ import { safeMarkup, sanitizeMathMarkup } from "./equationMarkup";
 // MathLive's element class isn't defined under jsdom; static markup doesn't need it.
 vi.mock("../../math/mathlive-setup", () => ({}));
 
+// The two property tests below run 400 random inputs each: about 2 s when idle, several times that under load.
+const PROPERTY_RUNS = 400;
+vi.setConfig({ testTimeout: Math.max(15_000, PROPERTY_RUNS * 50) });
+
 const ALLOWED_TAGS = new Set(["span", "svg", "path", "line", "polygon"]);
 
 /** Every element and attribute in some markup, parsed the way the page would. */
@@ -204,7 +208,7 @@ describe("property", () => {
       fc.property(latexish, (latex) => {
         expectHarmless(safeMarkup(latex));
       }),
-      { numRuns: 400 },
+      { numRuns: PROPERTY_RUNS },
     );
   });
 
@@ -237,7 +241,7 @@ describe("property", () => {
       fc.property(html, (dirty) => {
         expectHarmless(sanitizeMathMarkup(dirty));
       }),
-      { numRuns: 400 },
+      { numRuns: PROPERTY_RUNS },
     );
   });
 });

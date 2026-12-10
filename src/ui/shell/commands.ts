@@ -21,6 +21,8 @@ export type Run =
   | { readonly type: "board"; readonly command: BoardCommand; readonly heard: string }
   | { readonly type: "tool"; readonly tool: AppTool }
   | { readonly type: "shell"; readonly action: ShellAction }
+  /** A way of solving a quadratic, typed as words while solving a line at a time. */
+  | { readonly type: "solveMove"; readonly words: string }
   /** Typed math: add it as an equation, and with `solve` start solving it step by step. */
   | { readonly type: "typedMath"; readonly latex: string; readonly solve: boolean };
 
@@ -41,6 +43,14 @@ const board = (id: string, label: string, kind: string, words: string, command: 
   kind,
   words,
   run: { type: "board", command, heard: label },
+});
+
+const solveMove = (words: string, label: string, extra: string): Suggestion => ({
+  id: `solve-${words.split(" ").join("-")}`,
+  label,
+  kind: "Math",
+  words: `solving step quadratic ${extra}`,
+  run: { type: "solveMove", words },
 });
 
 const shell = (id: string, label: string, words: string, action: ShellAction): Suggestion => ({
@@ -91,6 +101,10 @@ export function allSuggestions(): Suggestion[] {
     board("add-oval", "Add an oval", "Add", "shape circle ellipse", { kind: "addShape", shape: "ellipse" }),
     board("add-diamond", "Add a diamond", "Add", "shape", { kind: "addShape", shape: "diamond" }),
     board("solve", "Solve the equation", "Math", "solving steps", { kind: "solve", target: null }),
+    solveMove("factor", "Factor (while solving)", "quadratic product brackets"),
+    solveMove("complete the square", "Complete the square (while solving)", "quadratic perfect square"),
+    solveMove("use the quadratic formula", "Use the quadratic formula (while solving)", "quadratic discriminant"),
+    solveMove("square root both sides", "Square root both sides (while solving)", "quadratic root plus minus"),
     board("edit", "Edit what's selected", "Edit", "change", { kind: "edit", target: null }),
     board("square", "Make the graph square", "Edit", "circles round aspect", { kind: "square" }),
     board("link-graph", "Link to graph", "Edit", "equation function table plot follow", { kind: "linkGraph" }),

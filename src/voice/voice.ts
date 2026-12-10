@@ -97,9 +97,20 @@ export function setBoardCommands(handler: BoardCommands | null) {
 export function runTypedCommand(text: string, command?: BoardCommand): boolean {
   if (!boardCommands) return false;
   let chosen = command;
+  // Something covers the board (solving a line at a time): what's typed is its command first, as when said. A
+  // board command typed meanwhile still works, so its failure is only told when the board has no such command.
+  const modeOutcome = !chosen && modeCommands ? modeCommands([text]) : null;
+  if (modeOutcome?.ok) {
+    if (modeOutcome.announce) announce(modeOutcome.message);
+    return true;
+  }
   if (!chosen) {
     const parsed = boardCommand([text]);
-    if (!parsed) return false;
+    if (!parsed) {
+      if (!modeOutcome) return false;
+      fail(text, modeOutcome.message);
+      return true;
+    }
     if (parsed.kind === "error") {
       fail(parsed.heard, parsed.message);
       return true;

@@ -1176,6 +1176,8 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
       requestAnimationFrame(() => {
         if (run.type === "board") {
           runTypedCommand(run.heard || text, run.command);
+        } else if (run.type === "solveMove") {
+          if (!runTypedCommand(run.words)) announce("Start solving an equation first, then say or type this.");
         } else if (run.type === "tool") {
           chooseTool(run.tool);
           announce(`${TOOL_INFO[run.tool].label} tool`);

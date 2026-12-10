@@ -586,6 +586,17 @@ export const VOICE_COMMANDS: { readonly where: string; readonly rows: readonly [
     ],
   },
   {
+    where: "Solving step by step",
+    rows: [
+      ["“hint”, “check it”, “take it back”, “done”", "Ask for a hint, check the line, take back the last one, or stop"],
+      ["Any step, like “2x equals 4”", "Typed in the boxes, to check"],
+      ["“factor”", "Writes the factored line of a quadratic in the boxes, ready to check"],
+      ["“complete the square”", "Writes the next line of completing the square, one move at a time"],
+      ["“use the quadratic formula”", "Writes the next line of the quadratic formula, one move at a time"],
+      ["“square root both sides”", "Writes the line with both square roots, positive and negative"],
+    ],
+  },
+  {
     where: "In a math field",
     rows: [
       ["Any math, like “y equals 2 x plus 1”", "Typed at the cursor"],

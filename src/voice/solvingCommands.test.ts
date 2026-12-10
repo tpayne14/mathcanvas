@@ -22,6 +22,11 @@ describe("voice commands while solving step by step", () => {
     ["done", { kind: "done" }],
     ["2x equals 4", { kind: "step", latex: "2x=4" }],
     ["x is greater than negative 3", { kind: "step", latex: "x>-3" }],
+    ["factor", { kind: "move", move: "factor" }],
+    ["Factor it.", { kind: "move", move: "factor" }],
+    ["complete the square", { kind: "move", move: "completeSquare" }],
+    ["use the quadratic formula", { kind: "move", move: "formula" }],
+    ["square root both sides", { kind: "move", move: "squareRoot" }],
     ["x plus 2 equals 0 or x plus 3 equals 0", { kind: "step", latex: "x+2=0\\lor x+3=0" }],
   ])("%s", (words, command) => {
     expect(said(words)).toEqual(command);

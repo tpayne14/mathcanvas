@@ -11,6 +11,7 @@ import {
   checkStep,
   describeSolving,
   hintFor,
+  quadraticStepFor,
   phraseText,
   solvedMessage,
   solvedState,
@@ -391,6 +392,15 @@ export function SolveSteps({ equation, actions, onClose, canvas, read }: SolveSt
         if (!steps.length) return { ok: false, message: "There are no lines to take back yet.", heard };
         takeBack();
         return said("Took back the last line");
+      case "move": {
+        const made = quadraticStepFor(last, variable, command.move);
+        if (made.kind === "error") return { ok: false, message: phraseText(made.message), heard };
+        writeInto(made.latex);
+        return said(
+          `${phraseText(made.phrase)} The next line is in the boxes: ${speakLatex(made.latex)}. Say “check” or press Enter to check it.`,
+          true,
+        );
+      }
       case "step":
         writeInto(command.latex);
         return said(`Typed ${speakLatex(command.latex)}. Say “check” or press Enter to check it.`, true);

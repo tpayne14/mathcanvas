@@ -255,6 +255,41 @@ test.describe("solving step by step, on the board", () => {
     );
   });
 
+  test("x² + 5x + 6 = 0 solved by factoring: “factor” by voice, then the hints split it and solve each", async ({
+    page,
+  }, testInfo) => {
+    await fakeRecognition(page);
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Formula", latex: "x^2+5x+6=0" });
+    await focusBoard(page);
+    await talk(page, "solve this");
+    await expect(card(page)).toBeVisible();
+    await page.locator("[data-solve-hint]").focus();
+
+    // Away from the fields, “factor” writes the factored line into the boxes; Enter checks it.
+    await talk(page, "factor");
+    await expect(right(page)).toHaveJSProperty("value", "0");
+    await expect(left(page)).not.toHaveJSProperty("value", "");
+    await right(page).focus();
+    await page.keyboard.press("Enter");
+    await expect(lines(page)).toHaveCount(2);
+    await expect(marks(page).first()).toHaveAttribute("data-mark", "ok");
+
+    // The hints take it from there: split into branches, then solve each branch.
+    const hint = page.locator("[data-solve-hint]");
+    for (const done of [3, 4]) {
+      await hint.click();
+      await expect(page.getByTestId("solve-hints")).toContainText("Hint:");
+      await hint.click();
+      await hint.click();
+      await page.keyboard.press("Enter");
+      await expect(lines(page)).toHaveCount(done);
+      await expect(marks(page).last()).toHaveAttribute("data-mark", "ok");
+    }
+    await expect(page.getByTestId("solve-solved")).toContainText("Solved");
+    await testInfo.attach("factored", { body: await page.screenshot(), contentType: "image/png" });
+  });
+
   test("an expression without an equals sign can't be solved, and says why", async ({ page }) => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Formula", latex: "2x+3" });

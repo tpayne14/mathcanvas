@@ -31,7 +31,6 @@ The owner's own items, from the roadmap. (The prototype testing, 0.3, was judged
 ## In progress
 
 - **M6. A big-key math keyboard (2.4), with two fixes first: typing with one switch, and Edit on a text bar** (10 December 2026, Sonnet worker for the project manager session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ), Track M.
-- **A2. Quadratics: hints, completing the square and the formula (2.8)** (10 December 2026, Sonnet worker for the project manager session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ), Track A.
 
 ---
 
@@ -57,6 +56,7 @@ Phase 2, in two tracks at once (the owner's decision, 9 December 2026). Steps ar
 
 ## Done
 
+- **10 December 2026:** Phase 2, Step A2 (quadratics, hints and methods, 2.8): hints pick factoring, square roots, completing the square or the quadratic formula by the line's form, each method is a checked line-by-line sequence, and “factor”, “complete the square”, “use the quadratic formula” and “square root both sides” write the next line (said, or typed in the command box). Also gave the two random-run property tests a timeout that scales with their runs. Unit tests and one e2e.
 - **10 December 2026:** Phase 2, Step A1 (quadratics, reading and checking, 2.8): the solver reads degree-2 equations and checks each line by its exact answers, names expand, factor, move a term, divide, square root (± kept) and the zero-product split, and takes branches on one line joined by “or”; solved branches, surds and no real solution are known. Unit tests and one e2e.
 - **10 December 2026:** Phase 2, Step M5 (switch scanning, part 2: the board and the contextual bar, 2.2): scanning now goes through the board's objects in reading order; choosing one selects it and scans the bar over it next (so a shape can be recolored with two switches only); the List and Details drawers are scanned when open; Back and Exit scanning end every level. A student is never stuck in a text or math box: a small panel beside it has Done typing and Keyboard (MathLive's on-screen keyboard until the big-key one in M6), the ring goes to it, and the switch reaches it by holding Alt with its usual key (Esc and Alt + K are the typed keys). Unit tests and `e2e/switch-scanning-board.spec.ts`. Only on `redesign`.
 - **10 December 2026:** Fixed the flaky `table-graph.spec.ts:82` (2 runs in 12 under load without the fix, 12 of 12 with it): finishing a graph's field hands the focus back to the board a frame later (`refocusBoard`), and the test's right-click on the table opened its menu before that, so the handback closed the menu. The test now waits for the board to have the focus first. A test-side wait on the real condition; no app change.
