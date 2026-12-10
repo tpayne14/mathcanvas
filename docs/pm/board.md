@@ -31,6 +31,7 @@ The owner's own items, from the roadmap. (The prototype testing, 0.3, was judged
 ## In progress
 
 - **M4. Switch scanning: the engine and the shell (2.2)** (9 December 2026, Sonnet worker for the project manager session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ), Track M.
+- **G follow-up: linked slider value kept** (10 December 2026, Sonnet worker for the project manager session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ), Track G.
 
 ---
 
