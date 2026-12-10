@@ -3,6 +3,7 @@ import { announce } from "../a11y/announcer";
 import { useSettings } from "../settings/settings";
 import { scanKeysHeld, useScan } from "./scanState";
 import { createScanner, isTypingTarget, type Box, type ScanBoard, type ScanNode } from "./scanning";
+import { useBigKeyboard } from "../ui/math/bigKeyboard";
 import { showKeyboard, switchKey } from "./typing";
 
 /** The ring over what is being scanned: a thick outline with a hatched fill (`.mc-scan-ring` in index.css). */
@@ -132,7 +133,15 @@ export function useScanning(board: ScanBoard): void {
     document.addEventListener("focusin", onFocus);
     document.addEventListener("focusout", onBlur);
     onFocus();
+    // The on-screen keyboard coming or going changes what a box being typed in can scan: read the level again once drawn.
+    let lastShown = useBigKeyboard.getState().height > 0;
+    const stopKeyboard = useBigKeyboard.subscribe((s) => {
+      if (s.height > 0 === lastShown) return;
+      lastShown = s.height > 0;
+      setTimeout(() => scanner.refresh(), 60);
+    });
     return () => {
+      stopKeyboard();
       window.removeEventListener("keydown", onKeyDown, true);
       window.removeEventListener("keyup", onKeyUp, true);
       window.removeEventListener("resize", onMove);

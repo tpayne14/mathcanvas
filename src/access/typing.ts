@@ -1,5 +1,7 @@
 import { announce } from "../a11y/announcer";
 import { isTypingTarget } from "./scanning";
+import { keyboardTarget, toggleBigKeyboard, useBigKeyboard } from "../ui/math/bigKeyboard";
+import { bigKeyboardChosen } from "../ui/math/keyboardPolicy";
 
 /**
  * What the typing panel's two buttons do (Step M5): a switch user in a text or math box needs a way out and a
@@ -59,10 +61,24 @@ export function doneTyping(): void {
   }, 30);
 }
 
-/** Opens MathLive's on-screen keyboard for the math box being typed in (the big-key one comes with Step M6). */
+/**
+ * The typing panel's Keyboard (and Alt + K): the big-key keyboard, when it is the one chosen (Step M6), for a math box
+ * or a text box; else MathLive's, for a math box.
+ */
 export function showKeyboard(): void {
   const field = document.activeElement;
-  if (field instanceof Element && field.closest("math-field") && window.mathVirtualKeyboard) {
+  const target = field instanceof Element ? keyboardTarget(field) : null;
+  if (bigKeyboardChosen()) {
+    if (!target) {
+      announce(
+        "The on-screen keyboard types into math boxes and text boxes. Use the device's keyboard here.",
+        "polite",
+      );
+      return;
+    }
+    toggleBigKeyboard();
+    announce(useBigKeyboard.getState().open ? "On-screen keyboard shown" : "On-screen keyboard hidden", "polite");
+  } else if (target?.kind === "math" && window.mathVirtualKeyboard) {
     window.mathVirtualKeyboard.show();
     announce("On-screen keyboard shown", "polite");
   } else {

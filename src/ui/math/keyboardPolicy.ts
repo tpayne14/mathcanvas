@@ -1,4 +1,35 @@
 import type { MathfieldElement } from "mathlive";
+import { useSettings } from "../../settings/settings";
+import { hideBigKeyboard, showBigKeyboard, toggleBigKeyboard, useBigKeyboard } from "./bigKeyboard";
+
+/** Whether the keyboard in use is the big-key one (Settings → Profiles, the math keyboard). */
+export const bigKeyboardChosen = () => useSettings.getState().mathKeyboard === "big";
+
+/**
+ * Brings up the math keyboard that is chosen: ours (big keys) or MathLive's. Ours also types into text boxes. With
+ * `toggle`, a second press puts it away again.
+ */
+export function showMathKeyboard(toggle = false): void {
+  if (bigKeyboardChosen()) {
+    window.mathVirtualKeyboard?.hide();
+    if (toggle) toggleBigKeyboard();
+    else showBigKeyboard();
+    return;
+  }
+  const keyboard = window.mathVirtualKeyboard;
+  if (toggle && keyboard?.visible) keyboard.hide();
+  else keyboard?.show();
+}
+
+/** Whether the keyboard that is chosen is showing now. */
+export const mathKeyboardShowing = () =>
+  bigKeyboardChosen() ? useBigKeyboard.getState().open : Boolean(window.mathVirtualKeyboard?.visible);
+
+/** Puts both keyboards away. */
+export function hideMathKeyboard(): void {
+  hideBigKeyboard();
+  window.mathVirtualKeyboard?.hide();
+}
 
 /**
  * Runs a math field's on-screen keyboard ourselves instead of leaving it to MathLive's "auto" policy.
@@ -15,14 +46,14 @@ export function manageKeyboard(field: MathfieldElement): () => void {
   const onPointerDown = (e: PointerEvent) => {
     tapped = e.pointerType !== "mouse" && coarse();
     // Already focused (so no focusin follows): a tap brings it up.
-    if (tapped && document.activeElement === field) window.mathVirtualKeyboard?.show();
+    if (tapped && document.activeElement === field) showMathKeyboard();
   };
   const onFocusIn = () => {
-    if (tapped) window.mathVirtualKeyboard?.show();
+    if (tapped) showMathKeyboard();
   };
   const onFocusOut = (e: FocusEvent) => {
     const next = e.relatedTarget as Element | null;
-    if (next?.closest?.("math-field, .ML__keyboard")) return;
+    if (next?.closest?.("math-field, .ML__keyboard, [data-big-keyboard]")) return;
     tapped = false;
     setTimeout(() => {
       if (!document.activeElement?.closest("math-field")) window.mathVirtualKeyboard?.hide();

@@ -415,5 +415,49 @@ describe("the board, the contextual bar, the drawers and typing", () => {
       scanner.typing(true);
       expect(scanner.state()).toMatchObject({ active: false, typing: false });
     });
+
+    it("scans the on-screen keyboard first once it is open: its groups, then their keys", () => {
+      const pressed = vi.fn();
+      scanner.select();
+      panel();
+      document.body.insertAdjacentHTML(
+        "beforeend",
+        `<div role="group" aria-label="Math keyboard" data-scan-keyboard="">
+          <div role="group" aria-label="Templates"><button aria-label="Fraction">a/b</button><button aria-label="Exponent">x</button></div>
+          <div role="group" aria-label="Numbers"><button aria-label="1">1</button><button aria-label="2">2</button></div>
+        </div>`,
+      );
+      document.querySelectorAll("[data-scan-keyboard] button").forEach((b) => {
+        b.addEventListener("click", () => pressed(b.getAttribute("aria-label")));
+      });
+      scanner.typing(true);
+      expect(here()).toBe("On-screen keyboard");
+      scanner.select();
+      expect(here()).toBe("Templates, part 1");
+      scanner.next();
+      expect(here()).toBe("Numbers, part 2");
+      scanner.select();
+      scanner.next();
+      expect(here()).toBe("2");
+      scanner.select();
+      expect(pressed).toHaveBeenCalledWith("2");
+      // Pressed: back to the keyboard's own level, ready for the next key.
+      expect(here()).toBe("On-screen keyboard");
+      scanner.next();
+      expect(here()).toBe("Done typing");
+    });
+
+    it("leaves the keyboard out until it is on the page", () => {
+      scanner.select();
+      panel();
+      scanner.typing(true);
+      expect(here()).toBe("Done typing");
+      document.body.insertAdjacentHTML(
+        "beforeend",
+        `<div role="group" data-scan-keyboard=""><div role="group" aria-label="Numbers"><button>1</button></div></div>`,
+      );
+      scanner.refresh();
+      expect(here()).toBe("On-screen keyboard");
+    });
   });
 });

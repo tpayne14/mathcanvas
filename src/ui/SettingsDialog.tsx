@@ -361,6 +361,20 @@ function SectionBody({ id, open, onShortcuts }: { id: SectionId; open: boolean; 
             checked={settings.keyHints}
             onCheckedChange={(keyHints) => settings.update({ keyHints })}
           />
+          <Segment<"standard" | "big">
+            legend="On-screen math keyboard"
+            value={settings.mathKeyboard}
+            onChange={(mathKeyboard) => settings.update({ mathKeyboard })}
+            options={[
+              { value: "standard", label: "Standard" },
+              { value: "big", label: "Big keys" },
+            ]}
+            caption={
+              settings.mathKeyboard === "big"
+                ? "Big keys: large keys, one-tap fraction, exponent, square root and brackets, and (while solving) a key for each step. It also types into text boxes, and a switch or dwell can press every key."
+                : "Standard: the keyboard that comes with the math box."
+            }
+          />
           {onShortcuts ? (
             <div>
               <Button icon={<Keyboard size={20} />} onClick={onShortcuts}>

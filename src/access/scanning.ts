@@ -335,10 +335,18 @@ export function createScanner(options: ScannerOptions): Scanner {
   const withEnds = (nodes: ScanNode[], depth: number) => [...nodes, ...(depth > 0 ? [BACK] : []), EXIT];
   const rootNodes = () => withEnds(buildScanTree(root, options.board), 0);
   const rootLevel = () => ({ nodes: rootNodes(), index: 0, rebuild: rootNodes });
-  /** The typing panel's buttons, then Exit scanning. */
+  /**
+   * The on-screen keyboard once it is open (first: it is what is used most, so choosing it again starts at its keys),
+   * then the typing panel's buttons, then Exit scanning.
+   */
   const typingNodes = () => {
     const panel = root.querySelector("[data-scan-typing]");
-    return [...(panel ? pressablesIn([panel]).map(itemNode) : []), EXIT];
+    const keyboard = [...root.querySelectorAll("[data-scan-keyboard]")].filter(visible);
+    return [
+      ...(keyboard.length ? [regionNode("On-screen keyboard", keyboard, [], root)] : []),
+      ...(panel ? pressablesIn([panel]).map(itemNode) : []),
+      EXIT,
+    ];
   };
   const typingLevel = () => ({ nodes: typingNodes(), index: 0, rebuild: typingNodes });
 
