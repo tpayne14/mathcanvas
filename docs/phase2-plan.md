@@ -174,9 +174,46 @@ Phase 1 is merged into `main` (9 December 2026). The owner decided the same day 
 - Axe on a board with links.
 - Roadmap 2.9 is Done.
 
+### Track A: 2.8, systems and quadratics step by step (the second worker, after Track G)
+
+Added 10 December 2026, when Track G finished. The solver is `src/math/solving.ts` (one variable, linear: `readStep`, `checkStep`, `hintFor`, `Move`, `movePhrase`, `solvedState`). Its steps are written on the board under the equation (1.5), and spoken and typed moves go through `src/voice/solvingCommands.ts`. Each step keeps everything linear working as it does today, and the existing solving tests pass unchanged.
+
+**Step A1. Quadratics: reading and checking.**
+
+- `solving.ts` reads degree-2 polynomials in one variable, in any arrangement: `x^2+5x+6=0`, `(x+2)(x+3)=0`, `x^2=9`.
+- `checkStep` accepts a next line that is equivalent (the same solution set) and names the move: expand, factor, move a term, divide by a leading coefficient, take a square root of both sides (the line must keep ±), or split by the zero-product property (`x+2=0` or `x+3=0`, written as two branches on one line, or as the next two lines; say which).
+- `solvedState` knows a quadratic is solved when every branch is `x = number`, and says so when there is no real solution.
+- Tests: unit tests for each move and for wrong lines (a lost ±, a wrong factor).
+
+**Step A2. Quadratics: hints, completing the square and the formula.**
+
+- `hintFor` suggests a next move by the form: factor when it factors over the integers, take square roots when there's no x term, otherwise complete the square or use the quadratic formula.
+- Completing the square is a checked move sequence (move the constant, add (b/2)² to both sides, write as a square).
+- The quadratic formula is a move that writes the substituted formula, then simplifies the discriminant, then splits into ±.
+- Typed and spoken moves: "factor", "complete the square", "use the quadratic formula", "square root both sides" (`solvingCommands.ts`, `VOICE_COMMANDS`).
+- Tests: unit and one e2e that solves `x^2+5x+6=0` by factoring on the board.
+
+**Step A3. Systems: entering and substitution.**
+
+- A system is two equations in x and y in one equation object, written one above the other (an aligned or cases layout). Decide how a student makes one: typing both into the formula field with a new line, and a "system" entry in Add object and the command box. Say your call.
+- Solving a system writes the steps on the board as for one equation, each line able to hold one or two equations.
+- Substitution moves: solve one equation for a variable, substitute into the other, solve that, and substitute back. Each is checked by solution set.
+- `solvedState`: solved when x and y are both known; also no solution (parallel) and infinitely many (the same line).
+- Tests: unit and an e2e that solves `y=2x+1, x+y=7` by substitution.
+
+**Step A4. Systems: elimination, and the graph.**
+
+- Elimination moves: multiply an equation by a number, add or subtract the equations. Checked by solution set.
+- Hints pick substitution when a variable is already alone or has a coefficient of 1, else elimination.
+- A system linked to a graph (2.9's `graphLink`) draws both lines, and its solution is marked as their crossing.
+- Voice and typed moves: "multiply the first equation by 2", "add the equations", "substitute".
+- Tests: unit and an e2e that solves by elimination.
+
+**Step A5. Check the track.** Full e2e; axe on a board with a quadratic and a system being solved, in every theme; read-aloud of each new move; roadmap 2.8 Done.
+
 ### After these
 
-In the roadmap's order: 2.8 (systems and quadratics), then 2.10 to 2.15, then 2.16 onward. The project manager refills the board from them as the tracks finish. The rare sync merge bug (on the board) stays low priority.
+In the roadmap's order: 2.10 to 2.15 (2.8 is Track A above), then 2.16 onward. The project manager refills the board from them as the tracks finish. The rare sync merge bug (on the board) stays low priority.
 
 ## Calls made here (the owner can overrule)
 
