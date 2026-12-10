@@ -31,6 +31,7 @@ The owner's own items, from the roadmap. (The prototype testing, 0.3, was judged
 ## In progress
 
 - **M6. A big-key math keyboard (2.4), with two fixes first: typing with one switch, and Edit on a text bar** (10 December 2026, Sonnet worker for the project manager session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ), Track M.
+- **A3. Systems: entering and substitution (2.8)** (10 December 2026, Sonnet worker for the project manager session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ), Track A.
 
 ---
 
@@ -46,9 +47,8 @@ Phase 2, in two tracks at once (the owner's decision, 9 December 2026). Steps ar
 
 **Track A, 2.8 systems and quadratics (in order, after the Track G follow-up):**
 
-1. **A3. Systems: entering and substitution.**
-2. **A4. Systems: elimination, and the graph.**
-3. **A5. Check the track.**
+1. **A4. Systems: elimination, and the graph.**
+2. **A5. Check the track.**
 
 **Low priority, whenever it turns up:** **Sync: a shape left out after a rare merge.** The random three-store sync test (`sync.test.ts`) finds, about once in 25,000 runs, a shape that merges into one with no `size`. Its client ids come from the seed, so a failure replays from the seed fast-check prints: replay it, find the commands, and keep that object whole as `shapeContent` does for kind and points.
 
