@@ -101,7 +101,8 @@ export function ScanningSettings() {
       <p className="m-0">
         Switch scanning moves a ring over the screen and a switch chooses what it is on, for someone who works the
         device with one or two switches. A switch is any button that sends a key, such as Space or Enter. While it is
-        on, the two keys are used for scanning everywhere except in a box being typed in.
+        on, the two keys are used for scanning everywhere except in a box being typed in. It scans the board objects,
+        the bar over the one chosen, and the List and Details drawers.
       </p>
       <div className="flex flex-col gap-1.5">
         <span id={modeId} className="text-(length:--mc-text-sm) text-muted">
@@ -154,7 +155,9 @@ export function ScanningSettings() {
           />
           <p className="m-0 text-(length:--mc-text-sm) text-muted">
             Every level ends with Back and Exit scanning. After Exit scanning, press the key that chooses to start
-            again. In a text or math box the keys type as usual and scanning waits until you are out of it.
+            again. In a text or math box the keys type as usual, and a small panel beside the box has Done typing and
+            Keyboard: hold Alt with the key that chooses (or, with two switches, the key that moves on) to reach them.
+            Esc is Done typing and Alt + K is Keyboard.
           </p>
         </>
       ) : null}
