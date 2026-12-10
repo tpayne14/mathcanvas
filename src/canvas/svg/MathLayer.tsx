@@ -189,10 +189,13 @@ function GraphBox({
     return {
       ...own,
       functions,
-      parameters: linkedFunctions.length ? parametersFor(functions, own.parameters) : own.parameters,
+      // While its functions are edited, a linked letter's value is still the one saved.
+      parameters: linkedFunctions.length
+        ? parametersFor(functions, [...own.parameters, ...obj.parameters])
+        : own.parameters,
       plotPoints: tablePoints.length ? [...own.plotPoints, ...tablePoints] : own.plotPoints,
     };
-  }, [own, tablePoints, linkedFunctions]);
+  }, [own, obj.parameters, tablePoints, linkedFunctions]);
   return (
     <div
       data-object-id={obj.id}

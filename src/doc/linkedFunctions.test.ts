@@ -174,4 +174,17 @@ describe("sliders for a linked equation's letters (step G5)", () => {
     const { actions } = setup();
     expect(actions.setParameter("g", "q", 2)).toBe(false);
   });
+
+  it("keeps a linked letter's value when the graph's own functions are edited", () => {
+    const { store, actions } = setup();
+    actions.setParameter("g", "m", 3);
+    actions.setGraphFunctions("g", [{ id: "f2", latex: "y=2x", color: "#000" }]);
+    expect(params(store).find((p) => p.name === "m")?.value).toBe(3);
+    actions.addGraphFunction("g", "y=kx");
+    expect(params(store).find((p) => p.name === "m")?.value).toBe(3);
+    // Without the equation linked, the letter goes with the functions, as before.
+    actions.unlinkGraph("e");
+    actions.setGraphFunctions("g", [{ id: "f3", latex: "y=x", color: "#000" }]);
+    expect(params(store).find((p) => p.name === "m")).toBeUndefined();
+  });
 });

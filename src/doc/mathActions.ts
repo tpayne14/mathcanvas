@@ -208,7 +208,8 @@ export function createMathActions({ get, execute, autoLabel, linked }: Context):
     setGraphFunctions(id, functions, label) {
       const g = graph(id);
       if (!g) return false;
-      const parameters = parametersFor(functions, g.parameters);
+      // The letters of equations linked to the graph keep their sliders (and values) as its own are edited.
+      const parameters = parametersFor([...functions, ...(linked?.(g) ?? [])], g.parameters);
       const patch: Draft = { functions: [...functions], parameters };
       if (!g.display && functions.some((fn) => fn.latex.trim())) {
         // Its first function decides: an inequality in one variable makes it a number line.
