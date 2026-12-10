@@ -31,7 +31,6 @@ The owner's own items, from the roadmap. (The prototype testing, 0.3, was judged
 ## In progress
 
 - **M5. Switch scanning: the board and the contextual bar (2.2)** (10 December 2026, Sonnet worker for the project manager session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ), Track M.
-- **A1. Quadratics: reading and checking (2.8)** (10 December 2026, Sonnet worker for the project manager session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ), Track A.
 
 ---
 
@@ -59,6 +58,7 @@ Phase 2, in two tracks at once (the owner's decision, 9 December 2026). Steps ar
 
 ## Done
 
+- **10 December 2026:** Phase 2, Step A1 (quadratics, reading and checking, 2.8): the solver reads degree-2 equations and checks each line by its exact answers, names expand, factor, move a term, divide, square root (± kept) and the zero-product split, and takes branches on one line joined by “or”; solved branches, surds and no real solution are known. Unit tests and one e2e.
 - **10 December 2026:** Fixed the flaky `table-graph.spec.ts:82` (2 runs in 12 under load without the fix, 12 of 12 with it): finishing a graph's field hands the focus back to the board a frame later (`refocusBoard`), and the test's right-click on the table opened its menu before that, so the handback closed the menu. The test now waits for the board to have the focus first. A test-side wait on the real condition; no app change.
 - **10 December 2026:** Track G follow-up: a linked equation's slider value is kept when the graph's own functions are edited (the edit used to drop the letter and reset it to 1). Unit test written to fail first; full Chromium e2e passes.
 - **10 December 2026:** Phase 2, Step G5 (check track G): Track G is done. Axe passes on a board with a linked table and a linked equation in all three themes; a linked equation's letters have sliders on the graph; the full Chromium e2e passes. Left open, none blocking, listed in Progress (the graph's edit panel and Interactive graphing don't show linked curves or points; the table fill uses only the first function).

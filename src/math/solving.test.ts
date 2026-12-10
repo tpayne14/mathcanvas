@@ -12,6 +12,7 @@ import {
   splitRelation,
   stepNote,
   workedLatex,
+  workedSpeech,
   type Phrase,
 } from "./solving";
 
@@ -279,5 +280,179 @@ describe("numbers", () => {
     expect(linearLatex({ a: -1, b: -3 }, "x")).toBe("-x-3");
     expect(linearLatex({ a: 2 / 3, b: 1 }, "x")).toBe("\\frac{2}{3}x+1");
     expect(linearLatex({ a: 0, b: 0 }, "x")).toBe("0");
+  });
+});
+
+const ROOT_BOTH = "You took the square root of both sides and kept both answers, the positive and the negative.";
+const EXPANDED = "You expanded the left side: multiplied out the brackets.";
+const ZERO_PRODUCT = "because a product is 0 only when one of its factors is.";
+
+describe("quadratics: right steps and their moves", () => {
+  it.each([
+    ["(x+2)(x+3)=0", "x^2+5x+6=0", EXPANDED],
+    ["x(x+5)=0", "x^2+5x=0", EXPANDED],
+    ["(x+1)^2=0", "x^2+2x+1=0", EXPANDED],
+    ["x^2+5x+6=0", "(x+2)(x+3)=0", "You factored the left side."],
+    ["x^2-9=0", "(x-3)(x+3)=0", "You factored the left side."],
+    ["x^2+5x=0", "x(x+5)=0", "You factored the left side."],
+    ["x^2+5x+6=0", "x^2+5x=-6", "You subtracted [6] from both sides."],
+    ["x^2=9", "x^2-9=0", "You subtracted [9] from both sides."],
+    ["x^2=5x-6", "x^2-5x+6=0", "You subtracted [5x-6] from both sides."],
+    ["x^2+3x=10", "x^2+3x-10=0", "You subtracted [10] from both sides."],
+    ["2x^2+10x+12=0", "x^2+5x+6=0", "You divided both sides by [2]."],
+    ["x^2=9", "x=3\\text{ or }x=-3", ROOT_BOTH],
+    ["x^2=9", "x=\\pm3", ROOT_BOTH],
+    ["(x+1)^2=16", "x+1=\\pm4", ROOT_BOTH],
+    ["x^2=5", "x=\\pm\\sqrt{5}", ROOT_BOTH],
+    ["(x+2)(x+3)=0", "x+2=0\\text{ or }x+3=0", `You set each factor equal to 0, ${ZERO_PRODUCT}`],
+    ["x(x-4)=0", "x=0\\text{ or }x-4=0", `You set each factor equal to 0, ${ZERO_PRODUCT}`],
+    ["(x+2)(x+3)=0", "x=-2\\text{ or }x=-3", `You set each factor equal to 0 and solved each one, ${ZERO_PRODUCT}`],
+    ["x+2=0\\text{ or }x+3=0", "x=-2\\text{ or }x=-3", "You worked on each branch."],
+    ["x+2=0\\text{ or }x+2=0", "x=-2\\text{ or }x=-2", "In each branch: you subtracted [2] from both sides."],
+    ["x+2=0\\text{ or }x+3=0", "x=-2\\text{ or }x+3=0", "You subtracted [2] from both sides."],
+  ])("%s → %s", (previous, next, said) => {
+    const result = check(previous, next);
+    expect(result.text).toBe(`Yes, that keeps the same answer. ${said}`);
+    expect(result.kind).toBe("same");
+  });
+
+  it("checks by the exact answers, however far along the line they are", () => {
+    expect(check("x^2=400", "x=\\pm20").kind).toBe("same");
+    expect(check("x^2=400", "x=\\pm2").kind).toBe("different");
+    expect(check("x^2-1000x+999=0", "(x-1)(x-999)=0").kind).toBe("same");
+    expect(check("x^2-1000x+999=0", "(x-1)(x-998)=0").kind).toBe("different");
+  });
+
+  it("takes any arrangement, and a list of equations as branches", () => {
+    expect(check("6+x^2+5x=0", "(x+3)(x+2)=0").kind).toBe("same");
+    expect(check("0=x^2+5x+6", "(x+2)(x+3)=0").kind).toBe("same");
+    expect(check("x^2+6=-5x", "x^2+5x+6=0").kind).toBe("same");
+    expect(check("x^2+5x+6=0", "x=-2,\\ x=-3").kind).toBe("same");
+    expect(check("x^2+5x+6=0", "x=-2\\lor x=-3").kind).toBe("same");
+  });
+
+  it("works with surds and fractions", () => {
+    expect(check("x^2+x-1=0", "x=\\frac{-1\\pm\\sqrt{5}}{2}").kind).toBe("same");
+    expect(check("x^2-2x-1=0", "x=1\\pm\\sqrt{2}").kind).toBe("same");
+    expect(check("x^2-2x-1=0", "x=1\\pm\\sqrt{3}").kind).toBe("different");
+    expect(check("2x^2-x-1=0", "(2x+1)(x-1)=0").kind).toBe("same");
+    expect(check("(2x+1)(x-1)=0", "x=-\\frac{1}{2}\\text{ or }x=1").kind).toBe("same");
+    expect(check("(x-3)^2=0", "x=3").kind).toBe("same");
+  });
+
+  it("keeps linear and number-line checking for what isn't a quadratic", () => {
+    expect(check("2x+3=7", "x=2").kind).toBe("same");
+    expect(check("x^2<9", "-3<x<3").kind).toBe("same");
+    expect(check("x^3=8", "x=2").kind).toBe("same");
+  });
+});
+
+describe("quadratics: wrong lines", () => {
+  const said = (previous: string, next: string) => {
+    const result = check(previous, next);
+    expect(result.kind).toBe("different");
+    return result.text;
+  };
+
+  it("notices a lost ±", () => {
+    expect(said("x^2=9", "x=3")).toBe(
+      "Not quite: that loses an answer. There's a number that makes [x^2=9] true but not this step. When you take a square root there are two answers, a positive one and a negative one: keep both, with “or” or ±. Try again, or ask for a hint.",
+    );
+    expect(said("(x+1)^2=16", "x+1=4")).toMatch(/keep both/);
+    expect(said("x^2=9", "x=-3")).toMatch(/^Not quite: that loses an answer/);
+  });
+
+  it("notices a wrong factor, and says what the factors come to", () => {
+    expect(said("x^2+5x+6=0", "(x+2)(x+4)=0")).toBe(
+      "Not quite: that changes the answer. Multiply your factors back out on the left side: they come to [x^2+6x+8], not [x^2+5x+6]. Check the numbers in your brackets. Try again, or ask for a hint.",
+    );
+    expect(said("x^2-9=0", "(x-3)(x-3)=0")).toMatch(/Multiply your factors back out/);
+  });
+
+  it("notices a wrong expansion", () => {
+    expect(said("(x+2)(x+3)=0", "x^2+6x+5=0")).toBe(
+      "Not quite: that changes the answer. On the left side, multiplying out the brackets gives [x^2+5x+6], not [x^2+6x+5]. Multiply every term in one bracket by every term in the other. Try again, or ask for a hint.",
+    );
+  });
+
+  it("notices a term moved without its sign changing, or only on one side", () => {
+    expect(said("x^2+5x+6=0", "x^2+5x=6")).toMatch(
+      /On the left you subtracted \[6\], but on the right you added \[6\]/,
+    );
+    expect(said("x^2+5x+6=0", "x^2+5x=-6+1")).toMatch(/^Not quite/);
+    expect(said("2x^2+10x+12=0", "x^2+5x+12=0")).toMatch(/^Not quite/);
+  });
+
+  it("notices a wrong split into branches, and a wrong sign", () => {
+    expect(said("(x+2)(x+3)=0", "x=2\\text{ or }x=3")).toMatch(/^Not quite/);
+    expect(said("(x+2)(x+3)=0", "x=-2")).toMatch(/loses an answer/);
+    expect(said("x^2+5x+6=0", "x^2+5x+6>0")).toMatch(/The sign changed/);
+  });
+});
+
+describe("quadratics: when it's solved", () => {
+  it.each([
+    ["x=-2\\text{ or }x=-3", "answer"],
+    ["x=\\pm3", "answer"],
+    ["x=\\pm\\sqrt{5}", "answer"],
+    ["x=1\\pm\\sqrt{2}", "answer"],
+    ["x=\\frac{-1\\pm\\sqrt{5}}{2}", "answer"],
+    ["x=0\\text{ or }x=4", "answer"],
+    ["x=-2,\\ x=-3", "answer"],
+    ["x=3\\text{ or }x=4-1", "notWorkedOut"],
+    ["x^2=-4", "none"],
+    ["(x+1)^2=-1", "none"],
+  ])("%s is %s", (latex, kind) => {
+    expect(solvedState(latex, "x")?.kind).toBe(kind);
+  });
+
+  it("isn't solved while there's more to do", () => {
+    expect(solvedState("x^2=9", "x")).toBeNull();
+    expect(solvedState("x^2+5x+6=0", "x")).toBeNull();
+    expect(solvedState("(x+2)(x+3)=0", "x")).toBeNull();
+    expect(solvedState("x+2=0\\text{ or }x+3=0", "x")).toBeNull();
+    expect(solvedState("x=\\frac{2+\\sqrt{8}}{2}", "x")?.kind).not.toBe("answer");
+  });
+
+  it("says there is no real solution", () => {
+    const state = solvedState("x^2=-4", "x")!;
+    expect(plain(solvedMessage(state, "x", "x^2+4=0"))).toBe(
+      "That's never true, so no number works: the equation has no solution.",
+    );
+    expect(check("x^2+4=0", "x^2=-4").kind).toBe("same");
+    expect(check("x^2=-4", "x=2").kind).toBe("different");
+  });
+});
+
+describe("quadratics: on the board and read aloud", () => {
+  it("lines up a solution that ends in branches", () => {
+    expect(
+      workedLatex("x^2+5x+6=0", {
+        variable: "x",
+        steps: [{ latex: "(x+2)(x+3)=0" }, { latex: "x+2=0\\text{ or }x+3=0" }, { latex: "x=-2\\text{ or }x=-3" }],
+      }),
+    ).toBe(
+      "\\begin{aligned}x^2+5x+6&=0\\\\(x+2)(x+3)&=0\\\\x+2&=0\\text{ or }x+3=0\\\\x&=-2\\text{ or }x=-3\\end{aligned}",
+    );
+  });
+
+  it("names each move in the notes and the read-aloud", () => {
+    expect(stepNote("x^2+5x+6=0", "(x+2)(x+3)=0", "x")).toMatchObject({ text: "factor" });
+    expect(stepNote("(x+2)(x+3)=0", "x^2+5x+6=0", "x")).toMatchObject({ text: "expand the brackets" });
+    expect(stepNote("x^2=9", "x=\\pm3", "x").text).toBe("take the square root of both sides, keeping ±");
+    expect(stepNote("(x+2)(x+3)=0", "x+2=0\\text{ or }x+3=0", "x").text).toBe("set each factor equal to 0");
+    expect(stepNote("x^2+5x+6=0", "x^2+5x=-6", "x").text).toBe("subtract 6 from both sides");
+    expect(stepNote("x^2=9", "x=3", "x").text).toBe("not the same answer");
+  });
+
+  it("reads a whole quadratic solution aloud", () => {
+    const said = workedSpeech("x^2+5x+6=0", {
+      variable: "x",
+      steps: [{ latex: "(x+2)(x+3)=0" }, { latex: "x=-2\\text{ or }x=-3" }],
+    });
+    expect(said).toMatch(/Solving for x in 2 steps\./);
+    expect(said).toMatch(/Step 1: .*factored|Step 1: .*factor/);
+    expect(said).toMatch(/Step 2: .* or .*set each factor equal to 0 and solve each one/);
+    expect(said).toMatch(/Solved: .* or /);
   });
 });
