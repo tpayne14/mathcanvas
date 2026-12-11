@@ -30,6 +30,8 @@ The owner's own items, from the roadmap. (The prototype testing, 0.3, was judged
 
 ## In progress
 
+- **M8. Math prediction (2.7)** — claimed 11 December 2026, session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ
+
 ---
 
 ## Up next
