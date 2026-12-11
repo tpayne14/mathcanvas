@@ -44,10 +44,9 @@ Phase 2, in two tracks at once (the owner's decision, 9 December 2026). Steps ar
 
 1. **M9. Check the track.**
 
-**Track B, 2.10 algebra tiles and X-box (in order, B2 is done):**
+**Track B, 2.10 algebra tiles and X-box (in order, B3 is in progress):**
 
-1. **B3. The X-box factoring layout.**
-2. **B4. Check the track.**
+1. **B4. Check the track.**
 
 **Track A, 2.8 systems and quadratics (in order, after the Track G follow-up):**
 
