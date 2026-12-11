@@ -22,7 +22,7 @@ const open = (onAdd = vi.fn()) => {
 describe("AddObjectDialog", () => {
   it("shows the kinds as radio tiles, and the button names what it adds", async () => {
     open();
-    expect(screen.getAllByRole("radio")).toHaveLength(14);
+    expect(screen.getAllByRole("radio")).toHaveLength(15);
     expect(screen.getByRole("button", { name: "Add the text" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("radio", { name: "Number line" }));
     expect(screen.getByRole("button", { name: "Add the number line" })).toBeInTheDocument();
@@ -44,6 +44,15 @@ describe("AddObjectDialog", () => {
     await userEvent.click(screen.getByRole("radio", { name: "Frame" }));
     expect(screen.getByRole("spinbutton", { name: "Width" })).toBeInTheDocument();
     expect(screen.queryByRole("spinbutton", { name: "End X" })).toBeNull();
+  });
+
+  it("adds a set of algebra tiles where it was asked, asking only for a position", async () => {
+    const onAdd = open();
+    await userEvent.click(screen.getByRole("radio", { name: "Algebra tiles" }));
+    expect(screen.getByRole("group", { name: "Position" })).toBeInTheDocument();
+    expect(screen.queryByRole("spinbutton", { name: "Width" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Add the algebra tiles" }));
+    expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ kind: "tiles", position: { x: 10, y: 20 } }));
   });
 
   it("adds a named frame where it was asked", async () => {

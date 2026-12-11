@@ -7,6 +7,7 @@ import {
   createEquation,
   createFrame,
   createTable,
+  createTiles,
   createFreehand,
   createGeometry,
   createGraph,
@@ -222,6 +223,7 @@ const KIND_TYPES: readonly DocObject["type"][] = [
   "image",
   "frame",
   "table",
+  "tiles",
 ];
 
 /** Random objects with this id, one arbitrary per kind (frameId set later). */
@@ -279,6 +281,18 @@ function objectKinds(id: string): fc.Arbitrary<DocObject>[] {
         );
         return withCommon(createTable({ id, position: c.position, cells, label: c.label }), c);
       }),
+    fc
+      .tuple(
+        common,
+        fc.array(fc.integer({ min: 0, max: 6 }), { minLength: 6, maxLength: 6 }),
+        fc.constantFrom(20, 28, 40),
+      )
+      .map(([c, [one, negOne, x, negX, xx, negXx], unit]) =>
+        withCommon(
+          createTiles({ id, position: c.position, label: c.label, unit, counts: { one, negOne, x, negX, xx, negXx } }),
+          c,
+        ),
+      ),
   ];
 }
 

@@ -2,6 +2,7 @@ import { nanoid } from "nanoid";
 import { parametersFor, parameterValues } from "../math/graph";
 import { numberLineRange, showsNumberLine } from "../math/numberLine";
 import { sizeOfPoints } from "./geometry";
+import { DEFAULT_TILE_UNIT } from "./tiles";
 import { STROKE_COLORS } from "./palette";
 import {
   isLineKind,
@@ -21,6 +22,9 @@ import {
   type ShapeKind,
   type Size,
   type Table,
+  type TileCounts,
+  type Tiles,
+  NO_TILES,
   type TextBlock,
   type Viewport,
 } from "./types";
@@ -216,6 +220,26 @@ export function createTable(init: {
     size: { width: columns * TABLE_CELL.width, height: rows * TABLE_CELL.height },
     cells,
     fontSize: init.fontSize ?? DEFAULT_TABLE_FONT_SIZE,
+  };
+}
+
+/** A set of algebra tiles (empty unless `counts` says): their layout comes from the counts alone. */
+export function createTiles(init: {
+  position: Point;
+  counts?: Partial<TileCounts>;
+  unit?: number;
+  label?: string;
+  id?: string;
+}): Tiles {
+  return {
+    id: init.id ?? newId(),
+    type: "tiles",
+    position: init.position,
+    rotation: 0,
+    label: init.label ?? "",
+    style: DEFAULT_STYLE,
+    counts: { ...NO_TILES, ...init.counts },
+    unit: init.unit ?? DEFAULT_TILE_UNIT,
   };
 }
 

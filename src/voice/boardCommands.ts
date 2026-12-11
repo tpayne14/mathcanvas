@@ -7,7 +7,17 @@
 import { playGraph, stopSound, useGraphSound } from "../audio/graphSound";
 import { textForBoard, textForObjects } from "../audio/useReadAloud";
 import type { CanvasController } from "../canvas";
-import { DEFAULT_BOX_SIZE, DEFAULT_FONT_SIZE } from "../doc/factories";
+import { createTiles, DEFAULT_BOX_SIZE, DEFAULT_FONT_SIZE } from "../doc/factories";
+import {
+  changeTiles,
+  tileName,
+  tilesSize,
+  tilesSpoken,
+  withoutZeroPairs,
+  zeroPairs,
+  DEFAULT_TILE_UNIT,
+} from "../doc/tiles";
+import { NO_TILES } from "../doc/types";
 import { displayName } from "../doc/naming";
 import type { DocObject, ObjectId, WorkspaceDocument } from "../doc/types";
 import type { Workspace } from "../doc/workspace";
@@ -130,6 +140,10 @@ const KINDS: [RegExp, Kind][] = [
   ],
   [/^geometr(?:y|ies)$/, { singular: "geometry", plural: "geometries", is: (o) => o.type === "geometry" }],
   [/^(?:pictures?|images?|photos?)$/, { singular: "picture", plural: "pictures", is: (o) => o.type === "image" }],
+  [
+    /^(?:algebra )?tiles?$|^algebra tile sets?$/,
+    { singular: "set of algebra tiles", plural: "sets of algebra tiles", is: (o) => o.type === "tiles" },
+  ],
   [/^frames?$/, { singular: "frame", plural: "frames", is: (o) => o.type === "frame" }],
   [/^(?:equations?|formulas?)$/, { singular: "equation", plural: "equations", is: (o) => o.type === "equation" }],
   [/^(?:texts?|text box(?:es)?|notes?)$/, { singular: "text box", plural: "text boxes", is: (o) => o.type === "text" }],
@@ -404,6 +418,72 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
       });
       actions.select([added.id]);
       return { ok: true, message: lastChange(ctx, "Added a new text box"), announce: false };
+    }
+
+    case "addTilesSet": {
+      const size = tilesSize({ counts: NO_TILES, unit: DEFAULT_TILE_UNIT });
+      const [added] = actions.addObjects([createTiles({ position: centred(ctx, size) })], "Added algebra tiles");
+      actions.select([added!.id]);
+      return {
+        ok: true,
+        message: `${lastChange(ctx, "Added algebra tiles")}. Say “add two x tiles” or use the Add tile menu`,
+        announce: false,
+      };
+    }
+    case "changeTiles":
+    case "tilesZeroPairs": {
+      const sets = doc.order.map((id) => doc.objects[id]).filter((o) => o?.type === "tiles");
+      const chosen = selected(doc, selection);
+      const own = chosen.length === 1 && chosen[0]!.type === "tiles" ? chosen[0] : undefined;
+      const target = own ?? (!chosen.length && sets.length === 1 ? sets[0] : undefined);
+      if (command.kind === "tilesZeroPairs") {
+        if (target?.type !== "tiles")
+          return {
+            ok: false,
+            message: sets.length
+              ? "Select the tiles first, like “select algebra tiles 1”."
+              : "There are no tiles on the board.",
+          };
+        if (!zeroPairs(target.counts))
+          return { ok: true, message: "There are no zero pairs to remove", announce: true };
+        const pairs = zeroPairs(target.counts);
+        actions.update(
+          target.id,
+          { counts: withoutZeroPairs(target.counts) },
+          `Removed ${pairs} ${pairs === 1 ? "zero pair" : "zero pairs"}`,
+        );
+        return { ok: true, message: lastChange(ctx, "Removed zero pairs"), announce: false };
+      }
+      const word = tileName(command.tile, command.sign, command.count);
+      if (!target && (sets.length || chosen.length))
+        return { ok: false, message: "Select the tiles first, like “select algebra tiles 1”." };
+      if (!target && command.change === "remove") return { ok: false, message: "There are no tiles on the board." };
+      if (target && target.type !== "tiles") return { ok: false, message: "Select the tiles first." };
+      const changed = changeTiles(
+        target?.type === "tiles" ? target.counts : NO_TILES,
+        command.tile,
+        command.sign,
+        command.change === "add" ? command.count : -command.count,
+      );
+      if ("error" in changed) return { ok: false, message: changed.error };
+      const label = `${command.change === "add" ? "Added" : "Removed"} ${command.count} ${word}`;
+      if (target?.type === "tiles") {
+        actions.update(target.id, { counts: changed.counts }, label);
+        actions.select([target.id]);
+      } else {
+        // No set yet: one is made with the tiles in it, as a single undo step.
+        const size = tilesSize({ counts: changed.counts, unit: DEFAULT_TILE_UNIT });
+        const [added] = actions.addObjects(
+          [createTiles({ position: centred(ctx, size), counts: changed.counts })],
+          label,
+        );
+        actions.select([added!.id]);
+      }
+      return {
+        ok: true,
+        message: `${label}. Together: ${tilesSpoken(changed.counts)}`,
+        announce: true,
+      };
     }
 
     case "select": {

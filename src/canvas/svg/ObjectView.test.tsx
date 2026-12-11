@@ -11,6 +11,7 @@ import {
   createPicture,
   createShape,
   createText,
+  createTiles,
 } from "../../doc/factories";
 import { emptyDocument, type DocObject, type Geometry, type WorkspaceDocument } from "../../doc/types";
 import { axeViolations } from "../../test/axe";
@@ -308,6 +309,24 @@ describe("objects on the SVG board", () => {
 
   it("has no axe violations with every drawn type", async () => {
     const { container } = renderBoard(everyType());
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("draws algebra tiles so that a negative tile differs from a positive one by its sign, hatching and edge, not color", async () => {
+    const tiles = createTiles({ id: "t", position: { x: 10, y: 10 }, counts: { x: 1, negX: 1, negOne: 1 } });
+    const doc: WorkspaceDocument = { ...emptyDocument(), objects: { t: tiles }, order: ["t"] };
+    const { group, container } = renderBoard(doc);
+    const positive = group("t").querySelectorAll('[data-part="positive-tile"]');
+    const negative = group("t").querySelectorAll('[data-part="negative-tile"]');
+    expect(positive).toHaveLength(1);
+    expect(negative).toHaveLength(2);
+    expect(positive[0]!.textContent).toBe("+x");
+    expect([...negative].map((g) => g.textContent)).toEqual(["−x", "−1"]);
+    const edge = (g: Element) => g.querySelector("rect")!;
+    expect(edge(positive[0]!).getAttribute("stroke-dasharray")).toBeNull();
+    expect(edge(negative[0]!).getAttribute("stroke-dasharray")).not.toBeNull();
+    expect(edge(negative[0]!).getAttribute("fill")).toMatch(/^url\(#/);
+    expect(edge(positive[0]!).getAttribute("stroke")).toBe(edge(negative[0]!).getAttribute("stroke"));
     expect(await axeViolations(container)).toEqual([]);
   });
 });

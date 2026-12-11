@@ -11,6 +11,7 @@ import { withMathAs } from "./inlineMath";
 import { linkName, linkOf } from "./links";
 import { crossingPoints, equationsLinkedTo } from "./linkedFunctions";
 import { effectiveTable, readTableRows, skippedNote, tablesLinkedTo } from "./tablePoints";
+import { describeTiles } from "./tiles";
 import { isLineKind, objectOf, type DocObject, type Shape, type Table, type WorkspaceDocument } from "./types";
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -99,6 +100,8 @@ function describeUncached(obj: DocObject): string {
     }
     case "table":
       return `${describeTable(obj)}, at ${formatPoint(obj.position)}${rotation}`;
+    case "tiles":
+      return `${describeTiles(obj)}, at ${formatPoint(obj.position)}${rotation}`;
     case "image": {
       const { width, height } = obj.size;
       const shows = obj.alt.trim() ? `, showing ${quoted(obj.alt)}` : ", not described yet";

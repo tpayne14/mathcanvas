@@ -308,3 +308,42 @@ describe("moving the cursor in a math field", () => {
     expect(fieldCommand([heard], "math")).toBeNull();
   });
 });
+
+describe("voice commands for algebra tiles", () => {
+  const add = (count: number, tile: "one" | "x" | "xx", sign: "positive" | "negative" = "positive") => ({
+    kind: "changeTiles",
+    change: "add",
+    tile,
+    sign,
+    count,
+  });
+  it.each([
+    ["add two x tiles", add(2, "x")],
+    ["Add 3 x tiles.", add(3, "x")],
+    ["add an x squared tile", add(1, "xx")],
+    ["add a negative x squared tile", add(1, "xx", "negative")],
+    ["add one x tile", add(1, "x")],
+    ["add one tile", add(1, "one")],
+    ["add four one tiles", add(4, "one")],
+    ["add three negative ones", add(3, "one", "negative")],
+    ["add negative 1 tile", add(1, "one", "negative")],
+    ["put two negative x tiles", add(2, "x", "negative")],
+    ["please add x tile", add(1, "x")],
+    ["remove an x tile", { ...add(1, "x"), change: "remove" }],
+    ["take away two negative ones", { ...add(2, "one", "negative"), change: "remove" }],
+    ["add tiles", { kind: "addTilesSet" }],
+    ["new algebra tiles", { kind: "addTilesSet" }],
+    ["remove zero pairs", { kind: "tilesZeroPairs" }],
+    ["cancel the zero pairs", { kind: "tilesZeroPairs" }],
+  ])("“%s”", (said, command) => {
+    expect(board(said)).toEqual(command);
+  });
+
+  it("tells a student who forgot which tile to take away, and leaves other commands alone", () => {
+    expect(board("remove a tile")).toMatchObject({ kind: "error" });
+    expect(board("add x squared")).not.toMatchObject({ kind: "changeTiles" });
+    expect(board("add rectangle")).toEqual({ kind: "addShape", shape: "rectangle" });
+    expect(board("plot y equals x squared")).toEqual({ kind: "plot", latex: "y=x^2" });
+    expect(board("delete")).toEqual({ kind: "delete" });
+  });
+});

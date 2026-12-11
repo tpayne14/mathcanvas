@@ -15,7 +15,7 @@ export interface HintPart {
 export type Hint = readonly HintPart[];
 
 /** Something being edited in place, or a mode over the board. */
-export const EDITORS = ["text", "formula", "table", "graph"] as const;
+export const EDITORS = ["text", "formula", "table", "graph", "tiles"] as const;
 export type EditorKind = (typeof EDITORS)[number];
 export const MODES = ["geometry", "graphing", "solving"] as const;
 export type ModeKind = (typeof MODES)[number];
@@ -57,6 +57,8 @@ export const EDITOR_HINTS: Record<EditorKind, Hint> = {
   formula: [words("Type the math"), key("Enter", "done"), key("Esc", "done")],
   table: [key("Tab", "next cell"), key("Enter", "next row"), key("Ctrl+Enter", "insert row"), key("Esc", "done")],
   graph: [words("Type a function"), key("Enter", "done"), key("Esc", "done")],
+  // Algebra tiles are not typed into: the bar's two menus add and take away, or say "add two x tiles".
+  tiles: [words("Tap Add tile or Take away tile"), words("or say “add two x tiles”"), key("Arrows", "to nudge")],
 };
 
 /** The modes' own lines (Geometry and Interactive graphing replace these with what the tool in hand does). */

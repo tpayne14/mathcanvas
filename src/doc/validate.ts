@@ -1,3 +1,4 @@
+import { DEFAULT_TILE_UNIT } from "./tiles";
 import { DEFAULT_EQUATION_FONT_SIZE, DEFAULT_FONT_SIZE, DEFAULT_STYLE, DEFAULT_TABLE_FONT_SIZE } from "./factories";
 import { sizeOfPoints } from "./geometry";
 import {
@@ -36,6 +37,7 @@ import {
   type Viewport,
   type WorkspaceDocument,
   TABLE_MAX_COLUMNS,
+  TILES_MAX,
   withoutGraphLink,
   TABLE_MAX_ROWS,
 } from "./types";
@@ -654,6 +656,30 @@ function object(value: unknown, path: string, expectedId: string): DocObject {
         fontSize: o.fontSize === undefined ? DEFAULT_TABLE_FONT_SIZE : positive(o.fontSize, `${path}.fontSize`),
         ...(o.graphLink === undefined ? {} : { graphLink: string(o.graphLink, `${path}.graphLink`) }),
         ...(o.graphLink !== undefined && o.fillY === true ? { fillY: true as const } : {}),
+      };
+    }
+    case "tiles": {
+      // Six whole counts (a missing one is 0), each within the limit; the size of the 1 tile.
+      const c = o.counts === undefined ? {} : record(o.counts, `${path}.counts`);
+      const count = (key: string) => {
+        const v = c[key];
+        if (v === undefined) return 0;
+        if (typeof v !== "number" || !Number.isInteger(v) || v < 0 || v > TILES_MAX)
+          fail(`${path}.counts.${key}`, `should be a whole number from 0 to ${TILES_MAX}.`);
+        return v;
+      };
+      return {
+        ...base,
+        type: "tiles",
+        counts: {
+          one: count("one"),
+          negOne: count("negOne"),
+          x: count("x"),
+          negX: count("negX"),
+          xx: count("xx"),
+          negXx: count("negXx"),
+        },
+        unit: o.unit === undefined ? DEFAULT_TILE_UNIT : positive(o.unit, `${path}.unit`),
       };
     }
     case "frame": {
