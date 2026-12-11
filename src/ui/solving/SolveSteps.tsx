@@ -20,6 +20,8 @@ import {
   type Phrase,
 } from "../../math/solving";
 import { speakLatex } from "../../math/speech";
+import { SYSTEM_VARIABLE, substituteStepFor } from "../../math/systems";
+import { joinRows, rowsOf } from "../../math/systemRows";
 import { useMediaQuery, useSettings } from "../../settings/settings";
 import { setModeCommands, type ModeCommands } from "../../voice/voice";
 import {
@@ -107,15 +109,24 @@ export function SolveSteps({ equation, actions, onClose, canvas, read }: SolveSt
   const problem = cannotSolve(equation.latex);
   const [chosen, setChosen] = useState(equation.solving?.variable ?? variables[0] ?? "x");
   const variable = equation.solving?.variable ?? chosen;
+  // A system of two equations: every line has two rows of boxes, and holds one or two equations.
+  const isSystem = variable === SYSTEM_VARIABLE;
   const steps = useMemo(() => equation.solving?.steps ?? [], [equation.solving]);
   // A wrong line stays on the board, marked, but the next one goes on from the last line that was not wrong.
   const { lines, last } = useMemo(() => {
     let base = equation.latex;
-    const all = [{ latex: equation.latex, ...partsOf(equation.latex), mark: null as Mark }];
+    const all = [
+      {
+        latex: equation.latex,
+        ...partsOf(equation.latex),
+        rows: rowsOf(equation.latex).map(partsOf),
+        mark: null as Mark,
+      },
+    ];
     for (const step of steps) {
       const check = checkStep(base, step.latex, variable);
       const mark: Mark = check.kind === "same" ? "ok" : check.kind === "different" ? "wrong" : null;
-      all.push({ latex: step.latex, ...partsOf(step.latex), mark });
+      all.push({ latex: step.latex, ...partsOf(step.latex), rows: rowsOf(step.latex).map(partsOf), mark });
       if (check.kind !== "different") base = step.latex;
     }
     return { lines: all, last: base };
@@ -139,6 +150,8 @@ export function SolveSteps({ equation, actions, onClose, canvas, read }: SolveSt
   const card = useRef<HTMLDivElement>(null);
   const left = useRef<MathfieldElement | null>(null);
   const right = useRef<MathfieldElement | null>(null);
+  const left2 = useRef<MathfieldElement | null>(null);
+  const right2 = useRef<MathfieldElement | null>(null);
 
   // The card lies over the equation's box and follows it as the board moves; the bar goes under it.
   useEffect(() => {
@@ -164,6 +177,21 @@ export function SolveSteps({ equation, actions, onClose, canvas, read }: SolveSt
   }, [canvas, equation.id]);
 
   const writeInto = (latex: string) => {
+    if (isSystem) {
+      const rows = rowsOf(latex).map((r) => splitRelation(r) ?? { left: r, relation: "=", right: "" });
+      const boxes = [
+        [left.current, right.current],
+        [left2.current, right2.current],
+      ] as const;
+      boxes.forEach(([l, r], i) => {
+        if (l) l.value = rows[i]?.left ?? "";
+        if (r) r.value = rows[i]?.right ?? "";
+      });
+      setDraftEmpty(!latex.trim());
+      setUnreadable(false);
+      if (left.current) focusField(right.current ?? left.current);
+      return;
+    }
     const parts = splitRelation(latex);
     if (left.current) left.current.value = parts ? parts.left : latex;
     if (right.current) right.current.value = parts ? parts.right : "";
@@ -179,12 +207,22 @@ export function SolveSteps({ equation, actions, onClose, canvas, read }: SolveSt
   const joined = () => {
     const l = (left.current?.value ?? "").trim();
     const r = (right.current?.value ?? "").trim();
+    if (isSystem) {
+      // One or two equations: a row left empty is left out.
+      const rows = [
+        [l, r],
+        [(left2.current?.value ?? "").trim(), (right2.current?.value ?? "").trim()],
+      ]
+        .filter(([a, b]) => a || b)
+        .map(([a, b]) => `${a} = ${b}`.trim());
+      return { l, r, latex: rows.length ? joinRows(rows) : "" };
+    }
     return { l, r, latex: `${l} ${relation} ${r}`.trim() };
   };
 
   const check = () => {
-    const { l, r, latex } = joined();
-    if (!l && !r) {
+    const { latex } = joined();
+    if (!latex) {
       announce("Write the next line first.");
       return;
     }
@@ -196,8 +234,7 @@ export function SolveSteps({ equation, actions, onClose, canvas, read }: SolveSt
     }
     // Right or wrong, the line stays and the next one opens under it ("Keep it anyway" is the default now).
     actions.addSolveStep(equation.id, latex, variable);
-    if (left.current) left.current.value = "";
-    if (right.current) right.current.value = "";
+    for (const box of [left, right, left2, right2]) if (box.current) box.current.value = "";
     setDraftEmpty(true);
     setUnreadable(false);
     if (left.current) focusField(left.current, inMenu);
@@ -266,12 +303,21 @@ export function SolveSteps({ equation, actions, onClose, canvas, read }: SolveSt
   useEffect(() => {
     handlers.current = { check, nextHint, last, stepKey };
   });
-  const attach = (side: "left" | "right") => (el: MathfieldElement | null) => {
-    (side === "left" ? left : right).current = el;
+  const attachLeft = (el: MathfieldElement | null) => {
+    left.current = el;
+  };
+  const attachRight = (el: MathfieldElement | null) => {
+    right.current = el;
+  };
+  const attachLeft2 = (el: MathfieldElement | null) => {
+    left2.current = el;
+  };
+  const attachRight2 = (el: MathfieldElement | null) => {
+    right2.current = el;
   };
   useEffect(() => {
     const cleanups: (() => void)[] = [];
-    for (const el of [left.current, right.current]) {
+    for (const el of [left.current, right.current, left2.current, right2.current]) {
       if (!el) continue;
       plainLetters(el);
       cleanups.push(manageKeyboard(el));
@@ -290,17 +336,18 @@ export function SolveSteps({ equation, actions, onClose, canvas, read }: SolveSt
       };
       const onInput = () => {
         // A sign typed or said in the left field (“x equals 4”) moves the rest to the right side.
-        if (el === left.current) {
+        const partner = el === left.current ? right.current : el === left2.current ? right2.current : null;
+        if (partner) {
           const parts = splitRelation(el.value);
-          if (parts && right.current) {
+          if (parts) {
             el.value = parts.left;
-            right.current.value = parts.right;
-            setRelationChoice({ after: handlers.current.last, latex: parts.relation });
-            focusField(right.current);
+            partner.value = parts.right;
+            if (el === left.current) setRelationChoice({ after: handlers.current.last, latex: parts.relation });
+            focusField(partner);
           }
         }
         setUnreadable(false);
-        setDraftEmpty(!(left.current?.value.trim() || right.current?.value.trim()));
+        setDraftEmpty(![left, right, left2, right2].some((box) => box.current?.value.trim()));
       };
       const onHint = () => handlers.current.nextHint();
       const onStep = (e: Event) => {
@@ -321,7 +368,7 @@ export function SolveSteps({ equation, actions, onClose, canvas, read }: SolveSt
       });
     }
     return () => cleanups.forEach((c) => c());
-  }, [problem]);
+  }, [problem, isSystem]);
 
   // Escape stops (once the math keyboard, if it's up, is put away); so does a press away from the lines and bar.
   useEffect(() => {
@@ -369,7 +416,9 @@ export function SolveSteps({ equation, actions, onClose, canvas, read }: SolveSt
     announce(
       problem
         ? `Solve: ${problem}`
-        : `Solving ${name}. Write the next line: the left side, Tab, the right side, then press Enter to check it.`,
+        : isSystem
+          ? `Solving ${name}. Write the next line: the left side of the first equation, Tab, its right side, Tab, then the second equation. Leave the second empty to write one equation. Press Enter to check it.`
+          : `Solving ${name}. Write the next line: the left side, Tab, the right side, then press Enter to check it.`,
     );
     return () => {
       stopFocusing();
@@ -418,6 +467,15 @@ export function SolveSteps({ equation, actions, onClose, canvas, read }: SolveSt
         return said("Took back the last line");
       case "move": {
         const made = quadraticStepFor(last, variable, command.move);
+        if (made.kind === "error") return { ok: false, message: phraseText(made.message), heard };
+        writeInto(made.latex);
+        return said(
+          `${phraseText(made.phrase)} The next line is in the boxes: ${speakLatex(made.latex)}. Say “check” or press Enter to check it.`,
+          true,
+        );
+      }
+      case "substitute": {
+        const made = substituteStepFor(last);
         if (made.kind === "error") return { ok: false, message: phraseText(made.message), heard };
         writeInto(made.latex);
         return said(
@@ -503,18 +561,22 @@ export function SolveSteps({ equation, actions, onClose, canvas, read }: SolveSt
                     data-step={i === 0 ? undefined : i}
                     className="contents"
                   >
-                    <span className={`${cell} justify-self-end`} data-side="left">
-                      <EquationView latex={line.left} fontSize={fontSize} decorative />
-                    </span>
-                    <span className={`${cell} px-[0.1em]`} data-side="relation">
-                      <EquationView latex={line.relation} fontSize={fontSize} decorative />
-                    </span>
-                    <span className={cell} data-side="right">
-                      <EquationView latex={line.right} fontSize={fontSize} decorative />
-                    </span>
-                    <span className="justify-self-end ps-3">
-                      <MarkView mark={markFor(line.mark)} />
-                    </span>
+                    {line.rows.map((row, r) => (
+                      <Fragment key={r}>
+                        <span className={`${cell} justify-self-end`} data-side="left">
+                          <EquationView latex={row.left} fontSize={fontSize} decorative />
+                        </span>
+                        <span className={`${cell} px-[0.1em]`} data-side="relation">
+                          <EquationView latex={row.relation} fontSize={fontSize} decorative />
+                        </span>
+                        <span className={cell} data-side="right">
+                          <EquationView latex={row.right} fontSize={fontSize} decorative />
+                        </span>
+                        <span className="justify-self-end ps-3">
+                          {r === 0 ? <MarkView mark={markFor(line.mark)} /> : null}
+                        </span>
+                      </Fragment>
+                    ))}
                   </div>
                 </Fragment>
               ))}
@@ -522,8 +584,8 @@ export function SolveSteps({ equation, actions, onClose, canvas, read }: SolveSt
               <div role="listitem" aria-label="Next line" className="contents" data-testid="solve-new-line">
                 <span className={`${cell} justify-self-end`}>
                   <math-field
-                    ref={attach("left")}
-                    aria-label="Left side"
+                    ref={attachLeft}
+                    aria-label={isSystem ? "First equation, left side" : "Left side"}
                     className="mc-solve-side"
                     data-testid="solve-left"
                   />
@@ -549,8 +611,8 @@ export function SolveSteps({ equation, actions, onClose, canvas, read }: SolveSt
                 </span>
                 <span className={cell}>
                   <math-field
-                    ref={attach("right")}
-                    aria-label="Right side"
+                    ref={attachRight}
+                    aria-label={isSystem ? "First equation, right side" : "Right side"}
                     className="mc-solve-side"
                     data-testid="solve-right"
                   />
@@ -558,6 +620,30 @@ export function SolveSteps({ equation, actions, onClose, canvas, read }: SolveSt
                 <span className="justify-self-end ps-3">
                   {unreadable ? <MarkView mark={markFor("wrong")} /> : null}
                 </span>
+                {isSystem ? (
+                  <>
+                    <span className={`${cell} justify-self-end`}>
+                      <math-field
+                        ref={attachLeft2}
+                        aria-label="Second equation, left side"
+                        className="mc-solve-side"
+                        data-testid="solve-left-2"
+                      />
+                    </span>
+                    <span className={`${cell} px-[0.1em]`} data-side="relation">
+                      <EquationView latex="=" fontSize={fontSize} decorative />
+                    </span>
+                    <span className={cell}>
+                      <math-field
+                        ref={attachRight2}
+                        aria-label="Second equation, right side"
+                        className="mc-solve-side"
+                        data-testid="solve-right-2"
+                      />
+                    </span>
+                    <span />
+                  </>
+                ) : null}
               </div>
             </div>
 

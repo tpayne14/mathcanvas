@@ -1,4 +1,5 @@
 import { convertLatexToSpeakableText } from "mathlive";
+import { systemRows } from "./systemRows";
 
 /**
  * MathLive's speech rules read their settings from `globalThis.MathfieldElement`,
@@ -45,6 +46,17 @@ export function speakLatex(latex: string): string {
   if (hit !== undefined) return hit;
   ensureSpeechSettings();
   let spoken: string;
+  const rows = systemRows(key);
+  if (rows && rows.length >= 2) {
+    // A system: "system of 2 equations. First equation: …. Second equation: …."
+    const ordinals = ["First", "Second", "Third", "Fourth"];
+    const parts = rows.map(
+      (row, i) => `${ordinals[i] ? `${ordinals[i]} equation` : `Equation ${i + 1}`}: ${speakLatex(row) || "empty"}`,
+    );
+    spoken = `system of ${rows.length} equations. ${parts.join(". ")}`;
+    cache.set(key, spoken);
+    return spoken;
+  }
   try {
     // MathLive says nothing at all for ≠, and "vertical bar" for each side of an
     // absolute value. Said the way a student would say them (and can say them back to type them).

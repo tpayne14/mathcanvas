@@ -28,6 +28,20 @@ import { formatNumber } from "./format";
 import { compileNumber, readMathAsTyped, unknownsOf, type ParameterValues } from "./functions";
 import { solveNumberLine, type Condition, type Interval, type NumberLineParse } from "./numberLine";
 import { speakLatex } from "./speech";
+import {
+  SYSTEM_VARIABLE,
+  boardLine,
+  checkSystemStep,
+  isSystemSolve,
+  systemHint,
+  systemMoveNote,
+  systemMovePhrase,
+  systemProblem,
+  systemSolvedMessage,
+  systemState,
+  type SystemMove,
+} from "./systems";
+import { isSystemLatex } from "./systemRows";
 
 type Json = unknown;
 
@@ -232,6 +246,7 @@ function readStepUncached(latex: string): StepRead {
  * then the rest in order. Empty if it isn't an equation or inequality, or has no letters.
  */
 export function solvingVariables(latex: string): string[] {
+  if (isSystemLatex(latex)) return [SYSTEM_VARIABLE];
   const read = readStep(latex);
   if (!read.ok) return [];
   const rank = (name: string) => (name === "x" ? 0 : name === "y" ? 1 : 2);
@@ -240,6 +255,7 @@ export function solvingVariables(latex: string): string[] {
 
 /** Why an equation can't be solved step by step, or null if it can. */
 export function cannotSolve(latex: string): string | null {
+  if (isSystemLatex(latex)) return systemProblem(latex);
   if (!latex.trim()) return "Type an equation first, like 2x + 3 = 7.";
   const read = readStep(latex);
   if (!read.ok) return "Solving step by step needs an equation or inequality, like 2x + 3 = 7 or 2x + 3 < 7.";
@@ -804,6 +820,7 @@ export type SolvedState =
 
 /** Whether a step is the end of solving: the variable alone, or gone. Null if it isn't. */
 export function solvedState(latex: string, variable: string): SolvedState | null {
+  if (isSystemSolve(variable, latex)) return systemState(latex);
   const read = readStep(latex);
   if (!read.ok) return null;
   const { step } = read;
@@ -836,6 +853,7 @@ export function solvedState(latex: string, variable: string): SolvedState | null
 
 /** What a solved step means, in words, and how to check it in the first equation. */
 export function solvedMessage(state: SolvedState, variable: string, original: string): Phrase {
+  if (isSystemSolve(variable, original)) return systemSolvedMessage(state, original);
   switch (state.kind) {
     case "none":
       return ["That's never true, so no number works: the equation has no solution."];
@@ -903,7 +921,9 @@ export type Move =
   /** Took the square root of both sides, keeping both the positive and the negative answer. */
   | { readonly kind: "squareRoot" }
   /** On a line of branches, did the same sort of thing to each branch. */
-  | { readonly kind: "eachBranch"; readonly moves: readonly Move[] };
+  | { readonly kind: "eachBranch"; readonly moves: readonly Move[] }
+  /** On a system of two equations: solved one for a letter, substituted it into the other, or simplified one. */
+  | SystemMove;
 
 type Side = "left" | "right" | "both";
 
@@ -983,6 +1003,8 @@ export function movePhrase(move: Move, tense: "do" | "did"): Phrase {
       return tense === "did"
         ? ["You took the square root of both sides and kept both answers, the positive and the negative."]
         : ["Take the square root of both sides, and keep both answers, the positive and the negative (±)."];
+    case "system":
+      return systemMovePhrase(move, tense);
     case "eachBranch": {
       const first = move.moves[0]!;
       const same = move.moves.every((mv) => sameJson(mv, first));
@@ -1021,6 +1043,8 @@ function moveNote(move: Move): string {
       return "set each factor equal to 0";
     case "squareRoot":
       return "take the square root of both sides, keeping ±";
+    case "system":
+      return systemMoveNote(move);
     case "eachBranch": {
       const first = move.moves[0]!;
       return move.moves.every((mv) => sameJson(mv, first))
@@ -1209,6 +1233,7 @@ export function checkStep(previous: string, next: string, variable: string): Ste
 }
 
 function checkStepUncached(previous: string, next: string, variable: string): StepCheck {
+  if (isSystemSolve(variable, previous, next)) return checkSystemStep(previous, next);
   const after = readStep(next);
   if (!after.ok) return { kind: "unreadable", message: after.message };
   const before = readStep(previous);
@@ -1638,6 +1663,7 @@ function comparisonLatex(left: string, relation: Relation, right: string): strin
 
 /** A hint for the next step from this one, solving for `variable`. */
 export function hintFor(latex: string, variable: string): Hint {
+  if (isSystemSolve(variable, latex)) return systemHint(latex);
   const read = readStep(latex);
   if (!read.ok) return { kind: "none", message: read.message };
   const solved = solvedState(latex, variable);
@@ -2288,6 +2314,8 @@ export function quadraticStepFor(
 ):
   | { readonly kind: "next"; readonly latex: string; readonly phrase: Phrase }
   | { readonly kind: "error"; readonly message: Phrase } {
+  if (isSystemSolve(variable, latex))
+    return { kind: "error", message: ["That's a move for a quadratic equation. A system is solved by substituting."] };
   const read = readStep(latex);
   if (!read.ok) return { kind: "error", message: read.message };
   const solved = solvedState(latex, variable);
@@ -2387,6 +2415,10 @@ export function workedLatex(
   solving: { variable: string; steps: readonly StepLike[] } | undefined,
 ): string {
   if (!solving?.steps.length) return latex;
+  if (isSystemSolve(solving.variable, latex, ...solving.steps.map((s) => s.latex))) {
+    const lines = [latex, ...solving.steps.map((s) => s.latex)].map(boardLine);
+    return `\\begin{aligned}${lines.join("\\\\")}\\end{aligned}`;
+  }
   // No notes beside the lines (the owner's decision, 8 December 2026): the lines alone, lined up on the sign.
   const rows = [latex, ...solving.steps.map((s) => s.latex)].map((line) => {
     const split = relationAt(line);
@@ -2406,7 +2438,10 @@ export function describeSolving(
 ): string {
   if (!solving?.steps.length) return "";
   const { variable, steps } = solving;
-  const said: string[] = [`Solving for ${variable} in ${steps.length} step${steps.length > 1 ? "s" : ""}.`];
+  const system = isSystemSolve(variable, latex);
+  const said: string[] = [
+    `${system ? "Solving the system" : `Solving for ${variable}`} in ${steps.length} step${steps.length > 1 ? "s" : ""}.`,
+  ];
   let previous = latex;
   steps.forEach((step, i) => {
     const note = phraseText(stepNote(previous, step.latex, variable).spoken).replace(/\.$/, "");
@@ -2416,8 +2451,12 @@ export function describeSolving(
   });
   const state = solvedState(previous, variable);
   if (state?.kind === "answer") said.push(`Solved: ${speakLatex(state.latex)}.`);
-  else if (state?.kind === "none") said.push("No number works: no solution.");
-  else if (state?.kind === "all") said.push("Every number works.");
+  else if (state?.kind === "none")
+    said.push(
+      system ? "No point is on both lines: no solution, the lines are parallel." : "No number works: no solution.",
+    );
+  else if (state?.kind === "all")
+    said.push(system ? "The equations are the same line: infinitely many solutions." : "Every number works.");
   else said.push("Not solved yet.");
   return said.join(" ");
 }
