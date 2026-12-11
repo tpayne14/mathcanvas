@@ -375,6 +375,12 @@ function SectionBody({ id, open, onShortcuts }: { id: SectionId; open: boolean; 
                 : "Standard: the keyboard that comes with the math box."
             }
           />
+          <Switch
+            label="Suggestions above the big keyboard"
+            description="A row above the big keys that offers the closing bracket, the likely next symbol and, while solving, the next step. Worked out on this device by simple rules, nothing is stored or sent. Needs the big keys."
+            checked={settings.mathSuggestions}
+            onCheckedChange={(mathSuggestions) => settings.update({ mathSuggestions })}
+          />
           {onShortcuts ? (
             <div>
               <Button icon={<Keyboard size={20} />} onClick={onShortcuts}>

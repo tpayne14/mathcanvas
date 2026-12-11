@@ -38,3 +38,39 @@ describe("settings version 15 (the math keyboard)", () => {
     expect(useSettings.getState().mathKeyboard).toBe("standard");
   });
 });
+
+describe("settings version 16 (the math suggestions)", () => {
+  it("are off by default, and on in the Switch and Eye gaze profiles", () => {
+    expect(DEFAULT_SETTINGS.mathSuggestions).toBe(false);
+    const on = (id: string) => DEFAULT_SETTINGS.profiles.find((p) => p.id === id)!.values.mathSuggestions;
+    expect(on("ready-switch")).toBe(true);
+    expect(on("ready-eye-gaze")).toBe(true);
+    expect(on("ready-voice")).toBe(false);
+    expect(on("ready-keyboard-only")).toBe(false);
+  });
+
+  it("gives profiles saved in version 15 the setting: on for the two ready-made ones, off for the rest, a saved choice kept", () => {
+    const saved = [
+      { id: "ready-eye-gaze", name: "Eye gaze", values: { textScale: 1 } },
+      { id: "mine", name: "Mine", values: { textScale: 2 } },
+      { id: "kept", name: "Kept", values: { mathSuggestions: true } },
+    ];
+    const { profiles } = migrateSettings({ profiles: saved }, 15) as { profiles: typeof saved };
+    expect(profiles.map((p) => (p.values as { mathSuggestions: boolean }).mathSuggestions)).toEqual([
+      true,
+      false,
+      true,
+    ]);
+  });
+
+  it("drops a saved value that is not true or false", () => {
+    expect(migrateSettings({ mathSuggestions: "yes" }, 16)).toEqual({});
+    expect(migrateSettings({ mathSuggestions: true }, 16)).toEqual({ mathSuggestions: true });
+  });
+
+  it("switching profile turns them on and off", () => {
+    useSettings.setState({ ...DEFAULT_SETTINGS });
+    useSettings.getState().switchProfile("ready-switch");
+    expect(useSettings.getState().mathSuggestions).toBe(true);
+  });
+});

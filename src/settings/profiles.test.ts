@@ -135,12 +135,12 @@ describe("settings versions 10 and 11 (profiles, repeat guard)", () => {
   });
 
   it("drops a profile list that is not a list, and profiles that are damaged or repeated", () => {
-    expect(migrateSettings({ profiles: "nope" }, 15)).toEqual({});
+    expect(migrateSettings({ profiles: "nope" }, 16)).toEqual({});
     const good = { id: "a", name: "A", values: { textScale: 2 } };
     expect(
       migrateSettings(
         { profiles: [good, good, { id: 3 }, null, { id: "b", name: "B" }, { id: "c", name: " ", values: {} }] },
-        15,
+        16,
       ),
     ).toEqual({
       profiles: [good, { id: "c", name: "My profile", values: {} }],
@@ -148,9 +148,9 @@ describe("settings versions 10 and 11 (profiles, repeat guard)", () => {
   });
 
   it("forgets an active profile that no longer exists", () => {
-    expect(migrateSettings({ profiles: [], activeProfile: "gone" }, 15)).toEqual({ profiles: [], activeProfile: "" });
-    expect(migrateSettings({ activeProfile: "ready-voice" }, 15)).toEqual({ activeProfile: "ready-voice" });
-    expect(migrateSettings({ activeProfile: 4 }, 15)).toEqual({ activeProfile: "" });
+    expect(migrateSettings({ profiles: [], activeProfile: "gone" }, 16)).toEqual({ profiles: [], activeProfile: "" });
+    expect(migrateSettings({ activeProfile: "ready-voice" }, 16)).toEqual({ activeProfile: "ready-voice" });
+    expect(migrateSettings({ activeProfile: 4 }, 16)).toEqual({ activeProfile: "" });
   });
 
   it("loads version 9 settings saved on the device with the ready-made profiles and none in use", async () => {
@@ -170,7 +170,7 @@ describe("settings versions 10 and 11 (profiles, repeat guard)", () => {
     useSettings.setState({ ...DEFAULT_SETTINGS });
     const id = useSettings.getState().makeProfile("Saved");
     const saved = JSON.parse(localStorage.getItem("mathcanvas-settings")!);
-    expect(saved.version).toBe(15);
+    expect(saved.version).toBe(16);
     expect(saved.state.activeProfile).toBe(id);
     expect(saved.state.profiles.some((p: { name: string }) => p.name === "Saved")).toBe(true);
     expect(Object.values(saved.state).every((v) => typeof v !== "function")).toBe(true);

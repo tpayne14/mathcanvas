@@ -308,3 +308,35 @@ describe("moving the cursor in a math field", () => {
     expect(fieldCommand([heard], "math")).toBeNull();
   });
 });
+
+describe("choosing a suggestion by voice (Step M8)", () => {
+  it.each([
+    ["choose one", 1],
+    ["Choose two.", 2],
+    ["choose 3", 3],
+    ["choose four", 4],
+    ["choose five", 5],
+    ["choose to", 2],
+    ["choose for", 4],
+    ["choose won", 1],
+    ["choose suggestion two", 2],
+    ["pick three", 3],
+    ["suggestion one", 1],
+    ["take suggestion 5", 5],
+  ])("“%s” chooses suggestion %i", (heard, n) => {
+    expect(fieldCommand([heard], "math")).toEqual({ kind: "command", command: { kind: "choose", n }, heard });
+  });
+
+  it("is not a command in a text box, and plain numbers are still math", () => {
+    expect(fieldCommand(["choose one"], "text")).toBeNull();
+    for (const words of ["one", "two", "choose six", "choose", "choose x"]) {
+      expect(fieldCommand([words], "math")).toBeNull();
+    }
+  });
+
+  it("is in the list of what you can say", async () => {
+    const { VOICE_COMMANDS } = await import("./commands");
+    const rows = VOICE_COMMANDS.flatMap((g) => g.rows.map((r) => r[0]));
+    expect(rows.some((r) => r.includes("choose two"))).toBe(true);
+  });
+});

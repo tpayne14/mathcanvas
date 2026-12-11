@@ -145,6 +145,12 @@ export interface SettingsValues {
    * large keys, one-tap templates and, while solving, step keys, for scanning and dwell. Kept in profiles.
    */
   mathKeyboard: "standard" | "big";
+  /**
+   * A row of suggestions above the big-key math keyboard (roadmap 2.7, src/ui/math/prediction.ts): the closing bracket,
+   * the likely next symbol and, while solving, the next step. Worked out by rules on the device. Kept in profiles; on in
+   * the Switch and Eye gaze ones.
+   */
+  mathSuggestions: boolean;
   /** The profile in use ("" for none): changing an accommodation setting updates it. */
   activeProfile: string;
 }
@@ -203,6 +209,7 @@ const BASE_SETTINGS: Omit<SettingsValues, "profiles" | "activeProfile"> = {
   scanKeySelect: "Enter",
   typingKeys: "type",
   mathKeyboard: "standard",
+  mathSuggestions: false,
 };
 
 export const DEFAULT_SETTINGS: SettingsValues = {
@@ -269,7 +276,7 @@ export const useSettings = create<SettingsState>()(
     }),
     {
       name: "mathcanvas-settings",
-      version: 15,
+      version: 16,
       storage: createJSONStorage(() => localStorage),
       migrate: migrateSettings,
       // Only the values, not the actions.
@@ -397,6 +404,16 @@ export function migrateSettings(persisted: unknown, version: number): Partial<Se
   }
   if ("mathKeyboard" in stored && !["standard", "big"].includes(stored.mathKeyboard as string))
     delete stored.mathKeyboard;
+  // Version 16 added the math suggestions (off) and put them in profiles: a profile saved before has them off, except
+  // the ready-made Switch and Eye gaze ones. A saved value that is not true or false is dropped.
+  if (version < 16 && Array.isArray(stored.profiles)) {
+    stored.profiles = stored.profiles.map((p) => {
+      if (p.values.mathSuggestions !== undefined) return p;
+      const ready = readyMadeProfiles(DEFAULT_SETTINGS).find((r) => r.id === p.id);
+      return { ...p, values: { ...p.values, mathSuggestions: ready?.values.mathSuggestions ?? false } };
+    });
+  }
+  if ("mathSuggestions" in stored && typeof stored.mathSuggestions !== "boolean") delete stored.mathSuggestions;
   return values;
 }
 

@@ -289,6 +289,7 @@ export function SolveSteps({ equation, actions, onClose, canvas, read }: SolveSt
   /** A step key of the big keyboard (Step M6): the number typed in the box is done to both sides of the last line. */
   const stepKey = (key: SolveKey, operand: string) => {
     if (key === "check") return check();
+    if (key === "next") return showNextStep();
     const next = bothSidesStep(key, last, operand);
     if (!next) {
       announce("Type the number first, then choose the step.", "assertive");
@@ -532,6 +533,11 @@ export function SolveSteps({ equation, actions, onClose, canvas, read }: SolveSt
   ];
 
   const cell = "py-1";
+  // What the math suggestions row offers as the next step (roadmap 2.7): the hint's move, once it has a line to write.
+  const suggestMove =
+    hintsOn && hint && hint.kind !== "none" && hint.next
+      ? phraseText(hint.kind === "hint" ? hint.move : hint.message)
+      : null;
   return (
     <div
       ref={root}
@@ -540,6 +546,8 @@ export function SolveSteps({ equation, actions, onClose, canvas, read }: SolveSt
       data-testid="solve-steps"
       data-solving=""
       data-solve-steps=""
+      data-solve-variable={variable}
+      data-solve-suggest={suggestMove ?? undefined}
       data-keeps-editing=""
       className="pointer-events-none fixed z-(--mc-z-bar) flex flex-col items-start gap-3 text-fg"
       style={{ visibility: "hidden" }}

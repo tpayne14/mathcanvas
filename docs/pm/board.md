@@ -30,8 +30,6 @@ The owner's own items, from the roadmap. (The prototype testing, 0.3, was judged
 
 ## In progress
 
-- **M8. Math prediction (2.7)** — claimed 11 December 2026, session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ
-
 ---
 
 ## Up next
@@ -40,8 +38,7 @@ Phase 2, in two tracks at once (the owner's decision, 9 December 2026). Steps ar
 
 **Track M, motor and writing (in order):**
 
-1. **M8. Math prediction (2.7).**
-2. **M9. Check the track.**
+1. **M9. Check the track.**
 
 **Track A, 2.8 systems and quadratics (in order, after the Track G follow-up):**
 
@@ -51,6 +48,7 @@ Phase 2, in two tracks at once (the owner's decision, 9 December 2026). Steps ar
 
 ## Done
 
+- **11 December 2026:** Phase 2, Step M8 (math prediction, 2.7): a setting turns on a row of up to five suggestions above the big keyboard (the open bracket, the solver's next step while solving, the likely next symbol), worked out by rules on the device; chosen by tap, dwell, scanning, or voice ("choose one" to "choose five", and the command box). Settings v16. Unit tests and `e2e/math-suggestions.spec.ts`. See Progress in [`phase2-plan.md`](../phase2-plan.md).
 - **11 December 2026:** Phase 2, Step A5 (check Track A, 2.8): a quadratic and a system are each solved with no mouse (keyboard only, by voice, and through the command box; the test counts pointer presses and finds none); axe passes on the solving board with a quadratic and with a system in light, dark and high contrast; read-aloud of both is checked (steps, moves, endings, outline and details); a new section 6b-2 of the screen-reader checklist. Gaps fixed: the command box and voice “add a system of equations” opened a broken template, and holding Shift dropped the focus from the bar, which was also the cause of the flaky `board.spec.ts:2001` (Shift + Tab from the bar's first control lost the focus). Roadmap 2.8 can be marked Done.
 - **11 December 2026:** Phase 2, Step A4 (systems, elimination and the graph, 2.8): elimination moves (multiply an equation by a number, add or subtract the two equations, written in place of the second) are checked by solution set and named; hints pick adding or subtracting when a letter has the same number in both equations, substitution when a letter has a 1, otherwise line the numbers up first; “eliminate”, “multiply the first equation by 2”, “add the equations” and “subtract the equations” by voice or typed (and in the command box); a system linked to a graph draws both lines and marks where they cross, said in the graph's description. Unit tests and two e2e.
 - **11 December 2026:** Phase 2, Step A3 (systems, entering and substitution, 2.8): a system is two equations in one equation object (Add object → System, “Add a system of equations” in the command box, or “Add a second equation” in an equation's details); solving writes each line with one or two equations, braced and lined up on the equals signs; each substitution move (solve for a letter, substitute, solve, substitute back) is checked by its solution set; solved when x and y are known, with no solution (parallel) and infinitely many (the same line) named; hints, “substitute” by voice or typed, and read-aloud as “first equation”, “second equation”. Unit tests and one e2e.

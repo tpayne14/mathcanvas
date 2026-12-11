@@ -64,6 +64,7 @@ import { TopCorners } from "./ui/shell/TopCorners";
 import { useDwell } from "./access/useDwell";
 import { useScanning } from "./access/useScanning";
 import { BigKeyboard } from "./ui/math/BigKeyboard";
+import { chooseSuggestion, lastMathField } from "./ui/math/prediction";
 import { DwellKeyboardPanel, ScanPanel } from "./ui/shell/ScanPanel";
 import { ShellKeyHint } from "./ui/shell/KeyHint";
 import type { HintContext } from "./ui/hints";
@@ -1182,6 +1183,9 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
       requestAnimationFrame(() => {
         if (run.type === "board") {
           runTypedCommand(run.heard || text, run.command);
+        } else if (run.type === "suggestion") {
+          const done = chooseSuggestion(run.n, lastMathField());
+          announce(done.message, done.ok ? "polite" : "assertive");
         } else if (run.type === "solveMove") {
           if (!runTypedCommand(run.words)) announce("Start solving an equation first, then say or type this.");
         } else if (run.type === "tool") {

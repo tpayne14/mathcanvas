@@ -11,7 +11,7 @@ export type KeyAction =
   /** Math: put this LaTeX in (`#@` is what is selected, or the last thing typed; `#?` is a place to fill). */
   | { readonly insert: string }
   /** Math: a MathLive command, such as moving the caret or deleting. */
-  | { readonly command: "moveToPreviousChar" | "moveToNextChar" | "deleteBackward" | "deleteAll" }
+  | { readonly command: "moveToPreviousChar" | "moveToNextChar" | "moveAfterParent" | "deleteBackward" | "deleteAll" }
   /** Text: these characters. */
   | { readonly text: string }
   /** Text: delete the character before the caret, or start a new line. */
@@ -89,6 +89,11 @@ export const STEP_KEYS: readonly BigKey[] = [
   // Enter is the switch's "choose" while typing, so checking the line needs a key of its own.
   { label: "Check the line", name: "Check the line", action: { step: "check" } },
 ];
+
+/** Every key that inserts math, by its name: what the suggestions (prediction.ts) offer is these same keys. */
+export const MATH_KEYS: ReadonlyMap<string, BigKey> = new Map(
+  [...TEMPLATES, ...DIGITS, ...OPERATIONS, ...LETTERS, ...SYMBOLS].map((k) => [k.name, k]),
+);
 
 /** The math keyboard's rows, in the order they are scanned. The step keys come only while solving. */
 export function mathGroups(solving: boolean): KeyGroup[] {

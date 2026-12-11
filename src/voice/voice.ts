@@ -19,6 +19,7 @@ import { create } from "zustand";
 import { announce } from "../a11y/announcer";
 import { speak, stopSpeaking } from "../audio/speech";
 import { speakLatex } from "../math/speech";
+import { chooseSuggestion } from "../ui/math/prediction";
 import { useSettings } from "../settings/settings";
 import type { BoardOutcome } from "./boardCommands";
 import {
@@ -282,6 +283,11 @@ function runMathFieldCommand(el: MathfieldElement, command: FieldCommand): { ok:
       return { ok: true, message: "Stopped reading" };
     case "move":
       return moveCursor(el, command.how);
+    case "choose": {
+      const done = chooseSuggestion(command.n, el);
+      if (done.ok) signalInput(el);
+      return done;
+    }
   }
 }
 
