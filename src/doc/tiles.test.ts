@@ -4,7 +4,11 @@ import { applyCommand, CommandError } from "./commands";
 import { describe as describeObject } from "./describe";
 import { createTiles } from "./factories";
 import {
+  applyMatMove,
   changeTiles,
+  checkMat,
+  matFromEquation,
+  matLatex,
   countKey,
   describeTiles,
   tileLabel,
@@ -178,5 +182,130 @@ describe("the tiles change only through commands", () => {
     expect(() =>
       applyCommand(doc, { type: "update", id: "t", patch: { size: { width: 1, height: 1 } } as never }),
     ).toThrow(CommandError);
+  });
+});
+
+describe("the equation mat", () => {
+  const mat = (latex: string) => matFromEquation(latex) as { left: TileCounts; right: TileCounts };
+
+  it("is made from an equation in x with whole-number coefficients, and reads back as the same equation", () => {
+    const m = mat("2x+3=7");
+    expect(m.left).toEqual(counts({ x: 2, one: 3 }));
+    expect(m.right).toEqual(counts({ one: 7 }));
+    expect(matLatex(m)).toBe("2x+3=7");
+    const q = mat("x^2-2x=3x-4");
+    expect(q.left).toEqual(counts({ xx: 1, negX: 2 }));
+    expect(q.right).toEqual(counts({ x: 3, negOne: 4 }));
+    expect(matLatex(q)).toBe("x^2-2x=3x-4");
+  });
+
+  it("says why an equation can't be shown with tiles", () => {
+    expect(matFromEquation("y=2x")).toHaveProperty("error");
+    expect(matFromEquation("x+1>2")).toHaveProperty("error");
+    expect(matFromEquation("x/2=1")).toHaveProperty("error");
+    expect(matFromEquation("x^3=8")).toHaveProperty("error");
+    expect(matFromEquation("30x=1")).toHaveProperty("error");
+    expect(matFromEquation("")).toHaveProperty("error");
+  });
+
+  it("adds the same tile to both sides, and the solver agrees", () => {
+    const moved = applyMatMove(mat("2x+3=7"), { kind: "addBoth", tile: "one", sign: "negative", count: 3 });
+    expect(moved).toMatchObject({ said: "Added 3 negative 1 tiles to both sides" });
+    const m = moved as { left: TileCounts; right: TileCounts };
+    // The zero pair is still on the mat until it is taken away.
+    expect(m.left).toEqual(counts({ x: 2, one: 3, negOne: 3 }));
+    expect(m.right).toEqual(counts({ one: 7, negOne: 3 }));
+    const cleaned = applyMatMove(m, { kind: "zeroPairs" }) as { left: TileCounts; right: TileCounts };
+    expect(cleaned.left).toEqual(counts({ x: 2 }));
+    expect(cleaned.right).toEqual(counts({ one: 4 }));
+  });
+
+  it("takes the same tile from both sides only when both have it", () => {
+    const m = mat("2x+3=7");
+    expect(applyMatMove(m, { kind: "removeBoth", tile: "one", sign: "positive", count: 3 })).toMatchObject({
+      left: counts({ x: 2 }),
+      right: counts({ one: 4 }),
+    });
+    expect(applyMatMove(m, { kind: "removeBoth", tile: "x", sign: "positive", count: 1 })).toHaveProperty("error");
+    expect(applyMatMove(m, { kind: "removeBoth", tile: "one", sign: "positive", count: 5 })).toHaveProperty("error");
+  });
+
+  it("shares both sides into equal groups, only when everything divides", () => {
+    expect(applyMatMove(mat("2x=8"), { kind: "split", groups: 2 })).toMatchObject({
+      left: counts({ x: 1 }),
+      right: counts({ one: 4 }),
+    });
+    expect(applyMatMove(mat("2x=7"), { kind: "split", groups: 2 })).toHaveProperty("error");
+    expect(applyMatMove(mat("-3x=-9"), { kind: "split", groups: 3 })).toMatchObject({
+      left: counts({ negX: 1 }),
+      right: counts({ negOne: 3 }),
+    });
+    expect(applyMatMove(mat("2x=8"), { kind: "split", groups: 1 })).toHaveProperty("error");
+  });
+
+  it("says when a move changes nothing, and refuses a move that would change the answers", () => {
+    expect(applyMatMove(mat("2x=8"), { kind: "zeroPairs" })).toEqual({ error: "There are no zero pairs to remove." });
+    const before = mat("2x+3=7");
+    // Only one side changed: not a move the mat offers, but the check is what keeps it honest.
+    const wrong = { left: before.left, right: { ...before.right, one: 8 } };
+    expect(checkMat(before, wrong)).toHaveProperty("error");
+    expect(checkMat(before, { left: counts({ x: 2 }), right: counts({ one: 4 }) })).toEqual({ ok: true });
+  });
+
+  it("keeps the same answers through a whole solution", () => {
+    let m = mat("2x+3=x+5");
+    for (const move of [
+      { kind: "removeBoth", tile: "x", sign: "positive", count: 1 },
+      { kind: "removeBoth", tile: "one", sign: "positive", count: 3 },
+    ] as const) {
+      const next = applyMatMove(m, move);
+      expect(next).not.toHaveProperty("error");
+      m = next as typeof m;
+    }
+    expect(matLatex(m)).toBe("x=2");
+  });
+
+  it("is checked on a quadratic too", () => {
+    const moved = applyMatMove(mat("x^2+2x=3"), { kind: "addBoth", tile: "one", sign: "negative", count: 3 });
+    expect(moved).toMatchObject({ left: counts({ xx: 1, x: 2, negOne: 3 }), right: counts({ one: 3, negOne: 3 }) });
+    const cleaned = applyMatMove(moved as never, { kind: "zeroPairs" });
+    expect(matLatex(cleaned as never)).toBe("x^2+2x-3=0");
+    expect(
+      applyMatMove(mat("x^2+2x=3"), { kind: "removeBoth", tile: "one", sign: "positive", count: 3 }),
+    ).toHaveProperty("error");
+  });
+});
+
+describe("the mat as an object", () => {
+  it("lays out two sides with an equals sign between, and reads aloud", () => {
+    const obj = createTiles({
+      id: "m",
+      position: { x: 0, y: 0 },
+      counts: { x: 2, one: 3 },
+      right: { one: 7 },
+      equation: "e",
+    });
+    const layout = tilesLayout(obj);
+    expect(layout.equalsX).toBeGreaterThan(0);
+    expect(layout.tiles).toHaveLength(12);
+    const left = layout.tiles.filter((t) => t.x < layout.equalsX!);
+    const right = layout.tiles.filter((t) => t.x > layout.equalsX!);
+    expect(left).toHaveLength(5);
+    expect(right).toHaveLength(7);
+    expect(describeTiles(obj, "Equation 1")).toBe(
+      "Equation mat. Left side: 2 x tiles, 3 1 tiles. Right side: 7 1 tiles. Together: 2 x plus 3 equals 7. Linked to Equation 1",
+    );
+  });
+
+  it("is checked: sides, a link, and an empty mat that can still be found", () => {
+    const obj = createTiles({ id: "m", position: { x: 0, y: 0 }, right: { x: 1 }, equation: "e" });
+    expect(validateObject(JSON.parse(JSON.stringify(obj)), "m")).toEqual(obj);
+    expect(() => validateObject({ ...obj, right: { x: -1 } }, "m")).toThrow(DocumentFormatError);
+    // A link means nothing without a right side.
+    const { right: _r, ...plain } = obj;
+    expect(validateObject(plain, "m")).not.toHaveProperty("equation");
+    const empty = createTiles({ id: "n", position: { x: 0, y: 0 }, right: {} });
+    expect(tilesLayout(empty).width).toBeGreaterThan(0);
+    expect(fromYDoc(toYDoc(docOf(obj, empty)))).toEqual(docOf(obj, empty));
   });
 });

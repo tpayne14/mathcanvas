@@ -519,6 +519,26 @@ function quadOf(side: Json, variable: string): Quad | null {
   return { c: tidy(c2), a: tidy(c1), b: tidy(c0) };
 }
 
+/**
+ * An equation with a polynomial of degree 2 or less in x on each side, as whole-number coefficients (algebra tiles
+ * can show it), or a plain reason it can't be. Only "=": an inequality has no mat.
+ */
+export function tilePolynomials(
+  latex: string,
+): { readonly left: Quad; readonly right: Quad } | { readonly error: string } {
+  const read = readStep(latex);
+  if (!read.ok) return { error: phraseText(read.message) };
+  const st = read.step.statement;
+  if (st.kind !== "simple" || st.relation !== "=") return { error: "Tiles show one equation with an equals sign." };
+  if (read.step.letters.some((n) => n !== "x")) return { error: "Tiles show equations in x only." };
+  const left = quadOf(st.left, "x");
+  const right = quadOf(st.right, "x");
+  if (!left || !right) return { error: "Tiles show x², x and whole numbers only." };
+  const whole = [left, right].every((q) => [q.c, q.a, q.b].every((v) => Number.isInteger(v) && Math.abs(v) <= 20));
+  if (!whole) return { error: "Tiles need whole numbers, each no bigger than 20." };
+  return { left, right };
+}
+
 const quadMinus = (p: Quad, q: Quad): Quad => ({ c: tidy(p.c - q.c), a: tidy(p.a - q.a), b: tidy(p.b - q.b) });
 const quadTimes = (p: Quad, k: number): Quad => ({ c: tidy(p.c * k), a: tidy(p.a * k), b: tidy(p.b * k) });
 const sameQuad = (p: Quad, q: Quad) => near(p.c, q.c, 1e-9) && near(p.a, q.a, 1e-9) && near(p.b, q.b, 1e-9);

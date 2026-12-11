@@ -347,3 +347,37 @@ describe("voice commands for algebra tiles", () => {
     expect(board("delete")).toEqual({ kind: "delete" });
   });
 });
+
+describe("voice commands for the equation mat", () => {
+  it.each([
+    [
+      "add two x tiles to both sides",
+      { kind: "changeTiles", change: "add", tile: "x", sign: "positive", count: 2, side: "both" },
+    ],
+    [
+      "remove a negative one tile from both sides",
+      { kind: "changeTiles", change: "remove", tile: "one", sign: "negative", count: 1, side: "both" },
+    ],
+    [
+      "add three one tiles to the left side",
+      { kind: "changeTiles", change: "add", tile: "one", sign: "positive", count: 3, side: "left" },
+    ],
+    [
+      "add an x tile on the right",
+      { kind: "changeTiles", change: "add", tile: "x", sign: "positive", count: 1, side: "right" },
+    ],
+    ["split into 2 equal groups", { kind: "tilesSplit", groups: 2 }],
+    ["share the tiles into three groups", { kind: "tilesSplit", groups: 3 }],
+    ["make an equation mat", { kind: "tilesMat" }],
+    ["show the equation with tiles", { kind: "tilesMat" }],
+    ["write the mat as an equation", { kind: "tilesWrite" }],
+  ])("“%s”", (said, command) => {
+    expect(board(said)).toEqual(command);
+  });
+  it("leaves the equation commands alone", () => {
+    expect(board("add equation")).toEqual({ kind: "addEquation", latex: "" });
+    expect(board("write the equation a squared plus b squared equals c squared")).toMatchObject({
+      kind: "addEquation",
+    });
+  });
+});

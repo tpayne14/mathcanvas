@@ -1,6 +1,8 @@
 import {
   ArrowDown,
+  Divide,
   Eraser,
+  Grid2x2,
   Minus,
   Plus,
   ArrowLeft,
@@ -302,6 +304,16 @@ export function ContextBar({
     ...(only && onLink && canLink(only)
       ? [{ label: "Link", icon: <Link size={18} />, onSelect: () => onLink(only.id) }]
       : []),
+    ...(only?.type === "equation" && onCommand
+      ? [
+          {
+            label: "Show with tiles",
+            icon: <Grid2x2 size={18} />,
+            groupStart: true,
+            onSelect: () => onCommand("make a mat from the equation"),
+          },
+        ]
+      : []),
     ...(only?.type === "equation" && only.graphLink
       ? [
           {
@@ -423,24 +435,50 @@ export function ContextBar({
   );
   // Algebra tiles: two menus, each a tap to open and a tap to choose (no drag). Each item runs the same command
   // that is said or typed ("add two x tiles"), so the bar, the voice and the command box are one path.
-  const tileMenu = (add: boolean) => {
+  const tileMenu = (add: boolean, where: "" | "both" | "left" | "right" = "") => {
     const verb = add ? "Add" : "Take away";
+    const phrase = where === "both" ? " both sides" : where ? ` the ${where} side` : "";
+    const to = add ? " to" : " from";
     const items: MenuItem[] = TILE_GROUPS.map((g, i) => ({
-      label: `${verb} ${tileName(g.kind, g.sign)}`,
-      onSelect: () => onCommand?.(`${add ? "add" : "remove"} ${tileName(g.kind, g.sign)}`),
+      label: `${verb} ${tileName(g.kind, g.sign)}${where ? `${to}${phrase}` : ""}`,
+      onSelect: () =>
+        onCommand?.(`${add ? "add" : "remove"} ${tileName(g.kind, g.sign)}${where ? `${to}${phrase}` : ""}`),
       groupStart: i === 2 || i === 4,
     }));
+    const name =
+      where === "both"
+        ? add
+          ? "Add to both sides"
+          : "Take from both sides"
+        : where
+          ? `${add ? "Add to" : "Take from"} ${where} side`
+          : add
+            ? "Add tile"
+            : "Take away tile";
     return (
       <Menu
-        key={verb}
+        key={name}
         data-bar-item=""
         tabIndex={tab(n++)}
         icon={add ? <Plus size={18} /> : <Minus size={18} />}
         items={items}
-        children={add ? "Add tile" : "Take away tile"}
+        children={name}
       />
     );
   };
+  const splitMenu = () => (
+    <Menu
+      key="split"
+      data-bar-item=""
+      tabIndex={tab(n++)}
+      icon={<Divide size={18} />}
+      items={[2, 3, 4, 5].map((groups) => ({
+        label: `Split into ${groups} equal groups`,
+        onSelect: () => onCommand?.(`split into ${groups} equal groups`),
+      }))}
+      children="Split"
+    />
+  );
   const editsWithWord = only?.type === "equation" ? false : true;
   return (
     <div
@@ -499,11 +537,26 @@ export function ContextBar({
             {only?.type === "text"
               ? action("Edit", <Pencil size={18} />, () => canvas.current?.edit(only.id), { primary: true })
               : null}
-            {only?.type === "tiles" && onCommand ? tileMenu(true) : null}
-            {only?.type === "tiles" && onCommand ? tileMenu(false) : null}
+            {only?.type === "tiles" && onCommand && !only.right ? tileMenu(true) : null}
+            {only?.type === "tiles" && onCommand && !only.right ? tileMenu(false) : null}
+            {only?.type === "tiles" && onCommand && only.right ? tileMenu(true, "both") : null}
+            {only?.type === "tiles" && onCommand && only.right ? tileMenu(false, "both") : null}
+            {only?.type === "tiles" && onCommand && only.right ? splitMenu() : null}
             {only?.type === "tiles" && onCommand
               ? action("Remove zero pairs", <Eraser size={18} />, () => onCommand("remove zero pairs"))
               : null}
+            {only?.type === "tiles" && onCommand && only.right
+              ? action("Write equation", <Pencil size={18} />, () => onCommand("write the mat as an equation"))
+              : null}
+            {only?.type === "tiles" && onCommand && only.right && only.equation
+              ? action("Update from equation", <Table2 size={18} />, () =>
+                  onCommand("update the mat from the equation"),
+                )
+              : null}
+            {only?.type === "tiles" && onCommand && only.right ? tileMenu(true, "left") : null}
+            {only?.type === "tiles" && onCommand && only.right ? tileMenu(false, "left") : null}
+            {only?.type === "tiles" && onCommand && only.right ? tileMenu(true, "right") : null}
+            {only?.type === "tiles" && onCommand && only.right ? tileMenu(false, "right") : null}
             {only?.type === "table"
               ? action("Edit table", <Table2 size={18} />, () => canvas.current?.edit(only.id), { primary: true })
               : null}

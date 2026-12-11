@@ -58,7 +58,11 @@ export const EDITOR_HINTS: Record<EditorKind, Hint> = {
   table: [key("Tab", "next cell"), key("Enter", "next row"), key("Ctrl+Enter", "insert row"), key("Esc", "done")],
   graph: [words("Type a function"), key("Enter", "done"), key("Esc", "done")],
   // Algebra tiles are not typed into: the bar's two menus add and take away, or say "add two x tiles".
-  tiles: [words("Tap Add tile or Take away tile"), words("or say “add two x tiles”"), key("Arrows", "to nudge")],
+  tiles: [
+    words("Tap Add tile, Take away tile or a mat move in the bar"),
+    words("or say “add two x tiles”"),
+    key("Arrows", "to nudge"),
+  ],
 };
 
 /** The modes' own lines (Geometry and Interactive graphing replace these with what the tool in hand does). */

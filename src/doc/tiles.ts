@@ -4,6 +4,7 @@
  * here, so every change is one checked, undoable command.
  */
 import { formatNumber } from "../math/format";
+import { checkStep, phraseText, tilePolynomials } from "../math/solving";
 import { TILES_MAX, type TileCounts, type TileKind, type Tiles } from "./types";
 
 export type TileSign = "positive" | "negative";
@@ -134,9 +135,26 @@ export function tilesSpoken(counts: TileCounts): string {
     .join(" ");
 }
 
-/** Read aloud: what is there, then what it adds up to. */
-export function describeTiles(obj: Pick<Tiles, "counts">): string {
+function sideWords(c: TileCounts): string {
+  if (!totalTiles(c)) return "no tiles";
+  return TILE_GROUPS.filter((g) => c[g.key] > 0)
+    .map((g) => `${c[g.key]} ${tileName(g.kind, g.sign, c[g.key])}`)
+    .join(", ");
+}
+
+/** Read aloud: what is there, then what it adds up to. A mat says each side, then the equation they make. */
+export function describeTiles(obj: Pick<Tiles, "counts" | "right">, linked?: string): string {
   const c = obj.counts;
+  if (obj.right) {
+    const r = obj.right;
+    const pairs = zeroPairs(c) + zeroPairs(r);
+    return [
+      `Equation mat. Left side: ${sideWords(c)}. Right side: ${sideWords(r)}`,
+      `Together: ${tilesSpoken(c)} equals ${tilesSpoken(r)}`,
+      ...(pairs ? [`${pairs} ${pairs === 1 ? "zero pair" : "zero pairs"} can be taken away`] : []),
+      ...(linked ? [`Linked to ${linked}`] : []),
+    ].join(". ");
+  }
   if (!totalTiles(c)) return "Algebra tiles, none yet. Add tiles with the Add tile menu";
   const groups = TILE_GROUPS.filter((g) => c[g.key] > 0).map(
     (g) => `${c[g.key]} ${tileName(g.kind, g.sign, c[g.key])}`,
@@ -147,6 +165,119 @@ export function describeTiles(obj: Pick<Tiles, "counts">): string {
     `Together: ${tilesSpoken(c)}`,
     ...(pairs ? [`${pairs} ${pairs === 1 ? "zero pair" : "zero pairs"} can be taken away`] : []),
   ].join(". ");
+}
+
+// ---------------------------------------------------------------- the equation mat
+
+export interface Mat {
+  readonly left: TileCounts;
+  readonly right: TileCounts;
+}
+
+/** The mat as an equation in x: `x^2+2x-3=4`. Zero pairs cancel in it, so it is what the tiles are worth. */
+export function matLatex(mat: Mat): string {
+  return `${tilesLatex(mat.left)}=${tilesLatex(mat.right)}`;
+}
+
+const countsFor = (c: number, a: number, b: number): TileCounts => ({
+  xx: Math.max(c, 0),
+  negXx: Math.max(-c, 0),
+  x: Math.max(a, 0),
+  negX: Math.max(-a, 0),
+  one: Math.max(b, 0),
+  negOne: Math.max(-b, 0),
+});
+
+/** The tiles for an equation in x with whole-number coefficients, or why they can't show it. */
+export function matFromEquation(latex: string): Mat | { readonly error: string } {
+  const read = tilePolynomials(latex);
+  if ("error" in read) return read;
+  return {
+    left: countsFor(read.left.c, read.left.a, read.left.b),
+    right: countsFor(read.right.c, read.right.a, read.right.b),
+  };
+}
+
+export type MatSide = "left" | "right";
+
+export type MatMove =
+  /** The same tile on both sides, or taken from both. */
+  | {
+      readonly kind: "addBoth" | "removeBoth";
+      readonly tile: TileKind;
+      readonly sign: TileSign;
+      readonly count: number;
+    }
+  /** Every zero pair off each side. */
+  | { readonly kind: "zeroPairs" }
+  /** Each side shared into this many equal groups, one group kept. */
+  | { readonly kind: "split"; readonly groups: number };
+
+const sameCounts = (a: TileCounts, b: TileCounts) => TILE_GROUPS.every((g) => a[g.key] === b[g.key]);
+
+/** Whether the solver agrees that `after` keeps the answers `before` has: the check every move goes through. */
+export function checkMat(before: Mat, after: Mat): { readonly ok: true } | { readonly error: string } {
+  const check = checkStep(matLatex(before), matLatex(after), "x");
+  if (check.kind === "same" || check.kind === "unchanged") return { ok: true };
+  return {
+    error:
+      check.kind === "different"
+        ? `That changes the answers, so it isn't kept: ${phraseText(check.message)}`
+        : `MathCanvas couldn't check that move: ${phraseText(check.message)}`,
+  };
+}
+
+/**
+ * One move on a mat: the new sides, said in words, once the solver (`checkStep`) has agreed it keeps the same
+ * answers. Or a plain reason it can't be done, and nothing changes.
+ */
+export function applyMatMove(mat: Mat, move: MatMove): (Mat & { readonly said: string }) | { readonly error: string } {
+  let next: Mat;
+  let said: string;
+  switch (move.kind) {
+    case "addBoth":
+    case "removeBoth": {
+      const n = move.kind === "addBoth" ? move.count : -move.count;
+      const l = changeTiles(mat.left, move.tile, move.sign, n);
+      const r = changeTiles(mat.right, move.tile, move.sign, n);
+      if ("error" in l || "error" in r) {
+        const why = "error" in l ? l.error : (r as { error: string }).error;
+        return { error: move.kind === "removeBoth" ? `Both sides need them to take them away. ${why}` : why };
+      }
+      next = { left: l.counts, right: r.counts };
+      const name = tileName(move.tile, move.sign, move.count);
+      said = `${move.kind === "addBoth" ? "Added" : "Took away"} ${move.count} ${name} ${move.kind === "addBoth" ? "to" : "from"} both sides`;
+      break;
+    }
+    case "zeroPairs": {
+      const pairs = zeroPairs(mat.left) + zeroPairs(mat.right);
+      if (!pairs) return { error: "There are no zero pairs to remove." };
+      next = { left: withoutZeroPairs(mat.left), right: withoutZeroPairs(mat.right) };
+      said = `Removed ${pairs} ${pairs === 1 ? "zero pair" : "zero pairs"}`;
+      break;
+    }
+    case "split": {
+      const n = move.groups;
+      if (!Number.isInteger(n) || n < 2) return { error: "Say how many equal groups, 2 or more." };
+      const half = (c: TileCounts): TileCounts | null => {
+        const v = tilesValue(c);
+        return v.xx % n || v.x % n || v.one % n ? null : countsFor(v.xx / n, v.x / n, v.one / n);
+      };
+      const l = half(mat.left);
+      const r = half(mat.right);
+      if (!l || !r)
+        return {
+          error: `The tiles can't be shared into ${n} equal groups, because the numbers on the two sides don't all divide by ${n}. Try a different number of groups.`,
+        };
+      next = { left: l, right: r };
+      said = `Shared both sides into ${n} equal groups and kept one group of each`;
+      break;
+    }
+  }
+  if (sameCounts(next.left, mat.left) && sameCounts(next.right, mat.right)) return { error: "That changes nothing." };
+  const checked = checkMat(mat, next);
+  if ("error" in checked) return checked;
+  return { ...next, said };
 }
 
 // ---------------------------------------------------------------- layout
@@ -176,22 +307,13 @@ const GAP = 0.25;
 /** The room an empty set takes, so it can be selected and found. */
 export const EMPTY_TILES_SIZE = { width: 6, height: 2 };
 
-/**
- * Where each tile goes: a block for each of the six counts (x squared, x, then 1; the positive tiles above the
- * negative ones), each wrapped in rows, the blocks one under another. From the counts alone, so the same
- * counts always look the same and nothing is placed by hand.
- */
-export function tilesLayout(obj: Pick<Tiles, "counts" | "unit">): {
-  readonly tiles: readonly PlacedTile[];
-  readonly width: number;
-  readonly height: number;
-} {
-  const u = obj.unit;
+/** One side's tiles (or one plain set): a block for each of the six counts, from the counts alone. */
+function sideLayout(counts: TileCounts, u: number): { tiles: PlacedTile[]; width: number; height: number } {
   const tiles: PlacedTile[] = [];
   let top = 0;
   let width = 0;
   for (const g of TILE_GROUPS) {
-    const n = obj.counts[g.key];
+    const n = counts[g.key];
     if (!n) continue;
     const side = TILE_SIDES[g.kind];
     const w = side.w * u;
@@ -207,12 +329,47 @@ export function tilesLayout(obj: Pick<Tiles, "counts" | "unit">): {
     width = Math.max(width, cols * w + (cols - 1) * step);
     top += rows * h + (rows - 1) * step + step * 2;
   }
-  if (!tiles.length) return { tiles, width: EMPTY_TILES_SIZE.width * u, height: EMPTY_TILES_SIZE.height * u };
-  return { tiles, width, height: top - GAP * u * 2 };
+  return { tiles, width, height: tiles.length ? top - GAP * u * 2 : 0 };
+}
+
+/** The room between the two sides of a mat, in 1 tiles, with the equals sign in the middle. */
+const MAT_GAP = 3;
+/** The least room a mat's side takes, so an empty side can be seen and found. */
+const MAT_SIDE_MIN = { width: 3, height: 2 };
+
+/**
+ * Where each tile goes: a block for each of the six counts (x squared, x, then 1; the positive tiles above the
+ * negative ones), each wrapped in rows, the blocks one under another. From the counts alone, so the same
+ * counts always look the same and nothing is placed by hand. A mat (`right` given) lays its left side and its
+ * right side next to each other with room for the equals sign between them (`equalsX`).
+ */
+export function tilesLayout(obj: Pick<Tiles, "counts" | "unit" | "right">): {
+  readonly tiles: readonly PlacedTile[];
+  readonly width: number;
+  readonly height: number;
+  readonly equalsX?: number;
+} {
+  const u = obj.unit;
+  const left = sideLayout(obj.counts, u);
+  if (!obj.right) {
+    if (!left.tiles.length)
+      return { tiles: [], width: EMPTY_TILES_SIZE.width * u, height: EMPTY_TILES_SIZE.height * u };
+    return left;
+  }
+  const right = sideLayout(obj.right, u);
+  const leftWidth = Math.max(left.width, MAT_SIDE_MIN.width * u);
+  const rightWidth = Math.max(right.width, MAT_SIDE_MIN.width * u);
+  const shift = leftWidth + MAT_GAP * u;
+  return {
+    tiles: [...left.tiles, ...right.tiles.map((t) => ({ ...t, x: t.x + shift }))],
+    width: shift + rightWidth,
+    height: Math.max(left.height, right.height, MAT_SIDE_MIN.height * u),
+    equalsX: leftWidth + (MAT_GAP * u) / 2,
+  };
 }
 
 /** The box a set of tiles takes, from its counts. */
-export const tilesSize = (obj: Pick<Tiles, "counts" | "unit">) => {
+export const tilesSize = (obj: Pick<Tiles, "counts" | "unit" | "right">) => {
   const { width, height } = tilesLayout(obj);
   return { width, height };
 };

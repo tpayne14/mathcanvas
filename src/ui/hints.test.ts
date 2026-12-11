@@ -29,7 +29,9 @@ describe("key hints", () => {
 
   it("tells how algebra tiles are added, with no keys on a touch device", () => {
     const hint = hintFor({ kind: "editing", editor: "tiles" })!;
-    expect(hintText(hint)).toBe("Tap Add tile or Take away tile · or say “add two x tiles” · Arrows to nudge");
+    expect(hintText(hint)).toBe(
+      "Tap Add tile, Take away tile or a mat move in the bar · or say “add two x tiles” · Arrows to nudge",
+    );
     expect(hintText(touchHintFor({ kind: "editing", editor: "tiles" })!)).not.toContain("Arrows");
   });
 

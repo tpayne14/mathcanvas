@@ -111,3 +111,87 @@ describe("algebra tiles by voice and the command box", () => {
     expect(sets().map((s) => (s.type === "tiles" ? s.counts.x : -1))).toEqual([0, 1]);
   });
 });
+
+describe("the equation mat by voice and the command box", () => {
+  const setup = () => {
+    const workspace = createWorkspace();
+    const ctx = { workspace, canvas: null } as unknown as BoardContext;
+    const say = (text: string) => {
+      const parsed = boardCommand([text]);
+      if (parsed?.kind !== "command") throw new Error(`not a command: ${text}`);
+      return runBoardCommand(parsed.command, ctx);
+    };
+    const state = () => workspace.store.getState();
+    const mats = () =>
+      state()
+        .doc.order.map((id) => state().doc.objects[id]!)
+        .filter((o) => o.type === "tiles");
+    const equations = () =>
+      state()
+        .doc.order.map((id) => state().doc.objects[id]!)
+        .filter((o) => o.type === "equation");
+    return { workspace, say, mats, equations, state };
+  };
+
+  it("makes a mat from the equation, then solves 2x + 3 = 7 by checked moves, one undo step each", () => {
+    const { workspace, say, mats } = setup();
+    const eq = workspace.actions.addEquation({ latex: "2x+3=7", position: { x: 0, y: 0 } });
+    workspace.actions.select([eq.id]);
+    expect(say("make a mat from the equation")).toMatchObject({ ok: true });
+    expect(mats()).toHaveLength(1);
+    expect(mats()[0]).toMatchObject({ counts: { x: 2, one: 3 }, right: { one: 7 }, equation: eq.id });
+    expect(say("remove three one tiles from both sides")).toMatchObject({ ok: true });
+    expect(mats()[0]).toMatchObject({ counts: { x: 2, one: 0 }, right: { one: 4 } });
+    expect(say("split into 2 equal groups")).toMatchObject({ ok: true });
+    expect(mats()[0]).toMatchObject({ counts: { x: 1 }, right: { one: 2 } });
+    // The equation follows the mat on request, and the mat is linked to it.
+    expect(say("write the mat as an equation")).toMatchObject({ ok: true });
+    expect(workspace.store.getState().doc.objects[eq.id]).toMatchObject({ latex: "x=2" });
+    workspace.actions.undo();
+    expect(workspace.store.getState().doc.objects[eq.id]).toMatchObject({ latex: "2x+3=7" });
+    workspace.actions.undo();
+    expect(mats()[0]).toMatchObject({ counts: { x: 2 }, right: { one: 4 } });
+  });
+
+  it("refuses what the solver would not keep, and says why", () => {
+    const { workspace, say, mats } = setup();
+    const eq = workspace.actions.addEquation({ latex: "2x+3=7", position: { x: 0, y: 0 } });
+    workspace.actions.select([eq.id]);
+    say("make a mat from the equation");
+    expect(say("remove an x tile from both sides")).toMatchObject({ ok: false });
+    expect(say("add two x tiles")).toMatchObject({ ok: false, message: expect.stringContaining("which side") });
+    workspace.actions.update(mats()[0]!.id, { right: { one: 8, negOne: 0, x: 0, negX: 0, xx: 0, negXx: 0 } });
+    expect(say("split into 2 equal groups")).toMatchObject({ ok: false });
+    expect(mats()[0]).toMatchObject({ counts: { x: 2, one: 3 }, right: { one: 8 } });
+  });
+
+  it("sets an empty mat up one side at a time, and writes it as a new equation", () => {
+    const { say, mats, equations } = setup();
+    expect(say("make an equation mat")).toMatchObject({ ok: true });
+    expect(mats()[0]).toMatchObject({ right: { one: 0 } });
+    say("add two x tiles to the left side");
+    say("add four one tiles to the right side");
+    expect(say("write the mat as an equation")).toMatchObject({ ok: true });
+    expect(equations()).toHaveLength(1);
+    expect(equations()[0]).toMatchObject({ latex: "2x=4" });
+    expect(mats()[0]).toMatchObject({ equation: equations()[0]!.id });
+    // A second time it changes that equation instead of adding another.
+    say("split into 2 equal groups");
+    say("write the mat as an equation");
+    expect(equations()).toHaveLength(1);
+    expect(equations()[0]).toMatchObject({ latex: "x=2" });
+  });
+
+  it("refreshes a mat from its equation, and says why an equation can't be tiled", () => {
+    const { workspace, say, mats } = setup();
+    const eq = workspace.actions.addEquation({ latex: "2x+3=7", position: { x: 0, y: 0 } });
+    workspace.actions.select([eq.id]);
+    say("make a mat from the equation");
+    say("remove three one tiles from both sides");
+    workspace.actions.select([mats()[0]!.id]);
+    expect(say("update the mat from the equation")).toMatchObject({ ok: true });
+    expect(mats()[0]).toMatchObject({ counts: { x: 2, one: 3 }, right: { one: 7 } });
+    workspace.actions.setLatex(eq.id, "x/2=1");
+    expect(say("update the mat from the equation")).toMatchObject({ ok: false });
+  });
+});

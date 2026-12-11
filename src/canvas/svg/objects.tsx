@@ -90,7 +90,7 @@ function drawTiles(obj: Tiles): ReactNode {
   const layout = tilesLayout(obj);
   const hatch = clipIdFor(`tiles-${obj.id}`);
   const font = Math.max(12, obj.unit * 0.55);
-  if (!totalTiles(obj.counts)) {
+  if (!totalTiles(obj.counts) && !obj.right) {
     return (
       <>
         <rect
@@ -125,6 +125,21 @@ function drawTiles(obj: Tiles): ReactNode {
           <path d="M0 0V6" stroke={obj.style.stroke} strokeWidth={2.5} />
         </pattern>
       </defs>
+      {layout.equalsX !== undefined ? (
+        <text
+          data-part="equals"
+          className="mc-text"
+          x={layout.equalsX}
+          y={layout.height / 2}
+          fontSize={obj.unit * 1.2}
+          fontWeight={700}
+          fill={obj.style.stroke}
+          textAnchor="middle"
+          dominantBaseline="central"
+        >
+          =
+        </text>
+      ) : null}
       {layout.tiles.map((t, i) => {
         const negative = t.sign === "negative";
         const text = tileLabel(t.kind, t.sign);

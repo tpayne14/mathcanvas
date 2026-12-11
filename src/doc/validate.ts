@@ -661,25 +661,32 @@ function object(value: unknown, path: string, expectedId: string): DocObject {
     case "tiles": {
       // Six whole counts (a missing one is 0), each within the limit; the size of the 1 tile.
       const c = o.counts === undefined ? {} : record(o.counts, `${path}.counts`);
-      const count = (key: string) => {
-        const v = c[key];
-        if (v === undefined) return 0;
-        if (typeof v !== "number" || !Number.isInteger(v) || v < 0 || v > TILES_MAX)
-          fail(`${path}.counts.${key}`, `should be a whole number from 0 to ${TILES_MAX}.`);
-        return v;
-      };
-      return {
-        ...base,
-        type: "tiles",
-        counts: {
+      const counts = (value: Json) => {
+        const count = (key: string) => {
+          const v = value[key];
+          if (v === undefined) return 0;
+          if (typeof v !== "number" || !Number.isInteger(v) || v < 0 || v > TILES_MAX)
+            fail(`${path}.counts.${key}`, `should be a whole number from 0 to ${TILES_MAX}.`);
+          return v;
+        };
+        return {
           one: count("one"),
           negOne: count("negOne"),
           x: count("x"),
           negX: count("negX"),
           xx: count("xx"),
           negXx: count("negXx"),
-        },
+        };
+      };
+      return {
+        ...base,
+        type: "tiles",
+        counts: counts(c),
         unit: o.unit === undefined ? DEFAULT_TILE_UNIT : positive(o.unit, `${path}.unit`),
+        ...(o.right === undefined ? {} : { right: counts(record(o.right, `${path}.right`)) }),
+        ...(o.right !== undefined && o.equation !== undefined
+          ? { equation: string(o.equation, `${path}.equation`) }
+          : {}),
       };
     }
     case "frame": {

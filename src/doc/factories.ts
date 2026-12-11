@@ -227,6 +227,9 @@ export function createTable(init: {
 export function createTiles(init: {
   position: Point;
   counts?: Partial<TileCounts>;
+  /** A mat: the right side (`counts` is the left). */
+  right?: Partial<TileCounts>;
+  equation?: string;
   unit?: number;
   label?: string;
   id?: string;
@@ -240,6 +243,8 @@ export function createTiles(init: {
     style: DEFAULT_STYLE,
     counts: { ...NO_TILES, ...init.counts },
     unit: init.unit ?? DEFAULT_TILE_UNIT,
+    ...(init.right ? { right: { ...NO_TILES, ...init.right } } : {}),
+    ...(init.right && init.equation ? { equation: init.equation } : {}),
   };
 }
 

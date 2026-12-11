@@ -152,8 +152,17 @@ export function graphLinkPhrase(doc: WorkspaceDocument, obj: DocObject): string 
       .join(". ");
   }
   if (obj.type === "equation") {
+    const mats = doc.order
+      .map((id) => objectOf(doc, id))
+      .filter((o) => o?.type === "tiles" && o.right && o.equation === obj.id);
+    const asTiles = mats.length ? `Shown as tiles on ${listPhrase(mats.map((m) => displayName(m!)))}` : "";
     const graph = obj.graphLink === undefined ? undefined : objectOf(doc, obj.graphLink);
-    return graph?.type === "graph" ? `Linked to ${displayName(graph)}, which follows it` : "";
+    const onGraph = graph?.type === "graph" ? `Linked to ${displayName(graph)}, which follows it` : "";
+    return [onGraph, asTiles].filter(Boolean).join(". ");
+  }
+  if (obj.type === "tiles") {
+    const eq = obj.right && obj.equation !== undefined ? objectOf(doc, obj.equation) : undefined;
+    return eq?.type === "equation" ? `Linked to ${displayName(eq)}` : "";
   }
   if (obj.type !== "table" || obj.graphLink === undefined) return "";
   const graph = objectOf(doc, obj.graphLink);

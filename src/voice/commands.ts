@@ -55,7 +55,15 @@ export type BoardCommand =
       readonly tile: TileKind;
       readonly sign: "positive" | "negative";
       readonly count: number;
+      /** On an equation mat: both sides (a move) or one side (setting the equation up). Missing: a plain set. */
+      readonly side?: "both" | "left" | "right";
     }
+  /** An equation mat's two sides shared into this many equal groups, one group kept. */
+  | { readonly kind: "tilesSplit"; readonly groups: number }
+  /** An equation mat: made from the selected (or only) equation, or an empty one; a selected mat is refreshed from its equation. */
+  | { readonly kind: "tilesMat" }
+  /** The selected mat written as an equation: the linked one is changed, or a new one is added. */
+  | { readonly kind: "tilesWrite" }
   /** Every zero pair (a positive and a negative tile of one kind) taken off the selected tiles. */
   | { readonly kind: "tilesZeroPairs" }
   /** The selected graph in Interactive graphing, to place points, lines and shading by dragging. */
@@ -132,6 +140,32 @@ const BOARD_PHRASES = table<BoardCommand>([
       "new algebra tiles",
       "add a set of tiles",
       "add a set of algebra tiles",
+    ],
+  ],
+  [
+    { kind: "tilesMat" },
+    [
+      "add an equation mat",
+      "add equation mat",
+      "new equation mat",
+      "make an equation mat",
+      "make a mat",
+      "make a mat from the equation",
+      "make a tile mat from the equation",
+      "show the equation with tiles",
+      "show the equation as tiles",
+      "tile the equation",
+      "update the mat from the equation",
+    ],
+  ],
+  [
+    { kind: "tilesWrite" },
+    [
+      "write the mat as an equation",
+      "write the mat's equation",
+      "show the mat as an equation",
+      "write the tiles as an equation",
+      "update the equation from the mat",
     ],
   ],
   [
@@ -539,7 +573,7 @@ const TILE_COUNT_WORDS: Record<string, number> = {
 };
 /** "add two x tiles", "remove a negative x squared tile", "add three negative ones": see `parseTiles`. */
 const TILES_PATTERN =
-  /^(add|put|place|get|remove|take away|take off|subtract)\s+(?:(\d+|an?|one|two|to|too|three|four|for|five|six|seven|eight|nine|ten|eleven|twelve)\s+)?(?:(negative|minus|positive|plus)\s+)?(x\s*(?:squared|square|2|two)|ex\s+squared|x|ex|ones?|1|units?)(?:\s+(tiles?))?$/i;
+  /^(add|put|place|get|remove|take away|take off|subtract)\s+(?:(\d+|an?|one|two|to|too|three|four|for|five|six|seven|eight|nine|ten|eleven|twelve)\s+)?(?:(negative|minus|positive|plus)\s+)?(x\s*(?:squared|square|2|two)|ex\s+squared|x|ex|ones?|1|units?)(?:\s+(tiles?))?(?:\s+(?:to|from|on|in)\s+(?:the\s+)?(both sides|each side|left side|right side|left|right))?$/i;
 const NO_KIND_PATTERN = /^(?:remove|take away|take off)\s+(?:(?:an?|one|\d+)\s+)?(?:negative\s+|positive\s+)?tiles?$/i;
 
 function parseTiles(text: string): BoardParse {
@@ -558,16 +592,33 @@ function parseTiles(text: string): BoardParse {
   const sign = m[3] && /^(?:negative|minus)$/i.test(m[3]) ? "negative" : "positive";
   // "add one x tile": "one" is how many. Without the word "tile", only a signed "ones" is clearly about tiles.
   if (!m[5] && !(m[3] && tile === "one")) return null;
+  const sideWord = m[6]?.toLowerCase();
+  const side =
+    sideWord === undefined
+      ? undefined
+      : /^(?:both|each)/.test(sideWord)
+        ? "both"
+        : sideWord.startsWith("left")
+          ? "left"
+          : "right";
   const said = m[2]?.toLowerCase();
   const count = said === undefined ? 1 : /^\d+$/.test(said) ? Number(said) : TILE_COUNT_WORDS[said]!;
   const change = /^(?:add|put|place|get)$/i.test(m[1]!) ? "add" : "remove";
-  return { command: { kind: "changeTiles", change, tile, sign, count } };
+  return { command: { kind: "changeTiles", change, tile, sign, count, ...(side ? { side } : {}) } };
 }
+
+const SPLIT_PATTERN =
+  /^(?:split|share|divide)(?:\s+(?:the\s+)?tiles)?\s+(?:in|into|between)\s+(\d+|two|to|too|three|four|for|five|six|seven|eight|nine|ten)\s+(?:equal\s+)?groups?$/i;
 
 function parseBoard(text: string): BoardParse {
   if (!text) return null;
   const fixed = BOARD_PHRASES.get(asPhrase(text));
   if (fixed) return { command: fixed };
+  const split = SPLIT_PATTERN.exec(text);
+  if (split) {
+    const said = split[1]!.toLowerCase();
+    return { command: { kind: "tilesSplit", groups: /^\d+$/.test(said) ? Number(said) : TILE_COUNT_WORDS[said]! } };
+  }
   const tiles = parseTiles(text);
   if (tiles) return tiles;
 
@@ -766,6 +817,15 @@ export const VOICE_COMMANDS: { readonly where: string; readonly rows: readonly [
         "Add algebra tiles to the selected set (or the board's one set, or a new set): 1, x or x squared, positive or negative",
       ],
       ["“remove an x tile”, “remove zero pairs”", "Take tiles away, or every positive and negative pair that cancel"],
+      [
+        "“make an equation mat”, “show the equation with tiles”",
+        "An equation mat: the selected equation (or the board's one) as tiles on each side, or an empty mat",
+      ],
+      [
+        "“add two x tiles to both sides”, “remove a negative one tile from both sides”, “split into 2 equal groups”",
+        "Move on an equation mat; each move is checked so the answers stay the same. “To the left side” or “to the right side” sets the mat up",
+      ],
+      ["“write the mat as an equation”", "Write the mat as an equation, changing the linked one or adding one"],
       ["“add text” and the words", "A new text box with those words"],
       ["“add rectangle”, “add circle”, “add diamond”", "A new shape in the middle of the view"],
       ["“select graph 1”, “select the equation”", "Select something by its name or kind"],

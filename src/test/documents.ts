@@ -286,10 +286,31 @@ function objectKinds(id: string): fc.Arbitrary<DocObject>[] {
         common,
         fc.array(fc.integer({ min: 0, max: 6 }), { minLength: 6, maxLength: 6 }),
         fc.constantFrom(20, 28, 40),
+        fc.option(fc.array(fc.integer({ min: 0, max: 6 }), { minLength: 6, maxLength: 6 }), { nil: undefined }),
+        fc.boolean(),
       )
-      .map(([c, [one, negOne, x, negX, xx, negXx], unit]) =>
+      .map(([c, [one, negOne, x, negX, xx, negXx], unit, right, linked]) =>
         withCommon(
-          createTiles({ id, position: c.position, label: c.label, unit, counts: { one, negOne, x, negX, xx, negXx } }),
+          createTiles({
+            id,
+            position: c.position,
+            label: c.label,
+            unit,
+            counts: { one, negOne, x, negX, xx, negXx },
+            ...(right
+              ? {
+                  right: {
+                    one: right[0],
+                    negOne: right[1],
+                    x: right[2],
+                    negX: right[3],
+                    xx: right[4],
+                    negXx: right[5],
+                  },
+                  ...(linked ? { equation: "some-equation" } : {}),
+                }
+              : {}),
+          }),
           c,
         ),
       ),

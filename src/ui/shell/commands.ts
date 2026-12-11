@@ -105,6 +105,14 @@ export function allSuggestions(): Suggestion[] {
       run: { type: "tool", tool: "table" },
     },
     board("add-tiles", "Add algebra tiles", "Add", "x squared factoring zero pairs mat", { kind: "addTilesSet" }),
+    board("tiles-mat", "Make an equation mat (tiles on each side)", "Edit", "equation algebra tiles solve balance", {
+      kind: "tilesMat",
+    }),
+    board("tiles-write", "Write the mat as an equation", "Edit", "equation algebra tiles", { kind: "tilesWrite" }),
+    board("tiles-split", "Split the mat into 2 equal groups", "Edit", "equation algebra tiles divide", {
+      kind: "tilesSplit",
+      groups: 2,
+    }),
     board("tiles-zero-pairs", "Remove zero pairs (algebra tiles)", "Edit", "cancel positive negative tiles", {
       kind: "tilesZeroPairs",
     }),

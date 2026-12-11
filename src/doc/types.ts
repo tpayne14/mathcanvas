@@ -627,8 +627,19 @@ export const NO_TILES: TileCounts = { one: 0, negOne: 0, x: 0, negX: 0, xx: 0, n
  */
 export interface Tiles extends ObjectBase {
   readonly type: "tiles";
+  /** The tiles on the left (a mat: the left side of the equation). */
   readonly counts: TileCounts;
   readonly unit: number;
+  /**
+   * Present: the set is a mat (Track B step B2), `counts` being its left side and `right` its right side, an
+   * equation in tiles. Missing: a plain set of tiles.
+   */
+  readonly right?: TileCounts;
+  /**
+   * The equation this mat was made from or written to (a soft link: if that equation is gone, the mat simply
+   * isn't linked). Only means something with `right`.
+   */
+  readonly equation?: ObjectId;
 }
 
 export type DocObject = TextBlock | Shape | Freehand | Equation | Graph | Geometry | Picture | Frame | Table | Tiles;
