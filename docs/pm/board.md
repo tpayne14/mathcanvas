@@ -31,6 +31,7 @@ The owner's own items, from the roadmap. (The prototype testing, 0.3, was judged
 ## In progress
 
 - **A3. Systems: entering and substitution (2.8)** (10 December 2026, Sonnet worker for the project manager session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ), Track A.
+- **M7. More by voice (2.6), with a dwell keyboard button and the prototype first** (11 December 2026, Sonnet worker for the project manager session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ), Track M.
 
 ---
 
@@ -40,9 +41,8 @@ Phase 2, in two tracks at once (the owner's decision, 9 December 2026). Steps ar
 
 **Track M, motor and writing (in order):**
 
-1. **M7. More by voice (2.6).**
-2. **M8. Math prediction (2.7).**
-3. **M9. Check the track.**
+1. **M8. Math prediction (2.7).**
+2. **M9. Check the track.**
 
 **Track A, 2.8 systems and quadratics (in order, after the Track G follow-up):**
 
