@@ -17,6 +17,7 @@ import type { InlineEdit, Placed } from "./inlineEdit";
 import type { PlacementTool } from "./tools";
 import { onVirtualReturn } from "./math/virtualReturn";
 import { useKeyboardInset } from "./math/useKeyboardInset";
+import { bigKeyboardChosen, showMathKeyboard } from "./math/keyboardPolicy";
 
 /** What the island under a formula inserts (the canvas's Placing a formula). */
 const INSERTS = [
@@ -194,7 +195,7 @@ export function InlineMathEditor(props: {
     el.value = edit.latex ?? "";
     if (edit.kind === "graph") el.placeholder = edit.display === "numberLine" ? "x>" : "y=";
     plainLetters(el);
-    el.mathVirtualKeyboardPolicy = "auto";
+    el.mathVirtualKeyboardPolicy = bigKeyboardChosen() ? "manual" : "auto";
     const finish = (byKeyboard: boolean) => {
       if (finished.current) return;
       finished.current = true;
@@ -324,9 +325,7 @@ export function InlineMathEditor(props: {
             icon={<Keyboard size={20} />}
             aria-label="Math keyboard"
             onClick={() => {
-              const keyboard = window.mathVirtualKeyboard;
-              if (keyboard.visible) keyboard.hide();
-              else keyboard.show();
+              showMathKeyboard(true);
               field.current?.focus();
             }}
           />

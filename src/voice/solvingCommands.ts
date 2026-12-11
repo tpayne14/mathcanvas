@@ -8,7 +8,7 @@
  * only "hint" (and the math field's own commands, like "done") are commands there.
  */
 import { cleanUtterance, type Resolved } from "./commands";
-import type { QuadraticMove } from "../math/solving";
+import { splitRelation, type QuadraticMove } from "../math/solving";
 import { spokenToLatex } from "./spokenMath";
 
 /** "hint" said in the step box: sent to the box as this event, for the solving screen to give one. */
@@ -159,4 +159,54 @@ export function solvingCommand(alternatives: readonly string[]): Resolved<Solvin
     };
   }
   return failed;
+}
+
+/** What the big keyboard's step keys send to the solving field (Step M6): `detail.op` is a `SolveKey`. */
+export const SOLVE_STEP_EVENT = "mathcanvas:solve-step";
+
+export type BothSides = "add" | "subtract" | "multiply" | "divide";
+/** A step key: do something to both sides with the number typed in the box, or check the line. */
+export type SolveKey = BothSides | "check";
+
+export const BOTH_SIDES: readonly { op: BothSides; label: string; name: string }[] = [
+  { op: "add", label: "Add to both sides", name: "Add to both sides" },
+  { op: "subtract", label: "Subtract from both sides", name: "Subtract from both sides" },
+  { op: "multiply", label: "Multiply both sides", name: "Multiply both sides" },
+  { op: "divide", label: "Divide both sides", name: "Divide both sides" },
+];
+
+/** Whether a `+` or `-` stands outside every bracket, so the expression needs brackets before it is multiplied. */
+function hasLooseSign(latex: string): boolean {
+  let depth = 0;
+  for (const ch of latex) {
+    if (ch === "{" || ch === "(" || ch === "[") depth += 1;
+    else if (ch === "}" || ch === ")" || ch === "]") depth -= 1;
+    else if (depth === 0 && (ch === "+" || ch === "-")) return true;
+  }
+  return false;
+}
+
+const grouped = (latex: string) => (hasLooseSign(latex) ? String.raw`\left(${latex}\right)` : latex);
+
+/**
+ * The next line when the same thing is done to both sides of the last line: "x/2 = 3" with 2 and Multiply is
+ * "(x/2) · 2 = 3 · 2". The student still checks it as any line. Null when the line has no relation or no number was given.
+ */
+export function bothSidesStep(op: BothSides, line: string, operand: string): string | null {
+  const parts = splitRelation(line);
+  const n = operand.trim();
+  if (!parts || !n || !parts.left || !parts.right) return null;
+  const apply = (side: string): string => {
+    switch (op) {
+      case "add":
+        return `${side}+${grouped(n)}`;
+      case "subtract":
+        return `${side}-${grouped(n)}`;
+      case "multiply":
+        return String.raw`${grouped(side)}\cdot ${grouped(n)}`;
+      case "divide":
+        return String.raw`\frac{${side}}{${n}}`;
+    }
+  };
+  return `${apply(parts.left)} ${parts.relation} ${apply(parts.right)}`;
 }

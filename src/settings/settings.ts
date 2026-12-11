@@ -134,6 +134,17 @@ export interface SettingsValues {
   scanKeyNext: string;
   /** The key that chooses. */
   scanKeySelect: string;
+  /**
+   * What the switch keys do in a text or math box (Step M6): "scan" keeps them driving scanning (the typing panel and the
+   * on-screen keyboard are what is scanned), for someone with a single switch who cannot also hold Alt; "type" types
+   * them, and reaches the panel with Alt held. Kept in profiles; the Switch profile has "scan".
+   */
+  typingKeys: "scan" | "type";
+  /**
+   * The on-screen math keyboard (roadmap 2.4, src/ui/math/BigKeyboard.tsx): "standard" is MathLive's; "big" is ours, with
+   * large keys, one-tap templates and, while solving, step keys, for scanning and dwell. Kept in profiles.
+   */
+  mathKeyboard: "standard" | "big";
   /** The profile in use ("" for none): changing an accommodation setting updates it. */
   activeProfile: string;
 }
@@ -190,6 +201,8 @@ const BASE_SETTINGS: Omit<SettingsValues, "profiles" | "activeProfile"> = {
   scanIntervalMs: 1500,
   scanKeyNext: " ",
   scanKeySelect: "Enter",
+  typingKeys: "type",
+  mathKeyboard: "standard",
 };
 
 export const DEFAULT_SETTINGS: SettingsValues = {
@@ -256,7 +269,7 @@ export const useSettings = create<SettingsState>()(
     }),
     {
       name: "mathcanvas-settings",
-      version: 13,
+      version: 15,
       storage: createJSONStorage(() => localStorage),
       migrate: migrateSettings,
       // Only the values, not the actions.
@@ -362,6 +375,28 @@ export function migrateSettings(persisted: unknown, version: number): Partial<Se
     delete stored.scanKeyNext;
     delete stored.scanKeySelect;
   }
+  // Version 14 added "While typing, switch keys" (type) and put it in profiles: a profile saved before has "type", except
+  // the ready-made Switch one, which has "scan". A saved value that is not one of the two is dropped.
+  if (version < 14 && Array.isArray(stored.profiles)) {
+    stored.profiles = stored.profiles.map((p) => {
+      if (p.values.typingKeys !== undefined) return p;
+      const ready = readyMadeProfiles(DEFAULT_SETTINGS).find((r) => r.id === p.id);
+      return { ...p, values: { ...p.values, typingKeys: ready?.values.typingKeys ?? "type" } };
+    });
+  }
+  if ("typingKeys" in stored && !["scan", "type"].includes(stored.typingKeys as string)) delete stored.typingKeys;
+  // Version 15 added the math keyboard (standard) and put it in profiles: a profile saved before has the standard one,
+  // except the ready-made Switch and Eye gaze ones, which have the big one. A saved value that is not one of the two
+  // is dropped.
+  if (version < 15 && Array.isArray(stored.profiles)) {
+    stored.profiles = stored.profiles.map((p) => {
+      if (p.values.mathKeyboard !== undefined) return p;
+      const ready = readyMadeProfiles(DEFAULT_SETTINGS).find((r) => r.id === p.id);
+      return { ...p, values: { ...p.values, mathKeyboard: ready?.values.mathKeyboard ?? "standard" } };
+    });
+  }
+  if ("mathKeyboard" in stored && !["standard", "big"].includes(stored.mathKeyboard as string))
+    delete stored.mathKeyboard;
   return values;
 }
 

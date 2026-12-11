@@ -1,5 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { buildScanTree, createScanner, isTypingTarget, keyName, type Scanner } from "./scanning";
+import {
+  BAR_DELAY_MS,
+  BAR_TRIES,
+  buildScanTree,
+  createScanner,
+  isTypingTarget,
+  keyName,
+  type Scanner,
+} from "./scanning";
 
 /** A page shaped like the shell: two top islands, a dock with a divider, and two bottom islands. */
 function shell() {
@@ -357,6 +365,46 @@ describe("the board, the contextual bar, the drawers and typing", () => {
     expect(here()).toBe("Oval tools");
   });
 
+  it("looks again for a bar that is drawn late, and goes into it once it is there", () => {
+    const late = { ...board, select: (id: string) => void selected(id) };
+    scanner.destroy();
+    scanner = createScanner({
+      mode: () => "two",
+      intervalMs: () => 1000,
+      board: late,
+      highlight: (_box, node) => node && at.push(node.label),
+    });
+    scanner.select();
+    scanner.next();
+    scanner.next();
+    scanner.next();
+    scanner.select();
+    scanner.select(); // Rectangle 1 chosen: no bar on the page yet
+    vi.advanceTimersByTime(BAR_DELAY_MS * 3);
+    expect(scanner.state().depth).toBe(0);
+    document.body.insertAdjacentHTML(
+      "beforeend",
+      `<div role="toolbar" data-floating-bar="" aria-label="Rectangle tools"><div role="group" aria-label="Color"><button aria-label="Red"></button></div></div>`,
+    );
+    vi.advanceTimersByTime(BAR_DELAY_MS * 2);
+    expect(scanner.state().depth).toBe(1);
+    expect(here()).toBe("Red");
+  });
+
+  it("gives up looking for a bar that never comes, leaving the ring at the top", () => {
+    const none = { ...board, select: (id: string) => void selected(id) };
+    scanner.destroy();
+    scanner = createScanner({ mode: () => "two", intervalMs: () => 1000, board: none, highlight: () => {} });
+    scanner.select();
+    scanner.next();
+    scanner.next();
+    scanner.next();
+    scanner.select();
+    scanner.select();
+    vi.advanceTimersByTime(BAR_DELAY_MS * (BAR_TRIES + 2));
+    expect(scanner.state().depth).toBe(0);
+  });
+
   it("does not go to the bar if something else was done in between", () => {
     scanner.select();
     scanner.next();
@@ -414,6 +462,50 @@ describe("the board, the contextual bar, the drawers and typing", () => {
       scanner.exit();
       scanner.typing(true);
       expect(scanner.state()).toMatchObject({ active: false, typing: false });
+    });
+
+    it("scans the on-screen keyboard first once it is open: its groups, then their keys", () => {
+      const pressed = vi.fn();
+      scanner.select();
+      panel();
+      document.body.insertAdjacentHTML(
+        "beforeend",
+        `<div role="group" aria-label="Math keyboard" data-scan-keyboard="">
+          <div role="group" aria-label="Templates"><button aria-label="Fraction">a/b</button><button aria-label="Exponent">x</button></div>
+          <div role="group" aria-label="Numbers"><button aria-label="1">1</button><button aria-label="2">2</button></div>
+        </div>`,
+      );
+      document.querySelectorAll("[data-scan-keyboard] button").forEach((b) => {
+        b.addEventListener("click", () => pressed(b.getAttribute("aria-label")));
+      });
+      scanner.typing(true);
+      expect(here()).toBe("On-screen keyboard");
+      scanner.select();
+      expect(here()).toBe("Templates, part 1");
+      scanner.next();
+      expect(here()).toBe("Numbers, part 2");
+      scanner.select();
+      scanner.next();
+      expect(here()).toBe("2");
+      scanner.select();
+      expect(pressed).toHaveBeenCalledWith("2");
+      // Pressed: back to the keyboard's own level, ready for the next key.
+      expect(here()).toBe("On-screen keyboard");
+      scanner.next();
+      expect(here()).toBe("Done typing");
+    });
+
+    it("leaves the keyboard out until it is on the page", () => {
+      scanner.select();
+      panel();
+      scanner.typing(true);
+      expect(here()).toBe("Done typing");
+      document.body.insertAdjacentHTML(
+        "beforeend",
+        `<div role="group" data-scan-keyboard=""><div role="group" aria-label="Numbers"><button>1</button></div></div>`,
+      );
+      scanner.refresh();
+      expect(here()).toBe("On-screen keyboard");
     });
   });
 });

@@ -3,6 +3,7 @@ import { useScan } from "../../access/scanState";
 import { keyName } from "../../access/scanning";
 import { doneTyping, showKeyboard } from "../../access/typing";
 import { useSettings } from "../../settings/settings";
+import { useBigKeyboard } from "../math/bigKeyboard";
 import { Button } from "../base";
 import { ISLAND } from "../base/styles";
 
@@ -61,12 +62,15 @@ function TypingPanel() {
   const scanning = useSettings((s) => s.scanning);
   const next = useSettings((s) => s.scanKeyNext);
   const select = useSettings((s) => s.scanKeySelect);
+  const typingKeys = useSettings((s) => s.typingKeys);
+  const keyboardHeight = useBigKeyboard((s) => s.height);
   if (!state.typing || !field) return null;
-  const below = field.top + field.height + 8 + 140 < window.innerHeight;
+  const below = field.top + field.height + 8 + 140 < window.innerHeight - keyboardHeight;
+  const alt = typingKeys === "type" ? "Hold Alt and press " : "Press ";
   const how =
     scanning === "two"
-      ? `Hold Alt and press ${keyName(next)} to move, ${keyName(select)} to choose.`
-      : `Hold Alt and press ${keyName(select)} to choose.`;
+      ? `${alt}${keyName(next)} to move, ${keyName(select)} to choose.`
+      : `${alt}${keyName(select)} to choose.`;
   return (
     <div
       role="group"

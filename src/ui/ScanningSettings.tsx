@@ -20,6 +20,11 @@ const MODES = [
   { value: "two", label: "Two switches" },
 ] as const;
 
+const TYPING_KEYS = [
+  { value: "scan", label: "Keep scanning" },
+  { value: "type", label: "Type" },
+] as const;
+
 /**
  * A key to choose: press Change, then the key. It can't be the other key, and Escape leaves it as it was. While it
  * listens, scanning lets every key through.
@@ -93,16 +98,17 @@ function KeyChoice({
  * the other chooses), how fast it moves, and the keys the switches send.
  */
 export function ScanningSettings() {
-  const { scanning, scanIntervalMs, scanKeyNext, scanKeySelect, update } = useSettings();
+  const { scanning, scanIntervalMs, scanKeyNext, scanKeySelect, typingKeys, update } = useSettings();
   const modeId = useId();
+  const typingId = useId();
   const intervalId = useId();
   return (
     <div className="flex flex-col gap-5">
       <p className="m-0">
         Switch scanning moves a ring over the screen and a switch chooses what it is on, for someone who works the
         device with one or two switches. A switch is any button that sends a key, such as Space or Enter. While it is
-        on, the two keys are used for scanning everywhere except in a box being typed in. It scans the board objects,
-        the bar over the one chosen, and the List and Details drawers.
+        on, the two keys are used for scanning (in a box being typed in, as you choose below). It scans the board
+        objects, the bar over the one chosen, and the List and Details drawers.
       </p>
       <div className="flex flex-col gap-1.5">
         <span id={modeId} className="text-(length:--mc-text-sm) text-muted">
@@ -153,11 +159,26 @@ export function ScanningSettings() {
             other={scanKeyNext}
             onChange={(scanKeySelect) => update({ scanKeySelect })}
           />
+          <div className="flex flex-col gap-1.5">
+            <span id={typingId} className="text-(length:--mc-text-sm) text-muted">
+              While typing, switch keys
+            </span>
+            <SegmentedControl
+              aria-labelledby={typingId}
+              className="self-start"
+              options={TYPING_KEYS.map((t) => ({ value: t.value, label: t.label }))}
+              value={typingKeys}
+              onValueChange={(v) => update({ typingKeys: v as "scan" | "type" })}
+            />
+            <span className="text-(length:--mc-text-sm) text-muted">
+              {typingKeys === "scan"
+                ? "Keep scanning: in a text or math box the switch keys still move and choose, so one switch is enough. The ring goes over Done typing and Keyboard, and over the on-screen keyboard once it is open."
+                : "Type: in a text or math box the switch keys type as usual. Hold Alt with the key that chooses (or, with two switches, the key that moves on) to reach Done typing and Keyboard."}
+            </span>
+          </div>
           <p className="m-0 text-(length:--mc-text-sm) text-muted">
             Every level ends with Back and Exit scanning. After Exit scanning, press the key that chooses to start
-            again. In a text or math box the keys type as usual, and a small panel beside the box has Done typing and
-            Keyboard: hold Alt with the key that chooses (or, with two switches, the key that moves on) to reach them.
-            Esc is Done typing and Alt + K is Keyboard.
+            again. Esc is Done typing and Alt + K is Keyboard, typed.
           </p>
         </>
       ) : null}

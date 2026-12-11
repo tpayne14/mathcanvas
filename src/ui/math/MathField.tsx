@@ -4,6 +4,7 @@ import { useEffect, useId, useRef } from "react";
 import { plainLetters } from "../../math/mathlive-setup";
 import { Button } from "../base";
 import { FIELD_LOOK, FIELD_SIZE } from "../fields";
+import { bigKeyboardChosen, showMathKeyboard } from "./keyboardPolicy";
 
 declare module "react" {
   // eslint-disable-next-line @typescript-eslint/no-namespace
@@ -50,7 +51,7 @@ export function MathField({ label, value, onInput, onCommit, hint, fieldRef }: M
     if (!field) return;
     field.value = value;
     plainLetters(field);
-    field.mathVirtualKeyboardPolicy = "auto";
+    field.mathVirtualKeyboardPolicy = bigKeyboardChosen() ? "manual" : "auto";
     const onIn = () => handlers.current.onInput?.(field.value);
     const onChange = () => handlers.current.onCommit?.(field.value);
     // A modal dialog makes the rest of the page inert, so the math keyboard has
@@ -75,7 +76,7 @@ export function MathField({ label, value, onInput, onCommit, hint, fieldRef }: M
     const keyboard = window.mathVirtualKeyboard;
     if (keyboard && field) keyboard.container = field.closest("dialog") ?? document.body;
     field?.focus();
-    keyboard?.show();
+    showMathKeyboard(bigKeyboardChosen());
   };
 
   return (

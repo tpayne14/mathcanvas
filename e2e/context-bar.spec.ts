@@ -9,6 +9,20 @@ async function addText(page: import("@playwright/test").Page) {
 }
 
 test.describe("the contextual bar", () => {
+  test("a text box's bar has Edit, which starts editing it without a double-click", async ({ page }) => {
+    await addText(page);
+    const bar = page.getByRole("toolbar", { name: "Text tools" });
+    await bar.getByRole("button", { name: "Edit", exact: true }).click();
+    const editor = page.locator(".mc-text-editor");
+    await expect(editor).toBeVisible();
+    await expect(editor).toContainText("Hello");
+    await page.keyboard.type("!");
+    await expect(editor).toContainText("Hello!");
+    await page.keyboard.press("Escape");
+    await expect(editor).toBeHidden();
+    expect(((await boardObjects(page))[0] as unknown as { text: string }).text).toBe("Hello!");
+  });
+
   test("appears above the selected object, named for its type, with Delete and More", async ({ page }, testInfo) => {
     await addText(page);
     const bar = page.getByRole("toolbar", { name: "Text tools" });

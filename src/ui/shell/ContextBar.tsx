@@ -469,6 +469,9 @@ export function ContextBar({
             {!simple && only?.type === "graph" && only.display !== "numberLine" && onCommand
               ? action("Make square", <Square size={18} />, () => onCommand("make square"))
               : null}
+            {only?.type === "text"
+              ? action("Edit", <Pencil size={18} />, () => canvas.current?.edit(only.id), { primary: true })
+              : null}
             {only?.type === "table"
               ? action("Edit table", <Table2 size={18} />, () => canvas.current?.edit(only.id), { primary: true })
               : null}

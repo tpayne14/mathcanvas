@@ -19,11 +19,29 @@ async function scanTo(page: Page, name: RegExp | string, max = 60) {
   throw new Error(`The ring never reached ${String(name)}; it is on ${await labelText(page)}`);
 }
 
-async function turnScanningOn(page: Page, mode: "One switch" | "Two switches") {
+async function turnScanningOn(page: Page, mode: "One switch" | "Two switches", keepScanning = false) {
   const dialog = await openSettings(page, "Switch scanning");
   await dialog.getByRole("radio", { name: mode }).click();
+  if (keepScanning) await dialog.getByRole("radio", { name: "Keep scanning" }).click();
   await dialog.getByRole("button", { name: "Close settings" }).click();
   await expect(dialog).toBeHidden();
+}
+
+/** From the top of the scan: the text box on the board, its bar, and Edit: only the two switches. */
+async function editTextWithSwitches(page: Page) {
+  await page.keyboard.press("Enter");
+  await scanTo(page, "Board");
+  await page.keyboard.press("Enter");
+  await expect(label(page)).toHaveText(/Hello|Hi|Text/);
+  await page.keyboard.press("Enter");
+  // Chosen: the text is selected and the ring goes into its bar, first to Color. Edit is the first item of the bar's
+  // "Text tools" group.
+  await expect.poll(() => selectedIds(page)).toHaveLength(1);
+  await expect(label(page)).toHaveText(/^Color/);
+  await scanTo(page, /^Text tools/);
+  await page.keyboard.press("Enter");
+  await expect(label(page)).toHaveText("Edit");
+  await page.keyboard.press("Enter");
 }
 
 type Shape = { id: string; style: { stroke: string } };
@@ -82,10 +100,8 @@ test.describe("switch scanning, the board and the contextual bar", () => {
     await page.keyboard.press("Escape");
     await turnScanningOn(page, "Two switches");
     await focusBoard(page);
-    await page.keyboard.press("Enter");
-    // Open the text for editing by double-click (setup); the rest is the switch.
-    const text = (await boardObjects(page))[0] as unknown as { id: string };
-    await page.locator(`[data-object-id="${text.id}"]`).first().dblclick();
+    // Open the text for editing with Edit on its bar; every press is a switch.
+    await editTextWithSwitches(page);
     const editor = page.locator(".mc-text-editor");
     await expect(editor).toBeVisible();
     await expect(
@@ -126,8 +142,10 @@ test.describe("switch scanning, the board and the contextual bar", () => {
     await turnScanningOn(page, "One switch");
     await focusBoard(page);
     await page.keyboard.press("Enter");
+    // Select the text and press Edit on its bar (with the pointer: this test is about the keys in the box).
     const text = (await boardObjects(page))[0] as unknown as { id: string };
-    await page.locator(`[data-object-id="${text.id}"]`).first().dblclick();
+    await page.locator(`[data-object-id="${text.id}"]`).first().click();
+    await page.getByRole("toolbar", { name: "Text tools" }).getByRole("button", { name: "Edit", exact: true }).click();
     const editor = page.locator(".mc-text-editor");
     await expect(page.getByTestId("typing-panel")).toBeVisible();
     // Alt + K in a text box (not a math box) says what the keyboard is for, and stays in the box.
@@ -136,5 +154,39 @@ test.describe("switch scanning, the board and the contextual bar", () => {
     await page.keyboard.press("Escape");
     await expect(editor).toBeHidden();
     await expect(page.getByTestId("typing-panel")).toBeHidden();
+  });
+
+  test("with 'keep scanning', the switch keys still scan in a text box, no Alt needed", async ({ page }) => {
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Text", text: "Hello", x: 100, y: 100 });
+    await focusBoard(page);
+    await page.keyboard.press("Escape");
+    await turnScanningOn(page, "Two switches", true);
+    await focusBoard(page);
+    await editTextWithSwitches(page);
+    const editor = page.locator(".mc-text-editor");
+    await expect(editor).toBeVisible();
+    const panel = page.getByTestId("typing-panel");
+    await expect(panel).toBeVisible();
+    await expect(panel).toContainText("Press Space to move, Enter to choose.");
+    await expect(panel).not.toContainText("Hold Alt");
+    await expect(label(page)).toHaveText("Done typing");
+
+    // Plain Space and Enter move and choose; they type nothing. Other keys still type.
+    await page.keyboard.press("Space");
+    await expect(label(page)).toHaveText("Keyboard");
+    await page.keyboard.press("Space");
+    await expect(label(page)).toHaveText("Exit scanning");
+    await page.keyboard.press("Space");
+    await expect(label(page)).toHaveText("Done typing");
+    await page.keyboard.type("!");
+    await expect(editor).toContainText("Hello!");
+    await page.keyboard.press("Enter");
+    await expect(editor).toBeHidden();
+    await expect(panel).toBeHidden();
+    // Neither switch key typed: the text is what was typed and nothing else.
+    const after = (await boardObjects(page))[0] as unknown as { text: string };
+    expect(after.text).toBe("Hello!");
+    await expect(page.locator(".mc-scan-ring")).toBeVisible();
   });
 });

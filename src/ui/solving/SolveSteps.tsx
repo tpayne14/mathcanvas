@@ -24,7 +24,13 @@ import { SYSTEM_VARIABLE, substituteStepFor } from "../../math/systems";
 import { joinRows, rowsOf } from "../../math/systemRows";
 import { useMediaQuery, useSettings } from "../../settings/settings";
 import { setModeCommands, type ModeCommands } from "../../voice/voice";
-import { SOLVE_HINT_EVENT, solvingCommand } from "../../voice/solvingCommands";
+import {
+  SOLVE_HINT_EVENT,
+  SOLVE_STEP_EVENT,
+  bothSidesStep,
+  solvingCommand,
+  type SolveKey,
+} from "../../voice/solvingCommands";
 import { Button, Menu, type MenuItem } from "../base";
 import { ISLAND } from "../base/styles";
 import { useCanvasZoom } from "../canvasZoom";
@@ -280,10 +286,22 @@ export function SolveSteps({ equation, actions, onClose, canvas, read }: SolveSt
     else setChosen(letter);
   };
 
+  /** A step key of the big keyboard (Step M6): the number typed in the box is done to both sides of the last line. */
+  const stepKey = (key: SolveKey, operand: string) => {
+    if (key === "check") return check();
+    const next = bothSidesStep(key, last, operand);
+    if (!next) {
+      announce("Type the number first, then choose the step.", "assertive");
+      return;
+    }
+    writeInto(next);
+    announce(`The next line is in the boxes: ${speakLatex(next)}. Choose Check the line to check it.`);
+  };
+
   // The newest handlers, for the fields' listeners (set up once).
-  const handlers = useRef({ check, nextHint, last });
+  const handlers = useRef({ check, nextHint, last, stepKey });
   useEffect(() => {
-    handlers.current = { check, nextHint, last };
+    handlers.current = { check, nextHint, last, stepKey };
   });
   const attachLeft = (el: MathfieldElement | null) => {
     left.current = el;
@@ -332,6 +350,11 @@ export function SolveSteps({ equation, actions, onClose, canvas, read }: SolveSt
         setDraftEmpty(![left, right, left2, right2].some((box) => box.current?.value.trim()));
       };
       const onHint = () => handlers.current.nextHint();
+      const onStep = (e: Event) => {
+        const key = (e as CustomEvent<{ op: SolveKey }>).detail?.op;
+        if (key) handlers.current.stepKey(key, el.value);
+      };
+      el.addEventListener(SOLVE_STEP_EVENT, onStep);
       el.addEventListener("keydown", onKeyDown, true);
       el.addEventListener("input", onInput);
       el.addEventListener(SOLVE_HINT_EVENT, onHint);
@@ -341,6 +364,7 @@ export function SolveSteps({ equation, actions, onClose, canvas, read }: SolveSt
         el.removeEventListener("keydown", onKeyDown, true);
         el.removeEventListener("input", onInput);
         el.removeEventListener(SOLVE_HINT_EVENT, onHint);
+        el.removeEventListener(SOLVE_STEP_EVENT, onStep);
       });
     }
     return () => cleanups.forEach((c) => c());
@@ -358,7 +382,7 @@ export function SolveSteps({ equation, actions, onClose, canvas, read }: SolveSt
     };
     const onPointerDown = (e: PointerEvent) => {
       const target = e.target as Element | null;
-      if (!target || target.closest("[data-solving], .ML__keyboard, [role='tooltip']")) return;
+      if (!target || target.closest("[data-solving], .ML__keyboard, [data-big-keyboard], [role='tooltip']")) return;
       onClose();
     };
     window.addEventListener("keydown", onKeyDown, true);

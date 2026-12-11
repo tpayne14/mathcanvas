@@ -232,7 +232,9 @@ export function GraphEditPanel({ graph, canvas, onDone, addFunction, onInteracti
         (target instanceof Element &&
           Boolean(
             // The math keyboard and the mic work on what's being edited.
-            target.closest(`[data-object-id="${CSS.escape(graph.id)}"], .ML__keyboard, [data-keeps-editing]`),
+            target.closest(
+              `[data-object-id="${CSS.escape(graph.id)}"], .ML__keyboard, [data-big-keyboard], [data-keeps-editing]`,
+            ),
           )));
     const onPointerDown = (e: PointerEvent) => {
       if (!inside(e.target)) finishRef.current(false);
