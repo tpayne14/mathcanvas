@@ -352,6 +352,16 @@ test.describe("solving step by step, on the board", () => {
     await page.locator("[data-solve-hint]").focus();
     await talk(page, "take it back");
     await expect(lines(page)).toHaveCount(1);
+    // Taking a line back puts the focus in the first field, and MathLive moves it on into the field's own input a
+    // moment later, on a timer. Wait for that before moving the focus to the hint button, or the late move would take
+    // it back, and what is said next would be read as math in the field.
+    await expect
+      .poll(() =>
+        page
+          .getByTestId("solve-left")
+          .evaluate((el) => Boolean(el.shadowRoot?.activeElement?.classList.contains("ML__keyboard-sink"))),
+      )
+      .toBe(true);
 
     await page.locator("[data-solve-hint]").focus();
     // “Add the equations”: y has opposite numbers, so it goes. Then the hints solve the rest.
