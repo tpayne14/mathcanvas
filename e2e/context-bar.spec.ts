@@ -123,6 +123,9 @@ test.describe("the contextual bar", () => {
     await page.getByRole("button", { name: "Table", exact: true }).click();
     await page.mouse.click(800, 150);
     await expect(page.locator(".mc-table-editor")).toBeVisible();
+    // The editor puts the caret in its first cell a frame after it appears. Escape before that goes to the board,
+    // which clears the selection instead of finishing the edit, and there is no Table bar to find.
+    await expect(page.locator(".mc-table-editor input:focus")).toHaveCount(1);
     await page.keyboard.press("Escape");
     const table = page.getByRole("toolbar", { name: "Table tools" });
     await table.getByRole("button", { name: "Edit table" }).click();
