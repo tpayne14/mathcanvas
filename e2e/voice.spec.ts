@@ -479,8 +479,9 @@ test.describe("voice commands", () => {
     await expect(page.getByRole("button", { name: "Select", exact: true })).toHaveAttribute("aria-pressed", "true");
     await focusBoard(page);
     await typeCommand("press move and resize");
-    await expect(page.getByTestId("voice-strip")).toBeHidden();
-    // Nothing is selected, so there is no bar to press.
+    // Nothing is selected, so there is no bar to press: a typed failure is shown and announced like a spoken one.
+    await expect(page.getByTestId("voice-strip")).toHaveAttribute("data-kind", "error");
+    await expect(page.getByTestId("voice-strip")).toContainText("There's no button called");
     await expect.poll(() => lastAnnouncement(page, "assertive")).toContain("There's no button called");
   });
 
