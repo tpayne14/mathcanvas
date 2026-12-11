@@ -195,3 +195,74 @@ describe("the equation mat by voice and the command box", () => {
     expect(say("update the mat from the equation")).toMatchObject({ ok: false });
   });
 });
+
+describe("the X-box by voice and the command box", () => {
+  const setup = () => {
+    const workspace = createWorkspace();
+    const ctx = { workspace, canvas: null } as unknown as BoardContext;
+    const say = (text: string) => {
+      const parsed = boardCommand([text]);
+      if (parsed?.kind !== "command") throw new Error(`not a command: ${text}`);
+      return runBoardCommand(parsed.command, ctx);
+    };
+    const state = () => workspace.store.getState();
+    const boxes = () =>
+      state()
+        .doc.order.map((id) => state().doc.objects[id]!)
+        .filter((o) => o.type === "xbox");
+    return { workspace, say, boxes, state };
+  };
+
+  it("is made from the selected equation, filled in box by box with each check said, and written back", () => {
+    const { workspace, say, boxes, state } = setup();
+    const eq = workspace.actions.addEquation({ latex: "x^2+5x+6=0", position: { x: 0, y: 0 } });
+    workspace.actions.select([eq.id]);
+    expect(say("make an x box")).toMatchObject({ ok: true });
+    expect(boxes()[0]).toMatchObject({ a: 1, b: 5, c: 6, entries: {}, equation: eq.id });
+    expect(say("x box hint")).toMatchObject({ ok: true, message: expect.stringContaining("Multiply") });
+    expect(say("x box product 5")).toMatchObject({ ok: true, message: expect.stringContaining("Not yet") });
+    expect(say("x box product 6")).toMatchObject({ ok: true, message: expect.stringContaining("Right") });
+    expect(say("x box sum 5")).toMatchObject({ ok: true });
+    expect(say("write the factored form")).toMatchObject({ ok: false, message: expect.stringContaining("Not yet") });
+    expect(say("x box factors 2 and 3")).toMatchObject({
+      ok: true,
+      message: expect.stringContaining("All four boxes are right"),
+    });
+    expect(say("write the factored form")).toMatchObject({ ok: true });
+    expect(state().doc.objects[eq.id]).toMatchObject({ latex: "(x+2)(x+3)=0" });
+    workspace.actions.undo();
+    expect(state().doc.objects[eq.id]).toMatchObject({ latex: "x^2+5x+6=0" });
+  });
+
+  it("is made from a quadratic that was said, and writes a new equation when none is linked", () => {
+    const { say, boxes, state } = setup();
+    expect(say("x box for x squared minus x minus 12")).toMatchObject({ ok: true });
+    expect(boxes()[0]).toMatchObject({ a: 1, b: -1, c: -12 });
+    say("x box product negative 12");
+    say("x box sum negative 1");
+    say("x box factors negative 4 and 3");
+    expect(say("write the factored form")).toMatchObject({ ok: true });
+    const eq = state()
+      .doc.order.map((id) => state().doc.objects[id]!)
+      .find((o) => o.type === "equation");
+    expect(eq).toMatchObject({ latex: "(x-4)(x+3)=0" });
+    expect(boxes()[0]).toMatchObject({ equation: eq!.id });
+  });
+
+  it("says why an equation can't be factored, and what to select", () => {
+    const { workspace, say } = setup();
+    expect(say("x box hint")).toMatchObject({ ok: false, message: expect.stringContaining("no X-box") });
+    expect(say("make an x box")).toMatchObject({ ok: false });
+    const eq = workspace.actions.addEquation({ latex: "2x+3=7", position: { x: 0, y: 0 } });
+    workspace.actions.select([eq.id]);
+    expect(say("make an x box")).toMatchObject({ ok: false });
+  });
+
+  it("explains a quadratic that does not factor with whole numbers", () => {
+    const { say } = setup();
+    say("x box for x squared plus x plus 1");
+    say("x box product 1");
+    say("x box sum 1");
+    expect(say("x box hint")).toMatchObject({ message: expect.stringContaining("quadratic formula") });
+  });
+});

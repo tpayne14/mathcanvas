@@ -30,6 +30,7 @@ export function styleParts(obj: DocObject): StyleParts {
       return NO_STYLE;
     case "table":
     case "tiles":
+    case "xbox":
       return { stroke: true, fill: false, width: false };
   }
 }

@@ -11,8 +11,10 @@ import {
   type Table,
   type TextBlock,
   type Tiles,
+  type XBox,
 } from "../../doc/types";
 import { tileLabel, tilesLayout, totalTiles } from "../../doc/tiles";
+import { BOX_NAMES, quadraticLatex, xboxBoxes, xboxChecks, xboxSize } from "../../doc/xbox";
 import { GeometryView } from "../../ui/geometry/GeometryView";
 import { layoutText, wrapText } from "./textLayout";
 import {
@@ -182,6 +184,109 @@ function drawTiles(obj: Tiles): ReactNode {
           </g>
         );
       })}
+    </>
+  );
+}
+
+/**
+ * A guided X-box: the two diagonals, and a box in each of the four triangles. A box says how it stands in its
+ * writing and its edge as well as a mark: empty is "?" in a dotted edge, right is "✓" in a thick solid edge, and
+ * not yet is "✗" in a dashed edge, so no state depends on color. The quadratic and a reminder are written below.
+ */
+function drawXBox(obj: XBox): ReactNode {
+  const u = obj.unit;
+  const { width } = xboxSize(u);
+  const boxes = xboxBoxes(u);
+  const checks = xboxChecks(obj);
+  const font = Math.max(14, u * 0.5);
+  const small = Math.max(12, u * 0.26);
+  return (
+    <>
+      <path
+        data-part="diagonals"
+        d={`M0 0L${width} ${u * 5}M${width} 0L0 ${u * 5}`}
+        stroke={obj.style.stroke}
+        strokeWidth={2}
+        fill="none"
+        vectorEffect="non-scaling-stroke"
+      />
+      <rect
+        width={width}
+        height={u * 5}
+        fill="none"
+        stroke={obj.style.stroke}
+        strokeWidth={1}
+        vectorEffect="non-scaling-stroke"
+      />
+      {BOX_NAMES.map((name) => {
+        const r = boxes[name];
+        const state = checks[name].state;
+        const value = obj.entries[name];
+        const mark = state === "right" ? "✓" : state === "wrong" ? "✗" : "?";
+        return (
+          <g key={name} data-part={`xbox-${name}`} data-state={state}>
+            <rect
+              x={r.x}
+              y={r.y}
+              width={r.width}
+              height={r.height}
+              rx={4}
+              fill="#ffffff"
+              stroke={obj.style.stroke}
+              strokeWidth={state === "right" ? 4 : 2}
+              strokeDasharray={state === "wrong" ? "7 4" : state === "empty" ? "2 4" : undefined}
+              vectorEffect="non-scaling-stroke"
+            />
+            <text
+              className="mc-text"
+              x={r.x + r.width / 2 - small * 0.4}
+              y={r.y + r.height / 2}
+              fontSize={font}
+              fontWeight={700}
+              fill={obj.style.stroke}
+              textAnchor="middle"
+              dominantBaseline="central"
+            >
+              {value === undefined ? "" : String(value).replace("-", "−")}
+            </text>
+            <text
+              className="mc-text"
+              x={r.x + r.width - small * 0.7}
+              y={r.y + small * 0.9}
+              fontSize={small}
+              fontWeight={700}
+              fill={obj.style.stroke}
+              textAnchor="middle"
+              dominantBaseline="central"
+            >
+              {mark}
+            </text>
+          </g>
+        );
+      })}
+      <text
+        className="mc-text"
+        x={width / 2}
+        y={u * 5.45}
+        fontSize={small * 1.2}
+        fontWeight={700}
+        fill={obj.style.stroke}
+        textAnchor="middle"
+        dominantBaseline="central"
+      >
+        {quadraticLatex(obj).replace(/\^2/g, "²").replace(/-/g, "−").replace(/\+/g, " + ").replace(/−/g, " − ").trim()}
+      </text>
+      <text
+        className="mc-text"
+        x={width / 2}
+        y={u * 6.05}
+        fontSize={small}
+        fill={obj.style.stroke}
+        textAnchor="middle"
+        dominantBaseline="central"
+      >
+        top: × · bottom: + · sides: multiply to top, add to bottom
+      </text>
     </>
   );
 }
@@ -494,6 +599,8 @@ function drawing(obj: DocObject): ReactNode {
       return drawTable(obj);
     case "tiles":
       return drawTiles(obj);
+    case "xbox":
+      return drawXBox(obj);
     case "frame":
       return drawFrame(obj);
     case "geometry":

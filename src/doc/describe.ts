@@ -12,6 +12,7 @@ import { linkName, linkOf } from "./links";
 import { crossingPoints, equationsLinkedTo } from "./linkedFunctions";
 import { effectiveTable, readTableRows, skippedNote, tablesLinkedTo } from "./tablePoints";
 import { describeTiles } from "./tiles";
+import { describeXbox } from "./xbox";
 import { isLineKind, objectOf, type DocObject, type Shape, type Table, type WorkspaceDocument } from "./types";
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -100,6 +101,8 @@ function describeUncached(obj: DocObject): string {
     }
     case "table":
       return `${describeTable(obj)}, at ${formatPoint(obj.position)}${rotation}`;
+    case "xbox":
+      return `${describeXbox(obj)}, at ${formatPoint(obj.position)}${rotation}`;
     case "tiles":
       return `${describeTiles(obj)}, at ${formatPoint(obj.position)}${rotation}`;
     case "image": {
@@ -159,6 +162,10 @@ export function graphLinkPhrase(doc: WorkspaceDocument, obj: DocObject): string 
     const graph = obj.graphLink === undefined ? undefined : objectOf(doc, obj.graphLink);
     const onGraph = graph?.type === "graph" ? `Linked to ${displayName(graph)}, which follows it` : "";
     return [onGraph, asTiles].filter(Boolean).join(". ");
+  }
+  if (obj.type === "xbox") {
+    const eq = obj.equation !== undefined ? objectOf(doc, obj.equation) : undefined;
+    return eq?.type === "equation" ? `Linked to ${displayName(eq)}` : "";
   }
   if (obj.type === "tiles") {
     const eq = obj.right && obj.equation !== undefined ? objectOf(doc, obj.equation) : undefined;

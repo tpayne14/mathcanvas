@@ -1270,9 +1270,11 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
             ? { kind: "editing", editor: boardEditing }
             : shownTool === "select" && selection.length === 1 && doc.objects[selection[0]!]?.type === "tiles"
               ? { kind: "editing", editor: "tiles" }
-              : shownTool === "select" && selection.length
-                ? { kind: "selection" }
-                : { kind: "tool", tool: shownTool };
+              : shownTool === "select" && selection.length === 1 && doc.objects[selection[0]!]?.type === "xbox"
+                ? { kind: "editing", editor: "xbox" }
+                : shownTool === "select" && selection.length
+                  ? { kind: "selection" }
+                  : { kind: "tool", tool: shownTool };
   // On a phone a drawer covers the board: the dock and corners go, the top row stays, and its hint becomes a way back.
   const phoneDrawerOpen = phone && (listOpen || detailsOpen);
   const boardInert = phoneDrawerOpen || covered;

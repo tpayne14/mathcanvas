@@ -58,6 +58,15 @@ export type BoardCommand =
       /** On an equation mat: both sides (a move) or one side (setting the equation up). Missing: a plain set. */
       readonly side?: "both" | "left" | "right";
     }
+  /** An X-box for factoring: from the said quadratic, or the selected (or only) equation when `latex` is "". */
+  | { readonly kind: "xboxMake"; readonly latex: string }
+  /** A box of the selected X-box filled in: one box, or "factors" for the left and right together. */
+  | {
+      readonly kind: "xboxSet";
+      readonly box: "top" | "bottom" | "left" | "right" | "factors";
+      readonly values: readonly number[];
+    }
+  | { readonly kind: "xboxHint" | "xboxWrite" }
   /** An equation mat's two sides shared into this many equal groups, one group kept. */
   | { readonly kind: "tilesSplit"; readonly groups: number }
   /** An equation mat: made from the selected (or only) equation, or an empty one; a selected mat is refreshed from its equation. */
@@ -166,6 +175,17 @@ const BOARD_PHRASES = table<BoardCommand>([
       "new algebra tiles",
       "add a set of tiles",
       "add a set of algebra tiles",
+    ],
+  ],
+  [{ kind: "xboxHint" }, ["x box hint", "x box help", "hint for the x box", "give me an x box hint", "x-box hint"]],
+  [
+    { kind: "xboxWrite" },
+    [
+      "write the factored form",
+      "write the x box factors",
+      "write the x box as factors",
+      "write the x box as an equation",
+      "x box write",
     ],
   ],
   [
@@ -633,6 +653,43 @@ function parseTiles(text: string): BoardParse {
   return { command: { kind: "changeTiles", change, tile, sign, count, ...(side ? { side } : {}) } };
 }
 
+const XBOX_MAKE = /^(?:(?:add|make|new|create|draw)\s+(?:an?\s+)?)?(?:x|ex)[- ]?box(?:\s+(?:for|of|with)\s+(.+))?$/i;
+const XBOX_SET =
+  /^(?:x|ex)[- ]?box\s+(product|top|sum|bottom|left|right|first|second|factors?)\s*(?:is|are|to|equals|=)?\s*(.+)$/i;
+
+function parseXbox(text: string): BoardParse {
+  let m = XBOX_MAKE.exec(text);
+  if (m) {
+    const words = m[1]?.trim() ?? "";
+    if (!words) return { command: { kind: "xboxMake", latex: "" } };
+    const math = spokenToLatex(words);
+    return math.ok
+      ? { command: { kind: "xboxMake", latex: math.latex } }
+      : { error: `Couldn't read “${words}” as math: ${math.error}. Try again, or select an equation first.` };
+  }
+  m = XBOX_SET.exec(text);
+  if (!m) return null;
+  const which = m[1]!.toLowerCase();
+  const box =
+    which === "product" || which === "top"
+      ? "top"
+      : which === "sum" || which === "bottom"
+        ? "bottom"
+        : which === "left" || which === "first"
+          ? "left"
+          : which === "right" || which === "second"
+            ? "right"
+            : "factors";
+  const parts = m[2]!.split(/\s+and\s+/i);
+  const values = parts.map((p) => spokenNumber(p.trim()));
+  if (values.some((v) => v === null) || (box === "factors" ? values.length !== 2 : values.length !== 1))
+    return {
+      error:
+        box === "factors" ? "Say two numbers, like “x box factors 2 and 3”." : `Say a number, like “x box ${which} 6”.`,
+    };
+  return { command: { kind: "xboxSet", box, values: values as number[] } };
+}
+
 const SPLIT_PATTERN =
   /^(?:split|share|divide)(?:\s+(?:the\s+)?tiles)?\s+(?:in|into|between)\s+(\d+|two|to|too|three|four|for|five|six|seven|eight|nine|ten)\s+(?:equal\s+)?groups?$/i;
 
@@ -640,6 +697,8 @@ function parseBoard(text: string): BoardParse {
   if (!text) return null;
   const fixed = BOARD_PHRASES.get(asPhrase(text));
   if (fixed) return { command: fixed };
+  const xbox = parseXbox(text);
+  if (xbox) return xbox;
   const split = SPLIT_PATTERN.exec(text);
   if (split) {
     const said = split[1]!.toLowerCase();
@@ -851,6 +910,14 @@ export const VOICE_COMMANDS: { readonly where: string; readonly rows: readonly [
       [
         "“add two x tiles to both sides”, “remove a negative one tile from both sides”, “split into 2 equal groups”",
         "Move on an equation mat; each move is checked so the answers stay the same. “To the left side” or “to the right side” sets the mat up",
+      ],
+      [
+        "“make an x box”, “x box for x squared plus 5 x plus 6”",
+        "A guided X-box for factoring: from the selected equation (or the board's one), or from the quadratic you say",
+      ],
+      [
+        "“x box product 6”, “x box sum 5”, “x box factors 2 and 3”, “x box hint”",
+        "Fill in the X-box's boxes (each is checked), ask for a hint, or “write the factored form”",
       ],
       ["“write the mat as an equation”", "Write the mat as an equation, changing the linked one or adding one"],
       ["“add text” and the words", "A new text box with those words"],

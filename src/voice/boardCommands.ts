@@ -7,7 +7,7 @@
 import { playGraph, stopSound, useGraphSound } from "../audio/graphSound";
 import { textForBoard, textForObjects } from "../audio/useReadAloud";
 import type { CanvasController } from "../canvas";
-import { createEquation, createTiles, DEFAULT_BOX_SIZE, DEFAULT_FONT_SIZE } from "../doc/factories";
+import { createEquation, createTiles, createXBox, DEFAULT_BOX_SIZE, DEFAULT_FONT_SIZE } from "../doc/factories";
 import {
   applyMatMove,
   changeTiles,
@@ -20,7 +20,19 @@ import {
   zeroPairs,
   DEFAULT_TILE_UNIT,
 } from "../doc/tiles";
-import { NO_TILES } from "../doc/types";
+import { NO_TILES, XBOX_MAX } from "../doc/types";
+import {
+  BOX_LABELS,
+  DEFAULT_XBOX_UNIT,
+  quadraticSpoken,
+  xboxChecks,
+  xboxDone,
+  xboxFactored,
+  xboxFromQuadratic,
+  xboxHint,
+  xboxSize,
+  type BoxName,
+} from "../doc/xbox";
 import { displayName } from "../doc/naming";
 import type { DocObject, ObjectId, WorkspaceDocument } from "../doc/types";
 import type { Workspace } from "../doc/workspace";
@@ -423,6 +435,116 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
       return { ok: true, message: lastChange(ctx, "Added a new text box"), announce: false };
     }
 
+    case "xboxMake": {
+      const chosen = selected(doc, selection);
+      const equations = doc.order.map((id) => doc.objects[id]).filter((o) => o?.type === "equation");
+      const own = chosen.length === 1 && chosen[0]!.type === "xbox" ? chosen[0] : undefined;
+      const linked = own?.type === "xbox" && own.equation ? doc.objects[own.equation] : undefined;
+      const source = command.latex
+        ? undefined
+        : chosen.length === 1 && chosen[0]!.type === "equation"
+          ? chosen[0]
+          : linked?.type === "equation"
+            ? linked
+            : !chosen.length && equations.length === 1
+              ? equations[0]
+              : undefined;
+      if (!command.latex && source?.type !== "equation")
+        return {
+          ok: false,
+          message:
+            chosen.length || equations.length > 1
+              ? "Select the quadratic equation first, like “select equation 1”."
+              : "Say the quadratic, like “x box for x squared plus 5 x plus 6”, or add an equation first.",
+        };
+      const latex = command.latex || (source?.type === "equation" ? source.latex : "");
+      const made = xboxFromQuadratic(latex);
+      if ("error" in made) return { ok: false, message: made.error };
+      if (own?.type === "xbox" && source?.type === "equation") {
+        actions.update(own.id, { ...made, entries: {}, equation: source.id }, "Updated the X-box from the equation");
+        actions.select([own.id]);
+      } else {
+        const at =
+          source?.type === "equation"
+            ? { x: Math.round(source.position.x), y: Math.round(source.position.y + 80) }
+            : centred(ctx, xboxSize(DEFAULT_XBOX_UNIT));
+        const [added] = actions.addObjects(
+          [createXBox({ position: at, ...made, ...(source?.type === "equation" ? { equation: source.id } : {}) })],
+          `Made an X-box for ${quadraticSpoken(made)}`,
+        );
+        actions.select([added!.id]);
+      }
+      return {
+        ok: true,
+        message: `${lastChange(ctx, "Made an X-box")}. ${xboxHint({ ...made, entries: {} })}`,
+        announce: false,
+      };
+    }
+    case "xboxSet":
+    case "xboxHint":
+    case "xboxWrite": {
+      const boxes = doc.order.map((id) => doc.objects[id]).filter((o) => o?.type === "xbox");
+      const chosen = selected(doc, selection);
+      const box =
+        chosen.length === 1 && chosen[0]!.type === "xbox"
+          ? chosen[0]
+          : !chosen.length && boxes.length === 1
+            ? boxes[0]
+            : undefined;
+      if (box?.type !== "xbox")
+        return {
+          ok: false,
+          message: boxes.length
+            ? "Select the X-box first, like “select X-box 1”."
+            : "There is no X-box on the board. Say “make an x box”.",
+        };
+      if (command.kind === "xboxHint") return { ok: true, message: xboxHint(box), announce: true };
+      if (command.kind === "xboxWrite") {
+        const factored = xboxFactored(box);
+        if (!factored) return { ok: false, message: `Not yet. ${xboxHint(box)}` };
+        const latex = `${factored}=0`;
+        const eq = box.equation ? doc.objects[box.equation] : undefined;
+        if (eq?.type === "equation") {
+          if (!actions.setLatex(eq.id, latex))
+            return { ok: true, message: `${displayName(eq)} already says it`, announce: true };
+          return { ok: true, message: lastChange(ctx, `Wrote ${displayName(eq)}`), announce: false };
+        }
+        const size = xboxSize(box.unit);
+        const made = createEquation({
+          latex,
+          position: { x: Math.round(box.position.x + size.width + 40), y: box.position.y },
+        });
+        actions.applyChanges([
+          { kind: "add", object: made },
+          { kind: "update", id: box.id, patch: { equation: made.id } },
+        ]);
+        actions.select([box.id]);
+        return { ok: true, message: `Wrote the factored form: ${speakLatex(latex)}`, announce: true };
+      }
+      if (command.kind !== "xboxSet") return { ok: false, message: "Say what to put in the X-box." };
+      const [first, second] = command.values;
+      const entries = command.box === "factors" ? { left: first!, right: second! } : { [command.box]: first! };
+      if (Object.values(entries).some((v) => !Number.isInteger(v) || Math.abs(v) > XBOX_MAX))
+        return { ok: false, message: `Boxes hold whole numbers up to ${XBOX_MAX}.` };
+      const next = { ...box.entries, ...entries };
+      actions.update(
+        box.id,
+        { entries: next },
+        `Set the X-box: ${Object.entries(entries)
+          .map(([k, v]) => `${k} ${v}`)
+          .join(", ")}`,
+      );
+      actions.select([box.id]);
+      const checks = xboxChecks({ ...box, entries: next });
+      const said = Object.keys(entries)
+        .map((k) => `${BOX_LABELS[k as BoxName]} ${next[k as BoxName]}: ${checks[k as BoxName].note}`)
+        .join(". ");
+      return {
+        ok: true,
+        message: xboxDone({ ...box, entries: next }) ? `${said}. All four boxes are right` : said,
+        announce: true,
+      };
+    }
     case "addTilesSet": {
       const size = tilesSize({ counts: NO_TILES, unit: DEFAULT_TILE_UNIT });
       const [added] = actions.addObjects([createTiles({ position: centred(ctx, size) })], "Added algebra tiles");
