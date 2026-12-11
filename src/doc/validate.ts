@@ -107,7 +107,8 @@ function list<T>(value: unknown, path: string, item: (value: unknown, path: stri
 function solving(value: unknown, path: string): Solving {
   const v = record(value, path);
   const variable = string(v.variable, `${path}.variable`);
-  if (!/^[a-zA-Z]$/.test(variable)) fail(`${path}.variable`, "should be one letter.");
+  // One letter, or "system": a system of two equations is solved for both.
+  if (!/^(?:[a-zA-Z]|system)$/.test(variable)) fail(`${path}.variable`, "should be one letter.");
   return {
     variable,
     steps: list(v.steps, `${path}.steps`, (s, p) => {

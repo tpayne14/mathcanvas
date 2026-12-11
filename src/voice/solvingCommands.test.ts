@@ -27,6 +27,8 @@ describe("voice commands while solving step by step", () => {
     ["complete the square", { kind: "move", move: "completeSquare" }],
     ["use the quadratic formula", { kind: "move", move: "formula" }],
     ["square root both sides", { kind: "move", move: "squareRoot" }],
+    ["substitute", { kind: "substitute" }],
+    ["Substitute it in.", { kind: "substitute" }],
     ["x plus 2 equals 0 or x plus 3 equals 0", { kind: "step", latex: "x+2=0\\lor x+3=0" }],
   ])("%s", (words, command) => {
     expect(said(words)).toEqual(command);

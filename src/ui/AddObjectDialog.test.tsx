@@ -22,7 +22,7 @@ const open = (onAdd = vi.fn()) => {
 describe("AddObjectDialog", () => {
   it("shows the kinds as radio tiles, and the button names what it adds", async () => {
     open();
-    expect(screen.getAllByRole("radio")).toHaveLength(13);
+    expect(screen.getAllByRole("radio")).toHaveLength(14);
     expect(screen.getByRole("button", { name: "Add the text" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("radio", { name: "Number line" }));
     expect(screen.getByRole("button", { name: "Add the number line" })).toBeInTheDocument();

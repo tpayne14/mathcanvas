@@ -594,6 +594,7 @@ export const VOICE_COMMANDS: { readonly where: string; readonly rows: readonly [
       ["“complete the square”", "Writes the next line of completing the square, one move at a time"],
       ["“use the quadratic formula”", "Writes the next line of the quadratic formula, one move at a time"],
       ["“square root both sides”", "Writes the line with both square roots, positive and negative"],
+      ["“substitute” (a system of two equations)", "Writes the next substitution line, one move at a time"],
     ],
   },
   {

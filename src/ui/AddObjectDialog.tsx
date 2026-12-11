@@ -4,12 +4,13 @@ import { useId, useRef, useState, type FormEvent, type KeyboardEvent, type React
 import { DEFAULT_BOX_SIZE, DEFAULT_GEOMETRY_SIZE, DEFAULT_GRAPH_SIZE, DEFAULT_LINE_LENGTH } from "../doc/factories";
 import type { Point, ShapeKind } from "../doc/types";
 import { Button, Dialog, Field } from "./base";
+import { joinRows } from "../math/systemRows";
 import { MathField } from "./math/MathField";
 import { boardSize, readPicture } from "./pictures";
 import { TOOL_INFO } from "./tools";
 
 export type AddKind =
-  "text" | "equation" | "graph" | "numberLine" | "geometry" | "picture" | "table" | "frame" | ShapeKind;
+  "text" | "equation" | "system" | "graph" | "numberLine" | "geometry" | "picture" | "table" | "frame" | ShapeKind;
 
 /** The tiles, in the Design canvas's order, then Picture (which the canvas leaves out but the dialog keeps). */
 const KINDS: { value: AddKind; label: string; adds: string; icon: ReactNode }[] = [
@@ -20,6 +21,7 @@ const KINDS: { value: AddKind; label: string; adds: string; icon: ReactNode }[] 
   { value: "arrow", label: "Arrow", adds: "arrow", icon: TOOL_INFO.arrow.icon },
   { value: "text", label: "Text", adds: "text", icon: TOOL_INFO.text.icon },
   { value: "equation", label: "Formula", adds: "formula", icon: TOOL_INFO.formula.icon },
+  { value: "system", label: "System", adds: "system of equations", icon: TOOL_INFO.formula.icon },
   { value: "graph", label: "Graph", adds: "graph", icon: TOOL_INFO.graph.icon },
   { value: "numberLine", label: "Number line", adds: "number line", icon: TOOL_INFO.numberLine.icon },
   { value: "table", label: "Table", adds: "table", icon: TOOL_INFO.table.icon },
@@ -29,7 +31,7 @@ const KINDS: { value: AddKind; label: string; adds: string; icon: ReactNode }[] 
 ];
 
 export interface AddRequest {
-  kind: AddKind;
+  kind: Exclude<AddKind, "system">;
   /** Text: the words. Shapes: the words on them. Pictures: the description (alt text). */
   text: string;
   /** Pictures: the picture, as a data: URL. */
@@ -93,6 +95,8 @@ function AddForm({
   const [text, setText] = useState("");
   const [latex, setLatex] = useState("");
   const mathField = useRef<MathfieldElement | null>(null);
+  const secondField = useRef<MathfieldElement | null>(null);
+  const [second, setSecond] = useState("");
   const [x, setX] = useState(String(Math.round(defaultPosition.x)));
   const [y, setY] = useState(String(Math.round(defaultPosition.y)));
   const [width, setWidth] = useState(String(DEFAULT_BOX_SIZE.width));
@@ -104,9 +108,10 @@ function AddForm({
   const fileId = useId();
 
   const isLine = kind === "arrow" || kind === "line";
-  const isMath = kind === "equation" || kind === "graph" || kind === "numberLine";
+  const isMath = kind === "equation" || kind === "system" || kind === "graph" || kind === "numberLine";
   const isPicture = kind === "picture";
-  const isBox = !isLine && kind !== "text" && kind !== "equation" && kind !== "table" && !isPicture;
+  const isBox =
+    !isLine && kind !== "text" && kind !== "equation" && kind !== "system" && kind !== "table" && !isPicture;
 
   const choosePicture = async (file: File | undefined) => {
     setPicture(null);
@@ -145,9 +150,15 @@ function AddForm({
     const [px, py, w, h, ex, ey] = nums as [number, number, number, number, number, number];
     // The field itself, not the last render: keys typed just before Enter may
     // not have reached the state yet on a busy computer, and would be lost.
-    const typed = isMath ? (mathField.current?.value ?? latex) : latex;
+    const first = isMath ? (mathField.current?.value ?? latex) : latex;
+    const typed2 = secondField.current?.value ?? second;
+    const typed = kind === "system" ? joinRows([first, typed2]) : first;
     if (kind === "text" && !text.trim()) {
       setError("Type the text you want to add.");
+      return;
+    }
+    if (kind === "system" && (!first.trim() || !typed2.trim())) {
+      setError("Type both equations of the system.");
       return;
     }
     if (kind === "equation" && !typed.trim()) {
@@ -167,7 +178,7 @@ function AddForm({
       return;
     }
     onAdd({
-      kind,
+      kind: kind === "system" ? "equation" : kind,
       text,
       src: picture?.src ?? "",
       latex: typed,
@@ -232,23 +243,44 @@ function AddForm({
           A table of values, headed x and y, with four rows to fill in. Its details add rows and columns.
         </p>
       ) : isMath ? (
-        <MathField
-          label={
-            kind === "equation" ? "Formula" : kind === "numberLine" ? "Inequality (optional)" : "Function (optional)"
-          }
-          value={latex}
-          onInput={setLatex}
-          fieldRef={(el) => {
-            mathField.current = el;
-          }}
-          hint={
-            kind === "equation"
-              ? "Type math, like x^2 + 3x = 10, or use the math keyboard."
-              : kind === "numberLine"
-                ? "Like x > 3, or −2 ≤ x < 5."
-                : "Like y = 2x + 1. Other letters, like m in y = mx + b, become sliders."
-          }
-        />
+        <>
+          <MathField
+            label={
+              kind === "system"
+                ? "First equation"
+                : kind === "equation"
+                  ? "Formula"
+                  : kind === "numberLine"
+                    ? "Inequality (optional)"
+                    : "Function (optional)"
+            }
+            value={latex}
+            onInput={setLatex}
+            fieldRef={(el) => {
+              mathField.current = el;
+            }}
+            hint={
+              kind === "system"
+                ? "Like y = 2x + 1."
+                : kind === "equation"
+                  ? "Type math, like x^2 + 3x = 10, or use the math keyboard."
+                  : kind === "numberLine"
+                    ? "Like x > 3, or −2 ≤ x < 5."
+                    : "Like y = 2x + 1. Other letters, like m in y = mx + b, become sliders."
+            }
+          />
+          {kind === "system" ? (
+            <MathField
+              label="Second equation"
+              value={second}
+              onInput={setSecond}
+              fieldRef={(el) => {
+                secondField.current = el;
+              }}
+              hint="Like x + y = 7. Two equations in x and y make a system, solved step by step."
+            />
+          ) : null}
+        </>
       ) : (
         <div className="flex flex-col gap-1">
           {isPicture ? (

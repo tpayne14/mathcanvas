@@ -18,6 +18,8 @@ export type SolvingCommand =
   | { readonly kind: "done" | "undo" | "redo" | "read" | "stop" | "hint" | "check" | "takeBack" }
   /** A way of solving a quadratic ("factor", "complete the square"): the next line of it goes in the step box. */
   | { readonly kind: "move"; readonly move: QuadraticMove }
+  /** "Substitute", on a system: the next line of solving it by substitution goes in the boxes. */
+  | { readonly kind: "substitute" }
   /** A step said aloud, to put in the step box. */
   | { readonly kind: "step"; readonly latex: string };
 
@@ -77,6 +79,21 @@ const FIXED: [SolvingCommand, string[]][] = [
       "take the square root",
       "take the square root of both sides",
       "square root",
+    ],
+  ],
+  [
+    { kind: "substitute" },
+    [
+      "substitute",
+      "substitute it",
+      "substitution",
+      "use substitution",
+      "use substitution method",
+      "substitute it in",
+      "substitute into the other equation",
+      "substitute into the second equation",
+      "substitute into the first equation",
+      "put it in the other equation",
     ],
   ],
   [

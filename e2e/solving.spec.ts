@@ -290,6 +290,56 @@ test.describe("solving step by step, on the board", () => {
     await testInfo.attach("factored", { body: await page.screenshot(), contentType: "image/png" });
   });
 
+  test("the system y = 2x + 1, x + y = 7 solved by substitution: “substitute” by voice, then the hints", async ({
+    page,
+  }, testInfo) => {
+    await fakeRecognition(page);
+    await openApp(page);
+    // Add object has a System entry with a box for each equation.
+    await page.getByRole("button", { name: "Add object" }).focus();
+    await page.keyboard.press("Enter");
+    const dialog = page.getByRole("dialog", { name: "Add object" });
+    await dialog.getByRole("radio", { name: "System", exact: true }).focus();
+    await page.keyboard.press("Space");
+    await typeMath(page, dialog.locator("math-field").nth(0), "y=2x+1");
+    await typeMath(page, dialog.locator("math-field").nth(1), "x+y=7");
+    await dialog.getByRole("button", { name: /^Add the system of equations/ }).focus();
+    await page.keyboard.press("Enter");
+    await expect(dialog).toBeHidden();
+    await details(page).getByRole("button", { name: "Solve", exact: true }).click();
+    await expect(card(page)).toBeVisible();
+    // The start line holds both equations; read aloud it is the first and the second equation.
+    await expect(lines(page).first()).toHaveAccessibleName(/First equation: y equals 2 x plus 1.*Second equation/);
+    await page.locator("[data-solve-hint]").focus();
+
+    // “Substitute” writes the next line (both equations, y put into the second) in the four boxes; Enter checks it.
+    await talk(page, "substitute");
+    await expect(page.getByTestId("solve-right-2")).not.toHaveJSProperty("value", "");
+    await page.getByTestId("solve-right-2").focus();
+    await page.keyboard.press("Enter");
+    await expect(lines(page)).toHaveCount(2);
+    await expect(marks(page).first()).toHaveAttribute("data-mark", "ok");
+
+    // The hints solve the rest, a line at a time, until x and y are both known.
+    const hint = page.locator("[data-solve-hint]");
+    for (
+      let i = 0;
+      i < 8 && !(await page.getByTestId("solve-solved").filter({ hasText: "Solved:" }).isVisible());
+      i++
+    ) {
+      // The card grows downward under the dock, so the button is pressed from the keyboard.
+      await hint.focus();
+      for (let press = 0; press < 3; press++) await page.keyboard.press("Space");
+      await page.getByTestId("solve-right-2").focus();
+      await page.keyboard.press("Enter");
+      await expect(lines(page)).toHaveCount(3 + i);
+      await expect(marks(page).last()).toHaveAttribute("data-mark", "ok");
+    }
+    await expect(page.getByTestId("solve-solved")).toContainText("Solved: x=2, y=5");
+    await expect(page.getByTestId("solve-solved")).toContainText("Check it in both equations");
+    await testInfo.attach("system", { body: await page.screenshot(), contentType: "image/png" });
+  });
+
   test("an expression without an equals sign can't be solved, and says why", async ({ page }) => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Formula", latex: "2x+3" });

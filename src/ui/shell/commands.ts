@@ -1,3 +1,4 @@
+import { EMPTY_SYSTEM } from "../../math/systemRows";
 import { boardCommand, type BoardCommand } from "../../voice/commands";
 import { TOOL_INFO, TOOLS, type AppTool } from "../tools";
 import { WORKSPACES } from "./workspaces";
@@ -87,6 +88,13 @@ export function allSuggestions(): Suggestion[] {
   }));
   return [
     board("add-equation", "Add an equation", "Add", "formula math type write", { kind: "addEquation", latex: "" }),
+    board(
+      "add-system",
+      "Add a system of equations",
+      "Add",
+      "two equations simultaneous linear substitution elimination",
+      { kind: "addEquation", latex: EMPTY_SYSTEM },
+    ),
     board("add-graph", "Add a graph", "Add", "plot function chart", { kind: "addGraph", latex: "" }),
     board("add-text", "Add text", "Add", "type write words note", { kind: "addText", words: "" }),
     {
@@ -104,6 +112,7 @@ export function allSuggestions(): Suggestion[] {
     solveMove("factor", "Factor (while solving)", "quadratic product brackets"),
     solveMove("complete the square", "Complete the square (while solving)", "quadratic perfect square"),
     solveMove("use the quadratic formula", "Use the quadratic formula (while solving)", "quadratic discriminant"),
+    solveMove("substitute", "Substitute (while solving a system)", "system equations simultaneous"),
     solveMove("square root both sides", "Square root both sides (while solving)", "quadratic root plus minus"),
     board("edit", "Edit what's selected", "Edit", "change", { kind: "edit", target: null }),
     board("square", "Make the graph square", "Edit", "circles round aspect", { kind: "square" }),
