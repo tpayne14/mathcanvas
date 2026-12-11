@@ -1,6 +1,6 @@
 # Phase 2: motor and writing supports, and tables and equations linked to graphs
 
-**Written:** 9 December 2026. **Last updated:** 11 December 2026 (Steps M1 to M8, G1 to G5, A1 to A5, B1, B2 and B3 done). **Roadmap items:** 2.1 to 2.7 (track M) and the rest of 2.9 (track G). Like [`phase1-plan.md`](phase1-plan.md), each step leaves the branch working, and a "Done" note is added to Progress as it lands.
+**Written:** 9 December 2026. **Last updated:** 11 December 2026 (Steps M1 to M9, G1 to G5, A1 to A5, B1, B2 and B3 done). **Roadmap items:** 2.1 to 2.7 (track M) and the rest of 2.9 (track G). Like [`phase1-plan.md`](phase1-plan.md), each step leaves the branch working, and a "Done" note is added to Progress as it lands.
 
 Phase 1 is merged into `main` (9 December 2026). The owner decided the same day that Phase 2 runs in **two tracks at once**: the motor and writing supports, in the roadmap's order with 2.5 brought forward, and the rest of 2.9. Every step is built by a **Sonnet agent**, one per track, and the project manager reviews each pushed step.
 
