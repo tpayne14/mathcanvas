@@ -245,6 +245,32 @@ describe("the scanner", () => {
     expect(here()).toBe("Settings");
   });
 
+  it("picks up a menu drawn a moment after the press that opened it, so its items can be reached", () => {
+    scanner.select();
+    const trigger = document.querySelector("button")!;
+    trigger.addEventListener("click", () => {
+      setTimeout(
+        () =>
+          document.body.insertAdjacentHTML(
+            "beforeend",
+            `<div role="menu"><button role="menuitem">Settings</button></div>`,
+          ),
+        30,
+      );
+    });
+    scanner.select();
+    scanner.select();
+    expect(here()).toBe("Menu");
+    // Pressed: the menu is not drawn yet, so the ring is back at the top, on the first region.
+    scanner.select();
+    expect(scanner.state().depth).toBe(0);
+    expect(here()).not.toBe("Menu");
+    vi.advanceTimersByTime(200);
+    expect(here()).toBe("Menu");
+    scanner.select();
+    expect(here()).toBe("Settings");
+  });
+
   it("does not press a button that has gone", () => {
     const pressed = vi.fn();
     const pen = [...document.querySelectorAll("button")].find((b) => b.textContent === "Pen")!;

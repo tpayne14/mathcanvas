@@ -10,7 +10,9 @@ import {
   type Shape,
   type Table,
   type TextBlock,
+  type Tiles,
 } from "../../doc/types";
+import { tileLabel, tilesLayout, totalTiles } from "../../doc/tiles";
 import { GeometryView } from "../../ui/geometry/GeometryView";
 import { layoutText, wrapText } from "./textLayout";
 import {
@@ -76,6 +78,96 @@ function drawText(obj: TextBlock): ReactNode {
     >
       {lines(shown.join("\n"), obj.fontSize, 0, 0, "start")}
     </text>
+  );
+}
+
+/**
+ * A set of algebra tiles. A positive tile has a plain tint, a solid edge and a plus sign; a negative tile has
+ * diagonal hatching, a dashed edge and a minus sign, so the two never differ by color alone (the sign is
+ * written on it, and the pattern and edge differ too). Colors are the object's own.
+ */
+function drawTiles(obj: Tiles): ReactNode {
+  const layout = tilesLayout(obj);
+  const hatch = clipIdFor(`tiles-${obj.id}`);
+  const font = Math.max(12, obj.unit * 0.55);
+  if (!totalTiles(obj.counts)) {
+    return (
+      <>
+        <rect
+          data-part="empty"
+          width={layout.width}
+          height={layout.height}
+          fill="none"
+          stroke={obj.style.stroke}
+          strokeWidth={1}
+          strokeDasharray="4 4"
+          vectorEffect="non-scaling-stroke"
+        />
+        <text
+          className="mc-text"
+          x={layout.width / 2}
+          y={layout.height / 2}
+          fontSize={font}
+          fill={obj.style.stroke}
+          textAnchor="middle"
+          dominantBaseline="central"
+        >
+          No tiles yet
+        </text>
+      </>
+    );
+  }
+  return (
+    <>
+      <defs>
+        <pattern id={hatch} width={6} height={6} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <rect width={6} height={6} fill="#ffffff" />
+          <path d="M0 0V6" stroke={obj.style.stroke} strokeWidth={2.5} />
+        </pattern>
+      </defs>
+      {layout.tiles.map((t, i) => {
+        const negative = t.sign === "negative";
+        const text = tileLabel(t.kind, t.sign);
+        const wide = font * 0.62 * text.length + 6;
+        return (
+          <g key={i} data-part={negative ? "negative-tile" : "positive-tile"} transform={`translate(${t.x} ${t.y})`}>
+            <rect
+              width={t.width}
+              height={t.height}
+              rx={2}
+              fill={negative ? `url(#${hatch})` : obj.style.stroke}
+              fillOpacity={negative ? 1 : 0.14}
+              stroke={obj.style.stroke}
+              strokeWidth={2}
+              strokeDasharray={negative ? "7 3" : undefined}
+              vectorEffect="non-scaling-stroke"
+            />
+            {negative ? (
+              <rect
+                x={(t.width - wide) / 2}
+                y={(t.height - font * 1.3) / 2}
+                width={wide}
+                height={font * 1.3}
+                rx={3}
+                fill="#ffffff"
+              />
+            ) : null}
+            <text
+              className="mc-text"
+              x={t.width / 2}
+              y={t.height / 2}
+              fontSize={font}
+              fontWeight={700}
+              fill={obj.style.stroke}
+              textAnchor="middle"
+              dominantBaseline="central"
+            >
+              {text}
+            </text>
+          </g>
+        );
+      })}
+    </>
   );
 }
 
@@ -385,6 +477,8 @@ function drawing(obj: DocObject): ReactNode {
       return drawPicture(obj);
     case "table":
       return drawTable(obj);
+    case "tiles":
+      return drawTiles(obj);
     case "frame":
       return drawFrame(obj);
     case "geometry":

@@ -19,6 +19,7 @@
  * as math said into a field, and always lands in a field to check before it's
  * placed.
  */
+import type { TileKind } from "../doc/types";
 import { EMPTY_SYSTEM } from "../math/systemRows";
 import type { AppTool } from "../ui/tools";
 import { spokenToLatex } from "./spokenMath";
@@ -45,6 +46,18 @@ export type BoardCommand =
   | { readonly kind: "linkGraph" }
   /** The selected equation or table let go of its graph. */
   | { readonly kind: "unlinkGraph" }
+  /** A new, empty set of algebra tiles in the middle of the view. */
+  | { readonly kind: "addTilesSet" }
+  /** Algebra tiles added or taken away: "add two x tiles". On the selected set, the only set, or a new one. */
+  | {
+      readonly kind: "changeTiles";
+      readonly change: "add" | "remove";
+      readonly tile: TileKind;
+      readonly sign: "positive" | "negative";
+      readonly count: number;
+    }
+  /** Every zero pair (a positive and a negative tile of one kind) taken off the selected tiles. */
+  | { readonly kind: "tilesZeroPairs" }
   /** The selected graph in Interactive graphing, to place points, lines and shading by dragging. */
   | { readonly kind: "graphing" }
   /** The selected geometry (or the only one) in Geometry mode. */
@@ -134,6 +147,34 @@ function table<C>(entries: [C, string[]][]): Map<string, C> {
 // ---------------------------------------------------------------- board
 
 const BOARD_PHRASES = table<BoardCommand>([
+  [
+    { kind: "addTilesSet" },
+    [
+      "add tiles",
+      "add algebra tiles",
+      "add some tiles",
+      "add some algebra tiles",
+      "new tiles",
+      "new algebra tiles",
+      "add a set of tiles",
+      "add a set of algebra tiles",
+    ],
+  ],
+  [
+    { kind: "tilesZeroPairs" },
+    [
+      "remove zero pairs",
+      "remove the zero pairs",
+      "remove zero pair",
+      "take away zero pairs",
+      "take away the zero pairs",
+      "cancel zero pairs",
+      "cancel the zero pairs",
+      "make zero pairs",
+      "clear zero pairs",
+      "remove all zero pairs",
+    ],
+  ],
   [
     { kind: "addEquation", latex: EMPTY_SYSTEM },
     ["add system", "add a system", "add a system of equations", "add system of equations", "new system"],
@@ -503,10 +544,58 @@ function spokenLetter(words: string): string | null {
   return math.ok && /^[a-zA-Z]$/.test(math.latex) ? math.latex : null;
 }
 
+const TILE_COUNT_WORDS: Record<string, number> = {
+  a: 1,
+  an: 1,
+  one: 1,
+  two: 2,
+  to: 2,
+  too: 2,
+  three: 3,
+  four: 4,
+  for: 4,
+  five: 5,
+  six: 6,
+  seven: 7,
+  eight: 8,
+  nine: 9,
+  ten: 10,
+  eleven: 11,
+  twelve: 12,
+};
+/** "add two x tiles", "remove a negative x squared tile", "add three negative ones": see `parseTiles`. */
+const TILES_PATTERN =
+  /^(add|put|place|get|remove|take away|take off|subtract)\s+(?:(\d+|an?|one|two|to|too|three|four|for|five|six|seven|eight|nine|ten|eleven|twelve)\s+)?(?:(negative|minus|positive|plus)\s+)?(x\s*(?:squared|square|2|two)|ex\s+squared|x|ex|ones?|1|units?)(?:\s+(tiles?))?$/i;
+const NO_KIND_PATTERN = /^(?:remove|take away|take off)\s+(?:(?:an?|one|\d+)\s+)?(?:negative\s+|positive\s+)?tiles?$/i;
+
+function parseTiles(text: string): BoardParse {
+  const m = TILES_PATTERN.exec(text);
+  if (!m) {
+    return NO_KIND_PATTERN.test(text)
+      ? { error: "Say which tile to take away, like “remove an x tile” or “remove two negative ones”." }
+      : null;
+  }
+  const kindWord = m[4]!.toLowerCase().replace(/\s+/g, " ");
+  const tile: TileKind = /^(?:x ?(?:squared|square|2|two)|ex squared)$/.test(kindWord)
+    ? "xx"
+    : /^(?:x|ex)$/.test(kindWord)
+      ? "x"
+      : "one";
+  const sign = m[3] && /^(?:negative|minus)$/i.test(m[3]) ? "negative" : "positive";
+  // "add one x tile": "one" is how many. Without the word "tile", only a signed "ones" is clearly about tiles.
+  if (!m[5] && !(m[3] && tile === "one")) return null;
+  const said = m[2]?.toLowerCase();
+  const count = said === undefined ? 1 : /^\d+$/.test(said) ? Number(said) : TILE_COUNT_WORDS[said]!;
+  const change = /^(?:add|put|place|get)$/i.test(m[1]!) ? "add" : "remove";
+  return { command: { kind: "changeTiles", change, tile, sign, count } };
+}
+
 function parseBoard(text: string): BoardParse {
   if (!text) return null;
   const fixed = BOARD_PHRASES.get(asPhrase(text));
   if (fixed) return { command: fixed };
+  const tiles = parseTiles(text);
+  if (tiles) return tiles;
 
   // A tool by name and a button to press come first: "graph tool" is not "graph" and then something to plot.
   let m = PRESS_PATTERN.exec(text);
@@ -699,6 +788,11 @@ export const VOICE_COMMANDS: { readonly where: string; readonly rows: readonly [
       ["“add a system of equations”", "Open two empty boxes, one above the other, for two equations"],
       ["“plot y equals x squared”", "Add a function to the selected graph, or start a new graph with it"],
       ["“add graph”", "Start a new graph"],
+      [
+        "“add two x tiles”, “add a negative x squared tile”, “add three negative ones”",
+        "Add algebra tiles to the selected set (or the board's one set, or a new set): 1, x or x squared, positive or negative",
+      ],
+      ["“remove an x tile”, “remove zero pairs”", "Take tiles away, or every positive and negative pair that cancel"],
       ["“add text” and the words", "A new text box with those words"],
       ["“add rectangle”, “add circle”, “add diamond”", "A new shape in the middle of the view"],
       ["“select graph 1”, “select the equation”", "Select something by its name or kind"],

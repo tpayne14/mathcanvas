@@ -115,6 +115,10 @@ export function allSuggestions(): Suggestion[] {
       words: "values grid rows columns",
       run: { type: "tool", tool: "table" },
     },
+    board("add-tiles", "Add algebra tiles", "Add", "x squared factoring zero pairs mat", { kind: "addTilesSet" }),
+    board("tiles-zero-pairs", "Remove zero pairs (algebra tiles)", "Edit", "cancel positive negative tiles", {
+      kind: "tilesZeroPairs",
+    }),
     board("add-geometry", "Add geometry", "Add", "shape triangle angle", { kind: "addGeometry" }),
     board("add-rectangle", "Add a rectangle", "Add", "shape box square", { kind: "addShape", shape: "rectangle" }),
     board("add-oval", "Add an oval", "Add", "shape circle ellipse", { kind: "addShape", shape: "ellipse" }),

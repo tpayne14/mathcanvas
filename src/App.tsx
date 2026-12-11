@@ -12,6 +12,7 @@ import type { WorkspaceEvent } from "./doc/store";
 import {
   createFrame,
   createTable,
+  createTiles,
   DEFAULT_EQUATION_FONT_SIZE,
   DEFAULT_FONT_SIZE,
   DEFAULT_GEOMETRY_TEXT_SIZE,
@@ -1034,13 +1035,15 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                 })
               : kind === "picture"
                 ? actions.addPicture({ position, size, src: request.src, alt: request.text.trim() })
-                : kind === "table"
-                  ? actions.addObjects([
-                      createTable({ position, fontSize: rememberedTextSize("table", DEFAULT_TABLE_FONT_SIZE) }),
-                    ])[0]!
-                  : kind === "frame"
-                    ? actions.addObjects([createFrame({ position, size, label: request.text.trim() })])[0]!
-                    : actions.addShape({ kind, position, size, text: request.text });
+                : kind === "tiles"
+                  ? actions.addObjects([createTiles({ position })], "Added algebra tiles")[0]!
+                  : kind === "table"
+                    ? actions.addObjects([
+                        createTable({ position, fontSize: rememberedTextSize("table", DEFAULT_TABLE_FONT_SIZE) }),
+                      ])[0]!
+                    : kind === "frame"
+                      ? actions.addObjects([createFrame({ position, size, label: request.text.trim() })])[0]!
+                      : actions.addShape({ kind, position, size, text: request.text });
     setAddOpen(false);
     // Wait for the dialog to close (and the page to stop being inert) before moving focus.
     requestAnimationFrame(() => {
@@ -1265,9 +1268,11 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
           ? { kind: "editing", editor: "graph" }
           : boardEditing
             ? { kind: "editing", editor: boardEditing }
-            : shownTool === "select" && selection.length
-              ? { kind: "selection" }
-              : { kind: "tool", tool: shownTool };
+            : shownTool === "select" && selection.length === 1 && doc.objects[selection[0]!]?.type === "tiles"
+              ? { kind: "editing", editor: "tiles" }
+              : shownTool === "select" && selection.length
+                ? { kind: "selection" }
+                : { kind: "tool", tool: shownTool };
   // On a phone a drawer covers the board: the dock and corners go, the top row stays, and its hint becomes a way back.
   const phoneDrawerOpen = phone && (listOpen || detailsOpen);
   const boardInert = phoneDrawerOpen || covered;

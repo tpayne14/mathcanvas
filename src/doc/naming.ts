@@ -30,6 +30,8 @@ export function typeName(
       return "Frame";
     case "table":
       return "Table";
+    case "tiles":
+      return "Algebra tiles";
     case "shape":
       return obj.kind ? KIND_NAMES[obj.kind] : "Shape";
   }

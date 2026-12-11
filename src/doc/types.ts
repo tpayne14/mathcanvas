@@ -603,7 +603,35 @@ export interface Table extends ObjectBase {
 export const TABLE_MAX_ROWS = 50;
 export const TABLE_MAX_COLUMNS = 12;
 
-export type DocObject = TextBlock | Shape | Freehand | Equation | Graph | Geometry | Picture | Frame | Table;
+/** The three kinds of algebra tile: a unit square (1), a long bar (x) and a big square (x squared). */
+export const TILE_KINDS = ["one", "x", "xx"] as const;
+export type TileKind = (typeof TILE_KINDS)[number];
+/** How many of each kind and sign are on the mat: whole numbers from 0 to TILES_MAX. */
+export interface TileCounts {
+  readonly one: number;
+  readonly negOne: number;
+  readonly x: number;
+  readonly negX: number;
+  readonly xx: number;
+  readonly negXx: number;
+}
+/** The most of one kind and sign on a set of tiles (past that the set would fill the board). */
+export const TILES_MAX = 20;
+export const NO_TILES: TileCounts = { one: 0, negOne: 0, x: 0, negX: 0, xx: 0, negXx: 0 };
+
+/**
+ * A set of algebra tiles (roadmap 2.10, Track B step B1): how many 1, x and x squared tiles, each positive or
+ * negative. They are laid out in tidy rows from the counts alone (src/doc/tiles.ts), so there is no
+ * position to drag: a tile is added or taken away by a tap, and the whole set moves as one object.
+ * `unit` is the side of the 1 tile in board units; an x tile is three of them long.
+ */
+export interface Tiles extends ObjectBase {
+  readonly type: "tiles";
+  readonly counts: TileCounts;
+  readonly unit: number;
+}
+
+export type DocObject = TextBlock | Shape | Freehand | Equation | Graph | Geometry | Picture | Frame | Table | Tiles;
 export type ObjectType = DocObject["type"];
 
 export interface WorkspaceDocument {
@@ -628,7 +656,8 @@ export type ObjectPatch = Omit<
     Editable<Geometry> &
     Editable<Picture> &
     Editable<Frame> &
-    Editable<Table>,
+    Editable<Table> &
+    Editable<Tiles>,
   "frameId" | "link" | "locked"
 > & { readonly frameId?: ObjectId | null; readonly link?: string | null; readonly locked?: true | null };
 

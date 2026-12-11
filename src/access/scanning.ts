@@ -422,6 +422,25 @@ export function createScanner(options: ScannerOptions): Scanner {
     stack = [typingMode ? typingLevel() : rootLevel()];
     show(true);
     startTimer();
+    if (!node.opensBar && !typingMode) {
+      // A menu or panel the press opened is drawn a moment later than the press: look again, a few times, until it
+      // is there, as long as nothing else has been done, and make it what is scanned (a bar's menus need this).
+      const mark = acts;
+      const before = openPopup(root)?.container ?? null;
+      const lookForPopup = (tries: number) =>
+        setTimeout(() => {
+          if (mark !== acts || !active || typingMode || stack.length !== 1) return;
+          const popup = openPopup(root);
+          if (!popup || popup.container === before) {
+            if (tries > 1) lookForPopup(tries - 1);
+            return;
+          }
+          stack = [rootLevel()];
+          show(true);
+          startTimer();
+        }, BAR_DELAY_MS);
+      lookForPopup(BAR_TRIES);
+    }
     if (node.opensBar && !typingMode) {
       const mark = acts;
       // The bar is drawn a little after the object is chosen (longer when the page is busy): look again, a few times,

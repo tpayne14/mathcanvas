@@ -1,3 +1,4 @@
+import { tilesSize } from "./tiles";
 import { hasInlineMath, splitInlineMath } from "./inlineMath";
 import type { ObjectChange } from "./actions";
 import type { Command } from "./commands";
@@ -117,6 +118,10 @@ export function estimatedBounds(objects: readonly DocObject[]): Bounds | null {
       case "shape":
         if (o.points.length) return o.points.map((p) => ({ x: x + p.x, y: y + p.y }));
         return [o.position, { x: x + o.size.width, y: y + o.size.height }];
+      case "tiles": {
+        const { width, height } = tilesSize(o);
+        return [o.position, { x: x + width, y: y + height }];
+      }
       default:
         return [o.position, { x: x + o.size.width, y: y + o.size.height }];
     }

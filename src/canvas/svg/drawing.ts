@@ -1,3 +1,4 @@
+import { tilesSize } from "../../doc/tiles";
 import { layoutText } from "./textLayout";
 import { hasInlineMath } from "../../doc/inlineMath";
 import { getStroke } from "perfect-freehand";
@@ -172,6 +173,10 @@ export function localBox(obj: DocObject): Bounds {
       if (measured) return { minX: 0, minY: 0, maxX: measured.width, maxY: measured.height };
       const b = estimatedBounds([obj])!;
       return { minX: 0, minY: 0, maxX: b.maxX - obj.position.x, maxY: b.maxY - obj.position.y };
+    }
+    case "tiles": {
+      const { width, height } = tilesSize(obj);
+      return { minX: 0, minY: 0, maxX: width, maxY: height };
     }
     case "freehand":
     case "shape":

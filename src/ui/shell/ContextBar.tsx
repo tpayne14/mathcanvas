@@ -1,5 +1,8 @@
 import {
   ArrowDown,
+  Eraser,
+  Minus,
+  Plus,
   ArrowLeft,
   ArrowRight,
   Maximize2,
@@ -47,6 +50,7 @@ import { announce } from "../../a11y/announcer";
 import type { CanvasController } from "../../canvas";
 import { canLink } from "../../doc/links";
 import { typeName } from "../../doc/naming";
+import { TILE_GROUPS, tileName } from "../../doc/tiles";
 import type { DocObject } from "../../doc/types";
 import { Button } from "../base/Button";
 import { Menu, type MenuItem } from "../base/Menu";
@@ -417,6 +421,26 @@ export function ContextBar({
       {...(names ? { children: "More" } : { iconOnly: true, "aria-label": "More" })}
     />
   );
+  // Algebra tiles: two menus, each a tap to open and a tap to choose (no drag). Each item runs the same command
+  // that is said or typed ("add two x tiles"), so the bar, the voice and the command box are one path.
+  const tileMenu = (add: boolean) => {
+    const verb = add ? "Add" : "Take away";
+    const items: MenuItem[] = TILE_GROUPS.map((g, i) => ({
+      label: `${verb} ${tileName(g.kind, g.sign)}`,
+      onSelect: () => onCommand?.(`${add ? "add" : "remove"} ${tileName(g.kind, g.sign)}`),
+      groupStart: i === 2 || i === 4,
+    }));
+    return (
+      <Menu
+        key={verb}
+        data-bar-item=""
+        tabIndex={tab(n++)}
+        icon={add ? <Plus size={18} /> : <Minus size={18} />}
+        items={items}
+        children={add ? "Add tile" : "Take away tile"}
+      />
+    );
+  };
   const editsWithWord = only?.type === "equation" ? false : true;
   return (
     <div
@@ -474,6 +498,11 @@ export function ContextBar({
               : null}
             {only?.type === "text"
               ? action("Edit", <Pencil size={18} />, () => canvas.current?.edit(only.id), { primary: true })
+              : null}
+            {only?.type === "tiles" && onCommand ? tileMenu(true) : null}
+            {only?.type === "tiles" && onCommand ? tileMenu(false) : null}
+            {only?.type === "tiles" && onCommand
+              ? action("Remove zero pairs", <Eraser size={18} />, () => onCommand("remove zero pairs"))
               : null}
             {only?.type === "table"
               ? action("Edit table", <Table2 size={18} />, () => canvas.current?.edit(only.id), { primary: true })
