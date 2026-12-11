@@ -1049,6 +1049,16 @@
   .bigkbd .keys[aria-label="Templates"] button {
     background: var(--accent-soft);
   }
+  .bigkbd .keys[aria-label="Suggestions"] button {
+    background: var(--accent);
+    color: var(--accent-fg);
+    border-color: var(--accent);
+    font-weight: 700;
+    padding: 0 0.9em;
+  }
+  .bigkbd .keys[aria-label="Suggestions"] button .n {
+    margin-inline-end: 0.35em;
+  }
   .bigkbd .gname {
     margin: 0;
     color: var(--muted);
@@ -3000,6 +3010,33 @@
         ],
       },
     ];
+    // Suggestions above the keys (Phase 2.7): by simple rules from what is before the caret, nothing learned or sent.
+    // [name, what it puts in the box]. A bracket still open is first.
+    function suggestionsFor(f) {
+      const before = f.value.slice(0, f.selectionStart ?? f.value.length).replace(/\s+$/, "");
+      const out = [];
+      const open = (before.match(/\(/g) || []).length - (before.match(/\)/g) || []).length;
+      if (open > 0) out.push(["Close the bracket", ")"]);
+      const has = /=/.test(before);
+      const eq = has ? [] : [["Equals", "="]];
+      let rest;
+      if (!before)
+        rest = [
+          ["x", "x"],
+          ["Minus", "−"],
+          ["Parentheses", "()"],
+        ];
+      else if (/[+−\-×÷*/=]$/.test(before))
+        rest = [
+          ["x", "x"],
+          ["Parentheses", "()"],
+          ["Minus", "−"],
+        ];
+      else if (/[0-9.]$/.test(before)) rest = [["x", "x"], ...eq, ["Plus", "+"], ["Minus", "−"]];
+      else if (/[a-z]$/i.test(before)) rest = [["Exponent", "^"], ...eq, ["Plus", "+"], ["Minus", "−"]];
+      else rest = [...eq, ["Plus", "+"], ["Minus", "−"], ["Times", "×"]];
+      return [...out, ...rest].slice(0, 5);
+    }
     function hideTyping() {
       typingUi?.remove();
       typingUi = null;
@@ -3026,7 +3063,18 @@
           kbd.className = "bigkbd";
           kbd.setAttribute("role", "group");
           kbd.setAttribute("aria-label", "Math keyboard");
+          const drawSuggestions = () => {
+            const row = kbd.querySelector(".keys[aria-label='Suggestions']");
+            if (!row) return;
+            row.innerHTML = suggestionsFor(f)
+              .map(
+                ([n, v], i) =>
+                  `<button data-ins="${esc(v)}" aria-label="Suggestion ${i + 1}: ${n}"><span class="n" aria-hidden="true">${i + 1}</span>${esc(v)}</button>`,
+              )
+              .join("");
+          };
           kbd.innerHTML =
+            `<p class="gname">Suggestions</p><div class="keys" role="group" aria-label="Suggestions"></div>` +
             KEY_GROUPS.map(
               (g) =>
                 `<p class="gname">${g.name}</p><div class="keys" role="group" aria-label="${g.name}">${g.keys
@@ -3053,8 +3101,10 @@
             } else f.setRangeText(b.dataset.ins, f.selectionStart, f.selectionEnd, "end");
             f.dispatchEvent(new Event("input", { bubbles: true }));
             f.focus();
+            drawSuggestions();
           });
           typingUi.appendChild(kbd);
+          drawSuggestions();
           say("Math keyboard shown. Press a key to put it in the box.");
         });
       };

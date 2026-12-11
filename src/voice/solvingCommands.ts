@@ -160,6 +160,17 @@ export function isHintRequest(alternatives: readonly string[]): string | null {
   return null;
 }
 
+/** "Stop solving" said in the step box: sent to the box as this event, for the solving screen to close. */
+export const SOLVE_CLOSE_EVENT = "mathcanvas:solve-close";
+
+const CLOSE_PHRASES = ["stop solving", "close solving", "exit solving", "leave solving", "finish solving"];
+
+/** Whether what was said asks to leave solving, said in the step box ("done" there checks the line, so it is not one). */
+export function isCloseRequest(alternatives: readonly string[]): string | null {
+  for (const heard of alternatives) if (CLOSE_PHRASES.includes(asPhrase(heard))) return heard;
+  return null;
+}
+
 /** Math with an equals sign (or <, >, ≤, ≥, ≠) in it: a whole step, not part of one. */
 export function isWholeStep(latex: string): boolean {
   return /=|<|>|\\(?:le|ge|ne|lt|gt)(?![a-zA-Z])|\\(?:leq|geq|neq)(?![a-zA-Z])/.test(latex);

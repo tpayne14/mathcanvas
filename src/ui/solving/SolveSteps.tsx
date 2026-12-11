@@ -25,6 +25,7 @@ import { joinRows, rowsOf } from "../../math/systemRows";
 import { useMediaQuery, useSettings } from "../../settings/settings";
 import { setModeCommands, type ModeCommands } from "../../voice/voice";
 import {
+  SOLVE_CLOSE_EVENT,
   SOLVE_HINT_EVENT,
   SOLVE_STEP_EVENT,
   bothSidesStep,
@@ -300,9 +301,9 @@ export function SolveSteps({ equation, actions, onClose, canvas, read }: SolveSt
   };
 
   // The newest handlers, for the fields' listeners (set up once).
-  const handlers = useRef({ check, nextHint, last, stepKey });
+  const handlers = useRef({ check, nextHint, last, stepKey, close: onClose });
   useEffect(() => {
-    handlers.current = { check, nextHint, last, stepKey };
+    handlers.current = { check, nextHint, last, stepKey, close: onClose };
   });
   const attachLeft = (el: MathfieldElement | null) => {
     left.current = el;
@@ -358,6 +359,8 @@ export function SolveSteps({ equation, actions, onClose, canvas, read }: SolveSt
       el.addEventListener(SOLVE_STEP_EVENT, onStep);
       el.addEventListener("keydown", onKeyDown, true);
       el.addEventListener("input", onInput);
+      const onCloseSolving = () => handlers.current.close();
+      el.addEventListener(SOLVE_CLOSE_EVENT, onCloseSolving);
       el.addEventListener(SOLVE_HINT_EVENT, onHint);
       const stopReturn = onVirtualReturn(el, () => handlers.current.check());
       cleanups.push(() => {
@@ -365,6 +368,7 @@ export function SolveSteps({ equation, actions, onClose, canvas, read }: SolveSt
         el.removeEventListener("keydown", onKeyDown, true);
         el.removeEventListener("input", onInput);
         el.removeEventListener(SOLVE_HINT_EVENT, onHint);
+        el.removeEventListener(SOLVE_CLOSE_EVENT, onCloseSolving);
         el.removeEventListener(SOLVE_STEP_EVENT, onStep);
       });
     }

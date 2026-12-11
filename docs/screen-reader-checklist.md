@@ -206,6 +206,47 @@ Run with NVDA and VoiceOver, on the `redesign` build or the test link once it is
 - [ ] Zooming to the object and back is not announced as many small changes; with Reduce motion on, the board jumps instead of gliding.
 - [ ] In every theme (light, dark, high contrast) the toolbar, the dimmed board and the Done button keep their outlines, and nothing is told by color alone.
 
+## 12. Motor and writing supports (Phase 2, Track M)
+
+Run with NVDA and VoiceOver, on the `redesign` build or the test link. Some of these are for a person who does not use a screen reader at all; they are listed so a reader user can check that the supports do not get in the way, and that what they show is also said. Nothing here holds the release up on its own; list every ❌ and ⚠️ as an issue.
+
+**Profiles (Settings → Profiles)**
+
+- [ ] The four ready-made profiles (Switch, Eye gaze, Voice, Keyboard only) and Custom are read as a group with the one in use checked. Choosing one says its name, and the settings it changes (button size, dwell, scanning, big keyboard, suggestions) are what Settings then shows.
+- [ ] Make from current, Rename, Delete and Bring back the ready-made ones are buttons with names, and a deleted profile is announced.
+
+**Dwell to click**
+
+- [ ] With dwell on, a screen reader still works as usual: moving a screen-reader cursor over a button does not press it, and the filling ring is not read as content.
+- [ ] Turning dwell on says "Rest on a button to press it" in the key hint line, and the time to rest (0.3 to 2 seconds) is a radio group with its value read.
+
+**Switch scanning**
+
+- [ ] Starting scanning, and each move of the ring, are announced by name: "Top corners", "Dock", "Tools, part 1", "Add object", "Back", "Exit scanning". Nothing is read twice.
+- [ ] The ring is a thick dashed outline with a hatched fill (not color alone) and keeps it in every theme and at Largest.
+- [ ] In a text or math box the panel beside it reads "Typing" with Done typing and Keyboard, and says which keys do what. Done typing in the Add object dialog leaves the box and stays in the dialog (it does not close it).
+
+**The big-key math keyboard**
+
+- [ ] It is a group named "Math keyboard" (or "Letters keyboard" in a text box) with groups Templates, Numbers, Operations, Letters, Symbols, Solving steps (while solving), Moving and deleting and Keyboard, each read by name.
+- [ ] Each key is read by what it does: "a/b fraction", "xⁿ exponent", "Minus", "Divided by", "Subtract from both sides". Pressing one keeps the focus in the box and the box's own spoken value is updated (Read it back says the same).
+- [ ] In the Formula tool's island the buttons read "a⁄b fraction" and "x² power" (the visible text is part of the name), and the Aa-sized keys are still at least 44 px at every size.
+- [ ] In the Add object dialog the dialog moves up so the keyboard does not cover the formula box or the Add button, and Hide keyboard puts it back.
+
+**Suggestions above the big keyboard (Settings → Keys and shortcuts)**
+
+- [ ] The row is a group named "Suggestions". Each button is read as "Suggestion 1: x", "Suggestion 2: Equals", "Suggestion 1: Close the bracket", or while solving "Suggestion 2: Next step: subtract 3 from both sides", so the number is what to say.
+- [ ] The row changes as the box does, but the change is not announced on every key (no chatter), and the focus stays in the box.
+- [ ] "Close the bracket" moves the cursor out of the brackets, and the next suggestion makes sense after it.
+- [ ] Turning suggestions off removes the row and leaves the keyboard as it was.
+
+**New voice commands** (with hold-to-talk, or "Tap to start and stop the mic")
+
+- [ ] "Choose one" to "choose five" in a math box takes that suggestion, and the voice strip and the announcement say what was chosen ("Chose Close the bracket"); with the setting off, they say how to turn it on.
+- [ ] Choosing tools by name ("pen tool", "use the highlighter") and "press delete", "press more" say what they did, or say "There's no button called ..." when there is none.
+- [ ] In a math box, "left", "right", "next term", "previous term" and "out of the fraction" move the cursor and say "Moved left", "Moved out", and so on; in a text box, spoken punctuation ("period", "comma", "question mark", "new line") is typed as the marks.
+- [ ] While solving, "hint", "check it", "stop solving" (in the step box) and the quadratic and system moves ("factor", "substitute", "eliminate") work with a screen reader running, and each says what happened.
+
 ## Sign-off
 
 A release can go out when sections 1 to 7 have no ❌ in at least one NVDA combination and one VoiceOver combination. List every ⚠️ as an issue.

@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { switchKey, type SwitchKeyContext } from "./typing";
+import { describe, expect, it, vi } from "vitest";
+import { doneTyping, switchKey, type SwitchKeyContext } from "./typing";
 
 const press = (key: string, extra: { altKey?: boolean; ctrlKey?: boolean; metaKey?: boolean } = {}) => ({
   key,
@@ -81,5 +81,19 @@ describe("switchKey: in a box, with 'keep scanning'", () => {
     expect(switchKey(press("k", { altKey: true }), keep)).toBe("keyboard");
     expect(switchKey(press("k", { altKey: true }), { ...keep, active: false })).toBeNull();
     expect(switchKey(press("Enter", { altKey: true }), keep)).toBeNull();
+  });
+});
+
+describe("doneTyping in a dialog", () => {
+  it("leaves the box and stays in the dialog, instead of Escape closing it and losing what was typed", () => {
+    document.body.innerHTML = `<dialog open tabindex="-1"><textarea id="t"></textarea></dialog>`;
+    const dialog = document.querySelector("dialog")!;
+    const box = document.getElementById("t") as HTMLTextAreaElement;
+    box.focus();
+    const escape = vi.fn();
+    dialog.addEventListener("keydown", escape);
+    doneTyping();
+    expect(escape).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(dialog);
   });
 });

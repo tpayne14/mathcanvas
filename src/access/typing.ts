@@ -52,6 +52,14 @@ export function switchKey(
 export function doneTyping(): void {
   const field = document.activeElement;
   if (!(field instanceof HTMLElement) || !isTypingTarget(field)) return;
+  // In a dialog (Add object) Escape would close the dialog and lose what was typed: leave the box and stay in the dialog,
+  // so its own buttons are next.
+  const dialog = field.closest("dialog");
+  if (dialog) {
+    field.blur();
+    dialog.focus({ preventScroll: true });
+    return;
+  }
   field.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true, cancelable: true }));
   setTimeout(() => {
     const now = document.activeElement;

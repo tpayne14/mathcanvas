@@ -1002,6 +1002,7 @@ export const VOICE_COMMANDS: { readonly where: string; readonly rows: readonly [
     rows: [
       ["The next step, like “2 x equals 4”", "Put in the step box (replacing what's there), to check"],
       ["“done” (in the step box), “check it”", "Check the step in the box"],
+      ["“stop solving” (in the step box)", "Leave solving, where “done” would check the line"],
       [
         "“hint”, “give me a hint”, “I'm stuck”",
         "A hint, a bit more each time; the third puts the next step in the box",

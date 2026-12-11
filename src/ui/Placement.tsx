@@ -308,7 +308,12 @@ export function InlineMathEditor(props: {
             <Button
               key={item.name}
               variant="quiet"
-              aria-label={item.name}
+              // The visible symbol is in the name too (WCAG 2.5.3), so someone who says what they see is understood.
+              aria-label={
+                item.shown.length > 1 && /[a-z]/i.test(item.shown)
+                  ? `${item.shown} ${item.name.toLowerCase()}`
+                  : item.name
+              }
               tooltip={item.name}
               className="px-1.5 font-sans text-[1.0625rem]"
               onClick={() => {
