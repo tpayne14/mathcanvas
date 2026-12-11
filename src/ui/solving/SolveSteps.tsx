@@ -20,7 +20,7 @@ import {
   type Phrase,
 } from "../../math/solving";
 import { speakLatex } from "../../math/speech";
-import { SYSTEM_VARIABLE, substituteStepFor } from "../../math/systems";
+import { SYSTEM_VARIABLE, eliminationStepFor, substituteStepFor } from "../../math/systems";
 import { joinRows, rowsOf } from "../../math/systemRows";
 import { useMediaQuery, useSettings } from "../../settings/settings";
 import { setModeCommands, type ModeCommands } from "../../voice/voice";
@@ -476,6 +476,17 @@ export function SolveSteps({ equation, actions, onClose, canvas, read }: SolveSt
       }
       case "substitute": {
         const made = substituteStepFor(last);
+        if (made.kind === "error") return { ok: false, message: phraseText(made.message), heard };
+        writeInto(made.latex);
+        return said(
+          `${phraseText(made.phrase)} The next line is in the boxes: ${speakLatex(made.latex)}. Say “check” or press Enter to check it.`,
+          true,
+        );
+      }
+      case "eliminate":
+      case "scale":
+      case "combine": {
+        const made = eliminationStepFor(last, command);
         if (made.kind === "error") return { ok: false, message: phraseText(made.message), heard };
         writeInto(made.latex);
         return said(

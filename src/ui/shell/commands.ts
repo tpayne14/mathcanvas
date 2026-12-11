@@ -113,6 +113,13 @@ export function allSuggestions(): Suggestion[] {
     solveMove("complete the square", "Complete the square (while solving)", "quadratic perfect square"),
     solveMove("use the quadratic formula", "Use the quadratic formula (while solving)", "quadratic discriminant"),
     solveMove("substitute", "Substitute (while solving a system)", "system equations simultaneous"),
+    solveMove("eliminate", "Eliminate (while solving a system)", "system equations elimination simultaneous"),
+    solveMove("add the equations", "Add the equations (while solving a system)", "system elimination sum"),
+    solveMove(
+      "subtract the equations",
+      "Subtract the equations (while solving a system)",
+      "system elimination difference",
+    ),
     solveMove("square root both sides", "Square root both sides (while solving)", "quadratic root plus minus"),
     board("edit", "Edit what's selected", "Edit", "change", { kind: "edit", target: null }),
     board("square", "Make the graph square", "Edit", "circles round aspect", { kind: "square" }),

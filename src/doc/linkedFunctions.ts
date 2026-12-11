@@ -1,5 +1,7 @@
+import { crossingOf } from "../math/systems";
+import { rowsOf, isSystemLatex } from "../math/systemRows";
 import { createGraphFunction } from "./factories";
-import type { Equation, Graph, GraphFunction, ObjectId, WorkspaceDocument } from "./types";
+import type { Equation, Graph, GraphFunction, GraphPoint, ObjectId, WorkspaceDocument } from "./types";
 import { objectOf } from "./types";
 
 /**
@@ -32,10 +34,51 @@ export function linkedFunctions(
   /** An equation's text as it is being typed, before it is saved: it is used in place of the saved text. */
   draft?: { readonly id: ObjectId; readonly latex: string } | null,
 ): GraphFunction[] {
-  return equationsLinkedTo(doc, graph.id)
-    .map((eq) => ({ id: eq.id, latex: draft?.id === eq.id ? draft.latex : eq.latex }))
-    .filter((eq) => eq.latex.trim())
-    .map((eq, i) => createGraphFunction(eq.latex, graph.functions.length + i, `${LINKED_FUNCTION_PREFIX}${eq.id}`));
+  return (
+    equationsLinkedTo(doc, graph.id)
+      .map((eq) => ({ id: eq.id, latex: draft?.id === eq.id ? draft.latex : eq.latex }))
+      .filter((eq) => eq.latex.trim())
+      // A system of equations adds one function for each of its equations: both lines are drawn.
+      .flatMap((eq) =>
+        isSystemLatex(eq.latex)
+          ? rowsOf(eq.latex)
+              .filter((row) => row.trim())
+              .map((row, n) => ({ id: `${eq.id}:${n + 1}`, latex: row }))
+          : [eq],
+      )
+      .map((eq, i) => createGraphFunction(eq.latex, graph.functions.length + i, `${LINKED_FUNCTION_PREFIX}${eq.id}`))
+  );
+}
+
+/** The color of the point where a linked system's lines cross. */
+export const CROSSING_COLOR = "#c2255c";
+
+/** Linked systems' crossing points' ids start with this. */
+export const CROSSING_PREFIX = "system:";
+
+export const isCrossingId = (id: string) => id.startsWith(CROSSING_PREFIX);
+
+/**
+ * Where the lines of each system linked to this graph cross, as points on it (worked out when drawn, never
+ * stored, like a table's points). A system whose lines are parallel or the same has none.
+ */
+export function crossingPoints(doc: WorkspaceDocument, graphId: ObjectId): GraphPoint[] {
+  return equationsLinkedTo(doc, graphId).flatMap((eq) => {
+    if (!isSystemLatex(eq.latex)) return [];
+    const at = crossingOf(eq.latex);
+    if (!at) return [];
+    return [
+      {
+        id: `${CROSSING_PREFIX}${eq.id}`,
+        name: `(${at.x}, ${at.y})`,
+        x: at.x,
+        y: at.y,
+        open: false,
+        color: CROSSING_COLOR,
+        hideName: false,
+      },
+    ];
+  });
 }
 
 const kept = new Map<string, GraphFunction[]>();

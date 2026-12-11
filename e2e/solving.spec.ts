@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
 import {
+  addSystem,
   addWithKeyboard,
   equationsOnBoard,
   expectAccessible,
@@ -296,16 +297,7 @@ test.describe("solving step by step, on the board", () => {
     await fakeRecognition(page);
     await openApp(page);
     // Add object has a System entry with a box for each equation.
-    await page.getByRole("button", { name: "Add object" }).focus();
-    await page.keyboard.press("Enter");
-    const dialog = page.getByRole("dialog", { name: "Add object" });
-    await dialog.getByRole("radio", { name: "System", exact: true }).focus();
-    await page.keyboard.press("Space");
-    await typeMath(page, dialog.locator("math-field").nth(0), "y=2x+1");
-    await typeMath(page, dialog.locator("math-field").nth(1), "x+y=7");
-    await dialog.getByRole("button", { name: /^Add the system of equations/ }).focus();
-    await page.keyboard.press("Enter");
-    await expect(dialog).toBeHidden();
+    await addSystem(page, "y=2x+1", "x+y=7");
     await details(page).getByRole("button", { name: "Solve", exact: true }).click();
     await expect(card(page)).toBeVisible();
     // The start line holds both equations; read aloud it is the first and the second equation.
@@ -338,6 +330,52 @@ test.describe("solving step by step, on the board", () => {
     await expect(page.getByTestId("solve-solved")).toContainText("Solved: x=2, y=5");
     await expect(page.getByTestId("solve-solved")).toContainText("Check it in both equations");
     await testInfo.attach("system", { body: await page.screenshot(), contentType: "image/png" });
+  });
+
+  test("the system x + y = 7, 2x − y = 2 solved by elimination: “multiply” and “add the equations” by voice, then the hints", async ({
+    page,
+  }) => {
+    await fakeRecognition(page);
+    await openApp(page);
+    await addSystem(page, "x+y=7", "2x-y=2");
+    await details(page).getByRole("button", { name: "Solve", exact: true }).click();
+    await expect(card(page)).toBeVisible();
+    await page.locator("[data-solve-hint]").focus();
+
+    // “Multiply the first equation by 2”, said, writes that line; Enter checks it (the move is right, just not needed).
+    await talk(page, "multiply the first equation by 2");
+    await expect(page.getByTestId("solve-right")).toHaveJSProperty("value", "14");
+    await page.getByTestId("solve-right-2").focus();
+    await page.keyboard.press("Enter");
+    await expect(lines(page)).toHaveCount(2);
+    await expect(marks(page).first()).toHaveAttribute("data-mark", "ok");
+    await page.locator("[data-solve-hint]").focus();
+    await talk(page, "take it back");
+    await expect(lines(page)).toHaveCount(1);
+
+    await page.locator("[data-solve-hint]").focus();
+    // “Add the equations”: y has opposite numbers, so it goes. Then the hints solve the rest.
+    await talk(page, "add the equations");
+    await expect(page.getByTestId("solve-right-2")).toHaveJSProperty("value", "9");
+    await page.getByTestId("solve-right-2").focus();
+    await page.keyboard.press("Enter");
+    await expect(lines(page)).toHaveCount(2);
+    await expect(marks(page).last()).toHaveAttribute("data-mark", "ok");
+
+    const hint = page.locator("[data-solve-hint]");
+    for (
+      let i = 0;
+      i < 8 && !(await page.getByTestId("solve-solved").filter({ hasText: "Solved:" }).isVisible());
+      i++
+    ) {
+      await hint.focus();
+      for (let press = 0; press < 3; press++) await page.keyboard.press("Space");
+      await page.getByTestId("solve-right-2").focus();
+      await page.keyboard.press("Enter");
+      await expect(lines(page)).toHaveCount(3 + i);
+      await expect(marks(page).last()).toHaveAttribute("data-mark", "ok");
+    }
+    await expect(page.getByTestId("solve-solved")).toContainText("Solved: x=3, y=4");
   });
 
   test("an expression without an equals sign can't be solved, and says why", async ({ page }) => {

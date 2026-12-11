@@ -3,6 +3,7 @@ import { createActions } from "./actions";
 import { describeInDocument, readAloudTextIn } from "./describe";
 import { createEquation, createGraph, createTable } from "./factories";
 import {
+  crossingPoints,
   equationsLinkedTo,
   isLinkedFunctionId,
   linkedFunctions,
@@ -186,5 +187,32 @@ describe("sliders for a linked equation's letters (step G5)", () => {
     actions.unlinkGraph("e");
     actions.setGraphFunctions("g", [{ id: "f3", latex: "y=x", color: "#000" }]);
     expect(params(store).find((p) => p.name === "m")).toBeUndefined();
+  });
+});
+
+describe("a system linked to a graph (step A4)", () => {
+  const board = (latex: string) =>
+    documentOf([
+      createGraph({ id: "g", position: at, functions: [] }),
+      { ...createEquation({ id: "s", position: at, latex }), graphLink: "g" },
+    ]);
+  const cases = (a: string, b: string) => `\\begin{cases}${a}\\\\${b}\\end{cases}`;
+
+  it("draws both lines and marks where they cross", () => {
+    const doc = board(cases("y=2x+1", "x+y=7"));
+    const fns = linkedFunctions(doc, doc.objects.g as never);
+    expect(fns.map((f) => f.latex)).toEqual(["y=2x+1", "x+y=7"]);
+    expect(new Set(fns.map((f) => f.id)).size).toBe(2);
+    expect(fns.every((f) => isLinkedFunctionId(f.id))).toBe(true);
+    expect(crossingPoints(doc, "g")).toMatchObject([{ x: 2, y: 5, name: "(2, 5)" }]);
+  });
+  it("has no crossing for parallel lines or the same line", () => {
+    expect(crossingPoints(board(cases("y=2x+1", "y=2x+3")), "g")).toEqual([]);
+    expect(crossingPoints(board(cases("y=2x+1", "2y=4x+2")), "g")).toEqual([]);
+    expect(crossingPoints(board("y=2x+1"), "g")).toEqual([]);
+  });
+  it("is said in the graph's description", () => {
+    const doc = board(cases("y=2x+1", "x+y=7"));
+    expect(describeInDocument(doc, doc.objects.g!)).toContain("The two lines cross at (2, 5)");
   });
 });

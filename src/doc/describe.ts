@@ -9,7 +9,7 @@ import { colorName } from "./palette";
 import { framePhrase } from "./frames";
 import { withMathAs } from "./inlineMath";
 import { linkName, linkOf } from "./links";
-import { equationsLinkedTo } from "./linkedFunctions";
+import { crossingPoints, equationsLinkedTo } from "./linkedFunctions";
 import { effectiveTable, readTableRows, skippedNote, tablesLinkedTo } from "./tablePoints";
 import { isLineKind, objectOf, type DocObject, type Shape, type Table, type WorkspaceDocument } from "./types";
 
@@ -143,7 +143,8 @@ export function graphLinkPhrase(doc: WorkspaceDocument, obj: DocObject): string 
     const shows = equationsLinkedTo(doc, obj.id)
       .filter((eq) => eq.latex.trim())
       .map((eq) => (eq.label.trim() ? `${eq.label.trim()}, ${speakLatex(eq.latex)}` : speakLatex(eq.latex)));
-    return [parts.length ? listPhrase(parts) : "", shows.length ? `Shows ${listPhrase(shows)}` : ""]
+    const crossing = crossingPoints(doc, obj.id).map((p) => `The two lines cross at ${p.name}`);
+    return [parts.length ? listPhrase(parts) : "", shows.length ? `Shows ${listPhrase(shows)}` : "", ...crossing]
       .filter(Boolean)
       .join(". ");
   }
