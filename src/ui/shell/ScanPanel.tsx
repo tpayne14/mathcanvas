@@ -1,9 +1,10 @@
+import { useEffect, useState } from "react";
 import { ArrowLeft, Check, Keyboard, X } from "lucide-react";
 import { useScan } from "../../access/scanState";
-import { keyName } from "../../access/scanning";
+import { isTypingTarget, keyName } from "../../access/scanning";
 import { doneTyping, showKeyboard } from "../../access/typing";
 import { useSettings } from "../../settings/settings";
-import { useBigKeyboard } from "../math/bigKeyboard";
+import { keyboardTarget, useBigKeyboard } from "../math/bigKeyboard";
 import { Button } from "../base";
 import { ISLAND } from "../base/styles";
 
@@ -93,6 +94,62 @@ function TypingPanel() {
       <p className="m-0 basis-full px-1 text-(length:--mc-text-sm) text-muted">
         {how} Typed: Esc is Done typing, Alt + K is Keyboard.
       </p>
+    </div>
+  );
+}
+
+/** The box being typed in, as a whole (its math field or text editor), as a place for a panel to sit beside. */
+function boxOf(el: Element | null) {
+  const box = el?.closest("math-field,.mc-text-editor,textarea,input") ?? el;
+  const r = box?.getBoundingClientRect();
+  return r && r.width > 0 ? { left: r.left, top: r.top, width: r.width, height: r.height } : null;
+}
+
+/**
+ * The same small panel for someone who uses dwell and not scanning: while a text or math box is being typed in, a
+ * Keyboard button beside it opens the big-key keyboard (or MathLive's), pressed by resting the pointer on it. With
+ * scanning on, the typing panel is shown instead.
+ */
+export function DwellKeyboardPanel() {
+  const dwell = useSettings((s) => s.dwell);
+  const scanning = useSettings((s) => s.scanning);
+  const keyboardHeight = useBigKeyboard((s) => s.height);
+  const [field, setField] = useState<ReturnType<typeof boxOf>>(null);
+  const on = dwell && scanning === "off";
+  useEffect(() => {
+    if (!on) return;
+    const read = () => {
+      const el = document.activeElement;
+      setField(el && isTypingTarget(el) && keyboardTarget(el) ? boxOf(el) : null);
+    };
+    const later = () => setTimeout(read);
+    read();
+    document.addEventListener("focusin", read);
+    document.addEventListener("focusout", later);
+    window.addEventListener("resize", read);
+    return () => {
+      document.removeEventListener("focusin", read);
+      document.removeEventListener("focusout", later);
+      window.removeEventListener("resize", read);
+      setField(null);
+    };
+  }, [on]);
+  if (!on || !field) return null;
+  const below = field.top + field.height + 8 + 72 < window.innerHeight - keyboardHeight;
+  return (
+    <div
+      role="group"
+      aria-label="Typing"
+      data-testid="dwell-typing-panel"
+      className={`${ISLAND} pointer-events-auto fixed z-(--mc-z-top) items-center`}
+      style={{
+        left: Math.max(8, Math.min(field.left, window.innerWidth - 8 - 200)),
+        ...(below ? { top: field.top + field.height + 8 } : { bottom: window.innerHeight - field.top + 8 }),
+      }}
+    >
+      <Button icon={<Keyboard size={20} />} onMouseDown={keepFocus} onClick={showKeyboard}>
+        Keyboard
+      </Button>
     </div>
   );
 }

@@ -216,6 +216,41 @@ test.describe("the big-key math keyboard", () => {
     expect(await value(field)).toBe(String.raw`\frac{7}{\placeholder{}}`);
   });
 
+  test("a dwell-only user reaches the keyboard from a panel beside the box, in a math box and a text box", async ({
+    page,
+  }) => {
+    await seed(page, { mathKeyboard: "big", dwell: true, dwellMs: 400, scanning: "off" });
+    await openApp(page);
+    const dwellOn = async (locator: Locator) => {
+      const box = (await locator.boundingBox())!;
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await expect(page.locator(".mc-dwell-ring")).toBeVisible();
+    };
+    const panel = page.getByTestId("dwell-typing-panel");
+
+    // A math box: the panel's Keyboard button, rested on, opens ours.
+    const field = await startFormula(page);
+    await expect(panel).toBeVisible();
+    await dwellOn(panel.getByRole("button", { name: "Keyboard" }));
+    await expect(keyboard(page)).toBeVisible();
+    await expect(page.locator(".ML__keyboard")).toHaveCount(0);
+    await expect(field).toBeFocused();
+    await key(page, "Hide keyboard").click();
+    await expect(keyboard(page)).toBeHidden();
+    await page.mouse.move(700, 100);
+
+    // A text box: the same panel, and the letters keyboard.
+    await page.keyboard.press("Escape");
+    await addWithKeyboard(page, { kind: "Text", text: "Hi", x: 100, y: 100 });
+    await page.getByRole("toolbar", { name: "Text tools" }).getByRole("button", { name: "Edit", exact: true }).click();
+    await expect(page.locator(".mc-text-editor")).toBeVisible();
+    await expect(panel).toBeVisible();
+    await page.mouse.move(700, 100);
+    await dwellOn(panel.getByRole("button", { name: "Keyboard" }));
+    await expect(keyboard(page)).toBeVisible();
+    await expect(keyboard(page)).toHaveAccessibleName("Letters keyboard");
+  });
+
   test("types in a text box with two switches, on a letters keyboard", async ({ page }) => {
     await seed(page, { mathKeyboard: "big" });
     await openApp(page);

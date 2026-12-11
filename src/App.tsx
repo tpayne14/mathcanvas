@@ -64,7 +64,7 @@ import { TopCorners } from "./ui/shell/TopCorners";
 import { useDwell } from "./access/useDwell";
 import { useScanning } from "./access/useScanning";
 import { BigKeyboard } from "./ui/math/BigKeyboard";
-import { ScanPanel } from "./ui/shell/ScanPanel";
+import { DwellKeyboardPanel, ScanPanel } from "./ui/shell/ScanPanel";
 import { ShellKeyHint } from "./ui/shell/KeyHint";
 import type { HintContext } from "./ui/hints";
 import { setCanvasZoom } from "./ui/canvasZoom";
@@ -1485,6 +1485,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                 </Suspense>
               </ErrorBoundary>
               <ScanPanel />
+              <DwellKeyboardPanel />
               <BigKeyboard />
               {placement ? <PlacementLayer tool={placement} canvas={canvas} onPlace={placeOnBoard} /> : null}
               {inlineEdit ? (
