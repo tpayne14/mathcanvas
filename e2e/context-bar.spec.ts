@@ -73,6 +73,21 @@ test.describe("the contextual bar", () => {
     await expect(page.locator(".mc-board")).toBeFocused();
   });
 
+  test("holding Shift (for Shift + Tab) does not hide the bar from under the focus", async ({ page }) => {
+    await addText(page);
+    await focusBoard(page);
+    const bar = page.getByRole("toolbar", { name: "Text tools" });
+    const first = bar.locator("[data-bar-item]").first();
+    await first.focus();
+    // Shift goes down a moment before Tab: a bar hidden at that moment drops the focus, and Shift + Tab then starts
+    // from nowhere. A person is slower than a script, so the wait stands in for the gap.
+    await page.keyboard.down("Shift");
+    await page.waitForTimeout(250);
+    await expect(first).toBeFocused();
+    await expect(bar).toBeVisible();
+    await page.keyboard.up("Shift");
+  });
+
   test("Bigger and Smaller change a text's size; Put in a frame groups, and Empty frame frees what is inside", async ({
     page,
   }) => {

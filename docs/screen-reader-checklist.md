@@ -129,6 +129,18 @@ Record results per combination. Mark each item ✅ (works), ⚠️ (works, but c
 - [ ] "Take back the last step", Undo and Redo are announced and put the last step back in the box. "Read steps" reads the equation and every step. Saying "hint" in the box, or "check it", "take it back" and "done" away from it, work and are announced.
 - [ ] Escape (or Done) closes the dialog and focus returns to where it was opened from. On the board, the equation reads with its steps ("2 x plus 3 equals 7. Solving for x in 2 steps. Step 1: …"), and so do the outline and details panel.
 
+## 6b-2. Quadratics and systems of equations (Phase 2, Track A)
+
+- [ ] Solve `x² + 5x + 6 = 0` step by step with the hints (Solve in the details panel, then the Hint button). The "Steps" list reads "Start: x squared plus 5 x plus 6 equals 0", then each step. The branches line reads "x plus 2 equals 0 or x plus 3 equals 0". The last step announces "Solved: x equals minus 2 or x equals minus 3".
+- [ ] The moves are named in words, never LaTeX: "You factored the left side", "You set each factor equal to 0 and solved each one", "You took the square root of both sides and kept both answers". A lost ± or a wrong factor is announced at once with what went wrong.
+- [ ] Add a system: Add object → System (a box for each equation), the command box's "Add a system of equations", or saying "add a system of equations". Each box has its own name ("First equation", "Second equation"). In the board's inline editor, Down moves from the first equation to the second.
+- [ ] A system reads as "system of 2 equations. First equation: y equals 2 x plus 1. Second equation: x plus y equals 7", on the board, in the outline, in the details panel and in read-aloud.
+- [ ] Solving a system: the new line has two pairs of boxes, named "First equation, left side" to "Second equation, right side"; Tab goes through all four, and leaving the second pair empty writes one equation. Each step in the "Steps" list reads with "first equation" and "second equation".
+- [ ] "Substitute", "eliminate", "multiply the first equation by 2", "add the equations" and "subtract the equations" (said or typed in the command box) put the next line in the boxes and announce what it did. Enter checks it; the result and the move are announced ("You substituted y equals 2 x plus 1 into the second equation").
+- [ ] The ending is announced: "Solved: x equals 2 comma y equals 5. Check it in both equations. In the first equation …", or "no solution (the lines are parallel)", or "infinitely many solutions: the same line".
+- [ ] A system linked to a graph (select both, right-click, Link Function to Graph): the graph's description says "Shows … The two lines cross at (2, 5)", and the crossing point is a point with its coordinates. It can't be dragged.
+- [ ] Shift + Tab from the first control of the bar over a selection goes back to the board, and Shift does not hide the bar while the focus is in it.
+
 ## 6c. Pictures
 
 - [ ] A pasted or dropped picture announces "Added Picture 1. Describe it in the details panel so it can be read aloud", and its outline entry reads "Picture 1, Picture", then "…not described yet".

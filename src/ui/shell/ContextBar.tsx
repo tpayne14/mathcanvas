@@ -168,7 +168,10 @@ export function ContextBar({
 
   // Shift is how more objects are added to the selection: the bar steps aside so it doesn't cover them.
   useEffect(() => {
-    const on = (e: globalThis.KeyboardEvent) => setAdding(e.shiftKey);
+    // Holding Shift hides the bar, so it can't be in the way of adding to the selection. Not while the focus is in
+    // it: hiding the control that has the focus would drop the focus to the page, and Shift + Tab (Shift goes
+    // down a moment before Tab) would then start from nowhere instead of going back from the bar.
+    const on = (e: globalThis.KeyboardEvent) => setAdding(e.shiftKey && !bar.current?.contains(document.activeElement));
     const off = () => setAdding(false);
     window.addEventListener("keydown", on, true);
     window.addEventListener("keyup", on, true);

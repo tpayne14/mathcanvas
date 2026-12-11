@@ -19,6 +19,7 @@
  * as math said into a field, and always lands in a field to check before it's
  * placed.
  */
+import { EMPTY_SYSTEM } from "../math/systemRows";
 import type { AppTool } from "../ui/tools";
 import { spokenToLatex } from "./spokenMath";
 
@@ -107,6 +108,10 @@ function table<C>(entries: [C, string[]][]): Map<string, C> {
 // ---------------------------------------------------------------- board
 
 const BOARD_PHRASES = table<BoardCommand>([
+  [
+    { kind: "addEquation", latex: EMPTY_SYSTEM },
+    ["add system", "add a system", "add a system of equations", "add system of equations", "new system"],
+  ],
   [{ kind: "undo" }, ["undo", "undo that", "undo it", "undo last", "undo the last thing", "scratch that", "un do"]],
   [{ kind: "redo" }, ["redo", "redo that", "redo it", "re do"]],
   [
@@ -664,6 +669,7 @@ export const VOICE_COMMANDS: { readonly where: string; readonly rows: readonly [
     where: "On the board",
     rows: [
       ["“add equation” (or “add equation x squared plus 1”)", "Type an equation in the middle of the view"],
+      ["“add a system of equations”", "Open two empty boxes, one above the other, for two equations"],
       ["“plot y equals x squared”", "Add a function to the selected graph, or start a new graph with it"],
       ["“add graph”", "Start a new graph"],
       ["“add text” and the words", "A new text box with those words"],

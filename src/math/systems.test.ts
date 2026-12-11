@@ -302,3 +302,11 @@ describe("the graph of a system", () => {
     expect(crossingOf("x+y=7")).toBeNull();
   });
 });
+
+describe("an empty box in a system's template", () => {
+  it("is no equation yet, and an empty row is kept as an empty box", () => {
+    expect(systemRows("\\begin{cases}y=2x+1\\\\ \\placeholder{}\\end{cases}")).toEqual(["y=2x+1", ""]);
+    expect(joinRows(["y=1", ""])).toBe("\\begin{cases}y=1\\\\\\placeholder{}\\end{cases}");
+    expect(cannotSolve("\\begin{cases}y=2x+1\\\\ \\placeholder{}\\end{cases}")).not.toBeNull();
+  });
+});
