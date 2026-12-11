@@ -237,15 +237,17 @@ test.describe("the big-key math keyboard", () => {
     await expect(field).toBeFocused();
     await key(page, "Hide keyboard").click();
     await expect(keyboard(page)).toBeHidden();
-    await page.mouse.move(700, 100);
+    await page.mouse.move(1000, 300);
 
     // A text box: the same panel, and the letters keyboard.
     await page.keyboard.press("Escape");
+    await expect(field).toBeHidden();
+    await expect(panel).toBeHidden();
     await addWithKeyboard(page, { kind: "Text", text: "Hi", x: 100, y: 100 });
     await page.getByRole("toolbar", { name: "Text tools" }).getByRole("button", { name: "Edit", exact: true }).click();
     await expect(page.locator(".mc-text-editor")).toBeVisible();
     await expect(panel).toBeVisible();
-    await page.mouse.move(700, 100);
+    await page.mouse.move(1000, 300);
     await dwellOn(panel.getByRole("button", { name: "Keyboard" }));
     await expect(keyboard(page)).toBeVisible();
     await expect(keyboard(page)).toHaveAccessibleName("Letters keyboard");
