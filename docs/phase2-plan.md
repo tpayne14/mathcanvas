@@ -211,6 +211,33 @@ Added 10 December 2026, when Track G finished. The solver is `src/math/solving.t
 
 **Step A5. Check the track.** Full e2e; axe on a board with a quadratic and a system being solved, in every theme; read-aloud of each new move; roadmap 2.8 Done.
 
+### Track B: 2.10, algebra tiles and X-box factoring (a third worker)
+
+Added 11 December 2026. Algebra tiles are the hands-on way into expressions, equations and factoring, and the roadmap wants them placed by tapping, never dragging. Every step goes through the checked command layer and the Yjs document, works with dwell and switch scanning, never relies on color alone (a negative tile has a minus sign and a hatched fill; a positive tile has a plus sign and a plain fill), and uses only tokens. The solver is `src/math/solving.ts` (linear and quadratic), and Track A's checks stay as they are.
+
+**Step B1. A tiles object: data, drawing, tap to add, read aloud.**
+
+- A `tiles` board object (a new canvas object kind) holds a list of tile counts: how many of 1, x and x², each positive or negative (six counts), validated in `src/doc/validate.ts` and changed only by new checked commands: add a tile, remove a tile, and make a zero pair (a positive and a negative of one kind cancel). The tiles are drawn in a tidy grid (x² as a square, x as a bar, 1 as a small square, each with its sign and its name as text), never placed by hand.
+- Tap to add: Add object → Algebra tiles, the object's contextual bar has an Add button for each kind and sign (1, x, x², and the negatives) and Remove, and Remove zero pairs. Position and size use Move and resize and the keys. No drag is needed anywhere.
+- Command box and voice: "add two x tiles", "add three negative ones", "add an x squared tile", "remove a tile", "remove zero pairs".
+- Read aloud and the outline: "Algebra tiles: x squared, 2 x, negative 3. Equals x squared plus 2 x minus 3".
+- Key hint in `src/ui/hints.ts`.
+- Tests: unit tests for validation, the commands (including undo and zero pairs), the voice parser and the description; a sync test case; and an e2e that adds tiles by tapping, by the command box and with only the keyboard and a switch-style Enter press.
+
+**Step B2. A mat for an equation, checked against the solver.**
+
+- A tiles mat has two sides with tiles on each, linked to an equation object (the existing link style): the mat can be made from the equation, and the equation shown from the mat.
+- Moves are tapped: add the same tile to both sides, remove the same tile from both sides, remove zero pairs, and split the tiles into equal groups. Each is checked against the solver (`checkStep`), so a move that changes the solution is refused with a plain reason.
+- Tests: unit tests for each move, and an e2e that solves `2x + 3 = 7` with tiles.
+
+**Step B3. The X-box factoring layout.**
+
+- A guided X-box: the four boxes (product at the top, sum at the bottom, the two factors left and right) are filled by typing or by the keyboard, and checked: the product and sum must match the quadratic `ax² + bx + c` and the two numbers must multiply and add correctly, with a plain hint when they don't.
+- Linked to the quadratic solver in `src/math/solving.ts`: the factored form it gives is written under the box, and the tiles for the quadratic can be arranged into a rectangle by a tap, the factors being the sides.
+- Tests: unit tests on right and wrong factor pairs (negatives, a leading coefficient other than 1, a quadratic that does not factor), and an e2e.
+
+**Step B4. Check the track.** Tiles, the mat and the X-box with only the switch (scanning), only dwell, only voice and only the keyboard, counting pointer presses; axe in every theme at Largest; read-aloud of each move; a Track B section of `docs/screen-reader-checklist.md`; roadmap 2.10 Done.
+
 ### After these
 
 In the roadmap's order: 2.10 to 2.15 (2.8 is Track A above), then 2.16 onward. The project manager refills the board from them as the tracks finish. The rare sync merge bug (on the board) stays low priority.
