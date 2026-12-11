@@ -84,12 +84,38 @@ export type BoardCommand =
   /** A button in the dock or the contextual bar pressed by its accessible name: "press delete". */
   | { readonly kind: "press"; readonly name: string };
 
+/** The words for each suggestion's number, with what speech recognition hears for "two", "four" and "one". */
+const CHOOSE_WORDS: readonly (readonly string[])[] = [
+  ["one", "1", "won"],
+  ["two", "2", "to", "too"],
+  ["three", "3"],
+  ["four", "4", "for"],
+  ["five", "5"],
+];
+export const MAX_CHOOSE = CHOOSE_WORDS.length;
+const CHOOSE_ENTRIES: [FieldCommand, string[]][] = CHOOSE_WORDS.map((words, i) => [
+  { kind: "choose", n: i + 1 },
+  words.flatMap((w) =>
+    [
+      "choose",
+      "choose suggestion",
+      "pick",
+      "pick suggestion",
+      "take suggestion",
+      "suggestion",
+      "select suggestion",
+    ].map((verb) => `${verb} ${w}`),
+  ),
+]);
+
 /** Where the cursor goes in a math field. */
 export type CursorMove = "left" | "right" | "nextTerm" | "previousTerm" | "outOfParent" | "start" | "end";
 
 export type FieldCommand =
   | { readonly kind: "done" | "undo" | "redo" | "clear" | "backspace" | "read" | "stopReading" }
-  | { readonly kind: "move"; readonly how: CursorMove };
+  | { readonly kind: "move"; readonly how: CursorMove }
+  /** "Choose two": the second suggestion above the big keyboard (Step M8). */
+  | { readonly kind: "choose"; readonly n: number };
 
 /** What the student said, read as a command. Null: it isn't one, so it's dictation. */
 export type Resolved<C> =
@@ -729,6 +755,7 @@ const MATH_FIELD_PHRASES = table<FieldCommand>([
     ["read", "read it", "read this", "read that", "read it back", "read back", "read aloud", "read it aloud"],
   ],
   [{ kind: "stopReading" }, ["stop", "stop reading", "stop talking", "be quiet"]],
+  ...CHOOSE_ENTRIES,
   [{ kind: "move", how: "left" }, ["left", "move left", "go left", "cursor left", "one left", "back one"]],
   [{ kind: "move", how: "right" }, ["right", "move right", "go right", "cursor right", "one right", "forward one"]],
   [
@@ -897,6 +924,10 @@ export const VOICE_COMMANDS: { readonly where: string; readonly rows: readonly [
       ["“backspace”, “clear”", "Delete one thing, or everything in the field"],
       ["“read it back”", "Read the math aloud"],
       ["“left”, “right”", "Move the cursor one place"],
+      [
+        "“choose one”, “choose two”, … “choose five”",
+        "Take that suggestion from the row above the big keyboard (the closing bracket, the next symbol, or the next step while solving). Needs the suggestions turned on in Settings",
+      ],
       [
         "“next term”, “previous term”",
         "Move the cursor to just after the next + or − (or =), or back to the start of the term",

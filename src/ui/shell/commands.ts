@@ -24,6 +24,8 @@ export type Run =
   | { readonly type: "shell"; readonly action: ShellAction }
   /** A way of solving a quadratic, typed as words while solving a line at a time. */
   | { readonly type: "solveMove"; readonly words: string }
+  /** A suggestion above the big keyboard (Step M8), chosen by its number in the math box last typed in. */
+  | { readonly type: "suggestion"; readonly n: number }
   /** Typed math: add it as an equation, and with `solve` start solving it step by step. */
   | { readonly type: "typedMath"; readonly latex: string; readonly solve: boolean };
 
@@ -52,6 +54,15 @@ const solveMove = (words: string, label: string, extra: string): Suggestion => (
   kind: "Math",
   words: `solving step quadratic ${extra}`,
   run: { type: "solveMove", words },
+});
+
+const SUGGESTION_WORDS = ["one", "two", "three", "four", "five"];
+const suggestion = (n: number): Suggestion => ({
+  id: `suggestion-${n}`,
+  label: `Choose suggestion ${SUGGESTION_WORDS[n - 1]}`,
+  kind: "Math",
+  words: `${n} math prediction suggestions big keyboard next symbol bracket pick take`,
+  run: { type: "suggestion", n },
 });
 
 const shell = (id: string, label: string, words: string, action: ShellAction): Suggestion => ({
@@ -133,6 +144,7 @@ export function allSuggestions(): Suggestion[] {
       "system elimination difference",
     ),
     solveMove("square root both sides", "Square root both sides (while solving)", "quadratic root plus minus"),
+    ...[1, 2, 3, 4, 5].map(suggestion),
     board("edit", "Edit what's selected", "Edit", "change", { kind: "edit", target: null }),
     board("square", "Make the graph square", "Edit", "circles round aspect", { kind: "square" }),
     board("link-graph", "Link to graph", "Edit", "equation function table plot follow", { kind: "linkGraph" }),

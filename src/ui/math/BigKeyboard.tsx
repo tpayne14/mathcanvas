@@ -2,6 +2,7 @@ import type { MathfieldElement } from "mathlive";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { announce } from "../../a11y/announcer";
+import { useSettings } from "../../settings/settings";
 import { Button } from "../base";
 import { ISLAND } from "../base/styles";
 import {
@@ -15,6 +16,7 @@ import {
   type BigKey,
   type KeyGroup,
 } from "./bigKeyboard";
+import { rememberMathField, suggestionName, suggestionsFor, type Suggestion } from "./prediction";
 
 const insideKeyboard = (el: Element | null) => Boolean(el?.closest("[data-big-keyboard]"));
 
@@ -47,6 +49,37 @@ function useTarget() {
     };
   }, []);
   return target;
+}
+
+/**
+ * What is suggested for a math box, worked out again whenever its math or its caret changes, or the solving screen
+ * around it has a new next step. Nothing for a text box, or with the setting off.
+ */
+function useSuggestions(target: { kind: "math" | "text"; el: HTMLElement } | null, on: boolean): Suggestion[] {
+  const [list, setList] = useState<Suggestion[]>([]);
+  useEffect(() => {
+    if (!on || target?.kind !== "math") return;
+    const field = target.el as MathfieldElement;
+    rememberMathField(field);
+    const refresh = () => {
+      const next = suggestionsFor(field);
+      // The same names in the same order: leave the row alone, so a scan or a dwell is not disturbed.
+      setList((old) =>
+        old.length === next.length && old.every((s, i) => s.key.name === next[i]!.key.name) ? old : next,
+      );
+    };
+    refresh();
+    const events = ["input", "selection-change", "keyup", "focusin"];
+    events.forEach((e) => field.addEventListener(e, refresh));
+    const solve = field.closest("[data-solve-steps]");
+    const watch = solve ? new MutationObserver(refresh) : null;
+    if (solve) watch?.observe(solve, { attributes: true, attributeFilter: ["data-solve-suggest"] });
+    return () => {
+      events.forEach((e) => field.removeEventListener(e, refresh));
+      watch?.disconnect();
+    };
+  }, [target, on]);
+  return on && target?.kind === "math" ? list : [];
 }
 
 /** A press on a key leaves the focus in the box being typed in. */
@@ -87,6 +120,8 @@ export function BigKeyboard() {
   const target = useTarget();
   const root = useRef<HTMLDivElement>(null);
   const shown = open && target !== null;
+  const suggest = useSettings((s) => s.mathSuggestions);
+  const suggestions = useSuggestions(shown ? target : null, suggest);
 
   // How tall it is, so what is typed in can be kept above it.
   useEffect(() => {
@@ -143,6 +178,31 @@ export function BigKeyboard() {
       data-scan-keyboard=""
       className={`${ISLAND} fixed bottom-2 left-1/2 z-(--mc-z-top) max-h-[60vh] w-[min(64rem,calc(100vw-1rem))] -translate-x-1/2 flex-col items-stretch gap-(--mc-size-gap) overflow-y-auto`}
     >
+      {suggestions.length ? (
+        <div
+          role="group"
+          aria-label="Suggestions"
+          data-testid="big-suggestions"
+          className="flex flex-wrap gap-(--mc-size-gap)"
+        >
+          {suggestions.map((s, i) => (
+            <Button
+              key={s.key.name}
+              size="key"
+              variant="primary"
+              aria-label={suggestionName(i + 1, s)}
+              data-big-suggestion={i + 1}
+              className="px-3! font-sans text-(length:--mc-text-base)"
+              onMouseDown={keepFocus}
+              onClick={() => onKey(s.key)}
+            >
+              <span aria-hidden="true">
+                {i + 1} {s.key.label}
+              </span>
+            </Button>
+          ))}
+        </div>
+      ) : null}
       <div className="flex flex-wrap gap-x-3 gap-y-(--mc-size-gap)">
         {groups.map((group) => (
           <KeyRow key={group.name} group={group} capitals={capitals} onKey={onKey} />

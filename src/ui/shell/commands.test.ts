@@ -100,3 +100,19 @@ describe("rowsFor", () => {
     expect(rowsFor("qwertyuiop", all)).toEqual([]);
   });
 });
+
+describe("choosing a suggestion from the command box (Step M8)", () => {
+  it("finds a row for each of the five by its number or its word", () => {
+    for (const [n, word] of [
+      [1, "one"],
+      [2, "two"],
+      [3, "three"],
+      [4, "four"],
+      [5, "five"],
+    ] as const) {
+      const rows = matchSuggestions(`choose suggestion ${word}`, allSuggestions());
+      expect(rows[0]?.run).toEqual({ type: "suggestion", n });
+      expect(matchSuggestions(`suggestion ${n}`, allSuggestions()).some((r) => r.run.type === "suggestion")).toBe(true);
+    }
+  });
+});

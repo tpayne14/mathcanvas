@@ -236,8 +236,8 @@ export function solvingCommand(alternatives: readonly string[]): Resolved<Solvin
 export const SOLVE_STEP_EVENT = "mathcanvas:solve-step";
 
 export type BothSides = "add" | "subtract" | "multiply" | "divide";
-/** A step key: do something to both sides with the number typed in the box, or check the line. */
-export type SolveKey = BothSides | "check";
+/** A step key: do something to both sides with the number typed in the box, check the line, or (a suggestion) write the solver's next step. */
+export type SolveKey = BothSides | "check" | "next";
 
 export const BOTH_SIDES: readonly { op: BothSides; label: string; name: string }[] = [
   { op: "add", label: "Add to both sides", name: "Add to both sides" },

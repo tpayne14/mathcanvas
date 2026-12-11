@@ -28,6 +28,7 @@ export const ACCOMMODATION_KEYS = [
   "scanKeySelect",
   "typingKeys",
   "mathKeyboard",
+  "mathSuggestions",
 ] as const satisfies readonly (keyof SettingsValues)[];
 
 export type AccommodationKey = (typeof ACCOMMODATION_KEYS)[number];
@@ -113,6 +114,7 @@ export function readyMadeProfiles(defaults: Accommodations): Profile[] {
       scanning: "one",
       typingKeys: "scan",
       mathKeyboard: "big",
+      mathSuggestions: true,
     }),
     // Eye gaze needs the biggest targets and text, steady screens and a mic that does not need holding.
     make("ready-eye-gaze", "Eye gaze", {
@@ -123,6 +125,7 @@ export function readyMadeProfiles(defaults: Accommodations): Profile[] {
       repeatGuardMs: 500,
       dwell: true,
       mathKeyboard: "big",
+      mathSuggestions: true,
     }),
     // Voice: tap to talk, commands on, names under every tool so there is something to say.
     make("ready-voice", "Voice", { buttonSize: "accessible", voiceTap: true, voiceCommands: true }),
