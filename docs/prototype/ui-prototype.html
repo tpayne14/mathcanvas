@@ -917,6 +917,144 @@
     border-color: var(--accent);
     font-weight: 700;
   }
+
+  /* ---------- Phase 2 supports: dwell and scan rings, the typing panel, the big-key keyboard ---------- */
+  .menu select {
+    min-height: calc(2.75em * var(--tgt));
+    padding: 0 0.6em;
+    border: 1.5px solid var(--border);
+    border-radius: 0.55em;
+    background: var(--bg);
+    color: var(--fg);
+    font: inherit;
+  }
+  .menu .aid-demo {
+    display: flex;
+    gap: calc(var(--gap) * 2);
+    padding: 0.5em 0.75em 0.6em;
+  }
+  .menu .aid-demo button {
+    justify-content: center;
+    border: 1.5px solid var(--border);
+    background: var(--bg);
+  }
+  .menu .aid-note {
+    margin: 0;
+    padding: 0 0.75em 0.4em;
+    color: var(--muted);
+    font-size: 0.875em;
+  }
+  /* Dwell: an outline with a fill that grows left to right while the pointer rests. */
+  .dwell-on {
+    position: relative;
+    overflow: hidden;
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+  }
+  .dwell-on::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: var(--accent);
+    opacity: 0.3;
+    transform: scaleX(0);
+    transform-origin: left center;
+    animation: dwell-fill 1.6s linear infinite;
+  }
+  @keyframes dwell-fill {
+    to {
+      transform: scaleX(1);
+    }
+  }
+  /* Scanning: a thicker outline, a dashed edge and a hatched fill, so it is not color alone. */
+  .scan-on {
+    outline: 6px solid var(--focus);
+    outline-offset: 2px;
+    border: 2px dashed var(--fg) !important;
+    background: repeating-linear-gradient(
+      45deg,
+      color-mix(in srgb, var(--accent) 28%, transparent) 0 6px,
+      transparent 6px 12px
+    ) !important;
+    animation: scan-pulse 0.9s ease-in-out infinite alternate;
+  }
+  @keyframes scan-pulse {
+    to {
+      outline-offset: 5px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .dwell-on {
+      outline-style: dashed;
+    }
+    .dwell-on::after {
+      display: none;
+    }
+    .scan-on {
+      animation: none;
+    }
+  }
+  .typing-panel {
+    position: absolute;
+    z-index: 24;
+    display: flex;
+    gap: var(--gap);
+    padding: 0.3em;
+    background: var(--bg);
+    border: 1.5px solid var(--border);
+    border-radius: 0.8em;
+    box-shadow: var(--shadow);
+  }
+  .typing-panel button,
+  .bigkbd button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5em;
+    min-width: calc(2.75em * var(--tgt));
+    min-height: calc(2.75em * var(--tgt));
+    padding: 0 0.7em;
+    border: 1.5px solid var(--border);
+    border-radius: 0.55em;
+    background: var(--bg);
+    color: var(--fg);
+  }
+  .typing-panel button:hover,
+  .bigkbd button:hover {
+    background: var(--surface-2);
+  }
+  .bigkbd {
+    position: absolute;
+    z-index: 24;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: 0.5em;
+    background: var(--surface);
+    border-top: 1.5px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap);
+  }
+  .bigkbd .keys {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--gap);
+  }
+  .bigkbd .keys button {
+    min-width: calc(3.5em * var(--tgt));
+    min-height: calc(3.5em * var(--tgt));
+    font-size: 1.1em;
+  }
+  .bigkbd .keys[aria-label="Templates"] button {
+    background: var(--accent-soft);
+  }
+  .bigkbd .gname {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.875em;
+    font-weight: 700;
+  }
   .switch {
     appearance: none;
     width: 2.6em;
@@ -1825,6 +1963,9 @@
       solve: '<path d="M5 6h14M5 12h10M5 18h6"/><path d="M15 17l2 2 4-4"/>',
       read: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 010 7"/>',
       color: '<path d="M4 18h6M14 18h6" stroke-width="3"/><path d="M6 14l3-9 3 9M16 14v-9"/>',
+      move: '<path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/>',
+      keyboard:
+        '<rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>',
       more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
       listen: '<path d="M3 12h2l2-6 3 12 3-9 2 6 2-3h4"/>',
       describe: '<path d="M4 6h16M4 10h16M4 14h10M4 18h7"/>',
@@ -2832,7 +2973,97 @@
       f.select();
       if (viaKey) markTask("kbd");
     }
+    // The typing panel and the big-key math keyboard (Phase 2.4): beside a box being typed in, a Keyboard button for
+    // dwell and scanning users; it opens big keys that put text into the box without taking the focus off it.
+    let typingUi = null;
+    const KEY_GROUPS = [
+      {
+        name: "Templates",
+        keys: [
+          ["Fraction", "()/()"],
+          ["Exponent", "^"],
+          ["Square root", "sqrt()"],
+          ["Parentheses", "()"],
+        ],
+      },
+      { name: "Numbers", keys: "0123456789".split("").map((k) => [k, k]) },
+      {
+        name: "Operations",
+        keys: [
+          ["Plus", "+"],
+          ["Minus", "−"],
+          ["Times", "×"],
+          ["Divide", "÷"],
+          ["Equals", "="],
+          ["x", "x"],
+          ["y", "y"],
+        ],
+      },
+    ];
+    function hideTyping() {
+      typingUi?.remove();
+      typingUi = null;
+    }
+    function attachTyping(f) {
+      const keep = (e) => e.preventDefault();
+      const show = () => {
+        hideTyping();
+        typingUi = document.createElement("div");
+        typingUi.innerHTML = `<div class="typing-panel" role="group" aria-label="Typing"><button id="kb-open" aria-expanded="false">${icon("keyboard")}<span>Keyboard</span></button></div>`;
+        const panel = typingUi.firstElementChild;
+        stage.appendChild(typingUi);
+        const sr = stage.getBoundingClientRect();
+        const fr = f.getBoundingClientRect();
+        panel.style.left = clamp(fr.left - sr.left, 8, sr.width - 180) + "px";
+        panel.style.top = fr.bottom - sr.top + 8 + "px";
+        panel.addEventListener("mousedown", keep);
+        panel.querySelector("#kb-open").addEventListener("click", (e) => {
+          const open = e.currentTarget.getAttribute("aria-expanded") !== "true";
+          e.currentTarget.setAttribute("aria-expanded", String(open));
+          typingUi.querySelector(".bigkbd")?.remove();
+          if (!open) return say("Keyboard hidden.");
+          const kbd = document.createElement("div");
+          kbd.className = "bigkbd";
+          kbd.setAttribute("role", "group");
+          kbd.setAttribute("aria-label", "Math keyboard");
+          kbd.innerHTML =
+            KEY_GROUPS.map(
+              (g) =>
+                `<p class="gname">${g.name}</p><div class="keys" role="group" aria-label="${g.name}">${g.keys
+                  .map(
+                    ([n, v]) =>
+                      `<button data-ins="${esc(v)}" aria-label="${n}">${esc(g.name === "Templates" ? n : v)}</button>`,
+                  )
+                  .join("")}</div>`,
+            ).join("") +
+            `<div class="keys" role="group" aria-label="Moving and deleting"><button data-del aria-label="Delete">⌫</button><button data-hide>Hide keyboard</button></div>`;
+          kbd.addEventListener("mousedown", keep);
+          kbd.addEventListener("click", (ev) => {
+            const b = ev.target.closest("button");
+            if (!b) return;
+            if (b.hasAttribute("data-hide")) {
+              kbd.remove();
+              panel.querySelector("#kb-open").setAttribute("aria-expanded", "false");
+              return say("Keyboard hidden.");
+            }
+            if (b.hasAttribute("data-del")) {
+              const a = f.selectionStart;
+              if (f.selectionEnd > a) f.setRangeText("");
+              else if (a > 0) f.setRangeText("", a - 1, a, "end");
+            } else f.setRangeText(b.dataset.ins, f.selectionStart, f.selectionEnd, "end");
+            f.dispatchEvent(new Event("input", { bubbles: true }));
+            f.focus();
+          });
+          typingUi.appendChild(kbd);
+          say("Math keyboard shown. Press a key to put it in the box.");
+        });
+      };
+      f.addEventListener("focus", show);
+      f.addEventListener("blur", () => setTimeout(() => document.activeElement !== f && hideTyping(), 0));
+      if (document.activeElement === f) show();
+    }
     function wireField(o, f) {
+      attachTyping(f);
       const finish = (commit) => {
         if (state.editing !== o.id) return;
         const v = f.value.trim();
@@ -3255,6 +3486,7 @@
           { label: "Solve step by step", icon: "solve", run: () => startSteps(o.id), hidden: !!state.steps[o.id] },
           { label: "Read aloud", icon: "read", run: () => readObj(o) },
           { label: "Color terms", icon: "color", pressed: colorOn, run: toggleColor },
+          { label: "Move and resize", icon: "move", more: true, moveMenu: true },
           { sep: true },
           { label: "More", icon: "more", more: true },
         ];
@@ -3263,6 +3495,7 @@
           { label: "Edit function", icon: "edit", run: () => editGraphFn(o) },
           { label: "Listen", icon: "listen", run: () => listen(o) },
           { label: "Describe", icon: "describe", run: () => readOut(graphDescription(o)) },
+          { label: "Move and resize", icon: "move", more: true, moveMenu: true },
           { sep: true },
           { label: "More", icon: "more", more: true },
         ];
@@ -3270,6 +3503,7 @@
         return [
           { label: "Edit shape", icon: "focus", primary: true, run: () => enterFocus(o.id) },
           { label: "Describe", icon: "describe", run: () => readOut(geoDescription(o)) },
+          { label: "Move and resize", icon: "move", more: true, moveMenu: true },
           { sep: true },
           { label: "More", icon: "more", more: true },
         ];
@@ -3278,6 +3512,7 @@
         { label: "Read aloud", icon: "read", run: () => readObj(o) },
         { label: "Bigger", icon: "bigger", run: () => resizeText(o, 2) },
         { label: "Smaller", icon: "smaller", run: () => resizeText(o, -2) },
+        { label: "Move and resize", icon: "move", more: true, moveMenu: true },
         { sep: true },
         { label: "More", icon: "more", more: true },
       ];
@@ -3305,7 +3540,7 @@
         if (a.more) {
           b.setAttribute("aria-haspopup", "true");
           b.setAttribute("aria-expanded", "false");
-          b.addEventListener("click", () => openMore(o, b));
+          b.addEventListener("click", () => (a.moveMenu ? openMoveMenu(o, b) : openMore(o, b)));
         } else b.addEventListener("click", () => a.run());
         bar.appendChild(b);
       }
@@ -3403,6 +3638,63 @@
           btn.focus();
         }
       };
+    }
+    // Move and resize (Phase 2.2): steps for anyone who cannot drag. The menu stays open, so a run of taps is one
+    // adjustment; in the app a run of taps is one undo step.
+    function openMoveMenu(o, btn) {
+      if (!menu.hidden) return closeMenu();
+      const STEP = 24;
+      const items = [
+        { label: "Move left", run: () => (o.x -= STEP) },
+        { label: "Move right", run: () => (o.x += STEP) },
+        { label: "Move up", run: () => (o.y -= STEP) },
+        { label: "Move down", run: () => (o.y += STEP) },
+        { label: "Make bigger", run: () => resizeBy(o, 1) },
+        { label: "Make smaller", run: () => resizeBy(o, -1) },
+      ];
+      menu.innerHTML = "";
+      menu.setAttribute("role", "menu");
+      menu.setAttribute("aria-label", "Move and resize");
+      for (const it of items) {
+        const b = document.createElement("button");
+        b.setAttribute("role", "menuitem");
+        b.innerHTML = `<span>${esc(it.label)}</span>`;
+        b.addEventListener("click", () => {
+          it.run();
+          place(o);
+          positionBar();
+          say(`${it.label}.`);
+        });
+        menu.appendChild(b);
+      }
+      menu.hidden = false;
+      btn.setAttribute("aria-expanded", "true");
+      const sr = stage.getBoundingClientRect();
+      const br = btn.getBoundingClientRect();
+      menu.style.left = clamp(br.right - sr.left - menu.offsetWidth, 8, sr.width - menu.offsetWidth - 8) + "px";
+      const below = br.bottom - sr.top + 6;
+      menu.style.top = (below + menu.offsetHeight > sr.height ? br.top - sr.top - menu.offsetHeight - 6 : below) + "px";
+      menu.querySelector("button").focus();
+      menu.onkeydown = (e) => {
+        const bs = [...menu.querySelectorAll("button")];
+        const i = bs.indexOf(document.activeElement);
+        if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+          e.preventDefault();
+          bs[(i + (e.key === "ArrowDown" ? 1 : -1) + bs.length) % bs.length].focus();
+        }
+        if (e.key === "Escape") {
+          e.stopPropagation();
+          closeMenu();
+          btn.focus();
+        }
+      };
+    }
+    function resizeBy(o, dir) {
+      if (typeof o.size === "number") return resizeText(o, dir * 2);
+      if (typeof o.w === "number") {
+        o.w = clamp(o.w + dir * 24, 120, 720);
+        renderObj(o);
+      }
     }
     function closeMenu() {
       if (menu.hidden) return;
@@ -3900,6 +4192,16 @@
       { name: "Largest", px: 64, gap: "1em" },
     ];
     let buttonSize = "Standard";
+    // Ready-made profiles (Phase 2.1): each sets button size and the aids a student uses.
+    const PROFILES = [
+      { name: "Custom", size: null, dwell: false, scan: false },
+      { name: "Switch", size: "Largest", dwell: false, scan: true },
+      { name: "Eye gaze", size: "Largest", dwell: true, scan: false },
+      { name: "Voice", size: "Large", dwell: false, scan: false },
+      { name: "Keyboard only", size: "Standard", dwell: false, scan: false },
+    ];
+    let profile = "Custom";
+    const aids = { dwell: false, scan: false };
     function setButtonSize(name) {
       const size = BUTTON_SIZES.find((b) => b.name === name);
       buttonSize = size.name;
@@ -3923,6 +4225,13 @@
         <div class="sizes" role="group" aria-labelledby="size-label">${BUTTON_SIZES.map(
           (b) => `<button data-size="${b.name}" aria-pressed="${b.name === buttonSize}">${b.name}</button>`,
         ).join("")}</div>
+        <label for="profile-select">Profile <select id="profile-select">${PROFILES.map(
+          (p) => `<option${p.name === profile ? " selected" : ""}>${p.name}</option>`,
+        ).join("")}</select></label>
+        <label>Show the dwell ring <input type="checkbox" class="switch" id="dwell-switch"></label>
+        <label>Show the scan ring <input type="checkbox" class="switch" id="scan-switch"></label>
+        <div class="aid-demo" aria-hidden="true"><button id="demo-dwell" tabindex="-1">Dwell</button><button id="demo-scan" tabindex="-1">Scan</button></div>
+        <p class="aid-note">Dwell fills while the pointer rests. The scan ring is thick, dashed and hatched.</p>
         <label>High contrast <input type="checkbox" class="switch" id="hc-switch" ${app.classList.contains("hc") ? "checked" : ""}></label>
         <label>Color-coded terms <input type="checkbox" class="switch" id="ct-switch" ${app.classList.contains("color-terms") ? "checked" : ""}></label>`;
       document.body.appendChild(lookMenu);
@@ -3946,6 +4255,37 @@
           lookMenu.querySelectorAll("[data-size]").forEach((o) => o.setAttribute("aria-pressed", String(o === b)));
         }),
       );
+      const showAids = () => {
+        lookMenu.querySelector("#demo-dwell").classList.toggle("dwell-on", aids.dwell);
+        lookMenu.querySelector("#demo-scan").classList.toggle("scan-on", aids.scan);
+        lookMenu.querySelector("#dwell-switch").checked = aids.dwell;
+        lookMenu.querySelector("#scan-switch").checked = aids.scan;
+      };
+      showAids();
+      lookMenu.querySelector("#dwell-switch").addEventListener("change", (e) => {
+        aids.dwell = e.target.checked;
+        showAids();
+        say(aids.dwell ? "Dwell ring shown." : "Dwell ring hidden.");
+      });
+      lookMenu.querySelector("#scan-switch").addEventListener("change", (e) => {
+        aids.scan = e.target.checked;
+        showAids();
+        say(aids.scan ? "Scan ring shown." : "Scan ring hidden.");
+      });
+      lookMenu.querySelector("#profile-select").addEventListener("change", (e) => {
+        const p = PROFILES.find((x) => x.name === e.target.value);
+        profile = p.name;
+        aids.dwell = p.dwell;
+        aids.scan = p.scan;
+        if (p.size) {
+          setButtonSize(p.size);
+          lookMenu
+            .querySelectorAll("[data-size]")
+            .forEach((o) => o.setAttribute("aria-pressed", String(o.dataset.size === p.size)));
+        }
+        showAids();
+        say(`${p.name} profile.`);
+      });
       lookMenu.querySelector("#hc-switch").addEventListener("change", (e) => {
         app.classList.toggle("hc", e.target.checked);
         say(e.target.checked ? "High contrast on." : "High contrast off.");
