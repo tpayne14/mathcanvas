@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { boardCommand, cleanUtterance, fieldCommand, spokenNumber, withoutMathVerb } from "./commands";
+import { boardCommand, cleanUtterance, fieldCommand, spokenNumber, toolNamed, withoutMathVerb } from "./commands";
 
 const board = (...alternatives: string[]) => {
   const result = boardCommand(alternatives);
@@ -194,5 +194,114 @@ describe("helpers", () => {
     ["banana", null],
   ])("spokenNumber(“%s”)", (words, value) => {
     expect(spokenNumber(words)).toBe(value);
+  });
+});
+
+describe("choosing a tool by name", () => {
+  it.each([
+    ["pen tool", "freehand"],
+    ["Pen tool.", "freehand"],
+    ["the pencil tool", "freehand"],
+    ["use the pen", "freehand"],
+    ["highlighter tool", "highlighter"],
+    ["use the highlighter", "highlighter"],
+    ["switch to the eraser", "eraser"],
+    ["eraser tool", "eraser"],
+    ["select tool", "select"],
+    ["choose the select tool", "select"],
+    ["pointer tool", "select"],
+    ["move tool", "hand"],
+    ["hand tool", "hand"],
+    ["rectangle tool", "rectangle"],
+    ["select the oval tool", "ellipse"],
+    ["circle tool", "ellipse"],
+    ["diamond tool", "diamond"],
+    ["arrow tool", "arrow"],
+    ["line tool", "line"],
+    ["text tool", "text"],
+    ["formula tool", "formula"],
+    ["math tool", "formula"],
+    ["graph tool", "graph"],
+    ["use the graph", "graph"],
+    ["number line tool", "numberLine"],
+    ["geometry tool", "geometry"],
+    ["table tool", "table"],
+    ["pick the table tool", "table"],
+    ["please use the marker", "highlighter"],
+  ])("“%s” chooses the %s tool", (heard, tool) => {
+    expect(board(heard)).toEqual({ kind: "tool", tool });
+  });
+
+  it.each([
+    "select graph 1",
+    "select the equation",
+    "play the line",
+    "edit the table",
+    "the pen is mightier",
+    "use the elevator",
+    "spaghetti tool",
+    "graph 2",
+  ])("“%s” is not a tool", (heard) => {
+    const result = board(heard);
+    expect(result && "kind" in result && result.kind).not.toBe("tool");
+  });
+
+  it("knows each name", () => {
+    expect(toolNamed("the Pen")).toBe("freehand");
+    expect(toolNamed("number  line")).toBe("numberLine");
+    expect(toolNamed("banana")).toBeNull();
+  });
+});
+
+describe("pressing a button by its name", () => {
+  it.each([
+    ["press undo", "undo"],
+    ["Press delete.", "delete"],
+    ["press the delete button", "delete"],
+    ["click more", "more"],
+    ["tap the move and resize button", "move and resize"],
+    ["press make bigger", "make bigger"],
+    ["push edit", "edit"],
+  ])("“%s” presses %s", (heard, name) => {
+    expect(board(heard)).toEqual({ kind: "press", name });
+  });
+
+  it("says nothing of pressing in ordinary words", () => {
+    expect(boardCommand(["the press release"])).toBeNull();
+    expect(boardCommand(["pressure is force over area"])).toBeNull();
+  });
+});
+
+describe("moving the cursor in a math field", () => {
+  it.each([
+    ["left", "left"],
+    ["Move left.", "left"],
+    ["go left", "left"],
+    ["right", "right"],
+    ["move right", "right"],
+    ["cursor right", "right"],
+    ["next term", "nextTerm"],
+    ["go to the next term", "nextTerm"],
+    ["previous term", "previousTerm"],
+    ["last term", "previousTerm"],
+    ["out of the fraction", "outOfParent"],
+    ["Leave the fraction", "outOfParent"],
+    ["out of the exponent", "outOfParent"],
+    ["out of the square root", "outOfParent"],
+    ["step out", "outOfParent"],
+    ["go to the start", "start"],
+    ["go to the end", "end"],
+  ])("“%s” moves %s", (heard, how) => {
+    expect(fieldCommand([heard], "math")).toEqual({ kind: "command", command: { kind: "move", how }, heard });
+  });
+
+  it("is not a command in a text box, where the words are the student's", () => {
+    for (const words of ["left", "right", "next term", "out of the fraction"]) {
+      expect(fieldCommand([words], "text")).toBeNull();
+    }
+  });
+
+  it.each(["x left", "left of x", "right triangle"])("“%s” is not a move", (heard) => {
+    expect(fieldCommand([heard], "math")).toBeNull();
   });
 });

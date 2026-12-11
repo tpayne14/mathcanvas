@@ -16,6 +16,8 @@ import { speakLatex } from "../math/speech";
 import { rememberedTextSize } from "../settings/settings";
 import { sliderStripHeight } from "../ui/math/squareGraph";
 import type { BoardCommand, SelectTarget } from "./commands";
+import { TOOL_INFO, type AppTool } from "../ui/tools";
+import { pressButton } from "./pressCommands";
 import { spokenToLatex } from "./spokenMath";
 
 export interface BoardContext {
@@ -40,6 +42,8 @@ export interface BoardContext {
   read(text: string): void;
   stopReading(): void;
   openHelp(): void;
+  /** Chooses a tool, as pressing it in the dock does. */
+  chooseTool(tool: AppTool): void;
 }
 
 export type BoardOutcome =
@@ -627,6 +631,17 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
               ? "Zoomed to fit everything"
               : "Zoom reset to 100%";
       return { ok: true, message, announce: true };
+    }
+
+    case "tool":
+      ctx.chooseTool(command.tool);
+      return { ok: true, message: `${TOOL_INFO[command.tool].label} tool`, announce: false };
+
+    case "press": {
+      const pressed = pressButton(command.name);
+      return pressed.ok
+        ? { ok: true, message: `Pressed ${pressed.name}`, announce: false }
+        : { ok: false, message: pressed.message };
     }
 
     case "help":

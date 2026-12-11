@@ -77,6 +77,25 @@ describe("rowsFor", () => {
     expect(row!.run).toMatchObject({ type: "board", command: { kind: "zoom", how: "in" } });
   });
 
+  it("reads a tool by name and a button to press, as spoken", () => {
+    expect(rowsFor("use the pen", all)[0]!.run).toMatchObject({
+      type: "board",
+      command: { kind: "tool", tool: "freehand" },
+    });
+    expect(rowsFor("press delete", all)[0]!.run).toMatchObject({
+      type: "board",
+      command: { kind: "press", name: "delete" },
+    });
+  });
+
+  it("suggests pressing the bar's buttons", () => {
+    expect(labels(matchSuggestions("press", all))).toEqual(
+      expect.arrayContaining(["Press Move and resize", "Press More"]),
+    );
+    const row = matchSuggestions("press more", all)[0]!;
+    expect(row.run).toMatchObject({ type: "board", command: { kind: "press", name: "More" } });
+  });
+
   it("is empty when nothing matches", () => {
     expect(rowsFor("qwertyuiop", all)).toEqual([]);
   });
