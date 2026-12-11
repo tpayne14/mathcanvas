@@ -10,9 +10,11 @@
  */
 
 /** Stored when a system is made with nothing typed yet: two empty rows. */
-export const EMPTY_SYSTEM = "\\begin{cases}\\\\\\end{cases}";
+export const EMPTY_SYSTEM = "\\begin{cases}\\placeholder{}\\\\\\placeholder{}\\end{cases}";
 
 const ENVIRONMENT = /^\\begin\{(?:cases|aligned|gathered)\}([\s\S]*)\\end\{(?:cases|aligned|gathered)\}$/;
+/** An empty box left in a row of the editor's template: no equation yet. */
+const PLACEHOLDER = /\\placeholder(?:\[[^\]]*\])?\{\}/g;
 const AND = /\\land(?![a-zA-Z])|\\wedge(?![a-zA-Z])|\\text\{\s*and\s*\}|\\mathrm\{\s*and\s*\}/;
 
 /**
@@ -25,7 +27,7 @@ export function systemRows(latex: string): string[] | null {
   const env = ENVIRONMENT.exec(text);
   if (env) {
     // A row ends at \\ (a LaTeX line break); & only lines the rows up, so it carries no meaning here.
-    return env[1]!.split("\\\\").map((row) => row.replace(/&/g, "").trim());
+    return env[1]!.split("\\\\").map((row) => row.replace(/&/g, "").replace(PLACEHOLDER, "").trim());
   }
   if (AND.test(text)) {
     const rows = text.split(new RegExp(AND.source, "g")).map((row) => row.trim());
@@ -48,5 +50,7 @@ export function rowsOf(latex: string): string[] {
 /** Rows as one line: two or more in braces, one just as it is. */
 export function joinRows(rows: readonly string[]): string {
   const filled = rows.map((r) => r.trim());
-  return filled.length === 1 ? filled[0]! : `\\begin{cases}${filled.join("\\\\")}\\end{cases}`;
+  // An empty row is an empty box, which MathLive needs to keep the row.
+  const kept = filled.map((r) => r || "\\placeholder{}");
+  return filled.length === 1 ? filled[0]! : `\\begin{cases}${kept.join("\\\\")}\\end{cases}`;
 }
