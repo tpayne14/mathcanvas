@@ -13,7 +13,7 @@
  * fits one of the patterns in commands.ts; it's checked for first, unless
  * Settings turns voice commands off.
  */
-import type { MathfieldElement } from "mathlive";
+import type { MathfieldElement, Selector } from "mathlive";
 import { useEffect } from "react";
 import { create } from "zustand";
 import { announce } from "../a11y/announcer";
@@ -21,7 +21,16 @@ import { speak, stopSpeaking } from "../audio/speech";
 import { speakLatex } from "../math/speech";
 import { useSettings } from "../settings/settings";
 import type { BoardOutcome } from "./boardCommands";
-import { boardCommand, fieldCommand, withoutMathVerb, type BoardCommand, type FieldCommand } from "./commands";
+import {
+  boardCommand,
+  fieldCommand,
+  withoutMathVerb,
+  type BoardCommand,
+  type CursorMove,
+  type FieldCommand,
+} from "./commands";
+import { nextTermStop, previousTermStop } from "./cursor";
+import { withSpokenPunctuation } from "./punctuation";
 import { microphoneSupported, openMicrophone, QUIET_LEVEL, quietAdvice, type Microphone } from "./microphone";
 import {
   createListener,
@@ -170,9 +179,10 @@ export function capitalize(words: string): string {
  * sentence.
  */
 export function wordsToInsert(before: string, words: string): string {
-  const startsSentence = before.trim() === "" || /[.!?]\s*$/.test(before);
+  const startsSentence = before.trim() === "" || /[.!?]\s*$/.test(before) || /\n\s*$/.test(before);
   const text = startsSentence ? capitalize(words) : words;
-  return before && !/\s$/.test(before) ? ` ${text}` : text;
+  // A spoken mark ("comma") is joined to the word before it.
+  return before && !/\s$/.test(before) && !/^[.,?!\n]/.test(text) ? ` ${text}` : text;
 }
 
 /** Tells the page a field changed, as typing would (React, Excalidraw and MathCanvas listen for this). */
@@ -270,7 +280,47 @@ function runMathFieldCommand(el: MathfieldElement, command: FieldCommand): { ok:
     case "stopReading":
       stopSpeaking();
       return { ok: true, message: "Stopped reading" };
+    case "move":
+      return moveCursor(el, command.how);
   }
+}
+
+/** What each way of moving the cursor does in MathLive, and what it says. */
+const CURSOR_MOVES: Record<CursorMove, { command?: Selector; message: string }> = {
+  left: { command: "moveToPreviousChar", message: "Moved left" },
+  right: { command: "moveToNextChar", message: "Moved right" },
+  nextTerm: { message: "Moved to the next term" },
+  previousTerm: { message: "Moved to the previous term" },
+  outOfParent: { command: "moveAfterParent", message: "Moved out" },
+  start: { command: "moveToMathfieldStart", message: "Moved to the start" },
+  end: { command: "moveToMathfieldEnd", message: "Moved to the end" },
+};
+
+/** Moves the cursor in a math field. The cursor only moves, so nothing is changed or typed. */
+function moveCursor(el: MathfieldElement, how: CursorMove): { ok: boolean; message: string } {
+  if (how === "nextTerm" || how === "previousTerm") {
+    const atoms = Array.from({ length: el.lastOffset + 1 }, (_, i) => (i === 0 ? "" : el.getValue(i - 1, i, "latex")));
+    const stop = (how === "nextTerm" ? nextTermStop : previousTermStop)(atoms, el.position);
+    if (stop === null) {
+      return { ok: false, message: how === "nextTerm" ? "The cursor is at the end." : "The cursor is at the start." };
+    }
+    el.position = stop;
+    return { ok: true, message: CURSOR_MOVES[how].message };
+  }
+  const { command, message } = CURSOR_MOVES[how];
+  const before = `${el.position}|${el.selection.ranges.map((r) => r.join(",")).join(";")}`;
+  el.executeCommand(command!);
+  const after = `${el.position}|${el.selection.ranges.map((r) => r.join(",")).join(";")}`;
+  if (before === after) {
+    return {
+      ok: false,
+      message:
+        how === "outOfParent"
+          ? "The cursor isn't inside a fraction, exponent or root."
+          : "The cursor can't go further.",
+    };
+  }
+  return { ok: true, message };
 }
 
 /** A command said in a text box: take back the words just said, or stop reading. */
@@ -393,7 +443,9 @@ function deliver(target: Target, phrases: readonly (readonly string[])[]) {
         announce(done.message);
         return;
       }
-      typeWords(target.el, words);
+      // "comma", "period", "question mark" and "new line" are typed as the marks (one-line boxes get a space for a new line).
+      const typed = commands ? withSpokenPunctuation(words, target.el instanceof HTMLTextAreaElement) : words;
+      typeWords(target.el, typed);
       show({ kind: "text", heard: words, message: "Typed into the text box" });
       announce(`Typed ${words}`);
       return;
@@ -440,7 +492,8 @@ function deliver(target: Target, phrases: readonly (readonly string[])[]) {
       if (document.querySelector("dialog[open]"))
         return fail(words, "Close the open dialog first, or click into one of its boxes to type there.");
       if (!board) return fail(words, "There's nowhere to put the words yet.");
-      show({ kind: "text", heard: words, message: board(words) });
+      // Spoken marks ("comma", "period", "new line") are typed as the marks, in the selected text or a new one.
+      show({ kind: "text", heard: words, message: board(commands ? withSpokenPunctuation(words) : words) });
       return;
     }
   }

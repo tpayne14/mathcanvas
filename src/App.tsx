@@ -962,6 +962,11 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
       openSolving: (id) => openSolving(id),
       read: (text) => reader.read(text),
       stopReading: () => reader.stop(),
+      chooseTool: (next) => {
+        chooseTool(next);
+        announce(`${TOOL_INFO[next].label} tool`);
+        if (!isPlacementTool(next)) canvas.current?.focus();
+      },
       openHelp: () => {
         setShortcutsView("voice");
         setShortcutsOpen(true);

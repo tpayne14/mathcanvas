@@ -7,16 +7,20 @@
  * Where the student is working decides which commands there are:
  * - On the board (no field open): everything in `boardCommand`.
  * - In a math field: "done", "undo" (or "scratch that"), "redo", "clear",
- *   "backspace", "read it" and "stop reading". None of these are math, so they
- *   can't be mistaken for it.
+ *   "backspace", "read it", "stop reading" and moving the cursor ("left",
+ *   "right", "next term", "out of the fraction"). None of these are math, so
+ *   they can't be mistaken for it.
  * - In a text box: only "scratch that" (or "undo") and "stop reading", since
- *   anything else could be words the student means to write.
+ *   anything else could be words the student means to write. Spoken
+ *   punctuation ("comma", "period", "new line") is part of the words
+ *   (`punctuation.ts`), not a command.
  *
  * Math said in a command ("plot y equals x squared") is read by the same rules
  * as math said into a field, and always lands in a field to check before it's
  * placed.
  */
 import { EMPTY_SYSTEM } from "../math/systemRows";
+import type { AppTool } from "../ui/tools";
 import { spokenToLatex } from "./spokenMath";
 
 export type ShapeWord = "rectangle" | "ellipse" | "diamond";
@@ -53,11 +57,18 @@ export type BoardCommand =
   | { readonly kind: "play"; readonly target: SelectTarget | null }
   /** Solve an equation step by step: the one selected, the only one, or one by name. */
   | { readonly kind: "solve"; readonly target: SelectTarget | null }
-  | { readonly kind: "setParameter"; readonly name: string; readonly value: number };
+  | { readonly kind: "setParameter"; readonly name: string; readonly value: number }
+  /** A tool chosen by name: "pen tool", "use the highlighter". */
+  | { readonly kind: "tool"; readonly tool: AppTool }
+  /** A button in the dock or the contextual bar pressed by its accessible name: "press delete". */
+  | { readonly kind: "press"; readonly name: string };
 
-export type FieldCommand = {
-  readonly kind: "done" | "undo" | "redo" | "clear" | "backspace" | "read" | "stopReading";
-};
+/** Where the cursor goes in a math field. */
+export type CursorMove = "left" | "right" | "nextTerm" | "previousTerm" | "outOfParent" | "start" | "end";
+
+export type FieldCommand =
+  | { readonly kind: "done" | "undo" | "redo" | "clear" | "backspace" | "read" | "stopReading" }
+  | { readonly kind: "move"; readonly how: CursorMove };
 
 /** What the student said, read as a command. Null: it isn't one, so it's dictation. */
 export type Resolved<C> =
@@ -379,6 +390,61 @@ const EQUATION_PATTERN = new RegExp(String.raw`^(?:${VERB}|write)${ARTICLE}\s+(?
 const GRAPH_PATTERN = new RegExp(String.raw`^${VERB}${ARTICLE}\s+graph(?:\s+(?:of|for))?${REST}$`, "i");
 const PLOT_PATTERN = /^(?:plot|graph)(?:\s+(?:the\s+)?(?:function|equation|line|curve))?\s*[,:]?\s+(.+)$/i;
 const TEXT_PATTERN = new RegExp(String.raw`^(?:${VERB}|write)${ARTICLE}\s+(?:text|note)(?:\s+box)?${REST}$`, "i");
+
+/** What each tool is called when said. Several words can name one tool; a longer name is tried first. */
+const TOOL_NAMES: Record<string, AppTool> = {
+  select: "select",
+  selection: "select",
+  pointer: "select",
+  cursor: "select",
+  move: "hand",
+  hand: "hand",
+  pan: "hand",
+  rectangle: "rectangle",
+  box: "rectangle",
+  diamond: "diamond",
+  oval: "ellipse",
+  circle: "ellipse",
+  ellipse: "ellipse",
+  arrow: "arrow",
+  line: "line",
+  pen: "freehand",
+  pencil: "freehand",
+  freehand: "freehand",
+  drawing: "freehand",
+  highlighter: "highlighter",
+  highlight: "highlighter",
+  marker: "highlighter",
+  text: "text",
+  formula: "formula",
+  math: "formula",
+  equation: "formula",
+  graph: "graph",
+  "number line": "numberLine",
+  geometry: "geometry",
+  table: "table",
+  eraser: "eraser",
+  rubber: "eraser",
+};
+
+/** "pen tool", "the select tool", "choose the eraser tool": the word "tool" says it is not an object's name. */
+const TOOL_PATTERN = /^(?:(?:use|choose|select|pick|switch to|change to|get|go to)\s+)?(?:the\s+)?(.+?)\s+tool$/i;
+/** "use the pen", "switch to the highlighter": these verbs never mean an object, so "tool" can be left off. */
+const USE_PATTERN = /^(?:use|switch to|change to|grab|pick up)\s+(?:the\s+)?(.+)$/i;
+/** "press undo", "click the delete button": a button by its name. */
+const PRESS_PATTERN = /^(?:press|click|tap|push)\s+(?:the\s+)?(.+?)(?:\s+button)?$/i;
+
+/** The tool a name says ("the pen", "number line"), or null. */
+export function toolNamed(words: string): AppTool | null {
+  const name = words
+    .toLowerCase()
+    .replace(/[^a-z\s]/g, "")
+    .replace(/^the\s+/, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  return TOOL_NAMES[name] ?? null;
+}
+
 const SET_PATTERN =
   /^(?:set|make|change|put)\s+(?:the\s+)?(?:slider\s+)?(.+?)\s+(?:to be|to|equal to|equals|=)\s+(.+)$/i;
 const SELECT_PATTERN = /^(?:select|choose|pick|go to|find)\s+(.+)$/i;
@@ -416,7 +482,14 @@ function parseBoard(text: string): BoardParse {
   const fixed = BOARD_PHRASES.get(asPhrase(text));
   if (fixed) return { command: fixed };
 
-  let m = SHAPE_PATTERN.exec(text);
+  // A tool by name and a button to press come first: "graph tool" is not "graph" and then something to plot.
+  let m = PRESS_PATTERN.exec(text);
+  if (m) return { command: { kind: "press", name: m[1]!.trim() } };
+  m = TOOL_PATTERN.exec(text) ?? USE_PATTERN.exec(text);
+  const tool = m ? toolNamed(m[1]!) : null;
+  if (tool) return { command: { kind: "tool", tool } };
+
+  m = SHAPE_PATTERN.exec(text);
   if (m) return { command: { kind: "addShape", shape: SHAPES[m[1]!.toLowerCase()]! } };
   m = EQUATION_PATTERN.exec(text);
   if (m) return { math: "addEquation", words: m[1]?.trim() ?? "" };
@@ -516,6 +589,52 @@ const MATH_FIELD_PHRASES = table<FieldCommand>([
     ["read", "read it", "read this", "read that", "read it back", "read back", "read aloud", "read it aloud"],
   ],
   [{ kind: "stopReading" }, ["stop", "stop reading", "stop talking", "be quiet"]],
+  [{ kind: "move", how: "left" }, ["left", "move left", "go left", "cursor left", "one left", "back one"]],
+  [{ kind: "move", how: "right" }, ["right", "move right", "go right", "cursor right", "one right", "forward one"]],
+  [
+    { kind: "move", how: "nextTerm" },
+    ["next term", "next part", "skip ahead", "move to the next term", "go to the next term", "jump to the next term"],
+  ],
+  [
+    { kind: "move", how: "previousTerm" },
+    [
+      "previous term",
+      "last term",
+      "previous part",
+      "move to the previous term",
+      "go to the previous term",
+      "jump to the previous term",
+    ],
+  ],
+  [
+    { kind: "move", how: "outOfParent" },
+    [
+      "out of the fraction",
+      "out of fraction",
+      "exit the fraction",
+      "leave the fraction",
+      "get out of the fraction",
+      "out of the exponent",
+      "out of the power",
+      "out of the root",
+      "out of the square root",
+      "out of the brackets",
+      "out of the parentheses",
+      "out of the denominator",
+      "out of the numerator",
+      "out of the bracket",
+      "out of the parenthesis",
+      "step out",
+      "come out",
+      "get out",
+      "out",
+    ],
+  ],
+  [
+    { kind: "move", how: "start" },
+    ["go to the start", "go to the beginning", "move to the start", "to the start", "start of the field"],
+  ],
+  [{ kind: "move", how: "end" }, ["go to the end", "move to the end", "to the end", "end of the field"]],
 ]);
 
 const TEXT_FIELD_PHRASES = table<FieldCommand>([
@@ -556,6 +675,14 @@ export const VOICE_COMMANDS: { readonly where: string; readonly rows: readonly [
       ["“add text” and the words", "A new text box with those words"],
       ["“add rectangle”, “add circle”, “add diamond”", "A new shape in the middle of the view"],
       ["“select graph 1”, “select the equation”", "Select something by its name or kind"],
+      [
+        "“pen tool”, “highlighter tool”, “use the eraser”, “graph tool”",
+        "Choose a tool by its name: select, move, rectangle, diamond, oval, arrow, line, pen, highlighter, text, formula, graph, number line, geometry, table, eraser",
+      ],
+      [
+        "“press undo”, “press delete”, “press more”",
+        "Press any button in the tool dock or the bar over what's selected, by its name",
+      ],
       ["“next”, “previous”, “select all”, “deselect”", "Move or change the selection"],
       ["“edit” (or “edit graph 1”)", "Edit what's selected"],
       ["“set m to 2”", "Set a slider on the selected graph"],
@@ -615,6 +742,12 @@ export const VOICE_COMMANDS: { readonly where: string; readonly rows: readonly [
       ["“scratch that” or “undo”, “redo”", "Take back or redo the last change in the field"],
       ["“backspace”, “clear”", "Delete one thing, or everything in the field"],
       ["“read it back”", "Read the math aloud"],
+      ["“left”, “right”", "Move the cursor one place"],
+      [
+        "“next term”, “previous term”",
+        "Move the cursor to just after the next + or − (or =), or back to the start of the term",
+      ],
+      ["“out of the fraction” (or the exponent, the root, the brackets)", "Move the cursor out of what it is in"],
     ],
   },
   {
@@ -696,6 +829,11 @@ export const VOICE_COMMANDS: { readonly where: string; readonly rows: readonly [
     where: "In a text box",
     rows: [
       ["Any words", "Typed at the cursor"],
+      [
+        "“comma”, “period”, “question mark”, “exclamation mark”",
+        "Say the mark and it is typed, joined to the word before",
+      ],
+      ["“new line”, “new paragraph”", "Start a new line (or a blank line), with a capital after it"],
       ["“scratch that”", "Take back the words just said"],
     ],
   },

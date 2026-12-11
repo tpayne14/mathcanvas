@@ -125,6 +125,14 @@ export function allSuggestions(): Suggestion[] {
     board("square", "Make the graph square", "Edit", "circles round aspect", { kind: "square" }),
     board("link-graph", "Link to graph", "Edit", "equation function table plot follow", { kind: "linkGraph" }),
     board("unlink-graph", "Unlink from graph", "Edit", "equation function table", { kind: "unlinkGraph" }),
+    board("press-move", "Press Move and resize", "Edit", "button bar nudge arrows bigger smaller press click", {
+      kind: "press",
+      name: "Move and resize",
+    }),
+    board("press-more", "Press More", "Edit", "button bar menu duplicate lock press click", {
+      kind: "press",
+      name: "More",
+    }),
     board("play", "Play the graph's sound", "Listen", "hear audio sonify", { kind: "play", target: null }),
     board("read-selected", "Read the selection aloud", "Listen", "speak say hear", { kind: "read", what: "selection" }),
     board("read-board", "Read the board aloud", "Listen", "speak say hear everything", { kind: "read", what: "board" }),
