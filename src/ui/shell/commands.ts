@@ -119,6 +119,14 @@ export function allSuggestions(): Suggestion[] {
     board("tiles-mat", "Make an equation mat (tiles on each side)", "Edit", "equation algebra tiles solve balance", {
       kind: "tilesMat",
     }),
+    board("xbox-make", "Make an X-box to factor", "Edit", "quadratic factoring algebra", {
+      kind: "xboxMake",
+      latex: "",
+    }),
+    board("xbox-hint", "X-box hint", "Edit", "factoring quadratic next step help", { kind: "xboxHint" }),
+    board("xbox-write", "Write the factored form from the X-box", "Edit", "factoring quadratic equation", {
+      kind: "xboxWrite",
+    }),
     board("tiles-write", "Write the mat as an equation", "Edit", "equation algebra tiles", { kind: "tilesWrite" }),
     board("tiles-split", "Split the mat into 2 equal groups", "Edit", "equation algebra tiles divide", {
       kind: "tilesSplit",

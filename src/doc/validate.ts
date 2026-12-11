@@ -1,4 +1,5 @@
 import { DEFAULT_TILE_UNIT } from "./tiles";
+import { DEFAULT_XBOX_UNIT } from "./xbox";
 import { DEFAULT_EQUATION_FONT_SIZE, DEFAULT_FONT_SIZE, DEFAULT_STYLE, DEFAULT_TABLE_FONT_SIZE } from "./factories";
 import { sizeOfPoints } from "./geometry";
 import {
@@ -38,6 +39,7 @@ import {
   type WorkspaceDocument,
   TABLE_MAX_COLUMNS,
   TILES_MAX,
+  XBOX_MAX,
   withoutGraphLink,
   TABLE_MAX_ROWS,
 } from "./types";
@@ -687,6 +689,28 @@ function object(value: unknown, path: string, expectedId: string): DocObject {
         ...(o.right !== undefined && o.equation !== undefined
           ? { equation: string(o.equation, `${path}.equation`) }
           : {}),
+      };
+    }
+    case "xbox": {
+      const whole = (v: unknown, at: string, max: number) => {
+        if (typeof v !== "number" || !Number.isInteger(v) || Math.abs(v) > max)
+          fail(at, `should be a whole number from -${max} to ${max}.`);
+        return v;
+      };
+      const e = o.entries === undefined ? {} : record(o.entries, `${path}.entries`);
+      const entry = (key: string) =>
+        e[key] === undefined || e[key] === null ? {} : { [key]: whole(e[key], `${path}.entries.${key}`, XBOX_MAX) };
+      const a = whole(o.a, `${path}.a`, XBOX_MAX);
+      if (a === 0) fail(`${path}.a`, "can't be 0: it is the number in front of x².");
+      return {
+        ...base,
+        type: "xbox",
+        a,
+        b: whole(o.b, `${path}.b`, XBOX_MAX),
+        c: whole(o.c, `${path}.c`, XBOX_MAX),
+        entries: { ...entry("top"), ...entry("bottom"), ...entry("left"), ...entry("right") },
+        unit: o.unit === undefined ? DEFAULT_XBOX_UNIT : positive(o.unit, `${path}.unit`),
+        ...(o.equation === undefined ? {} : { equation: string(o.equation, `${path}.equation`) }),
       };
     }
     case "frame": {

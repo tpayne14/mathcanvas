@@ -3,6 +3,8 @@ import {
   Divide,
   Eraser,
   Grid2x2,
+  Lightbulb,
+  X,
   Minus,
   Plus,
   ArrowLeft,
@@ -307,6 +309,16 @@ export function ContextBar({
     ...(only?.type === "equation" && onCommand
       ? [
           {
+            label: "Factor in an X-box",
+            icon: <X size={18} />,
+            groupStart: true,
+            onSelect: () => onCommand("make an x box"),
+          },
+        ]
+      : []),
+    ...(only?.type === "equation" && onCommand
+      ? [
+          {
             label: "Show with tiles",
             icon: <Grid2x2 size={18} />,
             groupStart: true,
@@ -536,6 +548,15 @@ export function ContextBar({
               : null}
             {only?.type === "text"
               ? action("Edit", <Pencil size={18} />, () => canvas.current?.edit(only.id), { primary: true })
+              : null}
+            {only?.type === "xbox"
+              ? action("Fill in the boxes", <Pencil size={18} />, onDetails, { primary: true })
+              : null}
+            {only?.type === "xbox" && onCommand
+              ? action("Hint", <Lightbulb size={18} />, () => onCommand("x box hint"))
+              : null}
+            {only?.type === "xbox" && onCommand
+              ? action("Write factored form", <Pencil size={18} />, () => onCommand("write the factored form"))
               : null}
             {only?.type === "tiles" && onCommand && !only.right ? tileMenu(true) : null}
             {only?.type === "tiles" && onCommand && !only.right ? tileMenu(false) : null}

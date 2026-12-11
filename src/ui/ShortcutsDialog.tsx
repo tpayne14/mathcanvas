@@ -87,6 +87,7 @@ const EDITOR_NAMES: Record<EditorKind, string> = {
   table: "Editing a table",
   graph: "Editing a graph",
   tiles: "Algebra tiles",
+  xbox: "X-box",
 };
 
 /** The modes' own keys, as paragraphs. */

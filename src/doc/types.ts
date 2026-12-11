@@ -642,7 +642,37 @@ export interface Tiles extends ObjectBase {
   readonly equation?: ObjectId;
 }
 
-export type DocObject = TextBlock | Shape | Freehand | Equation | Graph | Geometry | Picture | Frame | Table | Tiles;
+/** What a student has put in the X-box's four boxes (a missing one is empty). */
+export interface XBoxEntries {
+  /** The top box: the product of the number in front of x² and the number on its own. */
+  readonly top?: number;
+  /** The bottom box: the number in front of x. */
+  readonly bottom?: number;
+  /** The left and right boxes: two numbers that multiply to the top and add to the bottom. */
+  readonly left?: number;
+  readonly right?: number;
+}
+/** The biggest number a box holds. */
+export const XBOX_MAX = 9999;
+
+/**
+ * A guided X-box for factoring a x² + b x + c (roadmap 2.10, Track B step B3): the four boxes are filled in by the
+ * student, each checked against the quadratic (src/doc/xbox.ts, with the solver confirming the factored form).
+ * `unit` is the size of one box side in board units.
+ */
+export interface XBox extends ObjectBase {
+  readonly type: "xbox";
+  readonly a: number;
+  readonly b: number;
+  readonly c: number;
+  readonly entries: XBoxEntries;
+  readonly unit: number;
+  /** The equation it was made from or written to (a soft link: if that equation is gone it just isn't linked). */
+  readonly equation?: ObjectId;
+}
+
+export type DocObject =
+  TextBlock | Shape | Freehand | Equation | Graph | Geometry | Picture | Frame | Table | Tiles | XBox;
 export type ObjectType = DocObject["type"];
 
 export interface WorkspaceDocument {
@@ -668,7 +698,8 @@ export type ObjectPatch = Omit<
     Editable<Picture> &
     Editable<Frame> &
     Editable<Table> &
-    Editable<Tiles>,
+    Editable<Tiles> &
+    Editable<XBox>,
   "frameId" | "link" | "locked"
 > & { readonly frameId?: ObjectId | null; readonly link?: string | null; readonly locked?: true | null };
 

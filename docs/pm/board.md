@@ -40,10 +40,9 @@ Phase 2, in two tracks at once (the owner's decision, 9 December 2026). Steps ar
 
 **Track M, motor and writing:** done (M1 to M9).
 
-**Track B, 2.10 algebra tiles and X-box (in order, B2 is done):**
+**Track B, 2.10 algebra tiles and X-box (in order, B3 is done):**
 
-1. **B3. The X-box factoring layout.**
-2. **B4. Check the track.**
+1. **B4. Check the track.**
 
 **Track A, 2.8 systems and quadratics (in order, after the Track G follow-up):**
 
@@ -54,6 +53,7 @@ Phase 2, in two tracks at once (the owner's decision, 9 December 2026). Steps ar
 ## Done
 
 - **11 December 2026:** Phase 2, Step M9 (check Track M): 2x + 3 = 11 solved with dwell only, two switches only and voice only (`e2e/track-m.spec.ts`); axe on the big keyboard with suggestions in every theme at Largest; fixed four gaps (the keyboard covering the Add object dialog, Done typing closing that dialog, no voice way to leave solving, and the Fraction and Power island buttons' names); screen-reader checklist section 12; prototype has the Suggestions row (not republished). See Progress in [`phase2-plan.md`](../phase2-plan.md).
+- **11 December 2026:** Phase 2, Step B3 (X-box factoring, 2.10): a guided X-box for a x² + b x + c, made from an equation ("Factor in an X-box", or "make an x box"), the four boxes filled in by typing numbers in the details panel or by voice and the command box ("x box factors 2 and 3"), each box checked in words and a mark, hints in turn, and the factored form written to the equation once the solver agrees. Checked with keyboard only, voice, two switches and axe in every theme.
 - **11 December 2026:** Phase 2, Step B2 (equation mat, 2.10): an equation made into tiles on each side (More → Show with tiles, or "make an equation mat"), moved by tapping, voice or the command box (add the same tile to both sides, take it from both, remove zero pairs, split into equal groups), each move checked by the solver so the answers never change, and written back as the equation ("write the mat as an equation"). Checked with keyboard only, voice, two switches and axe in every theme.
 - **11 December 2026:** Phase 2, Step M8 (math prediction, 2.7): a setting turns on a row of up to five suggestions above the big keyboard (the open bracket, the solver's next step while solving, the likely next symbol), worked out by rules on the device; chosen by tap, dwell, scanning, or voice ("choose one" to "choose five", and the command box). Settings v16. Unit tests and `e2e/math-suggestions.spec.ts`. See Progress in [`phase2-plan.md`](../phase2-plan.md).
 - **11 December 2026:** Phase 2, Step B1 (algebra tiles object, 2.10): a `tiles` board object with six counts (1, x and x squared, each positive or negative), added by tapping (Add object → Algebra tiles, the bar's Add tile and Take away tile menus, Remove zero pairs), by voice and the command box ("add two x tiles"), laid out from the counts alone (nothing dragged), positive and negative told apart by sign, hatching and edge as well as color, read aloud with what the tiles add up to, key hint, and checked with keyboard only, dwell, switch scanning, voice and axe in all themes. Also fixed: a switch user could not reach the items of any bar menu (the scanner read the page before the menu was drawn).

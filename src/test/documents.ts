@@ -8,6 +8,7 @@ import {
   createFrame,
   createTable,
   createTiles,
+  createXBox,
   createFreehand,
   createGeometry,
   createGraph,
@@ -224,6 +225,7 @@ const KIND_TYPES: readonly DocObject["type"][] = [
   "frame",
   "table",
   "tiles",
+  "xbox",
 ];
 
 /** Random objects with this id, one arbitrary per kind (frameId set later). */
@@ -313,6 +315,20 @@ function objectKinds(id: string): fc.Arbitrary<DocObject>[] {
           }),
           c,
         ),
+      ),
+    fc
+      .tuple(
+        common,
+        fc.integer({ min: 1, max: 9 }),
+        fc.integer({ min: -9, max: 9 }),
+        fc.integer({ min: -9, max: 9 }),
+        fc.record(
+          { top: fc.integer({ min: -50, max: 50 }), left: fc.integer({ min: -9, max: 9 }) },
+          { requiredKeys: [] },
+        ),
+      )
+      .map(([c, a, b, cc, entries]) =>
+        withCommon(createXBox({ id, position: c.position, label: c.label, a, b, c: cc, entries }), c),
       ),
   ];
 }

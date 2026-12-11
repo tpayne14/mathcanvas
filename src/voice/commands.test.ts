@@ -413,3 +413,26 @@ describe("voice commands for the equation mat", () => {
     });
   });
 });
+
+describe("voice commands for the X-box", () => {
+  it.each([
+    ["make an x box", { kind: "xboxMake", latex: "" }],
+    ["add an x-box", { kind: "xboxMake", latex: "" }],
+    ["x box for x squared plus 5 x plus 6", { kind: "xboxMake", latex: "x^2+5x+6" }],
+    ["x box product 6", { kind: "xboxSet", box: "top", values: [6] }],
+    ["x box sum is 5", { kind: "xboxSet", box: "bottom", values: [5] }],
+    ["x box left negative 2", { kind: "xboxSet", box: "left", values: [-2] }],
+    ["x box second 3", { kind: "xboxSet", box: "right", values: [3] }],
+    ["x box factors 2 and 3", { kind: "xboxSet", box: "factors", values: [2, 3] }],
+    ["x box hint", { kind: "xboxHint" }],
+    ["write the factored form", { kind: "xboxWrite" }],
+  ])("“%s”", (said, command) => {
+    expect(board(said)).toEqual(command);
+  });
+  it("says what is missing, and leaves ordinary dictation alone", () => {
+    expect(board("x box factors 2")).toMatchObject({ kind: "error" });
+    expect(board("x box product banana")).toMatchObject({ kind: "error" });
+    expect(board("the sum is 5")).toBeNull();
+    expect(board("add rectangle")).toEqual({ kind: "addShape", shape: "rectangle" });
+  });
+});

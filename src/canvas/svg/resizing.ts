@@ -206,7 +206,11 @@ export function cornerPoint(obj: DocObject, corner: Corner): Point {
  * as in Excalidraw) and geometry (its units stay square, the owner's request of 30 November 2026).
  */
 export const keepsProportions = (obj: DocObject) =>
-  obj.type === "text" || obj.type === "equation" || obj.type === "geometry" || obj.type === "tiles";
+  obj.type === "text" ||
+  obj.type === "equation" ||
+  obj.type === "geometry" ||
+  obj.type === "tiles" ||
+  obj.type === "xbox";
 
 /**
  * Resizing by dragging corner `corner` to `pointer` (canvas units): the opposite corner stays where it
@@ -313,6 +317,10 @@ export function resizeChange(obj: DocObject, r: Resize): ObjectChange | null {
         position: tidyPoint(r.position),
         unit: Math.max(1, tidy(obj.unit * scale)),
       });
+    }
+    case "xbox": {
+      const unit = Math.max(24, tidy(obj.unit * Math.min(r.sx, r.sy)));
+      return update({ unit, position: tidyPoint(r.position) });
     }
     case "tiles": {
       // Every tile grows and shrinks with the box, by the smaller stretch, about the same top left corner.

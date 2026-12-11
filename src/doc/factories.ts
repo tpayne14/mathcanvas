@@ -3,6 +3,7 @@ import { parametersFor, parameterValues } from "../math/graph";
 import { numberLineRange, showsNumberLine } from "../math/numberLine";
 import { sizeOfPoints } from "./geometry";
 import { DEFAULT_TILE_UNIT } from "./tiles";
+import { DEFAULT_XBOX_UNIT } from "./xbox";
 import { STROKE_COLORS } from "./palette";
 import {
   isLineKind,
@@ -24,6 +25,8 @@ import {
   type Table,
   type TileCounts,
   type Tiles,
+  type XBox,
+  type XBoxEntries,
   NO_TILES,
   type TextBlock,
   type Viewport,
@@ -245,6 +248,34 @@ export function createTiles(init: {
     unit: init.unit ?? DEFAULT_TILE_UNIT,
     ...(init.right ? { right: { ...NO_TILES, ...init.right } } : {}),
     ...(init.right && init.equation ? { equation: init.equation } : {}),
+  };
+}
+
+/** A guided X-box for a x² + b x + c. */
+export function createXBox(init: {
+  position: Point;
+  a: number;
+  b: number;
+  c: number;
+  entries?: XBoxEntries;
+  equation?: string;
+  unit?: number;
+  label?: string;
+  id?: string;
+}): XBox {
+  return {
+    id: init.id ?? newId(),
+    type: "xbox",
+    position: init.position,
+    rotation: 0,
+    label: init.label ?? "",
+    style: DEFAULT_STYLE,
+    a: init.a,
+    b: init.b,
+    c: init.c,
+    entries: init.entries ?? {},
+    unit: init.unit ?? DEFAULT_XBOX_UNIT,
+    ...(init.equation ? { equation: init.equation } : {}),
   };
 }
 
