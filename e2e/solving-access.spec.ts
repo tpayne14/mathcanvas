@@ -135,9 +135,14 @@ test.describe("Track A with no mouse", () => {
     await talk("add a system of equations");
     await expect(page.getByTestId("inline-math")).toBeFocused();
     await talk("y equals 2 x plus 1");
+    const typed = () => page.getByTestId("inline-math").evaluate((el) => (el as unknown as { value: string }).value);
+    await expect.poll(typed).toContain("y=2x+1");
     await page.keyboard.press("ArrowDown");
     await talk("x plus y equals 7");
+    // Dictation is typed a moment after it is heard: wait for both equations before finishing.
+    await expect.poll(typed).toMatch(/y=2x\+1[\s\S]*x\+y=7/);
     await talk("done");
+    await expect(page.getByTestId("inline-math")).toBeHidden();
     await focusBoard(page);
     await talk("solve this");
     await expect(card(page)).toBeVisible();
