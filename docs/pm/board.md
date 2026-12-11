@@ -30,7 +30,7 @@ The owner's own items, from the roadmap. (The prototype testing, 0.3, was judged
 
 ## In progress
 
-- **A4. Systems: elimination, and the graph (2.8)** (11 December 2026, Sonnet worker for the project manager session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ), Track A.
+- **A5. Check Track A (2.8)** (11 December 2026, Sonnet worker for the project manager session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ), Track A.
 
 ---
 
@@ -45,14 +45,13 @@ Phase 2, in two tracks at once (the owner's decision, 9 December 2026). Steps ar
 
 **Track A, 2.8 systems and quadratics (in order, after the Track G follow-up):**
 
-1. **A5. Check the track.**
-
 **Low priority, whenever it turns up:** **Sync: a shape left out after a rare merge.** The random three-store sync test (`sync.test.ts`) finds, about once in 25,000 runs, a shape that merges into one with no `size`. Its client ids come from the seed, so a failure replays from the seed fast-check prints: replay it, find the commands, and keep that object whole as `shapeContent` does for kind and points.
 
 ---
 
 ## Done
 
+- **11 December 2026:** Phase 2, Step A4 (systems, elimination and the graph, 2.8): elimination moves (multiply an equation by a number, add or subtract the two equations, written in place of the second) are checked by solution set and named; hints pick adding or subtracting when a letter has the same number in both equations, substitution when a letter has a 1, otherwise line the numbers up first; “eliminate”, “multiply the first equation by 2”, “add the equations” and “subtract the equations” by voice or typed (and in the command box); a system linked to a graph draws both lines and marks where they cross, said in the graph's description. Unit tests and two e2e.
 - **11 December 2026:** Phase 2, Step A3 (systems, entering and substitution, 2.8): a system is two equations in one equation object (Add object → System, “Add a system of equations” in the command box, or “Add a second equation” in an equation's details); solving writes each line with one or two equations, braced and lined up on the equals signs; each substitution move (solve for a letter, substitute, solve, substitute back) is checked by its solution set; solved when x and y are known, with no solution (parallel) and infinitely many (the same line) named; hints, “substitute” by voice or typed, and read-aloud as “first equation”, “second equation”. Unit tests and one e2e.
 - **M7. More by voice (2.6), with a dwell keyboard button and the prototype first** (done 11 December 2026): a Keyboard panel for dwell-only users, the prototype updated for Phase 2, and tools by name, "press <button>", cursor moves in a math field and spoken punctuation. See Progress in [`phase2-plan.md`](../phase2-plan.md).
 - **10 December 2026:** Phase 2, Step A2 (quadratics, hints and methods, 2.8): hints pick factoring, square roots, completing the square or the quadratic formula by the line's form, each method is a checked line-by-line sequence, and “factor”, “complete the square”, “use the quadratic formula” and “square root both sides” write the next line (said, or typed in the command box). Also gave the two random-run property tests a timeout that scales with their runs. Unit tests and one e2e.

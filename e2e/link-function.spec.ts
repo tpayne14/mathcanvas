@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
-import { addWithKeyboard, boardObjects, focusBoard, openApp, typeMath } from "./helpers";
+import { addSystem, addWithKeyboard, boardObjects, focusBoard, openApp, typeMath } from "./helpers";
 
 /** An equation linked to a graph (the owner's request, 1 December 2026; Phase 2, step G4). */
 
@@ -27,6 +27,16 @@ async function linkThem(page: Page) {
 }
 
 test.describe("Link Function to Graph", () => {
+  test("a system linked to a graph draws both lines and marks where they cross", async ({ page }) => {
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 500, y: 0 });
+    await addSystem(page, "y=2x+1", "x+y=7", { x: 30, y: 300 });
+    await linkThem(page);
+    await expect(linkedCurves(page)).toHaveCount(2);
+    await expect(page.locator('[data-math="graph"] [data-point^="system:"]')).toHaveCount(1);
+    await expect(page.locator('[data-math="graph"]').first()).toContainText("(2, 5)");
+  });
+
   test("with an equation and a graph selected, the menu links them; the graph draws the equation, never stores it", async ({
     page,
   }) => {

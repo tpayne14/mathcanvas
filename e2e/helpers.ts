@@ -308,6 +308,29 @@ export async function addWithKeyboard(
   await expect(dialog).toBeHidden();
 }
 
+/** Adds a system of two equations from Add object's System tile, a box for each equation. */
+export async function addSystem(page: Page, first: string, second: string, at?: { x: number; y: number }) {
+  await page.getByRole("button", { name: "Add object" }).focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Add object" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("radio", { name: "System", exact: true }).focus();
+  await page.keyboard.press("Space");
+  await typeMath(page, dialog.locator("math-field").nth(0), first);
+  await typeMath(page, dialog.locator("math-field").nth(1), second);
+  if (at) {
+    await dialog.getByRole("spinbutton", { name: "X", exact: true }).focus();
+    await page.keyboard.press("ControlOrMeta+A");
+    await page.keyboard.type(String(at.x));
+    await dialog.getByRole("spinbutton", { name: "Y", exact: true }).focus();
+    await page.keyboard.press("ControlOrMeta+A");
+    await page.keyboard.type(String(at.y));
+  }
+  await dialog.getByRole("button", { name: /^Add the system of equations/ }).focus();
+  await page.keyboard.press("Enter");
+  await expect(dialog).toBeHidden();
+}
+
 /**
  * Fails on any serious or critical axe violation (SPEC section 7). Lesser findings
  * are attached to the report so they stay visible without failing the build.

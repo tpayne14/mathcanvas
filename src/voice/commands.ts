@@ -722,6 +722,9 @@ export const VOICE_COMMANDS: { readonly where: string; readonly rows: readonly [
       ["“use the quadratic formula”", "Writes the next line of the quadratic formula, one move at a time"],
       ["“square root both sides”", "Writes the line with both square roots, positive and negative"],
       ["“substitute” (a system of two equations)", "Writes the next substitution line, one move at a time"],
+      ["“eliminate” (a system)", "Writes the next line of elimination: lines the numbers up, then adds or subtracts"],
+      ["“multiply the first equation by 2”", "Writes the system with that equation multiplied (also “second”)"],
+      ["“add the equations”, “subtract the equations”", "Writes the sum or difference in place of the second equation"],
     ],
   },
   {

@@ -20,6 +20,12 @@ export type SolvingCommand =
   | { readonly kind: "move"; readonly move: QuadraticMove }
   /** "Substitute", on a system: the next line of solving it by substitution goes in the boxes. */
   | { readonly kind: "substitute" }
+  /** "Eliminate": the next line of solving a system by elimination. */
+  | { readonly kind: "eliminate" }
+  /** "Multiply the first equation by 2": the system with that equation multiplied. */
+  | { readonly kind: "scale"; readonly row: 0 | 1; readonly factor: number }
+  /** "Add the equations" or "subtract the equations": the sum or difference written in place of the second. */
+  | { readonly kind: "combine"; readonly how: "add" | "subtract" }
   /** A step said aloud, to put in the step box. */
   | { readonly kind: "step"; readonly latex: string };
 
@@ -97,6 +103,25 @@ const FIXED: [SolvingCommand, string[]][] = [
     ],
   ],
   [
+    { kind: "eliminate" },
+    ["eliminate", "eliminate it", "elimination", "use elimination", "use the elimination method", "eliminate a letter"],
+  ],
+  [
+    { kind: "combine", how: "add" },
+    [
+      "add the equations",
+      "add equations",
+      "add the two equations",
+      "add the equations together",
+      "add them",
+      "add the equations up",
+    ],
+  ],
+  [
+    { kind: "combine", how: "subtract" },
+    ["subtract the equations", "subtract equations", "subtract the two equations", "subtract them"],
+  ],
+  [
     { kind: "done" },
     ["done", "i'm done", "im done", "all done", "finished", "finish", "close", "exit", "close this", "stop solving"],
   ],
@@ -140,10 +165,56 @@ export function isWholeStep(latex: string): boolean {
   return /=|<|>|\\(?:le|ge|ne|lt|gt)(?![a-zA-Z])|\\(?:leq|geq|neq)(?![a-zA-Z])/.test(latex);
 }
 
+const NUMBER_WORDS: Record<string, number> = {
+  zero: 0,
+  one: 1,
+  two: 2,
+  three: 3,
+  four: 4,
+  five: 5,
+  six: 6,
+  seven: 7,
+  eight: 8,
+  nine: 9,
+  ten: 10,
+  eleven: 11,
+  twelve: 12,
+  half: 0.5,
+  "a half": 0.5,
+  "one half": 0.5,
+};
+
+/** A number said or typed: "2", "-3", "negative three", "minus 2", "a half". Null if it isn't one. */
+function spokenNumber(text: string): number | null {
+  const words = text.trim();
+  const negative = /^(?:negative|minus)\s+/.test(words);
+  const rest = words.replace(/^(?:negative|minus)\s+/, "").replace(/^[-−]/, "");
+  const sign = negative || /^[-−]/.test(words) ? -1 : 1;
+  if (/^\d+(?:\.\d+)?$/.test(rest)) return sign * Number(rest);
+  const fraction = /^(\d+)\s*\/\s*(\d+)$/.exec(rest);
+  if (fraction && Number(fraction[2]) !== 0) return (sign * Number(fraction[1])) / Number(fraction[2]);
+  const word = NUMBER_WORDS[rest];
+  return word === undefined ? null : sign * word;
+}
+
+const ROWS: Record<string, 0 | 1> = { first: 0, "1st": 0, one: 0, top: 0, second: 1, "2nd": 1, two: 1, bottom: 1 };
+
+/** "Multiply the first equation by 2", "times equation two by negative 3". */
+function scaleCommand(phrase: string): SolvingCommand | null {
+  const m =
+    /^(?:multiply|times)\s+(?:the\s+)?(first|second|1st|2nd|top|bottom|equation (?:one|two))(?:\s+equation)?\s+by\s+(.+)$/.exec(
+      phrase,
+    );
+  if (!m) return null;
+  const row = ROWS[m[1]!.replace(/^equation /, "")];
+  const factor = spokenNumber(m[2]!);
+  return row === undefined || factor === null ? null : { kind: "scale", row, factor };
+}
+
 /** What was said while solving step by step, away from the step box. Null if it's nothing it knows. */
 export function solvingCommand(alternatives: readonly string[]): Resolved<SolvingCommand> | null {
   for (const heard of alternatives) {
-    const command = PHRASES.get(asPhrase(heard));
+    const command = PHRASES.get(asPhrase(heard)) ?? scaleCommand(asPhrase(heard));
     if (command) return { kind: "command", command, heard };
   }
   // Anything else that's math with an equals sign (or <, >) is a step.

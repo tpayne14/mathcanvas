@@ -11,7 +11,7 @@ import type {
   TextBlock,
   WorkspaceDocument,
 } from "../../doc/types";
-import { linkedFunctions, stableFunctions } from "../../doc/linkedFunctions";
+import { crossingPoints, linkedFunctions, stableFunctions } from "../../doc/linkedFunctions";
 import { pointsPlottedOn, stablePoints } from "../../doc/tablePoints";
 import { parametersFor } from "../../math/graph";
 import { showsNumberLine } from "../../math/numberLine";
@@ -274,7 +274,9 @@ export const MathLayer = memo(function MathLayer({ doc, ...callbacks }: MathLaye
           <MathItem
             key={id}
             obj={obj}
-            tablePoints={obj.type === "graph" ? stablePoints(pointsPlottedOn(doc, id)) : NO_POINTS}
+            tablePoints={
+              obj.type === "graph" ? stablePoints([...pointsPlottedOn(doc, id), ...crossingPoints(doc, id)]) : NO_POINTS
+            }
             linkedFunctions={
               obj.type === "graph" ? stableFunctions(linkedFunctions(doc, obj, equationDraft)) : NO_FUNCTIONS
             }

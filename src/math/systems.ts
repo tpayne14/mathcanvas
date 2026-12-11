@@ -357,7 +357,18 @@ export type SystemMove =
       readonly value: string;
       readonly row: Place;
     }
-  | { readonly kind: "system"; readonly how: "work"; readonly row: Place };
+  | { readonly kind: "system"; readonly how: "work"; readonly row: Place }
+  /** Elimination: multiplied every term of an equation by a number. */
+  | { readonly kind: "system"; readonly how: "scale"; readonly factor: number; readonly row: Place }
+  /** Elimination: wrote the sum of the two equations in place of one of them. */
+  | { readonly kind: "system"; readonly how: "add"; readonly row: Place }
+  /** Elimination: wrote one equation minus the other in place of one of them. */
+  | {
+      readonly kind: "system";
+      readonly how: "subtract";
+      readonly row: Place;
+      readonly order: "firstMinusSecond" | "secondMinusFirst";
+    };
 
 type Place = "first" | "second" | "equation";
 
@@ -389,6 +400,27 @@ export function systemMovePhrase(move: SystemMove, tense: "do" | "did"): Phrase 
       ];
     case "work":
       return [did ? "You simplified " : "Simplify ", placeWords(move.row), "."];
+    case "scale":
+      return [
+        did ? "You multiplied " : "Multiply ",
+        placeWords(move.row),
+        " by ",
+        m(numberLatex(move.factor)),
+        did
+          ? ", every term on both sides, so a letter's number matches the other equation's."
+          : ": every term, on both sides, so a letter's number matches the other equation's.",
+      ];
+    case "add":
+      return [
+        did ? "You added the two equations" : "Add the two equations",
+        ": the left sides together and the right sides together. A letter with opposite numbers disappears.",
+      ];
+    case "subtract":
+      return [
+        did ? "You subtracted the equations" : "Subtract the equations",
+        move.order === "firstMinusSecond" ? " (the first minus the second)" : " (the second minus the first)",
+        ": the left sides and the right sides. A letter with the same number disappears.",
+      ];
   }
 }
 
@@ -400,6 +432,12 @@ export function systemMoveNote(move: SystemMove): string {
       return `substitute ${move.variable}`;
     case "work":
       return "simplify";
+    case "scale":
+      return `multiply ${move.row === "equation" ? "the equation" : `the ${move.row} equation`} by ${numberLatex(move.factor)}`;
+    case "add":
+      return "add the equations";
+    case "subtract":
+      return "subtract the equations";
   }
 }
 
@@ -437,6 +475,32 @@ function moveBetween(before: readonly Row[], after: readonly Row[]): SystemMove 
       !usesLetter(now.right, alone.variable)
     )
       return { kind: "system", how: "substitute", variable: alone.variable, value: alone.valueLatex, row };
+  }
+  if (before.length === 2) {
+    const other = before[1 - i]!;
+    const v = (r: Row) => [r.a, r.b, r.c] as const;
+    const same = (p: readonly number[], q: readonly number[], sign = 1) =>
+      p.every((n, k) => near(n, sign * q[k]!, 1e-9));
+    const sum = v(was).map((n, k) => n + v(other)[k]!);
+    const first = v(i === 0 ? was : other);
+    const second = v(i === 0 ? other : was);
+    const diff = first.map((n, k) => n - second[k]!);
+    if (same(v(now), sum) || same(v(now), sum, -1)) return { kind: "system", how: "add", row };
+    if (same(v(now), diff) || same(v(now), diff, -1))
+      return { kind: "system", how: "subtract", row, order: "firstMinusSecond" };
+    const other2 = second.map((n, k) => n - first[k]!);
+    if (same(v(now), other2) || same(v(now), other2, -1))
+      return { kind: "system", how: "subtract", row, order: "secondMinusFirst" };
+  }
+  {
+    const w = [was.a, was.b, was.c];
+    const n = [now.a, now.b, now.c];
+    const at = w.findIndex((q) => Math.abs(q) > 1e-9);
+    if (at >= 0) {
+      const factor = tidy(n[at]! / w[at]!);
+      if (factor !== 1 && factor !== -1 && factor !== 0 && w.every((q, k) => near(q * factor, n[k]!, 1e-9)))
+        return { kind: "system", how: "scale", factor, row };
+    }
   }
   const nowAlone = isolated(now);
   if (nowAlone && !isolated(was) && was.letters.length > 1)
@@ -664,7 +728,16 @@ function nextStep(latex: string): Next | { readonly kind: "error"; readonly mess
     };
   }
 
-  // 4. Neither letter is alone: get one alone, preferring a letter with a 1 in front.
+  // 4. Neither letter is alone. A letter with the same number in both equations goes by adding or subtracting.
+  const matched = matchingLetter(rows);
+  if (matched) return combineStep(rows, matched, latexOf);
+
+  // 5. Get one letter alone, preferring a letter with a 1 in front; with no 1 anywhere, line two numbers up.
+  const hasOne = rows.some((row) => Math.abs(row.a) === 1 || Math.abs(row.b) === 1);
+  if (!hasOne) {
+    const set = scaleStep(rows, latexOf);
+    if (set) return set;
+  }
   const options: { i: number; letter: string; score: number }[] = [];
   rows.forEach((row, i) => {
     for (const letter of ["x", "y"]) {
@@ -699,6 +772,160 @@ function nextStep(latex: string): Next | { readonly kind: "error"; readonly mess
       };
   }
   return { kind: "error", message: ["MathCanvas can't see a next step here. Try writing the equations another way."] };
+}
+
+const COEF = { x: (r: Row) => r.a, y: (r: Row) => r.b } as const;
+
+/** A letter that has the same size of number (not 0) in both equations, so adding or subtracting removes it. */
+function matchingLetter(rows: readonly Row[]): "x" | "y" | null {
+  if (rows.length !== 2) return null;
+  for (const letter of ["x", "y"] as const) {
+    const p = COEF[letter](rows[0]!);
+    const q = COEF[letter](rows[1]!);
+    if (p !== 0 && q !== 0 && near(Math.abs(p), Math.abs(q), 1e-9)) return letter;
+  }
+  return null;
+}
+
+/** The equation a x + b y = number, from a row's line: how elimination writes its lines. */
+function equationText(a: number, b: number, c: number): string {
+  return `${linearText(tidy(a), tidy(b), 0)}=${numberLatex(tidy(-c) || 0)}`;
+}
+
+/** The step that adds or subtracts the two equations to remove `letter`; it replaces the second equation. */
+function combineStep(
+  rows: readonly Row[],
+  letter: "x" | "y",
+  latexOf: (i: number) => string,
+  force?: "add" | "subtract",
+): Next {
+  const [p, q] = rows as [Row, Row];
+  const opposite = COEF[letter](p) * COEF[letter](q) < 0;
+  const how = force ?? (opposite ? "add" : "subtract");
+  const result =
+    how === "add" ? equationText(p.a + q.a, p.b + q.b, p.c + q.c) : equationText(p.a - q.a, p.b - q.b, p.c - q.c);
+  const gone = letter === "x" ? "y" : "x";
+  const removes = (how === "add") === opposite;
+  return {
+    kind: "step",
+    nudge: [
+      m(letter),
+      removes
+        ? " has the same size of number in both equations. Add or subtract the equations to make it disappear."
+        : " is in both equations.",
+    ],
+    move: [
+      how === "add" ? "Add the two equations" : "Subtract the equations (the first minus the second)",
+      ": the left sides together and the right sides together. ",
+      m(letter),
+      removes ? " disappears, and what is left is " : " stays, and what is left is ",
+      m(result),
+      removes ? ` (only ${gone} is left).` : ".",
+    ],
+    latex: joinRows([latexOf(0), result]),
+  };
+}
+
+/** The step that multiplies an equation so that a letter's numbers match, then adding or subtracting works. */
+function scaleStep(rows: readonly Row[], latexOf: (i: number) => string): Next | null {
+  if (rows.length !== 2) return null;
+  let best: { letter: "x" | "y"; lcm: number } | null = null;
+  for (const letter of ["x", "y"] as const) {
+    const p = Math.abs(COEF[letter](rows[0]!));
+    const q = Math.abs(COEF[letter](rows[1]!));
+    if (!Number.isInteger(p) || !Number.isInteger(q) || p === 0 || q === 0) continue;
+    const lcm = (p / gcdOf(p, q)) * q;
+    if (!best || lcm < best.lcm) best = { letter, lcm };
+  }
+  if (!best) return null;
+  const { letter, lcm } = best;
+  const first = lcm / Math.abs(COEF[letter](rows[0]!));
+  const row = first !== 1 ? 0 : 1;
+  const factor = row === 0 ? first : lcm / Math.abs(COEF[letter](rows[1]!));
+  if (factor === 1) return null;
+  const target = rows[row]!;
+  const scaled = equationText(target.a * factor, target.b * factor, target.c * factor);
+  return {
+    kind: "step",
+    nudge: ["Make the numbers in front of ", m(letter), " match, so adding or subtracting removes it."],
+    move: [
+      "Multiply ",
+      placeWords(placeOf(row, 2)),
+      " by ",
+      m(String(factor)),
+      " (every term, both sides). It comes to ",
+      m(scaled),
+      ".",
+    ],
+    latex: row === 0 ? joinRows([scaled, latexOf(1)]) : joinRows([latexOf(0), scaled]),
+  };
+}
+
+function gcdOf(a: number, b: number): number {
+  return b === 0 ? a : gcdOf(b, a % b);
+}
+
+/** "Eliminate", "multiply the first equation by 2", "add the equations": the step asked for, or why not. */
+export function eliminationStepFor(
+  latex: string,
+  ask:
+    | { readonly kind: "eliminate" }
+    | { readonly kind: "scale"; readonly row: 0 | 1; readonly factor: number }
+    | { readonly kind: "combine"; readonly how: "add" | "subtract" },
+):
+  | { readonly kind: "next"; readonly latex: string; readonly phrase: Phrase }
+  | { readonly kind: "error"; readonly message: Phrase } {
+  const fail = (...message: Phrase) => ({ kind: "error" as const, message });
+  const read = readLine(latex);
+  if (!read.ok) return fail(...read.message);
+  if (read.rows.length !== 2) return fail("This is for a system of two equations.");
+  const { rows } = read;
+  const latexOf = (i: number) => rows[i]!.latex;
+  const state = systemState(latex);
+  if (state && state.kind !== "notWorkedOut")
+    return fail("There's nothing more to do: ", ...systemSolvedMessage(state, latex));
+  if (ask.kind === "scale") {
+    if (!Number.isFinite(ask.factor) || ask.factor === 0) return fail("Multiply by a number that isn't 0.");
+    const target = rows[ask.row]!;
+    const scaled = equationText(target.a * ask.factor, target.b * ask.factor, target.c * ask.factor);
+    return {
+      kind: "next",
+      latex: ask.row === 0 ? joinRows([scaled, latexOf(1)]) : joinRows([latexOf(0), scaled]),
+      phrase: systemMovePhrase({ kind: "system", how: "scale", factor: ask.factor, row: placeOf(ask.row, 2) }, "do"),
+    };
+  }
+  if (ask.kind === "combine") {
+    const [p, q] = rows as [Row, Row];
+    const result =
+      ask.how === "add" ? equationText(p.a + q.a, p.b + q.b, p.c + q.c) : equationText(p.a - q.a, p.b - q.b, p.c - q.c);
+    return {
+      kind: "next",
+      latex: joinRows([latexOf(0), result]),
+      phrase:
+        ask.how === "add"
+          ? systemMovePhrase({ kind: "system", how: "add", row: "second" }, "do")
+          : systemMovePhrase({ kind: "system", how: "subtract", row: "second", order: "firstMinusSecond" }, "do"),
+    };
+  }
+  // "Eliminate": the next step of the elimination method for this line.
+  if (rows.some((r) => r.letters.length < 2))
+    return fail("An equation already has only one letter. Solve it, then substitute.");
+  const matched = matchingLetter(rows);
+  if (matched) {
+    const step = combineStep(rows, matched, latexOf);
+    return step.kind === "step" ? { kind: "next", latex: step.latex, phrase: step.move } : fail("No step here.");
+  }
+  const set = scaleStep(rows, latexOf);
+  if (set && set.kind === "step") return { kind: "next", latex: set.latex, phrase: set.move };
+  return fail("MathCanvas can't line up the numbers here. Multiply an equation by a number yourself.");
+}
+
+/** The point where a system's two lines cross, if they cross in one point. */
+export function crossingOf(latex: string): { x: number; y: number } | null {
+  const read = readLine(latex);
+  if (!read.ok || read.rows.length !== 2) return null;
+  const at = pointsOf(read.rows);
+  return at.k === "point" ? { x: tidy(at.x), y: tidy(at.y) } : null;
 }
 
 /** A hint for the next line of a system. */

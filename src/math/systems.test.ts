@@ -12,7 +12,7 @@ import {
   workedLatex,
 } from "./solving";
 import { speakLatex } from "./speech";
-import { SYSTEM_VARIABLE, replaceLetter, substituteStepFor } from "./systems";
+import { SYSTEM_VARIABLE, crossingOf, eliminationStepFor, replaceLetter, substituteStepFor } from "./systems";
 import { isSystemLatex, joinRows, rowsOf, systemRows } from "./systemRows";
 
 const V = SYSTEM_VARIABLE;
@@ -197,5 +197,108 @@ describe("one equation still works as before", () => {
   it("is not read as a system", () => {
     expect(checkStep("2x+3=7", "2x=4", "x").kind).toBe("same");
     expect(solvedState("x=2", "x")?.kind).toBe("answer");
+  });
+});
+
+describe("elimination", () => {
+  const E = sys("x+y=7", "x-y=1");
+  const E2 = sys("2x+3y=12", "3x+2y=13");
+  const same = (a: string, b: string) => checkStep(a, b, V);
+  const names = (a: string, b: string) => {
+    const r = same(a, b);
+    return r.kind === "same" ? r.move : r.kind;
+  };
+
+  it("names multiplying an equation, adding and subtracting", () => {
+    expect(names(E, sys("2x+2y=14", "x-y=1"))).toMatchObject({ how: "scale", factor: 2, row: "first" });
+    expect(names(E, sys("x+y=7", "3x-3y=3"))).toMatchObject({ how: "scale", factor: 3, row: "second" });
+    expect(names(E, sys("x+y=7", "2x=8"))).toMatchObject({ how: "add", row: "second" });
+    expect(names(E, sys("2y=6", "x-y=1"))).toMatchObject({ how: "subtract", order: "firstMinusSecond", row: "first" });
+    expect(names(E, sys("x+y=7", "-2y=-6"))).toMatchObject({ how: "subtract", row: "second" });
+  });
+  it("words each move, to do and done", () => {
+    const say = (move: Parameters<typeof movePhrase>[0], tense: "do" | "did") => phraseText(movePhrase(move, tense));
+    const scale = { kind: "system", how: "scale", factor: 2, row: "first" } as const;
+    expect(say(scale, "do")).toContain("Multiply the first equation by 2");
+    expect(say(scale, "did")).toContain("You multiplied the first equation by 2");
+    expect(say({ kind: "system", how: "add", row: "second" }, "do")).toContain("Add the two equations");
+    expect(say({ kind: "system", how: "subtract", row: "second", order: "firstMinusSecond" }, "did")).toContain(
+      "first minus the second",
+    );
+  });
+  it("rejects a wrong multiply, a wrong sum and a wrong difference", () => {
+    expect(same(E, sys("2x+y=14", "x-y=1")).kind).toBe("different");
+    expect(same(E, sys("x+y=7", "2x=9")).kind).toBe("different");
+    expect(same(E, sys("x+y=7", "2y=8")).kind).toBe("different");
+  });
+  it("hints subtract when a letter has the same number in both, and finishes", () => {
+    let line = E;
+    const kinds: string[] = [];
+    for (let i = 0; i < 8; i++) {
+      if (solvedState(line, V)?.kind === "answer") break;
+      const h = hintFor(line, V);
+      const to = h.kind === "hint" ? h.next : h.kind === "done" ? h.next : null;
+      expect(to, line).not.toBeNull();
+      const r = checkStep(line, to!, V);
+      expect(r.kind, `${line} -> ${to}`).toBe("same");
+      if (r.kind === "same" && r.move && r.move.kind === "system") kinds.push(r.move.how);
+      line = to!;
+    }
+    expect(kinds[0]).toBe("subtract");
+    expect(solvedState(line, V)).toMatchObject({ kind: "answer", latex: "x=4,\\ y=3" });
+  });
+  it("lines the numbers up first when no letter matches or is alone-friendly", () => {
+    const h = hintFor(E2, V);
+    expect(h.kind).toBe("hint");
+    const first = h.kind === "hint" ? h.next! : "";
+    const r = checkStep(E2, first, V);
+    expect(r.kind).toBe("same");
+    expect(r.kind === "same" && r.move).toMatchObject({ how: "scale" });
+    // The whole way through to the answer, step by step.
+    let line = E2;
+    for (let i = 0; i < 12 && solvedState(line, V)?.kind !== "answer"; i++) {
+      const hh = hintFor(line, V);
+      const to = hh.kind === "hint" ? hh.next : hh.kind === "done" ? hh.next : null;
+      expect(to, line).not.toBeNull();
+      expect(checkStep(line, to!, V).kind, `${line} -> ${to}`).toBe("same");
+      line = to!;
+    }
+    expect(solvedState(line, V)).toMatchObject({ kind: "answer", latex: "x=3,\\ y=2" });
+  });
+  it("finds no solution and the same line by elimination", () => {
+    const parallel = sys("x+y=3", "x+y=5");
+    const r = eliminationStepFor(parallel, { kind: "combine", how: "subtract" });
+    expect(r.kind).toBe("next");
+    expect(r.kind === "next" && solvedState(r.latex, V)?.kind).toBe("none");
+    const same2 = eliminationStepFor(sys("x+y=3", "2x+2y=6"), { kind: "eliminate" });
+    expect(same2.kind).toBe("next");
+  });
+  it("writes the step asked for: eliminate, multiply, add, subtract", () => {
+    const el = eliminationStepFor(E, { kind: "eliminate" });
+    expect(el.kind === "next" && el.latex).toBe(sys("x+y=7", "2y=6"));
+    const el2 = eliminationStepFor(E2, { kind: "eliminate" });
+    expect(el2.kind).toBe("next");
+    expect(el2.kind === "next" && checkStep(E2, el2.latex, V).kind).toBe("same");
+    const mul = eliminationStepFor(E, { kind: "scale", row: 0, factor: 2 });
+    expect(mul.kind === "next" && mul.latex).toBe(sys("2x+2y=14", "x-y=1"));
+    const half = eliminationStepFor(sys("2x+2y=14", "x-y=1"), { kind: "scale", row: 0, factor: 0.5 });
+    expect(half.kind === "next" && half.latex).toBe(sys("x+y=7", "x-y=1"));
+    const add = eliminationStepFor(E, { kind: "combine", how: "add" });
+    expect(add.kind === "next" && add.latex).toBe(sys("x+y=7", "2x=8"));
+    const sub = eliminationStepFor(E, { kind: "combine", how: "subtract" });
+    expect(sub.kind === "next" && sub.latex).toBe(sys("x+y=7", "2y=6"));
+    expect(eliminationStepFor(E, { kind: "scale", row: 0, factor: 0 }).kind).toBe("error");
+    expect(eliminationStepFor("2x=4", { kind: "eliminate" }).kind).toBe("error");
+    expect(eliminationStepFor(sys("x=4", "x+y=7"), { kind: "eliminate" }).kind).toBe("error");
+    expect(eliminationStepFor(sys("x=4", "y=3"), { kind: "combine", how: "add" }).kind).toBe("error");
+  });
+});
+
+describe("the graph of a system", () => {
+  it("crosses where the answer is", () => {
+    expect(crossingOf(START)).toEqual({ x: 2, y: 5 });
+    expect(crossingOf(sys("y=2x+1", "y=2x+3"))).toBeNull();
+    expect(crossingOf(sys("y=2x+1", "2y=4x+2"))).toBeNull();
+    expect(crossingOf("x+y=7")).toBeNull();
   });
 });
