@@ -25,7 +25,14 @@ const INSERTS = [
   { name: "Power", shown: "x²", latex: "#@^{#?}" },
   { name: "Square root", shown: "√", latex: "\\sqrt{#0}" },
   { name: "Pi", shown: "π", latex: "\\pi" },
-] as const;
+  // Cases, for a graph's piecewise function: y = then this, an expression and where it holds on each row.
+  {
+    name: "Piecewise",
+    shown: "{",
+    latex: "\\begin{cases}\\placeholder{}&\\placeholder{}\\\\\\placeholder{}&\\placeholder{}\\end{cases}",
+    graphOnly: true,
+  },
+] as const satisfies readonly { name: string; shown: string; latex: string; graphOnly?: boolean }[];
 
 /** A drag shorter than this (screen pixels) is a click: the graph gets its default size. */
 const CLICK_SLOP = 8;
@@ -304,7 +311,7 @@ export function InlineMathEditor(props: {
           style={{ maxWidth: Math.max(160, window.innerWidth - at.x - 8) }}
           onMouseDown={(e) => e.preventDefault()}
         >
-          {INSERTS.map((item) => (
+          {INSERTS.filter((item) => isGraph || !("graphOnly" in item)).map((item) => (
             <Button
               key={item.name}
               variant="quiet"

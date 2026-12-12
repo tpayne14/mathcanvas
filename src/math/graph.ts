@@ -16,6 +16,7 @@ import {
 } from "./functions";
 import { distanceToCurve, fitConic, traceImplicit, type Conic, type Level } from "./implicit";
 import { describeSolution, parseNumberLine, showsNumberLine, solveNumberLine } from "./numberLine";
+import { piecewiseEnds } from "./piecewise";
 import { speakLatex } from "./speech";
 import {
   describeLine,
@@ -515,10 +516,35 @@ function describeOnNumberLine(fn: GraphFunction, graph: Described): string {
 /** The shading's pattern, said, for what the region is: the same pattern GraphView paints. */
 const PATTERN_WORDS = { and: "cross-hatching", or: "horizontal lines" } as const;
 
+/** A piecewise function in words: each piece with where it holds, where its ends are (open or closed), then its overall shape. */
+function describePiecewise(parsed: Readable, curve: string, values: ParameterValues, viewport: Viewport): string {
+  const pieces = parsed.piecewise?.pieces ?? [];
+  const parts: string[] = [];
+  parts.push(pieces.length ? `Piecewise function in ${pieces.length} pieces` : "Piecewise function");
+  pieces.forEach((piece, i) => {
+    const where = piece.condition === "otherwise" ? "everywhere else" : `when ${speakLatex(piece.condition)}`;
+    parts.push(`Piece ${i + 1}: ${parsed.kind === "x" ? "x" : "y"} is ${speakLatex(piece.expression)}, ${where}`);
+  });
+  const ends = piecewiseEnds(parsed, values, viewport);
+  if (ends.length) {
+    parts.push(
+      ends
+        .map(
+          (end) =>
+            `${end.open ? "Open circle (not included)" : "Closed circle (included)"} at ${formatPair(end.x, end.y)}`,
+        )
+        .join(". "),
+    );
+  } else parts.push("The pieces join with no jumps in view");
+  parts.push(`Overall: ${curve}`);
+  return parts.join(". ");
+}
+
 /** One equation or inequality in words: its curve, and for an inequality its shading and edge. */
 function describeReadable(parsed: Readable, dash: boolean | undefined, values: ParameterValues, viewport: Viewport) {
   const curve = describeCurve(parsed, values, viewport);
   // A function drawn dashed on purpose says so (an inequality's own edge is described below).
+  if (!parsed.inequality && parsed.piecewise) return describePiecewise(parsed, curve, values, viewport);
   if (!parsed.inequality) return dash ? `${curve}, drawn dashed` : curve;
   // ≠ holds on both sides of its boundary and never on it: told by its hatching and its dashes as well as its color.
   if (parsed.inequality.sign === 0) {

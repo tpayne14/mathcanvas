@@ -7,6 +7,7 @@ import {
   fakeSpeech,
   focusBoard,
   mathOnBoard,
+  outlineName,
   openApp,
   outlineItems,
   say,
@@ -187,6 +188,77 @@ test.describe("compound inequalities", () => {
     await page.keyboard.type("plot y > 7 and y < 9");
     await page.keyboard.press("Enter");
     await expect(rows.nth(3)).toHaveJSProperty("value", "y > 7 \\land y < 9");
+  });
+});
+
+test.describe("piecewise functions", () => {
+  test("entered as cases, drawn with a hollow ring and a filled dot at a jump, told and explored", async ({
+    page,
+  }, testInfo) => {
+    await fakeSpeech(page);
+    await openApp(page);
+    await page.getByRole("button", { name: "Graph", exact: true }).click();
+    const layer = (await page.getByTestId("placement-layer").boundingBox())!;
+    await page.mouse.move(layer.x + 200, layer.y + 200);
+    await page.mouse.down();
+    await page.mouse.move(layer.x + 400, layer.y + 350, { steps: 4 });
+    await page.mouse.move(layer.x + 560, layer.y + 450, { steps: 4 });
+    await page.mouse.up();
+    const field = page.getByTestId("inline-math");
+    await expect(field).toBeFocused();
+    await page.keyboard.type("y=");
+    await page.getByRole("toolbar", { name: "Formula" }).getByRole("button", { name: "Piecewise" }).click();
+    // Each row is an expression, then where it holds: Tab goes to the next box.
+    await page.keyboard.type("x");
+    await page.keyboard.press("Tab");
+    await page.keyboard.type("x<0");
+    await page.keyboard.press("Tab");
+    await page.keyboard.type("x^2+1");
+    await page.keyboard.press("Tab");
+    await page.keyboard.type("x>=0");
+    // Enter in the cases would start a third row: Done finishes.
+    await page.getByRole("toolbar", { name: "Formula" }).getByRole("button", { name: "Done" }).click();
+    await expect(outlineItems(page).first()).toHaveAccessibleName(outlineName("Graph 1, Graph"));
+    await outlineItems(page).first().click();
+    await expect(details(page)).toContainText(
+      "Piecewise function in 2 pieces. Piece 1: y is x, when x is less than 0. Piece 2: y is x squared plus 1, when 0 is less than or equal to x. Open circle (not included) at (0, 0). Closed circle (included) at (0, 1).",
+    );
+
+    // A hollow ring and a filled dot: told apart by shape, in the same color.
+    const marks = page.getByTestId("piecewise-marks");
+    await expect(marks.locator('[data-mark="open"]')).toHaveCount(1);
+    await expect(marks.locator('[data-mark="closed"]')).toHaveCount(1);
+    await expect(marks.locator('[data-mark="open"]')).toHaveAttribute("fill", "var(--mc-bg)");
+    expect(await marks.locator('[data-mark="closed"]').getAttribute("fill")).not.toBe("var(--mc-bg)");
+
+    // The sound says which end is which at the jump.
+    const explore = listen(page).getByRole("slider", { name: "Explore function 1" });
+    await explore.focus();
+    await expect(explore).toHaveAttribute(
+      "aria-valuetext",
+      "x is 0, y is 1, open circle where y is 0 (not included), closed circle",
+    );
+    await expectAccessible(page, testInfo, "piecewise");
+  });
+
+  test("said, and typed in the command box, as 'for' pieces", async ({ page }) => {
+    await fakeRecognition(page);
+    await openApp(page);
+    await focusBoard(page);
+    await talk(page, "graph y equals x for x is less than 0 and 2 for x is at least 0");
+    const field = page.getByTestId("inline-math");
+    await expect(field).toHaveJSProperty("value", "y=\\begin{cases}x&x<0\\\\2&x\\ge 0\\end{cases}");
+    await talk(page, "done");
+    await expect(page.locator("#outline-region")).toContainText("Piecewise function in 2 pieces");
+
+    await page.keyboard.press("Escape");
+    await focusBoard(page);
+    await page.keyboard.press("/");
+    await page.keyboard.type("plot y = -x if x < 0 and 3 otherwise");
+    await page.keyboard.press("Enter");
+    const rows = page.getByRole("group", { name: "Edit Graph 1" }).getByTestId("graph-function");
+    await expect(rows).toHaveCount(2);
+    await expect(page.getByRole("group", { name: "Edit Graph 1" })).toContainText("everywhere else");
   });
 });
 

@@ -58,7 +58,7 @@ describe("what each math key puts in the box", () => {
   });
 
   it("has the four one-tap templates first, each one key", () => {
-    expect(TEMPLATES.map((k) => k.name)).toEqual(["Fraction", "Exponent", "Square root", "Parentheses"]);
+    expect(TEMPLATES.map((k) => k.name)).toEqual(["Fraction", "Exponent", "Square root", "Parentheses", "Piecewise"]);
     expect(mathGroups(false)[0]!.name).toBe("Templates");
   });
 

@@ -30,7 +30,6 @@ The owner's own items, from the roadmap. (The prototype testing, 0.3, was judged
 
 ## In progress
 
-- **C3. Piecewise functions (2.11)** — claimed 12 December 2026, session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ
 - **Phase 2 step D2, a locked background layer (2.13)** ([`phase2-plan.md`](../phase2-plan.md)). Claimed 12 December 2026 by a Sonnet worker, https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ.
 
 ---
@@ -43,10 +42,9 @@ Phase 2, in two tracks at once (the owner's decision, 9 December 2026). Steps ar
 
 **Track B, 2.10 algebra tiles and X-box:** done (B4 checked it).
 
-**Track C, 2.11 the graphing gaps (in order, C1 and C2 are done):**
+**Track C, 2.11 the graphing gaps (in order, C1 to C3 are done):**
 
-1. **C3. Piecewise functions**, entered as cases in MathLive, with open and closed ends marked by shape.
-2. **C4. Check the track:** keyboard, voice and switch, axe in every theme, and a screen-reader-checklist section.
+1. **C4. Check the track:** keyboard, voice and switch, axe in every theme, and a screen-reader-checklist section.
 
 **Track D, 2.12 and 2.13 pages, templates and a locked background (in order, D1 is done):**
 
@@ -62,6 +60,7 @@ Phase 2, in two tracks at once (the owner's decision, 9 December 2026). Steps ar
 
 ## Done
 
+- **12 December 2026:** Phase 2, Step C3 (piecewise functions, 2.11): a graph takes cases (the Formula island's Piecewise button, the big keyboard's Piecewise key, "graph y equals x for x is less than 0 and 2 for x is at least 0", or typed in the command box); each piece's end is a filled dot where it's included and a hollow ring where it isn't (shape, not color), told in words by piece and domain, and played with each end said at a jump. See Progress in [`phase2-plan.md`](../phase2-plan.md).
 - **12 December 2026:** Phase 2, Step C2 (compound inequalities on the plane, 2.11): `0 < y < x`, `y > 1 and y < 3` and `x < −1 or x > 3` are graphed on the plane, an "and" shaded in cross-hatching between its boundaries and an "or" in horizontal lines beyond them (never a plain fill, so no color is needed), each boundary dashed or solid, told in words by part, played as sound with a tone for every boundary, and said or typed ("graph y is greater than 1 and less than 3", "y is between 1 and 3", `plot y > 7 and y < 9`). See Progress in [`phase2-plan.md`](../phase2-plan.md).
 - **12 December 2026:** Phase 2, Step D1 (pages, 2.12): a board is a set of pages (`pages` in the document, and a `page` on each object; a board saved before pages loads unchanged as one page and is saved without the list), changed only by new checked commands (add, delete with its work, name, move; undo brings a deleted page and its work back) and kept in Yjs beside the objects. The page being looked at is each person's own; the board, the List, scanning, reading order, voice and Read aloud all show that page only. A List drawer panel and a bottom-left page bar (with two or more pages) go between pages with buttons, Alt + Page Down and Up, and "next page", "go to page 3", "add a page", "rename this page to…", "delete this page"; each arrival is read aloud. Also a fix first: the contextual bar of a tall object at the Largest size goes beside or over it, never to the top edge under the corners. Unit and property tests in `sync.test.ts`, and `e2e/pages.spec.ts`. See Progress in [`phase2-plan.md`](../phase2-plan.md).
 - **12 December 2026:** Phase 2, Step C1 (absolute value and ≠, 2.11): `y = |x − 2|` is told as a V (vertex, slopes, intercepts); `y ≠ …`, `x ≠ …` and any curve with ≠ are drawn with a dashed boundary and diagonal hatching on both sides, told in words ("shaded above and below the boundary, with hatching") and played as sound ("on the boundary, which is not included"); typed, by voice ("graph y is not equal to 2 x plus 1") and in the command box. See Progress in [`phase2-plan.md`](../phase2-plan.md).

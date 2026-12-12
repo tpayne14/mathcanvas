@@ -52,6 +52,13 @@ export const TEMPLATES: readonly BigKey[] = [
   insert("xⁿ", "Exponent", String.raw`#@^{#?}`, "xⁿ exponent"),
   insert("√", "Square root", String.raw`\sqrt{#?}`),
   insert("( )", "Parentheses", String.raw`\left(#?\right)`),
+  // Cases, for a graph's piecewise function: an expression and where it holds, on each row.
+  insert(
+    "{ cases",
+    "Piecewise",
+    String.raw`\begin{cases}\placeholder{}&\placeholder{}\\\placeholder{}&\placeholder{}\end{cases}`,
+    "{ cases piecewise",
+  ),
 ];
 
 const DIGITS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"].map((d) => insert(d, d));

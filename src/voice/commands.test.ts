@@ -51,6 +51,10 @@ describe("voice commands on the board", () => {
     ["graph x is less than negative 1 or x is greater than 3", { kind: "plot", latex: "x<-1\\lor x>3" }],
     ["graph negative 2 is less than y is less than or equal to 3", { kind: "plot", latex: "-2<y\\le 3" }],
     ["plot y > x and y < -x", { kind: "plot", latex: "y>x\\land y<-x" }],
+    [
+      "graph y equals x for x is less than 0 and 2 for x is at least 0",
+      { kind: "plot", latex: "y=\\begin{cases}x&x<0\\\\2&x\\ge 0\\end{cases}" },
+    ],
     ["graph x does not equal 3", { kind: "plot", latex: "x\\ne 3" }],
     ["add a graph of y is not equal to x squared", { kind: "addGraph", latex: "y\\ne x^2" }],
     // Geometry

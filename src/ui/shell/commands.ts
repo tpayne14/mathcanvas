@@ -1,3 +1,4 @@
+import { spokenToLatex } from "../../voice/spokenMath";
 import { EMPTY_SYSTEM } from "../../math/systemRows";
 import { boardCommand, type BoardCommand } from "../../voice/commands";
 import { TOOL_INFO, TOOLS, type AppTool } from "../tools";
@@ -252,6 +253,11 @@ function toLatex(text: string): string {
  */
 export function parseTypedMath(text: string): string | null {
   const t = text.trim();
+  // Cases, typed as words: "y = x for x < 0 and 2 for x >= 0" (or "… and 3 otherwise").
+  if (/\b(?:for|when|if)\b.*(?:\b(?:for|when|if)\b|\botherwise\s*$)/i.test(t)) {
+    const cases = spokenToLatex(t);
+    if (cases.ok) return cases.latex;
+  }
   if (!t || /[a-z]{4,}/i.test(t.replace(/\\[a-z]+/gi, ""))) return null;
   if (!/[0-9a-z]/i.test(t) || !/^[0-9a-z\s+\-−–×÷*/^().,=<>≤≥·_{}\\]+$/i.test(t)) return null;
   if (!/[=+\-−–×÷*/^<>≤≥]/.test(t)) return null;
