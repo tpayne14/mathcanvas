@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { doneTyping, switchKey, type SwitchKeyContext } from "./typing";
 
 const press = (key: string, extra: { altKey?: boolean; ctrlKey?: boolean; metaKey?: boolean } = {}) => ({
@@ -85,15 +85,15 @@ describe("switchKey: in a box, with 'keep scanning'", () => {
 });
 
 describe("doneTyping in a dialog", () => {
-  it("leaves the box for the dialog's main button, and does not send Escape (which would cancel the dialog)", () => {
-    document.body.innerHTML = `<dialog open><form id="f"><textarea id="t"></textarea></form><button type="submit" form="f" id="go">Add</button></dialog>`;
-    const field = document.getElementById("t") as HTMLTextAreaElement;
-    const escapes: string[] = [];
-    document.addEventListener("keydown", (e) => escapes.push(e.key));
-    field.focus();
-    expect(document.activeElement).toBe(field);
+  it("leaves the box and stays in the dialog, instead of Escape closing it and losing what was typed", () => {
+    document.body.innerHTML = `<dialog open tabindex="-1"><textarea id="t"></textarea></dialog>`;
+    const dialog = document.querySelector("dialog")!;
+    const box = document.getElementById("t") as HTMLTextAreaElement;
+    box.focus();
+    const escape = vi.fn();
+    dialog.addEventListener("keydown", escape);
     doneTyping();
-    expect(escapes).toEqual([]);
-    expect(document.activeElement).toBe(document.getElementById("go"));
+    expect(escape).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(dialog);
   });
 });

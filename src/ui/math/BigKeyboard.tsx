@@ -140,6 +140,19 @@ export function BigKeyboard() {
     };
   }, [shown]);
 
+  // In a dialog the keyboard would cover the box being typed in and the dialog's own buttons: the dialog keeps above it.
+  const height = useBigKeyboard((s) => s.height);
+  const dialog = shown ? target.el.closest("dialog") : null;
+  useEffect(() => {
+    if (!dialog || !height) return;
+    dialog.style.setProperty("inset-block-end", `${height + 12}px`);
+    dialog.style.setProperty("max-height", `calc(100dvh - ${height + 24}px)`);
+    return () => {
+      dialog.style.removeProperty("inset-block-end");
+      dialog.style.removeProperty("max-height");
+    };
+  }, [dialog, height]);
+
   if (!shown) return null;
   const solving = target.kind === "math" && Boolean(target.el.closest("[data-solve-steps]"));
   const groups = target.kind === "math" ? mathGroups(solving) : textGroups(capitals);

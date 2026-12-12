@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isHintRequest, isWholeStep, solvingCommand } from "./solvingCommands";
+import { isCloseRequest, isHintRequest, isWholeStep, solvingCommand } from "./solvingCommands";
 
 const said = (...alternatives: string[]) => {
   const result = solvingCommand(alternatives);
@@ -61,5 +61,14 @@ describe("voice commands while solving step by step", () => {
     expect(isWholeStep("x\\le 3")).toBe(true);
     expect(isWholeStep("2x+4")).toBe(false);
     expect(isWholeStep("\\left(x\\right)")).toBe(false);
+  });
+});
+
+describe("leaving solving from the step box", () => {
+  it("is asked for by “stop solving” and its kin, and not by “done” (which checks the line) or math", () => {
+    expect(isCloseRequest(["Stop solving."])).toBe("Stop solving.");
+    expect(isCloseRequest(["exit solving"])).toBe("exit solving");
+    expect(isCloseRequest(["done"])).toBeNull();
+    expect(isCloseRequest(["x plus 4"])).toBeNull();
   });
 });

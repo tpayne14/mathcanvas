@@ -41,7 +41,7 @@ import {
   stopHandingTrack,
   type Listener,
 } from "./recognition";
-import { isHintRequest, isWholeStep, SOLVE_HINT_EVENT } from "./solvingCommands";
+import { isCloseRequest, isHintRequest, isWholeStep, SOLVE_CLOSE_EVENT, SOLVE_HINT_EVENT } from "./solvingCommands";
 import { bestSpokenMath, spokenToLatex } from "./spokenMath";
 
 export type VoiceStatus = "idle" | "starting" | "listening" | "finishing";
@@ -400,6 +400,12 @@ function deliver(target: Target, phrases: readonly (readonly string[])[]) {
       if (hint) {
         target.el.dispatchEvent(new CustomEvent(SOLVE_HINT_EVENT));
         show({ kind: "command", heard: hint, message: "Hint" });
+        return;
+      }
+      const close = commands && target.el.closest("[data-solve-steps]") ? isCloseRequest(alternatives) : null;
+      if (close) {
+        target.el.dispatchEvent(new CustomEvent(SOLVE_CLOSE_EVENT));
+        show({ kind: "command", heard: close, message: "Stopped solving" });
         return;
       }
       const command = commands ? fieldCommand(alternatives, "math") : null;
