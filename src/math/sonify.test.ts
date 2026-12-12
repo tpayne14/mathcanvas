@@ -143,6 +143,16 @@ describe("exploring point by point", () => {
     expect(describePoint(trace(latex), at)).toBe(words);
   });
 
+  it.each([
+    ["y\\ne x", 2, "x is 2, y is 2, on the boundary, which is not included"],
+    ["x^2+y^2\\ne 25", 3, "x is 3, y is -4 or 4, on the boundary, which is not included"],
+    ["x\\ne 3", 3, "y is 3, x is 3, on the boundary, which is not included"],
+    ["y=|x-2|", 4, "x is 4, y is 2"],
+    ["y=|x-2|", 2, "x is 2, y is 0, on the x-axis"],
+  ])("%s at %s: %s", (latex, at, words) => {
+    expect(describePoint(trace(latex), at)).toBe(words);
+  });
+
   it("says when it's on a segment's open end, which is left out", () => {
     const segment: GraphLine = {
       id: "s",

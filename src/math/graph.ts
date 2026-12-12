@@ -23,6 +23,16 @@ import {
 export type FunctionShape =
   | { kind: "line"; slope: number; intercept: number }
   | { kind: "parabola"; a: number; vertex: { x: number; y: number }; yIntercept: number; roots: number[] }
+  | {
+      /** Two straight pieces meeting at a corner, like y = |x − 2|: a V when the slopes have opposite signs. */
+      kind: "vee";
+      vertex: { x: number; y: number };
+      leftSlope: number;
+      rightSlope: number;
+      opening: "upward" | "downward";
+      yIntercept: number;
+      roots: number[];
+    }
   | { kind: "curve"; yIntercept: number | null; roots: number[]; gaps: boolean }
   | { kind: "undefined" };
 
@@ -108,6 +118,55 @@ function parabolaShape(a: number, b: number, c: number): FunctionShape {
   };
 }
 
+/**
+ * Fits two straight pieces meeting at a corner inside the view (a·|x − h| + k, or any bend like it): the
+ * lines through the first two and the last two samples, which must meet inside the view, and the curve must
+ * be their larger (opening upward) or smaller (opening downward) everywhere sampled.
+ */
+function fitVee(
+  f: (x: number) => number,
+  xs: number[],
+  viewport: Viewport,
+): Extract<FunctionShape, { kind: "vee" }> | null {
+  const sorted = [...new Set(xs)].sort((p, q) => p - q);
+  const n = sorted.length;
+  if (n < 4) return null;
+  const ys = sorted.map(f);
+  if (!ys.every(Number.isFinite)) return null;
+  const leftSlope = (ys[1]! - ys[0]!) / (sorted[1]! - sorted[0]!);
+  const rightSlope = (ys[n - 1]! - ys[n - 2]!) / (sorted[n - 1]! - sorted[n - 2]!);
+  if (close(leftSlope, rightSlope)) return null;
+  const left = (x: number) => ys[0]! + leftSlope * (x - sorted[0]!);
+  const right = (x: number) => ys[n - 1]! + rightSlope * (x - sorted[n - 1]!);
+  const h = (ys[n - 1]! - ys[0]! - rightSlope * sorted[n - 1]! + leftSlope * sorted[0]!) / (leftSlope - rightSlope);
+  if (!(h > viewport.xMin && h < viewport.xMax)) return null;
+  const upward = leftSlope < rightSlope;
+  const fits = sorted.every((x, i) =>
+    close(ys[i]!, upward ? Math.max(left(x), right(x)) : Math.min(left(x), right(x))),
+  );
+  if (!fits) return null;
+  const k = left(h);
+  const roots: number[] = [];
+  if (Math.abs(k) <= 1e-9 * (1 + Math.abs(h))) roots.push(h);
+  else {
+    const reach = (slope: number, side: 1 | -1) => {
+      const r = h - k / slope;
+      if (slope !== 0 && Math.sign(r - h) === side) roots.push(r);
+    };
+    reach(leftSlope, -1);
+    reach(rightSlope, 1);
+  }
+  return {
+    kind: "vee",
+    vertex: { x: h, y: k },
+    leftSlope,
+    rightSlope,
+    opening: upward ? "upward" : "downward",
+    yIntercept: f(0),
+    roots: roots.sort((p, q) => p - q),
+  };
+}
+
 export function analyzeFunction(f: (x: number) => number, viewport: Viewport): FunctionShape {
   const xs = sampleXs(viewport);
   const ys = xs.map(f);
@@ -116,6 +175,8 @@ export function analyzeFunction(f: (x: number) => number, viewport: Viewport): F
   const poly = fitPolynomial(f, xs);
   if (poly && poly.a === 0) return { kind: "line", slope: poly.b, intercept: poly.c };
   if (poly) return parabolaShape(poly.a, poly.b, poly.c);
+  const vee = fitVee(f, xs, viewport);
+  if (vee) return vee;
 
   const y0 = f(0);
   return {
@@ -148,6 +209,16 @@ export function describeShape(shape: FunctionShape): string {
             ? `touches the x-axis at ${xList(shape.roots)}`
             : `crosses the x-axis at ${xList(shape.roots)}`;
       return `Parabola opening ${shape.a > 0 ? "upward" : "downward"}, vertex ${formatPair(shape.vertex.x, shape.vertex.y)}, y-intercept ${formatNumber(shape.yIntercept)}, ${crossing}`;
+    }
+    case "vee": {
+      const opposite = shape.leftSlope * shape.rightSlope < 0;
+      const crossing =
+        shape.roots.length === 0
+          ? "doesn't cross the x-axis"
+          : Math.abs(shape.vertex.y) < 1e-9 * (1 + Math.abs(shape.vertex.x))
+            ? `touches the x-axis at ${xList(shape.roots)}`
+            : `crosses the x-axis at ${xList(shape.roots)}`;
+      return `${opposite ? `V-shape opening ${shape.opening}` : `Two straight pieces meeting at a corner, opening ${shape.opening}`}, vertex ${formatPair(shape.vertex.x, shape.vertex.y)}, slope ${formatNumber(shape.leftSlope)} to the left and ${formatNumber(shape.rightSlope)} to the right, y-intercept ${formatNumber(shape.yIntercept)}, ${crossing}`;
     }
     case "curve": {
       const parts = ["Curve"];
@@ -188,6 +259,17 @@ export function describeSideways(shape: FunctionShape): string {
             ? `touches the y-axis at ${xList(shape.roots, "y")}`
             : `crosses the y-axis at ${xList(shape.roots, "y")}`;
       return `Parabola opening to the ${shape.a > 0 ? "right" : "left"}, vertex ${formatPair(shape.vertex.y, shape.vertex.x)}, x-intercept ${formatNumber(shape.yIntercept)}, ${crossing}`;
+    }
+    case "vee": {
+      const opposite = shape.leftSlope * shape.rightSlope < 0;
+      const direction = shape.opening === "upward" ? "right" : "left";
+      const crossing =
+        shape.roots.length === 0
+          ? "doesn't cross the y-axis"
+          : Math.abs(shape.vertex.y) < 1e-9 * (1 + Math.abs(shape.vertex.x))
+            ? `touches the y-axis at ${xList(shape.roots, "y")}`
+            : `crosses the y-axis at ${xList(shape.roots, "y")}`;
+      return `${opposite ? "Sideways V-shape" : "Two straight pieces meeting at a corner"} opening to the ${direction}, vertex ${formatPair(shape.vertex.y, shape.vertex.x)}, x-intercept ${formatNumber(shape.yIntercept)}, ${crossing}`;
     }
     case "curve": {
       const parts = ["Curve"];
@@ -376,6 +458,20 @@ function shadedSide(parsed: Readable, inequality: Inequality, values: ParameterV
     : `Shaded on the side of the boundary away from ${point}`;
 }
 
+/**
+ * Where ≠ shades: every point but the boundary, said by what the boundary is (above and below a curve solved
+ * for y, either side of one solved for x, inside and outside a circle or ellipse, otherwise everywhere else).
+ */
+function bothSides(parsed: Readable, values: ParameterValues, viewport: Viewport): string {
+  if (parsed.kind === "y") return "Shaded above and below the boundary";
+  if (parsed.kind === "x") return "Shaded to the left and right of the boundary";
+  const conic = fitConic(parsed.level(values), viewport);
+  if (conic && 4 * conic.a * conic.c - conic.b * conic.b > 1e-9 * Math.max(conic.a ** 2, conic.b ** 2, conic.c ** 2)) {
+    return "Shaded inside and outside the boundary";
+  }
+  return "Shaded everywhere except on the boundary";
+}
+
 /** The graph's parts that decide how it's drawn and described. Without `functions` and `display`, it's a coordinate plane. */
 type Described = Pick<Graph, "parameters" | "viewport"> & Partial<Pick<Graph, "functions" | "display">>;
 
@@ -416,6 +512,10 @@ export function describeFunction(fn: GraphFunction, graph: Described): string {
   const curve = describeCurve(parsed, values, graph.viewport);
   // A function drawn dashed on purpose says so (an inequality's own edge is described below).
   if (!parsed.inequality) return fn.dash ? `${curve}, drawn dashed` : curve;
+  // ≠ holds on both sides of its boundary and never on it: told by its hatching and its dashes as well as its color.
+  if (parsed.inequality.sign === 0) {
+    return `${bothSides(parsed, values, graph.viewport)}, with hatching. The boundary itself is dashed: not included. Boundary: ${curve}`;
+  }
   const edge = parsed.inequality.strict ? "dashed: not included" : "solid: included";
   return `${shadedSide(parsed, parsed.inequality, values, graph.viewport)}, which is ${edge}. Boundary: ${curve}`;
 }

@@ -31,7 +31,6 @@ The owner's own items, from the roadmap. (The prototype testing, 0.3, was judged
 ## In progress
 
 - **B4. Check Track B (2.10)** — claimed 11 December 2026, session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ
-- **C1. Absolute value and ≠ (2.11)** — claimed 12 December 2026, session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ
 
 ---
 
@@ -45,7 +44,7 @@ Phase 2, in two tracks at once (the owner's decision, 9 December 2026). Steps ar
 
 1. **B4. Check the track.**
 
-**Track C, 2.11 the graphing gaps (in order, C1 is in progress):**
+**Track C, 2.11 the graphing gaps (in order, C1 is done):**
 
 1. **C2. Compound inequalities on the plane**, shaded with patterns so the region is clear without color.
 2. **C3. Piecewise functions**, entered as cases in MathLive, with open and closed ends marked by shape.
@@ -59,6 +58,7 @@ Phase 2, in two tracks at once (the owner's decision, 9 December 2026). Steps ar
 
 ## Done
 
+- **12 December 2026:** Phase 2, Step C1 (absolute value and ≠, 2.11): `y = |x − 2|` is told as a V (vertex, slopes, intercepts); `y ≠ …`, `x ≠ …` and any curve with ≠ are drawn with a dashed boundary and diagonal hatching on both sides, told in words ("shaded above and below the boundary, with hatching") and played as sound ("on the boundary, which is not included"); typed, by voice ("graph y is not equal to 2 x plus 1") and in the command box. See Progress in [`phase2-plan.md`](../phase2-plan.md).
 - **11 December 2026:** Phase 2, Step M9 (check Track M): 2x + 3 = 11 solved with dwell only, two switches only and voice only (`e2e/track-m.spec.ts`); axe on the big keyboard with suggestions in every theme at Largest; fixed four gaps (the keyboard covering the Add object dialog, Done typing closing that dialog, no voice way to leave solving, and the Fraction and Power island buttons' names); screen-reader checklist section 12; prototype has the Suggestions row (not republished). See Progress in [`phase2-plan.md`](../phase2-plan.md).
 - **11 December 2026:** Phase 2, Step B3 (X-box factoring, 2.10): a guided X-box for a x² + b x + c, made from an equation ("Factor in an X-box", or "make an x box"), the four boxes filled in by typing numbers in the details panel or by voice and the command box ("x box factors 2 and 3"), each box checked in words and a mark, hints in turn, and the factored form written to the equation once the solver agrees. Checked with keyboard only, voice, two switches and axe in every theme.
 - **11 December 2026:** Phase 2, Step B2 (equation mat, 2.10): an equation made into tiles on each side (More → Show with tiles, or "make an equation mat"), moved by tapping, voice or the command box (add the same tile to both sides, take it from both, remove zero pairs, split into equal groups), each move checked by the solver so the answers never change, and written back as the equation ("write the mat as an equation"). Checked with keyboard only, voice, two switches and axe in every theme.

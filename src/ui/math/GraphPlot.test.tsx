@@ -35,6 +35,20 @@ describe("a function's line style", () => {
     expect(dash("d")).toBeNull();
   });
 
+  it("draws a ≠'s boundary dashed, and an absolute value as one line with a corner", () => {
+    const { container } = plot([
+      { id: "n", latex: "y\\ne x", color: "#000" },
+      { id: "v", latex: "y=|x-2|", color: "#111" },
+    ]);
+    const attr = (id: string, name: string) => container.querySelector(`[data-function="${id}"]`)?.getAttribute(name);
+    expect(attr("n", "stroke-dasharray")).toBe("6 6");
+    expect(attr("v", "stroke-dasharray")).toBeNull();
+    // The corner at x = 2, y = 0 is at pixel (240, 200) on a 400 by 400 view from -10 to 10.
+    const d = attr("v", "d") ?? "";
+    expect(d.match(/M/g)).toHaveLength(1);
+    expect(d).toMatch(/L 240 200 /);
+  });
+
   it("is said aloud as dashed, and changing it is one undo step with its own name", () => {
     expect(
       describeFunction({ id: "f", latex: "y=x", color: "#000", dash: true }, { parameters: [], viewport: VIEW }),

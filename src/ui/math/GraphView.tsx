@@ -5,7 +5,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useGraphSound } from "../../audio/graphSound";
 import { graphLineWidth, graphTextSize } from "../../doc/factories";
 import type { Graph, Viewport } from "../../doc/types";
-import { holds, parseFunction } from "../../math/functions";
+import { HATCH_ALPHA, onHatch } from "./hatch";
+import { holds, parseFunction, type Inequality } from "../../math/functions";
 import { parameterValues } from "../../math/graph";
 import { traceImplicit } from "../../math/implicit";
 import type { PlanePieces as Pieces } from "../../math/pieces";
@@ -67,6 +68,8 @@ const SHADE_ALPHA = 0.22;
 interface Region {
   holds(x: number, y: number): boolean;
   color: readonly [number, number, number];
+  /** Shaded in diagonal stripes instead of a plain fill. */
+  hatch?: boolean;
 }
 
 function rgbOf(hex: string): [number, number, number] {
@@ -113,13 +116,15 @@ function paintRegionsIn(
       const x = left + ((i + 0.5) / width) * (right - left);
       let [r, g, b, a] = [0, 0, 0, 0];
       for (const region of regions) {
+        if (region.hatch && !onHatch(i, j)) continue;
         if (!region.holds(x, y)) continue;
         // This layer over what's there so far.
-        const out = SHADE_ALPHA + a * (1 - SHADE_ALPHA);
-        const keep = (a * (1 - SHADE_ALPHA)) / out;
-        r = region.color[0] * (SHADE_ALPHA / out) + r * keep;
-        g = region.color[1] * (SHADE_ALPHA / out) + g * keep;
-        b = region.color[2] * (SHADE_ALPHA / out) + b * keep;
+        const alpha = region.hatch ? HATCH_ALPHA : SHADE_ALPHA;
+        const out = alpha + a * (1 - alpha);
+        const keep = (a * (1 - alpha)) / out;
+        r = region.color[0] * (alpha / out) + r * keep;
+        g = region.color[1] * (alpha / out) + g * keep;
+        b = region.color[2] * (alpha / out) + b * keep;
         a = out;
       }
       const k = (j * width + i) * 4;
@@ -132,6 +137,15 @@ function paintRegionsIn(
   context.putImageData(image, 0, 0);
 }
 
+/** Where an inequality holds, in the function's color (hatched for ≠, so it isn't a plain fill). */
+function regionOf(inequality: Inequality, level: (x: number, y: number) => number, color: string): Region {
+  return {
+    holds: (x, y) => holds(inequality, level(x, y)),
+    color: rgbOf(color),
+    ...(inequality.sign === 0 ? { hatch: true } : {}),
+  };
+}
+
 /** Each inequality's region, in its color: where it holds. */
 function regionsOf(graph: Pick<GraphContent, "functions" | "parameters">): Region[] {
   const values = parameterValues(graph.parameters);
@@ -140,7 +154,7 @@ function regionsOf(graph: Pick<GraphContent, "functions" | "parameters">): Regio
     if (!parsed.ok || !parsed.inequality) return [];
     const level = parsed.level(values);
     const inequality = parsed.inequality;
-    return [{ holds: (x: number, y: number) => holds(inequality, level(x, y)), color: rgbOf(fn.color) }];
+    return [regionOf(inequality, level, fn.color)];
   });
 }
 
@@ -291,7 +305,7 @@ export function GraphView({
       if (parsed.inequality) {
         const level = parsed.level(values);
         const inequality = parsed.inequality;
-        regions.push({ holds: (x, y) => holds(inequality, level(x, y)), color: rgbOf(fn.color) });
+        regions.push(regionOf(inequality, level, fn.color));
       }
       let curve: JXG.Curve;
       if (parsed.kind === "y") {

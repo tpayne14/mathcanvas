@@ -64,7 +64,6 @@ describe("parseFunction", () => {
   it.each([
     ["", /Type an equation/],
     ["2x+", /couldn't read/],
-    ["x\\ne 2", /"Not equal to" can't be graphed/],
     ["1<x<3", /one inequality at a time/],
     ["x^2+y^2", /Add an equals sign/],
     ["2=3", /Use x or y/],
@@ -194,6 +193,23 @@ describe("inequalities", () => {
     expect(holds(parsed.inequality!, level(outside[0], outside[1]))).toBe(false);
   });
 
+  it.each([
+    // ≠ holds on both sides of its boundary and never on it: the boundary's kind, a point on it, and one off it each side.
+    ["y\\ne 2x+1", "y", [0, 1], [0, 3], [0, -3]],
+    ["x\\ne 3", "x", [3, 5], [4, 0], [2, 0]],
+    ["x^2+y^2\\ne 25", "implicit", [5, 0], [0, 0], [6, 0]],
+  ] as const)("reads %s as holding on both sides of its boundary, never on it", (latex, kind, on, side, other) => {
+    const parsed = parseFunction(latex);
+    if (!parsed.ok) throw new Error(parsed.error);
+    expect(parsed.kind).toBe(kind);
+    expect(parsed.inequality).toEqual({ sign: 0, strict: true });
+    const level = parsed.level({});
+    expect(holds(parsed.inequality!, level(on[0], on[1]))).toBe(false);
+    expect(holds(parsed.inequality!, level(side[0], side[1]))).toBe(true);
+    expect(holds(parsed.inequality!, level(other[0], other[1]))).toBe(true);
+    expect(holds(parsed.inequality!, Number.NaN)).toBe(false);
+  });
+
   it("holds on the right side, with the boundary only for ≤ and ≥", () => {
     const below = parseFunction("y<2x+1");
     const atLeast = parseFunction("y\\ge 2x+1");
@@ -236,6 +252,45 @@ describe("inequalities", () => {
     ],
   ])("describes %s", (latex, text) => {
     expect(describe1(latex)).toBe(text);
+  });
+
+  it.each([
+    [
+      "y\\ne 2x+1",
+      "Shaded above and below the boundary, with hatching. The boundary itself is dashed: not included. Boundary: Line, slope 2, y-intercept 1, passes through (0, 1) and (1, 3)",
+    ],
+    [
+      "x\\ne 3",
+      "Shaded to the left and right of the boundary, with hatching. The boundary itself is dashed: not included. Boundary: Vertical line at x = 3",
+    ],
+    [
+      "x^2+y^2\\ne 25",
+      "Shaded inside and outside the boundary, with hatching. The boundary itself is dashed: not included. Boundary: Circle, center (0, 0), radius 5",
+    ],
+    [
+      "x^3+y^3\\ne 8",
+      "Shaded everywhere except on the boundary, with hatching. The boundary itself is dashed: not included. Boundary: Curve, crosses the x-axis at x = 2, crosses the y-axis at y = 2",
+    ],
+    [
+      "y\\ne |x|",
+      "Shaded above and below the boundary, with hatching. The boundary itself is dashed: not included. Boundary: V-shape opening upward, vertex (0, 0), slope -1 to the left and 1 to the right, y-intercept 0, touches the x-axis at x = 0",
+    ],
+  ])("describes %s as hatched on both sides", (latex, text) => {
+    expect(describe1(latex)).toBe(text);
+  });
+
+  it("says a point is in the shaded region of a ≠, or on its boundary", () => {
+    const text = describeGraph({
+      viewport: VIEW,
+      functions: [{ id: "f1", latex: "y\\ne x", color: "#1971c2" }],
+      parameters: [],
+      plotPoints: [
+        { id: "p1", name: "A", x: 2, y: 0 },
+        { id: "p2", name: "B", x: 1, y: 1 },
+      ],
+    });
+    expect(text).toContain("Point A at (2, 0), in the shaded region of y is not equal to x");
+    expect(text).toContain("Point B at (1, 1), on the boundary of y is not equal to x");
   });
 
   it("says which points are in a shaded region, and which are on its boundary", () => {
@@ -316,6 +371,38 @@ describe("graph descriptions", () => {
       "Parabola opening downward, vertex (1, 0), y-intercept -1, touches the x-axis at x = 1",
     );
     expect(shapeOf("y=x^2+1")).toMatch(/doesn't cross the x-axis$/);
+  });
+
+  it.each([
+    [
+      "y=|x-2|",
+      "V-shape opening upward, vertex (2, 0), slope -1 to the left and 1 to the right, y-intercept 2, touches the x-axis at x = 2",
+    ],
+    [
+      "y=|x|-3",
+      "V-shape opening upward, vertex (0, -3), slope -1 to the left and 1 to the right, y-intercept -3, crosses the x-axis at x = -3 and x = 3",
+    ],
+    [
+      "y=-2|x+1|+4",
+      "V-shape opening downward, vertex (-1, 4), slope 2 to the left and -2 to the right, y-intercept 2, crosses the x-axis at x = -3 and x = 1",
+    ],
+    [
+      "y=|x|+2",
+      "V-shape opening upward, vertex (0, 2), slope -1 to the left and 1 to the right, y-intercept 2, doesn't cross the x-axis",
+    ],
+    [
+      "y=\\operatorname{abs}(x-1)",
+      "V-shape opening upward, vertex (1, 0), slope -1 to the left and 1 to the right, y-intercept 1, touches the x-axis at x = 1",
+    ],
+  ])("describes the absolute value %s as a V", (latex, text) => {
+    expect(shapeOf(latex)).toBe(text);
+  });
+
+  it("describes x = |y| as a V on its side, and leaves a W as a curve", () => {
+    expect(describeFunction({ id: "f", latex: "x=|y-1|", color: "#000" }, { parameters: [], viewport: VIEW })).toBe(
+      "Sideways V-shape opening to the right, vertex (0, 1), x-intercept 1, touches the y-axis at y = 1",
+    );
+    expect(shapeOf("y=||x|-2|")).toBe("Curve, y-intercept 2, crosses the x-axis at x = -2 and x = 2");
   });
 
   it("describes other curves by intercepts and gaps", () => {
