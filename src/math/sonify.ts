@@ -9,6 +9,7 @@
  */
 import type { Graph, GraphLine, Point, Viewport } from "../doc/types";
 import { formatNumber } from "./format";
+import { piecewiseEnds } from "./piecewise";
 import { parseShape, type ParsedFunction } from "./functions";
 import { findRoots, parameterValues, transposed } from "./graph";
 import { endOpen, lineLatex } from "./pieces";
@@ -41,6 +42,8 @@ export interface Trace {
   readonly openEnds?: readonly number[];
   /** True for the boundary of a ≠: the sound follows it, but no point of it is in what's shaded. */
   readonly excluded?: boolean;
+  /** A piecewise function's piece ends: where along the axis, the other coordinate, and whether the end is left out. */
+  readonly marks?: readonly { readonly at: number; readonly value: number; readonly open: boolean }[];
 }
 
 type Traced = Pick<Graph, "parameters" | "viewport">;
@@ -106,6 +109,20 @@ export function traceFunction(latex: string, graph: Traced): Trace | { readonly 
 }
 
 function traceParsed(parsed: Extract<ParsedFunction, { ok: true }>, graph: Traced): Trace | { readonly error: string } {
+  const trace = traceBase(parsed, graph);
+  if ("error" in trace || parsed.piecewise === null) return trace;
+  // A piecewise function's piece ends, to say at each: closed (it's there) or open (it's left out).
+  const ends = piecewiseEnds(parsed, parameterValues(graph.parameters), graph.viewport);
+  if (!ends.length) return trace;
+  return {
+    ...trace,
+    marks: ends.map((e) =>
+      trace.along === "x" ? { at: e.x, value: e.y, open: e.open } : { at: e.y, value: e.x, open: e.open },
+    ),
+  };
+}
+
+function traceBase(parsed: Extract<ParsedFunction, { ok: true }>, graph: Traced): Trace | { readonly error: string } {
   const values = parameterValues(graph.parameters);
   const v = graph.viewport;
   const finite = (n: number) => (Number.isFinite(n) ? [n] : []);
@@ -268,10 +285,21 @@ export function describePoint(trace: Trace, at: number): string {
   const start = `${step} is ${formatNumber(at)}`;
   // A ≠'s boundary is where the sound goes, but it's the one place the graph doesn't hold.
   const left = trace.excluded ? ", on the boundary, which is not included" : "";
+  // A piecewise function's ends at this place: the closed one is where it is, an open one is left out.
+  const ends = (trace.marks ?? []).filter((m) => Math.abs(m.at - at) < 1e-9);
+  const circles = ends
+    .map((m) =>
+      m.open
+        ? `, open circle where ${other} is ${formatNumber(m.value)} (not included)`
+        : values.some((value) => Math.abs(value - m.value) < 1e-9)
+          ? ", closed circle"
+          : `, closed circle where ${other} is ${formatNumber(m.value)}`,
+    )
+    .join("");
   if (!values.length) {
-    return trace.kind === "implicit" ? `${start}, the curve isn't here` : `${start}, ${other} is not defined`;
+    return trace.kind === "implicit" ? `${start}, the curve isn't here` : `${start}, ${other} is not defined${circles}`;
   }
-  if (values.length > 1) return `${start}, ${other} is ${orList(values.map(formatNumber))}${left}`;
+  if (values.length > 1) return `${start}, ${other} is ${orList(values.map(formatNumber))}${left}${circles}`;
   const value = values[0]!;
   const where =
     value > trace.high
@@ -286,7 +314,7 @@ export function describePoint(trace: Trace, at: number): string {
           ? `, on the ${step}-axis`
           : "";
   const open = trace.openEnds?.some((end) => Math.abs(end - at) < 1e-9) ? ", open circle (not included)" : "";
-  return `${start}, ${other} is ${formatNumber(value)}${where}${open}${left}`;
+  return `${start}, ${other} is ${formatNumber(value)}${where}${open}${left}${circles}`;
 }
 
 /** A tidy step of about a twentieth of the range: 1, 2 or 5 times a power of ten. */

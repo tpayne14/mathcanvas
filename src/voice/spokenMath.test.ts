@@ -104,6 +104,23 @@ describe("spoken math", () => {
     ["y is between 1 and 3", "1<y<3"],
     ["x is between negative 2 and 2", "-2<x<2"],
     ["y is between 1 and 3 or y is greater than 5", "1<y<3\\lor y>5"],
+    // Cases, said as pieces
+    [
+      "y equals x for x is less than 0 and 2 for x is greater than or equal to 0",
+      "y=\\begin{cases}x&x<0\\\\2&x\\ge 0\\end{cases}",
+    ],
+    [
+      "y equals x squared when x is less than negative 1 and 3 when x is at least negative 1",
+      "y=\\begin{cases}x^2&x<-1\\\\3&x\\ge -1\\end{cases}",
+    ],
+    [
+      "y equals x plus 1 if x is less than 0 and 2 otherwise",
+      "y=\\begin{cases}x+1&x<0\\\\2&\\text{otherwise}\\end{cases}",
+    ],
+    [
+      "y equals 2 for x is greater than 0 and less than 3 and x for x is at most 0 and 5 otherwise",
+      "y=\\begin{cases}2&x>0\\land x<3\\\\x&x\\le 0\\\\5&\\text{otherwise}\\end{cases}",
+    ],
     // "and" stays a filler word when nothing is being compared
     ["y equals 2 and a half x", "y=2\\frac{1}{2}x"],
     ["absolute value of x minus 2 end absolute value is at least 3", "\\left|x-2\\right|\\ge 3"],

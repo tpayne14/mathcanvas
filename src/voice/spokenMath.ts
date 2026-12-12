@@ -240,6 +240,8 @@ const PHRASES: [string, Tok][] = (
     ["is greater than or equal to", { t: "rel", v: "\\ge" }],
     ["greater than or equal to", { t: "rel", v: "\\ge" }],
     ["is at most", { t: "rel", v: "\\le" }],
+    ["at most", { t: "rel", v: "\\le" }],
+    ["at least", { t: "rel", v: "\\ge" }],
     ["is at least", { t: "rel", v: "\\ge" }],
     ["is not equal to", { t: "rel", v: "\\ne" }],
     ["not equal to", { t: "rel", v: "\\ne" }],
@@ -350,7 +352,7 @@ const PHRASES: [string, Tok][] = (
 
 /** Words with no meaning in math, skipped. ("and" and "a" are handled where they matter.) */
 /** Words that start a comparison: after an "and" that follows one, it joins two inequalities. */
-const RELATION_WORDS = /^(?:less|greater|equal|<|>|≤|≥)$/;
+const RELATION_WORDS = /^(?:less|greater|equal|least|most|<|>|≤|≥)$/;
 
 const FILLER = new Set(["the", "um", "uh", "comma", "then", "and", "so", "okay", "ok"]);
 
@@ -362,8 +364,8 @@ const SYMBOLS: [RegExp, string][] = [
   [/[×*·∙]/g, " times "],
   [/÷/g, " divided by "],
   [/[−–—]/g, "-"],
-  [/≤/g, " less than or equal to "],
-  [/≥/g, " greater than or equal to "],
+  [/≤|<=/g, " less than or equal to "],
+  [/≥|>=/g, " greater than or equal to "],
   [/≠/g, " not equal to "],
   [/±/g, " plus or minus "],
   [/\|/g, " | "],
@@ -889,7 +891,52 @@ function toLatex(n: Node): string {
 }
 
 /** Reads one heard phrase as math. */
+/**
+ * A piecewise function said as cases: "y equals x for x less than 0 and 2 for x at least 0" (also "when" and "if", and
+ * "…and 3 otherwise"). Each piece is an expression, then what it holds for. Null when it isn't said that way: it needs
+ * two "for"s, or one and an "otherwise" ("for" is also how "four" is heard, so one alone is left to read as a number).
+ */
+function spokenPiecewise(heard: string): SpokenMath | null {
+  const text = heard.toLowerCase().replace(/[,;]/g, " ").replace(/\s+/g, " ").trim();
+  const marker = /\b(?:for|when|if)\b/g;
+  const found = text.match(marker)?.length ?? 0;
+  const otherwise = /\botherwise\s*$/.test(text);
+  if (found < 2 && !(found === 1 && otherwise)) return null;
+  const segments = text
+    .replace(/\s*\botherwise\s*$/, "")
+    .split(marker)
+    .map((t) => t.trim());
+  const join = /^(.*)\s+(?:and then|then|and|else)\s+(.*)$/;
+  const first = spokenToLatex(segments[0]!);
+  if (!first.ok || !first.latex.includes("=")) return null;
+  const [name, firstExpression] = [
+    first.latex.slice(0, first.latex.indexOf("=")),
+    first.latex.slice(first.latex.indexOf("=") + 1),
+  ];
+  const rows: [string, string][] = [];
+  let expression = firstExpression;
+  for (let i = 1; i < segments.length; i++) {
+    const last = i === segments.length - 1;
+    const [said, next] =
+      last && !otherwise ? [segments[i]!, null] : (join.exec(segments[i]!)?.slice(1) ?? [null, null]);
+    if (said === null || said === undefined)
+      return { ok: false, error: "each piece needs what it holds for, then “and” and the next piece" };
+    const condition = spokenToLatex(said);
+    if (!condition.ok) return condition;
+    rows.push([expression, condition.latex]);
+    if (next !== null && next !== undefined) {
+      const following = spokenToLatex(next);
+      if (!following.ok) return following;
+      expression = following.latex;
+    }
+  }
+  if (otherwise) rows.push([expression, "\\text{otherwise}"]);
+  return { ok: true, latex: `${name}=\\begin{cases}${rows.map(([e, c]) => `${e}&${c}`).join("\\\\")}\\end{cases}` };
+}
+
 export function spokenToLatex(heard: string): SpokenMath {
+  const pieces = spokenPiecewise(heard);
+  if (pieces) return pieces;
   try {
     const latex = toLatex(new Parser(tokenize(heard)).parse());
     return { ok: true, latex };

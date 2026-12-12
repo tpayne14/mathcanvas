@@ -31,6 +31,21 @@ interface Graphable {
    * the inequality sign, is what `kind` and `evaluate` describe. Null for an equation.
    */
   readonly inequality: Inequality | null;
+  /**
+   * Set when the side solved for y (or x) is a piecewise function, from cases: its pieces, each an expression
+   * and the condition it holds on (as LaTeX; "otherwise" for the rest), so they can be told one by one and their
+   * ends marked. A piecewise function nested inside something else has no `pieces` listed. Null otherwise.
+   */
+  readonly piecewise: Piecewise | null;
+}
+
+export interface Piece {
+  readonly expression: string;
+  readonly condition: string;
+}
+
+export interface Piecewise {
+  readonly pieces: readonly Piece[];
 }
 
 export interface Inequality {
@@ -151,6 +166,30 @@ function parseUncached(latex: string): ParsedFunction {
   return readJson(expr.json as MathJson);
 }
 
+/** The pieces of a function made of cases, if that is what `side` is (or holds one somewhere inside it). */
+function piecewiseOf(side: MathJson): Piecewise | null {
+  if (!JSON.stringify(side).includes('"Which"')) return null;
+  if (!Array.isArray(side) || side[0] !== "Which") return { pieces: [] };
+  const latexOf = (node: MathJson) => {
+    try {
+      return ((ce.box(node as never).latex as string) ?? "")
+        .replace(/\\lt(?![a-zA-Z])/g, "<")
+        .replace(/\\gt(?![a-zA-Z])/g, ">");
+    } catch {
+      return "";
+    }
+  };
+  const pieces: Piece[] = [];
+  for (let i = 1; i + 1 < side.length; i += 2) {
+    const condition = side[i] as MathJson;
+    pieces.push({
+      expression: latexOf(side[i + 1] as MathJson),
+      condition: condition === "True" ? "otherwise" : latexOf(condition),
+    });
+  }
+  return { pieces };
+}
+
 /** One equation or inequality, as MathJSON. */
 function readJson(json: MathJson): ParsedFunction {
   const head = Array.isArray(json) ? json[0] : null;
@@ -205,10 +244,11 @@ function readJson(json: MathJson): ParsedFunction {
       parameters,
       level,
       inequality,
+      piecewise: piecewiseOf(side),
       evaluate: (at, values) => run({ ...values, [other]: at }),
     };
   }
-  return { ok: true, kind: "implicit", parameters, level, inequality };
+  return { ok: true, kind: "implicit", parameters, level, inequality, piecewise: null };
 }
 
 const cache = new Map<string, ParsedFunction>();

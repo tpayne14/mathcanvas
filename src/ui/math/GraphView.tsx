@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useGraphSound } from "../../audio/graphSound";
 import { graphLineWidth, graphTextSize } from "../../doc/factories";
 import type { Graph, Viewport } from "../../doc/types";
+import { PiecewiseMarks } from "./PiecewiseMarks";
 import { HATCH_ALPHA, onPattern, type Pattern } from "./hatch";
 import { parseShape, shapeHolds, type ParameterValues, type Shape } from "../../math/functions";
 import { parameterValues } from "../../math/graph";
@@ -414,6 +415,14 @@ export function GraphView({
           />
         ) : null}
       </div>
+      <PiecewiseMarks
+        functions={plot.functions}
+        parameters={plot.parameters}
+        view={liveView}
+        width={box.width}
+        height={box.height}
+        lineWidth={lineWidth}
+      />
       <AxisNumbers view={view} textSize={textSize} />
       <PlanePieces
         pieces={pieces ?? graph}
