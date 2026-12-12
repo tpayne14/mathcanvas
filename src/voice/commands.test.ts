@@ -38,6 +38,14 @@ describe("voice commands on the board", () => {
     ["graph y equals one half x minus 4", { kind: "plot", latex: "y=\\frac{1}{2}x-4" }],
     ["graph the line y equals 3x", { kind: "plot", latex: "y=3x" }],
     ["plot the function f of x equals sine of x", { kind: "plot", latex: "f\\left(x\\right)=\\sin\\left(x\\right)" }],
+    // Absolute value and not equal to, said and graphed (a graph's absolute value is told to end with "end absolute value")
+    ["graph y equals absolute value of x minus 2 end absolute value", { kind: "plot", latex: "y=\\left|x-2\\right|" }],
+    ["plot y equals the absolute value of x", { kind: "plot", latex: "y=\\left|x\\right|" }],
+    ["graph y is not equal to 2 x plus 1", { kind: "plot", latex: "y\\ne 2x+1" }],
+    ["graph y = |x - 2|", { kind: "plot", latex: "y=\\left|x-2\\right|" }],
+    ["plot y ≠ 2x + 1", { kind: "plot", latex: "y\\ne 2x+1" }],
+    ["graph x does not equal 3", { kind: "plot", latex: "x\\ne 3" }],
+    ["add a graph of y is not equal to x squared", { kind: "addGraph", latex: "y\\ne x^2" }],
     // Geometry
     ["add geometry", { kind: "addGeometry" }],
     ["new geometry", { kind: "addGeometry" }],

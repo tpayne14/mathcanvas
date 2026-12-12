@@ -34,12 +34,14 @@ interface Graphable {
 }
 
 export interface Inequality {
-  readonly sign: 1 | -1;
+  /** Which side of the edge it holds on: 1 above 0, −1 below, or 0 for ≠ (both sides, never the edge itself). */
+  readonly sign: 1 | -1 | 0;
   readonly strict: boolean;
 }
 
 /** Whether an inequality holds at a point, given its level there. */
 export function holds(inequality: Inequality, level: number): boolean {
+  if (inequality.sign === 0) return Number.isFinite(level) && level !== 0;
   const side = inequality.sign * level;
   return inequality.strict ? side > 0 : side >= 0;
 }
@@ -59,7 +61,7 @@ export type ParsedFunction =
   | (Graphable & { readonly kind: "implicit" })
   | { readonly ok: false; readonly error: string };
 
-const HINT = "Try something like y = 2x + 1, x^2 + y^2 = 25 or y < x^2.";
+const HINT = "Try something like y = 2x + 1, x^2 + y^2 = 25, y < x^2 or y ≠ x.";
 
 function fail(error: string): ParsedFunction {
   return { ok: false, error };
@@ -73,6 +75,8 @@ const INEQUALITIES: Readonly<Record<string, Inequality>> = {
   LessEqual: { sign: -1, strict: false },
   Greater: { sign: 1, strict: true },
   GreaterEqual: { sign: 1, strict: false },
+  /** ≠: everywhere but on the edge, so the edge is left out. */
+  NotEqual: { sign: 0, strict: true },
 };
 
 /**
@@ -146,7 +150,6 @@ function parseUncached(latex: string): ParsedFunction {
 
   const json = expr.json as MathJson;
   const head = Array.isArray(json) ? json[0] : null;
-  if (head === "NotEqual") return fail(`"Not equal to" can't be graphed. ${HINT}`);
   const inequality = typeof head === "string" ? (INEQUALITIES[head] ?? null) : null;
 
   // Without an equals sign, an expression in x is the right side of y = ….

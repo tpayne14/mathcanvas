@@ -39,6 +39,8 @@ export interface Trace {
   readonly crossings: readonly number[];
   /** Where a segment's open end leaves its point out, along the axis the sound moves along. Missing: nowhere. */
   readonly openEnds?: readonly number[];
+  /** True for the boundary of a ≠: the sound follows it, but no point of it is in what's shaded. */
+  readonly excluded?: boolean;
 }
 
 type Traced = Pick<Graph, "parameters" | "viewport">;
@@ -78,6 +80,12 @@ function rootsUp(level: (y: number) => number, low: number, high: number): numbe
 
 /** The curve of an equation on a coordinate plane, as the sound will move along it. An error if it can't be graphed. */
 export function traceFunction(latex: string, graph: Traced): Trace | { readonly error: string } {
+  const trace = traceCurve(latex, graph);
+  const parsed = parseFunction(latex);
+  return "error" in trace || !parsed.ok || parsed.inequality?.sign !== 0 ? trace : { ...trace, excluded: true };
+}
+
+function traceCurve(latex: string, graph: Traced): Trace | { readonly error: string } {
   const parsed = parseFunction(latex);
   if (!parsed.ok) return { error: parsed.error };
   const values = parameterValues(graph.parameters);
@@ -240,10 +248,12 @@ export function describePoint(trace: Trace, at: number): string {
   const [step, other] = trace.along === "x" ? ["x", "y"] : ["y", "x"];
   const values = trace.valuesAt(at);
   const start = `${step} is ${formatNumber(at)}`;
+  // A ≠'s boundary is where the sound goes, but it's the one place the graph doesn't hold.
+  const left = trace.excluded ? ", on the boundary, which is not included" : "";
   if (!values.length) {
     return trace.kind === "implicit" ? `${start}, the curve isn't here` : `${start}, ${other} is not defined`;
   }
-  if (values.length > 1) return `${start}, ${other} is ${orList(values.map(formatNumber))}`;
+  if (values.length > 1) return `${start}, ${other} is ${orList(values.map(formatNumber))}${left}`;
   const value = values[0]!;
   const where =
     value > trace.high
@@ -258,7 +268,7 @@ export function describePoint(trace: Trace, at: number): string {
           ? `, on the ${step}-axis`
           : "";
   const open = trace.openEnds?.some((end) => Math.abs(end - at) < 1e-9) ? ", open circle (not included)" : "";
-  return `${start}, ${other} is ${formatNumber(value)}${where}${open}`;
+  return `${start}, ${other} is ${formatNumber(value)}${where}${open}${left}`;
 }
 
 /** A tidy step of about a twentieth of the range: 1, 2 or 5 times a power of ten. */

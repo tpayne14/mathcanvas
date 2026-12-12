@@ -30,7 +30,7 @@ The owner's own items, from the roadmap. (The prototype testing, 0.3, was judged
 
 ## In progress
 
-- **C1. Absolute value and ≠ (2.11)** — claimed 12 December 2026, session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ
+Nothing now.
 
 ---
 
@@ -42,7 +42,7 @@ Phase 2, in two tracks at once (the owner's decision, 9 December 2026). Steps ar
 
 **Track B, 2.10 algebra tiles and X-box:** done (B4 checked it).
 
-**Track C, 2.11 the graphing gaps (in order, C1 is in progress):**
+**Track C, 2.11 the graphing gaps (in order, C1 is done):**
 
 1. **C2. Compound inequalities on the plane**, shaded with patterns so the region is clear without color.
 2. **C3. Piecewise functions**, entered as cases in MathLive, with open and closed ends marked by shape.
@@ -63,6 +63,7 @@ Phase 2, in two tracks at once (the owner's decision, 9 December 2026). Steps ar
 ## Done
 
 - **12 December 2026:** Phase 2, Step D1 (pages, 2.12): a board is a set of pages (`pages` in the document, and a `page` on each object; a board saved before pages loads unchanged as one page and is saved without the list), changed only by new checked commands (add, delete with its work, name, move; undo brings a deleted page and its work back) and kept in Yjs beside the objects. The page being looked at is each person's own; the board, the List, scanning, reading order, voice and Read aloud all show that page only. A List drawer panel and a bottom-left page bar (with two or more pages) go between pages with buttons, Alt + Page Down and Up, and "next page", "go to page 3", "add a page", "rename this page to…", "delete this page"; each arrival is read aloud. Also a fix first: the contextual bar of a tall object at the Largest size goes beside or over it, never to the top edge under the corners. Unit and property tests in `sync.test.ts`, and `e2e/pages.spec.ts`. See Progress in [`phase2-plan.md`](../phase2-plan.md).
+- **12 December 2026:** Phase 2, Step C1 (absolute value and ≠, 2.11): `y = |x − 2|` is told as a V (vertex, slopes, intercepts); `y ≠ …`, `x ≠ …` and any curve with ≠ are drawn with a dashed boundary and diagonal hatching on both sides, told in words ("shaded above and below the boundary, with hatching") and played as sound ("on the boundary, which is not included"); typed, by voice ("graph y is not equal to 2 x plus 1") and in the command box. See Progress in [`phase2-plan.md`](../phase2-plan.md).
 - **11 December 2026:** Phase 2, Step B4 (check Track B, 2.10): one problem (make tiles, solve 2x + 3 = 7 on a mat, factor x² + 5x + 6 in an X-box) taken through the whole track with two switches only, dwell only and voice only (`e2e/track-b.spec.ts`); axe at the Largest size in every theme on a mat and an X-box; read-aloud of both; a new section 6b-3 of the screen-reader checklist; the prototype shows algebra tiles and an X-box. Gaps fixed: a switch or dwell user could not fill an X-box (bar menu Change a box, +1 and −1 buttons, "x box top add 1"); Done typing cancelled Add object's Formula dialog; the keyboard's button put the big keyboard away on its second use; "add two x tiles" refused with an equation selected. Roadmap 2.10 can be marked Done.
 - **11 December 2026:** Phase 2, Step M9 (check Track M): 2x + 3 = 11 solved with dwell only, two switches only and voice only (`e2e/track-m.spec.ts`); axe on the big keyboard with suggestions in every theme at Largest; fixed four gaps (the keyboard covering the Add object dialog, Done typing closing that dialog, no voice way to leave solving, and the Fraction and Power island buttons' names); screen-reader checklist section 12; prototype has the Suggestions row (not republished). See Progress in [`phase2-plan.md`](../phase2-plan.md).
 - **11 December 2026:** Phase 2, Step B3 (X-box factoring, 2.10): a guided X-box for a x² + b x + c, made from an equation ("Factor in an X-box", or "make an x box"), the four boxes filled in by typing numbers in the details panel or by voice and the command box ("x box factors 2 and 3"), each box checked in words and a mark, hints in turn, and the factored form written to the equation once the solver agrees. Checked with keyboard only, voice, two switches and axe in every theme.
