@@ -18,17 +18,21 @@ import * as Y from "yjs";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import { applyCommand, graphLinkOf, type Command } from "./commands";
 import { deepEqual } from "./equality";
+import { currentPageId } from "./pages";
 import {
+  DEFAULT_PAGE_ID,
   type DocObject,
   emptyDocument,
   type ObjectId,
   objectOf,
+  pagesOf,
   withoutGraphLink,
+  withPages,
   type WorkspaceDocument,
 } from "./types";
 import { DocumentFormatError } from "./validate";
 import { writeDiff } from "./ydiff";
-import { compareOrder, LOAD_ORIGIN, objectEntries, objectsOf, readObject, toYDoc } from "./ydoc";
+import { compareOrder, LOAD_ORIGIN, objectEntries, objectsOf, pagesMapOf, readObject, readPages, toYDoc } from "./ydoc";
 
 export interface HistoryEntry {
   /** The command (for a merged burst, the latest one). */
@@ -58,6 +62,11 @@ export interface LogEntry {
 export interface WorkspaceState {
   readonly doc: WorkspaceDocument;
   readonly selection: readonly ObjectId[];
+  /**
+   * The page being looked at (Track D). View state, not part of the document, so two people on one board can be on
+   * different pages. It may name a page that's gone (another device deleted it): read it with `currentPageId`.
+   */
+  readonly page: ObjectId;
   /** Undo steps, oldest first, in step with the UndoManager's undo stack. */
   readonly past: readonly HistoryEntry[];
   /** Redo steps, the next one to redo last, in step with its redo stack. */
@@ -79,6 +88,8 @@ export interface WorkspaceState {
    */
   discard(label: string): boolean;
   select(ids: readonly ObjectId[]): void;
+  /** Looks at another page of the board (nothing selected there). False if the board has no such page. */
+  setPage(id: ObjectId): boolean;
   /** Replaces the document without recording history (startup restore). */
   load(doc: WorkspaceDocument): void;
   /**
@@ -158,10 +169,11 @@ export function createWorkspaceStore(
   const ydoc = new Y.Doc();
   if (options.clientID !== undefined) ydoc.clientID = options.clientID;
   const objects = objectsOf(ydoc);
+  const pagesMap = pagesMapOf(ydoc);
   /** This store's own changes: the only ones its UndoManager records. */
   const localOrigin = { store: "local" };
   // captureTimeout is never reached: steps merge only when execute doesn't call stopCapturing.
-  const undoManager = new Y.UndoManager(objects, {
+  const undoManager = new Y.UndoManager([objects, pagesMap], {
     trackedOrigins: new Set([localOrigin]),
     captureTimeout: Number.POSITIVE_INFINITY,
   });
@@ -171,6 +183,8 @@ export function createWorkspaceStore(
   /** Ids whose Y.Map changed (or appeared or went) since the plain document was last rebuilt. */
   const dirty = new Set<ObjectId>();
   let orderDirty = false;
+  /** Whether the pages' Y.Map changed since the plain document was last rebuilt. */
+  let pagesDirty = false;
   /** True while the store itself is changing the Y.Doc: it rebuilds `doc` when it's done, in the same `set`. */
   let busy = false;
   /** The step execute is writing: put on the stack item the UndoManager adds or updates. */
@@ -189,13 +203,20 @@ export function createWorkspaceStore(
         if (event.keysChanged.has("z")) orderDirty = true;
       }
     }
-    // Someone else's change (later: storage, other people): show it now.
-    if (!busy) {
-      const state = store.getState();
-      const doc = rebuild(state.doc);
-      if (doc !== state.doc) store.setState({ doc, selection: pruneSelection(state.selection, doc) });
-    }
+    showOthers();
   });
+  pagesMap.observeDeep(() => {
+    pagesDirty = true;
+    showOthers();
+  });
+
+  /** Someone else's change (later: storage, other people): show it now. */
+  function showOthers() {
+    if (busy) return;
+    const state = store.getState();
+    const doc = rebuild(state.doc);
+    if (doc !== state.doc) store.setState({ doc, selection: pruneSelection(state.selection, doc) });
+  }
 
   undoManager.on("stack-item-added", ({ stackItem }) => {
     // Undo and redo move a step from one stack to the other: it keeps what it remembers.
@@ -226,7 +247,7 @@ export function createWorkspaceStore(
    * whole document when nothing in it differs.
    */
   function rebuild(previous: WorkspaceDocument, expected?: WorkspaceDocument): WorkspaceDocument {
-    if (dirty.size === 0 && !orderDirty) return previous;
+    if (dirty.size === 0 && !orderDirty && !pagesDirty) return previous;
     let framesChanged = false;
     let graphsChanged = false;
     for (const id of dirty) {
@@ -296,10 +317,25 @@ export function createWorkspaceStore(
       orderDirty = false;
     }
 
+    let pages = previous.pages;
+    if (pagesDirty) {
+      const stored = withPages(previous, readPages(pagesMap)).pages;
+      if (!deepEqual(stored, pages)) pages = stored;
+      pagesDirty = false;
+    }
+    if (expected && deepEqual(expected.pages, pages)) pages = expected.pages;
+
     const objectsRecord = Object.fromEntries(next) as Record<ObjectId, DocObject>;
-    if (expected && order === expected.order && sameObjects(objectsRecord, expected.objects)) return expected;
-    if (order === previous.order && sameObjects(objectsRecord, previous.objects)) return previous;
-    return { schemaVersion: 1, objects: objectsRecord, order };
+    if (
+      expected &&
+      order === expected.order &&
+      pages === expected.pages &&
+      sameObjects(objectsRecord, expected.objects)
+    )
+      return expected;
+    if (order === previous.order && pages === previous.pages && sameObjects(objectsRecord, previous.objects))
+      return previous;
+    return { schemaVersion: 1, objects: objectsRecord, order, ...(pages ? { pages } : {}) };
   }
 
   /** Runs `change` on the Y.Doc, then rebuilds the document once, sharing references with `expected`. */
@@ -424,6 +460,7 @@ export function createWorkspaceStore(
     return {
       doc: initial,
       selection: [],
+      page: DEFAULT_PAGE_ID,
       past: [],
       future: [],
       lastEvent: null,
@@ -525,6 +562,14 @@ export function createWorkspaceStore(
         const current = get().selection;
         if (next.length === current.length && next.every((id, i) => id === current[i])) return;
         set({ selection: [...next] });
+      },
+
+      setPage(id) {
+        const state = get();
+        if (!pagesOf(state.doc).some((p) => p.id === id)) return false;
+        if (id === currentPageId(state.doc, state.page)) return true;
+        set({ page: id, selection: [] });
+        return true;
       },
 
       load(doc) {

@@ -14,6 +14,7 @@ import {
   type FrameActions,
 } from "./frameActions";
 import { frameContents } from "./frames";
+import { currentPageId, newPage, pageObjectIds, pageTarget, stampPage, type PageTarget } from "./pages";
 import { canLink, linkName, webLink } from "./links";
 import { withBindings } from "./bindings";
 import { formatPoint, roundForDisplay, scalePoints } from "./geometry";
@@ -30,6 +31,11 @@ import {
   objectOf,
   type ObjectPatch,
   type ObjectStyle,
+  type Page,
+  PAGE_NAME_MAX,
+  PAGES_MAX,
+  pageName,
+  pagesOf,
   type Point,
   type ShapeKind,
   type Size,
@@ -152,6 +158,22 @@ export interface WorkspaceActions extends MathActions, FrameActions, GeometryAct
   applyChanges(changes: readonly ObjectChange[], options?: { coalesce?: string }): boolean;
   replaceDocument(doc: WorkspaceDocument, label: string): boolean;
   clear(): boolean;
+  /**
+   * Adds a page after the one being looked at and goes to it (one undo step). A name is optional (an unnamed page
+   * is told by its place). Null if the board has as many pages as it can.
+   */
+  addPage(name?: string): Page | null;
+  /**
+   * Goes to a page: "next", "previous", "first", "last" or its number (1 is the first). Nothing changes on the
+   * board and nothing is selected. Null if there is no such page.
+   */
+  goToPage(target: PageTarget | ObjectId): Page | null;
+  /** Names a page (the one being looked at when no id is given); an empty name makes it unnamed. */
+  renamePage(name: string, id?: ObjectId): boolean;
+  /** Takes a page and what's on it away (the one being looked at when no id is given) and goes to the next. False for the last page. */
+  deletePage(id?: ObjectId): boolean;
+  /** Moves a page to a place among the pages (1 is the first); the one being looked at when no id is given. */
+  movePage(place: number, id?: ObjectId): boolean;
   undo(): boolean;
   redo(): boolean;
   select(ids: readonly ObjectId[]): void;
@@ -163,15 +185,17 @@ const NEW_GRAPH_GAP = 40;
 export function createActions(store: WorkspaceStore): WorkspaceActions {
   const doc = () => store.getState().doc;
   const get = (id: ObjectId) => objectOf(doc(), id);
+  // What a change adds goes on the page being looked at (the store takes commands as they are: see `stampPage`).
+  const run = (command: Command, label: string, options?: { select?: readonly ObjectId[]; coalesce?: string }) =>
+    store.getState().execute(stampPage(command, currentPageId(doc(), store.getState().page)), label, options);
   // Every change carries what joined arrows and lines need to follow it (bindings.ts), in the same undo step.
   const execute = (command: Command, label: string, select?: readonly ObjectId[]) =>
-    store.getState().execute(withBindings(doc(), command), label, select ? { select } : undefined);
+    run(withBindings(doc(), command), label, select ? { select } : undefined);
 
   const actions: WorkspaceActions = {
     ...createMathActions({
       get,
-      execute: (command, label, coalesce) =>
-        store.getState().execute(command, label, coalesce ? { coalesce } : undefined),
+      execute: (command, label, coalesce) => run(command, label, coalesce ? { coalesce } : undefined),
       autoLabel: (obj) => nextAutoLabel(doc(), obj),
       linked: (graph) => linkedFunctions(doc(), graph),
     }),
@@ -179,7 +203,7 @@ export function createActions(store: WorkspaceStore): WorkspaceActions {
     ...createGeometryActions({
       get,
       execute: (command, label, coalesce) =>
-        store.getState().execute(withBindings(doc(), command), label, coalesce ? { coalesce } : undefined),
+        run(withBindings(doc(), command), label, coalesce ? { coalesce } : undefined),
     }),
 
     addText(input) {
@@ -487,9 +511,15 @@ export function createActions(store: WorkspaceStore): WorkspaceActions {
         const deleted = new Set(deletes.map((d) => d.id));
         const finalIds = [...current.order.filter((id) => !deleted.has(id)), ...adds.map((a) => a.id)];
         const finalSet = new Set(finalIds);
-        const wanted = reorder.order.filter((id) => finalSet.has(id));
+        // The view reports the page it shows: what is on the other pages keeps its places, and the page's
+        // objects take the places the page had, in the new order (with one page that is every place).
+        const here = new Set(pageObjectIds(current, currentPageId(current, store.getState().page)));
+        for (const a of adds) here.add(a.id);
+        const wanted = reorder.order.filter((id) => finalSet.has(id) && here.has(id));
         const wantedSet = new Set(wanted);
-        const order = [...wanted, ...finalIds.filter((id) => !wantedSet.has(id))];
+        const mine = [...wanted, ...finalIds.filter((id) => here.has(id) && !wantedSet.has(id))];
+        let next = 0;
+        const order = finalIds.map((id) => (here.has(id) ? mine[next++]! : id));
         commands.push({ type: "setOrder", order });
       }
       if (commands.length === 0) return false;
@@ -524,7 +554,7 @@ export function createActions(store: WorkspaceStore): WorkspaceActions {
         label = `Changed ${plural(total, "object")}`;
       }
       if (options?.coalesce) {
-        return store.getState().execute(withBindings(current, { type: "batch", commands }), label, options);
+        return run(withBindings(current, { type: "batch", commands }), label, options);
       }
       return execute({ type: "batch", commands }, label);
     },
@@ -536,7 +566,69 @@ export function createActions(store: WorkspaceStore): WorkspaceActions {
     clear() {
       const current = doc();
       if (current.order.length === 0) return false;
-      return execute({ type: "replace", doc: { ...current, objects: {}, order: [] } }, "Cleared the board", []);
+      const { pages: _pages, ...bare } = current;
+      return execute({ type: "replace", doc: { ...bare, objects: {}, order: [] } }, "Cleared the board", []);
+    },
+
+    addPage(name = "") {
+      const current = doc();
+      const pages = pagesOf(current);
+      if (pages.length >= PAGES_MAX) return null;
+      const here = pages.findIndex((p) => p.id === currentPageId(current, store.getState().page));
+      const page = newPage(name.trim().slice(0, PAGE_NAME_MAX));
+      const ok = store
+        .getState()
+        .execute({ type: "addPage", page, index: here + 1 }, `Added page ${here + 2}`, { select: [] });
+      if (!ok) return null;
+      store.getState().setPage(page.id);
+      return page;
+    },
+
+    goToPage(target) {
+      const state = store.getState();
+      const from = currentPageId(state.doc, state.page);
+      const page =
+        typeof target === "string" && !["next", "previous", "first", "last"].includes(target)
+          ? (pagesOf(state.doc).find((p) => p.id === target) ?? null)
+          : pageTarget(state.doc, from, target as PageTarget);
+      if (!page) return null;
+      state.setPage(page.id);
+      return page;
+    },
+
+    renamePage(name, id) {
+      const state = store.getState();
+      const page = id ?? currentPageId(state.doc, state.page);
+      const clean = name.trim().slice(0, PAGE_NAME_MAX);
+      if (!pagesOf(state.doc).some((p) => p.id === page)) return false;
+      return state.execute(
+        { type: "renamePage", id: page, name: clean },
+        clean ? `Named ${pageName(state.doc, page)} “${clean}”` : `Took the name off ${pageName(state.doc, page)}`,
+      );
+    },
+
+    deletePage(id) {
+      const state = store.getState();
+      const pages = pagesOf(state.doc);
+      const page = id ?? currentPageId(state.doc, state.page);
+      const at = pages.findIndex((p) => p.id === page);
+      if (at < 0 || pages.length < 2) return false;
+      const said = `Deleted ${pageName(state.doc, page)}`;
+      // Before it goes, look at the page that takes its place.
+      if (page === currentPageId(state.doc, state.page)) state.setPage(pages[at + 1]?.id ?? pages[at - 1]!.id);
+      const ok = state.execute({ type: "deletePage", id: page }, said, { select: [] });
+      if (!ok) state.setPage(page);
+      return ok;
+    },
+
+    movePage(place, id) {
+      const state = store.getState();
+      const page = id ?? currentPageId(state.doc, state.page);
+      if (!pagesOf(state.doc).some((p) => p.id === page)) return false;
+      return state.execute(
+        { type: "movePage", id: page, index: place - 1 },
+        `Moved ${pageName(state.doc, page)} to place ${Math.max(1, Math.min(place, pagesOf(state.doc).length))}`,
+      );
     },
 
     undo: () => store.getState().undo(),

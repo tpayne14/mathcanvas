@@ -19,6 +19,7 @@
  * as math said into a field, and always lands in a field to check before it's
  * placed.
  */
+import type { PageTarget } from "../doc/pages";
 import type { TileKind } from "../doc/types";
 import { EMPTY_SYSTEM } from "../math/systemRows";
 import type { AppTool } from "../ui/tools";
@@ -46,6 +47,14 @@ export type BoardCommand =
   | { readonly kind: "linkGraph" }
   /** The selected equation or table let go of its graph. */
   | { readonly kind: "unlinkGraph" }
+  /** Go to another page of the board: "next page", "go to page 3". */
+  | { readonly kind: "page"; readonly to: PageTarget }
+  /** A new page after this one, gone to. */
+  | { readonly kind: "addPage" }
+  /** The page being looked at named (an empty name takes its name off). */
+  | { readonly kind: "renamePage"; readonly name: string }
+  /** The page being looked at taken away, with what's on it (undo brings it back). */
+  | { readonly kind: "deletePage" }
   /** A new, empty set of algebra tiles in the middle of the view. */
   | { readonly kind: "addTilesSet" }
   /** Algebra tiles added or taken away: "add two x tiles". On the selected set, the only set, or a new one. */
@@ -166,6 +175,31 @@ function table<C>(entries: [C, string[]][]): Map<string, C> {
 // ---------------------------------------------------------------- board
 
 const BOARD_PHRASES = table<BoardCommand>([
+  [
+    { kind: "page", to: "next" },
+    ["next page", "go to the next page", "go to next page", "turn the page", "page forward", "forward a page"],
+  ],
+  [
+    { kind: "page", to: "previous" },
+    ["previous page", "go to the previous page", "go to previous page", "go back a page", "back a page", "page back"],
+  ],
+  [{ kind: "page", to: "first" }, ["first page", "go to the first page", "go to first page", "back to the first page"]],
+  [{ kind: "page", to: "last" }, ["last page", "go to the last page", "go to last page"]],
+  [
+    { kind: "addPage" },
+    ["add a page", "add page", "new page", "add a new page", "make a new page", "add another page", "another page"],
+  ],
+  [
+    { kind: "deletePage" },
+    [
+      "delete this page",
+      "delete the page",
+      "delete page",
+      "remove this page",
+      "remove the page",
+      "delete current page",
+    ],
+  ],
   [
     { kind: "addTilesSet" },
     [
@@ -719,6 +753,21 @@ function parseXbox(text: string): BoardParse {
   return { command: { kind: "xboxSet", box, values: values as number[] } };
 }
 
+/** "go to page 3", "page three", "open page 2": a page by its number. */
+const PAGE_NUMBER_PATTERN = /^(?:(?:go to|show|open|turn to|switch to|jump to)\s+)?page\s+(.+)$/i;
+/** "rename this page to Warm-up", "name the page Warm-up", "call this page Warm-up". */
+const PAGE_NAME_PATTERN = /^(?:rename|name|call|title)\s+(?:this|the(?: current)?)\s+page(?:\s+(?:to|as))?\s+(.+)$/i;
+
+function parsePage(text: string): BoardParse {
+  let m = PAGE_NAME_PATTERN.exec(text);
+  if (m) return { command: { kind: "renamePage", name: m[1]!.trim() } };
+  m = PAGE_NUMBER_PATTERN.exec(text);
+  if (!m) return null;
+  const number = spokenNumber(m[1]!.trim());
+  if (number === null || !Number.isInteger(number)) return null;
+  return { command: { kind: "page", to: number } };
+}
+
 const SPLIT_PATTERN =
   /^(?:split|share|divide)(?:\s+(?:the\s+)?tiles)?\s+(?:in|into|between)\s+(\d+|two|to|too|three|four|for|five|six|seven|eight|nine|ten)\s+(?:equal\s+)?groups?$/i;
 
@@ -726,6 +775,8 @@ function parseBoard(text: string): BoardParse {
   if (!text) return null;
   const fixed = BOARD_PHRASES.get(asPhrase(text));
   if (fixed) return { command: fixed };
+  const page = parsePage(text);
+  if (page) return page;
   const xbox = parseXbox(text);
   if (xbox) return xbox;
   const split = SPLIT_PATTERN.exec(text);
@@ -972,6 +1023,11 @@ export const VOICE_COMMANDS: { readonly where: string; readonly rows: readonly [
         "“interactive mode”",
         "Open the selected graph in Interactive graphing, to place points, lines and shading by dragging",
       ],
+      [
+        "“next page”, “previous page”, “go to page 3”, “first page”, “last page”",
+        "Go to another page of the board (each is read aloud as you arrive)",
+      ],
+      ["“add a page”, “rename this page to Warm-up”, “delete this page”", "Add, name or delete a page"],
       ["“add geometry”", "A new geometry object, opened in Geometry mode to add shapes"],
       ["“geometry mode”", "Open the selected geometry in Geometry mode, to add, move and reshape shapes"],
       [

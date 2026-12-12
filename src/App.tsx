@@ -36,6 +36,8 @@ import type {
 } from "./doc/types";
 import { ErrorBoundary } from "./ui/ErrorBoundary";
 import { HIGHLIGHTER_COLORS } from "./doc/palette";
+import { pageAnnouncement, shownDoc, shownPage } from "./doc/pages";
+import { pagesOf } from "./doc/types";
 import { useWorkspace, workspace as defaultWorkspace, type Workspace } from "./doc/workspace";
 import { loadSavedBoard, startAutosave, useSaveStatus, type MathCanvasDB } from "./persistence/autosave";
 import { downloadDocument, parseDocumentFile } from "./persistence/file";
@@ -52,6 +54,7 @@ import { LinkGraphDialog } from "./ui/LinkGraphDialog";
 import { Inspector } from "./ui/Inspector";
 import { type MenuItem } from "./ui/MainMenu";
 import { OutlinePanel } from "./ui/OutlinePanel";
+import { PageBar, PagesPanel } from "./ui/PageControls";
 import { ReadingStrip } from "./ui/ReadingStrip";
 import { SettingsDialog } from "./ui/SettingsDialog";
 import { ShortcutsDialog } from "./ui/ShortcutsDialog";
@@ -177,7 +180,9 @@ export interface AppProps {
 export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   useKeyboardGuard();
   const { store, actions } = workspace;
-  const doc = useWorkspace((s) => s.doc, workspace);
+  const doc = useWorkspace(shownDoc, workspace);
+  const page = useWorkspace(shownPage, workspace);
+  const pages = useWorkspace((s) => pagesOf(s.doc), workspace);
   const selection = useWorkspace((s) => s.selection, workspace);
   const lastPast = useWorkspace((s) => s.past[s.past.length - 1]?.label, workspace);
   const lastFuture = useWorkspace((s) => s.future[s.future.length - 1]?.label, workspace);
@@ -213,7 +218,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   useDwell(canvas, (id) => actions.select([id]));
   useScanning({
     objects: () => {
-      const current = store.getState().doc;
+      const current = shownDoc(store.getState());
       return readingOrder(current).map((id) => ({ id, label: displayName(current.objects[id]!) }));
     },
     box: (id) => canvas.current?.screenBounds(id) ?? null,
@@ -353,6 +358,17 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     [store],
   );
 
+  // Say each page on arriving at it: "Page 2 of 4, 3 things" (by a button, a key, the voice or an undo).
+  useEffect(() => {
+    let was = shownPage(store.getState());
+    return store.subscribe((state) => {
+      const now = shownPage(state);
+      if (now === was) return;
+      was = now;
+      announce(pageAnnouncement(state.doc, now));
+    });
+  }, [store]);
+
   // Undo/redo belong to the app, not the canvas library, so they work everywhere
   // and go through the command history. Text fields keep their own undo.
   useEffect(() => {
@@ -366,6 +382,15 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
           return;
         e.preventDefault();
         cycleRegion(e.shiftKey);
+        return;
+      }
+      // Alt + Page Down and Alt + Page Up turn the page (Track D).
+      if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === "PageDown" || e.key === "PageUp")) {
+        if (document.querySelector("dialog[open]")) return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (!actions.goToPage(e.key === "PageDown" ? "next" : "previous"))
+          announce(e.key === "PageDown" ? "That's the last page" : "That's the first page");
         return;
       }
       const mod = e.ctrlKey || e.metaKey;
@@ -1332,7 +1357,9 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                     readLabel={selection.length ? "Read selected" : "Read board"}
                     speechSupported={reader.supported}
                     onRead={() =>
-                      reader.read(selectedObjects.length ? textForObjects(selectedObjects, doc) : textForBoard(doc))
+                      reader.read(
+                        selectedObjects.length ? textForObjects(selectedObjects, doc) : textForBoard(doc, page),
+                      )
                     }
                     hint={
                       phoneDrawerOpen ? (
@@ -1396,6 +1423,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                       onResetZoom={() => canvas.current?.resetZoom()}
                       onFit={() => canvas.current?.fitToContent()}
                     />
+                    <PageBar pages={pages} current={page} actions={actions} />
                     {/* Saving is silent; only a browser that can't save gets a warning on screen. */}
                     {saveStatus === "unavailable" ? (
                       <p className="pointer-events-auto flex items-center gap-1 self-center rounded-md border-2 border-danger bg-bg px-2 py-1 text-sm font-semibold text-danger">
@@ -1653,6 +1681,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
               inert={covered}
               returnFocus={listButton}
             >
+              <PagesPanel pages={pages} current={page} actions={actions} />
               <div id="outline-region" tabIndex={-1} className="flex min-h-0 flex-1 flex-col">
                 <OutlinePanel
                   doc={doc}

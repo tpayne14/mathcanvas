@@ -115,6 +115,12 @@ export function allSuggestions(): Suggestion[] {
       words: "values grid rows columns",
       run: { type: "tool", tool: "table" },
     },
+    board("page-add", "Add a page", "Add", "new page lesson worksheet", { kind: "addPage" }),
+    board("page-next", "Next page", "Go", "forward turn lesson", { kind: "page", to: "next" }),
+    board("page-previous", "Previous page", "Go", "back lesson", { kind: "page", to: "previous" }),
+    board("page-first", "First page", "Go", "start lesson", { kind: "page", to: "first" }),
+    board("page-last", "Last page", "Go", "end lesson", { kind: "page", to: "last" }),
+    board("page-delete", "Delete this page", "Edit", "remove lesson", { kind: "deletePage" }),
     board("add-tiles", "Add algebra tiles", "Add", "x squared factoring zero pairs mat", { kind: "addTilesSet" }),
     board("tiles-mat", "Make an equation mat (tiles on each side)", "Edit", "equation algebra tiles solve balance", {
       kind: "tilesMat",

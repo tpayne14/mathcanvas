@@ -40,6 +40,11 @@ const EVERYWHERE: Shortcut[] = [
   },
   { what: "Move around the board", keys: ["Arrows"], detail: "With nothing selected. Add Shift to move further." },
   { what: "Straight, or at 45°", keys: ["Shift + drag"], detail: "With a shape or line tool." },
+  {
+    what: "Next or previous page",
+    keys: ["Alt + Page Down", "Alt + Page Up"],
+    detail: "On a board with more than one page. Each page is read out as you arrive. The List drawer adds pages.",
+  },
   { what: "Show or hide the grid", keys: ["Ctrl + '"] },
   { what: "This list", keys: ["?"] },
 ];

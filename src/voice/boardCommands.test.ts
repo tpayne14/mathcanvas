@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createEquation } from "../doc/factories";
+import { shownDoc } from "../doc/pages";
 import { createWorkspace } from "../doc/workspace";
 import { findObjects, runBoardCommand, type BoardContext } from "./boardCommands";
 import { boardCommand } from "./commands";
@@ -289,5 +290,84 @@ describe("the X-box by voice and the command box", () => {
     say("x box product 1");
     say("x box sum 1");
     expect(say("x box hint")).toMatchObject({ message: expect.stringContaining("quadratic formula") });
+  });
+});
+
+describe("pages by voice and the command box", () => {
+  const setup = () => {
+    const workspace = createWorkspace();
+    const ctx = { workspace, canvas: null } as unknown as BoardContext;
+    const say = (text: string) => {
+      const parsed = boardCommand([text]);
+      if (parsed?.kind !== "command") throw new Error(`not a command: ${text}`);
+      return runBoardCommand(parsed.command, ctx);
+    };
+    const shown = () => shownDoc(workspace.store.getState());
+    return { workspace, say, shown };
+  };
+
+  it("adds pages, goes between them by number and name, and says where it is", () => {
+    const { workspace, say, shown } = setup();
+    workspace.actions.addText({ text: "First", position: { x: 0, y: 0 } });
+    expect(say("add a page")).toMatchObject({
+      ok: true,
+      message: expect.stringContaining("Page 2 of 2, nothing on it"),
+    });
+    workspace.actions.addText({ text: "Second", position: { x: 0, y: 0 } });
+    expect(shown().order).toHaveLength(1);
+    expect(say("first page")).toMatchObject({ ok: true, message: "Page 1 of 2, 1 thing" });
+    expect(shown().order).toHaveLength(1);
+    expect((shown().objects[shown().order[0]!] as { text: string }).text).toBe("First");
+    expect(say("go to page 2")).toMatchObject({ ok: true, message: "Page 2 of 2, 1 thing" });
+    expect(say("next page")).toEqual({ ok: false, message: "That's the last page." });
+    expect(say("go to page 7")).toEqual({ ok: false, message: "There is no page 7. This board has 2 pages." });
+    expect(say("previous page")).toMatchObject({ ok: true });
+    expect(say("previous page")).toEqual({ ok: false, message: "That's the first page." });
+  });
+
+  it("names a page, and says the name on arriving", () => {
+    const { say } = setup();
+    say("add a page");
+    expect(say("rename this page to Warm-up")).toMatchObject({ ok: true });
+    expect(say("first page")).toMatchObject({ message: "Page 1 of 2, nothing on it" });
+    expect(say("last page")).toMatchObject({ message: "Warm-up, page 2 of 2, nothing on it" });
+    expect(say("rename this page to Warm-up")).toMatchObject({ ok: false });
+  });
+
+  it("deletes the page being looked at, says undo brings it back, and refuses the last page", () => {
+    const { workspace, say } = setup();
+    expect(say("delete this page")).toEqual({ ok: false, message: "A board always keeps at least one page." });
+    say("add a page");
+    workspace.actions.addText({ text: "Gone", position: { x: 0, y: 0 } });
+    const done = say("delete this page");
+    expect(done).toMatchObject({ ok: true, message: expect.stringContaining("Say undo to bring it back") });
+    expect(workspace.store.getState().doc.order).toHaveLength(0);
+    workspace.actions.undo();
+    expect(workspace.store.getState().doc.order).toHaveLength(1);
+  });
+
+  it("reads the page, with where it is, when there is more than one", () => {
+    const { workspace, say } = setup();
+    workspace.actions.addText({ text: "Hello", position: { x: 0, y: 0 } });
+    const spoken: string[] = [];
+    const ctx = { workspace, canvas: null, read: (text: string) => spoken.push(text) } as unknown as BoardContext;
+    runBoardCommand({ kind: "read", what: "board" }, ctx);
+    expect(spoken[0]).toMatch(/^The board has 1 object\./);
+    say("add a page");
+    workspace.actions.addText({ text: "Second page", position: { x: 0, y: 0 } });
+    runBoardCommand({ kind: "read", what: "board" }, ctx);
+    expect(spoken[1]).toMatch(/^Page 2 of 2\. The page has 1 object\./);
+    expect(spoken[1]).toContain("Second page");
+    expect(spoken[1]).not.toContain("Hello");
+  });
+
+  it("finds and selects only what is on this page", () => {
+    const { workspace, say } = setup();
+    workspace.actions.addShape({ kind: "rectangle", position: { x: 0, y: 0 } });
+    say("add a page");
+    expect(say("select all")).toMatchObject({ ok: false });
+    workspace.actions.addShape({ kind: "ellipse", position: { x: 0, y: 0 } });
+    expect(say("select all")).toMatchObject({ ok: true });
+    expect(workspace.store.getState().selection).toHaveLength(1);
   });
 });

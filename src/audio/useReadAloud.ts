@@ -2,7 +2,8 @@ import { useEffect } from "react";
 import { readAloudTextIn } from "../doc/describe";
 import { outlineOrder } from "../doc/frames";
 import { typeName } from "../doc/naming";
-import type { DocObject, WorkspaceDocument } from "../doc/types";
+import { pagesOf, type DocObject, type ObjectId, type WorkspaceDocument } from "../doc/types";
+import { pagePlace } from "../doc/pages";
 import { useSettings } from "../settings/settings";
 import { speak, speechSupported, stopSpeaking, useReading } from "./speech";
 
@@ -12,14 +13,24 @@ export function textForObjects(objects: readonly DocObject[], doc?: WorkspaceDoc
   return objects.map((o) => `${typeName(o)}. ${readAloudTextIn(doc, o)}`).join("\n");
 }
 
-/** The whole board, top to bottom of the outline. */
-export function textForBoard(doc: WorkspaceDocument): string {
+/**
+ * The whole board, top to bottom of the outline. `doc` is what's on the page being looked at; with more than
+ * one page and the page's id it begins with where it is: "Warm-up. Page 2 of 4. The page has 3 objects."
+ */
+export function textForBoard(doc: WorkspaceDocument, page?: ObjectId): string {
   const objects = outlineOrder(doc)
     .map((id) => doc.objects[id])
     .filter((o): o is DocObject => Boolean(o));
-  if (objects.length === 0) return "The board is empty.";
+  const paged = page !== undefined && pagesOf(doc).length > 1;
+  const named =
+    paged &&
+    pagesOf(doc)
+      .find((p) => p.id === page)
+      ?.name.trim();
+  const where = paged ? `${named ? `${named}. ` : ""}${pagePlace(doc, page)}. ` : "";
+  if (objects.length === 0) return paged ? `${where}The page is empty.` : "The board is empty.";
   const count = objects.length === 1 ? "1 object" : `${objects.length} objects`;
-  return `The board has ${count}.\n${textForObjects(objects, doc)}`;
+  return `${where}${paged ? "The page" : "The board"} has ${count}.\n${textForObjects(objects, doc)}`;
 }
 
 export function useReadAloud() {

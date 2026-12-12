@@ -31,6 +31,9 @@ import {
   type GraphRegion,
   type NumberLinePiece,
   type ObjectStyle,
+  type Page,
+  PAGE_NAME_MAX,
+  PAGES_MAX,
   type Point,
   type ShapeKind,
   type Size,
@@ -41,6 +44,7 @@ import {
   TILES_MAX,
   XBOX_MAX,
   withoutGraphLink,
+  withPages,
   TABLE_MAX_ROWS,
 } from "./types";
 import { canLink, webLink } from "./links";
@@ -507,6 +511,8 @@ function object(value: unknown, path: string, expectedId: string): DocObject {
     ...(o.frameId === undefined || o.frameId === null ? {} : { frameId: string(o.frameId, `${path}.frameId`) }),
     ...linkField(o, path),
     ...(o.locked === true ? { locked: true as const } : {}),
+    // Not checked against the pages: one that names no page is shown on the first page (see pageOf).
+    ...(o.page === undefined || o.page === null || o.page === "" ? {} : { page: string(o.page, `${path}.page`) }),
   };
   switch (o.type) {
     case "text":
@@ -793,6 +799,27 @@ function anchorOf(value: unknown): { x: number; y: number } | undefined {
 }
 
 /**
+ * A board's pages as read from a file or storage: a list of `{ id, name }` with distinct ids, as many as a
+ * board has at most. A board with none (every board saved before pages) has just the default page.
+ */
+export function validatePages(value: unknown, path = "The document's pages"): Page[] | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (!Array.isArray(value)) fail(path, "should be a list.");
+  if (value.length > PAGES_MAX) fail(path, `has more than ${PAGES_MAX} pages.`);
+  const seen = new Set<string>();
+  return value.map((item, i): Page => {
+    const page = record(item, `${path}[${i}]`);
+    const id = string(page.id, `${path}[${i}].id`);
+    if (id === "") fail(`${path}[${i}].id`, "should not be empty.");
+    if (seen.has(id)) fail(path, `lists page "${id}" twice.`);
+    seen.add(id);
+    // A name too long is cut, not refused: the file still opens.
+    const name = page.name === undefined ? "" : string(page.name, `${path}[${i}].name`);
+    return { id, name: name.slice(0, PAGE_NAME_MAX) };
+  });
+}
+
+/**
  * Checks untrusted data (an imported file, or what was in storage) and returns
  * a clean document. Throws DocumentFormatError with a readable message.
  */
@@ -817,5 +844,5 @@ export function validateDocument(value: unknown): WorkspaceDocument {
   keepFramesThatExist(objects);
   keepBindingsThatExist(objects);
   keepGraphLinksThatExist(objects);
-  return { schemaVersion: 1, objects: Object.fromEntries(objects), order };
+  return withPages({ schemaVersion: 1, objects: Object.fromEntries(objects), order }, validatePages(doc.pages) ?? []);
 }

@@ -1,0 +1,235 @@
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, FilePlus2, Pencil, Trash2 } from "lucide-react";
+import { useId, useState } from "react";
+import { Button, ButtonGroup, Dialog, Field, Menu, type MenuItem } from "./base";
+import { ISLAND } from "./base/styles";
+import type { WorkspaceActions } from "../doc/actions";
+import { pageName, PAGE_NAME_MAX, type ObjectId, type Page } from "../doc/types";
+
+export interface PageControlsProps {
+  /** The board's pages, in order (always at least one). */
+  pages: readonly Page[];
+  /** The page being looked at (one of `pages`). */
+  current: ObjectId;
+  actions: Pick<WorkspaceActions, "goToPage" | "addPage" | "renamePage" | "deletePage" | "movePage">;
+}
+
+/** Where the page being looked at is, and what it is called, for a button's name: "Warm-up, page 2 of 3". */
+function describePage({ pages, current }: PageControlsProps) {
+  const at = Math.max(
+    0,
+    pages.findIndex((p) => p.id === current),
+  );
+  const place = `Page ${at + 1} of ${pages.length}`;
+  const name = pages[at]?.name.trim() ?? "";
+  return { at, place, name, label: name ? `${name}, ${place.toLowerCase()}` : place };
+}
+
+/** What a page is called in a list: its name and place, or just its place ("Warm-up (page 2)", "Page 3"). */
+const listName = (pages: readonly Page[], i: number) =>
+  pages[i]!.name.trim() ? `${pages[i]!.name.trim()} (page ${i + 1})` : pageName({ pages }, pages[i]!.id);
+
+/** The dialog that names a page: Enter saves it, an empty name takes the name off. */
+function NamePageDialog(props: { open: boolean; initial: string; onClose(): void; onSave(name: string): void }) {
+  const { open, initial, onClose, onSave } = props;
+  const [name, setName] = useState(initial);
+  const [seen, setSeen] = useState(open);
+  // Starts from the page's own name each time it opens (adjusted while rendering, not in an effect).
+  if (seen !== open) {
+    setSeen(open);
+    if (open) setName(initial);
+  }
+  const nameId = useId();
+  const save = () => {
+    onSave(name);
+    onClose();
+  };
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title="Name this page"
+      description="A name is read aloud when you come to the page. Leave it empty to go back to its number."
+      footer={
+        <>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button variant="primary" onClick={save}>
+            Save name
+          </Button>
+        </>
+      }
+    >
+      <Field
+        id={nameId}
+        label="Name of the page"
+        value={name}
+        maxLength={PAGE_NAME_MAX}
+        onChange={(e) => setName(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            save();
+          }
+        }}
+      />
+    </Dialog>
+  );
+}
+
+const PREVIOUS = { label: "Previous page", shortcut: "Alt + Page Up", keys: "Alt+PageUp" };
+const NEXT = { label: "Next page", shortcut: "Alt + Page Down", keys: "Alt+PageDown" };
+
+/**
+ * The page switcher at the bottom left of the board, beside the zoom bar, on a board with more than one page
+ * (roadmap 2.12, Track D step D1): Previous page, a menu of what can be done to the page being looked at, Next
+ * page. Each is a button of the usual size, so keys, switch scanning and dwell reach it, and none needs a drag.
+ * Going to a page by its number is the List drawer's list, "go to page 3" said or typed, and the keys Alt + Page
+ * Down and Alt + Page Up.
+ */
+export function PageBar(props: PageControlsProps) {
+  const { pages, actions } = props;
+  const [renaming, setRenaming] = useState(false);
+  if (pages.length < 2) return null;
+  const { at, label, place, name } = describePage(props);
+  const items: MenuItem[] = [
+    { label: "Add a page", icon: <FilePlus2 size={18} />, onSelect: () => void actions.addPage() },
+    { label: "Name this page", icon: <Pencil size={18} />, onSelect: () => setRenaming(true) },
+    { label: "Move this page earlier", disabled: at === 0, onSelect: () => void actions.movePage(at) },
+    { label: "Move this page later", disabled: at === pages.length - 1, onSelect: () => void actions.movePage(at + 2) },
+    { label: "Delete this page", icon: <Trash2 size={18} />, onSelect: () => void actions.deletePage() },
+  ];
+  return (
+    <div className={ISLAND} data-testid="page-bar">
+      <ButtonGroup label="Pages">
+        <Button
+          iconOnly
+          icon={<ChevronLeft size={20} />}
+          aria-label={PREVIOUS.label}
+          tooltip={PREVIOUS.label}
+          shortcut={PREVIOUS.shortcut}
+          aria-keyshortcuts={PREVIOUS.keys}
+          disabled={at === 0}
+          onClick={() => void actions.goToPage("previous")}
+        />
+        <Menu
+          items={items}
+          data-testid="page-menu"
+          aria-label={`Pages, ${label}`}
+          title="Pages: add, name, move or delete this page"
+        >
+          <span className="tabular-nums">{name || place}</span>
+        </Menu>
+        <Button
+          iconOnly
+          icon={<ChevronRight size={20} />}
+          aria-label={NEXT.label}
+          tooltip={NEXT.label}
+          shortcut={NEXT.shortcut}
+          aria-keyshortcuts={NEXT.keys}
+          disabled={at === pages.length - 1}
+          onClick={() => void actions.goToPage("next")}
+        />
+      </ButtonGroup>
+      <NamePageDialog
+        open={renaming}
+        initial={name}
+        onClose={() => setRenaming(false)}
+        onSave={(next) => void actions.renamePage(next)}
+      />
+    </div>
+  );
+}
+
+/**
+ * The pages at the top of the List drawer, on every board: Previous page, "Page 2 of 3" (which opens the list of
+ * pages, each a button, the one being looked at marked in words and by `aria-current`), Next page and Add a page;
+ * opened, it also names, moves and deletes the page being looked at. All inline, with no pop-up, so nothing is
+ * cut off by the drawer, and a one-page board gets its second page from here.
+ */
+export function PagesPanel(props: PageControlsProps) {
+  const { pages, current, actions } = props;
+  const [open, setOpen] = useState(false);
+  const [renaming, setRenaming] = useState(false);
+  const listId = useId();
+  const { at, label, place, name } = describePage(props);
+  const only = pages.length === 1;
+  return (
+    <section
+      aria-label="Pages"
+      data-testid="pages-panel"
+      className="flex max-h-[60%] shrink-0 flex-col gap-2 overflow-y-auto border-b border-line p-2"
+    >
+      <ButtonGroup label="Go between pages">
+        <Button
+          iconOnly
+          icon={<ChevronLeft size={20} />}
+          aria-label={PREVIOUS.label}
+          tooltip={PREVIOUS.label}
+          shortcut={PREVIOUS.shortcut}
+          aria-keyshortcuts={PREVIOUS.keys}
+          disabled={at === 0}
+          onClick={() => void actions.goToPage("previous")}
+        />
+        <Button
+          aria-label={`Pages, ${label}`}
+          aria-expanded={open}
+          aria-controls={listId}
+          icon={open ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+          onClick={() => setOpen((o) => !o)}
+        >
+          <span className="tabular-nums">{name || place}</span>
+        </Button>
+        <Button
+          iconOnly
+          icon={<ChevronRight size={20} />}
+          aria-label={NEXT.label}
+          tooltip={NEXT.label}
+          shortcut={NEXT.shortcut}
+          aria-keyshortcuts={NEXT.keys}
+          disabled={at === pages.length - 1}
+          onClick={() => void actions.goToPage("next")}
+        />
+        <Button icon={<FilePlus2 size={18} />} onClick={() => void actions.addPage()}>
+          Add a page
+        </Button>
+      </ButtonGroup>
+      <div id={listId} hidden={!open} className="flex flex-col gap-2">
+        <ul aria-label="Pages of this board" className="m-0 flex list-none flex-col gap-(--mc-size-gap) p-0">
+          {pages.map((p, i) => (
+            <li key={p.id}>
+              <Button
+                className="w-full justify-start text-start"
+                aria-current={p.id === current ? "page" : undefined}
+                aria-pressed={p.id === current}
+                data-page-item={i + 1}
+                onClick={() => void actions.goToPage(p.id)}
+              >
+                {listName(pages, i)}
+                {p.id === current ? <span className="sr-only">, this page</span> : null}
+              </Button>
+            </li>
+          ))}
+        </ul>
+        <ButtonGroup label="This page">
+          <Button icon={<Pencil size={18} />} onClick={() => setRenaming(true)}>
+            Name this page
+          </Button>
+          <Button disabled={at === 0} onClick={() => void actions.movePage(at)}>
+            Move this page earlier
+          </Button>
+          <Button disabled={at === pages.length - 1} onClick={() => void actions.movePage(at + 2)}>
+            Move this page later
+          </Button>
+          <Button icon={<Trash2 size={18} />} disabled={only} onClick={() => void actions.deletePage()}>
+            Delete this page
+          </Button>
+        </ButtonGroup>
+      </div>
+      <NamePageDialog
+        open={renaming}
+        initial={name}
+        onClose={() => setRenaming(false)}
+        onSave={(next) => void actions.renamePage(next)}
+      />
+    </section>
+  );
+}
