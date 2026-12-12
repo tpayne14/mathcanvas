@@ -251,7 +251,11 @@ test.describe("piecewise functions", () => {
     await talk(page, "done");
     await expect(page.locator("#outline-region")).toContainText("Piecewise function in 2 pieces");
 
-    await page.keyboard.press("Escape");
+    // Selected by name first, so the typed pieces are added to this graph.
+    await focusBoard(page);
+    await page.keyboard.press("/");
+    await page.keyboard.type("select graph 1");
+    await page.keyboard.press("Enter");
     await focusBoard(page);
     await page.keyboard.press("/");
     await page.keyboard.type("plot y = -x if x < 0 and 3 otherwise");
