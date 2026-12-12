@@ -1,6 +1,6 @@
 # Phase 2: motor and writing supports, and tables and equations linked to graphs
 
-**Written:** 9 December 2026. **Last updated:** 12 December 2026 (Steps M1 to M9, G1 to G5, A1 to A5 and B1 to B4 done; Track C planned). **Roadmap items:** 2.1 to 2.7 (track M) and the rest of 2.9 (track G). Like [`phase1-plan.md`](phase1-plan.md), each step leaves the branch working, and a "Done" note is added to Progress as it lands.
+**Written:** 9 December 2026. **Last updated:** 12 December 2026 (Steps M1 to M9, G1 to G5, A1 to A5 and B1 to B4 done; Tracks C and D planned). **Roadmap items:** 2.1 to 2.7 (track M) and the rest of 2.9 (track G). Like [`phase1-plan.md`](phase1-plan.md), each step leaves the branch working, and a "Done" note is added to Progress as it lands.
 
 Phase 1 is merged into `main` (9 December 2026). The owner decided the same day that Phase 2 runs in **two tracks at once**: the motor and writing supports, in the roadmap's order with 2.5 brought forward, and the rest of 2.9. Every step is built by a **Sonnet agent**, one per track, and the project manager reviews each pushed step.
 
@@ -262,6 +262,39 @@ Added 12 December 2026. Roadmap 2.11 closes four gaps in what a graph can draw: 
 - Tests: unit tests for the parse of cases, the pieces and their ends (open, closed, a jump, no gap), the description and the voice parser; the plot's endpoint shapes; an e2e that enters cases in MathLive and checks the dots.
 
 **Step C4. Check the track.** Absolute value, ≠, a compound inequality and a piecewise function entered with only the keyboard, only voice and two switches (counting pointer presses); axe in every theme at Largest with all four on a graph; read-aloud of each; a Track C section of `docs/screen-reader-checklist.md`; roadmap 2.11 Done.
+
+### Track D: pages, templates and a locked background (2.12, 2.13)
+
+Added 12 December 2026. A lesson is a set of pages, and a worksheet or a template (a coordinate plane, graph paper, a number line, a Frayer model, Cornell notes) is a background that stays put while the student works on top of it. Every step goes through the checked command layer and the Yjs document (`sync.test.ts` gets property tests for each new command), works with the keyboard, a switch, dwell and voice, is read aloud, never relies on color alone, and uses only tokens. Nothing about pages is new to the security design: a page's name and its objects are board content, so they are stored and encrypted as the board is (`docs/security-design.md`), and nothing about a student is added.
+
+How pages work (decided here, so D1 to D3 agree):
+
+- `WorkspaceDocument.pages` is an optional, ordered list of `{ id, name }`. Missing means one page, the default (`DEFAULT_PAGE_ID`, "page-1", no name), so every board saved before pages loads unchanged as one page, and a one-page board is saved without the list. An object's optional `page` names its page; missing means the default page, and a `page` that names no page (another device deleted it) is shown on the first page. In Yjs there is a `pages` map beside `objects` (each page a small map with its `name` and a fractional-index `z`, as objects have), covered by the same undo manager.
+- A page is changed only by new checked commands: `addPage`, `deletePage` (its objects go with it, and undo brings both back), `renamePage` and `movePage`. A new object is stamped with the page being looked at as it is added. The last page can't be deleted.
+- The page being looked at is view state in the store, not in the document, so two people on one board can be on different pages. Everything the board draws, lists, scans, reads and finds is that page's objects (`pageView`, which returns the document itself for a one-page board, so nothing changes there).
+
+**Step D1. Pages and the page switcher.**
+
+- The document model above, with the migration (a board with no pages is one page, and saving it again writes no `pages`), validation for `pages` and `page` (`validate.ts`, a board file too), and the Yjs form (`ydoc.ts`, `ydiff.ts`, `store.ts`).
+- A page switcher, in the List drawer and in a small control by the zoom bar: Previous page, Next page, a list of the pages with the current one marked in words and a mark (never color alone), Add page, Rename page, Delete page. Each is a button of the usual size, so keyboard, switch scanning and dwell reach it; none needs a drag.
+- Voice and the command box: "next page", "previous page", "go to page 3", "first page", "last page", "add a page", "rename this page to Warm-up", "delete this page" (which asks first). Moving to a page says "Page 2 of 4, 3 things" aloud and in the live region; Read aloud reads the page (its name and "Page 2 of 4", then its objects); the outline lists only the page's objects.
+- Key hint in `src/ui/hints.ts` for the switcher, and a shortcut in the Keyboard shortcuts dialog.
+- Tests: unit tests for the migration (an old board loads as one page and saves back without `pages`), validation, each command with its inverse, `pageView`, and the voice parser; property tests in `sync.test.ts` (random page commands among three stores converge, and every object still reads on a page that exists or on the first one); an e2e that adds pages, draws on each, goes between them by tapping, keys and voice, reloads, and undoes a delete page.
+
+**Step D2. A locked background layer.**
+
+- An object can be on a page's background (`background: true`). A background object is drawn under everything else on its page, the pointer goes through it (as `locked` does today, but a student can't unlock it), and it can't be selected, moved, resized, erased or deleted by a student. It is skipped by Tab, scanning and the reading order, the outline, Select all and the voice commands that find objects, unless asked for ("show the background", which lists it and says what it is: "Background: Graph paper"). One text line for it is read aloud when the page is: "This page has a worksheet behind it".
+- In Teacher mode, "Edit the background" (a switch in the Aa panel's Mode section, and a voice command) lets a teacher select, move, unlock and delete background objects, and "Put on the background" (the bar's More menu) moves a selected object there. Checked commands only (`update` with `background`), so it syncs and undoes.
+- A picture, a graph and a frame can all be a background. A worksheet picture the teacher drops on the board becomes one with a tap.
+- Tests: unit tests for validation, the commands, the view (what is skipped by reading order and scanning), student against teacher; a sync property test; an e2e where a student draws over a background and can't move it, and a teacher can.
+
+**Step D3. Templates.**
+
+- Templates are backgrounds made from the objects the board already draws, so no new renderer: a coordinate plane (a graph object with the grid and axes), graph paper (a graph object with a grid and no axes), a number line (the number line object), a Frayer model (a frame with a box, four quadrants and labels), and Cornell notes (a cue column, a notes area, a summary row and labels). Each is a function that returns objects stamped `background: true`, with accessible names ("Frayer model: definition, characteristics, examples, non-examples").
+- Add object → Templates adds one to the current page, and "New page from template" (the page menu, and by voice: "new page with graph paper") adds a page with it. Each is one undo step. The command box and voice reach both.
+- Tests: unit tests that each template validates and is all background, a sync test case, the voice parser, and an e2e that makes a page from each template and writes on it.
+
+**Step D4. Check the track.** A lesson (three pages, one from a template, a worksheet behind another) made and worked through with only the keyboard, only voice, two switches and dwell only (counting pointer presses); axe in every theme at Largest with the page switcher and a template; read-aloud of each page; a Track D section of `docs/screen-reader-checklist.md`; roadmap 2.12 and 2.13 Done.
 
 ### After these
 
