@@ -481,6 +481,7 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
       };
     }
     case "xboxSet":
+    case "xboxStep":
     case "xboxHint":
     case "xboxWrite": {
       const boxes = doc.order.map((id) => doc.objects[id]).filter((o) => o?.type === "xbox");
@@ -521,9 +522,16 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
         actions.select([box.id]);
         return { ok: true, message: `Wrote the factored form: ${speakLatex(latex)}`, announce: true };
       }
-      if (command.kind !== "xboxSet") return { ok: false, message: "Say what to put in the X-box." };
-      const [first, second] = command.values;
-      const entries = command.box === "factors" ? { left: first!, right: second! } : { [command.box]: first! };
+      // "x box top plus 1" is the box's number now, one more.
+      const set =
+        command.kind === "xboxStep"
+          ? { box: command.box, values: [(box.entries[command.box] ?? 0) + command.by] }
+          : command.kind === "xboxSet"
+            ? command
+            : null;
+      if (!set) return { ok: false, message: "Say what to put in the X-box." };
+      const [first, second] = set.values;
+      const entries = set.box === "factors" ? { left: first!, right: second! } : { [set.box]: first! };
       if (Object.values(entries).some((v) => !Number.isInteger(v) || Math.abs(v) > XBOX_MAX))
         return { ok: false, message: `Boxes hold whole numbers up to ${XBOX_MAX}.` };
       const next = { ...box.entries, ...entries };
@@ -686,7 +694,8 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
         return { ok: true, message: lastChange(ctx, "Removed zero pairs"), announce: false };
       }
       const word = tileName(command.tile, command.sign, command.count);
-      if (!target && (sets.length || chosen.length))
+      // With no set on the board, "add two x tiles" makes one even when something else (an equation) is selected.
+      if (!target && sets.length)
         return { ok: false, message: "Select the tiles first, like “select algebra tiles 1”." };
       if (!target && command.change === "remove") return { ok: false, message: "There are no tiles on the board." };
       if (target && target.type !== "tiles") return { ok: false, message: "Select the tiles first." };

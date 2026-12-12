@@ -66,6 +66,8 @@ export type BoardCommand =
       readonly box: "top" | "bottom" | "left" | "right" | "factors";
       readonly values: readonly number[];
     }
+  /** A box of the selected X-box made one more or one less (or by `by`), for a switch or dwell user who can't type. */
+  | { readonly kind: "xboxStep"; readonly box: "top" | "bottom" | "left" | "right"; readonly by: number }
   | { readonly kind: "xboxHint" | "xboxWrite" }
   /** An equation mat's two sides shared into this many equal groups, one group kept. */
   | { readonly kind: "tilesSplit"; readonly groups: number }
@@ -657,6 +659,19 @@ const XBOX_MAKE = /^(?:(?:add|make|new|create|draw)\s+(?:an?\s+)?)?(?:x|ex)[- ]?
 const XBOX_SET =
   /^(?:x|ex)[- ]?box\s+(product|top|sum|bottom|left|right|first|second|factors?)\s*(?:is|are|to|equals|=)?\s*(.+)$/i;
 
+const XBOX_STEP =
+  /^(?:x|ex)[- ]?box\s+(product|top|sum|bottom|left|right|first|second)\s+(add|take(?:\s+away)?)\s*(.*)$/i;
+const XBOX_SIDES = {
+  product: "top",
+  top: "top",
+  sum: "bottom",
+  bottom: "bottom",
+  left: "left",
+  first: "left",
+  right: "right",
+  second: "right",
+} as const;
+
 function parseXbox(text: string): BoardParse {
   let m = XBOX_MAKE.exec(text);
   if (m) {
@@ -666,6 +681,20 @@ function parseXbox(text: string): BoardParse {
     return math.ok
       ? { command: { kind: "xboxMake", latex: math.latex } }
       : { error: `Couldn't read “${words}” as math: ${math.error}. Try again, or select an equation first.` };
+  }
+  m = XBOX_STEP.exec(text);
+  if (m) {
+    const said = m[3]!.trim();
+    const n = said ? spokenNumber(said) : 1;
+    if (n === null || n <= 0 || !Number.isInteger(n))
+      return { error: "Say how many, like “x box top add 1”, or leave it out for one." };
+    return {
+      command: {
+        kind: "xboxStep",
+        box: XBOX_SIDES[m[1]!.toLowerCase() as keyof typeof XBOX_SIDES],
+        by: /^add$/i.test(m[2]!) ? n : -n,
+      },
+    };
   }
   m = XBOX_SET.exec(text);
   if (!m) return null;
@@ -916,7 +945,7 @@ export const VOICE_COMMANDS: { readonly where: string; readonly rows: readonly [
         "A guided X-box for factoring: from the selected equation (or the board's one), or from the quadratic you say",
       ],
       [
-        "“x box product 6”, “x box sum 5”, “x box factors 2 and 3”, “x box hint”",
+        "“x box product 6”, “x box sum 5”, “x box factors 2 and 3”, “x box top add 1”, “x box left take away 1”, “x box hint”",
         "Fill in the X-box's boxes (each is checked), ask for a hint, or “write the factored form”",
       ],
       ["“write the mat as an equation”", "Write the mat as an equation, changing the linked one or adding one"],

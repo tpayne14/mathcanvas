@@ -30,7 +30,7 @@ The owner's own items, from the roadmap. (The prototype testing, 0.3, was judged
 
 ## In progress
 
-- **B4. Check Track B (2.10)** — claimed 11 December 2026, session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ
+- **D1. Pages and the page switcher (2.12)** — claimed 12 December 2026, session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ
 
 ---
 
@@ -40,15 +40,19 @@ Phase 2, in two tracks at once (the owner's decision, 9 December 2026). Steps ar
 
 **Track M, motor and writing:** done (M1 to M9).
 
-**Track B, 2.10 algebra tiles and X-box (in order, B3 is done):**
-
-1. **B4. Check the track.**
+**Track B, 2.10 algebra tiles and X-box:** done (B4 checked it).
 
 **Track C, 2.11 the graphing gaps (in order, C1 is done):**
 
 1. **C2. Compound inequalities on the plane**, shaded with patterns so the region is clear without color.
 2. **C3. Piecewise functions**, entered as cases in MathLive, with open and closed ends marked by shape.
 3. **C4. Check the track:** keyboard, voice and switch, axe in every theme, and a screen-reader-checklist section.
+
+**Track D, 2.12 and 2.13 pages, templates and a locked background (in order, D1 is in progress):**
+
+1. **D2. A locked background layer** that students can't select or move (teachers can unlock it in Teacher mode), skipped by scanning and the reading order unless asked.
+2. **D3. Templates as locked backgrounds:** coordinate plane, graph paper, number line, Frayer model, Cornell notes, from Add object or "new page from template".
+3. **D4. Check the track:** keyboard, voice, switch and dwell, axe in every theme, and a screen-reader-checklist section.
 
 **Track A, 2.8 systems and quadratics (in order, after the Track G follow-up):**
 
@@ -59,6 +63,7 @@ Phase 2, in two tracks at once (the owner's decision, 9 December 2026). Steps ar
 ## Done
 
 - **12 December 2026:** Phase 2, Step C1 (absolute value and ≠, 2.11): `y = |x − 2|` is told as a V (vertex, slopes, intercepts); `y ≠ …`, `x ≠ …` and any curve with ≠ are drawn with a dashed boundary and diagonal hatching on both sides, told in words ("shaded above and below the boundary, with hatching") and played as sound ("on the boundary, which is not included"); typed, by voice ("graph y is not equal to 2 x plus 1") and in the command box. See Progress in [`phase2-plan.md`](../phase2-plan.md).
+- **11 December 2026:** Phase 2, Step B4 (check Track B, 2.10): one problem (make tiles, solve 2x + 3 = 7 on a mat, factor x² + 5x + 6 in an X-box) taken through the whole track with two switches only, dwell only and voice only (`e2e/track-b.spec.ts`); axe at the Largest size in every theme on a mat and an X-box; read-aloud of both; a new section 6b-3 of the screen-reader checklist; the prototype shows algebra tiles and an X-box. Gaps fixed: a switch or dwell user could not fill an X-box (bar menu Change a box, +1 and −1 buttons, "x box top add 1"); Done typing cancelled Add object's Formula dialog; the keyboard's button put the big keyboard away on its second use; "add two x tiles" refused with an equation selected. Roadmap 2.10 can be marked Done.
 - **11 December 2026:** Phase 2, Step M9 (check Track M): 2x + 3 = 11 solved with dwell only, two switches only and voice only (`e2e/track-m.spec.ts`); axe on the big keyboard with suggestions in every theme at Largest; fixed four gaps (the keyboard covering the Add object dialog, Done typing closing that dialog, no voice way to leave solving, and the Fraction and Power island buttons' names); screen-reader checklist section 12; prototype has the Suggestions row (not republished). See Progress in [`phase2-plan.md`](../phase2-plan.md).
 - **11 December 2026:** Phase 2, Step B3 (X-box factoring, 2.10): a guided X-box for a x² + b x + c, made from an equation ("Factor in an X-box", or "make an x box"), the four boxes filled in by typing numbers in the details panel or by voice and the command box ("x box factors 2 and 3"), each box checked in words and a mark, hints in turn, and the factored form written to the equation once the solver agrees. Checked with keyboard only, voice, two switches and axe in every theme.
 - **11 December 2026:** Phase 2, Step B2 (equation mat, 2.10): an equation made into tiles on each side (More → Show with tiles, or "make an equation mat"), moved by tapping, voice or the command box (add the same tile to both sides, take it from both, remove zero pairs, split into equal groups), each move checked by the solver so the answers never change, and written back as the equation ("write the mat as an equation"). Checked with keyboard only, voice, two switches and axe in every theme.

@@ -6,6 +6,8 @@ import {
   STEP_KEYS,
   TEMPLATES,
   textGroups,
+  toggleBigKeyboard,
+  useBigKeyboard,
   type BigKey,
   type MathTarget,
 } from "./bigKeyboard";
@@ -161,5 +163,21 @@ describe("the letters keyboard for a text box", () => {
     const editing = textGroups(false).find((g) => g.name === "Editing")!;
     expect(editing.keys.map((k) => k.name)).toEqual(["Space", "Delete", "New line", "Capital letters"]);
     expect(editing.keys[0]!.action).toEqual({ text: " " });
+  });
+});
+
+describe("toggleBigKeyboard", () => {
+  it("brings it up when it is asked for but not on screen (the box it was shown for is gone), and puts it away when it is", () => {
+    // Left open by the last box: asked for, nothing on screen.
+    useBigKeyboard.setState({ open: true, height: 0 });
+    toggleBigKeyboard();
+    expect(useBigKeyboard.getState().open).toBe(true);
+    // On screen now: the next press puts it away.
+    useBigKeyboard.setState({ open: true, height: 300 });
+    toggleBigKeyboard();
+    expect(useBigKeyboard.getState().open).toBe(false);
+    toggleBigKeyboard();
+    expect(useBigKeyboard.getState().open).toBe(true);
+    useBigKeyboard.setState({ open: false, height: 0 });
   });
 });

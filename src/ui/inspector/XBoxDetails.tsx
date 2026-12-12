@@ -36,6 +36,12 @@ export function XBoxDetails({
     }
     actions.update(box.id, { entries: next as XBoxEntries }, `Set the ${name} box of the X-box`);
   };
+  /** A box one more or one less: for a switch or dwell user, who can't type a number into the field. */
+  const step = (name: keyof XBoxEntries, by: number) => {
+    const next = (box.entries[name] ?? 0) + by;
+    if (Math.abs(next) > XBOX_MAX) return;
+    actions.update(box.id, { entries: { ...box.entries, [name]: next } }, `Set the ${name} box of the X-box`);
+  };
   return (
     <div className="flex flex-col gap-3" data-testid="xbox-details">
       <p className="m-0">
@@ -51,6 +57,14 @@ export function XBoxDetails({
             onCommit={(v) => commit(name, v)}
             inputRef={i === 0 ? registerFirstField : undefined}
           />
+          <div className="flex flex-wrap gap-(--mc-size-gap)" role="group" aria-label={`Change the ${name} box`}>
+            <Button aria-label={`−1 from the ${name} box`} onClick={() => step(name, -1)}>
+              −1
+            </Button>
+            <Button aria-label={`+1 to the ${name} box`} onClick={() => step(name, 1)}>
+              +1
+            </Button>
+          </div>
           <p
             className="m-0 text-(length:--mc-text-sm)"
             data-testid={`xbox-note-${name}`}

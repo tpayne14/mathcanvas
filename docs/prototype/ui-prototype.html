@@ -9,6 +9,7 @@
   MathCanvas UI prototype (roadmap item 0.3). A clickable sketch of the Phase 1 shell:
   editing in place, one contextual bar, focus in place for Geometry, solving written on
   the board, the "What do you want to do?" box, course workspaces and teacher/student modes.
+  Phase 2.10 adds two small static examples on the board: algebra tiles and an X-box (not editable here).
   It is a throwaway prototype for testing with teachers and students, not app code.
   It's an HTML fragment: the Artifact host adds the doctype, <html> and <body>.
 -->
@@ -1758,6 +1759,97 @@
   .tbl-grip.row {
     width: 24px;
     height: 48px;
+  }
+  /* ---------- Phase 2 (2.10): algebra tiles and the X-box, shown as small examples on the board ----------
+     Sign and state are never told by color alone: a positive tile has a plain fill, a solid edge and a plus; a negative
+     tile has hatching, a dashed edge and a minus. An X-box's box is right (thick solid edge, a tick), not yet (dashed
+     edge, a cross) or empty (dotted edge, a question mark). */
+  .p2-card {
+    position: absolute;
+    z-index: 5;
+    box-sizing: border-box;
+    padding: 10px 12px 12px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--bg);
+    color: var(--fg);
+  }
+  .p2-card h3 {
+    margin: 0 0 6px;
+    font-size: 1rem;
+    font-weight: 700;
+  }
+  .p2-card svg {
+    display: block;
+  }
+  .p2-card p {
+    margin: 6px 0 0;
+    max-width: 22em;
+    font-size: 0.9rem;
+    line-height: 1.35;
+  }
+  .p2-tile {
+    fill: var(--accent-soft);
+    stroke: var(--fg);
+    stroke-width: 2;
+  }
+  .p2-tile.neg {
+    fill: url(#p2-hatch);
+    stroke-dasharray: 5 3;
+  }
+  .p2-hatch-line {
+    stroke: var(--border);
+    stroke-width: 2;
+  }
+  .p2-text {
+    fill: var(--fg);
+    font: 700 14px var(--font);
+    text-anchor: middle;
+    dominant-baseline: central;
+    /* A halo in the background color keeps the words readable over the hatching. */
+    paint-order: stroke;
+    stroke: var(--bg);
+    stroke-width: 4px;
+    stroke-linejoin: round;
+  }
+  .p2-text.big {
+    font-size: 22px;
+  }
+  .p2-box {
+    fill: var(--bg);
+    stroke: var(--border);
+    stroke-width: 2;
+  }
+  .p2-box.right {
+    stroke: var(--ok);
+    stroke-width: 4;
+  }
+  .p2-box.wrong {
+    stroke: var(--danger);
+    stroke-width: 2.5;
+    stroke-dasharray: 6 3;
+  }
+  .p2-box.empty {
+    stroke-width: 2.5;
+    stroke-dasharray: 2 4;
+  }
+  .p2-diag {
+    stroke: var(--border);
+    stroke-width: 1.5;
+  }
+  .p2-mark {
+    font: 700 16px var(--font);
+    text-anchor: middle;
+    dominant-baseline: central;
+  }
+  .p2-mark.right {
+    fill: var(--ok);
+  }
+  .p2-mark.wrong {
+    fill: var(--danger);
+  }
+  .p2-mark.empty {
+    fill: var(--muted);
   }
 </style>
 
@@ -4594,10 +4686,55 @@
     }
     tryToggle.addEventListener("click", () => setTryOpen(tryToggle.getAttribute("aria-expanded") !== "true"));
 
+    // ---------- Phase 2 (2.10): algebra tiles and an X-box, small static examples (not yet editable here) ----------
+    function addPhase2Examples() {
+      const tile = (x, y, w, h, kind, text) =>
+        `<rect class="p2-tile${kind === "-" ? " neg" : ""}" x="${x}" y="${y}" width="${w}" height="${h}" rx="3"/>` +
+        `<text class="p2-text" x="${x + w / 2}" y="${y + h / 2}">${text}</text>`;
+      const tiles = document.createElement("div");
+      tiles.className = "p2-card";
+      tiles.style.cssText = "left:60px;top:240px;width:236px";
+      tiles.setAttribute("role", "group");
+      tiles.setAttribute("aria-label", "Algebra tiles example");
+      tiles.innerHTML =
+        `<h3>Algebra tiles</h3>` +
+        `<svg viewBox="0 0 212 120" width="212" height="120" role="img" aria-label="Algebra tiles: 1 x squared tile, 2 x tiles, 3 negative 1 tiles. Together: x squared plus 2 x minus 3">` +
+        `<defs><pattern id="p2-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="var(--bg)"/><line class="p2-hatch-line" x1="0" y1="0" x2="0" y2="6"/></pattern></defs>` +
+        tile(4, 4, 72, 72, "+", "+ x²") +
+        tile(86, 4, 24, 72, "+", "+x") +
+        tile(116, 4, 24, 72, "+", "+x") +
+        tile(150, 4, 34, 34, "-", "−1") +
+        tile(150, 42, 34, 34, "-", "−1") +
+        tile(150, 80, 34, 34, "-", "−1") +
+        `</svg>` +
+        `<p>Plus: plain fill, solid edge. Minus: hatched, dashed edge. Together: x² + 2x − 3.</p>`;
+      const box = (x, y, state, text, mark) =>
+        `<rect class="p2-box ${state}" x="${x}" y="${y}" width="64" height="40" rx="4"/>` +
+        `<text class="p2-text big" x="${x + 26}" y="${y + 20}">${text}</text>` +
+        `<text class="p2-mark ${state}" x="${x + 52}" y="${y + 20}">${mark}</text>`;
+      const xbox = document.createElement("div");
+      xbox.className = "p2-card";
+      xbox.style.cssText = "left:312px;top:240px;width:200px";
+      xbox.setAttribute("role", "group");
+      xbox.setAttribute("aria-label", "X-box example");
+      xbox.innerHTML =
+        `<h3>X-box: x² + 5x + 6</h3>` +
+        `<svg viewBox="0 0 176 144" width="176" height="144" role="img" aria-label="X-box for x squared plus 5 x plus 6. Top box, the product: 6, right. Bottom box, the sum: 4, not yet. Left box and right box: empty">` +
+        `<line class="p2-diag" x1="30" y1="34" x2="146" y2="110"/><line class="p2-diag" x1="146" y1="34" x2="30" y2="110"/>` +
+        box(56, 2, "right", "6", "✓") +
+        box(56, 102, "wrong", "4", "✗") +
+        box(2, 52, "empty", "", "?") +
+        box(110, 52, "empty", "", "?") +
+        `</svg>` +
+        `<p>✓ right: thick edge. ✗ not yet: dashed. ? empty: dotted.</p>`;
+      world.append(tiles, xbox);
+    }
+
     // ---------- Start ----------
     renderDock();
     updateHint();
     for (const o of state.objects) makeObj(o);
+    addPhase2Examples();
     if (compact()) setTryOpen(false);
     fitView(false);
     // Refit when the screen turns or changes width; a phone's address bar sliding away

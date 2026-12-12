@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { createEquation } from "../doc/factories";
 import { createWorkspace } from "../doc/workspace";
 import { findObjects, runBoardCommand, type BoardContext } from "./boardCommands";
 import { boardCommand } from "./commands";
@@ -77,6 +78,18 @@ describe("algebra tiles by voice and the command box", () => {
     expect(workspace.store.getState().selection).toEqual([sets()[0]!.id]);
     workspace.actions.undo();
     expect(sets()).toHaveLength(0);
+  });
+
+  it("makes a set when an equation is selected and there are no tiles yet", () => {
+    const { workspace, say, sets } = setup();
+    const [equation] = workspace.actions.addObjects([createEquation({ position: { x: 0, y: 0 }, latex: "2x+3=7" })]);
+    workspace.actions.select([equation!.id]);
+    expect(say("add two x tiles")).toMatchObject({ ok: true });
+    expect(sets()).toHaveLength(1);
+    expect(sets()[0]).toMatchObject({ counts: { x: 2 } });
+    // With a set on the board, another object selected is still refused: it is not clear which set is meant.
+    workspace.actions.select([equation!.id]);
+    expect(say("add two x tiles")).toMatchObject({ ok: false, message: expect.stringContaining("Select the tiles") });
   });
 
   it("adds to and takes from the selected set, and says what it adds up to", () => {
@@ -232,6 +245,18 @@ describe("the X-box by voice and the command box", () => {
     expect(state().doc.objects[eq.id]).toMatchObject({ latex: "(x+2)(x+3)=0" });
     workspace.actions.undo();
     expect(state().doc.objects[eq.id]).toMatchObject({ latex: "x^2+5x+6=0" });
+  });
+
+  it("changes a box one at a time, from empty and from a number, and into the negatives", () => {
+    const { say, boxes } = setup();
+    say("x box for x squared plus 5 x plus 6");
+    say("x box top add 1");
+    say("x box top add 1");
+    expect(boxes()[0]).toMatchObject({ entries: { top: 2 } });
+    say("x box top take away 3");
+    expect(boxes()[0]).toMatchObject({ entries: { top: -1 } });
+    expect(say("x box left add 2")).toMatchObject({ ok: true, message: expect.stringContaining("Left box") });
+    expect(boxes()[0]).toMatchObject({ entries: { top: -1, left: 2 } });
   });
 
   it("is made from a quadratic that was said, and writes a new equation when none is linked", () => {
