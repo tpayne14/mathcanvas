@@ -30,6 +30,8 @@ The owner's own items, from the roadmap. (The prototype testing, 0.3, was judged
 
 ## In progress
 
+- **Phase 2 step D2, a locked background layer (2.13)** ([`phase2-plan.md`](../phase2-plan.md)). Claimed 12 December 2026 by a Sonnet worker, https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ.
+
 ---
 
 ## Up next
