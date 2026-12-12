@@ -2,8 +2,18 @@ import { describe, expect, it } from "vitest";
 import type { Graph, GraphParameter } from "../doc/types";
 import { latexToMathJson } from "./engine";
 import { formatNumber, parseTypedNumber } from "./format";
-import { holds, parseFunction } from "./functions";
-import { analyzeFunction, describeFunction, describeGraph, describeShape, nextPointName, parametersFor } from "./graph";
+import { holds, parseFunction, parseShape, shapeHolds } from "./functions";
+import {
+  analyzeFunction,
+  describeFunction,
+  describeGraph,
+  describeShape,
+  functionProblem,
+  inRegion,
+  nextPointName,
+  parametersFor,
+  passesThrough,
+} from "./graph";
 import { distanceToCurve, fitConic, traceImplicit } from "./implicit";
 import { speakLatex } from "./speech";
 
@@ -480,5 +490,111 @@ describe("speech and formatting", () => {
 
   it("converts LaTeX to MathJSON", () => {
     expect(latexToMathJson("x^2")).toBe('["Power","x",2]');
+  });
+});
+
+describe("compound inequalities on the plane", () => {
+  const readShape = (latex: string) => {
+    const shape = parseShape(latex);
+    if (!shape.ok) throw new Error(shape.error);
+    return shape;
+  };
+
+  it.each([
+    // Typed as a chain, with and, with \land or with or: how many parts, and how they join.
+    ["0<y<x", "and", 2],
+    ["-2<y\\le 3", "and", 2],
+    ["y>1\\text{ and }y<3", "and", 2],
+    ["y>1\\land y<3", "and", 2],
+    ["y<-3\\lor y>1", "or", 2],
+    ["x<-1\\text{ or }x>3", "or", 2],
+    ["y>x\\land y<-x\\land x<5", "and", 3],
+    ["y>1", "single", 1],
+  ])("reads %s as %s of %i part(s)", (latex, mode, count) => {
+    const shape = readShape(latex);
+    expect(shape.mode).toBe(mode);
+    expect(shape.parts).toHaveLength(count);
+  });
+
+  it("holds where all of an and's parts hold, or any of an or's, and never on a ≠'s or strict edge", () => {
+    const between = shapeHolds(readShape("1<y\\le 3"), {});
+    expect([between(0, 2), between(0, 3), between(0, 1), between(0, 4), between(0, 0)]).toEqual([
+      true,
+      true,
+      false,
+      false,
+      false,
+    ]);
+    const beyond = shapeHolds(readShape("x<-1\\lor x>3"), {});
+    expect([beyond(-2, 0), beyond(0, 0), beyond(4, 5), beyond(-1, 0), beyond(3, 0)]).toEqual([
+      true,
+      false,
+      true,
+      false,
+      false,
+    ]);
+    expect(shapeHolds(readShape("y\\ne x\\land y>0"), {})(1, 2)).toBe(true);
+    expect(shapeHolds(readShape("y\\ne x\\land y>0"), {})(2, 2)).toBe(false);
+  });
+
+  it("keeps the letters of every part as sliders", () => {
+    const shape = readShape("a<y<b");
+    expect(shape.parameters).toEqual(["a", "b"]);
+    expect(parametersFor([{ id: "f", latex: "a<y<b", color: "#000" }], []).map((p) => p.name)).toEqual(["a", "b"]);
+  });
+
+  it.each([
+    ["y>1\\land y=2", /must be an inequality/],
+    ["y>1\\land x<2\\lor y<3", /only and, or only or/],
+    ["y>1\\land", /couldn't read|Join inequalities/],
+  ])("explains why %j can't be graphed", (latex, message) => {
+    const shape = parseShape(latex);
+    expect(shape.ok).toBe(false);
+    if (!shape.ok) expect(shape.error).toMatch(message);
+  });
+
+  it.each([
+    [
+      "1<y<3",
+      "Shaded between the boundaries, with cross-hatching. First part: Shaded above the boundary, which is dashed: not included. Boundary: Horizontal line at y = 1. Second part: Shaded below the boundary, which is dashed: not included. Boundary: Horizontal line at y = 3",
+    ],
+    [
+      "1<x\\le 3",
+      "Shaded between the boundaries, with cross-hatching. First part: Shaded to the right of the boundary, which is dashed: not included. Boundary: Vertical line at x = 1. Second part: Shaded to the left of the boundary, which is solid: included. Boundary: Vertical line at x = 3",
+    ],
+    [
+      "y<-3\\lor y>1",
+      "Shaded beyond the boundaries, on the far side of each, with horizontal lines. First part: Shaded below the boundary, which is dashed: not included. Boundary: Horizontal line at y = -3. Second part: Shaded above the boundary, which is dashed: not included. Boundary: Horizontal line at y = 1",
+    ],
+    [
+      "x<-1\\text{ or }x>3",
+      "Shaded beyond the boundaries, on the far side of each, with horizontal lines. First part: Shaded to the left of the boundary, which is dashed: not included. Boundary: Vertical line at x = -1. Second part: Shaded to the right of the boundary, which is dashed: not included. Boundary: Vertical line at x = 3",
+    ],
+    [
+      "y>x\\land y<-x\\land x<5",
+      "Shaded between the boundaries, with cross-hatching. First part: Shaded above the boundary, which is dashed: not included. Boundary: Line, slope 1, y-intercept 0, passes through (0, 0) and (1, 1). Second part: Shaded below the boundary, which is dashed: not included. Boundary: Line, slope -1, y-intercept 0, passes through (0, 0) and (1, -1). Third part: Shaded to the left of the boundary, which is dashed: not included. Boundary: Vertical line at x = 5",
+    ],
+  ])("describes %s in words", (latex, text) => {
+    expect(describeFunction({ id: "f", latex, color: "#000" }, { parameters: [], viewport: VIEW })).toBe(text);
+  });
+
+  it("is a graphable function on the plane, and a point in it is told so", () => {
+    expect(functionProblem("1<y<3", { parameters: [], viewport: VIEW, display: "plane" })).toBe("");
+    expect(functionProblem("x<-1\\lor x>3", { parameters: [], viewport: VIEW, display: "plane" })).toBe("");
+    expect(inRegion("1<y<3", { x: 0, y: 2 }, {})).toBe(true);
+    expect(inRegion("1<y<3", { x: 0, y: 5 }, {})).toBe(false);
+    expect(passesThrough("1<y<3", { x: 4, y: 3 }, {})).toBe(true);
+    const text = describeGraph({
+      viewport: VIEW,
+      display: "plane",
+      functions: [{ id: "f1", latex: "1<y<3", color: "#1971c2" }],
+      parameters: [],
+      plotPoints: [
+        { id: "p1", name: "A", x: 0, y: 2 },
+        { id: "p2", name: "B", x: 0, y: 3 },
+      ],
+    });
+    expect(text).toContain("Point A at (0, 2), in the shaded region of");
+    expect(text).toContain("Point B at (0, 3), on the boundary of");
   });
 });

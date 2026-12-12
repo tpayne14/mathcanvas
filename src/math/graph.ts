@@ -5,7 +5,15 @@
  */
 import type { Graph, GraphFunction, GraphParameter, Viewport } from "../doc/types";
 import { formatNumber, formatPair, listPhrase } from "./format";
-import { holds, parseFunction, type Inequality, type ParameterValues, type ParsedFunction } from "./functions";
+import {
+  holds,
+  parseShape,
+  shapeHolds,
+  type Inequality,
+  type Shape,
+  type ParameterValues,
+  type ParsedFunction,
+} from "./functions";
 import { distanceToCurve, fitConic, traceImplicit, type Conic, type Level } from "./implicit";
 import { describeSolution, parseNumberLine, showsNumberLine, solveNumberLine } from "./numberLine";
 import { speakLatex } from "./speech";
@@ -487,7 +495,7 @@ export function functionProblem(latex: string, graph: Described): string {
     const parsed = parseNumberLine(latex);
     return parsed.ok ? "" : parsed.error;
   }
-  const parsed = parseFunction(latex);
+  const parsed = parseShape(latex);
   if (parsed.ok) return "";
   const line = parseNumberLine(latex);
   if (line.ok && line.inequality) {
@@ -504,32 +512,72 @@ function describeOnNumberLine(fn: GraphFunction, graph: Described): string {
   return describeSolution(solveNumberLine(parsed, parameterValues(graph.parameters), view), parsed.variable, view);
 }
 
-export function describeFunction(fn: GraphFunction, graph: Described): string {
-  if (isNumberLine(graph)) return describeOnNumberLine(fn, graph);
-  const parsed = parseFunction(fn.latex);
-  if (!parsed.ok) return `can't be graphed: ${functionProblem(fn.latex, graph)}`;
-  const values = parameterValues(graph.parameters);
-  const curve = describeCurve(parsed, values, graph.viewport);
+/** The shading's pattern, said, for what the region is: the same pattern GraphView paints. */
+const PATTERN_WORDS = { and: "cross-hatching", or: "horizontal lines" } as const;
+
+/** One equation or inequality in words: its curve, and for an inequality its shading and edge. */
+function describeReadable(parsed: Readable, dash: boolean | undefined, values: ParameterValues, viewport: Viewport) {
+  const curve = describeCurve(parsed, values, viewport);
   // A function drawn dashed on purpose says so (an inequality's own edge is described below).
-  if (!parsed.inequality) return fn.dash ? `${curve}, drawn dashed` : curve;
+  if (!parsed.inequality) return dash ? `${curve}, drawn dashed` : curve;
   // ≠ holds on both sides of its boundary and never on it: told by its hatching and its dashes as well as its color.
   if (parsed.inequality.sign === 0) {
-    return `${bothSides(parsed, values, graph.viewport)}, with hatching. The boundary itself is dashed: not included. Boundary: ${curve}`;
+    return `${bothSides(parsed, values, viewport)}, with hatching. The boundary itself is dashed: not included. Boundary: ${curve}`;
   }
   const edge = parsed.inequality.strict ? "dashed: not included" : "solid: included";
-  return `${shadedSide(parsed, parsed.inequality, values, graph.viewport)}, which is ${edge}. Boundary: ${curve}`;
+  return `${shadedSide(parsed, parsed.inequality, values, viewport)}, which is ${edge}. Boundary: ${curve}`;
+}
+
+const SIDE_PAIRS: readonly (readonly [string, string])[] = [
+  ["above", "below"],
+  ["to the right of", "to the left of"],
+];
+
+/** A compound function (inequalities joined by and, or or) in words: where it's shaded, its pattern, and each part. */
+function describeCompound(shape: Extract<Shape, { ok: true }>, values: ParameterValues, viewport: Viewport): string {
+  const sides = shape.parts.map((part) =>
+    part.inequality && part.inequality.sign !== 0 ? shadedSide(part, part.inequality, values, viewport) : "",
+  );
+  const both = SIDE_PAIRS.some(([a, b]) => sides.some((t) => t.includes(a)) && sides.some((t) => t.includes(b)));
+  const and = shape.mode === "and";
+  const where = and
+    ? both
+      ? "Shaded between the boundaries"
+      : "Shaded where all of them hold"
+    : both
+      ? "Shaded beyond the boundaries, on the far side of each"
+      : "Shaded where any of them holds";
+  const pattern = PATTERN_WORDS[shape.mode as "and" | "or"];
+  const ordinal = ["First", "Second", "Third", "Fourth", "Fifth"];
+  const parts = shape.parts.map((part, i) => {
+    const name = shape.parts.length > 1 && i < ordinal.length ? `${ordinal[i]} part` : `Part ${i + 1}`;
+    return `${name}: ${describeReadable(part, false, values, viewport)}`;
+  });
+  return `${where}, with ${pattern}. ${parts.join(". ")}`;
+}
+
+export function describeFunction(fn: GraphFunction, graph: Described): string {
+  if (isNumberLine(graph)) return describeOnNumberLine(fn, graph);
+  const shape = parseShape(fn.latex);
+  if (!shape.ok) return `can't be graphed: ${functionProblem(fn.latex, graph)}`;
+  const values = parameterValues(graph.parameters);
+  if (shape.mode !== "single") return describeCompound(shape, values, graph.viewport);
+  return describeReadable(shape.parts[0]!, fn.dash, values, graph.viewport);
 }
 
 /** Whether a point is in an inequality's shaded region (false for an equation). */
 export function inRegion(latex: string, point: { x: number; y: number }, values: ParameterValues): boolean {
-  const parsed = parseFunction(latex);
-  return parsed.ok && parsed.inequality !== null && holds(parsed.inequality, parsed.level(values)(point.x, point.y));
+  const shape = parseShape(latex);
+  return shape.ok && shapeHolds(shape, values)(point.x, point.y);
 }
 
 /** Whether a point lies on a graphed equation (or an inequality's boundary), give or take a little rounding. */
 export function passesThrough(latex: string, point: { x: number; y: number }, values: ParameterValues): boolean {
-  const parsed = parseFunction(latex);
-  if (!parsed.ok) return false;
+  const shape = parseShape(latex);
+  return shape.ok && shape.parts.some((part) => onCurve(part, point, values));
+}
+
+function onCurve(parsed: Readable, point: { x: number; y: number }, values: ParameterValues): boolean {
   const near = (actual: number, wanted: number) =>
     Number.isFinite(actual) && Math.abs(actual - wanted) < 1e-6 * (1 + Math.abs(actual)) + 0.005;
   if (parsed.kind === "y") return near(parsed.evaluate(point.x, values), point.y);
@@ -571,8 +619,10 @@ export function describeGraph(
     const on = graph.functions.filter((fn) => passesThrough(fn.latex, point, values));
     const inside = graph.functions.filter((fn) => !on.includes(fn) && inRegion(fn.latex, point, values));
     const onName = (fn: GraphFunction) => {
-      const parsed = parseFunction(fn.latex);
-      return parsed.ok && parsed.inequality ? `the boundary of ${functionName(fn)}` : functionName(fn);
+      const shape = parseShape(fn.latex);
+      return shape.ok && shape.parts.some((part) => part.inequality)
+        ? `the boundary of ${functionName(fn)}`
+        : functionName(fn);
     };
     const onText = on.length ? `, on ${listPhrase(on.map(onName))}` : "";
     const inText = inside.length ? `, in the shaded region of ${listPhrase(inside.map(functionName))}` : "";
@@ -600,7 +650,7 @@ export function parametersFor(
   const names = new Set<string>();
   for (const fn of functions) {
     // As read for the plane, or for a number line (1 < x < b only reads as one).
-    const parsed = parseFunction(fn.latex);
+    const parsed = parseShape(fn.latex);
     const line = parsed.ok ? null : parseNumberLine(fn.latex);
     if (parsed.ok) parsed.parameters.forEach((p) => names.add(p));
     else if (line?.ok) line.parameters.forEach((p) => names.add(p));

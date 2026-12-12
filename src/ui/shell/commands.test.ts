@@ -38,6 +38,9 @@ describe("typed math", () => {
   it("reads equations and expressions, with typed minus signs", () => {
     expect(parseTypedMath("2x+5=13")).toBe("2x+5=13");
     expect(parseTypedMath("y = 3x − 2")).toBe("y = 3x - 2");
+    // Comparisons joined by and or or
+    expect(parseTypedMath("y > 7 and y < 9")).toBe("y > 7 \\land y < 9");
+    expect(parseTypedMath("x < -1 or x > 3")).toBe("x < -1 \\lor x > 3");
     expect(parseTypedMath("x^2")).toBe("x^2");
   });
 

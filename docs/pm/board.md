@@ -30,7 +30,6 @@ The owner's own items, from the roadmap. (The prototype testing, 0.3, was judged
 
 ## In progress
 
-- **C2. Compound inequalities on the plane (2.11)** — claimed 12 December 2026, session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ
 - **D1. Pages and the page switcher (2.12)** — claimed 12 December 2026, session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ
 
 ---
@@ -43,11 +42,10 @@ Phase 2, in two tracks at once (the owner's decision, 9 December 2026). Steps ar
 
 **Track B, 2.10 algebra tiles and X-box:** done (B4 checked it).
 
-**Track C, 2.11 the graphing gaps (in order, C1 is done):**
+**Track C, 2.11 the graphing gaps (in order, C1 and C2 are done):**
 
-1. **C2. Compound inequalities on the plane**, shaded with patterns so the region is clear without color.
-2. **C3. Piecewise functions**, entered as cases in MathLive, with open and closed ends marked by shape.
-3. **C4. Check the track:** keyboard, voice and switch, axe in every theme, and a screen-reader-checklist section.
+1. **C3. Piecewise functions**, entered as cases in MathLive, with open and closed ends marked by shape.
+2. **C4. Check the track:** keyboard, voice and switch, axe in every theme, and a screen-reader-checklist section.
 
 **Track D, 2.12 and 2.13 pages, templates and a locked background (in order, D1 is in progress):**
 
@@ -63,6 +61,7 @@ Phase 2, in two tracks at once (the owner's decision, 9 December 2026). Steps ar
 
 ## Done
 
+- **12 December 2026:** Phase 2, Step C2 (compound inequalities on the plane, 2.11): `0 < y < x`, `y > 1 and y < 3` and `x < −1 or x > 3` are graphed on the plane, an "and" shaded in cross-hatching between its boundaries and an "or" in horizontal lines beyond them (never a plain fill, so no color is needed), each boundary dashed or solid, told in words by part, played as sound with a tone for every boundary, and said or typed ("graph y is greater than 1 and less than 3", "y is between 1 and 3", `plot y > 7 and y < 9`). See Progress in [`phase2-plan.md`](../phase2-plan.md).
 - **12 December 2026:** Phase 2, Step C1 (absolute value and ≠, 2.11): `y = |x − 2|` is told as a V (vertex, slopes, intercepts); `y ≠ …`, `x ≠ …` and any curve with ≠ are drawn with a dashed boundary and diagonal hatching on both sides, told in words ("shaded above and below the boundary, with hatching") and played as sound ("on the boundary, which is not included"); typed, by voice ("graph y is not equal to 2 x plus 1") and in the command box. See Progress in [`phase2-plan.md`](../phase2-plan.md).
 - **11 December 2026:** Phase 2, Step B4 (check Track B, 2.10): one problem (make tiles, solve 2x + 3 = 7 on a mat, factor x² + 5x + 6 in an X-box) taken through the whole track with two switches only, dwell only and voice only (`e2e/track-b.spec.ts`); axe at the Largest size in every theme on a mat and an X-box; read-aloud of both; a new section 6b-3 of the screen-reader checklist; the prototype shows algebra tiles and an X-box. Gaps fixed: a switch or dwell user could not fill an X-box (bar menu Change a box, +1 and −1 buttons, "x box top add 1"); Done typing cancelled Add object's Formula dialog; the keyboard's button put the big keyboard away on its second use; "add two x tiles" refused with an equation selected. Roadmap 2.10 can be marked Done.
 - **11 December 2026:** Phase 2, Step M9 (check Track M): 2x + 3 = 11 solved with dwell only, two switches only and voice only (`e2e/track-m.spec.ts`); axe on the big keyboard with suggestions in every theme at Largest; fixed four gaps (the keyboard covering the Add object dialog, Done typing closing that dialog, no voice way to leave solving, and the Fraction and Power island buttons' names); screen-reader checklist section 12; prototype has the Suggestions row (not republished). See Progress in [`phase2-plan.md`](../phase2-plan.md).

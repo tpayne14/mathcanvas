@@ -230,7 +230,14 @@ export function matchSuggestions(query: string, suggestions: readonly Suggestion
 
 /** Typed math with minus signs, multiplication and division signs as LaTeX reads them. */
 function toLatex(text: string): string {
-  return text.trim().replace(/[−–—]/g, "-").replace(/[×·]/g, "\\cdot ").replace(/÷/g, "\\div ").replace(/\s+/g, " ");
+  const latex = text
+    .trim()
+    .replace(/[−–—]/g, "-")
+    .replace(/[×·]/g, "\\cdot ")
+    .replace(/÷/g, "\\div ")
+    .replace(/\s+/g, " ");
+  // Between comparisons, "and" and "or" join them (y > 1 and y < 3): as the logic signs.
+  return /[<>≤≥]/.test(latex) ? latex.replace(/\band\b/g, "\\land").replace(/\bor\b/g, "\\lor") : latex;
 }
 
 /**

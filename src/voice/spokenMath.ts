@@ -26,6 +26,10 @@ type Tok =
   | { t: "var"; v: string }
   | { t: "rel"; v: Rel }
   | { t: "or" }
+  | { t: "and" }
+  | { t: "between" }
+  /** The "and" in "between 1 and 3". */
+  | { t: "sep" }
   | { t: "plus" }
   | { t: "minus" }
   | { t: "pm" }
@@ -56,6 +60,10 @@ type Node =
   | { k: "rel"; op: Rel; a: Node; b: Node }
   /** Two inequalities, either one true: x < −1 or x > 3. */
   | { k: "or"; a: Node; b: Node }
+  /** Two inequalities, both true: y > 1 and y < 3. */
+  | { k: "and"; a: Node; b: Node }
+  /** "y is between 1 and 3": 1 < y < 3. */
+  | { k: "between"; v: Node; lo: Node; hi: Node }
   | { k: "add"; op: "+" | "-" | "\\pm"; a: Node; b: Node }
   | { k: "neg"; a: Node }
   | { k: "mul"; a: Node; b: Node }
@@ -139,7 +147,7 @@ const isNumberWord = (w: string) => w in UNITS || w in TENS || w in SCALES;
 function readNumberWords(words: readonly string[], i: number): { v: string; used: number } | null {
   let j = i;
   if (words[j] === "a" && words[j + 1]! in SCALES) {
-    words = [...words.slice(0, j), "one", ...words.slice(j + 1)];
+    words = [...words.slice(0, j), "one", ...words.slice(i + 1)];
   }
   if (!isNumberWord(words[j] ?? "") || words[j] === "oh") return null;
   let total = 0;
@@ -246,6 +254,8 @@ const PHRASES: [string, Tok][] = (
     ["equal", { t: "rel", v: "=" }],
     ["is", { t: "rel", v: "=" }],
     ["or", { t: "or" }],
+    ["is between", { t: "between" }],
+    ["between", { t: "between" }],
     ["plus or minus", { t: "pm" }],
     ["plus minus", { t: "pm" }],
     ["plus", { t: "plus" }],
@@ -339,6 +349,9 @@ const PHRASES: [string, Tok][] = (
 ).sort((p, q) => q[0].split(" ").length - p[0].split(" ").length);
 
 /** Words with no meaning in math, skipped. ("and" and "a" are handled where they matter.) */
+/** Words that start a comparison: after an "and" that follows one, it joins two inequalities. */
+const RELATION_WORDS = /^(?:less|greater|equal|<|>|≤|≥)$/;
+
 const FILLER = new Set(["the", "um", "uh", "comma", "then", "and", "so", "okay", "ok"]);
 
 const SYMBOLS: [RegExp, string][] = [
@@ -478,6 +491,17 @@ function tokenize(text: string): Tok[] {
       i++;
       continue;
     }
+    if (w === "and") {
+      // "between 1 and 3" separates its two numbers; "y > 1 and y < 3" (or "and less than 3") joins two
+      // inequalities; anywhere else "and" is a filler word.
+      const open = out.findLastIndex((t) => t.t === "between" || t.t === "sep");
+      if (open >= 0 && out[open]!.t === "between") out.push({ t: "sep" });
+      else if (out.some((t) => t.t === "rel") && words.slice(i + 1).some((later) => RELATION_WORDS.test(later))) {
+        out.push({ t: "and" });
+      }
+      i++;
+      continue;
+    }
     if (FILLER.has(w)) {
       i++;
       continue;
@@ -540,16 +564,37 @@ class Parser {
 
   /** Relations joined by "or". */
   private either(): Node {
-    let a = this.relation();
+    let a = this.both();
     while (this.is("or")) {
       this.i++;
-      a = { k: "or", a, b: this.relation() };
+      a = { k: "or", a, b: this.both() };
     }
     return a;
   }
 
-  private relation(): Node {
+  /** Relations joined by "and": "y > 1 and y < 3", or "y > 1 and less than 3" (the same subject again). */
+  private both(): Node {
+    let a = this.relation();
+    while (this.is("and")) {
+      this.i++;
+      a = { k: "and", a, b: this.relation(a) };
+    }
+    return a;
+  }
+
+  private relation(previous?: Node): Node {
+    // "… and less than 3": the comparison has no left side of its own, so it's the one just said.
+    if (previous && this.is("rel")) {
+      const op = (this.take() as Extract<Tok, { t: "rel" }>).v;
+      return { k: "rel", op, a: subjectOf(previous), b: this.sum() };
+    }
     let a = this.sum();
+    if (this.is("between")) {
+      this.i++;
+      const lo = this.sum();
+      if (this.is("sep")) this.i++;
+      return { k: "between", v: a, lo, hi: this.sum() };
+    }
     while (this.is("rel")) {
       const op = (this.take() as Extract<Tok, { t: "rel" }>).v;
       a = { k: "rel", op, a, b: this.sum() };
@@ -773,6 +818,14 @@ function wrap(latex: string): string {
   return `\\left(${latex}\\right)`;
 }
 
+/** What a comparison compares (its left side), for "… and less than 3" to compare again. */
+function subjectOf(n: Node): Node {
+  if (n.k === "and") return subjectOf(n.b);
+  if (n.k === "between") return n.v;
+  if (n.k === "rel") return n.a.k === "rel" ? n.a.b : n.a;
+  return n;
+}
+
 function toLatex(n: Node): string {
   switch (n.k) {
     case "num":
@@ -782,6 +835,10 @@ function toLatex(n: Node): string {
       return `${toLatex(n.a)}${RELATION_LATEX[n.op]}${toLatex(n.b)}`;
     case "or":
       return `${toLatex(n.a)}\\lor ${toLatex(n.b)}`;
+    case "and":
+      return `${toLatex(n.a)}\\land ${toLatex(n.b)}`;
+    case "between":
+      return `${toLatex(n.lo)}<${toLatex(n.v)}<${toLatex(n.hi)}`;
     case "add": {
       const b = toLatex(n.b);
       return `${toLatex(n.a)}${n.op === "\\pm" ? "\\pm " : n.op}${n.b.k === "neg" ? wrap(b) : b}`;

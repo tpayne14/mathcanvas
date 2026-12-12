@@ -148,7 +148,11 @@ function parseUncached(latex: string): ParsedFunction {
   }
   if (!expr.isValid) return fail(`MathCanvas couldn't read this. ${HINT}`);
 
-  const json = expr.json as MathJson;
+  return readJson(expr.json as MathJson);
+}
+
+/** One equation or inequality, as MathJSON. */
+function readJson(json: MathJson): ParsedFunction {
   const head = Array.isArray(json) ? json[0] : null;
   const inequality = typeof head === "string" ? (INEQUALITIES[head] ?? null) : null;
 
@@ -218,4 +222,104 @@ export function parseFunction(latex: string): ParsedFunction {
   if (cache.size > 500) cache.clear();
   cache.set(key, parsed);
   return parsed;
+}
+
+type Readable = Extract<ParsedFunction, { ok: true }>;
+
+/**
+ * What a function on the plane is made of: one equation or inequality, or inequalities joined by "and" (a chain
+ * like 0 < y < x, or `y > 1 and y < 3`: where all of them hold) or by "or" (`x < −1 or x > 3`: where any does).
+ * Each part has its own boundary, drawn and described on its own, and its own letters for sliders.
+ */
+export type Shape =
+  | {
+      readonly ok: true;
+      readonly mode: "single" | "and" | "or";
+      readonly parts: readonly Readable[];
+      readonly parameters: readonly string[];
+    }
+  | { readonly ok: false; readonly error: string };
+
+const JOINED = "Join inequalities with and, or or, like y > 1 and y < 3, or chain them, like 1 < y < 3.";
+
+const shapeCache = new Map<string, Shape>();
+
+/** Reads a function as typed: a single equation or inequality, or a compound one (see `Shape`). Cached. */
+export function parseShape(latex: string): Shape {
+  const key = latex.trim();
+  const hit = shapeCache.get(key);
+  if (hit) return hit;
+  const shape = shapeUncached(key);
+  if (shapeCache.size > 500) shapeCache.clear();
+  shapeCache.set(key, shape);
+  return shape;
+}
+
+function shapeUncached(latex: string): Shape {
+  const single = parseFunction(latex);
+  if (single.ok) return { ok: true, mode: "single", parts: [single], parameters: single.parameters };
+  const json = latex ? readMath(latex) : null;
+  const head = Array.isArray(json) ? json[0] : null;
+  const chained =
+    typeof head === "string" && head in INEQUALITIES && (json as unknown[]).length > 3
+      ? ((json as unknown[]).slice(1) as MathJson[])
+      : null;
+  if (head !== "And" && head !== "Or" && !chained) return single;
+
+  const mode = head === "Or" ? "or" : "and";
+  const relations: MathJson[] = [];
+  const collect = (node: MathJson): string | null => {
+    const h = Array.isArray(node) ? node[0] : null;
+    if (h === "And" || h === "Or") {
+      if (h !== (mode === "or" ? "Or" : "And")) return `Use only and, or only or in one function. ${JOINED}`;
+      for (const arg of (node as unknown[]).slice(1)) {
+        const problem = collect(arg as MathJson);
+        if (problem) return problem;
+      }
+      return null;
+    }
+    if (typeof h === "string" && h in INEQUALITIES && (node as unknown[]).length > 3) {
+      // A chain inside: each neighboring pair.
+      const operands = (node as unknown[]).slice(1);
+      for (let i = 0; i + 1 < operands.length; i++) relations.push([h, operands[i], operands[i + 1]]);
+      return null;
+    }
+    relations.push(node);
+    return null;
+  };
+  const problem = chained
+    ? (chained.forEach((_, i) => {
+        if (i + 1 < chained.length) relations.push([head, chained[i], chained[i + 1]]);
+      }),
+      null)
+    : collect(json);
+  if (problem) return { ok: false, error: problem };
+
+  const parts: Readable[] = [];
+  for (const relation of relations) {
+    const part = readJson(relation);
+    if (!part.ok) return part;
+    if (!part.inequality)
+      return {
+        ok: false,
+        error: `Each part of ${mode === "or" ? "an or" : "an and"} must be an inequality. ${JOINED}`,
+      };
+    parts.push(part);
+  }
+  const parameters = [...new Set(parts.flatMap((p) => p.parameters))].sort();
+  return { ok: true, mode, parts, parameters };
+}
+
+/** Whether a point is in the shaded region of a function: all of an "and"'s parts, any of an "or"'s, the inequality of a single one. */
+export function shapeHolds(
+  shape: Extract<Shape, { ok: true }>,
+  values: ParameterValues,
+): (x: number, y: number) => boolean {
+  const checks = shape.parts.map((part) => {
+    const level = part.level(values);
+    const inequality = part.inequality;
+    return (x: number, y: number) => inequality !== null && holds(inequality, level(x, y));
+  });
+  if (shape.mode === "or") return (x, y) => checks.some((check) => check(x, y));
+  return (x, y) => checks.every((check) => check(x, y));
 }

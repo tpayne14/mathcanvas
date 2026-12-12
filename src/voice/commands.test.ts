@@ -44,6 +44,13 @@ describe("voice commands on the board", () => {
     ["graph y is not equal to 2 x plus 1", { kind: "plot", latex: "y\\ne 2x+1" }],
     ["graph y = |x - 2|", { kind: "plot", latex: "y=\\left|x-2\\right|" }],
     ["plot y ≠ 2x + 1", { kind: "plot", latex: "y\\ne 2x+1" }],
+    // Compound inequalities, said or typed: and, or, between and a chain
+    ["graph y is greater than 1 and y is less than 3", { kind: "plot", latex: "y>1\\land y<3" }],
+    ["graph y is greater than 1 and less than 3", { kind: "plot", latex: "y>1\\land y<3" }],
+    ["graph y is between 1 and 3", { kind: "plot", latex: "1<y<3" }],
+    ["graph x is less than negative 1 or x is greater than 3", { kind: "plot", latex: "x<-1\\lor x>3" }],
+    ["graph negative 2 is less than y is less than or equal to 3", { kind: "plot", latex: "-2<y\\le 3" }],
+    ["plot y > x and y < -x", { kind: "plot", latex: "y>x\\land y<-x" }],
     ["graph x does not equal 3", { kind: "plot", latex: "x\\ne 3" }],
     ["add a graph of y is not equal to x squared", { kind: "addGraph", latex: "y\\ne x^2" }],
     // Geometry

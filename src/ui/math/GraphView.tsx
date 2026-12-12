@@ -5,8 +5,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useGraphSound } from "../../audio/graphSound";
 import { graphLineWidth, graphTextSize } from "../../doc/factories";
 import type { Graph, Viewport } from "../../doc/types";
-import { HATCH_ALPHA, onHatch } from "./hatch";
-import { holds, parseFunction, type Inequality } from "../../math/functions";
+import { HATCH_ALPHA, onPattern, type Pattern } from "./hatch";
+import { parseShape, shapeHolds, type ParameterValues, type Shape } from "../../math/functions";
 import { parameterValues } from "../../math/graph";
 import { traceImplicit } from "../../math/implicit";
 import type { PlanePieces as Pieces } from "../../math/pieces";
@@ -68,8 +68,8 @@ const SHADE_ALPHA = 0.22;
 interface Region {
   holds(x: number, y: number): boolean;
   color: readonly [number, number, number];
-  /** Shaded in diagonal stripes instead of a plain fill. */
-  hatch?: boolean;
+  /** Shaded in this pattern instead of a plain fill. */
+  pattern?: Pattern;
 }
 
 function rgbOf(hex: string): [number, number, number] {
@@ -116,10 +116,10 @@ function paintRegionsIn(
       const x = left + ((i + 0.5) / width) * (right - left);
       let [r, g, b, a] = [0, 0, 0, 0];
       for (const region of regions) {
-        if (region.hatch && !onHatch(i, j)) continue;
+        if (region.pattern && !onPattern(region.pattern, i, j)) continue;
         if (!region.holds(x, y)) continue;
         // This layer over what's there so far.
-        const alpha = region.hatch ? HATCH_ALPHA : SHADE_ALPHA;
+        const alpha = region.pattern ? HATCH_ALPHA : SHADE_ALPHA;
         const out = alpha + a * (1 - alpha);
         const keep = (a * (1 - alpha)) / out;
         r = region.color[0] * (alpha / out) + r * keep;
@@ -137,24 +137,30 @@ function paintRegionsIn(
   context.putImageData(image, 0, 0);
 }
 
-/** Where an inequality holds, in the function's color (hatched for ≠, so it isn't a plain fill). */
-function regionOf(inequality: Inequality, level: (x: number, y: number) => number, color: string): Region {
-  return {
-    holds: (x, y) => holds(inequality, level(x, y)),
-    color: rgbOf(color),
-    ...(inequality.sign === 0 ? { hatch: true } : {}),
-  };
+/**
+ * Where a function's inequality (or inequalities, joined by and or or) holds, in its color: a plain fill for one,
+ * diagonal hatching for ≠, cross-hatching for "and" and horizontal lines for "or", so none needs its color to be told.
+ */
+function regionOf(shape: Extract<Shape, { ok: true }>, values: ParameterValues, color: string): Region | null {
+  if (!shape.parts.some((part) => part.inequality)) return null;
+  const pattern: Pattern | undefined =
+    shape.mode === "and"
+      ? "cross"
+      : shape.mode === "or"
+        ? "horizontal"
+        : shape.parts[0]!.inequality?.sign === 0
+          ? "diagonal"
+          : undefined;
+  return { holds: shapeHolds(shape, values), color: rgbOf(color), ...(pattern ? { pattern } : {}) };
 }
 
 /** Each inequality's region, in its color: where it holds. */
 function regionsOf(graph: Pick<GraphContent, "functions" | "parameters">): Region[] {
   const values = parameterValues(graph.parameters);
   return graph.functions.flatMap((fn) => {
-    const parsed = parseFunction(fn.latex);
-    if (!parsed.ok || !parsed.inequality) return [];
-    const level = parsed.level(values);
-    const inequality = parsed.inequality;
-    return [regionOf(inequality, level, fn.color)];
+    const shape = parseShape(fn.latex);
+    const region = shape.ok ? regionOf(shape, values, fn.color) : null;
+    return region ? [region] : [];
   });
 }
 
@@ -290,58 +296,57 @@ export function GraphView({
     const values = parameterValues(plot.parameters);
     const regions: Region[] = [];
     for (const fn of plot.functions) {
-      const parsed = parseFunction(fn.latex);
-      if (!parsed.ok) continue;
-      // An inequality's boundary is dashed when it isn't included (< and >).
-      const style = {
-        strokeColor: fn.color,
-        strokeWidth: lineWidth,
-        highlight: false,
-        fixed: true,
-        dash: parsed.inequality?.strict ? 2 : 0,
-        // Dashes grow with the line, so a thick dashed boundary still reads as dashed.
-        dashScale: true,
-      };
-      if (parsed.inequality) {
-        const level = parsed.level(values);
-        const inequality = parsed.inequality;
-        regions.push(regionOf(inequality, level, fn.color));
-      }
-      let curve: JXG.Curve;
-      if (parsed.kind === "y") {
-        curve = b.create("functiongraph", [(x: number) => parsed.evaluate(x, values)], style);
-      } else if (parsed.kind === "x") {
-        // x = g(y): a curve through (g(t), t) for every t up the view.
-        curve = b.create(
-          "curve",
-          [
-            (t: number) => parsed.evaluate(t, values),
-            (t: number) => t,
-            () => b.getBoundingBox()[3],
-            () => b.getBoundingBox()[1],
-          ],
-          style,
-        );
-      } else {
-        // Anything else: traced afresh across whatever the view shows.
-        const level = parsed.level(values);
-        const traced = b.create("curve", [[], []], style) as JXG.Curve & { updateDataArray(): void };
-        traced.updateDataArray = function (this: JXG.Curve) {
-          const [left, top, right, bottom] = b.getBoundingBox() as [number, number, number, number];
-          const found = traceImplicit(
-            level,
-            { xMin: left, xMax: right, yMin: bottom, yMax: top },
-            b.canvasWidth / TRACE_CELL,
-            b.canvasHeight / TRACE_CELL,
-          );
-          this.dataX = found.xs;
-          this.dataY = found.ys;
+      const shape = parseShape(fn.latex);
+      if (!shape.ok) continue;
+      const region = regionOf(shape, values, fn.color);
+      if (region) regions.push(region);
+      for (const parsed of shape.parts) {
+        // An inequality's boundary is dashed when it isn't included (< and >).
+        const style = {
+          strokeColor: fn.color,
+          strokeWidth: lineWidth,
+          highlight: false,
+          fixed: true,
+          dash: parsed.inequality?.strict ? 2 : 0,
+          // Dashes grow with the line, so a thick dashed boundary still reads as dashed.
+          dashScale: true,
         };
-        curve = traced;
+        let curve: JXG.Curve;
+        if (parsed.kind === "y") {
+          curve = b.create("functiongraph", [(x: number) => parsed.evaluate(x, values)], style);
+        } else if (parsed.kind === "x") {
+          // x = g(y): a curve through (g(t), t) for every t up the view.
+          curve = b.create(
+            "curve",
+            [
+              (t: number) => parsed.evaluate(t, values),
+              (t: number) => t,
+              () => b.getBoundingBox()[3],
+              () => b.getBoundingBox()[1],
+            ],
+            style,
+          );
+        } else {
+          // Anything else: traced afresh across whatever the view shows.
+          const level = parsed.level(values);
+          const traced = b.create("curve", [[], []], style) as JXG.Curve & { updateDataArray(): void };
+          traced.updateDataArray = function (this: JXG.Curve) {
+            const [left, top, right, bottom] = b.getBoundingBox() as [number, number, number, number];
+            const found = traceImplicit(
+              level,
+              { xMin: left, xMax: right, yMin: bottom, yMax: top },
+              b.canvasWidth / TRACE_CELL,
+              b.canvasHeight / TRACE_CELL,
+            );
+            this.dataX = found.xs;
+            this.dataY = found.ys;
+          };
+          curve = traced;
+        }
+        // An equation's curve that carries on past the edge gets arrows there.
+        // (Made after its curve, so it's redrawn after it, from where it was drawn.)
+        if (!parsed.inequality) addArrowheads(b, curve, fn.color, Math.max(1, lineWidth / 3));
       }
-      // An equation's curve that carries on past the edge gets arrows there.
-      // (Made after its curve, so it's redrawn after it, from where it was drawn.)
-      if (!parsed.inequality) addArrowheads(b, curve, fn.color, Math.max(1, lineWidth / 3));
     }
     // Inequalities' regions, shaded on a canvas behind the plot, again whenever the view moves.
     paint.current = () => paintRegions(shade.current, b, regions);

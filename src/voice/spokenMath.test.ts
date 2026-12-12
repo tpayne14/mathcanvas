@@ -99,6 +99,13 @@ describe("spoken math", () => {
     // Compound inequalities, for number lines
     ["negative 2 is less than or equal to x is less than 5", "-2\\le x<5"],
     ["x is less than negative 1 or x is greater than 3", "x<-1\\lor x>3"],
+    ["y is greater than 1 and y is less than 3", "y>1\\land y<3"],
+    ["y is greater than 1 and less than 3", "y>1\\land y<3"],
+    ["y is between 1 and 3", "1<y<3"],
+    ["x is between negative 2 and 2", "-2<x<2"],
+    ["y is between 1 and 3 or y is greater than 5", "1<y<3\\lor y>5"],
+    // "and" stays a filler word when nothing is being compared
+    ["y equals 2 and a half x", "y=2\\frac{1}{2}x"],
     ["absolute value of x minus 2 end absolute value is at least 3", "\\left|x-2\\right|\\ge 3"],
     ["x equals negative b plus or minus the square root of b squared minus 4 a c end root over 2 a", ""],
     // Letters and symbols

@@ -228,8 +228,18 @@ test.describe("graphs", () => {
 
   test("an equation that can't be graphed explains why", async ({ page }) => {
     await openApp(page);
+    // An and needs inequalities on both sides (0 < y < x, once refused, is graphed now: see graphing-gaps.spec.ts).
+    await addWithKeyboard(page, { kind: "Graph", latex: "y>1\\land y=2" });
+    await expect(page.locator("#details-region")).toContainText("Each part of an and must be an inequality");
+  });
+
+  test("a chain of inequalities is graphed: shaded between its two boundaries, in cross-hatching", async ({ page }) => {
+    await openApp(page);
     await addWithKeyboard(page, { kind: "Graph", latex: "0<y<x" });
-    await expect(page.locator("#details-region")).toContainText("Graph one inequality at a time");
+    await outlineItems(page).first().click();
+    await expect(details(page)).toContainText(
+      "Shaded between the boundaries, with cross-hatching. First part: Shaded above the boundary, which is dashed: not included. Boundary: Horizontal line at y = 0. Second part: Shaded below the boundary, which is dashed: not included. Boundary: Line, slope 1",
+    );
   });
 
   test("a graph's lines and numbers are thick and big, and the editor makes them thicker or bigger", async ({

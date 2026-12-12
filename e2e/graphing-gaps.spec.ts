@@ -10,9 +10,10 @@ import {
   openApp,
   outlineItems,
   say,
+  typeMath,
 } from "./helpers";
 
-/** Track C (roadmap 2.11, the graphing gaps): absolute value and ≠ (C1). */
+/** Track C (roadmap 2.11, the graphing gaps): absolute value and ≠ (C1), compound inequalities (C2). */
 
 const details = (page: Page) => page.getByTestId("details-description");
 const listen = (page: Page) => page.getByTestId("graph-sound");
@@ -114,6 +115,78 @@ test.describe("not equal to", () => {
     await page.keyboard.type("x\\ne 3");
     await expect(panel).toContainText("Shaded to the left and right of the boundary, with hatching");
     await expect(panel).not.toContainText("can't be graphed");
+  });
+});
+
+test.describe("compound inequalities", () => {
+  test("an and is cross-hatched between its boundaries, an or in horizontal lines beyond them", async ({
+    page,
+  }, testInfo) => {
+    await fakeSpeech(page);
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Graph", latex: "y>-4\\land y<4" });
+    await outlineItems(page).first().click();
+    await expect(details(page)).toContainText(
+      "Shaded between the boundaries, with cross-hatching. First part: Shaded above the boundary, which is dashed: not included. Boundary: Horizontal line at y = -4. Second part: Shaded below the boundary, which is dashed: not included. Boundary: Horizontal line at y = 4",
+    );
+    // Between y = -4 and y = 4 (rows 0.3 to 0.7 of the graph): lines, not a fill, and nothing outside it.
+    await expect.poll(() => painted(page, 0.5, 0, 1)).toBeGreaterThan(0.3);
+    expect(await painted(page, 0.5, 0, 1)).toBeLessThan(0.7);
+    expect(await painted(page, 0.1, 0, 1)).toBe(0);
+    expect(await painted(page, 0.9, 0, 1)).toBe(0);
+
+    // Two tones where the sound is: a boundary above and a boundary below.
+    const explore = listen(page).getByRole("slider", { name: "Explore function 1" });
+    await explore.focus();
+    await expect(explore).toHaveAttribute("aria-valuetext", "x is 0, y is -4 or 4");
+    await expectAccessible(page, testInfo, "compound-and");
+
+    // An or: the other pattern, horizontal lines (a row either all painted or not), and outside the strip.
+    const graph = (await mathOnBoard(page).boundingBox())!;
+    await page.mouse.dblclick(graph.x + graph.width * 0.25, graph.y + graph.height * 0.25);
+    const panel = page.getByTestId("graph-edit");
+    await typeMath(page, panel.getByTestId("graph-function").first(), "y<-4\\lor y>4");
+    await expect(panel).toContainText("Shaded beyond the boundaries, on the far side of each, with horizontal lines");
+    await expect.poll(() => painted(page, 0.5, 0, 1)).toBe(0);
+    await expect
+      .poll(async () => {
+        const rows = await Promise.all(
+          [0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09].map((r) => painted(page, r, 0, 1)),
+        );
+        return rows.some((share) => share === 1) && rows.some((share) => share === 0);
+      })
+      .toBe(true);
+    await expectAccessible(page, testInfo, "compound-or");
+  });
+
+  test("a chain and a pair of vertical bounds are graphed on the plane, and said by voice and in the command box", async ({
+    page,
+  }) => {
+    await fakeRecognition(page);
+    await openApp(page);
+    await focusBoard(page);
+
+    await talk(page, "graph y is between 1 and 3");
+    const field = page.getByTestId("inline-math");
+    await expect(field).toHaveJSProperty("value", "1<y<3");
+    await talk(page, "done");
+    await expect(page.locator("#outline-region")).toContainText("Shaded between the boundaries");
+
+    // Selected, so these are added to the graph.
+    await talk(page, "plot x is less than negative 5 or x is greater than 5");
+    const panel = page.getByRole("group", { name: "Edit Graph 1" });
+    const rows = panel.getByTestId("graph-function");
+    await expect(rows.nth(1)).toHaveJSProperty("value", "x<-5\\lor x>5");
+    await expect(panel).toContainText("Shaded beyond the boundaries");
+    await talk(page, "graph y is greater than negative 8 and y is less than negative 6");
+    await expect(rows.nth(2)).toHaveJSProperty("value", "y>-8\\land y<-6");
+
+    await page.keyboard.press("Escape");
+    await focusBoard(page);
+    await page.keyboard.press("/");
+    await page.keyboard.type("plot y > 7 and y < 9");
+    await page.keyboard.press("Enter");
+    await expect(rows.nth(3)).toHaveJSProperty("value", "y > 7 \\land y < 9");
   });
 });
 

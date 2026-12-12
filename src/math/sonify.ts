@@ -9,7 +9,7 @@
  */
 import type { Graph, GraphLine, Point, Viewport } from "../doc/types";
 import { formatNumber } from "./format";
-import { parseFunction } from "./functions";
+import { parseShape, type ParsedFunction } from "./functions";
 import { findRoots, parameterValues, transposed } from "./graph";
 import { endOpen, lineLatex } from "./pieces";
 
@@ -80,14 +80,32 @@ function rootsUp(level: (y: number) => number, low: number, high: number): numbe
 
 /** The curve of an equation on a coordinate plane, as the sound will move along it. An error if it can't be graphed. */
 export function traceFunction(latex: string, graph: Traced): Trace | { readonly error: string } {
-  const trace = traceCurve(latex, graph);
-  const parsed = parseFunction(latex);
-  return "error" in trace || !parsed.ok || parsed.inequality?.sign !== 0 ? trace : { ...trace, excluded: true };
+  const shape = parseShape(latex);
+  if (!shape.ok) return { error: shape.error };
+  const traces = shape.parts.map((part) => traceParsed(part, graph));
+  if (shape.mode === "single") {
+    const trace = traces[0]!;
+    return "error" in trace || shape.parts[0]!.inequality?.sign !== 0 ? trace : { ...trace, excluded: true };
+  }
+  // Inequalities joined by and or or: the sound follows every part's boundary, one tone for each at a place.
+  const found: Trace[] = [];
+  for (const trace of traces) {
+    if ("error" in trace) return trace;
+    found.push(trace);
+  }
+  const first = found[0]!;
+  if (found.some((t) => t.along !== first.along)) {
+    return { error: "This can't be played yet: its boundaries run in different directions (some y = …, some x = …)." };
+  }
+  return {
+    ...first,
+    kind: found.every((t) => t.kind === first.kind) ? first.kind : "implicit",
+    valuesAt: (at) => found.flatMap((t) => t.valuesAt(at)).sort((p, q) => p - q),
+    crossings: found.flatMap((t) => t.crossings).sort((p, q) => p - q),
+  };
 }
 
-function traceCurve(latex: string, graph: Traced): Trace | { readonly error: string } {
-  const parsed = parseFunction(latex);
-  if (!parsed.ok) return { error: parsed.error };
+function traceParsed(parsed: Extract<ParsedFunction, { ok: true }>, graph: Traced): Trace | { readonly error: string } {
   const values = parameterValues(graph.parameters);
   const v = graph.viewport;
   const finite = (n: number) => (Number.isFinite(n) ? [n] : []);

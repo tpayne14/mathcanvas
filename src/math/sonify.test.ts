@@ -153,6 +153,23 @@ describe("exploring point by point", () => {
     expect(describePoint(trace(latex), at)).toBe(words);
   });
 
+  it.each([
+    ["1<y<3", 0, "x is 0, y is 1 or 3"],
+    ["y<-3\\lor y>1", 2, "x is 2, y is -3 or 1"],
+    ["y>x\\land y<-x", 0, "x is 0, y is 0 or 0"],
+    ["x^2+y^2>4\\land y<x", 1, "x is 1, y is -1.73, 1 or 1.73"],
+  ])("a compound %s at %s plays every boundary: %s", (latex, at, words) => {
+    expect(describePoint(trace(latex), at)).toBe(words);
+  });
+
+  it("can't play a compound whose boundaries run in different directions", () => {
+    const t = traceFunction("x>1\\land y<2", { viewport: VIEW, parameters: [] });
+    expect("error" in t && t.error).toMatch(/different directions/);
+    const sideways = trace("x<-1\\lor x>3");
+    expect(sideways.along).toBe("y");
+    expect(describePoint(sideways, 0)).toBe("y is 0, x is -1 or 3");
+  });
+
   it("says when it's on a segment's open end, which is left out", () => {
     const segment: GraphLine = {
       id: "s",

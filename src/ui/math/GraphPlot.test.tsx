@@ -49,6 +49,14 @@ describe("a function's line style", () => {
     expect(d).toMatch(/L 240 200 /);
   });
 
+  it("draws each part of a compound inequality's own boundary, dashed or solid as it says", () => {
+    const { container } = plot([{ id: "c", latex: "1<y\\le 3", color: "#000" }]);
+    const dash = (id: string) => container.querySelector(`[data-function="${id}"]`)?.getAttribute("stroke-dasharray");
+    expect(dash("c")).toBe("6 6");
+    expect(dash("c-2")).toBeNull();
+    expect(container.querySelectorAll("[data-function]")).toHaveLength(2);
+  });
+
   it("is said aloud as dashed, and changing it is one undo step with its own name", () => {
     expect(
       describeFunction({ id: "f", latex: "y=x", color: "#000", dash: true }, { parameters: [], viewport: VIEW }),
