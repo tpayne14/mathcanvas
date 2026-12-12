@@ -30,29 +30,19 @@ The owner's own items, from the roadmap. (The prototype testing, 0.3, was judged
 
 ## In progress
 
-- **C3. Piecewise functions (2.11)** — claimed 12 December 2026, session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ
+Nothing now.
 
 ---
 
 ## Up next
 
-Phase 2, in two tracks at once (the owner's decision, 9 December 2026). Steps are in [`phase2-plan.md`](../phase2-plan.md); each is built by a Sonnet agent, one per track, and reviewed by the project manager.
+From 12 December 2026, one Sonnet session builds, with no subagents (the owner's decision). It works through [`sonnet-handoff.md`](sonnet-handoff.md) in order, one step at a time:
 
-**Track M, motor and writing:** done (M1 to M9).
-
-**Track B, 2.10 algebra tiles and X-box:** done (B4 checked it).
-
-**Track C, 2.11 the graphing gaps (in order, C1 to C3 are done):**
-
-1. **C4. Check the track:** keyboard, voice and switch, axe in every theme, and a screen-reader-checklist section.
-
-**Track D, 2.12 and 2.13 pages, templates and a locked background (in order, D1 is done):**
-
-1. **D2. A locked background layer** that students can't select or move (teachers can unlock it in Teacher mode), skipped by scanning and the reading order unless asked.
-2. **D3. Templates as locked backgrounds:** coordinate plane, graph paper, number line, Frayer model, Cornell notes, from Add object or "new page from template".
-3. **D4. Check the track:** keyboard, voice, switch and dwell, axe in every theme, and a screen-reader-checklist section.
-
-**Track A, 2.8 systems and quadratics (in order, after the Track G follow-up):**
+1. **C4. Check Track C** (2.11, the graphing gaps), then 2.11 Done.
+2. **D4. Check Track D** (2.12 and 2.13), then 2.12 Done.
+3. **2.14** Import a PDF or image worksheet as pages, and export to PDF and print.
+4. **2.15** A scientific calculator on the board.
+5. **2.16 to 2.21**, then the next roadmap items, as the handoff says.
 
 **Low priority, whenever it turns up:** **Sync: a shape left out after a rare merge.** The random three-store sync test (`sync.test.ts`) finds, about once in 25,000 runs, a shape that merges into one with no `size`. Its client ids come from the seed, so a failure replays from the seed fast-check prints: replay it, find the commands, and keep that object whole as `shapeContent` does for kind and points.
 
