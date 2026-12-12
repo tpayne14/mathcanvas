@@ -75,6 +75,8 @@ export function pasteCopies(
       position: { x: o.position.x + offset, y: o.position.y + offset },
     };
     delete copy.frameId;
+    // A pasted copy goes on the page being looked at (the store gives it that as it is added).
+    delete copy.page;
     if (o.frameId !== undefined && ids.has(o.frameId)) copy.frameId = ids.get(o.frameId);
     if (o.type === "shape" && isLineKind(o.kind)) {
       delete copy.from;

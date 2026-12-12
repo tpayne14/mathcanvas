@@ -9,6 +9,8 @@ import * as Y from "yjs";
 import { createActions } from "./actions";
 import { createFrame, createGeometry, createPicture, createShape } from "./factories";
 import type { WorkspaceStore } from "./store";
+import { pageObjectIds, shownDoc } from "./pages";
+import { DEFAULT_PAGE_ID, pageOf, pagesOf } from "./types";
 import type { DocObject, Figure, GeoPoint, Geometry, Shape, WorkspaceDocument } from "./types";
 import { validateObject } from "./validate";
 import { fromYDoc, objectsOf } from "./ydoc";
@@ -47,6 +49,13 @@ function expectConverged(stores: readonly WorkspaceStore[]): WorkspaceDocument {
       // A table is filled from a graph only while linked to one.
       if (obj.type === "table" && obj.fillY) expect(obj.graphLink).toBeDefined();
     }
+    // Pages: distinct, never fewer than one, and every object shown on exactly one of them.
+    const pages = pagesOf(doc);
+    expect(new Set(pages.map((p) => p.id)).size).toBe(pages.length);
+    expect(pages.length).toBeGreaterThanOrEqual(1);
+    for (const id of doc.order) expect(pages.map((p) => p.id)).toContain(pageOf(doc, doc.objects[id]!));
+    const shown = pages.flatMap((p) => pageObjectIds(doc, p.id));
+    expect([...shown].sort()).toEqual([...doc.order].sort());
   }
   return first;
 }
@@ -475,5 +484,152 @@ describe("invalid data from someone else", () => {
     a.getState().ydoc.getMap("objects").set("s1", 42);
     for (const store of [a, b]) expect(store.getState().doc.order).toEqual(["s0", "s2"]);
     expectConverged([a, b]);
+  });
+});
+
+describe("pages under concurrent edits", () => {
+  const lessonPair = () => {
+    const net = new Network();
+    const a = net.join({
+      ...documentOf([...shapes(2), { ...shapes(3)[2]!, page: "pb" }]),
+      pages: [
+        { id: DEFAULT_PAGE_ID, name: "" },
+        { id: "pb", name: "" },
+      ],
+    });
+    const b = net.join();
+    return { net, a, b, actionsA: createActions(a), actionsB: createActions(b) };
+  };
+
+  it("start on the same pages, and each store looks at its own", () => {
+    const { a, b, actionsA, actionsB } = lessonPair();
+    expect(pagesOf(b.getState().doc).map((p) => p.id)).toEqual([DEFAULT_PAGE_ID, "pb"]);
+    actionsA.goToPage(2);
+    expect(shownDoc(a.getState()).order).toEqual(["s2"]);
+    expect(shownDoc(b.getState()).order).toEqual(["s0", "s1"]);
+    // B draws on its own page while A is on the other: each sees its own page, and both boards agree.
+    actionsB.addShape({ kind: "rectangle", position: { x: 1, y: 1 } });
+    expect(shownDoc(a.getState()).order).toEqual(["s2"]);
+    expect(shownDoc(b.getState()).order).toHaveLength(3);
+    expectConverged([a, b]);
+  });
+
+  it("two pages added at once both land, in the same order on both", () => {
+    const { net, a, b, actionsA, actionsB } = lessonPair();
+    net.hold();
+    const pa = actionsA.addPage("From A")!;
+    const pb = actionsB.addPage("From B")!;
+    net.deliver({ merge: true });
+    const doc = expectConverged([a, b]);
+    const ids = pagesOf(doc).map((p) => p.id);
+    expect(ids).toHaveLength(4);
+    expect(ids).toContain(pa.id);
+    expect(ids).toContain(pb.id);
+    // Each undoes only its own page.
+    a.getState().undo();
+    net.deliver({ merge: true });
+    const after = expectConverged([a, b]);
+    expect(pagesOf(after).map((p) => p.id)).toContain(pb.id);
+    expect(pagesOf(after).map((p) => p.id)).not.toContain(pa.id);
+  });
+
+  it("a page deleted while the other draws on it: the drawing goes with it or lands on the first page, the same on both", () => {
+    const { net, a, b, actionsA, actionsB } = lessonPair();
+    actionsB.goToPage(2);
+    net.hold();
+    actionsA.goToPage(2);
+    actionsA.deletePage("pb");
+    actionsB.addObjects([createShape({ kind: "rectangle", position: { x: 5, y: 5 }, id: "late" })]);
+    net.deliver({ merge: true });
+    const doc = expectConverged([a, b]);
+    expect(pagesOf(doc).map((p) => p.id)).toEqual([DEFAULT_PAGE_ID]);
+    // What was drawn on the deleted page is still on the board, shown on the page that is left.
+    expect(doc.objects.late).toBeDefined();
+    expect(pageOf(doc, doc.objects.late!)).toBe(DEFAULT_PAGE_ID);
+    expect(doc.objects.s2).toBeUndefined();
+    // Both stores look at the page that is left.
+    expect(shownDoc(a.getState()).order).toContain("late");
+    expect(shownDoc(b.getState()).order).toContain("late");
+  });
+
+  it("two names for one page: one wins, the same on both; a move and a rename both land", () => {
+    const { net, a, b, actionsA, actionsB } = lessonPair();
+    net.hold();
+    actionsA.renamePage("Alpha", "pb");
+    actionsB.renamePage("Beta", "pb");
+    actionsA.movePage(1, "pb");
+    net.deliver({ merge: true });
+    const doc = expectConverged([a, b]);
+    expect(["Alpha", "Beta"]).toContain(pagesOf(doc).find((p) => p.id === "pb")!.name);
+    expect(pagesOf(doc)[0]!.id).toBe("pb");
+  });
+
+  it("a page deleted on one side and undone there comes back with its drawing on both", () => {
+    const { a, b, actionsA } = lessonPair();
+    actionsA.goToPage(2);
+    actionsA.deletePage();
+    expect(b.getState().doc.objects.s2).toBeUndefined();
+    actionsA.undo();
+    const doc = expectConverged([a, b]);
+    expect(pagesOf(doc).map((p) => p.id)).toEqual([DEFAULT_PAGE_ID, "pb"]);
+    expect(pageOf(doc, doc.objects.s2!)).toBe("pb");
+  });
+
+  it("random page changes, drawing on whichever page each store is looking at, undos and redos, end the same on three stores", () => {
+    // Each step: which store, then: 0 undo, 1 redo, 2 add a page, 3 delete a page, 4 name one, 5 move one,
+    // 6 draw, 7 go to another page, 8 deliver some updates.
+    const op = fc.tuple(fc.nat(2), fc.nat(8), fc.nat(9));
+    fc.assert(
+      fc.property(
+        fc.array(op, { minLength: 1, maxLength: 24 }),
+        fc.uniqueArray(fc.integer({ min: 1, max: 2 ** 32 - 1 }), { minLength: 3, maxLength: 3 }),
+        fc.gen(),
+        (ops, ids, g) => {
+          const net = new Network();
+          const start: WorkspaceDocument = {
+            ...documentOf(shapes(2)),
+            pages: [
+              { id: DEFAULT_PAGE_ID, name: "" },
+              { id: "pb", name: "" },
+            ],
+          };
+          const stores = [net.join(start, ids[0]), net.join(undefined, ids[1]), net.join(undefined, ids[2])];
+          const actions = stores.map((s) => createActions(s));
+          net.hold();
+          let n = 0;
+          for (const [who, kind, pick] of ops) {
+            const state = stores[who]!.getState();
+            const act = actions[who]!;
+            const pages = pagesOf(state.doc);
+            const page = pages[pick % pages.length]!;
+            if (kind === 0) state.undo();
+            else if (kind === 1) state.redo();
+            else if (kind === 2) act.addPage(`p${n++}`);
+            else if (kind === 3) act.deletePage(page.id);
+            else if (kind === 4) act.renamePage(`n${n++}`, page.id);
+            else if (kind === 5) act.movePage((pick % 4) + 1, page.id);
+            else if (kind === 6)
+              act.addObjects([createShape({ kind: "rectangle", position: { x: n, y: 0 }, id: `d${who}-${n++}` })]);
+            else if (kind === 7) act.goToPage(page.id);
+            else net.deliver({ choose: (messages) => g(() => fc.shuffledSubarray([...messages])) });
+          }
+          net.deliver({
+            choose: (messages) =>
+              g(() => fc.shuffledSubarray([...messages], { minLength: messages.length, maxLength: messages.length })),
+          });
+          expect(net.waiting).toHaveLength(0);
+          const doc = expectConverged(stores);
+          expect(doc.order).toHaveLength(objectsOf(stores[0]!.getState().ydoc).size);
+          // Whatever page each store was on, it shows a page the board has, with only that page's objects.
+          for (const store of stores) {
+            const state = store.getState();
+            const shown = shownDoc(state);
+            const ids = pagesOf(state.doc).map((p) => p.id);
+            for (const id of shown.order) expect(ids).toContain(pageOf(state.doc, state.doc.objects[id]!));
+          }
+        },
+      ),
+      { numRuns: RUNS, endOnFailure: true },
+    );
   });
 });

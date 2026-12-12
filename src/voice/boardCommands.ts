@@ -20,7 +20,7 @@ import {
   zeroPairs,
   DEFAULT_TILE_UNIT,
 } from "../doc/tiles";
-import { NO_TILES, XBOX_MAX } from "../doc/types";
+import { NO_TILES, pagesOf, XBOX_MAX } from "../doc/types";
 import {
   BOX_LABELS,
   DEFAULT_XBOX_UNIT,
@@ -34,6 +34,7 @@ import {
   type BoxName,
 } from "../doc/xbox";
 import { displayName } from "../doc/naming";
+import { pageAnnouncement, shownDoc, shownPage } from "../doc/pages";
 import type { DocObject, ObjectId, WorkspaceDocument } from "../doc/types";
 import type { Workspace } from "../doc/workspace";
 import { showsNumberLine } from "../math/numberLine";
@@ -309,7 +310,9 @@ function centred(ctx: BoardContext, size: { width: number; height: number }) {
 
 export function runBoardCommand(command: BoardCommand, ctx: BoardContext): BoardOutcome {
   const { store, actions } = ctx.workspace;
-  const { doc, selection } = store.getState();
+  const state = store.getState();
+  const { selection } = state;
+  const doc = shownDoc(state);
 
   // A dialog covers the board: only closing it (or the help) makes sense.
   const dialog = document.querySelector<HTMLDialogElement>("dialog[open]");
@@ -331,7 +334,7 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
         ctx.read(textForObjects(objects, doc));
         return { ok: true, message: `Reading ${namesOf(objects)}`, announce: false };
       }
-      ctx.read(textForBoard(doc));
+      ctx.read(textForBoard(doc, shownPage(state)));
       return { ok: true, message: "Reading the board", announce: false };
     }
     case "stopReading": {
@@ -551,6 +554,47 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
         ok: true,
         message: xboxDone({ ...box, entries: next }) ? `${said}. All four boxes are right` : said,
         announce: true,
+      };
+    }
+    case "page": {
+      const pages = pagesOf(state.doc);
+      const page = actions.goToPage(command.to);
+      if (!page) {
+        return {
+          ok: false,
+          message:
+            typeof command.to === "number"
+              ? `There is no page ${command.to}. This board has ${pages.length === 1 ? "1 page" : `${pages.length} pages`}.`
+              : command.to === "next"
+                ? "That's the last page."
+                : command.to === "previous"
+                  ? "That's the first page."
+                  : "There is no such page.",
+        };
+      }
+      // The arrival is said by the app as the page changes.
+      return { ok: true, message: pageAnnouncement(store.getState().doc, page.id), announce: false };
+    }
+    case "addPage": {
+      const page = actions.addPage();
+      if (!page) return { ok: false, message: "This board has as many pages as it can." };
+      return {
+        ok: true,
+        message: `Added a page. ${pageAnnouncement(store.getState().doc, page.id)}`,
+        announce: false,
+      };
+    }
+    case "renamePage": {
+      if (!actions.renamePage(command.name)) return { ok: false, message: "The page already has that name." };
+      return { ok: true, message: lastChange(ctx, "Named the page"), announce: false };
+    }
+    case "deletePage": {
+      if (!actions.deletePage()) return { ok: false, message: "A board always keeps at least one page." };
+      const now = store.getState();
+      return {
+        ok: true,
+        message: `${lastChange(ctx, "Deleted the page")}. Say undo to bring it back. Now on ${pageAnnouncement(now.doc, shownPage(now))}`,
+        announce: false,
       };
     }
     case "addTilesSet": {

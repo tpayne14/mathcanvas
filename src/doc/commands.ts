@@ -1,11 +1,17 @@
 import { deepEqual } from "./equality";
 import {
   objectOf,
+  pageOf,
+  pagesOf,
+  PAGE_NAME_MAX,
+  PAGES_MAX,
   setObject,
   withoutGraphLink,
+  withPages,
   type DocObject,
   type ObjectId,
   type ObjectPatch,
+  type Page,
   type WorkspaceDocument,
 } from "./types";
 
@@ -40,6 +46,17 @@ export type Command =
     }
   /** Takes a table's or equation's link to its graph away. The only way a link is removed besides deleting an end. */
   | { readonly type: "unlinkGraph"; readonly source: ObjectId }
+  /** Adds a page (Track D): at `index` among the pages, or last. The only way a page is made. */
+  | { readonly type: "addPage"; readonly page: Page; readonly index?: number }
+  /**
+   * Takes a page and everything on it away. The last page can't go. Undo brings the page and its objects back.
+   * `only` takes just the page, leaving what names it where it is (the undo of adding a page that objects of a
+   * page that was gone already name).
+   */
+  | { readonly type: "deletePage"; readonly id: ObjectId; readonly only?: true }
+  | { readonly type: "renamePage"; readonly id: ObjectId; readonly name: string }
+  /** Puts a page at `index` among the pages. */
+  | { readonly type: "movePage"; readonly id: ObjectId; readonly index: number }
   | { readonly type: "batch"; readonly commands: readonly Command[] };
 
 export interface ApplyResult {
@@ -309,6 +326,71 @@ function applyUnlinkGraph(doc: WorkspaceDocument, cmd: Extract<Command, { type: 
   };
 }
 
+/** Whether the board has this page (the default one counts on a board with no `pages`). */
+function hasPage(doc: WorkspaceDocument, id: ObjectId): boolean {
+  return pagesOf(doc).some((p) => p.id === id);
+}
+
+function applyAddPage(doc: WorkspaceDocument, cmd: Extract<Command, { type: "addPage" }>): ApplyResult {
+  const { page } = cmd;
+  const pages = pagesOf(doc);
+  if (typeof page.id !== "string" || page.id === "") throw new CommandError("A page needs an id.");
+  if (hasPage(doc, page.id)) throw new CommandError(`A page with id "${page.id}" already exists.`);
+  if (typeof page.name !== "string" || page.name.length > PAGE_NAME_MAX)
+    throw new CommandError(`A page's name is at most ${PAGE_NAME_MAX} characters.`);
+  if (pages.length >= PAGES_MAX) throw new CommandError(`A board has at most ${PAGES_MAX} pages.`);
+  const at = cmd.index === undefined ? pages.length : Math.max(0, Math.min(Math.trunc(cmd.index), pages.length));
+  const next = [...pages.slice(0, at), page, ...pages.slice(at)];
+  return { doc: withPages(doc, next), inverse: { type: "deletePage", id: page.id, only: true }, changed: true };
+}
+
+function applyDeletePage(doc: WorkspaceDocument, cmd: Extract<Command, { type: "deletePage" }>): ApplyResult {
+  const pages = pagesOf(doc);
+  const at = pages.findIndex((p) => p.id === cmd.id);
+  if (at < 0) throw new CommandError(`No page with id "${cmd.id}".`);
+  if (pages.length === 1) throw new CommandError("The last page of a board can't be deleted.");
+  const page = pages[at]!;
+  const ids = cmd.only ? [] : doc.order.filter((id) => pageOf(doc, objectOf(doc, id)!) === cmd.id);
+  // Its objects go first (so a frame's contents and a graph's links are let go as a delete does), then the page.
+  const removed = ids.length ? applyDelete(doc, { type: "delete", ids }) : undefined;
+  const base = removed ? removed.doc : doc;
+  const next = pages.filter((p) => p.id !== cmd.id);
+  const restore: Command = { type: "addPage", page, index: at };
+  return {
+    doc: withPages(base, next),
+    inverse: removed ? { type: "batch", commands: [restore, removed.inverse] } : restore,
+    changed: true,
+  };
+}
+
+function applyRenamePage(doc: WorkspaceDocument, cmd: Extract<Command, { type: "renamePage" }>): ApplyResult {
+  const pages = pagesOf(doc);
+  const page = pages.find((p) => p.id === cmd.id);
+  if (!page) throw new CommandError(`No page with id "${cmd.id}".`);
+  if (typeof cmd.name !== "string" || cmd.name.length > PAGE_NAME_MAX)
+    throw new CommandError(`A page's name is at most ${PAGE_NAME_MAX} characters.`);
+  if (page.name === cmd.name) return noChange(doc);
+  return {
+    doc: withPages(
+      doc,
+      pages.map((p) => (p.id === cmd.id ? { ...p, name: cmd.name } : p)),
+    ),
+    inverse: { type: "renamePage", id: cmd.id, name: page.name },
+    changed: true,
+  };
+}
+
+function applyMovePage(doc: WorkspaceDocument, cmd: Extract<Command, { type: "movePage" }>): ApplyResult {
+  const pages = pagesOf(doc);
+  const from = pages.findIndex((p) => p.id === cmd.id);
+  if (from < 0) throw new CommandError(`No page with id "${cmd.id}".`);
+  const to = Math.max(0, Math.min(Math.trunc(cmd.index), pages.length - 1));
+  if (to === from) return noChange(doc);
+  const rest = pages.filter((p) => p.id !== cmd.id);
+  const next = [...rest.slice(0, to), pages[from]!, ...rest.slice(to)];
+  return { doc: withPages(doc, next), inverse: { type: "movePage", id: cmd.id, index: from }, changed: true };
+}
+
 function applyBatch(doc: WorkspaceDocument, cmd: Extract<Command, { type: "batch" }>): ApplyResult {
   let current = doc;
   const inverses: Command[] = [];
@@ -341,6 +423,14 @@ export function applyCommand(doc: WorkspaceDocument, cmd: Command): ApplyResult 
       return applyLinkGraph(doc, cmd);
     case "unlinkGraph":
       return applyUnlinkGraph(doc, cmd);
+    case "addPage":
+      return applyAddPage(doc, cmd);
+    case "deletePage":
+      return applyDeletePage(doc, cmd);
+    case "renamePage":
+      return applyRenamePage(doc, cmd);
+    case "movePage":
+      return applyMovePage(doc, cmd);
     case "batch":
       return applyBatch(doc, cmd);
   }

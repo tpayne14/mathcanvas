@@ -56,6 +56,12 @@ interface ObjectBase {
    * Shift + L). Keyboard users still reach it, to unlock it. Missing: not locked.
    */
   readonly locked?: true;
+  /**
+   * The page this object is on (Phase 2, Track D; see `pagesOf`). Missing: on the default page, which is the
+   * only page of a board saved before pages. One that names no page (another device deleted it) is shown on the
+   * first page. Set when the object is added, to the page being looked at.
+   */
+  readonly page?: ObjectId;
 }
 
 export interface TextBlock extends ObjectBase {
@@ -675,11 +681,60 @@ export type DocObject =
   TextBlock | Shape | Freehand | Equation | Graph | Geometry | Picture | Frame | Table | Tiles | XBox;
 export type ObjectType = DocObject["type"];
 
+/** One page of a board (roadmap 2.12): a lesson is a set of them. */
+export interface Page {
+  readonly id: ObjectId;
+  /** What it's called ("Warm-up"). Empty means "name it from its place": Page 2. */
+  readonly name: string;
+}
+
+/** The only page of a board with no `pages`, and where an object with no `page` is. */
+export const DEFAULT_PAGE_ID = "page-1";
+/** The longest a page's name is. */
+export const PAGE_NAME_MAX = 80;
+/** The most pages a board has (past that a board is too much to switch between by listening). */
+export const PAGES_MAX = 100;
+
 export interface WorkspaceDocument {
   readonly schemaVersion: 1;
   readonly objects: Readonly<Record<ObjectId, DocObject>>;
   /** Stacking order, bottom first. Also the reading order in the outline. */
   readonly order: readonly ObjectId[];
+  /**
+   * The pages, in order. Missing: one page, the default (a board saved before pages, or with one unnamed page);
+   * a board with one page is always saved without the list (see `withPages`).
+   */
+  readonly pages?: readonly Page[];
+}
+
+const DEFAULT_PAGES: readonly Page[] = [{ id: DEFAULT_PAGE_ID, name: "" }];
+
+/** The board's pages, always at least one: a board with no `pages` has the default page. */
+export function pagesOf(doc: Pick<WorkspaceDocument, "pages">): readonly Page[] {
+  return doc.pages && doc.pages.length > 0 ? doc.pages : DEFAULT_PAGES;
+}
+
+/** The document with these pages: none stored when they are just the default page (the form old boards have). */
+export function withPages(doc: WorkspaceDocument, pages: readonly Page[]): WorkspaceDocument {
+  const { pages: _was, ...rest } = doc;
+  const plain = pages.length === 0 || (pages.length === 1 && pages[0]!.id === DEFAULT_PAGE_ID && pages[0]!.name === "");
+  return plain ? rest : { ...rest, pages };
+}
+
+/** The page an object is shown on: its own if the board has it, else the first. */
+export function pageOf(doc: Pick<WorkspaceDocument, "pages">, obj: Pick<DocObject, "page">): ObjectId {
+  const pages = pagesOf(doc);
+  const wanted = obj.page ?? DEFAULT_PAGE_ID;
+  return pages.some((p) => p.id === wanted) ? wanted : pages[0]!.id;
+}
+
+/** What a page is called aloud: its name, or "Page 2" (its place) when it has none. */
+export function pageName(doc: Pick<WorkspaceDocument, "pages">, id: ObjectId): string {
+  const pages = pagesOf(doc);
+  const at = pages.findIndex((p) => p.id === id);
+  if (at < 0) return "Page";
+  const name = pages[at]!.name.trim();
+  return name || `Page ${at + 1}`;
 }
 
 type Editable<T> = Partial<Omit<T, "id" | "type">>;

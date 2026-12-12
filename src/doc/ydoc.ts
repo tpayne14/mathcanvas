@@ -12,6 +12,10 @@
  *   never merge into a line or arrow without its points. Boards saved before
  *   that have `kind` and `points` as keys of their own; they're still read, and
  *   the next change to either moves them under `shapeContent`.
+ * - `pages`, a Y.Map beside it with one small Y.Map per page, keyed by its id: its `name` and its `z`, a
+ *   fractional index, as objects have. Empty for a board with one unnamed default page (every board saved
+ *   before pages), so those boards are written and read as they always were. An object's `page` is one of its
+ *   own keys, like any other.
  * - Each object's `z` key: its place in the stacking order, a fractional index
  *   (`fractional-indexing`). It isn't a field of DocObject; `order` is the ids
  *   sorted by `z`, then by id.
@@ -21,7 +25,16 @@
  */
 import { generateKeyBetween, generateNKeysBetween } from "fractional-indexing";
 import * as Y from "yjs";
-import { type DocObject, type ObjectId, objectOf, type WorkspaceDocument } from "./types";
+import {
+  type DocObject,
+  type ObjectId,
+  objectOf,
+  type Page,
+  PAGE_NAME_MAX,
+  PAGES_MAX,
+  type WorkspaceDocument,
+  withPages,
+} from "./types";
 import {
   DocumentFormatError,
   keepFramesThatExist,
@@ -46,6 +59,39 @@ export function metaOf(ydoc: Y.Doc): Y.Map<unknown> {
 
 export function objectsOf(ydoc: Y.Doc): Y.Map<unknown> {
   return ydoc.getMap("objects");
+}
+
+export function pagesMapOf(ydoc: Y.Doc): Y.Map<unknown> {
+  return ydoc.getMap("pages");
+}
+
+/** A page's Y.Map as it is stored. */
+export function pageEntries(page: Page, z: string): [string, unknown][] {
+  return [
+    ["name", wellFormedText(page.name)],
+    [Z_KEY, z],
+  ];
+}
+
+/**
+ * The pages in `ydoc` (or `pages`, a Y.Map of them), in order: by `z` (a missing or malformed one last), then
+ * by id. An entry that isn't a page, or has no text for a name, is read as an unnamed page or left out; a name
+ * too long is cut. Empty when the board has only the default page.
+ */
+export function readPages(pages: Y.Map<unknown>): Page[] {
+  const read: { id: string; z: string | null; name: string }[] = [];
+  for (const [id, value] of pages.entries()) {
+    if (!(value instanceof Y.Map)) continue;
+    const name: unknown = value.get("name");
+    const z: unknown = value.get(Z_KEY);
+    read.push({
+      id,
+      z: isOrderKey(z) ? z : null,
+      name: typeof name === "string" ? name.slice(0, PAGE_NAME_MAX) : "",
+    });
+  }
+  read.sort(compareOrder);
+  return read.slice(0, PAGES_MAX).map(({ id, name }) => ({ id, name }));
 }
 
 /** Whether `key` is a fractional index that `fractional-indexing` accepts. */
@@ -122,6 +168,12 @@ export function toYDoc(doc: WorkspaceDocument, ydoc: Y.Doc = new Y.Doc()): Y.Doc
     metaOf(ydoc).set("schemaVersion", doc.schemaVersion);
     const objects = objectsOf(ydoc);
     objects.clear();
+    const pages = pagesMapOf(ydoc);
+    pages.clear();
+    const pageKeys = generateNKeysBetween(null, null, doc.pages?.length ?? 0);
+    doc.pages?.forEach((page, i) =>
+      pages.set(wellFormedText(page.id), new Y.Map<unknown>(pageEntries(page, pageKeys[i]!))),
+    );
     doc.order.forEach((id, i) => {
       const obj = objectOf(doc, id);
       if (!obj) throw new Error(`The document's order lists "${id}", but there is no such object.`);
@@ -223,5 +275,8 @@ export function fromYDoc(
   keepFramesThatExist(objects);
   keepBindingsThatExist(objects);
   keepGraphLinksThatExist(objects);
-  return { schemaVersion: 1, objects: Object.fromEntries(objects), order: read.map(({ id }) => id) };
+  return withPages(
+    { schemaVersion: 1, objects: Object.fromEntries(objects), order: read.map(({ id }) => id) },
+    readPages(pagesMapOf(ydoc)),
+  );
 }

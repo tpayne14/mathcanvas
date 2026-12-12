@@ -441,3 +441,42 @@ describe("voice commands for the X-box", () => {
     expect(board("add rectangle")).toEqual({ kind: "addShape", shape: "rectangle" });
   });
 });
+
+describe("voice commands for pages", () => {
+  it.each([
+    ["next page", { kind: "page", to: "next" }],
+    ["Next page.", { kind: "page", to: "next" }],
+    ["go to the next page", { kind: "page", to: "next" }],
+    ["turn the page", { kind: "page", to: "next" }],
+    ["previous page", { kind: "page", to: "previous" }],
+    ["go back a page", { kind: "page", to: "previous" }],
+    ["first page", { kind: "page", to: "first" }],
+    ["go to the first page", { kind: "page", to: "first" }],
+    ["last page", { kind: "page", to: "last" }],
+    ["go to page 3", { kind: "page", to: 3 }],
+    ["go to page three", { kind: "page", to: 3 }],
+    ["page 2", { kind: "page", to: 2 }],
+    ["open page two", { kind: "page", to: 2 }],
+    ["switch to page 10", { kind: "page", to: 10 }],
+    ["add a page", { kind: "addPage" }],
+    ["new page", { kind: "addPage" }],
+    ["add another page", { kind: "addPage" }],
+    ["delete this page", { kind: "deletePage" }],
+    ["rename this page to Warm-up", { kind: "renamePage", name: "Warm-up" }],
+    ["name the page Exit ticket", { kind: "renamePage", name: "Exit ticket" }],
+    ["call this page practice", { kind: "renamePage", name: "practice" }],
+  ])("“%s”", (said, command) => {
+    expect(board(said)).toEqual(command);
+  });
+
+  it("leaves what is not a page command alone, and keeps the commands that sound like them", () => {
+    expect(board("page")).toBeNull();
+    // Not a number: it falls through to going to an object by its name, as it always did.
+    expect(board("go to page banana")).toEqual({ kind: "select", target: { by: "name", name: "page banana" } });
+    expect(board("the next page is hard")).toBeNull();
+    // Selecting by name, the next object and adding things all still work.
+    expect(board("next")).toEqual({ kind: "select", target: { by: "next" } });
+    expect(board("go to rectangle two")).toEqual({ kind: "select", target: { by: "name", name: "rectangle two" } });
+    expect(board("add text the next page")).toEqual({ kind: "addText", words: "the next page" });
+  });
+});

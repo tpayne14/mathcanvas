@@ -24,6 +24,7 @@ import type {
   Graph,
   NumberLinePiece,
   ObjectStyle,
+  Page,
   Point,
   WorkspaceDocument,
 } from "../doc/types";
@@ -348,6 +349,21 @@ export function anyObject(id: string, type?: DocObject["type"]): fc.Arbitrary<Do
  * styles and order, objects in frames (some of them missing). Each is what
  * validateDocument makes of it, so it's in the clean form the app holds.
  */
+/** Page ids the generated boards use (and an id no board has, "ghost", for an object whose page is gone). */
+const PAGE_IDS = ["page-1", "pa", "pb", "pc"] as const;
+
+/** A board's pages: none (the default page), or one to three of PAGE_IDS in some order, some named. */
+export function somePages(): fc.Arbitrary<Page[] | undefined> {
+  return fc.option(
+    fc
+      .uniqueArray(fc.constantFrom(...PAGE_IDS), { minLength: 1, maxLength: 3 })
+      .chain((ids) =>
+        fc.tuple(...ids.map((id) => fc.stringMatching(/^[A-Za-z0-9 ]{0,12}$/).map((name): Page => ({ id, name })))),
+      ),
+    { nil: undefined },
+  );
+}
+
 export function validDocument(maxObjects = 12): fc.Arbitrary<WorkspaceDocument> {
   return fc
     .uniqueArray(pieceId, { maxLength: maxObjects })
@@ -356,9 +372,11 @@ export function validDocument(maxObjects = 12): fc.Arbitrary<WorkspaceDocument> 
         fc.tuple(...ids.map((id) => anyObject(id))),
         fc.array(fc.nat(), { minLength: ids.length, maxLength: ids.length }),
         fc.shuffledSubarray(ids, { minLength: ids.length, maxLength: ids.length }),
+        fc.array(fc.nat(), { minLength: ids.length, maxLength: ids.length }),
+        somePages(),
       ),
     )
-    .map(([objects, frameChoice, order]) => {
+    .map(([objects, frameChoice, order, pageChoice, pages]) => {
       const frames = objects.filter((o) => o.type === "frame").map((o) => o.id);
       const choices = [...frames, "no-such-frame"];
       const placed = objects.map((o, i) => {
@@ -366,6 +384,11 @@ export function validDocument(maxObjects = 12): fc.Arbitrary<WorkspaceDocument> 
         if (o.type === "frame" || pick === choices.length) return o;
         return { ...o, frameId: choices[pick]! };
       });
-      return validateDocument({ ...documentOf(placed), order });
+      // Each object on one of the pages, on none (the default page), or on one no board has.
+      const paged = placed.map((o, i) => {
+        const at = pageChoice[i]! % (PAGE_IDS.length + 2);
+        return at === PAGE_IDS.length ? o : { ...o, page: at === PAGE_IDS.length + 1 ? "ghost" : PAGE_IDS[at]! };
+      });
+      return validateDocument({ ...documentOf(paged), order, ...(pages ? { pages } : {}) });
     });
 }

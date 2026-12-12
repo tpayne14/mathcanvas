@@ -84,4 +84,10 @@ describe("the board's clipboard", () => {
     // On its own, a copy of something in a frame is in no frame.
     expect(pasteCopies(copiedObjects(doc, ["a"]))[0]).not.toHaveProperty("frameId");
   });
+
+  it("goes on the page it is pasted to, never the page it came from", () => {
+    const paged = documentOf([{ ...box("a", 10), page: "pb" }]);
+    const [copy] = pasteCopies(copiedObjects(paged, ["a"]));
+    expect(copy).not.toHaveProperty("page");
+  });
 });
