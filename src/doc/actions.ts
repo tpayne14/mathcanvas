@@ -1,3 +1,4 @@
+import { announce } from "../a11y/announcer";
 import { graphLinkOf, type Command } from "./commands";
 import { linkedFunctions } from "./linkedFunctions";
 import { readTableRows, viewportAround } from "./tablePoints";
@@ -71,6 +72,8 @@ function verbForPatch(patch: ObjectPatch): string {
   if (keys.every((k) => k === "position")) return "Moved";
   if (keys.every((k) => k === "rotation")) return "Rotated";
   if (keys.every((k) => k === "locked")) return patch.locked ? "Locked" : "Unlocked";
+  if (keys.every((k) => k === "onBackground"))
+    return patch.onBackground ? "Put on the background" : "Took off the background";
   if (keys.every((k) => k === "bold" || k === "italic" || k === "underline")) return "Restyled";
   if (keys.every((k) => k === "style")) return "Restyled";
   if (keys.every((k) => k === "text")) return "Edited";
@@ -158,6 +161,14 @@ export interface WorkspaceActions extends MathActions, FrameActions, GeometryAct
   applyChanges(changes: readonly ObjectChange[], options?: { coalesce?: string }): boolean;
   replaceDocument(doc: WorkspaceDocument, label: string): boolean;
   clear(): boolean;
+  /**
+   * Puts objects on the page's locked background, or takes them off it (Track D, step D2): one undo step, a
+   * checked `update`. Only the ones that change are touched. Out of reach of a student once on it, so nothing is
+   * selected afterwards unless the background is unlocked for editing.
+   */
+  setBackground(ids: readonly ObjectId[], on: boolean): boolean;
+  /** Unlocks (true) or locks (false) the background for editing: view state, not a document change. */
+  editBackground(on: boolean): void;
   /**
    * Adds a page after the one being looked at and goes to it (one undo step). A name is optional (an unnamed page
    * is told by its place). Null if the board has as many pages as it can.
@@ -566,8 +577,45 @@ export function createActions(store: WorkspaceStore): WorkspaceActions {
     clear() {
       const current = doc();
       if (current.order.length === 0) return false;
+      // The locked background stays, with the pages it is on, unless a teacher has unlocked it.
+      const kept = store.getState().editBackground
+        ? []
+        : current.order.filter((id) => current.objects[id]?.onBackground);
+      if (kept.length) {
+        if (kept.length === current.order.length) return false;
+        const objects = Object.fromEntries(kept.map((id) => [id, current.objects[id]!]));
+        return execute({ type: "replace", doc: { ...current, objects, order: kept } }, "Cleared the board", []);
+      }
       const { pages: _pages, ...bare } = current;
       return execute({ type: "replace", doc: { ...bare, objects: {}, order: [] } }, "Cleared the board", []);
+    },
+
+    setBackground(ids, on) {
+      const targets = ids
+        .filter((id, i) => ids.indexOf(id) === i)
+        .map(get)
+        .filter((o): o is DocObject => Boolean(o) && Boolean(o!.onBackground) !== on);
+      if (targets.length === 0) return false;
+      const commands: Command[] = targets.map((o) => ({
+        type: "update",
+        id: o.id,
+        patch: { onBackground: on ? true : null },
+      }));
+      const verb = on ? "Put" : "Took";
+      const label =
+        targets.length === 1
+          ? `${verb} ${displayName(targets[0]!)} ${on ? "on" : "off"} the background`
+          : `${verb} ${plural(targets.length, "object")} ${on ? "on" : "off"} the background`;
+      const editing = store.getState().editBackground;
+      return execute(
+        commands.length === 1 ? commands[0]! : { type: "batch", commands },
+        label,
+        editing ? targets.map((o) => o.id) : [],
+      );
+    },
+
+    editBackground(on) {
+      store.getState().setEditBackground(on);
     },
 
     addPage(name = "") {
@@ -613,6 +661,11 @@ export function createActions(store: WorkspaceStore): WorkspaceActions {
       const page = id ?? currentPageId(state.doc, state.page);
       const at = pages.findIndex((p) => p.id === page);
       if (at < 0 || pages.length < 2) return false;
+      // What a student can't delete, a page can't take with it: the teacher unlocks the background first.
+      if (!state.editBackground && pageObjectIds(state.doc, page).some((o) => state.doc.objects[o]?.onBackground)) {
+        announce("This page has a locked background. A teacher unlocks it first (say edit the background).");
+        return false;
+      }
       const said = `Deleted ${pageName(state.doc, page)}`;
       // Before it goes, look at the page that takes its place.
       if (page === currentPageId(state.doc, state.page)) state.setPage(pages[at + 1]?.id ?? pages[at - 1]!.id);

@@ -36,7 +36,7 @@ import type {
 } from "./doc/types";
 import { ErrorBoundary } from "./ui/ErrorBoundary";
 import { HIGHLIGHTER_COLORS } from "./doc/palette";
-import { pageAnnouncement, shownDoc, shownPage } from "./doc/pages";
+import { backdropDoc, liveDoc, pageAnnouncement, shownPage } from "./doc/pages";
 import { pagesOf } from "./doc/types";
 import { useWorkspace, workspace as defaultWorkspace, type Workspace } from "./doc/workspace";
 import { loadSavedBoard, startAutosave, useSaveStatus, type MathCanvasDB } from "./persistence/autosave";
@@ -53,6 +53,7 @@ import { AddObjectDialog, type AddRequest } from "./ui/AddObjectDialog";
 import { LinkGraphDialog } from "./ui/LinkGraphDialog";
 import { Inspector } from "./ui/Inspector";
 import { type MenuItem } from "./ui/MainMenu";
+import { BackgroundList } from "./ui/BackgroundList";
 import { OutlinePanel } from "./ui/OutlinePanel";
 import { PageBar, PagesPanel } from "./ui/PageControls";
 import { ReadingStrip } from "./ui/ReadingStrip";
@@ -180,7 +181,14 @@ export interface AppProps {
 export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   useKeyboardGuard();
   const { store, actions } = workspace;
-  const doc = useWorkspace(shownDoc, workspace);
+  const doc = useWorkspace(liveDoc, workspace);
+  const backdrop = useWorkspace(backdropDoc, workspace);
+  const editBackground = useWorkspace((s) => s.editBackground, workspace);
+  const mode = useSettings((s) => s.mode);
+  // The background is locked again when Teacher mode ends: a student never edits it.
+  useEffect(() => {
+    if (mode !== "teacher") actions.editBackground(false);
+  }, [mode, actions]);
   const page = useWorkspace(shownPage, workspace);
   const pages = useWorkspace((s) => pagesOf(s.doc), workspace);
   const selection = useWorkspace((s) => s.selection, workspace);
@@ -218,7 +226,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   useDwell(canvas, (id) => actions.select([id]));
   useScanning({
     objects: () => {
-      const current = shownDoc(store.getState());
+      const current = liveDoc(store.getState());
       return readingOrder(current).map((id) => ({ id, label: displayName(current.objects[id]!) }));
     },
     box: (id) => canvas.current?.screenBounds(id) ?? null,
@@ -1299,7 +1307,9 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                 ? { kind: "editing", editor: "xbox" }
                 : shownTool === "select" && selection.length
                   ? { kind: "selection" }
-                  : { kind: "tool", tool: shownTool };
+                  : editBackground && shownTool === "select"
+                    ? { kind: "mode", mode: "background" }
+                    : { kind: "tool", tool: shownTool };
   // On a phone a drawer covers the board: the dock and corners go, the top row stays, and its hint becomes a way back.
   const phoneDrawerOpen = phone && (listOpen || detailsOpen);
   const boardInert = phoneDrawerOpen || covered;
@@ -1354,11 +1364,15 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                     onRun={runFromCommandBox}
                     onReturnFocus={() => canvas.current?.focus()}
                     onClass={() => setClassOpen(true)}
+                    backgroundEditing={editBackground}
+                    onBackgroundEditing={(on) => actions.editBackground(on)}
                     readLabel={selection.length ? "Read selected" : "Read board"}
                     speechSupported={reader.supported}
                     onRead={() =>
                       reader.read(
-                        selectedObjects.length ? textForObjects(selectedObjects, doc) : textForBoard(doc, page),
+                        selectedObjects.length
+                          ? textForObjects(selectedObjects, doc)
+                          : textForBoard(doc, page, backdrop),
                       )
                     }
                     hint={
@@ -1496,6 +1510,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                   <Canvas
                     ref={canvas}
                     document={doc}
+                    backdrop={backdrop}
                     selection={selection}
                     theme={resolved.canvasTheme}
                     reducedMotion={resolved.reducedMotion}
@@ -1682,6 +1697,15 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
               returnFocus={listButton}
             >
               <PagesPanel pages={pages} current={page} actions={actions} />
+              {backdrop ? (
+                <BackgroundList
+                  backdrop={backdrop}
+                  onRead={(text) => {
+                    reader.read(text);
+                    announce(text);
+                  }}
+                />
+              ) : null}
               <div id="outline-region" tabIndex={-1} className="flex min-h-0 flex-1 flex-col">
                 <OutlinePanel
                   doc={doc}

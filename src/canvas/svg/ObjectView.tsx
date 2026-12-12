@@ -25,12 +25,28 @@ export const ObjectView = memo(function ObjectView({
   object,
   clipTo,
   description,
+  inert,
 }: {
   object: DocObject;
   clipTo?: string;
   description: string;
+  /** On the locked background: drawn, but no Tab stop, no name and out of the pointer's reach. */
+  inert?: boolean;
 }) {
   const descId = elementIdFor("mc-desc", object.id);
+  if (inert)
+    return (
+      <g
+        data-object-id={object.id}
+        data-object-type={object.type}
+        data-inert=""
+        className="mc-inert"
+        clipPath={clipTo ? `url(#${clipIdFor(clipTo)})` : undefined}
+        aria-hidden="true"
+      >
+        <g transform={objectTransform(object)}>{drawObject(object)}</g>
+      </g>
+    );
   return (
     <g
       data-object-id={object.id}
@@ -59,10 +75,13 @@ export const Objects = memo(function Objects({
   doc,
   only,
   except,
+  inert,
 }: {
   doc: WorkspaceDocument;
   only?: ReadonlySet<ObjectId>;
   except?: ReadonlySet<ObjectId>;
+  /** The locked background's objects (see `ObjectView`). */
+  inert?: ReadonlySet<ObjectId>;
 }) {
   const contents = frameContentsByFrame(doc);
   return (
@@ -75,7 +94,8 @@ export const Objects = memo(function Objects({
             key={id}
             object={obj}
             clipTo={clipFrameOf(doc, obj)}
-            description={describeInDocument(doc, obj, contents.get(id))}
+            description={inert?.has(id) ? "" : describeInDocument(doc, obj, contents.get(id))}
+            inert={inert?.has(id)}
           />
         ) : null;
       })}

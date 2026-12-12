@@ -511,6 +511,7 @@ function object(value: unknown, path: string, expectedId: string): DocObject {
     ...(o.frameId === undefined || o.frameId === null ? {} : { frameId: string(o.frameId, `${path}.frameId`) }),
     ...linkField(o, path),
     ...(o.locked === true ? { locked: true as const } : {}),
+    ...(o.onBackground === true ? { onBackground: true as const } : {}),
     // Not checked against the pages: one that names no page is shown on the first page (see pageOf).
     ...(o.page === undefined || o.page === null || o.page === "" ? {} : { page: string(o.page, `${path}.page`) }),
   };

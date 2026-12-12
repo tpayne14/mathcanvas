@@ -125,6 +125,7 @@ export function describeInDocument(doc: WorkspaceDocument, obj: DocObject, conte
     graphLinkPhrase(doc, obj),
     framePhrase(doc, obj, contents),
     obj.locked ? "Locked" : "",
+    obj.onBackground ? "On the background" : "",
   ].filter(Boolean);
   return phrases.join(". ");
 }

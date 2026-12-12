@@ -1,6 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { createEquation } from "../doc/factories";
-import { shownDoc } from "../doc/pages";
+import { liveDoc, shownDoc } from "../doc/pages";
+import { pagesOf } from "../doc/types";
+import { useSettings } from "../settings/settings";
 import { createWorkspace } from "../doc/workspace";
 import { findObjects, runBoardCommand, type BoardContext } from "./boardCommands";
 import { boardCommand } from "./commands";
@@ -369,5 +371,95 @@ describe("pages by voice and the command box", () => {
     workspace.actions.addShape({ kind: "ellipse", position: { x: 0, y: 0 } });
     expect(say("select all")).toMatchObject({ ok: true });
     expect(workspace.store.getState().selection).toHaveLength(1);
+  });
+});
+
+describe("the locked background by voice and the command box", () => {
+  const setup = () => {
+    const workspace = createWorkspace();
+    const spoken: string[] = [];
+    const ctx = { workspace, canvas: null, read: (t: string) => spoken.push(t) } as unknown as BoardContext;
+    const say = (text: string) => {
+      const parsed = boardCommand([text]);
+      if (parsed?.kind !== "command") throw new Error(`not a command: ${text}`);
+      return runBoardCommand(parsed.command, ctx);
+    };
+    const sheet = workspace.actions.addShape({ kind: "rectangle", position: { x: 0, y: 0 } });
+    workspace.actions.rename(sheet.id, "Graph paper");
+    workspace.actions.addText({ text: "Mine", position: { x: 10, y: 10 } });
+    const live = () => liveDoc(workspace.store.getState());
+    return { workspace, say, spoken, sheet, live };
+  };
+  const mode = (m: "student" | "teacher") => useSettings.getState().update({ mode: m });
+  afterEach(() => mode("student"));
+
+  it("is for a teacher: a student is told to switch, and nothing changes", () => {
+    const { workspace, say, sheet } = setup();
+    mode("student");
+    workspace.actions.select([sheet.id]);
+    expect(say("put this on the background")).toMatchObject({ ok: false, message: expect.stringContaining("Teacher") });
+    expect(say("edit the background")).toMatchObject({ ok: false });
+    expect(workspace.store.getState().doc.objects[sheet.id]!.onBackground).toBeUndefined();
+  });
+
+  it("puts the selection on the background, which then leaves what a student reaches, and takes it off again", () => {
+    const { workspace, say, sheet, live } = setup();
+    mode("teacher");
+    workspace.actions.select([sheet.id]);
+    expect(say("put this on the background")).toMatchObject({ ok: true, announce: true });
+    expect(workspace.store.getState().doc.objects[sheet.id]!.onBackground).toBe(true);
+    expect(workspace.store.getState().selection).toEqual([]);
+    expect(live().order).not.toContain(sheet.id);
+    expect(say("select all")).toMatchObject({ ok: true });
+    expect(workspace.store.getState().selection).not.toContain(sheet.id);
+    // Taking it off needs the background unlocked first.
+    expect(say("take this off the background")).toMatchObject({ ok: false });
+    expect(say("edit the background")).toMatchObject({ ok: true });
+    expect(live().order).toContain(sheet.id);
+    workspace.actions.select([sheet.id]);
+    expect(say("take this off the background")).toMatchObject({ ok: true });
+    expect(workspace.store.getState().doc.objects[sheet.id]).not.toHaveProperty("onBackground");
+    expect(say("lock the background")).toMatchObject({ ok: true });
+    expect(say("lock the background")).toMatchObject({ ok: true, message: expect.stringContaining("already") });
+    // One undo step each.
+    workspace.actions.undo();
+    expect(workspace.store.getState().doc.objects[sheet.id]!.onBackground).toBe(true);
+  });
+
+  it("reads the background, and says what is on it, to anyone", () => {
+    const { workspace, say, spoken, sheet } = setup();
+    expect(say("read the background")).toMatchObject({ ok: true, message: "This page has nothing on its background." });
+    workspace.actions.setBackground([sheet.id], true);
+    expect(say("show the background")).toMatchObject({ ok: true, message: "Background: Graph paper" });
+    expect(spoken).toEqual(["Background: Graph paper"]);
+    // The board reading says there is a worksheet, and does not read it as an object.
+    say("read this");
+    runBoardCommand({ kind: "read", what: "board" }, {
+      workspace,
+      canvas: null,
+      read: (t: string) => spoken.push(t),
+    } as unknown as BoardContext);
+    const board = spoken[spoken.length - 1]!;
+    expect(board).toContain("This page has a worksheet behind it");
+    expect(board).toContain("The board has 1 object");
+    expect(board).not.toContain("Graph paper");
+  });
+
+  it("finds by name only what is not on the background", () => {
+    const { workspace, say, sheet } = setup();
+    workspace.actions.setBackground([sheet.id], true);
+    expect(say("select graph paper")).toMatchObject({ ok: false });
+  });
+
+  it("won't delete a page with a locked background until a teacher unlocks it", () => {
+    const { workspace, say, sheet } = setup();
+    say("add a page");
+    say("first page");
+    workspace.actions.setBackground([sheet.id], true);
+    expect(say("delete this page")).toMatchObject({ ok: false, message: expect.stringContaining("locked background") });
+    expect(pagesOf(workspace.store.getState().doc)).toHaveLength(2);
+    mode("teacher");
+    say("edit the background");
+    expect(say("delete this page")).toMatchObject({ ok: true });
   });
 });

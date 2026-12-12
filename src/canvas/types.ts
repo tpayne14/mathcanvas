@@ -31,6 +31,11 @@ export type CanvasChange = ObjectChange;
 export interface CanvasViewProps {
   /** What to draw. The canvas never edits this directly. */
   readonly document: WorkspaceDocument;
+  /**
+   * The page's locked background (Track D, step D2): drawn under everything in `document`, never picked, selected
+   * or reached by Tab. Null or missing: none, or a teacher has unlocked it (then it is in `document`).
+   */
+  readonly backdrop?: WorkspaceDocument | null;
   readonly selection: readonly ObjectId[];
   readonly theme: "light" | "dark";
   readonly reducedMotion: boolean;

@@ -67,6 +67,11 @@ export interface WorkspaceState {
    * different pages. It may name a page that's gone (another device deleted it): read it with `currentPageId`.
    */
   readonly page: ObjectId;
+  /**
+   * Whether the page's background is unlocked for editing (Track D, step D2): a teacher's view state, so it
+   * is not in the document. Off: the background is drawn under everything and nothing reaches it.
+   */
+  readonly editBackground: boolean;
   /** Undo steps, oldest first, in step with the UndoManager's undo stack. */
   readonly past: readonly HistoryEntry[];
   /** Redo steps, the next one to redo last, in step with its redo stack. */
@@ -90,6 +95,8 @@ export interface WorkspaceState {
   select(ids: readonly ObjectId[]): void;
   /** Looks at another page of the board (nothing selected there). False if the board has no such page. */
   setPage(id: ObjectId): boolean;
+  /** Unlocks (true) or locks (false) the background for editing. Nothing is selected afterwards. */
+  setEditBackground(on: boolean): void;
   /** Replaces the document without recording history (startup restore). */
   load(doc: WorkspaceDocument): void;
   /**
@@ -461,6 +468,7 @@ export function createWorkspaceStore(
       doc: initial,
       selection: [],
       page: DEFAULT_PAGE_ID,
+      editBackground: false,
       past: [],
       future: [],
       lastEvent: null,
@@ -570,6 +578,11 @@ export function createWorkspaceStore(
         if (id === currentPageId(state.doc, state.page)) return true;
         set({ page: id, selection: [] });
         return true;
+      },
+
+      setEditBackground(on) {
+        if (get().editBackground === on) return;
+        set({ editBackground: on, selection: [] });
       },
 
       load(doc) {

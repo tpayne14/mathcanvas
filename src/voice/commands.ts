@@ -55,6 +55,11 @@ export type BoardCommand =
   | { readonly kind: "renamePage"; readonly name: string }
   /** The page being looked at taken away, with what's on it (undo brings it back). */
   | { readonly kind: "deletePage" }
+  /**
+   * The page's locked background (Track D, step D2): read what's on it, unlock it for a teacher to edit or lock it
+   * again, and put the selection on it or take it off.
+   */
+  | { readonly kind: "background"; readonly what: "read" | "unlock" | "lock" | "put" | "take" }
   /** A new, empty set of algebra tiles in the middle of the view. */
   | { readonly kind: "addTilesSet" }
   /** Algebra tiles added or taken away: "add two x tiles". On the selected set, the only set, or a new one. */
@@ -198,6 +203,57 @@ const BOARD_PHRASES = table<BoardCommand>([
       "remove this page",
       "remove the page",
       "delete current page",
+    ],
+  ],
+  [
+    { kind: "background", what: "read" },
+    [
+      "read the background",
+      "read background",
+      "show the background",
+      "show background",
+      "what is on the background",
+      "what's on the background",
+      "what is behind",
+      "what's behind",
+    ],
+  ],
+  [
+    { kind: "background", what: "unlock" },
+    ["edit the background", "edit background", "unlock the background", "unlock background"],
+  ],
+  [
+    { kind: "background", what: "lock" },
+    [
+      "lock the background",
+      "lock background",
+      "stop editing the background",
+      "done with the background",
+      "finish the background",
+    ],
+  ],
+  [
+    { kind: "background", what: "put" },
+    [
+      "put this on the background",
+      "put it on the background",
+      "put that on the background",
+      "put on the background",
+      "move this to the background",
+      "move it to the background",
+      "send to the background",
+      "send this to the background",
+    ],
+  ],
+  [
+    { kind: "background", what: "take" },
+    [
+      "take this off the background",
+      "take it off the background",
+      "take that off the background",
+      "take off the background",
+      "move this off the background",
+      "move it off the background",
     ],
   ],
   [
@@ -1028,6 +1084,14 @@ export const VOICE_COMMANDS: { readonly where: string; readonly rows: readonly [
         "Go to another page of the board (each is read aloud as you arrive)",
       ],
       ["“add a page”, “rename this page to Warm-up”, “delete this page”", "Add, name or delete a page"],
+      [
+        "“read the background”, “edit the background”, “lock the background”",
+        "Say what the page's locked worksheet or template holds; a teacher unlocks it to change it, and locks it again",
+      ],
+      [
+        "“put this on the background”, “take this off the background”",
+        "A teacher moves the selected object onto the locked background, or off it",
+      ],
       ["“add geometry”", "A new geometry object, opened in Geometry mode to add shapes"],
       ["“geometry mode”", "Open the selected geometry in Geometry mode, to add, move and reshape shapes"],
       [

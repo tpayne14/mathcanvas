@@ -23,6 +23,9 @@ export interface TopCornersProps extends Pick<CommandFieldProps, "onRun" | "onRe
   onToggleDetails(): void;
   /** The Class button (Teacher mode): opens what says classes are coming. */
   onClass(): void;
+  /** Whether the page's locked background is unlocked for editing, and the switch for it (Teacher mode, in Aa). */
+  backgroundEditing?: boolean;
+  onBackgroundEditing?(on: boolean): void;
   /** A portrait phone: Menu and a search icon at the top left, and List, Details and Class inside Aa. */
   phone: boolean;
   /** The List and Details buttons, which the drawers return focus to when they close. */
@@ -128,6 +131,8 @@ export function TopCorners(props: TopCornersProps) {
           onToggleList={props.onToggleList}
           onToggleDetails={props.onToggleDetails}
           onClass={props.onClass}
+          backgroundEditing={props.backgroundEditing}
+          onBackgroundEditing={props.onBackgroundEditing}
         />
       </div>
     </div>

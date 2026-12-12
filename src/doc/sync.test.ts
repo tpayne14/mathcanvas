@@ -9,7 +9,7 @@ import * as Y from "yjs";
 import { createActions } from "./actions";
 import { createFrame, createGeometry, createPicture, createShape } from "./factories";
 import type { WorkspaceStore } from "./store";
-import { pageObjectIds, shownDoc } from "./pages";
+import { backdropDoc, liveDoc, pageObjectIds, shownDoc } from "./pages";
 import { DEFAULT_PAGE_ID, pageOf, pagesOf } from "./types";
 import type { DocObject, Figure, GeoPoint, Geometry, Shape, WorkspaceDocument } from "./types";
 import { validateObject } from "./validate";
@@ -626,6 +626,74 @@ describe("pages under concurrent edits", () => {
             const shown = shownDoc(state);
             const ids = pagesOf(state.doc).map((p) => p.id);
             for (const id of shown.order) expect(ids).toContain(pageOf(state.doc, state.doc.objects[id]!));
+          }
+        },
+      ),
+      { numRuns: RUNS, endOnFailure: true },
+    );
+  });
+});
+
+describe("the locked background under concurrent edits", () => {
+  it("random moves to and from the background, clears, page changes, undos and redos end the same on three stores, and each store's views split its page cleanly", () => {
+    // Each step: which store, then: 0 undo, 1 redo, 2 put on the background, 3 take off, 4 draw, 5 clear,
+    // 6 unlock or lock, 7 add or delete a page, 8 deliver some updates.
+    const op = fc.tuple(fc.nat(2), fc.nat(8), fc.nat(9));
+    fc.assert(
+      fc.property(
+        fc.array(op, { minLength: 1, maxLength: 24 }),
+        fc.uniqueArray(fc.integer({ min: 1, max: 2 ** 32 - 1 }), { minLength: 3, maxLength: 3 }),
+        fc.gen(),
+        (ops, ids, g) => {
+          const net = new Network();
+          const stores = [
+            net.join(documentOf(shapes(3)), ids[0]),
+            net.join(undefined, ids[1]),
+            net.join(undefined, ids[2]),
+          ];
+          const actions = stores.map((s) => createActions(s));
+          net.hold();
+          let n = 0;
+          for (const [who, kind, pick] of ops) {
+            const state = stores[who]!.getState();
+            const act = actions[who]!;
+            const ordered = state.doc.order;
+            const some = ordered.length ? [ordered[pick % ordered.length]!] : [];
+            if (kind === 0) state.undo();
+            else if (kind === 1) state.redo();
+            else if (kind === 2) act.setBackground(some, true);
+            else if (kind === 3) act.setBackground(some, false);
+            else if (kind === 4)
+              act.addObjects([createShape({ kind: "rectangle", position: { x: n, y: 0 }, id: `d${who}-${n++}` })]);
+            else if (kind === 5) act.clear();
+            else if (kind === 6) act.editBackground(pick % 2 === 0);
+            else if (kind === 7) {
+              if (pick % 2 === 0) act.addPage();
+              else act.deletePage(pagesOf(state.doc)[pick % pagesOf(state.doc).length]!.id);
+            } else net.deliver({ choose: (messages) => g(() => fc.shuffledSubarray([...messages])) });
+          }
+          net.deliver({
+            choose: (messages) =>
+              g(() => fc.shuffledSubarray([...messages], { minLength: messages.length, maxLength: messages.length })),
+          });
+          expect(net.waiting).toHaveLength(0);
+          expectConverged(stores);
+          for (const store of stores) {
+            const state = store.getState();
+            const page = shownDoc(state);
+            const live = liveDoc(state);
+            const back = backdropDoc(state);
+            if (state.editBackground) {
+              // Unlocked: everything is reachable, and nothing is drawn behind it twice.
+              expect([...live.order].sort()).toEqual([...page.order].sort());
+              expect(back).toBeNull();
+            } else {
+              // Locked: what is reached and what is behind it are the page, with nothing in both.
+              const behind = back?.order ?? [];
+              expect([...live.order, ...behind].sort()).toEqual([...page.order].sort());
+              for (const id of live.order) expect(live.objects[id]!.onBackground).toBeUndefined();
+              for (const id of behind) expect(back!.objects[id]!.onBackground).toBe(true);
+            }
           }
         },
       ),

@@ -121,6 +121,26 @@ export function allSuggestions(): Suggestion[] {
     board("page-previous", "Previous page", "Go", "back lesson", { kind: "page", to: "previous" }),
     board("page-first", "First page", "Go", "start lesson", { kind: "page", to: "first" }),
     board("page-last", "Last page", "Go", "end lesson", { kind: "page", to: "last" }),
+    board("background-read", "Read the background", "Go", "worksheet template behind locked what is", {
+      kind: "background",
+      what: "read",
+    }),
+    board("background-unlock", "Edit the background", "Edit", "unlock worksheet template teacher", {
+      kind: "background",
+      what: "unlock",
+    }),
+    board("background-lock", "Lock the background", "Edit", "worksheet template teacher done stop editing", {
+      kind: "background",
+      what: "lock",
+    }),
+    board("background-put", "Put on the background", "Edit", "worksheet template teacher move this lock", {
+      kind: "background",
+      what: "put",
+    }),
+    board("background-take", "Take off the background", "Edit", "worksheet template teacher move this unlock", {
+      kind: "background",
+      what: "take",
+    }),
     board("page-delete", "Delete this page", "Edit", "remove lesson", { kind: "deletePage" }),
     board("add-tiles", "Add algebra tiles", "Add", "x squared factoring zero pairs mat", { kind: "addTilesSet" }),
     board("tiles-mat", "Make an equation mat (tiles on each side)", "Edit", "equation algebra tiles solve balance", {
