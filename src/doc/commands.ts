@@ -151,7 +151,9 @@ const PATCHABLE: Record<DocObject["type"], ReadonlySet<string>> = {
 
 /** Whether a field can be changed on this kind of object. Anything but a frame can be put in a frame. */
 export function patchable(type: DocObject["type"], key: string): boolean {
-  return PATCHABLE[type].has(key) || (key === "frameId" && type !== "frame") || key === "locked";
+  return (
+    PATCHABLE[type].has(key) || (key === "frameId" && type !== "frame") || key === "locked" || key === "onBackground"
+  );
 }
 
 function noChange(doc: WorkspaceDocument): ApplyResult {
@@ -223,18 +225,20 @@ function applyUpdate(doc: WorkspaceDocument, cmd: Extract<Command, { type: "upda
   const current = objectOf(doc, cmd.id);
   if (!current) throw new CommandError(`No object with id "${cmd.id}".`);
   // `frameId: null` takes the object out of its frame: the field goes, as missing means "in no frame".
-  // `link: null` likewise takes its link away, and `locked: null` unlocks it.
-  const { frameId, link, locked, ...rest } = cmd.patch;
+  // `link: null` likewise takes its link away, and `locked: null` unlocks it, and `onBackground: null` takes it off the background.
+  const { frameId, link, locked, onBackground, ...rest } = cmd.patch;
   const patch: ObjectPatch = {
     ...rest,
     ...(frameId === null || frameId === undefined ? {} : { frameId }),
     ...(link === null || link === undefined ? {} : { link }),
     ...(locked === true ? { locked } : {}),
+    ...(onBackground === true ? { onBackground } : {}),
   };
   const nulled = [
     ...(frameId === null ? ["frameId"] : []),
     ...(link === null ? ["link"] : []),
     ...(locked === null ? ["locked"] : []),
+    ...(onBackground === null ? ["onBackground"] : []),
   ];
   const clear = nulled.length ? [...(cmd.clear ?? []), ...nulled] : cmd.clear;
   const fields = current as unknown as Record<string, unknown>;

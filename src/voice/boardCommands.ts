@@ -34,12 +34,21 @@ import {
   type BoxName,
 } from "../doc/xbox";
 import { displayName } from "../doc/naming";
-import { pageAnnouncement, shownDoc, shownPage } from "../doc/pages";
+import {
+  backdropDoc,
+  backgroundSpeech,
+  backdropOf,
+  hasBackground,
+  liveDoc,
+  pageAnnouncement,
+  shownDoc,
+  shownPage,
+} from "../doc/pages";
 import type { DocObject, ObjectId, WorkspaceDocument } from "../doc/types";
 import type { Workspace } from "../doc/workspace";
 import { showsNumberLine } from "../math/numberLine";
 import { speakLatex } from "../math/speech";
-import { rememberedTextSize } from "../settings/settings";
+import { rememberedTextSize, useSettings } from "../settings/settings";
 import { sliderStripHeight } from "../ui/math/squareGraph";
 import type { BoardCommand, SelectTarget } from "./commands";
 import { TOOL_INFO, type AppTool } from "../ui/tools";
@@ -312,7 +321,7 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
   const { store, actions } = ctx.workspace;
   const state = store.getState();
   const { selection } = state;
-  const doc = shownDoc(state);
+  const doc = liveDoc(state);
 
   // A dialog covers the board: only closing it (or the help) makes sense.
   const dialog = document.querySelector<HTMLDialogElement>("dialog[open]");
@@ -334,7 +343,7 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
         ctx.read(textForObjects(objects, doc));
         return { ok: true, message: `Reading ${namesOf(objects)}`, announce: false };
       }
-      ctx.read(textForBoard(doc, shownPage(state)));
+      ctx.read(textForBoard(doc, shownPage(state), backdropDoc(state)));
       return { ok: true, message: "Reading the board", announce: false };
     }
     case "stopReading": {
@@ -588,7 +597,59 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
       if (!actions.renamePage(command.name)) return { ok: false, message: "The page already has that name." };
       return { ok: true, message: lastChange(ctx, "Named the page"), announce: false };
     }
+    case "background": {
+      const behind = backdropOf(shownDoc(state));
+      if (command.what === "read") {
+        if (!behind) return { ok: true, message: "This page has nothing on its background.", announce: true };
+        const said = backgroundSpeech(behind);
+        ctx.read(said);
+        return { ok: true, message: said, announce: false };
+      }
+      // The rest is for a teacher: a student can't reach the background.
+      if (useSettings.getState().mode !== "teacher")
+        return { ok: false, message: "Only a teacher can change the background. Switch to Teacher mode first." };
+      if (command.what === "unlock" || command.what === "lock") {
+        const on = command.what === "unlock";
+        if (state.editBackground === on)
+          return {
+            ok: true,
+            message: on ? "The background is already unlocked." : "The background is already locked.",
+            announce: true,
+          };
+        actions.editBackground(on);
+        return {
+          ok: true,
+          message: on
+            ? "Background unlocked. You can select, move and delete what is on it. Say lock the background when you are done."
+            : "Background locked. Students can't reach it.",
+          announce: true,
+        };
+      }
+      const on = command.what === "put";
+      if (!on && !state.editBackground)
+        return { ok: false, message: "Say edit the background first, then select what to take off it." };
+      const chosen = selected(state.doc, selection);
+      if (chosen.length === 0)
+        return {
+          ok: false,
+          message: on
+            ? "Select something to put on the background first."
+            : "Select something on the background first.",
+        };
+      if (!actions.setBackground(selection, on))
+        return { ok: false, message: on ? "That is on the background already." : "That is not on the background." };
+      return {
+        ok: true,
+        message: `${lastChange(ctx, on ? "Put it on the background" : "Took it off the background")}${on && !state.editBackground ? ". Say edit the background to change it" : ""}`,
+        announce: on && !state.editBackground,
+      };
+    }
     case "deletePage": {
+      if (pagesOf(state.doc).length > 1 && !state.editBackground && hasBackground(shownDoc(state)))
+        return {
+          ok: false,
+          message: "This page has a locked background. A teacher unlocks it first: say edit the background.",
+        };
       if (!actions.deletePage()) return { ok: false, message: "A board always keeps at least one page." };
       const now = store.getState();
       return {

@@ -597,3 +597,10 @@ rect.mc-handle-dot {
   /* Their hit areas set their own, so every part, not only each object's group. */
   pointer-events: none !important;
 }
+
+/* The locked background (Track D, step D2): drawn under the student's work, and the pointer goes through every
+   part of it, sliders and handles included. */
+.mc-inert,
+.mc-inert * {
+  pointer-events: none !important;
+}

@@ -31,6 +31,7 @@ import {
   Copy,
   Image as ImageIcon,
   Link,
+  Layers,
   Lock,
   LockOpen,
   MoreHorizontal,
@@ -151,6 +152,9 @@ export function ContextBar({
     setStyleOpenFor((was) => ((typeof open === "function" ? open(was === key) : open) ? key : null));
   const only = objects.length === 1 ? objects[0]! : null;
   const allLocked = objects.length > 0 && objects.every((o) => o.locked);
+  // Teacher mode: move the selection onto the page's locked background, or off it (Track D, step D2).
+  const teacher = useSettings((s) => s.mode) === "teacher";
+  const allBehind = objects.length > 0 && objects.every((o) => o.onBackground);
   const label = only ? typeName(only) : objects.length ? `${objects.length} objects` : (title ?? "Drawing");
 
   // A press on the board hides it until the press ends: it would be in the way of a drag.
@@ -303,6 +307,15 @@ export function ContextBar({
       onSelect: () => run("lock"),
       shortcut: { label: "Ctrl + Shift + L", keys: "Control+Shift+L" },
     },
+    ...(teacher && onCommand && objects.length
+      ? [
+          {
+            label: allBehind ? "Take off the background" : "Put on the background",
+            icon: <Layers size={18} />,
+            onSelect: () => onCommand(allBehind ? "take this off the background" : "put this on the background"),
+          },
+        ]
+      : []),
     ...(only && onLink && canLink(only)
       ? [{ label: "Link", icon: <Link size={18} />, onSelect: () => onLink(only.id) }]
       : []),

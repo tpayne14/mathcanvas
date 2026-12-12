@@ -70,6 +70,8 @@ setTextMathMeasure((text, fontSize) => {
 
 export interface MathLayerProps {
   doc: WorkspaceDocument;
+  /** Objects drawn here that the pointer goes through: the locked background (Track D, step D2). */
+  inert?: ReadonlySet<ObjectId>;
   /** An edit made inside an object on the board (a graph's view or points, while it's edited in place). */
   onEdit(id: ObjectId, patch: ObjectPatch): void;
   /** A graph's slider moved (one undo step per drag). */
@@ -239,7 +241,7 @@ function GraphBox({
   );
 }
 
-type ItemCallbacks = Omit<MathLayerProps, "doc">;
+type ItemCallbacks = Omit<MathLayerProps, "doc" | "inert">;
 
 /** One object's HTML, drawn again only when the object changes (commands keep unchanged objects the same). */
 const MathItem = memo(function MathItem({
@@ -263,16 +265,17 @@ const NO_POINTS: readonly GraphPoint[] = [];
 const NO_FUNCTIONS: readonly GraphFunction[] = [];
 
 /** Every equation and graph, bottom first, as the SVG stacks them. */
-export const MathLayer = memo(function MathLayer({ doc, ...callbacks }: MathLayerProps) {
+export const MathLayer = memo(function MathLayer({ doc, inert, ...callbacks }: MathLayerProps) {
   // An equation being typed on the board: the graph linked to it follows as it's typed.
   const equationDraft = useCanvasEditing((e) => e.equationDraft);
   return (
     <>
       {doc.order.map((id) => {
         const obj = doc.objects[id];
-        return obj && (obj.type === "equation" || obj.type === "graph" || obj.type === "text") ? (
+        if (!obj || !(obj.type === "equation" || obj.type === "graph" || obj.type === "text")) return null;
+        const item = (
           <MathItem
-            key={id}
+            key={inert?.has(id) ? undefined : id}
             obj={obj}
             tablePoints={
               obj.type === "graph" ? stablePoints([...pointsPlottedOn(doc, id), ...crossingPoints(doc, id)]) : NO_POINTS
@@ -282,7 +285,15 @@ export const MathLayer = memo(function MathLayer({ doc, ...callbacks }: MathLaye
             }
             {...callbacks}
           />
-        ) : null;
+        );
+        // The background is behind the student's work: the pointer goes through it, sliders included.
+        return inert?.has(id) ? (
+          <div key={id} className="contents mc-inert" data-inert="">
+            {item}
+          </div>
+        ) : (
+          item
+        );
       })}
     </>
   );

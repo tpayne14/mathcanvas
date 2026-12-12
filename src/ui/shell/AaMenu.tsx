@@ -21,6 +21,9 @@ export interface AaMenuProps {
   onToggleList?(): void;
   onToggleDetails?(): void;
   onClass?(): void;
+  /** Teacher mode: the page's locked background is unlocked for editing, and the switch for it. */
+  backgroundEditing?: boolean;
+  onBackgroundEditing?(on: boolean): void;
 }
 
 const THEMES: { value: ThemeSetting; label: string }[] = [
@@ -46,6 +49,8 @@ export function AaMenu({
   onToggleList,
   onToggleDetails,
   onClass,
+  backgroundEditing,
+  onBackgroundEditing,
 }: AaMenuProps) {
   const [open, setOpen] = useState(false);
   const wrapper = useRef<HTMLDivElement>(null);
@@ -206,6 +211,17 @@ export function AaMenu({
             }}
           />
           <ModeControl className={WRAPPING_CHOICES} />
+          {mode === "teacher" && onBackgroundEditing ? (
+            <Switch
+              label="Edit the background"
+              description="Unlock the worksheet or template behind this page, to select, move or delete it"
+              checked={Boolean(backgroundEditing)}
+              onCheckedChange={(on) => {
+                onBackgroundEditing(on);
+                announce(on ? "Background unlocked" : "Background locked");
+              }}
+            />
+          ) : null}
           <WorkspaceSelect className="flex-wrap" />
           {phone ? (
             <div role="group" aria-label="Panels" className="flex flex-wrap gap-(--mc-size-gap)">

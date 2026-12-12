@@ -1,5 +1,6 @@
 import type { Command } from "./commands";
 import { newId } from "./factories";
+import { displayName } from "./naming";
 import {
   type DocObject,
   type ObjectId,
@@ -54,6 +55,89 @@ export function pageView(doc: WorkspaceDocument, wanted?: ObjectId): WorkspaceDo
   const view: WorkspaceDocument = { ...doc, objects, order };
   byPage.set(id, view);
   return view;
+}
+
+/** Whether any object of the document is on the background. */
+export function hasBackground(doc: WorkspaceDocument): boolean {
+  return doc.order.some((id) => doc.objects[id]?.onBackground);
+}
+
+const withoutBackground = new WeakMap<WorkspaceDocument, WorkspaceDocument>();
+const onlyBackground = new WeakMap<WorkspaceDocument, WorkspaceDocument | null>();
+const backgroundFirst = new WeakMap<WorkspaceDocument, WorkspaceDocument>();
+
+function pick(doc: WorkspaceDocument, order: readonly ObjectId[]): WorkspaceDocument {
+  const objects: Record<ObjectId, DocObject> = {};
+  for (const id of order)
+    Object.defineProperty(objects, id, {
+      value: doc.objects[id],
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    });
+  return { ...doc, objects, order: [...order] };
+}
+
+/**
+ * What a student can reach on a page: the page's objects without the background (Track D, step D2). With
+ * `editing` on (a teacher has unlocked the background) it is all of them, the background first so it stays under
+ * everything. A page with no background is its own view, so nothing changes there. Made once per document.
+ * Everything the board selects, tabs through, scans, reads, lists and finds is read from this.
+ */
+export function liveView(page: WorkspaceDocument, editing = false): WorkspaceDocument {
+  if (!hasBackground(page)) return page;
+  const isBackground = (id: ObjectId) => Boolean(page.objects[id]?.onBackground);
+  if (editing) {
+    let known = backgroundFirst.get(page);
+    if (!known) {
+      known = pick(page, [...page.order.filter(isBackground), ...page.order.filter((id) => !isBackground(id))]);
+      backgroundFirst.set(page, known);
+    }
+    return known;
+  }
+  let known = withoutBackground.get(page);
+  if (!known) {
+    known = pick(
+      page,
+      page.order.filter((id) => !isBackground(id)),
+    );
+    withoutBackground.set(page, known);
+  }
+  return known;
+}
+
+/** The page's background objects alone, bottom first; null when it has none. */
+export function backdropOf(page: WorkspaceDocument): WorkspaceDocument | null {
+  if (!hasBackground(page)) return null;
+  let known = onlyBackground.get(page);
+  if (known === undefined) {
+    known = pick(
+      page,
+      page.order.filter((id) => page.objects[id]?.onBackground),
+    );
+    onlyBackground.set(page, known);
+  }
+  return known;
+}
+
+/** What is said for the background: "Background: Graph paper, Worksheet". */
+export function backgroundSpeech(backdrop: WorkspaceDocument): string {
+  return `Background: ${backdrop.order.map((id) => displayName(backdrop.objects[id]!)).join(", ")}`;
+}
+
+/** What a view reads from the store for the background. */
+interface ShownBackground extends Shown {
+  readonly editBackground: boolean;
+}
+
+/** The page being looked at as a student reaches it (see `liveView`). */
+export function liveDoc(state: ShownBackground): WorkspaceDocument {
+  return liveView(shownDoc(state), state.editBackground);
+}
+
+/** The background drawn under the page when it is locked; null when it has none or it is unlocked for editing. */
+export function backdropDoc(state: ShownBackground): WorkspaceDocument | null {
+  return state.editBackground ? null : backdropOf(shownDoc(state));
 }
 
 /**
@@ -121,7 +205,7 @@ export function pageAnnouncement(doc: WorkspaceDocument, id: ObjectId): string {
   const name = pagesOf(doc)
     .find((p) => p.id === id)
     ?.name.trim();
-  const things = thingsOn(pageObjectIds(doc, id).length);
+  const things = thingsOn(pageObjectIds(doc, id).filter((o) => !doc.objects[o]?.onBackground).length);
   return name ? `${name}, ${place.toLowerCase()}, ${things}` : `${place}, ${things}`;
 }
 

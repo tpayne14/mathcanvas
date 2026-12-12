@@ -480,6 +480,15 @@ describe("voice commands for pages", () => {
     ["rename this page to Warm-up", { kind: "renamePage", name: "Warm-up" }],
     ["name the page Exit ticket", { kind: "renamePage", name: "Exit ticket" }],
     ["call this page practice", { kind: "renamePage", name: "practice" }],
+    ["read the background", { kind: "background", what: "read" }],
+    ["show the background", { kind: "background", what: "read" }],
+    ["edit the background", { kind: "background", what: "unlock" }],
+    ["unlock the background", { kind: "background", what: "unlock" }],
+    ["lock the background", { kind: "background", what: "lock" }],
+    ["stop editing the background", { kind: "background", what: "lock" }],
+    ["put this on the background", { kind: "background", what: "put" }],
+    ["move it to the background", { kind: "background", what: "put" }],
+    ["take this off the background", { kind: "background", what: "take" }],
   ])("“%s”", (said, command) => {
     expect(board(said)).toEqual(command);
   });

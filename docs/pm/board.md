@@ -2,7 +2,7 @@
 
 Kept by the project manager, as [its playbook](playbook.md) says. Any session that takes on work claims it under "In progress" first, so two sessions don't do the same thing.
 
-**Last updated:** 12 December 2026 (Phase 2 step D1, pages, done; [`phase2-plan.md`](../phase2-plan.md)).
+**Last updated:** 12 December 2026 (Phase 2 step D2, the locked background, done; [`phase2-plan.md`](../phase2-plan.md)).
 
 ---
 
@@ -29,8 +29,6 @@ The owner's own items, from the roadmap. (The prototype testing, 0.3, was judged
 ---
 
 ## In progress
-
-- **Phase 2 step D2, a locked background layer (2.13)** ([`phase2-plan.md`](../phase2-plan.md)). Claimed 12 December 2026 by a Sonnet worker, https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ.
 
 ---
 
@@ -61,6 +59,7 @@ Phase 2, in two tracks at once (the owner's decision, 9 December 2026). Steps ar
 
 ## Done
 
+- **12 December 2026:** Phase 2, Step D2 (a locked background layer, 2.13): an object can be put on its page's background (`onBackground`, a checked update that syncs and undoes; old boards load unchanged). It is drawn under everything, the pointer goes through it, and a student can't select, move or delete it; Tab, scanning, reading order, the outline, Select all, Clear board and the voice finders skip it, and a page that has one can't be deleted. A teacher unlocks it with an "Edit the background" switch in the Aa panel (or "edit the background"), puts objects on it or takes them off from the bar's More menu, by voice and in the command box, and locks it again. "Read the background", a Background section in the List drawer and "This page has a worksheet behind it" in Read aloud say it is there. Unit and property tests (`background.test.ts`, `sync.test.ts`) and `e2e/background.spec.ts` (keyboard, pointer, voice, two switches, axe in every theme at Largest). See Progress in [`phase2-plan.md`](../phase2-plan.md).
 - **12 December 2026:** Phase 2, Step C2 (compound inequalities on the plane, 2.11): `0 < y < x`, `y > 1 and y < 3` and `x < −1 or x > 3` are graphed on the plane, an "and" shaded in cross-hatching between its boundaries and an "or" in horizontal lines beyond them (never a plain fill, so no color is needed), each boundary dashed or solid, told in words by part, played as sound with a tone for every boundary, and said or typed ("graph y is greater than 1 and less than 3", "y is between 1 and 3", `plot y > 7 and y < 9`). See Progress in [`phase2-plan.md`](../phase2-plan.md).
 - **12 December 2026:** Phase 2, Step D1 (pages, 2.12): a board is a set of pages (`pages` in the document, and a `page` on each object; a board saved before pages loads unchanged as one page and is saved without the list), changed only by new checked commands (add, delete with its work, name, move; undo brings a deleted page and its work back) and kept in Yjs beside the objects. The page being looked at is each person's own; the board, the List, scanning, reading order, voice and Read aloud all show that page only. A List drawer panel and a bottom-left page bar (with two or more pages) go between pages with buttons, Alt + Page Down and Up, and "next page", "go to page 3", "add a page", "rename this page to…", "delete this page"; each arrival is read aloud. Also a fix first: the contextual bar of a tall object at the Largest size goes beside or over it, never to the top edge under the corners. Unit and property tests in `sync.test.ts`, and `e2e/pages.spec.ts`. See Progress in [`phase2-plan.md`](../phase2-plan.md).
 - **12 December 2026:** Phase 2, Step C1 (absolute value and ≠, 2.11): `y = |x − 2|` is told as a V (vertex, slopes, intercepts); `y ≠ …`, `x ≠ …` and any curve with ≠ are drawn with a dashed boundary and diagonal hatching on both sides, told in words ("shaded above and below the boundary, with hatching") and played as sound ("on the boundary, which is not included"); typed, by voice ("graph y is not equal to 2 x plus 1") and in the command box. See Progress in [`phase2-plan.md`](../phase2-plan.md).

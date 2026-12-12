@@ -17,7 +17,7 @@ export type Hint = readonly HintPart[];
 /** Something being edited in place, or a mode over the board. */
 export const EDITORS = ["text", "formula", "table", "graph", "tiles", "xbox"] as const;
 export type EditorKind = (typeof EDITORS)[number];
-export const MODES = ["geometry", "graphing", "solving"] as const;
+export const MODES = ["geometry", "graphing", "solving", "background"] as const;
 export type ModeKind = (typeof MODES)[number];
 
 export type HintContext =
@@ -76,6 +76,11 @@ const MODE_HINTS: Record<ModeKind, Hint> = {
   geometry: [words("Drag a shape from the sidebar"), key("Esc", "back")],
   graphing: [words("Drag a piece from the sidebar onto the graph"), key("Esc", "back")],
   solving: [words("Write the next line"), key("Tab", "other side"), key("Enter", "check"), key("Esc", "stop")],
+  // A teacher has unlocked the page's background (Track D, step D2): it is selected and changed like anything else.
+  background: [
+    words("Background unlocked: select and change it like anything else"),
+    words("say “lock the background” when done"),
+  ],
 };
 
 const SELECTION: Hint = [key("Enter", "to edit"), key("Del", "to delete"), key("Arrows", "to nudge")];
@@ -125,6 +130,10 @@ const TOUCH_OVERRIDES: Partial<Record<string, Hint>> = {
   "editing:table": [words("Tap a cell to type"), words("tap outside when finished")],
   "editing:graph": [words("Type a function"), words("tap outside when finished")],
   "mode:solving": [words("Write the next line"), words("Check to try it")],
+  "mode:background": [
+    words("Background unlocked: tap to select and change it"),
+    words("say “lock the background” when done"),
+  ],
   "mode:geometry": [words("Drag a shape from the dock below"), words("tap Done when finished")],
   "mode:graphing": [words("Drag a piece from the dock below onto the graph"), words("tap Done when finished")],
   "tool:select": [words("Tap to select"), words("Drag to move")],

@@ -57,6 +57,13 @@ interface ObjectBase {
    */
   readonly locked?: true;
   /**
+   * On its page's locked background layer (Phase 2, step D2, roadmap 2.13): drawn under everything else on the
+   * page, and out of reach of a student: the pointer goes through it, and Tab, scanning, the reading order, the
+   * outline, Select all and the voice commands that find objects skip it. A teacher changes it only with
+   * "Edit the background" on. Missing: an ordinary object.
+   */
+  readonly onBackground?: true;
+  /**
    * The page this object is on (Phase 2, Track D; see `pagesOf`). Missing: on the default page, which is the
    * only page of a board saved before pages. One that names no page (another device deleted it) is shown on the
    * first page. Set when the object is added, to the page being looked at.
@@ -755,8 +762,13 @@ export type ObjectPatch = Omit<
     Editable<Table> &
     Editable<Tiles> &
     Editable<XBox>,
-  "frameId" | "link" | "locked"
-> & { readonly frameId?: ObjectId | null; readonly link?: string | null; readonly locked?: true | null };
+  "frameId" | "link" | "locked" | "onBackground"
+> & {
+  readonly frameId?: ObjectId | null;
+  readonly link?: string | null;
+  readonly locked?: true | null;
+  readonly onBackground?: true | null;
+};
 
 export function isBoxKind(kind: ShapeKind): kind is BoxKind {
   return (BOX_KINDS as readonly string[]).includes(kind);

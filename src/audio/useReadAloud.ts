@@ -13,11 +13,14 @@ export function textForObjects(objects: readonly DocObject[], doc?: WorkspaceDoc
   return objects.map((o) => `${typeName(o)}. ${readAloudTextIn(doc, o)}`).join("\n");
 }
 
+/** Said when a page has a locked background, when it is read. */
+export const BEHIND = "This page has a worksheet behind it";
+
 /**
  * The whole board, top to bottom of the outline. `doc` is what's on the page being looked at; with more than
  * one page and the page's id it begins with where it is: "Warm-up. Page 2 of 4. The page has 3 objects."
  */
-export function textForBoard(doc: WorkspaceDocument, page?: ObjectId): string {
+export function textForBoard(doc: WorkspaceDocument, page?: ObjectId, backdrop?: WorkspaceDocument | null): string {
   const objects = outlineOrder(doc)
     .map((id) => doc.objects[id])
     .filter((o): o is DocObject => Boolean(o));
@@ -28,9 +31,11 @@ export function textForBoard(doc: WorkspaceDocument, page?: ObjectId): string {
       .find((p) => p.id === page)
       ?.name.trim();
   const where = paged ? `${named ? `${named}. ` : ""}${pagePlace(doc, page)}. ` : "";
-  if (objects.length === 0) return paged ? `${where}The page is empty.` : "The board is empty.";
+  // The locked background is not read as objects, only said to be there (Track D, step D2).
+  const behind = backdrop?.order.length ? ` ${BEHIND}.` : "";
+  if (objects.length === 0) return paged ? `${where}The page is empty.${behind}` : `The board is empty.${behind}`;
   const count = objects.length === 1 ? "1 object" : `${objects.length} objects`;
-  return `${where}${paged ? "The page" : "The board"} has ${count}.\n${textForObjects(objects, doc)}`;
+  return `${where}${paged ? "The page" : "The board"} has ${count}.${behind}\n${textForObjects(objects, doc)}`;
 }
 
 export function useReadAloud() {

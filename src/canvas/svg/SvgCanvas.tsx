@@ -403,7 +403,16 @@ export default function SvgCanvas(props: CanvasViewProps) {
     if (props.grid) drawGrid.current();
   }, [props.grid]);
   // What's drawn above the HTML layer (equations, graphs, text with formulas): everything after the topmost of them.
-  const aboveMath = useMemo(() => drawnAboveMath(shown), [shown]);
+  // The locked background (step D2) is drawn first, under everything, and nothing in it is reachable.
+  const { drawn, backdropIds } = useMemo(() => {
+    const back = props.backdrop;
+    if (!back || back.order.length === 0) return { drawn: shown, backdropIds: undefined };
+    return {
+      drawn: { ...shown, objects: { ...back.objects, ...shown.objects }, order: [...back.order, ...shown.order] },
+      backdropIds: new Set(back.order),
+    };
+  }, [shown, props.backdrop]);
+  const aboveMath = useMemo(() => drawnAboveMath(drawn), [drawn]);
   /** The document as drawn (with the live object), for the selection's outline and handles. */
   const shownDoc = useRef(shown);
   /** Drops a shape being drawn (Escape, another tool); set by the gesture effect. */
@@ -2500,12 +2509,12 @@ export default function SvgCanvas(props: CanvasViewProps) {
       <svg className="mc-board-svg" role="group" aria-label="Board">
         <g className="mc-view" ref={viewLayer} transform={viewTransform(INITIAL_VIEWPORT)}>
           <g className="mc-objects">
-            <Objects doc={shown} except={aboveMath} />
+            <Objects doc={drawn} except={aboveMath} inert={backdropIds} />
           </g>
         </g>
       </svg>
       <div className="mc-board-html" ref={htmlLayer}>
-        <MathLayer doc={shown} {...mathCallbacks} />
+        <MathLayer doc={drawn} inert={backdropIds} {...mathCallbacks} />
       </div>
       {/* What was put on the board after the topmost equation, graph or text with a formula (all drawn in the
           HTML layer) is drawn above that layer, so a newer drawing is on top of them (the owner's request);
@@ -2513,7 +2522,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
       <svg className="mc-board-svg mc-board-top">
         <g className="mc-view-top" ref={topViewLayer} transform={viewTransform(INITIAL_VIEWPORT)}>
           <g className="mc-objects">
-            <Objects doc={shown} only={aboveMath} />
+            <Objects doc={drawn} only={aboveMath} inert={backdropIds} />
           </g>
           {draft ? (
             <g className="mc-draft" aria-hidden="true" transform={`translate(${draft.position.x} ${draft.position.y})`}>
