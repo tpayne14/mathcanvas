@@ -1,6 +1,6 @@
 # Phase 2: motor and writing supports, and tables and equations linked to graphs
 
-**Written:** 9 December 2026. **Last updated:** 11 December 2026 (Steps M1 to M9, G1 to G5, A1 to A5, B1, B2 and B3 done). **Roadmap items:** 2.1 to 2.7 (track M) and the rest of 2.9 (track G). Like [`phase1-plan.md`](phase1-plan.md), each step leaves the branch working, and a "Done" note is added to Progress as it lands.
+**Written:** 9 December 2026. **Last updated:** 12 December 2026 (Steps M1 to M9, G1 to G5, A1 to A5, B1, B2 and B3 done; Track C planned). **Roadmap items:** 2.1 to 2.7 (track M) and the rest of 2.9 (track G). Like [`phase1-plan.md`](phase1-plan.md), each step leaves the branch working, and a "Done" note is added to Progress as it lands.
 
 Phase 1 is merged into `main` (9 December 2026). The owner decided the same day that Phase 2 runs in **two tracks at once**: the motor and writing supports, in the roadmap's order with 2.5 brought forward, and the rest of 2.9. Every step is built by a **Sonnet agent**, one per track, and the project manager reviews each pushed step.
 
@@ -237,6 +237,31 @@ Added 11 December 2026. Algebra tiles are the hands-on way into expressions, equ
 - Tests: unit tests on right and wrong factor pairs (negatives, a leading coefficient other than 1, a quadratic that does not factor), and an e2e.
 
 **Step B4. Check the track.** Tiles, the mat and the X-box with only the switch (scanning), only dwell, only voice and only the keyboard, counting pointer presses; axe in every theme at Largest; read-aloud of each move; a Track B section of `docs/screen-reader-checklist.md`; roadmap 2.10 Done.
+
+### Track C: graphing gaps (2.11)
+
+Added 12 December 2026. Roadmap 2.11 closes four gaps in what a graph can draw: ≠, compound inequalities on the plane, piecewise functions and absolute value. Graphs are read by `src/math/functions.ts` (`parseFunction`, `holds`, the `Inequality` type), described in `src/math/graph.ts` (`analyzeFunction`, `describeFunction`, `describeGraph`), drawn by `src/ui/math/GraphView.tsx` (the shading, `paintRegionsIn`) and `GraphPlot.tsx` (the curves), played by `src/math/sonify.ts`, and typed in `GraphEditPanel`, the command box and by voice (`spokenMath.ts`). Absolute value and `Which` (cases) already evaluate in `src/math/evaluate.ts`. Every step goes through the same paths as today (typed, by voice, in the command box), is told in words in the details panel and read aloud, never relies on color alone (a dash, a hatching or a mark of shape says what the color says), and uses only tokens. Existing graph tests and e2e stay as they are, except one that said ≠ can't be graphed (C1).
+
+**Step C1. Absolute value and ≠.**
+
+- Absolute value (`y = |x − 2|`, typed, or said "graph y equals absolute value of x minus 2") is described as a V: "V-shape opening upward, vertex (2, 0), slope −1 to the left and 1 to the right, y-intercept 2, crosses the x-axis at …", and for x = |y| sideways. It is drawn and played by the paths a curve already has.
+- ≠ (`y ≠ 2x + 1`, `x ≠ 3`, and any curve: `x² + y² ≠ 25`) is an inequality that holds on both sides of its boundary and not on it (`Inequality.sign` 0). The boundary is drawn dashed (left out) and the rest of the plane is shaded with diagonal hatching, never a plain fill, so it is told from `<` and `>` without color. It is described ("Shaded on both sides of the boundary, with hatching … the boundary is dashed: not included"), points are told to be in the shaded region or on the boundary, and the sound explorer plays the boundary and says the boundary is left out.
+- A graph on the plane that was told "put it on a number line" for `x ≠ 3` now draws it; a new graph that starts with `x ≠ 3` still opens as a number line.
+- Tests: unit tests for the parse, `holds`, the V description and the ≠ description (y, x and implicit); the voice parser for "graph y equals absolute value of x minus 2" and "graph y is not equal to 2 x plus 1"; the SVG plot (hatch, dashed boundary); an e2e that types `y=|x-2|` and `y≠x`, reads the description and checks the hatching and the dash.
+
+**Step C2. Compound inequalities on the plane.**
+
+- `a < y < b`, `y > 1 and y < 3`, `x < −1 or x > 3` (and, or, and the chained form) are read as one function and shaded where the whole holds. "And" is the overlap; "or" is either. A region is told from another by its pattern (each inequality in a function has its own hatching direction and spacing, and the boundaries are solid or dashed as each says), never by color alone.
+- Described in words ("Shaded between the two boundaries: y greater than 1 and less than 3. Lower boundary dashed, upper boundary solid"), read aloud, played as sound, and accepted by voice ("graph y is greater than 1 and less than 3") and the command box.
+- Tests: unit tests for the parse, `holds`, the description and the voice parser; the shading's pattern per inequality; an e2e that types two compound inequalities and checks the description and the pattern.
+
+**Step C3. Piecewise functions.**
+
+- A piecewise function (`y = { x² for x < 0; x + 1 for x ≥ 0 }`) is entered in MathLive as cases (the cases template on the formula island and in the Add object dialog) and by voice ("graph y equals x for x less than 0, and 2 for x at least 0"), and drawn as separate pieces.
+- At each end of a piece, a closed endpoint is drawn as a filled dot and an open one as a hollow ring (shape, not color), told in the description ("closed at (0, 1), open at (0, 0)"), and passed on to the sound explorer.
+- Tests: unit tests for the parse of cases, the pieces and their ends (open, closed, a jump, no gap), the description and the voice parser; the plot's endpoint shapes; an e2e that enters cases in MathLive and checks the dots.
+
+**Step C4. Check the track.** Absolute value, ≠, a compound inequality and a piecewise function entered with only the keyboard, only voice and two switches (counting pointer presses); axe in every theme at Largest with all four on a graph; read-aloud of each; a Track C section of `docs/screen-reader-checklist.md`; roadmap 2.11 Done.
 
 ### After these
 

@@ -31,6 +31,7 @@ The owner's own items, from the roadmap. (The prototype testing, 0.3, was judged
 ## In progress
 
 - **B4. Check Track B (2.10)** — claimed 11 December 2026, session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ
+- **C1. Absolute value and ≠ (2.11)** — claimed 12 December 2026, session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ
 
 ---
 
@@ -43,6 +44,12 @@ Phase 2, in two tracks at once (the owner's decision, 9 December 2026). Steps ar
 **Track B, 2.10 algebra tiles and X-box (in order, B3 is done):**
 
 1. **B4. Check the track.**
+
+**Track C, 2.11 the graphing gaps (in order, C1 is in progress):**
+
+1. **C2. Compound inequalities on the plane**, shaded with patterns so the region is clear without color.
+2. **C3. Piecewise functions**, entered as cases in MathLive, with open and closed ends marked by shape.
+3. **C4. Check the track:** keyboard, voice and switch, axe in every theme, and a screen-reader-checklist section.
 
 **Track A, 2.8 systems and quadratics (in order, after the Track G follow-up):**
 
