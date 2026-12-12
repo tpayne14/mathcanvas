@@ -334,7 +334,9 @@ test.describe("Track B with dwell only", () => {
           await expect(page.locator(".mc-dwell-ring")).toBeVisible();
           await expect(page.locator(".mc-dwell-ring")).toHaveCount(0, slow);
         } else
-          await expect.poll(() => field.evaluate((f) => (f as unknown as { value: string }).value), slow).not.toBe(before);
+          await expect
+            .poll(() => field.evaluate((f) => (f as unknown as { value: string }).value), slow)
+            .not.toBe(before);
       }
     };
     const dialog = page.getByRole("dialog", { name: "Add object" });
@@ -405,9 +407,7 @@ test.describe("Track B with dwell only", () => {
     await rest(bar("X-box tools").getByRole("button", { name: "Fill in the boxes", exact: true }));
     await expect(page.getByTestId("xbox-note-right")).toContainText("✓ Right", slow);
     await fromBar("X-box tools", "Write factored form");
-    await expect
-      .poll(async () => (await equations(page)).map((e) => e.latex), slow)
-      .toContain("(x+2)(x+3)=0");
+    await expect.poll(async () => (await equations(page)).map((e) => e.latex), slow).toContain("(x+2)(x+3)=0");
     // Resting never pressed anything: no mouse, pen or touch press was made.
     expect(await presses(page)).toBe(0);
   });
@@ -515,4 +515,3 @@ test.describe("Track B at the largest buttons, in every theme", () => {
     });
   }
 });
-
