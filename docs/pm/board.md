@@ -31,7 +31,6 @@ The owner's own items, from the roadmap. (The prototype testing, 0.3, was judged
 ## In progress
 
 - **M9. Check Track M (2.1 to 2.7)** — claimed 11 December 2026, session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ
-- **B4. Check Track B (2.10)** — claimed 11 December 2026, session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ
 
 Nothing now.
 
@@ -45,9 +44,7 @@ Phase 2, in two tracks at once (the owner's decision, 9 December 2026). Steps ar
 
 1. **M9. Check the track.**
 
-**Track B, 2.10 algebra tiles and X-box (in order, B3 is done):**
-
-1. **B4. Check the track.**
+**Track B, 2.10 algebra tiles and X-box:** done (B4 checked it).
 
 **Track A, 2.8 systems and quadratics (in order, after the Track G follow-up):**
 
@@ -57,6 +54,7 @@ Phase 2, in two tracks at once (the owner's decision, 9 December 2026). Steps ar
 
 ## Done
 
+- **11 December 2026:** Phase 2, Step B4 (check Track B, 2.10): one problem (make tiles, solve 2x + 3 = 7 on a mat, factor x² + 5x + 6 in an X-box) taken through the whole track with two switches only, dwell only and voice only (`e2e/track-b.spec.ts`); axe at the Largest size in every theme on a mat and an X-box; read-aloud of both; a new section 6b-3 of the screen-reader checklist; the prototype shows algebra tiles and an X-box. Gaps fixed: a switch or dwell user could not fill an X-box (bar menu Change a box, +1 and −1 buttons, "x box top add 1"); Done typing cancelled Add object's Formula dialog; the keyboard's button put the big keyboard away on its second use; "add two x tiles" refused with an equation selected. Roadmap 2.10 can be marked Done.
 - **11 December 2026:** Phase 2, Step B3 (X-box factoring, 2.10): a guided X-box for a x² + b x + c, made from an equation ("Factor in an X-box", or "make an x box"), the four boxes filled in by typing numbers in the details panel or by voice and the command box ("x box factors 2 and 3"), each box checked in words and a mark, hints in turn, and the factored form written to the equation once the solver agrees. Checked with keyboard only, voice, two switches and axe in every theme.
 - **11 December 2026:** Phase 2, Step B2 (equation mat, 2.10): an equation made into tiles on each side (More → Show with tiles, or "make an equation mat"), moved by tapping, voice or the command box (add the same tile to both sides, take it from both, remove zero pairs, split into equal groups), each move checked by the solver so the answers never change, and written back as the equation ("write the mat as an equation"). Checked with keyboard only, voice, two switches and axe in every theme.
 - **11 December 2026:** Phase 2, Step M8 (math prediction, 2.7): a setting turns on a row of up to five suggestions above the big keyboard (the open bracket, the solver's next step while solving, the likely next symbol), worked out by rules on the device; chosen by tap, dwell, scanning, or voice ("choose one" to "choose five", and the command box). Settings v16. Unit tests and `e2e/math-suggestions.spec.ts`. See Progress in [`phase2-plan.md`](../phase2-plan.md).

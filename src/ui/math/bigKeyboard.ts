@@ -210,4 +210,9 @@ export const useBigKeyboard = create<BigKeyboardStore>()(() => ({ open: false, c
 
 export const showBigKeyboard = () => useBigKeyboard.setState({ open: true });
 export const hideBigKeyboard = () => useBigKeyboard.setState({ open: false });
-export const toggleBigKeyboard = () => useBigKeyboard.setState((s) => ({ open: !s.open }));
+/**
+ * Puts it away if it is on screen, otherwise brings it up. `open` alone isn't enough to decide: it stays true after
+ * the box is left (nothing is shown with no box in focus), so the next press, in the next dialog, would have put it
+ * away. What is on screen has a height.
+ */
+export const toggleBigKeyboard = () => useBigKeyboard.setState((s) => ({ open: !(s.open && s.height > 0) }));

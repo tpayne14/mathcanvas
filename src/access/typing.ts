@@ -48,10 +48,22 @@ export function switchKey(
   return keys();
 }
 
-/** Ends the typing: what Escape does in the box, then the focus is taken off it and put back on the board. */
+/**
+ * Ends the typing: what Escape does in the box, then the focus is taken off it and put back on the board. In a dialog
+ * it only leaves the box, for the dialog's own button.
+ */
 export function doneTyping(): void {
   const field = document.activeElement;
   if (!(field instanceof HTMLElement) || !isTypingTarget(field)) return;
+  // In a dialog (Add object's formula), Escape would cancel the whole dialog and lose what was typed. Done typing
+  // leaves the box and goes to the dialog's main button, so a switch or dwell user can place it.
+  const dialog = field.closest("dialog");
+  if (dialog) {
+    const submit = dialog.querySelector<HTMLElement>("button[type=submit]");
+    field.blur();
+    (submit ?? dialog).focus({ preventScroll: true });
+    return;
+  }
   field.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true, cancelable: true }));
   setTimeout(() => {
     const now = document.activeElement;

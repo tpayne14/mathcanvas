@@ -424,6 +424,11 @@ describe("voice commands for the X-box", () => {
     ["x box left negative 2", { kind: "xboxSet", box: "left", values: [-2] }],
     ["x box second 3", { kind: "xboxSet", box: "right", values: [3] }],
     ["x box factors 2 and 3", { kind: "xboxSet", box: "factors", values: [2, 3] }],
+    ["x box top add 1", { kind: "xboxStep", box: "top", by: 1 }],
+    ["x box sum add 3", { kind: "xboxStep", box: "bottom", by: 3 }],
+    ["x box left take away 1", { kind: "xboxStep", box: "left", by: -1 }],
+    ["x box second take 2", { kind: "xboxStep", box: "right", by: -2 }],
+    ["x box left minus 2", { kind: "xboxSet", box: "left", values: [-2] }],
     ["x box hint", { kind: "xboxHint" }],
     ["write the factored form", { kind: "xboxWrite" }],
   ])("“%s”", (said, command) => {

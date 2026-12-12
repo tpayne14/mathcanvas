@@ -141,6 +141,26 @@ Record results per combination. Mark each item ✅ (works), ⚠️ (works, but c
 - [ ] A system linked to a graph (select both, right-click, Link Function to Graph): the graph's description says "Shows … The two lines cross at (2, 5)", and the crossing point is a point with its coordinates. It can't be dragged.
 - [ ] Shift + Tab from the first control of the bar over a selection goes back to the board, and Shift does not hide the bar while the focus is in it.
 
+## 6b-3. Algebra tiles and the X-box (Phase 2, Track B)
+
+Run with NVDA and VoiceOver. Nothing here holds a release up on its own: list every ❌ and ⚠️ as an issue. The automated checks (axe in every theme at the Largest button size, and the whole flow with two switches, with dwell and by voice, each in `e2e/track-b.spec.ts`) don't replace listening.
+
+- [ ] Add object → Algebra tiles, or say "add two x tiles". The new set is selected and announced ("Added 2 x tiles. Together: 2 x"). Its toolbar is named "Algebra tiles tools" and reads Add tile and Take away tile as menu buttons, then Remove zero pairs.
+- [ ] Each item of the Add tile menu says its sign in words ("Add negative x tile"), not just a symbol. Choosing one announces what the tiles add up to ("Added 1 negative 1 tile. Together: 2 x minus 1").
+- [ ] The set reads, on the board, in the outline and in Read selected, as "Algebra tiles: 2 x tiles, 3 negative 1 tiles. Together: 2 x minus 3". A positive and a negative of the same kind are a zero pair, and the description says how many can be taken away.
+- [ ] A refused change is announced assertively with the reason ("There are no x tiles to take away"), and nothing changes.
+- [ ] On an equation (`2x + 3 = 7`), More → Show with tiles makes a mat. It reads as "Equation mat. Left side: 2 x tiles, 3 1 tiles. Right side: 7 1 tiles. Together: 2 x plus 3 equals 7. Linked to Equation 1". The equation's details say "Shown as tiles on Algebra tiles 1".
+- [ ] The mat's bar reads Add to both sides, Take from both sides, Split, Remove zero pairs, Write equation (and Update from equation when linked). Each move announces what it did ("Took away 3 1 tiles from both sides. Now 2 x equals 4"). A move the solver would not keep ("Take away x tile from both sides" on `x = 2`) is announced with its reason, and the mat is unchanged.
+- [ ] "Write equation" changes the linked equation and announces it ("x equals 2"). Undo takes it back and says so.
+- [ ] On a quadratic (`x² + 5x + 6`), More → Factor in an X-box, or "make an x box", adds an X-box. Its toolbar is named "X-box tools": Fill in the boxes, Change a box, Hint, Write factored form.
+- [ ] The X-box reads as "X-box for x squared plus 5 x plus 6. Top box (the product): 6, right. Bottom box (the sum): 5, right. Left box (first number): 2, right. Right box (second number): 3, right. All four boxes are right". An empty box reads "empty", a wrong one "not yet": a mark alone (✓ ✗ ?) is never the only cue.
+- [ ] In the details panel ("Fill in the boxes") each of the four boxes is a labeled field, followed by −1 and +1 buttons named for the box ("+1 to the top box") and a line that reads its check in words ("✓ Right", or "✗ Not yet" with the reason, or "? Empty"). Typing a number and pressing Enter announces the same check.
+- [ ] "Change a box" in the bar is a menu of "Add 1 to the top box" … "Take 1 from the right box"; choosing one announces the box's check. Saying "x box top add 1", or "x box product 6", does the same.
+- [ ] Hint says the next step in words, and a wrong pair says why ("Not yet. The two numbers multiply to the top box but don't add to the bottom box").
+- [ ] "Write factored form" is unavailable (and reads as dimmed) until all four boxes are right; then it writes `(x+2)(x+3)=0` to the equation and announces it. Read aloud on that equation reads it out in words.
+- [ ] A switch or dwell user can finish the whole problem: the bar's menus need no typing and nothing to scroll to.
+- [ ] In every theme (light, dark, high contrast) and at the Largest button size, a negative tile is told from a positive one by its minus sign, hatching and dashed edge, and a box's state by its edge and a mark, never by color alone.
+
 ## 6c. Pictures
 
 - [ ] A pasted or dropped picture announces "Added Picture 1. Describe it in the details panel so it can be read aloud", and its outline entry reads "Picture 1, Picture", then "…not described yet".

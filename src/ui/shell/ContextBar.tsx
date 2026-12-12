@@ -478,6 +478,25 @@ export function ContextBar({
       />
     );
   };
+  // The X-box's boxes one more or one less, for a switch or dwell user who can't type a number (the details panel is
+  // beyond the screen's edge for someone who can't scroll). Each item runs "x box top add 1" and the like.
+  const boxMenu = () => (
+    <Menu
+      key="x-box-change"
+      data-bar-item=""
+      tabIndex={tab(n++)}
+      icon={<Plus size={18} />}
+      items={(["top", "bottom", "left", "right"] as const).flatMap((name, i): MenuItem[] => [
+        {
+          label: `Add 1 to the ${name} box`,
+          onSelect: () => onCommand?.(`x box ${name} add 1`),
+          groupStart: i > 0,
+        },
+        { label: `Take 1 from the ${name} box`, onSelect: () => onCommand?.(`x box ${name} take away 1`) },
+      ])}
+      children="Change a box"
+    />
+  );
   const splitMenu = () => (
     <Menu
       key="split"
@@ -552,6 +571,7 @@ export function ContextBar({
             {only?.type === "xbox"
               ? action("Fill in the boxes", <Pencil size={18} />, onDetails, { primary: true })
               : null}
+            {only?.type === "xbox" && onCommand ? boxMenu() : null}
             {only?.type === "xbox" && onCommand
               ? action("Hint", <Lightbulb size={18} />, () => onCommand("x box hint"))
               : null}
