@@ -1,3 +1,4 @@
+import { TEMPLATES } from "../../doc/templates";
 import { EMPTY_SYSTEM } from "../../math/systemRows";
 import { boardCommand, type BoardCommand } from "../../voice/commands";
 import { TOOL_INFO, TOOLS, type AppTool } from "../tools";
@@ -140,6 +141,24 @@ export function allSuggestions(): Suggestion[] {
       kind: "background",
       what: "take",
     }),
+    ...TEMPLATES.flatMap((t) => [
+      board(`template-${t.id}`, `Add the ${t.name} template`, "Add", `background worksheet teacher ${t.structure}`, {
+        kind: "template",
+        id: t.id,
+        newPage: false,
+      }),
+      board(
+        `template-page-${t.id}`,
+        `New page with ${t.name.toLowerCase()}`,
+        "Add",
+        `background worksheet teacher ${t.structure}`,
+        {
+          kind: "template",
+          id: t.id,
+          newPage: true,
+        },
+      ),
+    ]),
     board("page-delete", "Delete this page", "Edit", "remove lesson", { kind: "deletePage" }),
     board("add-tiles", "Add algebra tiles", "Add", "x squared factoring zero pairs mat", { kind: "addTilesSet" }),
     board("tiles-mat", "Make an equation mat (tiles on each side)", "Edit", "equation algebra tiles solve balance", {

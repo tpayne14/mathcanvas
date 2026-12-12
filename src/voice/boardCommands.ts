@@ -34,6 +34,7 @@ import {
   type BoxName,
 } from "../doc/xbox";
 import { displayName } from "../doc/naming";
+import { templateInfo } from "../doc/templates";
 import {
   backdropDoc,
   backgroundSpeech,
@@ -315,6 +316,12 @@ function lastChange(ctx: BoardContext, fallback: string): string {
 function centred(ctx: BoardContext, size: { width: number; height: number }) {
   const center = ctx.canvas?.getViewportCenter() ?? { x: 200, y: 150 };
   return { x: Math.round(center.x - size.width / 2), y: Math.round(center.y - size.height / 2) };
+}
+
+/** Where a template's top-left goes: so it sits in the middle of what the student is looking at. */
+function templateCorner(ctx: BoardContext) {
+  const center = ctx.canvas?.getViewportCenter() ?? { x: 200, y: 150 };
+  return { x: Math.round(center.x - 240), y: Math.round(center.y - 200) };
 }
 
 export function runBoardCommand(command: BoardCommand, ctx: BoardContext): BoardOutcome {
@@ -642,6 +649,19 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
         ok: true,
         message: `${lastChange(ctx, on ? "Put it on the background" : "Took it off the background")}${on && !state.editBackground ? ". Say edit the background to change it" : ""}`,
         announce: on && !state.editBackground,
+      };
+    }
+    case "template": {
+      if (useSettings.getState().mode !== "teacher")
+        return { ok: false, message: "Only a teacher can add a template. Switch to Teacher mode first." };
+      const at = templateCorner(ctx);
+      const added = actions.addTemplate(command.id, { at, newPage: command.newPage });
+      if (!added) return { ok: false, message: "This board has as many pages as it can." };
+      const info = templateInfo(command.id);
+      return {
+        ok: true,
+        message: `${command.newPage ? "Added a page with" : "Added"} the ${info.name} template on the background: ${info.structure}`,
+        announce: true,
       };
     }
     case "deletePage": {

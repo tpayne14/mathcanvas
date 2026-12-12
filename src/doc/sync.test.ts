@@ -10,6 +10,7 @@ import { createActions } from "./actions";
 import { createFrame, createGeometry, createPicture, createShape } from "./factories";
 import type { WorkspaceStore } from "./store";
 import { backdropDoc, liveDoc, pageObjectIds, shownDoc } from "./pages";
+import { TEMPLATE_IDS } from "./templates";
 import { DEFAULT_PAGE_ID, pageOf, pagesOf } from "./types";
 import type { DocObject, Figure, GeoPoint, Geometry, Shape, WorkspaceDocument } from "./types";
 import { validateObject } from "./validate";
@@ -663,6 +664,8 @@ describe("the locked background under concurrent edits", () => {
             else if (kind === 1) state.redo();
             else if (kind === 2) act.setBackground(some, true);
             else if (kind === 3) act.setBackground(some, false);
+            else if (kind === 4 && pick % 3 === 0)
+              act.addTemplate(TEMPLATE_IDS[pick % TEMPLATE_IDS.length]!, { newPage: pick % 2 === 0 });
             else if (kind === 4)
               act.addObjects([createShape({ kind: "rectangle", position: { x: n, y: 0 }, id: `d${who}-${n++}` })]);
             else if (kind === 5) act.clear();

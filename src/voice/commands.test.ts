@@ -489,6 +489,14 @@ describe("voice commands for pages", () => {
     ["put this on the background", { kind: "background", what: "put" }],
     ["move it to the background", { kind: "background", what: "put" }],
     ["take this off the background", { kind: "background", what: "take" }],
+    ["use this picture as the background", { kind: "background", what: "put" }],
+    ["add graph paper", { kind: "template", id: "graphPaper", newPage: false }],
+    ["add the Frayer model template", { kind: "template", id: "frayer", newPage: false }],
+    ["add a coordinate plane template", { kind: "template", id: "coordinatePlane", newPage: false }],
+    ["add cornell notes", { kind: "template", id: "cornell", newPage: false }],
+    ["new page with graph paper", { kind: "template", id: "graphPaper", newPage: true }],
+    ["add a page from the frayer model template", { kind: "template", id: "frayer", newPage: true }],
+    ["make a new page with a number line", { kind: "template", id: "numberLine", newPage: true }],
   ])("“%s”", (said, command) => {
     expect(board(said)).toEqual(command);
   });

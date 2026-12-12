@@ -53,6 +53,7 @@ import { AddObjectDialog, type AddRequest } from "./ui/AddObjectDialog";
 import { LinkGraphDialog } from "./ui/LinkGraphDialog";
 import { Inspector } from "./ui/Inspector";
 import { type MenuItem } from "./ui/MainMenu";
+import { templateInfo } from "./doc/templates";
 import { BackgroundList } from "./ui/BackgroundList";
 import { OutlinePanel } from "./ui/OutlinePanel";
 import { PageBar, PagesPanel } from "./ui/PageControls";
@@ -1038,6 +1039,13 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
 
   const onAdd = (request: AddRequest) => {
     const { kind, position, size } = request;
+    if (kind === "template") {
+      const made = actions.addTemplate(request.template ?? "coordinatePlane", { at: position });
+      setAddOpen(false);
+      if (made)
+        announce(`Added the ${templateInfo(request.template ?? "coordinatePlane").name} template to the background`);
+      return;
+    }
     const obj =
       kind === "text"
         ? actions.addText({

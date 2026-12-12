@@ -1,7 +1,7 @@
 import { Layers, Volume2 } from "lucide-react";
 import { Button } from "./base";
 import { displayName, typeName } from "../doc/naming";
-import { backgroundSpeech } from "../doc/pages";
+import { backgroundSpeech, backgroundTopLevel } from "../doc/pages";
 import type { WorkspaceDocument } from "../doc/types";
 
 /**
@@ -22,7 +22,7 @@ export function BackgroundList({ backdrop, onRead }: { backdrop: WorkspaceDocume
         Background, locked
       </h3>
       <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[0.9375rem]">
-        {backdrop.order.map((id) => {
+        {backgroundTopLevel(backdrop).map((id) => {
           const obj = backdrop.objects[id]!;
           const name = displayName(obj);
           const kind = typeName(obj);

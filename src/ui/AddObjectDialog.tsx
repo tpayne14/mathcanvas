@@ -1,8 +1,10 @@
 import type { MathfieldElement } from "mathlive";
-import { Frame as FrameIcon, Grid2x2, Image as ImageIcon } from "lucide-react";
+import { Frame as FrameIcon, Grid2x2, Image as ImageIcon, Layers } from "lucide-react";
 import { useId, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { DEFAULT_BOX_SIZE, DEFAULT_GEOMETRY_SIZE, DEFAULT_GRAPH_SIZE, DEFAULT_LINE_LENGTH } from "../doc/factories";
+import { TEMPLATES, templateInfo, type TemplateId } from "../doc/templates";
 import type { Point, ShapeKind } from "../doc/types";
+import { useSettings } from "../settings/settings";
 import { Button, Dialog, Field } from "./base";
 import { joinRows } from "../math/systemRows";
 import { MathField } from "./math/MathField";
@@ -20,6 +22,7 @@ export type AddKind =
   | "table"
   | "tiles"
   | "frame"
+  | "template"
   | ShapeKind;
 
 /** The tiles, in the Design canvas's order, then Picture (which the canvas leaves out but the dialog keeps). */
@@ -39,6 +42,8 @@ const KINDS: { value: AddKind; label: string; adds: string; icon: ReactNode }[] 
   { value: "geometry", label: "Geometry", adds: "geometry", icon: TOOL_INFO.geometry.icon },
   { value: "frame", label: "Frame", adds: "frame", icon: <FrameIcon size={20} /> },
   { value: "picture", label: "Picture", adds: "picture", icon: <ImageIcon size={20} /> },
+  // A teacher's: it goes on the locked background (Track D, step D3).
+  { value: "template", label: "Template", adds: "template", icon: <Layers size={20} /> },
 ];
 
 export interface AddRequest {
@@ -52,6 +57,8 @@ export interface AddRequest {
   position: Point;
   /** Boxes and graphs: width and height. Lines: the end point relative to the start. */
   size: { width: number; height: number };
+  /** Templates: which one, put on the locked background. */
+  template?: TemplateId;
 }
 
 export interface AddObjectDialogProps {
@@ -115,6 +122,10 @@ function AddForm({
   const [endX, setEndX] = useState(String(Math.round(defaultPosition.x + DEFAULT_LINE_LENGTH)));
   const [endY, setEndY] = useState(String(Math.round(defaultPosition.y)));
   const [error, setError] = useState("");
+  const [template, setTemplate] = useState<TemplateId>("coordinatePlane");
+  // Templates make what a student can't remove, so they are a teacher's to add.
+  const teacher = useSettings((s) => s.mode) === "teacher";
+  const kinds = teacher ? KINDS : KINDS.filter((k) => k.value !== "template");
   const [picture, setPicture] = useState<{ src: string; width: number; height: number; name: string } | null>(null);
   const fileId = useId();
 
@@ -128,6 +139,7 @@ function AddForm({
     kind !== "system" &&
     kind !== "table" &&
     kind !== "tiles" &&
+    kind !== "template" &&
     !isPicture;
 
   const choosePicture = async (file: File | undefined) => {
@@ -195,6 +207,7 @@ function AddForm({
       return;
     }
     onAdd({
+      template,
       kind: kind === "system" ? "equation" : kind,
       text,
       src: picture?.src ?? "",
@@ -210,11 +223,11 @@ function AddForm({
 
   const tileKeys = (event: KeyboardEvent<HTMLButtonElement>) => {
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
-    const here = KINDS.findIndex((k) => k.value === kind);
-    const next = event.key === "Home" ? 0 : event.key === "End" ? KINDS.length - 1 : step ? here + step : -1;
+    const here = kinds.findIndex((k) => k.value === kind);
+    const next = event.key === "Home" ? 0 : event.key === "End" ? kinds.length - 1 : step ? here + step : -1;
     if (next < 0 && event.key !== "Home") return;
     event.preventDefault();
-    const target = KINDS[(next + KINDS.length) % KINDS.length]!;
+    const target = kinds[(next + kinds.length) % kinds.length]!;
     chooseKind(target.value);
     requestAnimationFrame(() => document.getElementById(`add-kind-${target.value}`)?.focus());
   };
@@ -234,7 +247,7 @@ function AddForm({
           aria-labelledby={`${textId}-kinds`}
           className="grid grid-cols-3 gap-2 sm:grid-cols-5 md:grid-cols-7"
         >
-          {KINDS.map((k) => (
+          {kinds.map((k) => (
             <button
               key={k.value}
               id={`add-kind-${k.value}`}
@@ -253,7 +266,29 @@ function AddForm({
         </div>
       </div>
 
-      {kind === "geometry" ? (
+      {kind === "template" ? (
+        <div className="flex flex-col gap-2">
+          <label htmlFor={`${textId}-template`} className="text-(length:--mc-text-sm) text-muted">
+            Template
+          </label>
+          <select
+            id={`${textId}-template`}
+            className={TEXT_AREA}
+            value={template}
+            onChange={(e) => setTemplate(e.target.value as TemplateId)}
+          >
+            {TEMPLATES.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}: {t.structure}
+              </option>
+            ))}
+          </select>
+          <p className="text-muted">
+            {templateInfo(template).name} goes on the page's locked background, under everything. Students can't move or
+            delete it. Switch on Edit the background in the Aa panel to change it.
+          </p>
+        </div>
+      ) : kind === "geometry" ? (
         <p className="text-muted">An empty geometry object. It opens in Geometry mode to add shapes.</p>
       ) : kind === "tiles" ? (
         <p className="text-muted">

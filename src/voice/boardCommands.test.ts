@@ -462,4 +462,26 @@ describe("the locked background by voice and the command box", () => {
     say("edit the background");
     expect(say("delete this page")).toMatchObject({ ok: true });
   });
+
+  it("adds a template to the background, or to a new page, for a teacher, and tells its structure", () => {
+    const { workspace, say, live } = setup();
+    mode("student");
+    expect(say("add graph paper")).toMatchObject({ ok: false, message: expect.stringContaining("Teacher") });
+    mode("teacher");
+    const before = live().order.length;
+    expect(say("add the frayer model template")).toMatchObject({
+      ok: true,
+      message: expect.stringContaining("definition, characteristics, examples, non-examples"),
+    });
+    expect(live().order).toHaveLength(before);
+    expect(say("read the background")).toMatchObject({
+      message: "Background: Frayer model: definition, characteristics, examples, non-examples",
+    });
+    expect(say("new page with cornell notes")).toMatchObject({ ok: true });
+    expect(pagesOf(workspace.store.getState().doc)).toHaveLength(2);
+    expect(live().order).toEqual([]);
+    expect(say("read the background")).toMatchObject({
+      message: "Background: Cornell notes: cue column, notes, summary",
+    });
+  });
 });

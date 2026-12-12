@@ -637,6 +637,16 @@ export function ContextBar({
                 {action("Replace", <ImagePlus size={18} />, () => fileInput.current?.click())}
               </>
             ) : null}
+            {teacher && only?.type === "image" && !only.onBackground && onCommand
+              ? action(
+                  "Use as the background",
+                  <Layers size={18} />,
+                  () => onCommand("use this picture as the background"),
+                  {
+                    primary: true,
+                  },
+                )
+              : null}
             {only?.type === "frame" && onRename
               ? action("Rename", <TextCursorInput size={18} />, () => onRename(only.id), { primary: true })
               : null}

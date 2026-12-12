@@ -14,6 +14,7 @@ import {
   withoutCopiedFrameNames,
   type FrameActions,
 } from "./frameActions";
+import { createTemplate, templateInfo, type TemplateId } from "./templates";
 import { frameContents } from "./frames";
 import { currentPageId, newPage, pageObjectIds, pageTarget, stampPage, type PageTarget } from "./pages";
 import { canLink, linkName, webLink } from "./links";
@@ -169,6 +170,12 @@ export interface WorkspaceActions extends MathActions, FrameActions, GeometryAct
   setBackground(ids: readonly ObjectId[], on: boolean): boolean;
   /** Unlocks (true) or locks (false) the background for editing: view state, not a document change. */
   editBackground(on: boolean): void;
+  /**
+   * Adds a template (templates.ts) to the locked background of the page being looked at, with its top-left corner
+   * at `at`, or, with `newPage`, to a new page after this one that is then gone to. One undo step. Null if the
+   * board has as many pages as it can.
+   */
+  addTemplate(id: TemplateId, options?: { at?: Point; newPage?: boolean }): DocObject[] | null;
   /**
    * Adds a page after the one being looked at and goes to it (one undo step). A name is optional (an unnamed page
    * is told by its place). Null if the board has as many pages as it can.
@@ -612,6 +619,40 @@ export function createActions(store: WorkspaceStore): WorkspaceActions {
         label,
         editing ? targets.map((o) => o.id) : [],
       );
+    },
+
+    addTemplate(id, options = {}) {
+      const state = store.getState();
+      const at = options.at ?? { x: 80, y: 80 };
+      const name = templateInfo(id).name;
+      if (!options.newPage) {
+        const objects = createTemplate(id, at);
+        const ok = run(
+          { type: "add", entries: objects.map((object) => ({ object })) },
+          `Added the ${name} template to the background`,
+          { select: [] },
+        );
+        return ok ? objects : null;
+      }
+      const pages = pagesOf(state.doc);
+      if (pages.length >= PAGES_MAX) return null;
+      const here = pages.findIndex((p) => p.id === currentPageId(state.doc, state.page));
+      const page = newPage();
+      const objects = createTemplate(id, at).map((o) => ({ ...o, page: page.id }) as DocObject);
+      const ok = run(
+        {
+          type: "batch",
+          commands: [
+            { type: "addPage", page, index: here + 1 },
+            { type: "add", entries: objects.map((object) => ({ object })) },
+          ],
+        },
+        `Added a page from the ${name} template`,
+        { select: [] },
+      );
+      if (!ok) return null;
+      store.getState().setPage(page.id);
+      return objects;
     },
 
     editBackground(on) {

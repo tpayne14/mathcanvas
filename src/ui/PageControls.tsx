@@ -1,8 +1,10 @@
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, FilePlus2, Pencil, Trash2 } from "lucide-react";
+import { Layers, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, FilePlus2, Pencil, Trash2 } from "lucide-react";
 import { useId, useState } from "react";
 import { Button, ButtonGroup, Dialog, Field, Menu, type MenuItem } from "./base";
 import { ISLAND } from "./base/styles";
 import type { WorkspaceActions } from "../doc/actions";
+import { TEMPLATES } from "../doc/templates";
+import { useSettings } from "../settings/settings";
 import { pageName, PAGE_NAME_MAX, type ObjectId, type Page } from "../doc/types";
 
 export interface PageControlsProps {
@@ -10,7 +12,7 @@ export interface PageControlsProps {
   pages: readonly Page[];
   /** The page being looked at (one of `pages`). */
   current: ObjectId;
-  actions: Pick<WorkspaceActions, "goToPage" | "addPage" | "renamePage" | "deletePage" | "movePage">;
+  actions: Pick<WorkspaceActions, "goToPage" | "addPage" | "renamePage" | "deletePage" | "movePage" | "addTemplate">;
 }
 
 /** Where the page being looked at is, and what it is called, for a button's name: "Warm-up, page 2 of 3". */
@@ -75,6 +77,50 @@ function NamePageDialog(props: { open: boolean; initial: string; onClose(): void
   );
 }
 
+/**
+ * "New page from template" (Track D, step D3): each template is a button that adds a page with it on its locked
+ * background. A teacher's, since a template can't be removed by a student.
+ */
+function TemplatePageDialog({
+  open,
+  onClose,
+  actions,
+}: {
+  open: boolean;
+  onClose(): void;
+  actions: Pick<WorkspaceActions, "addTemplate">;
+}) {
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title="New page from template"
+      description="Adds a page with the template on its locked background, under whatever is written on it."
+      footer={<Button onClick={onClose}>Cancel</Button>}
+    >
+      <ul aria-label="Templates" className="m-0 flex list-none flex-col gap-(--mc-size-gap) p-0">
+        {TEMPLATES.map((t) => (
+          <li key={t.id}>
+            <Button
+              className="w-full justify-start text-start"
+              onClick={() => {
+                actions.addTemplate(t.id, { newPage: true });
+                onClose();
+              }}
+            >
+              {t.name}
+              <span className="sr-only">: {t.structure}</span>
+              <span aria-hidden="true" className="ms-2 font-normal text-muted">
+                {t.structure}
+              </span>
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </Dialog>
+  );
+}
+
 const PREVIOUS = { label: "Previous page", shortcut: "Alt + Page Up", keys: "Alt+PageUp" };
 const NEXT = { label: "Next page", shortcut: "Alt + Page Down", keys: "Alt+PageDown" };
 
@@ -88,10 +134,15 @@ const NEXT = { label: "Next page", shortcut: "Alt + Page Down", keys: "Alt+PageD
 export function PageBar(props: PageControlsProps) {
   const { pages, actions } = props;
   const [renaming, setRenaming] = useState(false);
+  const [templating, setTemplating] = useState(false);
+  const teacher = useSettings((s) => s.mode) === "teacher";
   if (pages.length < 2) return null;
   const { at, label, place, name } = describePage(props);
   const items: MenuItem[] = [
     { label: "Add a page", icon: <FilePlus2 size={18} />, onSelect: () => void actions.addPage() },
+    ...(teacher
+      ? [{ label: "New page from template…", icon: <Layers size={18} />, onSelect: () => setTemplating(true) }]
+      : []),
     { label: "Name this page", icon: <Pencil size={18} />, onSelect: () => setRenaming(true) },
     { label: "Move this page earlier", disabled: at === 0, onSelect: () => void actions.movePage(at) },
     { label: "Move this page later", disabled: at === pages.length - 1, onSelect: () => void actions.movePage(at + 2) },
@@ -135,6 +186,7 @@ export function PageBar(props: PageControlsProps) {
         onClose={() => setRenaming(false)}
         onSave={(next) => void actions.renamePage(next)}
       />
+      <TemplatePageDialog open={templating} onClose={() => setTemplating(false)} actions={actions} />
     </div>
   );
 }
@@ -149,6 +201,8 @@ export function PagesPanel(props: PageControlsProps) {
   const { pages, current, actions } = props;
   const [open, setOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
+  const [templating, setTemplating] = useState(false);
+  const teacher = useSettings((s) => s.mode) === "teacher";
   const listId = useId();
   const { at, label, place, name } = describePage(props);
   const only = pages.length === 1;
@@ -191,6 +245,11 @@ export function PagesPanel(props: PageControlsProps) {
         <Button icon={<FilePlus2 size={18} />} onClick={() => void actions.addPage()}>
           Add a page
         </Button>
+        {teacher ? (
+          <Button icon={<Layers size={18} />} onClick={() => setTemplating(true)}>
+            New page from template
+          </Button>
+        ) : null}
       </ButtonGroup>
       <div id={listId} hidden={!open} className="flex flex-col gap-2">
         <ul aria-label="Pages of this board" className="m-0 flex list-none flex-col gap-(--mc-size-gap) p-0">
@@ -230,6 +289,7 @@ export function PagesPanel(props: PageControlsProps) {
         onClose={() => setRenaming(false)}
         onSave={(next) => void actions.renamePage(next)}
       />
+      <TemplatePageDialog open={templating} onClose={() => setTemplating(false)} actions={actions} />
     </section>
   );
 }

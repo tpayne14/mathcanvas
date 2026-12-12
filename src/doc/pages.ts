@@ -120,9 +120,22 @@ export function backdropOf(page: WorkspaceDocument): WorkspaceDocument | null {
   return known;
 }
 
+/**
+ * The background's things as it is told: what is inside a frame of it (a template's boxes and headings) is told by
+ * the frame's own name, which says its structure, so only the frames and what is loose are listed.
+ */
+export function backgroundTopLevel(backdrop: WorkspaceDocument): ObjectId[] {
+  return backdrop.order.filter((id) => {
+    const frame = backdrop.objects[id]?.frameId;
+    return !(frame && backdrop.objects[frame]);
+  });
+}
+
 /** What is said for the background: "Background: Graph paper, Worksheet". */
 export function backgroundSpeech(backdrop: WorkspaceDocument): string {
-  return `Background: ${backdrop.order.map((id) => displayName(backdrop.objects[id]!)).join(", ")}`;
+  return `Background: ${backgroundTopLevel(backdrop)
+    .map((id) => displayName(backdrop.objects[id]!))
+    .join(", ")}`;
 }
 
 /** What a view reads from the store for the background. */

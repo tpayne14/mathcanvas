@@ -523,7 +523,9 @@ function drawFrame(obj: Frame): ReactNode {
  * group, so it stacks with everything else and turns with its box. An empty one keeps its outline.
  */
 function drawGeometry(obj: Geometry): ReactNode {
-  return <GeometryView geometry={obj} emptyHint="Double-click to add shapes" board nested />;
+  return (
+    <GeometryView geometry={obj} emptyHint={obj.onBackground ? undefined : "Double-click to add shapes"} board nested />
+  );
 }
 
 /**

@@ -20,6 +20,7 @@
  * placed.
  */
 import type { PageTarget } from "../doc/pages";
+import { templateNamed, type TemplateId } from "../doc/templates";
 import type { TileKind } from "../doc/types";
 import { EMPTY_SYSTEM } from "../math/systemRows";
 import type { AppTool } from "../ui/tools";
@@ -60,6 +61,8 @@ export type BoardCommand =
    * again, and put the selection on it or take it off.
    */
   | { readonly kind: "background"; readonly what: "read" | "unlock" | "lock" | "put" | "take" }
+  /** A template (graph paper, a Frayer model…) on the locked background, or on a new page of its own. */
+  | { readonly kind: "template"; readonly id: TemplateId; readonly newPage: boolean }
   /** A new, empty set of algebra tiles in the middle of the view. */
   | { readonly kind: "addTilesSet" }
   /** Algebra tiles added or taken away: "add two x tiles". On the selected set, the only set, or a new one. */
@@ -235,6 +238,9 @@ const BOARD_PHRASES = table<BoardCommand>([
   [
     { kind: "background", what: "put" },
     [
+      "use this picture as the background",
+      "use this as the background",
+      "use this picture as a background",
       "put this on the background",
       "put it on the background",
       "put that on the background",
@@ -824,6 +830,25 @@ function parsePage(text: string): BoardParse {
   return { command: { kind: "page", to: number } };
 }
 
+/** "new page with graph paper", "add a page from the Frayer model template". */
+const TEMPLATE_PAGE_PATTERN = /^(?:new|add(?: a)?(?: new)?|make(?: a)?(?: new)?) page (?:with|from|using) (.+)$/i;
+/** "add graph paper", "add the Frayer model template", "put a number line template on the background". */
+const TEMPLATE_PATTERN =
+  /^(?:add|put|use|make)(?: a| an| the)? (.+?)(?: template)?(?: on the background| to the background| behind)?$/i;
+
+function parseTemplate(text: string): BoardParse {
+  let m = TEMPLATE_PAGE_PATTERN.exec(text);
+  let id = m ? templateNamed(m[1]!) : null;
+  if (id) return { command: { kind: "template", id, newPage: true } };
+  m = TEMPLATE_PATTERN.exec(text);
+  id = m ? templateNamed(m[1]!) : null;
+  // A bare "add a number line" is the tool's, so a number line needs the word template or the background.
+  const plain = id === "numberLine" || id === "coordinatePlane";
+  if (id && (!plain || /template|background|behind/i.test(text)))
+    return { command: { kind: "template", id, newPage: false } };
+  return null;
+}
+
 const SPLIT_PATTERN =
   /^(?:split|share|divide)(?:\s+(?:the\s+)?tiles)?\s+(?:in|into|between)\s+(\d+|two|to|too|three|four|for|five|six|seven|eight|nine|ten)\s+(?:equal\s+)?groups?$/i;
 
@@ -833,6 +858,8 @@ function parseBoard(text: string): BoardParse {
   if (fixed) return { command: fixed };
   const page = parsePage(text);
   if (page) return page;
+  const template = parseTemplate(text);
+  if (template) return template;
   const xbox = parseXbox(text);
   if (xbox) return xbox;
   const split = SPLIT_PATTERN.exec(text);
