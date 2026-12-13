@@ -16,6 +16,8 @@ Nothing now.
 
 ### Not holding anything up yet
 
+- **Braille (2.17):** Nemeth braille is built with the Speech Rule Engine (Apache-2.0), not MathCAT (no usable package; a WebAssembly build would need the Content-Security-Policy loosened). Two owner items, neither holding anything up: have a braille transcriber check the output and say what is wrong, and say whether UEB technical braille is needed (it would need MathCAT, or tables a transcriber writes and checks).
+
 - **The NLnet grant application (0.1):** a draft asking NLnet's NGI Zero fund for a free review of the end-to-end design is in [`grants/nlnet-application.md`](../grants/nlnet-application.md). Fill in the marked blanks, check the next deadline on nlnet.nl and send it when you choose. Phase 3 doesn't wait on it: it starts with the simpler design (section 0 of the security design, the owner's decision of 13 December 2026).
 - **Free code scanning:** CodeQL and Gitleaks need their actions allowed in the repository's Actions settings (CI allows only three pinned actions). Say the word and a session adds them.
   The owner's own items, from the roadmap. (The prototype testing, 0.3, was judged good enough on 4 December 2026 and is off this list. The screen-reader checks of Phase 1 are below.) They're listed so nothing is forgotten; the project manager won't send notifications about them until they hold up work.
@@ -31,7 +33,7 @@ Nothing now.
 
 ## In progress
 
-Nothing now.
+- **H1. The Nemeth braille engine** (2.17, Track H, written in [`phase2-plan.md`](../phase2-plan.md)), claimed 13 December 2026. Session https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL
 
 ---
 
@@ -39,7 +41,8 @@ Nothing now.
 
 From 12 December 2026, one Sonnet session builds, with no subagents (the owner's decision). It works through [`sonnet-handoff.md`](sonnet-handoff.md) in order, one step at a time:
 
-1. **2.17 to 2.21**, then the next roadmap items, as the handoff says.
+1. **2.17, Track H** (H1 in progress; H2 and H3 in [`phase2-plan.md`](../phase2-plan.md)): Nemeth braille output.
+2. **2.18 to 2.21**, then the next roadmap items, as the handoff says.
 
 **Low priority, whenever it turns up:** **Sync: a shape left out after a rare merge.** The random three-store sync test (`sync.test.ts`) finds, about once in 25,000 runs, a shape that merges into one with no `size`. Its client ids come from the seed, so a failure replays from the seed fast-check prints: replay it, find the commands, and keep that object whole as `shapeContent` does for kind and points.
 

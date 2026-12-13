@@ -360,6 +360,24 @@ How it works (decided here, so G1 and G2 agree):
 
 **Step G3. Check the track.** Moving through and asking where you are in `\frac{3}{4}+x^2` with only the keyboard, only voice, two switches and dwell only (counting pointer presses); axe in every theme at Largest with the field and its button; a Track G section of `docs/screen-reader-checklist.md`; roadmap 2.16 Done; teacher page updated and republished; the prototype's formula keys updated if they show it.
 
+### Track H: braille output (2.17)
+
+Added 13 December 2026 by the worker. The handoff suggested MathCAT. It can't be used as it stands: there is no npm package of it (the npm package named `mathcat` is an unrelated 3D graphics library, and an earlier note here that it was MIT-licensed braille software was wrong and is withdrawn), its source repository isn't reachable from this session, and a WebAssembly build would need `'wasm-unsafe-eval'` added to the Content-Security-Policy, which is not to be loosened. The Speech Rule Engine (`speech-rule-engine`, Apache-2.0, which the AGPL accepts; the engine behind MathJax's accessibility) is pure JavaScript, has a Nemeth braille rule set (`nemeth.json`), and its only `eval` is a Node-only `require` that never runs in a browser.
+
+How it works (decided here, so H1 to H3 agree):
+
+- **Nemeth only for now.** Nemeth is the braille code for math taught in US schools, which suits the US-only decision. SRE has no UEB technical rule set (its `euro` set is a different code), so UEB is left out and said so plainly; it needs MathCAT or tables written and checked by a braille transcriber (an owner item on the board).
+- **Self-hosted rules:** the rule files (`base.json`, `nemeth.json`) are copied into the app's own files and SRE is pointed at them, so nothing comes from a CDN (SRE's default is jsDelivr) and `connect-src 'self'` stays as it is. The version is pinned.
+- **The engine:** `src/braille/nemeth.ts` turns LaTeX into MathML (MathLive's own converter) and MathML into braille cells with SRE, loaded only when braille is asked for (a separate chunk). It never throws; a formula it can't do gives words ("Can't write that in braille yet").
+- **What is shown:** Unicode braille characters (U+2800 to U+28FF), which a screen reader sends to a braille display as they are and which any braille font draws. Cells are told by their dots, not by color.
+- **Not checked by an expert.** The output follows SRE's rules. Until a braille transcriber has checked it, the app says so next to the braille, and the tests are regression tests, not proof of correctness.
+
+**Step H1. The Nemeth engine.** The dependency, the self-hosted rules, `toNemeth(latex)`, lazy loading. Tests: unit tests that a set of Algebra 1 formulas (numbers, fractions, powers, roots, equations, inequalities) give only braille cells, the same answer twice, different answers for different formulas, and a refusal in words for the rest; the CSP e2e (the test helper already fails any CSP or Trusted Types violation) loading it.
+
+**Step H2. Showing it.** A "Braille" section in the details of a formula, graph equation and equation line: the cells, a Copy button, and the "not checked by a braille transcriber" note; the command box ("show braille") and voice ("braille", "read it in braille" says the cells' dots count, and shows the section); the key hint.
+
+**Step H3. Check the track.** Asking for braille with only the keyboard, only voice, two switches and dwell only (counting pointer presses); axe in every theme at Largest; a Track H section of `docs/screen-reader-checklist.md` (with a braille display where there is one); roadmap 2.17 Done for Nemeth with UEB left as an owner item; teacher page updated.
+
 ### After these
 
 In the roadmap's order: 2.10 to 2.15 (2.8 is Track A above), then 2.16 onward. The project manager refills the board from them as the tracks finish. The rare sync merge bug (on the board) stays low priority.
