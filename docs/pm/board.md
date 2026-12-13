@@ -2,7 +2,7 @@
 
 Kept by the project manager, as [its playbook](playbook.md) says. Any session that takes on work claims it under "In progress" first, so two sessions don't do the same thing.
 
-**Last updated:** 13 December 2026 (Phase 2 steps H1 and H2, Nemeth braille for a formula; before that: Phase 2 steps G2 and G3, Track G checked, 2.16 Done; before that: Phase 2 step F4, Track F checked, 2.15 Done; before that: Phase 2 step E4, Track E checked, 2.14 Done; before that: Phase 2 step E3, a print-friendly worksheet; before that: Phase 2 step E2, print and save as PDF; before that: Phase 2 step E1, a worksheet brought in as pages; before that: Phase 2 step D4, Track D checked, 2.12 Done; before that: Phase 2 step C4, Track C checked, 2.11 Done; before that: Phase 2 step D3, templates, done; [`phase2-plan.md`](../phase2-plan.md)).
+**Last updated:** 13 December 2026 (Phase 2 step H3, Track H checked, 2.17 Done for Nemeth; before that: Phase 2 steps H1 and H2, Nemeth braille for a formula; before that: Phase 2 steps G2 and G3, Track G checked, 2.16 Done; before that: Phase 2 step F4, Track F checked, 2.15 Done; before that: Phase 2 step E4, Track E checked, 2.14 Done; before that: Phase 2 step E3, a print-friendly worksheet; before that: Phase 2 step E2, print and save as PDF; before that: Phase 2 step E1, a worksheet brought in as pages; before that: Phase 2 step D4, Track D checked, 2.12 Done; before that: Phase 2 step C4, Track C checked, 2.11 Done; before that: Phase 2 step D3, templates, done; [`phase2-plan.md`](../phase2-plan.md)).
 
 ---
 
@@ -33,22 +33,22 @@ Nothing now.
 
 ## In progress
 
-- **H3. Check Track H** (2.17; H1 and H2 are built and pushed, see Progress in [`phase2-plan.md`](../phase2-plan.md)), claimed 13 December 2026. Session https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL
-
 ---
 
 ## Up next
 
 From 12 December 2026, one Sonnet session builds, with no subagents (the owner's decision). It works through [`sonnet-handoff.md`](sonnet-handoff.md) in order, one step at a time:
 
-1. **2.17, Track H** (H1 and H2 done, H3 in progress; see [`phase2-plan.md`](../phase2-plan.md)): Nemeth braille output.
-2. **2.18 to 2.21**, then the next roadmap items, as the handoff says.
+1. **2.18, Track I** (to be planned in [`phase2-plan.md`](../phase2-plan.md)): focus mode and chunked read-aloud for word problems.
+2. **2.19 to 2.21**, then the next roadmap items, as the handoff says.
 
 **Low priority, whenever it turns up:** **Sync: a shape left out after a rare merge.** The random three-store sync test (`sync.test.ts`) finds, about once in 25,000 runs, a shape that merges into one with no `size`. Its client ids come from the seed, so a failure replays from the seed fast-check prints: replay it, find the commands, and keep that object whole as `shapeContent` does for kind and points.
 
 ---
 
 ## Done
+
+- **H3. Check Track H** (2.17 Done for Nemeth), 13 December 2026: `e2e/track-h.spec.ts` (two switches, dwell, no pointer press); checklist section 6b-9; teacher page republished. Session https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL
 
 - **H1 and H2. Nemeth braille for a formula** (2.17 in progress), 13 December 2026: the Speech Rule Engine with its own rule files and its own XML parser (no Trusted Types policy added, nothing loosened), a Braille section in an equation's details, and a "braille" command by voice and the command box; `e2e/braille.spec.ts`. Session https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL
 

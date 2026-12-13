@@ -225,6 +225,17 @@ Run with NVDA and VoiceOver. Nothing here holds a release up on its own: list ev
 - [ ] The Where am I button has an accessible name that includes the field's name, and a switch or dwell user can use it without a pointer press.
 - [ ] The same works in the formula fields of Add object, the graph panel and the solving steps.
 
+## 6b-9. Braille for a formula (Phase 2, Track H)
+
+Run with NVDA and VoiceOver, and with a refreshable braille display where there is one. Nothing here holds a release up on its own: list every ❌ and ⚠️ as an issue. The braille is not yet checked by a braille transcriber, so the first item below is the one that matters most. The automated checks (axe in every theme at the Largest button size, and asking for braille with the keyboard only, by voice, with two switches and with dwell, in `e2e/braille.spec.ts` and `e2e/track-h.spec.ts`) don't replace reading it.
+
+- [ ] A braille transcriber (or a reader who knows Nemeth) reads the cells for 3/4, x², √5, 2x + 3 = 7 and x ≥ 3 and says whether they are right. Record every difference as an issue.
+- [ ] In an equation's details, "Show braille" is a button that reads as expanded once pressed ("Hide braille, expanded"); the cells and "Nemeth braille, N cells" are announced, then the note that a transcriber hasn't checked it.
+- [ ] On a refreshable braille display, the cells come through as braille, not as the words "braille pattern dots".
+- [ ] "Copy the braille" says "Copied the braille".
+- [ ] Saying "read it in braille", or choosing "Show it in braille" in the command box, with an equation selected announces the cells and the note. With nothing selected it says to select an equation first.
+- [ ] A formula that can't be written says so in words.
+
 ## 6c. Pictures
 
 - [ ] A pasted or dropped picture announces "Added Picture 1. Describe it in the details panel so it can be read aloud", and its outline entry reads "Picture 1, Picture", then "…not described yet".
