@@ -1,6 +1,6 @@
 # Security and privacy design
 
-Roadmap item 0.1. **Status:** written 23 November 2026, and approved by the owner the same day, with their answers to its questions (section 10). Waiting for review by an independent cryptographer (section 11). None of this is built yet. Classes arrive in Phase 3, and no code that handles keys is written until this design has been reviewed.
+Roadmap item 0.1. **Status:** written 23 November 2026, and approved by the owner the same day, with their answers to its questions (section 10). Reviewed by an independent cryptographer, who found it good to proceed (the owner's report, 13 December 2026; section 11). None of this is built yet. Classes arrive in Phase 3, and code that handles keys may now be written to this design.
 
 It builds on the decisions in the [roadmap's appendix](roadmap.md#appendix-security-and-privacy-design-01): end-to-end encryption, a display name as the only thing stored about a student, and published standards and audited libraries only, never cryptography of our own. It adds what the appendix left open: the threat model, how keys reach the right people, how people get back in after losing a device, and which MLS library to use.
 
@@ -275,8 +275,8 @@ Conditions on using OpenMLS:
 Phase 0 is done when this design has been reviewed. That means:
 
 - [x] The owner has read it and answered the questions above (23 November 2026).
-- [ ] An independent cryptographer has reviewed sections 4 to 7 and the questions above, before any code that handles keys is written. SRLabs, which audited OpenMLS, is one option; other firms that review cryptographic designs include NCC Group, Trail of Bits and Cure53.
-- [ ] What the review changes is made here and in the roadmap's appendix.
+- [x] (13 December 2026, the owner's report: good to proceed) An independent cryptographer has reviewed sections 4 to 7 and the questions above, before any code that handles keys is written. SRLabs, which audited OpenMLS, is one option; other firms that review cryptographic designs include NCC Group, Trail of Bits and Cure53.
+- [x] What the review changes is made here and in the roadmap's appendix (the owner reported no changes needed; if the reviewer's written report asks for any, they go here).
 
 ### Getting the review
 
