@@ -2,7 +2,7 @@
 
 Kept by the project manager, as [its playbook](playbook.md) says. Any session that takes on work claims it under "In progress" first, so two sessions don't do the same thing.
 
-**Last updated:** 13 December 2026 (Phase 2 step K4, Track K checked, 2.20 Done; before that: Phase 2 step K3, the glossary dialog and the words in hints; before that: Phase 2 step K2, the glossary data and pictures; before that: Phase 2 step K1, the hint count; before that: Phase 2 step J3, Track J checked, 2.19 Done; before that: Phase 2 steps J1 and J2, color-coded terms; before that: Phase 2 step I3, Track I checked, 2.18 Done; before that: Phase 2 step I2, focus mode; before that: Phase 2 step I1, read in parts; before that: Phase 2 step H3, Track H checked, 2.17 Done for Nemeth; before that: Phase 2 steps H1 and H2, Nemeth braille for a formula; before that: Phase 2 steps G2 and G3, Track G checked, 2.16 Done; before that: Phase 2 step F4, Track F checked, 2.15 Done; before that: Phase 2 step E4, Track E checked, 2.14 Done; before that: Phase 2 step E3, a print-friendly worksheet; before that: Phase 2 step E2, print and save as PDF; before that: Phase 2 step E1, a worksheet brought in as pages; before that: Phase 2 step D4, Track D checked, 2.12 Done; before that: Phase 2 step C4, Track C checked, 2.11 Done; before that: Phase 2 step D3, templates, done; [`phase2-plan.md`](../phase2-plan.md)).
+**Last updated:** 13 December 2026 (Track L planned for 2.21; before that: Phase 2 step K4, Track K checked, 2.20 Done; before that: Phase 2 step K3, the glossary dialog and the words in hints; before that: Phase 2 step K2, the glossary data and pictures; before that: Phase 2 step K1, the hint count; before that: Phase 2 step J3, Track J checked, 2.19 Done; before that: Phase 2 steps J1 and J2, color-coded terms; before that: Phase 2 step I3, Track I checked, 2.18 Done; before that: Phase 2 step I2, focus mode; before that: Phase 2 step I1, read in parts; before that: Phase 2 step H3, Track H checked, 2.17 Done for Nemeth; before that: Phase 2 steps H1 and H2, Nemeth braille for a formula; before that: Phase 2 steps G2 and G3, Track G checked, 2.16 Done; before that: Phase 2 step F4, Track F checked, 2.15 Done; before that: Phase 2 step E4, Track E checked, 2.14 Done; before that: Phase 2 step E3, a print-friendly worksheet; before that: Phase 2 step E2, print and save as PDF; before that: Phase 2 step E1, a worksheet brought in as pages; before that: Phase 2 step D4, Track D checked, 2.12 Done; before that: Phase 2 step C4, Track C checked, 2.11 Done; before that: Phase 2 step D3, templates, done; [`phase2-plan.md`](../phase2-plan.md)).
 
 ---
 
@@ -33,13 +33,15 @@ Nothing now.
 
 ## In progress
 
+- **L1. Special points of a curve** (2.21, Track L, written in [`phase2-plan.md`](../phase2-plan.md)), claimed 13 December 2026. Session https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL
+
 ---
 
 ## Up next
 
 From 12 December 2026, one Sonnet session builds, with no subagents (the owner's decision). It works through [`sonnet-handoff.md`](sonnet-handoff.md) in order, one step at a time:
 
-1. **2.21**, then the next roadmap items, as the handoff says (2.20, Track K, is done).
+1. **2.21, Track L** (L1 in progress; L2 to L5 in [`phase2-plan.md`](../phase2-plan.md)): number-line sounds and special points in the sound explorer. Then the next roadmap items, as the handoff says.
 
 **Low priority, whenever it turns up:** **Sync: a shape left out after a rare merge.** The random three-store sync test (`sync.test.ts`) finds, about once in 25,000 runs, a shape that merges into one with no `size`. Its client ids come from the seed, so a failure replays from the seed fast-check prints: replay it, find the commands, and keep that object whole as `shapeContent` does for kind and points.
 

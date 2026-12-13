@@ -435,6 +435,27 @@ How it works (decided here, so K1 to K4 agree):
 
 **Step K4. Check the track.** Taking hints and opening the glossary with only the keyboard, only voice, two switches and dwell only (counting pointer presses); axe in every theme at Largest with the dialog open and a picture showing; a Track K section of `docs/screen-reader-checklist.md`; roadmap 2.20 Done; teacher page and prototype updated and republished.
 
+### Track L: sounds for the number line, and special points in the sound explorer (2.21)
+
+Added 13 December 2026 by the worker. Graphs already play as a tone that follows a curve, with a slider to step along it (`src/audio/graphSound.ts`, `src/math/sonify.ts`, `src/ui/inspector/GraphSound.tsx`). What 2.21 still asks for is **sound for the number line** and a **sound explorer that jumps to intercepts and turning points**. Every step works with the keyboard, voice, the command box, switches and dwell, uses only tokens, and never leaves sound as the only cue (every sound has its words).
+
+How it works (decided here, so L1 to L5 agree):
+
+- **Special points of a curve** (`specialPoints(trace)` in `sonify.ts`, pure): the places along a traced function that matter, in order: x-intercepts (the curve crosses or touches y = 0), the y-intercept (x = 0, when it is in view and defined), and turning points (a local minimum or maximum, found where the slope changes sign and then refined to many digits). Each is `{ at, kind, x, y, words }`, where `words` is "x-intercept at (2, 0)", "y-intercept at (0, −3)", "minimum at (1, −4)", "maximum at (…)". A point that is both (the y-intercept that is also a root) is one entry that says both. Nothing outside the view, nothing where the function is not defined, and at most 12 entries, so a wild curve cannot flood the explorer.
+- **The explorer jumps:** beside the slider, two buttons, Previous special point and Next special point (at least 44 px), and the keys `[` and `]` on the slider. A jump sets the slider to that place (even if it is between its steps), plays the point's tone, shows the marker, and says its words ("minimum at (1, −4)") through the slider's value text, the line under the slider, and, if "Say each point aloud" is on, the voice. The arrow keys, Home and End, Page Up and Page Down keep working from where the jump put it. Voice and the command box: "next special point", "previous special point" act on the explorer that was used last.
+- **Number-line sound:** a number line (a graph shown as a number line, with its solved intervals) can be played from left to right across the view: a steady tone while the line is inside the solution and a quiet low hum where it is not; at each end of an interval a mark: a short bright "ding" for a closed end (included) and a hollow double blip for an open end (not included); a single number is one ding. Pitch follows the position along the line and the sound pans with it. In words, the same walk is said as "x is less than 2, with an open circle at 2" (the existing `describeSolution`). It is played by a Play button in the graph's Sound section, the command box ("Play the number line") and the same voice words as a graph's sound ("play the sound").
+- **The number line explorer:** a slider across the view, one tidy step at a time, that says "x is 3, in the solution" or "x is 3, not in the solution", with the tone for inside or outside, and the same Previous and Next buttons jumping to the ends of the intervals ("closed circle at 2", "open circle at 5"). Nothing new is stored: it is all read from the graph.
+
+**Step L1. Special points of a curve.** `specialPoints` and its words in `sonify.ts`. Tests: roots, double roots, the y-intercept, one minimum, one maximum, a cubic with both, a line (an intercept and no turning point), a curve that is not defined in places, a function with no special point, the limit of 12, a value where the y-intercept is also a root, and a function traced along y (x = g(y)).
+
+**Step L2. The explorer jumps.** The two buttons, the keys, the slider off its steps, the words, the key hint line, voice and the command box ("next special point"), and the description. Tests: unit tests for the stepping from an off-step place, and an e2e that goes to the vertex of y = x² − 4x + 3 with `]` and says it, back with `[`, and does it by voice.
+
+**Step L3. Number-line sound.** The pure plan of what plays (`numberLineSweep(intervals, view)`), the audio (`playNumberLine`), the Play button, command box row and voice. Tests: the plan for a closed end, an open end, a single number, "or", "and", an empty set and a set that goes on forever; the words for each; an e2e with a fake audio context that plays one and sees it start and stop.
+
+**Step L4. The number line explorer.** The slider across the view, "in the solution" and "not in the solution", and the jumps to the ends of the intervals. Tests: the description at a place in, out, at a closed end and at an open end; an e2e by keyboard.
+
+**Step L5. Check the track.** Special points and the number line sound with only the keyboard, only voice, two switches and dwell (counting pointer presses); axe in every theme at Largest with the sound section open; a Track L section of `docs/screen-reader-checklist.md`; roadmap 2.21 Done; teacher page and prototype updated and republished.
+
 ## Calls made here (the owner can overrule)
 
 - Profiles stay on the device. Bringing them from the class comes in Phase 3, after the security review.
