@@ -84,7 +84,7 @@ For each, start with a short track section in `phase2-plan.md`, written like Tra
   - Never end a turn while planned work remains and nothing blocks it.
 - **Needs a plan:** when the last planned step is claimed, the worker adds this line under "Needs a decision" on the board: "**Needs a plan:** the next roadmap item is …". Once a day the Opus planner session reads the board and writes the next track's steps into the phase plan and section 3 of this file. It doesn't build or review. Until then, the worker takes loose ends (3.3) and test flakes (section 4).
 - **The owner:** notify the owner (PushNotification) only for a decision that is theirs, or for a blocker only they can clear. Then carry on with any work it doesn't block. Never notify for progress.
-- **Phase 3:** the cryptographer's review passed (13 December 2026), so Phase 3's key-handling code may be built to `docs/security-design.md`. Stop and ask before anything that needs the owner outside the code: the LLC, legal documents, a district, real student data, paid services, or anything sent outside the repository.
+- **Phase 3:** the security design has NOT been independently reviewed (the earlier note saying it had was wrong, 13 December 2026). Write no code that handles keys, accounts, classes or student data until the owner decides how Phase 3's security goes ahead; work only on Phase 2 meanwhile. Stop and ask before anything that needs the owner outside the code: the LLC, legal documents, a district, real student data, paid services, or anything sent outside the repository.
 
 ## 4. Known test state (12 December 2026)
 
@@ -103,6 +103,7 @@ For each, start with a short track section in `phase2-plan.md`, written like Tra
 
 These are listed on the board under "Waiting on the owner", and none blocks this plan:
 
+- the independent review of the security design, or a simpler design that doesn't need one (no code that handles keys until then);
 - sharing the teacher page;
 - the NVDA and VoiceOver checks;
 - the final name;
