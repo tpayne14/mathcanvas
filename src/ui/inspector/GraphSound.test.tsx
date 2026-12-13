@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { requestJump, stopSound, useGraphSound } from "../../audio/graphSound";
 import { createGraph } from "../../doc/factories";
 import { axeViolations } from "../../test/axe";
-import { GraphSound } from "./GraphSound";
+import { GraphSound, NumberLineSound } from "./GraphSound";
 
 /** Just enough of Web Audio to schedule sounds without making any. */
 class FakeAudioContext {
@@ -136,5 +136,18 @@ describe("listening to a graph", () => {
 
   it("is not handled when no explorer is open", () => {
     expect(requestJump("next")).toBe(false);
+  });
+});
+
+describe("listening to a number line", () => {
+  it("has a Play button for each row, with its answer in words under it", async () => {
+    const line = createGraph({ id: "n", position: { x: 0, y: 0 }, functions: ["x>3", "x\\le -2"] });
+    const { container } = render(<NumberLineSound graph={{ ...line, display: "numberLine" }} />);
+    expect(screen.getByRole("button", { name: "Play function 1" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Play function 2" })).toBeInTheDocument();
+    const words = screen.getAllByTestId("number-line-words").map((el) => el.textContent);
+    expect(words[0]).toContain("Open circle at 3");
+    expect(words[1]).toContain("Closed dot at -2");
+    expect(await axeViolations(container)).toEqual([]);
   });
 });

@@ -1340,7 +1340,7 @@ export const VOICE_COMMANDS: { readonly where: string; readonly rows: readonly [
       ["“read this”, “read the board”, “stop reading”", "Read aloud"],
       [
         "“play the graph” (or “play graph 2”)",
-        "Hear the selected graph from left to right: the higher it is, the higher the sound",
+        "Hear the selected graph (or number line) from left to right: the higher it is, the higher the sound",
       ],
       ["“stop”", "Stop reading aloud or a graph's sound"],
       ["“delete this”", "Delete what's selected"],

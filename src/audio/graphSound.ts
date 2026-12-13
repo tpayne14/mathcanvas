@@ -9,6 +9,13 @@ import { displayName } from "../doc/naming";
 import type { Graph, GraphFunction, GraphLine } from "../doc/types";
 import { functionName } from "../math/graph";
 import { showsNumberLine } from "../math/numberLine";
+import {
+  describeRow,
+  numberLineRows,
+  numberLineSweep,
+  pitchAtFraction,
+  type NumberLineSweep,
+} from "../math/numberLineSound";
 import { linesOf, pieceNames } from "../math/pieces";
 import { panOf, planSweep, pointsAt, traceFunction, traceLine, type SweepPlan, type Trace } from "../math/sonify";
 import { useSettings } from "../settings/settings";
@@ -296,9 +303,7 @@ export function lineSoundOf(line: GraphLine, graph: Graph): SweepItem | { readon
  */
 export function playGraph(graph: Graph, functionId?: string): { ok: boolean; message: string } {
   if (!soundSupported()) return { ok: false, message: "This browser can't play sounds." };
-  if (showsNumberLine(graph.display, graph.functions)) {
-    return { ok: false, message: "Number lines don't have sounds yet. Read it aloud instead." };
-  }
+  if (showsNumberLine(graph.display, graph.functions)) return playNumberLine(graph, functionId);
   const chosen = graph.functions.filter((fn) => (functionId ? fn.id === functionId : fn.latex.trim()));
   const items: SweepItem[] = [];
   const names: string[] = [];
@@ -326,6 +331,152 @@ export function playGraph(graph: Graph, functionId?: string): { ok: boolean; mes
   }
   playSweeps(items, useSettings.getState().graphSoundSeconds);
   return { ok: true, message: `Playing ${displayName(graph)}: ${names.join(", then ")}` };
+}
+
+/* ------------------------------------------------------------ number lines */
+
+/** One row of a number line, ready to play. */
+export interface NumberLineItem {
+  readonly key: string;
+  readonly sweep: NumberLineSweep;
+}
+
+/** A bright "ding" for a closed end: one short, clear tone an octave above the line's pitch there. */
+function ding(ctx: AudioContext, t: number, pitch: number, pan: number, nodes: AudioScheduledSourceNode[]) {
+  const osc = ctx.createOscillator();
+  osc.type = "sine";
+  osc.frequency.value = pitch * 2;
+  const gain = ctx.createGain();
+  gain.gain.value = 0;
+  gain.gain.setValueAtTime(0, t);
+  gain.gain.linearRampToValueAtTime(0.2, t + 0.006);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
+  const p = panner(ctx, ctx.destination);
+  if (p) p.pan.value = pan;
+  osc.connect(gain);
+  gain.connect(p ?? ctx.destination);
+  osc.start(t);
+  osc.stop(t + 0.3);
+  nodes.push(osc);
+}
+
+/** A hollow double blip for an open end: two quick soft square tones at the line's own pitch. */
+function hollow(ctx: AudioContext, t: number, pitch: number, pan: number, nodes: AudioScheduledSourceNode[]) {
+  for (const offset of [0, 0.11]) {
+    const osc = ctx.createOscillator();
+    osc.type = "square";
+    osc.frequency.value = pitch;
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    gain.gain.setValueAtTime(0, t + offset);
+    gain.gain.linearRampToValueAtTime(0.07, t + offset + 0.004);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + offset + 0.07);
+    const p = panner(ctx, ctx.destination);
+    if (p) p.pan.value = pan;
+    osc.connect(gain);
+    gain.connect(p ?? ctx.destination);
+    osc.start(t + offset);
+    osc.stop(t + offset + 0.09);
+    nodes.push(osc);
+  }
+}
+
+/** Schedules one number line from `t0`, lasting `seconds`: the hum, the steady tone where it is shaded, and the marks. */
+function scheduleNumberLine(
+  ctx: AudioContext,
+  sweep: NumberLineSweep,
+  t0: number,
+  seconds: number,
+  nodes: AudioScheduledSourceNode[],
+) {
+  const high = pitchAtFraction(1);
+  const pan = panner(ctx, ctx.destination);
+  if (pan) {
+    pan.pan.setValueAtTime(-0.8, t0);
+    pan.pan.linearRampToValueAtTime(0.8, t0 + seconds);
+  }
+  const make = (type: OscillatorType, level: number, windows: readonly { from: number; to: number }[] | null) => {
+    const osc = ctx.createOscillator();
+    osc.type = type;
+    osc.frequency.setValueAtTime(pitchAtFraction(0), t0);
+    osc.frequency.exponentialRampToValueAtTime(high, t0 + seconds);
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    gain.gain.setValueAtTime(windows ? 0 : level, ctx.currentTime);
+    if (windows) {
+      for (const w of windows) {
+        fade(gain.gain, level, t0 + w.from * seconds);
+        fade(gain.gain, 0, t0 + w.to * seconds);
+      }
+    } else {
+      gain.gain.setValueAtTime(level, t0);
+      fade(gain.gain, 0, t0 + seconds);
+    }
+    osc.connect(gain);
+    gain.connect(pan ?? ctx.destination);
+    osc.start(t0);
+    osc.stop(t0 + seconds + 0.15);
+    nodes.push(osc);
+  };
+  // The quiet low hum runs the whole way, so the place along the line is always heard; the loud tone is the answer.
+  make("sine", 0.025, null);
+  make("triangle", TONE, sweep.inside);
+  for (const mark of sweep.marks) {
+    const t = t0 + mark.at * seconds;
+    const pitch = pitchAtFraction(mark.at);
+    const where = -0.8 + 1.6 * mark.at;
+    if (mark.open) hollow(ctx, t, pitch, where, nodes);
+    else ding(ctx, t, pitch, where, nodes);
+  }
+}
+
+/**
+ * Plays number lines one after another, each across its view in `seconds`. Stops reading aloud and any other
+ * sound first. False if the browser can't play sound.
+ */
+export function playNumberLineSweeps(items: readonly NumberLineItem[], seconds: number): boolean {
+  const ctx = audio();
+  if (!ctx || !items.length) return false;
+  stopSound();
+  stopSpeaking();
+  const mine = session;
+  const start = ctx.currentTime + 0.08;
+  const nodes: AudioScheduledSourceNode[] = [];
+  items.forEach((item, i) => scheduleNumberLine(ctx, item.sweep, start + i * (seconds + GAP), seconds, nodes));
+  const total = items.length * seconds + (items.length - 1) * GAP;
+  const finish = () => {
+    if (mine === session) stopSound();
+  };
+  const follow = () => {
+    if (mine !== session || !playing) return;
+    const elapsed = ctx.currentTime - start;
+    if (elapsed >= total) return finish();
+    const index = Math.min(items.length - 1, Math.max(0, Math.floor(elapsed / (seconds + GAP))));
+    useGraphSound.setState({ playing: items[index]!.key, cursor: null });
+    playing.frame = requestAnimationFrame(follow);
+  };
+  const timer = setTimeout(finish, (total + 1.5) * 1000);
+  playing = { nodes, frame: 0, timer };
+  useGraphSound.setState({ playing: items[0]!.key, cursor: null });
+  playing.frame = requestAnimationFrame(follow);
+  return true;
+}
+
+/** Plays a number line graph: every row, or the one asked for. */
+function playNumberLine(graph: Graph, rowId?: string): { ok: boolean; message: string } {
+  const view = { min: graph.viewport.xMin, max: graph.viewport.xMax };
+  const rows = numberLineRows(graph).filter((r) => !rowId || r.id === rowId);
+  if (!rows.length) {
+    return { ok: false, message: `${displayName(graph)} has nothing that can be played.` };
+  }
+  playNumberLineSweeps(
+    rows.map((r) => ({ key: soundKey(graph.id, r.id), sweep: numberLineSweep(r.intervals, view) })),
+    useSettings.getState().graphSoundSeconds,
+  );
+  return {
+    ok: true,
+    message: `Playing ${displayName(graph)}: ${rows.map((r) => describeRow(r, view)).join(", then ")}`,
+  };
 }
 
 /** Asked of the sound explorer: go to the next or previous special point (an intercept or a turning point). */

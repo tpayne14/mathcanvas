@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { NumberLinePiece, Viewport } from "../../doc/types";
 import { formatNumber } from "../../math/format";
 import { parameterValues } from "../../math/graph";
-import { parseNumberLine, solveNumberLine, type Interval } from "../../math/numberLine";
+import { parseNumberLine, pieceInterval, solveNumberLine, type Interval } from "../../math/numberLine";
 import { numberLinePiecesOf } from "../../math/pieces";
 import { sameView } from "./graphGestures";
 import type { GraphContent } from "./GraphView";
@@ -27,20 +27,6 @@ export interface NumberLineViewProps {
   hitPieces?: boolean;
   /** Pieces to show as picked out (being dragged, or selected). */
   highlight?: readonly string[];
-}
-
-/** A piece as the stretch of the line it marks, like an answer. */
-function pieceInterval(piece: NumberLinePiece): Interval {
-  switch (piece.kind) {
-    case "point":
-      return { from: piece.at, to: piece.at, fromIncluded: !piece.open, toIncluded: !piece.open };
-    case "segment":
-      return { from: piece.from, to: piece.to, fromIncluded: !piece.fromOpen, toIncluded: !piece.toOpen };
-    case "ray":
-      return piece.toward === "right"
-        ? { from: piece.at, to: Number.POSITIVE_INFINITY, fromIncluded: !piece.open, toIncluded: false }
-        : { from: Number.NEGATIVE_INFINITY, to: piece.at, fromIncluded: false, toIncluded: !piece.open };
-  }
 }
 
 /** One stretch drawn on a row, in its color; `piece` when it's a placed piece. */

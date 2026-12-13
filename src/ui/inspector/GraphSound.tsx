@@ -26,6 +26,7 @@ import {
   traceLine,
   type Trace,
 } from "../../math/sonify";
+import { describeRow, numberLineRows, type NumberLineRow } from "../../math/numberLineSound";
 import { speakLatex } from "../../math/speech";
 import { useSettings } from "../../settings/settings";
 import { Button } from "../base";
@@ -367,6 +368,76 @@ function Explorer({
       )}
       <p id={hintId} className="text-sm text-muted">
         {`Arrow keys step along ${axis} by ${stops.step}; Home and End go to the ends; Enter says the point again; [ and ] jump to the previous or next special point (an intercept or a turning point).`}
+      </p>
+    </div>
+  );
+}
+
+/**
+ * Hear a number line (roadmap 2.21): each row played from left to right across the view, a steady tone where it is
+ * shaded and a quiet hum where it is not, a bright ding at a closed end and a hollow double blip at an open one.
+ * Each row's answer is written under its button too, so the sound is never the only way to get it.
+ */
+export function NumberLineSound({ graph }: { graph: Graph }) {
+  const supported = soundSupported();
+  useEffect(() => () => stopIfPlaying(graph.id), [graph.id]);
+  const view = { min: graph.viewport.xMin, max: graph.viewport.xMax };
+  const rows = numberLineRows(graph);
+  return (
+    <div className="flex flex-col gap-3" data-testid="graph-sound">
+      <p className="text-sm text-muted">
+        Play a number line from left to right: a steady tone where it is shaded and a quiet hum where it is not, a
+        bright ding at a closed dot, and a hollow double blip at an open circle. The sound goes higher to the right.
+      </p>
+      {!supported ? <p className="font-semibold">This browser can't play sounds.</p> : null}
+      {rows.map((row) => (
+        <NumberLineRowSound key={row.id} graph={graph} row={row} view={view} supported={supported} />
+      ))}
+    </div>
+  );
+}
+
+function NumberLineRowSound({
+  graph,
+  row,
+  view,
+  supported,
+}: {
+  graph: Graph;
+  row: NumberLineRow;
+  view: { min: number; max: number };
+  supported: boolean;
+}) {
+  const key = soundKey(graph.id, row.id);
+  const playing = useGraphSound((s) => s.playing === key);
+  const label = row.title.charAt(0).toLowerCase() + row.title.slice(1);
+  const words = describeRow(row, view);
+  return (
+    <div
+      role="group"
+      aria-label={`${row.title}, ${row.name}`}
+      className="flex flex-col gap-2 border-t-2 border-border pt-3"
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <span aria-hidden="true" className="size-3 shrink-0 rounded-full" style={{ background: row.color }} />
+        <span className="font-semibold">{row.title}</span>
+        <Button
+          icon={playing ? <Square size={20} /> : <Play size={20} />}
+          disabled={!supported}
+          onClick={() => {
+            if (playing) {
+              stopSound();
+              return;
+            }
+            const result = playGraph(graph, row.id);
+            if (!result.ok) announce(result.message);
+          }}
+        >
+          {playing ? `Stop ${label}` : `Play ${label}`}
+        </Button>
+      </div>
+      <p className="text-sm text-muted" data-testid="number-line-words">
+        {words}
       </p>
     </div>
   );

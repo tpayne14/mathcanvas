@@ -25,11 +25,12 @@ import type { Graph, GraphParameter } from "../../doc/types";
 import { formatNumber } from "../../math/format";
 import { describeFunction, functionProblem } from "../../math/graph";
 import { showsNumberLine } from "../../math/numberLine";
+import { numberLineRows } from "../../math/numberLineSound";
 import { Button } from "../base";
 import { NumberField, SelectField, TextField } from "../fields";
 import { MathField } from "../math/MathField";
 import { isSquareGraph, makeGraphSquare } from "../math/squareGraph";
-import { GraphSound } from "./GraphSound";
+import { GraphSound, NumberLineSound } from "./GraphSound";
 import { NumberLinePiecesEditor, PlanePiecesEditor, PointLookFields } from "./PiecesEditor";
 import { rememberTextSize } from "../../settings/settings";
 import { GROUP, GROUP_TITLE } from "./sections";
@@ -183,8 +184,13 @@ export function GraphEditor({
         </Section>
       ) : null}
 
-      <Section title="Listen" hidden={numberLine || (graph.functions.length === 0 && !graph.plotLines?.length)}>
-        <GraphSound graph={graph} />
+      <Section
+        title="Listen"
+        hidden={
+          numberLine ? numberLineRows(graph).length === 0 : graph.functions.length === 0 && !graph.plotLines?.length
+        }
+      >
+        {numberLine ? <NumberLineSound graph={graph} /> : <GraphSound graph={graph} />}
       </Section>
 
       <Section title="Points" hidden={numberLine}>

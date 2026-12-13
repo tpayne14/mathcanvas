@@ -95,10 +95,20 @@ test.describe("graph sounds", () => {
     await expect(sideways).toHaveAttribute("aria-valuetext", "y is 1, x is 1");
   });
 
-  test("number lines have no Listen section", async ({ page }) => {
+  test("a number line plays from left to right, with its answer written under the button, and the button stops it", async ({
+    page,
+  }) => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Number line", latex: "x>3" });
     await expect(page.locator("#details-region")).toContainText("Number line");
-    await expect(listen(page)).toHaveCount(0);
+    await expect(listen(page)).toBeVisible();
+    await expect(listen(page).getByTestId("number-line-words")).toContainText("Open circle at 3");
+    await listen(page).getByRole("button", { name: "Play function 1" }).click();
+    await expect(listen(page).getByRole("button", { name: "Stop function 1" })).toBeVisible();
+    await listen(page).getByRole("button", { name: "Stop function 1" }).click();
+    await expect(listen(page).getByRole("button", { name: "Play function 1" })).toBeVisible();
+    // It stops by itself at the end.
+    await listen(page).getByRole("button", { name: "Play function 1" }).click();
+    await expect(listen(page).getByRole("button", { name: "Play function 1" })).toBeVisible({ timeout: 15_000 });
   });
 });

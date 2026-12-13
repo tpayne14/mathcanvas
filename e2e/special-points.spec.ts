@@ -108,4 +108,12 @@ test.describe("special points in the sound explorer", () => {
     await addWithKeyboard(page, { kind: "Graph", latex: "y=1/x" });
     await expect(listen(page).getByText("No intercepts or turning points in view.")).toBeVisible();
   });
+
+  test("by voice, “play the sound” plays a selected number line", async ({ page }) => {
+    await fakeRecognition(page);
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Number line", latex: "x>3" });
+    await talk(page, "play the sound");
+    await expect(listen(page).getByRole("button", { name: "Stop function 1" })).toBeVisible();
+  });
 });
