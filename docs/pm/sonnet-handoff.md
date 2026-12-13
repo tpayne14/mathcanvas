@@ -75,6 +75,17 @@ For each, start with a short track section in `phase2-plan.md`, written like Tra
 - **The X-box and the equation mat:** they can't be filled in on the board itself, only in the details, the bar, voice and the command box.
 - **Low priority:** the rare sync merge bug on the board ("Up next").
 
+## 3.4 Running nonstop, and how plans arrive (the owner's decision, 13 December 2026)
+
+- **Wake-ups:** a scheduled task wakes the worker session every hour. On each wake-up:
+  - if a step is in progress, finish it;
+  - otherwise take the next one.
+  - If the session stopped at a usage limit, a later wake-up starts it again.
+  - Never end a turn while planned work remains and nothing blocks it.
+- **Needs a plan:** when the last planned step is claimed, the worker adds this line under "Needs a decision" on the board: "**Needs a plan:** the next roadmap item is …". Once a day the Opus planner session reads the board and writes the next track's steps into the phase plan and section 3 of this file. It doesn't build or review. Until then, the worker takes loose ends (3.3) and test flakes (section 4).
+- **The owner:** notify the owner (PushNotification) only for a decision that is theirs, or for a blocker only they can clear. Then carry on with any work it doesn't block. Never notify for progress.
+- **Phase 3:** the cryptographer's review passed (13 December 2026), so Phase 3's key-handling code may be built to `docs/security-design.md`. Stop and ask before anything that needs the owner outside the code: the LLC, legal documents, a district, real student data, paid services, or anything sent outside the repository.
+
 ## 4. Known test state (12 December 2026)
 
 - **Known failure:** `e2e/keyboard.spec.ts:107` (skip links) has failed since before Phase 2. Fix it if there's time; don't count it as a new failure.
@@ -92,7 +103,6 @@ For each, start with a short track section in `phase2-plan.md`, written like Tra
 
 These are listed on the board under "Waiting on the owner", and none blocks this plan:
 
-- the cryptographer's review (no code that handles keys until it's done);
 - sharing the teacher page;
 - the NVDA and VoiceOver checks;
 - the final name;
