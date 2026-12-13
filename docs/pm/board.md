@@ -33,6 +33,8 @@ Decisions and blockers only the owner can clear. Each says what it holds up.
 
 ## In progress
 
+- **Loose end: voice "link to graph" can choose among several graphs** (handoff 3.3), claimed 13 December 2026: "link to graph 2" and "link it to graph two". Session https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL
+
 ---
 
 ## Up next
