@@ -52,6 +52,8 @@ export const TEMPLATES: readonly BigKey[] = [
   insert("xⁿ", "Exponent", String.raw`#@^{#?}`, "xⁿ exponent"),
   insert("√", "Square root", String.raw`\sqrt{#?}`),
   insert("( )", "Parentheses", String.raw`\left(#?\right)`),
+  // Absolute value, for a graph's V-shape: the bars around what is typed or selected.
+  insert("|x|", "Absolute value", String.raw`\left|#?\right|`, "|x| absolute value"),
   // Cases, for a graph's piecewise function: an expression and where it holds, on each row.
   insert(
     "{ cases",
@@ -79,6 +81,10 @@ const SYMBOLS: readonly BigKey[] = [
   insert(">", "Greater than"),
   insert("≤", "Less than or equal to", String.raw`\le`),
   insert("≥", "Greater than or equal to", String.raw`\ge`),
+  insert("≠", "Not equal to", String.raw`\ne`),
+  // Joining inequalities into a compound one: y > 1 and y < 3, x < −1 or x > 3.
+  insert("and", "And", String.raw`\land`),
+  insert("or", "Or", String.raw`\lor`),
 ];
 
 const MOVING: readonly BigKey[] = [

@@ -161,6 +161,18 @@ Run with NVDA and VoiceOver. Nothing here holds a release up on its own: list ev
 - [ ] A switch or dwell user can finish the whole problem: the bar's menus need no typing and nothing to scroll to.
 - [ ] In every theme (light, dark, high contrast) and at the Largest button size, a negative tile is told from a positive one by its minus sign, hatching and dashed edge, and a box's state by its edge and a mark, never by color alone.
 
+## 6b-4. Graphing gaps (Phase 2, Track C)
+
+Run with NVDA and VoiceOver. Nothing here holds a release up on its own: list every ❌ and ⚠️ as an issue. The automated checks (axe in every theme at the Largest button size, and the whole flow with the keyboard only, by voice and with two switches, each in `e2e/track-c.spec.ts`) don't replace listening.
+
+- [ ] Graph `y = |x − 2|`. The outline and details read "V-shape opening upward, vertex (2, 0), slope -1 to the left and 1 to the right, y-intercept 2, touches the x-axis at x = 2".
+- [ ] Graph `y ≠ x`. It reads "Shaded above and below the boundary, with hatching. The boundary itself is dashed: not included". The stripes and dashed edge are the cue, not a color.
+- [ ] Graph `y > -4 and y < 4`. It reads "Shaded between the boundaries, with cross-hatching", then each part with its boundary dashed or solid. An "or" reads "Shaded beyond the boundaries… with horizontal lines".
+- [ ] Graph a piecewise function (the Piecewise button, or say "graph y equals x for x less than 0 and 2 for x at least 0"). It reads "Piecewise function in 2 pieces. Piece 1: … Open circle (not included) at (0, 0). Closed circle (included) at (0, 2)". A hollow ring and a filled dot are told apart by shape.
+- [ ] Listen → the Explore slider says each end ("x is 0, y is 1, open circle where y is 0 (not included), closed circle"), a V's corner ("x is 2, y is 0, on the x-axis"), and "on the boundary, which is not included" for ≠.
+- [ ] The big keyboard (Add object → Graph → Math keyboard) has Not equal to, And and Or under Symbols and Absolute value under Templates, each read by its name, so switch scanning reaches all four kinds of graph.
+- [ ] Read board reads all four graphs in words, as above.
+
 ## 6c. Pictures
 
 - [ ] A pasted or dropped picture announces "Added Picture 1. Describe it in the details panel so it can be read aloud", and its outline entry reads "Picture 1, Picture", then "…not described yet".

@@ -50,6 +50,10 @@ describe("what each math key puts in the box", () => {
     ["Greater than", ">"],
     ["Less than or equal to", String.raw`\le`],
     ["Greater than or equal to", String.raw`\ge`],
+    ["Not equal to", String.raw`\ne`],
+    ["And", String.raw`\land`],
+    ["Or", String.raw`\lor`],
+    ["Absolute value", String.raw`\left|#?\right|`],
   ];
   it.each(inserts)("%s inserts %s", (name, latex) => {
     const { field, commands } = fakeField();
@@ -57,8 +61,15 @@ describe("what each math key puts in the box", () => {
     expect(commands).toEqual([["insert", latex]]);
   });
 
-  it("has the four one-tap templates first, each one key", () => {
-    expect(TEMPLATES.map((k) => k.name)).toEqual(["Fraction", "Exponent", "Square root", "Parentheses", "Piecewise"]);
+  it("has the one-tap templates first, each one key", () => {
+    expect(TEMPLATES.map((k) => k.name)).toEqual([
+      "Fraction",
+      "Exponent",
+      "Square root",
+      "Parentheses",
+      "Absolute value",
+      "Piecewise",
+    ]);
     expect(mathGroups(false)[0]!.name).toBe("Templates");
   });
 

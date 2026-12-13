@@ -2,7 +2,7 @@
 
 Kept by the project manager, as [its playbook](playbook.md) says. Any session that takes on work claims it under "In progress" first, so two sessions don't do the same thing.
 
-**Last updated:** 12 December 2026 (Phase 2 step D3, templates, done; [`phase2-plan.md`](../phase2-plan.md)).
+**Last updated:** 13 December 2026 (Phase 2 step C4, Track C checked, 2.11 Done; before that: Phase 2 step D3, templates, done; [`phase2-plan.md`](../phase2-plan.md)).
 
 ---
 
@@ -30,7 +30,7 @@ The owner's own items, from the roadmap. (The prototype testing, 0.3, was judged
 
 ## In progress
 
-- **C4. Check Track C** (2.11) — claimed 13 December 2026, session https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL
+Nothing now.
 
 ---
 
@@ -38,17 +38,18 @@ The owner's own items, from the roadmap. (The prototype testing, 0.3, was judged
 
 From 12 December 2026, one Sonnet session builds, with no subagents (the owner's decision). It works through [`sonnet-handoff.md`](sonnet-handoff.md) in order, one step at a time:
 
-1. **C4. Check Track C** (2.11, the graphing gaps), then 2.11 Done.
-2. **D4. Check Track D** (2.12 and 2.13), then 2.12 Done.
-3. **2.14** Import a PDF or image worksheet as pages, and export to PDF and print.
-4. **2.15** A scientific calculator on the board.
-5. **2.16 to 2.21**, then the next roadmap items, as the handoff says.
+1. **D4. Check Track D** (2.12 and 2.13), then 2.12 Done.
+2. **2.14** Import a PDF or image worksheet as pages, and export to PDF and print.
+3. **2.15** A scientific calculator on the board.
+4. **2.16 to 2.21**, then the next roadmap items, as the handoff says.
 
 **Low priority, whenever it turns up:** **Sync: a shape left out after a rare merge.** The random three-store sync test (`sync.test.ts`) finds, about once in 25,000 runs, a shape that merges into one with no `size`. Its client ids come from the seed, so a failure replays from the seed fast-check prints: replay it, find the commands, and keep that object whole as `shapeContent` does for kind and points.
 
 ---
 
 ## Done
+
+- **C4. Check Track C** (2.11 Done), 13 December 2026: `e2e/track-c.spec.ts` (keyboard only, voice only, two switches, axe in every theme at Largest); the big keyboard gained ≠, absolute value, and, or; checklist section 6b-4. Session https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL
 
 - **12 December 2026:** Phase 2, Step D3 (templates, 2.13): a coordinate plane, graph paper, a number line, a Frayer model and Cornell notes, made of objects the board already draws and put on the locked background, each named by its structure ("Frayer model: definition, characteristics, examples, non-examples") and read aloud so. A teacher adds one from Add object (Template), from "New page from template" in the List drawer or page menu, in the command box and by voice ("add graph paper", "new page with the Frayer model"); each is one undo step. A dropped worksheet picture becomes the background with a "Use as the background" button. Unit and property tests and `e2e/templates.spec.ts`. See Progress in [`phase2-plan.md`](../phase2-plan.md).
 - **12 December 2026:** Phase 2, Step C3 (piecewise functions, 2.11): a graph takes cases (the Formula island's Piecewise button, the big keyboard's Piecewise key, "graph y equals x for x is less than 0 and 2 for x is at least 0", or typed in the command box); each piece's end is a filled dot where it's included and a hollow ring where it isn't (shape, not color), told in words by piece and domain, and played with each end said at a jump. See Progress in [`phase2-plan.md`](../phase2-plan.md).
