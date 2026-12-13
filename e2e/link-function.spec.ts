@@ -1,6 +1,15 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
-import { addSystem, addWithKeyboard, boardObjects, focusBoard, openApp, typeMath } from "./helpers";
+import {
+  addSystem,
+  addWithKeyboard,
+  boardObjects,
+  fakeRecognition,
+  focusBoard,
+  openApp,
+  say,
+  typeMath,
+} from "./helpers";
 
 /** An equation linked to a graph (the owner's request, 1 December 2026; Phase 2, step G4). */
 
@@ -84,6 +93,27 @@ test.describe("Link Function to Graph", () => {
     await page.keyboard.press("Enter");
     await expect(linkedCurves(page)).toHaveCount(1);
     expect((await boardObjects(page)).find((o) => o.id === equation)).toMatchObject({ graphLink: graph });
+  });
+
+  test("by voice, “link to graph 2” picks one of several graphs", async ({ page }) => {
+    await fakeRecognition(page);
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 500, y: 0 });
+    await addWithKeyboard(page, { kind: "Graph", latex: "y=-x", x: 500, y: 400 });
+    await addWithKeyboard(page, { kind: "Formula", latex: "y=2x+1", x: 30, y: 300 });
+    const objects = await boardObjects(page);
+    const graphs = objects.filter((o) => o.type === "graph");
+    const equation = objects.find((o) => o.type === "equation")!.id;
+    // The equation is selected (the last thing added); two graphs make plain "link to graph" ambiguous.
+    await page.keyboard.down("Shift");
+    await page.keyboard.down("Space");
+    await say(page, "link to graph 2");
+    await page.keyboard.up("Space");
+    await page.keyboard.up("Shift");
+    await expect(page.getByTestId("mic").last()).toHaveAttribute("aria-pressed", "false");
+    await expect
+      .poll(async () => (await boardObjects(page)).find((o) => o.id === equation))
+      .toMatchObject({ graphLink: graphs[1]!.id });
   });
 
   test("the graph follows the equation as it is typed, before it is saved", async ({ page }) => {

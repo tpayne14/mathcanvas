@@ -1086,8 +1086,18 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
       const isSource = (o: DocObject) => o.type === "equation" || o.type === "table";
       const source =
         chosen.length === 2 ? chosen.find(isSource) : chosen.length === 1 ? chosen.find(isSource) : undefined;
+      let named: DocObject | undefined;
+      if (command.graph) {
+        const found = findObjects(doc, command.graph);
+        if ("error" in found) return { ok: false, message: found.error };
+        const hit = selected(doc, found.ids);
+        if (hit.length !== 1 || hit[0]!.type !== "graph")
+          return { ok: false, message: `“${command.graph}” isn't one graph. Say, for example, “link to graph 2”.` };
+        named = hit[0];
+      }
       const graph =
-        chosen.length === 2 ? chosen.find((o) => o.type === "graph") : graphs.length === 1 ? graphs[0] : undefined;
+        named ??
+        (chosen.length === 2 ? chosen.find((o) => o.type === "graph") : graphs.length === 1 ? graphs[0] : undefined);
       if (!source || graph?.type !== "graph") {
         return {
           ok: false,

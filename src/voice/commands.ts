@@ -54,7 +54,7 @@ export type BoardCommand =
   /** Make square: the selected graph squared up, so circles look round. */
   | { readonly kind: "square" }
   /** An equation or a table linked to a graph: the selected pair, or the one thing selected and the only graph. */
-  | { readonly kind: "linkGraph" }
+  | { readonly kind: "linkGraph"; readonly graph?: string }
   /** The selected equation or table let go of its graph. */
   | { readonly kind: "unlinkGraph" }
   /** Go to another page of the board: "next page", "go to page 3". */
@@ -828,6 +828,9 @@ export function toolNamed(words: string): AppTool | null {
 const SET_PATTERN =
   /^(?:set|make|change|put)\s+(?:the\s+)?(?:slider\s+)?(.+?)\s+(?:to be|to|equal to|equals|=)\s+(.+)$/i;
 const SELECT_PATTERN = /^(?:select|choose|pick|go to|find)\s+(.+)$/i;
+/** "link to graph 2", "link it to the second graph": the graph is named. */
+const LINK_TO_PATTERN =
+  /^link\s+(?:(?:it|this|the\s+\w+|function|equation|table)\s+)?to\s+(?:(?:the|a)\s+)?(\S+(?:\s+\S+)?)$/i;
 const PLAY_PATTERN = /^(?:play|listen to)\s+(.+)$/i;
 const EDIT_PATTERN = /^(?:edit|change|open)\s+(.+)$/i;
 const SOLVE_PATTERN = /^solve\s+(.+?)(?:\s+step by step)?$/i;
@@ -1105,6 +1108,9 @@ function parseBoard(text: string): BoardParse {
 
   m = SELECT_PATTERN.exec(text);
   if (m) return { command: { kind: "select", target: { by: "name", name: m[1]!.trim() } } };
+  m = LINK_TO_PATTERN.exec(text);
+  if (m && /\bgraph\b/i.test(m[1]!) && m[1]!.trim().split(/\s+/).length > 1)
+    return { command: { kind: "linkGraph", graph: m[1]!.trim() } };
   m = PLAY_PATTERN.exec(text);
   if (m) return { command: { kind: "play", target: { by: "name", name: m[1]!.trim() } } };
   m = SOLVE_PATTERN.exec(text);
@@ -1307,7 +1313,7 @@ export const VOICE_COMMANDS: { readonly where: string; readonly rows: readonly [
       ["“set m to 2”", "Set a slider on the selected graph"],
       ["“make it square”", "Square the selected graph, so circles look round"],
       [
-        "“link to graph” (or “unlink from graph”)",
+        "“link to graph” (or “link to graph 2” when there are several, or “unlink from graph”)",
         "With an equation and a graph selected, or a table and a graph, the graph follows the equation or plots the table; with only the equation or table selected, it links to the board's one graph",
       ],
       [

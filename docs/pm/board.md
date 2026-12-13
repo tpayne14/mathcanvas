@@ -33,8 +33,6 @@ Decisions and blockers only the owner can clear. Each says what it holds up.
 
 ## In progress
 
-- **Loose end: voice "link to graph" can choose among several graphs** (handoff 3.3), claimed 13 December 2026: "link to graph 2" and "link it to graph two". Session https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL
-
 ---
 
 ## Up next
@@ -48,6 +46,8 @@ Track L (2.21) is done and so is every item of Phase 2 in the roadmap table. **N
 ---
 
 ## Done
+
+- **Loose end: voice "link to graph" among several graphs**, 13 December 2026: "link to graph 2", "link it to the second graph" or "link the equation to graph one" links the selected equation or table to that graph; plain "link to graph" still needs one graph, or two things selected. `LINK_TO_PATTERN` in `commands.ts`. Session https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL
 
 - **L5. Track L check** (2.21 Done), 13 December 2026: `e2e/track-l.spec.ts` checks the special-point jumps, the number line sound and its explorer with only the keyboard, only dwell and only two switches (no pointer press counted) and axe in light, dark and high-contrast themes at the Largest buttons; checklist section 6b-13; roadmap 2.21 Done; teacher page and prototype (command box "Next special point") updated and republished. Session https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL
 
