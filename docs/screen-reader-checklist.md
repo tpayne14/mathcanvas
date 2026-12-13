@@ -258,6 +258,19 @@ Run with NVDA and VoiceOver, and with the Look and text settings in each theme (
 - [ ] "Color the terms" and "plain terms" (voice) and "Color the terms" (command box) turn it on and off, and say so.
 - [ ] A system of equations, a fraction and a formula with brackets are colored sensibly; a matrix or a formula it can't read is left plain.
 
+## 6b-12. Hint count and the glossary (Phase 2, Track K)
+
+Run with NVDA and VoiceOver, in each theme (light, dark, high contrast) and at the Largest button size. Nothing here holds a release up on its own: list every ❌ and ⚠️ as an issue. The automated checks (the hint count, the glossary by keyboard, voice, two switches and dwell, and axe in every theme at the Largest button size, in `e2e/glossary.spec.ts` and `e2e/track-k.spec.ts`) don't replace looking and listening.
+
+- [ ] While solving 3x + 2x = 10, pressing Hint says each hint, and "Hints used: 1", then 2, shows under the lines. The equation's details and Read aloud end with "2 hints used."
+- [ ] "Take away the steps" starts the count again; taking back a step does not.
+- [ ] A glossary word in a hint (for example "terms", "like terms") is a button; its name says "like terms: what does it mean?"; pressing it opens the Glossary, on that word, and Escape brings focus back to the word.
+- [ ] Menu → Glossary, the command box ("Glossary") and voice ("open the glossary", "what is a coefficient") open it. The dialog is named "Glossary", focus stays inside it, and the list of twenty words can be narrowed by typing.
+- [ ] Choosing a word reads its name, its definition, its example (said in words) and the picture's description. The picture is a graphic with a name that describes it; every mark in it (rise, run, vertex, roots, domain, range, solution) is also written as a word, so color is never the only cue.
+- [ ] Read aloud in the dialog says the word, definition, example and picture description.
+- [ ] An equation's details list "Words in this equation" (equation, variable, coefficient, constant, term, like terms), each a button that opens its entry.
+- [ ] With dwell on, the Keyboard button that appears while solving does not cover Check or Hint.
+
 ## 6c. Pictures
 
 - [ ] A pasted or dropped picture announces "Added Picture 1. Describe it in the details panel so it can be read aloud", and its outline entry reads "Picture 1, Picture", then "…not described yet".

@@ -102,7 +102,11 @@ function TypingPanel() {
 function boxOf(el: Element | null) {
   const box = el?.closest("math-field,.mc-text-editor,textarea,input") ?? el;
   const r = box?.getBoundingClientRect();
-  return r && r.width > 0 ? { left: r.left, top: r.top, width: r.width, height: r.height } : null;
+  if (!r || r.width <= 0) return null;
+  // While solving step by step, the bar of Check and Hint sits right under the box: the panel goes around it.
+  const s = el?.closest("[data-solving]")?.getBoundingClientRect();
+  const around = s && s.width > 0 ? { left: s.left, top: s.top, width: s.width, height: s.height } : null;
+  return { left: r.left, top: r.top, width: r.width, height: r.height, around };
 }
 
 /**
@@ -135,17 +139,29 @@ export function DwellKeyboardPanel() {
     };
   }, [on]);
   if (!on || !field) return null;
-  const below = field.top + field.height + 8 + 72 < window.innerHeight - keyboardHeight;
+  const below = !field.around && field.top + field.height + 8 + 72 < window.innerHeight - keyboardHeight;
+  // Beside the solving card when it is too near the top to go above it.
+  const beside = field.around !== null && field.around.top < 72;
+  const place = field.around
+    ? beside
+      ? { left: Math.min(field.around.left + field.around.width + 8, window.innerWidth - 8 - 200), top: field.top }
+      : {
+          left: Math.max(8, Math.min(field.around.left, window.innerWidth - 8 - 200)),
+          bottom: window.innerHeight - field.around.top + 8,
+        }
+    : null;
   return (
     <div
       role="group"
       aria-label="Typing"
       data-testid="dwell-typing-panel"
       className={`${ISLAND} pointer-events-auto fixed z-(--mc-z-top) items-center`}
-      style={{
-        left: Math.max(8, Math.min(field.left, window.innerWidth - 8 - 200)),
-        ...(below ? { top: field.top + field.height + 8 } : { bottom: window.innerHeight - field.top + 8 }),
-      }}
+      style={
+        place ?? {
+          left: Math.max(8, Math.min(field.left, window.innerWidth - 8 - 200)),
+          ...(below ? { top: field.top + field.height + 8 } : { bottom: window.innerHeight - field.top + 8 }),
+        }
+      }
     >
       <Button icon={<Keyboard size={20} />} onMouseDown={keepFocus} onClick={showKeyboard}>
         Keyboard
