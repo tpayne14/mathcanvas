@@ -382,6 +382,22 @@ How it works (decided here, so H1 to H3 agree):
 
 In the roadmap's order: 2.10 to 2.15 (2.8 is Track A above), then 2.16 onward. The project manager refills the board from them as the tracks finish. The rare sync merge bug (on the board) stays low priority.
 
+### Track I: focus mode and chunked read-aloud (2.18)
+
+Added 13 December 2026 by the worker. Two supports for students who are overwhelmed by a full board or a long word problem. Every step works with the keyboard, a switch, dwell and voice, and uses only tokens.
+
+How it works (decided here, so I1 to I3 agree):
+
+- **Read in parts:** the text is split into parts the way read-aloud already splits it (`sentences` and `chunkText` in `src/audio/speech.ts`, so a long sentence breaks at a comma). "Read in parts" says one part and then waits; the student chooses Next part, Back or Say it again, so they set the pace. The reading strip shows "Part 2 of 5" with those three buttons (they are real buttons, so a switch scans them and dwell presses them). By voice: "read in parts", "next part", "go back", "say that again"; the same are in the command box. A reading in parts never starts by itself.
+- **Focus mode:** a view only, never saved in the board and never seen by anyone else. With it on, every object except the one in focus is dimmed (lower opacity, still shown, so the student can see where they are) and the focused one has an outline (shape and position as well as tint, never color alone). Next problem and Previous problem move focus along the outline's reading order (`readingOrder.ts`); in Solving mode the step being written is the focus. A banner under the top corners says "Focus: problem 2 of 5" with Next, Previous and Exit. Reached by the command box, voice ("focus", "next problem", "exit focus") and a key. Escape leaves it.
+- **Nothing else changes:** no new settings, so the settings schema stays at v16, and no new board object kind.
+
+**Step I1. Read in parts.** `src/audio/parts.ts` (`readingParts(text)`, a store of the parts and the one being said, `readPart`, `nextPart`, `previousPart`, `repeatPart`), the strip's part controls, voice phrases, command-box entries, and a hint. Tests: unit tests of `readingParts` (sentences, a long sentence, numbers like 3.5 and abbreviations not split, empty text, a property test that the parts joined give back the words), the voice parser (and that dictation isn't caught), the store's moves at the ends; an e2e that reads a word problem in parts by keyboard and by voice.
+
+**Step I2. Focus mode.** The store, dimming and outline of the canvas, the banner, next and previous, Solving mode's step, Escape, voice and command box, the key hint in `src/ui/hints.ts`. Tests: unit tests of next and previous along the reading order (ends, an empty board, a deleted focused object), the voice parser; an e2e with three problems on the board that focuses, moves and leaves by keyboard and by voice and checks the dimming and the banner's words.
+
+**Step I3. Check the track.** A word problem read in parts, and three problems moved through in focus mode, with only the keyboard, only voice, two switches and dwell only (counting pointer presses); axe in every theme at Largest with the strip and banner showing; a Track I section of `docs/screen-reader-checklist.md`; roadmap 2.18 Done; teacher page updated and republished; the prototype's command box and reading strip updated and republished.
+
 ## Calls made here (the owner can overrule)
 
 - Profiles stay on the device. Bringing them from the class comes in Phase 3, after the security review.

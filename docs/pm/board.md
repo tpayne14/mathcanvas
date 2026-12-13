@@ -33,6 +33,8 @@ Nothing now.
 
 ## In progress
 
+- **I1. Read in parts** (2.18, Track I, written in [`phase2-plan.md`](../phase2-plan.md)), claimed 13 December 2026. Session https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL
+
 ---
 
 ## Up next
