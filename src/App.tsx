@@ -73,6 +73,7 @@ import { PrintDialog } from "./ui/PrintDialog";
 import { isPreparingPrint, printBoard, type PrintScope } from "./ui/print";
 import { registerPrintHandler } from "./ui/printRequest";
 import { registerWorksheetHandler } from "./ui/worksheetPicker";
+import { FocusBanner } from "./ui/FocusBanner";
 import { ReadingStrip } from "./ui/ReadingStrip";
 import { SettingsDialog } from "./ui/SettingsDialog";
 import { ShortcutsDialog } from "./ui/ShortcutsDialog";
@@ -1497,6 +1498,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                       {fileError}
                     </p>
                   ) : null}
+                  <FocusBanner doc={doc} select={actions.select} />
                   <ReadingStrip />
                 </div>
               </div>

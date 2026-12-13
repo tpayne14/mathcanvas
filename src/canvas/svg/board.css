@@ -604,3 +604,13 @@ rect.mc-handle-dot {
 .mc-inert * {
   pointer-events: none !important;
 }
+
+/* Focus mode (Track I, step I2): what isn't in focus is still there, only fainter. */
+.mc-dim {
+  opacity: 0.25;
+}
+@media (forced-colors: active) {
+  .mc-dim {
+    opacity: 0.4;
+  }
+}

@@ -4,6 +4,7 @@
  * everything else goes through the workspace's actions, so each change is one
  * undo step and is announced like any other.
  */
+import { endFocus, moveFocus, startFocus } from "../ui/focusMode";
 import { announce } from "../a11y/announcer";
 import { endParts, nextPart, previousPart, repeatPart, startParts } from "../audio/parts";
 import { playGraph, stopSound, useGraphSound } from "../audio/graphSound";
@@ -365,6 +366,16 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
       }
       ctx.read(textForBoard(doc, shownPage(state), backdropDoc(state)));
       return { ok: true, message: "Reading the board", announce: false };
+    }
+    case "focus": {
+      const out =
+        command.what === "start"
+          ? startFocus(doc, selection)
+          : command.what === "end"
+            ? endFocus()
+            : moveFocus(doc, command.what === "next" ? 1 : -1);
+      if (out.id) actions.select([out.id]);
+      return out.ok ? { ok: true, message: out.message, announce: true } : { ok: false, message: out.message };
     }
     case "parts": {
       if (command.what === "start") {

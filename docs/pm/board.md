@@ -2,7 +2,7 @@
 
 Kept by the project manager, as [its playbook](playbook.md) says. Any session that takes on work claims it under "In progress" first, so two sessions don't do the same thing.
 
-**Last updated:** 13 December 2026 (Phase 2 step I1, read in parts; before that: Phase 2 step H3, Track H checked, 2.17 Done for Nemeth; before that: Phase 2 steps H1 and H2, Nemeth braille for a formula; before that: Phase 2 steps G2 and G3, Track G checked, 2.16 Done; before that: Phase 2 step F4, Track F checked, 2.15 Done; before that: Phase 2 step E4, Track E checked, 2.14 Done; before that: Phase 2 step E3, a print-friendly worksheet; before that: Phase 2 step E2, print and save as PDF; before that: Phase 2 step E1, a worksheet brought in as pages; before that: Phase 2 step D4, Track D checked, 2.12 Done; before that: Phase 2 step C4, Track C checked, 2.11 Done; before that: Phase 2 step D3, templates, done; [`phase2-plan.md`](../phase2-plan.md)).
+**Last updated:** 13 December 2026 (Phase 2 step I2, focus mode; before that: Phase 2 step I1, read in parts; before that: Phase 2 step H3, Track H checked, 2.17 Done for Nemeth; before that: Phase 2 steps H1 and H2, Nemeth braille for a formula; before that: Phase 2 steps G2 and G3, Track G checked, 2.16 Done; before that: Phase 2 step F4, Track F checked, 2.15 Done; before that: Phase 2 step E4, Track E checked, 2.14 Done; before that: Phase 2 step E3, a print-friendly worksheet; before that: Phase 2 step E2, print and save as PDF; before that: Phase 2 step E1, a worksheet brought in as pages; before that: Phase 2 step D4, Track D checked, 2.12 Done; before that: Phase 2 step C4, Track C checked, 2.11 Done; before that: Phase 2 step D3, templates, done; [`phase2-plan.md`](../phase2-plan.md)).
 
 ---
 
@@ -33,7 +33,7 @@ Nothing now.
 
 ## In progress
 
-- **I2. Focus mode** (2.18, Track I), claimed 13 December 2026. Session https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL
+- **I3. Check Track I** (2.18, in [`phase2-plan.md`](../phase2-plan.md)), claimed 13 December 2026. Session https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL
 
 ---
 
@@ -41,7 +41,7 @@ Nothing now.
 
 From 12 December 2026, one Sonnet session builds, with no subagents (the owner's decision). It works through [`sonnet-handoff.md`](sonnet-handoff.md) in order, one step at a time:
 
-1. **2.18, Track I** (I1 done, I2 in progress, I3 next; in [`phase2-plan.md`](../phase2-plan.md)): focus mode and read in parts.
+1. **2.18, Track I** (I1 and I2 done, I3 in progress; in [`phase2-plan.md`](../phase2-plan.md)): focus mode and read in parts.
 2. **2.19 to 2.21**, then the next roadmap items, as the handoff says.
 
 **Low priority, whenever it turns up:** **Sync: a shape left out after a rare merge.** The random three-store sync test (`sync.test.ts`) finds, about once in 25,000 runs, a shape that merges into one with no `size`. Its client ids come from the seed, so a failure replays from the seed fast-check prints: replay it, find the commands, and keep that object whole as `shapeContent` does for kind and points.
@@ -49,6 +49,8 @@ From 12 December 2026, one Sonnet session builds, with no subagents (the owner's
 ---
 
 ## Done
+
+- **I2. Focus mode** (2.18 in progress), 13 December 2026: everything but one problem is dimmed, with Previous, Next and Exit in a banner, by voice and the command box; `e2e/focus-mode.spec.ts`. Session https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL
 
 - **I1. Read in parts** (2.18 in progress), 13 December 2026: a word problem is said one part at a time, with Previous, Say again and Next in the reading strip, by voice and the command box; `e2e/read-parts.spec.ts`. Session https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL
 

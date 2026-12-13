@@ -34,6 +34,7 @@ export type SelectTarget =
 
 export type BoardCommand =
   | { readonly kind: "undo" | "redo" | "stopReading" | "delete" | "help" | "done" | "close" | "braille" }
+  | { readonly kind: "focus"; readonly what: "start" | "next" | "previous" | "end" }
   | { readonly kind: "parts"; readonly what: "start" | "next" | "previous" | "again" }
   | { readonly kind: "read"; readonly what: "selection" | "board" }
   /** `latex` is "" when no math was said: the field opens empty. */
@@ -437,6 +438,19 @@ const BOARD_PHRASES = table<BoardCommand>([
       "read one part at a time",
       "read it one part at a time",
     ],
+  ],
+  [
+    { kind: "focus", what: "start" },
+    ["focus", "focus mode", "focus on this", "focus on this problem", "one problem at a time"],
+  ],
+  [{ kind: "focus", what: "next" }, ["next problem", "go to the next problem", "focus on the next one"]],
+  [
+    { kind: "focus", what: "previous" },
+    ["previous problem", "go back a problem", "last problem", "focus on the previous one"],
+  ],
+  [
+    { kind: "focus", what: "end" },
+    ["exit focus", "exit focus mode", "leave focus mode", "stop focusing", "show everything", "focus off"],
   ],
   [{ kind: "parts", what: "next" }, ["next part", "go to the next part", "read the next part", "next sentence"]],
   [

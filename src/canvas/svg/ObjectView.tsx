@@ -5,6 +5,8 @@ import { displayName, typeName } from "../../doc/naming";
 import type { DocObject, ObjectId, WorkspaceDocument } from "../../doc/types";
 import { clipFrameOf, clipIdFor, elementIdFor, objectTransform } from "./drawing";
 import { drawObject } from "./objects";
+import { useFocusMode } from "../../ui/focusMode";
+import { drawnBounds } from "./drawing";
 
 /**
  * One object on the board: an outer `<g data-object-id>` in canvas units (cut off at its frame's edges,
@@ -34,6 +36,10 @@ export const ObjectView = memo(function ObjectView({
   inert?: boolean;
 }) {
   const descId = elementIdFor("mc-desc", object.id);
+  // Focus mode: all but the object in focus (and what's in it, if it's a frame) is dimmed.
+  const focusId = useFocusMode((s) => (s.on ? s.id : null));
+  const focused = focusId === object.id;
+  const dim = focusId !== null && !focused && clipTo !== focusId;
   if (inert)
     return (
       <g
@@ -58,8 +64,11 @@ export const ObjectView = memo(function ObjectView({
       aria-roledescription={typeName(object).toLowerCase()}
       aria-label={displayName(object)}
       aria-describedby={descId}
+      className={dim ? "mc-dim" : undefined}
+      data-focus={focused ? "" : undefined}
     >
       <desc id={descId}>{description}</desc>
+      {focused ? <FocusMark object={object} /> : null}
       <g transform={objectTransform(object)} aria-hidden="true">
         {drawObject(object)}
       </g>
@@ -102,3 +111,25 @@ export const Objects = memo(function Objects({
     </>
   );
 });
+
+/** The frame round the object in focus: dashed, so it isn't told apart by color alone. */
+function FocusMark({ object }: { object: DocObject }) {
+  const b = drawnBounds(object);
+  const pad = 12;
+  return (
+    <rect
+      x={b.minX - pad}
+      y={b.minY - pad}
+      width={b.maxX - b.minX + pad * 2}
+      height={b.maxY - b.minY + pad * 2}
+      rx={10}
+      fill="none"
+      stroke="var(--mc-focus)"
+      strokeWidth={4}
+      strokeDasharray="14 8"
+      vectorEffect="non-scaling-stroke"
+      pointerEvents="none"
+      aria-hidden="true"
+    />
+  );
+}
