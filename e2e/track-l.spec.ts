@@ -60,17 +60,6 @@ async function choose(page: Page, ...names: (RegExp | string)[]) {
   }
 }
 
-async function reopenWith(page: Page, settings: Record<string, unknown>) {
-  await page.waitForTimeout(1500);
-  await page.evaluate((values) => {
-    const k = "mathcanvas-settings";
-    const saved = JSON.parse(localStorage.getItem(k) ?? '{"state":{},"version":17}');
-    saved.state = { ...saved.state, ...values };
-    localStorage.setItem(k, JSON.stringify(saved));
-  }, settings);
-  await page.reload();
-}
-
 const listen = (page: Page) => page.getByTestId("graph-sound");
 const explorer = (page: Page) => listen(page).getByRole("slider", { name: "Explore function 1" });
 const lineExplorer = (page: Page) => listen(page).getByTestId("number-line-explore");
