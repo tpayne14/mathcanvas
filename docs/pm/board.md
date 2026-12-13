@@ -33,13 +33,15 @@ Nothing now.
 
 ## In progress
 
+- **K1. The hint count** (2.20, Track K, written in [`phase2-plan.md`](../phase2-plan.md)), claimed 13 December 2026. Session https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL
+
 ---
 
 ## Up next
 
 From 12 December 2026, one Sonnet session builds, with no subagents (the owner's decision). It works through [`sonnet-handoff.md`](sonnet-handoff.md) in order, one step at a time:
 
-1. **2.20, graded hints** (to be planned in [`phase2-plan.md`](../phase2-plan.md)): a nudge, a strategy, a worked step, a hint count and a glossary.
+1. **2.20, Track K** (K1 in progress; K2 to K4 in [`phase2-plan.md`](../phase2-plan.md)): the hint count and a glossary.
 2. **2.21**, then the next roadmap items, as the handoff says.
 
 **Low priority, whenever it turns up:** **Sync: a shape left out after a rare merge.** The random three-store sync test (`sync.test.ts`) finds, about once in 25,000 runs, a shape that merges into one with no `size`. Its client ids come from the seed, so a failure replays from the seed fast-check prints: replay it, find the commands, and keep that object whole as `shapeContent` does for kind and points.

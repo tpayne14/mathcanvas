@@ -417,6 +417,24 @@ How it works (decided here, so J1 to J3 agree):
 
 **Step J3. Check the track.** Turned on and off with only the keyboard, only voice, two switches and dwell only (counting pointer presses); axe in every theme at Largest with colored equations on the board; a Track J section of `docs/screen-reader-checklist.md`; roadmap 2.19 Done; teacher page and prototype updated and republished.
 
+### Track K: hint count and a glossary (2.20)
+
+Added 13 December 2026 by the worker. The three levels of hint already exist in Solving mode (a nudge, then the move, then the next line, with the setting "Hints in solving" and the Hint button, key and voice word). What the roadmap item still asks for is a **hint count** and a **glossary where tapping a word shows a definition and a picture**. Every step works with the keyboard, a switch, dwell and voice, and uses only tokens.
+
+How it works (decided here, so K1 to K4 agree):
+
+- **The hint count is kept with the steps:** `Solving.hintsUsed` (an optional whole number, 0 to 999, checked when a board is opened) goes up by one each time a student asks for a hint in that equation, so a teacher looking at the board sees how much help was used and a student can see it too. It goes through the checked command layer and Yjs like every other edit (a property test in `src/doc/sync.test.ts`), and it is said in the equation's description ("2 hints used"). "Take away the steps" starts it again. It is never sent anywhere beyond the board itself, and no student identity is attached to it.
+- **The glossary is the app's own data:** `src/math/glossary.ts`, about twenty Algebra 1 words (term, coefficient, constant, variable, like terms, expression, equation, inequality, solution, slope, y-intercept, x-intercept, parabola, vertex, root, function, domain, range, system of equations, factor), each with a definition in plain words (short sentences, nothing above about grade 6 reading level), an example, and a picture. Pictures are small SVG drawings made by code from the entry's data (an expression with its parts labelled, a line on a plane with its rise and run, a parabola with its vertex and roots, a number line with a dot or ray), drawn with tokens and with a text description as well, so a picture is never the only way to get a definition. Nothing loads from anywhere: no images, no fonts.
+- **Reached in four ways:** a Glossary dialog (a button in the Help menu, the command box "glossary", voice "open the glossary" and "what is a coefficient", with a list you can type to filter), the words themselves in the Solving hints (a glossary word in a hint is a button that opens its entry), the Details of an equation (a "Words in this equation" list), and Read aloud of an entry (its definition, example and picture description). The dialog is a real dialog (focus kept inside, Escape closes), and every entry is a button the ring and dwell can press.
+
+**Step K1. The hint count.** The field and its validation, the action that counts a hint, its place beside the Hint button ("Hints used: 2"), the description, the sync property test, the voice and command box unchanged. Tests: validation round trip and a damaged file, the action through the command layer (one undo step, undoing a hint doesn't give the hint back's text but does take the count back), the description, an e2e that takes three hints with the keyboard and sees the count.
+
+**Step K2. The glossary data and its pictures.** `glossary.ts` and the picture components, with tests that every entry has a definition within the length limit, a description of its picture, an example that typesets, no duplicate words, and that every picture is drawn only with tokens and has an accessible name.
+
+**Step K3. The glossary dialog and the words in hints.** The dialog (Help menu, command box, voice "glossary" and "what is a coefficient"), filter, Read aloud, and the glossary words in the Solving hint line as buttons. Tests: the lookup of a spoken word to an entry (plurals, "like terms"), the voice parser (and that it isn't caught in dictation), an e2e that opens it by each way and reads an entry.
+
+**Step K4. Check the track.** Taking hints and opening the glossary with only the keyboard, only voice, two switches and dwell only (counting pointer presses); axe in every theme at Largest with the dialog open and a picture showing; a Track K section of `docs/screen-reader-checklist.md`; roadmap 2.20 Done; teacher page and prototype updated and republished.
+
 ## Calls made here (the owner can overrule)
 
 - Profiles stay on the device. Bringing them from the class comes in Phase 3, after the security review.
