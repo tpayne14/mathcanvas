@@ -850,8 +850,9 @@ function parseCalculate(text: string): BoardParse {
   if (!m) m = WHAT_IS.exec(text);
   if (!m) return null;
   const { expr, angle } = wordsToExpression(m[1]!);
-  // "what is a circle" is not a sum: it needs a digit, pi, e or an operation to be one.
-  if (loose && !/[0-9π√]|[+×÷^!%]|\bsin\b|\bcos\b/.test(expr)) return null;
+  // "what is a circle" and "what is the intercept it is 3" are not sums: all of it must be numbers and operations.
+  if (loose && !/^(?:[0-9\s.+×÷^!%()π√-]|\b(?:sin|cos|tan|asin|acos|atan|ln|log|abs|ans|e)\b)+$/.test(expr))
+    return null;
   if (!expr) return null;
   return { command: { kind: "calculate", expr, ...(angle ? { angle } : {}) } };
 }

@@ -133,6 +133,7 @@ describe("voice commands on the board", () => {
     "next time I will check",
     "deleted",
     "what is a circle",
+    "what is the intercept question mark new line it is 3 comma I think",
     "what is the main idea",
   ])("“%s” is dictation, not a command", (heard) => {
     expect(boardCommand([heard])).toBeNull();
