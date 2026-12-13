@@ -74,3 +74,24 @@ describe("settings version 16 (the math suggestions)", () => {
     expect(useSettings.getState().mathSuggestions).toBe(true);
   });
 });
+
+describe("settings version 17 (color-coded terms)", () => {
+  it("are off by default, and off in every ready-made profile", () => {
+    expect(DEFAULT_SETTINGS.colorTerms).toBe(false);
+    for (const p of DEFAULT_SETTINGS.profiles) expect(p.values.colorTerms ?? false).toBe(false);
+  });
+
+  it("gives profiles saved in version 16 the setting off, a saved choice kept", () => {
+    const saved = [
+      { id: "mine", name: "Mine", values: { textScale: 2 } },
+      { id: "kept", name: "Kept", values: { colorTerms: true } },
+    ];
+    const { profiles } = migrateSettings({ profiles: saved }, 16) as { profiles: typeof saved };
+    expect(profiles.map((p) => (p.values as { colorTerms: boolean }).colorTerms)).toEqual([false, true]);
+  });
+
+  it("drops a saved value that is not true or false", () => {
+    expect(migrateSettings({ colorTerms: "yes" }, 17)).toEqual({});
+    expect(migrateSettings({ colorTerms: true }, 17)).toEqual({ colorTerms: true });
+  });
+});

@@ -34,6 +34,7 @@ export type SelectTarget =
 
 export type BoardCommand =
   | { readonly kind: "undo" | "redo" | "stopReading" | "delete" | "help" | "done" | "close" | "braille" }
+  | { readonly kind: "colorTerms"; readonly on: boolean }
   | { readonly kind: "focus"; readonly what: "start" | "next" | "previous" | "end" }
   | { readonly kind: "parts"; readonly what: "start" | "next" | "previous" | "again" }
   | { readonly kind: "read"; readonly what: "selection" | "board" }
@@ -438,6 +439,22 @@ const BOARD_PHRASES = table<BoardCommand>([
       "read one part at a time",
       "read it one part at a time",
     ],
+  ],
+  [
+    { kind: "colorTerms", on: true },
+    [
+      "color the terms",
+      "color terms",
+      "color code the terms",
+      "color code terms",
+      "turn on color coded terms",
+      "show like terms",
+      "color the like terms",
+    ],
+  ],
+  [
+    { kind: "colorTerms", on: false },
+    ["plain terms", "stop coloring terms", "turn off color coded terms", "uncolor the terms", "hide like terms"],
   ],
   [
     { kind: "focus", what: "start" },

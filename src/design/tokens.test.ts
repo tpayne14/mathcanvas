@@ -55,6 +55,12 @@ const TEXT_PAIRS: [string, string][] = [
   ["warn", "warn-bg"],
   ["term-x", "bg"],
   ["term-c", "bg"],
+  ["term-y", "bg"],
+  // Color-coded terms sit on the pale fill of their side of the equation, and so does the plain text beside them.
+  ...["term-x", "term-c", "term-y", "fg"].flatMap((fg): [string, string][] => [
+    [fg, "side-left"],
+    [fg, "side-right"],
+  ]),
   ["toast-fg", "toast-bg"],
 ];
 

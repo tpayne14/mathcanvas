@@ -3,6 +3,8 @@ import { useId } from "react";
 import type { WorkspaceActions } from "../../doc/actions";
 import type { Equation } from "../../doc/types";
 import { latexToMathJson } from "../../math/engine";
+import { describeLikeTerms } from "../../math/likeTerms";
+import { useSettings } from "../../settings/settings";
 import { cannotSolve, describeSolving } from "../../math/solving";
 import { joinRows, systemRows } from "../../math/systemRows";
 import { Button } from "../base";
@@ -22,6 +24,8 @@ export function EquationEditor({
   onSolve?(): void;
 }) {
   const solveHintId = useId();
+  const colorTermsOn = useSettings((s) => s.colorTerms);
+  const like = colorTermsOn ? describeLikeTerms(equation.latex) : "";
   const problem = cannotSolve(equation.latex);
   const steps = equation.solving?.steps.length ?? 0;
   // A system of equations is two equations, one above the other, each in a box of its own.
@@ -93,6 +97,11 @@ export function EquationEditor({
                 : "Write each step yourself; MathCanvas checks it and gives hints.")}
           </p>
         </div>
+      ) : null}
+      {like ? (
+        <p className="m-0 text-sm" data-testid="like-terms">
+          {like}
+        </p>
       ) : null}
       <BrailleSection latex={equation.latex} />
       <details className="rounded-(--mc-radius) border-(length:--mc-border-width) border-solid border-border p-2">

@@ -32,6 +32,9 @@
   --mc-warn-bg: #fcefd2;
   --mc-term-x: #1d4ed8; /* color-coded terms (2.19): letters, always with a solid underline too */
   --mc-term-c: #a2470a; /* color-coded terms: numbers, always with a dotted underline too */
+  --mc-term-y: #166534; /* color-coded terms: a third kind of term, always in a box too */
+  --mc-side-left: #e8f0ff; /* color-coded terms: the pale fill behind the left side of an equation */
+  --mc-side-right: #fdeedd; /* and behind the right side */
   --mc-toast-bg: #16181d; /* short messages that come and go */
   --mc-toast-fg: #ffffff;
   --mc-shadow: 0 1px 2px rgb(16 24 40 / 0.08), 0 8px 24px rgb(16 24 40 / 0.12); /* things floating over the board */
@@ -105,6 +108,9 @@
   --mc-warn-bg: #33290b;
   --mc-term-x: #8ab4ff;
   --mc-term-c: #fdba74;
+  --mc-term-y: #86efac;
+  --mc-side-left: #1f2d52;
+  --mc-side-right: #43301d;
   --mc-toast-bg: #f2f4f7;
   --mc-toast-fg: #111317;
   --mc-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 10px 28px rgb(0 0 0 / 0.5);
@@ -135,6 +141,9 @@
   --mc-warn-bg: #000000;
   --mc-term-x: #ffff00;
   --mc-term-c: #7fffd4;
+  --mc-term-y: #ff9eff;
+  --mc-side-left: #0d0d4d;
+  --mc-side-right: #4d0d0d;
   --mc-toast-bg: #ffffff;
   --mc-toast-fg: #000000;
   --mc-shadow: none;

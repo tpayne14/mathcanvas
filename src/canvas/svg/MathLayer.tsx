@@ -111,6 +111,7 @@ function EquationGlyphs({ obj }: { obj: Equation }) {
         color={obj.style.stroke}
         spoken={obj.solving?.steps.length ? workedSpeech(obj.latex, obj.solving) : undefined}
         decorative
+        terms
       />
     </div>
   );

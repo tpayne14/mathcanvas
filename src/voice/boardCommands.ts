@@ -367,6 +367,16 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
       ctx.read(textForBoard(doc, shownPage(state), backdropDoc(state)));
       return { ok: true, message: "Reading the board", announce: false };
     }
+    case "colorTerms": {
+      useSettings.getState().update({ colorTerms: command.on });
+      return {
+        ok: true,
+        message: command.on
+          ? "Color-coded terms on: like terms match, each with its own line, and each side has a tint"
+          : "Color-coded terms off",
+        announce: true,
+      };
+    }
     case "focus": {
       const out =
         command.what === "start"

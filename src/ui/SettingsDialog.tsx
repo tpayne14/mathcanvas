@@ -292,6 +292,12 @@ function SectionBody({ id, open, onShortcuts }: { id: SectionId; open: boolean; 
             ]}
             caption="Reduce motion stops animated zooming and scrolling."
           />
+          <Switch
+            label="Color-coded terms"
+            description="Like terms look alike (3x and 5x the same color and line), and each side of an equation has its own pale tint. Every kind of term also has a line, so color is never the only cue."
+            checked={settings.colorTerms}
+            onCheckedChange={(colorTerms) => settings.update({ colorTerms })}
+          />
           <Divider />
           <Switch
             label="Accessible sizes"

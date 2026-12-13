@@ -151,6 +151,11 @@ export interface SettingsValues {
    * the Switch and Eye gaze ones.
    */
   mathSuggestions: boolean;
+  /**
+   * Color-coded terms (roadmap 2.19, src/math/colorTerms.ts): like terms look alike and each side of an equation has
+   * its own tint, on every equation shown on the board. Off by default; kept in profiles.
+   */
+  colorTerms: boolean;
   /** The profile in use ("" for none): changing an accommodation setting updates it. */
   activeProfile: string;
 }
@@ -210,6 +215,7 @@ const BASE_SETTINGS: Omit<SettingsValues, "profiles" | "activeProfile"> = {
   typingKeys: "type",
   mathKeyboard: "standard",
   mathSuggestions: false,
+  colorTerms: false,
 };
 
 export const DEFAULT_SETTINGS: SettingsValues = {
@@ -276,7 +282,7 @@ export const useSettings = create<SettingsState>()(
     }),
     {
       name: "mathcanvas-settings",
-      version: 16,
+      version: 17,
       storage: createJSONStorage(() => localStorage),
       migrate: migrateSettings,
       // Only the values, not the actions.
@@ -414,6 +420,14 @@ export function migrateSettings(persisted: unknown, version: number): Partial<Se
     });
   }
   if ("mathSuggestions" in stored && typeof stored.mathSuggestions !== "boolean") delete stored.mathSuggestions;
+  // Version 17 added color-coded terms (off) and put them in profiles: a profile saved before has them off. A saved
+  // value that is not true or false is dropped.
+  if (version < 17 && Array.isArray(stored.profiles)) {
+    stored.profiles = stored.profiles.map((p) =>
+      p.values.colorTerms !== undefined ? p : { ...p, values: { ...p.values, colorTerms: false } },
+    );
+  }
+  if ("colorTerms" in stored && typeof stored.colorTerms !== "boolean") delete stored.colorTerms;
   return values;
 }
 

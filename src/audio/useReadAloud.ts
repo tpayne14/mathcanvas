@@ -4,13 +4,22 @@ import { outlineOrder } from "../doc/frames";
 import { typeName } from "../doc/naming";
 import { pagesOf, type DocObject, type ObjectId, type WorkspaceDocument } from "../doc/types";
 import { pagePlace } from "../doc/pages";
+import { describeLikeTerms } from "../math/likeTerms";
 import { useSettings } from "../settings/settings";
 import { speak, speechSupported, stopSpeaking, useReading } from "./speech";
 
+/** One object's words, with its like terms when color-coded terms are on (they are not only a look). */
+function wordsOf(doc: WorkspaceDocument | undefined, o: DocObject): string {
+  const words = readAloudTextIn(doc, o);
+  if (o.type !== "equation" || !useSettings.getState().colorTerms) return words;
+  const like = describeLikeTerms(o.latex);
+  return like ? `${words} ${like}` : words;
+}
+
 /** What "Read aloud" says for a list of objects: each one's words, labelled by kind when there are several. */
 export function textForObjects(objects: readonly DocObject[], doc?: WorkspaceDocument): string {
-  if (objects.length === 1) return readAloudTextIn(doc, objects[0]!);
-  return objects.map((o) => `${typeName(o)}. ${readAloudTextIn(doc, o)}`).join("\n");
+  if (objects.length === 1) return wordsOf(doc, objects[0]!);
+  return objects.map((o) => `${typeName(o)}. ${wordsOf(doc, o)}`).join("\n");
 }
 
 /** Said when a page has a locked background, when it is read. */
