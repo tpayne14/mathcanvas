@@ -2,7 +2,7 @@
 
 Kept by the project manager, as [its playbook](playbook.md) says. Any session that takes on work claims it under "In progress" first, so two sessions don't do the same thing.
 
-**Last updated:** 13 December 2026 (Phase 2 step C4, Track C checked, 2.11 Done; before that: Phase 2 step D3, templates, done; [`phase2-plan.md`](../phase2-plan.md)).
+**Last updated:** 13 December 2026 (Phase 2 step D4, Track D checked, 2.12 Done; before that: Phase 2 step C4, Track C checked, 2.11 Done; before that: Phase 2 step D3, templates, done; [`phase2-plan.md`](../phase2-plan.md)).
 
 ---
 
@@ -30,7 +30,7 @@ Nothing now.
 
 ## In progress
 
-- **D4. Check Track D** (2.12 and 2.13) — claimed 13 December 2026, session https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL
+Nothing now.
 
 ---
 
@@ -38,16 +38,17 @@ Nothing now.
 
 From 12 December 2026, one Sonnet session builds, with no subagents (the owner's decision). It works through [`sonnet-handoff.md`](sonnet-handoff.md) in order, one step at a time:
 
-1. **D4. Check Track D** (2.12 and 2.13), then 2.12 Done.
-2. **2.14, Track E** (steps E1 to E4 in [`phase2-plan.md`](../phase2-plan.md)): import a PDF or picture worksheet as pages, print and save as PDF, and a print-friendly worksheet.
-3. **2.15** A scientific calculator on the board.
-4. **2.16 to 2.21**, then the next roadmap items, as the handoff says.
+1. **2.14, Track E** (steps E1 to E4 in [`phase2-plan.md`](../phase2-plan.md)): import a PDF or picture worksheet as pages, print and save as PDF, and a print-friendly worksheet.
+2. **2.15** A scientific calculator on the board.
+3. **2.16 to 2.21**, then the next roadmap items, as the handoff says.
 
 **Low priority, whenever it turns up:** **Sync: a shape left out after a rare merge.** The random three-store sync test (`sync.test.ts`) finds, about once in 25,000 runs, a shape that merges into one with no `size`. Its client ids come from the seed, so a failure replays from the seed fast-check prints: replay it, find the commands, and keep that object whole as `shapeContent` does for kind and points.
 
 ---
 
 ## Done
+
+- **D4. Check Track D** (2.12 Done), 13 December 2026: `e2e/track-d.spec.ts` (keyboard, voice, two switches, dwell, axe in every theme at Largest); pages and a graph-paper template added to the prototype and republished; checklist section 6b-5. Session https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL
 
 - **C4. Check Track C** (2.11 Done), 13 December 2026: `e2e/track-c.spec.ts` (keyboard only, voice only, two switches, axe in every theme at Largest); the big keyboard gained ≠, absolute value, and, or; checklist section 6b-4. Session https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL
 

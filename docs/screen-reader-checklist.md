@@ -173,6 +173,20 @@ Run with NVDA and VoiceOver. Nothing here holds a release up on its own: list ev
 - [ ] The big keyboard (Add object → Graph → Math keyboard) has Not equal to, And and Or under Symbols and Absolute value under Templates, each read by its name, so switch scanning reaches all four kinds of graph.
 - [ ] Read board reads all four graphs in words, as above.
 
+## 6b-5. Pages, the background and templates (Phase 2, Track D)
+
+Run with NVDA and VoiceOver. Nothing here holds a release up on its own: list every ❌ and ⚠️ as an issue. The automated checks (axe in every theme at the Largest button size, and a lesson made with the keyboard only, by voice, with two switches and with dwell, in `e2e/track-d.spec.ts`) don't replace listening.
+
+- [ ] With one page there is no page bar. Add a page (List drawer → Pages, or say "add a page"): the arrival is announced ("Page 2 of 2, nothing on it"), and the bar appears with Previous page, the page's name and Next page.
+- [ ] Alt + Page Up and Alt + Page Down go between pages, and each arrival is announced with its count of things and its background ("Page 1 of 3, 2 things"). Past the last page, "That's the last page" is announced.
+- [ ] Say "new page with graph paper" (Teacher mode). The new page is announced with its background, and the outline stays empty: a student has only what they write.
+- [ ] The List drawer's Background section names each template by its structure ("Frayer model: definition, characteristics, examples, non-examples"), and "Read the background" reads it ("Background: Cornell notes: cue column, notes, summary").
+- [ ] A worksheet put behind a page (a picture's "Use as the background", or More → Put on the background) leaves the outline, Select all and Tab, and is read as a background, not as an object.
+- [ ] A student cannot select, move or delete a background by any way of working; a teacher can unlock it in Teacher mode.
+- [ ] Each page keeps its own work and its own background: going back shows only that page's objects in the outline and Read board.
+- [ ] A switch or dwell user can add a page, start one from a template and go between pages without a pointer press or anything to scroll to.
+- [ ] In every theme and at the Largest size the page bar and the template's grid are told by shape (arrows with names, lines of two weights), never by color alone.
+
 ## 6c. Pictures
 
 - [ ] A pasted or dropped picture announces "Added Picture 1. Describe it in the details panel so it can be read aloud", and its outline entry reads "Picture 1, Picture", then "…not described yet".

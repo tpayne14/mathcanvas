@@ -681,6 +681,59 @@
   }
 
   /* Zoom: also pinch with two fingers, or Ctrl + scroll */
+  .pagebar {
+    position: absolute;
+    left: 50%;
+    bottom: 12px;
+    transform: translateX(-50%);
+    z-index: 14;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    background: var(--bg);
+    border: 1.5px solid var(--border);
+    border-radius: 0.8em;
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+  .pagebar[hidden] {
+    display: none;
+  }
+  .pagebar button {
+    min-width: calc(2.75em * var(--tgt));
+    min-height: calc(2.75em * var(--tgt));
+    border: 0;
+    background: transparent;
+    color: var(--fg);
+    font: inherit;
+    cursor: pointer;
+  }
+  .pagebar button:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+  .pagebar .page-name {
+    padding: 0 0.6em;
+    font-weight: 600;
+  }
+  /* A template behind a page: drawn under the work, never selected. Squares and a heavier line every fifth, not color alone. */
+  .page-bg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1280px;
+    height: 760px;
+    pointer-events: none;
+    background-image:
+      linear-gradient(var(--border) 2px, transparent 2px), linear-gradient(90deg, var(--border) 2px, transparent 2px),
+      linear-gradient(var(--gridline) 1px, transparent 1px),
+      linear-gradient(90deg, var(--gridline) 1px, transparent 1px);
+    background-size:
+      120px 120px,
+      120px 120px,
+      24px 24px,
+      24px 24px;
+  }
   .zoom {
     position: absolute;
     left: 12px;
@@ -1940,6 +1993,12 @@
         <button id="zoom-fit"><span id="zoom-pct">100%</span></button>
         <button id="zoom-in" aria-label="Zoom in">+</button>
       </div>
+      <div class="pagebar" id="pagebar" role="group" aria-label="Pages" hidden>
+        <button id="page-prev" aria-label="Previous page">‹</button>
+        <span class="page-name" id="page-name"></span>
+        <button id="page-next" aria-label="Next page">›</button>
+        <button id="page-add" aria-label="Add a page">+</button>
+      </div>
       <div class="ctxbar" id="ctxbar" role="toolbar" tabindex="-1" hidden></div>
       <div class="menu" id="menu" hidden></div>
       <section class="try" id="try" aria-labelledby="try-title">
@@ -2373,6 +2432,8 @@
       ws: "algebra",
       mode: "student",
       steps: {},
+      page: 0,
+      pages: [{ bg: null }],
       snap: true,
       angles: true,
       deleted: null,
@@ -2491,6 +2552,8 @@
       d.tabIndex = 0;
       d.setAttribute("role", "group");
       d.setAttribute("aria-roledescription", TYPE_NAME[o.type]);
+      if (o.page === undefined) o.page = state.page;
+      d.hidden = o.page !== state.page;
       world.appendChild(d);
       o.el = d;
       place(o);
@@ -3896,10 +3959,54 @@
         say("Sound isn't available in this browser.");
       }
     }
+    // ---------- Pages and a template behind a page (the app's 2.12 and 2.13) ----------
+    const onPage = () => state.objects.filter((o) => o.page === state.page);
+    function showPage(n, announce = true) {
+      deselect();
+      state.page = n;
+      for (const o of state.objects) {
+        o.el.hidden = o.page !== n;
+        const st = world.querySelector(`.steps[data-for="${o.id}"]`);
+        if (st) st.hidden = o.page !== n;
+      }
+      let bgEl = world.querySelector(".page-bg");
+      const bg = state.pages[n].bg;
+      if (bg && !bgEl) {
+        bgEl = document.createElement("div");
+        bgEl.className = "page-bg";
+        bgEl.setAttribute("role", "img");
+        world.prepend(bgEl);
+      }
+      if (bgEl) {
+        bgEl.hidden = !bg;
+        if (bg) bgEl.setAttribute("aria-label", `Background: ${bg}`);
+      }
+      const total = state.pages.length;
+      $("#pagebar").hidden = total < 2;
+      $("#page-name").textContent = `Page ${n + 1} of ${total}`;
+      $("#page-prev").disabled = n === 0;
+      $("#page-next").disabled = n === total - 1;
+      syncList();
+      if (announce) {
+        const count = onPage().length;
+        say(
+          `Page ${n + 1} of ${total}, ${count ? count + (count === 1 ? " thing" : " things") : "nothing on it"}${bg ? ", background: " + bg : ""}`,
+        );
+      }
+    }
+    function addPage(bg) {
+      state.pages.push({ bg: bg || null });
+      showPage(state.pages.length - 1);
+    }
+    $("#page-prev").addEventListener("click", () => state.page > 0 && showPage(state.page - 1));
+    $("#page-next").addEventListener("click", () => state.page < state.pages.length - 1 && showPage(state.page + 1));
+    $("#page-add").addEventListener("click", () => addPage());
+
     function readBoard() {
       const o = obj(state.sel);
       if (o) return readObj(o);
-      const text = state.objects.map(describe).join(". ");
+      const bg = state.pages[state.page].bg;
+      const text = (bg ? [`Background: ${bg}`] : []).concat(onPage().map(describe)).join(". ");
       readOut(text);
     }
 
@@ -4225,7 +4332,8 @@
         <div class="drawer-head"><h2 id="drawer-title" tabindex="-1">Board as a list</h2>
           <button class="icon-btn" data-close aria-label="Close">${icon("close")}</button></div>
         <p>The same board, as a list. Screen readers, switch users and anyone who wants exact values can do everything from here.</p>
-        <ul class="list-items">${state.objects
+        ${state.pages[state.page].bg ? `<p><b>Background:</b> ${esc(state.pages[state.page].bg)}</p>` : ""}
+        <ul class="list-items">${onPage()
           .map(
             (o) =>
               `<li><button data-pick="${o.id}" aria-current="${state.sel === o.id}"><b>${esc(TYPE_NAME[o.type][0].toUpperCase() + TYPE_NAME[o.type].slice(1))}</b>${esc(describe(o))}</button></li>`,
@@ -4491,6 +4599,18 @@
             select(o.id, false);
             edit(o.id);
           },
+        },
+        { label: "Add a page", kind: "Pages", run: () => addPage() },
+        state.page > 0 && { label: "Previous page", kind: "Pages", run: () => showPage(state.page - 1) },
+        state.page < state.pages.length - 1 && {
+          label: "Next page",
+          kind: "Pages",
+          run: () => showPage(state.page + 1),
+        },
+        state.mode === "teacher" && {
+          label: "New page with graph paper",
+          kind: "Pages",
+          run: () => addPage("Graph paper: a grid of squares, a heavier line every fifth"),
         },
         geo && { label: "Edit the triangle", kind: "Geometry", run: () => enterFocus(geo.id) },
         { label: "Read the board aloud", kind: "Read aloud", run: () => (deselect(), readBoard()) },
