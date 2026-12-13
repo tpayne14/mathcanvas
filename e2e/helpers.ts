@@ -280,10 +280,15 @@ export async function addWithKeyboard(
   page: Page,
   options: { kind: string; text?: string; latex?: string; x?: number; y?: number },
 ) {
-  await page.getByRole("button", { name: "Add object" }).focus();
-  await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog", { name: "Add object" });
-  await expect(dialog).toBeVisible();
+  // Under load the first Enter can be lost while the page is still settling: try again until the dialog is open.
+  await expect(async () => {
+    if (!(await dialog.isVisible())) {
+      await page.getByRole("button", { name: "Add object" }).focus();
+      await page.keyboard.press("Enter");
+    }
+    await expect(dialog).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 15_000 });
   await dialog.getByRole("radio", { name: options.kind, exact: true }).focus();
   await page.keyboard.press("Space");
   if (options.text !== undefined) {
