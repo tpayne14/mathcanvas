@@ -34,6 +34,7 @@ export type SelectTarget =
 
 export type BoardCommand =
   | { readonly kind: "undo" | "redo" | "stopReading" | "delete" | "help" | "done" | "close" | "braille" }
+  | { readonly kind: "parts"; readonly what: "start" | "next" | "previous" | "again" }
   | { readonly kind: "read"; readonly what: "selection" | "board" }
   /** `latex` is "" when no math was said: the field opens empty. */
   | { readonly kind: "addEquation" | "addGraph" | "plot"; readonly latex: string }
@@ -427,6 +428,22 @@ const BOARD_PHRASES = table<BoardCommand>([
     { kind: "read", what: "board" },
     ["read the board", "read board", "read the whole board", "read everything", "read all", "read it all"],
   ],
+  [
+    { kind: "parts", what: "start" },
+    [
+      "read in parts",
+      "read it in parts",
+      "read this in parts",
+      "read one part at a time",
+      "read it one part at a time",
+    ],
+  ],
+  [{ kind: "parts", what: "next" }, ["next part", "go to the next part", "read the next part", "next sentence"]],
+  [
+    { kind: "parts", what: "previous" },
+    ["previous part", "go back a part", "back a part", "last part", "previous sentence"],
+  ],
+  [{ kind: "parts", what: "again" }, ["say that again", "say it again", "say this part again", "repeat that part"]],
   [
     { kind: "braille" },
     [

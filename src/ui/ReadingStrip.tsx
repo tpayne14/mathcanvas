@@ -1,4 +1,5 @@
-import { Square, Volume2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, RotateCcw, Square, Volume2 } from "lucide-react";
+import { endParts, nextPart, previousPart, repeatPart, usePartReading } from "../audio/parts";
 import { stopSpeaking, useReading } from "../audio/speech";
 import { useSettings } from "../settings/settings";
 import { Button } from "./base";
@@ -9,9 +10,13 @@ import { Button } from "./base";
  * region: the speech itself is the audio, a screen reader shouldn't repeat it.
  */
 export function ReadingStrip() {
-  const { text, speaking, wordStart, wordEnd } = useReading();
+  const reading = useReading();
+  const { parts, index, active } = usePartReading();
   const highlight = useSettings((s) => s.highlightWords);
-  if (!speaking || !text) return null;
+  const { speaking, wordStart, wordEnd } = reading;
+  // Reading in parts stays up between parts, showing the part just said, so the student can go on when ready.
+  const text = speaking ? reading.text : active ? (parts[index] ?? "") : "";
+  if ((!speaking && !active) || !text) return null;
   const hasWord = highlight && wordEnd > wordStart;
   return (
     <section
@@ -35,7 +40,43 @@ export function ReadingStrip() {
         )}
       </p>
       <span aria-hidden="true" className="w-px shrink-0 self-stretch bg-line" />
-      <Button variant="quiet" iconOnly icon={<Square size={20} />} aria-label="Stop reading" onClick={stopSpeaking} />
+      {active ? (
+        <>
+          <span className="shrink-0 font-semibold" data-testid="part-count">
+            Part {index + 1} of {parts.length}
+          </span>
+          <Button
+            variant="quiet"
+            iconOnly
+            icon={<ChevronLeft size={20} />}
+            aria-label="Previous part"
+            disabled={index === 0}
+            onClick={previousPart}
+          />
+          <Button
+            variant="quiet"
+            iconOnly
+            icon={<RotateCcw size={20} />}
+            aria-label="Say this part again"
+            onClick={repeatPart}
+          />
+          <Button
+            variant="quiet"
+            iconOnly
+            icon={<ChevronRight size={20} />}
+            aria-label="Next part"
+            disabled={index >= parts.length - 1}
+            onClick={nextPart}
+          />
+        </>
+      ) : null}
+      <Button
+        variant="quiet"
+        iconOnly
+        icon={<Square size={20} />}
+        aria-label="Stop reading"
+        onClick={active ? endParts : stopSpeaking}
+      />
     </section>
   );
 }

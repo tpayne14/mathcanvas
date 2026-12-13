@@ -5,6 +5,7 @@
  * undo step and is announced like any other.
  */
 import { announce } from "../a11y/announcer";
+import { endParts, nextPart, previousPart, repeatPart, startParts } from "../audio/parts";
 import { playGraph, stopSound, useGraphSound } from "../audio/graphSound";
 import { textForBoard, textForObjects } from "../audio/useReadAloud";
 import type { CanvasController } from "../canvas";
@@ -365,6 +366,18 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
       ctx.read(textForBoard(doc, shownPage(state), backdropDoc(state)));
       return { ok: true, message: "Reading the board", announce: false };
     }
+    case "parts": {
+      if (command.what === "start") {
+        const objects = selected(doc, selection);
+        const text = objects.length
+          ? textForObjects(objects, doc)
+          : textForBoard(doc, shownPage(state), backdropDoc(state));
+        const out = startParts(text);
+        return { ok: out.ok, message: out.message, announce: false };
+      }
+      const out = command.what === "next" ? nextPart() : command.what === "previous" ? previousPart() : repeatPart();
+      return { ok: out.ok, message: out.message, announce: false };
+    }
     case "braille": {
       const formulas = selected(doc, selection).filter((o) => o.type === "equation");
       if (!formulas.length) return { ok: false, message: "Select an equation first, then ask for braille." };
@@ -381,6 +394,7 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
       const sounding = useGraphSound.getState().playing !== null;
       stopSound();
       ctx.stopReading();
+      endParts();
       return { ok: true, message: sounding ? "Stopped the graph's sound" : "Stopped reading", announce: false };
     }
 

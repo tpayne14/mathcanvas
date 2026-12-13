@@ -240,6 +240,13 @@ export function allSuggestions(): Suggestion[] {
     board("play", "Play the graph's sound", "Listen", "hear audio sonify", { kind: "play", target: null }),
     board("read-selected", "Read the selection aloud", "Listen", "speak say hear", { kind: "read", what: "selection" }),
     board("read-board", "Read the board aloud", "Listen", "speak say hear everything", { kind: "read", what: "board" }),
+    board("parts-start", "Read it in parts", "Listen", "one part at a time word problem sentence slowly", {
+      kind: "parts",
+      what: "start",
+    }),
+    board("parts-next", "Next part", "Listen", "sentence go on", { kind: "parts", what: "next" }),
+    board("parts-previous", "Previous part", "Listen", "sentence go back", { kind: "parts", what: "previous" }),
+    board("parts-again", "Say this part again", "Listen", "repeat sentence", { kind: "parts", what: "again" }),
     board("braille", "Show it in braille", "Listen", "nemeth blind dots cells write", { kind: "braille" }),
     board("stop-reading", "Stop reading", "Listen", "quiet silence", { kind: "stopReading" }),
     board("undo", "Undo", "Edit", "back take back", { kind: "undo" }),
