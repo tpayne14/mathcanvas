@@ -1,5 +1,5 @@
 import type { MathfieldElement } from "mathlive";
-import { Frame as FrameIcon, Grid2x2, FileUp, Image as ImageIcon, Layers } from "lucide-react";
+import { Calculator, Frame as FrameIcon, Grid2x2, FileUp, Image as ImageIcon, Layers } from "lucide-react";
 import { useId, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { DEFAULT_BOX_SIZE, DEFAULT_GEOMETRY_SIZE, DEFAULT_GRAPH_SIZE, DEFAULT_LINE_LENGTH } from "../doc/factories";
 import { TEMPLATES, templateInfo, type TemplateId } from "../doc/templates";
@@ -22,6 +22,7 @@ export type AddKind =
   | "picture"
   | "table"
   | "tiles"
+  | "calculator"
   | "frame"
   | "template"
   | "worksheet"
@@ -41,6 +42,7 @@ const KINDS: { value: AddKind; label: string; adds: string; icon: ReactNode }[] 
   { value: "numberLine", label: "Number line", adds: "number line", icon: TOOL_INFO.numberLine.icon },
   { value: "table", label: "Table", adds: "table", icon: TOOL_INFO.table.icon },
   { value: "tiles", label: "Algebra tiles", adds: "algebra tiles", icon: <Grid2x2 size={20} /> },
+  { value: "calculator", label: "Calculator", adds: "calculator", icon: <Calculator size={20} /> },
   { value: "geometry", label: "Geometry", adds: "geometry", icon: TOOL_INFO.geometry.icon },
   { value: "frame", label: "Frame", adds: "frame", icon: <FrameIcon size={20} /> },
   { value: "picture", label: "Picture", adds: "picture", icon: <ImageIcon size={20} /> },
@@ -146,6 +148,7 @@ function AddForm({
     kind !== "system" &&
     kind !== "table" &&
     kind !== "tiles" &&
+    kind !== "calculator" &&
     kind !== "template" &&
     kind !== "worksheet" &&
     !isPicture;
@@ -331,6 +334,11 @@ function AddForm({
         </div>
       ) : kind === "geometry" ? (
         <p className="text-muted">An empty geometry object. It opens in Geometry mode to add shapes.</p>
+      ) : kind === "calculator" ? (
+        <p className="text-muted">
+          A scientific calculator with a few lines of history. Type a sum in its details and press Enter, or press its
+          keys, or say “calculate 3 times 4”.
+        </p>
       ) : kind === "tiles" ? (
         <p className="text-muted">
           An empty set of algebra tiles. Its bar has an Add tile menu for 1, x and x squared tiles, each positive or

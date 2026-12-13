@@ -1,4 +1,6 @@
 import { DEFAULT_TILE_UNIT } from "./tiles";
+import { DEFAULT_CALCULATOR_UNIT, CALCULATOR_MAX_LINES } from "./calculator";
+import { CALCULATOR_MAX_INPUT } from "../math/calculate";
 import { DEFAULT_XBOX_UNIT } from "./xbox";
 import { DEFAULT_EQUATION_FONT_SIZE, DEFAULT_FONT_SIZE, DEFAULT_STYLE, DEFAULT_TABLE_FONT_SIZE } from "./factories";
 import { sizeOfPoints } from "./geometry";
@@ -719,6 +721,29 @@ function object(value: unknown, path: string, expectedId: string): DocObject {
         entries: { ...entry("top"), ...entry("bottom"), ...entry("left"), ...entry("right") },
         unit: o.unit === undefined ? DEFAULT_XBOX_UNIT : positive(o.unit, `${path}.unit`),
         ...(o.equation === undefined ? {} : { equation: string(o.equation, `${path}.equation`) }),
+      };
+    }
+    case "calculator": {
+      const lines =
+        o.lines === undefined
+          ? []
+          : list(o.lines, `${path}.lines`, (l, at) => {
+              const line = record(l, at);
+              return {
+                expr: string(line.expr, `${at}.expr`).slice(0, CALCULATOR_MAX_INPUT),
+                result: string(line.result, `${at}.result`).slice(0, 40),
+              };
+            });
+      if (lines.length > CALCULATOR_MAX_LINES) fail(`${path}.lines`, `can hold at most ${CALCULATOR_MAX_LINES} lines.`);
+      const angle = o.angle === undefined ? "degrees" : o.angle;
+      if (angle !== "degrees" && angle !== "radians") fail(`${path}.angle`, 'should be "degrees" or "radians".');
+      return {
+        ...base,
+        type: "calculator",
+        angle,
+        lines,
+        input: o.input === undefined ? "" : string(o.input, `${path}.input`).slice(0, CALCULATOR_MAX_INPUT),
+        unit: o.unit === undefined ? DEFAULT_CALCULATOR_UNIT : positive(o.unit, `${path}.unit`),
       };
     }
     case "frame": {

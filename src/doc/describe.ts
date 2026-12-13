@@ -12,6 +12,7 @@ import { linkName, linkOf } from "./links";
 import { crossingPoints, equationsLinkedTo } from "./linkedFunctions";
 import { effectiveTable, readTableRows, skippedNote, tablesLinkedTo } from "./tablePoints";
 import { describeTiles } from "./tiles";
+import { describeCalculator } from "./calculator";
 import { describeXbox } from "./xbox";
 import { isLineKind, objectOf, type DocObject, type Shape, type Table, type WorkspaceDocument } from "./types";
 
@@ -103,6 +104,8 @@ function describeUncached(obj: DocObject): string {
       return `${describeTable(obj)}, at ${formatPoint(obj.position)}${rotation}`;
     case "xbox":
       return `${describeXbox(obj)}, at ${formatPoint(obj.position)}${rotation}`;
+    case "calculator":
+      return `${describeCalculator(obj)}, at ${formatPoint(obj.position)}${rotation}`;
     case "tiles":
       return `${describeTiles(obj)}, at ${formatPoint(obj.position)}${rotation}`;
     case "image": {

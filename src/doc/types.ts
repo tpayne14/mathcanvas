@@ -689,8 +689,26 @@ export interface XBox extends ObjectBase {
   readonly equation?: ObjectId;
 }
 
+/** One finished line of a calculator: what was typed and its result as shown ("1.5e12"). */
+export interface CalculatorLine {
+  readonly expr: string;
+  readonly result: string;
+}
+
+/**
+ * A scientific calculator (roadmap 2.15, Track F): a short history of lines and the line being typed, worked out by
+ * src/math/calculate.ts. `unit` is the height of one line of its display in board units.
+ */
+export interface Calculator extends ObjectBase {
+  readonly type: "calculator";
+  readonly angle: "degrees" | "radians";
+  readonly lines: readonly CalculatorLine[];
+  readonly input: string;
+  readonly unit: number;
+}
+
 export type DocObject =
-  TextBlock | Shape | Freehand | Equation | Graph | Geometry | Picture | Frame | Table | Tiles | XBox;
+  TextBlock | Shape | Freehand | Equation | Graph | Geometry | Picture | Frame | Table | Tiles | XBox | Calculator;
 export type ObjectType = DocObject["type"];
 
 /** One page of a board (roadmap 2.12): a lesson is a set of them. */
@@ -766,7 +784,8 @@ export type ObjectPatch = Omit<
     Editable<Frame> &
     Editable<Table> &
     Editable<Tiles> &
-    Editable<XBox>,
+    Editable<XBox> &
+    Editable<Calculator>,
   "frameId" | "link" | "locked" | "onBackground"
 > & {
   readonly frameId?: ObjectId | null;

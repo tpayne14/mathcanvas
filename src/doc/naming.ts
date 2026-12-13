@@ -34,6 +34,8 @@ export function typeName(
       return "Algebra tiles";
     case "xbox":
       return "X-box";
+    case "calculator":
+      return "Calculator";
     case "shape":
       return obj.kind ? KIND_NAMES[obj.kind] : "Shape";
   }

@@ -145,6 +145,7 @@ const PATCHABLE: Record<DocObject["type"], ReadonlySet<string>> = {
   table: new Set(["position", "rotation", "label", "style", "size", "cells", "fontSize"]),
   tiles: new Set(["position", "rotation", "label", "style", "counts", "unit", "right", "equation"]),
   xbox: new Set(["position", "rotation", "label", "style", "a", "b", "c", "entries", "unit", "equation"]),
+  calculator: new Set(["position", "rotation", "label", "style", "angle", "lines", "input", "unit"]),
   // A frame is a plain box with a name: it can't be turned or colored, as on Excalidraw's canvas.
   frame: new Set(["position", "label", "size"]),
 };

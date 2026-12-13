@@ -210,7 +210,8 @@ export const keepsProportions = (obj: DocObject) =>
   obj.type === "equation" ||
   obj.type === "geometry" ||
   obj.type === "tiles" ||
-  obj.type === "xbox";
+  obj.type === "xbox" ||
+  obj.type === "calculator";
 
 /**
  * Resizing by dragging corner `corner` to `pointer` (canvas units): the opposite corner stays where it
@@ -320,6 +321,10 @@ export function resizeChange(obj: DocObject, r: Resize): ObjectChange | null {
     }
     case "xbox": {
       const unit = Math.max(24, tidy(obj.unit * Math.min(r.sx, r.sy)));
+      return update({ unit, position: tidyPoint(r.position) });
+    }
+    case "calculator": {
+      const unit = Math.max(16, tidy(obj.unit * Math.min(r.sx, r.sy)));
       return update({ unit, position: tidyPoint(r.position) });
     }
     case "tiles": {

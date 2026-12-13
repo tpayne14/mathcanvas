@@ -178,6 +178,9 @@ export function allSuggestions(): Suggestion[] {
     }),
     board("print-all", "Print all pages", "Go", "pdf paper save export board lesson", { kind: "print", scope: "all" }),
     board("page-delete", "Delete this page", "Edit", "remove lesson", { kind: "deletePage" }),
+    board("add-calculator", "Add a calculator", "Add", "scientific calculator sine cosine square root", {
+      kind: "addCalculator",
+    }),
     board("add-tiles", "Add algebra tiles", "Add", "x squared factoring zero pairs mat", { kind: "addTilesSet" }),
     board("tiles-mat", "Make an equation mat (tiles on each side)", "Edit", "equation algebra tiles solve balance", {
       kind: "tilesMat",

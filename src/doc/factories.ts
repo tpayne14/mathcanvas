@@ -3,6 +3,7 @@ import { parametersFor, parameterValues } from "../math/graph";
 import { numberLineRange, showsNumberLine } from "../math/numberLine";
 import { sizeOfPoints } from "./geometry";
 import { DEFAULT_TILE_UNIT } from "./tiles";
+import { DEFAULT_CALCULATOR_UNIT } from "./calculator";
 import { DEFAULT_XBOX_UNIT } from "./xbox";
 import { STROKE_COLORS } from "./palette";
 import {
@@ -26,6 +27,8 @@ import {
   type TileCounts,
   type Tiles,
   type XBox,
+  type Calculator,
+  type CalculatorLine,
   type XBoxEntries,
   NO_TILES,
   type TextBlock,
@@ -276,6 +279,30 @@ export function createXBox(init: {
     entries: init.entries ?? {},
     unit: init.unit ?? DEFAULT_XBOX_UNIT,
     ...(init.equation ? { equation: init.equation } : {}),
+  };
+}
+
+/** A scientific calculator, empty. */
+export function createCalculator(init: {
+  position: Point;
+  angle?: Calculator["angle"];
+  lines?: readonly CalculatorLine[];
+  input?: string;
+  unit?: number;
+  label?: string;
+  id?: string;
+}): Calculator {
+  return {
+    id: init.id ?? newId(),
+    type: "calculator",
+    position: init.position,
+    rotation: 0,
+    label: init.label ?? "",
+    style: DEFAULT_STYLE,
+    angle: init.angle ?? "degrees",
+    lines: init.lines ?? [],
+    input: init.input ?? "",
+    unit: init.unit ?? DEFAULT_CALCULATOR_UNIT,
   };
 }
 

@@ -22,6 +22,7 @@ import type { WorkspaceEvent } from "./doc/store";
 import {
   createFrame,
   createTable,
+  createCalculator,
   createTiles,
   DEFAULT_EQUATION_FONT_SIZE,
   DEFAULT_FONT_SIZE,
@@ -1143,15 +1144,17 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                 })
               : kind === "picture"
                 ? actions.addPicture({ position, size, src: request.src, alt: request.text.trim() })
-                : kind === "tiles"
-                  ? actions.addObjects([createTiles({ position })], "Added algebra tiles")[0]!
-                  : kind === "table"
-                    ? actions.addObjects([
-                        createTable({ position, fontSize: rememberedTextSize("table", DEFAULT_TABLE_FONT_SIZE) }),
-                      ])[0]!
-                    : kind === "frame"
-                      ? actions.addObjects([createFrame({ position, size, label: request.text.trim() })])[0]!
-                      : actions.addShape({ kind, position, size, text: request.text });
+                : kind === "calculator"
+                  ? actions.addObjects([createCalculator({ position })], "Added a calculator")[0]!
+                  : kind === "tiles"
+                    ? actions.addObjects([createTiles({ position })], "Added algebra tiles")[0]!
+                    : kind === "table"
+                      ? actions.addObjects([
+                          createTable({ position, fontSize: rememberedTextSize("table", DEFAULT_TABLE_FONT_SIZE) }),
+                        ])[0]!
+                      : kind === "frame"
+                        ? actions.addObjects([createFrame({ position, size, label: request.text.trim() })])[0]!
+                        : actions.addShape({ kind, position, size, text: request.text });
     setAddOpen(false);
     // Wait for the dialog to close (and the page to stop being inert) before moving focus.
     requestAnimationFrame(() => {
@@ -1385,8 +1388,10 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
             ? { kind: "editing", editor: boardEditing }
             : shownTool === "select" && selection.length === 1 && doc.objects[selection[0]!]?.type === "tiles"
               ? { kind: "editing", editor: "tiles" }
-              : shownTool === "select" && selection.length === 1 && doc.objects[selection[0]!]?.type === "xbox"
-                ? { kind: "editing", editor: "xbox" }
+              : shownTool === "select" &&
+                  selection.length === 1 &&
+                  (doc.objects[selection[0]!]?.type === "xbox" || doc.objects[selection[0]!]?.type === "calculator")
+                ? { kind: "editing", editor: doc.objects[selection[0]!]!.type as "xbox" | "calculator" }
                 : shownTool === "select" && selection.length
                   ? { kind: "selection" }
                   : editBackground && shownTool === "select"

@@ -12,8 +12,10 @@ import {
   type TextBlock,
   type Tiles,
   type XBox,
+  type Calculator,
 } from "../../doc/types";
 import { tileLabel, tilesLayout, totalTiles } from "../../doc/tiles";
+import { CALCULATOR_SHOWN_LINES, calculatorSize } from "../../doc/calculator";
 import { BOX_NAMES, quadraticLatex, xboxBoxes, xboxChecks, xboxSize } from "../../doc/xbox";
 import { GeometryView } from "../../ui/geometry/GeometryView";
 import { layoutText, wrapText } from "./textLayout";
@@ -184,6 +186,89 @@ function drawTiles(obj: Tiles): ReactNode {
           </g>
         );
       })}
+    </>
+  );
+}
+
+/**
+ * A scientific calculator: a box with its last few lines (each "expression = result", the result in bold) above the
+ * line being typed, which has a caret, and the angle mode in the corner. Nothing is told by color alone.
+ */
+function drawCalculator(obj: Calculator): ReactNode {
+  const u = obj.unit;
+  const { width, height } = calculatorSize(u);
+  const shown = obj.lines.slice(-CALCULATOR_SHOWN_LINES);
+  const font = Math.max(12, u * 0.62);
+  const small = Math.max(10, u * 0.4);
+  return (
+    <>
+      <rect
+        data-part="box"
+        width={width}
+        height={height}
+        rx={8}
+        fill="#ffffff"
+        stroke={obj.style.stroke}
+        strokeWidth={2}
+        vectorEffect="non-scaling-stroke"
+      />
+      {shown.map((line, i) => (
+        <g key={i} data-part="calculator-line">
+          <text
+            className="mc-text"
+            x={u * 0.4}
+            y={u * (i + 0.7)}
+            fontSize={small}
+            fill={obj.style.stroke}
+            dominantBaseline="central"
+          >
+            {line.expr}
+          </text>
+          <text
+            className="mc-text"
+            x={width - u * 0.4}
+            y={u * (i + 0.7)}
+            fontSize={font}
+            fontWeight={700}
+            fill={obj.style.stroke}
+            textAnchor="end"
+            dominantBaseline="central"
+          >
+            {`= ${line.result.replace("-", "−")}`}
+          </text>
+        </g>
+      ))}
+      <line
+        x1={0}
+        x2={width}
+        y1={u * (CALCULATOR_SHOWN_LINES + 0.1)}
+        y2={u * (CALCULATOR_SHOWN_LINES + 0.1)}
+        stroke={obj.style.stroke}
+        strokeWidth={1}
+        vectorEffect="non-scaling-stroke"
+      />
+      <text
+        data-part="calculator-input"
+        className="mc-text"
+        x={u * 0.4}
+        y={u * (CALCULATOR_SHOWN_LINES + 0.95)}
+        fontSize={font}
+        fill={obj.style.stroke}
+        dominantBaseline="central"
+      >
+        {`${obj.input}▏`}
+      </text>
+      <text
+        className="mc-text"
+        x={width - u * 0.4}
+        y={u * (CALCULATOR_SHOWN_LINES + 1.55)}
+        fontSize={small}
+        fill={obj.style.stroke}
+        textAnchor="end"
+        dominantBaseline="central"
+      >
+        {obj.angle === "degrees" ? "DEG" : "RAD"}
+      </text>
     </>
   );
 }
@@ -603,6 +688,8 @@ function drawing(obj: DocObject): ReactNode {
       return drawTiles(obj);
     case "xbox":
       return drawXBox(obj);
+    case "calculator":
+      return drawCalculator(obj);
     case "frame":
       return drawFrame(obj);
     case "geometry":

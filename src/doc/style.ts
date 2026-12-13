@@ -31,6 +31,7 @@ export function styleParts(obj: DocObject): StyleParts {
     case "table":
     case "tiles":
     case "xbox":
+    case "calculator":
       return { stroke: true, fill: false, width: false };
   }
 }

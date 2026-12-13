@@ -382,6 +382,8 @@ describe("voice commands for algebra tiles", () => {
     ["please add x tile", add(1, "x")],
     ["remove an x tile", { ...add(1, "x"), change: "remove" }],
     ["take away two negative ones", { ...add(2, "one", "negative"), change: "remove" }],
+    ["add a calculator", { kind: "addCalculator" }],
+    ["scientific calculator", { kind: "addCalculator" }],
     ["add tiles", { kind: "addTilesSet" }],
     ["new algebra tiles", { kind: "addTilesSet" }],
     ["remove zero pairs", { kind: "tilesZeroPairs" }],

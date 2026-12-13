@@ -9,6 +9,7 @@ import {
   createTable,
   createTiles,
   createXBox,
+  createCalculator,
   createFreehand,
   createGeometry,
   createGraph,
@@ -227,6 +228,7 @@ const KIND_TYPES: readonly DocObject["type"][] = [
   "table",
   "tiles",
   "xbox",
+  "calculator",
 ];
 
 /** Random objects with this id, one arbitrary per kind (frameId set later). */
@@ -330,6 +332,18 @@ function objectKinds(id: string): fc.Arbitrary<DocObject>[] {
       )
       .map(([c, a, b, cc, entries]) =>
         withCommon(createXBox({ id, position: c.position, label: c.label, a, b, c: cc, entries }), c),
+      ),
+    fc
+      .tuple(
+        common,
+        fc.constantFrom<"degrees" | "radians">("degrees", "radians"),
+        fc.array(fc.record({ expr: fc.string({ maxLength: 20 }), result: fc.string({ maxLength: 12 }) }), {
+          maxLength: 6,
+        }),
+        fc.string({ maxLength: 30 }),
+      )
+      .map(([c, angle, lines, input]) =>
+        withCommon(createCalculator({ id, position: c.position, label: c.label, angle, lines, input }), c),
       ),
   ];
 }

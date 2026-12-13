@@ -12,6 +12,7 @@ import {
   Square,
   Grid2x2,
   X as XIcon,
+  Calculator as CalculatorIcon,
   Table as TableIcon,
   Triangle,
   Type,
@@ -52,6 +53,7 @@ function iconFor(obj: DocObject): ReactNode {
   if (obj.type === "table") return <TableIcon size={ICON_SIZE} />;
   if (obj.type === "tiles") return <Grid2x2 size={ICON_SIZE} />;
   if (obj.type === "xbox") return <XIcon size={ICON_SIZE} />;
+  if (obj.type === "calculator") return <CalculatorIcon size={ICON_SIZE} />;
   if (obj.type === "graph") {
     return showsNumberLine(obj.display, obj.functions) ? (
       <MoveHorizontal size={ICON_SIZE} />

@@ -69,6 +69,8 @@ export type BoardCommand =
   | { readonly kind: "template"; readonly id: TemplateId; readonly newPage: boolean }
   /** A new, empty set of algebra tiles in the middle of the view. */
   | { readonly kind: "addTilesSet" }
+  /** Put a scientific calculator on the board (Track F). */
+  | { readonly kind: "addCalculator" }
   /** Algebra tiles added or taken away: "add two x tiles". On the selected set, the only set, or a new one. */
   | {
       readonly kind: "changeTiles";
@@ -294,6 +296,19 @@ const BOARD_PHRASES = table<BoardCommand>([
       "take off the background",
       "move this off the background",
       "move it off the background",
+    ],
+  ],
+  [
+    { kind: "addCalculator" },
+    [
+      "add a calculator",
+      "new calculator",
+      "add calculator",
+      "put a calculator on the board",
+      "scientific calculator",
+      "show a calculator",
+      "open a calculator",
+      "bring up a calculator",
     ],
   ],
   [

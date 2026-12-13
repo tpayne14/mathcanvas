@@ -7,7 +7,15 @@
 import { playGraph, stopSound, useGraphSound } from "../audio/graphSound";
 import { textForBoard, textForObjects } from "../audio/useReadAloud";
 import type { CanvasController } from "../canvas";
-import { createEquation, createTiles, createXBox, DEFAULT_BOX_SIZE, DEFAULT_FONT_SIZE } from "../doc/factories";
+import { calculatorSize, DEFAULT_CALCULATOR_UNIT } from "../doc/calculator";
+import {
+  createCalculator,
+  createEquation,
+  createTiles,
+  createXBox,
+  DEFAULT_BOX_SIZE,
+  DEFAULT_FONT_SIZE,
+} from "../doc/factories";
 import {
   applyMatMove,
   changeTiles,
@@ -693,6 +701,16 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
       return {
         ok: true,
         message: `${lastChange(ctx, "Deleted the page")}. Say undo to bring it back. Now on ${pageAnnouncement(now.doc, shownPage(now))}`,
+        announce: false,
+      };
+    }
+    case "addCalculator": {
+      const size = calculatorSize(DEFAULT_CALCULATOR_UNIT);
+      const [added] = actions.addObjects([createCalculator({ position: centred(ctx, size) })], "Added a calculator");
+      actions.select([added!.id]);
+      return {
+        ok: true,
+        message: `${lastChange(ctx, "Added a calculator")}. Type a sum in Details, or say “calculate 3 times 4”`,
         announce: false,
       };
     }

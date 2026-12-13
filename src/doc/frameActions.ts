@@ -1,4 +1,5 @@
 import { tilesSize } from "./tiles";
+import { calculatorSize } from "./calculator";
 import { xboxSize } from "./xbox";
 import { hasInlineMath, splitInlineMath } from "./inlineMath";
 import type { ObjectChange } from "./actions";
@@ -121,6 +122,10 @@ export function estimatedBounds(objects: readonly DocObject[]): Bounds | null {
         return [o.position, { x: x + o.size.width, y: y + o.size.height }];
       case "xbox": {
         const { width, height } = xboxSize(o.unit);
+        return [o.position, { x: x + width, y: y + height }];
+      }
+      case "calculator": {
+        const { width, height } = calculatorSize(o.unit);
         return [o.position, { x: x + width, y: y + height }];
       }
       case "tiles": {

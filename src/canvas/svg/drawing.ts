@@ -1,4 +1,5 @@
 import { tilesSize } from "../../doc/tiles";
+import { calculatorSize } from "../../doc/calculator";
 import { xboxSize } from "../../doc/xbox";
 import { layoutText } from "./textLayout";
 import { hasInlineMath } from "../../doc/inlineMath";
@@ -177,6 +178,10 @@ export function localBox(obj: DocObject): Bounds {
     }
     case "xbox": {
       const { width, height } = xboxSize(obj.unit);
+      return { minX: 0, minY: 0, maxX: width, maxY: height };
+    }
+    case "calculator": {
+      const { width, height } = calculatorSize(obj.unit);
       return { minX: 0, minY: 0, maxX: width, maxY: height };
     }
     case "tiles": {
