@@ -345,6 +345,21 @@ How it works (decided here, so F1 to F3 agree):
 
 **Step F4. Check the track.** The same calculation worked with only the keyboard, only voice, two switches and dwell only (counting pointer presses); axe in every theme at Largest with the calculator on the board and its details open; a Track F section of `docs/screen-reader-checklist.md`; roadmap 2.15 Done; teacher page and prototype updated (a calculator in the prototype); both republished.
 
+### Track G: moving through an equation, spoken (2.16)
+
+Added 13 December 2026 by the worker. MathLive already lets the arrow keys move into and out of a numerator, denominator, exponent, subscript and root, and writes what it moved into to a live region a screen reader reads. Two things are missing: the text it writes has speech markup in it (`<mark name="9p750"/>`, `<break time="150ms"/>`), which a screen reader reads out as it is, and there is no way to ask where you are. Every step works with the keyboard, a switch, dwell and voice, and uses only tokens.
+
+How it works (decided here, so G1 and G2 agree):
+
+- **Clean moves:** `src/ui/math/speech.ts` turns MathLive's announcement into plain words (marks removed, a break becomes a comma, quotes around a letter dropped, runs of spaces made one) and a watcher on each math field's live regions rewrites them when MathLive writes them. `plainLetters`, which every math field already calls, installs it, so every field in the app gets it.
+- **Where am I:** the field's own `speak` command, with the formula's "parent" or "all" scope, spoken through the app's own speech (`src/audio/speech.ts`) and written to the app's live region so it is read with or without speech on. Reached by a key (Alt + W in a math field, chosen because it is free there), a button in the field's bar, voice ("where am I", "read this part", "read the whole formula") and the command box.
+
+**Step G1. Clean moves.** The cleaner and the watcher. Tests: unit tests of `cleanSpeech` (marks, breaks, quotes, spaces, plain text left alone, a property test that no "<" is left); an e2e that moves left through `\frac{3}{4}+x^2+\sqrt{5}` and checks that every announcement is plain words and names numerator, denominator, superscript and square root as it enters and leaves them.
+
+**Step G2. Where am I.** The key, the button, voice and the command box; the key's hint in `src/ui/hints.ts`. Tests: the voice parser; an e2e that asks where it is inside a denominator and in the whole formula, by key, by voice and by the button.
+
+**Step G3. Check the track.** Moving through and asking where you are in `\frac{3}{4}+x^2` with only the keyboard, only voice, two switches and dwell only (counting pointer presses); axe in every theme at Largest with the field and its button; a Track G section of `docs/screen-reader-checklist.md`; roadmap 2.16 Done; teacher page updated and republished; the prototype's formula keys updated if they show it.
+
 ### After these
 
 In the roadmap's order: 2.10 to 2.15 (2.8 is Track A above), then 2.16 onward. The project manager refills the board from them as the tracks finish. The rare sync merge bug (on the board) stays low priority.
