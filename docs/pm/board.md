@@ -31,7 +31,7 @@ Nothing now.
 
 ## In progress
 
-- **G1. Clean moves in a math field** (2.16, Track G, written in [`phase2-plan.md`](../phase2-plan.md)), claimed 13 December 2026. Session https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL
+- **G2. Where am I, in a math field** (2.16, Track G), claimed 13 December 2026. Session https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL
 
 ---
 
@@ -39,7 +39,7 @@ Nothing now.
 
 From 12 December 2026, one Sonnet session builds, with no subagents (the owner's decision). It works through [`sonnet-handoff.md`](sonnet-handoff.md) in order, one step at a time:
 
-1. **2.16, Track G** (G1 in progress; G2 and G3 in [`phase2-plan.md`](../phase2-plan.md)): moving through an equation, spoken.
+1. **2.16, Track G** (G1 done, G2 in progress; G3 in [`phase2-plan.md`](../phase2-plan.md)): moving through an equation, spoken.
 2. **2.17 to 2.21**, then the next roadmap items, as the handoff says.
 
 **Low priority, whenever it turns up:** **Sync: a shape left out after a rare merge.** The random three-store sync test (`sync.test.ts`) finds, about once in 25,000 runs, a shape that merges into one with no `size`. Its client ids come from the seed, so a failure replays from the seed fast-check prints: replay it, find the commands, and keep that object whole as `shapeContent` does for kind and points.
@@ -47,6 +47,8 @@ From 12 December 2026, one Sonnet session builds, with no subagents (the owner's
 ---
 
 ## Done
+
+- **G1. Clean moves in a math field** (2.16, Track G), 13 December 2026: the live regions of every math field are plain words, not speech markup; `e2e/math-moves.spec.ts`. Session https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL
 
 - **F4. Check Track F** (2.15 Done), 13 December 2026: `e2e/track-f.spec.ts` (keyboard, voice, two switches, dwell, axe in every theme at Largest); checklist section 6b-7; prototype entries republished. Session https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL
 

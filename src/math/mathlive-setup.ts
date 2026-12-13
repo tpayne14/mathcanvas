@@ -11,6 +11,7 @@ import { MathfieldElement } from "mathlive";
 import "mathlive/fonts.css";
 import "mathlive/static.css";
 import { ce } from "./engine";
+import { cleanAnnouncements } from "../ui/math/speech";
 
 MathfieldElement.fontsDirectory = null;
 MathfieldElement.soundsDirectory = null;
@@ -25,6 +26,8 @@ const DIFFERENTIALS = new Set(["dx", "dy", "dt"]);
  * calculus differential, but in school algebra (y = dx + c) it's d times x.
  */
 export function plainLetters(field: MathfieldElement): void {
+  // Every math field is set up here, so each also gets plain words for what it says as the cursor moves (2.16).
+  cleanAnnouncements(field);
   field.inlineShortcuts = Object.fromEntries(
     Object.entries(field.inlineShortcuts).filter(([keys]) => !DIFFERENTIALS.has(keys)),
   );
