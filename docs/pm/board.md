@@ -31,7 +31,7 @@ Nothing now.
 
 ## In progress
 
-Nothing now.
+- **E4. Check Track E** (2.14), claimed 13 December 2026. Session https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL
 
 ---
 
