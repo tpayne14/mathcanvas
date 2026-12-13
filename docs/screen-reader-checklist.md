@@ -214,6 +214,17 @@ Run with NVDA and VoiceOver. Nothing here holds a release up on its own: list ev
 - [ ] A switch or dwell user can add a calculator and work out a sum without a pointer press.
 - [ ] In every theme and at the Largest size the display and keys are told by words and shape, never by color alone.
 
+## 6b-8. Moving through an equation (Phase 2, Track G)
+
+Run with NVDA and VoiceOver. Nothing here holds a release up on its own: list every ❌ and ⚠️ as an issue. The automated checks (axe in every theme at the Largest button size, and moving and asking where you are with the keyboard only, by voice, with two switches and with dwell, in `e2e/track-g.spec.ts`) don't replace listening.
+
+- [ ] In a math field with 3/4 + √5, the arrow keys announce each move in plain words ("start of denominator", "end of numerator", "out of square root"): never "mark", "break" or a number-and-letter code.
+- [ ] Alt + W, the "Where am I" button beside the math keyboard button, and saying "where am I" each say the part you are in ("You are in 4, inside …") and then "The whole formula: three quarter, plus, the square root of 5".
+- [ ] At the top level of the formula the answer is only the whole formula.
+- [ ] In an empty field it says "The formula is empty".
+- [ ] The Where am I button has an accessible name that includes the field's name, and a switch or dwell user can use it without a pointer press.
+- [ ] The same works in the formula fields of Add object, the graph panel and the solving steps.
+
 ## 6c. Pictures
 
 - [ ] A pasted or dropped picture announces "Added Picture 1. Describe it in the details panel so it can be read aloud", and its outline entry reads "Picture 1, Picture", then "…not described yet".

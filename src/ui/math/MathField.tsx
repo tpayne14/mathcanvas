@@ -1,10 +1,11 @@
 import type { MathfieldElement } from "mathlive";
-import { Keyboard } from "lucide-react";
+import { Keyboard, MapPin } from "lucide-react";
 import { useEffect, useId, useRef } from "react";
 import { plainLetters } from "../../math/mathlive-setup";
 import { Button } from "../base";
 import { FIELD_LOOK, FIELD_SIZE } from "../fields";
 import { bigKeyboardChosen, showMathKeyboard } from "./keyboardPolicy";
+import { sayWhereAmI } from "./whereAmI";
 
 declare module "react" {
   // eslint-disable-next-line @typescript-eslint/no-namespace
@@ -101,6 +102,18 @@ export function MathField({ label, value, onInput, onCommit, hint, fieldRef }: M
           aria-label={`Math keyboard for ${label}`}
           tooltip="Show the math keyboard"
           onClick={showKeyboard}
+        />
+        <Button
+          icon={<MapPin size={20} />}
+          iconOnly
+          aria-label={`Where am I in ${label}`}
+          tooltip="Say where the cursor is (Alt + W)"
+          onClick={() => {
+            const field = ref.current;
+            if (!field) return;
+            field.focus();
+            sayWhereAmI(field);
+          }}
         />
       </div>
       {hint ? (

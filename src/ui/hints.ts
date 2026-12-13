@@ -54,7 +54,7 @@ export const TOOL_HINTS: Record<AppTool, Hint> = {
 
 export const EDITOR_HINTS: Record<EditorKind, Hint> = {
   text: [key("Enter", "new line"), key("Esc", "done")],
-  formula: [words("Type the math"), key("Enter", "done"), key("Esc", "done")],
+  formula: [words("Type the math"), key("Enter", "done"), key("Esc", "done"), key("Alt+W", "where am I")],
   table: [key("Tab", "next cell"), key("Enter", "next row"), key("Ctrl+Enter", "insert row"), key("Esc", "done")],
   graph: [words("Type a function"), key("Enter", "done"), key("Esc", "done")],
   xbox: [

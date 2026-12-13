@@ -31,6 +31,7 @@ import {
   type FieldCommand,
 } from "./commands";
 import { nextTermStop, previousTermStop } from "./cursor";
+import { whereAmI } from "../ui/math/whereAmI";
 import { withSpokenPunctuation } from "./punctuation";
 import { microphoneSupported, openMicrophone, QUIET_LEVEL, quietAdvice, type Microphone } from "./microphone";
 import {
@@ -281,6 +282,11 @@ function runMathFieldCommand(el: MathfieldElement, command: FieldCommand): { ok:
     case "stopReading":
       stopSpeaking();
       return { ok: true, message: "Stopped reading" };
+    case "whereAmI": {
+      const where = whereAmI(el);
+      readAloud(where);
+      return { ok: true, message: where };
+    }
     case "move":
       return moveCursor(el, command.how);
     case "choose": {

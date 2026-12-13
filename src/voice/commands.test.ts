@@ -331,6 +331,15 @@ describe("moving the cursor in a math field", () => {
   });
 });
 
+describe("asking where the cursor is in a math field (2.16)", () => {
+  it.each(["where am I", "Where am I?", "which part am I in", "where is the cursor"])("“%s”", (heard) => {
+    expect(fieldCommand([heard], "math")).toEqual({ kind: "command", command: { kind: "whereAmI" }, heard });
+  });
+  it("is not a command in a text box", () => {
+    expect(fieldCommand(["where am I"], "text")).toBeNull();
+  });
+});
+
 describe("choosing a suggestion by voice (Step M8)", () => {
   it.each([
     ["choose one", 1],

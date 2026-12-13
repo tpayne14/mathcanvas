@@ -12,6 +12,7 @@ import "mathlive/fonts.css";
 import "mathlive/static.css";
 import { ce } from "./engine";
 import { cleanAnnouncements } from "../ui/math/speech";
+import { whereAmIKey } from "../ui/math/whereAmI";
 
 MathfieldElement.fontsDirectory = null;
 MathfieldElement.soundsDirectory = null;
@@ -28,6 +29,7 @@ const DIFFERENTIALS = new Set(["dx", "dy", "dt"]);
 export function plainLetters(field: MathfieldElement): void {
   // Every math field is set up here, so each also gets plain words for what it says as the cursor moves (2.16).
   cleanAnnouncements(field);
+  whereAmIKey(field);
   field.inlineShortcuts = Object.fromEntries(
     Object.entries(field.inlineShortcuts).filter(([keys]) => !DIFFERENTIALS.has(keys)),
   );

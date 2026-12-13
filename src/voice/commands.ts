@@ -150,7 +150,7 @@ const CHOOSE_ENTRIES: [FieldCommand, string[]][] = CHOOSE_WORDS.map((words, i) =
 export type CursorMove = "left" | "right" | "nextTerm" | "previousTerm" | "outOfParent" | "start" | "end";
 
 export type FieldCommand =
-  | { readonly kind: "done" | "undo" | "redo" | "clear" | "backspace" | "read" | "stopReading" }
+  | { readonly kind: "done" | "undo" | "redo" | "clear" | "backspace" | "read" | "stopReading" | "whereAmI" }
   | { readonly kind: "move"; readonly how: CursorMove }
   /** "Choose two": the second suggestion above the big keyboard (Step M8). */
   | { readonly kind: "choose"; readonly n: number };
@@ -1068,6 +1068,10 @@ const MATH_FIELD_PHRASES = table<FieldCommand>([
     ["read", "read it", "read this", "read that", "read it back", "read back", "read aloud", "read it aloud"],
   ],
   [{ kind: "stopReading" }, ["stop", "stop reading", "stop talking", "be quiet"]],
+  [
+    { kind: "whereAmI" },
+    ["where am i", "where am i in the formula", "where is the cursor", "which part am i in", "what part am i in"],
+  ],
   ...CHOOSE_ENTRIES,
   [{ kind: "move", how: "left" }, ["left", "move left", "go left", "cursor left", "one left", "back one"]],
   [{ kind: "move", how: "right" }, ["right", "move right", "go right", "cursor right", "one right", "forward one"]],
