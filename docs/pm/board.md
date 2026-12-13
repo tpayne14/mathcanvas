@@ -31,7 +31,7 @@ Nothing now.
 
 ## In progress
 
-Nothing now.
+- **E2. Print and save as PDF** (2.14, Track E) — claimed 13 December 2026, session https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL
 
 ---
 
