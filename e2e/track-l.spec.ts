@@ -144,7 +144,11 @@ test.describe("Track L with two switches only", () => {
     await page.keyboard.press("Escape");
     await page.keyboard.press("Enter");
     // The ring: Board, the graph (which selects it), then Details and the jump button.
-    await choose(page, "Board", "Graph 1", "Details");
+    await choose(page, "Board", "Graph 1");
+    // Choosing the graph may leave the ring in its action bar (Edit, Listen, … Back): Back steps out of it.
+    await scanTo(page, /^(Details|Back)$/);
+    if ((await labelText(page)) === "Back") await choose(page, "Back");
+    await choose(page, "Details");
     // The first choice of Details opens the panel; the second reads it in parts, each tried until the jump button.
     await choose(page, "Details");
     const jump = async () => {
