@@ -247,6 +247,17 @@ Run with NVDA and VoiceOver. Nothing here holds a release up on its own: list ev
 - [ ] The dimmed objects are still reachable and read by Tab and the outline; focus mode changes only how the board looks.
 - [ ] The reading strip and the focus banner are reached by the switch ring as "Reading and focus".
 
+## 6b-11. Color-coded terms (Phase 2, Track J)
+
+Run with NVDA and VoiceOver, and with the Look and text settings in each theme (light, dark, high contrast). Nothing here holds a release up on its own: list every ❌ and ⚠️ as an issue. The automated checks (axe in every theme at the Largest button size, turning it on by keyboard, the command box, voice, two switches and dwell, in `e2e/color-terms.spec.ts` and `e2e/track-j.spec.ts`, and the contrast of every color in every theme in `src/design/tokens.test.ts`) don't replace looking and listening.
+
+- [ ] Settings → Look and text has "Color-coded terms", off to begin with, with its description read. Turning it on is announced ("on").
+- [ ] With 3x + 5 = x + 2 on the board, terms with x are blue and underlined, numbers orange with a line over them, and each side of the equals sign has its own pale tint. A person who can't tell colors apart can still tell the kinds by the lines.
+- [ ] In dark and high contrast the colors read as clearly as in light (they are worked back through the dark board's inversion), and the plain signs between terms are still easy to see.
+- [ ] With the equation selected, its details say "Like terms: 3 x and minus x; 5 and 2." and Read aloud says it after the equation.
+- [ ] "Color the terms" and "plain terms" (voice) and "Color the terms" (command box) turn it on and off, and say so.
+- [ ] A system of equations, a fraction and a formula with brackets are colored sensibly; a matrix or a formula it can't read is left plain.
+
 ## 6c. Pictures
 
 - [ ] A pasted or dropped picture announces "Added Picture 1. Describe it in the details panel so it can be read aloud", and its outline entry reads "Picture 1, Picture", then "…not described yet".

@@ -474,8 +474,7 @@
   }
   #app.color-terms .term.tc {
     color: var(--term-c);
-    text-decoration: underline dotted 2.5px;
-    text-underline-offset: 7px;
+    text-decoration: overline solid 2px;
   }
   .reading {
     background: color-mix(in srgb, var(--accent) 16%, transparent);
@@ -3934,7 +3933,7 @@
       showBar();
       say(
         on
-          ? "Terms with x are blue and underlined. Numbers are orange with a dotted underline."
+          ? "Terms with x are blue and underlined. Numbers are orange with a line over them. Like terms match, and each side of the equation has its own tint."
           : "Terms are plain again.",
       );
     }
