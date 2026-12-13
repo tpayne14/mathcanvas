@@ -1,8 +1,9 @@
 import type { MathfieldElement } from "mathlive";
-import { Frame as FrameIcon, Grid2x2, Image as ImageIcon, Layers } from "lucide-react";
+import { Frame as FrameIcon, Grid2x2, FileUp, Image as ImageIcon, Layers } from "lucide-react";
 import { useId, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { DEFAULT_BOX_SIZE, DEFAULT_GEOMETRY_SIZE, DEFAULT_GRAPH_SIZE, DEFAULT_LINE_LENGTH } from "../doc/factories";
 import { TEMPLATES, templateInfo, type TemplateId } from "../doc/templates";
+import { WORKSHEET_MAX_BYTES, WORKSHEET_MAX_SHEETS, worksheetRefusal } from "../doc/worksheet";
 import type { Point, ShapeKind } from "../doc/types";
 import { useSettings } from "../settings/settings";
 import { Button, Dialog, Field } from "./base";
@@ -23,6 +24,7 @@ export type AddKind =
   | "tiles"
   | "frame"
   | "template"
+  | "worksheet"
   | ShapeKind;
 
 /** The tiles, in the Design canvas's order, then Picture (which the canvas leaves out but the dialog keeps). */
@@ -44,6 +46,8 @@ const KINDS: { value: AddKind; label: string; adds: string; icon: ReactNode }[] 
   { value: "picture", label: "Picture", adds: "picture", icon: <ImageIcon size={20} /> },
   // A teacher's: it goes on the locked background (Track D, step D3).
   { value: "template", label: "Template", adds: "template", icon: <Layers size={20} /> },
+  // A teacher's: a PDF or picture becomes pages with the sheet on each page's locked background (Track E, step E1).
+  { value: "worksheet", label: "Worksheet", adds: "worksheet", icon: <FileUp size={20} /> },
 ];
 
 export interface AddRequest {
@@ -59,6 +63,8 @@ export interface AddRequest {
   size: { width: number; height: number };
   /** Templates: which one, put on the locked background. */
   template?: TemplateId;
+  /** Worksheets: the PDF or picture chosen. */
+  file?: File;
 }
 
 export interface AddObjectDialogProps {
@@ -125,7 +131,8 @@ function AddForm({
   const [template, setTemplate] = useState<TemplateId>("coordinatePlane");
   // Templates make what a student can't remove, so they are a teacher's to add.
   const teacher = useSettings((s) => s.mode) === "teacher";
-  const kinds = teacher ? KINDS : KINDS.filter((k) => k.value !== "template");
+  const kinds = teacher ? KINDS : KINDS.filter((k) => k.value !== "template" && k.value !== "worksheet");
+  const [worksheet, setWorksheet] = useState<File | null>(null);
   const [picture, setPicture] = useState<{ src: string; width: number; height: number; name: string } | null>(null);
   const fileId = useId();
 
@@ -140,6 +147,7 @@ function AddForm({
     kind !== "table" &&
     kind !== "tiles" &&
     kind !== "template" &&
+    kind !== "worksheet" &&
     !isPicture;
 
   const choosePicture = async (file: File | undefined) => {
@@ -198,6 +206,17 @@ function AddForm({
       setError("Choose the picture file to add.");
       return;
     }
+    if (kind === "worksheet" && !worksheet) {
+      setError("Choose the worksheet file to bring in: a PDF or a picture.");
+      return;
+    }
+    if (kind === "worksheet" && worksheet) {
+      const why = worksheetRefusal(worksheet);
+      if (why) {
+        setError(why);
+        return;
+      }
+    }
     if (isBox && (w <= 0 || h <= 0)) {
       setError("Width and height must be more than 0.");
       return;
@@ -207,6 +226,7 @@ function AddForm({
       return;
     }
     onAdd({
+      ...(kind === "worksheet" && worksheet ? { file: worksheet } : {}),
       template,
       kind: kind === "system" ? "equation" : kind,
       text,
@@ -286,6 +306,27 @@ function AddForm({
           <p className="text-muted">
             {templateInfo(template).name} goes on the page's locked background, under everything. Students can't move or
             delete it. Switch on Edit the background in the Aa panel to change it.
+          </p>
+        </div>
+      ) : kind === "worksheet" ? (
+        <div className="flex flex-col gap-1">
+          <label htmlFor={`${fileId}-worksheet`} className="text-(length:--mc-text-sm) text-muted">
+            Worksheet file (PDF or picture)
+          </label>
+          <input
+            id={`${fileId}-worksheet`}
+            type="file"
+            accept="application/pdf,.pdf,image/*"
+            className={TEXT_AREA}
+            onChange={(e) => {
+              setWorksheet(e.target.files?.[0] ?? null);
+              setError("");
+            }}
+          />
+          <p className="text-muted">
+            Each sheet of a PDF becomes a page of its own, named Worksheet p. 1, 2 and so on, with the sheet on the
+            page's locked background. Students can't move or delete it. The file is read in this browser: nothing is
+            uploaded. A PDF can have up to {WORKSHEET_MAX_SHEETS} pages and be {WORKSHEET_MAX_BYTES / (1024 * 1024)} MB.
           </p>
         </div>
       ) : kind === "geometry" ? (

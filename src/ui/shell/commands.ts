@@ -160,6 +160,15 @@ export function allSuggestions(): Suggestion[] {
         },
       ),
     ]),
+    board(
+      "worksheet-import",
+      "Bring in a worksheet (PDF or picture) as pages",
+      "Add",
+      "import pdf teacher file sheet",
+      {
+        kind: "importWorksheet",
+      },
+    ),
     board("page-delete", "Delete this page", "Edit", "remove lesson", { kind: "deletePage" }),
     board("add-tiles", "Add algebra tiles", "Add", "x squared factoring zero pairs mat", { kind: "addTilesSet" }),
     board("tiles-mat", "Make an equation mat (tiles on each side)", "Edit", "equation algebra tiles solve balance", {

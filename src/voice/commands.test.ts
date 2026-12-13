@@ -499,6 +499,9 @@ describe("voice commands for pages", () => {
     ["add a coordinate plane template", { kind: "template", id: "coordinatePlane", newPage: false }],
     ["add cornell notes", { kind: "template", id: "cornell", newPage: false }],
     ["new page with graph paper", { kind: "template", id: "graphPaper", newPage: true }],
+    ["import a worksheet", { kind: "importWorksheet" }],
+    ["bring in a worksheet", { kind: "importWorksheet" }],
+    ["new pages from a worksheet", { kind: "importWorksheet" }],
     ["add a page from the frayer model template", { kind: "template", id: "frayer", newPage: true }],
     ["make a new page with a number line", { kind: "template", id: "numberLine", newPage: true }],
   ])("“%s”", (said, command) => {

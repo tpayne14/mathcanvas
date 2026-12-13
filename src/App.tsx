@@ -57,6 +57,8 @@ import { templateInfo } from "./doc/templates";
 import { BackgroundList } from "./ui/BackgroundList";
 import { OutlinePanel } from "./ui/OutlinePanel";
 import { PageBar, PagesPanel } from "./ui/PageControls";
+import { importWorksheetFile } from "./ui/worksheet";
+import { registerWorksheetHandler } from "./ui/worksheetPicker";
 import { ReadingStrip } from "./ui/ReadingStrip";
 import { SettingsDialog } from "./ui/SettingsDialog";
 import { ShortcutsDialog } from "./ui/ShortcutsDialog";
@@ -190,6 +192,14 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   useEffect(() => {
     if (mode !== "teacher") actions.editBackground(false);
   }, [mode, actions]);
+  // A worksheet chosen from the pages panel, the page menu, the command box or voice becomes pages (Track E).
+  useEffect(
+    () =>
+      registerWorksheetHandler((file) => {
+        void importWorksheetFile(file, { addWorksheet: (sheets) => actions.addWorksheet(sheets), say: announce });
+      }),
+    [actions],
+  );
   const page = useWorkspace(shownPage, workspace);
   const pages = useWorkspace((s) => pagesOf(s.doc), workspace);
   const selection = useWorkspace((s) => s.selection, workspace);
@@ -1039,6 +1049,15 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
 
   const onAdd = (request: AddRequest) => {
     const { kind, position, size } = request;
+    if (kind === "worksheet") {
+      setAddOpen(false);
+      if (request.file)
+        void importWorksheetFile(request.file, {
+          addWorksheet: (sheets) => actions.addWorksheet(sheets),
+          say: announce,
+        });
+      return;
+    }
     if (kind === "template") {
       const made = actions.addTemplate(request.template ?? "coordinatePlane", { at: position });
       setAddOpen(false);

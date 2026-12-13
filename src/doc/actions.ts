@@ -15,6 +15,7 @@ import {
   type FrameActions,
 } from "./frameActions";
 import { createTemplate, templateInfo, type TemplateId } from "./templates";
+import { sheetPicture, worksheetPageName, WORKSHEET_MAX_SHEETS, type Sheet } from "./worksheet";
 import { frameContents } from "./frames";
 import { currentPageId, newPage, pageObjectIds, pageTarget, stampPage, type PageTarget } from "./pages";
 import { canLink, linkName, webLink } from "./links";
@@ -176,6 +177,13 @@ export interface WorkspaceActions extends MathActions, FrameActions, GeometryAct
    * board has as many pages as it can.
    */
   addTemplate(id: TemplateId, options?: { at?: Point; newPage?: boolean }): DocObject[] | null;
+  /**
+   * Brings a worksheet in (Track E, step E1): one new page after this one for each sheet, named "Worksheet p. 3",
+   * with the sheet as a picture on that page's locked background, its top-left at (40, 40). One undo step. The
+   * first new page is gone to. `firstSheet` numbers the page names (a PDF's own page number). Null if there are no
+   * sheets, too many, or the board would have more pages than it can.
+   */
+  addWorksheet(sheets: readonly Sheet[], options?: { firstSheet?: number }): DocObject[] | null;
   /**
    * Adds a page after the one being looked at and goes to it (one undo step). A name is optional (an unnamed page
    * is told by its place). Null if the board has as many pages as it can.
@@ -653,6 +661,34 @@ export function createActions(store: WorkspaceStore): WorkspaceActions {
       if (!ok) return null;
       store.getState().setPage(page.id);
       return objects;
+    },
+
+    addWorksheet(sheets, options = {}) {
+      const state = store.getState();
+      const pages = pagesOf(state.doc);
+      if (sheets.length === 0 || sheets.length > WORKSHEET_MAX_SHEETS) return null;
+      if (pages.length + sheets.length > PAGES_MAX) return null;
+      const here = pages.findIndex((p) => p.id === currentPageId(state.doc, state.page));
+      const first = options.firstSheet ?? 1;
+      const made = sheets.map((sheet, i) => {
+        const name = worksheetPageName(first + i);
+        const page = newPage(name);
+        return { page, picture: sheetPicture(sheet, { x: 40, y: 40 }, page.id, name) };
+      });
+      const ok = run(
+        {
+          type: "batch",
+          commands: [
+            ...made.map(({ page }, i) => ({ type: "addPage" as const, page, index: here + 1 + i })),
+            { type: "add", entries: made.map(({ picture }) => ({ object: picture })) },
+          ],
+        },
+        sheets.length === 1 ? "Brought in a worksheet as a page" : `Brought in a worksheet as ${sheets.length} pages`,
+        { select: [] },
+      );
+      if (!ok) return null;
+      store.getState().setPage(made[0]!.page.id);
+      return made.map(({ picture }) => picture);
     },
 
     editBackground(on) {

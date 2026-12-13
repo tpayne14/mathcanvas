@@ -2,7 +2,7 @@
 
 Kept by the project manager, as [its playbook](playbook.md) says. Any session that takes on work claims it under "In progress" first, so two sessions don't do the same thing.
 
-**Last updated:** 13 December 2026 (Phase 2 step D4, Track D checked, 2.12 Done; before that: Phase 2 step C4, Track C checked, 2.11 Done; before that: Phase 2 step D3, templates, done; [`phase2-plan.md`](../phase2-plan.md)).
+**Last updated:** 13 December 2026 (Phase 2 step E1, a worksheet brought in as pages; before that: Phase 2 step D4, Track D checked, 2.12 Done; before that: Phase 2 step C4, Track C checked, 2.11 Done; before that: Phase 2 step D3, templates, done; [`phase2-plan.md`](../phase2-plan.md)).
 
 ---
 
@@ -31,7 +31,7 @@ Nothing now.
 
 ## In progress
 
-- **E1. Import a PDF or picture as pages** (2.14, Track E) — claimed 13 December 2026, session https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL
+Nothing now.
 
 ---
 
@@ -39,7 +39,7 @@ Nothing now.
 
 From 12 December 2026, one Sonnet session builds, with no subagents (the owner's decision). It works through [`sonnet-handoff.md`](sonnet-handoff.md) in order, one step at a time:
 
-1. **2.14, Track E** (steps E1 to E4 in [`phase2-plan.md`](../phase2-plan.md)): import a PDF or picture worksheet as pages, print and save as PDF, and a print-friendly worksheet.
+1. **2.14, Track E** (E1 done; steps E2 to E4 in [`phase2-plan.md`](../phase2-plan.md)): import a PDF or picture worksheet as pages, print and save as PDF, and a print-friendly worksheet.
 2. **2.15** A scientific calculator on the board.
 3. **2.16 to 2.21**, then the next roadmap items, as the handoff says.
 
@@ -48,6 +48,8 @@ From 12 December 2026, one Sonnet session builds, with no subagents (the owner's
 ---
 
 ## Done
+
+- **E1. Import a PDF or picture as pages** (2.14, Track E), 13 December 2026: `src/doc/worksheet.ts`, `actions.addWorksheet`, `src/ui/worksheet.ts` (PDF.js bundled, its worker on the page so Trusted Types and the CSP stay as they are), Add object → Worksheet, the pages panel, the command box and voice; `e2e/worksheet.spec.ts`. Session https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL
 
 - **D4. Check Track D** (2.12 Done), 13 December 2026: `e2e/track-d.spec.ts` (keyboard, voice, two switches, dwell, axe in every theme at Largest); pages and a graph-paper template added to the prototype and republished; checklist section 6b-5. Session https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL
 

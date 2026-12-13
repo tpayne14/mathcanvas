@@ -11,6 +11,11 @@ fc.configureGlobal({ seed: 20261130, interruptAfterTimeLimit: 30_000, markInterr
 
 afterEach(() => cleanup());
 
+// jsdom draws on a canvas if `@napi-rs/canvas` is installed, and `pdfjs-dist` installs it as an optional dependency.
+// The tests were written for jsdom without one (no 2D context, so text is estimated, not measured), and CI must see
+// the same as a laptop whichever way optional dependencies were installed, so a canvas has no context here.
+HTMLCanvasElement.prototype.getContext = (() => null) as unknown as HTMLCanvasElement["getContext"];
+
 // jsdom has no layout engine and only partial <dialog> support.
 if (typeof HTMLDialogElement !== "undefined" && !HTMLDialogElement.prototype.showModal) {
   HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {

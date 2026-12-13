@@ -1,10 +1,21 @@
-import { Layers, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, FilePlus2, Pencil, Trash2 } from "lucide-react";
+import {
+  FileUp,
+  Layers,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
+  FilePlus2,
+  Pencil,
+  Trash2,
+} from "lucide-react";
 import { useId, useState } from "react";
 import { Button, ButtonGroup, Dialog, Field, Menu, type MenuItem } from "./base";
 import { ISLAND } from "./base/styles";
 import type { WorkspaceActions } from "../doc/actions";
 import { TEMPLATES } from "../doc/templates";
 import { useSettings } from "../settings/settings";
+import { openWorksheetPicker } from "./worksheetPicker";
 import { pageName, PAGE_NAME_MAX, type ObjectId, type Page } from "../doc/types";
 
 export interface PageControlsProps {
@@ -141,7 +152,14 @@ export function PageBar(props: PageControlsProps) {
   const items: MenuItem[] = [
     { label: "Add a page", icon: <FilePlus2 size={18} />, onSelect: () => void actions.addPage() },
     ...(teacher
-      ? [{ label: "New page from template…", icon: <Layers size={18} />, onSelect: () => setTemplating(true) }]
+      ? [
+          { label: "New page from template…", icon: <Layers size={18} />, onSelect: () => setTemplating(true) },
+          {
+            label: "New pages from a worksheet…",
+            icon: <FileUp size={18} />,
+            onSelect: () => void openWorksheetPicker(),
+          },
+        ]
       : []),
     { label: "Name this page", icon: <Pencil size={18} />, onSelect: () => setRenaming(true) },
     { label: "Move this page earlier", disabled: at === 0, onSelect: () => void actions.movePage(at) },
@@ -248,6 +266,11 @@ export function PagesPanel(props: PageControlsProps) {
         {teacher ? (
           <Button icon={<Layers size={18} />} onClick={() => setTemplating(true)}>
             New page from template
+          </Button>
+        ) : null}
+        {teacher ? (
+          <Button icon={<FileUp size={18} />} onClick={() => void openWorksheetPicker()}>
+            New pages from a worksheet
           </Button>
         ) : null}
       </ButtonGroup>

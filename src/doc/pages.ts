@@ -131,10 +131,17 @@ export function backgroundTopLevel(backdrop: WorkspaceDocument): ObjectId[] {
   });
 }
 
-/** What is said for the background: "Background: Graph paper, Worksheet". */
+/**
+ * What is said for the background: "Background: Graph paper, Worksheet". A picture that has been described (or a
+ * worksheet's own words, which are kept as its description) is told with what it shows: "Worksheet p. 1: Solve…".
+ */
 export function backgroundSpeech(backdrop: WorkspaceDocument): string {
   return `Background: ${backgroundTopLevel(backdrop)
-    .map((id) => displayName(backdrop.objects[id]!))
+    .map((id) => {
+      const o = backdrop.objects[id]!;
+      const alt = o.type === "image" ? o.alt.trim() : "";
+      return alt ? `${displayName(o)}: ${alt}` : displayName(o);
+    })
     .join(", ")}`;
 }
 

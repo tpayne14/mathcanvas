@@ -666,6 +666,15 @@ describe("the locked background under concurrent edits", () => {
             else if (kind === 3) act.setBackground(some, false);
             else if (kind === 4 && pick % 3 === 0)
               act.addTemplate(TEMPLATE_IDS[pick % TEMPLATE_IDS.length]!, { newPage: pick % 2 === 0 });
+            else if (kind === 4 && pick % 3 === 1)
+              act.addWorksheet(
+                Array.from({ length: (pick % 3) + 1 }, () => ({
+                  src: "data:image/png;base64,AA==",
+                  width: 600,
+                  height: 800,
+                  text: "x",
+                })),
+              );
             else if (kind === 4)
               act.addObjects([createShape({ kind: "rectangle", position: { x: n, y: 0 }, id: `d${who}-${n++}` })]);
             else if (kind === 5) act.clear();

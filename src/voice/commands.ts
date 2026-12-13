@@ -56,6 +56,8 @@ export type BoardCommand =
   | { readonly kind: "renamePage"; readonly name: string }
   /** The page being looked at taken away, with what's on it (undo brings it back). */
   | { readonly kind: "deletePage" }
+  /** Bring a worksheet (a PDF or a picture) in as pages (Track E). */
+  | { readonly kind: "importWorksheet" }
   /**
    * The page's locked background (Track D, step D2): read what's on it, unlock it for a teacher to edit or lock it
    * again, and put the selection on it or take it off.
@@ -190,6 +192,17 @@ const BOARD_PHRASES = table<BoardCommand>([
   [
     { kind: "page", to: "previous" },
     ["previous page", "go to the previous page", "go to previous page", "go back a page", "back a page", "page back"],
+  ],
+  [
+    { kind: "importWorksheet" },
+    [
+      "import a worksheet",
+      "bring in a worksheet",
+      "add a worksheet",
+      "new pages from a worksheet",
+      "import a pdf",
+      "import a picture worksheet",
+    ],
   ],
   [{ kind: "page", to: "first" }, ["first page", "go to the first page", "go to first page", "back to the first page"]],
   [{ kind: "page", to: "last" }, ["last page", "go to the last page", "go to last page"]],

@@ -35,6 +35,7 @@ import {
 } from "../doc/xbox";
 import { displayName } from "../doc/naming";
 import { templateInfo } from "../doc/templates";
+import { openWorksheetPicker } from "../ui/worksheetPicker";
 import {
   backdropDoc,
   backgroundSpeech,
@@ -663,6 +664,13 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
         message: `${command.newPage ? "Added a page with" : "Added"} the ${info.name} template on the background: ${info.structure}`,
         announce: true,
       };
+    }
+    case "importWorksheet": {
+      if (useSettings.getState().mode !== "teacher")
+        return { ok: false, message: "Only a teacher can bring in a worksheet. Switch to Teacher mode first." };
+      if (!openWorksheetPicker())
+        return { ok: false, message: "Bringing in a worksheet isn't ready yet. Try again in a moment." };
+      return { ok: true, message: "Choose the worksheet file: a PDF or a picture", announce: true };
     }
     case "deletePage": {
       if (pagesOf(state.doc).length > 1 && !state.editBackground && hasBackground(shownDoc(state)))
