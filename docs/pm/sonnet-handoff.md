@@ -52,7 +52,7 @@ Commit messages carry no model names. End them with the attribution lines the se
 
 For each, start with a short track section in `phase2-plan.md`, written like Tracks B to D: three or four steps, each with a Tests: line, and a final check step. Push it with the first claim, then build the steps in order.
 
-3. **2.14. Import a PDF or image worksheet as pages, and export to PDF and to a print-friendly worksheet.**
+3. **2.14. Import a PDF or image worksheet as pages, and export to PDF and to a print-friendly worksheet.** Steps E1 to E4 are written in `phase2-plan.md`, Track E (13 December 2026); follow them rather than writing a new track section.
    - Import becomes pages with the worksheet on the locked background (D2 and D3 give the parts).
    - Everything stays on the device. Load no third-party scripts at runtime. Any PDF library must be a well-known, maintained npm package that is bundled.
    - If it can't be done without a new kind of outside dependency, stop and ask the owner on the board under "Needs a decision".

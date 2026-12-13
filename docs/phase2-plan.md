@@ -296,6 +296,37 @@ How pages work (decided here, so D1 to D3 agree):
 
 **Step D4. Check the track.** A lesson (three pages, one from a template, a worksheet behind another) made and worked through with only the keyboard, only voice, two switches and dwell only (counting pointer presses); axe in every theme at Largest with the page switcher and a template; read-aloud of each page; a Track D section of `docs/screen-reader-checklist.md`; roadmap 2.12 and 2.13 Done.
 
+### Track E: worksheets in and out (2.14)
+
+Added 13 December 2026 by the planner. A teacher brings a PDF or picture worksheet in as pages, with each sheet on that page's locked background (Track D's parts). A board goes out as a PDF or a print-friendly worksheet. Everything happens on the device: nothing is uploaded, no service is called and no script is loaded at runtime. Every step works with the keyboard, a switch, dwell and voice, is read aloud, never relies on color alone, and uses only tokens.
+
+How it works (decided here, so E1 to E3 agree):
+
+- **Reading a PDF:** use `pdfjs-dist` (Mozilla's PDF.js, Apache-2.0, which the AGPL accepts), bundled by Vite, with its worker bundled too and no CDN. Pin the version in `package.json` and note it in the README's licenses. Each PDF page is drawn to a canvas at a width capped by `MAX_PICTURE_SIDE` (`src/ui/pictures.ts`), so boards stay quick to save, and stored as a picture (`type: "image"`, a data URL). PDF.js runs with `isEvalSupported: false` and no scripting. A PDF over 30 pages or 25 MB is refused with a plain reason. If PDF.js can't run under the page's Trusted Types and CSP without loosening them, stop and ask the owner under "Needs a decision" on the board before changing either.
+- **The worksheet's words:** PDF.js gives a page's text. It goes in the picture's `alt`, trimmed to a sane length, so read-aloud and screen readers can read the worksheet. A picture worksheet gets the usual empty `alt` and a prompt to describe it.
+- **Exporting:** the board is already SVG (`src/canvas/svg/boardPicture.ts` makes a picture of objects with their fonts), so each page is one picture. "Print or save as PDF" opens the browser's print dialog on a print-only view: one page per board page, white background, black text, background included, and no UI. The browser's own "Save as PDF" makes the file, so no PDF-writing library is added. A print-friendly worksheet is the same view with the students' work left out (the background and the teacher's objects only) and a name and date line at the top.
+
+**Step E1. Import a PDF or picture as pages.**
+
+- Add object → "Worksheet (PDF or picture)", the List drawer's pages panel ("New pages from a worksheet…"), the command box, and voice ("import a worksheet") open the file picker.
+- A PDF becomes one new page per sheet, each named "Worksheet p. 3", with the sheet as a locked background picture filling the page's top-left at its real proportions. A picture becomes one page. It is all one undo step (a batch of `addPage` plus `add`), with progress said aloud ("Reading page 4 of 12").
+- Teacher mode only, as templates are. A student who asks by voice is told to switch.
+- Tests: unit tests for the size cap, the page naming, the alt text and the refusals (too many pages, too big, not a PDF); a sync property test that adds a batch; an e2e that imports a small two-page PDF fixture (committed under `e2e/fixtures`, made by the test suite or by hand with no personal content) and checks two pages, each with a locked background and read-aloud text.
+
+**Step E2. Print and save as PDF.**
+
+- A print-only view (`@media print` and a print container) renders every page of the board, or just the current one, as its board picture, one per printed page, scaled to fit A4 or Letter (the browser's choice), with the page name in the footer.
+- "Print or save as PDF…" in the main menu, the command box ("print the board", "print this page") and voice. Before printing, a small dialog asks "All pages" or "This page", using the usual dialog parts.
+- Tests: unit tests for the page list and scaling; an e2e that calls `page.pdf()` in Chromium on the print view and checks the page count and that the text of a text box is in it, plus axe on the dialog.
+
+**Step E3. A print-friendly worksheet.**
+
+- The same view with only the background and objects a teacher added (a new `byTeacher` flag set as objects are added in Teacher mode; old objects count as the teacher's), the students' work left out, and a "Name ______ Date ______" line at the top. A teacher prints blank copies of a lesson they built.
+- "Print as a worksheet…" beside the print entry, with the same choices, the command box and voice.
+- Tests: unit tests for the filter (old boards, Teacher and Student objects); a sync test for the flag; an e2e with `page.pdf()` that checks a student's text is left out and the name line is there.
+
+**Step E4. Check the track.** A two-page PDF imported, written on and printed with only the keyboard, only voice, two switches and dwell only (counting pointer presses); axe in every theme at Largest on the import progress and the print dialog; a Track E section of `docs/screen-reader-checklist.md`; roadmap 2.14 Done; teacher page and prototype updated (a Worksheet tile and the print dialog).
+
 ### After these
 
 In the roadmap's order: 2.10 to 2.15 (2.8 is Track A above), then 2.16 onward. The project manager refills the board from them as the tracks finish. The rare sync merge bug (on the board) stays low priority.

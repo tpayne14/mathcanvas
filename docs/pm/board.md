@@ -38,7 +38,7 @@ Nothing now.
 From 12 December 2026, one Sonnet session builds, with no subagents (the owner's decision). It works through [`sonnet-handoff.md`](sonnet-handoff.md) in order, one step at a time:
 
 1. **D4. Check Track D** (2.12 and 2.13), then 2.12 Done.
-2. **2.14** Import a PDF or image worksheet as pages, and export to PDF and print.
+2. **2.14, Track E** (steps E1 to E4 in [`phase2-plan.md`](../phase2-plan.md)): import a PDF or picture worksheet as pages, print and save as PDF, and a print-friendly worksheet.
 3. **2.15** A scientific calculator on the board.
 4. **2.16 to 2.21**, then the next roadmap items, as the handoff says.
 
