@@ -149,8 +149,10 @@ test.describe("Track L with two switches only", () => {
     await scanTo(page, /^(Details|Back)$/);
     if ((await labelText(page)) === "Back") await choose(page, "Back");
     await choose(page, "Details");
-    // The first choice of Details opens the panel; the second reads it in parts, each tried until the jump button.
-    await choose(page, "Details");
+    // Choosing Details opens the panel and, if it was not open yet, the ring comes back to the top: choose it again
+    // so the ring reads it in parts, each tried until the jump button.
+    await expect.poll(() => labelText(page)).not.toBe("Details");
+    if (!/, part \d+$/.test(await labelText(page))) await choose(page, "Details");
     const jump = async () => {
       for (let part = 1; part <= 12; part++) {
         await scanTo(page, new RegExp(`^.*, part ${part}$`));
