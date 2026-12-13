@@ -88,7 +88,7 @@ For each, start with a short track section in `phase2-plan.md`, written like Tra
 
 ## 4. Known test state (12 December 2026)
 
-- **Known failure:** `e2e/keyboard.spec.ts:107` (skip links) has failed since before Phase 2. Fix it if there's time; don't count it as a new failure.
+- **Skip links:** `e2e/keyboard.spec.ts` "skip links are the first things on the page" used to fail in full runs. It passed alone and in all three full runs on 13 December 2026, so it is no longer a known failure; if it fails again under load, treat it as a load flake.
 - **Load flakes:** these have failed only under full-run load and pass alone. If one fails twice in a row, find the cause, as A5 did for `board.spec.ts:2001`.
   - `context-bar.spec.ts` (table toolbar after Escape, partly fixed)
   - `solving.spec.ts:294` and `:335`
