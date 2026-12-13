@@ -71,7 +71,7 @@ For each, start with a short track section in `phase2-plan.md`, written like Tra
 - **Table fill:** it uses only the first y = f(x).
 - **Voice "link to graph":** done 13 December 2026: "link to graph 2" or "link it to the second graph" names the graph.
 - **Compound functions:** an and/or function can't be a placed region's edge in Interactive graphing (C2's note).
-- **Single-point holes:** a hole at one point inside a piece isn't marked (C3's note).
+- **Single-point holes:** done 13 December 2026 for piecewise functions (an open circle where the pieces skip one place); a rational function's removable hole is still not marked.
 - **The X-box and the equation mat:** they can't be filled in on the board itself, only in the details, the bar, voice and the command box.
 - **Low priority:** the rare sync merge bug on the board ("Up next").
 

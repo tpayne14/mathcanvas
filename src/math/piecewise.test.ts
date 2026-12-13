@@ -148,3 +148,32 @@ describe("a piecewise function where a graph's functions are used", () => {
     expect(onKeptSides(sides, -2, 0)).toBe(true);
   });
 });
+
+describe("a single point a piece skips (a hole)", () => {
+  it("is an open circle where two pieces meet but neither holds", () => {
+    expect(ends(cases("x&x<2", "x&x>2"))).toEqual([{ x: 2, y: 2, open: true }]);
+  });
+
+  it("is found where the pieces differ, as an open end on each side, with no extra hole mark", () => {
+    const marks = ends(cases("x&x<2", "x+1&x>2"));
+    expect(marks.filter((m) => m.open)).toHaveLength(2);
+    expect(marks.every((m) => m.x === 2)).toBe(true);
+  });
+
+  it("finds one at a half and one at a tidy decimal, between the samples", () => {
+    expect(ends(cases("1&x<-1.5", "1&x>-1.5"))).toEqual([{ x: -1.5, y: 1, open: true }]);
+    expect(ends(cases("x&x<1.3", "x&x>1.3"))).toEqual([{ x: 1.3, y: 1.3, open: true }]);
+  });
+
+  it("finds one in a small view, and a tidy one in a large view", () => {
+    const small = { xMin: -1, xMax: 1, yMin: -1, yMax: 1 };
+    expect(ends(cases("x&x<0.3", "x&x>0.3"), small)).toEqual([{ x: 0.3, y: 0.3, open: true }]);
+    const large = { xMin: -500, xMax: 500, yMin: -500, yMax: 500 };
+    expect(ends(cases("2&x<130", "2&x>130"), large)).toEqual([{ x: 130, y: 2, open: true }]);
+  });
+
+  it("is not a mark where the function simply isn't defined on one side or is a pole", () => {
+    expect(ends(cases("1/x&x\\ne0", "5&x=0"))).toEqual([]);
+    expect(ends(cases("\\sqrt{x}&x\\ge0", "0&x<0")).every((m) => m.x === 0)).toBe(true);
+  });
+});

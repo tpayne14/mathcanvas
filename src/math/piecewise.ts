@@ -76,7 +76,42 @@ export function pieceMarks(f: (t: number) => number, from: number, to: number, s
     prevT = t;
     prev = v;
   }
+  addHoles(f, from, to, marks);
   return marks;
+}
+
+/** A tidy step (1, 2 or 5 times a power of ten) giving about this many places across the view. */
+function tidyStep(width: number, places: number): number {
+  const raw = width / places;
+  const power = 10 ** Math.floor(Math.log10(raw));
+  const unit = raw / power;
+  return (unit < 1.5 ? 1 : unit < 3.5 ? 2 : unit < 7.5 ? 5 : 10) * power;
+}
+
+/**
+ * A single place a piece skips (x < 2 and x > 2, or x ≠ 2): between samples it is invisible, so the places a
+ * person types (whole numbers, halves, tenths, in a step suited to the view) are tried. It is a hole where the
+ * function isn't defined at the place but both sides, a hair away, agree on a value: an open circle at that value.
+ */
+function addHoles(f: (t: number) => number, from: number, to: number, marks: PieceMark[]) {
+  const width = to - from;
+  if (!(width > 0)) return;
+  const eps = width * 1e-7;
+  // The coarse step is the places across the view; the fine one is a tenth of it (1.3, 130).
+  const coarse = tidyStep(width, 40);
+  for (const step of [coarse, coarse / 10]) {
+    const first = Math.ceil(from / step);
+    for (let k = first; k * step < to && marks.length < MAX_MARKS; k++) {
+      const at = Math.round(k * step * 1e9) / 1e9 + 0;
+      if (at <= from || at >= to || marks.some((m) => same(m.at, at))) continue;
+      if (Number.isFinite(f(at))) continue;
+      const [left, right] = [f(at - eps), f(at + eps)];
+      if (!Number.isFinite(left) || !Number.isFinite(right)) continue;
+      if (Math.abs(left) > POLE || Math.abs(right) > POLE) continue;
+      if (Math.abs(left - right) > 1e-3 * (1 + Math.abs(left) + Math.abs(right))) continue;
+      marks.push({ at, value: Math.round(((left + right) / 2) * 1e6) / 1e6 + 0, open: true });
+    }
+  }
 }
 
 type Readable = Extract<ParsedFunction, { ok: true }>;

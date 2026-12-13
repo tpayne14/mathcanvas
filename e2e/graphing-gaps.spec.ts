@@ -192,6 +192,19 @@ test.describe("compound inequalities", () => {
 });
 
 test.describe("piecewise functions", () => {
+  test("a single place the pieces skip is marked with a hollow ring and told", async ({ page }) => {
+    await fakeRecognition(page);
+    await fakeSpeech(page);
+    await openApp(page);
+    await focusBoard(page);
+    await talk(page, "graph y equals x for x is less than 1.3 and x for x is greater than 1.3");
+    await talk(page, "done");
+    await outlineItems(page).first().click();
+    const marks = page.getByTestId("piecewise-marks");
+    await expect(marks.locator('[data-mark="open"]')).toHaveCount(1);
+    await expect(details(page)).toContainText("Open circle (not included) at (1.3, 1.3)");
+  });
+
   test("entered as cases, drawn with a hollow ring and a filled dot at a jump, told and explored", async ({
     page,
   }, testInfo) => {

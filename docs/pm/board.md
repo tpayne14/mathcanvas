@@ -16,6 +16,7 @@ Decisions and blockers only the owner can clear. Each says what it holds up.
 
 ### Not holding anything up yet
 
+- **Table fill with several functions (handoff 3.3):** a linked table's y column fills from the graph's first plain y = f(x) only. Letting the table choose which function would need a new field on the table (and the link dialog, the command layer and sync). Say if you want it, and which way: a numbered choice in the link dialog, or "the function selected on the graph".
 - **Braille (2.17):** Nemeth braille is built with the Speech Rule Engine (Apache-2.0), not MathCAT (no usable package; a WebAssembly build would need the Content-Security-Policy loosened). Two owner items, neither holding anything up: have a braille transcriber check the output and say what is wrong, and say whether UEB technical braille is needed (it would need MathCAT, or tables a transcriber writes and checks).
 
 - **The NLnet grant application (0.1):** a draft asking NLnet's NGI Zero fund for a free review of the end-to-end design is in [`grants/nlnet-application.md`](../grants/nlnet-application.md). Fill in the marked blanks, check the next deadline on nlnet.nl and send it when you choose. Phase 3 doesn't wait on it: it starts with the simpler design (section 0 of the security design, the owner's decision of 13 December 2026).
@@ -46,6 +47,8 @@ Track L (2.21) is done and so is every item of Phase 2 in the roadmap table. **N
 ---
 
 ## Done
+
+- **Loose end: single-point holes in a piecewise function**, 13 December 2026: where a piecewise function skips one place (`x<1.3` and `x>1.3` pieces, or `x\ne1.3`), the graph now draws an open circle there, the details say "Open circle (not included) at (1.3, 1.3)" and the sound explorer says it, as for any other open end. `addHoles` in `piecewise.ts` tries the places a person types (a step suited to the view, and a tenth of it) and marks one where the function is undefined but both sides, a hair away, agree. A plain rational function's hole (x²−1)/(x−1) is not marked: only piecewise functions get piece ends. Session https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL
 
 - **Loose end: voice "link to graph" among several graphs**, 13 December 2026: "link to graph 2", "link it to the second graph" or "link the equation to graph one" links the selected equation or table to that graph; plain "link to graph" still needs one graph, or two things selected. `LINK_TO_PATTERN` in `commands.ts`. Session https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL
 
