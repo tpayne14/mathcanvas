@@ -690,6 +690,11 @@ export function SolveSteps({ equation, actions, onClose, canvas, read }: SolveSt
                 ) : null}
               </p>
             ) : null}
+            {hintsOn && equation.solving?.hintsUsed ? (
+              <p data-testid="hints-used" className="mt-2 text-(length:--mc-text-base) text-muted">
+                Hints used: {equation.solving.hintsUsed}
+              </p>
+            ) : null}
           </>
         )}
       </div>
@@ -721,11 +726,6 @@ export function SolveSteps({ equation, actions, onClose, canvas, read }: SolveSt
             onClick={nextHint}
             data-solve-hint=""
           />
-        ) : null}
-        {hintsOn && equation.solving?.hintsUsed ? (
-          <span className="text-(length:--mc-text-base) text-muted" data-testid="hints-used">
-            Hints used: {equation.solving.hintsUsed}
-          </span>
         ) : null}
         {read.supported ? (
           read.speaking ? (

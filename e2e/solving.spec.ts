@@ -58,7 +58,8 @@ test.describe("solving step by step, on the board", () => {
     page,
   }, testInfo) => {
     await openApp(page);
-    await startSolving(page, "2x+3=7");
+    // High enough that the bar's menu has room below it, with the hint count under the lines.
+    await startSolving(page, "2x+3=7", 300);
 
     // On the board, not over it: no dialog, the shell and its key hint are there, the first field has focus, empty.
     await expect(page.getByRole("dialog")).toHaveCount(0);
