@@ -136,9 +136,10 @@ export interface CanvasController {
   edit(id: ObjectId): boolean;
   /**
    * A picture of the page as it is drawn now (its locked background and its objects, equations and graphs
-   * included), as SVG code, for printing. Null if the page is empty.
+   * included), as SVG code, for printing; `withoutStudents` leaves out what a student added (a worksheet). Null
+   * if there is nothing to draw.
    */
-  pagePicture(): Promise<{ svg: string; width: number; height: number } | null>;
+  pagePicture(options?: { withoutStudents?: boolean }): Promise<{ svg: string; width: number; height: number } | null>;
   /** Does what the right-click menu does (duplicate, lock, delete…) to the selection: one undo step. */
   runAction(action: BoardAction): void;
 }

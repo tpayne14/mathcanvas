@@ -667,7 +667,7 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
       };
     }
     case "print": {
-      if (!requestPrint(command.scope))
+      if (!requestPrint(command.scope, command.worksheet === true))
         return { ok: false, message: "Printing isn't ready yet. Try again in a moment." };
       return {
         ok: true,

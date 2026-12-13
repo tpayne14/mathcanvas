@@ -27,6 +27,26 @@ async function twoPages(page: Page) {
   await addWithKeyboard(page, { kind: "Text", text: "second page words", x: 100, y: 100 });
 }
 
+const choose = async (page: Page, name: "Student" | "Teacher") => {
+  await page.getByRole("button", { name: "Display", exact: true }).click();
+  await page.getByRole("radio", { name }).click();
+  await page.keyboard.press("Escape");
+};
+
+/** The text of each page of a PDF. */
+async function pdfWords(pdf: Buffer): Promise<string[]> {
+  const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const task = pdfjs.getDocument({ data: new Uint8Array(pdf) });
+  const doc = await task.promise;
+  const words: string[] = [];
+  for (let n = 1; n <= doc.numPages; n++) {
+    const content = await (await doc.getPage(n)).getTextContent();
+    words.push(content.items.map((item) => ("str" in item ? item.str : "")).join(" "));
+  }
+  await task.destroy();
+  return words;
+}
+
 test.describe("print or save as PDF", () => {
   test("the menu asks which pages; all pages become one printed page each, and the board stays where it was", async ({
     page,
@@ -86,5 +106,66 @@ test.describe("print or save as PDF", () => {
     await page.keyboard.press("Enter");
     await expect(page.getByRole("dialog", { name: "Print or save as PDF" })).toBeVisible();
     await expect.poll(() => lastAnnouncement(page)).toBeDefined();
+  });
+});
+
+test.describe("print as a worksheet", () => {
+  test("leaves out what a student wrote, keeps what a teacher built, and has a name and date line on each page", async ({
+    page,
+  }, testInfo) => {
+    await stubPrint(page);
+    await openApp(page);
+    // A student writes first (Student mode is the default), then the teacher builds on a second page.
+    await addWithKeyboard(page, { kind: "Text", text: "student answer", x: 100, y: 100 });
+    await choose(page, "Teacher");
+    await addWithKeyboard(page, { kind: "Text", text: "teacher question one", x: 100, y: 300 });
+    await page.getByTestId("pages-panel").getByRole("button", { name: "Add a page", exact: true }).click();
+    await addWithKeyboard(page, { kind: "Text", text: "teacher question two", x: 100, y: 100 });
+
+    await chooseFromMenu(page, "Print as a worksheet");
+    const dialog = page.getByRole("dialog", { name: "Print as a worksheet" });
+    await expect(dialog).toBeVisible();
+    await expectAccessible(page, testInfo, "print-worksheet-dialog");
+    await dialog.getByRole("button", { name: /^All pages/ }).click();
+    await expect.poll(() => prints(page)).toBe(1);
+    await expect(root(page).locator(".print-name-line")).toHaveCount(2);
+    await expect(root(page).locator(".print-name-line").first()).toContainText("Name");
+    await expect(root(page).locator(".print-name-line").first()).toContainText("Date");
+
+    await page.emulateMedia({ media: "print" });
+    const words = await pdfWords(await page.pdf({ preferCSSPageSize: true }));
+    await page.emulateMedia({ media: "screen" });
+    expect(words).toHaveLength(2);
+    expect(words[0]).toContain("teacher question one");
+    expect(words[0]).not.toContain("student answer");
+    expect(words[0]).toContain("Name");
+    expect(words[1]).toContain("teacher question two");
+    await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+
+    // The same board printed as itself keeps the student's work.
+    await page.keyboard.press("Escape");
+    await focusBoard(page);
+    await page.keyboard.press("/");
+    await page.keyboard.type("print all pages");
+    await expect(page.getByRole("listbox", { name: "Things to do" }).getByRole("option").first()).toBeVisible();
+    await page.keyboard.press("Enter");
+    await expect.poll(() => prints(page)).toBe(2);
+    await page.emulateMedia({ media: "print" });
+    const whole = await pdfWords(await page.pdf({ preferCSSPageSize: true }));
+    await page.emulateMedia({ media: "screen" });
+    expect(whole[0]).toContain("student answer");
+    expect(whole[0]).not.toContain("Name ___");
+  });
+
+  test("the command box and the voice words reach it", async ({ page }) => {
+    await stubPrint(page);
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Text", text: "anything", x: 100, y: 100 });
+    await focusBoard(page);
+    await page.keyboard.press("/");
+    await page.keyboard.type("print as a worksheet");
+    await expect(page.getByRole("listbox", { name: "Things to do" }).getByRole("option").first()).toBeVisible();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("dialog", { name: "Print as a worksheet" })).toBeVisible();
   });
 });

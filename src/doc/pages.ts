@@ -179,6 +179,28 @@ export function stampPage(command: Command, page: ObjectId): Command {
   };
 }
 
+/**
+ * The command with `byStudent` written on each added object that has none, when the person adding is a student
+ * (Track E, step E3). A teacher's objects carry nothing, as every object did before.
+ */
+export function stampAuthor(command: Command, student: boolean): Command {
+  if (!student) return command;
+  if (command.type === "batch") {
+    const commands = command.commands.map((c) => stampAuthor(c, student));
+    return commands.every((c, i) => c === command.commands[i]) ? command : { ...command, commands };
+  }
+  if (command.type !== "add") return command;
+  if (command.entries.every((e) => e.object.byStudent === true || e.object.onBackground === true)) return command;
+  return {
+    ...command,
+    entries: command.entries.map((e) =>
+      e.object.byStudent === true || e.object.onBackground === true
+        ? e
+        : { ...e, object: { ...e.object, byStudent: true } as DocObject },
+    ),
+  };
+}
+
 /** What a view reads from the store: the document and the page being looked at. */
 interface Shown {
   readonly doc: WorkspaceDocument;

@@ -215,10 +215,10 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   );
   const page = useWorkspace(shownPage, workspace);
   const pages = useWorkspace((s) => pagesOf(s.doc), workspace);
-  const [printOpen, setPrintOpen] = useState(false);
+  const [printOpen, setPrintOpen] = useState<false | "board" | "worksheet">(false);
   // Print or save as PDF: each page is drawn in turn, then the browser's print dialog opens (Track E, step E2).
   const doPrint = useCallback(
-    (scope: PrintScope) => {
+    (scope: PrintScope, worksheet = false) => {
       const frames = () =>
         new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
       void printBoard(
@@ -230,11 +230,12 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
             await frames();
             await frames();
           },
-          picture: async () => (await canvas.current?.pagePicture()) ?? null,
+          picture: async (withoutStudents) => (await canvas.current?.pagePicture({ withoutStudents })) ?? null,
           say: announce,
           print: () => window.print(),
         },
         scope,
+        { worksheet },
       ).then((printed) => {
         if (!printed) announce("There is nothing to print.");
       });
@@ -243,9 +244,9 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   );
   useEffect(
     () =>
-      registerPrintHandler((scope) => {
-        if (scope) doPrint(scope);
-        else setPrintOpen(true);
+      registerPrintHandler((scope, worksheet) => {
+        if (scope) doPrint(scope, worksheet);
+        else setPrintOpen(worksheet ? "worksheet" : "board");
       }),
     [doPrint],
   );
@@ -1263,7 +1264,13 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     },
     { label: "Open file", icon: <FolderOpen size={20} />, onSelect: () => fileInput.current?.click() },
     { label: "Save file", icon: <Download size={20} />, onSelect: onExport },
-    { label: "Print or save as PDF", icon: <Printer size={20} />, onSelect: () => setPrintOpen(true), dialog: true },
+    { label: "Print or save as PDF", icon: <Printer size={20} />, onSelect: () => setPrintOpen("board"), dialog: true },
+    {
+      label: "Print as a worksheet",
+      icon: <Printer size={20} />,
+      onSelect: () => setPrintOpen("worksheet"),
+      dialog: true,
+    },
     {
       label: "Settings",
       icon: <Settings size={20} />,
@@ -1858,7 +1865,13 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
         onPick={linkTableTo}
         onNew={linkTableToNewGraph}
       />
-      <PrintDialog open={printOpen} onClose={() => setPrintOpen(false)} onPrint={doPrint} pageCount={pages.length} />
+      <PrintDialog
+        open={printOpen !== false}
+        worksheet={printOpen === "worksheet"}
+        onClose={() => setPrintOpen(false)}
+        onPrint={(scope) => doPrint(scope, printOpen === "worksheet")}
+        pageCount={pages.length}
+      />
       <AddObjectDialog open={addOpen} onClose={() => setAddOpen(false)} onAdd={onAdd} defaultPosition={addPosition} />
       <SettingsDialog
         open={settingsOpen}

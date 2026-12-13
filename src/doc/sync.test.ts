@@ -652,7 +652,8 @@ describe("the locked background under concurrent edits", () => {
             net.join(undefined, ids[1]),
             net.join(undefined, ids[2]),
           ];
-          const actions = stores.map((s) => createActions(s));
+          // The second store is a student's: what it adds carries `byStudent`, and merges like any other key.
+          const actions = stores.map((s, i) => createActions(s, () => i === 1));
           net.hold();
           let n = 0;
           for (const [who, kind, pick] of ops) {

@@ -503,6 +503,8 @@ describe("voice commands for pages", () => {
     ["save as PDF", { kind: "print", scope: null }],
     ["print this page", { kind: "print", scope: "this" }],
     ["print all pages", { kind: "print", scope: "all" }],
+    ["print as a worksheet", { kind: "print", scope: null, worksheet: true }],
+    ["print blank copies", { kind: "print", scope: null, worksheet: true }],
     ["import a worksheet", { kind: "importWorksheet" }],
     ["bring in a worksheet", { kind: "importWorksheet" }],
     ["new pages from a worksheet", { kind: "importWorksheet" }],

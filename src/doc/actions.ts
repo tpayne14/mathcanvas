@@ -17,7 +17,7 @@ import {
 import { createTemplate, templateInfo, type TemplateId } from "./templates";
 import { sheetPicture, worksheetPageName, WORKSHEET_MAX_SHEETS, type Sheet } from "./worksheet";
 import { frameContents } from "./frames";
-import { currentPageId, newPage, pageObjectIds, pageTarget, stampPage, type PageTarget } from "./pages";
+import { currentPageId, newPage, pageObjectIds, pageTarget, stampAuthor, stampPage, type PageTarget } from "./pages";
 import { canLink, linkName, webLink } from "./links";
 import { withBindings } from "./bindings";
 import { formatPoint, roundForDisplay, scalePoints } from "./geometry";
@@ -208,12 +208,18 @@ export interface WorkspaceActions extends MathActions, FrameActions, GeometryAct
 /** How far a graph made for a table sits from its right edge, in board units. */
 const NEW_GRAPH_GAP = 40;
 
-export function createActions(store: WorkspaceStore): WorkspaceActions {
+export function createActions(
+  store: WorkspaceStore,
+  /** Whether what is added now is a student's (Student mode): it is marked, so a worksheet can leave it out. */
+  student: () => boolean = () => false,
+): WorkspaceActions {
   const doc = () => store.getState().doc;
   const get = (id: ObjectId) => objectOf(doc(), id);
   // What a change adds goes on the page being looked at (the store takes commands as they are: see `stampPage`).
   const run = (command: Command, label: string, options?: { select?: readonly ObjectId[]; coalesce?: string }) =>
-    store.getState().execute(stampPage(command, currentPageId(doc(), store.getState().page)), label, options);
+    store
+      .getState()
+      .execute(stampAuthor(stampPage(command, currentPageId(doc(), store.getState().page)), student()), label, options);
   // Every change carries what joined arrows and lines need to follow it (bindings.ts), in the same undo step.
   const execute = (command: Command, label: string, select?: readonly ObjectId[]) =>
     run(withBindings(doc(), command), label, select ? { select } : undefined);

@@ -77,6 +77,7 @@ export function pasteCopies(
     delete copy.frameId;
     // A pasted copy goes on the page being looked at (the store gives it that as it is added).
     delete copy.page;
+    delete copy.byStudent;
     if (o.frameId !== undefined && ids.has(o.frameId)) copy.frameId = ids.get(o.frameId);
     if (o.type === "shape" && isLineKind(o.kind)) {
       delete copy.from;

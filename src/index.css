@@ -350,3 +350,13 @@ input[type="range"].mc-range::-moz-range-thumb {
     color: #000;
   }
 }
+
+@media print {
+  #print-root .print-name-line {
+    align-self: stretch;
+    margin: 0 0 8px;
+    font-size: 16px;
+    color: #000;
+    white-space: pre;
+  }
+}

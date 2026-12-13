@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  NAME_LINE,
   PRINT_ROOT_ID,
   buildPrintRoot,
   clearPrintRoot,
@@ -52,6 +53,41 @@ describe("the print view", () => {
     expect(sections[1]!.textContent).toContain("Nothing on this page.");
     clearPrintRoot();
     expect(document.getElementById(PRINT_ROOT_ID)).toBeNull();
+  });
+});
+
+describe("the print view of a worksheet", () => {
+  it("has a name and date line at the top of each page, and an ordinary print has none", () => {
+    const pages = [
+      { name: "A", svg: null, width: 0, height: 0 },
+      { name: "B", svg: null, width: 0, height: 0 },
+    ];
+    const plain = buildPrintRoot(pages);
+    expect(plain.querySelectorAll(".print-name-line")).toHaveLength(0);
+    const sheet = buildPrintRoot(pages, { worksheet: true });
+    const lines = sheet.querySelectorAll(".print-name-line");
+    expect(lines).toHaveLength(2);
+    expect(lines[0]!.textContent).toBe(NAME_LINE);
+    expect(sheet.querySelector("section")!.firstElementChild).toBe(lines[0]);
+    clearPrintRoot();
+  });
+  it("asks the board for the page without students' work, and says it is a worksheet", async () => {
+    const asked: boolean[] = [];
+    const h: PrintHost = {
+      pages: () => [{ id: "a", name: "" }],
+      current: () => "a",
+      show: async () => {},
+      picture: async (worksheet) => {
+        asked.push(worksheet);
+        return null;
+      },
+      say: vi.fn(),
+      print: vi.fn(),
+    };
+    await printBoard(h, "this", { worksheet: true });
+    expect(asked).toEqual([true]);
+    expect(h.say).toHaveBeenCalledWith("Preparing the worksheet to print");
+    window.dispatchEvent(new Event("afterprint"));
   });
 });
 

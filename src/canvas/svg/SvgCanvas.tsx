@@ -2488,7 +2488,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
         if (back) animateTo(back);
       },
       runAction: (action) => boardAction.current(action),
-      pagePicture: async () => {
+      pagePicture: async (options) => {
         const el = board.current;
         const svg = el?.querySelector<SVGSVGElement>(".mc-board-svg");
         if (!el || !svg) return null;
@@ -2498,7 +2498,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
           ...doc.order.map((id) => doc.objects[id]),
         ];
         return boardPicture(
-          all.filter((o): o is DocObject => Boolean(o)),
+          all.filter((o): o is DocObject => Boolean(o) && !(options?.withoutStudents && o!.byStudent)),
           svg,
           el,
         );

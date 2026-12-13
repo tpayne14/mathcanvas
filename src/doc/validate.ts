@@ -512,6 +512,7 @@ function object(value: unknown, path: string, expectedId: string): DocObject {
     ...linkField(o, path),
     ...(o.locked === true ? { locked: true as const } : {}),
     ...(o.onBackground === true ? { onBackground: true as const } : {}),
+    ...(o.byStudent === true ? { byStudent: true as const } : {}),
     // Not checked against the pages: one that names no page is shown on the first page (see pageOf).
     ...(o.page === undefined || o.page === null || o.page === "" ? {} : { page: string(o.page, `${path}.page`) }),
   };

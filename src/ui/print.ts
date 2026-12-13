@@ -40,6 +40,9 @@ export function footerText(name: string, index: number, total: number): string {
 
 export const PRINT_ROOT_ID = "print-root";
 
+/** The line at the top of each page of a worksheet, for a student to write on. */
+export const NAME_LINE = "Name ____________________   Date ______________";
+
 /** True while pages are being drawn for the print view, so the app doesn't announce each page it passes through. */
 let preparing = false;
 export const isPreparingPrint = () => preparing;
@@ -50,14 +53,14 @@ export interface PrintHost {
   current(): ObjectId;
   /** Goes to a page and resolves once it is drawn. */
   show(id: ObjectId): Promise<void>;
-  picture(): Promise<{ svg: string; width: number; height: number } | null>;
+  picture(worksheet: boolean): Promise<{ svg: string; width: number; height: number } | null>;
   say(message: string): void;
   /** Opens the browser's print dialog. */
   print(): void;
 }
 
 /** Makes the print-only view, replacing one that is there, and returns it. */
-export function buildPrintRoot(pages: readonly PrintedPage[]): HTMLElement {
+export function buildPrintRoot(pages: readonly PrintedPage[], options: { worksheet?: boolean } = {}): HTMLElement {
   document.getElementById(PRINT_ROOT_ID)?.remove();
   const root = document.createElement("div");
   root.id = PRINT_ROOT_ID;
@@ -65,6 +68,12 @@ export function buildPrintRoot(pages: readonly PrintedPage[]): HTMLElement {
   pages.forEach((page, i) => {
     const section = document.createElement("section");
     section.className = "print-page";
+    if (options.worksheet) {
+      const line = document.createElement("p");
+      line.className = "print-name-line";
+      line.textContent = NAME_LINE;
+      section.append(line);
+    }
     if (page.svg) {
       const img = document.createElement("img");
       img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(page.svg)}`;
@@ -98,18 +107,24 @@ export function clearPrintRoot(): void {
  * Draws each page to print by going to it and taking its picture, goes back to where the person was, builds the print
  * view and opens the print dialog. Says what it does ("Preparing 3 pages to print"). False if there is nothing to print.
  */
-export async function printBoard(host: PrintHost, scope: PrintScope): Promise<boolean> {
+export async function printBoard(
+  host: PrintHost,
+  scope: PrintScope,
+  options: { worksheet?: boolean } = {},
+): Promise<boolean> {
+  const worksheet = options.worksheet === true;
   const pages = host.pages();
   const ids = pagesToPrint(pages, host.current(), scope);
   if (ids.length === 0) return false;
   const here = host.current();
-  host.say(ids.length === 1 ? "Preparing the page to print" : `Preparing ${ids.length} pages to print`);
+  const what = worksheet ? "worksheet" : "page";
+  host.say(ids.length === 1 ? `Preparing the ${what} to print` : `Preparing ${ids.length} ${what}s to print`);
   const printed: PrintedPage[] = [];
   preparing = true;
   try {
     for (const id of ids) {
       if (host.current() !== id) await host.show(id);
-      const picture = await host.picture();
+      const picture = await host.picture(worksheet);
       printed.push({
         name: pageName({ pages }, id),
         svg: picture?.svg ?? null,
@@ -121,7 +136,7 @@ export async function printBoard(host: PrintHost, scope: PrintScope): Promise<bo
   } finally {
     preparing = false;
   }
-  buildPrintRoot(printed);
+  buildPrintRoot(printed, { worksheet });
   window.addEventListener("afterprint", clearPrintRoot, { once: true });
   host.print();
   return true;

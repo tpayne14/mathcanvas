@@ -171,6 +171,11 @@ export function allSuggestions(): Suggestion[] {
     ),
     board("print", "Print or save as PDF", "Go", "pdf paper save export board", { kind: "print", scope: null }),
     board("print-page", "Print this page", "Go", "pdf paper save export", { kind: "print", scope: "this" }),
+    board("print-worksheet", "Print as a worksheet (students' work left out)", "Go", "pdf paper blank copies teacher", {
+      kind: "print",
+      scope: null,
+      worksheet: true,
+    }),
     board("print-all", "Print all pages", "Go", "pdf paper save export board lesson", { kind: "print", scope: "all" }),
     board("page-delete", "Delete this page", "Edit", "remove lesson", { kind: "deletePage" }),
     board("add-tiles", "Add algebra tiles", "Add", "x squared factoring zero pairs mat", { kind: "addTilesSet" }),

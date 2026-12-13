@@ -8,18 +8,25 @@ export function PrintDialog({
   onClose,
   onPrint,
   pageCount,
+  worksheet = false,
 }: {
   open: boolean;
   onClose(): void;
   onPrint(scope: PrintScope): void;
   pageCount: number;
+  /** A worksheet: what students added is left out, and each page has a name and date line. */
+  worksheet?: boolean;
 }) {
   return (
     <Dialog
       open={open}
       onClose={onClose}
-      title="Print or save as PDF"
-      description="Each page of the board is one printed page, black on white. In the print window that opens, choose Save as PDF to make a file. Nothing is uploaded."
+      title={worksheet ? "Print as a worksheet" : "Print or save as PDF"}
+      description={
+        worksheet
+          ? "A blank copy to hand out: what you added in Teacher mode and the page's background, without what students added, and a name and date line at the top of each page. Choose Save as PDF in the print window to make a file. Nothing is uploaded."
+          : "Each page of the board is one printed page, black on white. In the print window that opens, choose Save as PDF to make a file. Nothing is uploaded."
+      }
       footer={<Button onClick={onClose}>Cancel</Button>}
     >
       <ul aria-label="What to print" className="m-0 flex list-none flex-col gap-(--mc-size-gap) p-0">

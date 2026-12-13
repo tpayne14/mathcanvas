@@ -64,6 +64,11 @@ interface ObjectBase {
    */
   readonly onBackground?: true;
   /**
+   * Added in Student mode (Track E, step E3): a print-friendly worksheet leaves it out, so a teacher prints blank
+   * copies of what they built. Missing: the teacher's (every board saved before this, and what Teacher mode adds).
+   */
+  readonly byStudent?: true;
+  /**
    * The page this object is on (Phase 2, Track D; see `pagesOf`). Missing: on the default page, which is the
    * only page of a board saved before pages. One that names no page (another device deleted it) is shown on the
    * first page. Set when the object is added, to the page being looked at.
