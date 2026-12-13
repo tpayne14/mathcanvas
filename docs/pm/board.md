@@ -31,7 +31,7 @@ Nothing now.
 
 ## In progress
 
-Nothing now.
+- **E1. Import a PDF or picture as pages** (2.14, Track E) — claimed 13 December 2026, session https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL
 
 ---
 
