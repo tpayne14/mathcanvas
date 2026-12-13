@@ -31,7 +31,7 @@ Nothing now.
 
 ## In progress
 
-- **F1. The calculator's evaluator** (2.15, Track F, written in [`phase2-plan.md`](../phase2-plan.md)), claimed 13 December 2026. Session https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL
+- **F2. The calculator object** (2.15, Track F), claimed 13 December 2026. Session https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL
 
 ---
 
@@ -39,7 +39,7 @@ Nothing now.
 
 From 12 December 2026, one Sonnet session builds, with no subagents (the owner's decision). It works through [`sonnet-handoff.md`](sonnet-handoff.md) in order, one step at a time:
 
-1. **2.15, Track F** (F1 in progress; F2 to F4 in [`phase2-plan.md`](../phase2-plan.md)): a scientific calculator on the board.
+1. **2.15, Track F** (F1 done, F2 in progress; F3 and F4 in [`phase2-plan.md`](../phase2-plan.md)): a scientific calculator on the board.
 2. **2.16 to 2.21**, then the next roadmap items, as the handoff says.
 
 **Low priority, whenever it turns up:** **Sync: a shape left out after a rare merge.** The random three-store sync test (`sync.test.ts`) finds, about once in 25,000 runs, a shape that merges into one with no `size`. Its client ids come from the seed, so a failure replays from the seed fast-check prints: replay it, find the commands, and keep that object whole as `shapeContent` does for kind and points.
@@ -47,6 +47,8 @@ From 12 December 2026, one Sonnet session builds, with no subagents (the owner's
 ---
 
 ## Done
+
+- **F1. The calculator's evaluator** (2.15, Track F), 13 December 2026: `src/math/calculate.ts` with its tests. Session https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL
 
 - **E4. Check Track E** (2.14 Done), 13 December 2026: `e2e/track-e.spec.ts` (keyboard, voice, two switches, dwell, axe in every theme at Largest); checklist section 6b-6; the prototype's command box gained the worksheet and print entries and was republished. Session https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL
 
