@@ -30,7 +30,7 @@ The owner's own items, from the roadmap. (The prototype testing, 0.3, was judged
 
 ## In progress
 
-Nothing now.
+- **C4. Check Track C** (2.11) — claimed 13 December 2026, session https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL
 
 ---
 
