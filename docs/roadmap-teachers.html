@@ -1019,10 +1019,11 @@
         <p>Students join with a code or a QR card. No email, password, birthday or photo.</p>
       </li>
       <li>
-        <h3>Readable only by your class</h3>
+        <h3>Seen only by your class</h3>
         <p>
-          Names and work are encrypted on the student's device. Only the student and their teachers hold the keys. Not
-          even MathCanvas can read them.
+          Only a student and their teachers can open their work. At first it's protected the way most school software
+          protects it: encrypted in transit and on our servers. Later, end-to-end encryption means not even MathCanvas
+          can read it.
         </p>
       </li>
       <li>
@@ -1048,13 +1049,16 @@
 
     <div class="lockbox">
       <p>
-        <b>How the encryption works, in short:</b> think of every student's work as a locked box. The student and their
+        <b>Where we're headed, in short:</b> think of every student's work as a locked box. The student and their
         teachers have keys. MathCanvas only carries the box, and can't open it. Anyone who broke into MathCanvas's
         servers would find only locked boxes.
       </p>
       <p>
         It's built only from published, widely reviewed security standards, like the ones behind secure messaging apps,
-        and it will be checked by independent security experts before any school uses class features.
+        and it will be checked by independent security experts before any school uses class features. Until that review
+        is done, the first version of classes uses standard protection instead: work is encrypted in transit and on our
+        servers, only a student and their teachers can open it, and nobody at MathCanvas looks at it unless a school
+        asks for help, which is logged and told to the school.
       </p>
       <p>
         <b>Lost a card or a device?</b> Print the student a new card, and all their work comes back on the new device. A
