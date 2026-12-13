@@ -271,6 +271,17 @@ Run with NVDA and VoiceOver, in each theme (light, dark, high contrast) and at t
 - [ ] An equation's details list "Words in this equation" (equation, variable, coefficient, constant, term, like terms), each a button that opens its entry.
 - [ ] With dwell on, the Keyboard button that appears while solving does not cover Check or Hint.
 
+## 6b-13. Special points and number line sounds (Phase 2, Track L)
+
+Run with NVDA and VoiceOver, in each theme (light, dark, high contrast) and at the Largest button size. Nothing here holds a release up on its own: list every ❌ and ⚠️ as an issue. The automated checks (the jumps and the number line explorer by keyboard, voice, two switches and dwell, and axe in every theme at the Largest button size, in `e2e/special-points.spec.ts`, `e2e/sound.spec.ts` and `e2e/track-l.spec.ts`) don't replace looking and listening.
+
+- [ ] Select y = x² − 4x + 3. In its Details, the "Explore function 1" slider announces its value as words ("y-intercept at (0, 3)"), not only a number. Pressing ] says "y-intercept at (0, 3)", then "x-intercept at (1, 0)", "minimum at (2, -1)" and "x-intercept at (3, 0)"; [ goes back. Past the last, "No more special points to the right." is read.
+- [ ] The Previous and Next special point buttons do the same and say what is there. Voice ("next special point") and the command box do it too.
+- [ ] A curve with none (y = x² + 1 has no x-intercepts but has a minimum; a plain exponential has only a y-intercept) says "No intercepts or turning points in view." where there are none.
+- [ ] Select a number line x > 3. Its Details have a Listen section: Play reads "Stop function 1" while playing, and the words under it say "Open circle at 3, then shaded to the right" (or the like) so the sound's answer is also written.
+- [ ] The "Explore function 1" slider under it says "x is 1, not in the solution" and "x is 5, in the solution"; at the 3 it says "open circle at 3". The arrow keys, Home and End move it; ] and [ and the Previous and Next dot or circle buttons jump to each dot or circle and say it.
+- [ ] The sounds are not the only cue: the written words, the slider's value and the marker on the graph show the same place.
+
 ## 6c. Pictures
 
 - [ ] A pasted or dropped picture announces "Added Picture 1. Describe it in the details panel so it can be read aloud", and its outline entry reads "Picture 1, Picture", then "…not described yet".
