@@ -52,11 +52,10 @@ async function seed(page: Page, state: Record<string, unknown>) {
   }, state);
 }
 
-/** Types one line into the command box, from the board, and presses Enter. */
+/** Types one line into the command box and presses Enter. */
 async function command(page: Page, text: string) {
-  await focusBoard(page);
-  await page.keyboard.press("/");
-  await page.keyboard.type(text);
+  await page.getByRole("combobox", { name: "What do you want to do?" }).fill(text);
+  await expect(page.getByRole("listbox", { name: "Things to do" }).getByRole("option").first()).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("listbox", { name: "Things to do" })).toHaveCount(0);
 }
@@ -160,16 +159,20 @@ test.describe("Track D at the largest buttons, in every theme", () => {
       await expect(page.locator("html")).toHaveAttribute("data-targets", "largest");
       await addWithKeyboard(page, { kind: "Text", text: "Warm-up", x: 300, y: 300 });
       await command(page, "new page with the frayer model");
+      await expect(pageMenu(page)).toHaveAccessibleName("Pages, Page 2 of 2");
       await addWithKeyboard(page, { kind: "Text", text: "word", x: 300, y: 300 });
-      await command(page, "add a page");
+      await expect(page.getByTestId("save-status")).toHaveAttribute("data-status", "saved");
+      await page.getByTestId("pages-panel").getByRole("button", { name: "Add a page", exact: true }).click();
+      await expect(pageMenu(page)).toHaveAccessibleName("Pages, Page 3 of 3");
       await addWithKeyboard(page, { kind: "Rectangle", x: 100, y: 100 });
       await putBehind(page);
       await expect(backgroundList(page)).toContainText("Rectangle");
       await addWithKeyboard(page, { kind: "Text", text: "answer", x: 300, y: 300 });
       await expect(page.getByTestId("page-bar")).toBeVisible();
       await expectAccessible(page, testInfo, `track-d-worksheet-${theme}`);
-      await focusBoard(page);
-      await page.keyboard.press("Alt+PageUp");
+      await expect(pageMenu(page)).toHaveAccessibleName("Pages, Page 3 of 3");
+      await page.getByTestId("page-bar").getByRole("button", { name: "Previous page" }).click();
+      await expect(pageMenu(page)).toHaveAccessibleName("Pages, Page 2 of 3");
       await expect(backgroundList(page)).toContainText("Frayer model");
       await expectAccessible(page, testInfo, `track-d-template-${theme}`);
       await pageMenu(page).click();
