@@ -18,6 +18,7 @@ import { NumberField, SelectField, TextAreaField, TextField } from "./fields";
 import { EquationEditor } from "./inspector/EquationEditor";
 import { FrameChoice, FrameContents, WrapInFrameButton } from "./inspector/FrameDetails";
 import { GeometryDetails } from "./inspector/GeometryDetails";
+import { CalculatorDetails } from "./inspector/CalculatorDetails";
 import { XBoxDetails } from "./inspector/XBoxDetails";
 import { TableDetails } from "./inspector/TableDetails";
 import { effectiveTable } from "../doc/tablePoints";
@@ -170,6 +171,10 @@ export function Inspector({
           />
         ) : null}
 
+        {obj.type === "calculator" ? (
+          <CalculatorDetails calc={obj} actions={actions} registerFirstField={registerFirstField} />
+        ) : null}
+
         {obj.type === "xbox" ? (
           <XBoxDetails box={obj} actions={actions} registerFirstField={registerFirstField} />
         ) : null}
@@ -191,7 +196,9 @@ export function Inspector({
           onCommit={(label) => actions.rename(id, label)}
           inputRef={(el) => {
             registerNameField(el);
-            const ownFirst = ["equation", "graph", "geometry", "image", "table", "xbox"].includes(obj.type);
+            const ownFirst = ["equation", "graph", "geometry", "image", "table", "xbox", "calculator"].includes(
+              obj.type,
+            );
             if (!hasText && !ownFirst) {
               registerFirstField(el);
             }

@@ -132,6 +132,8 @@ describe("voice commands on the board", () => {
     "please help me with this one",
     "next time I will check",
     "deleted",
+    "what is a circle",
+    "what is the main idea",
   ])("“%s” is dictation, not a command", (heard) => {
     expect(boardCommand([heard])).toBeNull();
   });
@@ -384,6 +386,12 @@ describe("voice commands for algebra tiles", () => {
     ["take away two negative ones", { ...add(2, "one", "negative"), change: "remove" }],
     ["add a calculator", { kind: "addCalculator" }],
     ["scientific calculator", { kind: "addCalculator" }],
+    ["calculate 3 times 4", { kind: "calculate", expr: "3 × 4" }],
+    ["compute the sine of 30 degrees", { kind: "calculate", expr: "sin 30", angle: "degrees" }],
+    ["what is 5 factorial", { kind: "calculate", expr: "5 !" }],
+    ["work out square root of 16 plus 2", { kind: "calculate", expr: "√ 16 + 2" }],
+    ["clear the calculator", { kind: "calculatorClear" }],
+    ["switch to radians", { kind: "calculatorAngle" }],
     ["add tiles", { kind: "addTilesSet" }],
     ["new algebra tiles", { kind: "addTilesSet" }],
     ["remove zero pairs", { kind: "tilesZeroPairs" }],

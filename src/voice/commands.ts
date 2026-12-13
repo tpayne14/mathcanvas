@@ -22,6 +22,7 @@
 import type { PageTarget } from "../doc/pages";
 import { templateNamed, type TemplateId } from "../doc/templates";
 import type { TileKind } from "../doc/types";
+import { wordsToExpression } from "../math/calculateWords";
 import { EMPTY_SYSTEM } from "../math/systemRows";
 import type { AppTool } from "../ui/tools";
 import { spokenToLatex } from "./spokenMath";
@@ -71,6 +72,9 @@ export type BoardCommand =
   | { readonly kind: "addTilesSet" }
   /** Put a scientific calculator on the board (Track F). */
   | { readonly kind: "addCalculator" }
+  /** Work out a sum said aloud, on the calculator on the board (Track F); `angle` if one was named. */
+  | { readonly kind: "calculate"; readonly expr: string; readonly angle?: "degrees" | "radians" }
+  | { readonly kind: "calculatorClear" | "calculatorAngle" }
   /** Algebra tiles added or taken away: "add two x tiles". On the selected set, the only set, or a new one. */
   | {
       readonly kind: "changeTiles";
@@ -309,6 +313,26 @@ const BOARD_PHRASES = table<BoardCommand>([
       "show a calculator",
       "open a calculator",
       "bring up a calculator",
+    ],
+  ],
+  [
+    { kind: "calculatorClear" },
+    [
+      "clear the calculator",
+      "clear calculator",
+      "reset the calculator",
+      "calculator clear",
+      "clear all on the calculator",
+    ],
+  ],
+  [
+    { kind: "calculatorAngle" },
+    [
+      "switch to radians",
+      "switch to degrees",
+      "calculator radians",
+      "calculator degrees",
+      "switch the calculator angle",
     ],
   ],
   [
@@ -817,6 +841,21 @@ const XBOX_SIDES = {
   second: "right",
 } as const;
 
+/** "calculate 3 times 4", "compute the sine of 30 degrees", "what is 5 factorial" (the last needs a number or a sum). */
+const CALCULATE = /^(?:calculate|compute|work\s+out|calculator)\s+(.+)$/i;
+const WHAT_IS = /^(?:what\s+is|what's|how\s+much\s+is)\s+(.+)$/i;
+function parseCalculate(text: string): BoardParse {
+  let m = CALCULATE.exec(text);
+  const loose = !m;
+  if (!m) m = WHAT_IS.exec(text);
+  if (!m) return null;
+  const { expr, angle } = wordsToExpression(m[1]!);
+  // "what is a circle" is not a sum: it needs a digit, pi, e or an operation to be one.
+  if (loose && !/[0-9π√]|[+×÷^!%]|\bsin\b|\bcos\b/.test(expr)) return null;
+  if (!expr) return null;
+  return { command: { kind: "calculate", expr, ...(angle ? { angle } : {}) } };
+}
+
 function parseXbox(text: string): BoardParse {
   let m = XBOX_MAKE.exec(text);
   if (m) {
@@ -911,6 +950,8 @@ function parseBoard(text: string): BoardParse {
   if (template) return template;
   const xbox = parseXbox(text);
   if (xbox) return xbox;
+  const calculation = parseCalculate(text);
+  if (calculation) return calculation;
   const split = SPLIT_PATTERN.exec(text);
   if (split) {
     const said = split[1]!.toLowerCase();

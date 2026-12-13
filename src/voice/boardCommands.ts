@@ -7,6 +7,7 @@
 import { playGraph, stopSound, useGraphSound } from "../audio/graphSound";
 import { textForBoard, textForObjects } from "../audio/useReadAloud";
 import type { CanvasController } from "../canvas";
+import { calculateLine } from "../doc/calculatorKeys";
 import { calculatorSize, DEFAULT_CALCULATOR_UNIT } from "../doc/calculator";
 import {
   createCalculator,
@@ -55,7 +56,7 @@ import {
   shownDoc,
   shownPage,
 } from "../doc/pages";
-import type { DocObject, ObjectId, WorkspaceDocument } from "../doc/types";
+import type { Calculator, DocObject, ObjectId, WorkspaceDocument } from "../doc/types";
 import type { Workspace } from "../doc/workspace";
 import { showsNumberLine } from "../math/numberLine";
 import { speakLatex } from "../math/speech";
@@ -703,6 +704,36 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
         message: `${lastChange(ctx, "Deleted the page")}. Say undo to bring it back. Now on ${pageAnnouncement(now.doc, shownPage(now))}`,
         announce: false,
       };
+    }
+    case "calculate":
+    case "calculatorClear":
+    case "calculatorAngle": {
+      const calcs = doc.order.map((id) => doc.objects[id]).filter((o): o is Calculator => o?.type === "calculator");
+      const chosen = selected(doc, selection);
+      let calc: DocObject | undefined =
+        chosen.length === 1 && chosen[0]!.type === "calculator" ? chosen[0] : calcs[calcs.length - 1];
+      if (calc?.type !== "calculator") {
+        if (command.kind !== "calculate")
+          return { ok: false, message: "There is no calculator on the board. Say “add a calculator”." };
+        const size = calculatorSize(DEFAULT_CALCULATOR_UNIT);
+        [calc] = actions.addObjects([createCalculator({ position: centred(ctx, size) })], "Added a calculator");
+      }
+      if (calc?.type !== "calculator") return { ok: false, message: "Couldn't add a calculator." };
+      actions.select([calc.id]);
+      if (command.kind === "calculatorClear") {
+        actions.update(calc.id, { input: "", lines: [] }, "Cleared the calculator");
+        return { ok: true, message: "Cleared the calculator", announce: true };
+      }
+      if (command.kind === "calculatorAngle") {
+        const angle = calc.angle === "degrees" ? "radians" : "degrees";
+        actions.update(calc.id, { angle }, `Switched the calculator to ${angle}`);
+        return { ok: true, message: `Now in ${angle}`, announce: true };
+      }
+      if (command.kind !== "calculate") return { ok: false, message: "" };
+      const done = calculateLine({ ...calc, angle: command.angle ?? calc.angle }, command.expr);
+      if (!done.ok) return { ok: false, message: done.message };
+      actions.update(calc.id, done.patch, "Calculated");
+      return { ok: true, message: done.message, announce: true };
     }
     case "addCalculator": {
       const size = calculatorSize(DEFAULT_CALCULATOR_UNIT);

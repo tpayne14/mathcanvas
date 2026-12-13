@@ -59,10 +59,16 @@ export function TextField(props: {
   placeholder?: string;
   hint?: string;
   inputRef?: (el: HTMLInputElement | null) => void;
+  /** Called with what is in the field when Enter is pressed, after it is committed (the calculator works its sum out). */
+  onEnter?(value: string): void;
+  maxLength?: number;
 }) {
   const field = useCommitted(props.value, props.onCommit);
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter") field.finish();
+    if (e.key === "Enter") {
+      field.finish();
+      props.onEnter?.(e.currentTarget.value);
+    }
     if (e.key === "Escape" && field.value !== props.value) {
       field.cancel();
       e.stopPropagation();
@@ -76,6 +82,7 @@ export function TextField(props: {
           ref={props.inputRef}
           type="text"
           className={INPUT}
+          maxLength={props.maxLength}
           placeholder={props.placeholder}
           aria-describedby={hintId}
           value={field.value}

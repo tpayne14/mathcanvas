@@ -181,6 +181,12 @@ export function allSuggestions(): Suggestion[] {
     board("add-calculator", "Add a calculator", "Add", "scientific calculator sine cosine square root", {
       kind: "addCalculator",
     }),
+    board("calculator-clear", "Clear the calculator", "Edit", "calculator reset lines history", {
+      kind: "calculatorClear",
+    }),
+    board("calculator-angle", "Calculator: switch degrees and radians", "Edit", "calculator sine cosine angle mode", {
+      kind: "calculatorAngle",
+    }),
     board("add-tiles", "Add algebra tiles", "Add", "x squared factoring zero pairs mat", { kind: "addTilesSet" }),
     board("tiles-mat", "Make an equation mat (tiles on each side)", "Edit", "equation algebra tiles solve balance", {
       kind: "tilesMat",
