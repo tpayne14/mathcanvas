@@ -164,7 +164,12 @@ export interface Solving {
   /** The letter being solved for. */
   readonly variable: string;
   readonly steps: readonly SolveStep[];
+  /** How many hints were asked for while solving this (roadmap 2.20, Track K step K1). Missing: none. */
+  readonly hintsUsed?: number;
 }
+
+/** The most hints counted; a board with more than this is damaged. */
+export const MAX_HINTS_USED = 999;
 
 /** One curve on a graph, e.g. "y=2x+1" or "f(x)=mx+b", as LaTeX. */
 export interface GraphFunction {

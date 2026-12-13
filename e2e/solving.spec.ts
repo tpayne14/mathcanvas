@@ -91,7 +91,9 @@ test.describe("solving step by step, on the board", () => {
     await expect(page.getByTestId("solve-hints")).toContainText("is being multiplied by");
     await hint.click();
     await expect(page.getByTestId("solve-hints")).toContainText("Divide both sides by");
+    await expect(page.getByTestId("hints-used")).toHaveText("Hints used: 2");
     await hint.click();
+    await expect(page.getByTestId("hints-used")).toHaveText("Hints used: 3");
     await expect(left(page)).toHaveJSProperty("value", "x");
     await expect(right(page)).toHaveJSProperty("value", "2");
     await page.keyboard.press("Enter");

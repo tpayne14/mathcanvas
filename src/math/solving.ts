@@ -2454,9 +2454,10 @@ export function workedLatex(
  */
 export function describeSolving(
   latex: string,
-  solving: { variable: string; steps: readonly StepLike[] } | undefined,
+  solving: { variable: string; steps: readonly StepLike[]; hintsUsed?: number } | undefined,
 ): string {
-  if (!solving?.steps.length) return "";
+  const hints = solving?.hintsUsed ? `${solving.hintsUsed} hint${solving.hintsUsed > 1 ? "s" : ""} used.` : "";
+  if (!solving?.steps.length) return hints;
   const { variable, steps } = solving;
   const system = isSystemSolve(variable, latex);
   const said: string[] = [
@@ -2478,6 +2479,7 @@ export function describeSolving(
   else if (state?.kind === "all")
     said.push(system ? "The equations are the same line: infinitely many solutions." : "Every number works.");
   else said.push("Not solved yet.");
+  if (hints) said.push(hints);
   return said.join(" ");
 }
 

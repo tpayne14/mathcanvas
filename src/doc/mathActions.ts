@@ -26,6 +26,7 @@ import type {
   ObjectPatch,
   Viewport,
 } from "./types";
+import { MAX_HINTS_USED } from "./types";
 
 /** Actions for equations and graphs (SPEC Phase 2). Each is one undoable command. */
 export interface MathActions {
@@ -36,6 +37,8 @@ export interface MathActions {
   removeSolveStep(id: ObjectId): boolean;
   /** Takes away all of an equation's steps. */
   clearSolveSteps(id: ObjectId): boolean;
+  /** Counts a hint asked for while solving an equation, solving for `variable`. */
+  countHint(id: ObjectId, variable: string): boolean;
   /** Changes the letter an equation is solved for. Its steps stay (they're checked for the new letter). */
   setSolveVariable(id: ObjectId, variable: string): boolean;
   setGraphFunctions(id: ObjectId, functions: readonly GraphFunction[], label?: string): boolean;
@@ -170,7 +173,7 @@ export function createMathActions({ get, execute, autoLabel, linked }: Context):
       const obj = get(id);
       if (obj?.type !== "equation" || !latex.trim()) return false;
       const steps = obj.solving?.steps ?? [];
-      const solving = { variable, steps: [...steps, { id: newId(), latex }] };
+      const solving = { ...obj.solving, variable, steps: [...steps, { id: newId(), latex }] };
       return execute(
         { type: "update", id, patch: { solving } },
         `Added step ${steps.length + 1}, ${speakLatex(latex) || "a step"}, to ${displayName(obj)}`,
@@ -183,7 +186,9 @@ export function createMathActions({ get, execute, autoLabel, linked }: Context):
       if (obj?.type !== "equation" || !steps?.length) return false;
       const last = steps[steps.length - 1]!;
       const label = `Took back step ${steps.length}, ${speakLatex(last.latex) || "a step"}, from ${displayName(obj)}`;
-      if (steps.length === 1) return execute({ type: "update", id, patch: {}, clear: ["solving"] }, label);
+      // The last step goes, but the count of hints used stays with the equation.
+      if (steps.length === 1 && !obj.solving?.hintsUsed)
+        return execute({ type: "update", id, patch: {}, clear: ["solving"] }, label);
       return execute({ type: "update", id, patch: { solving: { ...obj.solving!, steps: steps.slice(0, -1) } } }, label);
     },
 
@@ -193,6 +198,17 @@ export function createMathActions({ get, execute, autoLabel, linked }: Context):
       return execute(
         { type: "update", id, patch: {}, clear: ["solving"] },
         `Took away the steps from ${displayName(obj)}`,
+      );
+    },
+
+    countHint(id, variable) {
+      const obj = get(id);
+      if (obj?.type !== "equation") return false;
+      const solving = obj.solving ?? { variable, steps: [] };
+      const hintsUsed = Math.min(MAX_HINTS_USED, (solving.hintsUsed ?? 0) + 1);
+      return execute(
+        { type: "update", id, patch: { solving: { ...solving, hintsUsed } } },
+        `Hint ${hintsUsed} for ${displayName(obj)}`,
       );
     },
 

@@ -189,6 +189,12 @@ describe("on the board and read aloud", () => {
   });
   it("says the no-solution and same-line endings", () => {
     expect(describeSolving(START, { variable: V, steps: [{ latex: sys("y=2x+1", "1=3") }] })).toContain("parallel");
+    // The hints asked for are said, with or without steps.
+    expect(describeSolving(START, { variable: V, steps: [], hintsUsed: 1 })).toBe("1 hint used.");
+    expect(describeSolving(START, { variable: V, steps: [], hintsUsed: 3 })).toBe("3 hints used.");
+    expect(describeSolving(START, { variable: V, steps: [{ latex: sys("y=2x+1", "1=3") }], hintsUsed: 2 })).toMatch(
+      /2 hints used\.$/,
+    );
     expect(describeSolving(START, { variable: V, steps: [{ latex: sys("y=2x+1", "0=0") }] })).toContain("infinitely");
   });
 });

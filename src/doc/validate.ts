@@ -48,6 +48,7 @@ import {
   withoutGraphLink,
   withPages,
   TABLE_MAX_ROWS,
+  MAX_HINTS_USED,
 } from "./types";
 import { canLink, webLink } from "./links";
 import { constraintFits, isConstraintKind } from "../math/geoConstraints";
@@ -119,12 +120,16 @@ function solving(value: unknown, path: string): Solving {
   const variable = string(v.variable, `${path}.variable`);
   // One letter, or "system": a system of two equations is solved for both.
   if (!/^(?:[a-zA-Z]|system)$/.test(variable)) fail(`${path}.variable`, "should be one letter.");
+  const hintsUsed = v.hintsUsed === undefined ? undefined : finite(v.hintsUsed, `${path}.hintsUsed`);
+  if (hintsUsed !== undefined && (!Number.isInteger(hintsUsed) || hintsUsed < 0 || hintsUsed > MAX_HINTS_USED))
+    fail(`${path}.hintsUsed`, `should be a whole number from 0 to ${MAX_HINTS_USED}.`);
   return {
     variable,
     steps: list(v.steps, `${path}.steps`, (s, p) => {
       const step = record(s, p);
       return { id: string(step.id, `${p}.id`), latex: string(step.latex, `${p}.latex`) };
     }),
+    ...(hintsUsed ? { hintsUsed } : {}),
   };
 }
 

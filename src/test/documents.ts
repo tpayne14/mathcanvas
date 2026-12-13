@@ -252,9 +252,11 @@ function objectKinds(id: string): fc.Arbitrary<DocObject>[] {
     fc
       .tuple(common, pointList(1))
       .map(([c, points]) => withCommon(createFreehand({ id, position: c.position, points, label: c.label }), c)),
-    fc.tuple(common, latex, fc.boolean()).map(([c, l, solving]) => ({
+    fc.tuple(common, latex, fc.boolean(), fc.integer({ min: 0, max: 5 })).map(([c, l, solving, hintsUsed]) => ({
       ...withCommon(createEquation({ id, latex: l, position: c.position, label: c.label }), c),
-      ...(solving ? { solving: { variable: "x", steps: [{ id: "s1", latex: "2x=4" }] } } : {}),
+      ...(solving
+        ? { solving: { variable: "x", steps: [{ id: "s1", latex: "2x=4" }], ...(hintsUsed ? { hintsUsed } : {}) } }
+        : {}),
     })),
     fc
       .tuple(common, fc.subarray(["y=2x+1", "y=x^2", "y=mx+b", "x>3"], { maxLength: 3 }), graphExtras)

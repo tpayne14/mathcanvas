@@ -574,4 +574,30 @@ describe("number lines", () => {
     // Only equations have steps, and an empty step isn't one.
     expect(actions.addSolveStep(eq.id, "  ", "x")).toBe(false);
   });
+
+  it("counts hints, keeps the count with the steps, caps it, and resets it with the steps", () => {
+    const { actions, state } = setup();
+    const eq = actions.addEquation({ latex: "2x+3=7", position: { x: 0, y: 0 } });
+    const hints = () => {
+      const o = state().doc.objects[eq.id];
+      return o?.type === "equation" ? o.solving?.hintsUsed : undefined;
+    };
+    expect(hints()).toBeUndefined();
+    expect(actions.countHint(eq.id, "x")).toBe(true);
+    expect(actions.countHint(eq.id, "x")).toBe(true);
+    expect(hints()).toBe(2);
+    actions.addSolveStep(eq.id, "2x=4", "x");
+    expect(hints()).toBe(2);
+    actions.removeSolveStep(eq.id);
+    expect(hints()).toBe(2);
+    actions.undo();
+    actions.undo();
+    expect(hints()).toBe(2);
+    actions.undo();
+    expect(hints()).toBe(1);
+    actions.clearSolveSteps(eq.id);
+    expect(hints()).toBeUndefined();
+    const text = actions.addText({ text: "hi", position: { x: 0, y: 0 } });
+    expect(actions.countHint(text.id, "x")).toBe(false);
+  });
 });

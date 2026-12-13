@@ -267,6 +267,7 @@ export function SolveSteps({ equation, actions, onClose, canvas, read }: SolveSt
     }
     const level = Math.min(3, hintLevel + 1);
     setHints({ for: `${variable} ${last}`, level });
+    actions.countHint(equation.id, variable);
     if (level === 1) announce(`Hint: ${phraseText(hint.nudge)}`);
     else if (level === 2) announce(`Hint: ${phraseText(hint.move)}`);
     else if (hint.next) {
@@ -278,6 +279,7 @@ export function SolveSteps({ equation, actions, onClose, canvas, read }: SolveSt
   const showNextStep = () => {
     if (!hintsOn || hint?.kind !== "hint" || !hint.next) return nextHint();
     setHints({ for: `${variable} ${last}`, level: 3 });
+    actions.countHint(equation.id, variable);
     writeInto(hint.next);
     announce(`The next line is in the boxes: ${speakLatex(hint.next)}. Press Enter to check it.`);
   };
@@ -719,6 +721,11 @@ export function SolveSteps({ equation, actions, onClose, canvas, read }: SolveSt
             onClick={nextHint}
             data-solve-hint=""
           />
+        ) : null}
+        {hintsOn && equation.solving?.hintsUsed ? (
+          <span className="text-(length:--mc-text-base) text-muted" data-testid="hints-used">
+            Hints used: {equation.solving.hintsUsed}
+          </span>
         ) : null}
         {read.supported ? (
           read.speaking ? (
