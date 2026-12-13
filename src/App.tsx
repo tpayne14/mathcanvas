@@ -5,6 +5,7 @@ import {
   FilePlus,
   FolderOpen,
   Keyboard,
+  BookOpen,
   Printer,
   Settings,
   ShieldCheck,
@@ -76,6 +77,8 @@ import { registerWorksheetHandler } from "./ui/worksheetPicker";
 import { FocusBanner } from "./ui/FocusBanner";
 import { ReadingStrip } from "./ui/ReadingStrip";
 import { SettingsDialog } from "./ui/SettingsDialog";
+import { GlossaryDialog } from "./ui/glossary/GlossaryDialog";
+import { openGlossary } from "./ui/glossary/glossaryState";
 import { ShortcutsDialog } from "./ui/ShortcutsDialog";
 import { Button as BaseButton, Dialog, Drawer } from "./ui/base";
 import { ToolDock } from "./ui/shell/ToolDock";
@@ -1067,6 +1070,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
         setShortcutsView("voice");
         setShortcutsOpen(true);
       },
+      openGlossary: (word) => openGlossary(word),
     };
   });
   useEffect(() => {
@@ -1290,6 +1294,12 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
         setShortcutsView("keys");
         setShortcutsOpen(true);
       },
+      dialog: true,
+    },
+    {
+      label: "Glossary",
+      icon: <BookOpen size={20} />,
+      onSelect: () => openGlossary(),
       dialog: true,
     },
   ];
@@ -1889,6 +1899,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
           setShortcutsOpen(true);
         }}
       />
+      <GlossaryDialog />
       <ShortcutsDialog
         open={shortcutsOpen}
         view={shortcutsView}

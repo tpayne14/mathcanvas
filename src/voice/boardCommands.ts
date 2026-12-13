@@ -92,6 +92,8 @@ export interface BoardContext {
   read(text: string): void;
   stopReading(): void;
   openHelp(): void;
+  /** Opens the glossary, on a word ("" for the list). */
+  openGlossary(word: string): void;
   /** Chooses a tool, as pressing it in the dock does. */
   chooseTool(tool: AppTool): void;
 }
@@ -399,6 +401,10 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
       const out = command.what === "next" ? nextPart() : command.what === "previous" ? previousPart() : repeatPart();
       return { ok: out.ok, message: out.message, announce: false };
     }
+    case "glossary":
+      ctx.openGlossary(command.word);
+      return { ok: true, message: command.word ? `Glossary: ${command.word}` : "Glossary", announce: false };
+
     case "braille": {
       const formulas = selected(doc, selection).filter((o) => o.type === "equation");
       if (!formulas.length) return { ok: false, message: "Select an equation first, then ask for braille." };

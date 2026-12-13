@@ -1,6 +1,6 @@
 import { convertLatexToMathMl } from "mathlive";
 import { describe, expect, it } from "vitest";
-import { GLOSSARY, glossaryEntry } from "./glossary";
+import { GLOSSARY, glossaryEntry, glossaryWordsIn, glossaryWordsOf } from "./glossary";
 import { speakLatex } from "./speech";
 
 const sentences = (text: string) => text.split(/(?<=[.!?])\s+/).filter(Boolean);
@@ -60,9 +60,46 @@ describe("the glossary", () => {
     expect(glossaryEntry("a coefficient")?.word).toBe("coefficient");
     expect(glossaryEntry("like term")?.word).toBe("like terms");
     expect(glossaryEntry("y intercept")?.word).toBe("y-intercept");
-    expect(glossaryEntry("the answer")?.word).toBe("solution");
+    expect(glossaryEntry("the steepness")?.word).toBe("slope");
     expect(glossaryEntry("systems of equations")?.word).toBe("system of equations");
     expect(glossaryEntry("class")).toBeUndefined();
     expect(glossaryEntry("  ")).toBeUndefined();
+  });
+
+  it("cuts a sentence where it says a word, with plurals, and leaves 'square root' alone", () => {
+    const pieces = glossaryWordsIn("Divide both sides by the coefficient, then check the roots of the equation.");
+    expect(pieces.filter((p) => p.word).map((p) => [p.text, p.word])).toEqual([
+      ["coefficient", "coefficient"],
+      ["roots", "root"],
+      ["equation", "equation"],
+    ]);
+    expect(pieces.map((p) => p.text).join("")).toBe(
+      "Divide both sides by the coefficient, then check the roots of the equation.",
+    );
+    expect(glossaryWordsIn("Take the square root of both sides.").some((p) => p.word)).toBe(false);
+    expect(glossaryWordsIn("Combine like terms first.").find((p) => p.word)?.word).toBe("like terms");
+    expect(glossaryWordsIn("Nothing special here.")).toEqual([{ text: "Nothing special here." }]);
+  });
+
+  it("names the words that describe a formula", () => {
+    // 3 and 7 are both constants, so they are like terms.
+    expect(glossaryWordsOf("2x+3=7")).toEqual([
+      "equation",
+      "variable",
+      "coefficient",
+      "constant",
+      "term",
+      "like terms",
+    ]);
+    expect(glossaryWordsOf("3x+2x+5")).toEqual([
+      "expression",
+      "variable",
+      "coefficient",
+      "constant",
+      "term",
+      "like terms",
+    ]);
+    expect(glossaryWordsOf("x>1")).toEqual(["inequality", "variable", "constant", "term"]);
+    expect(glossaryWordsOf("")).toEqual([]);
   });
 });

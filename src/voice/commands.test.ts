@@ -32,6 +32,14 @@ describe("voice commands on the board", () => {
     ["say that again", { kind: "parts", what: "again" }],
     ["read it in braille", { kind: "braille" }],
     ["show braille", { kind: "braille" }],
+    ["glossary", { kind: "glossary", word: "" }],
+    ["open the glossary", { kind: "glossary", word: "" }],
+    ["what is a coefficient", { kind: "glossary", word: "coefficient" }],
+    ["What's slope?", { kind: "glossary", word: "slope" }],
+    ["what does vertex mean", { kind: "glossary", word: "vertex" }],
+    ["define like terms", { kind: "glossary", word: "like terms" }],
+    ["what are factors", { kind: "glossary", word: "factor" }],
+    ["look up y intercept", { kind: "glossary", word: "y-intercept" }],
     ["stop reading", { kind: "stopReading" }],
     ["stop", { kind: "stopReading" }],
     // Adding math: the field opens holding what was said
@@ -147,6 +155,11 @@ describe("voice commands on the board", () => {
     "what is a circle",
     "what is the intercept question mark new line it is 3 comma I think",
     "what is the main idea",
+    "what is the answer",
+    "what is the value of x",
+    "define the problem",
+    "what does it mean for the class",
+    "the glossary was long",
   ])("“%s” is dictation, not a command", (heard) => {
     expect(boardCommand([heard])).toBeNull();
   });

@@ -22,6 +22,7 @@
 import type { PageTarget } from "../doc/pages";
 import { templateNamed, type TemplateId } from "../doc/templates";
 import type { TileKind } from "../doc/types";
+import { glossaryEntry } from "../math/glossary";
 import { wordsToExpression } from "../math/calculateWords";
 import { EMPTY_SYSTEM } from "../math/systemRows";
 import type { AppTool } from "../ui/tools";
@@ -35,6 +36,8 @@ export type SelectTarget =
 export type BoardCommand =
   | { readonly kind: "undo" | "redo" | "stopReading" | "delete" | "help" | "done" | "close" | "braille" }
   | { readonly kind: "colorTerms"; readonly on: boolean }
+  /** The glossary: open ("" for the list) or on a word, "what is a coefficient". */
+  | { readonly kind: "glossary"; readonly word: string }
   | { readonly kind: "focus"; readonly what: "start" | "next" | "previous" | "end" }
   | { readonly kind: "parts"; readonly what: "start" | "next" | "previous" | "again" }
   | { readonly kind: "read"; readonly what: "selection" | "board" }
@@ -972,6 +975,21 @@ const PAGE_NUMBER_PATTERN = /^(?:(?:go to|show|open|turn to|switch to|jump to)\s
 /** "rename this page to Warm-up", "name the page Warm-up", "call this page Warm-up". */
 const PAGE_NAME_PATTERN = /^(?:rename|name|call|title)\s+(?:this|the(?: current)?)\s+page(?:\s+(?:to|as))?\s+(.+)$/i;
 
+/** "open the glossary", "glossary". */
+const GLOSSARY_OPEN_PATTERN =
+  /^(?:(?:open|show|go to|show me)\s+)?(?:the\s+)?(?:math\s+)?(?:glossary|dictionary of math words)$/i;
+/** "what is a coefficient", "what's slope", "what does vertex mean", "define the root", "look up factor". */
+const GLOSSARY_WORD_PATTERN =
+  /^(?:what(?:'s|s|\s+is|\s+are)\s+(?:an?\s+)?|what\s+does\s+(?:an?\s+)?|define\s+(?:the\s+word\s+|an?\s+|the\s+)?|look\s+up\s+(?:an?\s+|the\s+)?|what\s+is\s+the\s+meaning\s+of\s+(?:an?\s+|the\s+)?)(.+?)(?:\s+mean)?$/i;
+
+/** Only a word the glossary has is a glossary question, so “what is the answer” and dictation are left alone. */
+function parseGlossary(text: string): BoardParse {
+  if (GLOSSARY_OPEN_PATTERN.test(text)) return { command: { kind: "glossary", word: "" } };
+  const m = GLOSSARY_WORD_PATTERN.exec(text);
+  const entry = m ? glossaryEntry(m[1]!) : undefined;
+  return entry ? { command: { kind: "glossary", word: entry.word } } : null;
+}
+
 function parsePage(text: string): BoardParse {
   let m = PAGE_NAME_PATTERN.exec(text);
   if (m) return { command: { kind: "renamePage", name: m[1]!.trim() } };
@@ -1010,6 +1028,8 @@ function parseBoard(text: string): BoardParse {
   if (fixed) return { command: fixed };
   const page = parsePage(text);
   if (page) return page;
+  const glossary = parseGlossary(text);
+  if (glossary) return glossary;
   const template = parseTemplate(text);
   if (template) return template;
   const xbox = parseXbox(text);
@@ -1219,6 +1239,10 @@ export const VOICE_COMMANDS: { readonly where: string; readonly rows: readonly [
       ["“add a system of equations”", "Open two empty boxes, one above the other, for two equations"],
       ["“plot y equals x squared”", "Add a function to the selected graph, or start a new graph with it"],
       ["“add graph”", "Start a new graph"],
+      [
+        "“open the glossary”, “what is a coefficient”, “define slope”",
+        "Open the glossary, on a word if you say one: its meaning, an example and a picture",
+      ],
       [
         "“add two x tiles”, “add a negative x squared tile”, “add three negative ones”",
         "Add algebra tiles to the selected set (or the board's one set, or a new set): 1, x or x squared, positive or negative",

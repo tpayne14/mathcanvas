@@ -262,6 +262,10 @@ export function allSuggestions(): Suggestion[] {
     board("parts-next", "Next part", "Listen", "sentence go on", { kind: "parts", what: "next" }),
     board("parts-previous", "Previous part", "Listen", "sentence go back", { kind: "parts", what: "previous" }),
     board("parts-again", "Say this part again", "Listen", "repeat sentence", { kind: "parts", what: "again" }),
+    board("glossary", "Glossary", "Screen", "words definitions meaning dictionary vocabulary", {
+      kind: "glossary",
+      word: "",
+    }),
     board("braille", "Show it in braille", "Listen", "nemeth blind dots cells write", { kind: "braille" }),
     board("stop-reading", "Stop reading", "Listen", "quiet silence", { kind: "stopReading" }),
     board("undo", "Undo", "Edit", "back take back", { kind: "undo" }),

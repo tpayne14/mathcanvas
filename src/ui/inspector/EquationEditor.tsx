@@ -1,13 +1,15 @@
 import { ListChecks } from "lucide-react";
-import { useId } from "react";
+import { useId, useMemo } from "react";
 import type { WorkspaceActions } from "../../doc/actions";
 import type { Equation } from "../../doc/types";
 import { latexToMathJson } from "../../math/engine";
+import { glossaryWordsOf } from "../../math/glossary";
 import { describeLikeTerms } from "../../math/likeTerms";
 import { useSettings } from "../../settings/settings";
 import { cannotSolve, describeSolving } from "../../math/solving";
 import { joinRows, systemRows } from "../../math/systemRows";
 import { Button } from "../base";
+import { openGlossary } from "../glossary/glossaryState";
 import { MathField } from "../math/MathField";
 import { BrailleSection } from "./BrailleSection";
 
@@ -26,6 +28,7 @@ export function EquationEditor({
   const solveHintId = useId();
   const colorTermsOn = useSettings((s) => s.colorTerms);
   const like = colorTermsOn ? describeLikeTerms(equation.latex) : "";
+  const words = useMemo(() => glossaryWordsOf(equation.latex), [equation.latex]);
   const problem = cannotSolve(equation.latex);
   const steps = equation.solving?.steps.length ?? 0;
   // A system of equations is two equations, one above the other, each in a box of its own.
@@ -102,6 +105,20 @@ export function EquationEditor({
         <p className="m-0 text-sm" data-testid="like-terms">
           {like}
         </p>
+      ) : null}
+      {words.length ? (
+        <section aria-label="Words in this equation" data-testid="equation-words">
+          <p className="m-0 text-sm font-semibold">Words in this equation</p>
+          <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
+            {words.map((w) => (
+              <li key={w}>
+                <Button size="target" data-glossary-word={w} onClick={() => openGlossary(w)}>
+                  {w}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </section>
       ) : null}
       <BrailleSection latex={equation.latex} />
       <details className="rounded-(--mc-radius) border-(length:--mc-border-width) border-solid border-border p-2">

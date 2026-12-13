@@ -1,3 +1,5 @@
+import { likeTermGroups, termsOfFormula } from "./colorTerms";
+
 /**
  * The glossary (roadmap 2.20, Track K): about twenty Algebra 1 words, each with a definition in plain words, an
  * example and a picture. It is the app's own data: nothing is fetched. The pictures are drawn by code from the
@@ -140,7 +142,7 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
   },
   {
     word: "solution",
-    also: ["answer"],
+    also: [],
     definition: "A solution is a number that makes an equation true. Put it in for the letter and both sides match.",
     example: { latex: "x+2=5", says: "3 is the solution of x + 2 = 5, because 3 + 2 is 5." },
     picture: { kind: "numberline", dot: 3 },
@@ -188,7 +190,7 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
   },
   {
     word: "root",
-    also: ["zero"],
+    also: [],
     definition: "A root is an x where the graph crosses the x-axis. At a root, y is 0.",
     example: { latex: "y=x^2-1", says: "y = x² − 1 has two roots: −1 and 1." },
     picture: { kind: "parabola", marks: ["roots"] },
@@ -286,4 +288,47 @@ export function glossaryEntry(text: string): GlossaryEntry | undefined {
   const wanted = fold(text.replace(/^(a|an|the)\s+/i, ""));
   if (!wanted) return undefined;
   return GLOSSARY.find((e) => fold(e.word) === wanted || e.also.some((a) => fold(a) === wanted));
+}
+
+const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** Every way of saying a word (the word, its other names), longest first, each as the entry's word. */
+const FORMS = GLOSSARY.flatMap((e) =>
+  [e.word, ...e.also].map((form) => ({ form: form.toLowerCase(), word: e.word })),
+).sort((a, b) => b.form.length - a.form.length);
+// "square root" and "cube root" are another meaning of "root", so they are not marked.
+const WORD_PATTERN = new RegExp(
+  `(?<!\\b(?:square|cube|cubic) )\\b(${FORMS.map((f) => escape(f.form).replace(/ /g, "[ -]")).join("|")})(?:s|es)?\\b`,
+  "gi",
+);
+
+/** A text cut where it says a glossary word: pieces of plain text, and pieces that are a word (with its entry's word). */
+export function glossaryWordsIn(text: string): { text: string; word?: string }[] {
+  const out: { text: string; word?: string }[] = [];
+  let last = 0;
+  for (const m of text.matchAll(WORD_PATTERN)) {
+    const entry = glossaryEntry(m[0]);
+    if (!entry) continue;
+    if (m.index > last) out.push({ text: text.slice(last, m.index) });
+    out.push({ text: m[0], word: entry.word });
+    last = m.index + m[0].length;
+  }
+  if (last < text.length) out.push({ text: text.slice(last) });
+  return out;
+}
+
+/** The glossary words that describe a formula: what it is (an equation, an inequality, an expression) and its parts. */
+export function glossaryWordsOf(latex: string): string[] {
+  const terms = termsOfFormula(latex);
+  if (!terms.length) return [];
+  const words: string[] = [];
+  const relation = /\\(?:le|ge|leq|geq|ne|neq)\b|[<>]/.test(latex);
+  words.push(relation ? "inequality" : /=/.test(latex) ? "equation" : "expression");
+  const lettered = terms.filter((t) => t.kind !== "");
+  if (lettered.length) words.push("variable");
+  if (lettered.some((t) => /^\s*\d/.test(t.body))) words.push("coefficient");
+  if (terms.some((t) => t.kind === "")) words.push("constant");
+  if (terms.length > 1) words.push("term");
+  if (likeTermGroups(latex).length) words.push("like terms");
+  return words;
 }

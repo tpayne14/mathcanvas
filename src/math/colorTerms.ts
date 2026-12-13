@@ -136,6 +136,21 @@ export function termKind(body: string): string {
     .join(" ");
 }
 
+/** The terms of a formula, each as its body and its kind ("" is a constant). Empty when it can't be read. */
+export function termsOfFormula(latex: string): { body: string; kind: string }[] {
+  const out: { body: string; kind: string }[] = [];
+  try {
+    for (const row of systemRows(latex) ?? [latex]) {
+      if (!readable(row)) continue;
+      for (const side of split(row).sides)
+        for (const term of side) out.push({ body: term.body, kind: termKind(term.body) });
+    }
+  } catch {
+    return [];
+  }
+  return out;
+}
+
 /** The terms of a formula, grouped by kind, in order of first appearance. Only groups of two or more are alike. */
 export function likeTermGroups(latex: string): string[][] {
   const rows = systemRows(latex) ?? [latex];

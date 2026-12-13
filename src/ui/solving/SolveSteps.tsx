@@ -2,6 +2,7 @@ import type { MathfieldElement } from "mathlive";
 import { Check, Lightbulb, MoreHorizontal, Square, Volume2, X } from "lucide-react";
 import { Fragment, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { announce } from "../../a11y/announcer";
+import { GlossaryText } from "../glossary/GlossaryText";
 import type { CanvasController } from "../../canvas";
 import type { WorkspaceActions } from "../../doc/actions";
 import { displayName } from "../../doc/naming";
@@ -57,12 +58,12 @@ const PHRASE_SIZE = 19;
 const PAD = 12;
 
 /** A sentence with bits of math in it: the math typeset, and said as words to screen readers. */
-export function PhraseView({ phrase }: { phrase: Phrase }) {
+export function PhraseView({ phrase, glossary = false }: { phrase: Phrase; glossary?: boolean }) {
   return (
     <>
       {phrase.map((part, i) =>
         typeof part === "string" ? (
-          <span key={i}>{part}</span>
+          <span key={i}>{glossary ? <GlossaryText text={part} /> : part}</span>
         ) : (
           <span key={i}>
             <span aria-hidden="true">
@@ -381,15 +382,19 @@ export function SolveSteps({ equation, actions, onClose, canvas, read }: SolveSt
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || window.mathVirtualKeyboard?.visible) return;
-      // A menu of the bar's takes its own Escape.
-      if ((e.target as Element | null)?.closest?.('[role="menu"]')) return;
+      // A menu of the bar's takes its own Escape, and so does a dialog opened from it (the glossary).
+      if ((e.target as Element | null)?.closest?.('[role="menu"], dialog[open]')) return;
       e.preventDefault();
       e.stopPropagation();
       onClose();
     };
     const onPointerDown = (e: PointerEvent) => {
       const target = e.target as Element | null;
-      if (!target || target.closest("[data-solving], .ML__keyboard, [data-big-keyboard], [role='tooltip']")) return;
+      if (
+        !target ||
+        target.closest("[data-solving], .ML__keyboard, [data-big-keyboard], [role='tooltip'], dialog[open]")
+      )
+        return;
       onClose();
     };
     window.addEventListener("keydown", onKeyDown, true);
@@ -684,7 +689,7 @@ export function SolveSteps({ equation, actions, onClose, canvas, read }: SolveSt
             {hintsOn && hint?.kind === "hint" && hintLevel > 0 && !solved ? (
               <p data-testid="solve-hints" className="mt-2 text-(length:--mc-text-base) text-muted">
                 <span>Hint: </span>
-                <PhraseView phrase={hintLevel === 1 ? hint.nudge : hint.move} />
+                <PhraseView phrase={hintLevel === 1 ? hint.nudge : hint.move} glossary />
                 {hintLevel > 2 && hint.next ? (
                   <span> The next line is in the boxes. Press Enter to check it.</span>
                 ) : null}
