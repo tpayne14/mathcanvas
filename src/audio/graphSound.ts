@@ -462,6 +462,20 @@ export function playNumberLineSweeps(items: readonly NumberLineItem[], seconds: 
   return true;
 }
 
+/** One mark by itself, for exploring: a bright ding for a closed dot, a hollow double blip for an open circle. */
+export function playMark(open: boolean, fraction: number): void {
+  const ctx = audio();
+  if (!ctx) return;
+  stopSound();
+  silence(blips);
+  blips = [];
+  const t = ctx.currentTime + 0.01;
+  const pitch = pitchAtFraction(fraction);
+  const where = -0.8 + 1.6 * Math.min(1, Math.max(0, fraction));
+  if (open) hollow(ctx, t, pitch, where, blips);
+  else ding(ctx, t, pitch, where, blips);
+}
+
 /** Plays a number line graph: every row, or the one asked for. */
 function playNumberLine(graph: Graph, rowId?: string): { ok: boolean; message: string } {
   const view = { min: graph.viewport.xMin, max: graph.viewport.xMax };

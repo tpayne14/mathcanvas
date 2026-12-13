@@ -116,4 +116,23 @@ test.describe("special points in the sound explorer", () => {
     await talk(page, "play the sound");
     await expect(listen(page).getByRole("button", { name: "Stop function 1" })).toBeVisible();
   });
+  test("a number line can be stepped along and jumped across by keyboard", async ({ page }) => {
+    await fakeSpeech(page);
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Number line", latex: "x>3" });
+    const slider = listen(page).getByTestId("number-line-explore");
+    await slider.focus();
+    await slider.press("]");
+    await expect(listen(page).getByTestId("number-line-explore-point")).toHaveText(/open circle at 3/i);
+    await expect(slider).toHaveAttribute("aria-valuetext", /open circle at 3/i);
+    await slider.press("ArrowRight");
+    await expect(listen(page).getByTestId("number-line-explore-point")).toHaveText(
+      /not in the solution|in the solution/,
+    );
+    await expect(listen(page).getByTestId("number-line-explore-point")).toHaveText(/^x is /);
+    await slider.press("[");
+    await expect(listen(page).getByTestId("number-line-explore-point")).toHaveText(/open circle at 3/i);
+    await slider.press("[");
+    await expect.poll(() => lastAnnouncement(page)).toMatch(/No more dots or circles/);
+  });
 });

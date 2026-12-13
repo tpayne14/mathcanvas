@@ -6,6 +6,7 @@
  * the only way to get the answer.
  */
 import type { Graph } from "../doc/types";
+import { formatNumber } from "./format";
 import { functionName, parameterValues } from "./graph";
 import {
   describeSolution,
@@ -121,4 +122,41 @@ export function numberLineSweep(intervals: readonly Interval[], view: Range): Nu
 /** What a row is, in words, for the button's description and the announcement when it plays. */
 export function describeRow(row: NumberLineRow, view: Range): string {
   return describeSolution(row.intervals, "x", view);
+}
+
+/** What is said at a place on a number line while stepping along it: where it is, and whether it is shaded. */
+export function describeNumberLineAt(intervals: readonly Interval[], x: number): string {
+  const at = formatNumber(x);
+  const same = (a: number) => Math.abs(a - x) < 1e-9 * (1 + Math.abs(x));
+  const holds = intervals.some(
+    (i) => (x > i.from && x < i.to) || (same(i.from) && i.fromIncluded) || (same(i.to) && i.toIncluded),
+  );
+  const ends = intervals.flatMap((i) => [
+    ...(same(i.from) ? [{ open: !i.fromIncluded }] : []),
+    ...(same(i.to) && i.to !== i.from ? [{ open: !i.toIncluded }] : []),
+  ]);
+  const mark = ends.length ? (ends.some((e) => !e.open) ? ", closed dot" : ", open circle") : "";
+  return `x is ${at}${mark}, ${holds ? "in the solution" : "not in the solution"}`;
+}
+
+/** A dot or circle on a number line, to jump to. */
+export interface NumberLineStop {
+  readonly at: number;
+  readonly open: boolean;
+  readonly words: string;
+}
+
+/** The dots and circles in view, left to right, one for each place ("open circle at 3", "closed dot at -2"). */
+export function numberLineStops(intervals: readonly Interval[], view: Range): NumberLineStop[] {
+  const stops: NumberLineStop[] = [];
+  for (const mark of numberLineSweep(intervals, view).marks) {
+    const last = stops[stops.length - 1];
+    if (last && Math.abs(last.at - mark.value) < 1e-9 * (1 + Math.abs(mark.value))) continue;
+    stops.push({
+      at: mark.value,
+      open: mark.open,
+      words: `${mark.open ? "open circle" : "closed dot"} at ${formatNumber(mark.value)}`,
+    });
+  }
+  return stops;
 }

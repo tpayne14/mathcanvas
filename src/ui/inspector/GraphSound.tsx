@@ -5,6 +5,7 @@ import {
   cursorAt,
   GRAPH_JUMP_EVENT,
   panAt,
+  playMark,
   playGraph,
   playPoint,
   showCursor,
@@ -26,7 +27,14 @@ import {
   traceLine,
   type Trace,
 } from "../../math/sonify";
-import { describeRow, numberLineRows, type NumberLineRow } from "../../math/numberLineSound";
+import {
+  describeNumberLineAt,
+  describeRow,
+  numberLineRows,
+  numberLineStops,
+  pitchAtFraction,
+  type NumberLineRow,
+} from "../../math/numberLineSound";
 import { speakLatex } from "../../math/speech";
 import { useSettings } from "../../settings/settings";
 import { Button } from "../base";
@@ -390,8 +398,15 @@ export function NumberLineSound({ graph }: { graph: Graph }) {
         bright ding at a closed dot, and a hollow double blip at an open circle. The sound goes higher to the right.
       </p>
       {!supported ? <p className="font-semibold">This browser can't play sounds.</p> : null}
-      {rows.map((row) => (
-        <NumberLineRowSound key={row.id} graph={graph} row={row} view={view} supported={supported} />
+      {rows.map((row, index) => (
+        <NumberLineRowSound
+          key={row.id}
+          graph={graph}
+          row={row}
+          view={view}
+          supported={supported}
+          first={index === 0}
+        />
       ))}
     </div>
   );
@@ -402,11 +417,13 @@ function NumberLineRowSound({
   row,
   view,
   supported,
+  first,
 }: {
   graph: Graph;
   row: NumberLineRow;
   view: { min: number; max: number };
   supported: boolean;
+  first: boolean;
 }) {
   const key = soundKey(graph.id, row.id);
   const playing = useGraphSound((s) => s.playing === key);
@@ -438,6 +455,173 @@ function NumberLineRowSound({
       </div>
       <p className="text-sm text-muted" data-testid="number-line-words">
         {words}
+      </p>
+      <NumberLineExplorer row={row} view={view} label={label} first={first} />
+    </div>
+  );
+}
+
+/**
+ * Step along a number line (roadmap 2.21, L4): a slider across the view that says "x is 3, in the solution" or
+ * "x is 3, not in the solution" and plays the tone for inside or a low thud for outside, with jumps to each dot or
+ * circle (`]` and `[`, two buttons, voice and the command box, the same as the graph's special points).
+ */
+function NumberLineExplorer({
+  row,
+  view,
+  label,
+  first,
+}: {
+  row: NumberLineRow;
+  view: { min: number; max: number };
+  label: string;
+  first: boolean;
+}) {
+  const id = useId();
+  const hintId = useId();
+  const me = id;
+  const stops = exploreStops({ from: view.min, to: view.max });
+  const marks = useMemo(() => numberLineStops(row.intervals, view), [row.intervals, view]);
+  const [chosen, setChosen] = useState<number | null>(null);
+  const [named, setNamed] = useState<string | null>(null);
+  const at = chosen !== null && chosen >= stops.min && chosen <= stops.max ? chosen : stops.start;
+  const point = named ?? describeNumberLineAt(row.intervals, at);
+  const dragging = useRef(false);
+  const rate = useSettings((s) => s.speechRate);
+  const voiceURI = useSettings((s) => s.voiceURI);
+  const sayPoints = useSettings((s) => s.sayPoints);
+  const fraction = (x: number) => (x - view.min) / (view.max - view.min);
+
+  // Hear and (if chosen) be told the place at `value`: the tone for inside, a low thud for outside.
+  const visit = (value: number, say: boolean, words?: string, open?: boolean) => {
+    const f = fraction(value);
+    if (open !== undefined) playMark(open, f);
+    else {
+      const inside =
+        describeNumberLineAt(row.intervals, value).endsWith("in the solution") &&
+        !/not in/.test(describeNumberLineAt(row.intervals, value));
+      playPoint(inside ? [pitchAtFraction(f)] : [], -0.8 + 1.6 * f);
+    }
+    if (say && sayPoints) sayBrief(words ?? describeNumberLineAt(row.intervals, value), { rate, voiceURI });
+  };
+  const stepFrom = (from: number, direction: 1 | -1, steps = 1) => {
+    let k = from / stops.step;
+    k = direction > 0 ? Math.floor(k + 1e-9) + steps : Math.ceil(k - 1e-9) - steps;
+    return Math.min(stops.max, Math.max(stops.min, Number((k * stops.step).toPrecision(12))));
+  };
+  const snap = (value: number) =>
+    Math.min(stops.max, Math.max(stops.min, Number((Math.round(value / stops.step) * stops.step).toPrecision(12))));
+  const move = (value: number) => {
+    setChosen(value);
+    setNamed(null);
+    visit(value, true);
+  };
+  const jump = (direction: "next" | "previous") => {
+    lastExplorer = me;
+    const eps = Math.abs(stops.step) * 1e-6 + 1e-9;
+    const target =
+      direction === "next"
+        ? marks.find((m) => m.at > at + eps || (named === null && Math.abs(m.at - at) <= eps))
+        : [...marks].reverse().find((m) => m.at < at - eps);
+    if (!target) {
+      announce(
+        marks.length
+          ? `No more dots or circles ${direction === "next" ? "to the right" : "to the left"}.`
+          : "This number line has no dots or circles in view.",
+      );
+      return false;
+    }
+    setChosen(target.at);
+    setNamed(`${target.words}, ${describeNumberLineAt(row.intervals, target.at).split(", ").slice(-1)[0]}`);
+    visit(target.at, true, target.words, target.open);
+    announce(target.words);
+    return true;
+  };
+  const jumping = useRef(jump);
+  useEffect(() => {
+    jumping.current = jump;
+  });
+  useEffect(() => {
+    const on = (e: Event) => {
+      const detail = (e as CustomEvent<{ dir: "next" | "previous"; handled: boolean }>).detail;
+      if (detail.handled || !(lastExplorer === me || (lastExplorer === null && first))) return;
+      detail.handled = true;
+      jumping.current(detail.dir);
+    };
+    window.addEventListener(GRAPH_JUMP_EVENT, on);
+    return () => {
+      window.removeEventListener(GRAPH_JUMP_EVENT, on);
+      if (lastExplorer === me) lastExplorer = null;
+    };
+  }, [me, first]);
+
+  return (
+    <div className="flex flex-col gap-1">
+      <label htmlFor={id} className="font-semibold">{`Explore ${label}`}</label>
+      <input
+        id={id}
+        type="range"
+        min={stops.min}
+        max={stops.max}
+        step="any"
+        value={at}
+        aria-valuetext={point}
+        aria-describedby={hintId}
+        data-testid="number-line-explore"
+        onChange={(e) => {
+          const value = dragging.current ? snap(Number(e.target.value)) : Number(e.target.value);
+          setChosen(value);
+          setNamed(null);
+          visit(value, !dragging.current);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            visit(at, true, named ?? undefined);
+          } else if (e.key === "]" || e.key === "[") {
+            e.preventDefault();
+            jump(e.key === "]" ? "next" : "previous");
+          } else if (e.key === "ArrowRight" || e.key === "ArrowUp") {
+            e.preventDefault();
+            move(stepFrom(at, 1));
+          } else if (e.key === "ArrowLeft" || e.key === "ArrowDown") {
+            e.preventDefault();
+            move(stepFrom(at, -1));
+          } else if (e.key === "PageUp") {
+            e.preventDefault();
+            move(stepFrom(at, 1, 5));
+          } else if (e.key === "PageDown") {
+            e.preventDefault();
+            move(stepFrom(at, -1, 5));
+          }
+        }}
+        onPointerDown={() => (dragging.current = true)}
+        onPointerUp={(e) => {
+          dragging.current = false;
+          visit(snap(Number(e.currentTarget.value)), true);
+        }}
+        onFocus={() => {
+          lastExplorer = me;
+        }}
+        className="mc-range"
+      />
+      <p className="text-lg tabular-nums" aria-hidden="true" data-testid="number-line-explore-point">
+        {point}
+      </p>
+      {marks.length ? (
+        <div className="flex flex-wrap gap-2" role="group" aria-label={`Dots and circles of ${label}`}>
+          <Button icon={<ChevronLeft size={20} />} data-testid="special-previous" onClick={() => jump("previous")}>
+            Previous dot or circle
+          </Button>
+          <Button icon={<ChevronRight size={20} />} data-testid="special-next" onClick={() => jump("next")}>
+            Next dot or circle
+          </Button>
+        </div>
+      ) : (
+        <p className="text-sm text-muted">No dots or circles in view.</p>
+      )}
+      <p id={hintId} className="text-sm text-muted">
+        {`Arrow keys step along the line by ${stops.step}; Home and End go to the ends; Enter says the place again; [ and ] jump to the previous or next dot or circle.`}
       </p>
     </div>
   );

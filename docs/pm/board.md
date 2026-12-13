@@ -33,7 +33,7 @@ Nothing now.
 
 ## In progress
 
-- **L4. The number line explorer** (2.21, Track L, written in [`phase2-plan.md`](../phase2-plan.md)), claimed 13 December 2026. Session https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL
+- **L5. Track L check** (2.21, Track L, written in [`phase2-plan.md`](../phase2-plan.md)), claimed 13 December 2026. Session https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL
 
 ---
 
@@ -41,13 +41,15 @@ Nothing now.
 
 From 12 December 2026, one Sonnet session builds, with no subagents (the owner's decision). It works through [`sonnet-handoff.md`](sonnet-handoff.md) in order, one step at a time:
 
-1. **2.21, Track L** (L1 to L3 done, L4 in progress; L5 in [`phase2-plan.md`](../phase2-plan.md)): number-line sounds and special points in the sound explorer. Then the next roadmap items, as the handoff says.
+1. **2.21, Track L** (L1 to L4 done, L5 in progress; L5 in [`phase2-plan.md`](../phase2-plan.md)): number-line sounds and special points in the sound explorer. Then the next roadmap items, as the handoff says.
 
 **Low priority, whenever it turns up:** **Sync: a shape left out after a rare merge.** The random three-store sync test (`sync.test.ts`) finds, about once in 25,000 runs, a shape that merges into one with no `size`. Its client ids come from the seed, so a failure replays from the seed fast-check prints: replay it, find the commands, and keep that object whole as `shapeContent` does for kind and points.
 
 ---
 
 ## Done
+
+- **L4. The number line explorer** (2.21 in progress), 13 December 2026: under each number-line row's words, an "Explore" slider across the view says "x is 3, closed dot, in the solution" or "x is 8, not in the solution" and plays the tone (inside) or a low thud (outside) as it moves; `]` and `[` and Previous and Next dot or circle buttons jump to each dot or circle, ding or hollow blip and say it ("open circle at 3"); voice and the command box "next/previous special point" work on it too. `NumberLineExplorer` in `GraphSound.tsx`, `describeNumberLineAt` and `numberLineStops` in `numberLineSound.ts`. Session https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL
 
 - **L3. Number-line sound** (2.21 in progress), 13 December 2026: a number line's Details now have a Listen section; each row (every inequality, and the pieces placed by hand) has a Play button that plays it from left to right (a steady tone where it is shaded, a quiet low hum where it is not, higher in pitch to the right and panned with it; a bright ding at a closed end and a hollow double blip at an open one; a single number is one ding) with its answer written under the button in words; voice "play the sound" and the command box play a selected number line too. `src/math/numberLineSound.ts`, `playNumberLineSweeps` in `graphSound.ts`. Session https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL
 

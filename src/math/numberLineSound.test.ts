@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { createGraph } from "../doc/factories";
 import type { Interval } from "./numberLine";
-import { numberLineRows, numberLineSweep, pitchAtFraction, PLACED_ROW } from "./numberLineSound";
+import {
+  describeNumberLineAt,
+  numberLineRows,
+  numberLineStops,
+  numberLineSweep,
+  pitchAtFraction,
+  PLACED_ROW,
+} from "./numberLineSound";
 import { LOW_HZ, OCTAVES } from "./sonify";
 
 const VIEW = { min: -10, max: 10 };
@@ -74,5 +81,37 @@ describe("the rows of a number line", () => {
   it("leaves out what is not an inequality", () => {
     const graph = createGraph({ id: "n", position: { x: 0, y: 0 }, functions: ["x>3", "y=2x"] });
     expect(numberLineRows(graph)).toHaveLength(1);
+  });
+});
+
+describe("stepping along a number line", () => {
+  const between: Interval[] = [{ from: -2, to: 5, fromIncluded: false, toIncluded: true }];
+
+  it("says where it is and whether it is shaded, naming a dot or circle when on one", () => {
+    expect(describeNumberLineAt(between, 0)).toBe("x is 0, in the solution");
+    expect(describeNumberLineAt(between, 8)).toBe("x is 8, not in the solution");
+    expect(describeNumberLineAt(between, -2)).toBe("x is -2, open circle, not in the solution");
+    expect(describeNumberLineAt(between, 5)).toBe("x is 5, closed dot, in the solution");
+  });
+
+  it("takes a single number as shaded only at that number, and x ≠ 3 as shaded everywhere but 3", () => {
+    expect(describeNumberLineAt([closed(4, 4)], 4)).toBe("x is 4, closed dot, in the solution");
+    expect(describeNumberLineAt([closed(4, 4)], 5)).toBe("x is 5, not in the solution");
+    const not3: Interval[] = [
+      { from: -Infinity, to: 3, fromIncluded: false, toIncluded: false },
+      { from: 3, to: Infinity, fromIncluded: false, toIncluded: false },
+    ];
+    expect(describeNumberLineAt(not3, 3)).toBe("x is 3, open circle, not in the solution");
+    expect(describeNumberLineAt(not3, 7)).toBe("x is 7, in the solution");
+  });
+
+  it("lists the dots and circles in view, left to right, once for each place", () => {
+    expect(numberLineStops(between, VIEW).map((s) => s.words)).toEqual(["open circle at -2", "closed dot at 5"]);
+    const not3: Interval[] = [
+      { from: -Infinity, to: 3, fromIncluded: false, toIncluded: false },
+      { from: 3, to: Infinity, fromIncluded: false, toIncluded: false },
+    ];
+    expect(numberLineStops(not3, VIEW).map((s) => s.words)).toEqual(["open circle at 3"]);
+    expect(numberLineStops([closed(15, 20)], VIEW)).toEqual([]);
   });
 });
