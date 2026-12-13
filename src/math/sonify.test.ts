@@ -209,3 +209,76 @@ describe("exploring point by point", () => {
     expect(exploreStops({ from: 2.2, to: 3.1 })).toEqual({ min: 2.2, max: 3.1, step: 0.05, start: 2.2 });
   });
 });
+
+import { SPECIAL_POINTS_MAX, specialPoints } from "./sonify";
+
+describe("special points of a curve", () => {
+  const words = (latex: string, viewport: Viewport = VIEW) => specialPoints(trace(latex, viewport)).map((p) => p.words);
+
+  it("finds the roots, the y-intercept and the vertex of a parabola, in order along it", () => {
+    expect(words("y=x^2-4x+3")).toEqual([
+      "y-intercept at (0, 3)",
+      "x-intercept at (1, 0)",
+      "minimum at (2, -1)",
+      "x-intercept at (3, 0)",
+    ]);
+  });
+
+  it("says a point that is more than one thing once", () => {
+    expect(words("y=x^2")).toEqual(["x-intercept, y-intercept and minimum at (0, 0)"]);
+    expect(words("y=x^2+1")).toEqual(["y-intercept and minimum at (0, 1)"]);
+    expect(words("y=-x^2+4")).toEqual([
+      "x-intercept at (-2, 0)",
+      "y-intercept and maximum at (0, 4)",
+      "x-intercept at (2, 0)",
+    ]);
+  });
+
+  it("finds both turning points of a cubic", () => {
+    expect(words("y=x^3-3x")).toEqual([
+      "x-intercept at (-1.73, 0)",
+      "maximum at (-1, 2)",
+      "x-intercept and y-intercept at (0, 0)",
+      "minimum at (1, -2)",
+      "x-intercept at (1.73, 0)",
+    ]);
+  });
+
+  it("gives a line its two intercepts and no turning point, and a flat line only its y-intercept", () => {
+    expect(words("y=2x+1")).toEqual(["x-intercept at (-0.5, 0)", "y-intercept at (0, 1)"]);
+    expect(words("y=5")).toEqual(["y-intercept at (0, 5)"]);
+  });
+
+  it("gives the corner of an absolute value as a minimum", () => {
+    expect(words("y=|x|")).toEqual(["x-intercept, y-intercept and minimum at (0, 0)"]);
+  });
+
+  it("has none where there is nothing to find, and leaves out the places the curve is not defined", () => {
+    expect(words("y=1/x")).toEqual([]);
+    // The view holds only the right of the vertex, so only the rising part: no turning point, one root.
+    expect(words("y=x^2-4x+3", { xMin: 2.5, xMax: 6, yMin: -10, yMax: 10 })).toEqual(["x-intercept at (3, 0)"]);
+  });
+
+  it("follows x = g(y) up the y-axis, with its own words", () => {
+    expect(words("x=y^2-1")).toEqual([
+      "y-intercept at (0, -1)",
+      "x-intercept and leftmost point at (-1, 0)",
+      "y-intercept at (0, 1)",
+    ]);
+  });
+
+  it("gives a circle its crossings only: it has two values at a place", () => {
+    expect(words("x^2+y^2=25")).toEqual(["x-intercept at (-5, 0)", "x-intercept at (5, 0)"]);
+  });
+
+  it("keeps no more than the limit, in order from the left", () => {
+    const all = specialPoints(trace("y=\\sin(x)"));
+    expect(all).toHaveLength(SPECIAL_POINTS_MAX);
+    expect(all.map((p) => p.at)).toEqual([...all.map((p) => p.at)].sort((a, b) => a - b));
+  });
+
+  it("rounds off what narrowing down leaves behind", () => {
+    const vertex = specialPoints(trace("y=x^2-4x+3")).find((p) => p.kinds.includes("minimum"))!;
+    expect(vertex).toMatchObject({ at: 2, x: 2, y: -1 });
+  });
+});

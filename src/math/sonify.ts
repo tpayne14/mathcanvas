@@ -346,3 +346,133 @@ export function exploreStops(trace: Pick<Trace, "from" | "to">): {
   const max = tidy(Math.floor(trace.to / step + 1e-9) * step);
   return { min, max, step, start: min <= 0 && max >= 0 ? 0 : min };
 }
+
+/* ------------------------------------------------------------ special points */
+
+export type SpecialKind = "x-intercept" | "y-intercept" | "minimum" | "maximum" | "leftmost point" | "rightmost point";
+
+/** A place along a curve worth jumping to: where it meets an axis, or turns round. */
+export interface SpecialPoint {
+  /** Where along the axis the sound moves along (an x, or a y for x = g(y)). */
+  readonly at: number;
+  /** What it is. More than one when they coincide (a touching root is an x-intercept and a minimum). */
+  readonly kinds: readonly SpecialKind[];
+  readonly x: number;
+  readonly y: number;
+  /** In words: "minimum at (1, −4)", "x-intercept and minimum at (2, 0)". */
+  readonly words: string;
+}
+
+/** No more than this many are kept, so a wild curve can't flood the explorer. */
+export const SPECIAL_POINTS_MAX = 12;
+const SPECIAL_SAMPLES = 480;
+const KIND_ORDER: readonly SpecialKind[] = [
+  "x-intercept",
+  "y-intercept",
+  "minimum",
+  "maximum",
+  "leftmost point",
+  "rightmost point",
+];
+
+/** "x-intercept, y-intercept and minimum". */
+function listKinds(kinds: readonly SpecialKind[]): string {
+  return kinds.length < 2 ? (kinds[0] ?? "") : `${kinds.slice(0, -1).join(", ")} and ${kinds[kinds.length - 1]}`;
+}
+
+/**
+ * The x-intercepts, the y-intercept and the turning points of a curve, in order along it, inside the view and where
+ * the curve is defined. Turning points are found only for a curve with one value at a place (a function, not a
+ * circle), by looking for where it stops rising and starts falling, and then narrowing the place down.
+ */
+export function specialPoints(trace: Trace): SpecialPoint[] {
+  const span = trace.to - trace.from;
+  if (!(span > 0) || !Number.isFinite(span)) return [];
+  const same = span * 1e-6;
+  const found: { at: number; kind: SpecialKind; value: number }[] = [];
+  const alongX = trace.along === "x";
+  const single = (at: number): number | null => {
+    const values = trace.valuesAt(at);
+    return values.length === 1 && Number.isFinite(values[0]!) ? values[0]! : null;
+  };
+  const inView = (value: number) => value >= trace.low - 1e-9 && value <= trace.high + 1e-9;
+
+  // Where it meets the axis the sound moves along (the value is 0 there).
+  for (const at of trace.crossings) found.push({ at, kind: alongX ? "x-intercept" : "y-intercept", value: 0 });
+  // Where it meets the other axis (at = 0), when that is in view and the curve is there.
+  if (trace.from <= 0 && trace.to >= 0) {
+    const value = single(0);
+    if (value !== null && inView(value)) found.push({ at: 0, kind: alongX ? "y-intercept" : "x-intercept", value });
+  }
+
+  // Turning points: a strict rise then fall (or fall then rise) between neighbouring samples, then narrowed down.
+  const ats: number[] = [];
+  const values: (number | null)[] = [];
+  for (let i = 0; i <= SPECIAL_SAMPLES; i++) {
+    const at = trace.from + (span * i) / SPECIAL_SAMPLES;
+    ats.push(at);
+    values.push(single(at));
+  }
+  const flat = (a: number, b: number) => Math.abs(a - b) <= 1e-9 * (1 + Math.abs(a) + Math.abs(b));
+  for (let i = 1; i < SPECIAL_SAMPLES; i++) {
+    const [a, b, c] = [values[i - 1], values[i], values[i + 1]];
+    if (a == null || b == null || c == null || flat(a, b) || flat(b, c)) continue;
+    const peak = b > a && b > c;
+    const dip = b < a && b < c;
+    if (!peak && !dip) continue;
+    // Golden-section search on the three samples' stretch.
+    let [lo, hi] = [ats[i - 1]!, ats[i + 1]!];
+    const sign = peak ? -1 : 1;
+    const g = (at: number) => {
+      const v = single(at);
+      return v === null ? Infinity : sign * v;
+    };
+    const phi = (Math.sqrt(5) - 1) / 2;
+    for (let k = 0; k < 80 && hi - lo > span * 1e-12; k++) {
+      const x1 = hi - phi * (hi - lo);
+      const x2 = lo + phi * (hi - lo);
+      if (g(x1) < g(x2)) hi = x2;
+      else lo = x1;
+    }
+    const at = (lo + hi) / 2;
+    const value = single(at);
+    if (value === null || !inView(value)) continue;
+    found.push({
+      at,
+      kind: alongX ? (peak ? "maximum" : "minimum") : peak ? "rightmost point" : "leftmost point",
+      value,
+    });
+  }
+
+  // A touching root (x²) is a minimum whose value is 0: it is an x-intercept too.
+  for (const f of found.slice()) {
+    if ((f.kind === "minimum" || f.kind === "maximum") && Math.abs(f.value) < 1e-7 * (1 + trace.high - trace.low))
+      found.push({ at: f.at, kind: alongX ? "x-intercept" : "y-intercept", value: 0 });
+    if (
+      (f.kind === "leftmost point" || f.kind === "rightmost point") &&
+      Math.abs(f.value) < 1e-7 * (1 + trace.high - trace.low)
+    )
+      found.push({ at: f.at, kind: alongX ? "x-intercept" : "y-intercept", value: 0 });
+  }
+
+  // Put the ones at the same place together, in order along the curve.
+  found.sort((p, q) => p.at - q.at);
+  const places: { at: number; kinds: SpecialKind[]; value: number }[] = [];
+  for (const f of found) {
+    const last = places[places.length - 1];
+    if (last && f.at - last.at <= same) {
+      if (!last.kinds.includes(f.kind)) last.kinds.push(f.kind);
+    } else places.push({ at: f.at, kinds: [f.kind], value: f.value });
+  }
+  return places.slice(0, SPECIAL_POINTS_MAX).map((p) => {
+    // Round off the leftovers of narrowing down ("1.0000000012" is 1).
+    const clean = (n: number, digits: number) => (Math.abs(n) < 1e-9 ? 0 : Number(n.toPrecision(digits)));
+    // A search for a top or bottom is only exact to about the square root of the machine's precision.
+    const turning = p.kinds.some((k) => k !== "x-intercept" && k !== "y-intercept");
+    const at = clean(p.at, turning ? 7 : 10);
+    const value = clean(turning ? (single(at) ?? p.value) : p.value, 10);
+    const [x, y] = alongX ? [at, value] : [value, at];
+    const kinds = KIND_ORDER.filter((k) => p.kinds.includes(k));
+    return { at, kinds, x, y, words: `${listKinds(kinds)} at (${formatNumber(x)}, ${formatNumber(y)})` };
+  });
+}
