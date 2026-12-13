@@ -1,6 +1,6 @@
 # Security and privacy design
 
-Roadmap item 0.1. **Status:** written 23 November 2026, and approved by the owner the same day, with their answers to its questions (section 10). Waiting for review by an independent cryptographer (section 11). None of this is built yet. Classes arrive in Phase 3, and no code that handles keys is written until this design has been reviewed.
+Roadmap item 0.1. **Status:** written 23 November 2026, and approved by the owner the same day, with their answers to its questions (section 10). Waiting for review by an independent cryptographer (section 11). None of this is built yet. **The owner's decision of 13 December 2026:** the owner can't pay for a review, so the first version of classes is built to the simpler design in section 0, with no end-to-end encryption and no cryptography of our own, while a free, grant-funded review is sought (NLnet). The end-to-end design in sections 4 to 7 replaces section 0 once it has been reviewed. No code that handles end-to-end keys is written until then.
 
 It builds on the decisions in the [roadmap's appendix](roadmap.md#appendix-security-and-privacy-design-01): end-to-end encryption, a display name as the only thing stored about a student, and published standards and audited libraries only, never cryptography of our own. It adds what the appendix left open: the threat model, how keys reach the right people, how people get back in after losing a device, and which MLS library to use.
 
@@ -12,6 +12,45 @@ It builds on the decisions in the [roadmap's appendix](roadmap.md#appendix-secur
 - **Getting back in:** a student who loses a device or card gets a new card, and all their work comes back. A teacher gets back in with a passkey, another of their devices, a personal recovery code, or the school recovery key. If every one of those is lost, the data can't be recovered.
 - **Library:** OpenMLS, compiled to WebAssembly (decided 23 November 2026). Of the MLS libraries that run in a browser, it's the only one with a published independent audit.
 - **The biggest risks** are the app's own code (a server that sends altered code could leak keys) and untrusted content that manages to run code in the page. Both have work items below, and two things in today's app must change before keys ever live in it (section 8).
+
+---
+
+## 0. The first version of classes, before the review (decided 13 December 2026)
+
+The owner can't pay for the cryptographer's review in section 11, and Phase 3 shouldn't wait for one. So classes are built first to this simpler design, which uses no cryptography of our own and so needs no cryptographer: only TLS, the hosting's encryption at rest and maintained libraries for sign-in. Meanwhile a free, grant-funded review of sections 4 to 7 is sought ([`grants/nlnet-application.md`](grants/nlnet-application.md)). Once that review is done and its changes are made, end-to-end encryption replaces this design, before or soon after the pilot.
+
+**What stays the same:**
+
+- A display name is the only thing stored about a student. There are no student emails, passwords, birthdays, photos, voices or locations, and no analytics or third-party scripts.
+- Retention, deletion in one click, family downloads, 72-hour breach notice, and the strict Content-Security-Policy and Trusted Types (section 8).
+- Hosting is in the US on Cloudflare, with no other company handling student data. Sign-in uses passkeys or the school's Google or Microsoft account, with no sign-in vendor.
+
+**What's different:**
+
+- **The server can read class content.** Boards, submissions, display names and assigned accommodation settings are stored as they are, protected by TLS 1.3 and HSTS in transit, by Cloudflare's encryption at rest, and by access rules the server enforces on every request:
+  - a student reaches only their own work and their class's lessons;
+  - a teacher reaches only their own classes;
+  - an admin reaches the school's teachers and licenses, never students' work.
+    These rules are tested as hard as the data model is, with property tests that no request crosses them.
+- **MathCanvas staff can technically read stored content.** They don't, except to fix a problem a school reports, and every such access is logged and told to the school. This is what most school software does, and FERPA allows it with "school official" terms (3.0). The teacher page says so plainly while this design is in use.
+- **Sign-in:**
+  - Teachers use passkeys, verified with a maintained WebAuthn library (for example SimpleWebAuthn), or the school's Google or Microsoft account through standard OpenID Connect.
+  - Students join with the class code or QR card. The card holds a random join secret, used once, that starts a session.
+  - Sessions are `HttpOnly`, `Secure`, `SameSite=Strict` cookies with random identifiers, made with the platform's random number generator and checked on the server.
+  - None of this is cryptography of our own.
+- **Local copies:** class work cached on a device is cleared when the student or teacher signs out, as in section 8.
+
+**Built so end-to-end encryption can replace it:**
+
+- Each student's work and each class's lessons are stored as separate blobs in the "spaces" of section 5 (one per student, one per class, one for staff), with the server's rules keyed to those spaces.
+- Moving to the end-to-end design then means the clients encrypt each blob and replace it, and the server stops being able to read them. Nothing in the data model has to change shape.
+
+**Assurance for this design:**
+
+- OWASP ASVS level 2.
+- Free automated scanning on every push: GitHub's CodeQL code scanning and Gitleaks. Each needs the owner to allow its action in the repository's Actions settings.
+- A published security contact and disclosure policy.
+- The penetration test before the pilot (3.0) still stands. How to get it free or cheaply is an open item for the owner.
 
 ---
 

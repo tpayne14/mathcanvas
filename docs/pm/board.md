@@ -16,7 +16,8 @@ Nothing now.
 
 ### Not holding anything up yet
 
-- **The independent review of the security design (0.1):** needed before any code that handles keys (Phase 3). The owner can't pay a cryptographer, so the options (a free grant-funded audit, or a simpler design) are with the owner (13 December 2026). Nothing in Phase 2 waits on it.
+- **The NLnet grant application (0.1):** a draft asking NLnet's NGI Zero fund for a free review of the end-to-end design is in [`grants/nlnet-application.md`](../grants/nlnet-application.md). Fill in the marked blanks, check the next deadline on nlnet.nl and send it when you choose. Phase 3 doesn't wait on it: it starts with the simpler design (section 0 of the security design, the owner's decision of 13 December 2026).
+- **Free code scanning:** CodeQL and Gitleaks need their actions allowed in the repository's Actions settings (CI allows only three pinned actions). Say the word and a session adds them.
   The owner's own items, from the roadmap. (The prototype testing, 0.3, was judged good enough on 4 December 2026 and is off this list. The screen-reader checks of Phase 1 are below.) They're listed so nothing is forgotten; the project manager won't send notifications about them until they hold up work.
 
 - **Sharing the teacher page:** it's private too (checked 23 November 2026), so share it by link from its Share menu before sending it to teachers.
