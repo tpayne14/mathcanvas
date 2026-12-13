@@ -36,6 +36,8 @@ export type SelectTarget =
 export type BoardCommand =
   | { readonly kind: "undo" | "redo" | "stopReading" | "delete" | "help" | "done" | "close" | "braille" }
   | { readonly kind: "colorTerms"; readonly on: boolean }
+  /** In the graph's sound explorer: jump to the next or previous intercept or turning point. */
+  | { readonly kind: "specialPoint"; readonly dir: "next" | "previous" }
   /** The glossary: open ("" for the list) or on a word, "what is a coefficient". */
   | { readonly kind: "glossary"; readonly word: string }
   | { readonly kind: "focus"; readonly what: "start" | "next" | "previous" | "end" }
@@ -458,6 +460,26 @@ const BOARD_PHRASES = table<BoardCommand>([
   [
     { kind: "colorTerms", on: false },
     ["plain terms", "stop coloring terms", "turn off color coded terms", "uncolor the terms", "hide like terms"],
+  ],
+  [
+    { kind: "specialPoint", dir: "next" },
+    [
+      "next special point",
+      "go to the next special point",
+      "next intercept",
+      "next turning point",
+      "jump to the next special point",
+    ],
+  ],
+  [
+    { kind: "specialPoint", dir: "previous" },
+    [
+      "previous special point",
+      "go to the previous special point",
+      "go back a special point",
+      "previous intercept",
+      "previous turning point",
+    ],
   ],
   [
     { kind: "focus", what: "start" },
@@ -1239,6 +1261,10 @@ export const VOICE_COMMANDS: { readonly where: string; readonly rows: readonly [
       ["“add a system of equations”", "Open two empty boxes, one above the other, for two equations"],
       ["“plot y equals x squared”", "Add a function to the selected graph, or start a new graph with it"],
       ["“add graph”", "Start a new graph"],
+      [
+        "“next special point”, “previous special point”",
+        "In a graph's sound explorer: jump to the next or previous intercept or turning point and hear and read it",
+      ],
       [
         "“open the glossary”, “what is a coefficient”, “define slope”",
         "Open the glossary, on a word if you say one: its meaning, an example and a picture",

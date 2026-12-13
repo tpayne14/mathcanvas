@@ -1,8 +1,9 @@
-import { Play, Square } from "lucide-react";
+import { ChevronLeft, ChevronRight, Play, Square } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { announce } from "../../a11y/announcer";
 import {
   cursorAt,
+  GRAPH_JUMP_EVENT,
   panAt,
   playGraph,
   playPoint,
@@ -16,7 +17,15 @@ import { sayBrief } from "../../audio/speech";
 import type { Graph, GraphFunction, GraphLine } from "../../doc/types";
 import { functionName } from "../../math/graph";
 import { lineLatex, linesOf, pieceNames } from "../../math/pieces";
-import { describePoint, exploreStops, pitchesAt, traceFunction, traceLine, type Trace } from "../../math/sonify";
+import {
+  describePoint,
+  exploreStops,
+  pitchesAt,
+  specialPoints,
+  traceFunction,
+  traceLine,
+  type Trace,
+} from "../../math/sonify";
 import { speakLatex } from "../../math/speech";
 import { useSettings } from "../../settings/settings";
 import { Button } from "../base";
@@ -93,6 +102,7 @@ function FunctionSound({
       color={fn.color}
       trace={trace}
       supported={supported}
+      first={index === 0}
     />
   );
 }
@@ -125,6 +135,7 @@ function SoundRow({
   color,
   trace,
   supported,
+  first = false,
 }: {
   graph: Graph;
   id: string;
@@ -135,6 +146,8 @@ function SoundRow({
   color: string;
   trace: Trace | { readonly error: string };
   supported: boolean;
+  /** The first explorer on the graph: the one voice and the command box jump when none was used yet. */
+  first?: boolean;
 }) {
   const key = soundKey(graph.id, id);
   const playing = useGraphSound((s) => s.playing === key);
@@ -169,19 +182,39 @@ function SoundRow({
           {playing ? `Stop ${label}` : `Play ${label}`}
         </Button>
       </div>
-      <Explorer graph={graph} color={color} trace={trace} label={label} />
+      <Explorer graph={graph} color={color} trace={trace} label={label} first={first} />
     </div>
   );
 }
 
-function Explorer({ graph, color, trace, label }: { graph: Graph; color: string; trace: Trace; label: string }) {
+/** The explorer used last, so voice and the command box jump that one. */
+let lastExplorer: string | null = null;
+
+function Explorer({
+  graph,
+  color,
+  trace,
+  label,
+  first,
+}: {
+  graph: Graph;
+  color: string;
+  trace: Trace;
+  label: string;
+  first: boolean;
+}) {
   const id = useId();
   const hintId = useId();
+  // This explorer, by its id, for "the one used last".
+  const me = id;
   const stops = exploreStops(trace);
+  const special = useMemo(() => specialPoints(trace), [trace]);
   const [chosen, setChosen] = useState<number | null>(null);
+  // What a jump said ("minimum at (2, -1)"), shown in place of the plain point until something else moves it.
+  const [named, setNamed] = useState<string | null>(null);
   // A value from before the view changed is kept while it's still in view.
   const at = chosen !== null && chosen >= stops.min && chosen <= stops.max ? chosen : stops.start;
-  const point = describePoint(trace, at);
+  const point = named ?? describePoint(trace, at);
   const focused = useRef(false);
   const dragging = useRef(false);
   const rate = useSettings((s) => s.speechRate);
@@ -190,11 +223,67 @@ function Explorer({ graph, color, trace, label }: { graph: Graph; color: string;
   const axis = trace.along === "x" ? "x" : "y";
 
   // Hear, see and (if chosen) be told the point at `value`.
-  const visit = (value: number, say: boolean) => {
+  const visit = (value: number, say: boolean, words?: string) => {
     playPoint(pitchesAt(trace, value), panAt(trace, value, trace.valuesAt(value)));
     showCursor(cursorAt(graph.id, color, trace, value));
-    if (say && sayPoints) sayBrief(describePoint(trace, value), { rate, voiceURI });
+    if (say && sayPoints) sayBrief(words ?? describePoint(trace, value), { rate, voiceURI });
   };
+
+  // The next stop in a direction that is a step of the slider, strictly past where it is.
+  const stepFrom = (from: number, direction: 1 | -1, steps = 1) => {
+    let k = from / stops.step;
+    k = direction > 0 ? Math.floor(k + 1e-9) + steps : Math.ceil(k - 1e-9) - steps;
+    return Math.min(stops.max, Math.max(stops.min, Number((k * stops.step).toPrecision(12))));
+  };
+  const snap = (value: number) =>
+    Math.min(stops.max, Math.max(stops.min, Number((Math.round(value / stops.step) * stops.step).toPrecision(12))));
+  const move = (value: number) => {
+    setChosen(value);
+    setNamed(null);
+    visit(value, true);
+  };
+
+  // Jump to the next or previous special point (an intercept or a turning point).
+  const jump = (direction: "next" | "previous") => {
+    lastExplorer = me;
+    const eps = Math.abs(stops.step) * 1e-6 + 1e-9;
+    // A special point the slider already sits on but has not said (it starts at 0) is the next one.
+    const target =
+      direction === "next"
+        ? special.find((p) => p.at > at + eps || (named === null && Math.abs(p.at - at) <= eps))
+        : [...special].reverse().find((p) => p.at < at - eps);
+    if (!target) {
+      announce(
+        special.length
+          ? `No more special points ${direction === "next" ? "to the right" : "to the left"}.`
+          : "This curve has no special points in view.",
+      );
+      return false;
+    }
+    setChosen(target.at);
+    setNamed(target.words);
+    visit(target.at, true, target.words);
+    // Said again for a screen reader whose slider text did not change (the words are the point's).
+    announce(target.words);
+    return true;
+  };
+  const jumping = useRef(jump);
+  useEffect(() => {
+    jumping.current = jump;
+  });
+  useEffect(() => {
+    const on = (e: Event) => {
+      const detail = (e as CustomEvent<{ dir: "next" | "previous"; handled: boolean }>).detail;
+      if (detail.handled || !(lastExplorer === me || (lastExplorer === null && first))) return;
+      detail.handled = true;
+      jumping.current(detail.dir);
+    };
+    window.addEventListener(GRAPH_JUMP_EVENT, on);
+    return () => {
+      window.removeEventListener(GRAPH_JUMP_EVENT, on);
+      if (lastExplorer === me) lastExplorer = null;
+    };
+  }, [me, first]);
 
   // The marker follows the graph as it changes while the slider has focus.
   useEffect(() => {
@@ -211,30 +300,48 @@ function Explorer({ graph, color, trace, label }: { graph: Graph; color: string;
         type="range"
         min={stops.min}
         max={stops.max}
-        step={stops.step}
+        // Any place: a jump can land between steps. The arrow keys and a drag still go a step at a time.
+        step="any"
         value={at}
         aria-valuetext={point}
         aria-describedby={hintId}
         data-testid="graph-explore"
         onChange={(e) => {
-          const value = Number(e.target.value);
+          const value = dragging.current ? snap(Number(e.target.value)) : Number(e.target.value);
           setChosen(value);
+          setNamed(null);
           visit(value, !dragging.current);
         }}
         onKeyDown={(e) => {
           // Enter or Space says the point again.
           if (e.key === "Enter" || e.key === " ") {
             e.preventDefault();
-            visit(at, true);
+            visit(at, true, named ?? undefined);
+          } else if (e.key === "]" || e.key === "[") {
+            e.preventDefault();
+            jump(e.key === "]" ? "next" : "previous");
+          } else if (e.key === "ArrowRight" || e.key === "ArrowUp") {
+            e.preventDefault();
+            move(stepFrom(at, 1));
+          } else if (e.key === "ArrowLeft" || e.key === "ArrowDown") {
+            e.preventDefault();
+            move(stepFrom(at, -1));
+          } else if (e.key === "PageUp") {
+            e.preventDefault();
+            move(stepFrom(at, 1, 5));
+          } else if (e.key === "PageDown") {
+            e.preventDefault();
+            move(stepFrom(at, -1, 5));
           }
         }}
         onPointerDown={() => (dragging.current = true)}
         onPointerUp={(e) => {
           dragging.current = false;
-          visit(Number(e.currentTarget.value), true);
+          visit(snap(Number(e.currentTarget.value)), true);
         }}
         onFocus={() => {
           focused.current = true;
+          lastExplorer = me;
           showCursor(cursorAt(graph.id, color, trace, at));
         }}
         onBlur={() => {
@@ -246,8 +353,20 @@ function Explorer({ graph, color, trace, label }: { graph: Graph; color: string;
       <p className="text-lg tabular-nums" aria-hidden="true" data-testid="graph-explore-point">
         {point}
       </p>
+      {special.length ? (
+        <div className="flex flex-wrap gap-2" role="group" aria-label={`Special points of ${label}`}>
+          <Button icon={<ChevronLeft size={20} />} data-testid="special-previous" onClick={() => jump("previous")}>
+            Previous special point
+          </Button>
+          <Button icon={<ChevronRight size={20} />} data-testid="special-next" onClick={() => jump("next")}>
+            Next special point
+          </Button>
+        </div>
+      ) : (
+        <p className="text-sm text-muted">No intercepts or turning points in view.</p>
+      )}
       <p id={hintId} className="text-sm text-muted">
-        {`Arrow keys step along ${axis} by ${stops.step}; Home and End go to the ends; Enter says the point again.`}
+        {`Arrow keys step along ${axis} by ${stops.step}; Home and End go to the ends; Enter says the point again; [ and ] jump to the previous or next special point (an intercept or a turning point).`}
       </p>
     </div>
   );

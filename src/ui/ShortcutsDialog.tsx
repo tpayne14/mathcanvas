@@ -76,6 +76,12 @@ const SELECTED: Shortcut[] = [
     keys: ["Ctrl + K"],
     detail: "To a web address. Ctrl + click on the canvas opens a link.",
   },
+  {
+    what: "Jump to a special point",
+    keys: ["]", "["],
+    detail:
+      "On a selected graph's sound slider in Details: the next or previous intercept or turning point. The arrow keys step along the curve from there.",
+  },
   { what: "Its menu", keys: ["Shift + F10"], detail: "Or right-click, or the Menu key: everything you can do to it." },
   {
     what: "Bold",

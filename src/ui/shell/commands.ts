@@ -262,6 +262,20 @@ export function allSuggestions(): Suggestion[] {
     board("parts-next", "Next part", "Listen", "sentence go on", { kind: "parts", what: "next" }),
     board("parts-previous", "Previous part", "Listen", "sentence go back", { kind: "parts", what: "previous" }),
     board("parts-again", "Say this part again", "Listen", "repeat sentence", { kind: "parts", what: "again" }),
+    board("special-next", "Next special point", "Listen", "graph sound explorer intercept turning point vertex jump", {
+      kind: "specialPoint",
+      dir: "next",
+    }),
+    board(
+      "special-previous",
+      "Previous special point",
+      "Listen",
+      "graph sound explorer intercept turning point vertex jump",
+      {
+        kind: "specialPoint",
+        dir: "previous",
+      },
+    ),
     board("glossary", "Glossary", "Screen", "words definitions meaning dictionary vocabulary", {
       kind: "glossary",
       word: "",

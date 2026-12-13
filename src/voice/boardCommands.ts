@@ -7,7 +7,7 @@
 import { endFocus, moveFocus, startFocus } from "../ui/focusMode";
 import { announce } from "../a11y/announcer";
 import { endParts, nextPart, previousPart, repeatPart, startParts } from "../audio/parts";
-import { playGraph, stopSound, useGraphSound } from "../audio/graphSound";
+import { playGraph, requestJump, stopSound, useGraphSound } from "../audio/graphSound";
 import { textForBoard, textForObjects } from "../audio/useReadAloud";
 import type { CanvasController } from "../canvas";
 import { calculateLine } from "../doc/calculatorKeys";
@@ -401,6 +401,16 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
       const out = command.what === "next" ? nextPart() : command.what === "previous" ? previousPart() : repeatPart();
       return { ok: out.ok, message: out.message, announce: false };
     }
+    case "specialPoint": {
+      const jumped = requestJump(command.dir);
+      return jumped
+        ? { ok: true, message: `Jumped to the ${command.dir} special point`, announce: false }
+        : {
+            ok: false,
+            message: "Select a graph so its Details show the sound explorer, then say it again.",
+          };
+    }
+
     case "glossary":
       ctx.openGlossary(command.word);
       return { ok: true, message: command.word ? `Glossary: ${command.word}` : "Glossary", announce: false };

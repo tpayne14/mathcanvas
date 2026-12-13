@@ -327,3 +327,16 @@ export function playGraph(graph: Graph, functionId?: string): { ok: boolean; mes
   playSweeps(items, useSettings.getState().graphSoundSeconds);
   return { ok: true, message: `Playing ${displayName(graph)}: ${names.join(", then ")}` };
 }
+
+/** Asked of the sound explorer: go to the next or previous special point (an intercept or a turning point). */
+export const GRAPH_JUMP_EVENT = "mathcanvas-graph-jump";
+
+/**
+ * Asks the explorer that was used last (or the first one) to jump, for voice and the command box. False when no
+ * explorer is open, so the caller can say to open the graph's Sound section.
+ */
+export function requestJump(dir: "next" | "previous"): boolean {
+  const detail = { dir, handled: false };
+  window.dispatchEvent(new CustomEvent(GRAPH_JUMP_EVENT, { detail }));
+  return detail.handled;
+}

@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { stopSound, useGraphSound } from "../../audio/graphSound";
+import { requestJump, stopSound, useGraphSound } from "../../audio/graphSound";
 import { createGraph } from "../../doc/factories";
 import { axeViolations } from "../../test/axe";
 import { GraphSound } from "./GraphSound";
@@ -100,5 +100,41 @@ describe("listening to a graph", () => {
     expect(useGraphSound.getState().playing).not.toBeNull();
     unmount();
     expect(useGraphSound.getState().playing).toBeNull();
+  });
+
+  it("jumps to the next and previous special point, naming each, and tells when there is none further", () => {
+    const parabola = createGraph({ id: "p", position: { x: 0, y: 0 }, functions: ["y=x^2-4x+3"] });
+    render(<GraphSound graph={parabola} />);
+    const explore = screen.getByRole("slider", { name: "Explore function 1" });
+    fireEvent.keyDown(explore, { key: "]" });
+    expect(explore).toHaveAttribute("aria-valuetext", "y-intercept at (0, 3)");
+    fireEvent.keyDown(explore, { key: "]" });
+    fireEvent.keyDown(explore, { key: "]" });
+    expect(explore).toHaveAttribute("aria-valuetext", "minimum at (2, -1)");
+    // An arrow goes on from there, by a step of the slider.
+    fireEvent.keyDown(explore, { key: "ArrowRight" });
+    expect(explore).toHaveAttribute("aria-valuetext", "x is 3, y is 0, on the x-axis");
+    fireEvent.keyDown(explore, { key: "[" });
+    expect(explore).toHaveAttribute("aria-valuetext", "minimum at (2, -1)");
+    fireEvent.click(screen.getByRole("button", { name: "Previous special point" }));
+    expect(explore).toHaveAttribute("aria-valuetext", "x-intercept at (1, 0)");
+  });
+
+  it("is reached by the jump request that voice and the command box send", () => {
+    const parabola = createGraph({ id: "p", position: { x: 0, y: 0 }, functions: ["y=x^2-4x+3"] });
+    render(<GraphSound graph={parabola} />);
+    let handled = false;
+    act(() => {
+      handled = requestJump("next");
+    });
+    expect(handled).toBe(true);
+    expect(screen.getByRole("slider", { name: "Explore function 1" })).toHaveAttribute(
+      "aria-valuetext",
+      "y-intercept at (0, 3)",
+    );
+  });
+
+  it("is not handled when no explorer is open", () => {
+    expect(requestJump("next")).toBe(false);
   });
 });
