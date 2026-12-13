@@ -36,6 +36,7 @@ import {
 import { displayName } from "../doc/naming";
 import { templateInfo } from "../doc/templates";
 import { openWorksheetPicker } from "../ui/worksheetPicker";
+import { requestPrint } from "../ui/printRequest";
 import {
   backdropDoc,
   backgroundSpeech,
@@ -662,6 +663,15 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
       return {
         ok: true,
         message: `${command.newPage ? "Added a page with" : "Added"} the ${info.name} template on the background: ${info.structure}`,
+        announce: true,
+      };
+    }
+    case "print": {
+      if (!requestPrint(command.scope))
+        return { ok: false, message: "Printing isn't ready yet. Try again in a moment." };
+      return {
+        ok: true,
+        message: command.scope ? "Preparing to print" : "Choose which pages to print",
         announce: true,
       };
     }

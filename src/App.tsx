@@ -1,4 +1,14 @@
-import { ArrowLeft, CloudOff, Download, FilePlus, FolderOpen, Keyboard, Settings, ShieldCheck } from "lucide-react";
+import {
+  ArrowLeft,
+  CloudOff,
+  Download,
+  FilePlus,
+  FolderOpen,
+  Keyboard,
+  Printer,
+  Settings,
+  ShieldCheck,
+} from "lucide-react";
 import { Suspense, useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
 import { flushSync } from "react-dom";
 import { announce } from "./a11y/announcer";
@@ -58,6 +68,9 @@ import { BackgroundList } from "./ui/BackgroundList";
 import { OutlinePanel } from "./ui/OutlinePanel";
 import { PageBar, PagesPanel } from "./ui/PageControls";
 import { importWorksheetFile } from "./ui/worksheet";
+import { PrintDialog } from "./ui/PrintDialog";
+import { isPreparingPrint, printBoard, type PrintScope } from "./ui/print";
+import { registerPrintHandler } from "./ui/printRequest";
 import { registerWorksheetHandler } from "./ui/worksheetPicker";
 import { ReadingStrip } from "./ui/ReadingStrip";
 import { SettingsDialog } from "./ui/SettingsDialog";
@@ -202,6 +215,40 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   );
   const page = useWorkspace(shownPage, workspace);
   const pages = useWorkspace((s) => pagesOf(s.doc), workspace);
+  const [printOpen, setPrintOpen] = useState(false);
+  // Print or save as PDF: each page is drawn in turn, then the browser's print dialog opens (Track E, step E2).
+  const doPrint = useCallback(
+    (scope: PrintScope) => {
+      const frames = () =>
+        new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      void printBoard(
+        {
+          pages: () => pagesOf(store.getState().doc),
+          current: () => shownPage(store.getState()),
+          show: async (id) => {
+            actions.goToPage(id);
+            await frames();
+            await frames();
+          },
+          picture: async () => (await canvas.current?.pagePicture()) ?? null,
+          say: announce,
+          print: () => window.print(),
+        },
+        scope,
+      ).then((printed) => {
+        if (!printed) announce("There is nothing to print.");
+      });
+    },
+    [actions, store],
+  );
+  useEffect(
+    () =>
+      registerPrintHandler((scope) => {
+        if (scope) doPrint(scope);
+        else setPrintOpen(true);
+      }),
+    [doPrint],
+  );
   const selection = useWorkspace((s) => s.selection, workspace);
   const lastPast = useWorkspace((s) => s.past[s.past.length - 1]?.label, workspace);
   const lastFuture = useWorkspace((s) => s.future[s.future.length - 1]?.label, workspace);
@@ -384,7 +431,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
       const now = shownPage(state);
       if (now === was) return;
       was = now;
-      announce(pageAnnouncement(state.doc, now));
+      if (!isPreparingPrint()) announce(pageAnnouncement(state.doc, now));
     });
   }, [store]);
 
@@ -1216,6 +1263,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     },
     { label: "Open file", icon: <FolderOpen size={20} />, onSelect: () => fileInput.current?.click() },
     { label: "Save file", icon: <Download size={20} />, onSelect: onExport },
+    { label: "Print or save as PDF", icon: <Printer size={20} />, onSelect: () => setPrintOpen(true), dialog: true },
     {
       label: "Settings",
       icon: <Settings size={20} />,
@@ -1810,6 +1858,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
         onPick={linkTableTo}
         onNew={linkTableToNewGraph}
       />
+      <PrintDialog open={printOpen} onClose={() => setPrintOpen(false)} onPrint={doPrint} pageCount={pages.length} />
       <AddObjectDialog open={addOpen} onClose={() => setAddOpen(false)} onAdd={onAdd} defaultPosition={addPosition} />
       <SettingsDialog
         open={settingsOpen}

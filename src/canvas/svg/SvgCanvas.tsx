@@ -2488,6 +2488,21 @@ export default function SvgCanvas(props: CanvasViewProps) {
         if (back) animateTo(back);
       },
       runAction: (action) => boardAction.current(action),
+      pagePicture: async () => {
+        const el = board.current;
+        const svg = el?.querySelector<SVGSVGElement>(".mc-board-svg");
+        if (!el || !svg) return null;
+        const { document: doc, backdrop } = latest.current;
+        const all = [
+          ...(backdrop?.order ?? []).map((id) => backdrop!.objects[id]),
+          ...doc.order.map((id) => doc.objects[id]),
+        ];
+        return boardPicture(
+          all.filter((o): o is DocObject => Boolean(o)),
+          svg,
+          el,
+        );
+      },
       edit: (id) => startTextEdit.current(id) !== false,
     };
   }, []);

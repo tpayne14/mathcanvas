@@ -58,6 +58,8 @@ export type BoardCommand =
   | { readonly kind: "deletePage" }
   /** Bring a worksheet (a PDF or a picture) in as pages (Track E). */
   | { readonly kind: "importWorksheet" }
+  /** Print the board, or save it as a PDF (Track E): with no scope, a dialog asks which pages. */
+  | { readonly kind: "print"; readonly scope: "all" | "this" | null }
   /**
    * The page's locked background (Track D, step D2): read what's on it, unlock it for a teacher to edit or lock it
    * again, and put the selection on it or take it off.
@@ -203,6 +205,15 @@ const BOARD_PHRASES = table<BoardCommand>([
       "import a pdf",
       "import a picture worksheet",
     ],
+  ],
+  [
+    { kind: "print", scope: null },
+    ["print", "print the board", "print or save as pdf", "save as pdf", "save as a pdf"],
+  ],
+  [{ kind: "print", scope: "this" }, ["print this page", "print the page", "print the current page"]],
+  [
+    { kind: "print", scope: "all" },
+    ["print all pages", "print every page", "print all the pages", "print the whole board"],
   ],
   [{ kind: "page", to: "first" }, ["first page", "go to the first page", "go to first page", "back to the first page"]],
   [{ kind: "page", to: "last" }, ["last page", "go to the last page", "go to last page"]],

@@ -134,6 +134,11 @@ export interface CanvasController {
   setDrawingStyle(style: Partial<ObjectStyle>): void;
   /** Starts editing an object's text or a table's cells in place (what Enter or a double-click does). False if it has none. */
   edit(id: ObjectId): boolean;
+  /**
+   * A picture of the page as it is drawn now (its locked background and its objects, equations and graphs
+   * included), as SVG code, for printing. Null if the page is empty.
+   */
+  pagePicture(): Promise<{ svg: string; width: number; height: number } | null>;
   /** Does what the right-click menu does (duplicate, lock, delete…) to the selection: one undo step. */
   runAction(action: BoardAction): void;
 }
