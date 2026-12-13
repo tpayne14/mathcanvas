@@ -22,6 +22,7 @@ export function ReadingStrip() {
     <section
       aria-label="Reading aloud"
       data-testid="reading-strip"
+      data-scan-region="reading"
       // The canvas's Voice and reading aloud: one island under the top corners, what's read in words, and Stop.
       className="pointer-events-auto mx-auto flex max-h-32 w-fit max-w-3xl items-center gap-2 overflow-y-auto rounded-(--mc-radius-lg) border border-solid border-line bg-bg py-1 ps-3.5 pe-1 shadow-(--mc-shadow)"
     >

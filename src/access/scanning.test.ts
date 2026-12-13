@@ -41,6 +41,15 @@ describe("the scan tree", () => {
     expect(labels(buildScanTree())).toEqual(["Top corners", "Dock", "Bottom corners"]);
   });
 
+  it("adds a region for the reading strip or the focus banner while one is showing", () => {
+    document.body.insertAdjacentHTML(
+      "beforeend",
+      '<section data-scan-region="reading"><button>Next part</button><button>Stop reading</button></section>',
+    );
+    const tree = buildScanTree();
+    expect(labels(tree)).toEqual(["Top corners", "Reading and focus", "Dock", "Bottom corners"]);
+  });
+
   it("splits a region into groups: the islands, and the dock at its dividers", () => {
     const [top, dock, bottom] = buildScanTree();
     expect(labels(top!.children!())).toEqual(["Top corners, part 1", "Top corners, part 2"]);

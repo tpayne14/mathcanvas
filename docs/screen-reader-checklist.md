@@ -236,6 +236,17 @@ Run with NVDA and VoiceOver, and with a refreshable braille display where there 
 - [ ] Saying "read it in braille", or choosing "Show it in braille" in the command box, with an equation selected announces the cells and the note. With nothing selected it says to select an equation first.
 - [ ] A formula that can't be written says so in words.
 
+## 6b-10. Reading in parts and focus mode (Phase 2, Track I)
+
+Run with NVDA and VoiceOver. Nothing here holds a release up on its own: list every ❌ and ⚠️ as an issue. The automated checks (axe in every theme at the Largest button size, and both features with the keyboard, by voice, with two switches and with dwell, in `e2e/read-parts.spec.ts`, `e2e/focus-mode.spec.ts` and `e2e/track-i.spec.ts`) don't replace listening.
+
+- [ ] With a word problem selected, "Read it in parts" (command box) or "read in parts" (voice) says the first sentence only, and nothing more is said until you ask. The strip says "Part 1 of 3".
+- [ ] Previous part, Say this part again and Next part are buttons with those names; Previous is unavailable on the first part and Next on the last, and each says why when pressed by voice ("That was the last part.").
+- [ ] "Stop reading" and "stop" end it and the strip goes away.
+- [ ] Focus mode ("focus", or "Focus on one problem" in the command box) says "Focus: Text 1, problem 1 of 3". Next problem and Previous problem say where you are; at the ends they say "That's the last problem." Escape or "exit focus" leaves it and says "Focus mode off".
+- [ ] The dimmed objects are still reachable and read by Tab and the outline; focus mode changes only how the board looks.
+- [ ] The reading strip and the focus banner are reached by the switch ring as "Reading and focus".
+
 ## 6c. Pictures
 
 - [ ] A pasted or dropped picture announces "Added Picture 1. Describe it in the details panel so it can be read aloud", and its outline entry reads "Picture 1, Picture", then "…not described yet".

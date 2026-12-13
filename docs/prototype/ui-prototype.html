@@ -4652,6 +4652,30 @@
         },
         geo && { label: "Edit the triangle", kind: "Geometry", run: () => enterFocus(geo.id) },
         { label: "Read the board aloud", kind: "Read aloud", run: () => (deselect(), readBoard()) },
+        {
+          label: "Read it in parts",
+          kind: "Read aloud",
+          run: () =>
+            say(
+              "Read in parts: one sentence is said, then it waits. Previous part, Say this part again and Next part.",
+            ),
+        },
+        {
+          label: "Show it in braille",
+          kind: "Read aloud",
+          run: () =>
+            say(
+              "Braille: the selected equation is written in Nemeth braille. It is not yet checked by a braille transcriber.",
+            ),
+        },
+        {
+          label: "Focus on one problem",
+          kind: "View",
+          run: () =>
+            say(
+              "Focus mode: every problem but one is dimmed, with Previous problem, Next problem and Exit focus mode.",
+            ),
+        },
         { label: "Show the board as a list", kind: "View", run: () => openList() },
         { label: "Color-code terms", kind: "Look", run: toggleColor },
         {

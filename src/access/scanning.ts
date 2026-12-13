@@ -47,6 +47,8 @@ const GROUPING = "nav,header,footer,fieldset,[role=group],[role=radiogroup],[rol
 /** The shell's regions, in the order they are scanned. */
 const SHELL_REGIONS: readonly { label: string; find(root: ParentNode): Element[] }[] = [
   { label: "Top corners", find: (root) => [...root.querySelectorAll("[data-canvas-bar=top]")] },
+  // The reading strip and the focus banner, while they are showing (they have no place in the corners).
+  { label: "Reading and focus", find: (root) => [...root.querySelectorAll("[data-scan-region=reading]")] },
   { label: "Dock", find: (root) => [...root.querySelectorAll("[data-canvas-bar=bottom] nav[aria-label=Tools]")] },
   {
     label: "Bottom corners",
