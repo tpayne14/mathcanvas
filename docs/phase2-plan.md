@@ -327,6 +327,24 @@ How it works (decided here, so E1 to E3 agree):
 
 **Step E4. Check the track.** A two-page PDF imported, written on and printed with only the keyboard, only voice, two switches and dwell only (counting pointer presses); axe in every theme at Largest on the import progress and the print dialog; a Track E section of `docs/screen-reader-checklist.md`; roadmap 2.14 Done; teacher page and prototype updated (a Worksheet tile and the print dialog).
 
+### Track F: a scientific calculator on the board (2.15)
+
+Added 13 December 2026 by the worker (the planner has not written it yet). A calculator is an object on the board, like a table or an X-box, so it is saved, synced, undone, read aloud and moved the same way. It keeps a short history of lines, each an expression and its result, and one line being typed. Every step works with the keyboard, a switch, dwell and voice, is read aloud, never relies on color alone, and uses only tokens.
+
+How it works (decided here, so F1 to F3 agree):
+
+- **Our own small evaluator, `src/math/calculate.ts`**, no `eval` and no new dependency (the CSP forbids `eval`). It reads plain text: numbers, `+ - × ÷ * /`, `^`, parentheses, `%`, `!`, `√`/`sqrt`, `sin cos tan asin acos atan`, `ln log`, `abs`, `π`/`pi`, `e`, and `Ans` (the last result). Implicit multiplication (`2π`, `3(4+1)`). `angle` is degrees or radians (degrees by default, as in school). It returns a number or a plain-words error ("Can't divide by zero", "Missing a closing parenthesis"), never throws. Results show with up to 10 significant digits, with no stray floating-point tails (0.1 + 0.2 is 0.3), and very large or small ones in scientific notation, spoken in words.
+- **The object:** `type: "calculator"`, `angle`, `lines: { expr, result }[]` (at most 30, the oldest dropped) and `input` (the line being typed, at most 200 characters). Changes go through the checked command layer (`update` of `input`, `lines`, `angle`), so Yjs merges them and undo works; the sync property test adds and edits one.
+- **Using it:** the calculator draws its keys in the board object itself (a keypad of tokens-sized keys, each at least 44 px, labelled by words as well as symbols), and the details panel has the same keys as buttons and a text field, so it works without pointing at the board. Typing in the field and Enter calculates. Keys: digits, `.`, operators, parentheses, functions, `Ans`, `±`, clear entry, all clear, a degrees/radians switch. Each result is announced ("3 times 4 equals 12"). Voice: "add a calculator", "calculate 3 times 4", "calculate the sine of 30 degrees", "clear the calculator". Command box: the same.
+
+**Step F1. The evaluator.** `src/math/calculate.ts` and its tests: every operation, precedence, implicit multiplication, degrees and radians, `Ans`, the errors in words, the number format (no floating-point tails, scientific notation), the spoken form of a result, and a property test that never throws on random text.
+
+**Step F2. The calculator object.** The type, factory, validation, drawing, name, description (read aloud: "Calculator, 3 lines, last: 3 times 4 equals 12"), the allowed property edits, "Calculator" in Add object, the command box and voice ("add a calculator"), and its key hint in `src/ui/hints.ts`. Tests: factory and validation round trip (and a damaged file), describe, the sync property test, the command layer, the voice parser, an e2e that adds one by keyboard.
+
+**Step F3. Calculating.** The keys on the board and in the details panel, the text field, Enter, the history, clear, the angle switch, the announcement of each result, and the voice and command-box phrases above. Tests: unit tests for the key handling (what each key does to `input`), the voice parser, and e2e of a calculation by keyboard, by clicking keys and by voice.
+
+**Step F4. Check the track.** The same calculation worked with only the keyboard, only voice, two switches and dwell only (counting pointer presses); axe in every theme at Largest with the calculator on the board and its details open; a Track F section of `docs/screen-reader-checklist.md`; roadmap 2.15 Done; teacher page and prototype updated (a calculator in the prototype); both republished.
+
 ### After these
 
 In the roadmap's order: 2.10 to 2.15 (2.8 is Track A above), then 2.16 onward. The project manager refills the board from them as the tracks finish. The rare sync merge bug (on the board) stays low priority.
