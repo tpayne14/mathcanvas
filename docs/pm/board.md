@@ -2,7 +2,7 @@
 
 Kept by the project manager, as [its playbook](playbook.md) says. Any session that takes on work claims it under "In progress" first, so two sessions don't do the same thing.
 
-**Last updated:** 13 December 2026 (Phase 2 step E4, Track E checked, 2.14 Done; before that: Phase 2 step E3, a print-friendly worksheet; before that: Phase 2 step E2, print and save as PDF; before that: Phase 2 step E1, a worksheet brought in as pages; before that: Phase 2 step D4, Track D checked, 2.12 Done; before that: Phase 2 step C4, Track C checked, 2.11 Done; before that: Phase 2 step D3, templates, done; [`phase2-plan.md`](../phase2-plan.md)).
+**Last updated:** 13 December 2026 (Phase 2 step F4, Track F checked, 2.15 Done; before that: Phase 2 step E4, Track E checked, 2.14 Done; before that: Phase 2 step E3, a print-friendly worksheet; before that: Phase 2 step E2, print and save as PDF; before that: Phase 2 step E1, a worksheet brought in as pages; before that: Phase 2 step D4, Track D checked, 2.12 Done; before that: Phase 2 step C4, Track C checked, 2.11 Done; before that: Phase 2 step D3, templates, done; [`phase2-plan.md`](../phase2-plan.md)).
 
 ---
 
@@ -31,7 +31,7 @@ Nothing now.
 
 ## In progress
 
-- **F4. Check Track F** (2.15), claimed 13 December 2026. Session https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL
+Nothing now.
 
 ---
 
@@ -39,14 +39,15 @@ Nothing now.
 
 From 12 December 2026, one Sonnet session builds, with no subagents (the owner's decision). It works through [`sonnet-handoff.md`](sonnet-handoff.md) in order, one step at a time:
 
-1. **2.15, Track F** (F1 to F3 done, F4 in progress; F4 in [`phase2-plan.md`](../phase2-plan.md)): a scientific calculator on the board.
-2. **2.16 to 2.21**, then the next roadmap items, as the handoff says.
+1. **2.16 to 2.21**, then the next roadmap items, as the handoff says.
 
 **Low priority, whenever it turns up:** **Sync: a shape left out after a rare merge.** The random three-store sync test (`sync.test.ts`) finds, about once in 25,000 runs, a shape that merges into one with no `size`. Its client ids come from the seed, so a failure replays from the seed fast-check prints: replay it, find the commands, and keep that object whole as `shapeContent` does for kind and points.
 
 ---
 
 ## Done
+
+- **F4. Check Track F** (2.15 Done), 13 December 2026: `e2e/track-f.spec.ts` (keyboard, voice, two switches, dwell, axe in every theme at Largest); checklist section 6b-7; prototype entries republished. Session https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL
 
 - **F3. Calculating** (2.15, Track F), 13 December 2026: the keys and field in the details panel, working out and announcing each line, and voice ("calculate 3 times 4"); `e2e/calculator.spec.ts`. Session https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL
 

@@ -201,6 +201,19 @@ Run with NVDA and VoiceOver. Nothing here holds a release up on its own: list ev
 - [ ] A switch or dwell user can bring a worksheet in and print it without a pointer press.
 - [ ] In every theme and at the Largest size the dialogs and the Worksheet tile are told by words and shape, never by color alone.
 
+## 6b-7. The scientific calculator (Phase 2, Track F)
+
+Run with NVDA and VoiceOver. Nothing here holds a release up on its own: list every ❌ and ⚠️ as an issue. The automated checks (axe in every theme at the Largest button size, and a sum worked out with the keyboard only, by voice, with two switches and with dwell, in `e2e/track-f.spec.ts`) don't replace listening.
+
+- [ ] Add object → Calculator (or say "add a calculator"). Read board says "Calculator, no lines yet, in degrees".
+- [ ] In Details, "Sum to work out" is a labelled field; typing a sum and pressing Enter announces the line ("3 times 4 equals 12"), and a mistake is read in words ("Can't divide by zero") and stays in the field to fix.
+- [ ] Every key is a button whose name starts with what is written on it ("sin, sine", "AC, clear everything"), in four named groups (Numbers, Operations, Functions, Edit), and each press is announced.
+- [ ] The DEG / RAD key says which it is in now, in words ("DEG, in degrees, press to switch").
+- [ ] The lines so far are a list ("Lines so far"), each "expression = result", with the minus sign read as minus.
+- [ ] Voice: "calculate the sine of 30 degrees", "compute 12 divided by 8", "what is 5 factorial", "switch to radians" and "clear the calculator" work; "what is a circle" is not taken for a sum.
+- [ ] A switch or dwell user can add a calculator and work out a sum without a pointer press.
+- [ ] In every theme and at the Largest size the display and keys are told by words and shape, never by color alone.
+
 ## 6c. Pictures
 
 - [ ] A pasted or dropped picture announces "Added Picture 1. Describe it in the details panel so it can be read aloud", and its outline entry reads "Picture 1, Picture", then "…not described yet".

@@ -81,13 +81,15 @@ describe("the calculator's keys", () => {
 describe("a sum said aloud", () => {
   it.each([
     ["3 times 4", "3 × 4"],
-    ["the sine of 30 degrees", "sin 30"],
-    ["square root of 9", "√ 9"],
+    ["the sine of 30 degrees", "sin(30)"],
+    ["square root of 9", "√(9)"],
     ["5 factorial", "5 !"],
     ["2 to the power of 8", "2 ^ 8"],
     ["ten divided by four", "10 ÷ 4"],
     ["3 point 5 plus 2", "3.5 + 2"],
     ["pi times 2 squared", "π × 2 ^2"],
+    ["the sine of pi over 2", "sin(π ÷ 2)"],
+    ["sine of 30 plus 2", "sin(30) + 2"],
     ["twenty percent of 50", "20 % × 50"],
   ])("%s", (said, expr) => {
     expect(wordsToExpression(said).expr).toBe(expr);

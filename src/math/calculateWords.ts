@@ -45,6 +45,11 @@ export function wordsToExpression(words: string): { expr: string; angle?: Angle 
   text = text.replace(/\b(?:in\s+)?(?:degrees?|radians?)\b/g, " ");
   for (const [pattern, to] of PHRASES) text = text.replace(pattern, ` ${to} `);
   text = text.replace(/%\s*of\b/g, "% ×");
+  // "sine of pi over 2" is the sine of (pi over 2): a function takes everything up to a plus or a minus.
+  text = text.replace(
+    /(asin|acos|atan|sin|cos|tan|ln|log|abs|√)\s+([^+\-()]+)/g,
+    (_all, fn: string, rest: string) => `${fn}(${rest.trim()}) `,
+  );
   text = text.replace(/\b[a-z]+\b/g, (w) => NUMBER_WORDS[w] ?? w);
   // "3 point 5" came out as "3 . 5": close the gaps around the point and between digits said apart.
   text = text.replace(/(\d)\s*\.\s*(\d)/g, "$1.$2").replace(/(\d)\s+(?=\d)/g, "$1");

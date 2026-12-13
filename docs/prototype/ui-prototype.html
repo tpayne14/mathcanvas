@@ -4600,6 +4600,12 @@
             edit(o.id);
           },
         },
+        {
+          label: "Add a calculator",
+          kind: "Add",
+          run: () => say("Added a calculator. Type a sum in Details and press Enter, or say “calculate 3 times 4”."),
+        },
+        { label: "Calculate 3 times 4", kind: "Add", run: () => say("3 times 4 equals 12.") },
         { label: "Add a page", kind: "Pages", run: () => addPage() },
         state.page > 0 && { label: "Previous page", kind: "Pages", run: () => showPage(state.page - 1) },
         state.page < state.pages.length - 1 && {

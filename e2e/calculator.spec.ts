@@ -101,6 +101,6 @@ test.describe("calculating", () => {
     await page.keyboard.up("Space");
     await page.keyboard.up("Shift");
     await expect.poll(async () => (await calcObject(page)).lines.map((l) => l.result)).toEqual(["12", "0.5"]);
-    await expect.poll(() => lastAnnouncement(page)).toBe("sin 30 equals 0.5");
+    await expect.poll(() => lastAnnouncement(page)).toBe("sin(30) equals 0.5");
   });
 });
