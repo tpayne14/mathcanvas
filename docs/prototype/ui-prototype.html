@@ -4612,6 +4612,32 @@
           kind: "Pages",
           run: () => addPage("Graph paper: a grid of squares, a heavier line every fifth"),
         },
+        state.mode === "teacher" && {
+          label: "Bring in a worksheet (PDF or picture)",
+          kind: "Pages",
+          run: () => {
+            addPage("Worksheet p. 1: Solve for x on sheet one");
+            addPage("Worksheet p. 2: Graph the line on sheet two");
+            showPage(state.pages.length - 2);
+            say("Added 2 pages from the worksheet. Page " + (state.page + 1) + " of " + state.pages.length + ".");
+          },
+        },
+        {
+          label: "Print or save as PDF",
+          kind: "Pages",
+          run: () =>
+            say(
+              "Print: this page or all " +
+                state.pages.length +
+                " pages, one to a printed page. The words stay as text.",
+            ),
+        },
+        {
+          label: "Print as a worksheet (students' work left out)",
+          kind: "Pages",
+          run: () =>
+            say("Print as a worksheet: what students added is left out, and each page has a name and date line."),
+        },
         geo && { label: "Edit the triangle", kind: "Geometry", run: () => enterFocus(geo.id) },
         { label: "Read the board aloud", kind: "Read aloud", run: () => (deselect(), readBoard()) },
         { label: "Show the board as a list", kind: "View", run: () => openList() },

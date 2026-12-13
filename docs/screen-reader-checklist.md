@@ -187,6 +187,20 @@ Run with NVDA and VoiceOver. Nothing here holds a release up on its own: list ev
 - [ ] A switch or dwell user can add a page, start one from a template and go between pages without a pointer press or anything to scroll to.
 - [ ] In every theme and at the Largest size the page bar and the template's grid are told by shape (arrows with names, lines of two weights), never by color alone.
 
+## 6b-6. Worksheets and printing (Phase 2, Track E)
+
+Run with NVDA and VoiceOver. Nothing here holds a release up on its own: list every ❌ and ⚠️ as an issue. The automated checks (axe in every theme at the Largest button size, and a worksheet brought in and printed with the keyboard only, by voice, with two switches and with dwell, in `e2e/track-e.spec.ts`) don't replace listening.
+
+- [ ] In Teacher mode, Add object has a Worksheet tile. Choosing it reads its file chooser ("Worksheet file (PDF or picture)") and its hint; "Add the worksheet" without a file reads the problem.
+- [ ] While a PDF is read, "Reading page 1 of 2" and so on are announced, and at the end "Added 2 pages from the worksheet" with the page you are on.
+- [ ] A file that is not a PDF or a picture is refused in words ("isn't a PDF or a picture"), and a PDF with too many sheets says how many are allowed.
+- [ ] Each sheet is a page named "Worksheet p. 1", its picture is locked behind it, and "Read the background" reads the sheet's own words.
+- [ ] "Print or save as PDF" (menu, command box or "print") asks which pages; focus is in the dialog, Escape closes it and focus returns to where it was. "Preparing to print" is announced, not each page's arrival.
+- [ ] "Print as a worksheet" says in its description that what students added is left out; the printed pages carry a name and date line.
+- [ ] In the saved PDF, a screen reader reads each page's words as text (not a flat picture) and the footer says which page it is.
+- [ ] A switch or dwell user can bring a worksheet in and print it without a pointer press.
+- [ ] In every theme and at the Largest size the dialogs and the Worksheet tile are told by words and shape, never by color alone.
+
 ## 6c. Pictures
 
 - [ ] A pasted or dropped picture announces "Added Picture 1. Describe it in the details panel so it can be read aloud", and its outline entry reads "Picture 1, Picture", then "…not described yet".
