@@ -7,6 +7,7 @@ import { cannotSolve, describeSolving } from "../../math/solving";
 import { joinRows, systemRows } from "../../math/systemRows";
 import { Button } from "../base";
 import { MathField } from "../math/MathField";
+import { BrailleSection } from "./BrailleSection";
 
 export function EquationEditor({
   equation,
@@ -93,6 +94,7 @@ export function EquationEditor({
           </p>
         </div>
       ) : null}
+      <BrailleSection latex={equation.latex} />
       <details className="rounded-(--mc-radius) border-(length:--mc-border-width) border-solid border-border p-2">
         <summary className="min-h-(--mc-size-target) cursor-pointer content-center font-semibold">
           Show LaTeX and MathJSON

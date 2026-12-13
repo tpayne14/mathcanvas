@@ -21,8 +21,31 @@ function pagesHeaders(): Plugin {
   };
 }
 
+/**
+ * The Speech Rule Engine (braille, roadmap 2.17) loads its rule files from a CDN by default, and starts doing so the
+ * moment it is imported. This points it at the app's own copies (public/sre-mathmaps) instead, so nothing is
+ * requested from outside and the Content-Security-Policy stays as it is. It fails the build if the package changes
+ * so that the address is no longer found, rather than quietly going back to the CDN.
+ */
+function sreOwnMathmaps(): Plugin {
+  return {
+    name: "mathcanvas:sre-own-mathmaps",
+    transform(code, id) {
+      if (!/speech-rule-engine\/mjs\/common\/variables\.js$/.test(id)) return null;
+      const cdn = /Variables\.url = 'https:\/\/cdn\.jsdelivr\.net[^;]*;/;
+      const xpath = /Variables\.WGXpath = '[^']*';/;
+      if (!cdn.test(code) || !xpath.test(code))
+        throw new Error("speech-rule-engine changed: check its rule file address");
+      return {
+        code: code.replace(cdn, "Variables.url = '/sre-mathmaps';").replace(xpath, "Variables.WGXpath = '';"),
+        map: null,
+      };
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), tailwindcss(), pagesHeaders()],
+  plugins: [react(), tailwindcss(), pagesHeaders(), sreOwnMathmaps()],
   // Excalidraw reads this at runtime; Vite has no `process` global.
   define: { "process.env.IS_PREACT": JSON.stringify("false") },
   build: {

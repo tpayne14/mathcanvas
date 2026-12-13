@@ -33,7 +33,7 @@ export type SelectTarget =
   { readonly by: "name"; readonly name: string } | { readonly by: "next" | "previous" | "all" | "none" };
 
 export type BoardCommand =
-  | { readonly kind: "undo" | "redo" | "stopReading" | "delete" | "help" | "done" | "close" }
+  | { readonly kind: "undo" | "redo" | "stopReading" | "delete" | "help" | "done" | "close" | "braille" }
   | { readonly kind: "read"; readonly what: "selection" | "board" }
   /** `latex` is "" when no math was said: the field opens empty. */
   | { readonly kind: "addEquation" | "addGraph" | "plot"; readonly latex: string }
@@ -426,6 +426,21 @@ const BOARD_PHRASES = table<BoardCommand>([
   [
     { kind: "read", what: "board" },
     ["read the board", "read board", "read the whole board", "read everything", "read all", "read it all"],
+  ],
+  [
+    { kind: "braille" },
+    [
+      "braille",
+      "show braille",
+      "show the braille",
+      "show it in braille",
+      "write it in braille",
+      "read it in braille",
+      "read this in braille",
+      "say it in braille",
+      "nemeth",
+      "show nemeth",
+    ],
   ],
   [{ kind: "stopReading" }, ["stop", "stop reading", "stop talking", "stop speaking", "be quiet", "quiet"]],
   [

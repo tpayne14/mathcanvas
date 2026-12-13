@@ -20,6 +20,8 @@ describe("voice commands on the board", () => {
     ["Read it aloud please", { kind: "read", what: "selection" }],
     ["read the board", { kind: "read", what: "board" }],
     ["read everything", { kind: "read", what: "board" }],
+    ["read it in braille", { kind: "braille" }],
+    ["show braille", { kind: "braille" }],
     ["stop reading", { kind: "stopReading" }],
     ["stop", { kind: "stopReading" }],
     // Adding math: the field opens holding what was said

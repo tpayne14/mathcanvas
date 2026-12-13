@@ -4,6 +4,7 @@
  * everything else goes through the workspace's actions, so each change is one
  * undo step and is announced like any other.
  */
+import { announce } from "../a11y/announcer";
 import { playGraph, stopSound, useGraphSound } from "../audio/graphSound";
 import { textForBoard, textForObjects } from "../audio/useReadAloud";
 import type { CanvasController } from "../canvas";
@@ -363,6 +364,18 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
       }
       ctx.read(textForBoard(doc, shownPage(state), backdropDoc(state)));
       return { ok: true, message: "Reading the board", announce: false };
+    }
+    case "braille": {
+      const formulas = selected(doc, selection).filter((o) => o.type === "equation");
+      if (!formulas.length) return { ok: false, message: "Select an equation first, then ask for braille." };
+      const latex = formulas.map((o) => (o.type === "equation" ? o.latex : "")).join(" ");
+      void import("../braille/nemeth").then(({ toNemeth }) =>
+        toNemeth(latex).then((r) => {
+          const words = r.ok ? `Braille: ${r.cells}` : r.error;
+          announce(r.ok ? `${words}. Not yet checked by a braille transcriber.` : words, "assertive");
+        }),
+      );
+      return { ok: true, message: "Writing it in braille", announce: false };
     }
     case "stopReading": {
       const sounding = useGraphSound.getState().playing !== null;

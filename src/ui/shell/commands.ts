@@ -240,6 +240,7 @@ export function allSuggestions(): Suggestion[] {
     board("play", "Play the graph's sound", "Listen", "hear audio sonify", { kind: "play", target: null }),
     board("read-selected", "Read the selection aloud", "Listen", "speak say hear", { kind: "read", what: "selection" }),
     board("read-board", "Read the board aloud", "Listen", "speak say hear everything", { kind: "read", what: "board" }),
+    board("braille", "Show it in braille", "Listen", "nemeth blind dots cells write", { kind: "braille" }),
     board("stop-reading", "Stop reading", "Listen", "quiet silence", { kind: "stopReading" }),
     board("undo", "Undo", "Edit", "back take back", { kind: "undo" }),
     board("redo", "Redo", "Edit", "again forward", { kind: "redo" }),
