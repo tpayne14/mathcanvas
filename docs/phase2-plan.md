@@ -398,6 +398,25 @@ How it works (decided here, so I1 to I3 agree):
 
 **Step I3. Check the track.** A word problem read in parts, and three problems moved through in focus mode, with only the keyboard, only voice, two switches and dwell only (counting pointer presses); axe in every theme at Largest with the strip and banner showing; a Track I section of `docs/screen-reader-checklist.md`; roadmap 2.18 Done; teacher page updated and republished; the prototype's command box and reading strip updated and republished.
 
+### Track J: color-coded terms (2.19)
+
+Added 13 December 2026 by the worker. Like terms get the same look, so a student sees what can be combined, and each side of an equation has its own tint. The prototype already shows the idea (`--term-x` and `--term-c`, a switch in the Look menu). Color is never the only cue: each kind of term also has a line (under, over or a box), and the like terms are said in words. Every step works with the keyboard, a switch, dwell and voice, and uses only tokens.
+
+How it works (decided here, so J1 to J3 agree):
+
+- **In the LaTeX, not the page:** `colorTerms(latex, palette)` (`src/math/colorTerms.ts`) returns the same formula with each top-level term wrapped: `\textcolor{…}{\underline{3x}}`. MathLive typesets that, and its markup (a `color` style, an underline or overline span, a filled box) already passes the sanitizer, so the Content-Security-Policy and Trusted Types are untouched. A formula it can't read (unbalanced braces, a matrix, nothing to split) comes back unchanged; it never throws.
+- **What a term is:** the pieces of one side split at a top-level + or − (not inside braces or parentheses), the sign left outside. Terms are alike when their letters and powers are the same (3x and −5x; x² on its own; constants together). The kinds are numbered in order of first appearance: kind 1 is blue with an underline, kind 2 orange with an overline, kind 3 green in a box, and any more are plain.
+- **Each side has its own tint:** the left and right of =, <, >, ≤, ≥ get a pale fill (`\bbox`), two different tints, so the sides are told apart by the line between them as well. A system's rows are done one at a time.
+- **Tokens and themes:** the colors are tokens (`--mc-term-1` to `--mc-term-3`, `--mc-side-1`, `--mc-side-2`) with a value for every theme, read from the page when an equation is drawn, because the LaTeX needs literal colors (the sanitizer refuses `var()`). `src/design/tokens.test.ts` checks every term color against both side tints and the page in every theme (4.5:1), and the prototype's values match.
+- **A setting:** "Color-coded terms" (off by default; in Settings → Look and text and in the accommodation profiles; settings v17) turns it on for every equation shown on the board and in the solving steps. It is not applied inside a math field being typed in.
+- **Said in words:** the equation's description gains "Like terms: 3x and −5x; 2 and 7" when the setting is on, so it is not only a look.
+
+**Step J1. The term coloring.** `colorTerms`, its palette type, and the tokens in `src/design/tokens.css` and the prototype. Tests: unit tests of the splitting (signs, parentheses, fractions, powers, constants, a leading minus, relations, a system), of what counts as alike, that the output typesets and passes the sanitizer, that a bad formula comes back unchanged, and property tests (never throws, and with the wrapping removed the formula is the input); the contrast tests in every theme.
+
+**Step J2. Showing it.** The setting (v17, in profiles and Settings), the palette read from the page, `EquationView` and the solving steps using it, the "Like terms" sentence in the description, a command-box entry and voice ("color the terms", "plain terms"). Tests: settings migration, the palette, the description, the voice parser, an e2e that turns it on and checks the board equation's markup has the colors and lines, by keyboard and by voice.
+
+**Step J3. Check the track.** Turned on and off with only the keyboard, only voice, two switches and dwell only (counting pointer presses); axe in every theme at Largest with colored equations on the board; a Track J section of `docs/screen-reader-checklist.md`; roadmap 2.19 Done; teacher page and prototype updated and republished.
+
 ## Calls made here (the owner can overrule)
 
 - Profiles stay on the device. Bringing them from the class comes in Phase 3, after the security review.
