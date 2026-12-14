@@ -1,7 +1,7 @@
 import { parseFunction } from "../math/functions";
 import { displayName } from "./naming";
 import { tableShape } from "./table";
-import { LINKS_MAX, objectOf, type Link, type Port, type WorkspaceDocument } from "./types";
+import { LINKS_MAX, objectOf, type Graph, type Link, type Port, type WorkspaceDocument } from "./types";
 
 /**
  * The links of a board (Track N, roadmap 2.22): which of the three kinds a pair of ports makes, the rules that
@@ -221,4 +221,47 @@ export function describeLink(doc: WorkspaceDocument, link: Link): string {
     : kind === "plot"
       ? `${from}: plotted on ${to}`
       : `${from}: shown on ${to}`;
+}
+
+/** The id of the first of a graph's functions a table can be filled from (a plain y = f(x)), if it has one. */
+export function firstPlainFunctionId(graph: Graph): string | undefined {
+  if (graph.display === "numberLine") return undefined;
+  return graph.functions.find((fn) => fn.latex.trim() && isPlainFunction(fn.latex))?.id;
+}
+
+const effective = new WeakMap<object, { links: WorkspaceDocument["links"]; result: Link[] }>();
+
+/**
+ * Every link that is in force: the board's stored `links`, and the links the older `graphLink` and `fillY` fields
+ * stand for (a table linked to a graph plots its second column there; with `fillY` that column is filled from the
+ * graph's first plain function; an equation linked to a graph is shown on it). A stored link wins over an older
+ * field for the same column or equation, so a column filled from the graph's second function stays so. Boards
+ * saved before attachment points keep working as they were; new links are stored ones.
+ */
+export function effectiveLinks(doc: WorkspaceDocument): Link[] {
+  const cached = effective.get(doc.objects);
+  if (cached && cached.links === doc.links) return cached.result;
+  const stored = linksOf(doc);
+  const result = [...stored];
+  const hasFrom = (port: Port) => stored.some((l) => samePort(l.from, port));
+  const hasTo = (port: Port) => stored.some((l) => samePort(l.to, port));
+  for (const id of doc.order) {
+    const obj = objectOf(doc, id);
+    if (!obj || (obj.type !== "table" && obj.type !== "equation") || obj.graphLink === undefined) continue;
+    const graph = objectOf(doc, obj.graphLink);
+    if (graph?.type !== "graph") continue;
+    if (obj.type === "equation") {
+      const from: Port = { object: obj.id };
+      if (!hasFrom(from) && graph.display !== "numberLine") result.push({ from, to: { object: graph.id } });
+      continue;
+    }
+    const column: Port = { object: obj.id, column: 1 };
+    if (!hasFrom(column) && graph.display !== "numberLine") result.push({ from: column, to: { object: graph.id } });
+    if (obj.fillY && !hasTo(column)) {
+      const fn = firstPlainFunctionId(graph);
+      if (fn !== undefined) result.push({ from: { object: graph.id, function: fn }, to: column });
+    }
+  }
+  effective.set(doc.objects, { links: doc.links, result });
+  return result;
 }

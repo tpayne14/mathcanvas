@@ -10,6 +10,7 @@ import { framePhrase } from "./frames";
 import { withMathAs } from "./inlineMath";
 import { linkName, linkOf } from "./links";
 import { crossingPoints, equationsLinkedTo } from "./linkedFunctions";
+import { describeLink, effectiveLinks } from "./connections";
 import { effectiveTable, readTableRows, skippedNote, tablesLinkedTo } from "./tablePoints";
 import { describeTiles } from "./tiles";
 import { describeCalculator } from "./calculator";
@@ -175,13 +176,22 @@ export function graphLinkPhrase(doc: WorkspaceDocument, obj: DocObject): string 
     const eq = obj.right && obj.equation !== undefined ? objectOf(doc, obj.equation) : undefined;
     return eq?.type === "equation" ? `Linked to ${displayName(eq)}` : "";
   }
-  if (obj.type !== "table" || obj.graphLink === undefined) return "";
-  const graph = objectOf(doc, obj.graphLink);
-  if (graph?.type !== "graph") return "";
+  if (obj.type !== "table") return "";
+  const mine = effectiveLinks(doc).filter((l) => l.from.object === obj.id || l.to.object === obj.id);
+  const plot = mine.find((l) => l.from.object === obj.id && l.from.column === 1);
+  const graph = plot ? objectOf(doc, plot.to.object) : undefined;
   const shown = effectiveTable(doc, obj);
   const note = skippedNote(readTableRows(shown.cells).skipped);
-  const fill = shown !== obj ? ", its y column filled in from the graph's function" : "";
-  return `Plotted on ${displayName(graph)}${fill}${note ? `. ${note.replace(/\.$/, "")}` : ""}`;
+  const others = mine.filter(
+    (l) => l !== plot && !(l.to.column === 1 && graph && shown !== obj && l.from.object === graph.id),
+  );
+  const parts: string[] = [];
+  if (graph?.type === "graph") {
+    const fill = shown !== obj ? ", its y column filled in from the graph's function" : "";
+    parts.push(`Plotted on ${displayName(graph)}${fill}${note ? `. ${note.replace(/\.$/, "")}` : ""}`);
+  }
+  for (const l of others) parts.push(describeLink(doc, l));
+  return parts.join(". ");
 }
 
 /** What a line's ends are joined to ("Joins Rectangle 1 to Text 1", "Joined at its start to Oval 1"), if anything. */

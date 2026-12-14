@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { createActions } from "./actions";
-import { createGraph, createTable } from "./factories";
+import { createEquation, createGraph, createTable } from "./factories";
+import { effectiveLinks, withLink } from "./connections";
+import { equationsLinkedTo } from "./linkedFunctions";
+import type { Graph, Link, Table, WorkspaceDocument } from "./types";
+import { documentOf } from "../test/documents";
 import { createWorkspaceStore } from "./store";
 import { describeInDocument, readAloudTextIn } from "./describe";
 import {
@@ -18,7 +22,6 @@ import {
   tablePoints,
   viewportAround,
 } from "./tablePoints";
-import { documentOf } from "../test/documents";
 
 const at = { x: 0, y: 0 };
 const table = (rows: string[][], id = "t") => createTable({ id, position: at, cells: [["x", "y"], ...rows] });
@@ -350,5 +353,60 @@ describe("filling the y column from the graph (step G3)", () => {
     expect(describeInDocument(one, one.objects.g!)).toContain("1 point from Table");
     const none = documentOf([graphWith("y=x"), { ...table([]), graphLink: "g" }]);
     expect(describeInDocument(none, none.objects.g!)).toContain("no points yet from Table");
+  });
+});
+
+describe("links stored on the board (Track N, step N1)", () => {
+  const at = { x: 0, y: 0 };
+  const base = () =>
+    documentOf([
+      createGraph({ id: "g", position: at, functions: ["y=2x+1", "y=x^2"] }),
+      createTable({ id: "t", position: at, columns: 3 }),
+    ]);
+  const withStored = (links: Link[]): WorkspaceDocument => {
+    let doc = base();
+    for (const l of links) doc = withLink(doc, l, true);
+    return doc;
+  };
+  const fn2 = (doc: WorkspaceDocument) => (doc.objects.g as Graph).functions[1]!.id;
+
+  it("fill a column from the graph's second function", () => {
+    const doc0 = base();
+    const doc = withLink(doc0, { from: { object: "g", function: fn2(doc0) }, to: { object: "t", column: 1 } }, true);
+    const table = doc.objects.t as Table;
+    const edited: Table = { ...table, cells: table.cells.map((row, i) => (i === 1 ? ["3", "", ""] : row)) };
+    const shown = effectiveTable({ ...doc, objects: { ...doc.objects, t: edited } }, edited);
+    expect(shown.cells[1]![1]).toBe("9");
+  });
+
+  it("plot another column, with its own point ids", () => {
+    const doc = withStored([{ from: { object: "t", column: 2 }, to: { object: "g" } }]);
+    const table = doc.objects.t as Table;
+    const cells = table.cells.map((row, i) => (i === 1 ? ["1", "5", "7"] : row));
+    const points = pointsPlottedOn({ ...doc, objects: { ...doc.objects, t: { ...table, cells } } }, "g");
+    expect(points.map((p) => [p.id, p.y])).toEqual([[`table:t:1:c2`, 7]]);
+  });
+
+  it("beat the older fields for the same column", () => {
+    const doc0 = base();
+    const t = doc0.objects.t as Table;
+    const old: WorkspaceDocument = {
+      ...doc0,
+      objects: { ...doc0.objects, t: { ...t, graphLink: "g", fillY: true } },
+    };
+    const mine = withLink(old, { from: { object: "g", function: fn2(old) }, to: { object: "t", column: 1 } }, true);
+    const fills = effectiveLinks(mine).filter((l) => l.to.object === "t" && l.to.column === 1);
+    expect(fills).toHaveLength(1);
+    expect(fills[0]!.from.function).toBe(fn2(old));
+    expect(effectiveLinks(old).some((l) => l.to.column === 1 && l.from.function !== undefined)).toBe(true);
+  });
+
+  it("show an equation on the graph", () => {
+    const doc = withLink(
+      documentOf([createGraph({ id: "g", position: at }), createEquation({ id: "e", position: at, latex: "y=3x" })]),
+      { from: { object: "e" }, to: { object: "g" } },
+      true,
+    );
+    expect(equationsLinkedTo(doc, "g").map((e) => e.id)).toEqual(["e"]);
   });
 });

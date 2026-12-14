@@ -2,7 +2,7 @@
 
 Kept by the project manager, as [its playbook](playbook.md) says. Any session that takes on work claims it under "In progress" first, so two sessions don't do the same thing.
 
-**Last updated:** 13 December 2026 (Phase 2 steps L4 and L5, the number line explorer and the Track L check; before that: step L3, number-line sound; before that: Phase 2 step L2, the explorer jumps; before that: Phase 2 step L1, special points of a curve; before that: Track L planned for 2.21; before that: Phase 2 step K4, Track K checked, 2.20 Done; before that: Phase 2 step K3, the glossary dialog and the words in hints; before that: Phase 2 step K2, the glossary data and pictures; before that: Phase 2 step K1, the hint count; before that: Phase 2 step J3, Track J checked, 2.19 Done; before that: Phase 2 steps J1 and J2, color-coded terms; before that: Phase 2 step I3, Track I checked, 2.18 Done; before that: Phase 2 step I2, focus mode; before that: Phase 2 step I1, read in parts; before that: Phase 2 step H3, Track H checked, 2.17 Done for Nemeth; before that: Phase 2 steps H1 and H2, Nemeth braille for a formula; before that: Phase 2 steps G2 and G3, Track G checked, 2.16 Done; before that: Phase 2 step F4, Track F checked, 2.15 Done; before that: Phase 2 step E4, Track E checked, 2.14 Done; before that: Phase 2 step E3, a print-friendly worksheet; before that: Phase 2 step E2, print and save as PDF; before that: Phase 2 step E1, a worksheet brought in as pages; before that: Phase 2 step D4, Track D checked, 2.12 Done; before that: Phase 2 step C4, Track C checked, 2.11 Done; before that: Phase 2 step D3, templates, done; [`phase2-plan.md`](../phase2-plan.md)).
+**Last updated:** 14 December 2026 (Phase 2 step N1, the link model; before that: Phase 2 steps L4 and L5, the number line explorer and the Track L check; before that: step L3, number-line sound; before that: Phase 2 step L2, the explorer jumps; before that: Phase 2 step L1, special points of a curve; before that: Track L planned for 2.21; before that: Phase 2 step K4, Track K checked, 2.20 Done; before that: Phase 2 step K3, the glossary dialog and the words in hints; before that: Phase 2 step K2, the glossary data and pictures; before that: Phase 2 step K1, the hint count; before that: Phase 2 step J3, Track J checked, 2.19 Done; before that: Phase 2 steps J1 and J2, color-coded terms; before that: Phase 2 step I3, Track I checked, 2.18 Done; before that: Phase 2 step I2, focus mode; before that: Phase 2 step I1, read in parts; before that: Phase 2 step H3, Track H checked, 2.17 Done for Nemeth; before that: Phase 2 steps H1 and H2, Nemeth braille for a formula; before that: Phase 2 steps G2 and G3, Track G checked, 2.16 Done; before that: Phase 2 step F4, Track F checked, 2.15 Done; before that: Phase 2 step E4, Track E checked, 2.14 Done; before that: Phase 2 step E3, a print-friendly worksheet; before that: Phase 2 step E2, print and save as PDF; before that: Phase 2 step E1, a worksheet brought in as pages; before that: Phase 2 step D4, Track D checked, 2.12 Done; before that: Phase 2 step C4, Track C checked, 2.11 Done; before that: Phase 2 step D3, templates, done; [`phase2-plan.md`](../phase2-plan.md)).
 
 ---
 
@@ -33,7 +33,7 @@ Decisions and blockers only the owner can clear. Each says what it holds up.
 
 ## In progress
 
-- **N1. The link model and conversion** (2.22, Track N, written in [`phase2-plan.md`](../phase2-plan.md)), claimed 14 December 2026. Session https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL
+- **N2. Attachment points, "Show equations" and tap to connect** (2.22, Track N), claimed 14 December 2026. Session https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL
 
 ---
 
@@ -41,7 +41,7 @@ Decisions and blockers only the owner can clear. Each says what it holds up.
 
 From 12 December 2026, one Sonnet session builds, with no subagents (the owner's decision). It works through [`sonnet-handoff.md`](sonnet-handoff.md) in order, one step at a time:
 
-1. **Track N, 2.22, connection points and wires** (N1 in progress; the owner's design, 14 December 2026): steps N1 to N4 in [`phase2-plan.md`](../phase2-plan.md). This replaces the open question about linking graphs with several functions to tables and equations. Only the three existing links are allowed.
+1. **Track N, 2.22, connection points and wires** (N1 done, N2 in progress; the owner's design, 14 December 2026): steps N1 to N4 in [`phase2-plan.md`](../phase2-plan.md). This replaces the open question about linking graphs with several functions to tables and equations. Only the three existing links are allowed.
 
 After Track N, Phase 3 stays on hold until the owner finishes testing; the worker takes loose ends and flakes meanwhile.
 
@@ -50,6 +50,8 @@ After Track N, Phase 3 stays on hold until the owner finishes testing; the worke
 ---
 
 ## Done
+
+- **N1. The link model** (2.22), 14 December 2026: links between ports are stored on the board (file check, Y.Doc, undo), `connect` and `disconnect` commands refuse anything but the three allowed kinds with a reason, and tables, equations and graphs read through `effectiveLinks` (a column filled from any function, any column plotted). The older fields keep working until N2 and N3 replace the dialog.
 
 - **Loose end: linked curves and table points in the graph edit panel**, 14 December 2026: a graph's edit panel has a "Linked to this graph" section saying what equations and tables linked to it add ("3 points from Table 1. Shows y equals 2 x plus 1. The two lines cross at …"), the same words the details use. Interactive graphing and Geometry still do not show them. Session https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL
 

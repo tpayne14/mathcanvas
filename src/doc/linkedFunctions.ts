@@ -1,3 +1,4 @@
+import { effectiveLinks } from "./connections";
 import { crossingOf } from "../math/systems";
 import { rowsOf, isSystemLatex } from "../math/systemRows";
 import { createGraphFunction } from "./factories";
@@ -18,9 +19,14 @@ export const isLinkedFunctionId = (id: string) => id.startsWith(LINKED_FUNCTION_
 
 /** The equations in the document linked to this graph, in the board's order. */
 export function equationsLinkedTo(doc: WorkspaceDocument, graphId: ObjectId): Equation[] {
+  const joined = new Set(
+    effectiveLinks(doc)
+      .filter((l) => l.to.object === graphId && l.to.function === undefined && l.to.column === undefined)
+      .map((l) => l.from.object),
+  );
   return doc.order.flatMap((id) => {
     const obj = objectOf(doc, id);
-    return obj?.type === "equation" && obj.graphLink === graphId ? [obj] : [];
+    return obj?.type === "equation" && joined.has(id) ? [obj] : [];
   });
 }
 
