@@ -36,6 +36,8 @@ export type SelectTarget =
 export type BoardCommand =
   | { readonly kind: "undo" | "redo" | "stopReading" | "delete" | "help" | "done" | "close" | "braille" }
   | { readonly kind: "colorTerms"; readonly on: boolean }
+  /** List the functions of the selected graph (or every graph) beside it, each with its attachment point. */
+  | { readonly kind: "showEquations"; readonly on: boolean }
   /** In the graph's sound explorer: jump to the next or previous intercept or turning point. */
   | { readonly kind: "specialPoint"; readonly dir: "next" | "previous" }
   /** The glossary: open ("" for the list) or on a word, "what is a coefficient". */
@@ -444,6 +446,14 @@ const BOARD_PHRASES = table<BoardCommand>([
       "read one part at a time",
       "read it one part at a time",
     ],
+  ],
+  [
+    { kind: "showEquations", on: true },
+    ["show equations", "show the equations", "show the functions", "list the equations", "show equations on the graph"],
+  ],
+  [
+    { kind: "showEquations", on: false },
+    ["hide equations", "hide the equations", "hide the functions", "stop showing the equations"],
   ],
   [
     { kind: "colorTerms", on: true },

@@ -614,3 +614,98 @@ rect.mc-handle-dot {
     opacity: 0.4;
   }
 }
+
+/* Attachment points (Track N, step N2): real buttons in the HTML layer, the same size on screen at any zoom
+   (--mc-zoom is the board's scale). Offered ends have a solid ring and a "+", the start a filled dot, the ones
+   that can't be joined a dashed ring: never color alone. */
+.mc-connect-points {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+
+.mc-connect-point {
+  position: absolute;
+  width: 0;
+  height: 0;
+  transform: scale(calc(1 / var(--mc-zoom, 1)));
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+
+.mc-connect-point button {
+  position: absolute;
+  left: calc(var(--mc-size-target) / -2);
+  top: calc(var(--mc-size-target) / -2);
+  width: var(--mc-size-target);
+  height: var(--mc-size-target);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: var(--mc-border-width) solid var(--mc-accent);
+  border-radius: 50%;
+  background: var(--mc-bg);
+  color: var(--mc-accent);
+  font: 700 18px/1 var(--mc-font);
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.mc-connect-point button::before {
+  content: "";
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: var(--mc-border-width) solid var(--mc-accent);
+  background: var(--mc-bg);
+  grid-area: 1 / 1;
+}
+
+.mc-connect-point[data-joined] button::before {
+  background: var(--mc-accent);
+}
+
+.mc-connect-mark {
+  grid-area: 1 / 1;
+  position: relative;
+}
+
+.mc-connect-point[data-state="start"] button,
+.mc-connect-point[data-state="start"] button::before {
+  background: var(--mc-accent);
+  color: var(--mc-accent-fg);
+}
+
+.mc-connect-point[data-state="offered"] button {
+  outline: calc(var(--mc-border-width) * 2) solid var(--mc-accent);
+  outline-offset: 3px;
+}
+
+.mc-connect-point[data-state="offered"] button::before {
+  display: none;
+}
+
+.mc-connect-point[data-state="refused"] button {
+  border-style: dashed;
+  opacity: 0.6;
+}
+
+.mc-connect-point button:focus-visible {
+  outline: var(--mc-focus-width) solid var(--mc-focus);
+  outline-offset: var(--mc-focus-offset);
+}
+
+.mc-connect-text {
+  position: absolute;
+  left: calc(var(--mc-size-target) / 2 + 8px);
+  top: 0;
+  transform: translateY(-50%);
+  white-space: nowrap;
+  padding: 2px 8px;
+  border: var(--mc-border-width) solid var(--mc-accent);
+  border-radius: 6px;
+  background: var(--mc-bg);
+  color: var(--mc-fg);
+  font: 14px/1.3 var(--mc-font);
+  pointer-events: none;
+}

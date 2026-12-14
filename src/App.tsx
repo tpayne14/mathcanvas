@@ -1632,6 +1632,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                     onWrapInFrame={wrapInFrame}
                     onEditLink={editLink}
                     onLinkGraph={askForGraph}
+                    onConnect={(link) => actions.connect(link)}
                     onLinkFunction={linkFunction}
                     onUnlinkGraph={unlinkFromGraph}
                     onEmptyFrame={(frameId) => {

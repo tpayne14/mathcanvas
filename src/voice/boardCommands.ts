@@ -4,6 +4,7 @@
  * everything else goes through the workspace's actions, so each change is one
  * undo step and is announced like any other.
  */
+import { toggleEquations } from "../ui/connectMode";
 import { endFocus, moveFocus, startFocus } from "../ui/focusMode";
 import { announce } from "../a11y/announcer";
 import { endParts, nextPart, previousPart, repeatPart, startParts } from "../audio/parts";
@@ -59,7 +60,7 @@ import {
   shownDoc,
   shownPage,
 } from "../doc/pages";
-import type { Calculator, DocObject, ObjectId, WorkspaceDocument } from "../doc/types";
+import type { Calculator, DocObject, Graph, ObjectId, WorkspaceDocument } from "../doc/types";
 import type { Workspace } from "../doc/workspace";
 import { showsNumberLine } from "../math/numberLine";
 import { speakLatex } from "../math/speech";
@@ -376,6 +377,19 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
         message: command.on
           ? "Color-coded terms on: like terms match, each with its own line, and each side has a tint"
           : "Color-coded terms off",
+        announce: true,
+      };
+    }
+    case "showEquations": {
+      const graphs = (selection.length ? selection : doc.order)
+        .map((id) => doc.objects[id])
+        .filter((o): o is Graph => o?.type === "graph" && o.display !== "numberLine");
+      if (!graphs.length) return { ok: false, message: "There's no graph to show the equations of." };
+      for (const g of graphs) toggleEquations(g.id, command.on);
+      const names = namesOf(graphs);
+      return {
+        ok: true,
+        message: command.on ? `Showing the equations of ${names}` : `Hiding the equations of ${names}`,
         announce: true,
       };
     }

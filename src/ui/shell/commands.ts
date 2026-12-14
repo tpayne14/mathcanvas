@@ -248,6 +248,14 @@ export function allSuggestions(): Suggestion[] {
       kind: "colorTerms",
       on: false,
     }),
+    board("equations-show", "Show equations", "Look", "graph functions list connect attachment points", {
+      kind: "showEquations",
+      on: true,
+    }),
+    board("equations-hide", "Hide equations", "Look", "graph functions list connect attachment points", {
+      kind: "showEquations",
+      on: false,
+    }),
     board("focus-start", "Focus on one problem", "View", "focus mode one at a time dim distraction", {
       kind: "focus",
       what: "start",

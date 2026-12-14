@@ -2,7 +2,7 @@ import type { Ref } from "react";
 import type { ObjectChange } from "../doc/actions";
 import type { BoardAction } from "./svg/boardActions";
 import type { Bounds } from "../doc/geometry";
-import type { ObjectId, ObjectStyle, Point, WorkspaceDocument } from "../doc/types";
+import type { Link, ObjectId, ObjectStyle, Point, WorkspaceDocument } from "../doc/types";
 
 /**
  * The canvas adapter boundary. The rest of the app only talks to the canvas
@@ -72,6 +72,8 @@ export interface CanvasViewProps {
   onLinkGraph?(id: ObjectId): void;
   /** "Link Function to Graph" with an equation and a graph selected: the graph follows the equation. */
   onLinkFunction?(equation: ObjectId, graph: ObjectId): void;
+  /** Two attachment points were tapped: make this link (Track N). The words say whether it was made, or why not. */
+  onConnect?(link: Link): { ok: boolean; message: string };
   /** "Unlink from graph" on a linked table's or equation's menus (one undo step). */
   onUnlinkGraph?(id: ObjectId): void;
   /** Text or a table is being edited in place on the board (null: neither): the key hint follows it. */

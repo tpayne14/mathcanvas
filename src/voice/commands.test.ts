@@ -22,6 +22,8 @@ describe("voice commands on the board", () => {
     ["read everything", { kind: "read", what: "board" }],
     ["color the terms", { kind: "colorTerms", on: true }],
     ["plain terms", { kind: "colorTerms", on: false }],
+    ["show the equations", { kind: "showEquations", on: true }],
+    ["hide the equations", { kind: "showEquations", on: false }],
     ["color the terms", { kind: "colorTerms", on: true }],
     ["plain terms", { kind: "colorTerms", on: false }],
     ["focus", { kind: "focus", what: "start" }],

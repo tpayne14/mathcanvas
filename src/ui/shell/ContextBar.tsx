@@ -1,5 +1,6 @@
 import {
   ArrowDown,
+  ListTree,
   Divide,
   Eraser,
   Grid2x2,
@@ -41,6 +42,7 @@ import {
   Trash2,
   Volume2,
 } from "lucide-react";
+import { useConnectMode } from "../connectMode";
 import {
   useEffect,
   useLayoutEffect,
@@ -294,6 +296,7 @@ export function ContextBar({
     announce(`Deleted ${label}. Press Ctrl + Z to undo.`, "polite");
   };
 
+  const showingEquations = useConnectMode((s) => Boolean(only && s.equations.includes(only.id)));
   const more: MenuItem[] = [
     {
       label: "Duplicate",
@@ -336,6 +339,16 @@ export function ContextBar({
             icon: <Grid2x2 size={18} />,
             groupStart: true,
             onSelect: () => onCommand("make a mat from the equation"),
+          },
+        ]
+      : []),
+    ...(only?.type === "graph" && only.display !== "numberLine" && onCommand
+      ? [
+          {
+            label: showingEquations ? "Hide equations" : "Show equations",
+            icon: <ListTree size={18} />,
+            groupStart: true,
+            onSelect: () => onCommand(showingEquations ? "hide the equations" : "show the equations"),
           },
         ]
       : []),

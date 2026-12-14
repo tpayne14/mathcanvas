@@ -28,6 +28,7 @@ import {
   type AttachShown,
 } from "./attaching";
 import { AttachPoints } from "./AttachPoints";
+import { ConnectionPoints } from "./ConnectionPoints";
 import { ringTouches } from "./erasing";
 import { ALIGN_REACH_PX, alignMove, type Box, type Guide } from "./aligning";
 import { canLink } from "../../doc/links";
@@ -1046,7 +1047,9 @@ export default function SvgCanvas(props: CanvasViewProps) {
         topViewLayer.current?.setAttribute("transform", viewTransform(view));
         chromeViewLayer.current?.setAttribute("transform", viewTransform(view));
         for (const layer of [htmlLayer.current, htmlTopLayer.current]) {
-          if (layer) layer.style.transform = `translate(${view.tx}px, ${view.ty}px) scale(${view.s})`;
+          if (!layer) continue;
+          layer.style.transform = `translate(${view.tx}px, ${view.ty}px) scale(${view.s})`;
+          layer.style.setProperty("--mc-zoom", String(view.s));
         }
         s.drawn = view;
         if (s.focused) drawRing.current();
@@ -2576,6 +2579,12 @@ export default function SvgCanvas(props: CanvasViewProps) {
         </g>
       </svg>
       <div className="mc-board-html mc-board-html-top" ref={htmlTopLayer}>
+        <ConnectionPoints
+          doc={props.document}
+          selection={props.selection}
+          editing={tableEdit}
+          onConnect={props.onConnect}
+        />
         {tableEdit && objectOf(props.document, tableEdit)?.type === "table" ? (
           <TableEditor
             key={tableEdit}

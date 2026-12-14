@@ -1,5 +1,6 @@
 import { Fragment } from "react";
 import { DWELL_HINT, hintFor, scanningHint, touchHintFor, type Hint, type HintContext } from "../hints";
+import { useConnectMode } from "../connectMode";
 import { useSettings, useMediaQuery } from "../../settings/settings";
 
 /**
@@ -42,6 +43,9 @@ export function KeyHint({
   );
 }
 
+/** While one end of a connection is chosen (Track N, step N2): what to do next. */
+const CONNECTING_HINT: Hint = [{ text: "Tap the other end, marked +" }, { key: "Esc", text: "to cancel" }];
+
 /**
  * The shell's hint, in the top row between the two corner islands (owner's review, 8 December 2026): it truncates
  * with an ellipsis when short of room. It follows the context the shell gives it, fades with --mc-duration, and goes while the command
@@ -53,7 +57,8 @@ export function ShellKeyHint({ context }: { context: HintContext | null }) {
   // A phone or tablet with only touch has no keys: the hint says what a finger does.
   const touchOnly = useMediaQuery("(pointer: coarse) and (hover: none)");
   const dwell = useSettings((s) => s.dwell);
-  const own = context ? (touchOnly ? touchHintFor(context) : hintFor(context)) : null;
+  const connecting = useConnectMode((s) => s.from !== null);
+  const own = connecting ? CONNECTING_HINT : context ? (touchOnly ? touchHintFor(context) : hintFor(context)) : null;
   // With dwell on, the line starts by saying how to press (the keys are still there to read after it).
   const scanning = useSettings((s) => s.scanning);
   const nextKey = useSettings((s) => s.scanKeyNext);
