@@ -156,6 +156,11 @@ export interface SettingsValues {
    * its own tint, on every equation shown on the board. Off by default; kept in profiles.
    */
   colorTerms: boolean;
+  /**
+   * Show connections (Track N, step N3): the dashed wires between linked attachment points. On by default; kept in
+   * profiles, so a student who needs less on screen can hide them.
+   */
+  showConnections: boolean;
   /** The profile in use ("" for none): changing an accommodation setting updates it. */
   activeProfile: string;
 }
@@ -216,6 +221,7 @@ const BASE_SETTINGS: Omit<SettingsValues, "profiles" | "activeProfile"> = {
   mathKeyboard: "standard",
   mathSuggestions: false,
   colorTerms: false,
+  showConnections: true,
 };
 
 export const DEFAULT_SETTINGS: SettingsValues = {
@@ -282,7 +288,7 @@ export const useSettings = create<SettingsState>()(
     }),
     {
       name: "mathcanvas-settings",
-      version: 17,
+      version: 18,
       storage: createJSONStorage(() => localStorage),
       migrate: migrateSettings,
       // Only the values, not the actions.
@@ -428,6 +434,14 @@ export function migrateSettings(persisted: unknown, version: number): Partial<Se
     );
   }
   if ("colorTerms" in stored && typeof stored.colorTerms !== "boolean") delete stored.colorTerms;
+  // Version 18 added Show connections (on) and put it in profiles: a profile saved before has it on. A saved value
+  // that is not true or false is dropped.
+  if (version < 18 && Array.isArray(stored.profiles)) {
+    stored.profiles = stored.profiles.map((p) =>
+      p.values.showConnections !== undefined ? p : { ...p, values: { ...p.values, showConnections: true } },
+    );
+  }
+  if ("showConnections" in stored && typeof stored.showConnections !== "boolean") delete stored.showConnections;
   return values;
 }
 

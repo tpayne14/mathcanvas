@@ -24,6 +24,13 @@ describe("voice commands on the board", () => {
     ["plain terms", { kind: "colorTerms", on: false }],
     ["show the equations", { kind: "showEquations", on: true }],
     ["hide the equations", { kind: "showEquations", on: false }],
+    ["connect equation 1 to graph 1", { kind: "connect", from: "equation 1", to: "graph 1" }],
+    [
+      "connect graph 1 function 2 to table 1 column y",
+      { kind: "connect", from: "graph 1 function 2", to: "table 1 column y" },
+    ],
+    ["plot table 1 column y on graph 1", { kind: "connect", from: "table 1 column y", to: "graph 1" }],
+    ["disconnect table 1 column y", { kind: "disconnect", what: "table 1 column y" }],
     ["color the terms", { kind: "colorTerms", on: true }],
     ["plain terms", { kind: "colorTerms", on: false }],
     ["focus", { kind: "focus", what: "start" }],

@@ -4,7 +4,9 @@
  * everything else goes through the workspace's actions, so each change is one
  * undo step and is announced like any other.
  */
-import { toggleEquations } from "../ui/connectMode";
+import { describeLink, effectiveLinks, linkKey, linksOf, portKey, portLabel } from "../doc/connections";
+import { linkBetween, refusalBetween } from "../canvas/svg/connectionPoints";
+import { openConnectDialog, toggleEquations } from "../ui/connectMode";
 import { endFocus, moveFocus, startFocus } from "../ui/focusMode";
 import { announce } from "../a11y/announcer";
 import { endParts, nextPart, previousPart, repeatPart, startParts } from "../audio/parts";
@@ -60,13 +62,13 @@ import {
   shownDoc,
   shownPage,
 } from "../doc/pages";
-import type { Calculator, DocObject, Graph, ObjectId, WorkspaceDocument } from "../doc/types";
+import type { Calculator, DocObject, Graph, Port, ObjectId, WorkspaceDocument } from "../doc/types";
 import type { Workspace } from "../doc/workspace";
 import { showsNumberLine } from "../math/numberLine";
 import { speakLatex } from "../math/speech";
 import { rememberedTextSize, useSettings } from "../settings/settings";
 import { sliderStripHeight } from "../ui/math/squareGraph";
-import type { BoardCommand, SelectTarget } from "./commands";
+import { spokenNumber, type BoardCommand, type SelectTarget } from "./commands";
 import { TOOL_INFO, type AppTool } from "../ui/tools";
 import { pressButton } from "./pressCommands";
 import { spokenToLatex } from "./spokenMath";
@@ -341,6 +343,35 @@ function templateCorner(ctx: BoardContext) {
   return { x: Math.round(center.x - 240), y: Math.round(center.y - 200) };
 }
 
+/**
+ * An attachment point said by name: "equation 1", "graph 1", "graph 1 function 2", "table 1 column y" (the heading, or
+ * its number counting the first column as 1). Ambiguity is asked about, never guessed.
+ */
+function portNamed(doc: WorkspaceDocument, spoken: string): { port: Port } | { error: string } {
+  const text = spoken.trim();
+  const part = /^(.+?)\s+(function|column)\s+(.+)$/i.exec(text);
+  const found = findObjects(doc, part ? part[1]! : text);
+  if ("error" in found) return found;
+  const hit = selected(doc, found.ids);
+  if (hit.length !== 1) return { error: `“${part ? part[1] : text}” isn't one object. Say, for example, “graph 1”.` };
+  const obj = hit[0]!;
+  if (!part) return { port: { object: obj.id } };
+  const which = part[3]!.trim();
+  const n = spokenNumber(which);
+  if (part[2]!.toLowerCase() === "function") {
+    if (obj.type !== "graph" || n === null || !obj.functions[n - 1])
+      return { error: `${displayName(obj)} has no function ${which}.` };
+    return { port: { object: obj.id, function: obj.functions[n - 1]!.id } };
+  }
+  if (obj.type !== "table") return { error: `${displayName(obj)} has no columns.` };
+  const headings = obj.cells[0] ?? [];
+  const byName = headings.findIndex((h, c) => c > 0 && h.trim().toLowerCase() === which.toLowerCase());
+  const index = byName >= 1 ? byName : n !== null ? n - 1 : -1;
+  if (index < 1 || index >= headings.length)
+    return { error: `${displayName(obj)} has no column “${which}” after the first.` };
+  return { port: { object: obj.id, column: index } };
+}
+
 export function runBoardCommand(command: BoardCommand, ctx: BoardContext): BoardOutcome {
   const { store, actions } = ctx.workspace;
   const state = store.getState();
@@ -378,6 +409,50 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
           ? "Color-coded terms on: like terms match, each with its own line, and each side has a tint"
           : "Color-coded terms off",
         announce: true,
+      };
+    }
+    case "connect": {
+      const [from, to] = [portNamed(doc, command.from), portNamed(doc, command.to)];
+      if ("error" in from) return { ok: false, message: from.error };
+      if ("error" in to) return { ok: false, message: to.error };
+      const link = linkBetween(doc, from.port, to.port);
+      if (!link) {
+        return { ok: false, message: refusalBetween(doc, from.port, to.port) || "Those two can't be connected." };
+      }
+      const out = actions.connect(link);
+      return out.ok
+        ? { ok: true, message: `Connected. ${describeLink(doc, link)}`, announce: true }
+        : { ok: false, message: out.message };
+    }
+    case "disconnect": {
+      const end = portNamed(doc, command.what);
+      if ("error" in end) return { ok: false, message: end.error };
+      const key = portKey(end.port);
+      const mine = effectiveLinks(doc).filter((l) => portKey(l.from) === key || portKey(l.to) === key);
+      if (!mine.length) return { ok: false, message: `${portLabel(doc, end.port)} isn't connected.` };
+      const stored = new Set(linksOf(doc).map(linkKey));
+      let undone = 0;
+      for (const link of mine) {
+        if (stored.has(linkKey(link))) {
+          if (actions.disconnect(link)) undone++;
+        } else {
+          const source = [link.from.object, link.to.object].find((id) => doc.objects[id]?.type !== "graph");
+          if (source && actions.unlinkGraph(source)) undone++;
+        }
+      }
+      return undone
+        ? { ok: true, message: `Disconnected ${portLabel(doc, end.port)}`, announce: true }
+        : { ok: false, message: `${portLabel(doc, end.port)} couldn't be disconnected.` };
+    }
+    case "connectDialog": {
+      const only = selection.length === 1 ? doc.objects[selection[0]!] : undefined;
+      if (!only || (only.type !== "equation" && only.type !== "table" && only.type !== "graph"))
+        return { ok: false, message: "Select one equation, graph or table to connect." };
+      openConnectDialog(only.id, command.mode);
+      return {
+        ok: true,
+        message: command.mode === "connect" ? "Choose where to connect it" : "Choose what to disconnect",
+        announce: false,
       };
     }
     case "showEquations": {

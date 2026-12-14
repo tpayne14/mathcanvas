@@ -298,6 +298,12 @@ function SectionBody({ id, open, onShortcuts }: { id: SectionId; open: boolean; 
             checked={settings.colorTerms}
             onCheckedChange={(colorTerms) => settings.update({ colorTerms })}
           />
+          <Switch
+            label="Show connections"
+            description="The dashed wires between connected points, each end with the same letter. Turn off to see less on the board; the connections still work."
+            checked={settings.showConnections}
+            onCheckedChange={(showConnections) => settings.update({ showConnections })}
+          />
           <Divider />
           <Switch
             label="Accessible sizes"

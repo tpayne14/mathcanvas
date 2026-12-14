@@ -11,9 +11,11 @@ export interface ConnectState {
   readonly from: Port | null;
   /** The graphs whose functions are listed beside them. */
   readonly equations: readonly ObjectId[];
+  /** The "Connect to…" or "Disconnect…" dialog, open for this object. */
+  readonly dialog: { readonly id: ObjectId; readonly mode: "connect" | "disconnect" } | null;
 }
 
-export const useConnectMode = create<ConnectState>(() => ({ from: null, equations: [] }));
+export const useConnectMode = create<ConnectState>(() => ({ from: null, equations: [], dialog: null }));
 
 export const startConnecting = (from: Port) => useConnectMode.setState({ from });
 export const stopConnecting = () => useConnectMode.setState({ from: null });
@@ -27,3 +29,7 @@ export function toggleEquations(graph: ObjectId, on?: boolean): boolean {
   });
   return now;
 }
+
+export const openConnectDialog = (id: ObjectId, mode: "connect" | "disconnect") =>
+  useConnectMode.setState({ dialog: { id, mode }, from: null });
+export const closeConnectDialog = () => useConnectMode.setState({ dialog: null });

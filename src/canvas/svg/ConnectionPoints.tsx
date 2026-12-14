@@ -1,7 +1,9 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { announce } from "../../a11y/announcer";
 import { describeLink, portKey, portLabel } from "../../doc/connections";
 import type { Link, ObjectId, Port, WorkspaceDocument } from "../../doc/types";
+import { useSettings } from "../../settings/settings";
+import { wiresOf } from "./wires";
 import { startConnecting, stopConnecting, useConnectMode } from "../../ui/connectMode";
 import { allPoints, linkBetween, linkedPortKeys, offeredFrom, pointsOf, refusalBetween } from "./connectionPoints";
 
@@ -11,6 +13,19 @@ import { allPoints, linkBetween, linkedPortKeys, offeredFrom, pointsOf, refusalB
  * and a "+" mark the ones the first end may join, so it is never told by color alone. Tap one, then another.
  * Escape, or a press anywhere else, cancels.
  */
+/** Joins two ends if the rules let them: the words to say, and whether the connection was made. */
+function connectEnds(
+  doc: WorkspaceDocument,
+  a: Port,
+  b: Port,
+  onConnect?: (link: Link) => { ok: boolean; message: string },
+): { made: boolean; message: string } {
+  const link = linkBetween(doc, a, b);
+  if (!link) return { made: false, message: refusalBetween(doc, a, b) || "Those two can't be connected." };
+  const result = onConnect?.(link) ?? { ok: false, message: "" };
+  return { made: result.ok, message: result.ok ? `Connected. ${describeLink(doc, link)}.` : result.message };
+}
+
 export function ConnectionPoints({
   doc,
   selection,
@@ -24,6 +39,7 @@ export function ConnectionPoints({
   onConnect?(link: Link): { ok: boolean; message: string };
 }) {
   const { from, equations } = useConnectMode();
+  const showWires = useSettings((s) => s.showConnections);
 
   // Escape or a press elsewhere cancels the connection being made.
   useEffect(() => {
@@ -46,23 +62,72 @@ export function ConnectionPoints({
     };
   }, [from]);
 
+  // Dragging from one point to another makes the same connection as tapping them in turn.
+  const drag = useRef<{ port: Port; x: number; y: number; moved: boolean } | null>(null);
+  const latest = useRef({ doc, onConnect });
+  useEffect(() => {
+    latest.current = { doc, onConnect };
+  });
+  useEffect(() => {
+    // Read in the capture phase: the board's own pointer handling must not hide the press from this.
+    const down = (event: PointerEvent) => {
+      const key =
+        event.target instanceof Element ? event.target.closest<HTMLElement>("[data-port]")?.dataset.port : null;
+      const port = key ? allPoints(latest.current.doc, () => true).find((p) => portKey(p.port) === key)?.port : null;
+      drag.current = port && event.button === 0 ? { port, x: event.clientX, y: event.clientY, moved: false } : null;
+    };
+    const move = (event: PointerEvent) => {
+      const d = drag.current;
+      if (!d || d.moved || Math.hypot(event.clientX - d.x, event.clientY - d.y) < 8) return;
+      d.moved = true;
+      startConnecting(d.port);
+      announce(`Connecting from ${portLabel(latest.current.doc, d.port)}. Drop it on another point.`);
+    };
+    const up = (event: PointerEvent) => {
+      const d = drag.current;
+      drag.current = null;
+      if (!d?.moved) return;
+      const { doc: now, onConnect: connect } = latest.current;
+      const key = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>("[data-port]")
+        ?.dataset.port;
+      const target = key ? allPoints(now, () => true).find((p) => portKey(p.port) === key)?.port : undefined;
+      stopConnecting();
+      if (!target || portKey(target) === portKey(d.port)) {
+        announce("Connection cancelled.");
+        return;
+      }
+      announce(connectEnds(now, d.port, target, connect).message);
+    };
+    window.addEventListener("pointerdown", down, true);
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    return () => {
+      window.removeEventListener("pointerdown", down, true);
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+    };
+  }, []);
+
   // A start whose object is gone is dropped.
   useEffect(() => {
     if (from && !doc.objects[from.object]) stopConnecting();
   }, [doc, from]);
 
-  if (!onConnect) return null;
+  const wires = showWires ? wiresOf(doc) : [];
+  if (!onConnect && !wires.length) return null;
   const visible = (id: ObjectId) => id !== editing;
-  const points = from
-    ? allPoints(doc, () => true).filter((p) => visible(p.port.object))
-    : doc.order
-        .filter(visible)
-        .flatMap((id) =>
-          pointsOf(doc, id, equations.includes(id)).filter(
-            (p) => selection.includes(id) || p.port.function !== undefined,
-          ),
-        );
-  if (!points.length) return null;
+  const points = !onConnect
+    ? []
+    : from
+      ? allPoints(doc, () => true).filter((p) => visible(p.port.object))
+      : doc.order
+          .filter(visible)
+          .flatMap((id) =>
+            pointsOf(doc, id, equations.includes(id)).filter(
+              (p) => selection.includes(id) || p.port.function !== undefined,
+            ),
+          );
+  if (!points.length && !wires.length) return null;
   const offered = from ? new Set(offeredFrom(doc, from).map(portKey)) : new Set<string>();
   const joined = linkedPortKeys(doc);
 
@@ -77,18 +142,27 @@ export function ConnectionPoints({
       announce("Connection cancelled.");
       return;
     }
-    const link = linkBetween(doc, from, port);
-    if (!link) {
-      announce(refusalBetween(doc, from, port) || "Those two can't be connected.");
-      return;
-    }
-    const result = onConnect(link);
-    stopConnecting();
-    announce(result.ok ? `Connected. ${describeLink(doc, link)}.` : result.message);
+    const out = connectEnds(doc, from, port, onConnect);
+    if (out.made) stopConnecting();
+    announce(out.message);
   };
 
   return (
     <div className="mc-connect-points" role="group" aria-label="Connection points">
+      {wires.length ? (
+        <svg className="mc-wires" aria-hidden="true">
+          {wires.map((w) => (
+            <path key={w.tag} className="mc-wire" data-wire={w.tag} d={w.d} />
+          ))}
+        </svg>
+      ) : null}
+      {wires.flatMap((w) =>
+        [w.from, w.to].map((p, i) => (
+          <div key={`${w.tag}${i}`} className="mc-wire-tag" aria-hidden="true" style={{ left: p.x, top: p.y }}>
+            <span>{w.tag}</span>
+          </div>
+        )),
+      )}
       {points.map((p) => {
         const key = portKey(p.port);
         const isStart = from !== null && portKey(from) === key;
@@ -110,6 +184,7 @@ export function ConnectionPoints({
           >
             <button
               type="button"
+              data-port={key}
               aria-label={name}
               aria-pressed={from ? isStart : undefined}
               onClick={() => press(p.port)}

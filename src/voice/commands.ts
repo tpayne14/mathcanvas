@@ -38,6 +38,8 @@ export type BoardCommand =
   | { readonly kind: "colorTerms"; readonly on: boolean }
   /** List the functions of the selected graph (or every graph) beside it, each with its attachment point. */
   | { readonly kind: "showEquations"; readonly on: boolean }
+  /** "Connect to…" or "Disconnect…" on the selected equation, graph or table: the dialog that lists the ways. */
+  | { readonly kind: "connectDialog"; readonly mode: "connect" | "disconnect" }
   /** In the graph's sound explorer: jump to the next or previous intercept or turning point. */
   | { readonly kind: "specialPoint"; readonly dir: "next" | "previous" }
   /** The glossary: open ("" for the list) or on a word, "what is a coefficient". */
@@ -59,6 +61,10 @@ export type BoardCommand =
   | { readonly kind: "linkGraph"; readonly graph?: string }
   /** The selected equation or table let go of its graph. */
   | { readonly kind: "unlinkGraph" }
+  /** "connect equation 1 to graph 1", "connect graph 1 function 2 to table 1 column y", "plot table 1 column y on graph 1". */
+  | { readonly kind: "connect"; readonly from: string; readonly to: string }
+  /** "disconnect table 1 column y": every connection that point is in. */
+  | { readonly kind: "disconnect"; readonly what: string }
   /** Go to another page of the board: "next page", "go to page 3". */
   | { readonly kind: "page"; readonly to: PageTarget }
   /** A new page after this one, gone to. */
@@ -446,6 +452,11 @@ const BOARD_PHRASES = table<BoardCommand>([
       "read one part at a time",
       "read it one part at a time",
     ],
+  ],
+  [{ kind: "connectDialog", mode: "connect" }, ["connect to", "connect this", "connect it to", "connect to another"]],
+  [
+    { kind: "connectDialog", mode: "disconnect" },
+    ["disconnect this", "disconnect it", "show the connections to remove"],
   ],
   [
     { kind: "showEquations", on: true },
@@ -841,6 +852,10 @@ const SELECT_PATTERN = /^(?:select|choose|pick|go to|find)\s+(.+)$/i;
 /** "link to graph 2", "link it to the second graph": the graph is named. */
 const LINK_TO_PATTERN =
   /^link\s+(?:(?:it|this|the\s+\w+|function|equation|table)\s+)?to\s+(?:(?:the|a)\s+)?(\S+(?:\s+\S+)?)$/i;
+/** Two attachment points said by name: "connect equation 1 to graph 1", "plot table 1 column y on graph 1". */
+const CONNECT_PATTERN = /^connect\s+(?:the\s+)?(.+?)\s+to\s+(?:the\s+)?(.+)$/i;
+const PLOT_ON_PATTERN = /^plot\s+(?:the\s+)?(.+?\bcolumn\b.+?)\s+on\s+(?:the\s+)?(.+)$/i;
+const DISCONNECT_PATTERN = /^disconnect\s+(?:the\s+)?(.+)$/i;
 const PLAY_PATTERN = /^(?:play|listen to)\s+(.+)$/i;
 const EDIT_PATTERN = /^(?:edit|change|open)\s+(.+)$/i;
 const SOLVE_PATTERN = /^solve\s+(.+?)(?:\s+step by step)?$/i;
@@ -1099,6 +1114,13 @@ function parseBoard(text: string): BoardParse {
       ? { command: { kind: "addText", words } }
       : { error: "Say the words straight after “add text”, like “add text the slope is 2”." };
   }
+  m = CONNECT_PATTERN.exec(text);
+  if (m && !/^(?:it|this|that)$/i.test(m[1]!.trim()))
+    return { command: { kind: "connect", from: m[1]!.trim(), to: m[2]!.trim() } };
+  m = PLOT_ON_PATTERN.exec(text);
+  if (m) return { command: { kind: "connect", from: m[1]!.trim(), to: m[2]!.trim() } };
+  m = DISCONNECT_PATTERN.exec(text);
+  if (m && !/^(?:it|this|that)$/i.test(m[1]!.trim())) return { command: { kind: "disconnect", what: m[1]!.trim() } };
   m = PLOT_PATTERN.exec(text);
   if (m) {
     // "graph 2" names a graph; it isn't plotting y = 2.

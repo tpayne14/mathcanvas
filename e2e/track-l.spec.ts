@@ -11,7 +11,7 @@ import { addWithKeyboard, expectAccessible, fakeSpeech, focusBoard, openApp, ope
 async function seed(page: Page, state: Record<string, unknown>) {
   await page.addInitScript((values) => {
     const k = "mathcanvas-settings";
-    const saved = JSON.parse(localStorage.getItem(k) ?? '{"state":{},"version":17}');
+    const saved = JSON.parse(localStorage.getItem(k) ?? '{"state":{},"version":18}');
     saved.state = { ...saved.state, ...values };
     localStorage.setItem(k, JSON.stringify(saved));
   }, state);

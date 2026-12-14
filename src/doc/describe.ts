@@ -155,7 +155,16 @@ export function graphLinkPhrase(doc: WorkspaceDocument, obj: DocObject): string 
       .filter((eq) => eq.latex.trim())
       .map((eq) => (eq.label.trim() ? `${eq.label.trim()}, ${speakLatex(eq.latex)}` : speakLatex(eq.latex)));
     const crossing = crossingPoints(doc, obj.id).map((p) => `The two lines cross at ${p.name}`);
-    return [parts.length ? listPhrase(parts) : "", shows.length ? `Shows ${listPhrase(shows)}` : "", ...crossing]
+    // Which function fills which table column, said as it is made: "Table 1, column y: filled from Graph 1, function 2".
+    const fills = effectiveLinks(doc)
+      .filter((l) => l.from.object === obj.id && l.from.function !== undefined)
+      .map((l) => describeLink(doc, l));
+    return [
+      parts.length ? listPhrase(parts) : "",
+      ...fills,
+      shows.length ? `Shows ${listPhrase(shows)}` : "",
+      ...crossing,
+    ]
       .filter(Boolean)
       .join(". ");
   }
@@ -164,7 +173,8 @@ export function graphLinkPhrase(doc: WorkspaceDocument, obj: DocObject): string 
       .map((id) => objectOf(doc, id))
       .filter((o) => o?.type === "tiles" && o.right && o.equation === obj.id);
     const asTiles = mats.length ? `Shown as tiles on ${listPhrase(mats.map((m) => displayName(m!)))}` : "";
-    const graph = obj.graphLink === undefined ? undefined : objectOf(doc, obj.graphLink);
+    const joined = effectiveLinks(doc).find((l) => l.from.object === obj.id);
+    const graph = joined ? objectOf(doc, joined.to.object) : undefined;
     const onGraph = graph?.type === "graph" ? `Linked to ${displayName(graph)}, which follows it` : "";
     return [onGraph, asTiles].filter(Boolean).join(". ");
   }

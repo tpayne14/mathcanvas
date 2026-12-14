@@ -61,7 +61,7 @@ async function reopenWith(page: Page, settings: Record<string, unknown>) {
   await page.waitForTimeout(1500);
   await page.evaluate((values) => {
     const k = "mathcanvas-settings";
-    const saved = JSON.parse(localStorage.getItem(k) ?? '{"state":{},"version":17}');
+    const saved = JSON.parse(localStorage.getItem(k) ?? '{"state":{},"version":18}');
     saved.state = { ...saved.state, ...values };
     localStorage.setItem(k, JSON.stringify(saved));
   }, settings);

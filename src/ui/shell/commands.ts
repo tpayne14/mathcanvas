@@ -248,6 +248,14 @@ export function allSuggestions(): Suggestion[] {
       kind: "colorTerms",
       on: false,
     }),
+    board("connect-to", "Connect to…", "Edit", "wire link attach equation graph table column function", {
+      kind: "connectDialog",
+      mode: "connect",
+    }),
+    board("disconnect", "Disconnect…", "Edit", "wire unlink detach equation graph table column function", {
+      kind: "connectDialog",
+      mode: "disconnect",
+    }),
     board("equations-show", "Show equations", "Look", "graph functions list connect attachment points", {
       kind: "showEquations",
       on: true,

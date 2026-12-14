@@ -649,6 +649,7 @@ rect.mc-handle-dot {
   font: 700 18px/1 var(--mc-font);
   pointer-events: auto;
   cursor: pointer;
+  touch-action: none;
 }
 
 .mc-connect-point button::before {
@@ -708,4 +709,55 @@ rect.mc-handle-dot {
   color: var(--mc-fg);
   font: 14px/1.3 var(--mc-font);
   pointer-events: none;
+}
+
+/* Wires (Track N, step N3): a dashed curve for each link, the dash and the letter at both ends the cue, never
+   color alone. They never take the pointer; the points do. */
+.mc-wires {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.mc-wire {
+  fill: none;
+  stroke: var(--mc-accent);
+  stroke-width: 2.5px;
+  stroke-dasharray: 9 6;
+  vector-effect: non-scaling-stroke;
+}
+
+.mc-wire-tag {
+  position: absolute;
+  width: 0;
+  height: 0;
+  transform: scale(calc(1 / var(--mc-zoom, 1)));
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+
+.mc-wire-tag span {
+  position: absolute;
+  left: calc(var(--mc-size-target) / 2);
+  top: calc(var(--mc-size-target) / -2 - 4px);
+  display: grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 4px;
+  border: var(--mc-border-width) solid var(--mc-accent);
+  border-radius: 6px;
+  background: var(--mc-bg);
+  color: var(--mc-fg);
+  font: 700 14px/1 var(--mc-font);
+}
+
+@media (forced-colors: active) {
+  .mc-wire {
+    stroke: Highlight;
+  }
 }

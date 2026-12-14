@@ -63,6 +63,7 @@ import {
 } from "./settings/settings";
 import { AddObjectDialog, type AddRequest } from "./ui/AddObjectDialog";
 import { LinkGraphDialog } from "./ui/LinkGraphDialog";
+import { ConnectDialog } from "./ui/ConnectDialog";
 import { Inspector } from "./ui/Inspector";
 import { type MenuItem } from "./ui/MainMenu";
 import { templateInfo } from "./doc/templates";
@@ -1882,6 +1883,20 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
         onClose={() => setLinkingTable(null)}
         onPick={linkTableTo}
         onNew={linkTableToNewGraph}
+      />
+      <ConnectDialog
+        doc={doc}
+        onConnect={(link) => actions.connect(link)}
+        onDisconnect={(link, stored) => {
+          if (stored) {
+            if (actions.disconnect(link)) announce("Disconnected.");
+          } else {
+            // An older link lives on its table or equation, whichever end that is.
+            const source = [link.from.object, link.to.object].find((id) => doc.objects[id]?.type !== "graph");
+            if (source && actions.unlinkGraph(source)) announce("Disconnected.");
+          }
+          canvas.current?.focus();
+        }}
       />
       <PrintDialog
         open={printOpen !== false}

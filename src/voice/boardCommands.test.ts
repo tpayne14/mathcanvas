@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { createEquation } from "../doc/factories";
+import { linksOf } from "../doc/connections";
+import { createEquation, createTable } from "../doc/factories";
 import { liveDoc, shownDoc } from "../doc/pages";
 import { pagesOf } from "../doc/types";
 import { useSettings } from "../settings/settings";
@@ -483,5 +484,61 @@ describe("the locked background by voice and the command box", () => {
     expect(say("read the background")).toMatchObject({
       message: "Background: Cornell notes: cue column, notes, summary",
     });
+  });
+});
+
+describe("connecting by voice and the command box (Track N)", () => {
+  const setup = () => {
+    const workspace = createWorkspace();
+    const ctx = { workspace, canvas: null } as unknown as BoardContext;
+    const at = { x: 0, y: 0 };
+    workspace.actions.addGraph({ position: at, functions: ["y=2x+1", "y=x^2"] });
+    workspace.actions.addEquation({ latex: "y=3x", position: at });
+    workspace.actions.addObjects([
+      createTable({
+        position: at,
+        cells: [
+          ["x", "y", "z"],
+          ["", "", ""],
+        ],
+      }),
+    ]);
+    const say = (text: string) => {
+      const parsed = boardCommand([text]);
+      if (parsed?.kind !== "command") throw new Error(`not a command: ${text}`);
+      return runBoardCommand(parsed.command, ctx);
+    };
+    return { workspace, say, links: () => linksOf(workspace.store.getState().doc) };
+  };
+
+  it("connects an equation to a graph, a function to a column, and a column to a graph, each as said", () => {
+    const { say, links } = setup();
+    expect(say("connect equation 1 to graph 1")).toMatchObject({ ok: true });
+    expect(say("connect graph 1 function 2 to table 1 column y")).toMatchObject({ ok: true });
+    expect(say("plot table 1 column z on graph 1")).toMatchObject({ ok: true });
+    expect(links()).toHaveLength(3);
+  });
+
+  it("says why a pair can't be connected, and what it couldn't find", () => {
+    const { say, links } = setup();
+    expect(say("connect equation 1 to table 1 column y")).toMatchObject({ ok: false });
+    expect(say("connect graph 1 function 3 to table 1 column y")).toEqual({
+      ok: false,
+      message: "Graph 1 has no function 3.",
+    });
+    expect(say("connect graph 1 function 1 to table 1 column q")).toMatchObject({
+      ok: false,
+      message: expect.stringContaining("no column “q”"),
+    });
+    expect(links()).toHaveLength(0);
+  });
+
+  it("disconnects a point, and says when it isn't connected", () => {
+    const { say, links } = setup();
+    expect(say("disconnect table 1 column y")).toMatchObject({ ok: false });
+    say("plot table 1 column y on graph 1");
+    expect(links()).toHaveLength(1);
+    expect(say("disconnect table 1 column y")).toMatchObject({ ok: true });
+    expect(links()).toHaveLength(0);
   });
 });

@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./test";
-import { addWithKeyboard, boardObjects, expectAccessible, openApp } from "./helpers";
+import { addWithKeyboard, boardObjects, expectAccessible, openApp, openSettings } from "./helpers";
 
 /** Attachment points and tap to connect (Track N, step N2). */
 
@@ -73,7 +73,7 @@ test.describe("attachment points", () => {
 async function tableAndGraphDwell(page: Page) {
   await page.addInitScript(() => {
     const k = "mathcanvas-settings";
-    const saved = JSON.parse(localStorage.getItem(k) ?? '{"state":{},"version":17}');
+    const saved = JSON.parse(localStorage.getItem(k) ?? '{"state":{},"version":18}');
     saved.state = { ...saved.state, dwell: true, dwellMs: 500, scanning: "off" };
     localStorage.setItem(k, JSON.stringify(saved));
   });
@@ -104,7 +104,7 @@ test.describe("attachment points accessibility", () => {
       await page.addInitScript(
         (values) => {
           const k = "mathcanvas-settings";
-          const saved = JSON.parse(localStorage.getItem(k) ?? '{"state":{},"version":17}');
+          const saved = JSON.parse(localStorage.getItem(k) ?? '{"state":{},"version":18}');
           saved.state = { ...saved.state, ...values };
           localStorage.setItem(k, JSON.stringify(saved));
         },
@@ -117,4 +117,95 @@ test.describe("attachment points accessibility", () => {
       await expectAccessible(page, testInfo, `connection-points-${theme}`);
     });
   }
+});
+
+test.describe("wires, Connect to… and drag", () => {
+  const wires = (page: Page) => page.locator("path.mc-wire");
+
+  test("a connection is a lettered wire, and Show connections hides and shows it", async ({ page }) => {
+    await tableAndGraph(page);
+    await showEquations(page);
+    await page.getByRole("button", { name: /Graph.*function 1, output/ }).click();
+    await page.getByRole("button", { name: /Table.*column y, connect here/ }).click();
+    await expect(wires(page)).toHaveCount(1);
+    await expect(page.locator(".mc-wire-tag").first()).toHaveText("A");
+    await expect(page.locator(".mc-wire-tag")).toHaveCount(2);
+    const settings = await openSettings(page, "Look and text");
+    await settings.getByRole("switch", { name: "Show connections" }).click();
+    await expect(wires(page)).toHaveCount(0);
+    await settings.getByRole("switch", { name: "Show connections" }).click();
+    await expect(wires(page)).toHaveCount(1);
+  });
+
+  test("dragging from one point to another connects them", async ({ page }) => {
+    const { table } = await tableAndGraph(page);
+    await showEquations(page);
+    const from = (await page.getByRole("button", { name: /Graph.*function 1, output/ }).boundingBox())!;
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(from.x + 60, from.y + 60, { steps: 4 });
+    const to = (await page.getByRole("button", { name: /Table.*column y/ }).boundingBox())!;
+    await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 8 });
+    await page.mouse.up();
+    await expect(shown(page, table).filter({ hasText: /^4$/ })).toHaveCount(1);
+    await expect(wires(page)).toHaveCount(1);
+  });
+
+  test("Connect to… makes the three kinds of link by keyboard, and Disconnect… takes one away", async ({ page }) => {
+    const { graph, table } = await tableAndGraph(page);
+    await addWithKeyboard(page, { kind: "Formula", latex: "y=3x", x: 0, y: 450 });
+    const pick = async (tools: string, item: string) => {
+      await page.getByRole("toolbar", { name: tools }).getByRole("button", { name: "More", exact: true }).click();
+      await page.getByRole("menuitem", { name: item }).focus();
+      await page.keyboard.press("Enter");
+    };
+    const choose = async (name: string | RegExp, from?: RegExp) => {
+      const dialog = page.getByRole("dialog");
+      const scope = from ? dialog.getByRole("region", { name: from }) : dialog;
+      await scope.getByRole("button", { name }).first().focus();
+      await page.keyboard.press("Enter");
+      await expect(dialog).toHaveCount(0);
+    };
+    // An equation to a graph: the graph draws it.
+    await pick("Equation tools", "Connect to…");
+    await choose(/^Graph/);
+    await expect(wires(page)).toHaveCount(1);
+    // A graph's function to a table column: the column is filled.
+    await page.locator(`g[data-object-id="${graph}"]`).focus();
+    await pick("Graph tools", "Connect to…");
+    await choose(/Table.*column y/, /function 1/);
+    await expect(wires(page)).toHaveCount(2);
+    await expect(shown(page, table).filter({ hasText: /^4$/ })).toHaveCount(1);
+    // A table column to a graph: the rows are plotted.
+    await page.locator(`g[data-object-id="${table}"]`).focus();
+    await pick("Table tools", "Connect to…");
+    await choose(/^Graph( 1)?$/, /column y/);
+    await expect(wires(page)).toHaveCount(3);
+    // Disconnect… lists the links of the table and takes one away.
+    await pick("Table tools", "Disconnect…");
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: /plotted on/ })
+      .first()
+      .focus();
+    await page.keyboard.press("Enter");
+    await expect(wires(page)).toHaveCount(2);
+  });
+});
+
+test.describe("connecting by the command box", () => {
+  test("“connect graph 1 function 1 to table 1 column y” fills the column, and “disconnect” takes it away", async ({
+    page,
+  }) => {
+    const { table } = await tableAndGraph(page);
+    const box = page.getByRole("combobox", { name: "What do you want to do?" });
+    await box.fill("connect graph 1 function 1 to table 1 column y");
+    await page.keyboard.press("Enter");
+    await expect(shown(page, table).filter({ hasText: /^4$/ })).toHaveCount(1);
+    await expect(page.locator("path.mc-wire")).toHaveCount(1);
+    await box.fill("disconnect table 1 column y");
+    await page.keyboard.press("Enter");
+    await expect(page.locator("path.mc-wire")).toHaveCount(0);
+    await expect(shown(page, table).filter({ hasText: /^4$/ })).toHaveCount(0);
+  });
 });

@@ -1,5 +1,7 @@
 import {
   ArrowDown,
+  Cable,
+  Unplug,
   ListTree,
   Divide,
   Eraser,
@@ -42,7 +44,7 @@ import {
   Trash2,
   Volume2,
 } from "lucide-react";
-import { useConnectMode } from "../connectMode";
+import { openConnectDialog, useConnectMode } from "../connectMode";
 import {
   useEffect,
   useLayoutEffect,
@@ -339,6 +341,23 @@ export function ContextBar({
             icon: <Grid2x2 size={18} />,
             groupStart: true,
             onSelect: () => onCommand("make a mat from the equation"),
+          },
+        ]
+      : []),
+    ...(only && (only.type === "equation" || only.type === "table" || only.type === "graph")
+      ? [
+          {
+            label: "Connect to…",
+            icon: <Cable size={18} />,
+            groupStart: true,
+            onSelect: () => openConnectDialog(only.id, "connect"),
+            disabled: Boolean(only.locked),
+          },
+          {
+            label: "Disconnect…",
+            icon: <Unplug size={18} />,
+            onSelect: () => openConnectDialog(only.id, "disconnect"),
+            disabled: Boolean(only.locked),
           },
         ]
       : []),
