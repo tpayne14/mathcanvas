@@ -12,11 +12,11 @@ Decisions and blockers only the owner can clear. Each says what it holds up.
 
 ### Needs a decision
 
-- **Needs a plan:** the next roadmap item is Phase 3, Classroom v1 (3.0 compliance and security first, then accounts, classes and the server). Phase 2's table (2.1 to 2.21) is all done. Phase 3 touches accounts and student data, so it needs a plan written to the decided design in the appendix of `docs/roadmap.md` and section 0 of `docs/security-design.md`, and your go-ahead to start. Meanwhile the session works on the loose ends and flakes (handoff 3.3).
+- **Phase 3 is on hold (owner, 14 December 2026):** "Wait, I have testing to do." Don't start Phase 3 or write its plan until the owner says so; carry on with loose ends and flakes. Nothing else needs a decision.
 
 ### Not holding anything up yet
 
-- **Table fill with several functions (handoff 3.3):** a linked table's y column fills from the graph's first plain y = f(x) only. Letting the table choose which function would need a new field on the table (and the link dialog, the command layer and sync). Say if you want it, and which way: a numbered choice in the link dialog, or "the function selected on the graph".
+- **Table fill with several functions (owner, 14 December 2026):** the owner will plan it with Opus. Don't build it until that plan is in `docs/phase2-plan.md`.
 - **Braille (2.17):** Nemeth braille is built with the Speech Rule Engine (Apache-2.0), not MathCAT (no usable package; a WebAssembly build would need the Content-Security-Policy loosened). Two owner items, neither holding anything up: have a braille transcriber check the output and say what is wrong, and say whether UEB technical braille is needed (it would need MathCAT, or tables a transcriber writes and checks).
 
 - **The NLnet grant application (0.1):** a draft asking NLnet's NGI Zero fund for a free review of the end-to-end design is in [`grants/nlnet-application.md`](../grants/nlnet-application.md). Fill in the marked blanks, check the next deadline on nlnet.nl and send it when you choose. Phase 3 doesn't wait on it: it starts with the simpler design (section 0 of the security design, the owner's decision of 13 December 2026).
@@ -40,7 +40,7 @@ Decisions and blockers only the owner can clear. Each says what it holds up.
 
 From 12 December 2026, one Sonnet session builds, with no subagents (the owner's decision). It works through [`sonnet-handoff.md`](sonnet-handoff.md) in order, one step at a time:
 
-Track L (2.21) is done and so is every item of Phase 2 in the roadmap table. **Needs a plan:** see "Needs a decision" below.
+Track L (2.21) is done and so is every item of Phase 2 in the roadmap table. Phase 3 is on hold until the owner finishes testing; the worker takes loose ends and flakes meanwhile.
 
 **Low priority, whenever it turns up:** **Sync: a shape left out after a rare merge.** The random three-store sync test (`sync.test.ts`) finds, about once in 25,000 runs, a shape that merges into one with no `size`. Its client ids come from the seed, so a failure replays from the seed fast-check prints: replay it, find the commands, and keep that object whole as `shapeContent` does for kind and points.
 
