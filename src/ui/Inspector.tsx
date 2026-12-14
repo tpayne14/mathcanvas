@@ -1,6 +1,6 @@
 import { LocateFixed, Trash } from "lucide-react";
 import type { WorkspaceActions } from "../doc/actions";
-import { describe, describeInDocument } from "../doc/describe";
+import { describe, describeInDocument, graphLinkPhrase } from "../doc/describe";
 import { canLink } from "../doc/links";
 import { displayName, typeName } from "../doc/naming";
 import { shownStyleOf, styleParts } from "../doc/style";
@@ -213,6 +213,7 @@ export function Inspector({
           <GraphEditor
             graph={obj}
             actions={actions}
+            linked={doc ? graphLinkPhrase(doc, obj) : ""}
             registerFirstField={registerFirstField}
             onInteractive={onInteractive ? () => onInteractive(obj.id) : undefined}
           />

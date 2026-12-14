@@ -67,7 +67,7 @@ For each, start with a short track section in `phase2-plan.md`, written like Tra
 
 ### 3.3 Loose ends, small, between steps or when blocked
 
-- **Linked curves and table points:** the graph edit panel, Interactive graphing and Geometry don't show them (G5's note).
+- **Linked curves and table points:** the graph edit panel now says what is linked (14 December 2026); Interactive graphing and Geometry still don't show them.
 - **Table fill:** it uses only the first y = f(x).
 - **Voice "link to graph":** done 13 December 2026: "link to graph 2" or "link it to the second graph" names the graph.
 - **Compound functions:** an and/or function can't be a placed region's edge in Interactive graphing (C2's note).

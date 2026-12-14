@@ -48,6 +48,8 @@ Track L (2.21) is done and so is every item of Phase 2 in the roadmap table. **N
 
 ## Done
 
+- **Loose end: linked curves and table points in the graph edit panel**, 14 December 2026: a graph's edit panel has a "Linked to this graph" section saying what equations and tables linked to it add ("3 points from Table 1. Shows y equals 2 x plus 1. The two lines cross at …"), the same words the details use. Interactive graphing and Geometry still do not show them. Session https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL
+
 - **Loose end: single-point holes in a piecewise function**, 13 December 2026: where a piecewise function skips one place (`x<1.3` and `x>1.3` pieces, or `x\ne1.3`), the graph now draws an open circle there, the details say "Open circle (not included) at (1.3, 1.3)" and the sound explorer says it, as for any other open end. `addHoles` in `piecewise.ts` tries the places a person types (a step suited to the view, and a tenth of it) and marks one where the function is undefined but both sides, a hair away, agree. A plain rational function's hole (x²−1)/(x−1) is not marked: only piecewise functions get piece ends. Session https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL
 
 - **Loose end: voice "link to graph" among several graphs**, 13 December 2026: "link to graph 2", "link it to the second graph" or "link the equation to graph one" links the selected equation or table to that graph; plain "link to graph" still needs one graph, or two things selected. `LINK_TO_PATTERN` in `commands.ts`. Session https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL

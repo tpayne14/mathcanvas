@@ -110,11 +110,14 @@ function sizeOptions(choices: readonly { value: number; label: string }[], curre
 export function GraphEditor({
   graph,
   actions,
+  linked = "",
   registerFirstField,
   onInteractive,
 }: {
   graph: Graph;
   actions: WorkspaceActions;
+  /** What equations and tables linked to this graph add to it, in words (empty when none). */
+  linked?: string;
   registerFirstField(el: HTMLElement | null): void;
   /** Opens it in Interactive graphing. */
   onInteractive?(): void;
@@ -130,6 +133,14 @@ export function GraphEditor({
           Interactive graphing
         </Button>
       ) : null}
+      <Section title="Linked to this graph" hidden={!linked}>
+        <p className="m-0" data-testid="graph-linked">
+          {linked}.
+        </p>
+        <p className="m-0 text-sm text-muted">
+          To change them, select the equation or table; “Unlink from graph” takes one away.
+        </p>
+      </Section>
       <Section title="Functions">
         {graph.functions.length === 0 ? <p className="text-muted">No functions yet.</p> : null}
         {graph.functions.map((fn, i) => {

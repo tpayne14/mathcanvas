@@ -116,6 +116,15 @@ test.describe("Link Function to Graph", () => {
       .toMatchObject({ graphLink: graphs[1]!.id });
   });
 
+  test("the graph's edit panel says what is linked to it", async ({ page }) => {
+    const { graph } = await equationAndGraph(page);
+    await linkThem(page);
+    await expect(linkedCurves(page)).toHaveCount(1);
+    await page.mouse.click(5, 5);
+    await page.locator(`[data-object-id="${graph}"]`).first().click();
+    await expect(page.getByTestId("graph-linked")).toContainText(/Shows .*2/);
+  });
+
   test("the graph follows the equation as it is typed, before it is saved", async ({ page }) => {
     const { equation } = await equationAndGraph(page);
     await linkThem(page);
