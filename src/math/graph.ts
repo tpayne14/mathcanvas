@@ -545,7 +545,11 @@ function describeReadable(parsed: Readable, dash: boolean | undefined, values: P
   const curve = describeCurve(parsed, values, viewport);
   // A function drawn dashed on purpose says so (an inequality's own edge is described below).
   if (!parsed.inequality && parsed.piecewise) return describePiecewise(parsed, curve, values, viewport);
-  if (!parsed.inequality) return dash ? `${curve}, drawn dashed` : curve;
+  if (!parsed.inequality) {
+    const holes = piecewiseEnds(parsed, values, viewport);
+    const where = holes.map((h) => `Hole, an open circle, at ${formatPair(h.x, h.y)}`).join(". ");
+    return `${dash ? `${curve}, drawn dashed` : curve}${where ? `. ${where}` : ""}`;
+  }
   // ≠ holds on both sides of its boundary and never on it: told by its hatching and its dashes as well as its color.
   if (parsed.inequality.sign === 0) {
     return `${bothSides(parsed, values, viewport)}, with hatching. The boundary itself is dashed: not included. Boundary: ${curve}`;

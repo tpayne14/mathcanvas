@@ -177,3 +177,26 @@ describe("a single point a piece skips (a hole)", () => {
     expect(ends(cases("\\sqrt{x}&x\\ge0", "0&x<0")).every((m) => m.x === 0)).toBe(true);
   });
 });
+
+describe("the removable hole of an ordinary function", () => {
+  it("is an open circle where a fraction is 0/0 and both sides agree", () => {
+    expect(ends("y=\\frac{x^2-1}{x-1}")).toEqual([{ x: 1, y: 2, open: true }]);
+    expect(ends("y=\\frac{x^2-4}{x+2}")).toEqual([{ x: -2, y: -4, open: true }]);
+  });
+
+  it("marks nothing for a pole, a log's edge, or a curve with no gap", () => {
+    expect(ends("y=\\frac{1}{x}")).toEqual([]);
+    expect(ends("y=\\ln\\left|x\\right|")).toEqual([]);
+    expect(ends("y=x^2")).toEqual([]);
+    expect(ends("y=\\sqrt{x}")).toEqual([]);
+  });
+
+  it("is said in the description", () => {
+    const parsed = parseFunction("y=\\frac{x^2-1}{x-1}");
+    if (!parsed.ok) throw new Error(parsed.error);
+    const graph = { viewport: VIEW, parameters: [], functions: [] } as unknown as Graph;
+    expect(describeFunction({ id: "f", latex: "y=\\frac{x^2-1}{x-1}", color: "#000" } as never, graph)).toContain(
+      "Hole, an open circle, at (1, 2)",
+    );
+  });
+});

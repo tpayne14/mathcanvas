@@ -93,7 +93,7 @@ function tidyStep(width: number, places: number): number {
  * person types (whole numbers, halves, tenths, in a step suited to the view) are tried. It is a hole where the
  * function isn't defined at the place but both sides, a hair away, agree on a value: an open circle at that value.
  */
-function addHoles(f: (t: number) => number, from: number, to: number, marks: PieceMark[]) {
+function addHoles(f: (t: number) => number, from: number, to: number, marks: PieceMark[], onlyUndefined = false) {
   const width = to - from;
   if (!(width > 0)) return;
   const eps = width * 1e-7;
@@ -104,7 +104,10 @@ function addHoles(f: (t: number) => number, from: number, to: number, marks: Pie
     for (let k = first; k * step < to && marks.length < MAX_MARKS; k++) {
       const at = Math.round(k * step * 1e9) / 1e9 + 0;
       if (at <= from || at >= to || marks.some((m) => same(m.at, at))) continue;
-      if (Number.isFinite(f(at))) continue;
+      const here = f(at);
+      if (Number.isFinite(here)) continue;
+      // A removable hole is 0/0, undefined; ±Infinity is a pole or a log's edge, not a hole.
+      if (onlyUndefined && !Number.isNaN(here)) continue;
       const [left, right] = [f(at - eps), f(at + eps)];
       if (!Number.isFinite(left) || !Number.isFinite(right)) continue;
       if (Math.abs(left) > POLE || Math.abs(right) > POLE) continue;
@@ -112,6 +115,16 @@ function addHoles(f: (t: number) => number, from: number, to: number, marks: Pie
       marks.push({ at, value: Math.round(((left + right) / 2) * 1e6) / 1e6 + 0, open: true });
     }
   }
+}
+
+/**
+ * The removable holes of an ordinary function, like (x² − 1)/(x − 1) at x = 1: undefined at one place but both sides
+ * agree on a value there (a loose end of 2.11). Open circles, found the way a piecewise function's skipped places are.
+ */
+export function removableHoles(f: (t: number) => number, from: number, to: number): PieceMark[] {
+  const marks: PieceMark[] = [];
+  addHoles(f, from, to, marks, true);
+  return marks;
 }
 
 type Readable = Extract<ParsedFunction, { ok: true }>;
@@ -122,7 +135,23 @@ export function piecewiseEnds(
   values: ParameterValues,
   view: Viewport,
 ): { x: number; y: number; open: boolean }[] {
-  if (parsed.piecewise === null || parsed.kind === "implicit") return [];
+  if (parsed.kind === "implicit") return [];
+  if (parsed.piecewise === null) {
+    if (parsed.inequality) return [];
+    // An ordinary function: only its removable holes (open circles).
+    if (parsed.kind === "y") {
+      return removableHoles((x) => parsed.evaluate(x, values), view.xMin, view.xMax).map((m) => ({
+        x: m.at,
+        y: m.value,
+        open: true,
+      }));
+    }
+    return removableHoles((y) => parsed.evaluate(y, values), view.yMin, view.yMax).map((m) => ({
+      x: m.value,
+      y: m.at,
+      open: true,
+    }));
+  }
   if (parsed.kind === "y") {
     const marks = pieceMarks((x) => parsed.evaluate(x, values), view.xMin, view.xMax, view.yMax - view.yMin);
     return marks.map((m) => ({ x: m.at, y: m.value, open: m.open }));
