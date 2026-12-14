@@ -64,6 +64,7 @@ For each, start with a short track section in `phase2-plan.md`, written like Tra
 9. **2.20. Graded hints** (nudge, strategy, worked step) with a hint count, and a glossary.
 10. **2.21. Sounds for the number line,** and the sound explorer jumping to intercepts and turning points.
 11. **Then the next items in the roadmap,** in its order.
+12. **2.22. Connection points and wires** (planned 14 December 2026, the owner's design): steps N1 to N4 in `phase2-plan.md`, Track N. Build them in order. Only the three existing links are allowed.
 
 ### 3.3 Loose ends, small, between steps or when blocked
 

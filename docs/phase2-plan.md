@@ -456,6 +456,72 @@ How it works (decided here, so L1 to L5 agree):
 
 **Step L5. Check the track.** Special points and the number line sound with only the keyboard, only voice, two switches and dwell (counting pointer presses); axe in every theme at Largest with the sound section open; a Track L section of `docs/screen-reader-checklist.md`; roadmap 2.21 Done; teacher page and prototype updated and republished.
 
+### Track N: connection points and wires (2.22)
+
+Added 14 December 2026 by the planner, from the owner's design (modelled on the node editors of game engines, such as Godot's GraphEdit). Today a link joins whole objects (`graphLink` on a table or an equation, Track G), so a graph with several functions can't say which one fills a table, and the board shows no link at all. Track N links **attachment points** instead and draws each link as a wire. It adds **no new kind of link**: only the three that already exist (the owner's rule, 14 December 2026). Every step goes through the checked command layer and Yjs (`sync.test.ts` gets property tests), works with a keyboard, a switch, dwell and voice, is read aloud, never relies on color alone, and uses only tokens.
+
+How it works (decided here, so N1 to N4 agree):
+
+- **The three links, and nothing else:**
+  1. **Equation → graph:** a y = f(x) equation draws on the graph and follows it as it's typed. This is today's Link Function to Graph, G4.
+  2. **Graph function → table column:** one function of the graph fills one table column (any column after the first) from the first column's x values. This is today's fill, G3, but from a chosen function instead of the first.
+  3. **Table column → graph:** the rows plot on the graph as points, with the first column as x and that column as y. This is today's table to graph, G2, from a chosen column.
+     Any other pair is refused, with the reason said and shown ("A table column can be filled from a graph's function, not from an equation"). A column has at most one fill.
+- **Attachment points** are real buttons (at least `--mc-size-target`, 8 px apart), each with a full accessible name ("Output of y = 2x + 1", "Graph 1, input", "Graph 1, function 2, output: y = x²", "Table 1, column y"). They are on:
+  - an equation: one output, on its right edge;
+  - a graph: one input, on its top-left edge, for equations and table columns;
+  - each function row: one output, shown only with **Show equations** on (see below);
+  - each table column after the first: one, at the top of the column. It's an input from a function row and an output to a graph's input.
+    Attachment points show while their object is selected, while a connection is being made, or with "Show connections" on, so a board at rest looks as before.
+- **Show equations:** a switch on a graph's bar (and voice "show the equations") lists the graph's functions in a column beside the graph, one row each with its output point. It is view state, not stored, like the page being looked at.
+- **The data model:** a link is `{ from: Port, to: Port }`, kept in a `links` map in the document and in Yjs beside `objects` and `pages`, and changed only by `connect` and `disconnect` commands. A `Port` is an object id plus, for a graph function, the function's id, or for a table, the column's id. If either end disappears, the link is dropped, and undo brings both back, as `graphLink` does today. Old boards convert on load: a table's `graphLink` becomes column-2 → graph, with `fillY` becoming the graph's first plain y = f(x) → column 2; an equation's `graphLink` becomes equation → graph. Old fields are read but no longer written.
+- **Wires:** each link is drawn as a dashed curve (`stroke` from tokens, the dash itself the cue) between its points, under the objects' bars and above the board, redrawn as objects move or zoom.
+  - Each wire carries a short letter tag (A, B, C…) at both ends, so matching ends are clear where wires cross, without color.
+  - "Show connections" (Aa panel, and voice) shows or hides every wire. It's on by default, and it's kept in profiles, so a student who needs less on screen can hide them.
+  - Wires never take pointer presses; the points do.
+- **Ways to connect, all making the same `connect` command:**
+  1. **Drag** from one point to another: the quickest for a mouse, and never the only way.
+  2. **Tap one end, then the other:** a tap on a point starts a connection, the points it may join get a ring and a "+" mark, a tap on one finishes, and Escape or a tap elsewhere cancels. This is the way for touch, dwell and switch scanning (WCAG 2.5.7).
+  3. **"Connect to…"** on the bar of an equation, a graph, a function row and a table column's menu: a short list of every allowed target by name. It's the main way for switch and keyboard users. **"Disconnect…"** lists the links.
+  4. **Voice and the command box:** "connect equation 1 to graph 1", "connect graph 1 function 2 to table 1 column y", "plot table 1 column y on graph 1", "disconnect table 1 column y". Anything ambiguous is asked about, never guessed.
+- **Words:** Details and Read aloud list every link ("Table 1, column y: filled from Graph 1, function 2, y = x²"). A new wire is said aloud ("Connected. Wire A: …"), and so is a refused one.
+
+**Step N1. The link model and conversion.**
+
+- `links` in the document and Yjs, `connect` and `disconnect` (checked, undoable, with the three rules and their refusal reasons), validation, and the conversion of `graphLink` and `fillY`.
+- Fill, points and equation drawing read from `links`, so a fill can come from any function and points from any column.
+- Nothing new shows on screen yet. Today's link dialog and menus make links through the new commands.
+- Tests:
+  - unit tests for each rule and refusal, the conversion (an old board loads with the same drawing and fill and saves without `graphLink`), deleting either end, and undo;
+  - property tests in `sync.test.ts` (random connects and disconnects among three stores converge, and no link survives an end it lost);
+  - the existing table-graph and link e2e still pass unchanged.
+
+**Step N2. Attachment points, Show equations, and tap to connect.**
+
+- The points, the "Show equations" column of function rows, tap one end then the other with its rings and "+" marks, the refusal message, and the key hint for connecting (`src/ui/hints.ts`).
+- Tests:
+  - unit tests for which points are offered from each start;
+  - an e2e that connects function 2 of a two-function graph to a table's y column by taps and checks the fill;
+  - one by keyboard (Tab to a point, Enter, Tab to the other, Enter);
+  - one with dwell only.
+
+**Step N3. Wires, "Connect to…", and drag.**
+
+- The wires with their letter tags, "Show connections", the "Connect to…" and "Disconnect…" menus, and drag to connect.
+- Tests:
+  - unit tests for the wire's path and its tag letters;
+  - an e2e for each of the three links through "Connect to…" with two switches only;
+  - drag to connect with a mouse;
+  - wires hidden and shown.
+
+**Step N4. Voice, words, and the check of the track.**
+
+- Voice and the command box, and Details and Read aloud.
+- Then the whole track with only the keyboard, only voice, two switches and dwell only (counting pointer presses), covering all three links on one board.
+- Axe in every theme at Largest with the function column, the points and a menu open.
+- A Track N section in `docs/screen-reader-checklist.md`.
+- Roadmap 2.22 Done, and the teacher page and the prototype (a graph with Show equations, the points and one wire) updated and republished.
+
 ## Calls made here (the owner can overrule)
 
 - Profiles stay on the device. Bringing them from the class comes in Phase 3, after the security review.

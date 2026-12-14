@@ -16,7 +16,6 @@ Decisions and blockers only the owner can clear. Each says what it holds up.
 
 ### Not holding anything up yet
 
-- **Table fill with several functions (owner, 14 December 2026):** the owner will plan it with Opus. Don't build it until that plan is in `docs/phase2-plan.md`.
 - **Braille (2.17):** Nemeth braille is built with the Speech Rule Engine (Apache-2.0), not MathCAT (no usable package; a WebAssembly build would need the Content-Security-Policy loosened). Two owner items, neither holding anything up: have a braille transcriber check the output and say what is wrong, and say whether UEB technical braille is needed (it would need MathCAT, or tables a transcriber writes and checks).
 
 - **The NLnet grant application (0.1):** a draft asking NLnet's NGI Zero fund for a free review of the end-to-end design is in [`grants/nlnet-application.md`](../grants/nlnet-application.md). Fill in the marked blanks, check the next deadline on nlnet.nl and send it when you choose. Phase 3 doesn't wait on it: it starts with the simpler design (section 0 of the security design, the owner's decision of 13 December 2026).
@@ -40,7 +39,9 @@ Decisions and blockers only the owner can clear. Each says what it holds up.
 
 From 12 December 2026, one Sonnet session builds, with no subagents (the owner's decision). It works through [`sonnet-handoff.md`](sonnet-handoff.md) in order, one step at a time:
 
-Track L (2.21) is done and so is every item of Phase 2 in the roadmap table. Phase 3 is on hold until the owner finishes testing; the worker takes loose ends and flakes meanwhile.
+1. **Track N, 2.22, connection points and wires** (the owner's design, 14 December 2026): steps N1 to N4 in [`phase2-plan.md`](../phase2-plan.md). This replaces the open question about linking graphs with several functions to tables and equations. Only the three existing links are allowed.
+
+After Track N, Phase 3 stays on hold until the owner finishes testing; the worker takes loose ends and flakes meanwhile.
 
 **Low priority, whenever it turns up:** **Sync: a shape left out after a rare merge.** The random three-store sync test (`sync.test.ts`) finds, about once in 25,000 runs, a shape that merges into one with no `size`. Its client ids come from the seed, so a failure replays from the seed fast-check prints: replay it, find the commands, and keep that object whole as `shapeContent` does for kind and points.
 
