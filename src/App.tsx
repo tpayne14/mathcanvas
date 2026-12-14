@@ -90,6 +90,7 @@ import type { Run } from "./ui/shell/commands";
 import { TopCorners } from "./ui/shell/TopCorners";
 import { useDwell } from "./access/useDwell";
 import { useScanning } from "./access/useScanning";
+import { isSwitchKey } from "./access/switchKeys";
 import { BigKeyboard } from "./ui/math/BigKeyboard";
 import { chooseSuggestion, lastMathField } from "./ui/math/prediction";
 import { DwellKeyboardPanel, ScanPanel } from "./ui/shell/ScanPanel";
@@ -866,6 +867,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     if (!placement) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (!(e.target instanceof Element) || !e.target.closest("#canvas-region") || isTextEntry(e.target)) return;
+      if (isSwitchKey(e)) return;
       if (e.key === "Enter" && canvas.current) {
         e.preventDefault();
         e.stopPropagation();
@@ -889,6 +891,8 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     if (placement || inlineEdit || graphEdit) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== "Enter" || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
+      // With switch scanning on, Enter is a switch: it chooses what the ring is on (the scanner takes it).
+      if (isSwitchKey(e)) return;
       // The board itself.
       if (!(e.target instanceof HTMLElement) || !e.target.matches(".mc-board")) return;
       const ids = store.getState().selection;

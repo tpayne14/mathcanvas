@@ -456,9 +456,10 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
       };
     }
     case "showEquations": {
-      const graphs = (selection.length ? selection : doc.order)
-        .map((id) => doc.objects[id])
-        .filter((o): o is Graph => o?.type === "graph" && o.display !== "numberLine");
+      const graphsOf = (ids: readonly ObjectId[]) =>
+        ids.map((id) => doc.objects[id]).filter((o): o is Graph => o?.type === "graph" && o.display !== "numberLine");
+      // The selected graphs, or every graph when none is selected.
+      const graphs = graphsOf(selection).length ? graphsOf(selection) : graphsOf(doc.order);
       if (!graphs.length) return { ok: false, message: "There's no graph to show the equations of." };
       for (const g of graphs) toggleEquations(g.id, command.on);
       const names = namesOf(graphs);

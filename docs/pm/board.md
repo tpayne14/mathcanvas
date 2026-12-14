@@ -2,7 +2,7 @@
 
 Kept by the project manager, as [its playbook](playbook.md) says. Any session that takes on work claims it under "In progress" first, so two sessions don't do the same thing.
 
-**Last updated:** 14 December 2026 (Phase 2 step N3, wires, Connect to… and drag; before that: Phase 2 step N2, attachment points and tap to connect; before that: Phase 2 step N1, the link model; before that: Phase 2 steps L4 and L5, the number line explorer and the Track L check; before that: step L3, number-line sound; before that: Phase 2 step L2, the explorer jumps; before that: Phase 2 step L1, special points of a curve; before that: Track L planned for 2.21; before that: Phase 2 step K4, Track K checked, 2.20 Done; before that: Phase 2 step K3, the glossary dialog and the words in hints; before that: Phase 2 step K2, the glossary data and pictures; before that: Phase 2 step K1, the hint count; before that: Phase 2 step J3, Track J checked, 2.19 Done; before that: Phase 2 steps J1 and J2, color-coded terms; before that: Phase 2 step I3, Track I checked, 2.18 Done; before that: Phase 2 step I2, focus mode; before that: Phase 2 step I1, read in parts; before that: Phase 2 step H3, Track H checked, 2.17 Done for Nemeth; before that: Phase 2 steps H1 and H2, Nemeth braille for a formula; before that: Phase 2 steps G2 and G3, Track G checked, 2.16 Done; before that: Phase 2 step F4, Track F checked, 2.15 Done; before that: Phase 2 step E4, Track E checked, 2.14 Done; before that: Phase 2 step E3, a print-friendly worksheet; before that: Phase 2 step E2, print and save as PDF; before that: Phase 2 step E1, a worksheet brought in as pages; before that: Phase 2 step D4, Track D checked, 2.12 Done; before that: Phase 2 step C4, Track C checked, 2.11 Done; before that: Phase 2 step D3, templates, done; [`phase2-plan.md`](../phase2-plan.md)).
+**Last updated:** 14 December 2026 (Phase 2 step N4, voice and the check of Track N, 2.22 done; before that: Phase 2 step N3, wires, Connect to… and drag; before that: Phase 2 step N2, attachment points and tap to connect; before that: Phase 2 step N1, the link model; before that: Phase 2 steps L4 and L5, the number line explorer and the Track L check; before that: step L3, number-line sound; before that: Phase 2 step L2, the explorer jumps; before that: Phase 2 step L1, special points of a curve; before that: Track L planned for 2.21; before that: Phase 2 step K4, Track K checked, 2.20 Done; before that: Phase 2 step K3, the glossary dialog and the words in hints; before that: Phase 2 step K2, the glossary data and pictures; before that: Phase 2 step K1, the hint count; before that: Phase 2 step J3, Track J checked, 2.19 Done; before that: Phase 2 steps J1 and J2, color-coded terms; before that: Phase 2 step I3, Track I checked, 2.18 Done; before that: Phase 2 step I2, focus mode; before that: Phase 2 step I1, read in parts; before that: Phase 2 step H3, Track H checked, 2.17 Done for Nemeth; before that: Phase 2 steps H1 and H2, Nemeth braille for a formula; before that: Phase 2 steps G2 and G3, Track G checked, 2.16 Done; before that: Phase 2 step F4, Track F checked, 2.15 Done; before that: Phase 2 step E4, Track E checked, 2.14 Done; before that: Phase 2 step E3, a print-friendly worksheet; before that: Phase 2 step E2, print and save as PDF; before that: Phase 2 step E1, a worksheet brought in as pages; before that: Phase 2 step D4, Track D checked, 2.12 Done; before that: Phase 2 step C4, Track C checked, 2.11 Done; before that: Phase 2 step D3, templates, done; [`phase2-plan.md`](../phase2-plan.md)).
 
 ---
 
@@ -33,7 +33,7 @@ Decisions and blockers only the owner can clear. Each says what it holds up.
 
 ## In progress
 
-- **N4. Voice, words and the check of the track** (2.22, Track N), claimed 14 December 2026. Session https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL
+(Nothing claimed right now.)
 
 ---
 
@@ -41,7 +41,7 @@ Decisions and blockers only the owner can clear. Each says what it holds up.
 
 From 12 December 2026, one Sonnet session builds, with no subagents (the owner's decision). It works through [`sonnet-handoff.md`](sonnet-handoff.md) in order, one step at a time:
 
-1. **Track N, 2.22, connection points and wires** (N1 to N3 done, N4 in progress; the owner's design, 14 December 2026): steps N1 to N4 in [`phase2-plan.md`](../phase2-plan.md). This replaces the open question about linking graphs with several functions to tables and equations. Only the three existing links are allowed.
+1. **Track N, 2.22, connection points and wires** (all done; the owner's design, 14 December 2026): steps N1 to N4 in [`phase2-plan.md`](../phase2-plan.md). This replaces the open question about linking graphs with several functions to tables and equations. Only the three existing links are allowed.
 
 After Track N, Phase 3 stays on hold until the owner finishes testing; the worker takes loose ends and flakes meanwhile.
 
@@ -50,6 +50,8 @@ After Track N, Phase 3 stays on hold until the owner finishes testing; the worke
 ---
 
 ## Done
+
+- **N4. Voice, words and the check of Track N** (2.22), 14 December 2026: "connect X to Y", "plot … on graph 1", "disconnect X" and "show the equations" by voice and the command box; the track checked with only the keyboard, the command box, two switches, dwell and axe in every theme. Found and fixed on the way: with switch scanning on, Enter on a bar item also started editing the selected graph or equation, so the More menu could not be reached by switch. Track N (2.22) is Done.
 
 - **N3. Wires, Connect to… and drag** (2.22), 14 December 2026: each connection is a dashed, lettered wire (A at both ends), hidden or shown with Show connections (Settings, kept in profiles); drag from one point to another connects them; "Connect to…" and "Disconnect…" on an equation, graph or table list every allowed target and every connection by name. The two-switch route to "Connect to…" is for N4.
 

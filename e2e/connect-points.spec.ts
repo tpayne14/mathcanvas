@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./test";
-import { addWithKeyboard, boardObjects, expectAccessible, openApp, openSettings } from "./helpers";
+import { addWithKeyboard, boardObjects, expectAccessible, focusBoard, openApp, openSettings } from "./helpers";
 
 /** Attachment points and tap to connect (Track N, step N2). */
 
@@ -207,5 +207,70 @@ test.describe("connecting by the command box", () => {
     await page.keyboard.press("Enter");
     await expect(page.locator("path.mc-wire")).toHaveCount(0);
     await expect(shown(page, table).filter({ hasText: /^4$/ })).toHaveCount(0);
+  });
+});
+
+/** Two switches: Space moves the ring on, Enter chooses. Nothing else is pressed in a switch test. */
+const ring = (page: Page) => page.getByTestId("scan-label");
+const ringText = async (page: Page) => (await ring(page).textContent())?.trim() ?? "";
+async function scanTo(page: Page, name: RegExp | string, max = 200) {
+  const seen: string[] = [];
+  for (let i = 0; i < max; i++) {
+    const text = await ringText(page);
+    if (typeof name === "string" ? text === name : name.test(text)) return;
+    seen.push(text);
+    await expect
+      .poll(async () => {
+        if ((await ringText(page)) === text) await page.keyboard.press("Space");
+        return ringText(page);
+      })
+      .not.toBe(text);
+  }
+  throw new Error(`The ring never reached ${String(name)}; it went over ${seen.slice(0, 60).join(" | ")}`);
+}
+async function choose(page: Page, ...names: (RegExp | string)[]) {
+  for (const name of names) {
+    await scanTo(page, name);
+    await page.keyboard.press("Enter");
+  }
+}
+
+test.describe("Connect to… with two switches only", () => {
+  test("a table column is connected to a graph with only Space and Enter, and no pointer press", async ({ page }) => {
+    test.setTimeout(180_000);
+    await page.addInitScript(() => {
+      const w = window as unknown as { __presses: number };
+      w.__presses = 0;
+      for (const type of ["pointerdown", "mousedown", "touchstart", "click"])
+        window.addEventListener(
+          type,
+          (e) => {
+            if (type === "click" && (e as MouseEvent).detail === 0) return;
+            w.__presses++;
+          },
+          true,
+        );
+    });
+    await tableAndGraph(page);
+    const settings = await openSettings(page, "Switch scanning");
+    await settings.getByRole("radio", { name: "Two switches" }).click();
+    await settings.getByRole("button", { name: "Close settings" }).click();
+    await expect(settings).toBeHidden();
+    await focusBoard(page);
+    await page.evaluate(() => ((window as unknown as { __presses: number }).__presses = 0));
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Enter");
+    await choose(page, "Board", "Graph 1");
+    // Choosing the graph puts the ring in its bar: Edit, Listen … More.
+    await expect(ring(page)).toHaveText("Edit");
+    await choose(page, "More");
+    // The menu is the only thing scanned while it is open.
+    await expect(ring(page)).toHaveText("Menu");
+    await choose(page, "Menu", "Connect to…");
+    await expect(page.getByRole("dialog", { name: "Connect to…" })).toBeVisible();
+    await expect(ring(page)).toHaveText(/Connect to…/);
+    await choose(page, /Connect to…/, /^Table/);
+    await expect(page.locator("path.mc-wire")).toHaveCount(1);
+    expect(await page.evaluate(() => (window as unknown as { __presses: number }).__presses)).toBe(0);
   });
 });

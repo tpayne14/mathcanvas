@@ -282,6 +282,18 @@ Run with NVDA and VoiceOver, in each theme (light, dark, high contrast) and at t
 - [ ] The "Explore function 1" slider under it says "x is 1, not in the solution" and "x is 5, in the solution"; at the 3 it says "open circle at 3". The arrow keys, Home and End move it; ] and [ and the Previous and Next dot or circle buttons jump to each dot or circle and say it.
 - [ ] The sounds are not the only cue: the written words, the slider's value and the marker on the graph show the same place.
 
+## 6b-14. Connection points and wires (Phase 2, Track N)
+
+Run with NVDA and VoiceOver, in each theme (light, dark, high contrast) and at the Largest button size. Nothing here holds a release up on its own: list every ❌ and ⚠️ as an issue. The automated checks (all three links by keyboard only, by the command box, with two switches and with dwell, and axe in every theme at the Largest button size, in `e2e/connect-points.spec.ts` and `e2e/track-n.spec.ts`) don't replace looking and listening.
+
+- [ ] Select a graph with two functions and a table. Tab reaches each attachment point as a button named for what it is ("Table 1, column y", "Graph 1, function 1"), and its state (start of a link, or already linked) is read.
+- [ ] Press a point, then another: the link is announced ("Graph 1, function 1 fills Table 1, column y"). A pair that can't join says why ("An equation can only draw on a graph").
+- [ ] Escape cancels a begun link and says so; the hint line says "Tap the other end, marked +".
+- [ ] "Connect to…" and "Disconnect…" (More menu) open a dialog whose sections and buttons are read in full sentences. Disconnect lists each link in words.
+- [ ] Details and Read aloud list each link in words, so the wires are never the only way to know.
+- [ ] Wires and their letters are not the only cue: Show connections off hides them and nothing else changes.
+- [ ] Voice: "connect equation 1 to graph 1", "plot table 1 column y on graph 1", "disconnect equation 1", "show the equations" all work and are read back.
+
 ## 6c. Pictures
 
 - [ ] A pasted or dropped picture announces "Added Picture 1. Describe it in the details panel so it can be read aloud", and its outline entry reads "Picture 1, Picture", then "…not described yet".
