@@ -51,6 +51,8 @@ After Track N, Phase 3 stays on hold until the owner finishes testing; the worke
 
 ## Done
 
+- **CI: the Chromium end-to-end job's time limit, 25 to 40 minutes**, 14 December 2026: with Track N the suite grew to 609 tests and the job hit its 25-minute limit twice (cancelled, no test failed; the same tree passes locally, 608 of 609 plus one known flake that passes alone). The check and WebKit jobs passed.
+
 - **N4. Voice, words and the check of Track N** (2.22), 14 December 2026: "connect X to Y", "plot … on graph 1", "disconnect X" and "show the equations" by voice and the command box; the track checked with only the keyboard, the command box, two switches, dwell and axe in every theme. Found and fixed on the way: with switch scanning on, Enter on a bar item also started editing the selected graph or equation, so the More menu could not be reached by switch. Track N (2.22) is Done.
 
 - **N3. Wires, Connect to… and drag** (2.22), 14 December 2026: each connection is a dashed, lettered wire (A at both ends), hidden or shown with Show connections (Settings, kept in profiles); drag from one point to another connects them; "Connect to…" and "Disconnect…" on an equation, graph or table list every allowed target and every connection by name. The two-switch route to "Connect to…" is for N4.
