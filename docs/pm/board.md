@@ -33,13 +33,15 @@ Decisions and blockers only the owner can clear. Each says what it holds up.
 
 ## In progress
 
+- **N1. The link model and conversion** (2.22, Track N, written in [`phase2-plan.md`](../phase2-plan.md)), claimed 14 December 2026. Session https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL
+
 ---
 
 ## Up next
 
 From 12 December 2026, one Sonnet session builds, with no subagents (the owner's decision). It works through [`sonnet-handoff.md`](sonnet-handoff.md) in order, one step at a time:
 
-1. **Track N, 2.22, connection points and wires** (the owner's design, 14 December 2026): steps N1 to N4 in [`phase2-plan.md`](../phase2-plan.md). This replaces the open question about linking graphs with several functions to tables and equations. Only the three existing links are allowed.
+1. **Track N, 2.22, connection points and wires** (N1 in progress; the owner's design, 14 December 2026): steps N1 to N4 in [`phase2-plan.md`](../phase2-plan.md). This replaces the open question about linking graphs with several functions to tables and equations. Only the three existing links are allowed.
 
 After Track N, Phase 3 stays on hold until the owner finishes testing; the worker takes loose ends and flakes meanwhile.
 
