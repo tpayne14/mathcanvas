@@ -1,5 +1,6 @@
 import { announce } from "../a11y/announcer";
 import { graphLinkOf, type Command } from "./commands";
+import { checkLink, describeLink } from "./connections";
 import { linkedFunctions } from "./linkedFunctions";
 import { readTableRows, viewportAround } from "./tablePoints";
 import { deepEqual } from "./equality";
@@ -28,6 +29,7 @@ import { styleParts } from "./style";
 import type { WorkspaceStore } from "./store";
 import {
   type DocObject,
+  type Link,
   type GraphDisplay,
   isLineKind,
   type ObjectId,
@@ -123,6 +125,13 @@ export interface WorkspaceActions extends MathActions, FrameActions, GeometryAct
   linkGraph(source: ObjectId, graph: ObjectId, fill?: boolean): boolean;
   /** Takes a table's or equation's link to its graph away. One undo step. */
   unlinkGraph(source: ObjectId): boolean;
+  /**
+   * Joins two ports with a link (Track N): an equation to a graph, a graph's function to a table column, or a table
+   * column to a graph. One undo step. Anything else is refused, with the reason in `message`.
+   */
+  connect(link: Link): { ok: boolean; message: string };
+  /** Takes a link away. One undo step. False if there is no such link. */
+  disconnect(link: Link): boolean;
   /**
    * Makes a new graph beside a table, showing its points, and links the table to it, in one undo step.
    * Returns the new graph, or null if there's no such table.
@@ -299,6 +308,19 @@ export function createActions(
         `Linked ${displayName(obj)} to ${displayName(target)}${filled ? ", its y column filled from the graph" : ""}`,
         [source],
       );
+    },
+
+    connect(link) {
+      const checked = checkLink(doc(), link);
+      if (!checked.ok) return { ok: false, message: checked.reason };
+      const said = describeLink(doc(), link);
+      const done = execute({ type: "connect", link }, `Connected ${said}`, [link.from.object]);
+      return { ok: true, message: done ? `Connected ${said}` : `Already connected: ${said}` };
+    },
+
+    disconnect(link) {
+      const said = describeLink(doc(), link);
+      return execute({ type: "disconnect", link }, `Disconnected ${said}`, [link.from.object]);
     },
 
     unlinkGraph(source) {

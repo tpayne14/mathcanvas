@@ -1,3 +1,4 @@
+import { checkLink, dropBrokenLinks, linkKey, withLink } from "./connections";
 import { deepEqual } from "./equality";
 import {
   objectOf,
@@ -9,6 +10,7 @@ import {
   withoutGraphLink,
   withPages,
   type DocObject,
+  type Link,
   type ObjectId,
   type ObjectPatch,
   type Page,
@@ -46,6 +48,9 @@ export type Command =
     }
   /** Takes a table's or equation's link to its graph away. The only way a link is removed besides deleting an end. */
   | { readonly type: "unlinkGraph"; readonly source: ObjectId }
+  /** Joins two ports with a link of one of the three kinds (`connections.ts`), taking the place of the ones it replaces. */
+  | { readonly type: "connect"; readonly link: Link }
+  | { readonly type: "disconnect"; readonly link: Link }
   /** Adds a page (Track D): at `index` among the pages, or last. The only way a page is made. */
   | { readonly type: "addPage"; readonly page: Page; readonly index?: number }
   /**
@@ -410,8 +415,56 @@ function applyBatch(doc: WorkspaceDocument, cmd: Extract<Command, { type: "batch
   return { doc: current, inverse: { type: "batch", commands: inverses }, changed: true };
 }
 
-/** Pure: returns the new document and the command that undoes the change. */
+function applyConnect(doc: WorkspaceDocument, cmd: Extract<Command, { type: "connect" }>): ApplyResult {
+  const checked = checkLink(doc, cmd.link);
+  if (!checked.ok) throw new CommandError(checked.reason);
+  if (doc.links && Object.hasOwn(doc.links, linkKey(cmd.link))) return noChange(doc);
+  let next = doc;
+  for (const old of checked.replaces) next = withLink(next, old, false);
+  next = withLink(next, cmd.link, true);
+  return {
+    doc: next,
+    inverse: {
+      type: "batch",
+      commands: [
+        { type: "disconnect", link: cmd.link },
+        ...checked.replaces.map((link) => ({ type: "connect" as const, link })),
+      ],
+    },
+    changed: true,
+  };
+}
+
+function applyDisconnect(doc: WorkspaceDocument, cmd: Extract<Command, { type: "disconnect" }>): ApplyResult {
+  const key = linkKey(cmd.link);
+  if (!doc.links || !Object.hasOwn(doc.links, key)) return noChange(doc);
+  return {
+    doc: withLink(doc, doc.links[key]!, false),
+    inverse: { type: "connect", link: doc.links[key]! },
+    changed: true,
+  };
+}
+
+/**
+ * Pure: returns the new document and the command that undoes the change. A link one of whose ends the change took
+ * away (an object deleted, a function removed, a column dropped) goes with it, and undoing connects it again.
+ */
 export function applyCommand(doc: WorkspaceDocument, cmd: Command): ApplyResult {
+  const result = applyCommandOnly(doc, cmd);
+  if (!result.changed || !result.doc.links) return result;
+  const { doc: kept, dropped } = dropBrokenLinks(result.doc);
+  if (dropped.length === 0) return result;
+  return {
+    doc: kept,
+    inverse: {
+      type: "batch",
+      commands: [result.inverse, ...dropped.map((link) => ({ type: "connect" as const, link }))],
+    },
+    changed: true,
+  };
+}
+
+function applyCommandOnly(doc: WorkspaceDocument, cmd: Command): ApplyResult {
   switch (cmd.type) {
     case "add":
       return applyAdd(doc, cmd);
@@ -428,6 +481,10 @@ export function applyCommand(doc: WorkspaceDocument, cmd: Command): ApplyResult 
       return applyLinkGraph(doc, cmd);
     case "unlinkGraph":
       return applyUnlinkGraph(doc, cmd);
+    case "connect":
+      return applyConnect(doc, cmd);
+    case "disconnect":
+      return applyDisconnect(doc, cmd);
     case "addPage":
       return applyAddPage(doc, cmd);
     case "deletePage":

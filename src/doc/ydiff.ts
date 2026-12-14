@@ -26,8 +26,10 @@ import {
   objectEntries,
   objectsOf,
   pageEntries,
+  linksMapOf,
   pagesMapOf,
   SHAPE_CONTENT_FIELDS,
+  wellFormed,
   wellFormedText,
   Z_KEY,
 } from "./ydoc";
@@ -145,6 +147,21 @@ function writePagesDiff(ydoc: Y.Doc, before: WorkspaceDocument, after: Workspace
   };
 }
 
+/** What writing the links' difference does, or null if the links are the same. */
+function writeLinksDiff(ydoc: Y.Doc, before: WorkspaceDocument, after: WorkspaceDocument): (() => void) | null {
+  if (before.links === after.links) return null;
+  const was = before.links ?? {};
+  const now = after.links ?? {};
+  const links = linksMapOf(ydoc);
+  const added = Object.keys(now).filter((key) => !deepEqual(was[key], now[key]) || !links.has(wellFormedText(key)));
+  const removed = [...links.keys()].filter((key) => !Object.hasOwn(now, key));
+  if (added.length === 0 && removed.length === 0) return null;
+  return () => {
+    for (const key of removed) links.delete(key);
+    for (const key of added) links.set(wellFormedText(key), wellFormed(now[key]!));
+  };
+}
+
 /**
  * Writes the difference between `before` (what `ydoc` holds now) and `after`
  * into `ydoc`, in one transaction with `origin`. Writes nothing when nothing
@@ -187,9 +204,19 @@ export function writeDiff(ydoc: Y.Doc, before: WorkspaceDocument, after: Workspa
   }
 
   const writePages = writePagesDiff(ydoc, before, after);
-  if (created.size === 0 && changed.length === 0 && deleted.length === 0 && zFor.size === 0 && !writePages) return;
+  const writeLinks = writeLinksDiff(ydoc, before, after);
+  if (
+    created.size === 0 &&
+    changed.length === 0 &&
+    deleted.length === 0 &&
+    zFor.size === 0 &&
+    !writePages &&
+    !writeLinks
+  )
+    return;
   ydoc.transact(() => {
     writePages?.();
+    writeLinks?.();
     for (const id of deleted) objects.delete(wellFormedText(id));
     for (const [id, was, obj] of changed) writeChangedFields(mapOf(id)!, was, obj);
     for (const id of created) {

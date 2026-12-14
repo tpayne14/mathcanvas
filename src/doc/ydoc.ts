@@ -35,6 +35,7 @@ import {
   type WorkspaceDocument,
   withPages,
 } from "./types";
+import { withValidLinks } from "./connections";
 import {
   DocumentFormatError,
   keepFramesThatExist,
@@ -63,6 +64,14 @@ export function objectsOf(ydoc: Y.Doc): Y.Map<unknown> {
 
 export function pagesMapOf(ydoc: Y.Doc): Y.Map<unknown> {
   return ydoc.getMap("pages");
+}
+
+/**
+ * `links`, a Y.Map beside `objects` and `pages`: one entry per link, keyed by `linkKey` (so two devices making the
+ * same link make one), holding `{ from, to }` as plain JSON, replaced whole. Empty for a board with no links.
+ */
+export function linksMapOf(ydoc: Y.Doc): Y.Map<unknown> {
+  return ydoc.getMap("links");
 }
 
 /** A page's Y.Map as it is stored. */
@@ -170,6 +179,9 @@ export function toYDoc(doc: WorkspaceDocument, ydoc: Y.Doc = new Y.Doc()): Y.Doc
     objects.clear();
     const pages = pagesMapOf(ydoc);
     pages.clear();
+    const links = linksMapOf(ydoc);
+    links.clear();
+    for (const [key, link] of Object.entries(doc.links ?? {})) links.set(wellFormedText(key), wellFormed(link));
     const pageKeys = generateNKeysBetween(null, null, doc.pages?.length ?? 0);
     doc.pages?.forEach((page, i) =>
       pages.set(wellFormedText(page.id), new Y.Map<unknown>(pageEntries(page, pageKeys[i]!))),
@@ -275,8 +287,9 @@ export function fromYDoc(
   keepFramesThatExist(objects);
   keepBindingsThatExist(objects);
   keepGraphLinksThatExist(objects);
-  return withPages(
+  const board = withPages(
     { schemaVersion: 1, objects: Object.fromEntries(objects), order: read.map(({ id }) => id) },
     readPages(pagesMapOf(ydoc)),
   );
+  return linksMapOf(ydoc).size ? withValidLinks(board, linksMapOf(ydoc).values()) : board;
 }

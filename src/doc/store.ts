@@ -32,7 +32,18 @@ import {
 } from "./types";
 import { DocumentFormatError } from "./validate";
 import { writeDiff } from "./ydiff";
-import { compareOrder, LOAD_ORIGIN, objectEntries, objectsOf, pagesMapOf, readObject, readPages, toYDoc } from "./ydoc";
+import {
+  compareOrder,
+  LOAD_ORIGIN,
+  linksMapOf,
+  objectEntries,
+  objectsOf,
+  pagesMapOf,
+  readObject,
+  readPages,
+  toYDoc,
+} from "./ydoc";
+import { withValidLinks } from "./connections";
 
 export interface HistoryEntry {
   /** The command (for a merged burst, the latest one). */
@@ -177,10 +188,11 @@ export function createWorkspaceStore(
   if (options.clientID !== undefined) ydoc.clientID = options.clientID;
   const objects = objectsOf(ydoc);
   const pagesMap = pagesMapOf(ydoc);
+  const linksMap = linksMapOf(ydoc);
   /** This store's own changes: the only ones its UndoManager records. */
   const localOrigin = { store: "local" };
   // captureTimeout is never reached: steps merge only when execute doesn't call stopCapturing.
-  const undoManager = new Y.UndoManager([objects, pagesMap], {
+  const undoManager = new Y.UndoManager([objects, pagesMap, linksMap], {
     trackedOrigins: new Set([localOrigin]),
     captureTimeout: Number.POSITIVE_INFINITY,
   });
@@ -192,6 +204,8 @@ export function createWorkspaceStore(
   let orderDirty = false;
   /** Whether the pages' Y.Map changed since the plain document was last rebuilt. */
   let pagesDirty = false;
+  /** Whether the links' Y.Map changed since the plain document was last rebuilt. */
+  let linksDirty = false;
   /** True while the store itself is changing the Y.Doc: it rebuilds `doc` when it's done, in the same `set`. */
   let busy = false;
   /** The step execute is writing: put on the stack item the UndoManager adds or updates. */
@@ -214,6 +228,10 @@ export function createWorkspaceStore(
   });
   pagesMap.observeDeep(() => {
     pagesDirty = true;
+    showOthers();
+  });
+  linksMap.observeDeep(() => {
+    linksDirty = true;
     showOthers();
   });
 
@@ -254,6 +272,23 @@ export function createWorkspaceStore(
    * whole document when nothing in it differs.
    */
   function rebuild(previous: WorkspaceDocument, expected?: WorkspaceDocument): WorkspaceDocument {
+    const base = rebuildObjects(previous, expected);
+    const { links: held, ...bare } = base;
+    // The links are the Y.Doc's, never a saved copy's (`expected` may be from before a link arrived): none stored,
+    // none shown; the same objects as now and no change to the links' Y.Map, the links as they are; otherwise
+    // read again, since they hold only while both of their ends are there.
+    let links: WorkspaceDocument["links"];
+    if (!linksDirty && linksMap.size === 0) links = undefined;
+    else if (!linksDirty && base.objects === previous.objects) links = previous.links;
+    else links = withValidLinks(bare, linksMap.values()).links;
+    linksDirty = false;
+    if (expected && deepEqual(expected.links, links)) links = expected.links;
+    else if (deepEqual(previous.links, links)) links = previous.links;
+    if (links === held) return base;
+    return links ? { ...bare, links } : (bare as WorkspaceDocument);
+  }
+
+  function rebuildObjects(previous: WorkspaceDocument, expected?: WorkspaceDocument): WorkspaceDocument {
     if (dirty.size === 0 && !orderDirty && !pagesDirty) return previous;
     let framesChanged = false;
     let graphsChanged = false;

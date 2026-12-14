@@ -7,7 +7,16 @@ import fc from "fast-check";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as Y from "yjs";
 import { createActions } from "./actions";
-import { createFrame, createGeometry, createPicture, createShape } from "./factories";
+import { checkLink, linkHolds, linkKey, linksOf } from "./connections";
+import {
+  createEquation,
+  createFrame,
+  createGeometry,
+  createGraph,
+  createPicture,
+  createShape,
+  createTable,
+} from "./factories";
 import type { WorkspaceStore } from "./store";
 import { backdropDoc, liveDoc, pageObjectIds, shownDoc } from "./pages";
 import { TEMPLATE_IDS } from "./templates";
@@ -50,6 +59,13 @@ function expectConverged(stores: readonly WorkspaceStore[]): WorkspaceDocument {
       // A table is filled from a graph only while linked to one.
       if (obj.type === "table" && obj.fillY) expect(obj.graphLink).toBeDefined();
     }
+    // Links: only ever of one of the three kinds, with both ends there, filed under their own key.
+    for (const [key, link] of Object.entries(doc.links ?? {})) {
+      expect(key).toBe(linkKey(link));
+      expect(linkHolds(doc, link)).toBe(true);
+      expect(checkLink(doc, link).ok).toBe(true);
+    }
+    expect(linksOf(doc).length).toBeLessThanOrEqual(500);
     // Pages: distinct, never fewer than one, and every object shown on exactly one of them.
     const pages = pagesOf(doc);
     expect(new Set(pages.map((p) => p.id)).size).toBe(pages.length);
@@ -708,6 +724,86 @@ describe("the locked background under concurrent edits", () => {
               for (const id of behind) expect(back!.objects[id]!.onBackground).toBe(true);
             }
           }
+        },
+      ),
+      { numRuns: RUNS, endOnFailure: true },
+    );
+  });
+});
+
+describe("links under concurrent edits", () => {
+  const linkBoard = () => {
+    const at = { x: 0, y: 0 };
+    return documentOf([
+      createGraph({ id: "g", position: at, functions: ["y=2x+1", "y=x^2"] }),
+      createGraph({ id: "g2", position: at, functions: ["y=x"] }),
+      createTable({ id: "t", position: at, columns: 3 }),
+      createEquation({ id: "e", position: at, latex: "y=2x+1" }),
+    ]);
+  };
+  const fnOf = (doc: WorkspaceDocument, n: number) => (doc.objects.g as import("./types").Graph).functions[n % 2]!.id;
+  const make = (doc: WorkspaceDocument, kind: number, pick: number) => {
+    const graph = pick % 2 ? "g2" : "g";
+    const column = (pick % 2) + 1;
+    return kind === 0
+      ? { from: { object: "e" }, to: { object: graph } }
+      : kind === 1
+        ? { from: { object: "g", function: fnOf(doc, pick) }, to: { object: "t", column } }
+        : { from: { object: "t", column }, to: { object: graph } };
+  };
+
+  it("two stores making the same link make one; a link and the deletion of its graph leave no link, the same on both", () => {
+    const net = new Network();
+    const a = net.join(linkBoard());
+    const b = net.join();
+    const [actionsA, actionsB] = [createActions(a), createActions(b)];
+    net.hold();
+    const link = make(a.getState().doc, 0, 0);
+    expect(actionsA.connect(link).ok).toBe(true);
+    expect(actionsB.connect(link).ok).toBe(true);
+    net.deliver();
+    expect(linksOf(expectConverged([a, b]))).toHaveLength(1);
+    // One deletes the graph while the other disconnects: nothing dangles, and undoing the delete restores the link.
+    actionsA.remove(["g"]);
+    actionsB.disconnect(link);
+    net.deliver();
+    expect(expectConverged([a, b]).links).toBeUndefined();
+  });
+
+  it("random connects, disconnects, deletes, undos and redos end the same on three stores, with no link whose end is gone", () => {
+    // Each step: which store, then: 0 undo, 1 redo, 2 to 4 connect one of the three kinds, 5 disconnect,
+    // 6 delete an object, 7 deliver some updates.
+    const op = fc.tuple(fc.nat(2), fc.nat(7), fc.nat(9));
+    fc.assert(
+      fc.property(
+        fc.array(op, { minLength: 1, maxLength: 24 }),
+        fc.uniqueArray(fc.integer({ min: 1, max: 2 ** 32 - 1 }), { minLength: 3, maxLength: 3 }),
+        fc.gen(),
+        (ops, ids, g) => {
+          const net = new Network();
+          const stores = [net.join(linkBoard(), ids[0]), net.join(undefined, ids[1]), net.join(undefined, ids[2])];
+          const actions = stores.map((s) => createActions(s));
+          net.hold();
+          for (const [who, kind, pick] of ops) {
+            const state = stores[who]!.getState();
+            const act = actions[who]!;
+            const doc = state.doc;
+            if (kind === 0) state.undo();
+            else if (kind === 1) state.redo();
+            else if (kind <= 4) {
+              if (doc.objects.g && doc.objects.t && doc.objects.e) act.connect(make(doc, kind - 2, pick));
+            } else if (kind === 5) {
+              const links = linksOf(doc);
+              if (links.length) act.disconnect(links[pick % links.length]!);
+            } else if (kind === 6) act.remove([["g", "g2", "t", "e"][pick % 4]!].filter((id) => doc.objects[id]));
+            else net.deliver({ choose: (messages) => g(() => fc.shuffledSubarray([...messages])) });
+          }
+          net.deliver({
+            choose: (messages) =>
+              g(() => fc.shuffledSubarray([...messages], { minLength: messages.length, maxLength: messages.length })),
+          });
+          expect(net.waiting).toHaveLength(0);
+          expectConverged(stores);
         },
       ),
       { numRuns: RUNS, endOnFailure: true },

@@ -730,6 +730,31 @@ export const PAGE_NAME_MAX = 80;
 /** The most pages a board has (past that a board is too much to switch between by listening). */
 export const PAGES_MAX = 100;
 
+/**
+ * One end of a link (Track N, roadmap 2.22): an object, and for a graph's function its id, or for a table's
+ * column its number (0 is the first, the x column; the first row holds the headings).
+ */
+export interface Port {
+  readonly object: ObjectId;
+  /** A graph's function: the id in its `functions`. */
+  readonly function?: string;
+  /** A table's column, counted from 0. */
+  readonly column?: number;
+}
+
+/**
+ * A link joins two ports, one of only three kinds (see `connections.ts`): an equation to a graph, a graph's function
+ * to a table column (which it fills), a table column to a graph (which plots its rows). Set and cleared only by the
+ * `connect` and `disconnect` commands.
+ */
+export interface Link {
+  readonly from: Port;
+  readonly to: Port;
+}
+
+/** How many links a board can have. */
+export const LINKS_MAX = 500;
+
 export interface WorkspaceDocument {
   readonly schemaVersion: 1;
   readonly objects: Readonly<Record<ObjectId, DocObject>>;
@@ -740,6 +765,11 @@ export interface WorkspaceDocument {
    * a board with one page is always saved without the list (see `withPages`).
    */
   readonly pages?: readonly Page[];
+  /**
+   * The links (Track N), keyed by `linkKey`, so two devices making the same link make one. Missing: none. A link
+   * whose either end is gone is dropped (`dropBrokenLinks`).
+   */
+  readonly links?: Readonly<Record<string, Link>>;
 }
 
 const DEFAULT_PAGES: readonly Page[] = [{ id: DEFAULT_PAGE_ID, name: "" }];

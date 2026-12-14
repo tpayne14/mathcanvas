@@ -1,3 +1,4 @@
+import { withValidLinks } from "./connections";
 import { DEFAULT_TILE_UNIT } from "./tiles";
 import { DEFAULT_CALCULATOR_UNIT, CALCULATOR_MAX_LINES } from "./calculator";
 import { CALCULATOR_MAX_INPUT } from "../math/calculate";
@@ -876,5 +877,16 @@ export function validateDocument(value: unknown): WorkspaceDocument {
   keepFramesThatExist(objects);
   keepBindingsThatExist(objects);
   keepGraphLinksThatExist(objects);
-  return withPages({ schemaVersion: 1, objects: Object.fromEntries(objects), order }, validatePages(doc.pages) ?? []);
+  const paged = withPages(
+    { schemaVersion: 1, objects: Object.fromEntries(objects), order },
+    validatePages(doc.pages) ?? [],
+  );
+  // Links: a list (or the saved record) of them; the ones that don't hold are left out, never an error.
+  const saved = doc.links;
+  const candidates = Array.isArray(saved)
+    ? saved
+    : typeof saved === "object" && saved !== null
+      ? Object.values(saved as Record<string, unknown>)
+      : [];
+  return candidates.length ? withValidLinks(paged, candidates) : paged;
 }
