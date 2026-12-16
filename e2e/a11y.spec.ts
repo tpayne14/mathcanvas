@@ -163,13 +163,13 @@ test.describe("axe: no serious or critical violations", () => {
     await expectAccessible(page, testInfo, "phone");
     // On a phone the drawers start closed and one covers the board when opened.
     // On a phone List and Details are in the Display panel.
-    await page.getByRole("button", { name: "Display", exact: true }).click();
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
     const list = page.getByRole("group", { name: "Panels" }).getByRole("button", { name: "List", exact: true });
     await list.click();
     await expect(outlineItems(page)).toHaveCount(1);
     await expectAccessible(page, testInfo, "phone-outline");
     await page.locator("#list-drawer").getByRole("button", { name: "Close" }).click();
-    await expect(page.getByRole("button", { name: "Display", exact: true })).toBeFocused();
+    await expect(page.getByRole("button", { name: "Settings", exact: true })).toBeFocused();
   });
 });
 
@@ -180,12 +180,12 @@ test.describe("axe: the Phase 1 shell", () => {
       await openApp(page);
       await setTheme(page, theme);
       await openApp(page);
-      await page.getByRole("button", { name: "Display", exact: true }).click();
+      await page.getByRole("button", { name: "Settings", exact: true }).click();
       await page.getByRole("radio", { name: "Teacher" }).click();
       await expect(page.getByRole("radio", { name: "Teacher" })).toBeChecked();
       await expectAccessible(page, testInfo, `aa-panel-${theme}`);
       await page.keyboard.press("Escape");
-      await page.getByRole("button", { name: "Display", exact: true }).click();
+      await page.getByRole("button", { name: "Settings", exact: true }).click();
       await page.getByRole("combobox", { name: "Workspace" }).selectOption("algebra");
       await page.keyboard.press("Escape");
       await expectAccessible(page, testInfo, `workspace-${theme}`);

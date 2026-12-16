@@ -120,7 +120,7 @@ test.describe("Track J with dwell only", () => {
       await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     };
     await rest(page.getByRole("button", { name: "Menu", exact: true }));
-    await rest(page.getByRole("button", { name: "Settings", exact: true }));
+    await rest(page.getByTestId("main-menu").getByRole("button", { name: "Settings", exact: true }));
     const dialog = page.getByRole("dialog", { name: "Settings" });
     await rest(dialog.getByRole("button", { name: "Look and text", exact: true }));
     await rest(dialog.getByRole("switch", { name: "Color-coded terms" }));

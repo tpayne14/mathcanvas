@@ -2,7 +2,7 @@ import { Search } from "lucide-react";
 import { useRef, useState } from "react";
 import { useSettings } from "../settings/settings";
 import { VOICE_COMMANDS } from "../voice/commands";
-import { Dialog, SegmentedControl } from "./base";
+import { Dialog, SegmentedControl, Tooltip } from "./base";
 import { EDITOR_HINTS, EDITORS, type EditorKind } from "./hints";
 import { TOOL_INFO, TOOLS } from "./tools";
 
@@ -36,7 +36,8 @@ const EVERYWHERE: Shortcut[] = [
   {
     what: "Next area",
     keys: ["F6"],
-    detail: "Jumps between the toolbar, canvas, outline and details. Shift + F6 goes back.",
+    detail:
+      "Moves the focus between the board, the tool dock, the command box, the top bar and the open panels. Shift + F6 goes back. Say “go to the toolbar” to jump to one.",
   },
   { what: "Move around the board", keys: ["Arrows"], detail: "With nothing selected. Add Shift to move further." },
   { what: "Straight, or at 45°", keys: ["Shift + drag"], detail: "With a shape or line tool." },
@@ -163,10 +164,12 @@ function Rows({ rows }: { rows: readonly Shortcut[] }) {
       {rows.map((r) => (
         // Each row its own grid, so a long key in one row doesn't squeeze every other row's words.
         <div key={r.what + r.keys.join()} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4">
-          <dt title={r.detail}>
-            {r.what}
-            {r.detail ? <span className="sr-only">. {r.detail}</span> : null}
-          </dt>
+          <Tooltip label={r.detail}>
+            <dt>
+              {r.what}
+              {r.detail ? <span className="sr-only">. {r.detail}</span> : null}
+            </dt>
+          </Tooltip>
           <dd className="m-0">{r.keys.length ? <Keys keys={r.keys} /> : null}</dd>
         </div>
       ))}

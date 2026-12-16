@@ -307,7 +307,7 @@ function SectionBody({ id, open, onShortcuts }: { id: SectionId; open: boolean; 
           <Divider />
           <Switch
             label="Accessible sizes"
-            description="Buttons 56 px and 8 px apart, with names under every tool. Also in the Aa menu."
+            description="Buttons 56 px and 8 px apart, with names under every tool. Also in the gear (Settings) menu."
             checked={settings.buttonSize !== "compact"}
             onCheckedChange={(on) => settings.update({ buttonSize: on ? "accessible" : "compact" })}
           />

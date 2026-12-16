@@ -70,6 +70,7 @@ import { templateInfo } from "./doc/templates";
 import { BackgroundList } from "./ui/BackgroundList";
 import { OutlinePanel } from "./ui/OutlinePanel";
 import { PageBar, PagesPanel } from "./ui/PageControls";
+import { cycleRegion } from "./ui/regions";
 import { importWorksheetFile } from "./ui/worksheet";
 import { PrintDialog } from "./ui/PrintDialog";
 import { isPreparingPrint, printBoard, type PrintScope } from "./ui/print";
@@ -156,37 +157,6 @@ function isTextEntry(target: EventTarget | null): boolean {
     return !["button", "checkbox", "radio", "range", "color", "file", "submit", "reset"].includes(target.type);
   }
   return false;
-}
-
-/**
- * F6 regions, in order. `targets` are tried in turn; the first visible one gets
- * focus. A closed drawer is skipped; its button is in the top bar's region.
- */
-const REGIONS: { container: string; targets: string[] }[] = [
-  { container: "header, [data-floating-bar]", targets: ["header button:not([aria-disabled])"] },
-  { container: "#canvas-region", targets: ["#canvas-region .mc-board"] },
-  {
-    container: "#outline-region",
-    targets: ['#outline [tabindex="0"]', "#outline-heading"],
-  },
-  { container: "#details-region", targets: ["#details-region textarea, #details-region input", "#details-heading"] },
-];
-
-const visible = (el: HTMLElement | null): el is HTMLElement => Boolean(el && el.getClientRects().length);
-
-function cycleRegion(backwards: boolean) {
-  const active = document.activeElement;
-  const current = REGIONS.findIndex((r) => active?.closest(r.container));
-  for (let step = 1; step <= REGIONS.length; step++) {
-    const index = (current + (backwards ? -step : step) + REGIONS.length * 2) % REGIONS.length;
-    const region = REGIONS[index]!;
-    const el = region.targets.map((t) => document.querySelector<HTMLElement>(t)).find(visible);
-    if (el) {
-      if (!el.hasAttribute("tabindex") && !el.matches("button, input, textarea, select, a")) el.tabIndex = -1;
-      el.focus();
-      return;
-    }
-  }
 }
 
 /** Two taps this close together in time (ms) and place (px) on the same equation or graph are a double-tap. */

@@ -94,7 +94,7 @@ Every color is a role, not a hue: components use `--mc-accent`, never `#1d4ed8`.
 - **Controls that sit on the board,** like the step box, Check and Hint under an equation being solved, are at least 44px at 100% zoom and must stay at least 44px on screen when the board is zoomed out. The prototype doesn't do that yet (on a phone, where the board fits at about 50%, they're half size), so solving on the board (1.5) has to: by keeping their screen size, or by zooming the board to 100% when solving starts.
 - **Objects on the board** are as big as their content. The board as a list (the outline) is the way to reach them without pointing.
 - **Spacing** uses Tailwind's 4px steps: 4, 8, 12, 16, 24 and 32px for nearly everything.
-- **Aa → Accessible sizes** switches from the Compact column to Accessible, and its "Largest (64 px)" option to the third. The old Standard and Large settings map to Compact and Accessible (settings v9). Compact is the default for everyone, Student mode included (the owner, 7 December 2026).
+- **Settings (the gear in the top bar) → Accessible sizes** switches from the Compact column to Accessible, and its "Largest (64 px)" option to the third. The old Standard and Large settings map to Compact and Accessible (settings v9). Compact is the default for everyone, Student mode included (the owner, 7 December 2026).
 
 ## 6. Shape and depth
 

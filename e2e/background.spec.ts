@@ -27,7 +27,7 @@ const ask = async (page: Page, text: string) => {
   await page.keyboard.press("Enter");
   await expect(page.getByRole("listbox", { name: "Things to do" })).toHaveCount(0);
 };
-const display = (page: Page) => page.getByRole("button", { name: "Display", exact: true });
+const display = (page: Page) => page.getByRole("button", { name: "Settings", exact: true });
 
 async function seed(page: Page, state: Record<string, unknown>) {
   await page.addInitScript((values) => {

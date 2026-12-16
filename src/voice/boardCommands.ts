@@ -70,6 +70,7 @@ import { rememberedTextSize, useSettings } from "../settings/settings";
 import { sliderStripHeight } from "../ui/math/squareGraph";
 import { spokenNumber, type BoardCommand, type SelectTarget } from "./commands";
 import { TOOL_INFO, type AppTool } from "../ui/tools";
+import { focusRegion, regionName } from "../ui/regions";
 import { pressButton } from "./pressCommands";
 import { spokenToLatex } from "./spokenMath";
 
@@ -1360,6 +1361,13 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
       return pressed.ok
         ? { ok: true, message: `Pressed ${pressed.name}`, announce: false }
         : { ok: false, message: pressed.message };
+    }
+
+    case "goTo": {
+      const name = focusRegion(command.region);
+      return name
+        ? { ok: true, message: `Went to ${name}`, announce: false }
+        : { ok: false, message: `${regionName(command.region)} isn't on the screen right now.` };
     }
 
     case "help":

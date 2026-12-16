@@ -1,6 +1,6 @@
 import { List, PanelRight, Users, Volume2 } from "lucide-react";
 import type { ReactNode, RefObject } from "react";
-import { ToolButton } from "../base";
+import { ToolButton, Tooltip } from "../base";
 import { ISLAND } from "../base/styles";
 import { MainMenu, type MenuItem } from "../MainMenu";
 import { useSettings } from "../../settings/settings";
@@ -56,12 +56,11 @@ export function TopCorners(props: TopCornersProps) {
         {phone ? null : (
           <>
             {props.boardName ? (
-              <span
-                className="flex min-h-(--mc-size-target) max-w-48 items-center truncate px-1.5 font-bold"
-                title={props.boardName}
-              >
-                {props.boardName}
-              </span>
+              <Tooltip label={props.boardName}>
+                <span className="flex min-h-(--mc-size-target) max-w-48 items-center truncate px-1.5 font-bold">
+                  {props.boardName}
+                </span>
+              </Tooltip>
             ) : null}
             <span aria-hidden="true" className="mx-1 w-px self-stretch bg-line" />
           </>

@@ -28,7 +28,7 @@ async function twoPages(page: Page) {
 }
 
 const choose = async (page: Page, name: "Student" | "Teacher") => {
-  await page.getByRole("button", { name: "Display", exact: true }).click();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.getByRole("radio", { name }).click();
   await page.keyboard.press("Escape");
 };

@@ -13,7 +13,7 @@ import type { CircleDisplay, SegmentDisplay } from "../../math/geoEdits";
 import { constraintNoun, constraintOf } from "../../math/geoConstraints";
 import { groupName } from "../../math/geoDescribe";
 import { marksOf } from "../../math/geoMarks";
-import { Button, ToggleButton } from "../base";
+import { Button, ToggleButton, Tooltip } from "../base";
 import { ISLAND } from "../base/styles";
 import { FIELD_LOOK, FIELD_SIZE } from "../fields";
 import { useCloseOnOutsidePress, useUnderSpot, type Spot } from "../floatingMenu";
@@ -150,23 +150,24 @@ export function FigureMenu({
       <div role="toolbar" aria-label="Shape actions" className={`${ISLAND} flex-wrap gap-x-2`}>
         <div role="group" aria-label="Color" className="flex items-center">
           {PIECE_COLORS.map((c) => (
-            <button
-              key={c}
-              type="button"
-              aria-pressed={color === c}
-              aria-label={colorName(c)}
-              title={colorName(c)}
-              onClick={() => onChange({ color: c })}
-              className="flex size-(--mc-size-target) items-center justify-center rounded-(--mc-radius) border-2 border-transparent hover:bg-surface-2 aria-pressed:border-fg"
-            >
-              <span
-                aria-hidden="true"
-                className="flex size-6 items-center justify-center rounded-full text-white"
-                style={{ background: c }}
+            <Tooltip label={colorName(c)}>
+              <button
+                key={c}
+                type="button"
+                aria-pressed={color === c}
+                aria-label={colorName(c)}
+                onClick={() => onChange({ color: c })}
+                className="flex size-(--mc-size-target) items-center justify-center rounded-(--mc-radius) border-2 border-transparent hover:bg-surface-2 aria-pressed:border-fg"
               >
-                {color === c ? <Check size={16} strokeWidth={3} /> : null}
-              </span>
-            </button>
+                <span
+                  aria-hidden="true"
+                  className="flex size-6 items-center justify-center rounded-full text-white"
+                  style={{ background: c }}
+                >
+                  {color === c ? <Check size={16} strokeWidth={3} /> : null}
+                </span>
+              </button>
+            </Tooltip>
           ))}
         </div>
         {polygons ? (
@@ -352,13 +353,14 @@ export function FigureMenu({
               {kept.some(Boolean) ? (
                 <div role="group" aria-label="Kept as" className="flex flex-wrap items-center gap-2">
                   {keptAs ? (
-                    <span
-                      data-testid="kept-chip"
-                      className="rounded-full border-2 border-fg px-2 py-0.5 text-sm font-semibold"
-                      title={`Dragging a corner keeps it ${/^[aeiou]/.test(keptAs) ? "an" : "a"} ${keptAs}`}
-                    >
-                      {keptAs.charAt(0).toUpperCase() + keptAs.slice(1)}
-                    </span>
+                    <Tooltip label={`Dragging a corner keeps it ${/^[aeiou]/.test(keptAs) ? "an" : "a"} ${keptAs}`}>
+                      <span
+                        data-testid="kept-chip"
+                        className="rounded-full border-2 border-fg px-2 py-0.5 text-sm font-semibold"
+                      >
+                        {keptAs.charAt(0).toUpperCase() + keptAs.slice(1)}
+                      </span>
+                    </Tooltip>
                   ) : null}
                   <Button icon={<Unlink size={18} />} onClick={onFree} title="Each corner moves on its own again">
                     Free this shape

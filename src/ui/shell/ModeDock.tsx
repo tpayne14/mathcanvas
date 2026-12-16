@@ -10,7 +10,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
-import { ToolButton } from "../base";
+import { ToolButton, Tooltip } from "../base";
 import { setRef } from "../base/behaviour";
 import { MENU_ITEM, MENU_PANEL, MENU_TITLE } from "../base/menuStyles";
 import { ICON, ISLAND } from "../base/styles";
@@ -21,6 +21,14 @@ export type ModeButtonProps = Omit<
   "children" | "aria-pressed" | "aria-label" | "onClick" | "type"
 > &
   Record<`data-${string}`, string | undefined>;
+
+/** The button's props without `title`, which is shown as a tooltip and not as the browser's own. */
+function withoutTitle(props: ModeButtonProps | undefined): ModeButtonProps | undefined {
+  if (!props) return props;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { title, ...rest } = props;
+  return rest;
+}
 
 export interface ModeTool {
   /** What `active` and `onSelect` call it. */
@@ -294,27 +302,28 @@ function FlyoutButton({
         >
           {item.title ? <p className={MENU_TITLE}>{item.title}</p> : null}
           {item.members.map((m, i) => (
-            <button
-              key={m.id}
-              ref={(el) => {
-                rows.current[i] = el;
-              }}
-              type="button"
-              role="menuitemradio"
-              aria-checked={active === m.id}
-              tabIndex={i === index ? 0 : -1}
-              disabled={m.disabled}
-              data-testid={m.buttonProps?.["data-testid"]}
-              {...m.buttonProps}
-              onClick={(e) => choose(m, e.detail === 0)}
-              className={MENU_ITEM}
-            >
-              <span aria-hidden="true" className={ICON}>
-                {m.icon}
-              </span>
-              {m.label}
-              {active === m.id ? <Check aria-hidden="true" className="ms-auto" /> : null}
-            </button>
+            <Tooltip key={m.id} label={m.buttonProps?.title} placement="bottom">
+              <button
+                ref={(el) => {
+                  rows.current[i] = el;
+                }}
+                type="button"
+                role="menuitemradio"
+                aria-checked={active === m.id}
+                tabIndex={i === index ? 0 : -1}
+                disabled={m.disabled}
+                data-testid={m.buttonProps?.["data-testid"]}
+                {...withoutTitle(m.buttonProps)}
+                onClick={(e) => choose(m, e.detail === 0)}
+                className={MENU_ITEM}
+              >
+                <span aria-hidden="true" className={ICON}>
+                  {m.icon}
+                </span>
+                {m.label}
+                {active === m.id ? <Check aria-hidden="true" className="ms-auto" /> : null}
+              </button>
+            </Tooltip>
           ))}
         </div>
       ) : null}

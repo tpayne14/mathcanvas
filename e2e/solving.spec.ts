@@ -174,7 +174,7 @@ test.describe("solving step by step, on the board", () => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Formula", latex: "2x+3=7" });
     await page.getByRole("button", { name: "Menu", exact: true }).click();
-    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    await page.getByTestId("main-menu").getByRole("button", { name: "Settings", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Settings" });
     await dialog.getByRole("button", { name: "Solving" }).click();
     await expect(dialog).toContainText("For teachers. These will move to class settings.");

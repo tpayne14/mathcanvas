@@ -30,17 +30,17 @@ function ZoomPercent({ own }: { own?: number }) {
   return <>{Math.round((own ?? zoom) * 100)}%</>;
 }
 
-/** Zoom (− / % / + and Fit all) and Full screen, an island at the bottom left of the board. */
+/** Zoom (+ / % / − and Fit all) and Full screen, a column at the bottom left of the board, standing to leave room. */
 export function ZoomBar(props: ZoomBarProps) {
   const { canvasReady } = props;
   const fullscreen = useFullscreen();
   return (
-    <ButtonGroup label="Zoom" className={ISLAND}>
+    <ButtonGroup label="Zoom" orientation="vertical" className={ISLAND}>
       <Button
         iconOnly
-        icon={<ZoomOut size={20} />}
-        aria-label="Zoom out"
-        onClick={props.onZoomOut}
+        icon={<ZoomIn size={20} />}
+        aria-label="Zoom in"
+        onClick={props.onZoomIn}
         disabled={!canvasReady}
       />
       <Button
@@ -54,9 +54,9 @@ export function ZoomBar(props: ZoomBarProps) {
       </Button>
       <Button
         iconOnly
-        icon={<ZoomIn size={20} />}
-        aria-label="Zoom in"
-        onClick={props.onZoomIn}
+        icon={<ZoomOut size={20} />}
+        aria-label="Zoom out"
+        onClick={props.onZoomOut}
         disabled={!canvasReady}
       />
       {props.onFit ? (
@@ -83,10 +83,10 @@ export function ZoomBar(props: ZoomBarProps) {
   );
 }
 
-/** Undo and redo, an island at the bottom right of the board. */
+/** Undo and redo, a column at the bottom right of the board. */
 export function HistoryBar(props: HistoryBarProps) {
   return (
-    <ButtonGroup label="History" className={ISLAND}>
+    <ButtonGroup label="History" orientation="vertical" className={ISLAND}>
       <Button
         iconOnly
         icon={<Undo2 size={20} />}

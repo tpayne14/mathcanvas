@@ -238,7 +238,7 @@ test.describe("copy to clipboard as a picture", () => {
     // Opening a board fits it all in view; back at 100%, the far graph is out of
     // view, so Excalidraw doesn't draw it on the board at all (the new board draws everything).
     if ((await boardKind(page)) === "excalidraw") {
-      await page.getByTitle("Reset zoom to 100%").click();
+      await page.getByRole("button", { name: /Reset zoom/ }).click();
       const offScreen = () =>
         page.evaluate((x) => {
           const api = (

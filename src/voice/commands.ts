@@ -25,6 +25,7 @@ import type { TileKind } from "../doc/types";
 import { glossaryEntry } from "../math/glossary";
 import { wordsToExpression } from "../math/calculateWords";
 import { EMPTY_SYSTEM } from "../math/systemRows";
+import type { RegionId } from "../ui/regions";
 import type { AppTool } from "../ui/tools";
 import { spokenToLatex } from "./spokenMath";
 
@@ -55,6 +56,8 @@ export type BoardCommand =
   /** `target` null: what's selected. */
   | { readonly kind: "edit"; readonly target: SelectTarget | null }
   | { readonly kind: "zoom"; readonly how: "in" | "out" | "fit" | "reset" }
+  /** "go to the toolbar": the keyboard focus moves to one region of the screen, as F6 does. */
+  | { readonly kind: "goTo"; readonly region: RegionId }
   /** Make square: the selected graph squared up, so circles look round. */
   | { readonly kind: "square" }
   /** An equation or a table linked to a graph: the selected pair, or the one thing selected and the only graph. */
@@ -722,6 +725,37 @@ const BOARD_PHRASES = table<BoardCommand>([
     { kind: "addGeometry" },
     ["add geometry", "add a geometry", "new geometry", "add geometry object", "add a geometry object"],
   ],
+  [
+    { kind: "goTo", region: "toolbar" },
+    [
+      "go to toolbar",
+      "go to the toolbar",
+      "go to tools",
+      "go to the tools",
+      "go to the tool dock",
+      "focus the toolbar",
+      "focus toolbar",
+    ],
+  ],
+  [
+    { kind: "goTo", region: "board" },
+    ["go to board", "go to the board", "go to canvas", "go to the canvas", "focus the board", "focus board"],
+  ],
+  [
+    { kind: "goTo", region: "commands" },
+    [
+      "go to the command box",
+      "go to command box",
+      "go to the commands",
+      "go to commands",
+      "focus the command box",
+      "focus command box",
+    ],
+  ],
+  [
+    { kind: "goTo", region: "topBar" },
+    ["go to the top bar", "go to top bar", "go to the top", "focus the top bar", "focus top bar"],
+  ],
   [{ kind: "zoom", how: "in" }, ["zoom in"]],
   [{ kind: "zoom", how: "out" }, ["zoom out"]],
   [
@@ -1343,6 +1377,10 @@ export const VOICE_COMMANDS: { readonly where: string; readonly rows: readonly [
       ["“next”, “previous”, “select all”, “deselect”", "Move or change the selection"],
       ["“edit” (or “edit graph 1”)", "Edit what's selected"],
       ["“set m to 2”", "Set a slider on the selected graph"],
+      [
+        "“go to the toolbar”, “go to the command box”, “go to the top bar”, “go to the board”",
+        "Move the keyboard focus to that part of the screen (F6 steps through them all)",
+      ],
       ["“make it square”", "Square the selected graph, so circles look round"],
       [
         "“link to graph” (or “link to graph 2” when there are several, or “unlink from graph”)",

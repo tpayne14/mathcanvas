@@ -14,7 +14,7 @@ import { createPortal } from "react-dom";
 
 export type TooltipProps = {
   /** The control's name, as in its aria-label ("Pen"). */
-  label: string;
+  label: string | undefined;
   /** Its key, if it has one ("P", "Ctrl + Z"), shown after the name. */
   shortcut?: string;
   /** Where it appears: above (for the dock at the bottom) or below the control. */
@@ -36,7 +36,12 @@ const EDGE = 8;
  * or focused. `role="tooltip"` and `aria-describedby` link it to its control. It floats on `--mc-z-toast`,
  * in the page's body so a scrolling dock doesn't clip it, and its fade stops with Reduce motion.
  */
-export function Tooltip({ label, shortcut, placement = "top", children }: TooltipProps) {
+export function Tooltip(props: TooltipProps) {
+  // No words, no tooltip: a control whose hint is sometimes empty (a menu item that is only sometimes unavailable).
+  return props.label ? <TooltipWithWords {...props} label={props.label} /> : props.children;
+}
+
+function TooltipWithWords({ label, shortcut, placement = "top", children }: TooltipProps & { label: string }) {
   const id = useId();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [spot, setSpot] = useState<{ left: number; top: number } | null>(null);

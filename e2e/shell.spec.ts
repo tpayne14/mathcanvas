@@ -95,6 +95,24 @@ test.describe("the shell", () => {
     });
   }
 
+  test("the top bar's settings button is a gear, and the zoom and history bars stand vertically", async ({ page }) => {
+    await openShell(page);
+    const gear = page.getByRole("button", { name: "Settings", exact: true });
+    await expect(gear).toBeVisible();
+    await expect(gear.locator("svg")).toHaveCount(1);
+    await expect(gear).not.toContainText("Aa");
+
+    for (const name of ["Zoom", "History"]) {
+      const buttons = page.getByRole("group", { name, exact: true }).getByRole("button");
+      const count = await buttons.count();
+      expect(count).toBeGreaterThanOrEqual(2);
+      const first = (await buttons.first().boundingBox())!;
+      const last = (await buttons.nth(count - 1).boundingBox())!;
+      expect(last.y, `${name} stands vertically`).toBeGreaterThan(first.y + first.height - 1);
+      expect(Math.abs(last.x - first.x), `${name} is one column`).toBeLessThanOrEqual(first.width);
+    }
+  });
+
   test("the tools keep their names, keys and order, and the dock scrolls to reach them all", async ({ page }) => {
     await openShell(page);
     const names = await page
@@ -149,7 +167,7 @@ test.describe("the shell", () => {
 
   test("the Aa menu changes the text size, the button size and high contrast", async ({ page }) => {
     await openShell(page);
-    await page.getByRole("button", { name: "Display", exact: true }).click();
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
     await page.getByRole("button", { name: "Bigger text" }).click();
     await expect(page.locator("html")).toHaveCSS("--mc-text-scale", "1.25");
     await page.getByRole("switch", { name: "Accessible sizes" }).click();

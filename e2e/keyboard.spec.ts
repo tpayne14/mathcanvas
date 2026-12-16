@@ -89,16 +89,27 @@ test.describe("keyboard-only use", () => {
     await expect(page.getByRole("heading", { name: "Details: Sun" })).toBeVisible();
   });
 
-  test("F6 moves between the toolbar, canvas, outline and details", async ({ page }) => {
+  test("F6 moves between the board, tool dock, command box, top bar, list and details; Shift + F6 goes back", async ({
+    page,
+  }) => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Diamond" });
-    await page.getByRole("button", { name: "Add object" }).focus();
+    const dock = page.getByRole("navigation", { name: "Tools" });
+    await focusBoard(page);
     await page.keyboard.press("F6");
-    await expect(boardElement(page)).toBeFocused();
+    await expect(dock.locator(":focus")).toHaveCount(1);
+    await page.keyboard.press("F6");
+    await expect(page.getByRole("combobox", { name: "What would you like to do?" })).toBeFocused();
+    await page.keyboard.press("F6");
+    await expect(page.getByRole("button", { name: "Menu", exact: true })).toBeFocused();
     await page.keyboard.press("F6");
     await expect(outlineItems(page).first()).toBeFocused();
     await page.keyboard.press("F6");
     await expect(page.locator("#details-region")).toContainText("Diamond 1");
+    await expect(page.locator("#details-region :focus")).toHaveCount(1);
+    await page.keyboard.press("F6");
+    await expect(boardElement(page)).toBeFocused();
+    await page.keyboard.press("Shift+F6");
     await expect(page.locator("#details-region :focus")).toHaveCount(1);
     await page.keyboard.press("Shift+F6");
     await expect(outlineItems(page).first()).toBeFocused();
@@ -127,7 +138,7 @@ test.describe("keyboard-only use", () => {
     await expect(menu).toBeFocused();
 
     await page.keyboard.press("Enter");
-    await page.getByRole("button", { name: "Settings", exact: true }).focus();
+    await page.getByTestId("main-menu").getByRole("button", { name: "Settings", exact: true }).focus();
     await page.keyboard.press("Enter");
     await expect(page.getByRole("dialog", { name: "Settings" })).toBeVisible();
     await page.keyboard.press("Escape");

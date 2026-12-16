@@ -83,7 +83,7 @@ test.describe("on a phone", () => {
     page,
   }) => {
     await openApp(page);
-    await page.getByRole("button", { name: "Display", exact: true }).click();
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
     const panel = page.getByRole("group", { name: "Text, buttons and view" });
     await panel.getByRole("switch", { name: "Accessible sizes" }).click();
     await panel.getByRole("checkbox", { name: "Largest (64 px)" }).check();

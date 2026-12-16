@@ -356,31 +356,32 @@ export function MoreColors(props: {
         >
           {rows.map((row, r) =>
             row.map((c, col) => (
-              <button
-                key={c.value}
-                type="button"
-                data-cell={`${r}-${col}`}
-                tabIndex={c.value === tabStop ? 0 : -1}
-                onFocus={() => setCursor(c.value)}
-                aria-pressed={same(value, c.value)}
-                aria-label={capital(c.name)}
-                title={capital(c.name)}
-                className={`inline-flex min-h-(--mc-size-target) min-w-(--mc-size-target) items-center justify-center rounded-(--mc-radius) border-0 bg-transparent p-0 hover:bg-surface-2 aria-pressed:bg-selected ${FOCUS_RING}`}
-                // Each row starts a new line of the grid (the first row is shorter).
-                style={col === 0 ? { gridColumnStart: 1 } : undefined}
-                onKeyDown={(e) => onGridKey(e, r, col)}
-                onClick={() => {
-                  setOpen(false);
-                  button.current?.focus();
-                  onPick(c.value);
-                }}
-              >
-                <span
-                  aria-hidden="true"
-                  className={`block size-6 rounded-full border border-solid border-muted ${dark ? "mc-embed-dark" : ""}`}
-                  style={{ background: c.value }}
-                />
-              </button>
+              <Tooltip label={capital(c.name)}>
+                <button
+                  key={c.value}
+                  type="button"
+                  data-cell={`${r}-${col}`}
+                  tabIndex={c.value === tabStop ? 0 : -1}
+                  onFocus={() => setCursor(c.value)}
+                  aria-pressed={same(value, c.value)}
+                  aria-label={capital(c.name)}
+                  className={`inline-flex min-h-(--mc-size-target) min-w-(--mc-size-target) items-center justify-center rounded-(--mc-radius) border-0 bg-transparent p-0 hover:bg-surface-2 aria-pressed:bg-selected ${FOCUS_RING}`}
+                  // Each row starts a new line of the grid (the first row is shorter).
+                  style={col === 0 ? { gridColumnStart: 1 } : undefined}
+                  onKeyDown={(e) => onGridKey(e, r, col)}
+                  onClick={() => {
+                    setOpen(false);
+                    button.current?.focus();
+                    onPick(c.value);
+                  }}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`block size-6 rounded-full border border-solid border-muted ${dark ? "mc-embed-dark" : ""}`}
+                    style={{ background: c.value }}
+                  />
+                </button>
+              </Tooltip>
             )),
           )}
         </div>

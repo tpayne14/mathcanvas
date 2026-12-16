@@ -3,7 +3,7 @@ import { useEffect } from "react";
 import { colorName } from "../../doc/palette";
 import { formatPair } from "../../math/format";
 import { endOpen } from "../../math/pieces";
-import { Button, SegmentedControl } from "../base";
+import { Button, SegmentedControl, Tooltip } from "../base";
 import { ISLAND } from "../base/styles";
 import { useCloseOnOutsidePress, useUnderSpot, type Spot } from "../floatingMenu";
 import { groupName, PIECE_COLORS, pieceName, type Piece, type Pieces, type Restyle } from "./pieceEdits";
@@ -128,23 +128,24 @@ export function PieceMenu({
       ))}
       <div role="group" aria-label="Color" className="flex items-center">
         {PIECE_COLORS.map((c) => (
-          <button
-            key={c}
-            type="button"
-            aria-pressed={color === c}
-            aria-label={colorName(c)}
-            title={colorName(c)}
-            onClick={() => onChange({ color: c })}
-            className="flex size-(--mc-size-target) items-center justify-center rounded-(--mc-radius) border-2 border-transparent hover:bg-surface-2 aria-pressed:border-fg"
-          >
-            <span
-              aria-hidden="true"
-              className="flex size-6 items-center justify-center rounded-full text-white"
-              style={{ background: c }}
+          <Tooltip label={colorName(c)}>
+            <button
+              key={c}
+              type="button"
+              aria-pressed={color === c}
+              aria-label={colorName(c)}
+              onClick={() => onChange({ color: c })}
+              className="flex size-(--mc-size-target) items-center justify-center rounded-(--mc-radius) border-2 border-transparent hover:bg-surface-2 aria-pressed:border-fg"
             >
-              {color === c ? <Check size={16} strokeWidth={3} /> : null}
-            </span>
-          </button>
+              <span
+                aria-hidden="true"
+                className="flex size-6 items-center justify-center rounded-full text-white"
+                style={{ background: c }}
+              >
+                {color === c ? <Check size={16} strokeWidth={3} /> : null}
+              </span>
+            </button>
+          </Tooltip>
         ))}
       </div>
       <span aria-hidden="true" className="mx-1 my-1.5 w-px self-stretch bg-line" />

@@ -587,3 +587,15 @@ describe("voice commands for pages", () => {
     expect(board("add text the next page")).toEqual({ kind: "addText", words: "the next page" });
   });
 });
+
+describe("go to a part of the screen", () => {
+  it.each([
+    ["go to toolbar", "toolbar"],
+    ["Go to the toolbar.", "toolbar"],
+    ["go to the command box", "commands"],
+    ["go to the top bar", "topBar"],
+    ["go to the board", "board"],
+  ])("%s", (said, region) => {
+    expect(board(said)).toEqual({ kind: "goTo", region });
+  });
+});

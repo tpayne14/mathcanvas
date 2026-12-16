@@ -1,3 +1,4 @@
+import { Tooltip } from "./base";
 import { ExternalLink } from "lucide-react";
 import { useLayoutEffect, useRef, type RefObject } from "react";
 import type { CanvasController } from "../canvas";
@@ -49,20 +50,21 @@ export function OpenLink({
 
   const name = linkName(link);
   return (
-    <a
-      ref={anchor}
-      href={link}
-      target="_blank"
-      rel="noopener noreferrer"
-      tabIndex={-1}
-      data-testid="board-link"
-      aria-label={`Open ${name} (opens in a new tab)`}
-      title={`Open ${name} in a new tab (or Ctrl + click the object)`}
-      className="fixed top-0 left-0 z-[6] flex max-w-72 items-center gap-1.5 rounded-md border border-border bg-bg px-2 text-sm font-semibold text-[#1971c2] underline shadow-sm hover:bg-surface-2"
-      style={{ height: HEIGHT, visibility: "hidden" }}
-    >
-      <ExternalLink size={16} strokeWidth={2.5} aria-hidden="true" className="shrink-0" />
-      <span className="truncate">{name}</span>
-    </a>
+    <Tooltip label={`Open ${name} in a new tab (or Ctrl + click the object)`}>
+      <a
+        ref={anchor}
+        href={link}
+        target="_blank"
+        rel="noopener noreferrer"
+        tabIndex={-1}
+        data-testid="board-link"
+        aria-label={`Open ${name} (opens in a new tab)`}
+        className="fixed top-0 left-0 z-[6] flex max-w-72 items-center gap-1.5 rounded-md border border-border bg-bg px-2 text-sm font-semibold text-[#1971c2] underline shadow-sm hover:bg-surface-2"
+        style={{ height: HEIGHT, visibility: "hidden" }}
+      >
+        <ExternalLink size={16} strokeWidth={2.5} aria-hidden="true" className="shrink-0" />
+        <span className="truncate">{name}</span>
+      </a>
+    </Tooltip>
   );
 }

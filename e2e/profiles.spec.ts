@@ -37,7 +37,7 @@ test.describe("Accommodation profiles", () => {
     await dialog.getByRole("button", { name: "Close settings" }).click();
 
     // The Aa menu switches too.
-    await page.getByRole("button", { name: "Display" }).click();
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
     const profile = page.getByRole("combobox", { name: "Profile" });
     await expect(profile).toHaveValue(/^p-/);
     await profile.selectOption({ label: "Keyboard only" });
@@ -51,7 +51,7 @@ test.describe("Accommodation profiles", () => {
     await expect(page.getByRole("button", { name: "Shapes" })).toBeEnabled({ timeout: 30_000 });
     await expect(html).toHaveAttribute("data-targets", "accessible");
     await expect.poll(scale).toBe("1.5");
-    await page.getByRole("button", { name: "Display" }).click();
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
     await expect(page.getByRole("combobox", { name: "Profile" }).locator("option:checked")).toHaveText(
       "Maya at the desk",
     );
@@ -81,7 +81,7 @@ test.describe("Accommodation profiles and axe", () => {
     await expect(dialog.getByRole("list", { name: "Profiles" })).toBeVisible();
     await expectAccessible(page, testInfo, "settings profiles");
     await dialog.getByRole("button", { name: "Close settings" }).click();
-    await page.getByRole("button", { name: "Display" }).click();
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
     await expect(page.getByRole("combobox", { name: "Profile" })).toBeVisible();
     await expectAccessible(page, testInfo, "aa menu profiles");
   });

@@ -1,5 +1,6 @@
 import { useId, type ComponentPropsWithRef } from "react";
 import { guardedClick, isUnavailable } from "./behaviour";
+import { Tooltip } from "./Tooltip";
 import { FOCUS_RING, TARGET, TRANSITION, UNAVAILABLE } from "./styles";
 
 export type SwitchProps = Omit<
@@ -40,13 +41,14 @@ export function Switch(props: SwitchProps) {
     "aria-disabled": ariaDisabled,
     "aria-describedby": describedBy,
     onClick,
+    title,
     ...rest
   } = props;
   const id = useId();
   const labelId = `${id}-label`;
   const descriptionId = `${id}-description`;
   const unavailable = isUnavailable(disabled, ariaDisabled);
-  return (
+  const control = (
     <button
       type={type}
       role="switch"
@@ -82,4 +84,6 @@ export function Switch(props: SwitchProps) {
       </span>
     </button>
   );
+  // `title` is the tooltip's words, never the browser's own `title` tooltip.
+  return title ? <Tooltip label={title}>{control}</Tooltip> : control;
 }

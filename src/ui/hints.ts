@@ -34,7 +34,12 @@ const SHAPE: Hint = [words("Drag to draw"), key("Shift", "for even sides")];
 const STRAIGHT: Hint = [words("Drag to draw"), key("Shift", "level, upright or at 45°")];
 
 export const TOOL_HINTS: Record<AppTool, Hint> = {
-  select: [words("Click to select"), key("Shift", "click to add"), words("Drag to move")],
+  select: [
+    words("Click to select"),
+    key("Shift", "click to add"),
+    words("Drag to move"),
+    key("F6", "to reach the toolbars"),
+  ],
   hand: [words("Drag to move around"), words("Scroll or pinch to zoom")],
   rectangle: SHAPE,
   diamond: SHAPE,

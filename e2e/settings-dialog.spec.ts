@@ -61,7 +61,7 @@ test.describe("Settings", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await openApp(page);
     await page.getByRole("button", { name: "Menu", exact: true }).click();
-    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    await page.getByTestId("main-menu").getByRole("button", { name: "Settings", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Settings" });
     await expect(dialog.getByRole("heading", { name: "Look and text" })).toHaveCount(0);
     await dialog.getByRole("button", { name: "Voice input", exact: true }).click();

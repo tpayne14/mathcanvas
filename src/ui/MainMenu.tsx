@@ -76,6 +76,7 @@ export function MainMenu({ items, footer }: { items: readonly MenuItem[]; footer
       />
       <div
         id={panelId}
+        data-testid="main-menu"
         hidden={!open}
         className={`absolute top-full left-0 z-40 mt-3 max-w-[calc(100vw-2rem)] min-w-70 ${MENU_PANEL}`}
       >

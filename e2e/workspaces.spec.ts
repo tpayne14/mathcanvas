@@ -5,7 +5,7 @@ import { addWithKeyboard, expectAccessible, focusBoard, openApp, openShell } fro
 
 /** The Display panel (Aa), where the workspace is chosen. */
 const openDisplay = (page: import("@playwright/test").Page) =>
-  page.getByRole("button", { name: "Display", exact: true }).click();
+  page.getByRole("button", { name: "Settings", exact: true }).click();
 
 const dock = (page: import("@playwright/test").Page) => page.getByRole("group", { name: "Tools" });
 
@@ -70,7 +70,7 @@ test.describe("course workspaces", () => {
     await addWithKeyboard(page, { kind: "Text", text: "Hello" });
     const bar = page.getByRole("toolbar", { name: "Text tools" });
     await expect(bar.getByRole("button", { name: /^Black/ })).toBeVisible();
-    await page.getByRole("button", { name: "Display", exact: true }).click();
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
     await page.getByRole("radio", { name: "Simple", exact: true }).click();
     await expect(page.getByRole("toolbar", { name: "Text tools" }).getByRole("button", { name: /^Black/ })).toHaveCount(
       0,
@@ -85,7 +85,7 @@ test.describe("course workspaces", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await openShell(page);
     await expect(page.getByRole("combobox", { name: "Workspace" })).toHaveCount(0);
-    await page.getByRole("button", { name: "Display", exact: true }).click();
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
     await page.getByRole("combobox", { name: "Workspace" }).selectOption("middle");
     await expect(page.getByRole("combobox", { name: "Workspace" })).toHaveValue("middle");
   });

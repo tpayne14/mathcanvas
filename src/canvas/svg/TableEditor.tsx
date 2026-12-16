@@ -680,26 +680,27 @@ function EditorMenu({
       {items.map((item) => (
         <div key={item.label} className="contents">
           {item.dividerBefore ? <div role="separator" className="mx-1 h-px bg-line" /> : null}
-          <button
-            type="button"
-            role="menuitem"
-            tabIndex={-1}
-            aria-disabled={item.disabled || undefined}
-            title={item.disabled ? item.reason : undefined}
-            onClick={() => {
-              if (item.disabled) return;
-              onClose(false);
-              item.onSelect();
-            }}
-            className={`${TARGET} flex w-full items-center gap-2 rounded-(--mc-radius) border-0 bg-transparent px-3 text-start font-sans leading-tight text-(length:--mc-text-base) not-aria-disabled:hover:bg-surface-2 focus-visible:bg-surface-2 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 ${item.danger ? "text-danger" : "text-fg"}`}
-          >
-            {item.icon ? (
-              <span aria-hidden="true" className="flex size-5 shrink-0 items-center justify-center">
-                {item.icon}
-              </span>
-            ) : null}
-            {item.label}
-          </button>
+          <Tooltip label={item.disabled ? item.reason : undefined}>
+            <button
+              type="button"
+              role="menuitem"
+              tabIndex={-1}
+              aria-disabled={item.disabled || undefined}
+              onClick={() => {
+                if (item.disabled) return;
+                onClose(false);
+                item.onSelect();
+              }}
+              className={`${TARGET} flex w-full items-center gap-2 rounded-(--mc-radius) border-0 bg-transparent px-3 text-start font-sans leading-tight text-(length:--mc-text-base) not-aria-disabled:hover:bg-surface-2 focus-visible:bg-surface-2 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 ${item.danger ? "text-danger" : "text-fg"}`}
+            >
+              {item.icon ? (
+                <span aria-hidden="true" className="flex size-5 shrink-0 items-center justify-center">
+                  {item.icon}
+                </span>
+              ) : null}
+              {item.label}
+            </button>
+          </Tooltip>
         </div>
       ))}
     </div>

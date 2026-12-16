@@ -419,10 +419,10 @@ test.describe("the SVG board", () => {
     await page.mouse.click(box.x + 300, box.y + 300);
     await expect(board).toBeFocused();
     expect(await outline()).toBe("none");
-    // Reached with F6 (from the toolbar), it shows where the keyboard is.
+    // Reached with Shift + F6 (back from the toolbar), it shows where the keyboard is.
     await page.getByRole("button", { name: "Select", exact: true }).first().focus();
     await expect(async () => {
-      await page.keyboard.press("F6");
+      await page.keyboard.press("Shift+F6");
       await expect(board).toBeFocused({ timeout: 500 });
     }).toPass();
     await expect.poll(outline).toBe("solid");
@@ -798,10 +798,10 @@ test.describe("the SVG board", () => {
     await expect.poll(() => view(page)).toEqual({ tx: 80, ty: 40, s: 1 });
   });
 
-  test("F6 reaches the board, and arrow keys pan it", async ({ page }) => {
+  test("Shift + F6 from the toolbar reaches the board, and arrow keys pan it", async ({ page }) => {
     await openBoard(page);
-    await page.locator("header button").first().focus();
-    await page.keyboard.press("F6");
+    await page.getByRole("navigation", { name: "Tools" }).getByRole("button").first().focus();
+    await page.keyboard.press("Shift+F6");
     await expect(page.locator(".mc-board")).toBeFocused();
     await page.keyboard.press("ArrowRight");
     await page.keyboard.press("Shift+ArrowDown");
@@ -2034,8 +2034,8 @@ test.describe("the SVG board", () => {
     const ring = page.locator(".mc-focus-ring");
     await expect(ring).toBeHidden();
 
-    await page.locator("header button").first().focus();
-    await page.keyboard.press("F6");
+    await page.getByRole("navigation", { name: "Tools" }).getByRole("button").first().focus();
+    await page.keyboard.press("Shift+F6");
     await expect(page.locator(".mc-board")).toBeFocused();
     const seen: (string | null)[] = [];
     for (const id of READING) {

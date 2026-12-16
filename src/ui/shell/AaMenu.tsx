@@ -1,4 +1,4 @@
-import { List, Minus, PanelRight, Plus, Users } from "lucide-react";
+import { List, Minus, PanelRight, Plus, Settings, Users } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { useSettings, type ThemeSetting } from "../../settings/settings";
 import { announce } from "../../a11y/announcer";
@@ -141,12 +141,8 @@ export function AaMenu({
           }
         }}
         nameBySize
-        label="Display"
-        icon={
-          <span aria-hidden="true" className="text-(length:--mc-text-base) leading-none font-bold">
-            Aa
-          </span>
-        }
+        label="Settings"
+        icon={<Settings size={20} />}
         pressed={null}
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}

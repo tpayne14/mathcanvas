@@ -1,3 +1,4 @@
+import { Tooltip } from "../base";
 import { useEffect, useRef, useState } from "react";
 import type { GraphParameter } from "../../doc/types";
 import { formatNumber, parseTypedNumber } from "../../math/format";
@@ -110,29 +111,30 @@ function ValueField({ param, onType }: { param: GraphParameter; onType(name: str
   };
 
   return (
-    <input
-      ref={field}
-      type="text"
-      inputMode="decimal"
-      tabIndex={-1}
-      spellCheck={false}
-      autoComplete="off"
-      data-parameter-value={param.name}
-      title="Type an exact value"
-      value={draft ?? shown}
-      onFocus={(e) => {
-        setDraft(shown);
-        justFocused.current = true;
-        e.currentTarget.select();
-      }}
-      // Keep the whole value selected after the click that focused it, so typing replaces it.
-      onMouseUp={(e) => {
-        if (justFocused.current) e.preventDefault();
-        justFocused.current = false;
-      }}
-      onChange={(e) => setDraft(e.target.value)}
-      onBlur={(e) => finish(e.currentTarget.value)}
-      className="w-full min-w-0 cursor-text tabular-nums"
-    />
+    <Tooltip label={"Type an exact value"}>
+      <input
+        ref={field}
+        type="text"
+        inputMode="decimal"
+        tabIndex={-1}
+        spellCheck={false}
+        autoComplete="off"
+        data-parameter-value={param.name}
+        value={draft ?? shown}
+        onFocus={(e) => {
+          setDraft(shown);
+          justFocused.current = true;
+          e.currentTarget.select();
+        }}
+        // Keep the whole value selected after the click that focused it, so typing replaces it.
+        onMouseUp={(e) => {
+          if (justFocused.current) e.preventDefault();
+          justFocused.current = false;
+        }}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={(e) => finish(e.currentTarget.value)}
+        className="w-full min-w-0 cursor-text tabular-nums"
+      />
+    </Tooltip>
   );
 }

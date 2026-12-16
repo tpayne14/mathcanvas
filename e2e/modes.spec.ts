@@ -9,10 +9,10 @@ test.describe("student and teacher modes", () => {
   }, testInfo) => {
     await openShell(page);
     const choose = async (name: "Student" | "Teacher") => {
-      await page.getByRole("button", { name: "Display", exact: true }).click();
+      await page.getByRole("button", { name: "Settings", exact: true }).click();
       await page.getByRole("radio", { name }).click();
     };
-    const display = page.getByRole("button", { name: "Display", exact: true });
+    const display = page.getByRole("button", { name: "Settings", exact: true });
     await display.click();
     await expect(page.getByRole("radio", { name: "Student" })).toBeChecked();
     await page.keyboard.press("Escape");

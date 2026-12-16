@@ -248,7 +248,7 @@ export async function lastAnnouncement(page: Page, priority: "polite" | "asserti
 /** Chooses an item from the ☰ menu. */
 export async function chooseFromMenu(page: Page, item: string) {
   await page.getByRole("button", { name: "Menu", exact: true }).click();
-  await page.getByRole("button", { name: item, exact: true }).click();
+  await page.getByTestId("main-menu").getByRole("button", { name: item, exact: true }).click();
 }
 
 /** Opens Settings on one of its sections (they show one at a time) and returns the dialog. */

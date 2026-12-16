@@ -353,7 +353,7 @@ function AddForm({
           </select>
           <p className="text-muted">
             {templateInfo(template).name} goes on the page's locked background, under everything. Students can't move or
-            delete it. Switch on Edit the background in the Aa panel to change it.
+            delete it. Switch on Edit the background in the Settings panel (the gear) to change it.
           </p>
         </div>
       ) : kind === "worksheet" ? (

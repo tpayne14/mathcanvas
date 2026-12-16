@@ -12,7 +12,7 @@ import {
 import { useSettings } from "../settings/settings";
 import { speechInputSupported } from "../voice/recognition";
 import { micLevel, startVoice, stopVoice, toggleVoice, useVoice, type VoiceResult } from "../voice/voice";
-import { Button as BaseButton } from "./base";
+import { Button as BaseButton, Tooltip } from "./base";
 import { EquationView } from "./math/EquationView";
 import { MicMeter } from "./MicMeter";
 
@@ -349,15 +349,16 @@ export function VoiceStrip({
           )}
         </p>
       )}
-      <button
-        type="button"
-        title="Dismiss"
-        onClick={() => setHidden(r)}
-        className="-mr-1.5 ml-auto inline-flex size-[calc(var(--mc-size-target)_-_0.5rem)] shrink-0 items-center justify-center rounded-full text-muted hover:bg-surface-2 hover:text-fg"
-      >
-        <X size={16} aria-hidden="true" />
-        <span className="sr-only">Dismiss</span>
-      </button>
+      <Tooltip label={"Dismiss"}>
+        <button
+          type="button"
+          onClick={() => setHidden(r)}
+          className="-mr-1.5 ml-auto inline-flex size-[calc(var(--mc-size-target)_-_0.5rem)] shrink-0 items-center justify-center rounded-full text-muted hover:bg-surface-2 hover:text-fg"
+        >
+          <X size={16} aria-hidden="true" />
+          <span className="sr-only">Dismiss</span>
+        </button>
+      </Tooltip>
     </VoicePill>
   );
 }

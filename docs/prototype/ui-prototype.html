@@ -751,6 +751,8 @@
     bottom: 12px;
     z-index: 14;
     display: flex;
+    /* Zoom stands as a column, to leave more room for the board (owner list 16 December 2026, item 29). */
+    flex-direction: column;
     background: var(--bg);
     border: 1.5px solid var(--border);
     border-radius: 0.8em;
@@ -770,7 +772,7 @@
   }
   .zoom #zoom-fit {
     min-width: calc(3.6em * var(--tgt));
-    border-inline: 1px solid var(--line);
+    border-block: 1px solid var(--line);
   }
 
   /* Solving, written on the board under the equation */
@@ -1973,8 +1975,14 @@
         </svg>
         <span class="tb-label">Class</span>
       </button>
-      <button class="tb-btn" id="look-btn" aria-expanded="false" aria-haspopup="true" title="Text size and contrast">
-        <span aria-hidden="true" style="font-weight: 700">Aa</span><span class="sr">Text size and contrast</span>
+      <button class="tb-btn" id="look-btn" aria-expanded="false" aria-haspopup="true" title="Settings">
+        <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"
+          />
+          <circle cx="12" cy="12" r="3" />
+        </svg>
+        <span class="sr">Settings</span>
       </button>
       <div class="seg" role="group" aria-label="Mode">
         <button id="mode-student" aria-pressed="true">Student</button>
@@ -2000,9 +2008,9 @@
         <span class="focus-what">Editing the triangle · <kbd>Esc</kbd> also goes back</span>
       </div>
       <div class="zoom" id="zoom" role="group" aria-label="Zoom">
-        <button id="zoom-out" aria-label="Zoom out">−</button>
-        <button id="zoom-fit"><span id="zoom-pct">100%</span></button>
         <button id="zoom-in" aria-label="Zoom in">+</button>
+        <button id="zoom-fit"><span id="zoom-pct">100%</span></button>
+        <button id="zoom-out" aria-label="Zoom out">−</button>
       </div>
       <div class="pagebar" id="pagebar" role="group" aria-label="Pages" hidden>
         <button id="page-prev" aria-label="Previous page">‹</button>

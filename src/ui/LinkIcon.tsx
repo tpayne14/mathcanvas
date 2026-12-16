@@ -1,3 +1,4 @@
+import { Tooltip } from "./base";
 import { ExternalLink } from "lucide-react";
 import { useLayoutEffect, useRef, type RefObject } from "react";
 import type { CanvasController } from "../canvas";
@@ -49,18 +50,19 @@ export function LinkIcon({
   }, [canvas, id]);
 
   return (
-    <button
-      ref={button}
-      type="button"
-      tabIndex={-1}
-      data-testid="link-icon"
-      aria-label={`Details of ${name}`}
-      title="Show its details"
-      onClick={onOpen}
-      className="fixed top-0 left-0 z-[6] flex items-center justify-center rounded-md border border-border bg-bg text-[#1971c2] shadow-sm hover:bg-surface-2"
-      style={{ width: SIZE, height: SIZE, visibility: "hidden" }}
-    >
-      <ExternalLink size={18} strokeWidth={2.5} aria-hidden="true" />
-    </button>
+    <Tooltip label={"Show its details"}>
+      <button
+        ref={button}
+        type="button"
+        tabIndex={-1}
+        data-testid="link-icon"
+        aria-label={`Details of ${name}`}
+        onClick={onOpen}
+        className="fixed top-0 left-0 z-[6] flex items-center justify-center rounded-md border border-border bg-bg text-[#1971c2] shadow-sm hover:bg-surface-2"
+        style={{ width: SIZE, height: SIZE, visibility: "hidden" }}
+      >
+        <ExternalLink size={18} strokeWidth={2.5} aria-hidden="true" />
+      </button>
+    </Tooltip>
   );
 }

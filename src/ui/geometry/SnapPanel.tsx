@@ -1,6 +1,6 @@
 import { useId, type RefObject } from "react";
 import type { SnapSwitch } from "../../doc/geometryActions";
-import { SegmentedControl, Switch } from "../base";
+import { SegmentedControl, Switch, Tooltip } from "../base";
 import { ModePanel } from "../shell/ModePanel";
 
 const SNAPS: { which: SnapSwitch; label: string; hint: string }[] = [
@@ -127,20 +127,21 @@ export function SnapPanel(props: SnapPanelProps) {
           <label htmlFor={textId} className="text-(length:--mc-text-base)">
             Text size
           </label>
-          <select
-            id={textId}
-            data-testid="geometry-text-size"
-            title="How big the letters and measurements are written"
-            className="min-h-(--mc-size-target) rounded-(--mc-radius) border border-border bg-bg px-2 text-(length:--mc-text-base) text-fg"
-            value={props.textSize}
-            onChange={(e) => props.onTextSize(Number(e.target.value))}
-          >
-            {props.textSizes.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
+          <Tooltip label={"How big the letters and measurements are written"}>
+            <select
+              id={textId}
+              data-testid="geometry-text-size"
+              className="min-h-(--mc-size-target) rounded-(--mc-radius) border border-border bg-bg px-2 text-(length:--mc-text-base) text-fg"
+              value={props.textSize}
+              onChange={(e) => props.onTextSize(Number(e.target.value))}
+            >
+              {props.textSizes.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          </Tooltip>
         </div>
       </div>
     </ModePanel>

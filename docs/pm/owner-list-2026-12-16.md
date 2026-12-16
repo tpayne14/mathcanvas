@@ -37,10 +37,10 @@ Every batch is claimed on the board under "In progress" before work starts, and 
 
 ### S3. Tooltips, top bar and keyboard navigation (Sonnet)
 
-- [ ] **6, 18.** Every tooltip in the app is the same dark tooltip the Construct tool has: the geometry dock's tools, the zoom percentage button, and any other control still using the browser's `title` tooltip. Find them all (`title=` in `src/ui`), move them to the shared tooltip, and add a unit test that fails if a control uses a bare `title` instead.
-- [ ] **11.** The top bar's Aa button becomes a gear (Settings) icon, with the name "Settings".
-- [ ] **21.** A key moves the focus from the board to the toolbars and back: F6 cycles the regions (board, tools dock, command box, top bar, open panels), Shift+F6 backwards, as desktop apps do. Add it to the key hint, the shortcuts dialog and a voice command ("go to toolbar").
-- [ ] **29.** The zoom bar and the undo/redo bar stand vertically, to leave more room.
+- [x] **6, 18.** Every tooltip in the app is the same dark tooltip the Construct tool has: the geometry dock's tools, the zoom percentage button, and any other control still using the browser's `title` tooltip. Find them all (`title=` in `src/ui`), move them to the shared tooltip, and add a unit test that fails if a control uses a bare `title` instead.
+- [x] **11.** The top bar's Aa button becomes a gear (Settings) icon, with the name "Settings".
+- [x] **21.** A key moves the focus from the board to the toolbars and back: F6 cycles the regions (board, tools dock, command box, top bar, open panels), Shift+F6 backwards, as desktop apps do. Add it to the key hint, the shortcuts dialog and a voice command ("go to toolbar").
+- [x] **29.** The zoom bar and the undo/redo bar stand vertically, to leave more room.
 
 ### S4. Context bars (Sonnet; run before P5)
 
