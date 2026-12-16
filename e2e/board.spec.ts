@@ -1062,12 +1062,12 @@ test.describe("the SVG board", () => {
     await page.keyboard.press("ControlOrMeta+Z");
     await expect.poll(() => position("oval")).toEqual({ x: 360, y: 60 });
 
-    // Arrow keys move the focused object: 10 units, 1 with Shift, one undo step for the run.
+    // Arrow keys move the focused object: 10 units, 50 with Shift, one undo step for the run.
     await page.locator('.mc-objects > [data-object-id="pic"]').focus();
     await page.keyboard.press("ArrowRight");
     await page.keyboard.press("ArrowRight");
     await page.keyboard.press("Shift+ArrowDown");
-    await expect.poll(() => position("pic")).toEqual({ x: 620, y: 201 });
+    await expect.poll(() => position("pic")).toEqual({ x: 620, y: 250 });
     expect(await lastAnnouncement(page)).toMatch(/^Moved /);
     await expect(page.locator('.mc-objects > [data-object-id="pic"]')).toBeFocused();
     await page.keyboard.press("ControlOrMeta+Z");
