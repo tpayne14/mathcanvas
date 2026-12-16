@@ -166,8 +166,28 @@ Plan:
 
 1. The calculator object gets the same math field the equation object uses, for its input line, editable on the board (click or Enter to edit, as an equation). Its result shows under it and updates as you type, using the existing evaluation in `src/doc/calculator.ts`.
 2. The calculator's buttons keep working and type into that field, so switch, dwell and voice users lose nothing.
-3. Removing the keyboard in the details panel waits on the owner's answer about the big keyboard (see "Asked" below). Don't remove it in this batch.
+3. The calculator's keyboard in the details panel follows P8: shown only when a motor profile, switch scanning or dwell is on; everyone else types in the field and uses its virtual keyboard.
 4. Tests: an e2e test types `2+3*4` into the calculator on the board and sees 14; the existing calculator tests stay.
+
+### P8. The big math keyboard: only for motor needs, and laid out like a keyboard (Plan, Sonnet; after S1)
+
+- [ ] **38.**
+
+The owner's decision (16 December 2026): the big keyboard (`src/ui/math/BigKeyboard.tsx`, `bigKeyboard.ts`) and the calculator's keyboard in the details panel are hidden by default and appear only when a motor profile, switch scanning or dwell is on. Everyone else uses the equation field's virtual keyboard. And the big keyboard is reorganized: today it "looks like a collection of random buttons with no similarity to a regular keyboard".
+
+Plan:
+
+1. **When it shows:** one function, `bigKeyboardAvailable(settings)`, true when a motor profile, switch scanning or dwell is on (or the user turned it on by hand in Settings, which stays possible). Every place that offers the big keyboard or sets `mathVirtualKeyboardPolicy` (`MathField.tsx`) asks it. Migration: a user who had chosen the big keyboard keeps it (settings schema bump and migration test).
+2. **The layout**, in rows like a real keyboard, every key the same width unit (wide keys a multiple of it), rows aligned to one grid:
+   - Letters (text and variables) in QWERTY order, three rows, with Shift, Space, Backspace, Enter and arrows where a keyboard has them.
+   - A number pad on the right in phone/calculator order (7 8 9 / 4 5 6 / 1 2 3 / 0 . =) with + − × ÷ beside it, as on a full-size keyboard.
+   - Math keys in a separate block or tab ("Math"), in labelled groups: fraction, power, root, absolute value, parentheses; comparison (< ≤ = ≥ > ≠); then π, x, y and functions. Each group in a row, grouped visually with a heading.
+   - The prediction row stays above the keyboard, like a phone's suggestions.
+   - Tabs (ABC, 123 + Math) instead of one long panel if it doesn't fit; the last tab is remembered.
+3. **Switch scanning and dwell:** a row is a scan group and a key a scan item, so scanning goes row, then key, as now; keys keep 44 to 64 px with the target-size setting; every key has a spoken name.
+4. Keep the existing key ids and test ids where keys stay; update the tests that assert the old order with equally strict ones for the new.
+5. Tests: unit test of the key layout (every row the same total width, no key missing that was there before); an e2e test per input (click, keyboard, two-switch scanning, dwell) typing ½ + x² with it; axe in every theme; and an e2e test that it isn't offered with no motor setting on.
+6. Update the prototype if it shows the keyboard, and the screen-reader checklist.
 
 ## Opus: for the planner
 
@@ -179,5 +199,4 @@ These are on the board under "Needs a decision" as a Needs a plan line, for the 
 ## Asked: waiting on the owner
 
 - **19. Note bubbles** and **20. grid-aligned object positions:** what each should do.
-- **38. The big math keyboard** (and the details panel's keyboard in **52**): it was built for motor needs (big keys, prediction, switch scanning and dwell), which MathLive's virtual keyboard doesn't give. Remove it, or keep it only when a motor profile is on?
 - **49. Background and locking:** teacher locks need to know who is the teacher, which comes with Phase 3 (classes), now on hold. Remove "Put in the background" now and do the teacher lock in Phase 3?
