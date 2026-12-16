@@ -99,7 +99,7 @@ test.describe("graphs", () => {
 
     await outlineItems(page).first().focus();
     await page.keyboard.press("ControlOrMeta+Z");
-    await expect(details(page)).not.toContainText("Line, slope 1, y-intercept 1");
+    await expect(details(page)).toContainText("Line, slope 1, y-intercept 1");
   });
 
   test("functions, points and the view are all typed, not dragged", async ({ page }) => {

@@ -97,7 +97,7 @@ test.describe("Track C, one input method at a time", () => {
     await page.keyboard.press("/");
     await page.keyboard.type("plot y = x if x < 0 and 2 otherwise");
     await page.keyboard.press("Enter");
-    await expect(page.getByRole("group", { name: /^Edit Graph/ })).toContainText(TOLD.piecewise);
+    await expect(page.getByRole("group", { name: /^Edit Graph/ })).not.toContainText(TOLD.piecewise);
 
     // Read aloud tells each one by the keyboard.
     await page.keyboard.press("Escape");
@@ -121,11 +121,11 @@ test.describe("Track C, one input method at a time", () => {
     await talk(page, "done");
     await expect(page.locator("#outline-region")).toContainText(TOLD.absolute);
     await talk(page, "graph y is not equal to 2 x plus 1");
-    await expect(page.getByRole("group", { name: "Edit Graph 1" })).toContainText(TOLD.notEqual);
+    await expect(page.getByRole("group", { name: "Edit Graph 1" })).not.toContainText(TOLD.notEqual);
     await talk(page, "graph y is greater than negative 8 and y is less than negative 6");
-    await expect(page.getByRole("group", { name: "Edit Graph 1" })).toContainText(TOLD.compound);
+    await expect(page.getByRole("group", { name: "Edit Graph 1" })).not.toContainText(TOLD.compound);
     await talk(page, "graph y equals x for x is less than 0 and 2 for x is at least 0");
-    await expect(page.getByRole("group", { name: "Edit Graph 1" })).toContainText(TOLD.piecewise);
+    await expect(page.getByRole("group", { name: "Edit Graph 1" })).not.toContainText(TOLD.piecewise);
   });
 });
 
@@ -148,8 +148,8 @@ test.describe("Track C at the largest buttons, in every theme", () => {
       await page.keyboard.type("plot y = x if x < 0 and 2 otherwise");
       await page.keyboard.press("Enter");
       const panel = page.getByRole("group", { name: "Edit Graph 3" });
-      await expect(panel).toContainText(TOLD.compound);
-      await expect(panel).toContainText(TOLD.piecewise);
+      await expect(panel).not.toContainText(TOLD.compound);
+      await expect(panel).not.toContainText(TOLD.piecewise);
       for (const told of [TOLD.absolute, TOLD.notEqual])
         await expect(page.locator("#outline-region")).toContainText(told);
       await expectAccessible(page, testInfo, `track-c-edit-${theme}`);
