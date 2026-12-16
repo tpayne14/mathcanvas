@@ -12,6 +12,8 @@ Decisions and blockers only the owner can clear. Each says what it holds up.
 
 ### Needs a decision
 
+- **Needs a plan (the owner, 16 December 2026), for the Opus planner:** interactive algebra tiles: move tiles, snap them to each other's sides allowing for their sizes, add more from a bank, take them away to delete (like the Interactive graph editor); and tiles made from a function stay linked to it, so changing one updates the other. Items 41 and 43 of [`owner-list-2026-12-16.md`](owner-list-2026-12-16.md). Write the track in `phase2-plan.md` and the handoff as usual.
+
 - **Needs a plan:** the next roadmap item after Track N (2.22) is Phase 3 (classes), which is on hold until the owner finishes testing. No other planned Phase 2 step is left, so the worker takes loose ends and test flakes (handoff 3.3 and section 4). Added 14 December 2026.
 - **Phase 3 is on hold (owner, 14 December 2026):** "Wait, I have testing to do." Don't start Phase 3 or write its plan until the owner says so; carry on with loose ends and flakes. Nothing else needs a decision.
 
@@ -34,7 +36,7 @@ Decisions and blockers only the owner can clear. Each says what it holds up.
 
 ## In progress
 
-(Nothing claimed right now.)
+- **The owner's list of 16 December 2026** (54 bugs and changes, sorted in [`owner-list-2026-12-16.md`](owner-list-2026-12-16.md)): claimed 16 December 2026 by a third session, https://claude.ai/code/session_01DrsTcgVg3kd89gcrtD5GRr, which builds it batch by batch with Sonnet subagents. Batches S1 to S6 and plans P1 to P7. The Sonnet worker: please leave these items alone, and keep taking the loose ends in handoff 3.3 that aren't on that list.
 
 ---
 

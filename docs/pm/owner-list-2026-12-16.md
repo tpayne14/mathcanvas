@@ -1,0 +1,183 @@
+# The owner's list of 16 December 2026: bugs and changes
+
+**Written:** 16 December 2026, by a third Claude session (https://claude.ai/code/session_01DrsTcgVg3kd89gcrtD5GRr), at the owner's request. It sorts the owner's 54 items into batches. A batch is built by a Sonnet subagent of that session, one batch at a time per lane. Items marked **Plan** carry a plan below that the builder follows. Items marked **Opus** wait for the Opus planner. Items marked **Ask** wait for the owner.
+
+Every batch is claimed on the board under "In progress" before work starts, and moved to "Done" when pushed. The other Sonnet worker should leave these items alone while they are claimed.
+
+## How each batch is built
+
+1. Start from the latest `redesign`. Read `CLAUDE.md`, `docs/design-system.md` and section 2 of `docs/pm/sonnet-handoff.md` (the build rules) first.
+2. Build to the rules: tokens, 44 px targets 8 px apart, color never the only cue, nothing under 14 px; keyboard, voice, command box, switch scanning and dwell keep working; keep existing shortcuts, voice commands and test ids; settings changes bump the schema in `src/settings/settings.ts` with a migration test; board changes go through the command layer and Yjs.
+3. Add or update tests for each item: a unit test where the logic lives, an e2e test where the owner saw the bug. Never skip, delete or weaken a test; when an item deliberately changes behaviour, replace the old assertion with an equally strict one.
+4. Check before each push: `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test`, and the e2e specs the batch touched (`PW_CHROMIUM=/opt/pw-browsers/chromium npx playwright test <specs> --trace off`). The full e2e suite runs in CI on push; check the run when it finishes and fix failures in tests the batch touched.
+5. Commit one item or a few related items at a time, and push to `redesign` (`git push origin HEAD:redesign`; on a rejection, fetch, merge `origin/redesign`, recheck and push again; never force-push).
+6. Tick the item below (`[x]`) in the same commit. If an item changes a roadmap item, update `docs/roadmap.md` and `docs/roadmap-teachers.html`, and add "republish the teacher page" under "In progress" on the board (this session can't reach the published page).
+
+## Batches
+
+### S1. Math entry and graph functions (Sonnet)
+
+- [ ] **1.** Clicking inside an inline function box in a text object moves the cursor to that place.
+- [ ] **2.** The text object's key hint names Alt+= for a function.
+- [ ] **14.** Solving step by step shows the same math key buttons as the ordinary equation field (√ and the rest).
+- [ ] **44.** A ≠ graph and inequalities shade with the ordinary light fill, not hatching. Keep a non-color cue where the boundary differs (dashed edge for strict, solid for ≤ / ≥, and the ≠ line dashed), so color is never the only cue.
+- [ ] **45.** Absolute value: typing `|` inserts a plain bar, not a nested sub-box; the student types both bars. The pair is read as absolute value when it is parsed. Remove the illegible highlighted child box.
+- [ ] **46.** In a graph's function field, a compound inequality with `<=` or `>=` shows ≤ or ≥, not both signs.
+
+### S2. Add Object menu and command bar (Sonnet)
+
+- [ ] **3.** The tooltip of the keyboard button at the right of the Formula choice shows above the menu. If that button does the same as the blue keyboard button inside the field, remove the outer one.
+- [ ] **4.** The Image choice's file field looks like a modern upload button (a drop zone or a clear "Choose a picture" button, with the file name shown once chosen). Cancelling the system file picker leaves the Add Object menu open.
+- [ ] **9.** Voice from inside the command box works as well as the voice shortcut. Find why it is worse (focus, the box's text being sent along, a second recognizer) and make both go through the same path.
+- [ ] **10.** The command box is always wide enough for its placeholder and the `/` icon, at every text size.
+- [ ] **22.** By keyboard, Tab and the arrow keys reach every object type in the Add Object menu, not only the chosen one. (If they are a radio group, arrows move between them; make that discoverable in the hint, and make Tab order sensible.)
+- [ ] **31.** The command box says "What would you like to do?" (update tests and the prototype).
+- [ ] **42.** Command box errors show in their own panel that slides in from the left just under the command box, as wide as the box at most, with the text wrapping. Reduced motion: no slide. Still announced to screen readers.
+- [ ] **53.** On an iPhone the Add Object menu is big enough to use (check with Playwright's iPhone emulation: full width, targets 44 px, nothing clipped).
+
+### S3. Tooltips, top bar and keyboard navigation (Sonnet)
+
+- [ ] **6, 18.** Every tooltip in the app is the same dark tooltip the Construct tool has: the geometry dock's tools, the zoom percentage button, and any other control still using the browser's `title` tooltip. Find them all (`title=` in `src/ui`), move them to the shared tooltip, and add a unit test that fails if a control uses a bare `title` instead.
+- [ ] **11.** The top bar's Aa button becomes a gear (Settings) icon, with the name "Settings".
+- [ ] **21.** A key moves the focus from the board to the toolbars and back: F6 cycles the regions (board, tools dock, command box, top bar, open panels), Shift+F6 backwards, as desktop apps do. Add it to the key hint, the shortcuts dialog and a voice command ("go to toolbar").
+- [ ] **29.** The zoom bar and the undo/redo bar stand vertically, to leave more room.
+
+### S4. Context bars (Sonnet; run before P5)
+
+- [ ] **5.** Opening the More (three dots) menu on a geometry shape's context bar doesn't move the bar.
+- [ ] **7.** Context bars and docks keep the same layout whatever is toggled on: a toggled button takes no more room than when it is off (fixed widths, or the pressed state shown without extra text).
+- [ ] **8.** A click anywhere outside the More menu closes it, close to the menu too.
+- [ ] **12.** The text size buttons in the formula and text context bars show "A+" and "A−" (bigger / smaller), with names to match.
+- [ ] **13.** With an object selected, the arrow keys nudge it (Shift for a bigger step) instead of panning the view; Escape first to pan again. The Move and resize button shows only when a motor profile, switch scanning, dwell, or a larger button size is on. Make sure nudging is undoable as one step per key press or run, and said for screen readers.
+- [ ] **15.** With reduced motion, the graph's edit panel (and every other floating panel and menu opened from a context bar) appears at its place the first time, with no frame at the top left. Find the shared cause (positioned before measured) and fix it there.
+- [ ] **17.** A shape with text inside shows the text options in its context bar, and every shape shows its color options there.
+- [ ] **34.** The frame's "Empty frame" button works (or is removed if it has no meaning; say which in the commit).
+- [ ] **35.** "Make square" shows on a graph's context bar only when its plane isn't already square.
+- [ ] **36.** "Put in a frame" leaves the context bars; it stays in the right-click menu.
+
+### S5. Wires and the graph edit panel (Sonnet)
+
+- [ ] **23.** Wires connect by dragging from one connection point to another (check what N3 built and fill the gap), and wires are drawn behind every object on the board.
+- [ ] **24.** Dragging a wire's end to empty board removes the link. By clicks: click a connected point, then empty board, removes it. Undoable, and said.
+- [ ] **25.** Two settings: Show wires (on by default) and Show wire letters (off by default). Settings schema bump and migration test.
+- [ ] **26.** Wire letters show as a bare letter, no box (keep enough contrast: a halo in the board's color, not a box).
+- [ ] **27.** The graph's edit panel no longer shows each function's description; the details drawer still does.
+- [ ] **30.** Lines and arrows don't snap or attach to pen and highlighter strokes.
+- [ ] **37.** A table row linked to a graph with a missing value shows only the "not plotted" icon, with "Not plotted: missing x or y value" as its tooltip and accessible name. While the table is being edited the icon isn't drawn twice.
+
+### S6. Pages and the list drawer (Sonnet)
+
+- [ ] **47.** "Add a page" in the list drawer is an icon button with a tooltip.
+- [ ] **48.** Pages can be renamed (from the list drawer, the page controls, voice and the command box); the name is stored in the document through a command and shown where pages are listed.
+- [ ] **50.** A Delete page button: red (danger token), asks to confirm, undoable, not offered when there is only one page.
+- [ ] **51.** Print and Save as PDF (and the print-friendly worksheet) show what is on each page. Find why the pages come out empty, fix it, and add an e2e test that checks the printed pages hold the objects.
+
+### P1. Editing the color slots (Plan, Sonnet)
+
+- [ ] **16.**
+
+The owner's wish: clicking the color that is already chosen opens the palette, where every color slot of that tool can be changed; a small Reset button in the palette, shown only when a slot differs from the original, puts all slots back.
+
+Plan:
+
+1. Find where each tool's color slots come from (`src/doc/palette.ts`, the tools' settings, the color buttons in the dock and context bars). The slots stay a list of `NamedColor`s, so every color keeps a spoken name.
+2. Store changed slots per tool in settings (`colorSlots: Record<toolId, (string | null)[]>`, `null` = the default), with a schema bump and migration test. A document never depends on them: an object stores its color value as now.
+3. Choosing the already-chosen swatch (click, Enter, voice "change color", switch selection) opens the palette popover anchored to that swatch, with that slot marked as being edited. Picking a color replaces the slot and selects it. The palette is the existing named-color grid, so every choice has a name.
+4. The Reset button (small, still 44 px, "Reset colors") appears only when any slot of this tool is not the default; it restores them all and says so.
+5. Tests: unit tests of the slot store and reset; an e2e test that clicks the chosen color twice, changes a slot, sees it used for the next stroke, resets, and checks Reset has gone. Add the palette's key hint.
+
+### P2. Show functions on a graph (Plan, Sonnet)
+
+- [ ] **28.**
+
+The owner's wish: the functions shown on a graph ("Show equations") are typeset as math, and can be dragged, snapping to the sides of the graph.
+
+Plan:
+
+1. Draw each shown function with the same math rendering the equation objects use (the MathLive static markup or `mathPicture.tsx`), not plain text.
+2. Each label's place is stored on the graph as a side (`top`, `right`, `bottom`, `left`) and a position along it from 0 to 1, through a command (patchable field, Yjs, checked on load; missing = today's default place).
+3. Dragging a label moves it along the graph's edge; on release it snaps to the nearest side and stays clear of the other labels (stack them if two land on the same spot). By keyboard: focus the label, arrows move it along the side, and a key or command moves it to the next side; voice: "move label to the top".
+4. Labels keep the wire attachment points working (Track N): if a label is an attachment point, the point moves with it.
+5. Tests: the snap and stacking maths in a unit test, the command in `sync.test.ts`, an e2e drag and a keyboard move.
+
+### P3. Grouping pen strokes in the list drawer (Plan, Sonnet)
+
+- [ ] **32.**
+
+The owner's wish: in the list drawer, pen and highlighter strokes that belong together are one entry, not one per stroke.
+
+Plan:
+
+1. The grouping is computed for the list only; it changes nothing in the document. Write it as a pure function in `src/canvas/svg/` or `src/doc/` with unit tests: strokes group when they have the same tool, color and width, and each is within a gap (about 1.5 × the stroke height of the group, or a fixed board distance) of another stroke in the group, and they were drawn within a few seconds of each other or next to each other in the board order. Use a union-find over the strokes' padded bounding boxes so it stays fast with hundreds of strokes.
+2. A group shows as one entry ("Pen writing, 7 strokes, blue") that selects all its strokes; it can be expanded to list each stroke. Single strokes show as now.
+3. The reading order and the screen reader descriptions use the same grouping, so a word written with the pen is one thing to step over.
+4. Tests: unit tests for the grouping (a written word groups, two separate words don't, different colors don't); an e2e test that writes a few strokes and checks one entry in the list.
+
+### P4. Resizing a multi-selection together (Plan, Sonnet; after S4)
+
+- [ ] **33.**
+
+The owner's wish: after a multi-select there is one box with resize handles round all the selected objects, and dragging a handle resizes them all together, in proportion.
+
+Plan:
+
+1. Show the selection's bounding box with the same handles a single object has, when two or more objects are selected and all can be resized (leave out locked and background objects, and say so if some can't).
+2. A drag scales every object's position about the opposite handle and its size by the same factor (corner handles keep proportions; Shift as for one object). Use each object type's own resize logic (`src/canvas/svg/resizing.ts`) for its size, so text, equations and graphs resize as they do alone.
+3. The whole resize is one command batch and one undo step, synced through Yjs.
+4. The keyboard and switch way: the Move and resize mode (S4, item 13) works on the selection too.
+5. Tests: unit tests of the scaling maths; a property test that one undo puts every object back; an e2e drag of a corner on three objects.
+
+### P5. A multi-selection's context bar (Plan, Sonnet; after S4)
+
+- [ ] **40.**
+
+The owner's wish: with several objects selected, the context bar shows only the options all of them share.
+
+Plan:
+
+1. Give every context bar action an id and a list of the object types it applies to (it may already be implied by which bar shows it). Build each type's action set from that, in one place.
+2. For a selection, show the intersection of the action sets, in the usual order, plus the selection's own actions (align, group, delete, duplicate, resize together).
+3. A shared action applies to every selected object in one undo step. A toggle shows as on only when it is on for all, mixed otherwise (`aria-pressed="mixed"`).
+4. Tests: a unit test of the intersection for some type mixes (shape + text gets color and text size; graph + table gets the common ones only); an e2e test that selects a shape and a text and changes their color in one step.
+
+### P6. The Function tool's flyout and systems (Plan, Sonnet)
+
+- [ ] **39.**
+
+The owner's wish: choosing the Function tool opens a flyout with two choices, Function and System. A system holds several functions, with buttons to add and delete one. A system links to graphs; a linked system puts all its functions on the graph.
+
+Plan:
+
+1. Model: a new object type `system` (`src/doc/types.ts`): a list of functions (each a LaTeX string with a stable id), a font size, and `graphLink?`. Factories, commands (`addSystemFunction`, `removeSystemFunction`, `setSystemFunction`), the describe text ("System of 2 equations: …"), the Yjs storage, the load check, and `sync.test.ts` properties, all following how `equation` does it.
+2. Drawing: the functions stacked with a left brace, each in its own math field when edited.
+3. The tool: the Function tool's dock button opens a flyout (the same flyout the other dock tools with choices use) with Function and System; the last choice is remembered. Add the key hint, voice ("add a system"), the command box and the Add Object menu choice.
+4. Links: linking a system to a graph plots each of its functions on the graph (reuse the graph-link code of equations; a linked system's functions are in the graph's linked functions as a group). Unlinking takes them all away. The connection points of Track N give the system one port that carries all its functions.
+5. Its context bar: add function, delete function (the focused one, not offered when only one is left), text size, link to graph.
+6. Tests: unit, sync and describe tests; an e2e test that adds a system with two functions, links it to a graph and sees two curves; keyboard and voice paths.
+7. Roadmap: add it as a Phase 2 item, Done when finished, and update the teacher page (and mark it for republishing on the board).
+
+### P7. Typing into the calculator on the board (Plan, Sonnet; part waits on the owner)
+
+- [ ] **52.**
+
+The owner's wish: the calculator on the board takes typing like a function object does, and works it out.
+
+Plan:
+
+1. The calculator object gets the same math field the equation object uses, for its input line, editable on the board (click or Enter to edit, as an equation). Its result shows under it and updates as you type, using the existing evaluation in `src/doc/calculator.ts`.
+2. The calculator's buttons keep working and type into that field, so switch, dwell and voice users lose nothing.
+3. Removing the keyboard in the details panel waits on the owner's answer about the big keyboard (see "Asked" below). Don't remove it in this batch.
+4. Tests: an e2e test types `2+3*4` into the calculator on the board and sees 14; the existing calculator tests stay.
+
+## Opus: for the planner
+
+- **41. Algebra tiles you can move:** move tiles, snap them to each other's sides (allowing for their sizes), add more from a bank, and take them away to delete (like the Interactive graph editor).
+- **43. Tiles linked to their function:** tiles made from a function stay linked to it; changing one updates the other.
+
+These are on the board under "Needs a decision" as a Needs a plan line, for the Opus planner to write a track.
+
+## Asked: waiting on the owner
+
+- **19. Note bubbles** and **20. grid-aligned object positions:** what each should do.
+- **38. The big math keyboard** (and the details panel's keyboard in **52**): it was built for motor needs (big keys, prediction, switch scanning and dwell), which MathLive's virtual keyboard doesn't give. Remove it, or keep it only when a motor profile is on?
+- **49. Background and locking:** teacher locks need to know who is the teacher, which comes with Phase 3 (classes), now on hold. Remove "Put in the background" now and do the teacher lock in Phase 3?
