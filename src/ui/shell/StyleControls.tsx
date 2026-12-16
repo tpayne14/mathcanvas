@@ -174,12 +174,15 @@ export function FillChoice({
   onPick(fill: string | null): void;
 }) {
   const on = Boolean(fill);
+  // The selected objects differ (some filled, some not): neither on nor off.
+  const mixed = fill === undefined;
   return (
     <ControlGroup title="Fill">
-      <Tooltip label={on ? "Fill, on" : "Fill, off"}>
+      <Tooltip label={mixed ? "Fill, mixed" : on ? "Fill, on" : "Fill, off"}>
         <ToggleButton
           variant="quiet"
           pressed={on}
+          mixed={mixed}
           aria-label="Fill"
           onPressedChange={(pressed) => onPick(pressed ? fillFor(stroke ?? BLACK.value) : null)}
           className="flex-col gap-1 px-1"

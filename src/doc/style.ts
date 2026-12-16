@@ -40,6 +40,16 @@ export function combineParts(a: StyleParts, b: StyleParts): StyleParts {
   return { stroke: a.stroke || b.stroke, fill: a.fill || b.fill, width: a.width || b.width };
 }
 
+/** What every one of these objects can have changed (a multi-selection's style controls): the parts they share. */
+export function commonParts(objects: readonly DocObject[]): StyleParts {
+  if (!objects.length) return NO_STYLE;
+  return objects.map(styleParts).reduce((a, b) => ({
+    stroke: a.stroke && b.stroke,
+    fill: a.fill && b.fill,
+    width: a.width && b.width,
+  }));
+}
+
 /** A style as shown on the style toolbar. `null` (or `undefined` for fill) means "mixed". */
 export interface ShownStyle {
   readonly stroke: string | null;

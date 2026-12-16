@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createFrame, createGraph, createShape, createText, createTiles } from "../../doc/factories";
+import { createFrame, createGraph, createShape, createTable, createText, createTiles } from "../../doc/factories";
 import { barActions, showsMoveAndResize, type BarContext } from "./contextBarActions";
 
 const can = {
@@ -80,5 +80,35 @@ describe("Move and resize", () => {
     expect(showsMoveAndResize({ ...base, activeProfile: "ready-switch" })).toBe(true);
     expect(showsMoveAndResize({ ...base, activeProfile: "ready-eye-gaze" })).toBe(true);
     expect(showsMoveAndResize({ ...base, activeProfile: "ready-keyboard-only" })).toBe(false);
+  });
+
+  describe("a selection of several objects", () => {
+    const table = createTable({ id: "tb", position: { x: 0, y: 0 } });
+    const graph2 = createGraph({ id: "g2", position: { x: 0, y: 0 } });
+
+    it("offers the text size only when every object has text (a shape and a text: yes; a text and a graph: no)", () => {
+      expect(barActions(context([text, words]))).toContain("textSize");
+      expect(barActions(context([text, shape]))).not.toContain("textSize");
+      expect(barActions(context([text, graph]))).not.toContain("textSize");
+    });
+
+    it("offers the selection's own actions and none that belong to one object", () => {
+      const list = barActions(context([graph, graph2]));
+      expect(list).toEqual(["align", "readAloud", "more", "delete"]);
+      for (const mixed of [
+        [shape, text],
+        [graph, table],
+        [text, words, frame],
+      ]) {
+        const l = barActions(context(mixed));
+        expect(l).toEqual(expect.arrayContaining(["align", "more", "delete"]));
+        for (const single of ["edit", "solve", "listen", "makeSquare", "editText", "editTable", "describe", "rename"])
+          expect(l).not.toContain(single);
+      }
+    });
+
+    it("still offers Move and resize on a selection when a motor setting is on", () => {
+      expect(barActions(context([text, shape], { moveAndResize: true }))).toContain("move");
+    });
   });
 });
