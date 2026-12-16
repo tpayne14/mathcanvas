@@ -199,4 +199,29 @@ test.describe("the context bars", () => {
     const box = (await panel.boundingBox())!;
     expect(box.x + box.y).toBeGreaterThan(8);
   });
+
+  test("a selection of a shape and a text shows only what they share, and one color change is one undo step (item 40)", async ({
+    page,
+  }) => {
+    await openApp(page);
+    await focusBoard(page);
+    await addWithKeyboard(page, { kind: "Rectangle", x: 300, y: 300 });
+    await addWithKeyboard(page, { kind: "Text", text: "hello", x: 600, y: 300 });
+    await focusBoard(page);
+    await page.keyboard.press("ControlOrMeta+A");
+    const bar = page.getByTestId("context-bar");
+    await expect(bar).toBeVisible();
+    // Color is shared; fill and width are not (a text has neither); the text size is not (the rectangle has no words).
+    await expect(bar.getByRole("group", { name: "Color" })).toBeVisible();
+    await expect(bar.getByRole("group", { name: "Fill" })).toHaveCount(0);
+    await expect(bar.getByRole("group", { name: "Line width" })).toHaveCount(0);
+    await expect(bar.getByRole("button", { name: /make text bigger/i })).toHaveCount(0);
+    await bar.getByRole("button", { name: "Red" }).click();
+    const strokes = async () =>
+      (await boardObjects(page)).map((o) => (o as unknown as { style: { stroke: string } }).style.stroke);
+    await expect.poll(async () => new Set(await strokes()).size).toBe(1);
+    expect((await strokes())[0]).not.toBe("#1e1e1e");
+    await page.keyboard.press("ControlOrMeta+Z");
+    await expect.poll(async () => (await strokes()).every((s) => s === "#1e1e1e")).toBe(true);
+  });
 });

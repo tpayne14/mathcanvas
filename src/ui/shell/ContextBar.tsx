@@ -67,7 +67,7 @@ import { placeBar } from "./contextBarPlacement";
 import { stepFontSize } from "./textSizes";
 import { ALIGNMENTS, type Align } from "./alignObjects";
 import { rememberTextSize, useMediaQuery } from "../../settings/settings";
-import { barActions, showsMoveAndResize, type BarAction, type BarContext } from "./contextBarActions";
+import { barActions, hasTextSize, showsMoveAndResize, type BarAction, type BarContext } from "./contextBarActions";
 import { isSquareGraph } from "../math/squareGraph";
 
 /**
@@ -92,6 +92,7 @@ export function ContextBar({
   onLink,
   onCommand,
   onFontSize,
+  onFontSizes,
   frameHasContents,
   onAlign,
   onDescribe,
@@ -119,6 +120,8 @@ export function ContextBar({
   onCommand?(text: string): void;
   /** Sets a text or equation's size (Bigger and Smaller). */
   onFontSize?(id: string, size: number): void;
+  /** Sets several objects' sizes in one step (a multi-selection's Bigger and Smaller). */
+  onFontSizes?(sizes: readonly { id: string; size: number }[]): void;
   /** For a selected frame: something is inside it (Empty frame is offered only then). */
   frameHasContents?: boolean;
   /** Lines the selected objects up (Align, for two or more). */
@@ -556,7 +559,7 @@ export function ContextBar({
     />
   );
   const textStep = () =>
-    only && onFontSize && (only.type === "text" || only.type === "equation" || only.type === "shape")
+    (only ? onFontSize : onFontSizes) && objects.length && objects.every(hasTextSize)
       ? ([1, -1] as const).map((d) => {
           const tip = d === 1 ? "Make text bigger" : "Make text smaller";
           const name = `${d === 1 ? "A+" : "A\u2212"}, ${tip.toLowerCase()}`;
@@ -569,10 +572,18 @@ export function ContextBar({
               aria-label={name}
               className="px-2"
               onClick={() => {
-                const size = stepFontSize(only.fontSize ?? 20, d);
-                if (only.type !== "shape") rememberTextSize(only.type, size);
-                onFontSize(only.id, size);
-                announce(`Text size ${size}`);
+                const sizes = objects.map((o) => ({
+                  id: o.id,
+                  size: stepFontSize(
+                    (o.type === "text" || o.type === "equation" || o.type === "shape" ? o.fontSize : 20) ?? 20,
+                    d,
+                  ),
+                }));
+                if (only) {
+                  if (only.type !== "shape") rememberTextSize(only.type as "text" | "equation", sizes[0]!.size);
+                  onFontSize!(only.id, sizes[0]!.size);
+                } else onFontSizes!(sizes);
+                announce(only ? `Text size ${sizes[0]!.size}` : `Text size changed for ${objects.length} objects`);
               }}
             >
               {d === 1 ? "A+" : "A\u2212"}
@@ -662,7 +673,7 @@ export function ContextBar({
       describe: Boolean(onDescribe),
       replace: Boolean(onReplace),
       rename: Boolean(onRename),
-      fontSize: Boolean(onFontSize),
+      fontSize: Boolean(only ? onFontSize : onFontSizes),
       align: Boolean(onAlign),
       read: Boolean(onRead),
     },

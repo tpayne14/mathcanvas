@@ -129,7 +129,7 @@ Plan:
 
 ### P5. A multi-selection's context bar (Plan, Sonnet; after S4)
 
-- [ ] **40.**
+- [x] **40.**
 
 The owner's wish: with several objects selected, the context bar shows only the options all of them share.
 

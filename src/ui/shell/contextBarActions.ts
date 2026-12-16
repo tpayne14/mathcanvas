@@ -43,6 +43,18 @@ export type BarAction =
   | "more"
   | "delete";
 
+/** An object whose text can be made bigger or smaller (the text size action). */
+export function hasTextSize(o: DocObject): boolean {
+  return o.type === "text" || o.type === "equation" || (o.type === "shape" && Boolean(o.text));
+}
+
+/**
+ * A selection of several objects gets the actions all of them share (the same rule as one object's: Text size
+ * when every one has text, Read aloud) plus the selection's own: Align, Move and resize, More (Duplicate, Lock)
+ * and Delete. The style controls (color, fill, width, bold) come first, from `commonParts` in doc/style.ts.
+ * "Resize together" is added here later, with Move and resize.
+ */
+
 /** What the bar's owner can do (which callbacks it was given) and the settings that change what shows. */
 export interface BarContext {
   readonly objects: readonly DocObject[];
@@ -131,14 +143,7 @@ export function barActions(ctx: BarContext): BarAction[] {
   add("align", objects.length > 1 && can.align);
   // A shape with words in it has the text options: edit them, and make them bigger or smaller.
   add("editShapeText", only?.type === "shape" && Boolean(only.text));
-  add(
-    "textSize",
-    Boolean(
-      only &&
-      can.fontSize &&
-      (only.type === "text" || only.type === "equation" || (only.type === "shape" && only.text)),
-    ),
-  );
+  add("textSize", can.fontSize && objects.every(hasTextSize));
   add("emptyFrame", only?.type === "frame" && ctx.frameHasContents);
   add("readAloud", can.read);
   add("move", ctx.moveAndResize);

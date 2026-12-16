@@ -35,7 +35,7 @@ import {
 import { estimatedBounds } from "./doc/frameActions";
 import { describeLink, effectiveLinks, linkKey, linksOf, portKey } from "./doc/connections";
 import { canLink, linkOf } from "./doc/links";
-import { combineParts, NO_STYLE, shownStyleOf, styleParts } from "./doc/style";
+import { commonParts, shownStyleOf } from "./doc/style";
 import type {
   DocObject,
   Equation,
@@ -1213,11 +1213,16 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
 
   // The style toolbar: for the drawing tool in hand, or for what's selected.
   const toolStyle = placement ? undefined : TOOL_STYLE[tool];
-  const styled = tool === "select" && !placement ? selectedObjects.filter((o) => styleParts(o) !== NO_STYLE) : [];
+  // Several objects show only the style controls all of them share (a shape and a graph: none).
+  const styleParts = commonParts(selectedObjects);
+  const styled =
+    tool === "select" && !placement && (styleParts.stroke || styleParts.fill || styleParts.width)
+      ? selectedObjects
+      : [];
   const styleBar = styled.length
     ? {
         label: styled.length === 1 ? `Style of ${displayName(styled[0]!)}` : `Style of ${styled.length} objects`,
-        parts: styled.map(styleParts).reduce(combineParts, NO_STYLE),
+        parts: styleParts,
         value: shownStyleOf(styled),
       }
     : null;
@@ -1699,6 +1704,9 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                   onLink={() => focusInSidebar(() => linkField.current)}
                   onCommand={(text) => runTypedCommand(text)}
                   onFontSize={(id, size) => actions.setFontSize(id, size)}
+                  onFontSizes={(sizes) =>
+                    actions.applyChanges(sizes.map((s) => ({ kind: "update", id: s.id, patch: { fontSize: s.size } })))
+                  }
                   frameHasContents={
                     selectedObjects.length === 1 &&
                     selectedObjects[0]!.type === "frame" &&
