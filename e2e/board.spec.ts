@@ -524,6 +524,35 @@ test.describe("the SVG board", () => {
     }
   });
 
+  test("a click inside a formula in text puts the cursor where it was clicked", async ({ page }) => {
+    await openBoard(page);
+    await page.getByRole("button", { name: "Text", exact: true }).click();
+    const box = (await page.locator(".mc-board").boundingBox())!;
+    await page.mouse.click(box.x + 200, box.y + 300);
+    await page.keyboard.type("Sum ");
+    await page.keyboard.press("Alt+Equal");
+    const formula = page.locator(".mc-rich-text-editor math-field");
+    await expect(formula).toBeFocused();
+    await page.keyboard.type("1+2+3+4+5+6");
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowRight");
+    await expect(formula).not.toBeFocused();
+    // The key hint names the key that started the formula.
+    await expect(page.getByTestId("key-hint")).toContainText("Alt+=");
+    const f = (await formula.boundingBox())!;
+    const value = () => formula.evaluate((el) => (el as unknown as { value: string }).value);
+    // Near the start, then near the end: the character typed next goes there, not always at the end.
+    await page.mouse.click(f.x + f.width * 0.1, f.y + f.height / 2);
+    await expect(formula).toBeFocused();
+    await page.keyboard.type("A");
+    expect((await value()).indexOf("A")).toBeLessThanOrEqual(2);
+    await page.mouse.click(f.x + f.width * 0.9, f.y + f.height / 2);
+    await page.keyboard.type("B");
+    const typed = await value();
+    expect(typed.indexOf("B")).toBeGreaterThan(typed.indexOf("A") + 6);
+    expect(typed.indexOf("B")).toBeLessThan(typed.length - 2);
+  });
+
   test("a click on the selected object picks the one behind it there; a double-click still edits the front one", async ({
     page,
   }) => {

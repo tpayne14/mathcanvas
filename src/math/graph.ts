@@ -513,9 +513,6 @@ function describeOnNumberLine(fn: GraphFunction, graph: Described): string {
   return describeSolution(solveNumberLine(parsed, parameterValues(graph.parameters), view), parsed.variable, view);
 }
 
-/** The shading's pattern, said, for what the region is: the same pattern GraphView paints. */
-const PATTERN_WORDS = { and: "cross-hatching", or: "horizontal lines" } as const;
-
 /** A piecewise function in words: each piece with where it holds, where its ends are (open or closed), then its overall shape. */
 function describePiecewise(parsed: Readable, curve: string, values: ParameterValues, viewport: Viewport): string {
   const pieces = parsed.piecewise?.pieces ?? [];
@@ -550,9 +547,9 @@ function describeReadable(parsed: Readable, dash: boolean | undefined, values: P
     const where = holes.map((h) => `Hole, an open circle, at ${formatPair(h.x, h.y)}`).join(". ");
     return `${dash ? `${curve}, drawn dashed` : curve}${where ? `. ${where}` : ""}`;
   }
-  // ≠ holds on both sides of its boundary and never on it: told by its hatching and its dashes as well as its color.
+  // ≠ holds on both sides of its boundary and never on it: told by its dashed boundary as well as its color.
   if (parsed.inequality.sign === 0) {
-    return `${bothSides(parsed, values, viewport)}, with hatching. The boundary itself is dashed: not included. Boundary: ${curve}`;
+    return `${bothSides(parsed, values, viewport)}. The boundary itself is dashed: not included. Boundary: ${curve}`;
   }
   const edge = parsed.inequality.strict ? "dashed: not included" : "solid: included";
   return `${shadedSide(parsed, parsed.inequality, values, viewport)}, which is ${edge}. Boundary: ${curve}`;
@@ -563,7 +560,7 @@ const SIDE_PAIRS: readonly (readonly [string, string])[] = [
   ["to the right of", "to the left of"],
 ];
 
-/** A compound function (inequalities joined by and, or or) in words: where it's shaded, its pattern, and each part. */
+/** A compound function (inequalities joined by and, or or) in words: where it's shaded, and each part. */
 function describeCompound(shape: Extract<Shape, { ok: true }>, values: ParameterValues, viewport: Viewport): string {
   const sides = shape.parts.map((part) =>
     part.inequality && part.inequality.sign !== 0 ? shadedSide(part, part.inequality, values, viewport) : "",
@@ -577,13 +574,12 @@ function describeCompound(shape: Extract<Shape, { ok: true }>, values: Parameter
     : both
       ? "Shaded beyond the boundaries, on the far side of each"
       : "Shaded where any of them holds";
-  const pattern = PATTERN_WORDS[shape.mode as "and" | "or"];
   const ordinal = ["First", "Second", "Third", "Fourth", "Fifth"];
   const parts = shape.parts.map((part, i) => {
     const name = shape.parts.length > 1 && i < ordinal.length ? `${ordinal[i]} part` : `Part ${i + 1}`;
     return `${name}: ${describeReadable(part, false, values, viewport)}`;
   });
-  return `${where}, with ${pattern}. ${parts.join(". ")}`;
+  return `${where}. ${parts.join(". ")}`;
 }
 
 export function describeFunction(fn: GraphFunction, graph: Described): string {

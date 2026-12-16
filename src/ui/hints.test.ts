@@ -27,6 +27,12 @@ describe("key hints", () => {
     expect(hintText(hintFor({ kind: "selection" })!)).toContain("Del to delete");
   });
 
+  it("names Alt+= for a function or formula in a text object", () => {
+    expect(hintText(hintFor({ kind: "editing", editor: "text" })!)).toBe(
+      "Enter new line · Alt+= a function or formula · Esc done",
+    );
+  });
+
   it("tells how algebra tiles are added, with no keys on a touch device", () => {
     const hint = hintFor({ kind: "editing", editor: "tiles" })!;
     expect(hintText(hint)).toBe(

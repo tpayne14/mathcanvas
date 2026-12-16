@@ -70,8 +70,8 @@ async function command(page: Page, text: string) {
 /** What each of the four is told as, once it is on a graph. */
 const TOLD = {
   absolute: "V-shape opening upward",
-  notEqual: "Shaded above and below the boundary, with hatching",
-  compound: "Shaded between the boundaries, with cross-hatching",
+  notEqual: "Shaded above and below the boundary",
+  compound: "Shaded between the boundaries",
   piecewise: "Piecewise function in 2 pieces",
 };
 
@@ -108,7 +108,8 @@ test.describe("Track C, one input method at a time", () => {
     const spoken = () => page.evaluate(() => (window as unknown as { __spoken?: string[] }).__spoken ?? []);
     await expect.poll(async () => (await spoken()).join(" ")).toContain("V-shape opening upward");
     const all = (await spoken()).join(" ");
-    for (const part of ["not equal", "cross-hatching", "Piecewise function in 2 pieces"]) expect(all).toContain(part);
+    for (const part of ["not equal", "Shaded between the boundaries", "Piecewise function in 2 pieces"])
+      expect(all).toContain(part);
     expect(await presses(page)).toBe(0);
   });
 

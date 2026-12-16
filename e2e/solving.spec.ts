@@ -54,6 +54,26 @@ async function talk(page: Page, ...words: string[]) {
 }
 
 test.describe("solving step by step, on the board", () => {
+  test("the bar has the same math keys as the formula field, and they type into the box in use", async ({ page }) => {
+    await openApp(page);
+    await startSolving(page, "2x+3=7", 300);
+    await expect(left(page)).toBeFocused();
+    const keys = page.getByRole("toolbar", { name: "Math keys" });
+    for (const name of ["Fraction", "Power", "Square root", "Pi", "Math keyboard"]) {
+      await expect(keys.getByRole("button", { name })).toBeVisible();
+    }
+    // The key goes into the box that was typed in last, and the focus stays in it.
+    await keys.getByRole("button", { name: "Square root" }).click();
+    await expect(left(page)).toBeFocused();
+    await expect(left(page)).toHaveJSProperty("value", "\\sqrt{\\placeholder{}}");
+    await page.keyboard.type("4");
+    await expect(left(page)).toHaveJSProperty("value", "\\sqrt4");
+    await right(page).focus();
+    await keys.getByRole("button", { name: "Pi" }).click();
+    await expect(right(page)).toHaveJSProperty("value", "\\pi");
+    await expect(right(page)).toBeFocused();
+  });
+
   test("two fields, Tab between them, marks, a hint line, and the steps stay when it stops", async ({
     page,
   }, testInfo) => {

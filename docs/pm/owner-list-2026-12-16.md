@@ -17,12 +17,12 @@ Every batch is claimed on the board under "In progress" before work starts, and 
 
 ### S1. Math entry and graph functions (Sonnet)
 
-- [ ] **1.** Clicking inside an inline function box in a text object moves the cursor to that place.
-- [ ] **2.** The text object's key hint names Alt+= for a function.
-- [ ] **14.** Solving step by step shows the same math key buttons as the ordinary equation field (√ and the rest).
-- [ ] **44.** A ≠ graph and inequalities shade with the ordinary light fill, not hatching. Keep a non-color cue where the boundary differs (dashed edge for strict, solid for ≤ / ≥, and the ≠ line dashed), so color is never the only cue.
-- [ ] **45.** Absolute value: typing `|` inserts a plain bar, not a nested sub-box; the student types both bars. The pair is read as absolute value when it is parsed. Remove the illegible highlighted child box.
-- [ ] **46.** In a graph's function field, a compound inequality with `<=` or `>=` shows ≤ or ≥, not both signs.
+- [x] **1.** Clicking inside an inline function box in a text object moves the cursor to that place.
+- [x] **2.** The text object's key hint names Alt+= for a function.
+- [x] **14.** Solving step by step shows the same math key buttons as the ordinary equation field (√ and the rest).
+- [x] **44.** A ≠ graph and inequalities shade with the ordinary light fill, not hatching. Keep a non-color cue where the boundary differs (dashed edge for strict, solid for ≤ / ≥, and the ≠ line dashed), so color is never the only cue.
+- [x] **45.** Absolute value: typing `|` inserts a plain bar, not a nested sub-box; the student types both bars. The pair is read as absolute value when it is parsed. Remove the illegible highlighted child box.
+- [x] **46.** In a graph's function field, a compound inequality with `<=` or `>=` shows ≤ or ≥, not both signs.
 
 ### S2. Add Object menu and command bar (Sonnet)
 

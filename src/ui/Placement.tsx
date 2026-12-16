@@ -1,5 +1,5 @@
 import type { MathfieldElement } from "mathlive";
-import { Check, Hand, Keyboard } from "lucide-react";
+import { Check, Hand } from "lucide-react";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
 import type { CanvasController } from "../canvas";
 import {
@@ -17,22 +17,8 @@ import type { InlineEdit, Placed } from "./inlineEdit";
 import type { PlacementTool } from "./tools";
 import { onVirtualReturn } from "./math/virtualReturn";
 import { useKeyboardInset } from "./math/useKeyboardInset";
-import { bigKeyboardChosen, showMathKeyboard } from "./math/keyboardPolicy";
-
-/** What the island under a formula inserts (the canvas's Placing a formula). */
-const INSERTS = [
-  { name: "Fraction", shown: "a⁄b", latex: "\\frac{#@}{#?}" },
-  { name: "Power", shown: "x²", latex: "#@^{#?}" },
-  { name: "Square root", shown: "√", latex: "\\sqrt{#0}" },
-  { name: "Pi", shown: "π", latex: "\\pi" },
-  // Cases, for a graph's piecewise function: y = then this, an expression and where it holds on each row.
-  {
-    name: "Piecewise",
-    shown: "{",
-    latex: "\\begin{cases}\\placeholder{}&\\placeholder{}\\\\\\placeholder{}&\\placeholder{}\\end{cases}",
-    graphOnly: true,
-  },
-] as const satisfies readonly { name: string; shown: string; latex: string; graphOnly?: boolean }[];
+import { bigKeyboardChosen } from "./math/keyboardPolicy";
+import { MathInsertKeys } from "./math/InsertKeys";
 
 /** A drag shorter than this (screen pixels) is a click: the graph gets its default size. */
 const CLICK_SLOP = 8;
@@ -311,36 +297,7 @@ export function InlineMathEditor(props: {
           style={{ maxWidth: Math.max(160, window.innerWidth - at.x - 8) }}
           onMouseDown={(e) => e.preventDefault()}
         >
-          {INSERTS.filter((item) => isGraph || !("graphOnly" in item)).map((item) => (
-            <Button
-              key={item.name}
-              variant="quiet"
-              // The visible symbol is in the name too (WCAG 2.5.3), so someone who says what they see is understood.
-              aria-label={
-                item.shown.length > 1 && /[a-z]/i.test(item.shown)
-                  ? `${item.shown} ${item.name.toLowerCase()}`
-                  : item.name
-              }
-              tooltip={item.name}
-              className="px-1.5 font-sans text-[1.0625rem]"
-              onClick={() => {
-                field.current?.executeCommand(["insert", item.latex]);
-                field.current?.focus();
-              }}
-            >
-              <span aria-hidden="true">{item.shown}</span>
-            </Button>
-          ))}
-          <Button
-            variant="quiet"
-            iconOnly
-            icon={<Keyboard size={20} />}
-            aria-label="Math keyboard"
-            onClick={() => {
-              showMathKeyboard(true);
-              field.current?.focus();
-            }}
-          />
+          <MathInsertKeys target={() => field.current} graph={isGraph} />
           <span aria-hidden="true" className="mx-0.5 w-px self-stretch bg-line" />
           {interactive ? (
             <Button

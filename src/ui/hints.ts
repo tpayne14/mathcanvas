@@ -53,7 +53,7 @@ export const TOOL_HINTS: Record<AppTool, Hint> = {
 };
 
 export const EDITOR_HINTS: Record<EditorKind, Hint> = {
-  text: [key("Enter", "new line"), key("Esc", "done")],
+  text: [key("Enter", "new line"), key("Alt+=", "a function or formula"), key("Esc", "done")],
   formula: [
     words("Type the math"),
     key("Enter", "done"),

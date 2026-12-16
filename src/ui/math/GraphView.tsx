@@ -6,7 +6,6 @@ import { useGraphSound } from "../../audio/graphSound";
 import { graphLineWidth, graphTextSize } from "../../doc/factories";
 import type { Graph, Viewport } from "../../doc/types";
 import { PiecewiseMarks } from "./PiecewiseMarks";
-import { HATCH_ALPHA, onPattern, type Pattern } from "./hatch";
 import { parseShape, shapeHolds, type ParameterValues, type Shape } from "../../math/functions";
 import { parameterValues } from "../../math/graph";
 import { traceImplicit } from "../../math/implicit";
@@ -69,8 +68,6 @@ const SHADE_ALPHA = 0.22;
 interface Region {
   holds(x: number, y: number): boolean;
   color: readonly [number, number, number];
-  /** Shaded in this pattern instead of a plain fill. */
-  pattern?: Pattern;
 }
 
 function rgbOf(hex: string): [number, number, number] {
@@ -117,10 +114,9 @@ function paintRegionsIn(
       const x = left + ((i + 0.5) / width) * (right - left);
       let [r, g, b, a] = [0, 0, 0, 0];
       for (const region of regions) {
-        if (region.pattern && !onPattern(region.pattern, i, j)) continue;
         if (!region.holds(x, y)) continue;
         // This layer over what's there so far.
-        const alpha = region.pattern ? HATCH_ALPHA : SHADE_ALPHA;
+        const alpha = SHADE_ALPHA;
         const out = alpha + a * (1 - alpha);
         const keep = (a * (1 - alpha)) / out;
         r = region.color[0] * (alpha / out) + r * keep;
@@ -139,20 +135,12 @@ function paintRegionsIn(
 }
 
 /**
- * Where a function's inequality (or inequalities, joined by and or or) holds, in its color: a plain fill for one,
- * diagonal hatching for ≠, cross-hatching for "and" and horizontal lines for "or", so none needs its color to be told.
+ * Where a function's inequality (or inequalities, joined by and or or) holds, in its color: always the ordinary light
+ * fill. What tells them without color is the boundary: dashed when it isn't included (< , > and ≠), solid when it is.
  */
 function regionOf(shape: Extract<Shape, { ok: true }>, values: ParameterValues, color: string): Region | null {
   if (!shape.parts.some((part) => part.inequality)) return null;
-  const pattern: Pattern | undefined =
-    shape.mode === "and"
-      ? "cross"
-      : shape.mode === "or"
-        ? "horizontal"
-        : shape.parts[0]!.inequality?.sign === 0
-          ? "diagonal"
-          : undefined;
-  return { holds: shapeHolds(shape, values), color: rgbOf(color), ...(pattern ? { pattern } : {}) };
+  return { holds: shapeHolds(shape, values), color: rgbOf(color) };
 }
 
 /** Each inequality's region, in its color: where it holds. */

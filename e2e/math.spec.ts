@@ -226,6 +226,49 @@ test.describe("graphs", () => {
     expect(Math.abs(y - 2.75)).toBeLessThan(0.15);
   });
 
+  test("the | key types one plain bar, so the student types both and the pair is an absolute value", async ({
+    page,
+  }) => {
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Graph", latex: "y=x" });
+    const box = (await mathOnBoard(page).boundingBox())!;
+    await page.mouse.dblclick(box.x + box.width * 0.25, box.y + box.height * 0.25);
+    const panel = page.getByTestId("graph-edit");
+    const field = panel.getByTestId("graph-function").first();
+    await field.focus();
+    await page.keyboard.press("ControlOrMeta+A");
+    await page.keyboard.press("Backspace");
+    await page.keyboard.type("y=");
+    await page.keyboard.press("Shift+Backslash");
+    // One bar, with no pair and no box between: nothing nested.
+    await expect(field).toHaveJSProperty("value", "y=|");
+    await page.keyboard.type("x-2");
+    await page.keyboard.press("Shift+Backslash");
+    await page.keyboard.type("+1");
+    await expect(field).toHaveJSProperty("value", "y=|x-2|+1");
+    await expect(panel).toContainText("V-shape opening upward, vertex (2, 1)");
+  });
+
+  test("<= and >= typed as text show ≤ and ≥ only, in a compound inequality too", async ({ page }) => {
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Graph", latex: "y=x" });
+    const box = (await mathOnBoard(page).boundingBox())!;
+    await page.mouse.dblclick(box.x + box.width * 0.25, box.y + box.height * 0.25);
+    const panel = page.getByTestId("graph-edit");
+    const field = panel.getByTestId("graph-function").first();
+    await field.focus();
+    await page.keyboard.press("ControlOrMeta+A");
+    await page.keyboard.press("Backspace");
+    // A phone's keyboard sends the two characters as text, not as key presses.
+    for (const ch of "0<=y<=x") await page.keyboard.insertText(ch);
+    await expect(field).toHaveJSProperty("value", "0\\le y\\le x");
+    await page.keyboard.press("ControlOrMeta+A");
+    await page.keyboard.press("Backspace");
+    for (const ch of "2>=y>=-3") await page.keyboard.insertText(ch);
+    await expect(field).toHaveJSProperty("value", "2\\ge y\\ge-3");
+    await expect(panel).toContainText("Shaded between the boundaries");
+  });
+
   test("an equation that can't be graphed explains why", async ({ page }) => {
     await openApp(page);
     // An and needs inequalities on both sides (0 < y < x, once refused, is graphed now: see graphing-gaps.spec.ts).
@@ -233,12 +276,12 @@ test.describe("graphs", () => {
     await expect(page.locator("#details-region")).toContainText("Each part of an and must be an inequality");
   });
 
-  test("a chain of inequalities is graphed: shaded between its two boundaries, in cross-hatching", async ({ page }) => {
+  test("a chain of inequalities is graphed: shaded between its two boundaries", async ({ page }) => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Graph", latex: "0<y<x" });
     await outlineItems(page).first().click();
     await expect(details(page)).toContainText(
-      "Shaded between the boundaries, with cross-hatching. First part: Shaded above the boundary, which is dashed: not included. Boundary: Horizontal line at y = 0. Second part: Shaded below the boundary, which is dashed: not included. Boundary: Line, slope 1",
+      "Shaded between the boundaries. First part: Shaded above the boundary, which is dashed: not included. Boundary: Horizontal line at y = 0. Second part: Shaded below the boundary, which is dashed: not included. Boundary: Line, slope 1",
     );
   });
 

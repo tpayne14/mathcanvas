@@ -267,25 +267,25 @@ describe("inequalities", () => {
   it.each([
     [
       "y\\ne 2x+1",
-      "Shaded above and below the boundary, with hatching. The boundary itself is dashed: not included. Boundary: Line, slope 2, y-intercept 1, passes through (0, 1) and (1, 3)",
+      "Shaded above and below the boundary. The boundary itself is dashed: not included. Boundary: Line, slope 2, y-intercept 1, passes through (0, 1) and (1, 3)",
     ],
     [
       "x\\ne 3",
-      "Shaded to the left and right of the boundary, with hatching. The boundary itself is dashed: not included. Boundary: Vertical line at x = 3",
+      "Shaded to the left and right of the boundary. The boundary itself is dashed: not included. Boundary: Vertical line at x = 3",
     ],
     [
       "x^2+y^2\\ne 25",
-      "Shaded inside and outside the boundary, with hatching. The boundary itself is dashed: not included. Boundary: Circle, center (0, 0), radius 5",
+      "Shaded inside and outside the boundary. The boundary itself is dashed: not included. Boundary: Circle, center (0, 0), radius 5",
     ],
     [
       "x^3+y^3\\ne 8",
-      "Shaded everywhere except on the boundary, with hatching. The boundary itself is dashed: not included. Boundary: Curve, crosses the x-axis at x = 2, crosses the y-axis at y = 2",
+      "Shaded everywhere except on the boundary. The boundary itself is dashed: not included. Boundary: Curve, crosses the x-axis at x = 2, crosses the y-axis at y = 2",
     ],
     [
       "y\\ne |x|",
-      "Shaded above and below the boundary, with hatching. The boundary itself is dashed: not included. Boundary: V-shape opening upward, vertex (0, 0), slope -1 to the left and 1 to the right, y-intercept 0, touches the x-axis at x = 0",
+      "Shaded above and below the boundary. The boundary itself is dashed: not included. Boundary: V-shape opening upward, vertex (0, 0), slope -1 to the left and 1 to the right, y-intercept 0, touches the x-axis at x = 0",
     ],
-  ])("describes %s as hatched on both sides", (latex, text) => {
+  ])("describes %s on both sides, with a dashed boundary", (latex, text) => {
     expect(describe1(latex)).toBe(text);
   });
 
@@ -556,23 +556,23 @@ describe("compound inequalities on the plane", () => {
   it.each([
     [
       "1<y<3",
-      "Shaded between the boundaries, with cross-hatching. First part: Shaded above the boundary, which is dashed: not included. Boundary: Horizontal line at y = 1. Second part: Shaded below the boundary, which is dashed: not included. Boundary: Horizontal line at y = 3",
+      "Shaded between the boundaries. First part: Shaded above the boundary, which is dashed: not included. Boundary: Horizontal line at y = 1. Second part: Shaded below the boundary, which is dashed: not included. Boundary: Horizontal line at y = 3",
     ],
     [
       "1<x\\le 3",
-      "Shaded between the boundaries, with cross-hatching. First part: Shaded to the right of the boundary, which is dashed: not included. Boundary: Vertical line at x = 1. Second part: Shaded to the left of the boundary, which is solid: included. Boundary: Vertical line at x = 3",
+      "Shaded between the boundaries. First part: Shaded to the right of the boundary, which is dashed: not included. Boundary: Vertical line at x = 1. Second part: Shaded to the left of the boundary, which is solid: included. Boundary: Vertical line at x = 3",
     ],
     [
       "y<-3\\lor y>1",
-      "Shaded beyond the boundaries, on the far side of each, with horizontal lines. First part: Shaded below the boundary, which is dashed: not included. Boundary: Horizontal line at y = -3. Second part: Shaded above the boundary, which is dashed: not included. Boundary: Horizontal line at y = 1",
+      "Shaded beyond the boundaries, on the far side of each. First part: Shaded below the boundary, which is dashed: not included. Boundary: Horizontal line at y = -3. Second part: Shaded above the boundary, which is dashed: not included. Boundary: Horizontal line at y = 1",
     ],
     [
       "x<-1\\text{ or }x>3",
-      "Shaded beyond the boundaries, on the far side of each, with horizontal lines. First part: Shaded to the left of the boundary, which is dashed: not included. Boundary: Vertical line at x = -1. Second part: Shaded to the right of the boundary, which is dashed: not included. Boundary: Vertical line at x = 3",
+      "Shaded beyond the boundaries, on the far side of each. First part: Shaded to the left of the boundary, which is dashed: not included. Boundary: Vertical line at x = -1. Second part: Shaded to the right of the boundary, which is dashed: not included. Boundary: Vertical line at x = 3",
     ],
     [
       "y>x\\land y<-x\\land x<5",
-      "Shaded between the boundaries, with cross-hatching. First part: Shaded above the boundary, which is dashed: not included. Boundary: Line, slope 1, y-intercept 0, passes through (0, 0) and (1, 1). Second part: Shaded below the boundary, which is dashed: not included. Boundary: Line, slope -1, y-intercept 0, passes through (0, 0) and (1, -1). Third part: Shaded to the left of the boundary, which is dashed: not included. Boundary: Vertical line at x = 5",
+      "Shaded between the boundaries. First part: Shaded above the boundary, which is dashed: not included. Boundary: Line, slope 1, y-intercept 0, passes through (0, 0) and (1, 1). Second part: Shaded below the boundary, which is dashed: not included. Boundary: Line, slope -1, y-intercept 0, passes through (0, 0) and (1, -1). Third part: Shaded to the left of the boundary, which is dashed: not included. Boundary: Vertical line at x = 5",
     ],
   ])("describes %s in words", (latex, text) => {
     expect(describeFunction({ id: "f", latex, color: "#000" }, { parameters: [], viewport: VIEW })).toBe(text);

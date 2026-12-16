@@ -76,20 +76,18 @@ test.describe("absolute value", () => {
 });
 
 test.describe("not equal to", () => {
-  test("y ≠ x is hatched on both sides of a dashed boundary and told in words", async ({ page }, testInfo) => {
+  test("y ≠ x is a plain fill on both sides of a dashed boundary and told in words", async ({ page }, testInfo) => {
     await fakeSpeech(page);
     await openApp(page);
     await addWithKeyboard(page, { kind: "Graph", latex: "y\\ne x" });
     await outlineItems(page).first().click();
     await expect(details(page)).toContainText(
-      "y is not equal to x: Shaded above and below the boundary, with hatching. The boundary itself is dashed: not included. Boundary: Line, slope 1",
+      "y is not equal to x: Shaded above and below the boundary. The boundary itself is dashed: not included. Boundary: Line, slope 1",
     );
 
-    // Stripes, not a fill, on each side: some of a row painted and some not, far from the line y = x.
-    await expect.poll(() => painted(page, 0.2, 0, 0.6)).toBeGreaterThan(0.2);
-    expect(await painted(page, 0.2, 0, 0.6)).toBeLessThan(0.6);
-    expect(await painted(page, 0.9, 0.3, 1)).toBeGreaterThan(0.2);
-    expect(await painted(page, 0.9, 0.3, 1)).toBeLessThan(0.6);
+    // The ordinary fill, not stripes, on each side: every cell painted far from the line y = x.
+    await expect.poll(() => painted(page, 0.2, 0, 0.6)).toBeGreaterThan(0.99);
+    expect(await painted(page, 0.9, 0.3, 1)).toBeGreaterThan(0.99);
 
     // The sound follows the boundary and says it's left out.
     const explore = listen(page).getByRole("slider", { name: "Explore function 1" });
@@ -114,25 +112,22 @@ test.describe("not equal to", () => {
     await panel.getByRole("button", { name: "Add a function" }).click();
     await expect(rows.nth(1)).toBeFocused();
     await page.keyboard.type("x\\ne 3");
-    await expect(panel).toContainText("Shaded to the left and right of the boundary, with hatching");
+    await expect(panel).toContainText("Shaded to the left and right of the boundary");
     await expect(panel).not.toContainText("can't be graphed");
   });
 });
 
 test.describe("compound inequalities", () => {
-  test("an and is cross-hatched between its boundaries, an or in horizontal lines beyond them", async ({
-    page,
-  }, testInfo) => {
+  test("an and is a plain fill between its boundaries, an or a plain fill beyond them", async ({ page }, testInfo) => {
     await fakeSpeech(page);
     await openApp(page);
     await addWithKeyboard(page, { kind: "Graph", latex: "y>-4\\land y<4" });
     await outlineItems(page).first().click();
     await expect(details(page)).toContainText(
-      "Shaded between the boundaries, with cross-hatching. First part: Shaded above the boundary, which is dashed: not included. Boundary: Horizontal line at y = -4. Second part: Shaded below the boundary, which is dashed: not included. Boundary: Horizontal line at y = 4",
+      "Shaded between the boundaries. First part: Shaded above the boundary, which is dashed: not included. Boundary: Horizontal line at y = -4. Second part: Shaded below the boundary, which is dashed: not included. Boundary: Horizontal line at y = 4",
     );
-    // Between y = -4 and y = 4 (rows 0.3 to 0.7 of the graph): lines, not a fill, and nothing outside it.
-    await expect.poll(() => painted(page, 0.5, 0, 1)).toBeGreaterThan(0.3);
-    expect(await painted(page, 0.5, 0, 1)).toBeLessThan(0.7);
+    // Between y = -4 and y = 4 (rows 0.3 to 0.7 of the graph): a plain fill, and nothing outside it.
+    await expect.poll(() => painted(page, 0.5, 0, 1)).toBeGreaterThan(0.99);
     expect(await painted(page, 0.1, 0, 1)).toBe(0);
     expect(await painted(page, 0.9, 0, 1)).toBe(0);
 
@@ -142,21 +137,15 @@ test.describe("compound inequalities", () => {
     await expect(explore).toHaveAttribute("aria-valuetext", "x is 0, y is -4 or 4");
     await expectAccessible(page, testInfo, "compound-and");
 
-    // An or: the other pattern, horizontal lines (a row either all painted or not), and outside the strip.
+    // An or: a plain fill beyond the strip, and nothing inside it.
     const graph = (await mathOnBoard(page).boundingBox())!;
     await page.mouse.dblclick(graph.x + graph.width * 0.25, graph.y + graph.height * 0.25);
     const panel = page.getByTestId("graph-edit");
     await typeMath(page, panel.getByTestId("graph-function").first(), "y<-4\\lor y>4");
-    await expect(panel).toContainText("Shaded beyond the boundaries, on the far side of each, with horizontal lines");
+    await expect(panel).toContainText("Shaded beyond the boundaries, on the far side of each");
     await expect.poll(() => painted(page, 0.5, 0, 1)).toBe(0);
-    await expect
-      .poll(async () => {
-        const rows = await Promise.all(
-          [0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09].map((r) => painted(page, r, 0, 1)),
-        );
-        return rows.some((share) => share === 1) && rows.some((share) => share === 0);
-      })
-      .toBe(true);
+    await expect.poll(() => painted(page, 0.05, 0, 1)).toBeGreaterThan(0.99);
+    expect(await painted(page, 0.95, 0, 1)).toBeGreaterThan(0.99);
     await expectAccessible(page, testInfo, "compound-or");
   });
 
@@ -308,7 +297,7 @@ test.describe("saying and typing them", () => {
     const rows = panel.getByTestId("graph-function");
     await expect(rows).toHaveCount(2);
     await expect(rows.nth(1)).toHaveJSProperty("value", "y\\ne 2x+1");
-    await expect(panel).toContainText("Shaded above and below the boundary, with hatching");
+    await expect(panel).toContainText("Shaded above and below the boundary");
   });
 
   test("the command box takes the same, typed", async ({ page }) => {

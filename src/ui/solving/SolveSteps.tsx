@@ -38,6 +38,7 @@ import { ISLAND } from "../base/styles";
 import { useCanvasZoom } from "../canvasZoom";
 import { focusField } from "../focusField";
 import { EquationView } from "../math/EquationView";
+import { MathInsertKeys } from "../math/InsertKeys";
 import { manageKeyboard } from "../math/keyboardPolicy";
 import { onVirtualReturn } from "../math/virtualReturn";
 import { useKeyboardInset } from "../math/useKeyboardInset";
@@ -154,6 +155,8 @@ export function SolveSteps({ equation, actions, onClose, canvas, read }: SolveSt
   const right = useRef<MathfieldElement | null>(null);
   const left2 = useRef<MathfieldElement | null>(null);
   const right2 = useRef<MathfieldElement | null>(null);
+  // The box typed in last: the math keys in the bar put their math there.
+  const lastBox = useRef<MathfieldElement | null>(null);
 
   // The card lies over the equation's box and follows it as the board moves; the bar goes under it.
   useEffect(() => {
@@ -330,8 +333,15 @@ export function SolveSteps({ equation, actions, onClose, canvas, read }: SolveSt
       const onFocusIn = () => {
         if (window.mathVirtualKeyboard) window.mathVirtualKeyboard.container = document.body;
       };
+      const onFocusBox = () => {
+        lastBox.current = el;
+      };
       el.addEventListener("focusin", onFocusIn);
-      cleanups.push(() => el.removeEventListener("focusin", onFocusIn));
+      el.addEventListener("focusin", onFocusBox);
+      cleanups.push(() => {
+        el.removeEventListener("focusin", onFocusIn);
+        el.removeEventListener("focusin", onFocusBox);
+      });
       const onKeyDown = (e: KeyboardEvent) => {
         if (e.key !== "Enter" || e.shiftKey) return;
         e.preventDefault();
@@ -704,6 +714,18 @@ export function SolveSteps({ equation, actions, onClose, canvas, read }: SolveSt
         )}
       </div>
 
+      {problem ? null : (
+        // The same math keys as under a formula being typed, in an island of their own so the bar stays as wide as it was.
+        <div
+          role="toolbar"
+          aria-label="Math keys"
+          data-floating-bar=""
+          data-testid="solve-math-keys"
+          className={`${ISLAND} pointer-events-auto`}
+        >
+          <MathInsertKeys target={() => lastBox.current ?? left.current} />
+        </div>
+      )}
       <div
         role="toolbar"
         aria-label="Equation tools"

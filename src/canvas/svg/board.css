@@ -473,6 +473,10 @@ rect.mc-handle-dot {
   color: inherit;
   font-size: inherit;
   --contains-highlight-background-color: transparent;
+  /* The board doesn't select text, but a click in the field puts its cursor there: MathLive ignores a press in a
+     field whose user-select is none. */
+  user-select: text;
+  -webkit-user-select: text;
 }
 .mc-inline-math-editor math-field::part(menu-toggle),
 .mc-inline-math-editor math-field::part(virtual-keyboard-toggle) {
