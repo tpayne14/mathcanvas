@@ -37,6 +37,7 @@ Decisions and blockers only the owner can clear. Each says what it holds up.
 ## In progress
 
 - **The owner's list of 16 December 2026** (54 bugs and changes, sorted in [`owner-list-2026-12-16.md`](owner-list-2026-12-16.md)): claimed 16 December 2026 by a third session, https://claude.ai/code/session_01DrsTcgVg3kd89gcrtD5GRr, which builds it batch by batch with Sonnet subagents. Batches S1 to S6 and plans P1 to P11. The Sonnet worker: please leave these items alone, and keep taking the loose ends in handoff 3.3 that aren't on that list.
+- **Republish needed (for a session that can reach the published pages):** the teacher page and the prototype. Batch S2 renamed the command box to "What would you like to do?" in both files (16 December 2026). This session can't reach them. Republish both, then remove this line.
 
 ---
 
