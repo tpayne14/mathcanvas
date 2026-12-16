@@ -14,7 +14,7 @@ const box = (page: Page) => page.getByRole("combobox", { name: "What would you l
 
 async function board(page: Page) {
   await openApp(page);
-  await addWithKeyboard(page, { kind: "Graph", latex: "y=2x", x: 0, y: 0 });
+  await addWithKeyboard(page, { kind: "Graph", latex: "y=2x", x: 100, y: 120 });
   await addWithKeyboard(page, { kind: "Table", x: 700, y: 300 });
   await addWithKeyboard(page, { kind: "Formula", latex: "y=3x", x: 0, y: 450 });
 }

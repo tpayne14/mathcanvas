@@ -4,6 +4,7 @@ import { addWithKeyboard, boardObjects, expectAccessible, focusBoard, openApp, o
 
 /** Attachment points and tap to connect (Track N, step N2). */
 
+// Placed clear of the top-left, where the command box floats (it is as wide as its placeholder since S2).
 async function tableAndGraph(page: Page) {
   await openApp(page);
   await page.getByRole("button", { name: "Table", exact: true }).click();
@@ -13,7 +14,7 @@ async function tableAndGraph(page: Page) {
   await page.keyboard.type("2");
   await page.keyboard.press("Escape");
   await expect(editor).toHaveCount(0);
-  await addWithKeyboard(page, { kind: "Graph", latex: "y=2x", x: 0, y: 0 });
+  await addWithKeyboard(page, { kind: "Graph", latex: "y=2x", x: 100, y: 120 });
   const objects = await boardObjects(page);
   return {
     graph: objects.find((o) => o.type === "graph")!.id,
@@ -70,6 +71,7 @@ test.describe("attachment points", () => {
   });
 });
 
+// Placed clear of the top-left, where the command box floats (it is as wide as its placeholder since S2).
 async function tableAndGraphDwell(page: Page) {
   await page.addInitScript(() => {
     const k = "mathcanvas-settings";
