@@ -169,7 +169,7 @@ test.describe("Track A with no mouse", () => {
     await countPointerPresses(page);
     await openApp(page);
     await focusBoard(page);
-    const box = page.getByRole("combobox", { name: "What do you want to do?" });
+    const box = page.getByRole("combobox", { name: "What would you like to do?" });
     const ask = async (text: string) => {
       await box.fill(text);
       await page.keyboard.press("Enter");

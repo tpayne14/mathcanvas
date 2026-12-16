@@ -54,7 +54,7 @@ async function seed(page: Page, state: Record<string, unknown>) {
 
 /** Types one line into the command box and presses Enter. */
 async function command(page: Page, text: string) {
-  await page.getByRole("combobox", { name: "What do you want to do?" }).fill(text);
+  await page.getByRole("combobox", { name: "What would you like to do?" }).fill(text);
   await expect(page.getByRole("listbox", { name: "Things to do" }).getByRole("option").first()).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("listbox", { name: "Things to do" })).toHaveCount(0);

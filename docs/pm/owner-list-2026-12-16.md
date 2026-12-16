@@ -26,14 +26,14 @@ Every batch is claimed on the board under "In progress" before work starts, and 
 
 ### S2. Add Object menu and command bar (Sonnet)
 
-- [ ] **3.** The tooltip of the keyboard button at the right of the Formula choice shows above the menu. If that button does the same as the blue keyboard button inside the field, remove the outer one.
-- [ ] **4.** The Image choice's file field looks like a modern upload button (a drop zone or a clear "Choose a picture" button, with the file name shown once chosen). Cancelling the system file picker leaves the Add Object menu open.
-- [ ] **9.** Voice from inside the command box works as well as the voice shortcut. Find why it is worse (focus, the box's text being sent along, a second recognizer) and make both go through the same path.
-- [ ] **10.** The command box is always wide enough for its placeholder and the `/` icon, at every text size.
-- [ ] **22.** By keyboard, Tab and the arrow keys reach every object type in the Add Object menu, not only the chosen one. (If they are a radio group, arrows move between them; make that discoverable in the hint, and make Tab order sensible.)
-- [ ] **31.** The command box says "What would you like to do?" (update tests and the prototype).
-- [ ] **42.** Command box errors show in their own panel that slides in from the left just under the command box, as wide as the box at most, with the text wrapping. Reduced motion: no slide. Still announced to screen readers.
-- [ ] **53.** On an iPhone the Add Object menu is big enough to use (check with Playwright's iPhone emulation: full width, targets 44 px, nothing clipped).
+- [x] **3.** The tooltip of the keyboard button at the right of the Formula choice shows above the menu. If that button does the same as the blue keyboard button inside the field, remove the outer one.
+- [x] **4.** The Image choice's file field looks like a modern upload button (a drop zone or a clear "Choose a picture" button, with the file name shown once chosen). Cancelling the system file picker leaves the Add Object menu open.
+- [x] **9.** Voice from inside the command box works as well as the voice shortcut. Find why it is worse (focus, the box's text being sent along, a second recognizer) and make both go through the same path.
+- [x] **10.** The command box is always wide enough for its placeholder and the `/` icon, at every text size.
+- [x] **22.** By keyboard, Tab and the arrow keys reach every object type in the Add Object menu, not only the chosen one. (If they are a radio group, arrows move between them; make that discoverable in the hint, and make Tab order sensible.)
+- [x] **31.** The command box says "What would you like to do?" (update tests and the prototype).
+- [x] **42.** Command box errors show in their own panel that slides in from the left just under the command box, as wide as the box at most, with the text wrapping. Reduced motion: no slide. Still announced to screen readers.
+- [x] **53.** On an iPhone the Add Object menu is big enough to use (check with Playwright's iPhone emulation: full width, targets 44 px, nothing clipped).
 
 ### S3. Tooltips, top bar and keyboard navigation (Sonnet)
 
@@ -166,8 +166,28 @@ Plan:
 
 1. The calculator object gets the same math field the equation object uses, for its input line, editable on the board (click or Enter to edit, as an equation). Its result shows under it and updates as you type, using the existing evaluation in `src/doc/calculator.ts`.
 2. The calculator's buttons keep working and type into that field, so switch, dwell and voice users lose nothing.
-3. Removing the keyboard in the details panel waits on the owner's answer about the big keyboard (see "Asked" below). Don't remove it in this batch.
+3. The calculator's keyboard in the details panel follows P8: shown only when a motor profile, switch scanning or dwell is on; everyone else types in the field and uses its virtual keyboard.
 4. Tests: an e2e test types `2+3*4` into the calculator on the board and sees 14; the existing calculator tests stay.
+
+### P8. The big math keyboard: only for motor needs, and laid out like a keyboard (Plan, Sonnet; after S1)
+
+- [ ] **38.**
+
+The owner's decision (16 December 2026): the big keyboard (`src/ui/math/BigKeyboard.tsx`, `bigKeyboard.ts`) and the calculator's keyboard in the details panel are hidden by default and appear only when a motor profile, switch scanning or dwell is on. Everyone else uses the equation field's virtual keyboard. And the big keyboard is reorganized: today it "looks like a collection of random buttons with no similarity to a regular keyboard".
+
+Plan:
+
+1. **When it shows:** one function, `bigKeyboardAvailable(settings)`, true when a motor profile, switch scanning or dwell is on (or the user turned it on by hand in Settings, which stays possible). Every place that offers the big keyboard or sets `mathVirtualKeyboardPolicy` (`MathField.tsx`) asks it. Migration: a user who had chosen the big keyboard keeps it (settings schema bump and migration test).
+2. **The layout**, in rows like a real keyboard, every key the same width unit (wide keys a multiple of it), rows aligned to one grid:
+   - Letters (text and variables) in QWERTY order, three rows, with Shift, Space, Backspace, Enter and arrows where a keyboard has them.
+   - A number pad on the right in phone/calculator order (7 8 9 / 4 5 6 / 1 2 3 / 0 . =) with + − × ÷ beside it, as on a full-size keyboard.
+   - Math keys in a separate block or tab ("Math"), in labelled groups: fraction, power, root, absolute value, parentheses; comparison (< ≤ = ≥ > ≠); then π, x, y and functions. Each group in a row, grouped visually with a heading.
+   - The prediction row stays above the keyboard, like a phone's suggestions.
+   - Tabs (ABC, 123 + Math) instead of one long panel if it doesn't fit; the last tab is remembered.
+3. **Switch scanning and dwell:** a row is a scan group and a key a scan item, so scanning goes row, then key, as now; keys keep 44 to 64 px with the target-size setting; every key has a spoken name.
+4. Keep the existing key ids and test ids where keys stay; update the tests that assert the old order with equally strict ones for the new.
+5. Tests: unit test of the key layout (every row the same total width, no key missing that was there before); an e2e test per input (click, keyboard, two-switch scanning, dwell) typing ½ + x² with it; axe in every theme; and an e2e test that it isn't offered with no motor setting on.
+6. Update the prototype if it shows the keyboard, and the screen-reader checklist.
 
 ## Opus: for the planner
 
@@ -176,8 +196,49 @@ Plan:
 
 These are on the board under "Needs a decision" as a Needs a plan line, for the Opus planner to write a track.
 
+### P9. Sticky notes (Plan, Sonnet)
+
+- [ ] **19.**
+
+The owner's answer (16 December 2026): a note bubble is a sticky-note object, placed anywhere on the board.
+
+Plan:
+
+1. Model: a new object type `note` (`src/doc/types.ts`): rich text as the text object stores it, a background color from a short list of named note colors (yellow, pink, blue, green, orange, purple: light shades in `palette.ts`, each with a spoken name, and text contrast checked in every theme), a size and font size. Factories, commands, describe text ("Sticky note, yellow: …"), Yjs storage, the load check and `sync.test.ts` properties, following the text object.
+2. Drawing: a square-ish card with a slight shadow (tokens), the folded corner optional; text wraps inside and the note grows downward as text is added. High-contrast theme: a solid border as well as the fill.
+3. Editing: as a text object (double-click, Enter), with its key hint in `src/ui/hints.ts`.
+4. Adding it: a Note tool in the dock (or in an existing tool flyout, whichever fits the dock), the Add Object menu, voice ("add a note", "add a yellow note"), the command box.
+5. Its context bar: note color, text size, and the text options; resize handles as other objects.
+6. Tests: unit, sync and describe tests; e2e add / type / recolor by mouse, keyboard and voice; axe in every theme.
+7. Roadmap: add it as a Phase 2 item (Done when finished), the teacher page's "What MathCanvas can do today", and mark both pages for republishing on the board. Update the prototype if the dock changes.
+
+### P10. Snap to the board grid (Plan, Sonnet; after S4)
+
+- [ ] **20.**
+
+The owner's answer (16 December 2026): objects snap to the board grid when this is turned on.
+
+Plan:
+
+1. A setting "Snap to grid" (off by default; schema bump and migration test), in Settings next to the grid, and a toggle in the place the board grid is turned on; voice and command box: "snap to grid on/off". Snapping only works while the grid is shown; say so in the setting's description.
+2. One pure function `snapToGrid(rect, gridSize, mode)` (unit-tested) used by moving, placing new objects, resizing (the dragged edges snap), the keyboard nudge of item 13 (a nudge moves one grid step), and the Move and resize mode. The object's top-left corner snaps (or its center for points and circles; decide by type in one table).
+3. Alt held while dragging turns snapping off for that drag, as in drawing apps; say it in the key hint.
+4. The existing alignment guides (`aligning.ts`) still work: grid snapping wins when both apply, or the closer one wins; pick one and test it.
+5. Tests: unit tests of the snap maths; e2e drag with snapping on and off; keyboard nudge by grid steps; a multi-selection snaps as one (its box's corner).
+
+### P11. No "Put in the background" (Plan, Sonnet)
+
+- [ ] **49.**
+
+The owner's decision (16 December 2026): "Put in the background" goes, because locking does the same job. A lock only a teacher can undo needs teacher roles, so it comes with Phase 3 (classes).
+
+Plan:
+
+1. Remove the "Put in the background" / "Take off the background" actions from the context bars, right-click menu, voice commands, command box, shortcuts dialog and hints.
+2. Keep the `onBackground` field and its command for what still needs it: imported worksheets and templates (Track D and E) sit locked behind the page. Check each use; anything already on the background in a saved board loads as before, and can still be taken off through the background list (`BackgroundList.tsx`) if that list stays, or is shown as locked instead; pick the simpler and say which in the commit.
+3. Replace the tests of the removed actions with tests that they are gone (not offered, voice says it isn't a command) and that worksheets and templates still sit behind the page.
+4. Add a line to Phase 3 in `docs/roadmap.md`: "Teacher locks: a lock a student can't undo."
+
 ## Asked: waiting on the owner
 
-- **19. Note bubbles** and **20. grid-aligned object positions:** what each should do.
-- **38. The big math keyboard** (and the details panel's keyboard in **52**): it was built for motor needs (big keys, prediction, switch scanning and dwell), which MathLive's virtual keyboard doesn't give. Remove it, or keep it only when a motor profile is on?
-- **49. Background and locking:** teacher locks need to know who is the teacher, which comes with Phase 3 (classes), now on hold. Remove "Put in the background" now and do the teacher lock in Phase 3?
+- Nothing right now.

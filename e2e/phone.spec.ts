@@ -180,8 +180,8 @@ test.describe("on a phone", () => {
   test("the command box is at the top, with its whole text field showing", async ({ page }) => {
     await openApp(page);
     // A search icon at the top left; it opens the field across the top.
-    await page.getByRole("button", { name: "What do you want to do?" }).tap();
-    const field_ = page.getByRole("combobox", { name: "What do you want to do?" });
+    await page.getByRole("button", { name: "What would you like to do?" }).tap();
+    const field_ = page.getByRole("combobox", { name: "What would you like to do?" });
     await expect(field_).toBeFocused();
     await page.keyboard.type("graph");
     await expect(page.getByRole("listbox", { name: "Things to do" })).toBeVisible();

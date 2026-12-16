@@ -159,8 +159,13 @@ type Target =
 
 const TEXT_INPUTS = new Set(["text", "search", ""]);
 
-function currentTarget(): Target {
+/**
+ * Where the words go. The command box is not a place for words: it is the other way of giving a command, so
+ * said from inside it they are run as commands, the same as with the voice shortcut from the board.
+ */
+export function currentTarget(): Target {
   const el = document.activeElement;
+  if (el instanceof HTMLElement && el.closest("[data-command-input]")) return { kind: "board" };
   if (el?.tagName === "MATH-FIELD") return { kind: "math", el: el as MathfieldElement };
   if (el instanceof HTMLTextAreaElement && !el.readOnly && !el.disabled) return { kind: "text", el };
   if (el instanceof HTMLInputElement && !el.readOnly && !el.disabled) {

@@ -193,7 +193,7 @@ test.describe("axe: the Phase 1 shell", () => {
       await expect(page.getByRole("dialog", { name: "Classes" })).toBeVisible();
       await expectAccessible(page, testInfo, `class-${theme}`);
       await page.keyboard.press("Escape");
-      await page.getByRole("combobox", { name: "What do you want to do?" }).click();
+      await page.getByRole("combobox", { name: "What would you like to do?" }).click();
       await page.keyboard.type("graph y = 3x");
       await expect(page.getByRole("listbox", { name: "Things to do" }).getByRole("option").first()).toBeVisible();
       // The box fades in: its colors are measured once it has (mid-fade, axe sometimes read the muted text as too faint).

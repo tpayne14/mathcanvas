@@ -2,7 +2,7 @@
 
 Roadmap item 0.3. Phase 1, the new UI, waits for these sessions, because a prototype is cheaper to change than code. This guide is for you, the owner, as you recruit and run the sessions with 3 to 5 special-education teachers and their students (decision of 23 November 2026, in the roadmap's Decisions).
 
-**What you're testing.** The [clickable prototype](https://claude.ai/artifact/GGC7wwHPSYTxHm3QDhzZ3D) is a sketch of the Phase 1 design: a board with a text, an equation, a graph and a triangle on it, the "What do you want to do?" box, the contextual bar, editing the triangle in place, solving on the board, course workspaces, and Student and Teacher modes. Its source is [`prototype/ui-prototype.html`](prototype/ui-prototype.html).
+**What you're testing.** The [clickable prototype](https://claude.ai/artifact/GGC7wwHPSYTxHm3QDhzZ3D) is a sketch of the Phase 1 design: a board with a text, an equation, a graph and a triangle on it, the "What would you like to do?" box, the contextual bar, editing the triangle in place, solving on the board, course workspaces, and Student and Teacher modes. Its source is [`prototype/ui-prototype.html`](prototype/ui-prototype.html).
 
 **It isn't the app.** Nothing is saved, there are no accounts, and reloading the page puts everything back the way it started. Many parts only pretend (listed under [What only pretends](#what-only-pretends)). Tell students and teachers that, so they don't think they lost work.
 
@@ -13,7 +13,7 @@ Roadmap item 0.3. Phase 1, the new UI, waits for these sessions, because a proto
 The sessions should answer these questions for Phase 1:
 
 1. **The shell (1.1):** Do students find what they need in the top bar and the tool dock? Do the words under the icons help? On phones, where the top bar shows icons only, do they still find Read aloud, List and Aa?
-2. **The "What do you want to do?" box (1.1):** Do students use it, or ignore it? What do they type into it? Does it help students who find buttons hard?
+2. **The "What would you like to do?" box (1.1):** Do students use it, or ignore it? What do they type into it? Does it help students who find buttons hard?
 3. **The contextual bar (1.2):** When they tap an object, do they notice the bar that appears with it, and find what they need in it, including under **More**?
 4. **Focus in place for Geometry (1.3):** Do they find **Edit shape**? Once the triangle is zoomed in, do they find **Done** in the top-left corner, or tap the dimmed board, or press Esc? Does the zoom confuse anyone?
 5. **Graphs (1.4):** Do they find the dots on the graph and drag them? Are the dots big enough?
@@ -40,9 +40,9 @@ If the school blocks the link, the sessions need another network the school allo
 Know these before the session, so you can say "that part isn't built yet" without fuss:
 
 - **Tools:** only **Select**, **Text** and **Math** in the dock work. **Pen**, **Graph**, **Shapes**, **Measure**, **Construct**, **Number line** and the others only show a message about what they'll do.
-- **Graphs:** there's one graph, and it draws straight lines only (like y = 3x − 2). Graphing something from the "What do you want to do?" box changes that graph; it doesn't add a new one. **Make square** (under More) only says what it will do.
+- **Graphs:** there's one graph, and it draws straight lines only (like y = 3x − 2). Graphing something from the "What would you like to do?" box changes that graph; it doesn't add a new one. **Make square** (under More) only says what it will do.
 - **Equations** are typed as plain text, like `2x + 5 = 13`. There's no math keyboard. Solving step by step works for equations in x with no powers, like 3x − 4 = 11.
-- **The microphone** doesn't listen. It opens the "What do you want to do?" box and says to type instead. There's no shortcut for speaking either.
+- **The microphone** doesn't listen. It opens the "What would you like to do?" box and says to type instead. There's no shortcut for speaking either.
 - **Undo:** only deleting can be undone, with **Undo** in the message that appears for about 7 seconds. Other changes can't be undone.
 - **Workspaces:** four of the planned six (Elementary, Algebra, Geometry, Statistics). Switching changes the tools in the dock, but those tools only show a message. There's no Simple or Advanced view.
 - **Class (Teacher mode):** an example class, "Period 3 · Algebra 1", with made-up names. **Lock screens**, **Show work, no names**, **Quick check** and the students' cards only say what they would do.
@@ -84,7 +84,7 @@ Read each task to them. Don't show them how, and don't point. If they're stuck f
 | 10  | Change the graph so the line crosses the y-axis at 3.                                                                                       | Dragging a dot on the graph                             |
 | 11  | Now make the line steeper.                                                                                                                  | Dragging the other dot                                  |
 | 12  | Find out what the graph looks like without looking at it: have it described, or listen to it.                                               | Describe, Listen                                        |
-| 13  | Without using the buttons on the graph, change it to y = 3x − 2.                                                                            | "What do you want to do?" box (or / on a keyboard)      |
+| 13  | Without using the buttons on the graph, change it to y = 3x − 2.                                                                            | "What would you like to do?" box (or / on a keyboard)   |
 | 14  | Change the triangle so it has a right angle. Then go back to the whole board.                                                               | Edit shape, focus in place, Done, tap outside, Esc      |
 | 15  | Delete the "Exit ticket" sentence. Oops, you needed that: bring it back.                                                                    | More, Delete, Undo in the message                       |
 | 16  | Switch to the tools for Geometry. What changed? Then switch back.                                                                           | Course workspaces                                       |
@@ -107,10 +107,10 @@ Notes on the tasks:
 
 **By need, also watch for:**
 
-- **Writing and motor:** Do they use touch, a mouse, a stylus, the keyboard or a switch? Are any buttons too small or too close together, and does a bigger **Button size** fix it? Can they drag the graph's dots and the triangle's corners, or do they slip off? Do they move objects by accident when they meant to tap them, or pan the board when they meant to select? Does the "What do you want to do?" box save them effort? Does the Undo message vanish before they can reach it?
+- **Writing and motor:** Do they use touch, a mouse, a stylus, the keyboard or a switch? Are any buttons too small or too close together, and does a bigger **Button size** fix it? Can they drag the graph's dots and the triangle's corners, or do they slip off? Do they move objects by accident when they meant to tap them, or pan the board when they meant to select? Does the "What would you like to do?" box save them effort? Does the Undo message vanish before they can reach it?
 - **Blind and low vision:** The prototype has some screen reader support: each object on the board is announced with a description ("Graph of y = 2x + 1: a line with slope 2…"), changes are announced, the bar is a toolbar you move along with the arrow keys, the command box is a list you choose from with the arrow keys, and the graph's dots are sliders: Tab to them once the graph is selected and move them with the arrow keys, and the new equation is announced. **List** shows the whole board as a list; choosing an item there moves to that object, which is the easiest way to reach any object. The triangle's corners move with the arrow keys too (see the keyboard note above). It hasn't been checked with any particular screen reader yet, so treat this as a first look, and note the screen reader and version. Phone screen readers (VoiceOver, TalkBack) may not be able to move the dots or corners. Do they find **List** and **Describe**? Are the announcements helpful or too much? Try **High contrast** and **A+** (text size) in the Aa menu, and the device's own zoom.
 - **Dyslexia and dyscalculia:** Is the font easy to read? Do **Color terms** help them keep x terms and numbers apart? Are the messages beside the steps and the hints short enough, and do they understand them? Does **Read aloud** help? Does the triangle's "Describe" or the graph's description say too much?
-- **Everyone:** Do they find the contextual bar on their own, or only after you tap something? Do they ever look for something under **More**? Which do they reach for first: the dock, the bar, or the "What do you want to do?" box?
+- **Everyone:** Do they find the contextual bar on their own, or only after you tap something? Do they ever look for something under **More**? Which do they reach for first: the dock, the bar, or the "What would you like to do?" box?
 
 ## Teachers and aides (about 15 to 20 minutes)
 

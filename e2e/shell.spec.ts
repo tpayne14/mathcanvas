@@ -73,8 +73,8 @@ test.describe("the shell", () => {
         // The command field is there (on a portrait phone it is a search icon first).
         await expect(
           page
-            .getByRole("combobox", { name: "What do you want to do?" })
-            .or(page.getByRole("button", { name: "What do you want to do?" })),
+            .getByRole("combobox", { name: "What would you like to do?" })
+            .or(page.getByRole("button", { name: "What would you like to do?" })),
         ).toBeVisible();
       });
 

@@ -51,12 +51,12 @@ test.describe("course workspaces", () => {
     await page.getByRole("combobox", { name: "Workspace" }).selectOption("statistics");
     await page.keyboard.press("Escape");
     await expect(dock(page).getByRole("button", { name: "Graph", exact: true })).toHaveCount(0);
-    await page.getByRole("combobox", { name: "What do you want to do?" }).click();
+    await page.getByRole("combobox", { name: "What would you like to do?" }).click();
     await page.keyboard.type("graph tool");
     await page.keyboard.press("Enter");
     await expect(page.getByRole("listbox", { name: "Things to do" })).toHaveCount(0);
     // And the command box changes the workspace too.
-    await page.getByRole("combobox", { name: "What do you want to do?" }).click();
+    await page.getByRole("combobox", { name: "What would you like to do?" }).click();
     await page.keyboard.type("workspace algebra");
     await page.keyboard.press("Enter");
     await openDisplay(page);

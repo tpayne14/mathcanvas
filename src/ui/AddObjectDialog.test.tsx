@@ -37,6 +37,22 @@ describe("AddObjectDialog", () => {
     expect(screen.getByRole("radio", { name: "Rectangle" })).toHaveAttribute("aria-checked", "true");
   });
 
+  it("lets Tab reach every kind, not only the chosen one", () => {
+    open();
+    for (const radio of screen.getAllByRole("radio")) expect(radio).not.toHaveAttribute("tabindex", "-1");
+  });
+
+  it("shows the picture choice as a button with the chosen file's name, and a cancelled picker leaves it open", async () => {
+    const onClose = vi.fn();
+    render(<AddObjectDialog open onClose={onClose} onAdd={() => {}} defaultPosition={{ x: 0, y: 0 }} />);
+    await userEvent.click(screen.getByRole("radio", { name: "Picture" }));
+    expect(screen.getByText("No file chosen")).toBeInTheDocument();
+    // The system picker's Cancel: a `cancel` event from the file input, which bubbles to the dialog.
+    screen.getByLabelText("Choose a picture file").dispatchEvent(new Event("cancel", { bubbles: true }));
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog", { name: "Add object" })).toBeInTheDocument();
+  });
+
   it("asks for End X and End Y for a line, and Width and Height for a frame", async () => {
     open();
     await userEvent.click(screen.getByRole("radio", { name: "Line" }));

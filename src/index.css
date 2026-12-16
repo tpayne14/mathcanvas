@@ -113,6 +113,22 @@ body {
   animation: mc-ants 0.7s linear infinite;
 }
 
+/* The command box's error panel comes in from the left, under the box (still, with reduced motion, below). */
+@keyframes mc-slide-in-left {
+  from {
+    transform: translateX(-110%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+.mc-slide-in-left {
+  animation: mc-slide-in-left var(--mc-duration) var(--mc-ease) both;
+}
+:root[data-motion="reduce"] .mc-slide-in-left {
+  animation: none !important;
+}
+
 :root[data-motion="reduce"] *,
 :root[data-motion="reduce"] *::before,
 :root[data-motion="reduce"] *::after {

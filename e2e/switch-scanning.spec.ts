@@ -103,7 +103,7 @@ test.describe("switch scanning", () => {
     // In the command box the keys are typed, not used for scanning.
     await focusBoard(page);
     await page.keyboard.press("/");
-    const box = page.getByRole("combobox", { name: "What do you want to do?" });
+    const box = page.getByRole("combobox", { name: "What would you like to do?" });
     await expect(box).toBeFocused();
     await page.keyboard.type("a b");
     await expect(box).toHaveValue("a b");

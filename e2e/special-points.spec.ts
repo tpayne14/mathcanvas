@@ -9,7 +9,7 @@ const spoken = (page: Page) => page.evaluate(() => (window as unknown as { __spo
 const slider = (page: Page) => listen(page).getByRole("slider", { name: "Explore function 1" });
 
 async function runCommand(page: Page, text: string) {
-  await page.getByRole("combobox", { name: "What do you want to do?" }).click();
+  await page.getByRole("combobox", { name: "What would you like to do?" }).click();
   await page.keyboard.type(text);
   await expect(page.getByRole("listbox", { name: "Things to do" }).getByRole("option").first()).toBeVisible();
   await page.keyboard.press("Enter");
