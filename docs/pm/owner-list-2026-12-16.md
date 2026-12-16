@@ -67,10 +67,10 @@ Every batch is claimed on the board under "In progress" before work starts, and 
 
 ### S6. Pages and the list drawer (Sonnet)
 
-- [ ] **47.** "Add a page" in the list drawer is an icon button with a tooltip.
-- [ ] **48.** Pages can be renamed (from the list drawer, the page controls, voice and the command box); the name is stored in the document through a command and shown where pages are listed.
-- [ ] **50.** A Delete page button: red (danger token), asks to confirm, undoable, not offered when there is only one page.
-- [ ] **51.** Print and Save as PDF (and the print-friendly worksheet) show what is on each page. Find why the pages come out empty, fix it, and add an e2e test that checks the printed pages hold the objects.
+- [x] **47.** "Add a page" in the list drawer is an icon button with a tooltip.
+- [x] **48.** Pages can be renamed (from the list drawer, the page controls, voice and the command box); the name is stored in the document through a command and shown where pages are listed.
+- [x] **50.** A Delete page button: red (danger token), asks to confirm, undoable, not offered when there is only one page.
+- [x] **51.** Print and Save as PDF (and the print-friendly worksheet) show what is on each page. Find why the pages come out empty, fix it, and add an e2e test that checks the printed pages hold the objects.
 
 ### P1. Editing the color slots (Plan, Sonnet)
 

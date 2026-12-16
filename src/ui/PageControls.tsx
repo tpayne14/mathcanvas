@@ -9,13 +9,14 @@ import {
   Pencil,
   Trash2,
 } from "lucide-react";
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import { Button, ButtonGroup, Dialog, Field, Menu, type MenuItem } from "./base";
 import { ISLAND } from "./base/styles";
 import type { WorkspaceActions } from "../doc/actions";
 import { TEMPLATES } from "../doc/templates";
 import { useSettings } from "../settings/settings";
 import { openWorksheetPicker } from "./worksheetPicker";
+import { registerRenamePageHandler } from "./pageRequest";
 import { pageName, PAGE_NAME_MAX, type ObjectId, type Page } from "../doc/types";
 
 export interface PageControlsProps {
@@ -89,6 +90,66 @@ function NamePageDialog(props: { open: boolean; initial: string; onClose(): void
 }
 
 /**
+ * "Delete this page?" (owner list item 50): says what goes and that undo brings it back, and Cancel has the focus, so
+ * Enter can't delete a page by accident. Deleting goes through the command layer, one undo step.
+ */
+function DeletePageDialog(props: {
+  open: boolean;
+  label: string;
+  returnFocus?: RefObject<HTMLElement | null>;
+  onClose(): void;
+  onDelete(): void;
+}) {
+  const { open, label, returnFocus, onClose, onDelete } = props;
+  const cancel = useRef<HTMLButtonElement>(null);
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title="Delete this page?"
+      description={`${label} and everything on it will be deleted. You can undo it.`}
+      initialFocus={cancel}
+      returnFocus={returnFocus}
+      footer={
+        <>
+          <Button ref={cancel} onClick={onClose}>
+            Cancel
+          </Button>
+          <Button
+            variant="danger"
+            icon={<Trash2 size={18} />}
+            onClick={() => {
+              onClose();
+              onDelete();
+            }}
+          >
+            Delete page
+          </Button>
+        </>
+      }
+    />
+  );
+}
+
+/**
+ * The dialog that names the page being looked at when the command box asks ("Rename this page"), wherever the page
+ * controls are or aren't on screen.
+ */
+export function RenamePageHost(props: PageControlsProps) {
+  const { actions } = props;
+  const [open, setOpen] = useState(false);
+  useEffect(() => registerRenamePageHandler(() => setOpen(true)), []);
+  return (
+    <NamePageDialog
+      open={open}
+      initial={describePage(props).name}
+      onClose={() => setOpen(false)}
+      onSave={(next) => void actions.renamePage(next)}
+    />
+  );
+}
+
+/**
  * "New page from template" (Track D, step D3): each template is a button that adds a page with it on its locked
  * background. A teacher's, since a template can't be removed by a student.
  */
@@ -146,6 +207,7 @@ export function PageBar(props: PageControlsProps) {
   const { pages, actions } = props;
   const [renaming, setRenaming] = useState(false);
   const [templating, setTemplating] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const teacher = useSettings((s) => s.mode) === "teacher";
   if (pages.length < 2) return null;
   const { at, label, place, name } = describePage(props);
@@ -164,7 +226,7 @@ export function PageBar(props: PageControlsProps) {
     { label: "Name this page", icon: <Pencil size={18} />, onSelect: () => setRenaming(true) },
     { label: "Move this page earlier", disabled: at === 0, onSelect: () => void actions.movePage(at) },
     { label: "Move this page later", disabled: at === pages.length - 1, onSelect: () => void actions.movePage(at + 2) },
-    { label: "Delete this page", icon: <Trash2 size={18} />, onSelect: () => void actions.deletePage() },
+    { label: "Delete this page", icon: <Trash2 size={18} />, onSelect: () => setDeleting(true) },
   ];
   return (
     <div className={ISLAND} data-testid="page-bar">
@@ -205,6 +267,12 @@ export function PageBar(props: PageControlsProps) {
         onSave={(next) => void actions.renamePage(next)}
       />
       <TemplatePageDialog open={templating} onClose={() => setTemplating(false)} actions={actions} />
+      <DeletePageDialog
+        open={deleting}
+        label={listName(pages, at)}
+        onClose={() => setDeleting(false)}
+        onDelete={() => void actions.deletePage()}
+      />
     </div>
   );
 }
@@ -220,6 +288,8 @@ export function PagesPanel(props: PageControlsProps) {
   const [open, setOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const [templating, setTemplating] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const toggle = useRef<HTMLButtonElement>(null);
   const teacher = useSettings((s) => s.mode) === "teacher";
   const listId = useId();
   const { at, label, place, name } = describePage(props);
@@ -242,6 +312,7 @@ export function PagesPanel(props: PageControlsProps) {
           onClick={() => void actions.goToPage("previous")}
         />
         <Button
+          ref={toggle}
           aria-label={`Pages, ${label}`}
           aria-expanded={open}
           aria-controls={listId}
@@ -260,9 +331,13 @@ export function PagesPanel(props: PageControlsProps) {
           disabled={at === pages.length - 1}
           onClick={() => void actions.goToPage("next")}
         />
-        <Button icon={<FilePlus2 size={18} />} onClick={() => void actions.addPage()}>
-          Add a page
-        </Button>
+        <Button
+          iconOnly
+          icon={<FilePlus2 size={20} />}
+          aria-label="Add a page"
+          tooltip="Add a page"
+          onClick={() => void actions.addPage()}
+        />
         {teacher ? (
           <Button icon={<Layers size={18} />} onClick={() => setTemplating(true)}>
             New page from template
@@ -301,9 +376,11 @@ export function PagesPanel(props: PageControlsProps) {
           <Button disabled={at === pages.length - 1} onClick={() => void actions.movePage(at + 2)}>
             Move this page later
           </Button>
-          <Button icon={<Trash2 size={18} />} disabled={only} onClick={() => void actions.deletePage()}>
-            Delete this page
-          </Button>
+          {only ? null : (
+            <Button variant="danger" icon={<Trash2 size={18} />} onClick={() => setDeleting(true)}>
+              Delete this page
+            </Button>
+          )}
         </ButtonGroup>
       </div>
       <NamePageDialog
@@ -313,6 +390,13 @@ export function PagesPanel(props: PageControlsProps) {
         onSave={(next) => void actions.renamePage(next)}
       />
       <TemplatePageDialog open={templating} onClose={() => setTemplating(false)} actions={actions} />
+      <DeletePageDialog
+        open={deleting}
+        label={listName(pages, at)}
+        returnFocus={toggle}
+        onClose={() => setDeleting(false)}
+        onDelete={() => void actions.deletePage()}
+      />
     </section>
   );
 }

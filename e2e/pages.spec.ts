@@ -32,6 +32,9 @@ async function fromPanel(page: Page, name: string) {
   const toggle = pageMenu(page);
   if (name !== "Add a page" && (await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
   await panel(page).getByRole("button", { name, exact: true }).click();
+  // Deleting a page asks first (owner list item 50).
+  if (name === "Delete this page")
+    await page.getByRole("dialog", { name: "Delete this page?" }).getByRole("button", { name: "Delete page" }).click();
 }
 
 async function seed(page: Page, state: Record<string, unknown>) {
@@ -193,6 +196,81 @@ test.describe("pages at the largest buttons, in every theme", () => {
       await page.getByRole("menuitem", { name: "Name this page" }).click();
       await expect(page.getByRole("dialog", { name: "Name this page" })).toBeVisible();
       await expectAccessible(page, testInfo, `pages-dialog-${theme}`);
+      await page.keyboard.press("Escape");
+      await panel(page).getByRole("button", { name: "Delete this page", exact: true }).click();
+      await expect(page.getByRole("dialog", { name: "Delete this page?" })).toBeVisible();
+      await expectAccessible(page, testInfo, `pages-delete-${theme}`);
     });
   }
+});
+
+test.describe("naming and deleting pages (owner list items 47, 48, 50)", () => {
+  test("Add a page is an icon button with a tooltip, and Delete isn't offered with one page", async ({ page }) => {
+    await openApp(page);
+    const add = panel(page).getByRole("button", { name: "Add a page", exact: true });
+    await expect(add).toHaveText("");
+    await add.hover();
+    await expect(page.getByRole("tooltip")).toHaveText(/Add a page/);
+    await pageMenu(page).click();
+    await expect(panel(page).getByRole("button", { name: "Delete this page", exact: true })).toHaveCount(0);
+  });
+
+  test("a page is renamed from the list, by the command box, by number, and the name survives a reload", async ({
+    page,
+  }) => {
+    await openApp(page);
+    await ask(page, "add a page");
+    await ask(page, "add a page");
+    // By page number, while looking at page 3.
+    await ask(page, "rename page 2 to Warm-up");
+    await expect(pageMenu(page)).toHaveAccessibleName("Pages, Page 3 of 3");
+    await pageMenu(page).click();
+    await expect(panel(page).getByRole("button", { name: "Warm-up (page 2)" })).toBeVisible();
+    // The command box's "Rename this page" opens the dialog on the page being looked at.
+    await ask(page, "rename this page");
+    const dialog = page.getByRole("dialog", { name: "Name this page" });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("textbox", { name: "Name of the page" }).fill("Exit ticket");
+    await page.keyboard.press("Enter");
+    await expect(pageMenu(page)).toHaveAccessibleName("Pages, Exit ticket, page 3 of 3");
+    // From the list drawer.
+    await panel(page).getByRole("button", { name: "Name this page", exact: true }).click();
+    await page.getByRole("textbox", { name: "Name of the page" }).fill("Practice");
+    await page.keyboard.press("Enter");
+    await expect(pageMenu(page)).toHaveAccessibleName("Pages, Practice, page 3 of 3");
+    // One undo takes the last name back.
+    await focusBoard(page);
+    await page.keyboard.press("ControlOrMeta+Z");
+    await expect(pageMenu(page)).toHaveAccessibleName("Pages, Exit ticket, page 3 of 3");
+    await expect(page.getByTestId("save-status")).toHaveAttribute("data-status", "saved");
+    await page.reload();
+    await expect(page.getByRole("button", { name: "Shapes" })).toBeEnabled({ timeout: 30_000 });
+    await pageMenu(page).click();
+    await expect(panel(page).getByRole("button", { name: "Warm-up (page 2)" })).toBeVisible();
+    await expect(panel(page).getByRole("button", { name: "Exit ticket (page 3)" })).toBeVisible();
+  });
+
+  test("Delete this page is red, asks first, and one undo brings the page and its work back", async ({ page }) => {
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Text", text: "page one work" });
+    await ask(page, "add a page");
+    await addWithKeyboard(page, { kind: "Text", text: "page two work" });
+    await pageMenu(page).click();
+    const del = panel(page).getByRole("button", { name: "Delete this page", exact: true });
+    await expect(del).toHaveCSS("color", "rgb(180, 35, 24)");
+    await del.click();
+    const dialog = page.getByRole("dialog", { name: "Delete this page?" });
+    await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(pageMenu(page)).toHaveAccessibleName("Pages, Page 2 of 2");
+    await del.click();
+    await dialog.getByRole("button", { name: "Delete page" }).click();
+    await expect(pageMenu(page)).toHaveAccessibleName("Pages, Page 1 of 1");
+    await expect(del).toHaveCount(0);
+    await focusBoard(page);
+    await page.keyboard.press("ControlOrMeta+Z");
+    // The page is back (the view stays on the page it went to).
+    await expect(pageMenu(page)).toHaveAccessibleName("Pages, Page 1 of 2");
+    await expect.poll(async () => (await texts(page)).length).toBe(2);
+  });
 });

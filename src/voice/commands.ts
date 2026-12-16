@@ -72,8 +72,10 @@ export type BoardCommand =
   | { readonly kind: "page"; readonly to: PageTarget }
   /** A new page after this one, gone to. */
   | { readonly kind: "addPage" }
-  /** The page being looked at named (an empty name takes its name off). */
-  | { readonly kind: "renamePage"; readonly name: string }
+  /** A page named (an empty name takes its name off): the one being looked at, or page `page` ("rename page 2 to Warm-up"). */
+  | { readonly kind: "renamePage"; readonly name: string; readonly page?: number }
+  /** Opens the dialog that names the page being looked at (the command box's "Rename this page"). */
+  | { readonly kind: "renamePageDialog" }
   /** The page being looked at taken away, with what's on it (undo brings it back). */
   | { readonly kind: "deletePage" }
   /** Bring a worksheet (a PDF or a picture) in as pages (Track E). */
@@ -255,6 +257,10 @@ const BOARD_PHRASES = table<BoardCommand>([
   [
     { kind: "addPage" },
     ["add a page", "add page", "new page", "add a new page", "make a new page", "add another page", "another page"],
+  ],
+  [
+    { kind: "renamePageDialog" },
+    ["rename this page", "rename the page", "rename page", "name this page", "name the page", "name page"],
   ],
   [
     { kind: "deletePage" },
@@ -1059,6 +1065,9 @@ const PAGE_NUMBER_PATTERN = /^(?:(?:go to|show|open|turn to|switch to|jump to)\s
 /** "rename this page to Warm-up", "name the page Warm-up", "call this page Warm-up". */
 const PAGE_NAME_PATTERN = /^(?:rename|name|call|title)\s+(?:this|the(?: current)?)\s+page(?:\s+(?:to|as))?\s+(.+)$/i;
 
+/** "rename page 2 to Warm-up", "name page two as Exit ticket": a page by its number. */
+const PAGE_NUMBER_NAME_PATTERN = /^(?:rename|name|call|title)\s+page\s+(\S+)\s+(?:to|as)\s+(.+)$/i;
+
 /** "open the glossary", "glossary". */
 const GLOSSARY_OPEN_PATTERN =
   /^(?:(?:open|show|go to|show me)\s+)?(?:the\s+)?(?:math\s+)?(?:glossary|dictionary of math words)$/i;
@@ -1077,6 +1086,12 @@ function parseGlossary(text: string): BoardParse {
 function parsePage(text: string): BoardParse {
   let m = PAGE_NAME_PATTERN.exec(text);
   if (m) return { command: { kind: "renamePage", name: m[1]!.trim() } };
+  m = PAGE_NUMBER_NAME_PATTERN.exec(text);
+  if (m) {
+    const place = spokenNumber(m[1]!.trim());
+    if (place !== null && Number.isInteger(place) && place >= 1)
+      return { command: { kind: "renamePage", name: m[2]!.trim(), page: place } };
+  }
   m = PAGE_NUMBER_PATTERN.exec(text);
   if (!m) return null;
   const number = spokenNumber(m[1]!.trim());

@@ -88,9 +88,35 @@ describe("the pages panel (List drawer)", () => {
     expect(screen.getByRole("button", { name: "Move this page earlier" })).toHaveAttribute("aria-disabled", "true");
     expect(listed()[0]).toBe("Practice (page 1), this page");
 
+    // Deleting asks first: Cancel keeps the page, and the confirm button takes it away.
     await user.click(screen.getByRole("button", { name: "Delete this page" }));
+    const ask = await screen.findByRole("dialog", { name: "Delete this page?" });
+    expect(within(ask).getByRole("button", { name: "Cancel" })).toHaveFocus();
+    await user.click(within(ask).getByRole("button", { name: "Cancel" }));
+    expect(pagesOf(ws.store.getState().doc)).toHaveLength(2);
+    await user.click(screen.getByRole("button", { name: "Delete this page" }));
+    await user.click(
+      within(await screen.findByRole("dialog", { name: "Delete this page?" })).getByRole("button", {
+        name: "Delete page",
+      }),
+    );
     expect(pagesOf(ws.store.getState().doc)).toHaveLength(1);
-    expect(screen.getByRole("button", { name: "Delete this page" })).toHaveAttribute("aria-disabled", "true");
+    // With one page left there is nothing to delete, so the button isn't offered.
+    expect(screen.queryByRole("button", { name: "Delete this page" })).toBeNull();
+    // One undo brings the page back.
+    act(() => void ws.store.getState().undo());
+    expect(pagesOf(ws.store.getState().doc)).toHaveLength(2);
+  });
+
+  it("has an Add a page icon button with a tooltip, and a danger Delete button", async () => {
+    const { ws, user } = setup();
+    const add = screen.getByRole("button", { name: "Add a page" });
+    expect(add.textContent?.trim()).toBe("");
+    await user.hover(add);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Add a page");
+    act(() => void ws.actions.addPage());
+    await user.click(screen.getByRole("button", { name: /^Pages, / }));
+    expect(screen.getByRole("button", { name: "Delete this page" }).className).toMatch(/danger/);
   });
 
   it("opens the naming dialog on the page's own name, and Enter saves it", async () => {
@@ -139,6 +165,12 @@ describe("the page bar", () => {
       "Delete this page",
     ]);
     await user.click(screen.getByRole("menuitem", { name: "Delete this page" }));
+    expect(pagesOf(ws.store.getState().doc)).toHaveLength(3);
+    await user.click(
+      within(await screen.findByRole("dialog", { name: "Delete this page?" })).getByRole("button", {
+        name: "Delete page",
+      }),
+    );
     expect(pagesOf(ws.store.getState().doc)).toHaveLength(2);
     await user.click(screen.getByRole("button", { name: /^Pages, / }));
     await user.click(screen.getByRole("menuitem", { name: "Add a page" }));

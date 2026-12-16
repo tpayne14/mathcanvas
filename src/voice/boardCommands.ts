@@ -51,6 +51,7 @@ import {
 import { displayName } from "../doc/naming";
 import { templateInfo } from "../doc/templates";
 import { openWorksheetPicker } from "../ui/worksheetPicker";
+import { requestRenamePage } from "../ui/pageRequest";
 import { requestPrint } from "../ui/printRequest";
 import {
   backdropDoc,
@@ -767,8 +768,17 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
       };
     }
     case "renamePage": {
-      if (!actions.renamePage(command.name)) return { ok: false, message: "The page already has that name." };
+      const pages = pagesOf(state.doc);
+      const target = command.page === undefined ? undefined : pages[command.page - 1];
+      if (command.page !== undefined && !target)
+        return { ok: false, message: `This board has no page ${command.page}. It has ${pages.length}.` };
+      if (!actions.renamePage(command.name, target?.id))
+        return { ok: false, message: "The page already has that name." };
       return { ok: true, message: lastChange(ctx, "Named the page"), announce: false };
+    }
+    case "renamePageDialog": {
+      if (!requestRenamePage()) return { ok: false, message: "Naming a page isn't ready yet. Try again in a moment." };
+      return { ok: true, message: "Type the page's name", announce: true };
     }
     case "background": {
       const behind = backdropOf(shownDoc(state));

@@ -177,6 +177,7 @@ export function allSuggestions(): Suggestion[] {
       worksheet: true,
     }),
     board("print-all", "Print all pages", "Go", "pdf paper save export board lesson", { kind: "print", scope: "all" }),
+    board("page-rename", "Rename this page", "Edit", "name title lesson", { kind: "renamePageDialog" }),
     board("page-delete", "Delete this page", "Edit", "remove lesson", { kind: "deletePage" }),
     board("add-calculator", "Add a calculator", "Add", "scientific calculator sine cosine square root", {
       kind: "addCalculator",

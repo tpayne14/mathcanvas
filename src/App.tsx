@@ -72,7 +72,7 @@ import { type MenuItem } from "./ui/MainMenu";
 import { templateInfo } from "./doc/templates";
 import { BackgroundList } from "./ui/BackgroundList";
 import { OutlinePanel } from "./ui/OutlinePanel";
-import { PageBar, PagesPanel } from "./ui/PageControls";
+import { PageBar, PagesPanel, RenamePageHost } from "./ui/PageControls";
 import { cycleRegion } from "./ui/regions";
 import { importWorksheetFile } from "./ui/worksheet";
 import { PrintDialog } from "./ui/PrintDialog";
@@ -1534,6 +1534,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                       onFit={() => canvas.current?.fitToContent()}
                     />
                     <PageBar pages={pages} current={page} actions={actions} />
+                    <RenamePageHost pages={pages} current={page} actions={actions} />
                     {/* Saving is silent; only a browser that can't save gets a warning on screen. */}
                     {saveStatus === "unavailable" ? (
                       <p className="pointer-events-auto flex items-center gap-1 self-center rounded-md border-2 border-danger bg-bg px-2 py-1 text-sm font-semibold text-danger">

@@ -7,6 +7,7 @@ import {
   footerText,
   isPreparingPrint,
   pagesToPrint,
+  picturesReady,
   printBoard,
   printFit,
   type PrintHost,
@@ -92,6 +93,9 @@ describe("the print view of a worksheet", () => {
 });
 
 describe("printing the board", () => {
+  /** jsdom has no `decode`; this gives images one for a test (undefined takes it away again). */
+  const stubDecode = (decode: (() => Promise<void>) | undefined) =>
+    Object.defineProperty(HTMLImageElement.prototype, "decode", { value: decode, configurable: true, writable: true });
   const host = (scope: { current: string }) => {
     const visited: string[] = [];
     const h: PrintHost = {
@@ -132,5 +136,23 @@ describe("printing the board", () => {
     const none = host({ current: "zzz" });
     expect(await printBoard(none.h, "this")).toBe(false);
     expect(none.h.print).not.toHaveBeenCalled();
+  });
+
+  it("opens the print dialog only once every page's picture is decoded (owner list item 51)", async () => {
+    const order: string[] = [];
+    stubDecode(() => new Promise<void>((r) => setTimeout(() => (order.push("decoded"), r()), 20)));
+    const { h } = host({ current: "a" });
+    h.print = vi.fn(() => void order.push("print"));
+    await printBoard(h, "all");
+    stubDecode(undefined);
+    expect(order).toEqual(["decoded", "decoded", "decoded", "print"]);
+    window.dispatchEvent(new Event("afterprint"));
+  });
+  it("doesn't wait forever for a picture that can't be read", async () => {
+    const root = document.createElement("div");
+    root.append(document.createElement("img"));
+    stubDecode(() => new Promise(() => {}));
+    await picturesReady(root, 20);
+    stubDecode(undefined);
   });
 });

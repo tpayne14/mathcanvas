@@ -1,6 +1,15 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
-import { addWithKeyboard, chooseFromMenu, expectAccessible, focusBoard, lastAnnouncement, openApp } from "./helpers";
+import {
+  addWithKeyboard,
+  chooseFromMenu,
+  chooseShape,
+  dragOnCanvas,
+  expectAccessible,
+  focusBoard,
+  lastAnnouncement,
+  openApp,
+} from "./helpers";
 
 /** Print and save as PDF (roadmap 2.14, Track E step E2): each page is one printed page, drawn from the board. */
 
@@ -14,6 +23,9 @@ async function stubPrint(page: Page) {
     w.__prints = 0;
     window.print = () => {
       w.__prints++;
+      (w as unknown as { __atPrint: string[] }).__atPrint = [...document.querySelectorAll("#print-root img")].map(
+        (i) => `${(i as HTMLImageElement).complete}/${(i as HTMLImageElement).naturalWidth}`,
+      );
     };
   });
 }
@@ -167,5 +179,64 @@ test.describe("print as a worksheet", () => {
     await expect(page.getByRole("listbox", { name: "Things to do" }).getByRole("option").first()).toBeVisible();
     await page.keyboard.press("Enter");
     await expect(page.getByRole("dialog", { name: "Print as a worksheet" })).toBeVisible();
+  });
+});
+
+test.describe("what each printed page holds (owner list item 51)", () => {
+  test("pages with a template and a worksheet behind them print with their objects on them", async ({ page }) => {
+    await stubPrint(page);
+    await page.addInitScript(() => {
+      const key = "mathcanvas-settings";
+      const saved = JSON.parse(localStorage.getItem(key) ?? '{"state":{},"version":16}');
+      saved.state = { ...saved.state, mode: "teacher" };
+      localStorage.setItem(key, JSON.stringify(saved));
+    });
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Text", text: "alpha words", x: 300, y: 300 });
+    await addWithKeyboard(page, { kind: "Formula", latex: "x^2+1", x: 300, y: 450 });
+    await page.getByRole("button", { name: "Pen", exact: true }).click();
+    await dragOnCanvas(page, [700, 100], [800, 160]);
+    await chooseShape(page, "Rectangle");
+    await dragOnCanvas(page, [700, 250], [850, 330]);
+    await page.keyboard.press("Escape");
+    await addWithKeyboard(page, { kind: "Graph", x: 300, y: 600 });
+    const panel = page.getByTestId("pages-panel");
+    await panel.getByRole("button", { name: "New page from template" }).click();
+    await page
+      .getByRole("dialog", { name: "New page from template" })
+      .getByRole("button", { name: /^Graph paper/ })
+      .click();
+    await addWithKeyboard(page, { kind: "Text", text: "beta words", x: 300, y: 300 });
+    await page.getByRole("button", { name: "Add object" }).focus();
+    await page.keyboard.press("Enter");
+    const dialog = page.getByRole("dialog", { name: "Add object" });
+    await dialog.getByRole("radio", { name: "Worksheet", exact: true }).focus();
+    await page.keyboard.press("Space");
+    await dialog.getByLabel("Worksheet file (PDF or picture)").setInputFiles("e2e/fixtures/worksheet.pdf");
+    await dialog.getByRole("button", { name: "Add the worksheet" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(dialog).toBeHidden();
+    await expect(pageMenu(page)).toHaveAccessibleName(/Worksheet p\. 1, page 3 of 4/, { timeout: 20_000 });
+    await addWithKeyboard(page, { kind: "Text", text: "gamma words", x: 300, y: 300 });
+
+    await chooseFromMenu(page, "Print or save as PDF");
+    await page
+      .getByRole("dialog", { name: "Print or save as PDF" })
+      .getByRole("button", { name: /^All pages/ })
+      .click();
+    await expect.poll(() => prints(page)).toBe(1);
+    // The browser takes its snapshot when print() is called: every page's picture has to be in by then.
+    const atPrint = await page.evaluate(() => (window as unknown as { __atPrint: string[] }).__atPrint);
+    expect(atPrint).toHaveLength(4);
+    for (const state of atPrint) expect(state).toMatch(/^true\/[1-9]/);
+    await page.emulateMedia({ media: "print" });
+    const words = await pdfWords(await page.pdf({ preferCSSPageSize: true }));
+    await page.emulateMedia({ media: "screen" });
+    expect(words).toHaveLength(4);
+    expect(words[0]).toContain("alpha words");
+    expect(words[0]).toContain("1"); // the formula and the graph's axis numbers
+    expect(words[0]).toContain("−5"); // the graph
+    expect(words[1]).toContain("beta words");
+    expect(words[2]).toContain("gamma words");
   });
 });

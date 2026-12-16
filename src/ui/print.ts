@@ -98,6 +98,29 @@ export function buildPrintRoot(pages: readonly PrintedPage[], options: { workshe
   return root;
 }
 
+/**
+ * Resolves once every picture in the print view is loaded and decoded. A page's picture is a data: URL set on an
+ * `<img>` just now, which the browser loads after this task: a print dialog opened straight away took its snapshot
+ * of the pages before the pictures were in, so they printed empty (owner list item 51). Never waits longer than
+ * `limit` ms for a picture that can't be read, so printing still opens.
+ */
+export async function picturesReady(root: ParentNode, limit = 10_000): Promise<void> {
+  const images = [...root.querySelectorAll("img")];
+  const loaded = Promise.all(
+    images.map((img) => {
+      if (img.complete && img.naturalWidth > 0) return Promise.resolve();
+      // Every browser has decode(); one without it (a test DOM) has nothing to wait for.
+      return typeof img.decode === "function" ? img.decode().catch(() => {}) : Promise.resolve();
+    }),
+  );
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, limit);
+  });
+  await Promise.race([loaded, late]);
+  clearTimeout(timer);
+}
+
 /** Takes the print-only view away. */
 export function clearPrintRoot(): void {
   document.getElementById(PRINT_ROOT_ID)?.remove();
@@ -136,7 +159,8 @@ export async function printBoard(
   } finally {
     preparing = false;
   }
-  buildPrintRoot(printed, { worksheet });
+  const root = buildPrintRoot(printed, { worksheet });
+  await picturesReady(root);
   window.addEventListener("afterprint", clearPrintRoot, { once: true });
   host.print();
   return true;

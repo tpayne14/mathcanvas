@@ -337,6 +337,18 @@ describe("pages by voice and the command box", () => {
     expect(say("rename this page to Warm-up")).toMatchObject({ ok: false });
   });
 
+  it("names a page by its number, in one undo step, and refuses a page the board doesn't have", () => {
+    const { workspace, say } = setup();
+    say("add a page");
+    say("add a page");
+    expect(say("rename page 2 to Warm-up")).toMatchObject({ ok: true });
+    expect(pagesOf(workspace.store.getState().doc).map((p) => p.name)).toEqual(["", "Warm-up", ""]);
+    // The page being looked at (3) is still the one shown.
+    expect(say("rename page 9 to Nope")).toEqual({ ok: false, message: "This board has no page 9. It has 3." });
+    workspace.store.getState().undo();
+    expect(pagesOf(workspace.store.getState().doc).map((p) => p.name)).toEqual(["", "", ""]);
+  });
+
   it("deletes the page being looked at, says undo brings it back, and refuses the last page", () => {
     const { workspace, say } = setup();
     expect(say("delete this page")).toEqual({ ok: false, message: "A board always keeps at least one page." });
