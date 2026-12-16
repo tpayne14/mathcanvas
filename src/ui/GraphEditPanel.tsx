@@ -180,6 +180,8 @@ export function GraphEditPanel({ graph, canvas, onDone, addFunction, onInteracti
       wantRoom = false;
       side.current = placed.side;
       el.style.transform = `translate(${Math.round(placed.box.left)}px, ${Math.round(placed.box.top)}px)`;
+      // Drawn only once it has its place: until then it would be a frame at the top left of the screen.
+      el.style.visibility = "visible";
     };
     const everyFrame = () => {
       place();
@@ -297,6 +299,7 @@ export function GraphEditPanel({ graph, canvas, onDone, addFunction, onInteracti
       data-graph-edit=""
       data-floating-bar=""
       className="fixed top-0 left-0 z-[7] flex w-[min(23.75rem,calc(100vw-1rem))] flex-col gap-3 rounded-[14px] border border-line bg-bg p-4 text-fg shadow-(--mc-shadow)"
+      style={{ visibility: "hidden" }}
     >
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-(length:--mc-text-base) font-bold">Functions</h3>

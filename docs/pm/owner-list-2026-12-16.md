@@ -44,16 +44,16 @@ Every batch is claimed on the board under "In progress" before work starts, and 
 
 ### S4. Context bars (Sonnet; run before P5)
 
-- [ ] **5.** Opening the More (three dots) menu on a geometry shape's context bar doesn't move the bar.
-- [ ] **7.** Context bars and docks keep the same layout whatever is toggled on: a toggled button takes no more room than when it is off (fixed widths, or the pressed state shown without extra text).
-- [ ] **8.** A click anywhere outside the More menu closes it, close to the menu too.
-- [ ] **12.** The text size buttons in the formula and text context bars show "A+" and "A−" (bigger / smaller), with names to match.
-- [ ] **13.** With an object selected, the arrow keys nudge it (Shift for a bigger step) instead of panning the view; Escape first to pan again. The Move and resize button shows only when a motor profile, switch scanning, dwell, or a larger button size is on. Make sure nudging is undoable as one step per key press or run, and said for screen readers.
-- [ ] **15.** With reduced motion, the graph's edit panel (and every other floating panel and menu opened from a context bar) appears at its place the first time, with no frame at the top left. Find the shared cause (positioned before measured) and fix it there.
-- [ ] **17.** A shape with text inside shows the text options in its context bar, and every shape shows its color options there.
-- [ ] **34.** The frame's "Empty frame" button works (or is removed if it has no meaning; say which in the commit).
-- [ ] **35.** "Make square" shows on a graph's context bar only when its plane isn't already square.
-- [ ] **36.** "Put in a frame" leaves the context bars; it stays in the right-click menu.
+- [x] **5.** Opening the More (three dots) menu on a geometry shape's context bar doesn't move the bar.
+- [x] **7.** Context bars and docks keep the same layout whatever is toggled on: a toggled button takes no more room than when it is off (fixed widths, or the pressed state shown without extra text).
+- [x] **8.** A click anywhere outside the More menu closes it, close to the menu too.
+- [x] **12.** The text size buttons in the formula and text context bars show "A+" and "A−" (bigger / smaller), with names to match.
+- [x] **13.** With an object selected, the arrow keys nudge it (Shift for a bigger step) instead of panning the view; Escape first to pan again. The Move and resize button shows only when a motor profile, switch scanning, dwell, or a larger button size is on. Make sure nudging is undoable as one step per key press or run, and said for screen readers.
+- [x] **15.** With reduced motion, the graph's edit panel (and every other floating panel and menu opened from a context bar) appears at its place the first time, with no frame at the top left. Find the shared cause (positioned before measured) and fix it there.
+- [x] **17.** A shape with text inside shows the text options in its context bar, and every shape shows its color options there.
+- [x] **34.** The frame's "Empty frame" button works (or is removed if it has no meaning; say which in the commit).
+- [x] **35.** "Make square" shows on a graph's context bar only when its plane isn't already square.
+- [x] **36.** "Put in a frame" leaves the context bars; it stays in the right-click menu.
 
 ### S5. Wires and the graph edit panel (Sonnet)
 

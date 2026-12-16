@@ -168,6 +168,22 @@ describe("edits converge", () => {
     expect(doc.objects.s1).toMatchObject({ position: { x: 5, y: 5 }, style: { stroke: "#e03131" } });
   });
 
+  it("a shape's text size is a command, synced, undoable, and kept by the load check", () => {
+    const { net, a, b, actionsA } = pair([
+      createShape({ kind: "rectangle", position: { x: 0, y: 0 }, id: "s0", text: "hello" }),
+    ]);
+    net.hold();
+    expect(actionsA.setFontSize("s0", 36)).toBe(true);
+    net.release();
+    const doc = expectConverged([a, b]);
+    expect(doc.objects.s0).toMatchObject({ fontSize: 36 });
+    expect(json(validateObject(doc.objects.s0, "s0"))).toEqual(json(doc.objects.s0));
+    // A size that isn't a positive number is refused by the load check.
+    expect(() => validateObject({ ...doc.objects.s0, fontSize: -4 }, "s0")).toThrow();
+    actionsA.undo();
+    expect(expectConverged([a, b]).objects.s0).not.toHaveProperty("fontSize");
+  });
+
   it("two stores changing the same field offline end with one of the two values, the same on both", () => {
     const { net, a, b, actionsA, actionsB } = pair();
     net.hold();

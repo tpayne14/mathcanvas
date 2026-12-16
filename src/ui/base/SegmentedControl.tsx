@@ -1,5 +1,6 @@
 import { useRef, type ComponentPropsWithRef, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { stepIndex } from "./behaviour";
+import { BoldReserve } from "./ButtonContent";
 import { FOCUS_RING, ICON, TRANSITION } from "./styles";
 
 export type SegmentedOption<T extends string = string> = {
@@ -126,7 +127,7 @@ export function SegmentedControl<T extends string>(props: SegmentedControlProps<
                 {option.icon}
               </span>
             ) : null}
-            {option.label}
+            <BoldReserve>{option.label}</BoldReserve>
           </button>
         );
       })}

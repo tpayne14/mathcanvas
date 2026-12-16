@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createFrame, createShape, createText } from "../../doc/factories";
 import { emptyDocument, type DocObject, type WorkspaceDocument } from "../../doc/types";
-import { ARROW_STEP, arrowDelta, EDGE_SPEED, EDGE_ZONE, edgeSpeed, FINE_STEP, moveChanges, movingIds } from "./moving";
+import { ARROW_STEP, arrowDelta, EDGE_SPEED, EDGE_ZONE, edgeSpeed, BIG_STEP, moveChanges, movingIds } from "./moving";
 
 /** Moving objects on the new board, the pure parts (docs/canvas-plan.md, step 9). */
 
@@ -21,11 +21,11 @@ const board = doc([
 ]);
 
 describe("moving", () => {
-  it("arrow keys move 10 units, or 1 with Shift, and other keys nothing", () => {
+  it("arrow keys move 10 units, or 50 with Shift, and other keys nothing", () => {
     expect(arrowDelta("ArrowLeft", false)).toEqual({ dx: -ARROW_STEP, dy: 0 });
-    expect(arrowDelta("ArrowRight", true)).toEqual({ dx: FINE_STEP, dy: 0 });
+    expect(arrowDelta("ArrowRight", true)).toEqual({ dx: BIG_STEP, dy: 0 });
     expect(arrowDelta("ArrowUp", false)).toEqual({ dx: 0, dy: -10 });
-    expect(arrowDelta("ArrowDown", true)).toEqual({ dx: 0, dy: 1 });
+    expect(arrowDelta("ArrowDown", true)).toEqual({ dx: 0, dy: BIG_STEP });
     expect(arrowDelta("a", false)).toBeNull();
   });
 

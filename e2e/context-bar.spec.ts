@@ -8,6 +8,14 @@ async function addText(page: import("@playwright/test").Page) {
   await addWithKeyboard(page, { kind: "Text", text: "Hello" });
 }
 
+/** Wraps what is selected in a frame from the right-click menu (the bar no longer has Put in a frame). */
+async function wrapInFrame(page: import("@playwright/test").Page) {
+  const object = page.locator(".mc-objects > [data-object-id]:not([data-object-type=frame])").first();
+  const box = (await object.boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { button: "right" });
+  await page.getByRole("menuitem", { name: "Wrap selection in frame" }).click();
+}
+
 test.describe("the contextual bar", () => {
   test("a text box's bar has Edit, which starts editing it without a double-click", async ({ page }) => {
     await addText(page);
@@ -88,23 +96,36 @@ test.describe("the contextual bar", () => {
     await page.keyboard.up("Shift");
   });
 
-  test("Bigger and Smaller change a text's size; Put in a frame groups, and Empty frame frees what is inside", async ({
-    page,
-  }) => {
+  test("A+ and A− change a text's size; the frame's Empty frame frees what is inside", async ({ page }) => {
     await addText(page);
     const bar = page.getByRole("toolbar", { name: "Text tools" });
     const size = async () => ((await boardObjects(page))[0] as unknown as { fontSize: number }).fontSize;
-    // A text's size is one of S, M, L and XL; an equation's is Bigger and Smaller.
-    await bar.getByRole("button", { name: "XL, extra large", exact: true }).click();
-    await expect.poll(size).toBe(48);
-    await bar.getByRole("button", { name: "S, small", exact: true }).click();
-    await expect.poll(size).toBe(20);
+    const start = await size();
+    // The buttons read "A+" and "A−", and are named for what they do.
+    const bigger = bar.getByRole("button", { name: "A+, make text bigger", exact: true });
+    const smaller = bar.getByRole("button", { name: "A\u2212, make text smaller", exact: true });
+    await expect(bigger).toHaveText("A+");
+    await expect(smaller).toHaveText("A\u2212");
+    await bigger.click();
+    await expect.poll(size).toBeGreaterThan(start);
+    await smaller.click();
+    await expect.poll(size).toBe(start);
 
-    await bar.getByRole("button", { name: "Put in a frame", exact: true }).click();
-    await expect.poll(async () => (await boardObjects(page)).some((o) => o.type === "frame")).toBe(true);
-    await expect(page.getByRole("toolbar", { name: "Frame tools" })).toBeVisible();
-    await page.getByRole("toolbar", { name: "Frame tools" }).getByRole("button", { name: "Empty frame" }).click();
-    await expect.poll(async () => (await boardObjects(page)).filter((o) => o.type !== "frame").length).toBe(1);
+    // Put in a frame is the right-click menu's, no longer the bar's.
+    await expect(bar.getByRole("button", { name: "Put in a frame" })).toHaveCount(0);
+    await wrapInFrame(page);
+    const frameBar = page.getByRole("toolbar", { name: "Frame tools" });
+    await expect(frameBar).toBeVisible();
+    await expect(frameBar.getByRole("button", { name: "Put in a frame" })).toHaveCount(0);
+    const inFrame = async () => (await boardObjects(page)).filter((o) => (o as { frameId?: string }).frameId).length;
+    await expect.poll(inFrame).toBe(1);
+    await frameBar.getByRole("button", { name: "Empty frame" }).click();
+    await expect.poll(inFrame).toBe(0);
+    expect(await lastAnnouncement(page)).toMatch(/Took everything out of the frame/);
+    // Nothing is left in it: the button goes.
+    await expect(frameBar.getByRole("button", { name: "Empty frame" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect.poll(inFrame).toBe(1);
   });
 
   test("Align lines two objects up in one undo step; a table's bar opens its cells", async ({ page }) => {
@@ -136,8 +157,7 @@ test.describe("the contextual bar", () => {
   test("Rename on a frame goes to its Name field; Describe on a picture goes to its description", async ({ page }) => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Rectangle", x: 100, y: 100 });
-    const bar = page.getByRole("toolbar", { name: "Rectangle tools" });
-    await bar.getByRole("button", { name: "Put in a frame", exact: true }).click();
+    await wrapInFrame(page);
     const frameBar = page.getByRole("toolbar", { name: "Frame tools" });
     await frameBar.getByRole("button", { name: "Rename", exact: true }).click();
     await expect(page.getByRole("textbox", { name: "Name" })).toBeFocused();
@@ -171,7 +191,14 @@ test.describe("the contextual bar", () => {
     await addWithKeyboard(page, { kind: "Graph", latex: "y=x" });
     const graph = page.getByRole("toolbar", { name: "Graph tools" });
     await expect(graph.getByRole("button", { name: "Listen" })).toBeVisible();
+    // Make square is offered only when the plane isn't square already: y = x is, until it is stretched.
+    await expect(graph.getByRole("button", { name: "Make square" })).toHaveCount(0);
+    const width = page.getByRole("spinbutton", { name: "Width" });
+    await width.fill("500");
+    await width.press("Enter");
     await expect(graph.getByRole("button", { name: "Make square" })).toBeVisible();
+    await graph.getByRole("button", { name: "Make square" }).click();
+    await expect(graph.getByRole("button", { name: "Make square" })).toHaveCount(0);
     await expect(graph.getByRole("button", { name: "Solve", exact: true })).toHaveCount(0);
   });
 });

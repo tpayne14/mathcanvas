@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { createRef, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import type { ObjectChange } from "../../doc/actions";
+import { useAnnouncements } from "../../a11y/announcer";
 import { describeInDocument } from "../../doc/describe";
 import { createEquation, createFrame, createShape, createText } from "../../doc/factories";
 import { emptyDocument, type DocObject, type ObjectId, type WorkspaceDocument } from "../../doc/types";
@@ -48,11 +49,15 @@ function renderBoard(doc: WorkspaceDocument = board(), overrides: Partial<Canvas
   const onSelectionChange = vi.fn();
   const onChanges = vi.fn();
   const onEditRequest = vi.fn();
-  const state = { selection: [] as readonly ObjectId[] };
+  const state = {
+    selection: [] as readonly ObjectId[],
+    setSelection: undefined as ((ids: readonly ObjectId[]) => void) | undefined,
+  };
   function Harness() {
     const [current, setCurrent] = useState(doc);
     const [selection, setSelection] = useState<readonly ObjectId[]>([]);
     state.selection = selection;
+    state.setSelection = setSelection;
     return (
       <>
         <button type="button">Before</button>
@@ -270,6 +275,48 @@ describe("the board's keyboard model", () => {
   });
 });
 
+describe("arrow keys on the board itself", () => {
+  it("nudge what is selected, Shift further, one undo step per run, and say so; they pan with nothing selected", async () => {
+    const { user, boardEl, state, onChanges, controller } = renderBoard();
+    // Nothing selected: the arrows pan the view, as before.
+    act(() => boardEl.focus());
+    const before = controller().toClient({ x: 0, y: 0 });
+    await user.keyboard("{ArrowRight}");
+    expect(onChanges).not.toHaveBeenCalled();
+    expect(controller().toClient({ x: 0, y: 0 })).not.toEqual(before);
+
+    // Selected (the board keeps the focus): they nudge it and leave the view alone.
+    act(() => state.setSelection?.(["rect"]));
+    const panned = controller().toClient({ x: 0, y: 0 });
+    await user.keyboard("{ArrowRight}");
+    expect(onChanges).toHaveBeenLastCalledWith(
+      [{ kind: "update", id: "rect", patch: { position: { x: 30, y: 30 } } }],
+      { coalesce: "arrow-move:rect" },
+    );
+    await user.keyboard("{Shift>}{ArrowDown}{/Shift}");
+    expect(onChanges).toHaveBeenLastCalledWith(
+      [{ kind: "update", id: "rect", patch: { position: { x: 20, y: 80 } } }],
+      { coalesce: "arrow-move:rect" },
+    );
+    expect(controller().toClient({ x: 0, y: 0 })).toEqual(panned);
+    expect(useAnnouncements.getState().polite.text).toBe("Moved down");
+  });
+
+  it("leave the keys to switch scanning when they are its switch keys", async () => {
+    const { useSettings } = await import("../../settings/settings");
+    useSettings.setState({ scanning: "two", scanKeyNext: "ArrowRight", scanKeySelect: "Enter" });
+    try {
+      const { user, boardEl, state, onChanges } = renderBoard();
+      act(() => boardEl.focus());
+      act(() => state.setSelection?.(["rect"]));
+      await user.keyboard("{ArrowRight}");
+      expect(onChanges).not.toHaveBeenCalled();
+    } finally {
+      useSettings.setState({ scanning: "off" });
+    }
+  });
+});
+
 describe("the focus ring", () => {
   it("keeps its gap on screen at every zoom and turns with the object", () => {
     const square = createShape({
@@ -455,7 +502,7 @@ describe("moving (step 9)", () => {
     expect(onSelectionChange).toHaveBeenLastCalledWith([], undefined);
   });
 
-  it("arrow keys move the focused object 10 units, Shift 1, coalesced into one step per run", async () => {
+  it("arrow keys move the focused object 10 units, Shift 50, coalesced into one step per run", async () => {
     const { user, group, onChanges } = renderBoard();
     act(() => group("rect").focus());
     await user.keyboard("{ArrowRight}");
@@ -465,7 +512,7 @@ describe("moving (step 9)", () => {
     );
     await user.keyboard("{Shift>}{ArrowUp}{/Shift}");
     expect(onChanges).toHaveBeenLastCalledWith(
-      [{ kind: "update", id: "rect", patch: { position: { x: 20, y: 29 } } }],
+      [{ kind: "update", id: "rect", patch: { position: { x: 20, y: -20 } } }],
       { coalesce: "arrow-move:rect" },
     );
   });

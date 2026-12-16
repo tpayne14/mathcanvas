@@ -151,16 +151,23 @@ test.describe("algebra tiles", () => {
   });
 
   test("the set moves and resizes by taps and keys, and is read aloud", async ({ page }) => {
+    // The Move and resize menu is for motor needs: a larger button size shows it (as "Move", with its name).
+    await page.addInitScript(() => {
+      const key = "mathcanvas-settings";
+      const saved = JSON.parse(localStorage.getItem(key) ?? '{"state":{},"version":6}');
+      saved.state = { buttonSize: "accessible", ...saved.state };
+      localStorage.setItem(key, JSON.stringify(saved));
+    });
     await openApp(page);
     await addWithKeyboard(page, { kind: "Algebra tiles", x: 100, y: 100 });
     await ask(page, "add two x tiles");
     await ask(page, "add three negative ones");
     const before = (await sets(page))[0]!;
 
-    await bar(page).getByRole("button", { name: "Move and resize", exact: true }).click();
+    await bar(page).getByRole("button", { name: "Move", exact: true }).click();
     await page.getByRole("menuitem", { name: "Move right", exact: true }).click();
     await expect.poll(async () => (await sets(page))[0]!.position.x).toBe(before.position.x + 10);
-    await bar(page).getByRole("button", { name: "Move and resize", exact: true }).click();
+    await bar(page).getByRole("button", { name: "Move", exact: true }).click();
     await page.getByRole("menuitem", { name: "Make bigger", exact: true }).click();
     await expect.poll(async () => (await sets(page))[0]!.unit).toBeGreaterThan(before.unit);
     // Typed coordinates in the details panel, as for every object.

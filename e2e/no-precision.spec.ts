@@ -10,7 +10,8 @@ import { addWithKeyboard, boardObjects, boardView, focusBoard, openApp, openSett
 const bar = (page: Page, name: string) => page.getByRole("toolbar", { name });
 
 async function chooseStep(page: Page, barName: string, item: string) {
-  await bar(page, barName).getByRole("button", { name: "Move and resize", exact: true }).click();
+  // With a larger button size (below) every action carries its name: "Move".
+  await bar(page, barName).getByRole("button", { name: "Move", exact: true }).click();
   await page.getByRole("menuitem", { name: item, exact: true }).click();
 }
 
@@ -18,6 +19,13 @@ test.describe("no precision or timing", () => {
   test("move and resize an object with taps from the bar's Move and resize menu, a run of taps being one undo step", async ({
     page,
   }) => {
+    // The menu is for motor needs: a larger button size shows it.
+    await page.addInitScript(() => {
+      const key = "mathcanvas-settings";
+      const saved = JSON.parse(localStorage.getItem(key) ?? '{"state":{},"version":6}');
+      saved.state = { buttonSize: "accessible", ...saved.state };
+      localStorage.setItem(key, JSON.stringify(saved));
+    });
     await openApp(page);
     await addWithKeyboard(page, { kind: "Text", text: "Hello", x: 100, y: 100 });
     const before = (await boardObjects(page))[0] as unknown as { position: { x: number; y: number }; fontSize: number };

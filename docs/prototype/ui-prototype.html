@@ -3710,7 +3710,7 @@
           { label: "Solve step by step", icon: "solve", run: () => startSteps(o.id), hidden: !!state.steps[o.id] },
           { label: "Read aloud", icon: "read", run: () => readObj(o) },
           { label: "Color terms", icon: "color", pressed: colorOn, run: toggleColor },
-          { label: "Move and resize", icon: "move", more: true, moveMenu: true },
+          { label: "Move and resize", icon: "move", more: true, moveMenu: true, hidden: !movesWithoutDragging() },
           { sep: true },
           { label: "More", icon: "more", more: true },
         ];
@@ -3719,7 +3719,7 @@
           { label: "Edit function", icon: "edit", run: () => editGraphFn(o) },
           { label: "Listen", icon: "listen", run: () => listen(o) },
           { label: "Describe", icon: "describe", run: () => readOut(graphDescription(o)) },
-          { label: "Move and resize", icon: "move", more: true, moveMenu: true },
+          { label: "Move and resize", icon: "move", more: true, moveMenu: true, hidden: !movesWithoutDragging() },
           { sep: true },
           { label: "More", icon: "more", more: true },
         ];
@@ -3727,20 +3727,23 @@
         return [
           { label: "Edit shape", icon: "focus", primary: true, run: () => enterFocus(o.id) },
           { label: "Describe", icon: "describe", run: () => readOut(geoDescription(o)) },
-          { label: "Move and resize", icon: "move", more: true, moveMenu: true },
+          { label: "Move and resize", icon: "move", more: true, moveMenu: true, hidden: !movesWithoutDragging() },
           { sep: true },
           { label: "More", icon: "more", more: true },
         ];
       return [
         { label: "Edit", icon: "edit", run: () => edit(o.id) },
         { label: "Read aloud", icon: "read", run: () => readObj(o) },
-        { label: "Bigger", icon: "bigger", run: () => resizeText(o, 2) },
-        { label: "Smaller", icon: "smaller", run: () => resizeText(o, -2) },
-        { label: "Move and resize", icon: "move", more: true, moveMenu: true },
+        { label: "A+", name: "A+, make text bigger", run: () => resizeText(o, 2) },
+        { label: "A−", name: "A−, make text smaller", run: () => resizeText(o, -2) },
+        { label: "Move and resize", icon: "move", more: true, moveMenu: true, hidden: !movesWithoutDragging() },
         { sep: true },
         { label: "More", icon: "more", more: true },
       ];
     }
+    // Move and resize is for students who can't drag (dwell, switch scanning, a larger button size); everyone else
+    // nudges what is selected with the arrow keys.
+    const movesWithoutDragging = () => aids.dwell || aids.scan || buttonSize !== "Standard";
     function showBar() {
       const o = obj(state.sel);
       if (!o || (state.editing && state.editing === o.id)) {
@@ -3756,7 +3759,8 @@
           continue;
         }
         const b = document.createElement("button");
-        b.innerHTML = `${icon(a.icon)}<span>${esc(a.label)}</span>`;
+        b.innerHTML = `${a.icon ? icon(a.icon) : ""}<span>${esc(a.label)}</span>`;
+        if (a.name) b.setAttribute("aria-label", a.name);
         if (a.primary) b.className = "primary";
         // The bar is one Tab stop, right after its object; arrow keys move along it (see "Tab order").
         b.tabIndex = -1;
@@ -4477,6 +4481,7 @@
       app.style.setProperty("--tgt", String(size.px / 44));
       app.style.setProperty("--gap", size.gap);
       renderDock();
+      showBar();
       if (narrow()) fitView(true);
       else positionBar();
       say(`${size.name} buttons, ${size.px} pixels.`);

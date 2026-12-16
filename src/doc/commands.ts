@@ -99,6 +99,7 @@ const PATCHABLE: Record<DocObject["type"], ReadonlySet<string>> = {
     "size",
     "points",
     "text",
+    "fontSize",
     "link",
     "from",
     "to",

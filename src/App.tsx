@@ -1699,7 +1699,11 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                   onLink={() => focusInSidebar(() => linkField.current)}
                   onCommand={(text) => runTypedCommand(text)}
                   onFontSize={(id, size) => actions.setFontSize(id, size)}
-                  onGroup={wrapInFrame}
+                  frameHasContents={
+                    selectedObjects.length === 1 &&
+                    selectedObjects[0]!.type === "frame" &&
+                    doc.order.some((id) => doc.objects[id]?.frameId === selectedObjects[0]!.id)
+                  }
                   onAlign={alignSelected}
                   onDescribe={(obj) => {
                     if (obj.type === "image") focusInSidebar(() => firstField.current);
