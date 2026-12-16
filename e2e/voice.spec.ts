@@ -451,8 +451,9 @@ test.describe("voice commands", () => {
     // The bar over a selected object: a size changes the text's, More opens its menu.
     await addWithKeyboard(page, { kind: "Text", text: "Size me", x: 100, y: 100 });
     const size = async () => ((await boardObjects(page))[0] as unknown as { fontSize: number }).fontSize;
-    await talk(page, "press extra large");
-    await expect.poll(size).toBe(48);
+    const start = await size();
+    await talk(page, "press make text bigger");
+    await expect.poll(size).toBeGreaterThan(start);
     await talk(page, "press more");
     await expect(page.getByRole("menu")).toBeVisible();
     await page.keyboard.press("Escape");

@@ -93,9 +93,10 @@ test.describe("no precision or timing", () => {
     await page.getByRole("button", { name: "Show more to the right" }).click();
     await expect(page.locator("#details-region")).toContainText("x from");
 
-    // The board itself pans with the arrow keys.
+    // The board itself pans with the arrow keys once nothing is selected (with the graph selected they nudge it).
     await page.keyboard.press("Escape");
     await focusBoard(page);
+    await page.keyboard.press("Escape");
     const start = await boardView(page);
     await page.keyboard.press("ArrowLeft");
     await expect.poll(async () => (await boardView(page)).scrollX).not.toBe(start.scrollX);
