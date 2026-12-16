@@ -157,10 +157,12 @@ export interface SettingsValues {
    */
   colorTerms: boolean;
   /**
-   * Show connections (Track N, step N3): the dashed wires between linked attachment points. On by default; kept in
+   * Show wires (Track N, step N3): the dashed wires between linked attachment points. On by default; kept in
    * profiles, so a student who needs less on screen can hide them.
    */
-  showConnections: boolean;
+  showWires: boolean;
+  /** Show wire letters: the letter at each end of a wire, so matching ends are clear. Off by default; kept in profiles. */
+  showWireLetters: boolean;
   /** The profile in use ("" for none): changing an accommodation setting updates it. */
   activeProfile: string;
 }
@@ -221,7 +223,8 @@ const BASE_SETTINGS: Omit<SettingsValues, "profiles" | "activeProfile"> = {
   mathKeyboard: "standard",
   mathSuggestions: false,
   colorTerms: false,
-  showConnections: true,
+  showWires: true,
+  showWireLetters: false,
 };
 
 export const DEFAULT_SETTINGS: SettingsValues = {
@@ -288,7 +291,7 @@ export const useSettings = create<SettingsState>()(
     }),
     {
       name: "mathcanvas-settings",
-      version: 18,
+      version: 19,
       storage: createJSONStorage(() => localStorage),
       migrate: migrateSettings,
       // Only the values, not the actions.
@@ -434,14 +437,27 @@ export function migrateSettings(persisted: unknown, version: number): Partial<Se
     );
   }
   if ("colorTerms" in stored && typeof stored.colorTerms !== "boolean") delete stored.colorTerms;
-  // Version 18 added Show connections (on) and put it in profiles: a profile saved before has it on. A saved value
-  // that is not true or false is dropped.
-  if (version < 18 && Array.isArray(stored.profiles)) {
-    stored.profiles = stored.profiles.map((p) =>
-      p.values.showConnections !== undefined ? p : { ...p, values: { ...p.values, showConnections: true } },
-    );
+  // Version 19 split Show connections into Show wires (the same choice, kept) and Show wire letters (off).
+  if (version < 19) {
+    const old = stored as { showConnections?: unknown };
+    if (typeof old.showConnections === "boolean") stored.showWires = old.showConnections;
+    delete old.showConnections;
+    if (Array.isArray(stored.profiles)) {
+      stored.profiles = stored.profiles.map((p) => {
+        const { showConnections, ...rest } = p.values as Record<string, unknown>;
+        return {
+          ...p,
+          values: {
+            ...rest,
+            showWires: typeof showConnections === "boolean" ? showConnections : true,
+            showWireLetters: false,
+          },
+        };
+      });
+    }
   }
-  if ("showConnections" in stored && typeof stored.showConnections !== "boolean") delete stored.showConnections;
+  if ("showWires" in stored && typeof stored.showWires !== "boolean") delete stored.showWires;
+  if ("showWireLetters" in stored && typeof stored.showWireLetters !== "boolean") delete stored.showWireLetters;
   return values;
 }
 

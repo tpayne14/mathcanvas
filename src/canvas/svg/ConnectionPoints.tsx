@@ -26,33 +26,60 @@ function connectEnds(
   return { made: result.ok, message: result.ok ? `Connected. ${describeLink(doc, link)}.` : result.message };
 }
 
+/** The wires themselves, drawn behind every object on the board (they take no pointer); the points and letters stay above. */
+export function WireLines({ doc }: { doc: WorkspaceDocument }) {
+  const showWires = useSettings((s) => s.showWires);
+  const wires = showWires ? wiresOf(doc) : [];
+  if (!wires.length) return null;
+  return (
+    <svg className="mc-wires" aria-hidden="true">
+      {wires.map((w) => (
+        <path key={w.tag} className="mc-wire" data-wire={w.tag} d={w.d} />
+      ))}
+    </svg>
+  );
+}
+
 export function ConnectionPoints({
   doc,
   selection,
   editing,
   onConnect,
+  onDisconnectPoint,
 }: {
   doc: WorkspaceDocument;
   selection: readonly ObjectId[];
   /** The object being edited in place: its own controls sit where its points would, so it shows none. */
   editing?: ObjectId | null;
   onConnect?(link: Link): { ok: boolean; message: string };
+  /** Every connection at this point is removed (one undo step each); the words to say. */
+  onDisconnectPoint?(port: Port): string;
 }) {
   const { from, equations } = useConnectMode();
-  const showWires = useSettings((s) => s.showConnections);
+  const showWires = useSettings((s) => s.showWires);
+  const showLetters = useSettings((s) => s.showWireLetters);
 
-  // Escape or a press elsewhere cancels the connection being made.
+  const latest = useRef({ doc, onConnect, disconnect: onDisconnectPoint });
+  useEffect(() => {
+    latest.current = { doc, onConnect, disconnect: onDisconnectPoint };
+  });
+
+  // Escape cancels the connection being made; a press elsewhere cancels it too, or, from a connected point,
+  // removes that connection.
   useEffect(() => {
     if (!from) return;
-    const cancel = () => {
+    const cancel = (pressedBoard = false) => {
       stopConnecting();
-      announce("Connection cancelled.");
+      // A press on empty board after a connected point removes its connection (the owner's request); Escape cancels.
+      if (pressedBoard && latest.current.disconnect && linkedPortKeys(latest.current.doc).has(portKey(from))) {
+        announce(latest.current.disconnect(from));
+      } else announce("Connection cancelled.");
     };
     const key = (event: KeyboardEvent) => {
       if (event.key === "Escape") cancel();
     };
     const press = (event: PointerEvent) => {
-      if (!(event.target instanceof Element) || !event.target.closest(".mc-connect-point")) cancel();
+      if (!(event.target instanceof Element) || !event.target.closest(".mc-connect-point")) cancel(true);
     };
     window.addEventListener("keydown", key);
     window.addEventListener("pointerdown", press, true);
@@ -64,10 +91,6 @@ export function ConnectionPoints({
 
   // Dragging from one point to another makes the same connection as tapping them in turn.
   const drag = useRef<{ port: Port; x: number; y: number; moved: boolean } | null>(null);
-  const latest = useRef({ doc, onConnect });
-  useEffect(() => {
-    latest.current = { doc, onConnect };
-  });
   useEffect(() => {
     // Read in the capture phase: the board's own pointer handling must not hide the press from this.
     const down = (event: PointerEvent) => {
@@ -87,13 +110,15 @@ export function ConnectionPoints({
       const d = drag.current;
       drag.current = null;
       if (!d?.moved) return;
-      const { doc: now, onConnect: connect } = latest.current;
+      const { doc: now, onConnect: connect, disconnect } = latest.current;
       const key = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>("[data-port]")
         ?.dataset.port;
       const target = key ? allPoints(now, () => true).find((p) => portKey(p.port) === key)?.port : undefined;
       stopConnecting();
       if (!target || portKey(target) === portKey(d.port)) {
-        announce("Connection cancelled.");
+        // Dropping the end of a connected point on empty board takes the connection away.
+        if (!target && disconnect && linkedPortKeys(now).has(portKey(d.port))) announce(disconnect(d.port));
+        else announce("Connection cancelled.");
         return;
       }
       announce(connectEnds(now, d.port, target, connect).message);
@@ -149,14 +174,7 @@ export function ConnectionPoints({
 
   return (
     <div className="mc-connect-points" role="group" aria-label="Connection points">
-      {wires.length ? (
-        <svg className="mc-wires" aria-hidden="true">
-          {wires.map((w) => (
-            <path key={w.tag} className="mc-wire" data-wire={w.tag} d={w.d} />
-          ))}
-        </svg>
-      ) : null}
-      {wires.flatMap((w) =>
+      {(showLetters ? wires : []).flatMap((w) =>
         [w.from, w.to].map((p, i) => (
           <div key={`${w.tag}${i}`} className="mc-wire-tag" aria-hidden="true" style={{ left: p.x, top: p.y }}>
             <span>{w.tag}</span>

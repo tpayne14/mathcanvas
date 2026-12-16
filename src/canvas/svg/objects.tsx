@@ -439,26 +439,31 @@ function drawTable(obj: Table): ReactNode {
         strokeWidth={2}
         vectorEffect="non-scaling-stroke"
       />
-      {/* A table linked to a graph says which rows aren't plotted, in words beside them (never by color alone). */}
+      {/* A table linked to a graph marks each row it doesn't plot with a warning icon alone: its name and tooltip say
+          why (the owner's request, 16 December 2026). While the table is edited, the editor draws them instead. */}
       {obj.graphLink !== undefined
         ? readTableRows(obj.cells).skipped.map((row) => (
-            <text
-              key={`skipped-${row}`}
-              data-part="skipped"
-              className="mc-text"
-              x={width + 10}
-              y={(row + 0.5) * h}
-              fontSize={Math.max(14, Math.min(obj.fontSize, 18))}
-              style={{ fill: SKIPPED_ROW_COLOR }}
-              dominantBaseline="central"
-            >
-              ⚠ Not plotted
-            </text>
+            <g key={`skipped-${row}`} data-part="skipped" data-table={obj.id} role="img" aria-label={NOT_PLOTTED}>
+              <title>{NOT_PLOTTED}</title>
+              <text
+                className="mc-text"
+                x={width + 10}
+                y={(row + 0.5) * h}
+                fontSize={Math.max(18, Math.min(obj.fontSize, 22))}
+                style={{ fill: SKIPPED_ROW_COLOR }}
+                dominantBaseline="central"
+              >
+                ⚠
+              </text>
+            </g>
           ))
         : null}
     </>
   );
 }
+
+/** The words of the mark beside a row a linked table doesn't plot: its tooltip and its accessible name. */
+export const NOT_PLOTTED = "Not plotted: missing x or y value";
 
 /** The mark beside a row a linked table doesn't plot: it is interface, so it follows the theme (and high contrast). */
 export const SKIPPED_ROW_COLOR = "var(--mc-warn)";

@@ -532,6 +532,7 @@ How it works (decided here, so N1 to N4 agree):
 - Prediction follows rules and never learns from the student.
 - The big keyboard is a setting, in profiles. MathLive's stays the default.
 - Track N, N1: a table column is named by its index (0 is the x column), because tables have no column ids. The older `graphLink` and `fillY` fields are still written by the old dialog until N2 and N3 replace it; `effectiveLinks` reads stored links first, then links the old fields stand for, and a stored link wins. Nothing is converted on load, because the old fill flag can be set before the graph has a function.
+- Owner list batch S5 (16 December 2026): "Show connections" became two settings, Show wires (on, the same choice kept) and Show wire letters (off), settings v19 with a migration; wires are drawn behind every object, letters are bare with a halo; dropping a connected point's end on empty board (or clicking it, then empty board) removes its connections; lines and arrows no longer attach to pen strokes; a linked table's unplotted row shows only the ⚠ icon named "Not plotted: missing x or y value"; the graph edit panel shows only a function's problem, not its description.
 - 2.5 comes before 2.3 and 2.2. It is small, and dwell and switch users need it first.
 
 ## Verification

@@ -28,7 +28,7 @@ import {
   type AttachShown,
 } from "./attaching";
 import { AttachPoints } from "./AttachPoints";
-import { ConnectionPoints } from "./ConnectionPoints";
+import { ConnectionPoints, WireLines } from "./ConnectionPoints";
 import { ringTouches } from "./erasing";
 import { ALIGN_REACH_PX, alignMove, type Box, type Guide } from "./aligning";
 import { canLink } from "../../doc/links";
@@ -305,6 +305,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
   const board = useRef<HTMLDivElement>(null);
   const viewLayer = useRef<SVGGElement>(null);
   const htmlLayer = useRef<HTMLDivElement>(null);
+  const wireLayer = useRef<HTMLDivElement>(null);
   /** Above the top drawing layer: the editors (text, a table) being typed in. */
   const htmlTopLayer = useRef<HTMLDivElement>(null);
   const topViewLayer = useRef<SVGGElement>(null);
@@ -1046,7 +1047,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
         drawGrid.current();
         topViewLayer.current?.setAttribute("transform", viewTransform(view));
         chromeViewLayer.current?.setAttribute("transform", viewTransform(view));
-        for (const layer of [htmlLayer.current, htmlTopLayer.current]) {
+        for (const layer of [wireLayer.current, htmlLayer.current, htmlTopLayer.current]) {
           if (!layer) continue;
           layer.style.transform = `translate(${view.tx}px, ${view.ty}px) scale(${view.s})`;
           layer.style.setProperty("--mc-zoom", String(view.s));
@@ -2524,6 +2525,10 @@ export default function SvgCanvas(props: CanvasViewProps) {
           </g>
         </svg>
       ) : null}
+      {/* Wires are behind every object (the owner's request); their points and letters are in the top layer. */}
+      <div className="mc-board-wires" ref={wireLayer}>
+        <WireLines doc={props.document} />
+      </div>
       <svg className="mc-board-svg" role="group" aria-label="Board">
         <g className="mc-view" ref={viewLayer} transform={viewTransform(INITIAL_VIEWPORT)}>
           <g className="mc-objects">
@@ -2578,12 +2583,17 @@ export default function SvgCanvas(props: CanvasViewProps) {
           <circle ref={eraserRing} className="mc-eraser-ring" r={ERASER_RADIUS_PX} visibility="hidden" />
         </g>
       </svg>
+      {tableEdit ? (
+        // The table being edited draws its own "not plotted" icons, so the board's are hidden: never two.
+        <style>{`.mc-board [data-part="skipped"][data-table="${CSS.escape(tableEdit)}"] { display: none; }`}</style>
+      ) : null}
       <div className="mc-board-html mc-board-html-top" ref={htmlTopLayer}>
         <ConnectionPoints
           doc={props.document}
           selection={props.selection}
           editing={tableEdit}
           onConnect={props.onConnect}
+          onDisconnectPoint={props.onDisconnectPoint}
         />
         {tableEdit && objectOf(props.document, tableEdit)?.type === "table" ? (
           <TableEditor

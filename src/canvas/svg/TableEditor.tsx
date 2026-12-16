@@ -43,7 +43,7 @@ import { Button } from "../../ui/base/Button";
 import { Tooltip } from "../../ui/base/Tooltip";
 import { useMediaQuery } from "../../settings/settings";
 import { rotationCenter } from "./drawing";
-import { SKIPPED_ROW_COLOR } from "./objects";
+import { NOT_PLOTTED, SKIPPED_ROW_COLOR } from "./objects";
 import { readTableRows, skippedNote } from "../../doc/tablePoints";
 
 /**
@@ -422,16 +422,24 @@ export function TableEditor({
           y comes from the graph
         </div>
       ) : null}
-      {/* Rows a table linked to a graph doesn't plot, named in words beside them. */}
+      {/* Rows a table linked to a graph doesn't plot: the warning icon alone, named and explained by its tooltip. */}
       {table.graphLink !== undefined
         ? skipped.map((row) => (
             <div
               key={`skipped-${row}`}
-              data-testid="table-skipped-row"
-              className="pointer-events-none absolute flex items-center whitespace-nowrap"
-              style={{ left: size.width + 10, top: row * h, height: h, fontSize: 16, color: SKIPPED_ROW_COLOR }}
+              className="absolute flex items-center whitespace-nowrap"
+              style={{ left: size.width + 10, top: row * h, height: h }}
             >
-              ⚠ Not plotted
+              <Tooltip label={NOT_PLOTTED} placement="top">
+                <span
+                  data-testid="table-skipped-row"
+                  role="img"
+                  aria-label={NOT_PLOTTED}
+                  style={{ fontSize: 20, color: SKIPPED_ROW_COLOR }}
+                >
+                  ⚠
+                </span>
+              </Tooltip>
             </div>
           ))
         : null}

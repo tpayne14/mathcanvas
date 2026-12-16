@@ -299,10 +299,16 @@ function SectionBody({ id, open, onShortcuts }: { id: SectionId; open: boolean; 
             onCheckedChange={(colorTerms) => settings.update({ colorTerms })}
           />
           <Switch
-            label="Show connections"
-            description="The dashed wires between connected points, each end with the same letter. Turn off to see less on the board; the connections still work."
-            checked={settings.showConnections}
-            onCheckedChange={(showConnections) => settings.update({ showConnections })}
+            label="Show wires"
+            description="The dashed wires between connected points. Turn off to see less on the board; the connections still work."
+            checked={settings.showWires}
+            onCheckedChange={(showWires) => settings.update({ showWires })}
+          />
+          <Switch
+            label="Show wire letters"
+            description="A letter at each end of a wire, so matching ends are clear where wires cross."
+            checked={settings.showWireLetters}
+            onCheckedChange={(showWireLetters) => settings.update({ showWireLetters })}
           />
           <Divider />
           <Switch

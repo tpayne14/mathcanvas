@@ -291,7 +291,7 @@ Run with NVDA and VoiceOver, in each theme (light, dark, high contrast) and at t
 - [ ] Escape cancels a begun link and says so; the hint line says "Tap the other end, marked +".
 - [ ] "Connect to…" and "Disconnect…" (More menu) open a dialog whose sections and buttons are read in full sentences. Disconnect lists each link in words.
 - [ ] Details and Read aloud list each link in words, so the wires are never the only way to know.
-- [ ] Wires and their letters are not the only cue: Show connections off hides them and nothing else changes.
+- [ ] Wires and their letters are not the only cue: Show wires off hides them (and Show wire letters adds the letters) and nothing else changes.
 - [ ] Voice: "connect equation 1 to graph 1", "plot table 1 column y on graph 1", "disconnect equation 1", "show the equations" all work and are read back.
 
 ## 6c. Pictures

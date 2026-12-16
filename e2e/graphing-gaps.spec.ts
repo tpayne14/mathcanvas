@@ -54,7 +54,7 @@ test.describe("absolute value", () => {
     await page.mouse.dblclick(graph.x + graph.width * 0.25, graph.y + graph.height * 0.25);
     const panel = page.getByRole("group", { name: "Edit Graph 1" });
     await typeAbsolute(page, panel.getByTestId("graph-function").first());
-    await expect(panel).toContainText("V-shape opening upward");
+    await expect(panel).not.toContainText("V-shape opening upward");
     await page.keyboard.press("Escape");
     await outlineItems(page).first().click();
     await expect(details(page)).toContainText(
@@ -112,7 +112,7 @@ test.describe("not equal to", () => {
     await panel.getByRole("button", { name: "Add a function" }).click();
     await expect(rows.nth(1)).toBeFocused();
     await page.keyboard.type("x\\ne 3");
-    await expect(panel).toContainText("Shaded to the left and right of the boundary");
+    await expect(panel).not.toContainText("Shaded to the left and right of the boundary");
     await expect(panel).not.toContainText("can't be graphed");
   });
 });
@@ -142,7 +142,7 @@ test.describe("compound inequalities", () => {
     await page.mouse.dblclick(graph.x + graph.width * 0.25, graph.y + graph.height * 0.25);
     const panel = page.getByTestId("graph-edit");
     await typeMath(page, panel.getByTestId("graph-function").first(), "y<-4\\lor y>4");
-    await expect(panel).toContainText("Shaded beyond the boundaries, on the far side of each");
+    await expect(panel).not.toContainText("Shaded beyond the boundaries, on the far side of each");
     await expect.poll(() => painted(page, 0.5, 0, 1)).toBe(0);
     await expect.poll(() => painted(page, 0.05, 0, 1)).toBeGreaterThan(0.99);
     expect(await painted(page, 0.95, 0, 1)).toBeGreaterThan(0.99);
@@ -167,7 +167,7 @@ test.describe("compound inequalities", () => {
     const panel = page.getByRole("group", { name: "Edit Graph 1" });
     const rows = panel.getByTestId("graph-function");
     await expect(rows.nth(1)).toHaveJSProperty("value", "x<-5\\lor x>5");
-    await expect(panel).toContainText("Shaded beyond the boundaries");
+    await expect(panel).not.toContainText("Shaded beyond the boundaries");
     await talk(page, "graph y is greater than negative 8 and y is less than negative 6");
     await expect(rows.nth(2)).toHaveJSProperty("value", "y>-8\\land y<-6");
 
@@ -264,7 +264,7 @@ test.describe("piecewise functions", () => {
     await page.keyboard.press("Enter");
     const rows = page.getByRole("group", { name: "Edit Graph 1" }).getByTestId("graph-function");
     await expect(rows).toHaveCount(2);
-    await expect(page.getByRole("group", { name: "Edit Graph 1" })).toContainText("everywhere else");
+    await expect(page.getByRole("group", { name: "Edit Graph 1" })).not.toContainText("everywhere else");
   });
 });
 
@@ -297,7 +297,7 @@ test.describe("saying and typing them", () => {
     const rows = panel.getByTestId("graph-function");
     await expect(rows).toHaveCount(2);
     await expect(rows.nth(1)).toHaveJSProperty("value", "y\\ne 2x+1");
-    await expect(panel).toContainText("Shaded above and below the boundary");
+    await expect(panel).not.toContainText("Shaded above and below the boundary");
   });
 
   test("the command box takes the same, typed", async ({ page }) => {

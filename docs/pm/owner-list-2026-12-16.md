@@ -57,13 +57,13 @@ Every batch is claimed on the board under "In progress" before work starts, and 
 
 ### S5. Wires and the graph edit panel (Sonnet)
 
-- [ ] **23.** Wires connect by dragging from one connection point to another (check what N3 built and fill the gap), and wires are drawn behind every object on the board.
-- [ ] **24.** Dragging a wire's end to empty board removes the link. By clicks: click a connected point, then empty board, removes it. Undoable, and said.
-- [ ] **25.** Two settings: Show wires (on by default) and Show wire letters (off by default). Settings schema bump and migration test.
-- [ ] **26.** Wire letters show as a bare letter, no box (keep enough contrast: a halo in the board's color, not a box).
-- [ ] **27.** The graph's edit panel no longer shows each function's description; the details drawer still does.
-- [ ] **30.** Lines and arrows don't snap or attach to pen and highlighter strokes.
-- [ ] **37.** A table row linked to a graph with a missing value shows only the "not plotted" icon, with "Not plotted: missing x or y value" as its tooltip and accessible name. While the table is being edited the icon isn't drawn twice.
+- [x] **23.** Wires connect by dragging from one connection point to another (check what N3 built and fill the gap), and wires are drawn behind every object on the board.
+- [x] **24.** Dragging a wire's end to empty board removes the link. By clicks: click a connected point, then empty board, removes it. Undoable, and said.
+- [x] **25.** Two settings: Show wires (on by default) and Show wire letters (off by default). Settings schema bump and migration test.
+- [x] **26.** Wire letters show as a bare letter, no box (keep enough contrast: a halo in the board's color, not a box).
+- [x] **27.** The graph's edit panel no longer shows each function's description; the details drawer still does.
+- [x] **30.** Lines and arrows don't snap or attach to pen and highlighter strokes.
+- [x] **37.** A table row linked to a graph with a missing value shows only the "not plotted" icon, with "Not plotted: missing x or y value" as its tooltip and accessible name. While the table is being edited the icon isn't drawn twice.
 
 ### S6. Pages and the list drawer (Sonnet)
 

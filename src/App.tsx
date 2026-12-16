@@ -33,6 +33,7 @@ import {
   DEFAULT_TABLE_FONT_SIZE,
 } from "./doc/factories";
 import { estimatedBounds } from "./doc/frameActions";
+import { describeLink, effectiveLinks, linkKey, linksOf, portKey } from "./doc/connections";
 import { canLink, linkOf } from "./doc/links";
 import { combineParts, NO_STYLE, shownStyleOf, styleParts } from "./doc/style";
 import type {
@@ -44,6 +45,8 @@ import type {
   GraphParameter,
   ObjectId,
   ObjectStyle,
+  Link,
+  Port,
   Table,
 } from "./doc/types";
 import { ErrorBoundary } from "./ui/ErrorBoundary";
@@ -504,6 +507,25 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
       },
       () => announce("That file isn't a picture this browser can show."),
     );
+  };
+
+  /** Takes a link away: a stored one by `disconnect`, an older one by unlinking its table or equation. */
+  const disconnectLink = (link: Link, stored: boolean): boolean => {
+    if (stored) return actions.disconnect(link);
+    // An older link lives on its table or equation, whichever end that is.
+    const current = store.getState().doc;
+    const source = [link.from.object, link.to.object].find((id) => current.objects[id]?.type !== "graph");
+    return source ? actions.unlinkGraph(source) : false;
+  };
+
+  /** A wire's end dropped on empty board (or a connected point, then empty board): the connections there go. */
+  const disconnectPoint = (port: Port): string => {
+    const current = store.getState().doc;
+    const key = portKey(port);
+    const stored = new Set(linksOf(current).map(linkKey));
+    const mine = effectiveLinks(current).filter((l) => portKey(l.from) === key || portKey(l.to) === key);
+    const said = mine.filter((l) => disconnectLink(l, stored.has(linkKey(l)))).map((l) => describeLink(current, l));
+    return said.length ? `Disconnected. ${said.join(". ")}.` : "Nothing was connected there.";
   };
 
   /** "Link to graph…" on a table's menus: the dialog that picks the graph. */
@@ -1608,6 +1630,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                     onEditLink={editLink}
                     onLinkGraph={askForGraph}
                     onConnect={(link) => actions.connect(link)}
+                    onDisconnectPoint={disconnectPoint}
                     onLinkFunction={linkFunction}
                     onUnlinkGraph={unlinkFromGraph}
                     onEmptyFrame={(frameId) => {
@@ -1862,13 +1885,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
         doc={doc}
         onConnect={(link) => actions.connect(link)}
         onDisconnect={(link, stored) => {
-          if (stored) {
-            if (actions.disconnect(link)) announce("Disconnected.");
-          } else {
-            // An older link lives on its table or equation, whichever end that is.
-            const source = [link.from.object, link.to.object].find((id) => doc.objects[id]?.type !== "graph");
-            if (source && actions.unlinkGraph(source)) announce("Disconnected.");
-          }
+          if (disconnectLink(link, stored)) announce("Disconnected.");
           canvas.current?.focus();
         }}
       />

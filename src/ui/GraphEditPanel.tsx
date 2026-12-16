@@ -6,7 +6,7 @@ import { createGraphFunction } from "../doc/factories";
 import { displayName } from "../doc/naming";
 import type { Graph, GraphFunction, GraphParameter } from "../doc/types";
 import { playGraph, stopSound, useGraphSound } from "../audio/graphSound";
-import { describeFunction, functionProblem, parametersFor } from "../math/graph";
+import { functionProblem, parametersFor } from "../math/graph";
 import { showsNumberLine } from "../math/numberLine";
 import { plainLetters } from "../math/mathlive-setup";
 import { ADD_FUNCTION_EVENT } from "../voice/voice";
@@ -398,9 +398,10 @@ export function GraphEditPanel({ graph, canvas, onDone, addFunction, onInteracti
   );
 }
 
+/** What's wrong with a function, if anything. Its description is in the details drawer, not here (the owner's request). */
 function summaryOf(fn: GraphFunction, graph: Graph): string {
   if (!fn.latex.trim()) return "";
-  return functionProblem(fn.latex, graph) || describeFunction(fn, graph);
+  return functionProblem(fn.latex, graph);
 }
 
 function FunctionRow(props: {

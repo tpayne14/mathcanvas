@@ -140,7 +140,7 @@ describe("settings versions 10 and 11 (profiles, repeat guard)", () => {
     expect(
       migrateSettings(
         { profiles: [good, good, { id: 3 }, null, { id: "b", name: "B" }, { id: "c", name: " ", values: {} }] },
-        18,
+        19,
       ),
     ).toEqual({
       profiles: [good, { id: "c", name: "My profile", values: {} }],
@@ -170,7 +170,7 @@ describe("settings versions 10 and 11 (profiles, repeat guard)", () => {
     useSettings.setState({ ...DEFAULT_SETTINGS });
     const id = useSettings.getState().makeProfile("Saved");
     const saved = JSON.parse(localStorage.getItem("mathcanvas-settings")!);
-    expect(saved.version).toBe(18);
+    expect(saved.version).toBe(19);
     expect(saved.state.activeProfile).toBe(id);
     expect(saved.state.profiles.some((p: { name: string }) => p.name === "Saved")).toBe(true);
     expect(Object.values(saved.state).every((v) => typeof v !== "function")).toBe(true);
@@ -208,6 +208,25 @@ describe("settings version 11 (repeat guard)", () => {
     expect(migrateSettings({ repeatGuardMs: -5 }, 15)).toEqual({});
     expect(migrateSettings({ repeatGuardMs: 1000 }, 15)).toEqual({ repeatGuardMs: 1000 });
     expect(migrateSettings({ textScale: 2 }, 10)).toEqual({ textScale: 2 });
+  });
+
+  it("splits Show connections into Show wires (the same choice) and Show wire letters (off), in settings and profiles", () => {
+    expect(migrateSettings({ showConnections: false }, 18)).toEqual({ showWires: false });
+    expect(migrateSettings({ showConnections: true }, 18)).toEqual({ showWires: true });
+    expect(migrateSettings({ showConnections: "yes" }, 18)).toEqual({});
+    const saved = [
+      { id: "a", name: "A", values: { showConnections: false } },
+      { id: "b", name: "B", values: { textScale: 2 } },
+    ];
+    const { profiles } = migrateSettings({ profiles: saved }, 18) as { profiles: { values: object }[] };
+    expect(profiles.map((p) => p.values)).toEqual([
+      { showWires: false, showWireLetters: false },
+      { textScale: 2, showWires: true, showWireLetters: false },
+    ]);
+    expect(migrateSettings({ showWires: false, showWireLetters: true }, 19)).toEqual({
+      showWires: false,
+      showWireLetters: true,
+    });
   });
 
   it("is kept in a profile with the other accommodations", () => {

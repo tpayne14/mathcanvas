@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createActions } from "./actions";
 import { anchorPoint, attachmentPoints, BINDING_GAP, canJoin, edgePoint, nearestAnchor, snapEnds } from "./bindings";
-import { createFrame, createGraph, createShape, createText } from "./factories";
+import { createFrame, createFreehand, createGraph, createShape, createText } from "./factories";
 import { createWorkspaceStore } from "./store";
 import type { Shape, WorkspaceDocument } from "./types";
 import { validateDocument } from "./validate";
@@ -102,6 +102,29 @@ describe("joined arrows", () => {
     expect(canJoin(createFrame({ position: { x: 0, y: 0 }, size: { width: 10, height: 10 } }))).toBe(true);
     expect(canJoin(createGraph({ position: { x: 0, y: 0 } }))).toBe(true);
     expect(canJoin(createShape({ kind: "arrow", position: { x: 0, y: 0 } }))).toBe(false);
+    expect(
+      canJoin(
+        createFreehand({
+          points: [
+            { x: 0, y: 0 },
+            { x: 40, y: 10 },
+          ],
+          position: { x: 0, y: 0 },
+        }),
+      ),
+    ).toBe(false);
+    expect(
+      canJoin(
+        createFreehand({
+          points: [
+            { x: 0, y: 0 },
+            { x: 40, y: 10 },
+          ],
+          position: { x: 0, y: 0 },
+          highlighter: true,
+        }),
+      ),
+    ).toBe(false);
   });
 
   it("snap their ends onto what they're joined to when drawn", () => {

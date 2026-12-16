@@ -124,18 +124,24 @@ test.describe("attachment points accessibility", () => {
 test.describe("wires, Connect to… and drag", () => {
   const wires = (page: Page) => page.locator("path.mc-wire");
 
-  test("a connection is a lettered wire, and Show connections hides and shows it", async ({ page }) => {
+  test("a connection is a lettered wire, and Show wires hides and shows it, and Show wire letters adds the letters", async ({
+    page,
+  }) => {
     await tableAndGraph(page);
     await showEquations(page);
     await page.getByRole("button", { name: /Graph.*function 1, output/ }).click();
     await page.getByRole("button", { name: /Table.*column y, connect here/ }).click();
     await expect(wires(page)).toHaveCount(1);
+    // Letters are off by default.
+    await expect(page.locator(".mc-wire-tag")).toHaveCount(0);
+    const settings = await openSettings(page, "Look and text");
+    await settings.getByRole("switch", { name: "Show wire letters" }).click();
     await expect(page.locator(".mc-wire-tag").first()).toHaveText("A");
     await expect(page.locator(".mc-wire-tag")).toHaveCount(2);
-    const settings = await openSettings(page, "Look and text");
-    await settings.getByRole("switch", { name: "Show connections" }).click();
+    await settings.getByRole("switch", { name: "Show wires" }).click();
     await expect(wires(page)).toHaveCount(0);
-    await settings.getByRole("switch", { name: "Show connections" }).click();
+    await expect(page.locator(".mc-wire-tag")).toHaveCount(0);
+    await settings.getByRole("switch", { name: "Show wires" }).click();
     await expect(wires(page)).toHaveCount(1);
   });
 
@@ -151,6 +157,59 @@ test.describe("wires, Connect to… and drag", () => {
     await page.mouse.up();
     await expect(shown(page, table).filter({ hasText: /^4$/ })).toHaveCount(1);
     await expect(wires(page)).toHaveCount(1);
+  });
+
+  test("wires are drawn behind every object on the board", async ({ page }) => {
+    const { table } = await tableAndGraph(page);
+    await showEquations(page);
+    await page.getByRole("button", { name: /Graph.*function 1, output/ }).click();
+    await page.getByRole("button", { name: /Table.*column y, connect here/ }).click();
+    await expect(wires(page)).toHaveCount(1);
+    expect(table).toBeTruthy();
+    // The layer with the wires comes before the layer with the objects, so everything is drawn over it.
+    const order = await page.evaluate(() => {
+      const kids = [...document.querySelector(".mc-board")!.children];
+      const wire = kids.findIndex((el) => el.querySelector("path.mc-wire"));
+      const objects = kids.findIndex((el) => el.matches("svg.mc-board-svg"));
+      return { wire, objects };
+    });
+    expect(order.wire).toBeGreaterThanOrEqual(0);
+    expect(order.wire).toBeLessThan(order.objects);
+  });
+
+  test("dropping a wire's end on empty board, or clicking a connected point then empty board, removes the link", async ({
+    page,
+  }) => {
+    const { table } = await tableAndGraph(page);
+    await showEquations(page);
+    const output = () => page.getByRole("button", { name: /Graph.*function 1, output/ });
+    const connect = async () => {
+      await output().click();
+      await page.getByRole("button", { name: /Table.*column y, connect here/ }).click();
+      await expect(wires(page)).toHaveCount(1);
+      await expect(shown(page, table).filter({ hasText: /^4$/ })).toHaveCount(1);
+    };
+    await connect();
+    // Dragged away and dropped on empty board.
+    const box = (await output().boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 40, box.y + 300, { steps: 6 });
+    await page.mouse.move(box.x + 60, box.y + 330, { steps: 4 });
+    await page.mouse.up();
+    await expect(wires(page)).toHaveCount(0);
+    await expect(shown(page, table).filter({ hasText: /^4$/ })).toHaveCount(0);
+    // One undo step brings it back.
+    await page.keyboard.press("Control+z");
+    await expect(wires(page)).toHaveCount(1);
+    await page.keyboard.press("Control+z");
+    await expect(wires(page)).toHaveCount(0);
+    await connect();
+    // Clicked, then empty board.
+    await output().click();
+    await page.mouse.click(box.x + 60, box.y + 330);
+    await expect(wires(page)).toHaveCount(0);
+    await expect(shown(page, table).filter({ hasText: /^4$/ })).toHaveCount(0);
   });
 
   test("Connect to… makes the three kinds of link by keyboard, and Disconnect… takes one away", async ({ page }) => {

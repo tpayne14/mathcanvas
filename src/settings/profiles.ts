@@ -30,7 +30,8 @@ export const ACCOMMODATION_KEYS = [
   "mathKeyboard",
   "mathSuggestions",
   "colorTerms",
-  "showConnections",
+  "showWires",
+  "showWireLetters",
 ] as const satisfies readonly (keyof SettingsValues)[];
 
 export type AccommodationKey = (typeof ACCOMMODATION_KEYS)[number];

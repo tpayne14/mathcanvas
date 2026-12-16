@@ -52,7 +52,8 @@
 }
 
 /* Equation glyphs and graph sliders (step 5), placed with the same transform as the drawing. */
-.mc-board-html {
+.mc-board-html,
+.mc-board-wires {
   position: absolute;
   left: 0;
   top: 0;
@@ -753,11 +754,19 @@ rect.mc-handle-dot {
   min-width: 24px;
   height: 24px;
   padding: 0 4px;
-  border: var(--mc-border-width) solid var(--mc-accent);
-  border-radius: 6px;
-  background: var(--mc-bg);
+  /* A bare letter, no box: a halo in the board's color keeps it readable over a wire or an object. */
   color: var(--mc-fg);
-  font: 700 14px/1 var(--mc-font);
+  font: 700 16px/1 var(--mc-font);
+  paint-order: stroke fill;
+  text-shadow:
+    -2px 0 var(--mc-bg),
+    2px 0 var(--mc-bg),
+    0 -2px var(--mc-bg),
+    0 2px var(--mc-bg),
+    -2px -2px var(--mc-bg),
+    2px -2px var(--mc-bg),
+    -2px 2px var(--mc-bg),
+    2px 2px var(--mc-bg);
 }
 
 @media (forced-colors: active) {

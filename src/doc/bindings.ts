@@ -158,10 +158,12 @@ export function lineThrough(points: readonly Point[]): Pick<Shape, "position" | 
 
 /**
  * Whether a line's or arrow's end can be joined to this object: anything but another line or arrow. Ends join
- * only at attachment points, so a big object (a frame, a graph) no longer pulls an end to its edge.
+ * only at attachment points, so a big object (a frame, a graph) no longer pulls an end to its edge. Nor does a pen
+ * or highlighter stroke take one: a line drawn near handwriting stays where it was drawn (the owner's request,
+ * 16 December 2026).
  */
 export function canJoin(obj: DocObject): boolean {
-  return !(obj.type === "shape" && isLineKind(obj.kind));
+  return obj.type !== "freehand" && !(obj.type === "shape" && isLineKind(obj.kind));
 }
 
 /** The line with its joined ends put on the edges of what they're joined to in `doc`. */

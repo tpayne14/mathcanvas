@@ -57,7 +57,12 @@ test.describe("a table linked to a graph", () => {
     await page.keyboard.press("Tab");
     await page.keyboard.type("6");
     await expect(points(page)).toHaveCount(2);
-    await expect(editor.getByTestId("table-skipped-row")).toHaveText("⚠ Not plotted");
+    await expect(editor.getByTestId("table-skipped-row")).toHaveText("⚠");
+    await expect(editor.getByTestId("table-skipped-row")).toHaveAccessibleName("Not plotted: missing x or y value");
+    // Only the editor's icon is drawn while editing, not the board's too.
+    await expect(page.locator('[data-part="skipped"]:visible')).toHaveCount(0);
+    await editor.getByTestId("table-skipped-row").hover();
+    await expect(page.getByRole("tooltip")).toHaveText("Not plotted: missing x or y value");
     await expectAccessible(page, testInfo, "a table linked to a graph, with a skipped row");
 
     // Putting a number there plots it, and the note goes.
