@@ -94,10 +94,10 @@ export function AddObjectDialog({ open, onClose, onAdd, defaultPosition }: AddOb
       open={open}
       title="Add object"
       onClose={onClose}
-      className="md:!w-[min(44rem,calc(100vw-2rem))]"
+      className="max-md:!h-dvh max-md:!max-h-none max-md:!w-screen max-md:!max-w-none max-md:!rounded-none md:!w-[min(44rem,calc(100vw-2rem))]"
       footer={
         <>
-          <Button variant="quiet" onClick={onClose}>
+          <Button variant="quiet" size="key" onClick={onClose}>
             Cancel
           </Button>
           <Button type="submit" form={FORM_ID} variant="primary" size="key">
@@ -108,6 +108,47 @@ export function AddObjectDialog({ open, onClose, onAdd, defaultPosition }: AddOb
     >
       {open ? <AddForm onAdd={onAdd} defaultPosition={defaultPosition} onKind={setAdds} /> : null}
     </Dialog>
+  );
+}
+
+/**
+ * A file choice that looks like a button, not the browser's grey "Choose file" strip: the real input is
+ * hidden but still reached by Tab and by assistive tech (its label is the button's words), and the chosen
+ * file's name shows beside it. Cancelling the system picker changes nothing.
+ */
+function FilePick({
+  id,
+  label,
+  accept,
+  fileName,
+  onFile,
+}: {
+  id: string;
+  label: string;
+  accept: string;
+  fileName: string | undefined;
+  onFile(file: File | undefined): void;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <input
+        id={id}
+        type="file"
+        accept={accept}
+        className="peer sr-only"
+        onChange={(e) => onFile(e.target.files?.[0])}
+      />
+      <label
+        htmlFor={id}
+        className="inline-flex min-h-(--mc-size-target-key) cursor-pointer items-center gap-2 rounded-(--mc-radius) border border-solid border-border bg-bg px-4 text-fg hover:bg-surface-2 peer-focus-visible:outline-(length:--mc-focus-width) peer-focus-visible:outline-offset-2 peer-focus-visible:outline-focus"
+      >
+        <FileUp size={20} aria-hidden="true" />
+        {label}
+      </label>
+      <span className="min-w-0 truncate text-muted" data-testid="chosen-file">
+        {fileName ?? "No file chosen"}
+      </span>
+    </div>
   );
 }
 
@@ -246,7 +287,9 @@ function AddForm({
 
   const tileKeys = (event: KeyboardEvent<HTMLButtonElement>) => {
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
-    const here = kinds.findIndex((k) => k.value === kind);
+    // From the tile that has focus (Tab can reach any of them), not from the chosen one.
+    const focused = kinds.findIndex((k) => `add-kind-${k.value}` === event.currentTarget.id);
+    const here = focused >= 0 ? focused : kinds.findIndex((k) => k.value === kind);
     const next = event.key === "Home" ? 0 : event.key === "End" ? kinds.length - 1 : step ? here + step : -1;
     if (next < 0 && event.key !== "Home") return;
     event.preventDefault();
@@ -277,7 +320,6 @@ function AddForm({
               type="button"
               role="radio"
               aria-checked={kind === k.value}
-              tabIndex={kind === k.value ? 0 : -1}
               onClick={() => chooseKind(k.value)}
               onKeyDown={tileKeys}
               className="flex h-19 flex-col items-center justify-center gap-1.5 rounded-(--mc-radius) border border-solid border-line bg-bg px-0.5 text-center text-(length:--mc-text-sm) whitespace-nowrap text-fg hover:bg-surface-2 aria-checked:bg-selected aria-checked:font-bold aria-checked:shadow-[inset_0_0_0_2px_var(--mc-accent)] focus-visible:outline-(length:--mc-focus-width) focus-visible:outline-offset-2 focus-visible:outline-focus [&_svg]:size-6"
@@ -287,6 +329,9 @@ function AddForm({
             </button>
           ))}
         </div>
+        <p className="m-0 text-(length:--mc-text-sm) text-muted">
+          Tab or the arrow keys move between the choices; Home and End go to the first and last.
+        </p>
       </div>
 
       {kind === "template" ? (
@@ -313,16 +358,13 @@ function AddForm({
         </div>
       ) : kind === "worksheet" ? (
         <div className="flex flex-col gap-1">
-          <label htmlFor={`${fileId}-worksheet`} className="text-(length:--mc-text-sm) text-muted">
-            Worksheet file (PDF or picture)
-          </label>
-          <input
+          <FilePick
             id={`${fileId}-worksheet`}
-            type="file"
+            label="Choose a worksheet file (PDF or picture)"
             accept="application/pdf,.pdf,image/*"
-            className={TEXT_AREA}
-            onChange={(e) => {
-              setWorksheet(e.target.files?.[0] ?? null);
+            fileName={worksheet?.name}
+            onFile={(file) => {
+              setWorksheet(file ?? null);
               setError("");
             }}
           />
@@ -391,15 +433,12 @@ function AddForm({
         <div className="flex flex-col gap-1">
           {isPicture ? (
             <div className="mb-2 flex flex-col gap-1">
-              <label htmlFor={fileId} className="text-(length:--mc-text-sm) text-muted">
-                Picture file
-              </label>
-              <input
+              <FilePick
                 id={fileId}
-                type="file"
+                label="Choose a picture file"
                 accept="image/*"
-                className={TEXT_AREA}
-                onChange={(e) => void choosePicture(e.target.files?.[0])}
+                fileName={picture?.name}
+                onFile={(file) => void choosePicture(file)}
               />
               {picture ? (
                 <img

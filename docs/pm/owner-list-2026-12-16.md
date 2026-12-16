@@ -26,14 +26,14 @@ Every batch is claimed on the board under "In progress" before work starts, and 
 
 ### S2. Add Object menu and command bar (Sonnet)
 
-- [ ] **3.** The tooltip of the keyboard button at the right of the Formula choice shows above the menu. If that button does the same as the blue keyboard button inside the field, remove the outer one.
-- [ ] **4.** The Image choice's file field looks like a modern upload button (a drop zone or a clear "Choose a picture" button, with the file name shown once chosen). Cancelling the system file picker leaves the Add Object menu open.
-- [ ] **9.** Voice from inside the command box works as well as the voice shortcut. Find why it is worse (focus, the box's text being sent along, a second recognizer) and make both go through the same path.
-- [ ] **10.** The command box is always wide enough for its placeholder and the `/` icon, at every text size.
-- [ ] **22.** By keyboard, Tab and the arrow keys reach every object type in the Add Object menu, not only the chosen one. (If they are a radio group, arrows move between them; make that discoverable in the hint, and make Tab order sensible.)
-- [ ] **31.** The command box says "What would you like to do?" (update tests and the prototype).
-- [ ] **42.** Command box errors show in their own panel that slides in from the left just under the command box, as wide as the box at most, with the text wrapping. Reduced motion: no slide. Still announced to screen readers.
-- [ ] **53.** On an iPhone the Add Object menu is big enough to use (check with Playwright's iPhone emulation: full width, targets 44 px, nothing clipped).
+- [x] **3.** The tooltip of the keyboard button at the right of the Formula choice shows above the menu. If that button does the same as the blue keyboard button inside the field, remove the outer one.
+- [x] **4.** The Image choice's file field looks like a modern upload button (a drop zone or a clear "Choose a picture" button, with the file name shown once chosen). Cancelling the system file picker leaves the Add Object menu open.
+- [x] **9.** Voice from inside the command box works as well as the voice shortcut. Find why it is worse (focus, the box's text being sent along, a second recognizer) and make both go through the same path.
+- [x] **10.** The command box is always wide enough for its placeholder and the `/` icon, at every text size.
+- [x] **22.** By keyboard, Tab and the arrow keys reach every object type in the Add Object menu, not only the chosen one. (If they are a radio group, arrows move between them; make that discoverable in the hint, and make Tab order sensible.)
+- [x] **31.** The command box says "What would you like to do?" (update tests and the prototype).
+- [x] **42.** Command box errors show in their own panel that slides in from the left just under the command box, as wide as the box at most, with the text wrapping. Reduced motion: no slide. Still announced to screen readers.
+- [x] **53.** On an iPhone the Add Object menu is big enough to use (check with Playwright's iPhone emulation: full width, targets 44 px, nothing clipped).
 
 ### S3. Tooltips, top bar and keyboard navigation (Sonnet)
 

@@ -62,6 +62,18 @@ export function Tooltip({ label, shortcut, placement = "top", children }: Toolti
     return () => document.removeEventListener("keydown", onKey);
   }, [anchor, hide]);
 
+  // Shown in the browser's top layer, so a tooltip for a control in a modal dialog isn't hidden behind it.
+  useLayoutEffect(() => {
+    const el = tip.current;
+    if (!anchor || !el || typeof el.showPopover !== "function") return;
+    try {
+      el.popover = "manual";
+      el.showPopover();
+    } catch {
+      // A browser without the Popover API: it stays a plain fixed layer.
+    }
+  }, [anchor]);
+
   // Placed centered on its control, flipped to the other side when there's no room, and kept on the screen.
   useLayoutEffect(() => {
     if (!anchor || !tip.current) return;
@@ -138,7 +150,7 @@ export function Tooltip({ label, shortcut, placement = "top", children }: Toolti
               id={id}
               role="tooltip"
               style={{ left: spot?.left ?? 0, top: spot?.top ?? 0, opacity: spot ? 1 : 0 }}
-              className="pointer-events-none fixed z-(--mc-z-toast) flex max-w-[min(24rem,calc(100vw-1rem))] items-center gap-2 rounded-(--mc-radius) bg-toast-bg px-3 py-1.5 font-sans text-(length:--mc-text-sm) leading-tight text-toast-fg shadow-(--mc-shadow) transition-opacity duration-(--mc-duration-fast) ease-(--mc-ease)"
+              className="pointer-events-none fixed inset-auto z-(--mc-z-toast) m-0 flex overflow-visible border-0 max-w-[min(24rem,calc(100vw-1rem))] items-center gap-2 rounded-(--mc-radius) bg-toast-bg px-3 py-1.5 font-sans text-(length:--mc-text-sm) leading-tight text-toast-fg shadow-(--mc-shadow) transition-opacity duration-(--mc-duration-fast) ease-(--mc-ease)"
             >
               <span>{label}</span>
               {shortcut ? (

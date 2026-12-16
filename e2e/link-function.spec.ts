@@ -89,7 +89,7 @@ test.describe("Link Function to Graph", () => {
     const { graph, equation } = await equationAndGraph(page);
     await focusBoard(page);
     await page.keyboard.press("ControlOrMeta+A");
-    await page.getByRole("combobox", { name: "What do you want to do?" }).fill("link to graph");
+    await page.getByRole("combobox", { name: "What would you like to do?" }).fill("link to graph");
     await page.keyboard.press("Enter");
     await expect(linkedCurves(page)).toHaveCount(1);
     expect((await boardObjects(page)).find((o) => o.id === equation)).toMatchObject({ graphLink: graph });

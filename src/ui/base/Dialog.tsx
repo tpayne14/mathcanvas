@@ -208,6 +208,9 @@ function OpenDialog(props: DialogProps) {
       aria-describedby={describedByIds || undefined}
       onKeyDown={handleKeyDown}
       onCancel={(event) => {
+        // A file input inside (cancelling the system picker) sends its own `cancel`, which bubbles up here:
+        // only the dialog's own counts.
+        if (event.target !== event.currentTarget) return;
         event.preventDefault();
         requestClose();
       }}

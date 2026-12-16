@@ -33,7 +33,7 @@ test.describe("the calculator object", () => {
     await fakeSpeech(page);
     await openApp(page);
     await focusBoard(page);
-    await page.getByRole("combobox", { name: "What do you want to do?" }).fill("add a calculator");
+    await page.getByRole("combobox", { name: "What would you like to do?" }).fill("add a calculator");
     await expect(page.getByRole("listbox", { name: "Things to do" }).getByRole("option").first()).toBeVisible();
     await page.keyboard.press("Enter");
     await expect.poll(async () => ((await boardObjects(page)) as unknown as Obj[]).length).toBe(1);

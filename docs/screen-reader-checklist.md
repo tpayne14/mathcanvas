@@ -347,12 +347,12 @@ The new board (roadmap 1.0, [`canvas-plan.md`](canvas-plan.md)) puts every objec
 
 Run with NVDA and VoiceOver, on the `redesign` build or the test link once it is merged. Nothing here holds the release up on its own; list every ❌ and ⚠️ as an issue.
 
-- [ ] The top bar is the page's banner. Tab reads Menu, "What do you want to do?", Workspace (a combo box), Read board, Stop, Hold to talk, Full screen, List, Details, Aa, in that order, each by name.
+- [ ] The top bar is the page's banner. Tab reads Menu, "What would you like to do?", Workspace (a combo box), Read board, Stop, Hold to talk, Full screen, List, Details, Aa, in that order, each by name.
 - [ ] The tool column is read as the group "Tools". Each tool is a button by its name, and the pressed one says "pressed". The course name above a course's tools is read as text.
-- [ ] Choosing a workspace says, for example, "Algebra workspace". The tool column changes, and every tool is still found with the "What do you want to do?" box.
+- [ ] Choosing a workspace says, for example, "Algebra workspace". The tool column changes, and every tool is still found with the "What would you like to do?" box.
 - [ ] The Aa panel opens with focus inside it. Text size, Button size, View (Simple or Advanced) and Mode (Student or Teacher) are each read as a radio group, with "1 of 2, checked". Choosing a mode or a view says, for example, "Teacher mode, Advanced view".
 - [ ] In Teacher mode a Class button appears. It opens a dialog named "Classes", says classes come in Phase 3, and Escape closes it and puts focus back on Class.
-- [ ] "What do you want to do?" opens as a dialog with a combo box named for what you want to do. Arrow keys read each suggestion; Enter runs it and says what happened; Escape gives focus back to the board.
+- [ ] "What would you like to do?" opens as a dialog with a combo box named for what you want to do. Arrow keys read each suggestion; Enter runs it and says what happened; Escape gives focus back to the board.
 - [ ] Selecting an object (Tab to it on the board) puts a toolbar over it, named for the object ("Rectangle tools"). F6 or Tab reaches it, arrow keys walk its buttons, and Escape goes back to the object. It is not announced a second time each time it moves.
 - [ ] In the Simple view that toolbar has fewer buttons (no style controls, no Make square), and More still opens the rest.
 - [ ] Geometry, Interactive graphing and Solving step by step each open over the board: the heading ("Geometry: Geometry 1") is read, focus moves into the editor, the dimmed board is not reachable by Tab, Done is the first button, and Done or Escape puts focus back on the object.

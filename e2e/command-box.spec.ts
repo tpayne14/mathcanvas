@@ -1,9 +1,10 @@
 import { expect, test } from "./test";
 import { expectAccessible, focusBoard, openApp, outlineItems } from "./helpers";
 
-/** The "What do you want to do?" box (Phase 1, step 3): typed commands run the same way spoken ones do. */
+/** The "What would you like to do?" box (Phase 1, step 3): typed commands run the same way spoken ones do. */
 
-const box = (page: import("@playwright/test").Page) => page.getByRole("combobox", { name: "What do you want to do?" });
+const box = (page: import("@playwright/test").Page) =>
+  page.getByRole("combobox", { name: "What would you like to do?" });
 
 test.describe("the command box", () => {
   test("/ opens it from the board, arrow keys choose, Enter runs, and Escape gives focus back", async ({
@@ -32,7 +33,7 @@ test.describe("the command box", () => {
 
   test("the field and Ctrl + K open it too, and an empty search says so", async ({ page }) => {
     await openApp(page);
-    await page.getByRole("combobox", { name: "What do you want to do?" }).click();
+    await page.getByRole("combobox", { name: "What would you like to do?" }).click();
     await expect(box(page)).toBeFocused();
     await page.keyboard.type("qwertyuiop");
     await expect(page.getByText("Nothing matches yet. Try “graph y = 3x − 2” or “solve”.")).toBeVisible();

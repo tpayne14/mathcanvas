@@ -23,7 +23,7 @@ type Obj = { id: string; type: string; text?: string; onBackground?: true; posit
 const objects = async (page: Page) => (await boardObjects(page)) as unknown as Obj[];
 const backgroundList = (page: Page) => page.getByTestId("background-list");
 const ask = async (page: Page, text: string) => {
-  await page.getByRole("combobox", { name: "What do you want to do?" }).fill(text);
+  await page.getByRole("combobox", { name: "What would you like to do?" }).fill(text);
   await page.keyboard.press("Enter");
   await expect(page.getByRole("listbox", { name: "Things to do" })).toHaveCount(0);
 };

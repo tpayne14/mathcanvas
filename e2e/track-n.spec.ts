@@ -10,7 +10,7 @@ import { addWithKeyboard, expectAccessible, openApp } from "./helpers";
  */
 
 const wires = (page: Page) => page.locator("path.mc-wire");
-const box = (page: Page) => page.getByRole("combobox", { name: "What do you want to do?" });
+const box = (page: Page) => page.getByRole("combobox", { name: "What would you like to do?" });
 
 async function board(page: Page) {
   await openApp(page);

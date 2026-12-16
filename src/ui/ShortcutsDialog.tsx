@@ -26,7 +26,7 @@ interface Shortcut {
 // `detail`, read by screen readers and shown on hover, and found by the search.
 const EVERYWHERE: Shortcut[] = [
   {
-    what: "What do you want to do?",
+    what: "What would you like to do?",
     keys: ["/"],
     detail: "Type a command, an equation or a tool. Ctrl + K works too, away from the canvas and outline.",
   },

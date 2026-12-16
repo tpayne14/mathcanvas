@@ -18,7 +18,7 @@ const pageBar = (page: Page) => page.getByTestId("page-bar");
 /** The List drawer's "Page 2 of 3" button, which opens the list of pages. */
 const pageMenu = (page: Page) => panel(page).getByRole("button", { name: /^Pages, / });
 const ask = async (page: Page, text: string) => {
-  await page.getByRole("combobox", { name: "What do you want to do?" }).fill(text);
+  await page.getByRole("combobox", { name: "What would you like to do?" }).fill(text);
   await page.keyboard.press("Enter");
   await expect(page.getByRole("listbox", { name: "Things to do" })).toHaveCount(0);
 };

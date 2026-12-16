@@ -429,7 +429,7 @@ test.describe("Track B read aloud", () => {
       return text;
     };
     const ask = async (text: string) => {
-      await page.getByRole("combobox", { name: "What do you want to do?" }).fill(text);
+      await page.getByRole("combobox", { name: "What would you like to do?" }).fill(text);
       await page.keyboard.press("Enter");
       await expect(page.getByRole("listbox", { name: "Things to do" })).toHaveCount(0);
     };
@@ -476,7 +476,7 @@ test.describe("Track B at the largest buttons, in every theme", () => {
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
       await expect(page.locator("html")).toHaveAttribute("data-targets", "largest");
       const ask = async (text: string) => {
-        await page.getByRole("combobox", { name: "What do you want to do?" }).fill(text);
+        await page.getByRole("combobox", { name: "What would you like to do?" }).fill(text);
         await page.keyboard.press("Enter");
         await expect(page.getByRole("listbox", { name: "Things to do" })).toHaveCount(0);
       };

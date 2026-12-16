@@ -1,6 +1,7 @@
 import { Search, X } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Button } from "../base";
+import { useVoice } from "../../voice/voice";
 import { VoiceButton, VoiceStrip } from "../VoiceControls";
 import { allSuggestions, rowsFor, type Run } from "./commands";
 
@@ -19,7 +20,7 @@ export interface CommandFieldProps {
 }
 
 /**
- * "What do you want to do?" as a field in the top-left island, with the mic inside it (Compact UI, Step 6;
+ * "What would you like to do?" as a field in the top-left island, with the mic inside it (Compact UI, Step 6;
  * the design's Dock-Command). A combobox with a listbox of rows under it: the arrow keys choose (focus stays
  * in the field, the chosen row is `aria-activedescendant`), Enter runs, Escape empties it, shrinks it and
  * gives focus back to where it was. At rest it is about 280 px with its `/` hint; in use it widens to about
@@ -69,6 +70,17 @@ export function CommandField({ focusRequest, onRun, onReturnFocus, phone = false
     else onReturnFocus();
   };
 
+  // Words said from inside the box are run as commands (see `currentTarget`); once there is an answer the box
+  // lets go, as it does after a typed command, and focus goes back to where it was.
+  const heardResult = useVoice((s) => s.result);
+  const seenResult = useRef(heardResult);
+  useEffect(() => {
+    if (heardResult === seenResult.current) return;
+    seenResult.current = heardResult;
+    if (heardResult && heardResult.kind !== "error" && document.activeElement === input.current) leave(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `leave` only reads refs and sets state
+  }, [heardResult]);
+
   const run = (index: number) => {
     const row = rows[index];
     if (!row) return;
@@ -100,7 +112,7 @@ export function CommandField({ focusRequest, onRun, onReturnFocus, phone = false
       <Button
         iconOnly
         icon={<Search size={20} />}
-        aria-label="What do you want to do?"
+        aria-label="What would you like to do?"
         aria-keyshortcuts="/"
         shortcut="/"
         onClick={() => {
@@ -120,7 +132,7 @@ export function CommandField({ focusRequest, onRun, onReturnFocus, phone = false
           ? "pointer-events-auto fixed inset-x-2 top-2 z-(--mc-z-top) rounded-[14px] border border-line bg-bg p-1.5 shadow-(--mc-shadow)"
           : open || voice
             ? "w-[min(32.5rem,calc(100vw-2rem))]"
-            : "w-70"
+            : "w-max max-w-[calc(100vw-2rem)] min-w-70"
       }`}
       data-testid="command-field"
       // Focus anywhere else (not the field, the mic or the close button) shrinks and empties it.
@@ -139,7 +151,8 @@ export function CommandField({ focusRequest, onRun, onReturnFocus, phone = false
         <input
           ref={input}
           role="combobox"
-          aria-label="What do you want to do?"
+          data-command-input=""
+          aria-label="What would you like to do?"
           aria-expanded={open}
           aria-controls={`${id}-list`}
           aria-activedescendant={open && rows.length ? `${id}-row-${chosen}` : undefined}
@@ -147,8 +160,10 @@ export function CommandField({ focusRequest, onRun, onReturnFocus, phone = false
           aria-keyshortcuts="/ Control+K Meta+K"
           autoComplete="off"
           spellCheck={false}
+          // As wide as its placeholder, in the text size in use (the box grows with the text, never clips it).
+          size={26}
           value={text}
-          placeholder="What do you want to do?"
+          placeholder="What would you like to do?"
           onChange={(e) => {
             setText(e.target.value);
             setActive(0);
@@ -171,7 +186,7 @@ export function CommandField({ focusRequest, onRun, onReturnFocus, phone = false
         )}
         {/* What the mic hears, then what it did, shown in the field itself (the canvas's Voice and reading aloud):
             over the typing part, leaving the mic free to stop it. */}
-        {phone || open ? null : (
+        {phone ? null : (
           <VoiceStrip field onShown={setVoice} className="absolute inset-y-0 start-0 end-(--mc-size-target)" />
         )}
         <VoiceButton compact />

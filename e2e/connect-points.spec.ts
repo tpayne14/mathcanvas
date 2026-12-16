@@ -198,7 +198,7 @@ test.describe("connecting by the command box", () => {
     page,
   }) => {
     const { table } = await tableAndGraph(page);
-    const box = page.getByRole("combobox", { name: "What do you want to do?" });
+    const box = page.getByRole("combobox", { name: "What would you like to do?" });
     await box.fill("connect graph 1 function 1 to table 1 column y");
     await page.keyboard.press("Enter");
     await expect(shown(page, table).filter({ hasText: /^4$/ })).toHaveCount(1);
