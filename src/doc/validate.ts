@@ -549,6 +549,7 @@ function object(value: unknown, path: string, expectedId: string): DocObject {
         size: isLine ? sizeOfPoints(pts) : size(o.size, `${path}.size`),
         points: pts,
         text: o.text === undefined ? "" : string(o.text, `${path}.text`),
+        ...(o.fontSize === undefined ? {} : { fontSize: positive(o.fontSize, `${path}.fontSize`) }),
         // What a line's ends are joined to, checked against the other objects once they're all read.
         ...(isLine && typeof o.from === "string" ? { from: o.from } : {}),
         ...(isLine && typeof o.to === "string" ? { to: o.to } : {}),

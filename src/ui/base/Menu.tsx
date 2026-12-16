@@ -134,10 +134,11 @@ export function Menu(props: MenuProps) {
       setActive(-1);
     };
     const box = wrapper.current;
-    document.addEventListener("pointerdown", onPointerDown);
+    // In the capture phase, so a press on the board (which stops the event as it bubbles) closes it too.
+    document.addEventListener("pointerdown", onPointerDown, true);
     box?.addEventListener("focusout", onFocusOut);
     return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("pointerdown", onPointerDown, true);
       box?.removeEventListener("focusout", onFocusOut);
     };
   }, [open]);

@@ -1,6 +1,6 @@
 import type { ComponentPropsWithRef } from "react";
 import { checkIconOnlyLabel, guardedClick, isUnavailable, type Labelled } from "./behaviour";
-import { ButtonContent } from "./ButtonContent";
+import { BoldReserve, ButtonContent } from "./ButtonContent";
 import { Tooltip } from "./Tooltip";
 import { BUTTON_BASE, TARGET, HOVER, PRESSED } from "./styles";
 
@@ -64,7 +64,7 @@ export function ToggleButton(props: ToggleButtonProps) {
       onClick={guardedClick(unavailable, onClick, () => onPressedChange(!pressed))}
       {...rest}
     >
-      <ButtonContent icon={icon}>{iconOnly ? null : children}</ButtonContent>
+      <ButtonContent icon={icon}>{iconOnly ? null : <BoldReserve>{children}</BoldReserve>}</ButtonContent>
     </button>
   );
   // An icon-only button names itself in a tooltip, on hover and on keyboard focus (Compact UI, Step 2).

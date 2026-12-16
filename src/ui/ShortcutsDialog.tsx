@@ -39,7 +39,12 @@ const EVERYWHERE: Shortcut[] = [
     detail:
       "Moves the focus between the board, the tool dock, the command box, the top bar and the open panels. Shift + F6 goes back. Say “go to the toolbar” to jump to one.",
   },
-  { what: "Move around the board", keys: ["Arrows"], detail: "With nothing selected. Add Shift to move further." },
+  {
+    what: "Move around the board",
+    keys: ["Arrows"],
+    detail:
+      "With nothing selected. Add Shift to move further. With something selected the arrows nudge it instead: press Escape first to move around again.",
+  },
   { what: "Straight, or at 45°", keys: ["Shift + drag"], detail: "With a shape or line tool." },
   {
     what: "Next or previous page",
@@ -65,7 +70,11 @@ const SELECTED: Shortcut[] = [
     detail: "An equation or graph edits on the board; a geometry opens in Geometry mode. Double-click does the same.",
   },
   { what: "Delete it", keys: ["Delete"] },
-  { what: "Nudge it", keys: ["Arrows"] },
+  {
+    what: "Nudge it",
+    keys: ["Arrows"],
+    detail: "Add Shift to nudge it further. Each press is said aloud, and a run of presses is one undo step.",
+  },
   { what: "Duplicate", keys: ["Ctrl + D"] },
   { what: "Lock or unlock", keys: ["Ctrl + Shift + L"], detail: "Locked objects stay put and clicks go through them." },
   { what: "Bring forward", keys: ["Ctrl + ]"], detail: "Add Shift to bring it to the front." },

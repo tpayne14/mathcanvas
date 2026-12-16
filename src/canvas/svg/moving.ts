@@ -6,13 +6,13 @@ import { objectOf, type ObjectId, type WorkspaceDocument } from "../../doc/types
  * Moving objects on the new board (docs/canvas-plan.md, section 3, step 9): the pure parts.
  */
 
-/** How far an arrow key moves the focused object, in canvas units; with Shift, the fine step. */
+/** How far an arrow key moves what is selected, in canvas units; with Shift, the bigger step. */
 export const ARROW_STEP = 10;
-export const FINE_STEP = 1;
+export const BIG_STEP = 50;
 
 /** What an arrow key moves by, or null for any other key. */
 export function arrowDelta(key: string, shift: boolean): { dx: number; dy: number } | null {
-  const step = shift ? FINE_STEP : ARROW_STEP;
+  const step = shift ? BIG_STEP : ARROW_STEP;
   switch (key) {
     case "ArrowLeft":
       return { dx: -step, dy: 0 };

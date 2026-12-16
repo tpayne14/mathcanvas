@@ -473,25 +473,29 @@ const LABEL_PADDING = 5;
  * How wide text written in a box shape can be (step 13): the room across its middle, as the Excalidraw
  * board wraps it (an oval's inscribed box, half a diamond).
  */
-export function labelWidth(kind: Shape["kind"], width: number): number {
+export function labelWidth(kind: Shape["kind"], width: number, fontSize: number = LABEL_FONT_SIZE): number {
   const room = kind === "ellipse" ? width / Math.SQRT2 : kind === "diamond" ? width / 2 : width;
-  return Math.max(LABEL_FONT_SIZE, room - LABEL_PADDING * 2);
+  return Math.max(fontSize, room - LABEL_PADDING * 2);
 }
+
+/** The size of a shape's text: its own, or the standard label size. */
+export const labelFontSize = (obj: Shape): number => obj.fontSize ?? LABEL_FONT_SIZE;
 
 /** A shape's text in lines: wrapped to a box shape (textLayout.ts), as typed on a line or arrow. */
 export function labelLines(obj: Shape): string[] {
   if (isLineKind(obj.kind)) return textLines(obj.text);
-  return wrapText(obj.text, LABEL_FONT_SIZE, labelWidth(obj.kind, obj.size.width));
+  return wrapText(obj.text, labelFontSize(obj), labelWidth(obj.kind, obj.size.width, labelFontSize(obj)));
 }
 
 function shapeLabel(obj: Shape): ReactNode {
   if (!obj.text) return null;
   const middle = isLineKind(obj.kind) ? midpointAlong(obj.points) : { x: obj.size.width / 2, y: obj.size.height / 2 };
   const wrapped = labelLines(obj);
-  const height = wrapped.length * LABEL_FONT_SIZE * LINE_HEIGHT;
+  const size = labelFontSize(obj);
+  const height = wrapped.length * size * LINE_HEIGHT;
   return (
-    <text className="mc-text" data-part="label" fontSize={LABEL_FONT_SIZE} fill={obj.style.stroke}>
-      {lines(wrapped.join("\n"), LABEL_FONT_SIZE, middle.x, middle.y - height / 2, "middle")}
+    <text className="mc-text" data-part="label" fontSize={size} fill={obj.style.stroke}>
+      {lines(wrapped.join("\n"), size, middle.x, middle.y - height / 2, "middle")}
     </text>
   );
 }

@@ -106,6 +106,8 @@ export interface Shape extends ObjectBase {
   readonly points: readonly Point[];
   /** Text written inside the shape (or on the arrow). Empty for none. */
   readonly text: string;
+  /** The size of that text, in board units (the context bar's A+ and A−). Missing: the standard label size (20). */
+  readonly fontSize?: number;
   /**
    * Lines and arrows only: the object their first point is joined to, kept on its edge when it moves, is
    * resized or goes (the owner's decision of 27 November 2026; src/doc/bindings.ts). Missing: not joined.

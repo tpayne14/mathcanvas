@@ -100,7 +100,7 @@ const MODE_HINTS: Record<ModeKind, Hint> = {
   ],
 };
 
-const SELECTION: Hint = [key("Enter", "to edit"), key("Del", "to delete"), key("Arrows", "to nudge")];
+const SELECTION: Hint = [key("Enter", "to edit"), key("Del", "to delete"), key("Arrows", "to nudge, Shift for more")];
 
 /** The hint for what the student is doing, or null where there's nothing to say. */
 export function hintFor(context: HintContext): Hint | null {

@@ -1,6 +1,7 @@
 import type { ComponentPropsWithRef, ReactNode } from "react";
 import { checkIconOnlyLabel, guardedClick, isUnavailable } from "./behaviour";
 import { BUTTON_BASE, TARGET, HOVER, ICON, PRESSED } from "./styles";
+import { RESERVE_BOLD } from "./ButtonContent";
 import { Tooltip } from "./Tooltip";
 
 export type ToolButtonProps = Omit<ComponentPropsWithRef<"button">, "children" | "aria-pressed" | "aria-label"> & {
@@ -75,7 +76,12 @@ export function ToolButton(props: ToolButtonProps) {
       <span aria-hidden="true" className={ICON}>
         {icon}
       </span>
-      <span className={iconOnly ? "sr-only" : nameBySize ? "sr-only names:not-sr-only" : undefined}>{label}</span>
+      <span
+        data-reserve={label}
+        className={`${RESERVE_BOLD} ${iconOnly ? "sr-only" : nameBySize ? "sr-only names:not-sr-only" : ""}`}
+      >
+        {label}
+      </span>
     </button>
   );
   // `title` is the tooltip's words, never the browser's own `title` tooltip.

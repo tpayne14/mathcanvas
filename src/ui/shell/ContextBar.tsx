@@ -20,7 +20,6 @@ import {
   ChevronsUp,
   Headphones,
   AlignStartVertical,
-  ALargeSmall,
   FileText,
   ImagePlus,
   Table2,
@@ -28,7 +27,6 @@ import {
   Unlink,
   TextCursorInput,
   ArrowDownToLine,
-  Frame,
   ListChecks,
   Square,
   Copy,
@@ -46,6 +44,7 @@ import {
 } from "lucide-react";
 import { openConnectDialog, useConnectMode } from "../connectMode";
 import {
+  Fragment,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -68,7 +67,8 @@ import { placeBar } from "./contextBarPlacement";
 import { stepFontSize } from "./textSizes";
 import { ALIGNMENTS, type Align } from "./alignObjects";
 import { rememberTextSize, useMediaQuery } from "../../settings/settings";
-import { TextSizeChoice } from "./StyleControls";
+import { barActions, showsMoveAndResize, type BarAction, type BarContext } from "./contextBarActions";
+import { isSquareGraph } from "../math/squareGraph";
 
 /**
  * The bar that floats over the selected object (docs/design-system.md; the prototype's contextual bar): what
@@ -92,7 +92,7 @@ export function ContextBar({
   onLink,
   onCommand,
   onFontSize,
-  onGroup,
+  frameHasContents,
   onAlign,
   onDescribe,
   onRename,
@@ -119,8 +119,8 @@ export function ContextBar({
   onCommand?(text: string): void;
   /** Sets a text or equation's size (Bigger and Smaller). */
   onFontSize?(id: string, size: number): void;
-  /** Puts the selected objects in a new frame (Group). */
-  onGroup?(ids: readonly string[]): void;
+  /** For a selected frame: something is inside it (Empty frame is offered only then). */
+  frameHasContents?: boolean;
   /** Lines the selected objects up (Align, for two or more). */
   onAlign?(how: Align): void;
   /** Describe: a picture's alt text field, or a graph said in words. */
@@ -555,7 +555,121 @@ export function ContextBar({
       children="Split"
     />
   );
-  const editsWithWord = only?.type === "equation" ? false : true;
+  const textStep = () =>
+    only && onFontSize && (only.type === "text" || only.type === "equation" || only.type === "shape")
+      ? ([1, -1] as const).map((d) => {
+          const tip = d === 1 ? "Make text bigger" : "Make text smaller";
+          const name = `${d === 1 ? "A+" : "A\u2212"}, ${tip.toLowerCase()}`;
+          return (
+            <Button
+              key={d === 1 ? "bigger" : "smaller"}
+              data-bar-item=""
+              tabIndex={tab(n++)}
+              title={tip}
+              aria-label={name}
+              className="px-2"
+              onClick={() => {
+                const size = stepFontSize(only.fontSize ?? 20, d);
+                if (only.type !== "shape") rememberTextSize(only.type, size);
+                onFontSize(only.id, size);
+                announce(`Text size ${size}`);
+              }}
+            >
+              {d === 1 ? "A+" : "A\u2212"}
+            </Button>
+          );
+        })
+      : null;
+  // Each action of the bar, drawn: barActions (contextBarActions.ts) says which, and in what order.
+  const render: Partial<Record<BarAction, () => ReactNode>> = {
+    edit: () =>
+      action(only!.type === "geometry" ? "Edit shape" : "Edit", <Pencil size={18} />, () => onEdit!(only!.id), {
+        primary: only!.type !== "equation",
+      }),
+    solve: () => action("Solve", <ListChecks size={18} />, () => onCommand!("solve"), { primary: true }),
+    listen: () => action("Listen", <Headphones size={18} />, () => onCommand!("play")),
+    makeSquare: () => action("Make square", <Square size={18} />, () => onCommand!("make square")),
+    editText: () => action("Edit", <Pencil size={18} />, () => canvas.current?.edit(only!.id), { primary: true }),
+    fillBoxes: () => action("Fill in the boxes", <Pencil size={18} />, onDetails, { primary: true }),
+    boxMenu: () => boxMenu(),
+    boxHint: () => action("Hint", <Lightbulb size={18} />, () => onCommand!("x box hint")),
+    factoredForm: () =>
+      action("Write factored form", <Pencil size={18} />, () => onCommand!("write the factored form")),
+    tilesAdd: () => tileMenu(true),
+    tilesTake: () => tileMenu(false),
+    tilesAddBoth: () => tileMenu(true, "both"),
+    tilesTakeBoth: () => tileMenu(false, "both"),
+    tilesSplit: () => splitMenu(),
+    tilesZeroPairs: () => action("Remove zero pairs", <Eraser size={18} />, () => onCommand!("remove zero pairs")),
+    tilesWriteEquation: () =>
+      action("Write equation", <Pencil size={18} />, () => onCommand!("write the mat as an equation")),
+    tilesUpdate: () =>
+      action("Update from equation", <Table2 size={18} />, () => onCommand!("update the mat from the equation")),
+    tilesAddLeft: () => tileMenu(true, "left"),
+    tilesTakeLeft: () => tileMenu(false, "left"),
+    tilesAddRight: () => tileMenu(true, "right"),
+    tilesTakeRight: () => tileMenu(false, "right"),
+    editTable: () =>
+      action("Edit table", <Table2 size={18} />, () => canvas.current?.edit(only!.id), { primary: true }),
+    describe: () =>
+      action("Describe", <FileText size={18} />, () => onDescribe!(only!), { primary: only!.type === "image" }),
+    replace: () => (
+      <Fragment key="replace">
+        <input
+          ref={fileInput}
+          type="file"
+          accept="image/*"
+          className="sr-only"
+          tabIndex={-1}
+          aria-label="Choose a picture to put here"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = "";
+            if (file) onReplace!(only!.id, file);
+          }}
+        />
+        {/* The click handler reads the ref only when pressed, never while rendering. */}
+        {action("Replace", <ImagePlus size={18} />, () => fileInput.current?.click())}
+      </Fragment>
+    ),
+    useAsBackground: () =>
+      action("Use as the background", <Layers size={18} />, () => onCommand!("use this picture as the background"), {
+        primary: true,
+      }),
+    rename: () => action("Rename", <TextCursorInput size={18} />, () => onRename!(only!.id), { primary: true }),
+    align: () => alignMenu(),
+    editShapeText: () =>
+      action("Edit text", <Pencil size={18} />, () => canvas.current?.edit(only!.id), { primary: true }),
+    textSize: () => <Fragment key="textSize">{textStep()}</Fragment>,
+    emptyFrame: () =>
+      action("Empty frame", <ArrowDownToLine size={18} />, () => {
+        run("emptyFrame");
+        announce("Took everything out of the frame. It stays on the board. Press Ctrl + Z to undo.", "polite");
+      }),
+    readAloud: () => action("Read aloud", <Volume2 size={18} />, () => onRead!(objects)),
+    move: () => stepMenu(),
+    more: () => moreMenu(),
+    delete: () => action("Delete", <Trash2 size={18} />, remove, { danger: true, shortcut: "Delete" }),
+  };
+  const moveShown = useSettings((s) => showsMoveAndResize(s));
+  const barContext: BarContext = {
+    objects,
+    simple,
+    teacher,
+    can: {
+      edit: Boolean(onEdit),
+      command: Boolean(onCommand),
+      describe: Boolean(onDescribe),
+      replace: Boolean(onReplace),
+      rename: Boolean(onRename),
+      fontSize: Boolean(onFontSize),
+      align: Boolean(onAlign),
+      read: Boolean(onRead),
+    },
+    moveAndResize: moveShown,
+    squareGraph: only?.type === "graph" ? isSquareGraph(only) : false,
+    frameHasContents: Boolean(frameHasContents),
+  };
   return (
     <div
       ref={bar}
@@ -594,132 +708,9 @@ export function ContextBar({
         ) : (
           style
         )}
-        {objects.length ? (
-          <>
-            {only && onEdit && (only.type === "equation" || only.type === "graph" || only.type === "geometry")
-              ? action(only.type === "geometry" ? "Edit shape" : "Edit", <Pencil size={18} />, () => onEdit(only.id), {
-                  primary: editsWithWord,
-                })
-              : null}
-            {only?.type === "equation" && onCommand
-              ? action("Solve", <ListChecks size={18} />, () => onCommand("solve"), { primary: true })
-              : null}
-            {only?.type === "graph" && onCommand
-              ? action("Listen", <Headphones size={18} />, () => onCommand("play"))
-              : null}
-            {!simple && only?.type === "graph" && only.display !== "numberLine" && onCommand
-              ? action("Make square", <Square size={18} />, () => onCommand("make square"))
-              : null}
-            {only?.type === "text"
-              ? action("Edit", <Pencil size={18} />, () => canvas.current?.edit(only.id), { primary: true })
-              : null}
-            {only?.type === "xbox"
-              ? action("Fill in the boxes", <Pencil size={18} />, onDetails, { primary: true })
-              : null}
-            {only?.type === "xbox" && onCommand ? boxMenu() : null}
-            {only?.type === "xbox" && onCommand
-              ? action("Hint", <Lightbulb size={18} />, () => onCommand("x box hint"))
-              : null}
-            {only?.type === "xbox" && onCommand
-              ? action("Write factored form", <Pencil size={18} />, () => onCommand("write the factored form"))
-              : null}
-            {only?.type === "tiles" && onCommand && !only.right ? tileMenu(true) : null}
-            {only?.type === "tiles" && onCommand && !only.right ? tileMenu(false) : null}
-            {only?.type === "tiles" && onCommand && only.right ? tileMenu(true, "both") : null}
-            {only?.type === "tiles" && onCommand && only.right ? tileMenu(false, "both") : null}
-            {only?.type === "tiles" && onCommand && only.right ? splitMenu() : null}
-            {only?.type === "tiles" && onCommand
-              ? action("Remove zero pairs", <Eraser size={18} />, () => onCommand("remove zero pairs"))
-              : null}
-            {only?.type === "tiles" && onCommand && only.right
-              ? action("Write equation", <Pencil size={18} />, () => onCommand("write the mat as an equation"))
-              : null}
-            {only?.type === "tiles" && onCommand && only.right && only.equation
-              ? action("Update from equation", <Table2 size={18} />, () =>
-                  onCommand("update the mat from the equation"),
-                )
-              : null}
-            {only?.type === "tiles" && onCommand && only.right ? tileMenu(true, "left") : null}
-            {only?.type === "tiles" && onCommand && only.right ? tileMenu(false, "left") : null}
-            {only?.type === "tiles" && onCommand && only.right ? tileMenu(true, "right") : null}
-            {only?.type === "tiles" && onCommand && only.right ? tileMenu(false, "right") : null}
-            {only?.type === "table"
-              ? action("Edit table", <Table2 size={18} />, () => canvas.current?.edit(only.id), { primary: true })
-              : null}
-            {only && (only.type === "image" || only.type === "graph") && onDescribe
-              ? action("Describe", <FileText size={18} />, () => onDescribe(only), { primary: only.type === "image" })
-              : null}
-            {only?.type === "image" && onReplace ? (
-              <>
-                <input
-                  ref={fileInput}
-                  type="file"
-                  accept="image/*"
-                  className="sr-only"
-                  tabIndex={-1}
-                  aria-label="Choose a picture to put here"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    e.target.value = "";
-                    if (file) onReplace(only.id, file);
-                  }}
-                />
-                {/* The click handler reads the ref only when pressed, never while rendering. */}
-                {/* eslint-disable-next-line react-hooks/refs */}
-                {action("Replace", <ImagePlus size={18} />, () => fileInput.current?.click())}
-              </>
-            ) : null}
-            {teacher && only?.type === "image" && !only.onBackground && onCommand
-              ? action(
-                  "Use as the background",
-                  <Layers size={18} />,
-                  () => onCommand("use this picture as the background"),
-                  {
-                    primary: true,
-                  },
-                )
-              : null}
-            {only?.type === "frame" && onRename
-              ? action("Rename", <TextCursorInput size={18} />, () => onRename(only.id), { primary: true })
-              : null}
-            {alignMenu()}
-            {only && onFontSize && only.type === "text" ? (
-              <TextSizeChoice
-                size={only.fontSize}
-                onPick={(size) => {
-                  rememberTextSize("text", size);
-                  onFontSize(only.id, size);
-                  announce(`Text size ${size}`);
-                }}
-              />
-            ) : null}
-            {only && onFontSize && only.type === "equation"
-              ? ([1, -1] as const).map((d) =>
-                  action(
-                    d === 1 ? "Bigger" : "Smaller",
-                    <ALargeSmall size={18} />,
-                    () => {
-                      const size = stepFontSize(only.fontSize, d);
-                      rememberTextSize("equation", size);
-                      onFontSize(only.id, size);
-                      announce(`Text size ${size}`);
-                    },
-                    { key: d === 1 ? "bigger" : "smaller" },
-                  ),
-                )
-              : null}
-            {only?.type === "frame"
-              ? action("Empty frame", <ArrowDownToLine size={18} />, () => run("emptyFrame"))
-              : null}
-            {!simple && objects.length > 0 && !objects.some((o) => o.type === "frame") && onGroup
-              ? action("Put in a frame", <Frame size={18} />, () => onGroup(ids))
-              : null}
-            {onRead ? action("Read aloud", <Volume2 size={18} />, () => onRead(objects)) : null}
-            {stepMenu()}
-            {moreMenu()}
-            {action("Delete", <Trash2 size={18} />, remove, { danger: true, shortcut: "Delete" })}
-          </>
-        ) : null}
+        {/* The renderers read refs only in click handlers, never while rendering. */}
+        {/* eslint-disable-next-line react-hooks/refs */}
+        {objects.length ? <>{barActions(barContext).map((id) => render[id]?.())}</> : null}
       </div>
       {phone && style && styleOpen ? (
         <div

@@ -517,7 +517,7 @@ export function createActions(
 
     setFontSize(id, fontSize) {
       const obj = get(id);
-      if (!obj || (obj.type !== "text" && obj.type !== "equation")) return false;
+      if (!obj || (obj.type !== "text" && obj.type !== "equation" && obj.type !== "shape")) return false;
       return execute(
         { type: "update", id, patch: { fontSize } },
         `Set text size of ${displayName(obj)} to ${fontSize}`,

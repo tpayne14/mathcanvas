@@ -1,0 +1,84 @@
+import { describe, expect, it } from "vitest";
+import { createFrame, createGraph, createShape, createText, createTiles } from "../../doc/factories";
+import { barActions, showsMoveAndResize, type BarContext } from "./contextBarActions";
+
+const can = {
+  edit: true,
+  command: true,
+  describe: true,
+  replace: true,
+  rename: true,
+  fontSize: true,
+  align: true,
+  read: true,
+};
+const context = (objects: BarContext["objects"], more: Partial<BarContext> = {}): BarContext => ({
+  objects,
+  simple: false,
+  teacher: false,
+  can,
+  moveAndResize: false,
+  squareGraph: false,
+  frameHasContents: false,
+  ...more,
+});
+
+const text = createText({ id: "t", text: "hi", position: { x: 0, y: 0 } });
+const shape = createShape({ id: "s", kind: "rectangle", position: { x: 0, y: 0 } });
+const words = createShape({ id: "w", kind: "rectangle", position: { x: 0, y: 0 }, text: "hello" });
+const frame = createFrame({ id: "f", position: { x: 0, y: 0 }, size: { width: 100, height: 100 } });
+const graph = createGraph({ id: "g", position: { x: 0, y: 0 } });
+
+describe("what a context bar offers", () => {
+  it("ends with Read aloud, More and Delete", () => {
+    for (const o of [text, shape, frame, graph]) {
+      const list = barActions(context([o]));
+      expect(list.slice(-3)).toEqual(["readAloud", "more", "delete"]);
+    }
+  });
+
+  it("offers Move and resize only when asked to (a motor setting)", () => {
+    expect(barActions(context([text]))).not.toContain("move");
+    expect(barActions(context([text], { moveAndResize: true }))).toContain("move");
+  });
+
+  it("offers the text size (A+ and A−) on a text, and on a shape only when it has words", () => {
+    expect(barActions(context([text]))).toContain("textSize");
+    expect(barActions(context([shape]))).not.toContain("textSize");
+    expect(barActions(context([shape]))).not.toContain("editShapeText");
+    expect(barActions(context([words]))).toEqual(expect.arrayContaining(["editShapeText", "textSize"]));
+  });
+
+  it("offers Make square on a graph only when its plane isn't square", () => {
+    expect(barActions(context([graph]))).toContain("makeSquare");
+    expect(barActions(context([graph], { squareGraph: true }))).not.toContain("makeSquare");
+  });
+
+  it("offers Empty frame only when something is in the frame", () => {
+    expect(barActions(context([frame]))).not.toContain("emptyFrame");
+    expect(barActions(context([frame], { frameHasContents: true }))).toContain("emptyFrame");
+  });
+
+  it("keeps each action out when the bar can't carry it out", () => {
+    const none = { ...can, command: false, edit: false, read: false, fontSize: false };
+    expect(barActions(context([graph], { can: none }))).toEqual(["describe", "more", "delete"]);
+    expect(barActions(context([createTiles({ id: "x", position: { x: 0, y: 0 } })], { can: none }))).toEqual([
+      "more",
+      "delete",
+    ]);
+  });
+});
+
+describe("Move and resize", () => {
+  const base = { scanning: "off" as const, dwell: false, activeProfile: "", buttonSize: "compact" as const };
+  it("shows for switch scanning, dwell, a larger button size and the motor profiles, not otherwise", () => {
+    expect(showsMoveAndResize(base)).toBe(false);
+    expect(showsMoveAndResize({ ...base, scanning: "two" })).toBe(true);
+    expect(showsMoveAndResize({ ...base, dwell: true })).toBe(true);
+    expect(showsMoveAndResize({ ...base, buttonSize: "accessible" })).toBe(true);
+    expect(showsMoveAndResize({ ...base, buttonSize: "largest" })).toBe(true);
+    expect(showsMoveAndResize({ ...base, activeProfile: "ready-switch" })).toBe(true);
+    expect(showsMoveAndResize({ ...base, activeProfile: "ready-eye-gaze" })).toBe(true);
+    expect(showsMoveAndResize({ ...base, activeProfile: "ready-keyboard-only" })).toBe(false);
+  });
+});

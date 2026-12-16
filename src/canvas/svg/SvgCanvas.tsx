@@ -50,7 +50,6 @@ import "./board.css";
 import {
   boundsOfObjects,
   forgetMeasuredBoxes,
-  LABEL_FONT_SIZE,
   localBox,
   midpointAlong,
   placedBox,
@@ -59,6 +58,7 @@ import {
 } from "./drawing";
 import { besideBoard, boardStops, focusRingCorners, pixels, type Stop } from "./focus";
 import { arrowDelta, edgeSpeed, moveChanges, movingIds } from "./moving";
+import { isSwitchKey } from "../../access/switchKeys";
 import { addPoint, fingerPans, strokeFrom } from "./pen";
 import { evenEnd, isLineTool, shapeFromDrag, shapeKindFor } from "./shapes";
 import {
@@ -98,7 +98,7 @@ import { TableEditor } from "./TableEditor";
 import { sameCells, sizeFor, type Cells } from "../../doc/table";
 import { Objects } from "./ObjectView";
 import { drawnAboveMath } from "./layers";
-import { drawObject, FRAME_NAME_GAP, FRAME_NAME_SIZE, labelWidth } from "./objects";
+import { drawObject, FRAME_NAME_GAP, FRAME_NAME_SIZE, labelFontSize, labelWidth } from "./objects";
 import {
   applyWheel,
   blendViews,
@@ -723,9 +723,9 @@ export default function SvgCanvas(props: CanvasViewProps) {
         id: obj.id,
         kind: "label",
         at: { x: obj.position.x + turned.x, y: obj.position.y + turned.y },
-        fontSize: LABEL_FONT_SIZE,
+        fontSize: labelFontSize(obj),
         color: obj.style.stroke,
-        width: line ? Math.max(120, obj.size.width) : labelWidth(obj.kind, obj.size.width),
+        width: line ? Math.max(120, obj.size.width) : labelWidth(obj.kind, obj.size.width, labelFontSize(obj)),
         rotation: obj.rotation,
         value: obj.text,
         name: `Text in ${displayName(obj)}`,
@@ -1970,6 +1970,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
         const ids = movingIds(doc, selection.includes(id) ? selection : [id]);
         const changes = moveChanges(doc, ids, step.dx, step.dy);
         if (changes.length) latest.current.onChanges(changes, { coalesce: `arrow-move:${ids.join(",")}` });
+        announce(`Moved ${step.dx < 0 ? "left" : step.dx > 0 ? "right" : step.dy < 0 ? "up" : "down"}`);
         return;
       }
       if (e.key === "Enter" && !e.shiftKey) {
@@ -2076,6 +2077,21 @@ export default function SvgCanvas(props: CanvasViewProps) {
         const targets = unlockedIds(doc, selection);
         if (targets.length) latest.current.onChanges(targets.map((id) => ({ kind: "delete", id })));
         else announce("It's locked. Unlock it first (Ctrl + Shift + L).");
+        return;
+      }
+      // With something selected, the arrow keys nudge it (Shift further) instead of panning the view: Escape
+      // clears the selection, and they pan again. A key that is a switch for switch scanning stays the scanner's.
+      const nudge = arrowDelta(e.key, e.shiftKey);
+      if (nudge && selection.length && !isSwitchKey(e)) {
+        e.preventDefault();
+        const ids = movingIds(doc, selection);
+        if (!ids.length) {
+          announce("It's locked. Unlock it first (Ctrl + Shift + L).");
+          return;
+        }
+        const changes = moveChanges(doc, ids, nudge.dx, nudge.dy);
+        if (changes.length) latest.current.onChanges(changes, { coalesce: `arrow-move:${ids.join(",")}` });
+        announce(`Moved ${nudge.dx < 0 ? "left" : nudge.dx > 0 ? "right" : nudge.dy < 0 ? "up" : "down"}`);
         return;
       }
       const delta = PAN_KEYS[e.key];
