@@ -68,7 +68,7 @@ test.describe("a system", () => {
     await expect(page.locator(`[data-math="system"]`)).toContainText("y=2x+1");
   });
 
-  test("has buttons to add a function and delete one, in the editor and in the bar", async ({ page }) => {
+  test("has buttons to add a function and delete one in its editor, and none in its bar (T44)", async ({ page }) => {
     await openApp(page);
     await placeSystem(page, { x: 250, y: 350 }, ["y=x", "y=2x"]);
     const system = (await systems(page))[0]!;
@@ -76,22 +76,28 @@ test.describe("a system", () => {
     await page.evaluate((id) => document.querySelector<SVGElement>(`g[data-object-id="${id}"]`)?.focus(), system.id);
     const bar = page.getByRole("toolbar", { name: "System of equations tools" });
     await expect(bar).toBeVisible();
-    // Add function from the bar opens the editor in the new, empty function.
-    await bar.getByRole("button", { name: "Add function" }).click();
+    // The bar has no Add function or Delete function: they are in the edit menu (T44).
+    await expect(bar.getByRole("button", { name: "Add function" })).toHaveCount(0);
+    await expect(bar.getByRole("button", { name: "Delete function" })).toHaveCount(0);
+    await bar.getByRole("button", { name: "Edit" }).click();
+    await page.getByTestId("system-add-function").click();
     const rows = page.getByTestId("inline-system-row");
     await expect(rows).toHaveCount(3);
-    await expect(rows.nth(2)).toBeFocused();
+    // The new function goes after the one the cursor was in (the first) and has the cursor.
+    await expect(rows.nth(1)).toBeFocused();
     await page.keyboard.type("y=3");
     // Delete function in the editor takes away the one the cursor is in; Done keeps the rest.
     await rows.nth(0).focus();
     await page.getByTestId("system-delete-function").click();
     await expect(rows).toHaveCount(2);
     await page.getByRole("button", { name: "Done" }).click();
-    expect((await systems(page))[0]!.rows.map((r) => r.latex)).toEqual(["y=2x", "y=3"]);
-    // One function is the least: the bar then offers no Delete function.
+    expect((await systems(page))[0]!.rows.map((r) => r.latex)).toEqual(["y=3", "y=2x"]);
+    // Delete function in the editor again, down to one function; the bar still offers neither.
     await page.evaluate((id) => document.querySelector<SVGElement>(`g[data-object-id="${id}"]`)?.focus(), system.id);
-    await expect(bar.getByRole("button", { name: "Delete function" })).toBeVisible();
-    await bar.getByRole("button", { name: "Delete function" }).click();
+    await bar.getByRole("button", { name: "Edit" }).click();
+    await page.getByTestId("system-delete-function").click();
+    await expect(page.getByTestId("system-delete-function")).toHaveCount(0);
+    await page.getByRole("button", { name: "Done" }).click();
     await expect(bar.getByRole("button", { name: "Delete function" })).toHaveCount(0);
     expect((await systems(page))[0]!.rows).toHaveLength(1);
   });
@@ -119,10 +125,11 @@ test.describe("a system", () => {
     await page.getByTestId("details-description").waitFor({ state: "attached" });
     await page
       .getByRole("toolbar", { name: "System of equations tools" })
-      .getByRole("button", { name: "Add function" })
+      .getByRole("button", { name: "Edit" })
       .click();
+    await page.getByTestId("system-add-function").click();
     await page.keyboard.type("y=4");
-    await page.keyboard.press("Enter");
+    await page.getByRole("button", { name: "Done" }).click();
     await expect(curves).toHaveCount(3);
     // Unlink: Disconnect… in More.
     await page.evaluate((id) => document.querySelector<SVGElement>(`g[data-object-id="${id}"]`)?.focus(), system.id);

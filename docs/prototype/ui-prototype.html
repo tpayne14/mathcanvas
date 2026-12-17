@@ -3888,8 +3888,8 @@
       return [
         { label: "Edit", icon: "edit", run: () => edit(o.id) },
         { label: "Read aloud", icon: "read", run: () => readObj(o) },
-        { label: "A+", name: "A+, make text bigger", run: () => resizeText(o, 2) },
-        { label: "A−", name: "A−, make text smaller", run: () => resizeText(o, -2) },
+        { label: "A\u02C4", name: "Bigger text", run: () => resizeText(o, 2) },
+        { label: "A\u02C5", name: "Smaller text", run: () => resizeText(o, -2) },
         { label: "Move and resize", icon: "move", more: true, moveMenu: true, hidden: !movesWithoutDragging() },
         { sep: true },
         { label: "More", icon: "more", more: true },

@@ -17,15 +17,15 @@ The rules of the first list's "How each batch is built" apply unchanged: work on
 
 ### T-A. Context bars and layers (Sonnet)
 
-- [ ] **T1.** The key hint line is always below the context bar, menus and panels (z-order: hint under every floating UI). Context bars are always on top of the board's hint and tooltips' neighbors.
-- [ ] **T6.** The context bar (and every floating bar, menu and panel) consumes every pointer event over it: a double click on a bar button never reaches an object under it. Stop propagation on pointer down/up/click/dblclick at the bar's root; e2e: double-click a bar button over another object, that object doesn't start editing.
-- [ ] **T3.** In context bars, the toggle buttons (bold, italic, underline, show/hide and the like) sit together in one group on one line, keeping the fixed widths of item 7.
-- [ ] **T19.** While dragging a wire or connecting by clicks, the context bar is hidden; it comes back when the wire is done or cancelled.
-- [ ] **T44.** The System of Equations context bar no longer has "Add function" and "Delete function" (they stay in its edit menu).
-- [ ] **T17.** The frame's "Empty frame" is renamed **"Drop objects from frame"** with an icon that doesn't look like a download (for example objects leaving a box, outward arrows from a frame). Tooltip and accessible name match.
-- [ ] **T16.** Text size buttons look like Microsoft Word's: a capital A with a small ^ (bigger) and a slightly smaller A with a small ˅ (smaller). Accessible names stay "Bigger text" / "Smaller text"; drop the "A+"/"A−" text.
-- [ ] **T15.** The rotation handle sits closer to the object's top edge (about half its current distance, still 8 px clear of the resize handles).
-- [ ] **T47.** On a phone the context bar is never under the top bars: the space it may use starts below the top bar and command box (and ends above the dock). Keep item 61 (never over the object): try above, then below, then beside, then a scrolled bar.
+- [x] **T1.** The key hint line is always below the context bar, menus and panels (z-order: hint under every floating UI). Context bars are always on top of the board's hint and tooltips' neighbors.
+- [x] **T6.** The context bar (and every floating bar, menu and panel) consumes every pointer event over it: a double click on a bar button never reaches an object under it. Stop propagation on pointer down/up/click/dblclick at the bar's root; e2e: double-click a bar button over another object, that object doesn't start editing.
+- [x] **T3.** In context bars, the toggle buttons (bold, italic, underline, show/hide and the like) sit together in one group on one line, keeping the fixed widths of item 7.
+- [x] **T19.** While dragging a wire or connecting by clicks, the context bar is hidden; it comes back when the wire is done or cancelled.
+- [x] **T44.** The System of Equations context bar no longer has "Add function" and "Delete function" (they stay in its edit menu).
+- [x] **T17.** The frame's "Empty frame" is renamed **"Drop objects from frame"** with an icon that doesn't look like a download (for example objects leaving a box, outward arrows from a frame). Tooltip and accessible name match.
+- [x] **T16.** Text size buttons look like Microsoft Word's: a capital A with a small ^ (bigger) and a slightly smaller A with a small ˅ (smaller). Accessible names stay "Bigger text" / "Smaller text"; drop the "A+"/"A−" text.
+- [x] **T15.** The rotation handle sits closer to the object's top edge (about half its current distance, still 8 px clear of the resize handles).
+- [x] **T47.** On a phone the context bar is never under the top bars: the space it may use starts below the top bar and command box (and ends above the dock). Keep item 61 (never over the object): try above, then below, then beside, then a scrolled bar.
 
 ### T-B. Wires and shown equations (Sonnet)
 

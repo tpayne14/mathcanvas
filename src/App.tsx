@@ -105,6 +105,7 @@ import { useBigKeyboard } from "./ui/math/bigKeyboard";
 import { chooseSuggestion, lastMathField } from "./ui/math/prediction";
 import { DwellKeyboardPanel, ScanPanel } from "./ui/shell/ScanPanel";
 import { ShellKeyHint } from "./ui/shell/KeyHint";
+import { isOverFloatingUi } from "./ui/floatingUi";
 import type { HintContext } from "./ui/hints";
 import { setCanvasZoom } from "./ui/canvasZoom";
 import { startEditing, stopEditing } from "./ui/canvasEditing";
@@ -1656,7 +1657,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
         <div className="flex min-h-0 flex-1 flex-row">
           <div className="@container relative min-h-0 min-w-0 flex-1">
             <div
-              className={`pointer-events-none absolute inset-0 z-(--mc-z-top) flex flex-col justify-between gap-2 p-2 ${(listOpen || detailsOpen) && !phone ? "pe-[24.5rem]" : ""}`}
+              className={`pointer-events-none absolute inset-0 flex flex-col justify-between gap-2 p-2 ${(listOpen || detailsOpen) && !phone ? "pe-[24.5rem]" : ""}`}
               data-floating-bar=""
               inert={covered}
             >
@@ -1684,7 +1685,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                       phoneDrawerOpen ? (
                         <BaseButton
                           icon={<ArrowLeft size={18} />}
-                          className="pointer-events-auto mx-auto bg-bg shadow-(--mc-shadow)"
+                          className="pointer-events-auto relative z-(--mc-z-top) mx-auto bg-bg shadow-(--mc-shadow)"
                           onClick={() => {
                             setDrawer("list", false);
                             setDrawer("details", false);
@@ -1706,7 +1707,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                     inert={covered}
                   />
                 </div>
-                <div className="flex flex-col gap-2" data-canvas-bar="tools">
+                <div className="relative z-(--mc-z-top) flex flex-col gap-2" data-canvas-bar="tools">
                   {fileError ? (
                     <p
                       role="alert"
@@ -1721,7 +1722,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
               </div>
 
               <div
-                className={`relative flex flex-col gap-2 ${phoneDrawerOpen ? "hidden" : ""}`}
+                className={`relative z-(--mc-z-top) flex flex-col gap-2 ${phoneDrawerOpen ? "hidden" : ""}`}
                 data-canvas-bar="bottom"
                 ref={bottomBar}
               >
@@ -1797,6 +1798,9 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
               onDoubleClickCapture={(e) => {
                 // Double-clicking an equation or graph edits it right there, like text; a geometry opens in Geometry mode.
                 // Only with Select or Move in hand: with a drawing tool, a double-click is drawing (the owner's request).
+                // Never from a double click on a floating bar, panel or menu: it is found by position, so it would
+                // otherwise reach the object under the bar (the owner's report, 17 December 2026).
+                if (isOverFloatingUi(e.target)) return;
                 if (placement || inlineEdit || graphEdit || !canvas.current?.doubleClickEdits()) return;
                 const id = canvas.current.objectAt(e.clientX, e.clientY);
                 const obj = id ? store.getState().doc.objects[id] : undefined;

@@ -69,37 +69,48 @@ export function SelectionStyle({
           onPick={(stroke) => onChange(colorPatch({ stroke: value.stroke, fill: value.fill }, stroke))}
         />
       ) : null}
-      {parts.fill ? (
+      {parts.fill || parts.width || (textStyle && onTextStyle) ? (
         <>
-          <Divider />
-          <FillChoice fill={value.fill} stroke={value.stroke} onPick={(fill) => onChange({ fill })} />
-        </>
-      ) : null}
-      {parts.width ? (
-        <>
-          <Divider />
-          <WidthChoices value={value.strokeWidth} onPick={(strokeWidth) => onChange({ strokeWidth })} />
-        </>
-      ) : null}
-      {textStyle && onTextStyle ? (
-        <>
-          <Divider />
-          <ControlGroup title="Text">
-            {TEXT_STYLES.map((t) => (
-              <Tooltip key={t.key} label={t.name} shortcut={t.shortcut}>
-                <ToggleButton
-                  variant="quiet"
-                  iconOnly
-                  icon={t.icon}
-                  aria-label={t.name}
-                  aria-keyshortcuts={`Control+${t.shortcut.slice(-1)}`}
-                  pressed={textStyle[t.key] === true}
-                  mixed={textStyle[t.key] === null}
-                  onPressedChange={() => onTextStyle(t.key, textStyle[t.key] !== true)}
-                />
-              </Tooltip>
-            ))}
-          </ControlGroup>
+          {parts.stroke ? <Divider /> : null}
+          {/* The toggles (fill, line width, bold, italic, underline) stay together on one line: when the bar is
+              narrow this whole group wraps, never one toggle away from the others (the owner, 17 December 2026). */}
+          <div
+            role="group"
+            aria-label="Toggles"
+            data-testid="style-toggles"
+            className="flex flex-nowrap items-center gap-(--mc-size-gap)"
+          >
+            {parts.fill ? (
+              <FillChoice fill={value.fill} stroke={value.stroke} onPick={(fill) => onChange({ fill })} />
+            ) : null}
+            {parts.width ? (
+              <>
+                {parts.fill ? <Divider /> : null}
+                <WidthChoices value={value.strokeWidth} onPick={(strokeWidth) => onChange({ strokeWidth })} />
+              </>
+            ) : null}
+            {textStyle && onTextStyle ? (
+              <>
+                {parts.fill || parts.width ? <Divider /> : null}
+                <ControlGroup title="Text">
+                  {TEXT_STYLES.map((t) => (
+                    <Tooltip key={t.key} label={t.name} shortcut={t.shortcut}>
+                      <ToggleButton
+                        variant="quiet"
+                        iconOnly
+                        icon={t.icon}
+                        aria-label={t.name}
+                        aria-keyshortcuts={`Control+${t.shortcut.slice(-1)}`}
+                        pressed={textStyle[t.key] === true}
+                        mixed={textStyle[t.key] === null}
+                        onPressedChange={() => onTextStyle(t.key, textStyle[t.key] !== true)}
+                      />
+                    </Tooltip>
+                  ))}
+                </ControlGroup>
+              </>
+            ) : null}
+          </div>
         </>
       ) : null}
     </div>

@@ -96,7 +96,7 @@ test.describe("a glossary card", () => {
     await expect(bar).toBeVisible();
     const size = async () => (await cards(page))[0]!.fontSize;
     const before = await size();
-    await bar.getByRole("button", { name: /^A\+/ }).click();
+    await bar.getByRole("button", { name: "Bigger text", exact: true }).click();
     await expect.poll(size).toBeGreaterThan(before);
     await bar.getByRole("button", { name: "Bold" }).click();
     await bar.getByRole("button", { name: "Underline" }).click();

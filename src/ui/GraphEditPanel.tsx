@@ -1,4 +1,5 @@
 import type { MathfieldElement } from "mathlive";
+import { consumePointer } from "./floatingUi";
 import { AudioLines, Minus, MousePointer2, Plus, Square, X } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { CanvasController } from "../canvas";
@@ -298,6 +299,7 @@ export function GraphEditPanel({ graph, canvas, onDone, addFunction, onInteracti
       data-testid="graph-edit"
       data-graph-edit=""
       data-floating-bar=""
+      {...consumePointer}
       className="fixed top-0 left-0 z-[7] flex w-[min(23.75rem,calc(100vw-1rem))] flex-col gap-3 rounded-[14px] border border-line bg-bg p-4 text-fg shadow-(--mc-shadow)"
       style={{ visibility: "hidden" }}
     >

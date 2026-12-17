@@ -50,7 +50,7 @@ describe("what a context bar offers", () => {
     expect(barActions(context([text], { moveAndResize: true }))).toContain("move");
   });
 
-  it("offers the text size (A+ and A−) on a text, and on a shape only when it has words", () => {
+  it("offers the text size (Bigger text and Smaller text) on a text, and on a shape only when it has words", () => {
     expect(barActions(context([text]))).toContain("textSize");
     expect(barActions(context([shape]))).not.toContain("textSize");
     expect(barActions(context([shape]))).not.toContain("editShapeText");
@@ -62,7 +62,7 @@ describe("what a context bar offers", () => {
     expect(barActions(context([graph], { squareGraph: true }))).not.toContain("makeSquare");
   });
 
-  it("offers Empty frame only when something is in the frame", () => {
+  it("offers Drop objects from frame only when something is in the frame", () => {
     expect(barActions(context([frame]))).not.toContain("emptyFrame");
     expect(barActions(context([frame], { frameHasContents: true }))).toContain("emptyFrame");
   });
@@ -89,31 +89,20 @@ describe("a table's bar (item 57)", () => {
 
 describe("a system's bar (P6)", () => {
   const system = createSystem({ id: "sys", position: { x: 0, y: 0 }, functions: ["y=x", "y=2x"] });
-  const one = createSystem({ id: "one", position: { x: 0, y: 0 }, functions: ["y=x"] });
+  const single = createSystem({ id: "one", position: { x: 0, y: 0 }, functions: ["y=x"] });
 
-  it("offers Edit, Add function, Link to graph, Delete function, Solve, text size, Read aloud, More and Delete", () => {
-    expect(barActions(context([system]))).toEqual([
-      "edit",
-      "addFunction",
-      "linkSystem",
-      "removeFunction",
-      "solve",
-      "textSize",
-      "readAloud",
-      "more",
-      "delete",
-    ]);
-  });
-
-  it("offers no Delete function when only one is left", () => {
-    expect(barActions(context([one]))).not.toContain("removeFunction");
-    expect(barActions(context([one]))).toContain("addFunction");
+  it("offers Edit, Link to graph, Solve, text size, Read aloud, More and Delete, and no Add function or Delete function (T44)", () => {
+    for (const one of [system, single]) {
+      const list = barActions(context([one]));
+      expect(list).toEqual(["edit", "linkSystem", "solve", "textSize", "readAloud", "more", "delete"]);
+      expect(list).not.toContain("addFunction");
+      expect(list).not.toContain("removeFunction");
+    }
   });
 
   it("shares the text size with a text, and nothing of its own with a selection of several", () => {
     const list = barActions(context([system, text]));
     expect(list).toContain("textSize");
-    expect(list).not.toContain("addFunction");
     expect(list).not.toContain("linkSystem");
   });
 });

@@ -7,10 +7,10 @@ export interface Box {
 
 /** The gap between the object and its bar, and the margin kept inside the board (pixels). */
 /**
- * Above the object it clears the rotation handle (44 px target, 8 px gap and its 22 px radius beyond the top
- * edge, with a margin); below it clears the corner handles.
+ * Above the object it clears the rotation handle (44 px target and 8 px gap above the top edge, and its 22 px
+ * radius beyond that, with a margin: 44 + 8 + 22 + 8); below it clears the corner handles.
  */
-export const GAP_ABOVE = 104;
+export const GAP_ABOVE = 82;
 export const GAP_BELOW = 34;
 /** Beside the object: clear of its side handles. */
 export const GAP_SIDE = 34;

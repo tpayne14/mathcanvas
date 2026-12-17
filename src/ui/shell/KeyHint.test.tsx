@@ -2,6 +2,7 @@ import { act, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS, useSettings } from "../../settings/settings";
 import { axeViolations } from "../../test/axe";
+import tokens from "../../design/tokens.css?raw";
 import { KeyHint, ShellKeyHint } from "./KeyHint";
 
 beforeEach(() => useSettings.setState({ ...DEFAULT_SETTINGS }));
@@ -67,5 +68,21 @@ describe("ShellKeyHint", () => {
   it("says nothing without a context", () => {
     render(<ShellKeyHint context={null} />);
     expect(screen.queryByTestId("key-hint")).toBeNull();
+  });
+});
+
+describe("the key hint's layer (T1)", () => {
+  const z = (name: string) => Number(new RegExp(`--mc-z-${name}:\\s*(\\d+)`).exec(tokens)![1]);
+
+  it("is under the dock, the context bar, the top bar, the drawers and the dialogs", () => {
+    for (const above of ["dock", "bar", "top", "drawer", "dialog", "toast"]) expect(z("hint")).toBeLessThan(z(above));
+  });
+
+  it("is drawn on that layer, and never takes the pointer", () => {
+    useSettings.setState({ keyHints: true });
+    render(<ShellKeyHint context={{ kind: "tool", tool: "freehand" }} />);
+    const hint = screen.getByTestId("key-hint");
+    expect(hint.className).toContain("z-(--mc-z-hint)");
+    expect(hint.className).toContain("pointer-events-none");
   });
 });

@@ -1,4 +1,6 @@
 import { SwapTableIcon } from "./SwapTableIcon";
+import { TextSizeIcon } from "./TextSizeIcon";
+import { DropFromFrameIcon } from "./DropFromFrameIcon";
 import { SWAP_LABEL, swapTooltip } from "../../doc/table";
 import {
   Bold,
@@ -32,7 +34,6 @@ import {
   ChartLine,
   Unlink,
   TextCursorInput,
-  ArrowDownToLine,
   ListChecks,
   Square,
   Copy,
@@ -75,6 +76,10 @@ import { ALIGNMENTS, type Align } from "./alignObjects";
 import { rememberTextSize, useMediaQuery } from "../../settings/settings";
 import { barActions, hasTextSize, showsMoveAndResize, type BarAction, type BarContext } from "./contextBarActions";
 import { isSquareGraph } from "../math/squareGraph";
+import { consumePointer } from "../floatingUi";
+
+/** The frame's button that takes everything out of it (the old "Empty frame"). */
+export const DROP_FROM_FRAME = "Drop objects from frame";
 
 /**
  * The bar that floats over the selected object (docs/design-system.md; the prototype's contextual bar): what
@@ -128,7 +133,7 @@ export function ContextBar({
   onFontSize?(id: string, size: number): void;
   /** Sets several objects' sizes in one step (a multi-selection's Bigger and Smaller). */
   onFontSizes?(sizes: readonly { id: string; size: number }[]): void;
-  /** For a selected frame: something is inside it (Empty frame is offered only then). */
+  /** For a selected frame: something is inside it (Drop objects from frame is offered only then). */
   frameHasContents?: boolean;
   /** Lines the selected objects up (Align, for two or more). */
   onAlign?(how: Align): void;
@@ -207,7 +212,10 @@ export function ContextBar({
   }, []);
 
   // Follows the selection, frame by frame (the board may pan, zoom or animate under it).
-  const visible = !hidden && !dragging && !adding && (objects.length > 0 || Boolean(style));
+  // While a wire is being made (one end chosen, by tapping or by dragging) the bar is out of the way: it would cover
+  // the points to join. It comes back when the connection is made or cancelled (the owner, 17 December 2026, T19).
+  const connecting = useConnectMode((s) => s.from !== null);
+  const visible = !hidden && !dragging && !adding && !connecting && (objects.length > 0 || Boolean(style));
   useLayoutEffect(() => {
     let frame = 0;
     const place = () => {
@@ -597,7 +605,12 @@ export function ContextBar({
   // A glossary card's writing: Bold, Italic and Underline, each a toggle that says whether it is on (and by its
   // letter and its style too, so never by color alone). They run the same words as voice does.
   const formatButtons = () => (
-    <Fragment key="textFormat">
+    <div
+      key="textFormat"
+      role="group"
+      aria-label="Text style"
+      className="flex flex-nowrap items-center gap-(--mc-size-gap)"
+    >
       {(["bold", "italic", "underline"] as const).map((f) => {
         const on = objects.every((o) => o.type === "glossaryCard" && Boolean(o[f]));
         const word = `${f[0]!.toUpperCase()}${f.slice(1)}`;
@@ -616,13 +629,13 @@ export function ContextBar({
           </Button>
         );
       })}
-    </Fragment>
+    </div>
   );
   const textStep = () =>
     (only ? onFontSize : onFontSizes) && objects.length && objects.every(hasTextSize)
       ? ([1, -1] as const).map((d) => {
           const tip = d === 1 ? "Make text bigger" : "Make text smaller";
-          const name = `${d === 1 ? "A+" : "A\u2212"}, ${tip.toLowerCase()}`;
+          const name = d === 1 ? "Bigger text" : "Smaller text";
           return (
             <Button
               key={d === 1 ? "bigger" : "smaller"}
@@ -657,7 +670,7 @@ export function ContextBar({
                 announce(only ? `Text size ${sizes[0]!.size}` : `Text size changed for ${objects.length} objects`);
               }}
             >
-              {d === 1 ? "A+" : "A\u2212"}
+              <TextSizeIcon bigger={d === 1} />
             </Button>
           );
         })
@@ -669,12 +682,6 @@ export function ContextBar({
         primary: only!.type !== "equation" && only!.type !== "system",
       }),
     solve: () => action("Solve", <ListChecks size={18} />, () => onCommand!("solve"), { primary: true }),
-    addFunction: () =>
-      action("Add function", <Plus size={18} />, () => onCommand!("add a function to the system"), { primary: true }),
-    removeFunction: () =>
-      action("Delete function", <Minus size={18} />, () => onCommand!("delete a function from the system"), {
-        primary: true,
-      }),
     linkSystem: () => action("Link to graph", <Cable size={18} />, () => openConnectDialog(only!.id, "connect")),
     listen: () => action("Listen", <Headphones size={18} />, () => onCommand!("play")),
     makeSquare: () => action("Make square", <Square size={18} />, () => onCommand!("make square")),
@@ -735,10 +742,15 @@ export function ContextBar({
       action("Edit text", <Pencil size={18} />, () => canvas.current?.edit(only!.id), { primary: true }),
     textSize: () => <Fragment key="textSize">{textStep()}</Fragment>,
     emptyFrame: () =>
-      action("Empty frame", <ArrowDownToLine size={18} />, () => {
-        run("emptyFrame");
-        announce("Took everything out of the frame. It stays on the board. Press Ctrl + Z to undo.", "polite");
-      }),
+      action(
+        DROP_FROM_FRAME,
+        <DropFromFrameIcon />,
+        () => {
+          run("emptyFrame");
+          announce("Took everything out of the frame. It stays on the board. Press Ctrl + Z to undo.", "polite");
+        },
+        { tooltip: "Take every object out of the frame. The frame stays" },
+      ),
     readAloud: () => action("Read aloud", <Volume2 size={18} />, () => onRead!(objects)),
     move: () => stepMenu(),
     more: () => moreMenu(),
@@ -771,6 +783,7 @@ export function ContextBar({
       data-floating-bar=""
       inert={inert}
       onKeyDown={onKeyDown}
+      {...consumePointer}
       className={`fixed top-0 left-0 z-(--mc-z-bar) flex w-max items-center gap-(--mc-size-gap) rounded-[14px] border border-line bg-bg p-1.5 shadow-(--mc-shadow) [&_[data-testid=style-bar]]:rounded-none [&_[data-testid=style-bar]]:border-0 [&_[data-testid=style-bar]]:p-0 [&_[data-testid=style-bar]]:shadow-none ${
         phone ? "flex-nowrap" : "flex-wrap justify-center"
       }`}
@@ -865,5 +878,15 @@ function boardArea() {
   // The on-screen keyboard (a phone) covers the bottom of the page: the bar stays above it.
   const viewport = window.visualViewport;
   if (viewport && viewport.scale <= 1.01) bottom = Math.min(bottom, viewport.offsetTop + viewport.height - 8);
-  return { left: board.left, top: board.top, width: right - board.left, height: Math.max(0, bottom - board.top) };
+  // On a phone the top bars (the menu, the command box, the read-aloud island) take the whole top of the board:
+  // the bar's space starts below them, so it is never under them or cut off (the owner, 17 December 2026, T47).
+  let top = board.top;
+  if (window.matchMedia("(width < 48rem)").matches) {
+    for (const bar of document.querySelectorAll<HTMLElement>("[data-canvas-bar=top]")) {
+      const box = bar.getBoundingClientRect();
+      if (box.height > 0 && box.top < board.top + board.height / 2) top = Math.max(top, box.bottom + 8);
+    }
+    top = Math.min(top, bottom);
+  }
+  return { left: board.left, top, width: right - board.left, height: Math.max(0, bottom - top) };
 }
