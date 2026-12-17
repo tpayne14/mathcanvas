@@ -35,7 +35,7 @@ import {
   zeroPairs,
   DEFAULT_TILE_UNIT,
 } from "../doc/tiles";
-import { NO_TILES, pagesOf, SYSTEM_FUNCTIONS_MAX, XBOX_MAX } from "../doc/types";
+import { NO_TILES, NOTE_DEFAULT_SIZE, pagesOf, SYSTEM_FUNCTIONS_MAX, XBOX_MAX } from "../doc/types";
 import { focusedFunctionOf } from "../ui/system/functionKind";
 import {
   BOX_LABELS,
@@ -198,7 +198,8 @@ const KINDS: [RegExp, Kind][] = [
   [/^frames?$/, { singular: "frame", plural: "frames", is: (o) => o.type === "frame" }],
   [/^(?:equations?|formulas?)$/, { singular: "equation", plural: "equations", is: (o) => o.type === "equation" }],
   [/^(?:function )?systems?$/, { singular: "system", plural: "systems", is: (o) => o.type === "system" }],
-  [/^(?:texts?|text box(?:es)?|notes?)$/, { singular: "text box", plural: "text boxes", is: (o) => o.type === "text" }],
+  [/^(?:texts?|text box(?:es)?)$/, { singular: "text box", plural: "text boxes", is: (o) => o.type === "text" }],
+  [/^(?:sticky )?notes?$/, { singular: "sticky note", plural: "sticky notes", is: (o) => o.type === "note" }],
   [
     /^(?:rectangles?|squares?|box(?:es)?)$/,
     { singular: "rectangle", plural: "rectangles", is: (o) => o.type === "shape" && o.kind === "rectangle" },
@@ -640,6 +641,38 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
       });
       actions.select([added.id]);
       return { ok: true, message: lastChange(ctx, "Added a new text box"), announce: false };
+    }
+
+    case "addNote": {
+      const center = ctx.canvas?.getViewportCenter() ?? { x: 200, y: 150 };
+      const text = command.words.charAt(0).toUpperCase() + command.words.slice(1);
+      const added = actions.addNote({
+        text,
+        position: { x: center.x - NOTE_DEFAULT_SIZE / 2, y: center.y - NOTE_DEFAULT_SIZE / 2 },
+        ...(command.color ? { color: command.color } : {}),
+      });
+      actions.select([added.id]);
+      // Said with no words: it opens for typing, so they can go straight on.
+      if (!text) ctx.editOnBoard(added.id);
+      return {
+        ok: true,
+        message: lastChange(ctx, `Added a ${command.color ? `${command.color} ` : ""}sticky note`),
+        announce: false,
+      };
+    }
+
+    case "noteColor": {
+      const chosen = selected(doc, selection).filter((o) => o.type === "note");
+      const notes = doc.order.map((id) => doc.objects[id]).filter((o) => o?.type === "note");
+      const targets = chosen.length ? chosen : notes.length === 1 ? notes : [];
+      if (!targets.length) return { ok: false, message: "Select a sticky note first, like “select note 1”." };
+      const changes = targets.map((o) => ({ kind: "update" as const, id: o!.id, patch: { color: command.color } }));
+      actions.applyChanges(changes);
+      return {
+        ok: true,
+        message: lastChange(ctx, `Made ${targets.length === 1 ? "the note" : "the notes"} ${command.color}`),
+        announce: false,
+      };
     }
 
     case "xboxMake": {

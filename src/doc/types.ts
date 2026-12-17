@@ -91,6 +91,27 @@ export interface TextBlock extends ObjectBase {
   readonly underline?: boolean;
 }
 
+/** The colors of a sticky note, by id (their hex values and spoken names are in palette.ts). */
+export const NOTE_COLORS = ["yellow", "pink", "blue", "green", "orange", "purple"] as const;
+export type NoteColor = (typeof NOTE_COLORS)[number];
+
+/** A new sticky note's size, and the least one can be made, in board units. */
+export const NOTE_DEFAULT_SIZE = 200;
+export const NOTE_MIN_SIZE = 96;
+
+/**
+ * A sticky note (Phase 2, P9; the owner's request, 16 December 2026): a colored card with text on it, placed
+ * anywhere on the board. `size` is its least size: its text wraps inside it and the card grows downward as more
+ * is written (see `localBox`). The ink is `style.stroke`; the card's color is `color`.
+ */
+export interface Note extends ObjectBase {
+  readonly type: "note";
+  readonly text: string;
+  readonly fontSize: number;
+  readonly size: Size;
+  readonly color: NoteColor;
+}
+
 export const BOX_KINDS = ["rectangle", "ellipse", "diamond"] as const;
 export const LINE_KINDS = ["line", "arrow"] as const;
 export type BoxKind = (typeof BOX_KINDS)[number];
@@ -736,6 +757,7 @@ export interface Calculator extends ObjectBase {
 
 export type DocObject =
   | TextBlock
+  | Note
   | Shape
   | Freehand
   | Equation
@@ -844,6 +866,7 @@ type Editable<T> = Partial<Omit<T, "id" | "type">>;
  */
 export type ObjectPatch = Omit<
   Editable<TextBlock> &
+    Editable<Note> &
     Editable<Shape> &
     Editable<Freehand> &
     Editable<Equation> &

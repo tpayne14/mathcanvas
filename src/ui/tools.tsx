@@ -11,6 +11,7 @@ import {
   Pencil,
   Radical,
   Square,
+  StickyNote,
   Table as TableIcon,
   Triangle,
   Type,
@@ -26,7 +27,7 @@ const ICON = 20;
  * handles itself by placing an equation, graph or geometry where the student clicks.
  */
 export type AppTool = CanvasTool | PlacementTool;
-export type PlacementTool = "formula" | "graph" | "numberLine" | "geometry";
+export type PlacementTool = "note" | "formula" | "graph" | "numberLine" | "geometry";
 
 /** What the style toolbar offers while a drawing tool is in hand (none for the others). */
 export const TOOL_STYLE: Partial<Record<CanvasTool, StyleParts>> = {
@@ -41,7 +42,7 @@ export const TOOL_STYLE: Partial<Record<CanvasTool, StyleParts>> = {
 };
 
 export function isPlacementTool(tool: AppTool): tool is PlacementTool {
-  return tool === "formula" || tool === "graph" || tool === "numberLine" || tool === "geometry";
+  return tool === "note" || tool === "formula" || tool === "graph" || tool === "numberLine" || tool === "geometry";
 }
 
 export interface ToolInfo {
@@ -87,6 +88,8 @@ export const TOOL_INFO: Record<AppTool, ToolInfo> = {
     key: "H",
   },
   text: { label: "Text", hint: "Type text on the board", icon: <Type size={ICON} />, key: "T" },
+  // The owner's request, 16 December 2026 (item 19). N is Number line's, so Note takes the K of sticky.
+  note: { label: "Note", hint: "Click to place a sticky note", icon: <StickyNote size={ICON} />, key: "K" },
   formula: { label: "Formula", hint: "Click and type math", icon: <Radical size={ICON} />, key: "F" },
   graph: { label: "Graph", hint: "Draw a box, then type a function", icon: <ChartSpline size={ICON} />, key: "G" },
   // Its own tool, beside Graph (the owner's request, 1 December 2026; the prototype's Number line).

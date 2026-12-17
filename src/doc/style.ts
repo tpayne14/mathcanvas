@@ -17,6 +17,7 @@ export const NO_STYLE: StyleParts = { stroke: false, fill: false, width: false }
 export function styleParts(obj: DocObject): StyleParts {
   switch (obj.type) {
     case "text":
+    case "note":
     case "equation":
     case "system":
       return { stroke: true, fill: false, width: false };

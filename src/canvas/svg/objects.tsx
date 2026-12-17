@@ -6,6 +6,7 @@ import {
   type DocObject,
   type Frame,
   type Geometry,
+  type Note,
   type Picture,
   type Shape,
   type Table,
@@ -14,6 +15,7 @@ import {
   type XBox,
   type Calculator,
 } from "../../doc/types";
+import { noteColor } from "../../doc/palette";
 import { tileLabel, tilesLayout, totalTiles } from "../../doc/tiles";
 import { CALCULATOR_SHOWN_LINES, calculatorSize } from "../../doc/calculator";
 import { BOX_NAMES, quadraticLatex, xboxBoxes, xboxChecks, xboxSize } from "../../doc/xbox";
@@ -32,6 +34,7 @@ import {
   LABEL_FONT_SIZE,
   LINE_HEIGHT,
   localBox,
+  noteLayout,
   midpointAlong,
   pointsAttribute,
   textLines,
@@ -82,6 +85,34 @@ function drawText(obj: TextBlock): ReactNode {
     >
       {lines(shown.join("\n"), obj.fontSize, 0, 0, "start")}
     </text>
+  );
+}
+
+/**
+ * A sticky note: a card in its color with a solid edge (so it shows in the high-contrast theme, where the shadow
+ * is dropped, and never by its color alone) and its writing wrapped inside. It grows downward with its text.
+ */
+function drawNote(obj: Note): ReactNode {
+  const { width, height, lines: shown, padding } = noteLayout(obj);
+  return (
+    <>
+      <rect className="mc-note-shadow" data-part="shadow" x={3} y={4} width={width} height={height} rx={4} />
+      <rect
+        data-part="card"
+        width={width}
+        height={height}
+        rx={4}
+        fill={noteColor(obj.color).value}
+        stroke="#1e1e1e"
+        strokeOpacity={0.55}
+        strokeWidth={1.5}
+        vectorEffect="non-scaling-stroke"
+        pointerEvents="all"
+      />
+      <text className="mc-text" fontSize={obj.fontSize} fill={obj.style.stroke}>
+        {lines(shown.join("\n"), obj.fontSize, padding, padding, "start")}
+      </text>
+    </>
   );
 }
 
@@ -685,6 +716,8 @@ function drawing(obj: DocObject): ReactNode {
   switch (obj.type) {
     case "text":
       return drawText(obj);
+    case "note":
+      return drawNote(obj);
     case "shape":
       return drawShape(obj);
     case "freehand":

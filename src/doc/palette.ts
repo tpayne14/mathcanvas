@@ -5,6 +5,8 @@
  * The palette is Excalidraw's: black and white, then twelve hues in five shades
  * (open-color shades 0, 2, 4, 6 and 8, and Radix bronze for brown).
  */
+import type { NoteColor } from "./types";
+
 export interface NamedColor {
   readonly name: string;
   readonly value: string;
@@ -123,4 +125,27 @@ export const STROKE_WIDTHS: readonly NamedWidth[] = [
 /** A speakable name for a line width, e.g. "thick" or "3 wide". */
 export function widthName(value: number): string {
   return STROKE_WIDTHS.find((w) => w.value === value)?.name ?? `${value} wide`;
+}
+
+export interface NamedNoteColor {
+  readonly id: NoteColor;
+  /** What is said and shown for it: "yellow". */
+  readonly name: string;
+  /** The card's fill. Light shades, so the dark ink (BLACK) reads on every one; the same as `--mc-note-<id>` in tokens.css. */
+  readonly value: string;
+}
+
+/** The colors of a sticky note, in the order they are offered (the first is a new note's). */
+export const NOTE_COLOR_INFO: readonly NamedNoteColor[] = [
+  { id: "yellow", name: "yellow", value: "#fff2a8" },
+  { id: "pink", name: "pink", value: "#ffd1e3" },
+  { id: "blue", name: "blue", value: "#cfe6ff" },
+  { id: "green", name: "green", value: "#d3f3d0" },
+  { id: "orange", name: "orange", value: "#ffd9b0" },
+  { id: "purple", name: "purple", value: "#e3d4ff" },
+];
+
+/** A sticky note color's fill and spoken name. */
+export function noteColor(id: NoteColor): NamedNoteColor {
+  return NOTE_COLOR_INFO.find((c) => c.id === id) ?? NOTE_COLOR_INFO[0]!;
 }

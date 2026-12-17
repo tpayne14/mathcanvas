@@ -2,6 +2,7 @@ import { LocateFixed, Trash } from "lucide-react";
 import type { WorkspaceActions } from "../doc/actions";
 import { describe, describeInDocument, graphLinkPhrase } from "../doc/describe";
 import { canLink } from "../doc/links";
+import { NOTE_COLOR_INFO, noteColor } from "../doc/palette";
 import { displayName, typeName } from "../doc/naming";
 import { shownStyleOf, styleParts } from "../doc/style";
 import {
@@ -10,6 +11,7 @@ import {
   isLineKind,
   type BoxKind,
   type DocObject,
+  type NoteColor,
   type ObjectId,
   type WorkspaceDocument,
 } from "../doc/types";
@@ -115,7 +117,7 @@ export function Inspector({
 
   const obj = objects[0]!;
   const id = obj.id;
-  const hasText = obj.type === "text" || obj.type === "shape";
+  const hasText = obj.type === "text" || obj.type === "note" || obj.type === "shape";
   const isLine = obj.type === "shape" && isLineKind(obj.kind);
   const hasSize =
     obj.type === "shape" ||
@@ -125,7 +127,7 @@ export function Inspector({
     obj.type === "image" ||
     obj.type === "frame" ||
     obj.type === "table";
-  const textLike = obj.type === "text" || obj.type === "equation" || obj.type === "system";
+  const textLike = obj.type === "text" || obj.type === "note" || obj.type === "equation" || obj.type === "system";
 
   const styled =
     !(obj.type === "graph" || obj.type === "geometry" || obj.type === "image" || obj.type === "frame") &&
@@ -146,10 +148,19 @@ export function Inspector({
       <div className={SECTION}>
         {hasText ? (
           <TextAreaField
-            label={obj.type === "text" ? "Text" : `Text on the ${typeName(obj).toLowerCase()}`}
+            label={obj.type === "text" || obj.type === "note" ? "Text" : `Text on the ${typeName(obj).toLowerCase()}`}
             value={obj.text}
             onCommit={(text) => actions.setText(id, text)}
             inputRef={registerFirstField}
+          />
+        ) : null}
+
+        {obj.type === "note" ? (
+          <SelectField<NoteColor>
+            label="Note color"
+            value={obj.color}
+            options={NOTE_COLOR_INFO.map((c) => ({ value: c.id, label: c.name[0]!.toUpperCase() + c.name.slice(1) }))}
+            onChange={(color) => actions.update(id, { color }, `Made ${displayName(obj)} ${noteColor(color).name}`)}
           />
         ) : null}
 
@@ -304,7 +315,11 @@ export function Inspector({
                 ...FONT_SIZES.map((s) => ({ value: String(s), label: String(s) })),
               ]}
               onChange={(size) => {
-                rememberTextSize(obj.type === "equation" || obj.type === "system" ? "equation" : "text", Number(size));
+                if (obj.type !== "note")
+                  rememberTextSize(
+                    obj.type === "equation" || obj.type === "system" ? "equation" : "text",
+                    Number(size),
+                  );
                 actions.setFontSize(id, Number(size));
               }}
             />

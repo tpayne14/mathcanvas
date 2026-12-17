@@ -8,6 +8,7 @@ import {
   createEquation,
   createGeometry,
   createGraph,
+  createNote,
   createPicture,
   createShape,
   createSystem,
@@ -37,6 +38,7 @@ import { styleParts } from "./style";
 import type { WorkspaceStore } from "./store";
 import {
   type DocObject,
+  type NoteColor,
   type Link,
   type GraphDisplay,
   isLineKind,
@@ -88,7 +90,7 @@ function verbForPatch(patch: ObjectPatch): string {
   if (keys.every((k) => k === "onBackground"))
     return patch.onBackground ? "Put on the background" : "Took off the background";
   if (keys.every((k) => k === "bold" || k === "italic" || k === "underline")) return "Restyled";
-  if (keys.every((k) => k === "style")) return "Restyled";
+  if (keys.every((k) => k === "style" || k === "color")) return "Restyled";
   if (keys.every((k) => k === "text")) return "Edited";
   if (keys.every((k) => k === "kind")) return "Changed shape of";
   if (keys.every((k) => k === "latex")) return "Edited";
@@ -118,6 +120,15 @@ function withAutoLabels(doc: WorkspaceDocument, objects: readonly DocObject[]): 
 
 export interface WorkspaceActions extends MathActions, FrameActions, GeometryActions {
   addText(input: { text: string; position: Point; fontSize?: number; label?: string }): DocObject;
+  /** Adds a sticky note (yellow unless a color is given). */
+  addNote(input: {
+    text?: string;
+    position: Point;
+    size?: Size;
+    color?: NoteColor;
+    fontSize?: number;
+    label?: string;
+  }): DocObject;
   addShape(input: { kind: ShapeKind; position: Point; size?: Size; text?: string; label?: string }): DocObject;
   addEquation(input: { latex: string; position: Point; fontSize?: number; label?: string }): DocObject;
   /** Adds a system: its functions (two empty ones by default) stacked under a brace. */
@@ -282,6 +293,12 @@ export function createActions(
       return added ?? obj;
     },
 
+    addNote(input) {
+      const obj = createNote(input);
+      const [added] = actions.addObjects([obj]);
+      return added ?? obj;
+    },
+
     addSystem(input) {
       const obj = createSystem(input);
       const [added] = actions.addObjects([obj]);
@@ -427,7 +444,7 @@ export function createActions(
 
     setText(id, text) {
       const obj = get(id);
-      if (!obj || (obj.type !== "text" && obj.type !== "shape")) return false;
+      if (!obj || (obj.type !== "text" && obj.type !== "note" && obj.type !== "shape")) return false;
       return execute({ type: "update", id, patch: { text } }, `Changed text of ${displayName(obj)}`);
     },
 
@@ -540,7 +557,14 @@ export function createActions(
 
     setFontSize(id, fontSize) {
       const obj = get(id);
-      if (!obj || (obj.type !== "text" && obj.type !== "equation" && obj.type !== "system" && obj.type !== "shape"))
+      if (
+        !obj ||
+        (obj.type !== "text" &&
+          obj.type !== "note" &&
+          obj.type !== "equation" &&
+          obj.type !== "system" &&
+          obj.type !== "shape")
+      )
         return false;
       return execute(
         { type: "update", id, patch: { fontSize } },

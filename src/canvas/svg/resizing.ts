@@ -1,5 +1,5 @@
 import type { ObjectChange } from "../../doc/actions";
-import { isLineKind, type DocObject, type Point, type Shape } from "../../doc/types";
+import { isLineKind, NOTE_MIN_SIZE, type DocObject, type Point, type Shape } from "../../doc/types";
 import { equationSize, localBox, rotatePoint, rotationCenter } from "./drawing";
 import { toScreen, type ScreenPoint, type Viewport } from "./viewport";
 
@@ -133,6 +133,7 @@ export function sidesOf(obj: DocObject): readonly Side[] {
     case "graph":
     case "table":
     case "frame":
+    case "note":
       return ["n", "e", "s", "w"];
     default:
       return [];
@@ -302,6 +303,15 @@ export function resizeChange(obj: DocObject, r: Resize): ObjectChange | null {
         position = { x: r.fixed.x - turned.x, y: r.fixed.y - turned.y };
       }
       return update({ fontSize, ...(width ? { width } : {}), position: tidyPoint(position) });
+    }
+    case "note": {
+      // Its size is its least: the box it is drawn in (taller when its writing needs it) takes the stretch.
+      const b = localBox(obj);
+      const size = {
+        width: Math.max(NOTE_MIN_SIZE, tidy((b.maxX - b.minX) * r.sx)),
+        height: Math.max(NOTE_MIN_SIZE, tidy((b.maxY - b.minY) * r.sy)),
+      };
+      return update({ size, position: tidyPoint(r.position) });
     }
     case "freehand":
     case "shape": {

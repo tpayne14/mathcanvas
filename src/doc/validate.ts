@@ -3,7 +3,13 @@ import { DEFAULT_TILE_UNIT } from "./tiles";
 import { DEFAULT_CALCULATOR_UNIT, CALCULATOR_MAX_LINES } from "./calculator";
 import { CALCULATOR_MAX_INPUT } from "../math/calculate";
 import { DEFAULT_XBOX_UNIT } from "./xbox";
-import { DEFAULT_EQUATION_FONT_SIZE, DEFAULT_FONT_SIZE, DEFAULT_STYLE, DEFAULT_TABLE_FONT_SIZE } from "./factories";
+import {
+  DEFAULT_EQUATION_FONT_SIZE,
+  DEFAULT_FONT_SIZE,
+  DEFAULT_NOTE_FONT_SIZE,
+  DEFAULT_STYLE,
+  DEFAULT_TABLE_FONT_SIZE,
+} from "./factories";
 import { sizeOfPoints } from "./geometry";
 import {
   BOX_KINDS,
@@ -51,6 +57,9 @@ import {
   TABLE_MAX_ROWS,
   MAX_HINTS_USED,
   SYSTEM_FUNCTIONS_MAX,
+  NOTE_COLORS,
+  NOTE_DEFAULT_SIZE,
+  type NoteColor,
 } from "./types";
 import { canLink, webLink } from "./links";
 import { constraintFits, isConstraintKind } from "../math/geoConstraints";
@@ -537,6 +546,20 @@ function object(value: unknown, path: string, expectedId: string): DocObject {
         ...(o.italic === true ? { italic: true } : {}),
         ...(o.underline === true ? { underline: true } : {}),
       };
+    case "note": {
+      const color = string(o.color, `${path}.color`) as NoteColor;
+      if (!NOTE_COLORS.includes(color)) fail(`${path}.color`, `"${color}" is not a note color we know.`);
+      const noteSize =
+        o.size === undefined ? { width: NOTE_DEFAULT_SIZE, height: NOTE_DEFAULT_SIZE } : size(o.size, `${path}.size`);
+      return {
+        ...base,
+        type: "note",
+        text: string(o.text, `${path}.text`),
+        fontSize: o.fontSize === undefined ? DEFAULT_NOTE_FONT_SIZE : finite(o.fontSize, `${path}.fontSize`),
+        size: noteSize,
+        color,
+      };
+    }
     case "shape": {
       const kind = string(o.kind, `${path}.kind`) as ShapeKind;
       if (![...BOX_KINDS, ...LINE_KINDS].includes(kind)) fail(`${path}.kind`, `"${kind}" is not a shape we know.`);

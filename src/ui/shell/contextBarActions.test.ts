@@ -5,6 +5,7 @@ import {
   createShape,
   createSystem,
   createTable,
+  createNote,
   createText,
   createTiles,
 } from "../../doc/factories";
@@ -103,6 +104,21 @@ describe("a system's bar (P6)", () => {
     expect(list).toContain("textSize");
     expect(list).not.toContain("addFunction");
     expect(list).not.toContain("linkSystem");
+  });
+});
+
+describe("a sticky note's bar (P9)", () => {
+  const note = createNote({ id: "n", position: { x: 0, y: 0 }, text: "hi" });
+  const other = createNote({ id: "n2", position: { x: 0, y: 0 }, color: "pink" });
+
+  it("offers Edit, Note color, the text size, Read aloud, More and Delete", () => {
+    expect(barActions(context([note]))).toEqual(["editText", "noteColor", "textSize", "readAloud", "more", "delete"]);
+  });
+
+  it("offers the color for several notes together, but not mixed with other objects", () => {
+    expect(barActions(context([note, other]))).toContain("noteColor");
+    expect(barActions(context([note, text]))).not.toContain("noteColor");
+    expect(barActions(context([note], { can: { ...can, command: false } }))).not.toContain("noteColor");
   });
 });
 

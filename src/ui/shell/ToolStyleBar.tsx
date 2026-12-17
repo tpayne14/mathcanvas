@@ -10,6 +10,50 @@ import type { CanvasTool } from "../../canvas";
 
 const STROKE_PICKS = STROKE_COLORS.slice(0, 5);
 
+/**
+ * What the Text tool places: a text box or a sticky note. Shown in the Text tool's bar, and alone while the Note tool
+ * is in hand, so the dock needs only the one Text button.
+ */
+export function WritingChoice({ tool, onTool }: { tool: AppTool; onTool(tool: AppTool): void }) {
+  return (
+    <ControlGroup title="Place">
+      {(["text", "note"] as const).map((t) => {
+        const label = t === "text" ? "Text box" : "Sticky note";
+        return (
+          <Tooltip key={t} label={label} shortcut={TOOL_INFO[t].key}>
+            <ToggleButton
+              variant="quiet"
+              pressed={tool === t}
+              aria-label={label}
+              data-testid={`writing-${t}`}
+              onPressedChange={() => onTool(t)}
+              className="flex-col gap-1 px-1"
+            >
+              <span aria-hidden="true">{TOOL_INFO[t].icon}</span>
+              <span className="hidden text-(length:--mc-text-sm) names:block">{label}</span>
+            </ToggleButton>
+          </Tooltip>
+        );
+      })}
+    </ControlGroup>
+  );
+}
+
+/** The Note tool's flyout: just above the dock, with the choice between a text box and a sticky note. */
+export function NoteFlyout({ onTool }: { onTool(tool: AppTool): void }) {
+  return (
+    <div
+      role="group"
+      aria-label="Note tool"
+      data-testid="note-flyout"
+      data-floating-bar=""
+      className={`${ISLAND} max-w-full overflow-x-auto`}
+    >
+      <WritingChoice tool="note" onTool={onTool} />
+    </div>
+  );
+}
+
 export interface ToolStyleBarProps {
   /** The drawing tool in hand: Pen, Highlighter, Text or a shape. */
   tool: AppTool;
@@ -60,6 +104,12 @@ export function ToolStyleBar({ tool, style, onStyle, onTool, dark, textSize, onT
               </Tooltip>
             ))}
           </ControlGroup>
+          <Divider />
+        </>
+      ) : null}
+      {tool === "text" ? (
+        <>
+          <WritingChoice tool={tool} onTool={onTool} />
           <Divider />
         </>
       ) : null}

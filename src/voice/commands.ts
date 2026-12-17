@@ -21,7 +21,7 @@
  */
 import type { PageTarget } from "../doc/pages";
 import { templateNamed, type TemplateId } from "../doc/templates";
-import type { TileKind } from "../doc/types";
+import { NOTE_COLORS, type NoteColor, type TileKind } from "../doc/types";
 import { glossaryEntry } from "../math/glossary";
 import { wordsToExpression } from "../math/calculateWords";
 import { EMPTY_SYSTEM } from "../math/systemRows";
@@ -58,6 +58,10 @@ export type BoardCommand =
   | { readonly kind: "systemFunction"; readonly what: "add" | "remove" }
   | { readonly kind: "addShape"; readonly shape: ShapeWord }
   | { readonly kind: "addText"; readonly words: string }
+  /** A sticky note (Phase 2, P9), with the words said after it (none: it opens to type in) and the color said. */
+  | { readonly kind: "addNote"; readonly words: string; readonly color?: NoteColor }
+  /** The selected sticky notes take this color. */
+  | { readonly kind: "noteColor"; readonly color: NoteColor }
   | { readonly kind: "select"; readonly target: SelectTarget }
   /** `target` null: what's selected. */
   | { readonly kind: "edit"; readonly target: SelectTarget | null }
@@ -880,7 +884,19 @@ const SHAPES: Record<string, ShapeWord> = {
 const EQUATION_PATTERN = new RegExp(String.raw`^(?:${VERB}|write)${ARTICLE}\s+(?:equation|formula)${REST}$`, "i");
 const GRAPH_PATTERN = new RegExp(String.raw`^${VERB}${ARTICLE}\s+graph(?:\s+(?:of|for))?${REST}$`, "i");
 const PLOT_PATTERN = /^(?:plot|graph)(?:\s+(?:the\s+)?(?:function|equation|line|curve))?\s*[,:]?\s+(.+)$/i;
-const TEXT_PATTERN = new RegExp(String.raw`^(?:${VERB}|write)${ARTICLE}\s+(?:text|note)(?:\s+box)?${REST}$`, "i");
+const TEXT_PATTERN = new RegExp(String.raw`^(?:${VERB}|write)${ARTICLE}\s+text(?:\s+box)?${REST}$`, "i");
+/** The colors of a sticky note, as said. */
+const NOTE_COLOR_WORDS = NOTE_COLORS.join("|");
+/** "add a note", "new yellow sticky note", "add a pink note: check my work". */
+const NOTE_PATTERN = new RegExp(
+  String.raw`^(?:${VERB}|write)${ARTICLE}\s+(?:(${NOTE_COLOR_WORDS})\s+)?(?:sticky\s+)?note${REST}$`,
+  "i",
+);
+/** "make the note pink", "make this sticky note blue", "note color green", "change the note color to orange". */
+const NOTE_COLOR_PATTERN = new RegExp(
+  String.raw`^(?:(?:make|turn|color|colour|change|set)\s+(?:(?:the|this|that|my)\s+)?(?:sticky\s+)?note(?:'s)?\s+(?:colou?r\s+)?(?:to\s+)?|(?:sticky\s+)?note\s+colou?r\s*(?:to\s+)?|(?:make|turn)\s+(?:it|this|that)\s+)(${NOTE_COLOR_WORDS})$`,
+  "i",
+);
 
 /** What each tool is called when said. Several words can name one tool; a longer name is tried first. */
 const TOOL_NAMES: Record<string, AppTool> = {
@@ -907,6 +923,8 @@ const TOOL_NAMES: Record<string, AppTool> = {
   highlight: "highlighter",
   marker: "highlighter",
   text: "text",
+  note: "note",
+  "sticky note": "note",
   formula: "formula",
   math: "formula",
   equation: "formula",
@@ -1200,6 +1218,13 @@ function parseBoard(text: string): BoardParse {
   const tool = m ? toolNamed(m[1]!) : null;
   if (tool) return { command: { kind: "tool", tool } };
 
+  m = NOTE_COLOR_PATTERN.exec(text);
+  if (m) return { command: { kind: "noteColor", color: m[1]!.toLowerCase() as NoteColor } };
+  m = NOTE_PATTERN.exec(text);
+  if (m) {
+    const color = m[1]?.toLowerCase() as NoteColor | undefined;
+    return { command: { kind: "addNote", words: m[2]?.trim() ?? "", ...(color ? { color } : {}) } };
+  }
   m = SHAPE_PATTERN.exec(text);
   if (m) return { command: { kind: "addShape", shape: SHAPES[m[1]!.toLowerCase()]! } };
   m = EQUATION_PATTERN.exec(text);
@@ -1406,6 +1431,14 @@ export const VOICE_COMMANDS: { readonly where: string; readonly rows: readonly [
       ],
       ["“plot y equals x squared”", "Add a function to the selected graph, or start a new graph with it"],
       ["“add graph”", "Start a new graph"],
+      [
+        "“add a note”, “add a yellow note”, “new sticky note”",
+        "A sticky note in the middle of the view, open for typing (or with the words you say after it)",
+      ],
+      [
+        "“make the note pink” (yellow, pink, blue, green, orange or purple)",
+        "Change the color of the selected sticky note",
+      ],
       ["“change color”, “edit colors”", "Open the palette for the chosen color, to change that place in the row"],
       ["“reset colors”", "Put every color place back to its original"],
       [

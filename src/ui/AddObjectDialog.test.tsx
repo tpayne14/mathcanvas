@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { axeViolations } from "../test/axe";
@@ -22,11 +22,13 @@ const open = (onAdd = vi.fn()) => {
 describe("AddObjectDialog", () => {
   it("shows the kinds as radio tiles, and the button names what it adds", async () => {
     open();
-    // One more than before: System of functions (Phase 2, P6).
-    expect(screen.getAllByRole("radio")).toHaveLength(17);
+    // One more than before: Note, a sticky note (Phase 2, P9).
+    expect(screen.getAllByRole("radio")).toHaveLength(18);
     expect(screen.getByRole("button", { name: "Add the text" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("radio", { name: "Number line" }));
     expect(screen.getByRole("button", { name: "Add the number line" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("radio", { name: "Note" }));
+    expect(screen.getByRole("button", { name: "Add the sticky note" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("radio", { name: "Function system" }));
     expect(screen.getByRole("button", { name: "Add the function system" })).toBeInTheDocument();
   });
@@ -34,6 +36,10 @@ describe("AddObjectDialog", () => {
   it("arrow keys move between the tiles and choose", async () => {
     open();
     screen.getByRole("radio", { name: "Text" }).focus();
+    await userEvent.keyboard("{ArrowRight}");
+    expect(screen.getByRole("radio", { name: "Note" })).toHaveAttribute("aria-checked", "true");
+    // The focus follows on the next frame.
+    await waitFor(() => expect(screen.getByRole("radio", { name: "Note" })).toHaveFocus());
     await userEvent.keyboard("{ArrowRight}");
     expect(screen.getByRole("radio", { name: "Formula" })).toHaveAttribute("aria-checked", "true");
     await userEvent.keyboard("{Home}");

@@ -358,13 +358,24 @@ rect.mc-handle-dot {
   caret-color: currentColor;
 }
 
-.mc-text-editor[data-kind="label"] {
+.mc-text-editor[data-kind="label"],
+.mc-text-editor[data-kind="note"] {
   white-space: pre-wrap;
 }
 
 .mc-text-editor:focus-visible {
   outline: var(--mc-focus-width) solid var(--mc-focus);
   outline-offset: var(--mc-focus-offset);
+}
+
+/* A sticky note's soft shadow; the high-contrast theme draws solid edges instead of shadows. */
+.mc-note-shadow {
+  fill: rgb(0 0 0 / 0.16);
+  pointer-events: none;
+}
+
+:root[data-theme="high-contrast"] .mc-note-shadow {
+  display: none;
 }
 
 .mc-objects > [data-editing] .mc-text {

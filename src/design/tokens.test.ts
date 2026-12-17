@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import prototypeHtml from "../../docs/prototype/ui-prototype.html?raw";
+import { NOTE_COLOR_INFO } from "../doc/palette";
+import { NOTE_COLORS } from "../doc/types";
 import { contrastRatio, parseHex } from "./contrast";
 import tokensCss from "./tokens.css?raw";
 
@@ -62,6 +64,8 @@ const TEXT_PAIRS: [string, string][] = [
     [fg, "side-right"],
   ]),
   ["toast-fg", "toast-bg"],
+  // The ink of a sticky note on each of its colors.
+  ...NOTE_COLORS.map((c): [string, string] => ["note-fg", `note-${c}`]),
 ];
 
 /** The edges of controls and the focus ring, against what's around them: 3:1 (WCAG 1.4.11, 2.4.13). */
@@ -122,6 +126,20 @@ describe("design tokens", () => {
 
   it("makes Largest at least 64px, for eye gaze and head pointers (roadmap 2.3)", () => {
     expect(rem(rules.get(':root[data-targets="largest"]')!.get("--mc-size-target"))).toBeGreaterThanOrEqual(64);
+  });
+});
+
+describe("sticky note colors", () => {
+  it("are the same in the palette (what the board draws) and the light tokens", () => {
+    expect(NOTE_COLOR_INFO.map((c) => c.id)).toEqual([...NOTE_COLORS]);
+    for (const c of NOTE_COLOR_INFO) expect(light.get(`--mc-note-${c.id}`)?.toLowerCase()).toBe(c.value.toLowerCase());
+  });
+
+  it("have a spoken name each, and the ink on the board is dark enough on every one (4.5:1)", () => {
+    for (const c of NOTE_COLOR_INFO) {
+      expect(c.name).toMatch(/^[a-z]+$/);
+      expect(contrastRatio("#1e1e1e", c.value)).toBeGreaterThanOrEqual(4.5);
+    }
   });
 });
 

@@ -1,3 +1,4 @@
+import { NOTE_COLORS } from "../../doc/types";
 import { TEMPLATES } from "../../doc/templates";
 import { spokenToLatex } from "../../voice/spokenMath";
 import { EMPTY_SYSTEM } from "../../math/systemRows";
@@ -112,7 +113,14 @@ export function allSuggestions(): Suggestion[] {
       kind: "addSystem",
     }),
     board("add-graph", "Add a graph", "Add", "plot function chart", { kind: "addGraph", latex: "" }),
-    board("add-text", "Add text", "Add", "type write words note", { kind: "addText", words: "" }),
+    board("add-note", "Add a sticky note", "Add", "note sticky post-it reminder memo", { kind: "addNote", words: "" }),
+    ...NOTE_COLORS.map((color) =>
+      board(`note-${color}`, `Make the note ${color}`, "Edit", `sticky note color colour ${color}`, {
+        kind: "noteColor",
+        color,
+      }),
+    ),
+    board("add-text", "Add text", "Add", "type write words", { kind: "addText", words: "" }),
     {
       id: "add-table",
       label: "Add a table",
