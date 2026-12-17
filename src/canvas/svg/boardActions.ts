@@ -9,6 +9,7 @@ import {
 } from "../../doc/types";
 import { boundsOfObjects, localBox, placedBox } from "./drawing";
 import { ARROW_STEP, moveChanges, movingIds } from "./moving";
+import { resizableObjects, stepTogether } from "./groupResize";
 import { cornerPoint, resizeBy, resizeChange } from "./resizing";
 
 /**
@@ -209,7 +210,7 @@ export const STEP_LABELS: Record<StepAction, { menu: string; done: string }> = {
 
 /**
  * The changes one step makes to these objects (locked ones stay as they are): each moves by the arrow keys' step
- * (a frame takes its contents), or is scaled a tenth about its top left corner, keeping its shape.
+ * (a frame takes its contents), or is scaled a tenth about its top left corner, keeping its shape (several together: about their box's).
  */
 export function stepChanges(doc: WorkspaceDocument, ids: readonly ObjectId[], action: StepAction): ObjectChange[] {
   switch (action) {
@@ -224,6 +225,9 @@ export function stepChanges(doc: WorkspaceDocument, ids: readonly ObjectId[], ac
     case "bigger":
     case "smaller": {
       const factor = action === "bigger" ? RESIZE_STEP : 1 / RESIZE_STEP;
+      // Several together grow and shrink as one (about the top left of their box), as a corner drag does.
+      const together = resizableObjects(doc, ids);
+      if (together.length >= 2) return stepTogether(together, factor);
       return unlockedIds(doc, ids).flatMap((id) => {
         const obj = objectOf(doc, id);
         if (!obj) return [];

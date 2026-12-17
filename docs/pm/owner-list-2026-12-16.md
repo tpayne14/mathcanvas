@@ -115,7 +115,7 @@ Plan:
 
 ### P4. Resizing a multi-selection together (Plan, Sonnet; after S4)
 
-- [ ] **33.**
+- [x] **33.**
 
 The owner's wish: after a multi-select there is one box with resize handles round all the selected objects, and dragging a handle resizes them all together, in proportion.
 
