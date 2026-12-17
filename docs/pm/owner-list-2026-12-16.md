@@ -75,7 +75,7 @@ Every batch is claimed on the board under "In progress" before work starts, and 
 
 ### P1. Editing the color slots (Plan, Sonnet)
 
-- [ ] **16.**
+- [x] **16.**
 
 The owner's wish: clicking the color that is already chosen opens the palette, where every color slot of that tool can be changed; a small Reset button in the palette, shown only when a slot differs from the original, puts all slots back.
 
