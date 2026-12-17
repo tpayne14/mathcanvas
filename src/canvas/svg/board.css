@@ -914,3 +914,24 @@ rect.mc-handle-dot {
   --mc-ok: #166534;
   --mc-warn: #7a4300;
 }
+
+/* A calculator's history is typeset in the HTML layer (T45): its rows sit where the SVG draws the same sums as plain
+   text, which is hidden here (it stays in the object's drawing for pictures). */
+.mc-board .mc-objects [data-part="calculator-line"] {
+  visibility: hidden;
+}
+
+.mc-calculator-history {
+  pointer-events: none;
+}
+
+.mc-calculator-row {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  overflow: hidden;
+}

@@ -51,7 +51,7 @@ The rules of the first list's "How each batch is built" apply unchanged: work on
 
 ### T-D. The calculator (Sonnet)
 
-- [ ] **T45.** The calculator's history shows typeset math (the same rendering as the input). Up and down arrows in its field go through earlier entries, and past the newest comes back to a blank field. Unit and e2e tests.
+- [x] **T45.** The calculator's history shows typeset math (the same rendering as the input). Up and down arrows in its field go through earlier entries, and past the newest comes back to a blank field. Unit and e2e tests.
 
 ## Plans
 

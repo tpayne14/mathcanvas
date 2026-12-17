@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { stepHistory } from "./calculator";
 import { CALCULATOR_KEYS, calculateLine, pressKey, type CalculatorKey } from "./calculatorKeys";
 import { createCalculator } from "./factories";
 import type { Calculator } from "./types";
@@ -98,5 +99,21 @@ describe("a sum said aloud", () => {
     expect(wordsToExpression("sine of pi over 2 in radians").angle).toBe("radians");
     expect(wordsToExpression("cosine of 60 degrees").angle).toBe("degrees");
     expect(wordsToExpression("3 plus 4").angle).toBeUndefined();
+  });
+});
+
+describe("going back through earlier sums (T45)", () => {
+  it("up goes to older entries and stops at the oldest; down goes newer, and past the newest comes back to a blank field", () => {
+    expect(stepHistory(3, null, "up")).toBe(2);
+    expect(stepHistory(3, 2, "up")).toBe(1);
+    expect(stepHistory(3, 1, "up")).toBe(0);
+    expect(stepHistory(3, 0, "up")).toBe(0);
+    expect(stepHistory(3, 0, "down")).toBe(1);
+    expect(stepHistory(3, 2, "down")).toBeNull();
+    expect(stepHistory(3, null, "down")).toBeNull();
+  });
+  it("with no history there is nothing to go to", () => {
+    expect(stepHistory(0, null, "up")).toBeNull();
+    expect(stepHistory(0, null, "down")).toBeNull();
   });
 });

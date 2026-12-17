@@ -151,4 +151,40 @@ test.describe("typing on the board (item 52)", () => {
     await expect(page.getByTestId("calculator-preview")).toHaveText("Can't divide by zero");
     expect((await calcObject(page)).lines).toHaveLength(0);
   });
+
+  test("T45: the history is typeset math, and the arrow keys go through earlier sums and back to a blank field", async ({
+    page,
+  }) => {
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Calculator", x: 400, y: 300 });
+    await page.mouse.dblclick(450, 330);
+    const field = page.getByTestId("calculator-math");
+    await expect(field).toBeVisible();
+    await page.keyboard.type("2+3*4");
+    await page.keyboard.press("Enter");
+    await expect.poll(async () => (await calcObject(page)).lines.length).toBe(1);
+    await page.keyboard.type("1/2");
+    await page.keyboard.press("Enter");
+    await expect.poll(async () => (await calcObject(page)).lines.length).toBe(2);
+    // Each finished sum is typeset, with MathLive's own markup like the input, not plain text.
+    const rows = page.getByTestId("calculator-history-row");
+    await expect(rows).toHaveCount(2);
+    await expect(rows.nth(1).locator(".mc-equation .ML__base").first()).toBeVisible();
+    await expect(rows.nth(1)).toContainText("÷");
+    // Up: the newest sum, then the one before; stops at the oldest.
+    const text = () => field.evaluate((el) => (el as unknown as { value: string }).value);
+    await page.keyboard.press("ArrowUp");
+    await expect.poll(text).toContain("div");
+    await page.keyboard.press("ArrowUp");
+    await expect.poll(text).toContain("2+3");
+    await page.keyboard.press("ArrowUp");
+    await expect.poll(text).toContain("2+3");
+    // Down: forward again, and past the newest it is blank.
+    await page.keyboard.press("ArrowDown");
+    await expect.poll(text).toContain("div");
+    await page.keyboard.press("ArrowDown");
+    await expect.poll(text).toBe("");
+    await page.keyboard.press("ArrowDown");
+    await expect.poll(text).toBe("");
+  });
 });

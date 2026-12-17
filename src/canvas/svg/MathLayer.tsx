@@ -2,6 +2,7 @@ import { memo, useMemo, type CSSProperties } from "react";
 import { hasInlineMath, splitInlineMath } from "../../doc/inlineMath";
 import type {
   DocObject,
+  Calculator,
   Equation,
   System,
   Graph,
@@ -12,6 +13,9 @@ import type {
   TextBlock,
   WorkspaceDocument,
 } from "../../doc/types";
+import { CALCULATOR_SHOWN_LINES } from "../../doc/calculator";
+import { calculatorTextToLatex } from "../../doc/calculatorLatex";
+import { speakExpression, speakResult } from "../../math/calculate";
 import { crossingPoints, linkedFunctions, stableFunctions } from "../../doc/linkedFunctions";
 import { pointsPlottedOn, stablePoints } from "../../doc/tablePoints";
 import { parametersFor } from "../../math/graph";
@@ -116,6 +120,48 @@ function EquationGlyphs({ obj }: { obj: Equation }) {
         decorative
         terms
       />
+    </div>
+  );
+}
+
+/**
+ * A calculator's history as typeset math (T45), the same rendering as the line being typed: each finished sum on the
+ * left, its answer on the right, in the rows the SVG leaves empty. The SVG's own text for them is hidden on the board
+ * (board.css) and stays in the object's drawing for pictures and screen readers.
+ */
+function CalculatorGlyphs({ obj }: { obj: Calculator }) {
+  const u = obj.unit;
+  const shown = obj.lines.slice(-CALCULATOR_SHOWN_LINES);
+  if (!shown.length) return null;
+  return (
+    <div
+      data-object-id={obj.id}
+      data-math="calculator"
+      className="mc-board-math mc-embed mc-calculator-history"
+      style={placement(obj)}
+    >
+      {shown.map((line, i) => (
+        <div
+          key={`${obj.lines.length - shown.length + i}`}
+          className="mc-calculator-row"
+          data-testid="calculator-history-row"
+          style={{ top: u * i, height: u, padding: `0 ${u * 0.4}px` }}
+        >
+          <EquationView
+            latex={calculatorTextToLatex(line.expr)}
+            fontSize={Math.max(12, u * 0.5)}
+            color={obj.style.stroke}
+            spoken={speakExpression(line.expr)}
+            data-latex={calculatorTextToLatex(line.expr)}
+          />
+          <EquationView
+            latex={`=${calculatorTextToLatex(line.result)}`}
+            fontSize={Math.max(12, u * 0.62)}
+            color={obj.style.stroke}
+            spoken={`equals ${speakResult(line.result)}`}
+          />
+        </div>
+      ))}
     </div>
   );
 }
@@ -281,6 +327,7 @@ const MathItem = memo(function MathItem({
 } & ItemCallbacks) {
   if (obj.type === "equation") return <EquationGlyphs obj={obj} />;
   if (obj.type === "system") return <SystemGlyphs obj={obj} />;
+  if (obj.type === "calculator") return <CalculatorGlyphs obj={obj} />;
   if (obj.type === "text") return hasInlineMath(obj.text) ? <TextWithMath obj={obj} /> : null;
   if (obj.type === "graph")
     return <GraphBox obj={obj} tablePoints={tablePoints} linkedFunctions={linkedFunctions} {...callbacks} />;
@@ -298,7 +345,16 @@ export const MathLayer = memo(function MathLayer({ doc, inert, ...callbacks }: M
     <>
       {doc.order.map((id) => {
         const obj = doc.objects[id];
-        if (!obj || !(obj.type === "equation" || obj.type === "system" || obj.type === "graph" || obj.type === "text"))
+        if (
+          !obj ||
+          !(
+            obj.type === "equation" ||
+            obj.type === "system" ||
+            obj.type === "graph" ||
+            obj.type === "text" ||
+            obj.type === "calculator"
+          )
+        )
           return null;
         const item = (
           <MathItem

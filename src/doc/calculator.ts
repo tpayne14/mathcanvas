@@ -52,3 +52,15 @@ export function previewOf(calc: Pick<Calculator, "angle" | "lines">, text: strin
   const r = calculate(open > 0 ? typed + ")".repeat(open) : typed, { angle: calc.angle, ans: lastAnswer(calc) });
   return r.ok ? `= ${formatResult(r.value).replace("-", "−")}` : "";
 }
+
+/**
+ * Going back through earlier sums with the up and down arrows (T45). `index` is the entry showing, or null for the
+ * field being typed in (blank, or what was typed before going back). Up goes to an older entry and stops at the
+ * oldest; down goes to a newer one, and past the newest comes back to the field being typed in.
+ */
+export function stepHistory(count: number, index: number | null, direction: "up" | "down"): number | null {
+  if (count === 0) return null;
+  if (direction === "up") return index === null ? count - 1 : Math.max(0, index - 1);
+  if (index === null) return null;
+  return index + 1 >= count ? null : index + 1;
+}

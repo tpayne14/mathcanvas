@@ -1,6 +1,6 @@
 import type { MathfieldElement } from "mathlive";
 import { useEffect, useRef, useState } from "react";
-import { calculatorSize, previewOf } from "../doc/calculator";
+import { calculatorSize, previewOf, stepHistory } from "../doc/calculator";
 import { calculatorTextToLatex, latexToCalculatorText } from "../doc/calculatorLatex";
 import type { Calculator } from "../doc/types";
 import { CALCULATOR_MAX_INPUT } from "../math/calculate";
@@ -60,7 +60,9 @@ export function CalculatorEditor(props: {
       finished.current = true;
       handlers.current.onDone(text(), byKeyboard);
     };
+    let shown: number | null = null;
     const calculateNow = () => {
+      shown = null;
       const typed = text();
       const r = handlers.current.onCalculate(typed);
       failedText = r.ok ? null : typed;
@@ -76,11 +78,43 @@ export function CalculatorEditor(props: {
       // MathLive also sends an input event for keys that change nothing (Enter): the problem stays then.
       const now = text();
       if (now === lastText || now === failedText) return;
+      // Typing over an earlier sum makes it the one being typed.
+      shown = null;
       lastText = now;
       setProblem("");
       setPreview(previewOf(handlers.current.calc, now));
     };
+    // Up and down go through earlier sums (T45): the one showing (null: the field being typed in) and what was
+    // typed there before going back, which down brings back.
+    let draft = "";
+    const show = (latex: string) => {
+      el.value = latex;
+      lastText = text();
+      failedText = null;
+      setProblem("");
+      setPreview(previewOf(handlers.current.calc, lastText));
+      el.executeCommand("moveToMathfieldEnd");
+    };
+    const stepThrough = (direction: "up" | "down") => {
+      const lines = handlers.current.calc.lines;
+      const next = stepHistory(lines.length, shown, direction);
+      if (next === shown) return;
+      if (shown === null) draft = el.value;
+      shown = next;
+      show(next === null ? draft : calculatorTextToLatex(lines[next]!.expr));
+    };
     const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.key === "ArrowUp" || e.key === "ArrowDown") && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey) {
+        // Inside a fraction or a power the arrows still move between its parts: only when the caret could not
+        // move, and the field did not change, is it the history's turn.
+        const position = el.position;
+        const value = el.value;
+        const direction = e.key === "ArrowUp" ? "up" : "down";
+        requestAnimationFrame(() => {
+          if (el.position === position && el.value === value) stepThrough(direction);
+        });
+        return;
+      }
       if (e.key === "Enter" && !e.shiftKey) {
         e.preventDefault();
         e.stopPropagation();

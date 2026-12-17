@@ -107,6 +107,7 @@ export const EDITOR_HINTS: Record<EditorKind, Hint> = {
   ],
   calculator: [
     key("Enter", "to type a sum, and again to calculate"),
+    key("↑ ↓", "earlier sums"),
     key("Esc", "to finish"),
     words("or say “calculate 3 times 4”"),
     key("Arrows", "to nudge"),
