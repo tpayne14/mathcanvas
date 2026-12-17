@@ -223,7 +223,7 @@ test.describe("on a phone", () => {
     await expect
       .poll(async () => (await boardObjects(page))[0])
       .toMatchObject({
-        style: { stroke: "#e03131", strokeWidth: 4 },
+        style: { stroke: "#e03131", strokeWidth: 3 },
       });
     expect(((await boardObjects(page))[0] as unknown as { style: { fill: string | null } }).style.fill).not.toBeNull();
     // Escape closes it and gives the focus back to the button.
