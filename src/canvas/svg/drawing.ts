@@ -6,7 +6,7 @@ import { hasInlineMath } from "../../doc/inlineMath";
 import { getStroke } from "perfect-freehand";
 import { estimatedBounds } from "../../doc/frameActions";
 import { boundsOfPoints, type Bounds } from "../../doc/geometry";
-import { systemLatex } from "../../doc/system";
+import { systemDrawnLatex } from "../../doc/system";
 import type { DocObject, Equation, Freehand, Note, Point, System, WorkspaceDocument } from "../../doc/types";
 import { workedLatex } from "../../math/solving";
 import { toExcalidrawWidth } from "./strokeWidths";
@@ -144,7 +144,7 @@ function textMathSize(obj: { text: string; fontSize: number }): { width: number;
  * per LaTeX and size, since measuring lays the markup out in the page.
  */
 export function equationSize(obj: Equation | System): { width: number; height: number } {
-  const latex = obj.type === "system" ? systemLatex(obj) : workedLatex(obj.latex, obj.solving);
+  const latex = obj.type === "system" ? systemDrawnLatex(obj) : workedLatex(obj.latex, obj.solving);
   const key = `${obj.fontSize}|${latex}`;
   let size = equationSizes.get(key);
   if (!size) {

@@ -190,6 +190,16 @@ export interface System extends ObjectBase {
   readonly type: "system";
   readonly rows: readonly SystemFunction[];
   readonly fontSize: number;
+  /**
+   * The steps written solving it step by step (by substitution or elimination), shown under it as an equation's are.
+   * Missing: none yet.
+   */
+  readonly solving?: Solving;
+  /**
+   * The graph this system is linked to by the older way (a system converted from the cases-equation it replaced
+   * keeps the graph its equation was linked to). New links are stored `links`; this is read like an equation's.
+   */
+  readonly graphLink?: ObjectId;
 }
 
 /** One step written while solving an equation: the whole equation as it stands after it, as LaTeX. */

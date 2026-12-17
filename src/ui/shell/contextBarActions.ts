@@ -128,7 +128,7 @@ export function barActions(ctx: BarContext): BarAction[] {
   add("addFunction", only?.type === "system" && can.command);
   add("linkSystem", only?.type === "system" && !only.locked);
   add("removeFunction", only?.type === "system" && can.command && only.rows.length > 1);
-  add("solve", only?.type === "equation" && can.command);
+  add("solve", (only?.type === "equation" || only?.type === "system") && can.command);
   add("listen", only?.type === "graph" && can.command);
   add(
     "makeSquare",

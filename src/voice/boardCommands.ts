@@ -1387,14 +1387,16 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
       const found = command.target ? resolveTarget(doc, selection, command.target) : { ids: selection };
       if ("error" in found) return { ok: false, message: found.error };
       const named = selected(doc, found.ids);
-      const equations = doc.order.map((id) => doc.objects[id]).filter((o) => o?.type === "equation");
+      const equations = doc.order
+        .map((id) => doc.objects[id])
+        .filter((o) => o?.type === "equation" || o?.type === "system");
       const equation =
         named.length === 1
           ? named[0]
           : !command.target && !named.length && equations.length === 1
             ? equations[0]
             : undefined;
-      if (equation?.type !== "equation") {
+      if (equation?.type !== "equation" && equation?.type !== "system") {
         return {
           ok: false,
           message: !equations.length

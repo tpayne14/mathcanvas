@@ -9,6 +9,7 @@ import { colorName, noteColor } from "./palette";
 import { framePhrase } from "./frames";
 import { withMathAs } from "./inlineMath";
 import { linkName, linkOf } from "./links";
+import { solveLatex } from "./system";
 import { crossingPoints, equationsLinkedTo } from "./linkedFunctions";
 import { describeLink, effectiveLinks } from "./connections";
 import { effectiveTable, readTableRows, skippedNote, tablesLinkedTo } from "./tablePoints";
@@ -105,8 +106,10 @@ function describeUncached(obj: DocObject): string {
       const steps = describeSolving(obj.latex, obj.solving);
       return `Equation at ${formatPoint(obj.position)}${style}${rotation}${content}${steps ? `. ${steps.replace(/\.$/, "")}` : ""}`;
     }
-    case "system":
-      return `${describeSystem(obj)} at ${formatPoint(obj.position)}${style}${rotation}`;
+    case "system": {
+      const steps = describeSolving(solveLatex(obj), obj.solving);
+      return `${describeSystem(obj)} at ${formatPoint(obj.position)}${style}${rotation}${steps ? `. ${steps.replace(/\.$/, "")}` : ""}`;
+    }
     case "graph":
       return `${describeGraph(obj)}. Placed at ${formatPoint(obj.position)}${rotation}`;
     case "geometry":
@@ -268,7 +271,9 @@ function readAloudBase(obj: DocObject): string {
     case "equation":
       return workedSpeech(obj.latex, obj.solving);
     case "system":
-      return `${describeSystem(obj)}.`;
+      return obj.solving?.steps.length
+        ? `${describeSystem(obj)}. ${describeSolving(solveLatex(obj), obj.solving)}`
+        : `${describeSystem(obj)}.`;
     case "graph":
       return `${displayName(obj)}. ${describeGraph(obj)}.`;
     case "geometry":

@@ -1,19 +1,23 @@
 import { Minus, Plus } from "lucide-react";
 import type { WorkspaceActions } from "../../doc/actions";
-import { canRemoveFunction } from "../../doc/system";
+import { canRemoveFunction, solveLatex } from "../../doc/system";
 import { SYSTEM_FUNCTIONS_MAX, type System } from "../../doc/types";
 import { Button } from "../base";
 import { MathField } from "../math/MathField";
+import { SolveSection } from "./SolveSection";
 
 /** A system's functions in the details panel: one math field each, with Add function and Delete function beside them. */
 export function SystemDetails({
   system,
   actions,
   registerFirstField,
+  onSolve,
 }: {
   system: System;
   actions: WorkspaceActions;
   registerFirstField(el: HTMLElement | null): void;
+  /** Opens it to solve step by step. */
+  onSolve?(): void;
 }) {
   return (
     <div className="flex flex-col gap-3" data-testid="system-details">
@@ -50,6 +54,13 @@ export function SystemDetails({
           Add function
         </Button>
       </div>
+      <SolveSection
+        id={system.id}
+        latex={solveLatex(system)}
+        solving={system.solving}
+        actions={actions}
+        onSolve={onSolve}
+      />
     </div>
   );
 }

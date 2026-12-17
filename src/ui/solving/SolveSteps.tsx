@@ -6,7 +6,8 @@ import { GlossaryText } from "../glossary/GlossaryText";
 import type { CanvasController } from "../../canvas";
 import type { WorkspaceActions } from "../../doc/actions";
 import { displayName } from "../../doc/naming";
-import type { Equation } from "../../doc/types";
+import { solveLatex } from "../../doc/system";
+import type { Equation, System } from "../../doc/types";
 import {
   cannotSolve,
   checkStep,
@@ -45,7 +46,8 @@ import { useKeyboardInset } from "../math/useKeyboardInset";
 import { plainLetters } from "../../math/mathlive-setup";
 
 export interface SolveStepsProps {
-  equation: Equation;
+  /** An equation, or a system of equations (its functions are the lines it solves together). */
+  equation: Equation | System;
   actions: WorkspaceActions;
   onClose(): void;
   /** The board it's solved on: the equation's box, read each frame, says where the lines go. */
@@ -104,12 +106,13 @@ type Mark = "ok" | "wrong" | null;
  * CSS grid of left side, sign, right side and mark, so every line, the one being written too, is on the same sign.
  */
 export function SolveSteps({ equation, actions, onClose, canvas, read }: SolveStepsProps) {
+  const latex0 = equation.type === "system" ? solveLatex(equation) : equation.latex;
   const marksOn = useSettings((s) => s.solveMarks);
   const hintsOn = useSettings((s) => s.solveHints);
   const zoom = useCanvasZoom((s) => s.zoom);
   const name = displayName(equation);
-  const variables = useMemo(() => solvingVariables(equation.latex), [equation.latex]);
-  const problem = cannotSolve(equation.latex);
+  const variables = useMemo(() => solvingVariables(latex0), [latex0]);
+  const problem = cannotSolve(latex0);
   const [chosen, setChosen] = useState(equation.solving?.variable ?? variables[0] ?? "x");
   const variable = equation.solving?.variable ?? chosen;
   // A system of two equations: every line has two rows of boxes, and holds one or two equations.
@@ -117,12 +120,12 @@ export function SolveSteps({ equation, actions, onClose, canvas, read }: SolveSt
   const steps = useMemo(() => equation.solving?.steps ?? [], [equation.solving]);
   // A wrong line stays on the board, marked, but the next one goes on from the last line that was not wrong.
   const { lines, last } = useMemo(() => {
-    let base = equation.latex;
+    let base = latex0;
     const all = [
       {
-        latex: equation.latex,
-        ...partsOf(equation.latex),
-        rows: rowsOf(equation.latex).map(partsOf),
+        latex: latex0,
+        ...partsOf(latex0),
+        rows: rowsOf(latex0).map(partsOf),
         mark: null as Mark,
       },
     ];
@@ -133,7 +136,7 @@ export function SolveSteps({ equation, actions, onClose, canvas, read }: SolveSt
       if (check.kind !== "different") base = step.latex;
     }
     return { lines: all, last: base };
-  }, [equation.latex, steps, variable]);
+  }, [latex0, steps, variable]);
   const solved = problem ? null : solvedState(last, variable);
   const hint = useMemo(() => (problem ? null : hintFor(last, variable)), [problem, last, variable]);
   const [hints, setHints] = useState({ for: "", level: 0 });
@@ -251,7 +254,7 @@ export function SolveSteps({ equation, actions, onClose, canvas, read }: SolveSt
           ? "Not right yet."
           : "Added."
       : "Added.";
-    const done = state ? ` ${phraseText(solvedMessage(state, variable, equation.latex))}` : "";
+    const done = state ? ` ${phraseText(solvedMessage(state, variable, latex0))}` : "";
     announce(`${said}${done}`, result.kind === "different" && marksOn ? "assertive" : "polite");
   };
 
@@ -450,7 +453,7 @@ export function SolveSteps({ equation, actions, onClose, canvas, read }: SolveSt
   }, []);
 
   const readAloud = () =>
-    `${name}: ${speakLatex(equation.latex) || "empty"}. ${describeSolving(equation.latex, equation.solving)}`.trim();
+    `${name}: ${speakLatex(latex0) || "empty"}. ${describeSolving(latex0, equation.solving)}`.trim();
 
   // What's said while it's open, away from the fields: "hint", "check", "take it back", "done", or the next line.
   const voice = useRef<ModeCommands>(() => null);
@@ -693,7 +696,7 @@ export function SolveSteps({ equation, actions, onClose, canvas, read }: SolveSt
                 data-testid="solve-solved"
                 className="mt-2 text-(length:--mc-text-base) font-semibold text-muted"
               >
-                <PhraseView phrase={solvedMessage(solved, variable, equation.latex)} />
+                <PhraseView phrase={solvedMessage(solved, variable, latex0)} />
               </section>
             ) : null}
             {hintsOn && hint?.kind === "hint" && hintLevel > 0 && !solved ? (

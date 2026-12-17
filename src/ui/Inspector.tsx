@@ -201,7 +201,12 @@ export function Inspector({
         ) : null}
 
         {obj.type === "system" ? (
-          <SystemDetails system={obj} actions={actions} registerFirstField={registerFirstField} />
+          <SystemDetails
+            system={obj}
+            actions={actions}
+            registerFirstField={registerFirstField}
+            onSolve={onSolve ? () => onSolve(obj.id) : undefined}
+          />
         ) : null}
 
         <TextField

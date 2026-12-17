@@ -39,6 +39,7 @@ import { commonParts, shownStyleOf } from "./doc/style";
 import type {
   DocObject,
   Equation,
+  System,
   Geometry,
   Calculator,
   Graph,
@@ -339,7 +340,10 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   // So does one in Interactive graphing.
   const graphing = graphingId && doc.objects[graphingId]?.type === "graph" ? graphingId : null;
   // And an equation being solved step by step, and a geometry in Geometry mode.
-  const solving = solvingId && doc.objects[solvingId]?.type === "equation" ? solvingId : null;
+  const solving =
+    solvingId && (doc.objects[solvingId]?.type === "equation" || doc.objects[solvingId]?.type === "system")
+      ? solvingId
+      : null;
   const geometryOpen = geometryId && doc.objects[geometryId]?.type === "geometry" ? geometryId : null;
   /** Something covers the board and sidebar: they're out of reach until it closes. */
   const covered = Boolean(graphing || geometryOpen);
@@ -889,6 +893,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     else if (obj?.type === "calculator") startCalcEdit(id);
     else if (obj?.type === "graph") startGraphEdit(id, addFunction);
     else if (obj?.type === "geometry") openGeometry(id);
+    else if (obj?.type === "system" && obj.solving?.steps.length) openSolving(id);
     else if (obj?.type === "system") {
       startInlineEdit({
         kind: "system",
@@ -1982,7 +1987,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
             {solving ? (
               <SolveSteps
                 key={solving}
-                equation={doc.objects[solving] as Equation}
+                equation={doc.objects[solving] as Equation | System}
                 actions={actions}
                 onClose={closeSolving}
                 canvas={canvas}

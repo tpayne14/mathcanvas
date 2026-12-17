@@ -147,6 +147,10 @@ interface Context {
 /** An automatic label, which follows the graph when it changes between a graph and a number line. */
 const AUTO_GRAPH_LABEL = /^(?:Graph|Number line) \d+$/;
 
+/** What is solved step by step: an equation, or a system of equations (the object that replaced the cases-equation). */
+const isSolvable = (obj: DocObject | undefined): obj is Extract<DocObject, { type: "equation" | "system" }> =>
+  obj?.type === "equation" || obj?.type === "system";
+
 /** A patch being put together. */
 type Draft = { -readonly [K in keyof ObjectPatch]: ObjectPatch[K] };
 
@@ -187,7 +191,7 @@ export function createMathActions({ get, execute, autoLabel, linked }: Context):
 
     addSolveStep(id, latex, variable) {
       const obj = get(id);
-      if (obj?.type !== "equation" || !latex.trim()) return false;
+      if (!isSolvable(obj) || !latex.trim()) return false;
       const steps = obj.solving?.steps ?? [];
       const solving = { ...obj.solving, variable, steps: [...steps, { id: newId(), latex }] };
       return execute(
@@ -198,8 +202,8 @@ export function createMathActions({ get, execute, autoLabel, linked }: Context):
 
     removeSolveStep(id) {
       const obj = get(id);
-      const steps = obj?.type === "equation" ? obj.solving?.steps : undefined;
-      if (obj?.type !== "equation" || !steps?.length) return false;
+      const steps = isSolvable(obj) ? obj.solving?.steps : undefined;
+      if (!isSolvable(obj) || !steps?.length) return false;
       const last = steps[steps.length - 1]!;
       const label = `Took back step ${steps.length}, ${speakLatex(last.latex) || "a step"}, from ${displayName(obj)}`;
       // The last step goes, but the count of hints used stays with the equation.
@@ -210,7 +214,7 @@ export function createMathActions({ get, execute, autoLabel, linked }: Context):
 
     clearSolveSteps(id) {
       const obj = get(id);
-      if (obj?.type !== "equation" || !obj.solving) return false;
+      if (!isSolvable(obj) || !obj.solving) return false;
       return execute(
         { type: "update", id, patch: {}, clear: ["solving"] },
         `Took away the steps from ${displayName(obj)}`,
@@ -219,7 +223,7 @@ export function createMathActions({ get, execute, autoLabel, linked }: Context):
 
     countHint(id, variable) {
       const obj = get(id);
-      if (obj?.type !== "equation") return false;
+      if (!isSolvable(obj)) return false;
       const solving = obj.solving ?? { variable, steps: [] };
       const hintsUsed = Math.min(MAX_HINTS_USED, (solving.hintsUsed ?? 0) + 1);
       return execute(
@@ -230,7 +234,7 @@ export function createMathActions({ get, execute, autoLabel, linked }: Context):
 
     setSolveVariable(id, variable) {
       const obj = get(id);
-      if (obj?.type !== "equation" || !obj.solving || obj.solving.variable === variable) return false;
+      if (!isSolvable(obj) || !obj.solving || obj.solving.variable === variable) return false;
       return execute(
         { type: "update", id, patch: { solving: { ...obj.solving, variable } } },
         `Solving ${displayName(obj)} for ${variable}`,

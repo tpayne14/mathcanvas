@@ -109,7 +109,7 @@ const PATCHABLE: Record<DocObject["type"], ReadonlySet<string>> = {
   ]),
   freehand: new Set(["position", "rotation", "label", "style", "size", "points", "link"]),
   equation: new Set(["position", "rotation", "label", "style", "latex", "fontSize", "solving"]),
-  system: new Set(["position", "rotation", "label", "style", "rows", "fontSize"]),
+  system: new Set(["position", "rotation", "label", "style", "rows", "fontSize", "solving"]),
   graph: new Set([
     "position",
     "rotation",

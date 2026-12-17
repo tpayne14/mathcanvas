@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { createActions } from "../../doc/actions";
 import { createWorkspaceStore } from "../../doc/store";
-import type { Equation } from "../../doc/types";
+import type { Equation, System } from "../../doc/types";
 import { useSettings } from "../../settings/settings";
 import { axeViolations } from "../../test/axe";
 import { SolveSteps } from "./SolveSteps";
@@ -103,5 +103,61 @@ describe("SolveSteps on the board", () => {
   it("says why an equation can't be solved", () => {
     setup("2x+3");
     expect(screen.getByTestId("solve-problem")).toHaveTextContent(/needs an equation or inequality/);
+  });
+});
+
+describe("SolveSteps on a system of equations (P12)", () => {
+  function setupSystem(functions = ["y=2x+1", "x+y=7"]) {
+    const store = createWorkspaceStore();
+    const actions = createActions(store);
+    const sys = actions.addSystem({ functions, position: { x: 0, y: 0 } });
+    const view = () => (
+      <SolveSteps
+        equation={store.getState().doc.objects[sys.id] as System}
+        actions={actions}
+        onClose={() => {}}
+        canvas={board}
+        read={{ supported: false, speaking: false, read: () => {}, stop: () => {} }}
+      />
+    );
+    const result = render(view());
+    return { ...result, store, actions, sys, rerender: () => result.rerender(view()) };
+  }
+
+  it("shows two rows of boxes for the next line, the Start line and each step, and passes axe", async () => {
+    const { actions, sys, rerender, container } = setupSystem();
+    act(() => {
+      actions.addSolveStep(sys.id, "\\begin{cases}y=2x+1\\\\x+2x+1=7\\end{cases}", "system");
+    });
+    rerender();
+    expect(screen.getByLabelText("First equation, left side")).toBeTruthy();
+    expect(screen.getByLabelText("Second equation, right side")).toBeTruthy();
+    expect(
+      screen.getByRole("listitem", { name: /^Start: system of 2 equations\. First equation: y equals 2 x plus 1/ }),
+    ).toBeTruthy();
+    expect(screen.getByRole("listitem", { name: /^Step 1: system of 2 equations/ })).toBeTruthy();
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("keeps the steps on the system and takes the last back from More", async () => {
+    const user = userEvent.setup();
+    const { actions, sys, rerender, store } = setupSystem();
+    act(() => void actions.addSolveStep(sys.id, "\\begin{cases}y=2x+1\\\\x+2x+1=7\\end{cases}", "system"));
+    rerender();
+    expect((store.getState().doc.objects[sys.id] as System).solving?.steps).toHaveLength(1);
+    await user.click(screen.getByRole("button", { name: "More" }));
+    await user.click(screen.getByRole("menuitem", { name: "Take back" }));
+    expect(store.getState().doc.objects[sys.id]).not.toHaveProperty("solving");
+  });
+
+  it("marks a line that changes the answer with an X and counts a hint", async () => {
+    const user = userEvent.setup();
+    const { actions, sys, rerender, store } = setupSystem();
+    act(() => void actions.addSolveStep(sys.id, "\\begin{cases}y=2x+1\\\\x=9\\end{cases}", "system"));
+    rerender();
+    const marks = screen.getAllByRole("img").filter((m) => m.hasAttribute("data-mark"));
+    expect(marks.map((m) => m.getAttribute("aria-label"))).toEqual(["Not right yet"]);
+    await user.click(screen.getByRole("button", { name: /hint/i }));
+    expect((store.getState().doc.objects[sys.id] as System).solving?.hintsUsed).toBe(1);
   });
 });

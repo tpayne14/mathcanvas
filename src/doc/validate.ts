@@ -634,6 +634,8 @@ function object(value: unknown, path: string, expectedId: string): DocObject {
         type: "system",
         rows,
         fontSize: o.fontSize === undefined ? DEFAULT_EQUATION_FONT_SIZE : finite(o.fontSize, `${path}.fontSize`),
+        ...(o.solving === undefined ? {} : { solving: solving(o.solving, `${path}.solving`) }),
+        ...(o.graphLink === undefined ? {} : { graphLink: string(o.graphLink, `${path}.graphLink`) }),
       };
     }
     case "graph":

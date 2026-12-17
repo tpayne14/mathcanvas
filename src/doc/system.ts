@@ -1,3 +1,5 @@
+import { workedLatex } from "../math/solving";
+import { joinRows } from "../math/systemRows";
 import { newId } from "./factories";
 import { SYSTEM_FUNCTIONS_MAX, type System } from "./types";
 
@@ -24,3 +26,17 @@ export function withFunctionAdded(system: System, index = system.rows.length, id
 
 /** Whether a function can be taken away: a system keeps at least one. */
 export const canRemoveFunction = (system: Pick<System, "rows">) => system.rows.length > 1;
+
+/**
+ * The system as drawn on the board: its functions under a brace, or, once it is being solved step by step, the
+ * worked lines (each step on a line of its own under the one before) as an equation's are.
+ */
+export function systemDrawnLatex(system: Pick<System, "rows" | "solving">): string {
+  return system.solving?.steps.length ? workedLatex(solveLatex(system), system.solving) : systemLatex(system);
+}
+
+/**
+ * The system as one line of math for the solver: its functions joined (a system of one is that one equation), the
+ * same line the cases-equation it replaced held, so checks, hints and the steps work as they did.
+ */
+export const solveLatex = (system: Pick<System, "rows">): string => joinRows(system.rows.map((f) => f.latex));

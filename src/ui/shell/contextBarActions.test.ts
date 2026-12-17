@@ -81,12 +81,13 @@ describe("a system's bar (P6)", () => {
   const system = createSystem({ id: "sys", position: { x: 0, y: 0 }, functions: ["y=x", "y=2x"] });
   const one = createSystem({ id: "one", position: { x: 0, y: 0 }, functions: ["y=x"] });
 
-  it("offers Edit, Add function, Link to graph, Delete function, text size, Read aloud, More and Delete", () => {
+  it("offers Edit, Add function, Link to graph, Delete function, Solve, text size, Read aloud, More and Delete", () => {
     expect(barActions(context([system]))).toEqual([
       "edit",
       "addFunction",
       "linkSystem",
       "removeFunction",
+      "solve",
       "textSize",
       "readAloud",
       "more",

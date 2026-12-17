@@ -18,8 +18,8 @@ import { parametersFor } from "../../math/graph";
 import { showsNumberLine } from "../../math/numberLine";
 import { useCanvasEditing } from "../../ui/canvasEditing";
 import { workedLatex, workedSpeech } from "../../math/solving";
-import { describeSystem } from "../../doc/describe";
-import { systemLatex } from "../../doc/system";
+import { describeSystem, readAloudText } from "../../doc/describe";
+import { systemDrawnLatex } from "../../doc/system";
 import { EquationView } from "../../ui/math/EquationView";
 import { GraphSliders } from "../../ui/math/GraphSliders";
 import { GraphView } from "../../ui/math/GraphView";
@@ -131,10 +131,10 @@ function SystemGlyphs({ obj }: { obj: System }) {
       style={placement(obj)}
     >
       <EquationView
-        latex={systemLatex(obj)}
+        latex={systemDrawnLatex(obj)}
         fontSize={obj.fontSize}
         color={obj.style.stroke}
-        spoken={describeSystem(obj)}
+        spoken={obj.solving?.steps.length ? readAloudText(obj) : describeSystem(obj)}
         decorative
       />
     </div>

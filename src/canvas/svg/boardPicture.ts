@@ -1,4 +1,4 @@
-import { systemLatex } from "../../doc/system";
+import { solveLatex, systemLatex } from "../../doc/system";
 import { contentPicture, copyTextFonts, embeddedFonts, FontsUsed } from "./mathPicture";
 import { hasInlineMath } from "../../doc/inlineMath";
 import type { DocObject, TextBlock } from "../../doc/types";
@@ -150,10 +150,11 @@ async function mathImage(
     obj.type === "system"
       ? {
           type: "equation" as const,
-          latex: systemLatex(obj),
+          // Once it is solved step by step, its worked lines, as an equation's are.
+          latex: obj.solving?.steps.length ? solveLatex(obj) : systemLatex(obj),
           fontSize: obj.fontSize,
           style: obj.style,
-          solving: undefined,
+          solving: obj.solving?.steps.length ? obj.solving : undefined,
         }
       : obj;
   const picture = await contentPicture(content, width, height, parent, { svgPlot: true });
