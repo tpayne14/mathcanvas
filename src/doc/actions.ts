@@ -579,6 +579,19 @@ export function createActions(
         const obj = get(id);
         if (!obj) continue;
         const parts = styleParts(obj);
+        // A geometry's color is its shapes' color: every shape takes it, in this one step.
+        if (obj.type === "geometry") {
+          if (!parts.stroke || style.stroke === undefined) continue;
+          const color = style.stroke;
+          if (obj.figures.every((f) => f.style.color === color)) continue;
+          commands.push({
+            type: "update",
+            id,
+            patch: { figures: obj.figures.map((f) => ({ ...f, style: { ...f.style, color } })) },
+          });
+          changed.push(obj);
+          continue;
+        }
         const next: ObjectStyle = {
           stroke: parts.stroke && style.stroke !== undefined ? style.stroke : obj.style.stroke,
           fill: parts.fill && style.fill !== undefined ? style.fill : obj.style.fill,

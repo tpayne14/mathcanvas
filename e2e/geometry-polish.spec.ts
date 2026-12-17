@@ -427,4 +427,40 @@ test.describe("Geometry: shortcuts, locks, menus, Measure, bisectors and lines t
       .poll(() => lastAnnouncement(page))
       .toBe("Added point F at (4, -3), and a line through F perpendicular to AB");
   });
+
+  test("a geometry on the board has color options in its context bar, and they color every shape", async ({ page }) => {
+    await openApp(page);
+    await newGeometry(page);
+    await addTriangle(page);
+    await page.getByRole("button", { name: "Done" }).click();
+    await expect(mode(page)).toBeHidden();
+    await onBoard(page).click({ force: true });
+    const bar = page.getByRole("group", { name: "Style of Geometry 1" });
+    await expect(bar).toBeVisible();
+    await bar.getByRole("button", { name: "Red", exact: true }).click();
+    await expect.poll(() => lastAnnouncement(page)).toBe("Colored Geometry 1 red");
+    const colors = () =>
+      page.evaluate(() => {
+        const w = window as unknown as {
+          __mathcanvas: {
+            workspace: {
+              store: {
+                getState(): {
+                  doc: { objects: Record<string, { type: string; figures?: { style: { color: string } }[] }> };
+                };
+              };
+            };
+          };
+        };
+        const geo = Object.values(w.__mathcanvas.workspace.store.getState().doc.objects).find(
+          (o) => o.type === "geometry",
+        );
+        return geo?.figures?.map((f) => f.style.color) ?? [];
+      });
+    expect((await colors()).every((c) => c.toLowerCase() === "#e03131")).toBe(true);
+    // The letters are still written: color is never the only cue.
+    await expect(onBoard(page).locator("text", { hasText: /^[ABC]$/ })).toHaveCount(3);
+    await page.keyboard.press("Control+z");
+    expect((await colors()).some((c) => c.toLowerCase() === "#e03131")).toBe(false);
+  });
 });

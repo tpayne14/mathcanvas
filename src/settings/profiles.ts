@@ -96,6 +96,9 @@ export function newProfileId(): string {
   return `p-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
+/** The ready-made profiles for a motor need: choosing one makes the big math keyboard available (item 38 follow-up). */
+export const MOTOR_PROFILE_IDS: readonly string[] = ["ready-switch", "ready-eye-gaze"];
+
 /**
  * The ready-made profiles, named for how the student works the device, never for a diagnosis. Each is the
  * defaults with a few changes, so switching from one to another leaves nothing of the first behind.

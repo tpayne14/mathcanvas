@@ -36,7 +36,6 @@ Decisions and blockers only the owner can clear. Each says what it holds up.
 
 ## In progress
 
-- **Owner follow-ups of 17 December 2026:** geometry-editor shape colors (item 17) and the big keyboard for a motor profile (item 38). Claimed 2026-12-17, https://claude.ai/code/session_01DrsTcgVg3kd89gcrtD5GRr
 - **Republish needed (for a session that can reach the published pages):** the teacher page and the prototype. The owner's list (16 and 17 December 2026) changed both files in many batches: the command box is now "What would you like to do?", Shapes joined the drawing tools in the dock, and the teacher page has new items and "can do today" entries (sticky notes, grid snap, System of Equations, glossary cards, table swap and more). This session can't reach them. Republish both, then remove this line.
 
 ---
@@ -55,6 +54,7 @@ After Track N, Phase 3 stays on hold until the owner finishes testing; the worke
 
 ## Done
 
+- **Owner follow-ups of 17 December 2026** (session https://claude.ai/code/session_01DrsTcgVg3kd89gcrtD5GRr): a geometry object's context bar has color options that color all its shapes (item 17), and choosing a motor profile alone makes the big keyboard available (item 38). No voice color command for shapes exists yet, so "make it red" was not added.
 - **The owner's list of 16 and 17 December 2026**, 17 December 2026 (session https://claude.ai/code/session_01DrsTcgVg3kd89gcrtD5GRr): all 61 items in [`owner-list-2026-12-16.md`](owner-list-2026-12-16.md) are built (batches S1 to S8, plans P1 to P14) except 41 and 43, the interactive algebra tiles, which wait for the Opus planner under "Needs a plan". CI is green on 277e69f. The owner is testing them on 18 December. Three questions to the owner are still open: Add Object buttons at 40 px or 44 px, color options for geometry-editor shapes (item 17), and whether a motor profile alone shows the big keyboard.
 
 - **Loose end: a removable hole is marked**, 14 December 2026: an ordinary function that is 0/0 at one place but agrees on both sides, like (x² − 1)/(x − 1) at 1, shows an open circle there and says "Hole, an open circle, at (1, 2)" in its description. Poles and a log's edge are not marked.

@@ -66,3 +66,28 @@ describe("geometry actions and kept shapes", () => {
     expect("axesBold" in get()).toBe(false);
   });
 });
+
+describe("a geometry object's color (item 17 follow-up, 17 December 2026)", () => {
+  it("colors every shape in one undo step, and shows the common color", async () => {
+    const { actions, geo, get, store } = setup();
+    const { styleParts, shownStyleOf } = await import("./style");
+    expect(styleParts(get()).stroke).toBe(true);
+    expect(shownStyleOf([get()]).stroke).toBe("#1971c2");
+    expect(actions.restyle([geo.id], { stroke: "#e03131" })).toBe(true);
+    expect(store.getState().lastEvent?.label).toBe("Colored Geometry 1 red");
+    expect(get().figures.every((f) => f.style.color === "#e03131")).toBe(true);
+    expect(shownStyleOf([get()]).stroke).toBe("#e03131");
+    expect(actions.restyle([geo.id], { stroke: "#e03131" })).toBe(false);
+    actions.undo();
+    expect(get().figures.every((f) => f.style.color === "#1971c2")).toBe(true);
+  });
+
+  it("has no color control while it has no shapes", async () => {
+    const store = createWorkspaceStore();
+    const actions = createActions(store);
+    const geo = actions.addGeometry({ position: { x: 0, y: 0 } });
+    const { styleParts } = await import("./style");
+    expect(styleParts(geo).stroke).toBe(false);
+    expect(actions.restyle([geo.id], { stroke: "#e03131" })).toBe(false);
+  });
+});

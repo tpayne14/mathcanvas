@@ -52,6 +52,7 @@ Every batch is claimed on the board under "In progress" before work starts, and 
 - [x] **15.** With reduced motion, the graph's edit panel (and every other floating panel and menu opened from a context bar) appears at its place the first time, with no frame at the top left. Find the shared cause (positioned before measured) and fix it there.
   - Rest of item 15 (17 December 2026): the shared cause was `src/index.css`, where reduced motion set transitions to 0.01 ms, which still paints a frame at the old value, so any panel moved into place as it opens (a class flip, a clamp) was drawn at its first place, then jumped. Reduced motion now sets no transition at all. The panels and menus placed in code (context bars, edit panels, More menus, popovers, flyouts) were already hidden until placed. `e2e/floating-first-paint.spec.ts` opens the context bar, More menu, More colors popover, right-click menu, graph edit panel and geometry More panel with reduced motion and checks the first painted position is the final one.
 - [x] **17.** A shape with text inside shows the text options in its context bar, and every shape shows its color options there.
+  - Follow-up (17 December 2026, the owner's answer: yes): a geometry object on the board has color options in its context bar too. The color goes to every shape in it, through `restyle` (`src/doc/actions.ts`; `styleParts` and `strokeOf` in `src/doc/style.ts`), one undo step, stored in each shape's own style color, so no new field and no sync change. The Details panel's Style uses the same path. Each shape's own color is still set in Geometry mode. Voice: there is no color command for shapes yet (only for sticky notes), so "make it red" has nothing to reach; not added here. Tests: `src/doc/geometryActions.test.ts`, `e2e/geometry-polish.spec.ts`.
 - [x] **34.** The frame's "Empty frame" button works (or is removed if it has no meaning; say which in the commit).
 - [x] **35.** "Make square" shows on a graph's context bar only when its plane isn't already square.
 - [x] **36.** "Put in a frame" leaves the context bars; it stays in the right-click menu.
@@ -180,6 +181,8 @@ Plan:
 ### P8. The big math keyboard: only for motor needs, and laid out like a keyboard (Plan, Sonnet; after S1)
 
 - [x] **38.**
+
+  - Follow-up (17 December 2026, the owner's answer: yes): choosing a motor profile alone (Switch or Eye gaze, `MOTOR_PROFILE_IDS` in `src/settings/profiles.ts`) makes the big keyboard available, in `bigKeyboardAvailable`; "Standard" still keeps it away. No schema change. Tests: `src/settings/mathKeyboard.test.ts`, `e2e/big-keyboard-layout.spec.ts`.
 
   - Small fix (17 December 2026): the open big keyboard covered the bottom tool dock. The whole bottom bar (zoom, undo, the dock) now lifts above the keyboard (`App.tsx`), and the keyboard's own height is capped to leave room for the bar (`--mc-bottom-bar-h`, `BigKeyboard.tsx`), so the dock stays on screen and usable at every text and button size and when the window is resized to a phone. Test: "the tool dock stays clear of the keyboard" in `e2e/big-keyboard-layout.spec.ts`.
 

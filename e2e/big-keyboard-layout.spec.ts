@@ -57,6 +57,13 @@ test.describe("the big keyboard is only for motor needs", () => {
       await expect(page.locator(".ML__keyboard")).toHaveCount(0);
     });
 
+  test("choosing a motor profile alone brings ours, with no scanning or dwell on", async ({ page }) => {
+    await seed(page, { activeProfile: "ready-switch", scanning: "off", dwell: false, mathKeyboard: "auto" });
+    await openApp(page);
+    await startFormula(page);
+    await openKeyboard(page);
+  });
+
   test("Standard in Settings keeps it away even with dwell on; Big keys brings it with nothing on", async ({
     page,
   }) => {

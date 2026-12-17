@@ -344,7 +344,7 @@ export function Inspector({
             parts={styleParts(obj)}
             value={shownStyleOf([obj])}
             dark={dark}
-            onChange={(style) => actions.setStyle(id, style)}
+            onChange={(style) => actions.restyle([id], style)}
           />
         </div>
       ) : null}

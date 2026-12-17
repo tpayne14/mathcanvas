@@ -128,13 +128,21 @@ describe("settings version 22 (the big keyboard only for motor needs)", () => {
   });
 
   it("offers the big keyboard only for a motor need, or when chosen by hand", () => {
-    const base = { mathKeyboard: "auto", scanning: "off", dwell: false } as const;
+    const base = { mathKeyboard: "auto", scanning: "off", dwell: false, activeProfile: "" } as const;
     expect(bigKeyboardAvailable(base)).toBe(false);
     expect(bigKeyboardAvailable({ ...base, scanning: "one" })).toBe(true);
     expect(bigKeyboardAvailable({ ...base, scanning: "two" })).toBe(true);
     expect(bigKeyboardAvailable({ ...base, dwell: true })).toBe(true);
     expect(bigKeyboardAvailable({ ...base, mathKeyboard: "big" })).toBe(true);
     expect(bigKeyboardAvailable({ ...base, mathKeyboard: "standard", dwell: true })).toBe(false);
+  });
+
+  it("is available when a motor profile alone is chosen (follow-up of 17 December 2026)", () => {
+    const base = { mathKeyboard: "auto", scanning: "off", dwell: false } as const;
+    expect(bigKeyboardAvailable({ ...base, activeProfile: "ready-switch" })).toBe(true);
+    expect(bigKeyboardAvailable({ ...base, activeProfile: "ready-eye-gaze" })).toBe(true);
+    expect(bigKeyboardAvailable({ ...base, activeProfile: "ready-voice" })).toBe(false);
+    expect(bigKeyboardAvailable({ ...base, activeProfile: "ready-switch", mathKeyboard: "standard" })).toBe(false);
   });
 
   it("is on in the Switch and Eye gaze profiles, off in the others", () => {

@@ -11,8 +11,9 @@ export const NO_STYLE: StyleParts = { stroke: false, fill: false, width: false }
 
 /**
  * Text and equations have a color; lines, arrows and pen strokes add a width;
- * boxes add a fill. A graph's curves, and a geometry's shapes, are colored in
- * their own editors instead.
+ * boxes add a fill. A graph's curves are colored in their own editor instead. A geometry with shapes has a color
+ * (the owner's follow-up of 17 December 2026, item 17): it colors all its shapes at once, as the object's color; each
+ * shape's own color is still set in Geometry mode. It has no fill or width of its own.
  */
 export function styleParts(obj: DocObject): StyleParts {
   switch (obj.type) {
@@ -26,8 +27,9 @@ export function styleParts(obj: DocObject): StyleParts {
       return { stroke: true, fill: false, width: true };
     case "shape":
       return { stroke: true, fill: isBoxKind(obj.kind), width: true };
-    case "graph":
     case "geometry":
+      return obj.figures.length ? { stroke: true, fill: false, width: false } : NO_STYLE;
+    case "graph":
     case "image":
     case "frame":
       return NO_STYLE;
@@ -61,13 +63,20 @@ export interface ShownStyle {
   readonly strokeWidth: number | null;
 }
 
+/** The color an object shows as its own: its style's stroke, or for a geometry the color of all its shapes ("" if mixed). */
+export function strokeOf(o: DocObject): string {
+  if (o.type !== "geometry") return o.style.stroke.toLowerCase();
+  const colors = new Set(o.figures.map((f) => f.style.color.toLowerCase()));
+  return colors.size === 1 ? [...colors][0]! : "";
+}
+
 /** What the selected objects have in common, for the style toolbar. */
 export function shownStyleOf(objects: readonly DocObject[]): ShownStyle {
   const common = <T>(values: readonly T[]): T | undefined =>
     values.length && values.every((v) => v === values[0]) ? values[0] : undefined;
   const having = (part: keyof StyleParts) => objects.filter((o) => styleParts(o)[part]);
   return {
-    stroke: common(having("stroke").map((o) => o.style.stroke.toLowerCase())) ?? null,
+    stroke: common(having("stroke").map(strokeOf)) ?? null,
     fill: common(having("fill").map((o) => o.style.fill?.toLowerCase() ?? null)),
     strokeWidth: common(having("width").map((o) => o.style.strokeWidth)) ?? null,
   };

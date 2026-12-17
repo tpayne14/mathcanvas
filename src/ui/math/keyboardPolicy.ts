@@ -1,16 +1,19 @@
 import type { MathfieldElement } from "mathlive";
+import { MOTOR_PROFILE_IDS } from "../../settings/profiles";
 import { useSettings, type SettingsValues } from "../../settings/settings";
 import { hideBigKeyboard, showBigKeyboard, toggleBigKeyboard, useBigKeyboard } from "./bigKeyboard";
 
 /**
- * Whether the big-key keyboard is available: when a motor need is on (switch scanning or dwell, which the Switch and
- * Eye gaze profiles turn on), or it was turned on by hand in Settings ("Big keys"). Everyone else uses the math
+ * Whether the big-key keyboard is available: when a motor need is on (switch scanning, dwell, or a motor profile: the Switch and
+ * Eye gaze profiles), or it was turned on by hand in Settings ("Big keys"). Everyone else uses the math
  * box's own virtual keyboard. "Standard" in Settings keeps it away even with scanning or dwell on.
  */
-export function bigKeyboardAvailable(s: Pick<SettingsValues, "mathKeyboard" | "scanning" | "dwell">): boolean {
+export function bigKeyboardAvailable(
+  s: Pick<SettingsValues, "mathKeyboard" | "scanning" | "dwell" | "activeProfile">,
+): boolean {
   if (s.mathKeyboard === "big") return true;
   if (s.mathKeyboard === "standard") return false;
-  return s.scanning !== "off" || s.dwell;
+  return s.scanning !== "off" || s.dwell || MOTOR_PROFILE_IDS.includes(s.activeProfile);
 }
 
 /** Whether the keyboard in use is the big-key one (see `bigKeyboardAvailable`). */
