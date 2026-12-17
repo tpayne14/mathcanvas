@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculatorSize, describeCalculator, lastAnswer, speakLine } from "./calculator";
+import { calculatorSize, describeCalculator, lastAnswer, previewOf, speakLine } from "./calculator";
 import { createCalculator } from "./factories";
 import { displayName } from "./naming";
 import { describe as describeOne } from "./describe";
@@ -53,5 +53,16 @@ describe("the calculator object", () => {
     expect(validateObject({ ...calc(), input: "1".repeat(500) }, "c")).toMatchObject({ input: "1".repeat(200) });
     for (const key of ["lines", "input", "angle", "unit", "position"]) expect(patchable("calculator", key)).toBe(true);
     expect(patchable("calculator", "a")).toBe(false);
+  });
+});
+
+describe("previewOf", () => {
+  it("shows the answer as a sum is typed, and nothing while it is half written", () => {
+    const calc = { angle: "degrees", lines: [] } as const;
+    expect(previewOf(calc, "2+3×4")).toBe("= 14");
+    expect(previewOf(calc, "(1+2")).toBe("= 3");
+    expect(previewOf(calc, "2+")).toBe("");
+    expect(previewOf(calc, "")).toBe("");
+    expect(previewOf(calc, "0−5")).toBe("= −5");
   });
 });

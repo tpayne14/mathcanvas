@@ -5,7 +5,9 @@ import { describeCalculator } from "../../doc/calculator";
 import { CALCULATOR_KEY_GROUPS, calculateLine, pressKey, type CalculatorKey } from "../../doc/calculatorKeys";
 import type { Calculator } from "../../doc/types";
 import { CALCULATOR_MAX_INPUT } from "../../math/calculate";
+import { useSettings } from "../../settings/settings";
 import { Button } from "../base/Button";
+import { bigKeyboardAvailable } from "../math/keyboardPolicy";
 import { TextField } from "../fields";
 
 /** A key's accessible name always starts with what is written on it (so "sin" is "sin, sine"). */
@@ -30,6 +32,8 @@ export function CalculatorDetails({
   registerFirstField(el: HTMLElement | null): void;
 }) {
   const [problem, setProblem] = useState("");
+  // The keys are for switch, dwell and big-key users (item 38); everyone else types in the field on the board.
+  const keysShown = useSettings(bigKeyboardAvailable);
   const apply = (result: ReturnType<typeof pressKey>, label: string) => {
     setProblem(result.ok ? "" : result.message);
     if (Object.keys(result.patch).length) actions.update(calc.id, result.patch, label);
@@ -55,7 +59,7 @@ export function CalculatorDetails({
       <p className="m-0" role="status" data-testid="calculator-problem">
         {problem}
       </p>
-      {CALCULATOR_KEY_GROUPS.map((group) => (
+      {(keysShown ? CALCULATOR_KEY_GROUPS : []).map((group) => (
         <div key={group.name} role="group" aria-label={group.name} className="flex flex-wrap gap-(--mc-size-gap)">
           {group.keys.map((key) => (
             <Button

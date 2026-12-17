@@ -4781,7 +4781,10 @@
         {
           label: "Add a calculator",
           kind: "Add",
-          run: () => say("Added a calculator. Type a sum in Details and press Enter, or say “calculate 3 times 4”."),
+          run: () =>
+            say(
+              "Added a calculator. Double-click it and type a sum right there, then press Enter, or say “calculate 3 times 4”.",
+            ),
         },
         { label: "Calculate 3 times 4", kind: "Add", run: () => say("3 times 4 equals 12.") },
         {

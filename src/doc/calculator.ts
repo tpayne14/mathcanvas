@@ -2,7 +2,7 @@
  * The scientific calculator on the board (roadmap 2.15, Track F step F2): its size, how it is described aloud, and
  * what it keeps. The sums are done by `src/math/calculate.ts`; the keys (step F3) change `input` and `lines`.
  */
-import { calculate, speakExpression, speakResult, type Angle } from "../math/calculate";
+import { calculate, formatResult, speakExpression, speakResult, type Angle } from "../math/calculate";
 import type { Calculator, CalculatorLine } from "./types";
 
 export const DEFAULT_CALCULATOR_UNIT = 28;
@@ -42,4 +42,13 @@ export function lastAnswer(obj: Pick<Calculator, "lines" | "angle">): number {
   if (!last) return 0;
   const r = calculate(last.result.replace(/e(-?\d+)$/, "*10^($1)"), { angle: obj.angle });
   return r.ok ? r.value : 0;
+}
+
+/** What a sum shows as it is typed: its answer, or nothing while it is half written. */
+export function previewOf(calc: Pick<Calculator, "angle" | "lines">, text: string): string {
+  const typed = text.trim();
+  if (!typed) return "";
+  const open = [...typed].filter((c) => c === "(").length - [...typed].filter((c) => c === ")").length;
+  const r = calculate(open > 0 ? typed + ")".repeat(open) : typed, { angle: calc.angle, ans: lastAnswer(calc) });
+  return r.ok ? `= ${formatResult(r.value).replace("-", "−")}` : "";
 }

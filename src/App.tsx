@@ -40,6 +40,7 @@ import type {
   DocObject,
   Equation,
   Geometry,
+  Calculator,
   Graph,
   GraphFunction,
   GraphParameter,
@@ -118,6 +119,8 @@ import {
   type SystemEdit,
 } from "./ui/inlineEdit";
 import { InlineMathEditor, PlacementLayer } from "./ui/Placement";
+import { CalculatorEditor } from "./ui/CalculatorEditor";
+import { calculateLine } from "./doc/calculatorKeys";
 import { InlineSystemEditor } from "./ui/SystemEditor";
 import { LinkIcon } from "./ui/LinkIcon";
 import { boardSize, readPicture } from "./ui/pictures";
@@ -310,6 +313,8 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     at: { x: number; y: number };
     zoom: number;
   } | null>(null);
+  /** The calculator being typed into on the board (item 52): a math field over its input line. */
+  const [calcEdit, setCalcEdit] = useState<{ id: ObjectId; at: { x: number; y: number }; zoom: number } | null>(null);
   const shownTool: AppTool = placement ?? tool;
   /** The graph being edited on the board (its functions in a panel beside it). */
   const [editingGraph, setGraphEdit] = useState<ObjectId | null>(null);
@@ -772,6 +777,36 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     if ((edit.kind === "formula" || edit.kind === "system") && edit.id) startEditing(edit.id);
   };
 
+  /** Opens the math field over a calculator's input line, to type a sum there. */
+  const startCalcEdit = (id: ObjectId) => {
+    const view = canvas.current;
+    const obj = store.getState().doc.objects[id];
+    if (!view || obj?.type !== "calculator") return;
+    edits.current++;
+    setPlacement(null);
+    actions.select([id]);
+    setCalcEdit({ id, at: view.toClient(obj.position), zoom: view.getZoom() });
+  };
+
+  /** Enter in the calculator's field: works the sum out, one undo step, and says the answer. */
+  const calculateOnBoard = (id: ObjectId, text: string) => {
+    const calc = store.getState().doc.objects[id];
+    if (calc?.type !== "calculator") return { ok: false, message: "" };
+    const result = calculateLine(calc, text);
+    if (result.ok) actions.update(id, result.patch, "Calculated");
+    announce(result.message, result.ok ? "polite" : "assertive");
+    return { ok: result.ok, message: result.message };
+  };
+
+  /** Done typing in the calculator: what was typed stays on its input line. */
+  const finishCalcEdit = (id: ObjectId, text: string, byKeyboard: boolean) => {
+    setCalcEdit(null);
+    const calc = store.getState().doc.objects[id];
+    if (calc?.type === "calculator" && calc.input !== text)
+      actions.update(id, { input: text }, "Typed on the calculator");
+    if (byKeyboard) refocusBoard();
+  };
+
   /** What a placement tool placed: math to type right there, or a new geometry, opened in Geometry mode. */
   const placeOnBoard = (placed: Placed) => {
     if (placed.kind === "note") {
@@ -851,6 +886,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   const editOnBoard = (id: ObjectId, addFunction?: string) => {
     const obj = store.getState().doc.objects[id];
     if (obj?.type === "note") requestAnimationFrame(() => canvas.current?.edit(id));
+    else if (obj?.type === "calculator") startCalcEdit(id);
     else if (obj?.type === "graph") startGraphEdit(id, addFunction);
     else if (obj?.type === "geometry") openGeometry(id);
     else if (obj?.type === "system") {
@@ -962,7 +998,13 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
       if (!(e.target instanceof HTMLElement) || !e.target.matches(".mc-board")) return;
       const ids = store.getState().selection;
       const obj = ids.length === 1 ? store.getState().doc.objects[ids[0]!] : undefined;
-      if (obj?.type !== "equation" && obj?.type !== "system" && obj?.type !== "graph" && obj?.type !== "geometry")
+      if (
+        obj?.type !== "equation" &&
+        obj?.type !== "system" &&
+        obj?.type !== "graph" &&
+        obj?.type !== "geometry" &&
+        obj?.type !== "calculator"
+      )
         return;
       e.preventDefault();
       e.stopPropagation();
@@ -1017,7 +1059,10 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     const mathAt = (e: PointerEvent) => {
       const id = canvas.current?.objectAt(e.clientX, e.clientY);
       const type = id ? store.getState().doc.objects[id]?.type : undefined;
-      return id && (type === "equation" || type === "system" || type === "graph" || type === "geometry") ? id : null;
+      return id &&
+        (type === "equation" || type === "system" || type === "graph" || type === "geometry" || type === "calculator")
+        ? id
+        : null;
     };
     const onDown = (e: PointerEvent) => {
       if (e.pointerType === "mouse" || !e.isPrimary || !canvas.current) {
@@ -1510,23 +1555,25 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     ? null
     : solving
       ? { kind: "mode", mode: "solving" }
-      : inlineEdit
-        ? { kind: "editing", editor: inlineEdit.edit.kind === "system" ? "system" : "formula" }
-        : graphEdit
-          ? { kind: "editing", editor: "graph" }
-          : boardEditing
-            ? { kind: "editing", editor: boardEditing }
-            : shownTool === "select" && selection.length === 1 && doc.objects[selection[0]!]?.type === "tiles"
-              ? { kind: "editing", editor: "tiles" }
-              : shownTool === "select" &&
-                  selection.length === 1 &&
-                  (doc.objects[selection[0]!]?.type === "xbox" || doc.objects[selection[0]!]?.type === "calculator")
-                ? { kind: "editing", editor: doc.objects[selection[0]!]!.type as "xbox" | "calculator" }
-                : shownTool === "select" && selection.length
-                  ? { kind: "selection" }
-                  : editBackground && shownTool === "select"
-                    ? { kind: "mode", mode: "background" }
-                    : { kind: "tool", tool: shownTool };
+      : calcEdit
+        ? { kind: "editing", editor: "calculator" }
+        : inlineEdit
+          ? { kind: "editing", editor: inlineEdit.edit.kind === "system" ? "system" : "formula" }
+          : graphEdit
+            ? { kind: "editing", editor: "graph" }
+            : boardEditing
+              ? { kind: "editing", editor: boardEditing }
+              : shownTool === "select" && selection.length === 1 && doc.objects[selection[0]!]?.type === "tiles"
+                ? { kind: "editing", editor: "tiles" }
+                : shownTool === "select" &&
+                    selection.length === 1 &&
+                    (doc.objects[selection[0]!]?.type === "xbox" || doc.objects[selection[0]!]?.type === "calculator")
+                  ? { kind: "editing", editor: doc.objects[selection[0]!]!.type as "xbox" | "calculator" }
+                  : shownTool === "select" && selection.length
+                    ? { kind: "selection" }
+                    : editBackground && shownTool === "select"
+                      ? { kind: "mode", mode: "background" }
+                      : { kind: "tool", tool: shownTool };
   // On a phone a drawer covers the board: the dock and corners go, the top row stays, and its hint becomes a way back.
   const phoneDrawerOpen = phone && (listOpen || detailsOpen);
   const boardInert = phoneDrawerOpen || covered;
@@ -1716,7 +1763,8 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                   obj?.type !== "equation" &&
                   obj?.type !== "system" &&
                   obj?.type !== "graph" &&
-                  obj?.type !== "geometry"
+                  obj?.type !== "geometry" &&
+                  obj?.type !== "calculator"
                 )
                   return;
                 e.preventDefault();
@@ -1757,6 +1805,10 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                     onSetParameter={(id, name, value) => actions.setParameter(id, name, value)}
                     onTypeParameter={(id, name, value) => actions.typeParameter(id, name, value)}
                     onEditRequest={(id) => {
+                      if (store.getState().doc.objects[id]?.type === "calculator") {
+                        startCalcEdit(id);
+                        return;
+                      }
                       actions.select([id]);
                       focusInSidebar(() => firstField.current ?? nameField.current);
                     }}
@@ -1796,6 +1848,16 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                   zoom={inlineEdit.zoom}
                   onDone={(latex, byKeyboard) => finishInlineEdit(inlineEdit.edit as InlineEdit, latex, byKeyboard)}
                   onInteractive={(latex) => finishInlineEdit(inlineEdit.edit as InlineEdit, latex, false, true)}
+                />
+              ) : null}
+              {calcEdit && doc.objects[calcEdit.id]?.type === "calculator" ? (
+                <CalculatorEditor
+                  key={calcEdit.id}
+                  calc={doc.objects[calcEdit.id] as Calculator}
+                  at={calcEdit.at}
+                  zoom={calcEdit.zoom}
+                  onCalculate={(text) => calculateOnBoard(calcEdit.id, text)}
+                  onDone={(text, byKeyboard) => finishCalcEdit(calcEdit.id, text, byKeyboard)}
                 />
               ) : null}
               {graphEdit && doc.objects[graphEdit]?.type === "graph" ? (
@@ -1861,7 +1923,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                   onUnlink={unlinkFromGraph}
                   canvas={canvas}
                   pinned={compact && !shortScreen}
-                  hidden={Boolean(placement || inlineEdit || graphEdit || solving)}
+                  hidden={Boolean(placement || inlineEdit || calcEdit || graphEdit || solving)}
                   onEdit={(id) => editOnBoard(id)}
                   onRead={reader.supported ? (objects) => reader.read(textForObjects(objects, doc)) : undefined}
                   onDetails={() => {

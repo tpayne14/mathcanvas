@@ -166,7 +166,7 @@ Plan:
 
 ### P7. Typing into the calculator on the board (Plan, Sonnet; part waits on the owner)
 
-- [ ] **52.**
+- [x] **52.**
 
 The owner's wish: the calculator on the board takes typing like a function object does, and works it out.
 

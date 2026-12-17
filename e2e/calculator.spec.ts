@@ -48,6 +48,15 @@ test.describe("the calculator object", () => {
   });
 });
 
+async function seedSettings(page: Page, state: Record<string, unknown>) {
+  await page.addInitScript((values) => {
+    const key = "mathcanvas-settings";
+    const saved = JSON.parse(localStorage.getItem(key) ?? '{"state":{},"version":6}');
+    saved.state = { ...saved.state, ...values };
+    localStorage.setItem(key, JSON.stringify(saved));
+  }, state);
+}
+
 const details = (page: Page) => page.getByTestId("calculator-details");
 const key = (page: Page, name: string) => details(page).getByRole("button", { name, exact: true });
 const calcObject = async (page: Page): Promise<Obj> =>
@@ -69,6 +78,8 @@ test.describe("calculating", () => {
   });
 
   test("the keys: every key is a labelled button, and Undo takes a press back", async ({ page }) => {
+    // The keys are for motor needs (item 38): Big keys (or scanning, dwell) shows them.
+    await seedSettings(page, { mathKeyboard: "big" });
     await openApp(page);
     await addWithKeyboard(page, { kind: "Calculator", x: 200, y: 200 });
     for (const name of ["3", "times", "4", "equals"]) await key(page, name).click();
@@ -102,5 +113,42 @@ test.describe("calculating", () => {
     await page.keyboard.up("Shift");
     await expect.poll(async () => (await calcObject(page)).lines.map((l) => l.result)).toEqual(["12", "0.5"]);
     await expect.poll(() => lastAnnouncement(page)).toBe("sin(30) equals 0.5");
+  });
+});
+
+test.describe("typing on the board (item 52)", () => {
+  test("Enter opens a math field on the calculator; 2+3*4 shows 14 as it is typed and Enter works it out", async ({
+    page,
+  }) => {
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Calculator", x: 400, y: 300 });
+    // No motor setting: the keys are not in Details, everyone types in the field.
+    await expect(details(page).getByRole("group", { name: "Numbers" })).toHaveCount(0);
+    await page.mouse.dblclick(450, 330);
+    const field = page.getByTestId("calculator-math");
+    await expect(field).toBeVisible();
+    await page.keyboard.type("2+3*4");
+    await expect(page.getByTestId("calculator-preview")).toHaveText("= 14");
+    await page.keyboard.press("Enter");
+    await expect.poll(async () => (await calcObject(page)).lines).toEqual([{ expr: "2+3×4", result: "14" }]);
+    await expect(page.locator('[data-part="calculator-line"]').first()).toContainText("= 14");
+    // Fractions and roots read as math, and Undo takes the sum back.
+    await page.keyboard.type("1/2");
+    await page.keyboard.press("Escape");
+    await expect(field).toHaveCount(0);
+    await expect.poll(async () => (await calcObject(page)).input).toBe("(1)÷(2)");
+    await page.keyboard.press("ControlOrMeta+Z");
+    await expect.poll(async () => (await calcObject(page)).input).toBe("");
+  });
+
+  test("a sum the calculator can't do says why and stays in the field", async ({ page }) => {
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Calculator", x: 400, y: 300 });
+    await page.mouse.dblclick(450, 330);
+    await expect(page.getByTestId("calculator-math")).toBeVisible();
+    await page.keyboard.type("1/0");
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("calculator-preview")).toHaveText("Can't divide by zero");
+    expect((await calcObject(page)).lines).toHaveLength(0);
   });
 });

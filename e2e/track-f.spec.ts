@@ -112,7 +112,7 @@ test.describe("Track F, one input method at a time", () => {
 test.describe("Track F at the largest buttons, in every theme", () => {
   for (const theme of THEMES) {
     test(`axe passes with the calculator on the board and its keys, ${theme} theme`, async ({ page }, testInfo) => {
-      await seed(page, { theme, buttonSize: "largest", motion: "reduce" });
+      await seed(page, { theme, buttonSize: "largest", motion: "reduce", mathKeyboard: "big" });
       await openApp(page);
       await expect(page.locator("html")).toHaveAttribute("data-targets", "largest");
       await addWithKeyboard(page, { kind: "Calculator", x: 200, y: 200 });
