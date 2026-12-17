@@ -57,8 +57,12 @@ export function InlineSystemEditor(props: {
     return () => el.removeEventListener("wheel", stop);
   }, []);
 
-  /** The rows with what has been typed in each field. */
-  const collect = () => rowsRef.current.map((r) => ({ id: r.id, latex: typed.current.get(r.id) ?? r.latex }));
+  /** The rows with what is in each field now (a field may not have said "input" yet for the last keys typed). */
+  const collect = () =>
+    rowsRef.current.map((r) => ({
+      id: r.id,
+      latex: fields.current.get(r.id)?.value ?? typed.current.get(r.id) ?? r.latex,
+    }));
   const finish = (byKeyboard: boolean) => {
     if (finished.current) return;
     finished.current = true;
