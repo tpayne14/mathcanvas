@@ -126,8 +126,8 @@ describe("objects on the SVG board", () => {
     expect(rect).toHaveAttribute("rx", "10");
     expect(rect).toHaveAttribute("fill", "#a5d8ff");
     expect(rect).toHaveAttribute("stroke", "#1e1e1e");
-    // Medium (2) is drawn 8 thick, as on the Excalidraw board, to match the pen.
-    expect(rect).toHaveAttribute("stroke-width", "8");
+    // Medium (1.5) is drawn 5.25 thick, to match the pen.
+    expect(rect).toHaveAttribute("stroke-width", "5.25");
     const label = group("rect").querySelector('[data-part="label"]')!;
     expect(label).toHaveTextContent("box");
     expect(label.querySelector("tspan")).toHaveAttribute("x", "50");
@@ -155,7 +155,7 @@ describe("objects on the SVG board", () => {
     expect(tip).toEqual([160, 0]);
     expect(Math.hypot(a![0]! - 160, a![1]!)).toBeCloseTo(ARROWHEAD_SIZE, 2);
     expect(a![1]).toBeCloseTo(-b![1]!, 2);
-    expect(head).toHaveAttribute("stroke-width", "8");
+    expect(head).toHaveAttribute("stroke-width", "5.25");
     expect(arrow.querySelector('[data-part="label"] tspan')).toHaveAttribute("x", "80");
   });
 
@@ -165,7 +165,7 @@ describe("objects on the SVG board", () => {
     const pen = doc.objects.pen!;
     const path = group("pen").querySelector("path")!;
     expect(path).toHaveAttribute("fill", "#1e1e1e");
-    expect(path).toHaveAttribute("d", freehandPath(pen.type === "freehand" ? pen.points : [], 2));
+    expect(path).toHaveAttribute("d", freehandPath(pen.type === "freehand" ? pen.points : [], 1.5));
     expect(placed(group("pen"))).toBe("translate(300 150)");
   });
 

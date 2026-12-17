@@ -156,7 +156,7 @@ describe("export and import", () => {
       position: { x: 0, y: 0 },
       rotation: 0,
       label: "",
-      style: { stroke: "#1e1e1e", fill: null, strokeWidth: 2 },
+      style: { stroke: "#1e1e1e", fill: null, strokeWidth: 1.5 },
       size: { width: 9, height: 9 },
     });
     expect(() => parseDocumentFile(text.replace('"frameId":"missing"', '"frameId":3'))).toThrow(

@@ -22,7 +22,7 @@ const names = () =>
     .map((b) => b.textContent);
 
 describe("ToolDock", () => {
-  it("lists the tools in groups, with Shapes standing for the five shapes", () => {
+  it("lists the tools in groups, with Shapes in the drawing group (after Pen, Highlighter and Eraser) standing for the five shapes", () => {
     dock();
     expect(names()).toEqual([
       "Select",
@@ -30,13 +30,13 @@ describe("ToolDock", () => {
       "Pen",
       "Highlighter",
       "Eraser",
+      "Shapes",
       "Text",
       "Formula",
       "Graph",
       "Number line",
       "Geometry",
       "Table",
-      "Shapes",
       "Add object",
     ]);
   });
@@ -98,10 +98,10 @@ describe("ToolDock", () => {
       "Pen",
       "Highlighter",
       "Eraser",
+      "Shapes",
       "Text",
       "Formula",
       "Geometry",
-      "Shapes",
       "Add object",
     ]);
   });

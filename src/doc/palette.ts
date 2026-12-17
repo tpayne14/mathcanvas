@@ -115,11 +115,15 @@ export interface NamedWidth {
   readonly value: number;
 }
 
-/** Line widths, as in Excalidraw (thin, bold, extra bold), with plainer names. */
+/**
+ * Line widths, with plain names. The pen draws 4.25 times these across (0.75 is about 3 board units, 1.5 about 6,
+ * 3 about 13). They stepped down from 1, 2 and 4 on 17 December 2026 (owner item 60); strokes drawn at the old
+ * widths keep them, so a width not in this list is still drawn as stored.
+ */
 export const STROKE_WIDTHS: readonly NamedWidth[] = [
-  { name: "thin", value: 1 },
-  { name: "medium", value: 2 },
-  { name: "thick", value: 4 },
+  { name: "thin", value: 0.75 },
+  { name: "medium", value: 1.5 },
+  { name: "thick", value: 3 },
 ];
 
 /** A speakable name for a line width, e.g. "thick" or "3 wide". */

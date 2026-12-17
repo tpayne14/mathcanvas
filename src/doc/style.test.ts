@@ -29,7 +29,7 @@ describe("palette", () => {
   });
 
   it("names line widths", () => {
-    expect([1, 2, 4, 3].map(widthName)).toEqual(["thin", "medium", "thick", "3 wide"]);
+    expect([0.75, 1.5, 3, 5].map(widthName)).toEqual(["thin", "medium", "thick", "5 wide"]);
   });
 });
 
@@ -50,7 +50,7 @@ describe("restyling from the style toolbar", () => {
     actions.restyle([box.id, text.id], { fill: "#a5d8ff" });
     expect(state().lastEvent?.label).toBe("Filled Rectangle 1 light blue");
     expect(state().doc.objects[text.id]!.style.fill).toBeNull();
-    actions.restyle([box.id, text.id], { strokeWidth: 4 });
+    actions.restyle([box.id, text.id], { strokeWidth: 3 });
     expect(state().lastEvent?.label).toBe("Made the lines of Rectangle 1 thick");
     actions.restyle([box.id], { fill: null });
     expect(state().lastEvent?.label).toBe("Removed the fill from Rectangle 1");

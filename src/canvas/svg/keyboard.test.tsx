@@ -201,8 +201,8 @@ describe("the board's keyboard model", () => {
     await user.tab();
     expect(onSelectionChange).toHaveBeenLastCalledWith(["rect"], undefined);
     expect(ring).toHaveAttribute("visibility", "visible");
-    // 3 px wide, 2 px outside, around the rectangle with its 8-unit outline (Medium) at 100%.
-    expect(ring.getAttribute("points")).toBe("12.5,22.5 127.5,22.5 127.5,77.5 12.5,77.5");
+    // 3 px wide, 2 px outside, around the rectangle with its 5.25-unit outline (Medium) at 100%.
+    expect(ring.getAttribute("points")).toBe("13.9,23.9 126.1,23.9 126.1,76.1 13.9,76.1");
     onSelectionChange.mockClear();
     act(() => group("oval").blur());
     act(() => group("rect").focus());
@@ -326,14 +326,14 @@ describe("the focus ring", () => {
       position: { x: 0, y: 0 },
       size: { width: 100, height: 100 },
     });
-    // Medium is drawn 8 thick: 4 outside the box, scaled with the board; then 3.5 screen pixels.
+    // Medium is drawn 5.25 thick: 2.625 outside the box, scaled with the board; then 3.5 screen pixels.
     const at2 = focusRingCorners(square, { tx: 10, ty: 20, s: 2 }, 3.5);
-    expect(at2[0]).toEqual({ x: 10 - 8 - 3.5, y: 20 - 8 - 3.5 });
-    expect(at2[2]).toEqual({ x: 10 + 200 + 8 + 3.5, y: 20 + 200 + 8 + 3.5 });
+    expect(at2[0]).toEqual({ x: 10 - 5.25 - 3.5, y: 20 - 5.25 - 3.5 });
+    expect(at2[2]).toEqual({ x: 10 + 200 + 5.25 + 3.5, y: 20 + 200 + 5.25 + 3.5 });
     const turned = focusRingCorners({ ...square, rotation: 45 }, { tx: 0, ty: 0, s: 1 }, 0);
-    // A square turned 45° about its middle: its first corner is straight above the middle.
+    // A square turned 45° about its middle: its first corner is straight above the middle (half the box, plus 2.625 outline).
     expect(turned[0]!.x).toBeCloseTo(50);
-    expect(turned[0]!.y).toBeCloseTo(50 - 54 * Math.SQRT2);
+    expect(turned[0]!.y).toBeCloseTo(50 - 52.625 * Math.SQRT2);
   });
 });
 
