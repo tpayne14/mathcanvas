@@ -246,7 +246,7 @@ export function BigKeyboard() {
       data-keeps-editing=""
       data-testid="big-keyboard"
       data-scan-keyboard=""
-      className={`${ISLAND} fixed bottom-2 left-1/2 z-(--mc-z-top) max-h-[min(80dvh,calc(100dvh-var(--mc-bottom-bar-h,0px)-6rem))] w-[min(60rem,calc(100vw-1rem))] -translate-x-1/2 flex-col items-stretch gap-(--mc-size-gap) overflow-auto`}
+      className={`${ISLAND} fixed bottom-2 left-1/2 z-(--mc-z-top) max-h-[45dvh] w-[min(60rem,calc(100vw-1rem))] -translate-x-1/2 flex-col items-stretch gap-(--mc-size-gap) overflow-auto`}
     >
       {suggestions.length ? (
         <div

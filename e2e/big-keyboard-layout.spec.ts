@@ -27,7 +27,7 @@ const value = (page: Page) =>
 
 async function startFormula(page: Page) {
   await page.getByRole("button", { name: "Formula", exact: true }).click();
-  await page.mouse.click(420, 420);
+  await page.mouse.click(420, 260);
   await expect(page.locator("math-field").first()).toBeFocused();
 }
 
@@ -199,28 +199,32 @@ test.describe("the big keyboard is laid out like a keyboard", () => {
       }
     });
 
-  // The keyboard covers the bottom of the screen, so the bottom bar (tools dock, zoom, undo) lifts above it and stays usable.
+  // The keyboard overlays the bottom of the screen: the bars it would cover are out of sight until it is put away.
   for (const [name, viewport, state] of [
     ["at the compact size", null, {}],
     ["at the largest buttons and text", null, { buttonSize: "largest", textScale: 1.25 }],
     // Resized to a phone after the keyboard is open: the dock follows.
     ["on a phone", { width: 390, height: 844 }, {}],
   ] as const)
-    test(`the tool dock stays clear of the keyboard and can be used ${name}`, async ({ page }) => {
+    test(`the keyboard overlays the bottom and the dock is out of its way, then back ${name}`, async ({ page }) => {
       await seed(page, { mathKeyboard: "big", ...state });
       await openApp(page);
       await startFormula(page);
       await openKeyboard(page);
       if (viewport) await page.setViewportSize(viewport);
+      const size = page.viewportSize()!;
       const board = (await keyboard(page).boundingBox())!;
+      // At most about 45% of the screen, on screen, and it scrolls inside itself when it is longer (T48).
+      expect(board.height).toBeLessThanOrEqual(size.height * 0.45 + 1);
+      expect(board.y + board.height).toBeLessThanOrEqual(size.height);
+      // The dock is never left half under it: it is out of sight (and out of reach) while the keyboard is up...
       const dock = page.getByRole("navigation", { name: "Tools" });
-      const box = (await dock.boundingBox())!;
-      expect(box.y + box.height, "the dock ends above the keyboard").toBeLessThanOrEqual(board.y + 1);
-      expect(box.y, "the dock stays on screen").toBeGreaterThanOrEqual(0);
-      // A tool in the dock takes a press while the keyboard is open.
-      const rectangle = dock.getByRole("button", { name: /^Rectangle/ }).first();
-      if (await rectangle.isVisible()) {
-        await rectangle.click({ trial: true });
-      }
+      await expect(dock).toBeHidden();
+      // ...and back, usable, once the keyboard is put away.
+      await keyboard(page).getByRole("button", { name: "Hide" }).click();
+      await expect(keyboard(page)).toHaveCount(0);
+      await expect(dock).toBeVisible();
+      const rectangle = dock.getByRole("button", { name: /^Rectangle|^Shapes/ }).first();
+      await rectangle.click({ trial: true });
     });
 });

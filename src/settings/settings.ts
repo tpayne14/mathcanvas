@@ -6,11 +6,13 @@ import type { MicSensitivity } from "../voice/microphone";
 import {
   makeProfile,
   profileSettings,
+  snapshotAccommodations,
   readyMadeProfiles,
   sanitizeProfiles,
   touchesAccommodations,
   uniqueProfileName,
   updatedProfile,
+  type Accommodations,
   type Profile,
 } from "./profiles";
 
@@ -175,6 +177,12 @@ export interface SettingsValues {
   showWireLetters: boolean;
   /** The profile in use ("" for none): changing an accommodation setting updates it. */
   activeProfile: string;
+  /**
+   * The accommodation settings the student had before choosing a profile, taken the moment one is first chosen: "No
+   * profile" puts them back, so turning a profile off takes its settings (its dwell, its largest buttons, its still
+   * dashed outlines) with it (the owner, 17 December 2026, T49 and T50). Null while no profile has been chosen.
+   */
+  noProfileSettings: Partial<Accommodations> | null;
 }
 
 /** The kinds of object whose text size is remembered. */
@@ -189,7 +197,7 @@ export const GRAPH_SOUND_LENGTHS = [
   { value: 8, label: "8 seconds (slow)" },
 ] as const;
 
-const BASE_SETTINGS: Omit<SettingsValues, "profiles" | "activeProfile"> = {
+const BASE_SETTINGS: Omit<SettingsValues, "profiles" | "activeProfile" | "noProfileSettings"> = {
   theme: "system",
   font: "hyperlegible",
   textScale: 1,
@@ -243,6 +251,7 @@ export const DEFAULT_SETTINGS: SettingsValues = {
   ...BASE_SETTINGS,
   profiles: readyMadeProfiles(BASE_SETTINGS),
   activeProfile: "",
+  noProfileSettings: null,
 };
 
 interface SettingsState extends SettingsValues {
@@ -250,12 +259,26 @@ interface SettingsState extends SettingsValues {
   reset(): void;
   /** Saves the current accommodations as a new profile and makes it the active one. Returns its id. */
   makeProfile(name: string): string;
-  /** Applies a profile's settings and makes it active ("" stops using one, keeping the settings as they are). */
+  /** Applies a profile's settings and makes it active ("" stops using one and puts back the settings from before the first was chosen). */
   switchProfile(id: string): void;
   renameProfile(id: string, name: string): void;
   deleteProfile(id: string): void;
   /** Puts back any ready-made profile that was deleted. */
   restoreReadyMadeProfiles(): void;
+}
+
+/** What "No profile" holds after a profile is chosen: the ones in use now if none is, else what was saved before. */
+function withoutProfile(s: SettingsValues): Partial<Accommodations> | null {
+  const inUse = s.profiles.some((p) => p.id === s.activeProfile);
+  return inUse ? s.noProfileSettings : snapshotAccommodations(s);
+}
+
+/** Choosing "No profile" (or deleting the profile in use): the settings from before any profile come back. */
+function leaveProfile(s: SettingsValues): Partial<SettingsValues> {
+  const inUse = s.profiles.some((p) => p.id === s.activeProfile);
+  // Nothing saved (settings from before profiles remembered this): the defaults, so the profile's own settings go.
+  const back = inUse ? (s.noProfileSettings ?? snapshotAccommodations(BASE_SETTINGS)) : {};
+  return { ...back, activeProfile: "", noProfileSettings: null };
 }
 
 /** Display preferences, kept in this browser only (localStorage). */
@@ -273,16 +296,18 @@ export const useSettings = create<SettingsState>()(
         }),
       // The board choice is hidden from Settings, so resetting the settings there doesn't change it. The
       // student's profiles stay (they are not a setting to reset), but none is active any more.
-      reset: () => set({ ...DEFAULT_SETTINGS, profiles: get().profiles, activeProfile: "" }),
+      reset: () => set({ ...DEFAULT_SETTINGS, profiles: get().profiles, activeProfile: "", noProfileSettings: null }),
       makeProfile: (name) => {
         const { profiles } = get();
         const profile = makeProfile(uniqueProfileName(name, profiles), get());
-        set({ profiles: [...profiles, profile], activeProfile: profile.id });
+        set({ profiles: [...profiles, profile], activeProfile: profile.id, noProfileSettings: withoutProfile(get()) });
         return profile.id;
       },
       switchProfile: (id) => {
-        const profile = get().profiles.find((p) => p.id === id);
-        set(profile ? { ...profileSettings(profile), activeProfile: id } : { activeProfile: "" });
+        const state = get();
+        const profile = state.profiles.find((p) => p.id === id);
+        if (profile) set({ ...profileSettings(profile), activeProfile: id, noProfileSettings: withoutProfile(state) });
+        else set(leaveProfile(state));
       },
       renameProfile: (id, name) =>
         set((s) => ({
@@ -291,7 +316,7 @@ export const useSettings = create<SettingsState>()(
       deleteProfile: (id) =>
         set((s) => ({
           profiles: s.profiles.filter((p) => p.id !== id),
-          activeProfile: s.activeProfile === id ? "" : s.activeProfile,
+          ...(s.activeProfile === id ? leaveProfile(s) : {}),
         })),
       restoreReadyMadeProfiles: () =>
         set((s) => ({
@@ -303,7 +328,7 @@ export const useSettings = create<SettingsState>()(
     }),
     {
       name: "mathcanvas-settings",
-      version: 22,
+      version: 23,
       storage: createJSONStorage(() => localStorage),
       migrate: migrateSettings,
       // The List and Details drawers are never open together (T24): a saved state with both open keeps the List.
@@ -504,6 +529,15 @@ export function migrateSettings(persisted: unknown, version: number): Partial<Se
   if ("colorSlots" in stored) stored.colorSlots = sanitizeColorSlots(stored.colorSlots);
   // Version 21 added Snap to grid: settings saved before have it off. A saved value that isn't on or off is cleaned.
   if ("snapToGrid" in stored && typeof stored.snapToGrid !== "boolean") delete stored.snapToGrid;
+  // Version 23 added the settings "No profile" goes back to (null until a profile is chosen): settings saved before
+  // have none. A saved value that is not a set of settings is dropped, and one that is keeps only accommodation fields.
+  if (version < 23) delete (stored as { noProfileSettings?: unknown }).noProfileSettings;
+  if ("noProfileSettings" in stored) {
+    const saved = stored.noProfileSettings as unknown;
+    if (saved && typeof saved === "object" && !Array.isArray(saved))
+      stored.noProfileSettings = profileSettings({ id: "", name: "", values: saved as Partial<Accommodations> });
+    else delete stored.noProfileSettings;
+  }
   return values;
 }
 

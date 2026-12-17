@@ -265,7 +265,7 @@ test.describe("Track M passes axe at the Largest size, in every theme", () => {
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
       await expect(page.locator("html")).toHaveAttribute("data-targets", "largest");
       await page.getByRole("button", { name: "Formula", exact: true }).click();
-      await page.mouse.click(420, 420);
+      await page.mouse.click(420, 260);
       const field = page.locator("math-field").first();
       await expect(field).toBeFocused();
       await page.getByRole("button", { name: "Math keyboard", exact: true }).click();

@@ -218,7 +218,7 @@ test.describe("one System of Equations object", () => {
     await page.keyboard.press("Enter");
     await expect.poll(() => selectedIds(page)).toHaveLength(1);
     // Chosen: the ring goes into its bar, first to Color.
-    await expect(label).toHaveText(/^Color/);
+    await expect(label).toHaveText(/^Style of/);
     await scanTo(/^System of equations tools/);
     await page.keyboard.press("Enter");
     await expect(label).toHaveText("Edit");

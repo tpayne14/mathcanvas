@@ -26,7 +26,7 @@ export interface ToolDockProps {
  * on every device, as in the design's Dock. Icons with a tooltip, or with Accessible sizes the name under
  * each. The tool in use is filled, lifted and `aria-pressed`. Similar tools share a flyout, and Shapes stands with the drawing tools (Pen, Highlighter, Eraser): Shapes stands
  * for Rectangle, Diamond, Oval, Line and Arrow (its kinds open in the tool style bar above, and R, D, O,
- * L and A still choose each). The dock is centered when it fits and scrolls sideways when it doesn't.
+ * L and A still choose each). The dock is centered when it fits; when it doesn't it wraps into rows, and on a phone it scrolls sideways instead.
  */
 export function ToolDock({ tool, onTool, onAdd, canvasReady, inert }: ToolDockProps) {
   const letters = useSettings((s) => s.letterShortcuts);
@@ -74,9 +74,15 @@ export function ToolDock({ tool, onTool, onAdd, canvasReady, inert }: ToolDockPr
       aria-label="Tools"
       data-floating-bar=""
       inert={inert}
-      className={`${ISLAND} relative z-(--mc-z-dock) max-w-full overflow-x-auto`}
+      className={`${ISLAND} relative z-(--mc-z-dock) max-w-full max-[47.99rem]:overflow-x-auto`}
     >
-      <div role="group" aria-label="Tools" className="flex w-max items-center gap-(--mc-size-gap)">
+      {/* On a phone the tools are one row that scrolls sideways; on anything wider they wrap into rows, so the dock never
+          scrolls sideways at large text or button sizes (the owner, 17 December 2026, T48). */}
+      <div
+        role="group"
+        aria-label="Tools"
+        className="flex w-max items-center gap-(--mc-size-gap) min-[48rem]:w-auto min-[48rem]:flex-wrap min-[48rem]:justify-center"
+      >
         {POINTERS.map(button)}
         {divider}
         {DRAWING.map(button)}

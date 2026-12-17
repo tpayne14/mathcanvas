@@ -4,7 +4,7 @@ import { useSettings } from "../../settings/settings";
 
 /**
  * Chooses an accommodation profile (roadmap 2.1): one choice sets text size, button size, motion, reading and
- * voice settings together. "No profile" stops using one and leaves the settings as they are. Profiles are made,
+ * voice settings together. "No profile" stops using one and puts back the settings from before one was chosen (what a profile changed goes with it). Profiles are made,
  * renamed and deleted in Settings, and stay on this device.
  */
 export function ProfileSelect({ className = "" }: { className?: string }) {
