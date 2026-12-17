@@ -60,6 +60,8 @@ export type BoardCommand =
   | { readonly kind: "zoom"; readonly how: "in" | "out" | "fit" | "reset" }
   /** "go to the toolbar": the keyboard focus moves to one region of the screen, as F6 does. */
   | { readonly kind: "goTo"; readonly region: RegionId }
+  /** "change color" opens the palette for the chosen color; "reset colors" puts every slot back (owner list item 16). */
+  | { readonly kind: "colorSlots"; readonly action: "edit" | "reset" }
   /** Make square: the selected graph squared up, so circles look round. */
   | { readonly kind: "square" }
   /** An equation or a table linked to a graph: the selected pair, or the one thing selected and the only graph. */
@@ -758,6 +760,23 @@ const BOARD_PHRASES = table<BoardCommand>([
     { kind: "goTo", region: "topBar" },
     ["go to the top bar", "go to top bar", "go to the top", "focus the top bar", "focus top bar"],
   ],
+  [
+    { kind: "colorSlots", action: "edit" },
+    [
+      "change color",
+      "change colour",
+      "change the color",
+      "change the chosen color",
+      "edit colors",
+      "edit colours",
+      "edit the colors",
+      "change colors",
+    ],
+  ],
+  [
+    { kind: "colorSlots", action: "reset" },
+    ["reset colors", "reset colours", "reset the colors", "put the colors back", "restore the colors"],
+  ],
   [{ kind: "zoom", how: "in" }, ["zoom in"]],
   [{ kind: "zoom", how: "out" }, ["zoom out"]],
   [
@@ -1344,6 +1363,8 @@ export const VOICE_COMMANDS: { readonly where: string; readonly rows: readonly [
       ["“add a system of equations”", "Open two empty boxes, one above the other, for two equations"],
       ["“plot y equals x squared”", "Add a function to the selected graph, or start a new graph with it"],
       ["“add graph”", "Start a new graph"],
+      ["“change color”, “edit colors”", "Open the palette for the chosen color, to change that place in the row"],
+      ["“reset colors”", "Put every color place back to its original"],
       [
         "“next special point”, “previous special point”",
         "In a graph's sound explorer: jump to the next or previous intercept or turning point and hear and read it",

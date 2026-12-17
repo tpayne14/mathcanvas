@@ -18,10 +18,12 @@ import {
   Type,
 } from "lucide-react";
 import { useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
-import { Search } from "lucide-react";
+import { ChevronDown, ChevronRight, Search } from "lucide-react";
 import { SegmentedControl } from "./base";
 import { describeInDocument } from "../doc/describe";
 import { frameContentsByFrame, frameOf, outlineOrder } from "../doc/frames";
+import { groupName, groupStrokes, type StrokeGroup } from "../canvas/svg/strokeGroups";
+import { colorName } from "../doc/palette";
 import { showsNumberLine } from "../math/numberLine";
 import { displayName, typeName } from "../doc/naming";
 import type { DocObject, ObjectId, WorkspaceDocument } from "../doc/types";
@@ -75,7 +77,19 @@ function iconFor(obj: DocObject): ReactNode {
   }
 }
 
-const outlineItemId = (id: ObjectId) => `outline-item-${id}`;
+const outlineItemId = (key: string) => `outline-item-${key}`;
+
+/**
+ * One line of the list: an object, a group of pen strokes written together (owner list item 32), or one stroke
+ * listed under its expanded group. A row's `key` is the object's id, or `g:` and the id of a group's first stroke.
+ */
+interface Row {
+  readonly key: string;
+  readonly ids: readonly ObjectId[];
+  readonly group?: StrokeGroup;
+  /** A stroke listed under its group. */
+  readonly child?: boolean;
+}
 
 /**
  * The accessible view of the board: every object as a listbox option, in
@@ -91,7 +105,7 @@ export function OutlinePanel({
   onNudge,
   focusRequest,
 }: OutlinePanelProps) {
-  const [activeId, setActiveId] = useState<ObjectId | null>(null);
+  const [activeId, setActiveId] = useState<string | null>(null);
   const [hasFocus, setHasFocus] = useState(false);
   const [seenSelection, setSeenSelection] = useState(selection);
   // Stacking order, with each frame followed by what's in it (shown indented under it).
@@ -117,41 +131,75 @@ export function OutlinePanel({
       : matching;
   const selected = new Set(selection);
 
+  // Pen strokes written together are one line (the list only: the document is unchanged); each group can be opened.
+  // While searching they stay single strokes, so a find matches what each is called.
+  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
+  const groups = words.length ? [] : groupStrokes(boardOrder.map((id) => doc.objects[id]!));
+  const groupOfId = new Map<ObjectId, StrokeGroup>(groups.flatMap((g) => g.ids.map((id) => [id, g] as const)));
+  const groupKey = (g: StrokeGroup) => `g:${g.ids[0]}`;
+  const rows: Row[] = [];
+  for (const id of order) {
+    const g = groupOfId.get(id);
+    if (!g) rows.push({ key: id, ids: [id] });
+    else if (id === g.ids[0]) {
+      rows.push({ key: groupKey(g), ids: g.ids, group: g });
+      if (opened.has(groupKey(g))) for (const m of g.ids) rows.push({ key: m, ids: [m], child: true });
+    }
+  }
+  const rowOf = new Map(rows.map((r) => [r.key, r] as const));
+  /** The row that shows an object: its own, or its closed group's. */
+  const keyOfId = (id: ObjectId): string => {
+    const g = groupOfId.get(id);
+    return g && !opened.has(groupKey(g)) ? groupKey(g) : id;
+  };
+  const toggleGroup = (key: string, open: boolean) =>
+    setOpened((prev) => {
+      const next = new Set(prev);
+      if (open) next.add(key);
+      else next.delete(key);
+      return next;
+    });
+
   // When the selection changes elsewhere (e.g. on the canvas), Tab into the
   // outline should land on it. Adjusted during render, not in an effect.
   if (seenSelection !== selection) {
     setSeenSelection(selection);
-    if (!hasFocus && selection[0]) setActiveId(selection[0]);
+    if (!hasFocus && selection[0]) setActiveId(keyOfId(selection[0]));
   }
 
   // Keep a valid roving tab stop: the active item, else the selection, else the first item.
   const tabStop =
-    activeId && doc.objects[activeId] ? activeId : (selection.find((id) => doc.objects[id]) ?? order[0] ?? null);
+    activeId && rowOf.has(activeId)
+      ? activeId
+      : (selection.map(keyOfId).find((key) => rowOf.has(key)) ?? rows[0]?.key ?? null);
 
   // Focusing the item makes it active through its onFocus handler.
   useEffect(() => {
-    if (focusRequest && doc.objects[focusRequest.id]) document.getElementById(outlineItemId(focusRequest.id))?.focus();
+    if (focusRequest && doc.objects[focusRequest.id])
+      document.getElementById(outlineItemId(keyOfId(focusRequest.id)))?.focus();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only react to new requests
   }, [focusRequest]);
 
-  const focusItem = (id: ObjectId) => {
-    setActiveId(id);
-    const el = document.getElementById(outlineItemId(id));
+  const focusItem = (key: string) => {
+    setActiveId(key);
+    const el = document.getElementById(outlineItemId(key));
     el?.focus();
     el?.scrollIntoView({ block: "nearest" });
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (!tabStop) return;
-    const index = order.indexOf(tabStop);
+    const index = rows.findIndex((r) => r.key === tabStop);
+    const row = rows[index];
+    if (!row) return;
     const go = (target: number, extend: boolean) => {
-      const id = order[Math.max(0, Math.min(order.length - 1, target))];
-      if (!id) return;
-      focusItem(id);
+      const to = rows[Math.max(0, Math.min(rows.length - 1, target))];
+      if (!to) return;
+      focusItem(to.key);
       if (event.ctrlKey && !extend) return; // Ctrl+arrow: move focus without changing the selection
-      onSelect(extend ? [...selection.filter((s) => s !== id), id] : [id]);
+      onSelect(extend ? [...selection.filter((s) => !to.ids.includes(s)), ...to.ids] : [...to.ids]);
     };
-    const targets = selection.length ? selection : [tabStop];
+    const targets = selection.length ? selection : row.ids;
 
     if (event.altKey && event.key.startsWith("Arrow")) {
       const step = event.shiftKey ? 1 : 10;
@@ -179,36 +227,44 @@ export function OutlinePanel({
         go(0, event.shiftKey);
         break;
       case "End":
-        go(order.length - 1, event.shiftKey);
+        go(rows.length - 1, event.shiftKey);
         break;
       case " ":
-        onSelect(selected.has(tabStop) ? selection.filter((id) => id !== tabStop) : [...selection, tabStop]);
+        onSelect(
+          row.ids.every((id) => selected.has(id))
+            ? selection.filter((id) => !row.ids.includes(id))
+            : [...selection, ...row.ids.filter((id) => !selected.has(id))],
+        );
+        break;
+      case "ArrowRight":
+      case "ArrowLeft":
+        // A group of strokes opens and closes like a tree item.
+        if (!row.group) return;
+        toggleGroup(row.key, event.key === "ArrowRight");
         break;
       case "a":
         if (!(event.ctrlKey || event.metaKey)) return;
-        onSelect(order);
+        onSelect([...new Set(rows.flatMap((r) => r.ids))]);
         break;
       case "Escape":
         if (selection.length === 0) return;
         onSelect([]);
         break;
       case "Enter":
-        onEdit(tabStop);
+        onEdit(row.ids[0]!);
         break;
       case "F2":
-        onRename(tabStop);
+        onRename(row.ids[0]!);
         break;
       case "Delete":
       case "Backspace": {
         // Land on the nearest object that survives, so focus is never lost.
         const doomed = new Set(targets);
-        const after = order.slice(index + 1).find((id) => !doomed.has(id));
-        const before = order
-          .slice(0, index)
-          .reverse()
-          .find((id) => !doomed.has(id));
+        const survives = (r: Row) => !r.ids.some((id) => doomed.has(id));
+        const after = rows.slice(index + 1).find(survives);
+        const before = rows.slice(0, index).reverse().find(survives);
         onDelete(targets);
-        const next = after ?? before;
+        const next = (after ?? before)?.key;
         if (next) {
           setActiveId(next);
           requestAnimationFrame(() => document.getElementById(outlineItemId(next))?.focus());
@@ -257,8 +313,8 @@ export function OutlinePanel({
             />
           </div>
           <p id="outline-help" className="sr-only">
-            Arrow keys: move between objects. Enter: edit. F2: rename. Delete: remove. Alt + arrow keys: move on the
-            board.
+            Arrow keys: move between objects; on a group of strokes, right and left arrows list or hide each stroke.
+            Enter: edit. F2: rename. Delete: remove. Alt + arrow keys: move on the board.
           </p>
           <div
             id="outline"
@@ -274,33 +330,41 @@ export function OutlinePanel({
             className="relative flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2.5 py-2"
           >
             {order.length === 0 ? <p className="m-0 px-2.5 py-2 text-muted">Nothing matches “{query}”.</p> : null}
-            {order.map((id) => {
-              const obj = doc.objects[id]!;
-              const isSelected = selected.has(id);
-              const name = displayName(obj);
-              const kind = typeName(obj);
-              const inFrame = sort === "board" && !words.length && Boolean(frameOf(doc, obj));
+            {rows.map((row) => {
+              const { key, group } = row;
+              const obj = doc.objects[row.ids[0]!]!;
+              const isSelected = row.ids.every((id) => selected.has(id));
+              const name = group ? groupName(group) : displayName(obj);
+              const kind = group ? "Group" : typeName(obj);
+              const inFrame = !group && sort === "board" && !words.length && Boolean(frameOf(doc, obj));
+              const isOpen = group ? opened.has(key) : undefined;
               return (
                 <div
-                  key={id}
-                  id={outlineItemId(id)}
+                  key={key}
+                  id={outlineItemId(key)}
                   role="option"
                   aria-selected={isSelected}
-                  aria-describedby={`${outlineItemId(id)}-desc`}
-                  tabIndex={id === tabStop ? 0 : -1}
+                  aria-describedby={`${outlineItemId(key)}-desc`}
+                  tabIndex={key === tabStop ? 0 : -1}
                   onKeyDown={onKeyDown}
-                  onFocus={() => setActiveId(id)}
+                  onFocus={() => setActiveId(key)}
                   onClick={(e) => {
-                    setActiveId(id);
+                    setActiveId(key);
                     const additive = e.ctrlKey || e.metaKey || e.shiftKey;
-                    onSelect(additive ? (isSelected ? selection.filter((s) => s !== id) : [...selection, id]) : [id]);
+                    onSelect(
+                      additive
+                        ? isSelected
+                          ? selection.filter((s) => !row.ids.includes(s))
+                          : [...selection.filter((s) => !row.ids.includes(s)), ...row.ids]
+                        : [...row.ids],
+                    );
                   }}
-                  onDoubleClick={() => onEdit(id)}
+                  onDoubleClick={() => onEdit(row.ids[0]!)}
                   className={`flex min-h-(--mc-size-target) shrink-0 cursor-pointer items-center gap-2.5 rounded-(--mc-radius-sm) ps-2.5 pe-2 text-[0.9375rem] ${
                     isSelected
                       ? "bg-selected font-bold shadow-[inset_0_0_0_2px_var(--mc-accent)]"
                       : "hover:bg-surface-2"
-                  } ${inFrame ? "ms-7" : ""}`}
+                  } ${inFrame || row.child ? "ms-7" : ""}`}
                 >
                   <span aria-hidden="true" className="flex shrink-0 text-muted">
                     {iconFor(obj)}
@@ -314,9 +378,26 @@ export function OutlinePanel({
                   {name !== kind ? (
                     <span className="ms-auto shrink-0 text-(length:--mc-text-sm) font-normal text-muted">{kind}</span>
                   ) : null}
+                  {group ? (
+                    // The pointer's way to open the group; the keyboard's is the right and left arrows (said in the
+                    // description), so this is not a second tab stop.
+                    <span
+                      aria-hidden="true"
+                      data-testid="stroke-group-toggle"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleGroup(key, !isOpen);
+                      }}
+                      className="flex size-(--mc-size-target) shrink-0 items-center justify-center rounded-(--mc-radius-sm) text-muted hover:bg-surface-2"
+                    >
+                      {isOpen ? <ChevronDown size={18} /> : <ChevronRight size={18} />}
+                    </span>
+                  ) : null}
                   {/* Hidden from the name, but still read as the description via aria-describedby. */}
-                  <span id={`${outlineItemId(id)}-desc`} aria-hidden="true" className="sr-only">
-                    {describeInDocument(doc, obj, contents.get(id))}
+                  <span id={`${outlineItemId(key)}-desc`} aria-hidden="true" className="sr-only">
+                    {group
+                      ? `${group.ids.length} ${group.highlighter ? "highlighter" : "pen"} strokes written together, ${colorName(group.color).toLowerCase()}. ${isOpen ? "Left arrow hides each stroke." : "Right arrow lists each stroke."}`
+                      : describeInDocument(doc, obj, contents.get(row.ids[0]!))}
                   </span>
                 </div>
               );

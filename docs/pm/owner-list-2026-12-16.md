@@ -87,6 +87,8 @@ Plan:
 4. The Reset button (small, still 44 px, "Reset colors") appears only when any slot of this tool is not the default; it restores them all and says so.
 5. Tests: unit tests of the slot store and reset; an e2e test that clicks the chosen color twice, changes a slot, sees it used for the next stroke, resets, and checks Reset has gone. Add the palette's key hint.
 
+Follow-up (17 December): the voice and command box ways in were added: "change color" / "edit colors" opens the palette for the chosen color, and "reset colors" puts every slot back (`src/voice/colorSlotCommands.ts`, tests in `commands.test.ts` and `colorSlotCommands.test.ts`; listed in the voice help).
+
 ### P2. Show functions on a graph (Plan, Sonnet)
 
 - [ ] **28.**
@@ -103,7 +105,7 @@ Plan:
 
 ### P3. Grouping pen strokes in the list drawer (Plan, Sonnet)
 
-- [ ] **32.**
+- [x] **32.**
 
 The owner's wish: in the list drawer, pen and highlighter strokes that belong together are one entry, not one per stroke.
 
@@ -112,6 +114,8 @@ Plan:
 1. The grouping is computed for the list only; it changes nothing in the document. Write it as a pure function in `src/canvas/svg/` or `src/doc/` with unit tests: strokes group when they have the same tool, color and width, and each is within a gap (about 1.5 × the stroke height of the group, or a fixed board distance) of another stroke in the group, and they were drawn within a few seconds of each other or next to each other in the board order. Use a union-find over the strokes' padded bounding boxes so it stays fast with hundreds of strokes.
 2. A group shows as one entry ("Pen writing, 7 strokes, blue") that selects all its strokes; it can be expanded to list each stroke. Single strokes show as now.
 3. The reading order and the screen reader descriptions use the same grouping, so a word written with the pen is one thing to step over.
+   Built (17 December): `src/canvas/svg/strokeGroups.ts`, used by `src/ui/OutlinePanel.tsx`. Strokes group when they sit next to each other in the list with nothing between, share tool, color, width, frame and lock, and are within about one stroke height of another in the group (there is no stroke time in the document, so board order stands in for it). A group is one entry, "Pen writing, 7 strokes, blue", that selects, deletes and moves all its strokes; Right and Left arrows (or the chevron) list or hide each stroke. Searching lists single strokes. Not done: the Tab reading order (item 3 below) still steps through every stroke.
+
 4. Tests: unit tests for the grouping (a written word groups, two separate words don't, different colors don't); an e2e test that writes a few strokes and checks one entry in the list.
 
 ### P4. Resizing a multi-selection together (Plan, Sonnet; after S4)

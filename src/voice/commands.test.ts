@@ -616,3 +616,15 @@ describe("go to a part of the screen", () => {
     expect(board(said)).toEqual({ kind: "goTo", region });
   });
 });
+
+describe("change and reset the color slots", () => {
+  it.each([
+    ["change color", "edit"],
+    ["Change the color.", "edit"],
+    ["edit colors", "edit"],
+    ["reset colors", "reset"],
+    ["Reset the colors", "reset"],
+  ])("%s", (said, action) => {
+    expect(board(said)).toEqual({ kind: "colorSlots", action });
+  });
+});
