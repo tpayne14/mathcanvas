@@ -41,7 +41,7 @@ export function linkedFunctions(
   doc: WorkspaceDocument,
   graph: Pick<Graph, "id" | "functions">,
   /** An equation's text as it is being typed, before it is saved: it is used in place of the saved text. */
-  draft?: { readonly id: ObjectId; readonly latex: string } | null,
+  draft?: Readonly<Record<ObjectId, string>> | null,
 ): GraphFunction[] {
   return (
     equationsLinkedTo(doc, graph.id)
@@ -49,10 +49,10 @@ export function linkedFunctions(
         eq.type === "system"
           ? // A system adds one function for each of its rows, in its own order, with ids that stay as rows come and go.
             eq.rows
-              .map((row) => ({ id: `${eq.id}:${row.id}`, latex: draft?.id === row.id ? draft.latex : row.latex }))
+              .map((row) => ({ id: `${eq.id}:${row.id}`, latex: draft?.[row.id] ?? row.latex }))
               .filter((row) => row.latex.trim())
               .map((row) => ({ ...row, whole: true }))
-          : [{ id: eq.id, latex: draft?.id === eq.id ? draft.latex : eq.latex, whole: false }],
+          : [{ id: eq.id, latex: draft?.[eq.id] ?? eq.latex, whole: false }],
       )
       .filter((eq) => eq.latex.trim())
       // A system of equations adds one function for each of its equations: both lines are drawn.

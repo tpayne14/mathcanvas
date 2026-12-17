@@ -1,5 +1,5 @@
 import type { MathfieldElement } from "mathlive";
-import { Calculator, Frame as FrameIcon, Grid2x2, FileUp, Image as ImageIcon, Layers } from "lucide-react";
+import { Braces, Calculator, Frame as FrameIcon, Grid2x2, FileUp, Image as ImageIcon, Layers } from "lucide-react";
 import { useId, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { DEFAULT_BOX_SIZE, DEFAULT_GEOMETRY_SIZE, DEFAULT_GRAPH_SIZE, DEFAULT_LINE_LENGTH } from "../doc/factories";
 import { TEMPLATES, templateInfo, type TemplateId } from "../doc/templates";
@@ -16,6 +16,7 @@ export type AddKind =
   | "text"
   | "equation"
   | "system"
+  | "functionSystem"
   | "graph"
   | "numberLine"
   | "geometry"
@@ -38,6 +39,12 @@ const KINDS: { value: AddKind; label: string; adds: string; icon: ReactNode }[] 
   { value: "text", label: "Text", adds: "text", icon: TOOL_INFO.text.icon },
   { value: "equation", label: "Formula", adds: "formula", icon: TOOL_INFO.formula.icon },
   { value: "system", label: "System", adds: "system of equations", icon: TOOL_INFO.formula.icon },
+  {
+    value: "functionSystem",
+    label: "Function system",
+    adds: "function system",
+    icon: <Braces size={20} />,
+  },
   { value: "graph", label: "Graph", adds: "graph", icon: TOOL_INFO.graph.icon },
   { value: "numberLine", label: "Number line", adds: "number line", icon: TOOL_INFO.numberLine.icon },
   { value: "table", label: "Table", adds: "table", icon: TOOL_INFO.table.icon },
@@ -189,6 +196,7 @@ function AddForm({
     kind !== "system" &&
     kind !== "table" &&
     kind !== "tiles" &&
+    kind !== "functionSystem" &&
     kind !== "calculator" &&
     kind !== "template" &&
     kind !== "worksheet" &&
@@ -385,6 +393,12 @@ function AddForm({
         <p className="text-muted">
           An empty set of algebra tiles. Its bar has an Add tile menu for 1, x and x squared tiles, each positive or
           negative, and you can say “add two x tiles”.
+        </p>
+      ) : kind === "functionSystem" ? (
+        <p className="text-muted">
+          A system of functions: two empty function boxes under a brace, with buttons to add and delete a function. Link
+          it to a graph (Connect to… in its More menu) to put all its functions on that graph, or say “add a system of
+          functions”.
         </p>
       ) : kind === "table" ? (
         <p className="text-muted">

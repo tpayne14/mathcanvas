@@ -13,7 +13,8 @@ import { Button } from "./base";
 import { focusField } from "./focusField";
 import { rememberedTextSize } from "../settings/settings";
 import { setEquationDraft } from "./canvasEditing";
-import type { InlineEdit, Placed } from "./inlineEdit";
+import { newSystemEdit, type InlineEdit, type Placed } from "./inlineEdit";
+import { functionKind } from "./system/functionKind";
 import type { PlacementTool } from "./tools";
 import { onVirtualReturn } from "./math/virtualReturn";
 import { useKeyboardInset } from "./math/useKeyboardInset";
@@ -82,6 +83,10 @@ export function PlacementLayer(props: {
     if (!drag || !view) return;
     setDrag(null);
     const start = view.toScene(drag.x0, drag.y0);
+    if (tool === "formula" && functionKind() === "system") {
+      onPlace(newSystemEdit(start));
+      return;
+    }
     if (tool === "formula") {
       onPlace({
         kind: "formula",

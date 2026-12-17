@@ -24,6 +24,7 @@ import {
   type ShapeKind,
   type Size,
   type System,
+  type SystemFunction,
   type Table,
   type TileCounts,
   type Tiles,
@@ -364,6 +365,8 @@ export function createEquation(init: {
 export function createSystem(init: {
   /** The LaTeX of each function; two empty ones if none are given. */
   functions?: readonly string[];
+  /** The functions with their ids, when they are known already (a system typed on the board); wins over `functions`. */
+  rows?: readonly SystemFunction[];
   position: Point;
   fontSize?: number;
   label?: string;
@@ -377,7 +380,9 @@ export function createSystem(init: {
     rotation: 0,
     label: init.label ?? "",
     style: DEFAULT_STYLE,
-    rows: latexes.map((latex) => ({ id: newId(), latex })),
+    rows: init.rows?.length
+      ? init.rows.map((r) => ({ id: r.id, latex: r.latex }))
+      : latexes.map((latex) => ({ id: newId(), latex })),
     fontSize: init.fontSize ?? DEFAULT_EQUATION_FONT_SIZE,
   };
 }

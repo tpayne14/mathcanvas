@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { createFrame, createGraph, createShape, createTable, createText, createTiles } from "../../doc/factories";
+import {
+  createFrame,
+  createGraph,
+  createShape,
+  createSystem,
+  createTable,
+  createText,
+  createTiles,
+} from "../../doc/factories";
 import { barActions, showsMoveAndResize, type BarContext } from "./contextBarActions";
 
 const can = {
@@ -65,6 +73,36 @@ describe("what a context bar offers", () => {
       "more",
       "delete",
     ]);
+  });
+});
+
+describe("a system's bar (P6)", () => {
+  const system = createSystem({ id: "sys", position: { x: 0, y: 0 }, functions: ["y=x", "y=2x"] });
+  const one = createSystem({ id: "one", position: { x: 0, y: 0 }, functions: ["y=x"] });
+
+  it("offers Edit, Add function, Link to graph, Delete function, text size, Read aloud, More and Delete", () => {
+    expect(barActions(context([system]))).toEqual([
+      "edit",
+      "addFunction",
+      "linkSystem",
+      "removeFunction",
+      "textSize",
+      "readAloud",
+      "more",
+      "delete",
+    ]);
+  });
+
+  it("offers no Delete function when only one is left", () => {
+    expect(barActions(context([one]))).not.toContain("removeFunction");
+    expect(barActions(context([one]))).toContain("addFunction");
+  });
+
+  it("shares the text size with a text, and nothing of its own with a selection of several", () => {
+    const list = barActions(context([system, text]));
+    expect(list).toContain("textSize");
+    expect(list).not.toContain("addFunction");
+    expect(list).not.toContain("linkSystem");
   });
 });
 

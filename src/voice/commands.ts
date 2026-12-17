@@ -52,6 +52,10 @@ export type BoardCommand =
   | { readonly kind: "read"; readonly what: "selection" | "board" }
   /** `latex` is "" when no math was said: the field opens empty. */
   | { readonly kind: "addEquation" | "addGraph" | "plot"; readonly latex: string }
+  /** A system of functions (Phase 2, P6): two empty functions under a brace, typed in the middle of the view. */
+  | { readonly kind: "addSystem" }
+  /** The selected system gets one more function, or loses the one it was last in (the last one can't go). */
+  | { readonly kind: "systemFunction"; readonly what: "add" | "remove" }
   | { readonly kind: "addShape"; readonly shape: ShapeWord }
   | { readonly kind: "addText"; readonly words: string }
   | { readonly kind: "select"; readonly target: SelectTarget }
@@ -405,6 +409,37 @@ const BOARD_PHRASES = table<BoardCommand>([
   [
     { kind: "addEquation", latex: EMPTY_SYSTEM },
     ["add system", "add a system", "add a system of equations", "add system of equations", "new system"],
+  ],
+  [
+    { kind: "addSystem" },
+    [
+      "add a function system",
+      "add function system",
+      "new function system",
+      "add a system of functions",
+      "add system of functions",
+      "new system of functions",
+    ],
+  ],
+  [
+    { kind: "systemFunction", what: "add" },
+    [
+      "add a function to the system",
+      "add function to the system",
+      "add a function to system",
+      "add function to system",
+      "one more function in the system",
+    ],
+  ],
+  [
+    { kind: "systemFunction", what: "remove" },
+    [
+      "delete a function from the system",
+      "delete function from the system",
+      "remove a function from the system",
+      "remove function from the system",
+      "delete a function from system",
+    ],
   ],
   [{ kind: "undo" }, ["undo", "undo that", "undo it", "undo last", "undo the last thing", "scratch that", "un do"]],
   [{ kind: "redo" }, ["redo", "redo that", "redo it", "re do"]],
@@ -1361,6 +1396,14 @@ export const VOICE_COMMANDS: { readonly where: string; readonly rows: readonly [
     rows: [
       ["“add equation” (or “add equation x squared plus 1”)", "Type an equation in the middle of the view"],
       ["“add a system of equations”", "Open two empty boxes, one above the other, for two equations"],
+      [
+        "“add a system of functions”",
+        "Open two empty function boxes under a brace; plot them all by linking the system to a graph",
+      ],
+      [
+        "“add a function to the system”, “delete a function from the system”",
+        "Change the selected system, one function at a time",
+      ],
       ["“plot y equals x squared”", "Add a function to the selected graph, or start a new graph with it"],
       ["“add graph”", "Start a new graph"],
       ["“change color”, “edit colors”", "Open the palette for the chosen color, to change that place in the row"],

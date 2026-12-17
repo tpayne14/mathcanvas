@@ -108,6 +108,9 @@ export function allSuggestions(): Suggestion[] {
       "two equations simultaneous linear substitution elimination",
       { kind: "addEquation", latex: EMPTY_SYSTEM },
     ),
+    board("add-function-system", "Add a system of functions", "Add", "function system brace several graph plot", {
+      kind: "addSystem",
+    }),
     board("add-graph", "Add a graph", "Add", "plot function chart", { kind: "addGraph", latex: "" }),
     board("add-text", "Add text", "Add", "type write words note", { kind: "addText", words: "" }),
     {

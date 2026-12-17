@@ -335,7 +335,7 @@ export function ContextBar({
           },
         ]
       : []),
-    ...(only && (only.type === "equation" || only.type === "table" || only.type === "graph")
+    ...(only && (only.type === "equation" || only.type === "system" || only.type === "table" || only.type === "graph")
       ? [
           {
             label: "Connect to…",
@@ -563,12 +563,18 @@ export function ContextBar({
                 const sizes = objects.map((o) => ({
                   id: o.id,
                   size: stepFontSize(
-                    (o.type === "text" || o.type === "equation" || o.type === "shape" ? o.fontSize : 20) ?? 20,
+                    (o.type === "text" || o.type === "equation" || o.type === "system" || o.type === "shape"
+                      ? o.fontSize
+                      : 20) ?? 20,
                     d,
                   ),
                 }));
                 if (only) {
-                  if (only.type !== "shape") rememberTextSize(only.type as "text" | "equation", sizes[0]!.size);
+                  if (only.type !== "shape")
+                    rememberTextSize(
+                      only.type === "system" ? "equation" : (only.type as "text" | "equation"),
+                      sizes[0]!.size,
+                    );
                   onFontSize!(only.id, sizes[0]!.size);
                 } else onFontSizes!(sizes);
                 announce(only ? `Text size ${sizes[0]!.size}` : `Text size changed for ${objects.length} objects`);
@@ -583,9 +589,16 @@ export function ContextBar({
   const render: Partial<Record<BarAction, () => ReactNode>> = {
     edit: () =>
       action(only!.type === "geometry" ? "Edit shape" : "Edit", <Pencil size={18} />, () => onEdit!(only!.id), {
-        primary: only!.type !== "equation",
+        primary: only!.type !== "equation" && only!.type !== "system",
       }),
     solve: () => action("Solve", <ListChecks size={18} />, () => onCommand!("solve"), { primary: true }),
+    addFunction: () =>
+      action("Add function", <Plus size={18} />, () => onCommand!("add a function to the system"), { primary: true }),
+    removeFunction: () =>
+      action("Delete function", <Minus size={18} />, () => onCommand!("delete a function from the system"), {
+        primary: true,
+      }),
+    linkSystem: () => action("Link to graph", <Cable size={18} />, () => openConnectDialog(only!.id, "connect")),
     listen: () => action("Listen", <Headphones size={18} />, () => onCommand!("play")),
     makeSquare: () => action("Make square", <Square size={18} />, () => onCommand!("make square")),
     editText: () => action("Edit", <Pencil size={18} />, () => canvas.current?.edit(only!.id), { primary: true }),

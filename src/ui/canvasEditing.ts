@@ -17,7 +17,7 @@ export interface CanvasEditing {
    * An equation's text as it is typed on the board, before it is saved: a graph linked to the equation shows
    * it as it changes (Phase 2, step G4). Null when none is being typed.
    */
-  readonly equationDraft: { readonly id: ObjectId; readonly latex: string } | null;
+  readonly equationDraft: Readonly<Record<ObjectId, string>> | null;
 }
 
 export const useCanvasEditing = create<CanvasEditing>(() => ({
@@ -39,7 +39,12 @@ export function stopEditing() {
   useCanvasEditing.setState({ id: null, draft: null, parameters: null, equationDraft: null });
 }
 
-/** The equation `id` has this text typed in it so far (null: no longer being typed). */
+/** The equation (or system function) `id` has this text typed in it so far (null: no longer being typed). */
 export function setEquationDraft(id: ObjectId, latex: string | null) {
-  useCanvasEditing.setState({ equationDraft: latex === null ? null : { id, latex } });
+  useCanvasEditing.setState((s) => {
+    // Several can be typed at once (a system's functions), each under its own id.
+    const { [id]: _was, ...others } = s.equationDraft ?? {};
+    const next = latex === null ? others : { ...others, [id]: latex };
+    return { equationDraft: Object.keys(next).length ? next : null };
+  });
 }

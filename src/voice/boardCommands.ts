@@ -35,7 +35,8 @@ import {
   zeroPairs,
   DEFAULT_TILE_UNIT,
 } from "../doc/tiles";
-import { NO_TILES, pagesOf, XBOX_MAX } from "../doc/types";
+import { NO_TILES, pagesOf, SYSTEM_FUNCTIONS_MAX, XBOX_MAX } from "../doc/types";
+import { focusedFunctionOf } from "../ui/system/functionKind";
 import {
   BOX_LABELS,
   DEFAULT_XBOX_UNIT,
@@ -93,6 +94,8 @@ export interface BoardContext {
   openGeometry(id: ObjectId): void;
   /** Adds an empty geometry in the middle of the view and opens it in Geometry mode. */
   newGeometry(): void;
+  /** A new system of functions, typed in the middle of the view. */
+  newSystem(): void;
   /** Opens an equation to solve step by step. */
   openSolving(id: ObjectId): void;
   read(text: string): void;
@@ -194,6 +197,7 @@ const KINDS: [RegExp, Kind][] = [
   ],
   [/^frames?$/, { singular: "frame", plural: "frames", is: (o) => o.type === "frame" }],
   [/^(?:equations?|formulas?)$/, { singular: "equation", plural: "equations", is: (o) => o.type === "equation" }],
+  [/^(?:function )?systems?$/, { singular: "system", plural: "systems", is: (o) => o.type === "system" }],
   [/^(?:texts?|text box(?:es)?|notes?)$/, { singular: "text box", plural: "text boxes", is: (o) => o.type === "text" }],
   [
     /^(?:rectangles?|squares?|box(?:es)?)$/,
@@ -462,8 +466,11 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
     }
     case "connectDialog": {
       const only = selection.length === 1 ? doc.objects[selection[0]!] : undefined;
-      if (!only || (only.type !== "equation" && only.type !== "table" && only.type !== "graph"))
-        return { ok: false, message: "Select one equation, graph or table to connect." };
+      if (
+        !only ||
+        (only.type !== "equation" && only.type !== "system" && only.type !== "table" && only.type !== "graph")
+      )
+        return { ok: false, message: "Select one equation, system, graph or table to connect." };
       openConnectDialog(only.id, command.mode);
       return {
         ok: true,
@@ -1181,7 +1188,7 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
     case "linkGraph": {
       const chosen = selected(doc, selection);
       const graphs = doc.order.map((id) => doc.objects[id]).filter((o) => o?.type === "graph");
-      const isSource = (o: DocObject) => o.type === "equation" || o.type === "table";
+      const isSource = (o: DocObject) => o.type === "equation" || o.type === "system" || o.type === "table";
       const source =
         chosen.length === 2 ? chosen.find(isSource) : chosen.length === 1 ? chosen.find(isSource) : undefined;
       let named: DocObject | undefined;
@@ -1204,11 +1211,29 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
             : "There's no graph to link to. Say “add graph” first.",
         };
       }
-      if (graph.display === "numberLine" && source.type === "equation") {
+      if (graph.display === "numberLine" && (source.type === "equation" || source.type === "system")) {
         return {
           ok: false,
-          message: `${displayName(graph)} is a number line: an equation can only follow on a graph.`,
+          message: `${displayName(graph)} is a number line: ${source.type === "system" ? "a system" : "an equation"} can only follow on a graph.`,
         };
+      }
+      if (source.type === "system") {
+        // A system joins a graph through its one port, as an equation does: the graph shows all its functions.
+        const link = { from: { object: source.id }, to: { object: graph.id } };
+        if (linksOf(doc).some((l) => linkKey(l) === linkKey(link)))
+          return {
+            ok: true,
+            message: `${displayName(source)} is linked to ${displayName(graph)} already`,
+            announce: true,
+          };
+        const made = actions.connect(link);
+        return made.ok
+          ? {
+              ok: true,
+              message: lastChange(ctx, `Linked ${displayName(source)} to ${displayName(graph)}`),
+              announce: false,
+            }
+          : { ok: false, message: made.message };
       }
       if (!actions.linkGraph(source.id, graph.id)) {
         return {
@@ -1226,8 +1251,14 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
 
     case "unlinkGraph": {
       const only = selection.length === 1 ? doc.objects[selection[0]!] : undefined;
-      if (only?.type !== "equation" && only?.type !== "table") {
-        return { ok: false, message: "Select the equation or table first, like “select equation 1”." };
+      if (only?.type !== "equation" && only?.type !== "system" && only?.type !== "table") {
+        return { ok: false, message: "Select the equation, system or table first, like “select equation 1”." };
+      }
+      if (only.type === "system") {
+        const link = linksOf(doc).find((l) => l.from.object === only.id);
+        if (!link || !actions.disconnect(link))
+          return { ok: true, message: `${displayName(only)} isn't linked to a graph`, announce: true };
+        return { ok: true, message: lastChange(ctx, `Unlinked ${displayName(only)}`), announce: false };
       }
       if (!actions.unlinkGraph(only.id)) {
         return { ok: true, message: `${displayName(only)} isn't linked to a graph`, announce: true };
@@ -1249,6 +1280,36 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
       }
       ctx.openGeometry(geometry.id);
       return { ok: true, message: `Opened ${displayName(geometry)} in Geometry mode`, announce: false };
+    }
+
+    case "addSystem":
+      ctx.newSystem();
+      return {
+        ok: true,
+        message: "New system: type each function, then say “done” or press Enter on the last one.",
+        announce: true,
+      };
+
+    case "systemFunction": {
+      const only = selection.length === 1 ? doc.objects[selection[0]!] : undefined;
+      const systems = doc.order.map((id) => doc.objects[id]).filter((o) => o?.type === "system");
+      const system = only?.type === "system" ? only : systems.length === 1 ? systems[0] : undefined;
+      if (system?.type !== "system") return { ok: false, message: "Select a system first, like “select system 1”." };
+      if (command.what === "add") {
+        const added = actions.addSystemFunction(system.id);
+        return added
+          ? (ctx.editOnBoard(system.id, added),
+            { ok: true, message: lastChange(ctx, `Added function ${system.rows.length + 1}`), announce: false })
+          : { ok: false, message: `A system holds at most ${SYSTEM_FUNCTIONS_MAX} functions.` };
+      }
+      if (system.rows.length <= 1) return { ok: false, message: "A system keeps at least one function." };
+      const row = system.rows.find((r) => r.id === focusedFunctionOf(system.id)) ?? system.rows.at(-1)!;
+      actions.removeSystemFunction(system.id, row.id);
+      return {
+        ok: true,
+        message: lastChange(ctx, `Deleted function ${system.rows.indexOf(row) + 1}`),
+        announce: false,
+      };
     }
 
     case "addGeometry":

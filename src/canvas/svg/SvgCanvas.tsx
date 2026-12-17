@@ -258,7 +258,7 @@ function menuItems(
   if (
     can.graphLink &&
     chosen.length === 2 &&
-    chosen.some((o) => o.type === "equation") &&
+    chosen.some((o) => o.type === "equation" || o.type === "system") &&
     chosen.some((o) => o.type === "graph")
   )
     entries.push(["linkFunction", "Link Function to Graph", { groupStart: true, ...off(none) }]);
@@ -577,7 +577,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
         return;
       case "linkFunction": {
         const picked = chosen.map((id) => objectOf(doc, id)).filter(Boolean);
-        const equation = picked.find((o) => o?.type === "equation");
+        const equation = picked.find((o) => o?.type === "equation" || o?.type === "system");
         const graph = picked.find((o) => o?.type === "graph");
         if (picked.length === 2 && equation && graph) latest.current.onLinkFunction?.(equation.id, graph.id);
         else announce("Select one equation and one graph to link the equation to the graph.");

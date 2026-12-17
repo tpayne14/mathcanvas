@@ -16,7 +16,9 @@ export function copiedMath(text: string): string[] {
         : []
       : o.type === "graph"
         ? o.functions.map((f) => f.latex).filter((l) => l.trim())
-        : [],
+        : o.type === "system"
+          ? o.rows.map((r) => r.latex).filter((l) => l.trim())
+          : [],
   );
 }
 

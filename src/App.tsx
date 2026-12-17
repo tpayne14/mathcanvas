@@ -47,6 +47,7 @@ import type {
   ObjectStyle,
   Link,
   Port,
+  SystemFunction,
   Table,
 } from "./doc/types";
 import { ErrorBoundary } from "./ui/ErrorBoundary";
@@ -107,8 +108,16 @@ import { InteractiveGraphing } from "./ui/graphing/InteractiveGraphing";
 import { GeometryMode } from "./ui/geometry/GeometryMode";
 import { SolveSteps } from "./ui/solving/SolveSteps";
 import { pasteMathIntoFields } from "./ui/math/pasteMath";
-import { centredEdit, centredPlacement, type InlineEdit, type Placed } from "./ui/inlineEdit";
+import {
+  centredEdit,
+  centredPlacement,
+  newSystemEdit,
+  type InlineEdit,
+  type Placed,
+  type SystemEdit,
+} from "./ui/inlineEdit";
 import { InlineMathEditor, PlacementLayer } from "./ui/Placement";
+import { InlineSystemEditor } from "./ui/SystemEditor";
 import { LinkIcon } from "./ui/LinkIcon";
 import { boardSize, readPicture } from "./ui/pictures";
 import { ContextBar } from "./ui/shell/ContextBar";
@@ -117,6 +126,7 @@ import { workspaceOf } from "./ui/shell/workspaces";
 import { OpenLink } from "./ui/OpenLink";
 import { SelectionStyle, type TextStyleKey } from "./ui/shell/SelectionStyle";
 import { ToolStyleBar } from "./ui/shell/ToolStyleBar";
+import { FunctionFlyout } from "./ui/shell/FunctionFlyout";
 import { VoiceStrip } from "./ui/VoiceControls";
 import { useFullscreen } from "./ui/useFullscreen";
 import { runBoardCommand, type BoardContext } from "./voice/boardCommands";
@@ -280,7 +290,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   // the canvas takes the click or drag, then the math is typed right there.
   const [placement, setPlacement] = useState<PlacementTool | null>(null);
   const [inlineEdit, setInlineEdit] = useState<{
-    edit: InlineEdit;
+    edit: InlineEdit | SystemEdit;
     at: { x: number; y: number };
     zoom: number;
   } | null>(null);
@@ -561,6 +571,14 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
       announce("That graph is a number line. An equation can only follow on a graph.");
       return;
     }
+    if (store.getState().doc.objects[equation]?.type === "system") {
+      const made = actions.connect({ from: { object: equation }, to: { object: graph } });
+      announce(
+        made.ok ? "Linked the system to the graph. The graph shows all its functions as you type." : made.message,
+      );
+      if (made.ok) canvas.current?.focus();
+      return;
+    }
     if (actions.linkGraph(equation, graph)) {
       announce("Linked the equation to the graph. The graph follows it as you type.");
       canvas.current?.focus();
@@ -726,14 +744,14 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   };
 
   /** Starts typing a formula or a graph's function on the board. The tool goes back to Select, like Excalidraw's. */
-  const startInlineEdit = (edit: InlineEdit) => {
+  const startInlineEdit = (edit: InlineEdit | SystemEdit) => {
     edits.current++;
     setPlacement(null);
     const view = canvas.current;
     if (!view) return;
     setInlineEdit({ edit, at: view.toClient(edit.position), zoom: view.getZoom() });
     // The equation hides under the field while it's being edited.
-    if (edit.kind === "formula" && edit.id) startEditing(edit.id);
+    if ((edit.kind === "formula" || edit.kind === "system") && edit.id) startEditing(edit.id);
   };
 
   /** What a placement tool placed: math to type right there, or a new geometry, opened in Geometry mode. */
@@ -808,7 +826,17 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     const obj = store.getState().doc.objects[id];
     if (obj?.type === "graph") startGraphEdit(id, addFunction);
     else if (obj?.type === "geometry") openGeometry(id);
-    else if (obj?.type === "equation" && obj.solving?.steps.length) openSolving(id);
+    else if (obj?.type === "system") {
+      startInlineEdit({
+        kind: "system",
+        position: obj.position,
+        fontSize: obj.fontSize,
+        rows: obj.rows,
+        id: obj.id,
+        // A function just added (by the bar or by voice) is where the cursor starts.
+        ...(addFunction && obj.rows.some((r) => r.id === addFunction) ? { focusRow: addFunction } : {}),
+      });
+    } else if (obj?.type === "equation" && obj.solving?.steps.length) openSolving(id);
     else if (obj?.type === "equation") {
       startInlineEdit({
         kind: "formula",
@@ -818,6 +846,23 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
         id: obj.id,
       });
     }
+  };
+
+  /** Done typing a system: a new one is kept if anything is written, one already there is changed (or taken away if empty). */
+  const finishSystemEdit = (edit: SystemEdit, rows: readonly SystemFunction[], byKeyboard: boolean) => {
+    setInlineEdit(null);
+    stopEditing();
+    const written = rows.some((r) => r.latex.trim());
+    if (edit.id) {
+      const current = store.getState().doc.objects[edit.id];
+      if (current?.type === "system") {
+        if (!written) actions.remove([edit.id]);
+        else if (JSON.stringify(current.rows) !== JSON.stringify(rows)) actions.setSystemRows(edit.id, rows);
+      }
+    } else if (written) {
+      actions.addSystem({ rows, position: edit.position, fontSize: edit.fontSize });
+    }
+    if (byKeyboard) refocusBoard();
   };
 
   const finishInlineEdit = (edit: InlineEdit, latex: string, byKeyboard: boolean, interactive = false) => {
@@ -890,7 +935,8 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
       if (!(e.target instanceof HTMLElement) || !e.target.matches(".mc-board")) return;
       const ids = store.getState().selection;
       const obj = ids.length === 1 ? store.getState().doc.objects[ids[0]!] : undefined;
-      if (obj?.type !== "equation" && obj?.type !== "graph" && obj?.type !== "geometry") return;
+      if (obj?.type !== "equation" && obj?.type !== "system" && obj?.type !== "graph" && obj?.type !== "geometry")
+        return;
       e.preventDefault();
       e.stopPropagation();
       editOnBoardRef.current(obj.id);
@@ -914,7 +960,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     const mathAt = (e: PointerEvent) => {
       const id = canvas.current?.objectAt(e.clientX, e.clientY);
       const type = id ? store.getState().doc.objects[id]?.type : undefined;
-      return id && (type === "equation" || type === "graph" || type === "geometry") ? id : null;
+      return id && (type === "equation" || type === "system" || type === "graph" || type === "geometry") ? id : null;
     };
     const onDown = (e: PointerEvent) => {
       if (e.pointerType === "mouse" || !e.isPrimary || !canvas.current) {
@@ -1046,6 +1092,12 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
       newFormula: (latex) => {
         if (canvas.current) startInlineEdit({ ...centredEdit("formula", canvas.current.getViewportCenter()), latex });
       },
+      newSystem: () => {
+        if (canvas.current) {
+          const c = canvas.current.getViewportCenter();
+          startInlineEdit(newSystemEdit({ x: c.x - 60, y: c.y - DEFAULT_EQUATION_FONT_SIZE * 2 }));
+        }
+      },
       newGraph: (latex) => {
         if (canvas.current) startInlineEdit({ ...centredEdit("graph", canvas.current.getViewportCenter()), latex });
       },
@@ -1151,13 +1203,18 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                   ? actions.addObjects([createCalculator({ position })], "Added a calculator")[0]!
                   : kind === "tiles"
                     ? actions.addObjects([createTiles({ position })], "Added algebra tiles")[0]!
-                    : kind === "table"
-                      ? actions.addObjects([
-                          createTable({ position, fontSize: rememberedTextSize("table", DEFAULT_TABLE_FONT_SIZE) }),
-                        ])[0]!
-                      : kind === "frame"
-                        ? actions.addObjects([createFrame({ position, size, label: request.text.trim() })])[0]!
-                        : actions.addShape({ kind, position, size, text: request.text });
+                    : kind === "functionSystem"
+                      ? actions.addSystem({
+                          position,
+                          fontSize: rememberedTextSize("equation", DEFAULT_EQUATION_FONT_SIZE),
+                        })
+                      : kind === "table"
+                        ? actions.addObjects([
+                            createTable({ position, fontSize: rememberedTextSize("table", DEFAULT_TABLE_FONT_SIZE) }),
+                          ])[0]!
+                        : kind === "frame"
+                          ? actions.addObjects([createFrame({ position, size, label: request.text.trim() })])[0]!
+                          : actions.addShape({ kind, position, size, text: request.text });
     setAddOpen(false);
     // Wait for the dialog to close (and the page to stop being inert) before moving focus.
     requestAnimationFrame(() => {
@@ -1395,7 +1452,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     : solving
       ? { kind: "mode", mode: "solving" }
       : inlineEdit
-        ? { kind: "editing", editor: "formula" }
+        ? { kind: "editing", editor: inlineEdit.edit.kind === "system" ? "system" : "formula" }
         : graphEdit
           ? { kind: "editing", editor: "graph" }
           : boardEditing
@@ -1574,6 +1631,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                       onTextSize={(size) => rememberTextSize("text", size)}
                     />
                   ) : null}
+                  {placement === "formula" && canvasReady && !boardInert ? <FunctionFlyout /> : null}
                   {dock}
                 </div>
               </div>
@@ -1593,7 +1651,13 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                 if (placement || inlineEdit || graphEdit || !canvas.current?.doubleClickEdits()) return;
                 const id = canvas.current.objectAt(e.clientX, e.clientY);
                 const obj = id ? store.getState().doc.objects[id] : undefined;
-                if (obj?.type !== "equation" && obj?.type !== "graph" && obj?.type !== "geometry") return;
+                if (
+                  obj?.type !== "equation" &&
+                  obj?.type !== "system" &&
+                  obj?.type !== "graph" &&
+                  obj?.type !== "geometry"
+                )
+                  return;
                 e.preventDefault();
                 e.stopPropagation();
                 editOnBoard(obj.id);
@@ -1654,14 +1718,22 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
               <DwellKeyboardPanel />
               <BigKeyboard />
               {placement ? <PlacementLayer tool={placement} canvas={canvas} onPlace={placeOnBoard} /> : null}
-              {inlineEdit ? (
-                <InlineMathEditor
+              {inlineEdit && inlineEdit.edit.kind === "system" ? (
+                <InlineSystemEditor
                   key={JSON.stringify(inlineEdit.edit.position)}
                   edit={inlineEdit.edit}
                   at={inlineEdit.at}
                   zoom={inlineEdit.zoom}
-                  onDone={(latex, byKeyboard) => finishInlineEdit(inlineEdit.edit, latex, byKeyboard)}
-                  onInteractive={(latex) => finishInlineEdit(inlineEdit.edit, latex, false, true)}
+                  onDone={(rows, byKeyboard) => finishSystemEdit(inlineEdit.edit as SystemEdit, rows, byKeyboard)}
+                />
+              ) : inlineEdit ? (
+                <InlineMathEditor
+                  key={JSON.stringify(inlineEdit.edit.position)}
+                  edit={inlineEdit.edit as InlineEdit}
+                  at={inlineEdit.at}
+                  zoom={inlineEdit.zoom}
+                  onDone={(latex, byKeyboard) => finishInlineEdit(inlineEdit.edit as InlineEdit, latex, byKeyboard)}
+                  onInteractive={(latex) => finishInlineEdit(inlineEdit.edit as InlineEdit, latex, false, true)}
                 />
               ) : null}
               {graphEdit && doc.objects[graphEdit]?.type === "graph" ? (
