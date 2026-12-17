@@ -240,7 +240,7 @@ test.describe("algebra tiles", () => {
     await page.keyboard.press("Enter");
     await expect.poll(() => selectedIds(page)).toHaveLength(1);
     // Chosen: the object is selected, and its bar is scanned next, first its colors.
-    await expect(label).toHaveText(/^Color/);
+    await expect(label).toHaveText(/^Style of/);
     await scanTo(/^Algebra tiles tools/);
     await page.keyboard.press("Enter");
     await scanTo("Add tile");
@@ -393,7 +393,7 @@ test.describe("an equation mat", () => {
     await page.keyboard.press("Enter");
     await scanTo(/^Algebra tiles/);
     await page.keyboard.press("Enter");
-    await expect(label).toHaveText(/^Color/);
+    await expect(label).toHaveText(/^Style of/);
     await scanTo(/^Algebra tiles tools/);
     await page.keyboard.press("Enter");
     await scanTo("Split");

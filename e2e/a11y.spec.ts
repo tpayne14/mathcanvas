@@ -165,6 +165,12 @@ test.describe("axe: no serious or critical violations", () => {
     // On a phone List and Details are in the Display panel.
     await page.getByRole("button", { name: "Settings", exact: true }).click();
     const list = page.getByRole("group", { name: "Panels" }).getByRole("button", { name: "List", exact: true });
+    // The panel is over the floating zoom buttons: nothing of them is on top of its buttons.
+    const topmost = await list.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+    });
+    expect(topmost, "the List button is covered").toBe(true);
     await list.click();
     await expect(outlineItems(page)).toHaveCount(1);
     await expectAccessible(page, testInfo, "phone-outline");

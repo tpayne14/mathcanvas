@@ -1,6 +1,13 @@
 import type { MathfieldElement } from "mathlive";
 import { Check, Hand } from "lucide-react";
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+  type RefObject,
+} from "react";
 import type { CanvasController } from "../canvas";
 import {
   DEFAULT_EQUATION_FONT_SIZE,
@@ -185,6 +192,17 @@ export function InlineMathEditor(props: {
   const keyboardInset = useKeyboardInset();
   const field = useRef<MathfieldElement | null>(null);
   const holder = useRef<HTMLDivElement>(null);
+  // How tall the field and its island are (they grow with the button size), so the keyboard never covers the island.
+  const [holderHeight, setHolderHeight] = useState(96);
+  useLayoutEffect(() => {
+    const el = holder.current;
+    if (!el) return;
+    const measure = () => setHolderHeight(Math.max(96, Math.ceil(el.getBoundingClientRect().height)));
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
   const finished = useRef(false);
   const finishRef = useRef<(byKeyboard: boolean) => void>(() => {});
   const [openedAt] = useState(() => performance.now());
@@ -302,7 +320,10 @@ export function InlineMathEditor(props: {
             finishRef.current(true);
           }
         }}
-        style={{ left: at.x, top: keyboardInset ? Math.min(at.y, window.innerHeight - keyboardInset - 96) : at.y }}
+        style={{
+          left: at.x,
+          top: keyboardInset ? Math.min(at.y, window.innerHeight - keyboardInset - holderHeight - 8) : at.y,
+        }}
       >
         <math-field
           ref={field}
@@ -316,6 +337,7 @@ export function InlineMathEditor(props: {
         <div
           role="toolbar"
           aria-label="Formula"
+          data-typing-island=""
           className="flex flex-wrap items-center gap-(--mc-size-gap) rounded-(--mc-radius-lg) border border-solid border-line bg-bg p-1 shadow-(--mc-shadow)"
           // On a narrow screen it wraps rather than run off the edge.
           style={{ maxWidth: Math.max(160, window.innerWidth - at.x - 8) }}

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowLeft, Check, Keyboard, X } from "lucide-react";
 import { useScan } from "../../access/scanState";
 import { isTypingTarget, keyName } from "../../access/scanning";
@@ -7,6 +7,7 @@ import { useSettings } from "../../settings/settings";
 import { keyboardTarget, useBigKeyboard } from "../math/bigKeyboard";
 import { Button } from "../base";
 import { ISLAND } from "../base/styles";
+import { placeClear } from "./panelPlacement";
 
 /**
  * The scanning panel (roadmap 2.2): shown while switch scanning is on. It says where the ring is, and holds the
@@ -138,6 +139,39 @@ export function DwellKeyboardPanel() {
       setField(null);
     };
   }, [on]);
+  const panel = useRef<HTMLDivElement>(null);
+  const [clear, setClear] = useState<{ left: number; top: number } | null>(null);
+  // Clear of every floating bar (the formula's edit menu, the dock, the context bar) and of the keyboard: measured
+  // after it is drawn, and again while it is up, since the bars come and go.
+  useLayoutEffect(() => {
+    const el = panel.current;
+    if (!on || !field || !el) return;
+    const place = () => {
+      const size = { width: el.offsetWidth, height: el.offsetHeight };
+      const avoid = [...document.querySelectorAll<HTMLElement>("[data-floating-bar], [data-typing-island]")]
+        .filter(
+          (bar) =>
+            bar !== el && !el.contains(bar) && !bar.contains(el) && getComputedStyle(bar).visibility !== "hidden",
+        )
+        .map((bar) => bar.getBoundingClientRect())
+        .filter((r) => r.width > 0 && r.height > 0)
+        .map((r) => ({ left: r.left, top: r.top, width: r.width, height: r.height }));
+      // The box may have moved since it took the focus (the editor lifts above the keyboard): read it again.
+      const active = document.activeElement;
+      const now = active && isTypingTarget(active) && keyboardTarget(active) ? (boxOf(active) ?? field) : field;
+      const next = placeClear(
+        size,
+        now.around ? { ...now.around } : now,
+        avoid,
+        { width: window.innerWidth, height: window.innerHeight },
+        window.innerHeight - keyboardHeight - 8,
+      );
+      setClear((was) => (was && was.left === next.left && was.top === next.top ? was : next));
+    };
+    place();
+    const timer = setInterval(place, 300);
+    return () => clearInterval(timer);
+  }, [on, field, keyboardHeight]);
   if (!on || !field) return null;
   const below = !field.around && field.top + field.height + 8 + 72 < window.innerHeight - keyboardHeight;
   // Beside the solving card when it is too near the top to go above it.
@@ -155,8 +189,10 @@ export function DwellKeyboardPanel() {
       role="group"
       aria-label="Typing"
       data-testid="dwell-typing-panel"
+      ref={panel}
       className={`${ISLAND} pointer-events-auto fixed z-(--mc-z-top) items-center`}
       style={
+        clear ??
         place ?? {
           left: Math.max(8, Math.min(field.left, window.innerWidth - 8 - 200)),
           ...(below ? { top: field.top + field.height + 8 } : { bottom: window.innerHeight - field.top + 8 }),

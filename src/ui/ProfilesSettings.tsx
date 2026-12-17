@@ -28,7 +28,8 @@ export function ProfilesSettings() {
       <p className="m-0">
         A profile keeps the settings a student needs together: text size, button size, motion, reading aloud, voice
         input and repeated presses. Switch profiles here or in the gear (Settings) menu. While a profile is in use,
-        changing one of those settings changes the profile too.
+        changing one of those settings changes the profile too. Choosing No profile puts back the settings you had
+        before you chose one.
       </p>
       <form
         className="flex flex-wrap items-end gap-3"

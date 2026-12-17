@@ -85,9 +85,9 @@ Plan:
 
 ### P17. Eye gaze and profiles (Plan, Sonnet; after T-A and T-C; T48, T49, T50)
 
-- [ ] **T48.** With the Eye gaze profile: the keyboard button doesn't cover the edit menu; the big math keyboard never pushes the other bars up (it overlays the board area at the bottom, and the dock and bars stay where they are or sit above it without overlapping); at the regular text size everything fits and is usable (the owner's screenshot shows the dock scrolling sideways, bars overlapping the top bar and the keyboard cut off).
-- [ ] **T49.** Turning the Eye gaze profile off removes its dashed outlines.
-- [ ] **T50.** Each profile choice, "No profile" included, remembers the settings last used with it: switching back to it restores them.
+- [x] **T48.** With the Eye gaze profile: the keyboard button doesn't cover the edit menu; the big math keyboard never pushes the other bars up (it overlays the board area at the bottom, and the dock and bars stay where they are or sit above it without overlapping); at the regular text size everything fits and is usable (the owner's screenshot shows the dock scrolling sideways, bars overlapping the top bar and the keyboard cut off).
+- [x] **T49.** Turning the Eye gaze profile off removes its dashed outlines.
+- [x] **T50.** Each profile choice, "No profile" included, remembers the settings last used with it: switching back to it restores them.
 
 Plan:
 

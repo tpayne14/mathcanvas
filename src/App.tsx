@@ -1041,34 +1041,53 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   // and focused right there. The second tap goes no further: it doesn't drag the
   // object, and the mouse events a browser sends after a tap don't take the focus back.
   const canvasRegion = useRef<HTMLElement>(null);
-  // The big math keyboard sits over the bottom of the screen: the bottom bar (zoom, undo, tools) lifts above it, so
-  // the dock stays usable. It never lifts so far that the bar would leave the top of the window (a phone).
+  // The big math keyboard overlays the bottom of the board (at most 45% of the screen, scrolling inside itself) and
+  // never pushes the other bars about: whatever of the bottom controls it reaches (the dock, the tool bar over it,
+  // the undo buttons) is out of sight, and `inert` so nothing under the keyboard can be reached, while it is up; the
+  // controls it does not reach (the zoom buttons at the left edge) stay where they are. Putting the keyboard away
+  // brings them back. Nothing is lifted over the top bars or the box being typed in, whatever the text size (the
+  // owner, 17 December 2026, T48).
   const bottomBar = useRef<HTMLDivElement>(null);
   const keyboardHeight = useBigKeyboard((s) => s.height);
   const textScale = useSettings((s) => s.textScale);
   useLayoutEffect(() => {
     const bar = bottomBar.current;
     if (!bar) return;
-    // The keyboard keeps room for the bar (its max height reads this).
-    const publish = () =>
-      document.documentElement.style.setProperty(
-        "--mc-bottom-bar-h",
-        `${Math.round(bar.getBoundingClientRect().height)}px`,
-      );
-    publish();
-    const watch = new ResizeObserver(publish);
-    watch.observe(bar);
+    const islands = () =>
+      [...bar.querySelectorAll<HTMLElement>("*")].filter((el) => {
+        if (getComputedStyle(el).pointerEvents !== "auto") return false;
+        const parent = el.parentElement;
+        return !(parent && parent !== bar && getComputedStyle(parent).pointerEvents === "auto");
+      });
+    const settle = (el: HTMLElement) => {
+      el.style.visibility = "";
+      el.inert = false;
+    };
     const lift = () => {
-      bar.style.transform = "";
-      if (!keyboardHeight) return;
-      const room = window.innerHeight - bar.getBoundingClientRect().height - 64;
-      bar.style.transform = `translateY(-${Math.max(0, Math.min(keyboardHeight + 16, room))}px)`;
+      const all = islands();
+      all.forEach(settle);
+      const keyboard = document.querySelector<HTMLElement>('[data-testid="big-keyboard"]')?.getBoundingClientRect();
+      if (!keyboardHeight || !keyboard) return;
+      for (const el of all) {
+        const r = el.getBoundingClientRect();
+        if (r.width <= 0 || r.bottom <= keyboard.top - 8 || r.right <= keyboard.left || r.left >= keyboard.right)
+          continue;
+        el.style.visibility = "hidden";
+        el.inert = true;
+      }
     };
     lift();
+    const watch = new ResizeObserver(lift);
+    watch.observe(bar);
+    // Bars come and go (the tool style bar over the dock): they are placed as they appear.
+    const added = new MutationObserver(lift);
+    added.observe(bar, { childList: true, subtree: true });
     window.addEventListener("resize", lift);
     return () => {
       watch.disconnect();
+      added.disconnect();
       window.removeEventListener("resize", lift);
+      islands().forEach(settle);
     };
   }, [keyboardHeight, textScale, buttonSize, phone]);
   useEffect(() => {
@@ -1729,7 +1748,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
               </div>
 
               <div
-                className={`relative z-(--mc-z-top) flex flex-col gap-2 ${phoneDrawerOpen ? "hidden" : ""}`}
+                className={`relative z-(--mc-z-drawer) flex flex-col gap-2 ${phoneDrawerOpen ? "hidden" : ""}`}
                 data-canvas-bar="bottom"
                 ref={bottomBar}
               >

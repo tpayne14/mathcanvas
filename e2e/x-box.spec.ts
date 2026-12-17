@@ -196,7 +196,7 @@ test.describe("the X-box", () => {
     await page.keyboard.press("Enter");
     await scanTo(/^X-box/);
     await page.keyboard.press("Enter");
-    await expect(label).toHaveText(/^Color/);
+    await expect(label).toHaveText(/^Style of/);
     await scanTo(/^X-box tools/);
     await page.keyboard.press("Enter");
     await scanTo("Write factored form");

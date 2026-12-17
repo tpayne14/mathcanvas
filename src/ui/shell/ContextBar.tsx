@@ -70,7 +70,7 @@ import type { DocObject, Note, Table } from "../../doc/types";
 import { Button } from "../base/Button";
 import { Menu, type MenuItem } from "../base/Menu";
 import { STEP_LABELS, type BoardAction, type StepAction } from "../../canvas/svg/boardActions";
-import { placeBar } from "./contextBarPlacement";
+import { overlaps, placeBar } from "./contextBarPlacement";
 import { stepFontSize } from "./textSizes";
 import { ALIGNMENTS, type Align } from "./alignObjects";
 import { rememberTextSize, useMediaQuery } from "../../settings/settings";
@@ -237,7 +237,23 @@ export function ContextBar({
           el.style.maxWidth = `${Math.max(0, area.width - 16)}px`;
           // Measured at its full height: a shrunk bar (placeBar's `maxHeight`) scrolls instead of covering the object.
           el.style.maxHeight = "";
-          const at = placeBar(union, { width: el.offsetWidth, height: el.offsetHeight }, area, pinned);
+          const size = { width: el.offsetWidth, height: el.offsetHeight };
+          let at = placeBar(union, size, area, pinned);
+          // Never over the top bars (the menu and command box, the read-aloud island): where the bar would touch one,
+          // the space it may use starts below them (the owner, 17 December 2026, T47 and T48).
+          const lowest = topBarsBottom(el, {
+            left: at.left,
+            top: at.top,
+            width: size.width,
+            height: at.maxHeight ?? size.height,
+          });
+          if (lowest !== null && lowest + 8 > area.top)
+            at = placeBar(
+              union,
+              size,
+              { ...area, top: lowest + 8, height: Math.max(0, area.top + area.height - lowest - 8) },
+              pinned,
+            );
           el.style.maxHeight = at.maxHeight ? `${at.maxHeight}px` : "";
           el.style.overflowY = at.maxHeight ? "auto" : "";
           el.style.visibility = "visible";
@@ -852,6 +868,21 @@ function boundsUnion(canvas: CanvasController | null, ids: readonly string[]) {
   return left === Infinity ? null : { left, top, width: right - left, height: bottom - top };
 }
 
+/** The bottom edge of the lowest top-of-screen island the box would touch (none: null), not counting the bar itself. */
+function topBarsBottom(bar: HTMLElement, box: { left: number; top: number; width: number; height: number }) {
+  const board = document.getElementById("canvas-region")?.getBoundingClientRect();
+  if (!board) return null;
+  let lowest: number | null = null;
+  for (const other of document.querySelectorAll<HTMLElement>("[data-canvas-bar=top]")) {
+    if (other === bar || bar.contains(other)) continue;
+    const r = other.getBoundingClientRect();
+    if (r.width <= 0 || r.height <= 0 || r.top > board.top + board.height / 2) continue;
+    if (overlaps(box, { left: r.left, top: r.top, width: r.width, height: r.height }))
+      lowest = Math.max(lowest ?? 0, r.bottom);
+  }
+  return lowest;
+}
+
 /**
  * The board's visible area: its box, less the List and Details drawers when they're open over its right edge,
  * and less the dock and corners along its bottom (the bar never covers them).
@@ -863,6 +894,20 @@ function boardArea() {
   for (const drawer of document.querySelectorAll<HTMLElement>("aside[id$=-drawer]")) {
     const box = drawer.getBoundingClientRect();
     if (box.width > 0 && box.left < right && box.right > board.left) right = Math.max(board.left, box.left);
+  }
+  let left = board.left;
+  // The zoom buttons and the undo buttons float down the board's left and right edges: the bar's room is between
+  // them, so it never covers them (T48). Not on a phone, where the bar is one scrolling row.
+  if (!window.matchMedia("(width < 48rem)").matches) {
+    const third = board.width / 3;
+    for (const control of document.querySelectorAll<HTMLElement>("[data-canvas-bar=bottom] *")) {
+      if (getComputedStyle(control).pointerEvents !== "auto") continue;
+      if (control.parentElement && getComputedStyle(control.parentElement).pointerEvents === "auto") continue;
+      const box = control.getBoundingClientRect();
+      if (box.width <= 0 || box.height <= 0) continue;
+      if (box.right <= board.left + third) left = Math.max(left, box.right + 8);
+      else if (box.left >= board.right - third) right = Math.min(right, box.left - 8);
+    }
   }
   let bottom = board.bottom;
   const below = document.querySelector<HTMLElement>("[data-canvas-bar=bottom]")?.getBoundingClientRect();
@@ -880,5 +925,5 @@ function boardArea() {
     }
     top = Math.min(top, bottom);
   }
-  return { left: board.left, top, width: right - board.left, height: Math.max(0, bottom - top) };
+  return { left, top, width: Math.max(0, right - left), height: Math.max(0, bottom - top) };
 }
