@@ -537,7 +537,7 @@ describe("resizing and rotating (step 10)", () => {
     // The rectangle is only 40 high: still its corners (the owner's request).
     select(group("rect").querySelector("rect")!, 50, 50);
     expect(handles()).toEqual(["0", "1", "2", "3", "rotate"]);
-    // A frame doesn't turn; none with two selected.
+    // A frame doesn't turn.
     select(group("frame").querySelector("[data-part=hit]")!, 400, 400);
     // A frame doesn't turn; it's big enough for a handle on each side, to resize it one way.
     expect(handles()).toEqual(["0", "1", "2", "3", "n", "e", "s", "w"]);
@@ -549,7 +549,14 @@ describe("resizing and rotating (step 10)", () => {
       clientY: 50,
       shiftKey: true,
     });
-    expect(handles()).toEqual([]);
+    // Two selected (the frame and the oval): one box round both, with its four corners only (resized together,
+    // owner list item 33), not the object's own handles, sides or turning.
+    expect(handles()).toEqual(["0", "1", "2", "3"]);
+    expect(
+      [...container.querySelectorAll<SVGGElement>(".mc-handles [data-board-handle]")].every(
+        (h) => h.dataset.objectHandle === "selection",
+      ),
+    ).toBe(true);
   });
 
   it("dragging a corner draws the new size live, then reports it once", () => {
