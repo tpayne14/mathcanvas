@@ -14,6 +14,8 @@ Decisions and blockers only the owner can clear. Each says what it holds up.
 
 - **Needs a plan (the owner, 16 December 2026), for the Opus planner:** interactive algebra tiles: move tiles, snap them to each other's sides allowing for their sizes, add more from a bank, take them away to delete (like the Interactive graph editor); and tiles made from a function stay linked to it, so changing one updates the other. Items 41 and 43 of [`owner-list-2026-12-16.md`](owner-list-2026-12-16.md). Write the track in `phase2-plan.md` and the handoff as usual.
 
+- **Needs a plan (the owner, 17 December 2026), for the Opus planner:** ModMath's features in MathCanvas (typing in grid boxes to line math up, perhaps a mode to turn on and off), with design questions for the owner. Item T40 of [`owner-list-2026-12-17.md`](owner-list-2026-12-17.md).
+
 - **Needs a plan:** the next roadmap item after Track N (2.22) is Phase 3 (classes), which is on hold until the owner finishes testing. No other planned Phase 2 step is left, so the worker takes loose ends and test flakes (handoff 3.3 and section 4). Added 14 December 2026.
 - **Phase 3 is on hold (owner, 14 December 2026):** "Wait, I have testing to do." Don't start Phase 3 or write its plan until the owner says so; carry on with loose ends and flakes. Nothing else needs a decision.
 
@@ -36,6 +38,7 @@ Decisions and blockers only the owner can clear. Each says what it holds up.
 
 ## In progress
 
+- **The owner's third list of 17 December 2026** (T1 to T50, sorted in [`owner-list-2026-12-17.md`](owner-list-2026-12-17.md)): claimed 17 December 2026 by https://claude.ai/code/session_01DrsTcgVg3kd89gcrtD5GRr, built batch by batch with Sonnet subagents (batches T-A to T-D, plans P15 to P18). The Sonnet worker: please leave these items alone. T40 (ModMath) is for the Opus planner, above.
 - **Republish needed (for a session that can reach the published pages):** the teacher page and the prototype. The owner's list (16 and 17 December 2026) changed both files in many batches: the command box is now "What would you like to do?", Shapes joined the drawing tools in the dock, and the teacher page has new items and "can do today" entries (sticky notes, grid snap, System of Equations, glossary cards, table swap and more). This session can't reach them. Republish both, then remove this line.
 
 ---
