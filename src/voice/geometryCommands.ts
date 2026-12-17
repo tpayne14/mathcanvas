@@ -13,7 +13,7 @@ import type { LengthUnit } from "../doc/types";
 import type { TriangleExtra } from "../math/geoConstruct";
 import type { ShapeTool } from "../math/geoShapes";
 import { parseAngle, parseLength } from "../math/geoSolve";
-import { cleanUtterance, colorCommandName, spokenNumber, type Resolved } from "./commands";
+import { cleanUtterance, colorCommandName, spokenNumber, withAddRepairs, type Resolved } from "./commands";
 
 export type GeometryCommand =
   | { readonly kind: "done" | "undo" | "redo" | "read" | "stop" }
@@ -834,9 +834,9 @@ function parse(said: string): { command: GeometryCommand } | { error: string } |
  */
 export function geometryCommand(alternatives: readonly string[]): Resolved<GeometryCommand> | null {
   let failed: Resolved<GeometryCommand> | null = null;
-  for (const heard of alternatives) {
+  for (const { heard, repaired } of withAddRepairs(alternatives)) {
     const parsed = parse(cleanUtterance(heard).toLowerCase().replace(/[,;:]/g, "").replace(/\s+/g, " ").trim());
-    if (!parsed) continue;
+    if (!parsed || (repaired && !("command" in parsed))) continue;
     if ("command" in parsed) return { kind: "command", command: parsed.command, heard };
     failed ??= { kind: "error", heard, message: parsed.error };
   }

@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
-import { boardKind, lastAnnouncement, openApp, outlineItems, outlineName } from "./helpers";
+import { boardKind, lastAnnouncement, openApp, openList, outlineItems, outlineName } from "./helpers";
 
 function details(page: Page) {
   return page.getByTestId("details-description");
@@ -115,6 +115,7 @@ test.describe("pictures", () => {
       canvas.getContext("2d")!.fillRect(0, 0, 50, 50);
       return canvas.toDataURL("image/jpeg").split(",")[1]!;
     });
+    await openList(page);
     await outlineItems(page).first().click();
     await bar.getByLabel("Choose a picture to put here").setInputFiles({
       name: "black.jpg",

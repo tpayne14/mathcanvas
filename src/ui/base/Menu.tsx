@@ -147,6 +147,19 @@ export function Menu(props: MenuProps) {
 
   // Fixed to the screen (so a row that scrolls or clips can't cut it off), under the trigger or above it
   // when there's no room below, and moved sideways to stay on screen.
+  // Shown in the browser's top layer, so a menu opened from a context bar is always above the undo, redo and zoom bars
+  // and every other bar, whatever stacking context its trigger is in (the owner's rule that floating menus sit above bars).
+  useLayoutEffect(() => {
+    const el = menu.current;
+    if (!open || !el || typeof el.showPopover !== "function") return;
+    try {
+      el.popover = "manual";
+      el.showPopover();
+    } catch {
+      // A browser without the Popover API: it stays a plain fixed layer.
+    }
+  }, [open]);
+
   useLayoutEffect(() => {
     if (!open || !menu.current || !trigger.current) return;
     const edge = sizeGapPx();
@@ -235,7 +248,7 @@ export function Menu(props: MenuProps) {
           tabIndex={-1}
           onKeyDown={handleMenuKeyDown}
           style={placement ? { left: placement.left, top: placement.top } : { left: 0, top: 0, visibility: "hidden" }}
-          className={`fixed z-(--mc-z-drawer) ${MENU_PANEL}`}
+          className={`fixed inset-auto z-(--mc-z-drawer) m-0 text-fg ${MENU_PANEL}`}
         >
           {items.map((item, index) => (
             <Fragment key={index}>

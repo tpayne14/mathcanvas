@@ -26,9 +26,7 @@ async function nextStep(page: Page, count: number) {
     expect(still).toBe(true);
   }).toPass({ intervals: [200], timeout: 5000 });
   await bar(page).getByRole("button", { name: "More" }).click();
-  // dispatchEvent: the More menu can open under the undo and redo bar at the right edge, which is the menus' layering
-  // (another lane's), not what these tests are about.
-  await page.getByRole("menuitem", { name: "Show me the next step" }).dispatchEvent("click");
+  await page.getByRole("menuitem", { name: "Show me the next step" }).click();
   await page.keyboard.press("Enter");
   await expect(lines(page)).toHaveCount(count + 1);
 }

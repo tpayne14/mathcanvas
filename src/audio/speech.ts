@@ -372,6 +372,40 @@ const unitMs = new Map<string, number>();
 /** Voices that report each word as they say it (most on-device voices and Edge's). */
 const reportsWords = new Set<string>();
 
+/**
+ * What was learned about each voice is kept on this device between visits, so the first sentence read after the
+ * page opens is already in step with the voice (T43): its speed, and whether it reports each word.
+ */
+const LEARNED_KEY = "mathcanvas-voice-timing";
+
+function loadLearned() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(LEARNED_KEY) ?? "{}") as {
+      unitMs?: Record<string, number>;
+      reportsWords?: string[];
+    };
+    for (const [voice, ms] of Object.entries(saved.unitMs ?? {})) {
+      if (typeof ms === "number" && ms > 40 && ms < 1000) unitMs.set(voice, ms);
+    }
+    for (const voice of saved.reportsWords ?? []) if (typeof voice === "string") reportsWords.add(voice);
+  } catch {
+    // No storage, or nothing saved: start from the defaults.
+  }
+}
+
+function saveLearned() {
+  try {
+    localStorage.setItem(
+      LEARNED_KEY,
+      JSON.stringify({ unitMs: Object.fromEntries(unitMs), reportsWords: [...reportsWords] }),
+    );
+  } catch {
+    // Storage full or blocked: what was learned lasts until the page closes.
+  }
+}
+
+if (typeof window !== "undefined") loadLearned();
+
 /** Moves the highlight through a sentence by estimated timing. */
 class WordClock {
   private timer: ReturnType<typeof setInterval> | undefined;
@@ -472,7 +506,13 @@ function speakWith(
     const highlight = (start: number, end: number) => useReading.setState({ wordStart: start, wordEnd: end });
 
     utterance.onstart = () => {
-      if (mine !== session || reportsWords.has(voiceKey) || !timeline.words.length) return;
+      if (mine !== session || !timeline.words.length) return;
+      // A voice that reports its words: the first word is lit as the sentence begins, not after it has spoken it.
+      if (reportsWords.has(voiceKey)) {
+        const first = timeline.words[0]!;
+        highlight(chunk.offset + first.start, chunk.offset + first.end);
+        return;
+      }
       // This voice may not say where it is: estimate it until it does.
       stopClock();
       const duration = (timeline.units * (unitMs.get(voiceKey) ?? DEFAULT_UNIT_MS)) / options.rate;
@@ -482,7 +522,10 @@ function speakWith(
     };
     utterance.onboundary = (event) => {
       if (mine !== session || (event.name && event.name !== "word")) return;
-      reportsWords.add(voiceKey);
+      if (!reportsWords.has(voiceKey)) {
+        reportsWords.add(voiceKey);
+        saveLearned();
+      }
       if (clock) {
         clock.stop();
         clock = null;
@@ -499,10 +542,14 @@ function speakWith(
         const measured = (clock.elapsed() * options.rate) / timeline.units;
         if (mine === session && timeline.units >= 4 && measured > 40 && measured < 1000) {
           unitMs.set(voiceKey, ((unitMs.get(voiceKey) ?? DEFAULT_UNIT_MS) + measured) / 2);
+          saveLearned();
         }
         clock.stop();
         if (activeClock === clock) activeClock = null;
         clock = null;
+        // A sentence read to its end: the highlight is on its last word, never stuck part-way through it.
+        const lastWord = timeline.words[timeline.words.length - 1];
+        if (mine === session && lastWord) highlight(chunk.offset + lastWord.start, chunk.offset + lastWord.end);
       }
       if (mine === session && i === chunks.length - 1) useReading.setState({ speaking: false });
     };

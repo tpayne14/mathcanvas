@@ -125,7 +125,10 @@ test.describe("the table editor", () => {
     await page.addInitScript(() => {
       localStorage.setItem(
         "mathcanvas-settings",
-        JSON.stringify({ state: { theme: "dark", listOpen: true, detailsOpen: true }, version: 9 }),
+        JSON.stringify({
+          state: { theme: "dark", listOpen: true, detailsOpen: true, e2eBothDrawers: true },
+          version: 9,
+        }),
       );
     });
     const editor = await openTable(page);

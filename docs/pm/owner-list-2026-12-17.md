@@ -97,8 +97,8 @@ Plan:
 
 ### P18. Voice: highlighting and the recognizer (Plan, Sonnet; T43, T46)
 
-- [ ] **T43.** Highlighting words as they're read keeps up with the voice.
-- [ ] **T46.** Voice commands confuse "at", "add" and "and". The owner plans to add an AI dictation model later; for now, be ready for it.
+- [x] **T43.** Highlighting words as they're read keeps up with the voice.
+- [x] **T46.** Voice commands confuse "at", "add" and "and". The owner plans to add an AI dictation model later; for now, be ready for it.
 
 Plan:
 

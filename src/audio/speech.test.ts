@@ -339,6 +339,43 @@ describe("speak", () => {
     expect(text.slice(useReading.getState().wordStart, useReading.getState().wordEnd)).toBe("one");
   });
 
+  it("keeps up across sentences: each starts on its first word and ends on its last, from boundaries alone (T43)", () => {
+    const { spoken } = fakeSynth(() => [voice("Boundary voice", "en-US")]);
+    const text = "First sentence here. Second one follows now.";
+    speak(text, { rate: 1, voiceURI: "" });
+    const word = () => text.slice(useReading.getState().wordStart, useReading.getState().wordEnd);
+    expect(spoken).toHaveLength(2);
+    const sayAll = (u: FakeUtteranceShape) => {
+      u.onstart!();
+      for (const m of u.text.matchAll(/\S+/g)) {
+        u.onboundary!({ charIndex: m.index, charLength: m[0].length, name: "word" });
+        expect(word()).toBe(m[0]);
+      }
+      u.onend!();
+    };
+    sayAll(spoken[0]!);
+    expect(useReading.getState().speaking).toBe(true);
+    sayAll(spoken[1]!);
+    expect(word()).toBe("now.");
+    expect(useReading.getState().speaking).toBe(false);
+    // The next sentence's first word is lit when it starts (the voice is known to report words by now).
+    spoken.length = 0;
+    speak(text, { rate: 1, voiceURI: "" });
+    spoken[0]!.onstart!();
+    expect(word()).toBe("First");
+  });
+
+  it("snaps an estimated highlight to the sentence's last word when the voice finishes it", () => {
+    vi.useFakeTimers();
+    const { spoken } = fakeSynth(() => WINDOWS_CHROME);
+    const text = "one two three four five six seven eight nine ten.";
+    speak(text, { rate: 1, voiceURI: "" });
+    spoken[0]!.onstart!();
+    vi.advanceTimersByTime(300);
+    spoken[0]!.onend!();
+    expect(text.slice(useReading.getState().wordStart, useReading.getState().wordEnd)).toBe("ten.");
+  });
+
   it("hands each decimal to the voice whole, and highlights it whole", () => {
     const { spoken } = fakeSynth(() => [voice("Local", "en-US")]);
     const text = "It is 3.5. Next, .5 and -1.75 at (2.5, -1.25) cost $2.50 in 1.2.3...";

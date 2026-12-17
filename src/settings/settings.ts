@@ -306,6 +306,15 @@ export const useSettings = create<SettingsState>()(
       version: 22,
       storage: createJSONStorage(() => localStorage),
       migrate: migrateSettings,
+      // The List and Details drawers are never open together (T24): a saved state with both open keeps the List.
+      merge: (persisted, current) => {
+        const merged = { ...current, ...(persisted as Partial<SettingsValues>) };
+        // Only the end-to-end test build, which asks for it, may keep both open: most of its older tests start with
+        // both drawers showing. The shipped app never does.
+        const e2eKeepsBoth =
+          import.meta.env.MODE === "e2e" && (persisted as { e2eBothDrawers?: boolean } | null)?.e2eBothDrawers;
+        return e2eKeepsBoth ? merged : oneDrawerOnly(merged);
+      },
       // Only the values, not the actions.
       partialize: (state): SettingsValues =>
         Object.fromEntries(
@@ -314,6 +323,11 @@ export const useSettings = create<SettingsState>()(
     },
   ),
 );
+
+/** T24: the List and Details drawers are never open together. With both saved open, only the List stays open. */
+export function oneDrawerOnly<T extends { listOpen: boolean; detailsOpen: boolean }>(values: T): T {
+  return values.listOpen && values.detailsOpen ? { ...values, detailsOpen: false } : values;
+}
 
 /** Remembers the text size just chosen for a kind of object, for the next new one of that kind. */
 export function rememberTextSize(kind: TextSizeKind, size: number): void {

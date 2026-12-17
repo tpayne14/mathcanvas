@@ -222,6 +222,35 @@ export function cleanUtterance(heard: string): string {
     .trim();
 }
 
+/**
+ * Recognizers often hear "add" as "at", "and", "ad" or "had" (T46). At the very start of a command, when what follows
+ * is an object ("and a graph": an article or a number, then a name), this gives the same words with "add" in front;
+ * null otherwise. Only ever the first word: "solve x and y" and "point at 3" are not touched. The caller keeps the
+ * repair only if it parses as a command.
+ */
+export function withAddRepaired(heard: string): string | null {
+  const m = /^(?:at|and|ad|had)\s+((?:an?|another|the|one|two|three|four|five|six|\d+)\s+\S.*)$/i.exec(
+    heard
+      .replace(/\s+/g, " ")
+      .trim()
+      .replace(/[.!?]+$/, ""),
+  );
+  return m ? `add ${m[1]}` : null;
+}
+
+/** The recognizer's guesses, each followed by its "add" repair where it has one (see `withAddRepaired`). */
+export function withAddRepairs(alternatives: readonly string[]): { heard: string; repaired: boolean }[] {
+  return alternatives.flatMap((heard) => {
+    const fixed = withAddRepaired(heard);
+    return fixed
+      ? [
+          { heard, repaired: false },
+          { heard: fixed, repaired: true },
+        ]
+      : [{ heard, repaired: false }];
+  });
+}
+
 /** For matching fixed phrases: lower case, without commas. */
 function asPhrase(text: string): string {
   return text.toLowerCase().replace(/[,;:]/g, "").replace(/\s+/g, " ").trim();
@@ -1371,9 +1400,11 @@ function parseBoard(text: string): BoardParse {
  */
 export function boardCommand(alternatives: readonly string[]): Resolved<BoardCommand> | null {
   let failed: Resolved<BoardCommand> | null = null;
-  for (const heard of alternatives) {
+  for (const { heard, repaired } of withAddRepairs(alternatives)) {
     const parsed = parseBoard(cleanUtterance(heard));
     if (!parsed) continue;
+    // A repaired "add" only counts for adding an object, never for dictating math or an error about it.
+    if (repaired && !("command" in parsed) && !("math" in parsed && !parsed.words)) continue;
     if ("command" in parsed) return { kind: "command", command: parsed.command, heard };
     if ("error" in parsed) {
       failed ??= { kind: "error", heard, message: parsed.error };

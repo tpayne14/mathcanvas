@@ -10,6 +10,7 @@ import {
   focusBoard,
   lastAnnouncement,
   openApp,
+  openList,
   outlineItems,
   sceneElements,
 } from "./helpers";
@@ -61,6 +62,7 @@ test.describe("links", () => {
     await expect(open).toHaveAttribute("href", "https://example.com/math");
     await expect(open).toHaveAttribute("target", "_blank");
     await expect(open).toHaveAttribute("rel", "noopener noreferrer");
+    await openList(page);
     await expect(outlineItems(page).first()).toContainText("Links to example.com/math");
     await expectAccessible(page, testInfo, "details of a linked rectangle");
 

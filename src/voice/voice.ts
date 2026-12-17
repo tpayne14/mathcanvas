@@ -35,12 +35,12 @@ import { whereAmI } from "../ui/math/whereAmI";
 import { withSpokenPunctuation } from "./punctuation";
 import { microphoneSupported, openMicrophone, QUIET_LEVEL, quietAdvice, type Microphone } from "./microphone";
 import {
-  createListener,
+  createRecognizer,
   recognitionErrorMessage,
   recognizerTakesTrack,
   speechInputSupported,
   stopHandingTrack,
-  type Listener,
+  type SpeechRecognizer,
 } from "./recognition";
 import { isCloseRequest, isHintRequest, isWholeStep, SOLVE_CLOSE_EVENT, SOLVE_HINT_EVENT } from "./solvingCommands";
 import { bestSpokenMath, spokenToLatex } from "./spokenMath";
@@ -360,7 +360,7 @@ function runTextFieldCommand(
 }
 
 interface Session {
-  listener: Listener;
+  listener: SpeechRecognizer;
   target: Target;
   phrases: (readonly string[])[];
   error: string | null;
@@ -544,9 +544,9 @@ export function startVoice() {
     mic: null,
     listeningSince: null,
     listenedFor: null,
-    listener: null as unknown as Listener,
+    listener: null as unknown as SpeechRecognizer,
   };
-  const listener = createListener({
+  const listener = createRecognizer({
     onStart: () => {
       if (session !== current) return;
       current.listeningSince = performance.now();
@@ -556,8 +556,8 @@ export function startVoice() {
     onHeard: (heard) => {
       if (session === current) useVoice.setState({ heard });
     },
-    onPhrase: (alternatives) => {
-      if (alternatives.length) current.phrases.push(alternatives);
+    onResult: (alternatives) => {
+      if (alternatives.length) current.phrases.push(alternatives.map((a) => a.transcript));
     },
     onError: (code) => {
       current.error ??= code;

@@ -28,7 +28,8 @@ export async function openDrawers(page: Page) {
   await page.addInitScript(() => {
     const key = "mathcanvas-settings";
     const saved = JSON.parse(localStorage.getItem(key) ?? '{"state":{},"version":6}');
-    saved.state = { listOpen: true, detailsOpen: true, ...saved.state };
+    // e2eBothDrawers: the test build alone lets this start with both showing (the app itself never does; T24).
+    saved.state = { listOpen: true, detailsOpen: true, e2eBothDrawers: true, ...saved.state };
     localStorage.setItem(key, JSON.stringify(saved));
   });
 }
@@ -233,6 +234,12 @@ export async function boardSelection(page: Page): Promise<string[]> {
   return page
     .locator("#canvas-region .mc-selection-outline")
     .evaluateAll((els) => els.map((el) => (el as SVGElement).dataset.selectedId ?? ""));
+}
+
+/** Opens the List drawer if it isn't open (the Details drawer closes then: they're never open together). */
+export async function openList(page: Page) {
+  const button = page.getByRole("button", { name: "List", exact: true });
+  if ((await button.getAttribute("aria-expanded")) !== "true") await button.click();
 }
 
 export function outlineItems(page: Page) {

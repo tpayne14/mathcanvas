@@ -153,6 +153,32 @@ test.describe("T-C: menus, panels and the board", () => {
     await expect(details).toHaveAttribute("aria-expanded", "false");
   });
 
+  test("T24: selecting an object, the outline, the command box and a saved state with both open never show both", async ({
+    page,
+  }) => {
+    await setSetting(page, { listOpen: true, detailsOpen: true });
+    await openShell(page);
+    const list = page.getByRole("button", { name: "List", exact: true });
+    const details = page.getByRole("button", { name: "Details", exact: true });
+    const onlyOne = async (which: "list" | "details") => {
+      await expect(list).toHaveAttribute("aria-expanded", String(which === "list"));
+      await expect(details).toHaveAttribute("aria-expanded", String(which === "details"));
+    };
+    await onlyOne("list"); // both saved open: only the List stays
+    await addWithKeyboard(page, { kind: "Rectangle", x: 300, y: 200 });
+    await onlyOne("details"); // adding and selecting an object opens its details
+    await list.click();
+    await onlyOne("list");
+    await outlineItems(page).first().click(); // choosing in the outline selects it and opens its details
+    await onlyOne("details");
+    await focusBoard(page);
+    await page.keyboard.press("/");
+    await page.keyboard.type("outline objects");
+    await page.keyboard.press("Enter");
+    await expect(list).toHaveAttribute("aria-expanded", "true");
+    await expect(details).toHaveAttribute("aria-expanded", "false");
+  });
+
   test("T35: pages are an ordered list, '1. Page name', and say 'Page 2, Name' aloud", async ({ page }) => {
     await openApp(page);
     await page.getByRole("combobox", { name: "What would you like to do?" }).fill("add a page");

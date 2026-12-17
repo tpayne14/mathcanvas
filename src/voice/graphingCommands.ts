@@ -12,7 +12,7 @@ import { formatNumber, formatPair } from "../math/format";
 import { parseFunction } from "../math/functions";
 import { clipLine, lineLatex } from "../math/pieces";
 import { speakLatex } from "../math/speech";
-import { cleanUtterance, spokenNumber, type Resolved } from "./commands";
+import { cleanUtterance, spokenNumber, withAddRepairs, type Resolved } from "./commands";
 import { spokenToLatex } from "./spokenMath";
 
 export type GraphingCommand =
@@ -584,9 +584,9 @@ export function graphingCommand(
   view: Viewport = STANDARD_VIEW,
 ): Resolved<GraphingCommand> | null {
   let failed: Resolved<GraphingCommand> | null = null;
-  for (const heard of alternatives) {
+  for (const { heard, repaired } of withAddRepairs(alternatives)) {
     const parsed = parse(cleanUtterance(heard), numberLine, view);
-    if (!parsed) continue;
+    if (!parsed || (repaired && !("command" in parsed))) continue;
     if ("command" in parsed) return { kind: "command", command: parsed.command, heard };
     failed ??= { kind: "error", heard, message: parsed.error };
   }
