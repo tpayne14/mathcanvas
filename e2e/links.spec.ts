@@ -10,6 +10,7 @@ import {
   focusBoard,
   lastAnnouncement,
   openApp,
+  openDetails,
   openList,
   outlineItems,
   sceneElements,
@@ -78,6 +79,7 @@ test.describe("links", () => {
     // Kept after a reload, and Remove link takes it away.
     await page.reload();
     await outlineItems(page).first().click();
+    await openDetails(page);
     await expect(page.getByTestId("open-link")).toHaveAttribute("href", "https://example.com/math");
     await page.locator("#details-region").getByRole("button", { name: "Remove link" }).click();
     await expect.poll(() => lastAnnouncement(page)).toBe("Removed the link from Rectangle 1");

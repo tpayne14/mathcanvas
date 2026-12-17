@@ -166,10 +166,13 @@ test.describe("T-C: menus, panels and the board", () => {
     };
     await onlyOne("list"); // both saved open: only the List stays
     await addWithKeyboard(page, { kind: "Rectangle", x: 300, y: 200 });
-    await onlyOne("details"); // adding and selecting an object opens its details
+    await details.click();
+    await onlyOne("details");
     await list.click();
     await onlyOne("list");
-    await outlineItems(page).first().click(); // choosing in the outline selects it and opens its details
+    await outlineItems(page).first().click(); // choosing in the outline selects it; the List stays
+    await onlyOne("list");
+    await details.click();
     await onlyOne("details");
     await focusBoard(page);
     await page.keyboard.press("/");

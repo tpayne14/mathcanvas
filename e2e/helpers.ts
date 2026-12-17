@@ -242,6 +242,12 @@ export async function openList(page: Page) {
   if ((await button.getAttribute("aria-expanded")) !== "true") await button.click();
 }
 
+/** Opens the Details drawer if it isn't open (the List drawer closes then). */
+export async function openDetails(page: Page) {
+  const button = page.getByRole("button", { name: "Details", exact: true });
+  if ((await button.getAttribute("aria-expanded")) !== "true") await button.click();
+}
+
 export function outlineItems(page: Page) {
   return page.getByRole("listbox", { name: /Outline/ }).getByRole("option");
 }

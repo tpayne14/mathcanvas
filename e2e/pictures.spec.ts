@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
-import { boardKind, lastAnnouncement, openApp, openList, outlineItems, outlineName } from "./helpers";
+import { boardKind, lastAnnouncement, openApp, openDetails, openList, outlineItems, outlineName } from "./helpers";
 
 function details(page: Page) {
   return page.getByTestId("details-description");
@@ -124,6 +124,7 @@ test.describe("pictures", () => {
     });
     await expect.poll(() => pictureFiles(page)).toEqual(["data:image/jpe"]);
     await expect.poll(() => lastAnnouncement(page)).toMatch(/^Replaced the picture/);
+    await openDetails(page);
     await expect(details(page)).toContainText("showing “An orange rectangle”");
   });
 
