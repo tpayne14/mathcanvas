@@ -133,16 +133,19 @@ test.describe("Track A with no mouse", () => {
       await expect(page.getByTestId("mic").last()).toHaveAttribute("aria-pressed", "false");
     };
     await talk("add a system of equations");
-    await expect(page.getByTestId("inline-math")).toBeFocused();
+    // The System of Equations opens for typing: a box for each equation, the first one focused.
+    const rows = page.getByTestId("inline-system-row");
+    await expect(rows.first()).toBeFocused();
     await talk("y equals 2 x plus 1");
-    const typed = () => page.getByTestId("inline-math").evaluate((el) => (el as unknown as { value: string }).value);
-    await expect.poll(typed).toContain("y=2x+1");
-    await page.keyboard.press("ArrowDown");
+    const typed = (n: number) => rows.nth(n).evaluate((el) => (el as unknown as { value: string }).value);
+    await expect.poll(() => typed(0)).toContain("y=2x+1");
+    await page.keyboard.press("Enter");
+    await expect(rows.nth(1)).toBeFocused();
     await talk("x plus y equals 7");
     // Dictation is typed a moment after it is heard: wait for both equations before finishing.
-    await expect.poll(typed).toMatch(/y=2x\+1[\s\S]*x\+y=7/);
+    await expect.poll(() => typed(1)).toContain("x+y=7");
     await talk("done");
-    await expect(page.getByTestId("inline-math")).toBeHidden();
+    await expect(page.getByTestId("inline-system")).toBeHidden();
     await focusBoard(page);
     await talk("solve this");
     await expect(card(page)).toBeVisible();
@@ -175,12 +178,14 @@ test.describe("Track A with no mouse", () => {
       await page.keyboard.press("Enter");
     };
     await ask("Add a system of equations");
-    // The new formula opens for typing: the first equation, Down for the second, Enter to finish.
-    await expect(page.getByTestId("inline-math")).toBeFocused();
+    // The System of Equations opens for typing: the first equation, Enter for the second, Enter to finish.
+    await expect(page.getByTestId("inline-system-row").first()).toBeFocused();
     await page.keyboard.type("x+y=7");
-    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("inline-system-row").nth(1)).toBeFocused();
     await page.keyboard.type("2x-y=2");
     await page.keyboard.press("Enter");
+    await expect(page.getByTestId("inline-system")).toBeHidden();
     await focusBoard(page);
     await ask("Solve the equation");
     await expect(card(page)).toBeVisible();

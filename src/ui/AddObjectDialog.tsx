@@ -7,7 +7,6 @@ import { WORKSHEET_MAX_BYTES, WORKSHEET_MAX_SHEETS, worksheetRefusal } from "../
 import type { Point, ShapeKind } from "../doc/types";
 import { useSettings } from "../settings/settings";
 import { Button, Dialog, Field } from "./base";
-import { joinRows } from "../math/systemRows";
 import { MathField } from "./math/MathField";
 import { boardSize, readPicture } from "./pictures";
 import { TOOL_INFO } from "./tools";
@@ -17,7 +16,6 @@ export type AddKind =
   | "note"
   | "equation"
   | "system"
-  | "functionSystem"
   | "graph"
   | "numberLine"
   | "geometry"
@@ -40,13 +38,7 @@ const KINDS: { value: AddKind; label: string; adds: string; icon: ReactNode }[] 
   { value: "text", label: "Text", adds: "text", icon: TOOL_INFO.text.icon },
   { value: "note", label: "Note", adds: "sticky note", icon: TOOL_INFO.note.icon },
   { value: "equation", label: "Formula", adds: "formula", icon: TOOL_INFO.formula.icon },
-  { value: "system", label: "System", adds: "system of equations", icon: TOOL_INFO.formula.icon },
-  {
-    value: "functionSystem",
-    label: "Function system",
-    adds: "function system",
-    icon: <Braces size={20} />,
-  },
+  { value: "system", label: "System of equations", adds: "system of equations", icon: <Braces size={20} /> },
   { value: "graph", label: "Graph", adds: "graph", icon: TOOL_INFO.graph.icon },
   { value: "numberLine", label: "Number line", adds: "number line", icon: TOOL_INFO.numberLine.icon },
   { value: "table", label: "Table", adds: "table", icon: TOOL_INFO.table.icon },
@@ -62,13 +54,15 @@ const KINDS: { value: AddKind; label: string; adds: string; icon: ReactNode }[] 
 ];
 
 export interface AddRequest {
-  kind: Exclude<AddKind, "system">;
+  kind: AddKind;
   /** Text: the words. Shapes: the words on them. Pictures: the description (alt text). */
   text: string;
   /** Pictures: the picture, as a data: URL. */
   src: string;
-  /** Equations: the equation. Graphs: the first function (may be empty). */
+  /** Equations: the equation. Graphs: the first function (may be empty). Systems: the first equation (may be empty). */
   latex: string;
+  /** Systems: the second equation (may be empty). */
+  latex2?: string;
   position: Point;
   /** Boxes and graphs: width and height. Lines: the end point relative to the start. */
   size: { width: number; height: number };
@@ -199,7 +193,6 @@ function AddForm({
     kind !== "system" &&
     kind !== "table" &&
     kind !== "tiles" &&
-    kind !== "functionSystem" &&
     kind !== "calculator" &&
     kind !== "template" &&
     kind !== "worksheet" &&
@@ -244,13 +237,9 @@ function AddForm({
     // not have reached the state yet on a busy computer, and would be lost.
     const first = isMath ? (mathField.current?.value ?? latex) : latex;
     const typed2 = secondField.current?.value ?? second;
-    const typed = kind === "system" ? joinRows([first, typed2]) : first;
+    const typed = first;
     if (kind === "text" && !text.trim()) {
       setError("Type the text you want to add.");
-      return;
-    }
-    if (kind === "system" && (!first.trim() || !typed2.trim())) {
-      setError("Type both equations of the system.");
       return;
     }
     if (kind === "equation" && !typed.trim()) {
@@ -283,10 +272,11 @@ function AddForm({
     onAdd({
       ...(kind === "worksheet" && worksheet ? { file: worksheet } : {}),
       template,
-      kind: kind === "system" ? "equation" : kind,
+      kind,
       text,
       src: picture?.src ?? "",
       latex: typed,
+      ...(kind === "system" ? { latex2: typed2 } : {}),
       position: { x: px, y: py },
       size: isLine
         ? { width: ex - px, height: ey - py }
@@ -333,7 +323,7 @@ function AddForm({
               aria-checked={kind === k.value}
               onClick={() => chooseKind(k.value)}
               onKeyDown={tileKeys}
-              className="flex h-19 flex-col items-center justify-center gap-1.5 rounded-(--mc-radius) border border-solid border-line bg-bg px-0.5 text-center text-(length:--mc-text-sm) whitespace-nowrap text-fg hover:bg-surface-2 aria-checked:bg-selected aria-checked:font-bold aria-checked:shadow-[inset_0_0_0_2px_var(--mc-accent)] focus-visible:outline-(length:--mc-focus-width) focus-visible:outline-offset-2 focus-visible:outline-focus [&_svg]:size-6"
+              className="flex h-19 flex-col items-center justify-center gap-1.5 rounded-(--mc-radius) border border-solid border-line bg-bg px-0.5 text-center text-(length:--mc-text-sm) leading-tight whitespace-normal text-fg hover:bg-surface-2 aria-checked:bg-selected aria-checked:font-bold aria-checked:shadow-[inset_0_0_0_2px_var(--mc-accent)] focus-visible:outline-(length:--mc-focus-width) focus-visible:outline-offset-2 focus-visible:outline-focus [&_svg]:size-6"
             >
               <span aria-hidden="true">{k.icon}</span>
               {k.label}
@@ -397,12 +387,6 @@ function AddForm({
           An empty set of algebra tiles. Its bar has an Add tile menu for 1, x and x squared tiles, each positive or
           negative, and you can say “add two x tiles”.
         </p>
-      ) : kind === "functionSystem" ? (
-        <p className="text-muted">
-          A system of functions: two empty function boxes under a brace, with buttons to add and delete a function. Link
-          it to a graph (Connect to… in its More menu) to put all its functions on that graph, or say “add a system of
-          functions”.
-        </p>
       ) : kind === "table" ? (
         <p className="text-muted">
           A table of values, headed x and y, with four rows to fill in. Its details add rows and columns.
@@ -426,7 +410,7 @@ function AddForm({
             }}
             hint={
               kind === "system"
-                ? "Like y = 2x + 1."
+                ? "Like y = 2x + 1. Leave a box empty to type it later."
                 : kind === "equation"
                   ? "Type math, like x^2 + 3x = 10, or use the math keyboard."
                   : kind === "numberLine"
@@ -442,7 +426,7 @@ function AddForm({
               fieldRef={(el) => {
                 secondField.current = el;
               }}
-              hint="Like x + y = 7. Two equations in x and y make a system, solved step by step."
+              hint="Like x + y = 7. A system of equations is solved step by step, and linked to a graph it plots every equation. Add more equations on the board."
             />
           ) : null}
         </>

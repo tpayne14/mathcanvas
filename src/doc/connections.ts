@@ -254,10 +254,15 @@ export function effectiveLinks(doc: WorkspaceDocument): Link[] {
   const hasTo = (port: Port) => stored.some((l) => samePort(l.to, port));
   for (const id of doc.order) {
     const obj = objectOf(doc, id);
-    if (!obj || (obj.type !== "table" && obj.type !== "equation") || obj.graphLink === undefined) continue;
+    if (
+      !obj ||
+      (obj.type !== "table" && obj.type !== "equation" && obj.type !== "system") ||
+      obj.graphLink === undefined
+    )
+      continue;
     const graph = objectOf(doc, obj.graphLink);
     if (graph?.type !== "graph") continue;
-    if (obj.type === "equation") {
+    if (obj.type === "equation" || obj.type === "system") {
       const from: Port = { object: obj.id };
       if (!hasFrom(from) && graph.display !== "numberLine") result.push({ from, to: { object: graph.id } });
       continue;

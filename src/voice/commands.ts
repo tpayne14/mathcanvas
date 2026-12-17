@@ -24,7 +24,6 @@ import { templateNamed, type TemplateId } from "../doc/templates";
 import { NOTE_COLORS, type NoteColor, type TileKind } from "../doc/types";
 import { glossaryEntry } from "../math/glossary";
 import { wordsToExpression } from "../math/calculateWords";
-import { EMPTY_SYSTEM } from "../math/systemRows";
 import type { RegionId } from "../ui/regions";
 import type { AppTool } from "../ui/tools";
 import { spokenToLatex } from "./spokenMath";
@@ -54,7 +53,7 @@ export type BoardCommand =
   | { readonly kind: "read"; readonly what: "selection" | "board" }
   /** `latex` is "" when no math was said: the field opens empty. */
   | { readonly kind: "addEquation" | "addGraph" | "plot"; readonly latex: string }
-  /** A system of functions (Phase 2, P6): two empty functions under a brace, typed in the middle of the view. */
+  /** A system of equations: two empty functions under a brace, typed in the middle of the view. */
   | { readonly kind: "addSystem" }
   /** The selected system gets one more function, or loses the one it was last in (the last one can't go). */
   | { readonly kind: "systemFunction"; readonly what: "add" | "remove" }
@@ -413,12 +412,15 @@ const BOARD_PHRASES = table<BoardCommand>([
     ],
   ],
   [
-    { kind: "addEquation", latex: EMPTY_SYSTEM },
-    ["add system", "add a system", "add a system of equations", "add system of equations", "new system"],
-  ],
-  [
     { kind: "addSystem" },
     [
+      "add system",
+      "add a system",
+      "add a system of equations",
+      "add system of equations",
+      "new system",
+      "new system of equations",
+      // The older names for the same thing.
       "add a function system",
       "add function system",
       "new function system",
@@ -1426,14 +1428,13 @@ export const VOICE_COMMANDS: { readonly where: string; readonly rows: readonly [
     where: "On the board",
     rows: [
       ["“add equation” (or “add equation x squared plus 1”)", "Type an equation in the middle of the view"],
-      ["“add a system of equations”", "Open two empty boxes, one above the other, for two equations"],
       [
-        "“add a system of functions”",
-        "Open two empty function boxes under a brace; plot them all by linking the system to a graph",
+        "“add a system of equations”",
+        "Open two empty boxes under a brace, one above the other (also “add a system of functions”); solve it step by step, or link it to a graph to plot them all",
       ],
       [
         "“add a function to the system”, “delete a function from the system”",
-        "Change the selected system, one function at a time",
+        "Change the selected system of equations, one equation at a time",
       ],
       ["“plot y equals x squared”", "Add a function to the selected graph, or start a new graph with it"],
       ["“add graph”", "Start a new graph"],

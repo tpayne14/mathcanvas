@@ -22,15 +22,25 @@ const open = (onAdd = vi.fn()) => {
 describe("AddObjectDialog", () => {
   it("shows the kinds as radio tiles, and the button names what it adds", async () => {
     open();
-    // One more than before: Note, a sticky note (Phase 2, P9).
-    expect(screen.getAllByRole("radio")).toHaveLength(18);
+    // Note, a sticky note (P9); and one System of equations, where there were a System and a Function system (P12).
+    expect(screen.getAllByRole("radio")).toHaveLength(17);
+    expect(screen.queryByRole("radio", { name: "Function system" })).toBeNull();
     expect(screen.getByRole("button", { name: "Add the text" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("radio", { name: "Number line" }));
     expect(screen.getByRole("button", { name: "Add the number line" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("radio", { name: "Note" }));
     expect(screen.getByRole("button", { name: "Add the sticky note" })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("radio", { name: "Function system" }));
-    expect(screen.getByRole("button", { name: "Add the function system" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("radio", { name: "System of equations" }));
+    expect(screen.getByRole("button", { name: "Add the system of equations" })).toBeInTheDocument();
+  });
+
+  it("adds a system of equations, with or without its equations typed", async () => {
+    const onAdd = open();
+    await userEvent.click(screen.getByRole("radio", { name: "System of equations" }));
+    expect(screen.getByText("First equation")).toBeInTheDocument();
+    expect(screen.getByText("Second equation")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Add the system of equations" }));
+    expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ kind: "system", latex: "", latex2: "" }));
   });
 
   it("arrow keys move between the tiles and choose", async () => {

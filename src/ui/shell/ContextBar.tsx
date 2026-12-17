@@ -363,7 +363,7 @@ export function ContextBar({
           },
         ]
       : []),
-    ...(only?.type === "equation" && only.graphLink
+    ...((only?.type === "equation" || only?.type === "system") && only.graphLink
       ? [
           {
             label: "Unlink from graph",

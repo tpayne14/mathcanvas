@@ -74,7 +74,7 @@ test.describe("a system", () => {
     const system = (await systems(page))[0]!;
     await focusBoard(page);
     await page.evaluate((id) => document.querySelector<SVGElement>(`g[data-object-id="${id}"]`)?.focus(), system.id);
-    const bar = page.getByRole("toolbar", { name: "System tools" });
+    const bar = page.getByRole("toolbar", { name: "System of equations tools" });
     await expect(bar).toBeVisible();
     // Add function from the bar opens the editor in the new, empty function.
     await bar.getByRole("button", { name: "Add function" }).click();
@@ -104,7 +104,10 @@ test.describe("a system", () => {
     await expect(curves).toHaveCount(0);
     const system = (await systems(page))[0]!;
     await page.evaluate((id) => document.querySelector<SVGElement>(`g[data-object-id="${id}"]`)?.focus(), system.id);
-    await page.getByRole("toolbar", { name: "System tools" }).getByRole("button", { name: "Link to graph" }).click();
+    await page
+      .getByRole("toolbar", { name: "System of equations tools" })
+      .getByRole("button", { name: "Link to graph" })
+      .click();
     const dialog = page.getByRole("dialog");
     await dialog
       .getByRole("button", { name: /^Graph/ })
@@ -114,14 +117,17 @@ test.describe("a system", () => {
     await expect(curves).toHaveCount(2);
     // They follow the system as its functions change.
     await page.getByTestId("details-description").waitFor({ state: "attached" });
-    await page.getByRole("toolbar", { name: "System tools" }).getByRole("button", { name: "Add function" }).click();
+    await page
+      .getByRole("toolbar", { name: "System of equations tools" })
+      .getByRole("button", { name: "Add function" })
+      .click();
     await page.keyboard.type("y=4");
     await page.keyboard.press("Enter");
     await expect(curves).toHaveCount(3);
     // Unlink: Disconnect… in More.
     await page.evaluate((id) => document.querySelector<SVGElement>(`g[data-object-id="${id}"]`)?.focus(), system.id);
     await page
-      .getByRole("toolbar", { name: "System tools" })
+      .getByRole("toolbar", { name: "System of equations tools" })
       .getByRole("button", { name: "More", exact: true })
       .click();
     await page.getByRole("menuitem", { name: "Disconnect…" }).focus();
@@ -148,7 +154,7 @@ test.describe("a system", () => {
     await page.keyboard.type("y=-x");
     await page.keyboard.press("Enter");
     await expect.poll(async () => (await systems(page))[0]?.rows.map((r) => r.latex)).toEqual(["y=x", "y=-x"]);
-    await addWithKeyboard(page, { kind: "Function system", x: 600, y: 500 });
+    await addWithKeyboard(page, { kind: "System of equations", x: 600, y: 500 });
     await expect.poll(async () => (await systems(page)).length).toBe(2);
   });
 

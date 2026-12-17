@@ -266,7 +266,7 @@ function menuItems(
     chosen.some((o) => o.type === "graph")
   )
     entries.push(["linkFunction", "Link Function to Graph", { groupStart: true, ...off(none) }]);
-  if (can.graphLink && one?.type === "equation" && one.graphLink)
+  if (can.graphLink && (one?.type === "equation" || one?.type === "system") && one.graphLink)
     entries.push(["unlinkGraph", "Unlink from graph", { groupStart: true, ...off(Boolean(one.locked)) }]);
   if (can.graphLink && one?.type === "table") {
     const off1 = Boolean(one.locked);

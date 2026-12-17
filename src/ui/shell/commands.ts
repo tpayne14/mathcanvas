@@ -1,7 +1,6 @@
 import { NOTE_COLORS } from "../../doc/types";
 import { TEMPLATES } from "../../doc/templates";
 import { spokenToLatex } from "../../voice/spokenMath";
-import { EMPTY_SYSTEM } from "../../math/systemRows";
 import { boardCommand, type BoardCommand } from "../../voice/commands";
 import { TOOL_INFO, TOOLS, type AppTool } from "../tools";
 import { WORKSPACES } from "./workspaces";
@@ -106,12 +105,9 @@ export function allSuggestions(): Suggestion[] {
       "add-system",
       "Add a system of equations",
       "Add",
-      "two equations simultaneous linear substitution elimination",
-      { kind: "addEquation", latex: EMPTY_SYSTEM },
+      "two equations simultaneous linear substitution elimination function system of functions brace several graph plot",
+      { kind: "addSystem" },
     ),
-    board("add-function-system", "Add a system of functions", "Add", "function system brace several graph plot", {
-      kind: "addSystem",
-    }),
     board("add-graph", "Add a graph", "Add", "plot function chart", { kind: "addGraph", latex: "" }),
     board("add-note", "Add a sticky note", "Add", "note sticky post-it reminder memo", { kind: "addNote", words: "" }),
     ...NOTE_COLORS.map((color) =>

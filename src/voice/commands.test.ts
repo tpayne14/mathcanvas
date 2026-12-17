@@ -1,4 +1,3 @@
-import { EMPTY_SYSTEM } from "../math/systemRows";
 import { describe, expect, it } from "vitest";
 import { boardCommand, cleanUtterance, fieldCommand, spokenNumber, toolNamed, withoutMathVerb } from "./commands";
 
@@ -79,10 +78,10 @@ describe("voice commands on the board", () => {
     ["add an equation x squared plus 1", { kind: "addEquation", latex: "x^2+1" }],
     ["Add equation, y equals 2x + 1", { kind: "addEquation", latex: "y=2x+1" }],
     ["write the equation a squared plus b squared equals c squared", { kind: "addEquation", latex: "a^2+b^2=c^2" }],
-    ["add a system of equations", { kind: "addEquation", latex: EMPTY_SYSTEM }],
-    ["new system", { kind: "addEquation", latex: EMPTY_SYSTEM }],
-    // A system of functions (P6), apart from the system of equations above
+    ["add a system of equations", { kind: "addSystem" }],
+    ["new system", { kind: "addSystem" }],
     ["add a system of functions", { kind: "addSystem" }],
+    ["add a function system", { kind: "addSystem" }],
     ["new function system", { kind: "addSystem" }],
     ["add a function to the system", { kind: "systemFunction", what: "add" }],
     ["delete a function from the system", { kind: "systemFunction", what: "remove" }],

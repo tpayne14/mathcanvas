@@ -2,6 +2,7 @@ import { formatNumber, formatPair } from "../math/format";
 import { nextPointName, parametersFor } from "../math/graph";
 import { showsNumberLine } from "../math/numberLine";
 import { speakLatex } from "../math/speech";
+import { isSystemLatex, rowsOf } from "../math/systemRows";
 import type { Command } from "./commands";
 import {
   createGraphFunction,
@@ -19,6 +20,7 @@ import { displayName } from "./naming";
 import { canRemoveFunction, withFunctionAdded } from "./system";
 import type {
   DocObject,
+  Equation,
   Graph,
   GraphDisplay,
   GraphFunction,
@@ -26,6 +28,7 @@ import type {
   GraphParameter,
   ObjectId,
   ObjectPatch,
+  System,
   SystemFunction,
   Viewport,
 } from "./types";
@@ -33,7 +36,15 @@ import { MAX_HINTS_USED, SYSTEM_FUNCTIONS_MAX } from "./types";
 
 /** Actions for equations and graphs (SPEC Phase 2). Each is one undoable command. */
 export interface MathActions {
+  /** Changes an equation. Written as a system (a cases environment, or "and" between two), it becomes a system of equations. */
   setLatex(id: ObjectId, latex: string): boolean;
+  /** Turns a system of equations back into one equation, its first function (the steps start over). One undo step. */
+  makeEquation(id: ObjectId): boolean;
+  /**
+   * Turns an equation into a system of equations (the same object: its id, place, steps and link), one function for
+   * each of `functions` (the equation's own rows, or the equation and an empty second function). One undo step.
+   */
+  makeSystem(id: ObjectId, functions?: readonly string[]): boolean;
   /** Adds a step to an equation being solved step by step, solving for `variable`. */
   addSolveStep(id: ObjectId, latex: string, variable: string): boolean;
   /** Takes back an equation's last step. */
@@ -137,6 +148,8 @@ export function squaredGraph(
 
 interface Context {
   get(id: ObjectId): DocObject | undefined;
+  /** Where the object stands in the board's stacking order. */
+  indexOf(id: ObjectId): number;
   execute(command: Command, label: string, coalesce?: string): boolean;
   /** The next automatic label for an object like this one ("Number line 2"). */
   autoLabel?(obj: DocObject): string;
@@ -160,7 +173,7 @@ function clampToRange(value: number, p: Pick<GraphParameter, "min" | "max">): nu
   return Math.min(p.max, Math.max(p.min, value));
 }
 
-export function createMathActions({ get, execute, autoLabel, linked }: Context): MathActions {
+export function createMathActions({ get, indexOf, execute, autoLabel, linked }: Context): MathActions {
   const graph = (id: ObjectId): Graph | undefined => {
     const obj = get(id);
     return obj?.type === "graph" ? obj : undefined;
@@ -179,9 +192,51 @@ export function createMathActions({ get, execute, autoLabel, linked }: Context):
     autoLabel && AUTO_GRAPH_LABEL.test(g.label) ? autoLabel({ ...g, display }) : g.label;
 
   const actions: MathActions = {
+    makeSystem(id, functions) {
+      const obj = get(id);
+      if (obj?.type !== "equation") return false;
+      const rows = functions ?? rowsOf(obj.latex);
+      if (rows.length < 1 || rows.length > SYSTEM_FUNCTIONS_MAX) return false;
+      const { latex: _was, ...rest } = obj;
+      const system: System = { ...rest, type: "system", rows: rows.map((latex) => ({ id: newId(), latex })) };
+      return execute(
+        {
+          type: "batch",
+          commands: [
+            { type: "delete", ids: [id] },
+            { type: "add", entries: [{ object: system, index: indexOf(id) }] },
+          ],
+        },
+        `Made ${displayName(obj)} a system of ${rows.length} equations`,
+      );
+    },
+
+    makeEquation(id) {
+      const obj = get(id);
+      if (obj?.type !== "system") return false;
+      const { rows: _rows, solving: _solving, ...rest } = obj;
+      const first = obj.rows.find((r) => r.latex.trim()) ?? obj.rows[0]!;
+      const equation: Equation = { ...rest, type: "equation", latex: first.latex };
+      return execute(
+        {
+          type: "batch",
+          commands: [
+            { type: "delete", ids: [id] },
+            { type: "add", entries: [{ object: equation, index: indexOf(id) }] },
+          ],
+        },
+        `Made ${displayName(obj)} one equation`,
+      );
+    },
+
     setLatex(id, latex) {
       const obj = get(id);
       if (obj?.type !== "equation") return false;
+      const written = isSystemLatex(latex) ? rowsOf(latex) : [];
+      if (written.length >= 2 && written.length <= SYSTEM_FUNCTIONS_MAX) {
+        const converted = actions.makeSystem(id, written);
+        if (converted) return true;
+      }
       const spoken = speakLatex(latex);
       return execute(
         { type: "update", id, patch: { latex } },

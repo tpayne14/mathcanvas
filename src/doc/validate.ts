@@ -1,4 +1,5 @@
 import { withValidLinks } from "./connections";
+import { isSystemLatex, rowsOf } from "../math/systemRows";
 import { DEFAULT_TILE_UNIT } from "./tiles";
 import { DEFAULT_CALCULATOR_UNIT, CALCULATOR_MAX_LINES } from "./calculator";
 import { CALCULATOR_MAX_INPUT } from "../math/calculate";
@@ -611,15 +612,30 @@ function object(value: unknown, path: string, expectedId: string): DocObject {
         ...(o.highlighter === true ? { highlighter: true as const } : {}),
       };
     }
-    case "equation":
+    case "equation": {
+      const latex = string(o.latex, `${path}.latex`);
+      // An equation written as a system (the old way, a `cases` environment) is a system of equations now: the same
+      // id, place, size, steps and link, one function for each row. A row's id is its number, so two copies of the
+      // board converting it make the same rows, and a graph's label for a row keeps its place.
+      const rows = isSystemLatex(latex) ? rowsOf(latex) : [];
+      if (rows.length >= 2 && rows.length <= SYSTEM_FUNCTIONS_MAX)
+        return {
+          ...base,
+          type: "system",
+          rows: rows.map((row, i) => ({ id: String(i + 1), latex: row })),
+          fontSize: o.fontSize === undefined ? DEFAULT_EQUATION_FONT_SIZE : finite(o.fontSize, `${path}.fontSize`),
+          ...(o.solving === undefined ? {} : { solving: solving(o.solving, `${path}.solving`) }),
+          ...(o.graphLink === undefined ? {} : { graphLink: string(o.graphLink, `${path}.graphLink`) }),
+        };
       return {
         ...base,
         type: "equation",
-        latex: string(o.latex, `${path}.latex`),
+        latex,
         fontSize: o.fontSize === undefined ? DEFAULT_EQUATION_FONT_SIZE : finite(o.fontSize, `${path}.fontSize`),
         ...(o.solving === undefined ? {} : { solving: solving(o.solving, `${path}.solving`) }),
         ...(o.graphLink === undefined ? {} : { graphLink: string(o.graphLink, `${path}.graphLink`) }),
       };
+    }
     case "system": {
       const rows = list(o.rows, `${path}.rows`, (r, p) => {
         const row = record(r, p);
@@ -877,7 +893,8 @@ export function keepBindingsThatExist(objects: Map<string, DocObject>) {
  */
 export function keepGraphLinksThatExist(objects: Map<string, DocObject>) {
   for (const [id, obj] of objects) {
-    if ((obj.type !== "table" && obj.type !== "equation") || obj.graphLink === undefined) continue;
+    if ((obj.type !== "table" && obj.type !== "equation" && obj.type !== "system") || obj.graphLink === undefined)
+      continue;
     if (objects.get(obj.graphLink)?.type === "graph") continue;
     objects.set(id, withoutGraphLink(obj));
   }

@@ -30,7 +30,7 @@ export function typeName(
     case "equation":
       return "Equation";
     case "system":
-      return "System";
+      return "System of equations";
     case "graph":
       return obj.display === "numberLine" ? "Number line" : "Graph";
     case "geometry":
@@ -72,11 +72,11 @@ export function displayName(obj: DocObject): string {
   return typeName(obj);
 }
 
-/** A system named by what it says: "System of 2 equations", or with its first function when it has one. */
+/** A system of equations named by what it says: its functions spoken, or "Empty system of equations". */
 function systemName(obj: System): string {
   const filled = obj.rows.filter((r) => r.latex.trim());
-  if (filled.length === 0) return "Empty system";
-  return preview(`System: ${filled.map((r) => speakLatex(r.latex)).join("; ")}`, 60);
+  if (filled.length === 0) return "Empty system of equations";
+  return preview(`System of equations: ${filled.map((r) => speakLatex(r.latex)).join("; ")}`, 60);
 }
 
 /**

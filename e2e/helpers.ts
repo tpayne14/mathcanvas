@@ -319,7 +319,7 @@ export async function addSystem(page: Page, first: string, second: string, at?: 
   await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog", { name: "Add object" });
   await expect(dialog).toBeVisible();
-  await dialog.getByRole("radio", { name: "System", exact: true }).focus();
+  await dialog.getByRole("radio", { name: "System of equations", exact: true }).focus();
   await page.keyboard.press("Space");
   await typeMath(page, dialog.locator("math-field").nth(0), first);
   await typeMath(page, dialog.locator("math-field").nth(1), second);

@@ -87,7 +87,11 @@ export function pasteCopies(
     }
     // A pasted table or equation stays linked only to a graph pasted with it.
     delete copy.graphLink;
-    if ((o.type === "table" || o.type === "equation") && o.graphLink !== undefined && ids.has(o.graphLink))
+    if (
+      (o.type === "table" || o.type === "equation" || o.type === "system") &&
+      o.graphLink !== undefined &&
+      ids.has(o.graphLink)
+    )
       copy.graphLink = ids.get(o.graphLink);
     return copy as unknown as DocObject;
   });

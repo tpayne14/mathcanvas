@@ -8,7 +8,12 @@ import { ControlGroup } from "./StyleControls";
 
 const CHOICES: readonly { kind: FunctionKind; label: string; hint: string; icon: React.ReactNode }[] = [
   { kind: "function", label: "Function", hint: "One function, like y = 2x + 1", icon: TOOL_INFO.formula.icon },
-  { kind: "system", label: "System", hint: "Several functions under a brace", icon: <Braces size={20} /> },
+  {
+    kind: "system",
+    label: "System of equations",
+    hint: "Several equations under a brace",
+    icon: <Braces size={20} />,
+  },
 ];
 
 /**

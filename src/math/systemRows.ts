@@ -9,9 +9,6 @@
  * This file has no imports, so the speech, the solver and the editor can all use it.
  */
 
-/** Stored when a system is made with nothing typed yet: two empty rows. */
-export const EMPTY_SYSTEM = "\\begin{cases}\\placeholder{}\\\\\\placeholder{}\\end{cases}";
-
 const ENVIRONMENT = /^\\begin\{(?:cases|aligned|gathered)\}([\s\S]*)\\end\{(?:cases|aligned|gathered)\}$/;
 /** An empty box left in a row of the editor's template: no equation yet. */
 const PLACEHOLDER = /\\placeholder(?:\[[^\]]*\])?\{\}/g;

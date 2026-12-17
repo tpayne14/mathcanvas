@@ -51,7 +51,11 @@ export const TOOL_HINTS: Record<AppTool, Hint> = {
   highlighter: [words("Drag over anything to highlight it"), key("Ctrl+Z", "to undo")],
   text: [words("Click to type"), words("Drag for a box the text wraps in"), words("Sticky note in the bar above")],
   note: [words("Click for a sticky note"), words("Drag for a bigger one"), key("Enter", "puts one in the middle")],
-  formula: [words("Click where the math goes"), words("then type it"), words("Function or System in the bar above")],
+  formula: [
+    words("Click where the math goes"),
+    words("then type it"),
+    words("Function or System of equations in the bar above"),
+  ],
   graph: [words("Drag a box"), words("then type a function")],
   numberLine: [words("Drag a line"), words("then type an inequality like x > 3")],
   geometry: [words("Drag a box"), words("then add shapes in Geometry mode")],

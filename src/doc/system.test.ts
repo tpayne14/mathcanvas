@@ -77,7 +77,7 @@ describe("a system (Phase 2, P6)", () => {
 
   it("is named and described in words", () => {
     const { sys, actions, system } = setup();
-    expect(displayName(system())).toBe("System 1");
+    expect(displayName(system())).toBe("System of equations 1");
     expect(describeObject(system())).toBe(
       "System of 2 equations: y equals 2 x plus 1; y equals minus x plus 7 at (0, 0)",
     );
@@ -224,5 +224,79 @@ describe("systems by voice and the command box (P6)", () => {
   it("shares a text's style parts and size, like an equation", () => {
     const { system } = board();
     expect(styleParts(system)).toEqual(styleParts(createEquation({ position: at, latex: "x" })));
+  });
+});
+
+describe("one System of Equations object, however it is made (P12)", () => {
+  const cases = "\\begin{cases}y=2x+1\\\\x+y=7\\end{cases}";
+
+  it("an equation added written as a system is a system of equations", () => {
+    const store = createWorkspaceStore();
+    const actions = createActions(store);
+    const made = actions.addEquation({ latex: cases, position: at, label: "Pair" });
+    expect(made.type).toBe("system");
+    expect((made as System).rows.map((r) => r.latex)).toEqual(["y=2x+1", "x+y=7"]);
+    expect(made.label).toBe("Pair");
+    const and = actions.addEquation({ latex: "y=2x+1\\land x+y=7", position: at });
+    expect(and.type).toBe("system");
+    expect(actions.addEquation({ latex: "2x+3=7", position: at }).type).toBe("equation");
+  });
+
+  it("an equation changed to a system becomes the same object as one, in one undo step", () => {
+    const store = createWorkspaceStore();
+    const actions = createActions(store);
+    const first = actions.addEquation({ latex: "y=1", position: at });
+    const eq = actions.addEquation({ latex: "2x+3=7", position: at, fontSize: 30, label: "Mine" });
+    const last = actions.addEquation({ latex: "y=2", position: at });
+    actions.setStyle(eq.id, { stroke: "#e03131" });
+    expect(actions.setLatex(eq.id, cases)).toBe(true);
+    const doc = () => store.getState().doc;
+    expect(doc().order).toEqual([first.id, eq.id, last.id]);
+    expect(doc().objects[eq.id]).toMatchObject({
+      type: "system",
+      fontSize: 30,
+      label: "Mine",
+      style: { stroke: "#e03131" },
+    });
+    expect((doc().objects[eq.id] as System).rows.map((r) => r.latex)).toEqual(["y=2x+1", "x+y=7"]);
+    actions.undo();
+    expect(doc().objects[eq.id]).toMatchObject({ type: "equation", latex: "2x+3=7" });
+    expect(doc().order).toEqual([first.id, eq.id, last.id]);
+    // Redo brings the system back, still one object.
+    actions.redo();
+    expect(doc().objects[eq.id]!.type).toBe("system");
+    expect(doc().order).toHaveLength(3);
+  });
+
+  it("keeps its steps and its link to a graph when it becomes a system", () => {
+    const store = createWorkspaceStore(documentOf([createGraph({ id: "g", position: at, functions: [] })]));
+    const actions = createActions(store);
+    const eq = actions.addEquation({ latex: "2x+3=7", position: at });
+    actions.linkGraph(eq.id, "g");
+    actions.addSolveStep(eq.id, "2x=4", "x");
+    expect(actions.makeSystem(eq.id, ["2x+3=7", "y=x"])).toBe(true);
+    const system = store.getState().doc.objects[eq.id] as System;
+    expect(system.solving?.steps).toHaveLength(1);
+    expect(system.graphLink).toBe("g");
+    expect(actions.makeSystem(eq.id)).toBe(false);
+  });
+
+  it("a system becomes one equation again, its first written function, and that undoes", () => {
+    const store = createWorkspaceStore();
+    const actions = createActions(store);
+    const sys = actions.addSystem({ functions: ["", "x+y=7"], position: at });
+    expect(actions.makeEquation(sys.id)).toBe(true);
+    expect(store.getState().doc.objects[sys.id]).toMatchObject({ type: "equation", latex: "x+y=7" });
+    actions.undo();
+    expect(store.getState().doc.objects[sys.id]!.type).toBe("system");
+    expect(actions.makeEquation("nothing")).toBe(false);
+  });
+
+  it("is named System of equations, by what it says", () => {
+    expect(displayName(createSystem({ position: at, functions: ["y=x", "y=2x"] }))).toBe(
+      "System of equations: y equals x; y equals 2 x",
+    );
+    expect(displayName(createSystem({ position: at }))).toBe("Empty system of equations");
+    expect(displayName(createSystem({ position: at, label: "System of equations 3" }))).toBe("System of equations 3");
   });
 });

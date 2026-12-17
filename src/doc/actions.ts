@@ -1,4 +1,5 @@
 import { announce } from "../a11y/announcer";
+import { isSystemLatex, rowsOf } from "../math/systemRows";
 import { graphLinkOf, type Command } from "./commands";
 import { checkLink, describeLink } from "./connections";
 import { linkedFunctions } from "./linkedFunctions";
@@ -54,6 +55,7 @@ import {
   type Point,
   type ShapeKind,
   type Size,
+  SYSTEM_FUNCTIONS_MAX,
   type SystemFunction,
   type WorkspaceDocument,
 } from "./types";
@@ -264,6 +266,7 @@ export function createActions(
   const actions: WorkspaceActions = {
     ...createMathActions({
       get,
+      indexOf: (id) => doc().order.indexOf(id),
       execute: (command, label, coalesce) => run(command, label, coalesce ? { coalesce } : undefined),
       autoLabel: (obj) => nextAutoLabel(doc(), obj),
       linked: (graph) => linkedFunctions(doc(), graph),
@@ -288,7 +291,17 @@ export function createActions(
     },
 
     addEquation(input) {
-      const obj = createEquation(input);
+      // An equation written as a system (a cases environment, or two equations with "and") is a system of equations.
+      const rows = isSystemLatex(input.latex) ? rowsOf(input.latex) : [];
+      const obj =
+        rows.length >= 2 && rows.length <= SYSTEM_FUNCTIONS_MAX
+          ? createSystem({
+              functions: rows,
+              position: input.position,
+              ...(input.fontSize === undefined ? {} : { fontSize: input.fontSize }),
+              ...(input.label === undefined ? {} : { label: input.label }),
+            })
+          : createEquation(input);
       const [added] = actions.addObjects([obj]);
       return added ?? obj;
     },

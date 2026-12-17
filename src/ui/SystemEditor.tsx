@@ -144,7 +144,7 @@ export function InlineSystemEditor(props: {
         }}
         style={{ left: at.x, top: keyboardInset ? Math.min(at.y, window.innerHeight - keyboardInset - 160) : at.y }}
       >
-        <div role="group" aria-label="System of functions" className="flex items-stretch gap-1">
+        <div role="group" aria-label="System of equations" className="flex items-stretch gap-1">
           <span
             aria-hidden="true"
             className="w-3 shrink-0 rounded-l-full border-y-2 border-l-2 border-solid border-accent"
@@ -188,7 +188,7 @@ export function InlineSystemEditor(props: {
         </div>
         <div
           role="toolbar"
-          aria-label="System"
+          aria-label="System of equations"
           className="flex flex-wrap items-center gap-(--mc-size-gap) rounded-(--mc-radius-lg) border border-solid border-line bg-bg p-1 shadow-(--mc-shadow)"
           style={{ maxWidth: Math.max(160, window.innerWidth - at.x - 8) }}
           onMouseDown={(e) => e.preventDefault()}

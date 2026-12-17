@@ -586,7 +586,8 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     canvas.current?.focus();
   };
   const unlinkFromGraph = (id: ObjectId) => {
-    const kind = store.getState().doc.objects[id]?.type === "equation" ? "equation" : "table";
+    const type = store.getState().doc.objects[id]?.type;
+    const kind = type === "equation" ? "equation" : type === "system" ? "system" : "table";
     if (actions.unlinkGraph(id)) announce(`Unlinked the ${kind} from its graph.`);
   };
   /** "Link Function to Graph" (an equation and a graph selected): the graph follows the equation as it's typed. */
@@ -614,7 +615,8 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     graph?.type === "graph"
       ? doc.order.flatMap((id) => {
           const obj = doc.objects[id];
-          return (obj?.type === "table" || obj?.type === "equation") && obj.graphLink === graph.id
+          return (obj?.type === "table" || obj?.type === "equation" || obj?.type === "system") &&
+            obj.graphLink === graph.id
             ? [{ id, name: displayName(obj) }]
             : [];
         })
@@ -1312,9 +1314,10 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                     ? actions.addObjects([createCalculator({ position })], "Added a calculator")[0]!
                     : kind === "tiles"
                       ? actions.addObjects([createTiles({ position })], "Added algebra tiles")[0]!
-                      : kind === "functionSystem"
+                      : kind === "system"
                         ? actions.addSystem({
                             position,
+                            functions: [request.latex, request.latex2 ?? ""],
                             fontSize: rememberedTextSize("equation", DEFAULT_EQUATION_FONT_SIZE),
                           })
                         : kind === "table"

@@ -96,6 +96,17 @@ export function orderKeys(current: readonly (string | null)[]): (string | null)[
 
 /** Sets or deletes the keys of `ymap` that differ between the two forms of one object. */
 function writeChangedFields(ymap: Y.Map<unknown>, before: DocObject, after: DocObject) {
+  // An object stored as another type than it reads as (an equation written as a system, which reads as a system of
+  // equations: validate.ts) is brought up to date against what is stored: its type and rows are written and its
+  // old latex goes, and nothing else is touched, so a change made to another of its fields meanwhile isn't undone.
+  // Its function ids are its row numbers, so two copies doing this write the same thing.
+  if (ymap.has("type") && ymap.get("type") !== after.type) {
+    const next = objectEntries(after);
+    const kept = new Set(next.map(([key]) => key));
+    for (const key of [...ymap.keys()]) if (key !== Z_KEY && !kept.has(key)) ymap.delete(key);
+    for (const [key, value] of next) if (!ymap.has(key) || !deepEqual(ymap.get(key), value)) ymap.set(key, value);
+    return;
+  }
   const old = new Map(objectEntries(before));
   const next = objectEntries(after);
   for (const [key, value] of next) {

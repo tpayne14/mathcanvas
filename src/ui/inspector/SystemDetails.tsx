@@ -54,6 +54,11 @@ export function SystemDetails({
           Add function
         </Button>
       </div>
+      <div>
+        <Button onClick={() => actions.makeEquation(system.id)} data-make-single="">
+          Make it one equation
+        </Button>
+      </div>
       <SolveSection
         id={system.id}
         latex={solveLatex(system)}

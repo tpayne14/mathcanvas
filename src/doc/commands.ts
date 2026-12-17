@@ -297,7 +297,7 @@ function applySetOrder(doc: WorkspaceDocument, cmd: Extract<Command, { type: "se
 
 /** The graph a table or equation is linked to, if it is one and has a link. */
 export function graphLinkOf(obj: DocObject): ObjectId | undefined {
-  return obj.type === "table" || obj.type === "equation" ? obj.graphLink : undefined;
+  return obj.type === "table" || obj.type === "equation" || obj.type === "system" ? obj.graphLink : undefined;
 }
 
 /** Whether a table's y column is filled from its graph. */
@@ -306,8 +306,8 @@ const fills = (obj: DocObject) => obj.type === "table" && obj.fillY === true;
 function applyLinkGraph(doc: WorkspaceDocument, cmd: Extract<Command, { type: "linkGraph" }>): ApplyResult {
   const source = objectOf(doc, cmd.source);
   if (!source) throw new CommandError(`No object with id "${cmd.source}".`);
-  if (source.type !== "table" && source.type !== "equation")
-    throw new CommandError("Only a table or an equation can be linked to a graph.");
+  if (source.type !== "table" && source.type !== "equation" && source.type !== "system")
+    throw new CommandError("Only a table, an equation or a system can be linked to a graph.");
   if (objectOf(doc, cmd.graph)?.type !== "graph") throw new CommandError(`"${cmd.graph}" is not a graph on the board.`);
   if (cmd.fill && source.type !== "table")
     throw new CommandError("Only a table's y column can be filled from a graph.");

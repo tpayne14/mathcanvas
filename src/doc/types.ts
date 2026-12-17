@@ -918,7 +918,7 @@ export function isLineKind(kind: ShapeKind): kind is LineKind {
 
 /** A table or equation without its graph link (and a table's fill, which only means something with one). */
 export function withoutGraphLink(obj: DocObject): DocObject {
-  if (obj.type !== "table" && obj.type !== "equation") return obj;
+  if (obj.type !== "table" && obj.type !== "equation" && obj.type !== "system") return obj;
   const { graphLink: _link, ...rest } = obj as DocObject & { graphLink?: ObjectId; fillY?: true };
   const { fillY: _fill, ...bare } = rest as typeof rest & { fillY?: true };
   return bare as DocObject;

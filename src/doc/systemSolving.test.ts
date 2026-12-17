@@ -30,7 +30,7 @@ describe("a system of equations solved step by step (P12)", () => {
     expect(actions.addSolveStep(system().id, "\\begin{cases}y=2x+1\\\\x+2x+1=7\\end{cases}", SYSTEM_VARIABLE)).toBe(
       true,
     );
-    expect(store.getState().lastEvent?.label).toMatch(/^Added step 1, .* to System 1$/);
+    expect(store.getState().lastEvent?.label).toMatch(/^Added step 1, .* to System of equations 1$/);
     actions.addSolveStep(system().id, "\\begin{cases}y=2x+1\\\\x=2\\end{cases}", SYSTEM_VARIABLE);
     expect(system().solving?.steps).toHaveLength(2);
     expect(system().solving?.variable).toBe(SYSTEM_VARIABLE);
