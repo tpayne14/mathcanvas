@@ -119,6 +119,7 @@ import { drawObject, FRAME_NAME_GAP, FRAME_NAME_SIZE, labelFontSize, labelWidth 
 import {
   applyWheel,
   blendViews,
+  bringIntoView,
   centeredOn,
   FOCUS_MS,
   focusView,
@@ -2696,6 +2697,24 @@ export default function SvgCanvas(props: CanvasViewProps) {
         const { width, height } = v.size();
         if (!s.focusFrom) s.focusFrom = s.view;
         animateTo(focusView(box, width, height, options));
+      },
+      bringIntoView: (box, area, options) => {
+        const v = vp();
+        if (!v) return false;
+        const a = v.local(box.left, box.top);
+        const b = v.local(box.right, box.bottom);
+        const c = v.local(area.left, area.top);
+        const d = v.local(area.right, area.bottom);
+        const to = bringIntoView(
+          s.view,
+          { left: a.x, top: a.y, right: b.x, bottom: b.y },
+          { left: c.x, top: c.y, right: d.x, bottom: d.y },
+          16,
+          options?.zoom !== false,
+        );
+        if (to === s.view) return false;
+        animateTo(to);
+        return true;
       },
       restoreView: () => {
         const back = s.focusFrom;

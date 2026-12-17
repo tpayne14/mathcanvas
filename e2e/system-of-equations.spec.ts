@@ -101,7 +101,7 @@ test.describe("a board saved with an old system", () => {
     await expect(page.locator('[data-math="system"]')).toContainText("2x+1");
     // Solving carries on where it was: the steps and the hint count are there.
     await page.locator('[data-object-id="old"]').first().click();
-    await details(page).getByRole("button", { name: "Go on solving" }).click();
+    await details(page).getByRole("button", { name: "Go on with the steps" }).click();
     await expect(card(page)).toBeVisible();
     await expect(card(page).getByText("Hints used: 2")).toBeVisible();
     await expect(page.getByTestId("solve-step-list").getByRole("listitem", { name: /^Step 1: / })).toBeVisible();
@@ -129,7 +129,7 @@ test.describe("one System of Equations object", () => {
   test("its details give Solve, the words in it, and a way back to one equation", async ({ page }) => {
     await openApp(page);
     await addSystem(page, "3x+2x=10", "y=x", { x: 30, y: 300 });
-    await expect(details(page).getByRole("button", { name: "Solve", exact: true })).toBeVisible();
+    await expect(details(page).getByRole("button", { name: "Start step by step", exact: true })).toBeVisible();
     const words = page.getByTestId("equation-words");
     await expect(words.getByRole("button", { name: "like terms" })).toBeVisible();
     await expect(words.getByRole("button", { name: "coefficient" })).toBeVisible();
@@ -159,7 +159,7 @@ test.describe("one System of Equations object", () => {
     const bar = page.getByRole("toolbar", { name: "System of equations tools" });
     await expect(bar).toBeVisible();
     // By pointer.
-    await bar.getByRole("button", { name: "Solve", exact: true }).click();
+    await bar.getByRole("button", { name: "Step by step", exact: true }).click();
     await expect(card(page)).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(card(page)).toBeHidden();
@@ -174,7 +174,7 @@ test.describe("one System of Equations object", () => {
     await dialog.getByRole("button", { name: "Close settings" }).click();
     await expect(dialog).toBeHidden();
     await page.locator("[data-object-id]").first().click();
-    const solve: Locator = bar.getByRole("button", { name: "Solve", exact: true });
+    const solve: Locator = bar.getByRole("button", { name: "Step by step", exact: true });
     await expect(solve).toBeVisible();
     const box = (await solve.boundingBox())!;
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -187,7 +187,7 @@ test.describe("one System of Equations object", () => {
     await expect(off).toBeHidden();
   });
 
-  test("Solve in its bar is reached and chosen with two switches only", async ({ page }) => {
+  test("Step by step in its bar is reached and chosen with two switches only", async ({ page }) => {
     await openApp(page);
     await addSystem(page, "y=2x+1", "x+y=7", { x: 30, y: 300 });
     await focusBoard(page);
@@ -223,7 +223,7 @@ test.describe("one System of Equations object", () => {
     await scanTo(/^System of equations tools/);
     await page.keyboard.press("Enter");
     await expect(label).toHaveText("Edit");
-    await scanTo(/^Solve/);
+    await scanTo(/^Step by step/);
     await page.keyboard.press("Enter");
     await expect(card(page)).toBeVisible();
   });

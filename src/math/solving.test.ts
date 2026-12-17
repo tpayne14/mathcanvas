@@ -240,9 +240,11 @@ describe("solvingVariables and cannotSolve", () => {
 
   it("says why an equation can't be solved", () => {
     expect(cannotSolve("2x+3=7")).toBeNull();
-    expect(cannotSolve("2x+3")).toMatch(/needs an equation or inequality/);
+    // An expression with no equals sign is simplified, step by step (T9).
+    expect(cannotSolve("2x+3")).toBeNull();
     expect(cannotSolve("3=5")).toMatch(/no letter to solve for/);
-    expect(cannotSolve("")).toMatch(/Type an equation first/);
+    expect(cannotSolve("")).toMatch(/Type an expression or an equation first/);
+    expect(cannotSolve("x+")).toMatch(/needs an expression/);
   });
 });
 

@@ -55,7 +55,7 @@ test.describe("on a phone", () => {
     await addWithKeyboard(page, { kind: "Formula", latex: "5x=30", x: 20, y: 20 });
     await page
       .getByRole("toolbar", { name: /tools$/ })
-      .getByRole("button", { name: "Solve", exact: true })
+      .getByRole("button", { name: "Step by step", exact: true })
       .click();
     const field = page.getByTestId("solve-left");
     await expect(field).toBeVisible();
@@ -72,7 +72,7 @@ test.describe("on a phone", () => {
     await addWithKeyboard(page, { kind: "Formula", latex: "5x=30", x: 20, y: 20 });
     await page
       .getByRole("toolbar", { name: /tools$/ })
-      .getByRole("button", { name: "Solve", exact: true })
+      .getByRole("button", { name: "Step by step", exact: true })
       .click();
     const field = page.getByTestId("solve-left");
     await field.tap();

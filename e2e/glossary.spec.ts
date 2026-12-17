@@ -82,7 +82,7 @@ test.describe("glossary", () => {
     await expect(words.getByRole("button", { name: "like terms" })).toBeVisible();
     await expect(words.getByRole("button", { name: "coefficient" })).toBeVisible();
 
-    await page.locator("#details-region").getByRole("button", { name: "Solve", exact: true }).click();
+    await page.locator("#details-region").getByRole("button", { name: "Start step by step", exact: true }).click();
     await page.locator("[data-solve-hint]").click();
     const word = page.getByTestId("solve-hints").locator("[data-glossary-word]").first();
     await expect(word).toHaveAccessibleName(/what does it mean/);

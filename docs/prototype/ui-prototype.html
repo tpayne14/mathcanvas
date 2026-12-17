@@ -3861,7 +3861,7 @@
       if (o.type === "eq")
         return [
           { label: "Edit", icon: "edit", run: () => edit(o.id) },
-          { label: "Solve step by step", icon: "solve", run: () => startSteps(o.id), hidden: !!state.steps[o.id] },
+          { label: "Step by step", icon: "solve", run: () => startSteps(o.id), hidden: !!state.steps[o.id] },
           { label: "Read aloud", icon: "read", run: () => readObj(o) },
           { label: "Color terms", icon: "color", pressed: colorOn, run: toggleColor },
           { label: "Move and resize", icon: "move", more: true, moveMenu: true, hidden: !movesWithoutDragging() },
@@ -4757,7 +4757,7 @@
       const geo = firstOf("geo");
       return [
         eq && {
-          label: `Solve ${eq.src} step by step`,
+          label: `Step by step on ${eq.src}`,
           kind: "Equation",
           run: () => (select(eq.id), startSteps(eq.id)),
         },
@@ -4946,7 +4946,7 @@
             },
           });
           out.push({
-            label: `Solve ${query} step by step`,
+            label: `Step by step on ${query}`,
             kind: "Equation",
             run: () => {
               const p = freeSpot();

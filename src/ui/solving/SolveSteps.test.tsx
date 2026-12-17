@@ -11,7 +11,10 @@ import { SolveSteps } from "./SolveSteps";
 // MathLive's math field needs a real browser (the e2e suite drives it there); here the two sides are plain boxes.
 vi.mock("../../math/mathlive-setup", () => ({ plainLetters: () => {} }));
 
-const board = { current: { screenBounds: () => ({ left: 100, top: 100, width: 200, height: 60 }) } } as never;
+const bringIntoView = vi.fn(() => false);
+const board = {
+  current: { screenBounds: () => ({ left: 100, top: 100, width: 200, height: 60 }), bringIntoView },
+} as never;
 
 function setup(latex = "2x+3=7") {
   const store = createWorkspaceStore();
@@ -89,7 +92,7 @@ describe("SolveSteps on the board", () => {
     await user.click(screen.getByRole("menuitem", { name: "Take back" }));
     expect(store.getState().doc.objects[eq.id]).not.toHaveProperty("solving");
     await user.click(screen.getByRole("button", { name: "More" }));
-    await user.click(screen.getByRole("menuitem", { name: "Stop solving" }));
+    await user.click(screen.getByRole("menuitem", { name: "Stop step by step" }));
     expect(onClose).toHaveBeenCalled();
   });
 
@@ -100,9 +103,112 @@ describe("SolveSteps on the board", () => {
     expect(onClose).toHaveBeenCalled();
   });
 
-  it("says why an equation can't be solved", () => {
-    setup("2x+3");
-    expect(screen.getByTestId("solve-problem")).toHaveTextContent(/needs an equation or inequality/);
+  it("says why a line can't be taken step by step", () => {
+    setup("2x+");
+    expect(screen.getByTestId("solve-problem")).toHaveTextContent(/needs an expression/);
+  });
+});
+
+describe("SolveSteps on an expression (T9)", () => {
+  it("has one box for each line, no equals sign or right side, and is called step by step", () => {
+    setup("2(x+3)-x");
+    expect(screen.getByRole("group", { name: /^Step by step on / })).toBeTruthy();
+    expect(screen.getByLabelText("Next line of the expression")).toBeTruthy();
+    expect(screen.queryByLabelText("Left side")).toBeNull();
+    expect(screen.queryByLabelText("Right side")).toBeNull();
+    expect(getComputedStyle(screen.getByRole("list", { name: "Steps" })).gridTemplateColumns).toBe("auto 1fr");
+    expect(document.body.textContent).not.toMatch(/\bSolv/);
+  });
+
+  it("marks right and wrong lines and says when it is as simple as it gets", () => {
+    const { actions, eq, rerender } = setup("2(x+3)-x");
+    act(() => {
+      actions.addSolveStep(eq.id, "2x+6-x", "x");
+      actions.addSolveStep(eq.id, "x+7", "x");
+      actions.addSolveStep(eq.id, "x+6", "x");
+    });
+    rerender();
+    const marks = screen.getAllByRole("img").filter((m) => m.hasAttribute("data-mark"));
+    expect(marks.map((m) => m.getAttribute("aria-label"))).toEqual(["Correct", "Not right yet", "Correct"]);
+    expect(screen.getByRole("region", { name: "Solved" })).toHaveTextContent(/^Simplified: /);
+  });
+});
+
+describe("going back through the steps (T12)", () => {
+  it("Previous step goes back one line at a time, and keeps the count of hints", async () => {
+    const user = userEvent.setup();
+    const { actions, eq, rerender, store } = setup();
+    act(() => {
+      actions.countHint(eq.id, "x");
+      actions.addSolveStep(eq.id, "2x = 4", "x");
+      actions.addSolveStep(eq.id, "x = 2", "x");
+    });
+    rerender();
+    const previous = screen.getByRole("button", { name: "Previous step" });
+    await user.click(previous);
+    expect((store.getState().doc.objects[eq.id] as Equation).solving?.steps).toHaveLength(1);
+    rerender();
+    await user.click(screen.getByRole("button", { name: "Previous step" }));
+    const left = store.getState().doc.objects[eq.id] as Equation;
+    expect(left.solving?.steps ?? []).toHaveLength(0);
+    expect(left.solving?.hintsUsed).toBe(1);
+    rerender();
+    expect(screen.getByRole("button", { name: "Previous step" })).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("Back to the start, in More, takes every step away but keeps the hints counted", async () => {
+    const user = userEvent.setup();
+    const { actions, eq, rerender, store } = setup();
+    act(() => {
+      actions.countHint(eq.id, "x");
+      actions.addSolveStep(eq.id, "2x = 4", "x");
+      actions.addSolveStep(eq.id, "x = 2", "x");
+    });
+    rerender();
+    await user.click(screen.getByRole("button", { name: "More" }));
+    await user.click(screen.getByRole("menuitem", { name: "Back to the start" }));
+    const now = store.getState().doc.objects[eq.id] as Equation;
+    expect(now.solving?.steps ?? []).toHaveLength(0);
+    expect(now.solving?.hintsUsed).toBe(1);
+    // One undo brings the steps back.
+    act(() => void actions.undo());
+    expect((store.getState().doc.objects[eq.id] as Equation).solving?.steps).toHaveLength(2);
+  });
+});
+
+describe("the view (T11)", () => {
+  it("brings the whole card into the visible board when it opens, with the shared function", async () => {
+    bringIntoView.mockClear();
+    // jsdom has no layout: the board and the card are given boxes.
+    const region = document.createElement("div");
+    region.id = "canvas-region";
+    document.body.append(region);
+    const boxes = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      const box = this.id === "canvas-region" ? [0, 0, 1000, 700] : [100, 100, 400, 900];
+      return {
+        left: box[0],
+        top: box[1],
+        right: box[2],
+        bottom: box[3],
+        width: box[2]! - box[0]!,
+        height: box[3]! - box[1]!,
+        x: box[0],
+        y: box[1],
+        toJSON: () => ({}),
+      } as DOMRect;
+    });
+    setup();
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 60));
+    });
+    boxes.mockRestore();
+    region.remove();
+    // The card (taller than the board here) and the visible board area, both in client pixels.
+    expect(bringIntoView).toHaveBeenCalledWith(
+      { left: 100, top: 100, right: 400, bottom: 900 },
+      expect.objectContaining({ left: 0, right: 1000 }),
+      { zoom: false },
+    );
   });
 });
 

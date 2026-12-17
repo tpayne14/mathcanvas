@@ -82,7 +82,7 @@ test.describe("Track M: 2x + 3 = 11 with one kind of input", () => {
     await expect(dialog).toBeHidden();
 
     // Solve it: the details panel's Solve, then the solver's own next step, checked, until solved.
-    await dwellOn(page.locator("#details-region").getByRole("button", { name: "Solve", exact: true }));
+    await dwellOn(page.locator("#details-region").getByRole("button", { name: "Start step by step", exact: true }));
     await expect(card(page)).toBeVisible();
     for (let i = 0; i < 8 && !(await solved(page).isVisible()); i++) {
       const before = await lines(page).count();
@@ -202,13 +202,13 @@ test.describe("Track M: 2x + 3 = 11 with one kind of input", () => {
     // The new equation is selected: its bar, Solve.
     await expect.poll(() => selectedIds(page)).toHaveLength(1);
     visited.clear();
-    expect(await find("Solve"), "the ring found Solve").toBe(true);
+    expect(await find("Step by step"), "the ring found Step by step").toBe(true);
     await expect(card(page)).toBeVisible();
     for (let i = 0; i < 8 && !(await solved(page).isVisible()); i++) {
       const before = await lines(page).count();
       await chooseGroupKey(/^Suggestions/, /^Suggestion \d: Next step/);
       await expect(page.getByTestId("solve-right")).not.toHaveJSProperty("value", "");
-      await chooseGroupKey(/^Solving steps/, "Check the line");
+      await chooseGroupKey(/^Step by step keys/, "Check the line");
       await expect(lines(page)).toHaveCount(before + 1);
     }
     await expect(solved(page)).toContainText("x=4");
@@ -276,7 +276,7 @@ test.describe("Track M passes axe at the Largest size, in every theme", () => {
 
       for (const name of ["3", "Equals", "1", "1"]) await key(page, name).click();
       await page.keyboard.press("Enter");
-      await page.locator("#details-region").getByRole("button", { name: "Solve", exact: true }).click();
+      await page.locator("#details-region").getByRole("button", { name: "Start step by step", exact: true }).click();
       await expect(page.getByTestId("solve-left")).toBeFocused();
       await expect(keyboard(page).getByRole("button", { name: /^Suggestion \d: Next step/ })).toBeVisible();
       await expectAccessible(page, testInfo, `suggestions-solving-${theme}`);

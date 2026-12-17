@@ -42,6 +42,7 @@ import {
   type SystemMove,
 } from "./systems";
 import { isSystemLatex } from "./systemRows";
+import { checkExpressionStep, isExpression, isSimplified, nextMove, readExpression } from "./simplify";
 
 type Json = unknown;
 
@@ -247,6 +248,8 @@ function readStepUncached(latex: string): StepRead {
  */
 export function solvingVariables(latex: string): string[] {
   if (isSystemLatex(latex)) return [SYSTEM_VARIABLE];
+  // An expression is simplified, not solved for a letter.
+  if (isExpression(latex)) return [];
   const read = readStep(latex);
   if (!read.ok) return [];
   const rank = (name: string) => (name === "x" ? 0 : name === "y" ? 1 : 2);
@@ -256,9 +259,12 @@ export function solvingVariables(latex: string): string[] {
 /** Why an equation can't be solved step by step, or null if it can. */
 export function cannotSolve(latex: string): string | null {
   if (isSystemLatex(latex)) return systemProblem(latex);
-  if (!latex.trim()) return "Type an equation first, like 2x + 3 = 7.";
+  if (!latex.trim()) return "Type an expression or an equation first, like 2(x + 3) − x or 2x + 3 = 7.";
+  // An expression with no equals sign is simplified, step by step.
+  if (isExpression(latex)) return null;
   const read = readStep(latex);
-  if (!read.ok) return "Solving step by step needs an equation or inequality, like 2x + 3 = 7 or 2x + 3 < 7.";
+  if (!read.ok)
+    return "Step by step needs an expression, like 2(x + 3) − x, or an equation or inequality, like 2x + 3 = 7.";
   if (!read.step.letters.length) return "There's no letter to solve for. Use one, like x in 2x + 3 = 7.";
   return null;
 }
@@ -829,6 +835,8 @@ function comparisonsIn(node: Json): Simple[] {
 }
 
 export type SolvedState =
+  /** An expression with no more to do: as simple as it gets. */
+  | { readonly kind: "simplified"; readonly latex: string }
   /** The variable is alone and what it equals is worked out: the answer. */
   | { readonly kind: "answer"; readonly latex: string }
   /** The variable is alone, but the other side can still be worked out (x = 4 − 2). */
@@ -841,6 +849,7 @@ export type SolvedState =
 /** Whether a step is the end of solving: the variable alone, or gone. Null if it isn't. */
 export function solvedState(latex: string, variable: string): SolvedState | null {
   if (isSystemSolve(variable, latex)) return systemState(latex);
+  if (isExpression(latex)) return isSimplified(latex) ? { kind: "simplified", latex: latex.trim() } : null;
   const read = readStep(latex);
   if (!read.ok) return null;
   const { step } = read;
@@ -873,6 +882,7 @@ export function solvedState(latex: string, variable: string): SolvedState | null
 
 /** What a solved step means, in words, and how to check it in the first equation. */
 export function solvedMessage(state: SolvedState, variable: string, original: string): Phrase {
+  if (state.kind === "simplified") return ["Simplified: ", m(state.latex), ". Nothing more can be done."];
   if (isSystemSolve(variable, original)) return systemSolvedMessage(state, original);
   switch (state.kind) {
     case "none":
@@ -1254,6 +1264,8 @@ export function checkStep(previous: string, next: string, variable: string): Ste
 
 function checkStepUncached(previous: string, next: string, variable: string): StepCheck {
   if (isSystemSolve(variable, previous, next)) return checkSystemStep(previous, next);
+  // Simplifying an expression: each line must be worth the same as the one before.
+  if (isExpression(previous)) return checkExpressionStep(previous, next);
   const after = readStep(next);
   if (!after.ok) return { kind: "unreadable", message: after.message };
   const before = readStep(previous);
@@ -1681,9 +1693,34 @@ function comparisonLatex(left: string, relation: Relation, right: string): strin
   return `${left}${RELATION_LATEX[relation]}${right}`;
 }
 
+/** A hint for the next line of an expression being simplified. */
+function expressionHint(latex: string): Hint {
+  const move = nextMove(latex);
+  if (move) return { kind: "hint", nudge: move.nudge, move: move.move, next: move.next };
+  if (isSimplified(latex))
+    return {
+      kind: "done",
+      message: [
+        "There's nothing more to do: ",
+        ...solvedMessage({ kind: "simplified", latex: latex.trim() }, "x", latex),
+      ],
+      next: null,
+    };
+  const read = readExpression(latex);
+  return {
+    kind: "none",
+    message: read.ok
+      ? [
+          "MathCanvas can check every line of this, but it only has hints for expressions made of numbers, letters, parentheses and whole-number powers.",
+        ]
+      : read.message,
+  };
+}
+
 /** A hint for the next step from this one, solving for `variable`. */
 export function hintFor(latex: string, variable: string): Hint {
   if (isSystemSolve(variable, latex)) return systemHint(latex);
+  if (isExpression(latex)) return expressionHint(latex);
   const read = readStep(latex);
   if (!read.ok) return { kind: "none", message: read.message };
   const solved = solvedState(latex, variable);
@@ -2460,8 +2497,9 @@ export function describeSolving(
   if (!solving?.steps.length) return hints;
   const { variable, steps } = solving;
   const system = isSystemSolve(variable, latex);
+  const expression = isExpression(latex);
   const said: string[] = [
-    `${system ? "Solving the system" : `Solving for ${variable}`} in ${steps.length} step${steps.length > 1 ? "s" : ""}.`,
+    `${system ? "Solving the system" : expression ? "Simplifying" : `Solving for ${variable}`} in ${steps.length} step${steps.length > 1 ? "s" : ""}.`,
   ];
   let previous = latex;
   steps.forEach((step, i) => {
@@ -2471,14 +2509,15 @@ export function describeSolving(
     previous = step.latex;
   });
   const state = solvedState(previous, variable);
-  if (state?.kind === "answer") said.push(`Solved: ${speakLatex(state.latex)}.`);
+  if (state?.kind === "simplified") said.push(`Simplified: ${speakLatex(state.latex)}.`);
+  else if (state?.kind === "answer") said.push(`Solved: ${speakLatex(state.latex)}.`);
   else if (state?.kind === "none")
     said.push(
       system ? "No point is on both lines: no solution, the lines are parallel." : "No number works: no solution.",
     );
   else if (state?.kind === "all")
     said.push(system ? "The equations are the same line: infinitely many solutions." : "Every number works.");
-  else said.push("Not solved yet.");
+  else said.push(expression ? "Not simplified yet." : "Not solved yet.");
   if (hints) said.push(hints);
   return said.join(" ");
 }

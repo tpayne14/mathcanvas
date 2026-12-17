@@ -336,7 +336,7 @@ export const keyboardTabs = (kind: "math" | "text", capitals: boolean): KeyTab[]
   kind === "math" ? mathTabs(capitals) : textTabs(capitals);
 
 /** Solving's steps as one row, above whichever tab is open: four steps and Check the line, in two-unit keys. */
-export const SOLVING_ROW: KeyRow = row("Solving steps", cells(STEP_KEYS, 2), "Solving steps");
+export const SOLVING_ROW: KeyRow = row("Step by step keys", cells(STEP_KEYS, 2), "Step by step keys");
 
 /** The keys of the tab bar, then Hide: its own scan group. */
 export const TAB_BAR_KEYS = TAB_KEYS;

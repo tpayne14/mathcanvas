@@ -126,12 +126,12 @@ test.describe("the big-key math keyboard", () => {
     // Done: Enter places it. Then solve it with the keys: 2, Multiply both sides, Check the line.
     await page.keyboard.press("Enter");
     await expect(equationsOnBoard(page)).toHaveCount(1);
-    await page.locator("#details-region").getByRole("button", { name: "Solve", exact: true }).click();
+    await page.locator("#details-region").getByRole("button", { name: "Start step by step", exact: true }).click();
     const left = page.getByTestId("solve-left");
     await expect(left).toBeFocused();
     await expect(keyboard(page)).toBeVisible();
     // The step keys are only here, while solving.
-    await expect(keyboard(page).getByRole("group", { name: "Solving steps" })).toBeVisible();
+    await expect(keyboard(page).getByRole("group", { name: "Step by step keys" })).toBeVisible();
     await expectAccessible(page, testInfo, "big-keyboard-solving");
 
     // A step with no number says so and writes nothing.
@@ -188,7 +188,7 @@ test.describe("the big-key math keyboard", () => {
     await page.keyboard.press("Enter");
     await tickTo(page, /^Equation tools, part/);
     await page.keyboard.press("Enter");
-    await tickTo(page, "Solve");
+    await tickTo(page, "Step by step");
     await page.keyboard.press("Enter");
     const left = page.getByTestId("solve-left");
     await expect(left).toBeFocused();
@@ -197,9 +197,9 @@ test.describe("the big-key math keyboard", () => {
     // One step: 2, Multiply both sides, Check the line.
     await tickTo(page, "On-screen keyboard");
     await chooseKey(page, "2");
-    await chooseInRow(page, /^Solving steps/, "Multiply both sides");
+    await chooseInRow(page, /^Step by step keys/, "Multiply both sides");
     await expect(left).toHaveJSProperty("value", String.raw`\frac{x}{2}\cdot 2`);
-    await chooseInRow(page, /^Solving steps/, "Check the line");
+    await chooseInRow(page, /^Step by step keys/, "Check the line");
     await expect(page.getByTestId("solve-step-list").locator('[data-mark="ok"]')).toHaveCount(1);
   });
 

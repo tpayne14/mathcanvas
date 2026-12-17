@@ -39,7 +39,7 @@ async function tryLine(page: Page, l: string, r: string) {
 
 async function startSolving(page: Page, latex: string, y?: number) {
   await addWithKeyboard(page, { kind: "Formula", latex, ...(y ? { y } : {}) });
-  await details(page).getByRole("button", { name: "Solve", exact: true }).click();
+  await details(page).getByRole("button", { name: "Start step by step", exact: true }).click();
   await expect(card(page)).toBeVisible();
 }
 
@@ -143,7 +143,7 @@ test.describe("solving step by step, on the board", () => {
     await expect(lines(page)).toHaveCount(2);
     await expect(page.getByRole("menu")).toHaveCount(0);
     await bar(page).getByRole("button", { name: "More" }).click();
-    await page.getByRole("menuitem", { name: "Stop solving" }).click();
+    await page.getByRole("menuitem", { name: "Stop step by step" }).click();
     await expect(card(page)).toHaveCount(0);
   });
 
@@ -176,7 +176,7 @@ test.describe("solving step by step, on the board", () => {
     await page.getByRole("button", { name: "Menu", exact: true }).click();
     await page.getByTestId("main-menu").getByRole("button", { name: "Settings", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Settings" });
-    await dialog.getByRole("button", { name: "Solving" }).click();
+    await dialog.getByRole("button", { name: "Step by step" }).click();
     await expect(dialog).toContainText("For teachers. These will move to class settings.");
     await dialog.getByRole("switch", { name: "Show right or wrong marks" }).click();
     await dialog.getByRole("switch", { name: "Allow hints" }).click();
@@ -184,7 +184,7 @@ test.describe("solving step by step, on the board", () => {
 
     await focusBoard(page);
     await page.keyboard.press("Enter");
-    await details(page).getByRole("button", { name: "Solve", exact: true }).click();
+    await details(page).getByRole("button", { name: "Start step by step", exact: true }).click();
     await expect(card(page)).toBeVisible();
     await expect(page.locator("[data-solve-hint]")).toHaveCount(0);
     await tryLine(page, "2x", "10");
@@ -217,7 +217,8 @@ test.describe("solving step by step, on the board", () => {
     await startSolving(page, "2x+3=7");
     await tryLine(page, "2x", "4");
     await expect(marks(page)).toHaveCount(1);
-    await page.mouse.click(900, 650);
+    // Empty board, left of the lines.
+    await page.mouse.click(250, 250);
     await expect(card(page)).toHaveCount(0);
     await expect(outlineItems(page).first()).toHaveAccessibleDescription(/Solving for x in 1 step/);
   });
@@ -321,7 +322,7 @@ test.describe("solving step by step, on the board", () => {
     await openApp(page);
     // Add object has a System entry with a box for each equation.
     await addSystem(page, "y=2x+1", "x+y=7");
-    await details(page).getByRole("button", { name: "Solve", exact: true }).click();
+    await details(page).getByRole("button", { name: "Start step by step", exact: true }).click();
     await expect(card(page)).toBeVisible();
     // The start line holds both equations; read aloud it is the first and the second equation.
     await expect(lines(page).first()).toHaveAccessibleName(/First equation: y equals 2 x plus 1.*Second equation/);
@@ -361,7 +362,7 @@ test.describe("solving step by step, on the board", () => {
     await fakeRecognition(page);
     await openApp(page);
     await addSystem(page, "x+y=7", "2x-y=2");
-    await details(page).getByRole("button", { name: "Solve", exact: true }).click();
+    await details(page).getByRole("button", { name: "Start step by step", exact: true }).click();
     await expect(card(page)).toBeVisible();
     await page.locator("[data-solve-hint]").focus();
 
@@ -411,11 +412,13 @@ test.describe("solving step by step, on the board", () => {
     await expect(page.getByTestId("solve-solved")).toContainText("Solved: x=3, y=4");
   });
 
-  test("an expression without an equals sign can't be solved, and says why", async ({ page }) => {
+  test("an equation with no letter can't be taken step by step, and says why (an expression can: T9)", async ({
+    page,
+  }) => {
     await openApp(page);
-    await addWithKeyboard(page, { kind: "Formula", latex: "2x+3" });
-    const button = details(page).getByRole("button", { name: "Solve", exact: true });
+    await addWithKeyboard(page, { kind: "Formula", latex: "3=5" });
+    const button = details(page).getByRole("button", { name: "Start step by step", exact: true });
     await expect(button).toBeDisabled();
-    await expect(button).toHaveAccessibleDescription(/needs an equation or inequality/);
+    await expect(button).toHaveAccessibleDescription(/no letter to solve for/);
   });
 });

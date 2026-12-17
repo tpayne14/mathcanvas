@@ -225,7 +225,10 @@ export function allSuggestions(): Suggestion[] {
     board("add-rectangle", "Add a rectangle", "Add", "shape box square", { kind: "addShape", shape: "rectangle" }),
     board("add-oval", "Add an oval", "Add", "shape circle ellipse", { kind: "addShape", shape: "ellipse" }),
     board("add-diamond", "Add a diamond", "Add", "shape", { kind: "addShape", shape: "diamond" }),
-    board("solve", "Solve the equation", "Math", "solving steps", { kind: "solve", target: null }),
+    board("solve", "Step by step on the equation", "Math", "solve solving simplify expression steps", {
+      kind: "solve",
+      target: null,
+    }),
     solveMove("factor", "Factor (while solving)", "quadratic product brackets"),
     solveMove("complete the square", "Complete the square (while solving)", "quadratic perfect square"),
     solveMove("use the quadratic formula", "Use the quadratic formula (while solving)", "quadratic discriminant"),
@@ -442,10 +445,11 @@ export function rowsForText(text: string): Suggestion[] {
       words: "",
       run: { type: "typedMath", latex, solve: false },
     });
-    if (latex.includes("=")) {
+    {
+      // Any math: an equation is solved step by step, an expression simplified.
       rows.push({
         id: "typed-solve",
-        label: `Solve ${t}`,
+        label: `Step by step on ${t}`,
         kind: "Math",
         words: "",
         run: { type: "typedMath", latex, solve: true },

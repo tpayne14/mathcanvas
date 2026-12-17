@@ -189,7 +189,7 @@ test.describe("the contextual bar", () => {
     await addWithKeyboard(page, { kind: "Formula", latex: "2x+5=13" });
     const equation = page.getByRole("toolbar", { name: "Equation tools" });
     await expect(equation.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
-    await equation.getByRole("button", { name: "Solve", exact: true }).click();
+    await equation.getByRole("button", { name: "Step by step", exact: true }).click();
     await expect(page.getByTestId("solve-steps")).toBeVisible();
     await page.keyboard.press("Escape");
 
@@ -204,6 +204,6 @@ test.describe("the contextual bar", () => {
     await expect(graph.getByRole("button", { name: "Make square" })).toBeVisible();
     await graph.getByRole("button", { name: "Make square" }).click();
     await expect(graph.getByRole("button", { name: "Make square" })).toHaveCount(0);
-    await expect(graph.getByRole("button", { name: "Solve", exact: true })).toHaveCount(0);
+    await expect(graph.getByRole("button", { name: "Step by step", exact: true })).toHaveCount(0);
   });
 });

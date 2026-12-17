@@ -668,7 +668,7 @@ export function ContextBar({
       action(only!.type === "geometry" ? "Edit shape" : "Edit", <Pencil size={18} />, () => onEdit!(only!.id), {
         primary: only!.type !== "equation" && only!.type !== "system",
       }),
-    solve: () => action("Solve", <ListChecks size={18} />, () => onCommand!("solve"), { primary: true }),
+    solve: () => action("Step by step", <ListChecks size={18} />, () => onCommand!("solve"), { primary: true }),
     addFunction: () =>
       action("Add function", <Plus size={18} />, () => onCommand!("add a function to the system"), { primary: true }),
     removeFunction: () =>

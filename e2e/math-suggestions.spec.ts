@@ -139,7 +139,7 @@ test.describe("math suggestions", () => {
     await expect.poll(() => value(field)).toBe("2x+3=9");
     await page.keyboard.press("Enter");
     await expect(equationsOnBoard(page)).toHaveCount(1);
-    await page.locator("#details-region").getByRole("button", { name: "Solve", exact: true }).click();
+    await page.locator("#details-region").getByRole("button", { name: "Start step by step", exact: true }).click();
     const left = page.getByTestId("solve-left");
     await expect(left).toBeFocused();
     await expect(keyboard(page)).toBeVisible();

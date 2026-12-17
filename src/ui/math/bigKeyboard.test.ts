@@ -244,9 +244,9 @@ describe("what each math key puts in the box", () => {
 
 describe("the solving step keys", () => {
   it("are one row of their own, kept out of the tabs (the keyboard shows it above the open tab only while solving)", () => {
-    expect(SOLVING_ROW.name).toBe("Solving steps");
+    expect(SOLVING_ROW.name).toBe("Step by step keys");
     expect(SOLVING_ROW.cells.map((c) => c.key.name)).toEqual(STEP_KEYS.map((k) => k.name));
-    for (const t of mathTabs(false)) expect(t.rows.some((r) => r.name === "Solving steps")).toBe(false);
+    for (const t of mathTabs(false)) expect(t.rows.some((r) => r.name === "Step by step keys")).toBe(false);
   });
 
   it("are the four both-sides steps and a Check the line key", () => {

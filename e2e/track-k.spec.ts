@@ -82,7 +82,7 @@ async function solving(page: Page, latex = "3x+2x=10") {
   await focusBoard(page);
   await page.keyboard.press("/");
   await page.keyboard.type(latex);
-  await page.getByRole("option", { name: /^Solve / }).click();
+  await page.getByRole("option", { name: /^Step by step on / }).click();
   await expect(page.getByTestId("solve-steps")).toBeVisible();
 }
 
@@ -97,7 +97,7 @@ test.describe("Track K with only the keyboard", () => {
     await page.keyboard.press("/");
     await page.keyboard.type("3x+2x=10");
     await page
-      .getByRole("option", { name: /^Solve / })
+      .getByRole("option", { name: /^Step by step on / })
       .first()
       .waitFor();
     await page.keyboard.press("ArrowDown");

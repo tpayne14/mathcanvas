@@ -85,7 +85,7 @@ const SECTIONS = [
   { id: "drawing", label: "Drawing" },
   { id: "sounds", label: "Graph sounds" },
   { id: "geometry", label: "Geometry" },
-  { id: "solving", label: "Solving" },
+  { id: "solving", label: "Step by step" },
   { id: "profiles", label: "Profiles" },
   { id: "privacy", label: "Privacy" },
   { id: "about", label: "About and source code" },

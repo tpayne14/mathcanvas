@@ -51,6 +51,8 @@ export interface MathActions {
   removeSolveStep(id: ObjectId): boolean;
   /** Takes away all of an equation's steps. */
   clearSolveSteps(id: ObjectId): boolean;
+  /** Goes back to the start: all the steps go, but the count of hints used stays. One undo step. */
+  backToStart(id: ObjectId): boolean;
   /** Counts a hint asked for while solving an equation, solving for `variable`. */
   countHint(id: ObjectId, variable: string): boolean;
   /** Changes the letter an equation is solved for. Its steps stay (they're checked for the new letter). */
@@ -274,6 +276,14 @@ export function createMathActions({ get, indexOf, execute, autoLabel, linked }: 
         { type: "update", id, patch: {}, clear: ["solving"] },
         `Took away the steps from ${displayName(obj)}`,
       );
+    },
+
+    backToStart(id) {
+      const obj = get(id);
+      if (!isSolvable(obj) || !obj.solving?.steps.length) return false;
+      const label = `Went back to the start of ${displayName(obj)}`;
+      if (!obj.solving.hintsUsed) return execute({ type: "update", id, patch: {}, clear: ["solving"] }, label);
+      return execute({ type: "update", id, patch: { solving: { ...obj.solving, steps: [] } } }, label);
     },
 
     countHint(id, variable) {

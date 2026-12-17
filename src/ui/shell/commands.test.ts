@@ -56,14 +56,14 @@ describe("typed math", () => {
     expect(parseTypedMath("")).toBeNull();
   });
 
-  it("offers to add and to solve an equation", () => {
+  it("offers to add an equation and to go through it step by step", () => {
     const rows = rowsForText("2x+5=13");
-    expect(labels(rows)).toEqual(["Add the equation 2x+5=13", "Solve 2x+5=13"]);
+    expect(labels(rows)).toEqual(["Add the equation 2x+5=13", "Step by step on 2x+5=13"]);
     expect(rows[1]!.run).toEqual({ type: "typedMath", latex: "2x+5=13", solve: true });
   });
 
-  it("offers only to add an expression with no equals sign", () => {
-    expect(labels(rowsForText("x^2+1"))).toEqual(["Add the equation x^2+1"]);
+  it("offers step by step on an expression with no equals sign too (it is simplified)", () => {
+    expect(labels(rowsForText("x^2+1"))).toEqual(["Add the equation x^2+1", "Step by step on x^2+1"]);
   });
 
   it("makes “graph …” a plot command, which adds a graph or adds to the selected one", () => {

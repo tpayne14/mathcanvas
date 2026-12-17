@@ -12,8 +12,8 @@ import { openGlossary } from "../glossary/glossaryState";
 import { BrailleSection } from "./BrailleSection";
 
 /**
- * What an equation and a system of equations share in the details panel: Solve (or Go on solving) with its hint and
- * Take away the steps, the like terms, the glossary words, the braille and the LaTeX and MathJSON. `latex` is the
+ * What an equation, an expression and a system of equations share in the details panel: Step by step (Start step by
+ * step, or Go on with the steps) with its hint and Take away the steps, the like terms, the glossary words, the braille and the LaTeX and MathJSON. `latex` is the
  * line the solver reads (a system's functions joined).
  */
 export function SolveSection({
@@ -48,7 +48,7 @@ export function SolveSection({
               aria-describedby={solveHintId}
               data-solve-open=""
             >
-              {steps ? "Go on solving" : "Solve"}
+              {steps ? "Go on with the steps" : "Start step by step"}
             </Button>
             {steps ? (
               <Button variant="danger" onClick={() => actions.clearSolveSteps(id)}>

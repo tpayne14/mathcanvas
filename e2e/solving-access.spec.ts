@@ -36,7 +36,7 @@ const presses = (page: Page) => page.evaluate(() => (window as unknown as { __pr
 
 /** Opens solving on the selected equation from the keyboard: the details panel's Solve button, with Enter. */
 async function solveFromKeyboard(page: Page) {
-  const solve = details(page).getByRole("button", { name: "Solve", exact: true });
+  const solve = details(page).getByRole("button", { name: "Start step by step", exact: true });
   await solve.focus();
   await page.keyboard.press("Enter");
   await expect(card(page)).toBeVisible();
@@ -187,7 +187,7 @@ test.describe("Track A with no mouse", () => {
     await page.keyboard.press("Enter");
     await expect(page.getByTestId("inline-system")).toBeHidden();
     await focusBoard(page);
-    await ask("Solve the equation");
+    await ask("Step by step on the equation");
     await expect(card(page)).toBeVisible();
     await hint(page).focus();
     await ask("add the equations");
@@ -208,7 +208,7 @@ test.describe("the solving board is read aloud", () => {
     await addWithKeyboard(page, { kind: "Formula", latex: "x^2+5x+6=0" });
     await solveFromKeyboard(page);
     await keepGoingUntilSolved(page, false);
-    await expect(card(page)).toHaveAccessibleName(/Solving/);
+    await expect(card(page)).toHaveAccessibleName(/^Step by step on /);
     await expect(lines(page).first()).toHaveAccessibleName(/^Start: x squared plus 5 x plus 6 equals 0/);
     await expect(lines(page).nth(1)).toHaveAccessibleName(/^Step 1: /);
     await page.keyboard.press("Escape");

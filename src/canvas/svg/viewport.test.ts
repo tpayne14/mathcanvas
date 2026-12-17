@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   applyWheel,
   blendViews,
+  bringIntoView,
   focusView,
   centeredOn,
   clampZoom,
@@ -20,6 +21,7 @@ import {
   viewportCenter,
   viewTransform,
   zoomAround,
+  type PixelBox,
   type Viewport,
   type WheelInput,
 } from "./viewport";
@@ -203,5 +205,92 @@ describe("focusView and blendViews", () => {
     expect(mid.s).toBeCloseTo(2);
     expect(mid.tx).toBeCloseTo(50);
     expect(blendViews(a, b, 0.25).tx).toBeLessThan(25);
+  });
+});
+
+describe("bringIntoView (T11)", () => {
+  const area = { left: 0, top: 60, right: 1000, bottom: 700 };
+  const view = { tx: 100, ty: 50, s: 1.5 };
+  const inside = (b: PixelBox, a: PixelBox, margin = 16) =>
+    b.left >= a.left + margin - 1e-6 &&
+    b.top >= a.top + margin - 1e-6 &&
+    b.right <= a.right - margin + 1e-6 &&
+    b.bottom <= a.bottom - margin + 1e-6;
+  /** Where the box ends up after the view changes (the box lives on the board, so it moves and scales with it). */
+  const after = (before: Viewport, to: Viewport, box: PixelBox): PixelBox => {
+    const k = to.s / before.s;
+    const at = (x: number, tx0: number, tx1: number) => (x - tx0) * k + tx1;
+    return {
+      left: at(box.left, before.tx, to.tx),
+      right: at(box.right, before.tx, to.tx),
+      top: at(box.top, before.ty, to.ty),
+      bottom: at(box.bottom, before.ty, to.ty),
+    };
+  };
+
+  it("does nothing when the box already fits with its margin", () => {
+    const box = { left: 200, top: 200, right: 600, bottom: 500 };
+    expect(bringIntoView(view, box, area)).toBe(view);
+  });
+
+  it("only pans, and just enough, when the box is partly off an edge but would fit", () => {
+    const box = { left: 700, top: 400, right: 1100, bottom: 800 };
+    const next = bringIntoView(view, box, area);
+    expect(next.s).toBe(view.s);
+    expect(next.tx).toBe(view.tx - (1100 - (1000 - 16)));
+    expect(next.ty).toBe(view.ty - (800 - (700 - 16)));
+    expect(inside(after(view, next, box), area)).toBe(true);
+  });
+
+  it("pans toward the top and left edges as well", () => {
+    const box = { left: -50, top: 20, right: 300, bottom: 300 };
+    const next = bringIntoView(view, box, area);
+    expect(next).toEqual({ s: 1.5, tx: view.tx + 66, ty: view.ty + (60 + 16 - 20) });
+  });
+
+  it("zooms out, never in, when the box is bigger than the visible area, and ends inside it", () => {
+    const box = { left: 100, top: 100, right: 1400, bottom: 1300 };
+    const next = bringIntoView(view, box, area);
+    expect(next.s).toBeLessThan(view.s);
+    expect(inside(after(view, next, box), area)).toBe(true);
+  });
+
+  it("never zooms in, however small the box", () => {
+    const next = bringIntoView(view, { left: 10, top: 10, right: 40, bottom: 40 }, area);
+    expect(next.s).toBe(view.s);
+  });
+
+  it("keeps every step of a growing card inside the visible area", () => {
+    // A card growing down a line at a time, as step by step does: each time it is brought into view.
+    let v = view;
+    let box = { left: 300, top: 400, right: 700, bottom: 460 };
+    for (let step = 0; step < 12; step++) {
+      box = { ...box, bottom: box.bottom + 90 };
+      const to = bringIntoView(v, box, area);
+      box = after(v, to, box);
+      v = to;
+      expect(inside(box, area)).toBe(true);
+    }
+  });
+
+  it("stops at the zoom limit instead of going past it", () => {
+    const next = bringIntoView({ tx: 0, ty: 0, s: MIN_ZOOM }, { left: 0, top: 0, right: 90000, bottom: 90000 }, area);
+    expect(next.s).toBe(MIN_ZOOM);
+  });
+});
+
+describe("bringIntoView without zooming", () => {
+  it("only pans a box that is too big to fit, keeping its top left in view", () => {
+    const view = { s: 1, tx: 0, ty: 0 };
+    const to = bringIntoView(
+      view,
+      { left: 10, top: 300, right: 700, bottom: 900 },
+      { left: 0, top: 0, right: 500, bottom: 500 },
+      16,
+      false,
+    );
+    expect(to.s).toBe(1);
+    expect(to.ty).toBe(-284);
+    expect(to.tx).toBe(6);
   });
 });

@@ -1,5 +1,5 @@
 import type { MathfieldElement } from "mathlive";
-import { Check, Lightbulb, MoreHorizontal, Square, Volume2, X } from "lucide-react";
+import { Check, Lightbulb, MoreHorizontal, Square, Undo2, Volume2, X } from "lucide-react";
 import { Fragment, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { announce } from "../../a11y/announcer";
 import { GlossaryText } from "../glossary/GlossaryText";
@@ -21,10 +21,11 @@ import {
   splitRelation,
   type Phrase,
 } from "../../math/solving";
+import { isExpression as isExpressionLine } from "../../math/simplify";
 import { speakLatex } from "../../math/speech";
 import { SYSTEM_VARIABLE, eliminationStepFor, substituteStepFor } from "../../math/systems";
 import { joinRows, rowsOf } from "../../math/systemRows";
-import { useMediaQuery, useSettings } from "../../settings/settings";
+import { useSettings } from "../../settings/settings";
 import { setModeCommands, type ModeCommands } from "../../voice/voice";
 import {
   SOLVE_CLOSE_EVENT,
@@ -43,6 +44,7 @@ import { MathInsertKeys } from "../math/InsertKeys";
 import { manageKeyboard } from "../math/keyboardPolicy";
 import { onVirtualReturn } from "../math/virtualReturn";
 import { useKeyboardInset } from "../math/useKeyboardInset";
+import { visibleBoardArea } from "../visibleBoard";
 import { plainLetters } from "../../math/mathlive-setup";
 
 export interface SolveStepsProps {
@@ -117,6 +119,8 @@ export function SolveSteps({ equation, actions, onClose, canvas, read }: SolveSt
   const variable = equation.solving?.variable ?? chosen;
   // A system of two equations: every line has two rows of boxes, and holds one or two equations.
   const isSystem = variable === SYSTEM_VARIABLE;
+  // No equals sign: the lines are an expression being simplified, one box each, and nothing is solved for.
+  const isExpression = !isSystem && isExpressionLine(latex0);
   const steps = useMemo(() => equation.solving?.steps ?? [], [equation.solving]);
   // A wrong line stays on the board, marked, but the next one goes on from the last line that was not wrong.
   const { lines, last } = useMemo(() => {
@@ -200,6 +204,13 @@ export function SolveSteps({ equation, actions, onClose, canvas, read }: SolveSt
       if (left.current) focusField(right.current ?? left.current);
       return;
     }
+    if (isExpression) {
+      if (left.current) left.current.value = latex;
+      setDraftEmpty(!latex.trim());
+      setUnreadable(false);
+      if (left.current) focusField(left.current);
+      return;
+    }
     const parts = splitRelation(latex);
     if (left.current) left.current.value = parts ? parts.left : latex;
     if (right.current) right.current.value = parts ? parts.right : "";
@@ -225,6 +236,7 @@ export function SolveSteps({ equation, actions, onClose, canvas, read }: SolveSt
         .map(([a, b]) => `${a} = ${b}`.trim());
       return { l, r, latex: rows.length ? joinRows(rows) : "" };
     }
+    if (isExpression) return { l, r, latex: l };
     return { l, r, latex: `${l} ${relation} ${r}`.trim() };
   };
 
@@ -262,6 +274,15 @@ export function SolveSteps({ equation, actions, onClose, canvas, read }: SolveSt
     if (!steps.length) return;
     actions.removeSolveStep(equation.id);
     setUnreadable(false);
+    if (left.current) focusField(left.current, inMenu);
+  };
+
+  /** Back to the very start: every step goes, the hints used so far stay counted. One undo step. */
+  const backToStart = () => {
+    if (!steps.length) return;
+    actions.backToStart(equation.id);
+    setUnreadable(false);
+    announce("Back to the start.");
     if (left.current) focusField(left.current, inMenu);
   };
 
@@ -418,21 +439,50 @@ export function SolveSteps({ equation, actions, onClose, canvas, read }: SolveSt
     };
   }, [onClose]);
 
-  // On a phone the equation moves to the middle of the top of the screen, where the lines grow downward above
-  // the keyboard; the view goes back when this stops. (On a larger screen the equation stays where it is.)
-  const phone = useMediaQuery("(width < 48rem)");
+  // Whenever the lines and bar change size (a step added, a hint or the solved message shown, the keyboard up) the
+  // whole card is brought into the part of the board that can be seen: nothing is done if it already fits, else the
+  // view pans just enough, (the card is the same size at any zoom, so it never zooms). The one shared function
+  // (`CanvasController.bringIntoView`), so nothing is ever cut off (owner list 17 December 2026, T11).
   useEffect(() => {
-    const board = document.getElementById("canvas-region")?.getBoundingClientRect();
-    if (!phone || !board) return;
-    const view = canvas.current;
-    view?.zoomToObject(equation.id, {
-      margin: { left: 16, right: 16, top: 88, bottom: Math.max(0, board.height * 0.55) },
-      maxZoom: 1.5,
-    });
-    return () => view?.restoreView();
-    // Once, when it opens.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phone]);
+    const el = root.current;
+    if (!el) return;
+    let frame = 0;
+    let timer = 0;
+    const show = () => {
+      frame = 0;
+      // The card is no wider than the board that can be seen, so the solved and hint text wraps rather than running
+      // under a drawer.
+      const wide = visibleBoardArea();
+      if (wide) el.style.maxWidth = `${Math.max(240, wide.right - wide.left - 16)}px`;
+      const box = el.getBoundingClientRect();
+      const shown = { left: box.left, top: box.top, right: box.right, bottom: box.bottom };
+      const area = visibleBoardArea();
+      if (!area || box.width <= 0 || box.height <= 0) return;
+      // The card is as wide as the equation is on screen, so a long equation is zoomed out until it fits; the rest
+      // of the card (lines, keys, bar) is the same size at any zoom, so that part is only panned into view.
+      const own = canvas.current?.screenBounds(equation.id);
+      const moved =
+        own && box.width > area.right - area.left - 16
+          ? canvas.current?.bringIntoView(
+              { left: own.left - PAD, top: shown.top, right: own.left + own.width + PAD, bottom: shown.bottom },
+              area,
+            )
+          : canvas.current?.bringIntoView(shown, area, { zoom: false });
+      // While the view is moving the card is moving: look again when it has stopped.
+      if (moved) timer = window.setTimeout(soon, 700);
+    };
+    const soon = () => {
+      if (!frame) frame = requestAnimationFrame(show);
+    };
+    soon();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(soon);
+    observer?.observe(el);
+    return () => {
+      observer?.disconnect();
+      cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+    };
+  }, [canvas, keyboardInset, equation.id]);
 
   // Starts in the left field, and gives focus back where it was when it stops.
   useEffect(() => {
@@ -440,10 +490,12 @@ export function SolveSteps({ equation, actions, onClose, canvas, read }: SolveSt
     const stopFocusing = left.current ? focusField(left.current) : () => {};
     announce(
       problem
-        ? `Solve: ${problem}`
+        ? `Step by step: ${problem}`
         : isSystem
-          ? `Solving ${name}. Write the next line: the left side of the first equation, Tab, its right side, Tab, then the second equation. Leave the second empty to write one equation. Press Enter to check it.`
-          : `Solving ${name}. Write the next line: the left side, Tab, the right side, then press Enter to check it.`,
+          ? `Step by step on ${name}. Write the next line: the left side of the first equation, Tab, its right side, Tab, then the second equation. Leave the second empty to write one equation. Press Enter to check it.`
+          : isExpression
+            ? `Step by step on ${name}. Write the next line of the expression, then press Enter to check it.`
+            : `Step by step on ${name}. Write the next line: the left side, Tab, the right side, then press Enter to check it.`,
     );
     return () => {
       stopFocusing();
@@ -489,7 +541,11 @@ export function SolveSteps({ equation, actions, onClose, canvas, read }: SolveSt
       case "takeBack":
         if (!steps.length) return { ok: false, message: "There are no lines to take back yet.", heard };
         takeBack();
-        return said("Took back the last line");
+        return said("Went back a step");
+      case "toStart":
+        if (!steps.length) return { ok: false, message: "You are at the start already.", heard };
+        backToStart();
+        return said("Went back to the start");
       case "move": {
         const made = quadraticStepFor(last, variable, command.move);
         if (made.kind === "error") return { ok: false, message: phraseText(made.message), heard };
@@ -536,6 +592,7 @@ export function SolveSteps({ equation, actions, onClose, canvas, read }: SolveSt
   const markFor = (mark: Mark) => (marksOn ? mark : null);
   const more: MenuItem[] = [
     { label: "Take back", disabled: !steps.length, onSelect: takeBack, data: { "data-solve-take-back": "" } },
+    { label: "Back to the start", disabled: !steps.length, onSelect: backToStart, data: { "data-solve-start": "" } },
     ...(hintsOn && hint?.kind === "hint" && hint.next
       ? [{ label: "Show me the next step", onSelect: showNextStep, data: { "data-solve-next": "" } } satisfies MenuItem]
       : []),
@@ -553,7 +610,7 @@ export function SolveSteps({ equation, actions, onClose, canvas, read }: SolveSt
       .map(
         (v) => ({ label: `Solve for ${v}`, onSelect: () => chooseVariable(v), groupStart: false }) satisfies MenuItem,
       ),
-    { label: "Stop solving", onSelect: onClose, data: { "data-solve-done": "" } },
+    { label: "Stop step by step", onSelect: onClose, data: { "data-solve-done": "" } },
   ];
 
   const cell = "py-1";
@@ -566,7 +623,7 @@ export function SolveSteps({ equation, actions, onClose, canvas, read }: SolveSt
     <div
       ref={root}
       role="group"
-      aria-label={`Solving ${name}`}
+      aria-label={`Step by step on ${name}`}
       data-testid="solve-steps"
       data-solving=""
       data-solve-steps=""
@@ -593,7 +650,7 @@ export function SolveSteps({ equation, actions, onClose, canvas, read }: SolveSt
               aria-label="Steps"
               data-testid="solve-step-list"
               className="grid items-center gap-x-[0.35em]"
-              style={{ gridTemplateColumns: "auto auto auto 1fr" }}
+              style={{ gridTemplateColumns: isExpression ? "auto 1fr" : "auto auto auto 1fr" }}
             >
               {lines.map((line, i) => (
                 <Fragment key={i}>
@@ -609,12 +666,16 @@ export function SolveSteps({ equation, actions, onClose, canvas, read }: SolveSt
                         <span className={`${cell} justify-self-end`} data-side="left">
                           <EquationView latex={row.left} fontSize={fontSize} decorative />
                         </span>
-                        <span className={`${cell} px-[0.1em]`} data-side="relation">
-                          <EquationView latex={row.relation} fontSize={fontSize} decorative />
-                        </span>
-                        <span className={cell} data-side="right">
-                          <EquationView latex={row.right} fontSize={fontSize} decorative />
-                        </span>
+                        {isExpression ? null : (
+                          <>
+                            <span className={`${cell} px-[0.1em]`} data-side="relation">
+                              <EquationView latex={row.relation} fontSize={fontSize} decorative />
+                            </span>
+                            <span className={cell} data-side="right">
+                              <EquationView latex={row.right} fontSize={fontSize} decorative />
+                            </span>
+                          </>
+                        )}
                         <span className="justify-self-end ps-3">
                           {r === 0 ? <MarkView mark={markFor(line.mark)} /> : null}
                         </span>
@@ -628,38 +689,48 @@ export function SolveSteps({ equation, actions, onClose, canvas, read }: SolveSt
                 <span className={`${cell} justify-self-end`}>
                   <math-field
                     ref={attachLeft}
-                    aria-label={isSystem ? "First equation, left side" : "Left side"}
+                    aria-label={
+                      isSystem
+                        ? "First equation, left side"
+                        : isExpression
+                          ? "Next line of the expression"
+                          : "Left side"
+                    }
                     className="mc-solve-side"
                     data-testid="solve-left"
                   />
                 </span>
-                <span className={`${cell} px-[0.1em]`} data-side="relation">
-                  {lastRelation === "=" ? (
-                    <EquationView latex="=" fontSize={fontSize} decorative />
-                  ) : (
-                    <Menu
-                      aria-label={`Relation: ${RELATIONS.find((r) => r.latex === relation)?.name ?? "equal to"}`}
-                      variant="quiet"
-                      // Tab goes from one side to the other; the sign is changed here with the pointer, or in More.
-                      tabIndex={-1}
-                      className="px-2 text-[length:inherit]"
-                      items={RELATIONS.map((r) => ({
-                        label: `${r.glyph} ${r.name}`,
-                        onSelect: () => setRelationChoice({ after: last, latex: r.latex }),
-                      }))}
-                    >
-                      <span aria-hidden="true">{RELATIONS.find((r) => r.latex === relation)?.glyph ?? "="}</span>
-                    </Menu>
-                  )}
-                </span>
-                <span className={cell}>
-                  <math-field
-                    ref={attachRight}
-                    aria-label={isSystem ? "First equation, right side" : "Right side"}
-                    className="mc-solve-side"
-                    data-testid="solve-right"
-                  />
-                </span>
+                {isExpression ? null : (
+                  <>
+                    <span className={`${cell} px-[0.1em]`} data-side="relation">
+                      {lastRelation === "=" ? (
+                        <EquationView latex="=" fontSize={fontSize} decorative />
+                      ) : (
+                        <Menu
+                          aria-label={`Relation: ${RELATIONS.find((r) => r.latex === relation)?.name ?? "equal to"}`}
+                          variant="quiet"
+                          // Tab goes from one side to the other; the sign is changed here with the pointer, or in More.
+                          tabIndex={-1}
+                          className="px-2 text-[length:inherit]"
+                          items={RELATIONS.map((r) => ({
+                            label: `${r.glyph} ${r.name}`,
+                            onSelect: () => setRelationChoice({ after: last, latex: r.latex }),
+                          }))}
+                        >
+                          <span aria-hidden="true">{RELATIONS.find((r) => r.latex === relation)?.glyph ?? "="}</span>
+                        </Menu>
+                      )}
+                    </span>
+                    <span className={cell}>
+                      <math-field
+                        ref={attachRight}
+                        aria-label={isSystem ? "First equation, right side" : "Right side"}
+                        className="mc-solve-side"
+                        data-testid="solve-right"
+                      />
+                    </span>
+                  </>
+                )}
                 <span className="justify-self-end ps-3">
                   {unreadable ? <MarkView mark={markFor("wrong")} /> : null}
                 </span>
@@ -757,6 +828,15 @@ export function SolveSteps({ equation, actions, onClose, canvas, read }: SolveSt
             data-solve-hint=""
           />
         ) : null}
+        <Button
+          iconOnly
+          variant="quiet"
+          icon={<Undo2 size={20} />}
+          aria-label="Previous step"
+          disabled={Boolean(problem) || !steps.length}
+          onClick={takeBack}
+          data-solve-previous=""
+        />
         {read.supported ? (
           read.speaking ? (
             <Button

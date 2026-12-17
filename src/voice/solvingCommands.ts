@@ -15,7 +15,7 @@ import { spokenToLatex } from "./spokenMath";
 export const SOLVE_HINT_EVENT = "mathcanvas:solve-hint";
 
 export type SolvingCommand =
-  | { readonly kind: "done" | "undo" | "redo" | "read" | "stop" | "hint" | "check" | "takeBack" }
+  | { readonly kind: "done" | "undo" | "redo" | "read" | "stop" | "hint" | "check" | "takeBack" | "toStart" }
   /** A way of solving a quadratic ("factor", "complete the square"): the next line of it goes in the step box. */
   | { readonly kind: "move"; readonly move: QuadraticMove }
   /** "Substitute", on a system: the next line of solving it by substitution goes in the boxes. */
@@ -123,7 +123,19 @@ const FIXED: [SolvingCommand, string[]][] = [
   ],
   [
     { kind: "done" },
-    ["done", "i'm done", "im done", "all done", "finished", "finish", "close", "exit", "close this", "stop solving"],
+    [
+      "done",
+      "i'm done",
+      "im done",
+      "all done",
+      "finished",
+      "finish",
+      "close",
+      "exit",
+      "close this",
+      "stop solving",
+      "stop step by step",
+    ],
   ],
   [
     { kind: "check" },
@@ -139,6 +151,23 @@ const FIXED: [SolvingCommand, string[]][] = [
       "take that back",
       "remove the last step",
       "delete the last step",
+      "previous step",
+      "the previous step",
+      "go back a step",
+      "go back one step",
+      "back a step",
+      "step back",
+    ],
+  ],
+  [
+    { kind: "toStart" },
+    [
+      "back to the start",
+      "go back to the start",
+      "go to the start",
+      "start again",
+      "start over",
+      "take back all the steps",
     ],
   ],
   [{ kind: "undo" }, ["undo", "undo that", "undo it", "scratch that", "un do"]],

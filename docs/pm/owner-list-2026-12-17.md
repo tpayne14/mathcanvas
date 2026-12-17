@@ -57,9 +57,9 @@ The rules of the first list's "How each batch is built" apply unchanged: work on
 
 ### P15. Step by step: expressions, zoom and going back (Plan, Sonnet; T9, T11, T12)
 
-- [ ] **T9.** The owner's wish: step by step works on an expression with no equal sign (simplifying it), not only on equations, and the word "Solve" goes.
-- [ ] **T11.** "Show me the next step" never zooms or pans so that anything is cut off.
-- [ ] **T12.** Going back to earlier steps.
+- [x] **T9.** The owner's wish: step by step works on an expression with no equal sign (simplifying it), not only on equations, and the word "Solve" goes.
+- [x] **T11.** "Show me the next step" never zooms or pans so that anything is cut off.
+- [x] **T12.** Going back to earlier steps.
 
 Plan:
 

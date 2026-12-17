@@ -209,3 +209,40 @@ export function blendViews(from: Viewport, to: Viewport, t: number): Viewport {
   const s = from.s * Math.pow(to.s / from.s, e);
   return { s, tx: from.tx + (to.tx - from.tx) * e, ty: from.ty + (to.ty - from.ty) * e };
 }
+
+/** A box in pixels: left, top, right, bottom. */
+export interface PixelBox {
+  readonly left: number;
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+}
+
+/**
+ * The one way a feature moves the view so something shows (owner list 17 December 2026, T11): `box` is what must
+ * be seen and `area` the part of the board that can be seen (the board less the bars, drawers and keyboard), both
+ * in the same pixels. If the box already fits inside the area with `margin` to spare, the view is left alone.
+ * Otherwise it only pans, just far enough; it zooms out only when the box is bigger than the area, and never zooms
+ * in. The whole box ends up inside the area, with the margin, whenever the zoom limit allows it.
+ */
+export function bringIntoView(view: Viewport, box: PixelBox, area: PixelBox, margin = 16, zoom = true): Viewport {
+  const availW = area.right - area.left - 2 * margin;
+  const availH = area.bottom - area.top - 2 * margin;
+  if (!(availW > 0 && availH > 0)) return view;
+  const w = box.right - box.left;
+  const h = box.bottom - box.top;
+  let next = view;
+  let shown: PixelBox = box;
+  const wanted = Math.min(1, availW / Math.max(w, 1), availH / Math.max(h, 1));
+  if (zoom && wanted < 1) {
+    // Zoom out about the box's top left corner, no further than the zoom limit.
+    const k = Math.max(clampZoom(view.s * wanted), MIN_ZOOM) / view.s;
+    next = { s: view.s * k, tx: box.left - (box.left - view.tx) * k, ty: box.top - (box.top - view.ty) * k };
+    shown = { left: box.left, top: box.top, right: box.left + w * k, bottom: box.top + h * k };
+  }
+  const pan = (low: number, high: number, min: number, max: number) =>
+    low < min ? min - low : high > max ? Math.max(max - high, min - low) : 0; // the low edge stays in view first
+  const dx = pan(shown.left, shown.right, area.left + margin, area.right - margin);
+  const dy = pan(shown.top, shown.bottom, area.top + margin, area.bottom - margin);
+  return dx === 0 && dy === 0 && next === view ? view : { s: next.s, tx: next.tx + dx, ty: next.ty + dy };
+}

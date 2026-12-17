@@ -1,6 +1,6 @@
 import { lazy } from "react";
 
-export type { CanvasController, CanvasTool, CanvasViewProps, CanvasChange } from "./types";
+export type { CanvasController, CanvasTool, CanvasViewProps, CanvasChange, PixelRect } from "./types";
 export { CANVAS_TOOLS } from "./types";
 
 /**
