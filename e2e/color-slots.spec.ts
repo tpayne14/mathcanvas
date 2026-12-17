@@ -1,5 +1,5 @@
 import { expect, test } from "./test";
-import { boardObjects, dragOnCanvas, openApp } from "./helpers";
+import { addWithKeyboard, boardObjects, dragOnCanvas, openApp } from "./helpers";
 
 /** Editing the color slots (owner list item 16): press the chosen color again to change it; Reset puts them back. */
 
@@ -57,5 +57,37 @@ test.describe("editing the color slots", () => {
     await dragOnCanvas(page, [400, 300], [520, 380]);
     const objects = (await boardObjects(page)) as unknown as { style?: { stroke?: string } }[];
     expect(objects.at(-1)?.style?.stroke).toBe("#c2255c");
+  });
+
+  test("in a context bar one Color button opens the flyout; the chosen color pressed twice more opens, then closes, the editor (T42, T36)", async ({
+    page,
+  }) => {
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Rectangle" });
+    const bar = page.getByRole("toolbar", { name: "Rectangle tools" });
+    // No swatches in the bar: one button, named for its color.
+    await expect(bar.getByRole("button", { name: "Blue" })).toHaveCount(0);
+    const button = bar.getByRole("button", { name: "Color: black" });
+    await button.click();
+    const flyout = page.getByTestId("color-flyout");
+    await expect(flyout).toBeVisible();
+    // The chosen color, pressed again, opens the editor; a third time, it closes it. The flyout stays.
+    await flyout.getByRole("button", { name: "Black, chosen" }).click();
+    await expect(page.getByTestId("palette-heading")).toContainText("Change black");
+    await flyout.getByRole("button", { name: "Black, chosen" }).click();
+    await expect(page.getByTestId("palette-heading")).toHaveCount(0);
+    await expect(flyout).toBeVisible();
+    // Choosing another color closes the flyout, and the button shows it.
+    await flyout.getByRole("button", { name: "Red", exact: true }).click();
+    await expect(flyout).toHaveCount(0);
+    await expect(bar.getByRole("button", { name: "Color: red" })).toBeFocused();
+    // Escape and a press outside close it too.
+    await bar.getByRole("button", { name: "Color: red" }).click();
+    await page.keyboard.press("Escape");
+    await expect(flyout).toHaveCount(0);
+    await bar.getByRole("button", { name: "Color: red" }).click();
+    await expect(flyout).toBeVisible();
+    await page.mouse.click(5, 300);
+    await expect(flyout).toHaveCount(0);
   });
 });

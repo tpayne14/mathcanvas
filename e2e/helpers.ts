@@ -642,3 +642,10 @@ export async function putSelectionBehind(page: Page) {
     workspace.actions.setBackground(workspace.store.getState().selection, true);
   });
 }
+
+/** Opens a context bar's Color button and chooses a color in its flyout (the bars show one Color button, T42). */
+export async function chooseBarColor(scope: Page | Locator, color: string) {
+  const page = "page" in scope && typeof scope.page === "function" ? scope.page() : (scope as Page);
+  await scope.getByRole("button", { name: /^(Color|Text color): / }).click();
+  await page.getByTestId("color-flyout").getByRole("button", { name: color, exact: true }).click();
+}

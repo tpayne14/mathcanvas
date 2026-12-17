@@ -1950,6 +1950,8 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                         onChange={onStyle}
                         textStyle={textStyle}
                         onTextStyle={onTextStyle}
+                        colorButton
+                        strokeKind={selectedObjects.every((o) => o.type === "note") ? "text" : "color"}
                       />
                     ) : undefined
                   }

@@ -71,9 +71,9 @@ Plan:
 
 ### P16. One color button with a flyout (Plan, Sonnet; after T-A; T42, T36, T37)
 
-- [ ] **T42.** Where a context bar offers colors, it shows one palette button (showing the current color as its swatch) that opens a flyout with the color slots. Choosing closes it.
-- [ ] **T36.** In the flyout, clicking the chosen color opens P1's palette editor; clicking it a third time closes the editor.
-- [ ] **T37.** The sticky note's two same-looking buttons become clear: one "Note color" button (a note-shaped swatch) and the text color inside the text options group, each with its own icon and name. Better still if the note's text color follows the note color for contrast and only shows when changed.
+- [x] **T42.** Where a context bar offers colors, it shows one palette button (showing the current color as its swatch) that opens a flyout with the color slots. Choosing closes it.
+- [x] **T36.** In the flyout, clicking the chosen color opens P1's palette editor; clicking it a third time closes the editor.
+- [x] **T37.** The sticky note's two same-looking buttons become clear: one "Note color" button (a note-shaped swatch) and the text color inside the text options group, each with its own icon and name. Better still if the note's text color follows the note color for contrast and only shows when changed.
 
 Plan:
 

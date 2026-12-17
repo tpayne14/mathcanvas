@@ -122,8 +122,10 @@ export function ColorSwatches(props: {
   value: string | null | undefined;
   dark: boolean;
   onPick(color: string): void;
+  /** More classes for the group: a flyout lets it wrap. */
+  className?: string;
 }) {
-  const { title = "Color", picks: originals, row, value, dark, onPick } = props;
+  const { title = "Color", picks: originals, row, value, dark, onPick, className } = props;
   const saved = useSettings((s) => s.colorSlots);
   const picks = row ? slotsFor(row, originals, saved) : originals;
   const changed = row ? slotsChanged(row, originals, saved) : false;
@@ -135,7 +137,7 @@ export function ColorSwatches(props: {
     announce("Colors reset to the originals", "polite");
   };
   return (
-    <ControlGroup title={title}>
+    <ControlGroup title={title} className={className}>
       {picks.map((c, i) => {
         const chosen = same(value, c.value);
         return (
@@ -147,8 +149,13 @@ export function ColorSwatches(props: {
             dark={dark}
             changeable={Boolean(row)}
             onPick={(button) => {
-              if (row && chosen) setEditing({ index: i, anchor: button });
-              else onPick(c.value);
+              // The chosen color pressed again opens the editor; pressed a third time it closes (T36).
+              if (row && chosen) {
+                if (editing?.index === i) {
+                  setEditing(null);
+                  button.focus();
+                } else setEditing({ index: i, anchor: button });
+              } else onPick(c.value);
             }}
           />
         );

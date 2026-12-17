@@ -1145,7 +1145,9 @@ test.describe("style toolbar", () => {
     expect(await lastAnnouncement(page)).toMatch(/^Filled Rectangle 1/);
 
     // The palette: black and white, then a row per shade with the twelve hues across.
-    const more = bar.getByRole("button", { name: "More colors", exact: true });
+    // One Color button opens the flyout of slots; More colors is in it.
+    await bar.getByRole("button", { name: "Color: black" }).click();
+    const more = page.getByTestId("color-flyout").getByRole("button", { name: "More colors", exact: true });
     await more.click();
     const palette = page.getByRole("group", { name: "Colors", exact: true });
     await expect(palette.getByRole("button")).toHaveCount(62);
@@ -1156,7 +1158,9 @@ test.describe("style toolbar", () => {
     await page.keyboard.press("Enter");
     await expect(palette).toBeHidden();
     expect(await lastAnnouncement(page)).toMatch(/^(Colored|Restyled) Rectangle 1/);
-    await expect(bar.getByRole("button", { name: "More colors, teal chosen" })).toBeFocused();
+    // Choosing closes the flyout and the focus returns to the Color button, which now shows teal.
+    await expect(page.getByTestId("color-flyout")).toHaveCount(0);
+    await expect(bar.getByRole("button", { name: "Color: teal" })).toBeFocused();
     // The board draws the new colors.
     if ((await boardKind(page)) === "svg") {
       const outline = page.locator(".mc-objects > [data-object-type=shape] > g > rect").first();
@@ -1167,11 +1171,18 @@ test.describe("style toolbar", () => {
       expect(rect).toMatchObject({ strokeColor: "#099268", backgroundColor: fillFor("#099268") });
     }
 
-    // Escape closes it without choosing.
+    // Escape closes the palette without choosing, and then the flyout.
     await page.keyboard.press("Enter");
+    const flyout = page.getByTestId("color-flyout");
+    await expect(flyout).toBeVisible();
+    await flyout.getByRole("button", { name: /^More colors/ }).click();
     await expect(palette).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(palette).toBeHidden();
+    await expect(flyout).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(flyout).toBeHidden();
+    await expect(bar.getByRole("button", { name: "Color: teal" })).toBeFocused();
 
     // Each change is its own undo step.
     await outlineItems(page).first().focus();

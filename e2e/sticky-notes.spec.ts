@@ -68,17 +68,22 @@ test.describe("a sticky note", () => {
     await placeNote(page, { x: 600, y: 300 }, "hello");
     const bar = page.getByRole("toolbar", { name: "Sticky note tools" });
     await expect(bar).toBeVisible();
-    await bar.getByRole("button", { name: "Note color" }).click();
-    const items = page.getByRole("menuitem");
-    await expect(items).toHaveText(["Yellow (now)", "Pink", "Blue", "Green", "Orange", "Purple"]);
-    await page.getByRole("menuitem", { name: "Pink" }).click();
+    // Two different buttons (T37): the note's color, and the color of its writing in the text options.
+    await expect(bar.getByRole("button", { name: "Text color: black" })).toBeVisible();
+    await bar.getByRole("button", { name: "Note color: yellow" }).click();
+    const flyout = page.getByTestId("color-flyout");
+    await expect(flyout.getByRole("button")).toHaveCount(6);
+    await expect(flyout.getByRole("button", { name: "Yellow, chosen" })).toHaveAttribute("aria-pressed", "true");
+    await flyout.getByRole("button", { name: "Pink", exact: true }).click();
+    await expect(flyout).toHaveCount(0);
     await expect.poll(async () => (await notes(page))[0]!.color).toBe("pink");
-    // By keyboard: the button, Enter, an arrow and Enter.
-    await bar.getByRole("button", { name: "Note color" }).focus();
+    // By keyboard: the button, Enter, a color and Enter.
+    await bar.getByRole("button", { name: "Note color: pink" }).focus();
     await page.keyboard.press("Enter");
-    await page.getByRole("menuitem", { name: "Blue" }).focus();
+    await page.getByTestId("color-flyout").getByRole("button", { name: "Blue", exact: true }).focus();
     await page.keyboard.press("Enter");
     await expect.poll(async () => (await notes(page))[0]!.color).toBe("blue");
+    await expect(bar.getByRole("button", { name: "Note color: blue" })).toBeFocused();
   });
 
   test("is added from the Add object menu and by the command box, and recolored by the command box", async ({

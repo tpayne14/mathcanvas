@@ -1,6 +1,14 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
-import { addWithKeyboard, boardObjects, focusBoard, lastAnnouncement, openApp, openMoreOptions } from "./helpers";
+import {
+  addWithKeyboard,
+  chooseBarColor,
+  boardObjects,
+  focusBoard,
+  lastAnnouncement,
+  openApp,
+  openMoreOptions,
+} from "./helpers";
 
 /** The context bars (owner list S4): menus, layout, nudging, text options and panels that appear in place. */
 
@@ -112,7 +120,7 @@ test.describe("the context bars", () => {
     await addWithKeyboard(page, { kind: "Rectangle" });
     let bar = page.getByRole("toolbar", { name: "Rectangle tools" });
     // Colors are always there; text options only once there are words in it.
-    await expect(bar.getByRole("button", { name: /^Black/ })).toBeVisible();
+    await expect(bar.getByRole("button", { name: "Color: black" })).toBeVisible();
     await expect(bar.getByRole("button", { name: "Bigger text" })).toHaveCount(0);
     await bar.getByRole("button", { name: "More", exact: true }).click();
     await page.keyboard.press("Escape");
@@ -217,11 +225,11 @@ test.describe("the context bars", () => {
     const bar = page.getByTestId("context-bar");
     await expect(bar).toBeVisible();
     // Color is shared; fill and width are not (a text has neither); the text size is not (the rectangle has no words).
-    await expect(bar.getByRole("group", { name: "Color" })).toBeVisible();
+    await expect(bar.getByRole("button", { name: /^Color: / })).toBeVisible();
     await expect(bar.getByRole("group", { name: "Fill" })).toHaveCount(0);
     await expect(bar.getByRole("group", { name: "Line width" })).toHaveCount(0);
     await expect(bar.getByRole("button", { name: "Bigger text" })).toHaveCount(0);
-    await bar.getByRole("button", { name: "Red" }).click();
+    await chooseBarColor(bar, "Red");
     const strokes = async () =>
       (await boardObjects(page)).map((o) => (o as unknown as { style: { stroke: string } }).style.stroke);
     await expect.poll(async () => new Set(await strokes()).size).toBe(1);

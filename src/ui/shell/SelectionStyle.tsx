@@ -1,9 +1,11 @@
 import { Bold, Italic, Underline } from "lucide-react";
-import type { ReactNode } from "react";
-import { HIGHLIGHTER_COLORS, STROKE_COLORS, type NamedColor } from "../../doc/palette";
+import type { ComponentProps, ReactNode } from "react";
+import { colorName, HIGHLIGHTER_COLORS, STROKE_COLORS, type NamedColor } from "../../doc/palette";
 import type { ShownStyle, StyleParts } from "../../doc/style";
 import type { ObjectStyle } from "../../doc/types";
 import { ToggleButton, Tooltip } from "../base";
+import { ColorButton } from "./ColorButton";
+import { useCloseColorFlyout } from "./colorFlyout";
 import { ColorSwatches, ControlGroup, Divider, FillChoice, WidthChoices } from "./StyleControls";
 import { colorPatch } from "./styleHelpers";
 
@@ -16,6 +18,21 @@ const TEXT_STYLES: { key: TextStyleKey; name: string; shortcut: string; icon: Re
 ];
 
 const STROKE_PICKS = STROKE_COLORS.slice(0, 5);
+
+/** The color slots inside the flyout: choosing one (or one from More colors) applies it and closes the flyout. */
+function FlyoutSwatches(props: Omit<ComponentProps<typeof ColorSwatches>, "className">) {
+  const close = useCloseColorFlyout();
+  return (
+    <ColorSwatches
+      {...props}
+      className="flex-wrap"
+      onPick={(color) => {
+        props.onPick(color);
+        close();
+      }}
+    />
+  );
+}
 
 export interface SelectionStyleProps {
   /** e.g. "Style of Rectangle 1". */
@@ -34,6 +51,10 @@ export interface SelectionStyleProps {
   testId?: string;
   /** Where the controls sit: centered in the bar, or from the start of a drawer's section. */
   align?: "center" | "start";
+  /** The colors behind one Color button that opens a flyout (the context bar, T42), not a row of swatches. */
+  colorButton?: boolean;
+  /** What the color is: "text" (a note's writing) gives a "Text color" button, with a letter A for its icon, in the text options. */
+  strokeKind?: "color" | "text";
 }
 
 /**
@@ -51,7 +72,19 @@ export function SelectionStyle({
   onTextStyle,
   testId = "style-bar",
   align = "center",
+  colorButton = false,
+  strokeKind = "color",
 }: SelectionStyleProps) {
+  const dim = dark && strokePicks === STROKE_PICKS;
+  const row = strokePicks === STROKE_PICKS ? "stroke" : strokePicks === HIGHLIGHTER_COLORS ? "highlighter" : undefined;
+  const pick = (stroke: string) => onChange(colorPatch({ stroke: value.stroke, fill: value.fill }, stroke));
+  // The one color button: its swatch is the current color; the flyout holds the slots (and the editor).
+  const colorFlyout = (kind: "palette" | "text") => (
+    <ColorButton kind={kind} swatch={value.stroke} valueName={value.stroke ? colorName(value.stroke) : "mixed"}>
+      <FlyoutSwatches picks={strokePicks} row={row} value={value.stroke} dark={dim} onPick={pick} />
+    </ColorButton>
+  );
+  const inTextOptions = colorButton && parts.stroke && strokeKind === "text";
   return (
     <div
       role="group"
@@ -59,19 +92,23 @@ export function SelectionStyle({
       data-testid={testId}
       className={`flex max-w-full flex-wrap items-center gap-(--mc-size-gap) ${align === "start" ? "justify-start" : "justify-center"}`}
     >
-      {parts.stroke ? (
-        <ColorSwatches
-          picks={strokePicks}
-          row={strokePicks === STROKE_PICKS ? "stroke" : strokePicks === HIGHLIGHTER_COLORS ? "highlighter" : undefined}
-          value={value.stroke}
-          // A highlight's swatches always show their own colors; the board dims them on a dark canvas.
-          dark={dark && strokePicks === STROKE_PICKS}
-          onPick={(stroke) => onChange(colorPatch({ stroke: value.stroke, fill: value.fill }, stroke))}
-        />
+      {parts.stroke && !inTextOptions ? (
+        colorButton ? (
+          colorFlyout("palette")
+        ) : (
+          <ColorSwatches
+            picks={strokePicks}
+            row={row}
+            value={value.stroke}
+            // A highlight's swatches always show their own colors; the board dims them on a dark canvas.
+            dark={dim}
+            onPick={pick}
+          />
+        )
       ) : null}
-      {parts.fill || parts.width || (textStyle && onTextStyle) ? (
+      {parts.fill || parts.width || (textStyle && onTextStyle) || inTextOptions ? (
         <>
-          {parts.stroke ? <Divider /> : null}
+          {parts.stroke && !inTextOptions ? <Divider /> : null}
           {/* The toggles (fill, line width, bold, italic, underline) stay together on one line: when the bar is
               narrow this whole group wraps, never one toggle away from the others (the owner, 17 December 2026). */}
           <div
@@ -89,24 +126,27 @@ export function SelectionStyle({
                 <WidthChoices value={value.strokeWidth} onPick={(strokeWidth) => onChange({ strokeWidth })} />
               </>
             ) : null}
-            {textStyle && onTextStyle ? (
+            {(textStyle && onTextStyle) || inTextOptions ? (
               <>
                 {parts.fill || parts.width ? <Divider /> : null}
                 <ControlGroup title="Text">
-                  {TEXT_STYLES.map((t) => (
-                    <Tooltip key={t.key} label={t.name} shortcut={t.shortcut}>
-                      <ToggleButton
-                        variant="quiet"
-                        iconOnly
-                        icon={t.icon}
-                        aria-label={t.name}
-                        aria-keyshortcuts={`Control+${t.shortcut.slice(-1)}`}
-                        pressed={textStyle[t.key] === true}
-                        mixed={textStyle[t.key] === null}
-                        onPressedChange={() => onTextStyle(t.key, textStyle[t.key] !== true)}
-                      />
-                    </Tooltip>
-                  ))}
+                  {inTextOptions ? colorFlyout("text") : null}
+                  {textStyle && onTextStyle
+                    ? TEXT_STYLES.map((t) => (
+                        <Tooltip key={t.key} label={t.name} shortcut={t.shortcut}>
+                          <ToggleButton
+                            variant="quiet"
+                            iconOnly
+                            icon={t.icon}
+                            aria-label={t.name}
+                            aria-keyshortcuts={`Control+${t.shortcut.slice(-1)}`}
+                            pressed={textStyle[t.key] === true}
+                            mixed={textStyle[t.key] === null}
+                            onPressedChange={() => onTextStyle(t.key, textStyle[t.key] !== true)}
+                          />
+                        </Tooltip>
+                      ))
+                    : null}
                 </ControlGroup>
               </>
             ) : null}

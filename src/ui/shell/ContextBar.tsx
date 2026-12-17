@@ -1,6 +1,7 @@
 import { SwapTableIcon } from "./SwapTableIcon";
 import { TextSizeIcon } from "./TextSizeIcon";
 import { DropFromFrameIcon } from "./DropFromFrameIcon";
+import { ColorButton, NoteColorChoices } from "./ColorButton";
 import { SWAP_LABEL, swapTooltip } from "../../doc/table";
 import {
   Bold,
@@ -65,7 +66,6 @@ import type { CanvasController } from "../../canvas";
 import { canLink } from "../../doc/links";
 import { typeName } from "../../doc/naming";
 import { TILE_GROUPS, tileName } from "../../doc/tiles";
-import { NOTE_COLOR_INFO } from "../../doc/palette";
 import type { DocObject, Note, Table } from "../../doc/types";
 import { Button } from "../base/Button";
 import { Menu, type MenuItem } from "../base/Menu";
@@ -572,34 +572,26 @@ export function ContextBar({
       children="Split"
     />
   );
-  // A sticky note's color: a menu of the six, each said by name (and shown by its fill), the note's own marked.
+  // A sticky note's color: one Note color button (a note-shaped swatch) with the six colors in a flyout, each said by
+  // name and the note's own marked. The note's writing color is a different button (T37).
   const noteColorMenu = () => {
     const current = objects.every((o) => o.type === "note" && o.color === (objects[0] as Note).color)
       ? (objects[0] as Note).color
       : null;
-    const items: MenuItem[] = NOTE_COLOR_INFO.map((c) => ({
-      label:
-        current === c.id
-          ? `${c.name[0]!.toUpperCase()}${c.name.slice(1)} (now)`
-          : `${c.name[0]!.toUpperCase()}${c.name.slice(1)}`,
-      icon: (
-        <span
-          aria-hidden="true"
-          className="inline-block size-4 rounded-sm border border-border"
-          style={{ background: `var(--mc-note-${c.id})` }}
-        />
-      ),
-      onSelect: () => onCommand?.(`make the note ${c.name}`),
-    }));
     return (
-      <Menu
+      <ColorButton
         key="note-color"
-        data-bar-item=""
-        tabIndex={tab(n++)}
-        icon={<Palette size={18} />}
-        items={items}
-        {...(names ? { children: "Note color" } : { iconOnly: true, "aria-label": "Note color" })}
-      />
+        kind="note"
+        swatch={current ? `var(--mc-note-${current})` : null}
+        valueName={current ?? "mixed"}
+      >
+        <NoteColorChoices
+          value={current}
+          onPick={(color) => {
+            onCommand?.(`make the note ${color}`);
+          }}
+        />
+      </ColorButton>
     );
   };
   // A glossary card's writing: Bold, Italic and Underline, each a toggle that says whether it is on (and by its

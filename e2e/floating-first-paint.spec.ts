@@ -54,7 +54,7 @@ async function expectFirstPaintFinal(page: Page, selector: string) {
 }
 
 test.describe("floating panels and menus are drawn at their place first (item 15)", () => {
-  test("a shape's context bar, its More menu and its More colors popover", async ({ page }) => {
+  test("a shape's context bar, its More menu, its Color flyout and its More colors popover", async ({ page }) => {
     await seed(page);
     await openApp(page);
     await watch(page, '[data-testid="context-bar"]');
@@ -68,10 +68,13 @@ test.describe("floating panels and menus are drawn at their place first (item 15
     await expectFirstPaintFinal(page, '[role="menu"]');
     await page.keyboard.press("Escape");
 
+    await watch(page, '[data-testid="color-flyout"]');
+    await bar.getByRole("button", { name: /^Color: / }).click();
+    await expectFirstPaintFinal(page, '[data-testid="color-flyout"]');
     await watch(page, '[data-testid="more-colors"]');
-    await bar
+    await page
+      .getByTestId("color-flyout")
       .getByRole("button", { name: /more colors/i })
-      .first()
       .click();
     await expectFirstPaintFinal(page, '[data-testid="more-colors"]');
   });

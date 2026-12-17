@@ -2161,6 +2161,8 @@
       solve: '<path d="M5 6h14M5 12h10M5 18h6"/><path d="M15 17l2 2 4-4"/>',
       read: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 010 7"/>',
       color: '<path d="M4 18h6M14 18h6" stroke-width="3"/><path d="M6 14l3-9 3 9M16 14v-9"/>',
+      palette:
+        '<path d="M12 3.5a8.5 8.5 0 100 17c1.4 0 2-1 1.5-2.2-.5-1.3.3-2.3 1.7-2.3H18a2.5 2.5 0 002.5-2.5C20.5 7.3 16.7 3.5 12 3.5z"/><path d="M7.5 11h.01M10 7.5h.01M14.5 7.5h.01"/>',
       move: '<path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/>',
       keyboard:
         '<rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>',
@@ -3890,6 +3892,9 @@
       return [
         { label: "Edit", icon: "edit", run: () => edit(o.id) },
         { label: "Read aloud", icon: "read", run: () => readObj(o) },
+        // One Color button; the slots are in a flyout. The chosen one, pressed again, opens the palette editor; a third
+        // press closes it (the real app's ColorButton).
+        { label: "Color", name: `Color: ${o.colorName || "black"}`, icon: "palette", more: true, colorFlyout: true },
         { label: "A\u02C4", name: "Bigger text", run: () => resizeText(o, 2) },
         { label: "A\u02C5", name: "Smaller text", run: () => resizeText(o, -2) },
         { label: "Move and resize", icon: "move", more: true, moveMenu: true, hidden: !movesWithoutDragging() },
@@ -3924,7 +3929,9 @@
         if (a.more) {
           b.setAttribute("aria-haspopup", "true");
           b.setAttribute("aria-expanded", "false");
-          b.addEventListener("click", () => (a.moveMenu ? openMoveMenu(o, b) : openMore(o, b)));
+          b.addEventListener("click", () =>
+            a.colorFlyout ? openColor(o, b) : a.moveMenu ? openMoveMenu(o, b) : openMore(o, b),
+          );
         } else b.addEventListener("click", () => a.run());
         bar.appendChild(b);
       }
@@ -3991,6 +3998,7 @@
         });
       menu.innerHTML = "";
       menu.setAttribute("role", "menu");
+      menu.removeAttribute("aria-label");
       for (const it of items) {
         const b = document.createElement("button");
         b.setAttribute("role", "menuitem");
@@ -4066,6 +4074,55 @@
           e.preventDefault();
           bs[(i + (e.key === "ArrowDown" ? 1 : -1) + bs.length) % bs.length].focus();
         }
+        if (e.key === "Escape") {
+          e.stopPropagation();
+          closeMenu();
+          btn.focus();
+        }
+      };
+    }
+    // The color flyout: the slots as swatches, each named; choosing closes it and the button names the new color.
+    const COLOR_SLOTS = [
+      ["black", "#1e1e1e"],
+      ["red", "#e03131"],
+      ["green", "#2f9e44"],
+      ["blue", "#1971c2"],
+      ["orange", "#f08c00"],
+    ];
+    function openColor(o, btn) {
+      if (!menu.hidden) return closeMenu();
+      menu.innerHTML = "";
+      menu.setAttribute("role", "group");
+      menu.setAttribute("aria-label", "Color choices");
+      menu.removeAttribute("aria-orientation");
+      const row = document.createElement("div");
+      row.className = "row";
+      for (const [name, hex] of COLOR_SLOTS) {
+        const chosen = (o.colorName || "black") === name;
+        const b = document.createElement("button");
+        b.setAttribute("aria-pressed", String(chosen));
+        b.setAttribute("aria-label", chosen ? `${name}, chosen` : name);
+        b.innerHTML = `<span aria-hidden="true" style="display:inline-block;width:22px;height:22px;border-radius:50%;background:${hex};border:1px solid rgba(0,0,0,.25);color:#fff;text-align:center;line-height:20px">${chosen ? "\u2713" : ""}</span>`;
+        b.addEventListener("click", () => {
+          o.colorName = name;
+          o.el.style.color = hex;
+          closeMenu();
+          showBar();
+          bar.querySelector('[aria-haspopup="true"][aria-label^="Color"]')?.focus();
+          say(`Color: ${name}.`);
+        });
+        row.appendChild(b);
+      }
+      menu.appendChild(row);
+      menu.hidden = false;
+      btn.setAttribute("aria-expanded", "true");
+      const sr = stage.getBoundingClientRect();
+      const br = btn.getBoundingClientRect();
+      menu.style.left = clamp(br.left - sr.left, 8, sr.width - menu.offsetWidth - 8) + "px";
+      const below = br.bottom - sr.top + 6;
+      menu.style.top = (below + menu.offsetHeight > sr.height ? br.top - sr.top - menu.offsetHeight - 6 : below) + "px";
+      menu.querySelector("button[aria-pressed=true]").focus();
+      menu.onkeydown = (e) => {
         if (e.key === "Escape") {
           e.stopPropagation();
           closeMenu();

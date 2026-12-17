@@ -11,6 +11,7 @@ import {
   openMoreOptions,
   openSnapPanel,
   zoomSettled,
+  chooseBarColor,
 } from "./helpers";
 
 const mode = (page: Page) => page.getByTestId("geometry-mode");
@@ -437,7 +438,7 @@ test.describe("Geometry: shortcuts, locks, menus, Measure, bisectors and lines t
     await onBoard(page).click({ force: true });
     const bar = page.getByRole("group", { name: "Style of Geometry 1" });
     await expect(bar).toBeVisible();
-    await bar.getByRole("button", { name: "Red", exact: true }).click();
+    await chooseBarColor(bar, "Red");
     await expect.poll(() => lastAnnouncement(page)).toBe("Colored Geometry 1 red");
     const colors = () =>
       page.evaluate(() => {

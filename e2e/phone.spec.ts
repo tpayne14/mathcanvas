@@ -9,6 +9,7 @@ import {
   openApp,
   openSettings,
   selectedIds,
+  chooseBarColor,
 } from "./helpers";
 
 /** Phone screens (the owner's report from an iPhone, 5 December 2026): the editors that open over the board fit, and touch moves the board. */
@@ -217,7 +218,7 @@ test.describe("on a phone", () => {
     const box = (await floater.boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(PHONE.width);
-    await floater.getByRole("button", { name: "Red", exact: true }).click();
+    await chooseBarColor(floater, "Red");
     await floater.getByRole("button", { name: "Thick", exact: true }).click();
     await floater.getByRole("button", { name: "Fill", exact: true }).click();
     await expect

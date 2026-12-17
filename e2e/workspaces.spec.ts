@@ -69,15 +69,15 @@ test.describe("course workspaces", () => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Text", text: "Hello" });
     const bar = page.getByRole("toolbar", { name: "Text tools" });
-    await expect(bar.getByRole("button", { name: /^Black/ })).toBeVisible();
+    await expect(bar.getByRole("button", { name: "Color: black" })).toBeVisible();
     await page.getByRole("button", { name: "Settings", exact: true }).click();
     await page.getByRole("radio", { name: "Simple", exact: true }).click();
-    await expect(page.getByRole("toolbar", { name: "Text tools" }).getByRole("button", { name: /^Black/ })).toHaveCount(
-      0,
-    );
+    await expect(
+      page.getByRole("toolbar", { name: "Text tools" }).getByRole("button", { name: /^Color: / }),
+    ).toHaveCount(0);
     await expect(bar.getByRole("button", { name: "More", exact: true })).toBeVisible();
     await page.getByRole("radio", { name: "Advanced", exact: true }).click();
-    await expect(bar.getByRole("button", { name: /^Black/ })).toBeVisible();
+    await expect(bar.getByRole("button", { name: "Color: black" })).toBeVisible();
     await focusBoard(page);
   });
 
