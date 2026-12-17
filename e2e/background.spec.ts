@@ -11,6 +11,7 @@ import {
   lastAnnouncement,
   openApp,
   openSettings,
+  putSelectionBehind,
   outlineItems,
   say,
   selectedIds,
@@ -38,23 +39,19 @@ async function seed(page: Page, state: Record<string, unknown>) {
   }, state);
 }
 
-/** A teacher's board: a worksheet (a rectangle) put on the background with the bar's More menu, then a student's text. */
+/** A teacher's board: a worksheet (a rectangle) put on the background, then a student's text. */
 async function worksheetBehindWork(page: Page) {
   await seed(page, { mode: "teacher" });
   await openApp(page);
   await addWithKeyboard(page, { kind: "Rectangle", x: 100, y: 100 });
   await outlineItems(page).first().click();
-  const bar = page.getByRole("toolbar", { name: /tools$/ });
-  await bar.getByRole("button", { name: "More", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Put on the background" }).click();
+  await putSelectionBehind(page);
   await expect.poll(async () => (await objects(page))[0]?.onBackground).toBe(true);
   await addWithKeyboard(page, { kind: "Text", text: "student work", x: 300, y: 300 });
 }
 
 test.describe("the locked background", () => {
-  test("a teacher puts a worksheet on it from the bar's More menu: it leaves the outline, Select all and Tab, and is listed and read", async ({
-    page,
-  }) => {
+  test("a worksheet on it leaves the outline, Select all and Tab, and is listed and read", async ({ page }) => {
     await worksheetBehindWork(page);
     // Out of the outline and the board's Tab stops; named in the List drawer's Background section.
     await expect(outlineItems(page)).toHaveCount(1);
@@ -127,16 +124,16 @@ test.describe("the locked background", () => {
     await expect
       .poll(async () => (await objects(page)).find((o) => o.id === sheet.id)!.position.x)
       .toBeGreaterThan(sheet.position.x);
-    // Take it off the background by the bar's More menu: it is an ordinary object again.
+    // "Put in the background" and "Take off the background" are gone: nothing on the bar, the menu or the command box.
     await page
       .getByRole("toolbar", { name: /tools$/ })
       .getByRole("button", { name: "More", exact: true })
       .click();
-    await page.getByRole("menuitem", { name: "Take off the background" }).click();
-    await expect.poll(async () => (await objects(page)).find((o) => o.id === sheet.id)!.onBackground).toBeUndefined();
-    // Put it back by the command box, and lock.
-    await ask(page, "put this on the background");
-    await expect.poll(async () => (await objects(page)).find((o) => o.id === sheet.id)!.onBackground).toBe(true);
+    await expect(page.getByRole("menuitem", { name: /the background$/ })).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await page.getByRole("combobox", { name: "What would you like to do?" }).fill("background");
+    await expect(page.getByRole("option", { name: /^(Put on|Take off) the background/ })).toHaveCount(0);
+    await page.keyboard.press("Escape");
     await ask(page, "lock the background");
     await expect(outlineItems(page)).toHaveCount(1);
     await expect(backgroundList(page)).toBeVisible();
@@ -148,7 +145,7 @@ test.describe("the locked background", () => {
     await expect(backgroundList(page)).toBeVisible();
   });
 
-  test("by voice: read it, unlock it, put the selection on it, and lock it", async ({ page }) => {
+  test("by voice: read it, unlock it, and lock it", async ({ page }) => {
     await fakeRecognition(page);
     await fakeSpeech(page);
     await seed(page, { mode: "teacher" });
@@ -167,7 +164,7 @@ test.describe("the locked background", () => {
     await expect.poll(() => lastAnnouncement(page)).toContain("nothing on its background");
     await outlineItems(page).first().click();
     await focusBoard(page);
-    await talk("put this on the background");
+    await putSelectionBehind(page);
     await expect.poll(async () => (await objects(page))[0]?.onBackground).toBe(true);
     await expect(outlineItems(page)).toHaveCount(0);
     await talk("show the background");
@@ -178,12 +175,8 @@ test.describe("the locked background", () => {
       .toMatch(/^Background: Rectangle/);
     await talk("edit the background");
     await expect(outlineItems(page)).toHaveCount(1);
-    await outlineItems(page).first().click();
-    await focusBoard(page);
-    await talk("take this off the background");
-    await expect.poll(async () => (await objects(page))[0]?.onBackground).toBeUndefined();
     await talk("lock the background");
-    await expect(outlineItems(page)).toHaveCount(1);
+    await expect(outlineItems(page)).toHaveCount(0);
   });
 
   for (const unlocked of [false, true]) {
@@ -242,7 +235,7 @@ test.describe("the background at the largest buttons, in every theme", () => {
         .getByRole("toolbar", { name: /tools$/ })
         .getByRole("button", { name: "More", exact: true })
         .click();
-      await expect(page.getByRole("menuitem", { name: "Take off the background" })).toBeVisible();
+      await expect(page.getByRole("menuitem", { name: "Duplicate" })).toBeVisible();
       await expectAccessible(page, testInfo, `background-unlocked-${theme}`);
     });
   }

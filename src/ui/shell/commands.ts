@@ -134,14 +134,6 @@ export function allSuggestions(): Suggestion[] {
       kind: "background",
       what: "lock",
     }),
-    board("background-put", "Put on the background", "Edit", "worksheet template teacher move this lock", {
-      kind: "background",
-      what: "put",
-    }),
-    board("background-take", "Take off the background", "Edit", "worksheet template teacher move this unlock", {
-      kind: "background",
-      what: "take",
-    }),
     ...TEMPLATES.flatMap((t) => [
       board(`template-${t.id}`, `Add the ${t.name} template`, "Add", `background worksheet teacher ${t.structure}`, {
         kind: "template",

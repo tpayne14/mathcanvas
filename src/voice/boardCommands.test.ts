@@ -410,33 +410,28 @@ describe("the locked background by voice and the command box", () => {
     const { workspace, say, sheet } = setup();
     mode("student");
     workspace.actions.select([sheet.id]);
-    expect(say("put this on the background")).toMatchObject({ ok: false, message: expect.stringContaining("Teacher") });
+    expect(say("edit the background")).toMatchObject({ ok: false, message: expect.stringContaining("Teacher") });
     expect(say("edit the background")).toMatchObject({ ok: false });
     expect(workspace.store.getState().doc.objects[sheet.id]!.onBackground).toBeUndefined();
   });
 
-  it("puts the selection on the background, which then leaves what a student reaches, and takes it off again", () => {
+  it("a background set up by code leaves what a student reaches; a teacher unlocks it and locks it again", () => {
     const { workspace, say, sheet, live } = setup();
     mode("teacher");
-    workspace.actions.select([sheet.id]);
-    expect(say("put this on the background")).toMatchObject({ ok: true, announce: true });
+    workspace.actions.setBackground([sheet.id], true);
     expect(workspace.store.getState().doc.objects[sheet.id]!.onBackground).toBe(true);
-    expect(workspace.store.getState().selection).toEqual([]);
     expect(live().order).not.toContain(sheet.id);
     expect(say("select all")).toMatchObject({ ok: true });
     expect(workspace.store.getState().selection).not.toContain(sheet.id);
-    // Taking it off needs the background unlocked first.
-    expect(say("take this off the background")).toMatchObject({ ok: false });
     expect(say("edit the background")).toMatchObject({ ok: true });
     expect(live().order).toContain(sheet.id);
-    workspace.actions.select([sheet.id]);
-    expect(say("take this off the background")).toMatchObject({ ok: true });
-    expect(workspace.store.getState().doc.objects[sheet.id]).not.toHaveProperty("onBackground");
     expect(say("lock the background")).toMatchObject({ ok: true });
     expect(say("lock the background")).toMatchObject({ ok: true, message: expect.stringContaining("already") });
-    // One undo step each.
-    workspace.actions.undo();
-    expect(workspace.store.getState().doc.objects[sheet.id]!.onBackground).toBe(true);
+  });
+
+  it("has no command to put things on the background or take them off", () => {
+    expect(boardCommand(["put this on the background"])).toBeNull();
+    expect(boardCommand(["take this off the background"])).toBeNull();
   });
 
   it("reads the background, and says what is on it, to anyone", () => {

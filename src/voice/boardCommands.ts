@@ -808,24 +808,7 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
           announce: true,
         };
       }
-      const on = command.what === "put";
-      if (!on && !state.editBackground)
-        return { ok: false, message: "Say edit the background first, then select what to take off it." };
-      const chosen = selected(state.doc, selection);
-      if (chosen.length === 0)
-        return {
-          ok: false,
-          message: on
-            ? "Select something to put on the background first."
-            : "Select something on the background first.",
-        };
-      if (!actions.setBackground(selection, on))
-        return { ok: false, message: on ? "That is on the background already." : "That is not on the background." };
-      return {
-        ok: true,
-        message: `${lastChange(ctx, on ? "Put it on the background" : "Took it off the background")}${on && !state.editBackground ? ". Say edit the background to change it" : ""}`,
-        announce: on && !state.editBackground,
-      };
+      return { ok: false, message: "That is not a background command." };
     }
     case "template": {
       if (useSettings.getState().mode !== "teacher")

@@ -181,7 +181,7 @@ Run with NVDA and VoiceOver. Nothing here holds a release up on its own: list ev
 - [ ] Alt + Page Up and Alt + Page Down go between pages, and each arrival is announced with its count of things and its background ("Page 1 of 3, 2 things"). Past the last page, "That's the last page" is announced.
 - [ ] Say "new page with graph paper" (Teacher mode). The new page is announced with its background, and the outline stays empty: a student has only what they write.
 - [ ] The List drawer's Background section names each template by its structure ("Frayer model: definition, characteristics, examples, non-examples"), and "Read the background" reads it ("Background: Cornell notes: cue column, notes, summary").
-- [ ] A worksheet put behind a page (a picture's "Use as the background", or More → Put on the background) leaves the outline, Select all and Tab, and is read as a background, not as an object.
+- [ ] A worksheet or template behind a page (an imported worksheet, or a template added by Add object) leaves the outline, Select all and Tab, and is read as a background, not as an object.
 - [ ] A student cannot select, move or delete a background by any way of working; a teacher can unlock it in Teacher mode.
 - [ ] Each page keeps its own work and its own background: going back shows only that page's objects in the outline and Read board.
 - [ ] A switch or dwell user can add a page, start one from a template and go between pages without a pointer press or anything to scroll to.

@@ -621,3 +621,24 @@ export async function openSnapPanel(page: Page) {
   if ((await button.getAttribute("aria-expanded")) !== "true") await button.click();
   await zoomSettled(page);
 }
+
+/**
+ * Puts the selected objects on the page's locked background, the way an imported worksheet or a template sits there.
+ * There is no button for it any more ("Put in the background" went, because locking does the same job), so a test that
+ * needs a worksheet behind the page goes through the workspace.
+ */
+export async function putSelectionBehind(page: Page) {
+  await page.evaluate(() => {
+    const { workspace } = (
+      window as unknown as {
+        __mathcanvas: {
+          workspace: {
+            store: { getState(): { selection: string[] } };
+            actions: { setBackground(ids: string[], on: boolean): boolean };
+          };
+        };
+      }
+    ).__mathcanvas;
+    workspace.actions.setBackground(workspace.store.getState().selection, true);
+  });
+}
