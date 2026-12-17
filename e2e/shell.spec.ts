@@ -125,13 +125,13 @@ test.describe("the shell", () => {
       "Pen",
       "Highlighter",
       "Eraser",
+      "Shapes",
       "Text",
       "Formula",
       "Graph",
       "Number line",
       "Geometry",
       "Table",
-      "Shapes",
       "Add object",
     ]);
     // A tool far down the dock is chosen by pressing it, and by its letter.

@@ -215,7 +215,7 @@ export function WidthChoices({ value, onPick }: { value: number | null | undefin
                   y2="7"
                   stroke="currentColor"
                   strokeLinecap="round"
-                  strokeWidth={w.value === 1 ? 1.5 : w.value === 2 ? 3 : 5.5}
+                  strokeWidth={w.name === "thin" ? 1.5 : w.name === "medium" ? 3 : 5.5}
                 />
               </svg>
               <span className="hidden text-(length:--mc-text-sm) names:block">{name}</span>

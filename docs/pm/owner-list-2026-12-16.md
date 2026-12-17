@@ -234,8 +234,8 @@ Check each on Playwright's iPhone emulation (`devices["iPhone 14"]` or similar, 
 
 ### S8. The tool dock and pen widths (Sonnet)
 
-- [ ] **56.** In the tool dock, Shapes sits in the same group as Pen, Highlighter and Eraser (the drawing tools), keeping the dock's order and grouping rules; update the prototype.
-- [ ] **60.** The pen's three line widths each step down a little (for example 2, 4 and 6 board units where they are 3, 6 and 9 now; check `src/canvas/svg/strokeWidths.ts`), keeping them clearly different from each other. Existing strokes keep their width. Update the prototype if it shows them.
+- [x] **56.** In the tool dock, Shapes sits in the same group as Pen, Highlighter and Eraser (the drawing tools), keeping the dock's order and grouping rules; update the prototype.
+- [x] **60.** The pen's three line widths each step down a little (for example 2, 4 and 6 board units where they are 3, 6 and 9 now; check `src/canvas/svg/strokeWidths.ts`), keeping them clearly different from each other. Existing strokes keep their width. Update the prototype if it shows them.
 
 ### P13. Tables across or down, and swapping them (Plan, Sonnet)
 

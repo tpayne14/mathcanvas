@@ -4420,7 +4420,7 @@
     const WORKSPACES = {
       elementary: { name: "Elementary", tools: ["numline", "fraction", "blocks"] },
       algebra: { name: "Algebra", tools: ["graph", "table", "tiles"] },
-      geometry: { name: "Geometry", tools: ["shape", "measure", "construct"] },
+      geometry: { name: "Geometry", tools: ["measure", "construct"] },
       statistics: { name: "Statistics", tools: ["data", "chart", "spinner"] },
     };
     function renderDock() {
@@ -4431,7 +4431,7 @@
         return `<button class="tool" data-tool="${k}" aria-pressed="${state.tool === k}" title="${esc(t.label)}">${icon(t.icon)}<span class="tool-label">${esc(t.label)}</span></button>`;
       };
       dock.innerHTML =
-        ["select", "pen", "highlight", "text", "math"].map(btn).join("") +
+        ["select", "pen", "highlight", "shape", "text", "math"].map(btn).join("") +
         `<div class="dock-label">${esc(ws.name)}</div>` +
         ws.tools.map(btn).join("");
     }

@@ -7,7 +7,7 @@ import { fillFor } from "./styleHelpers";
 import type { AppTool } from "../tools";
 import { ToolStyleBar, type ToolStyleBarProps } from "./ToolStyleBar";
 
-const STYLE = { stroke: "#1e1e1e", fill: null, strokeWidth: 2 };
+const STYLE = { stroke: "#1e1e1e", fill: null, strokeWidth: 1.5 };
 
 function bar(tool: AppTool, props: Partial<ToolStyleBarProps> = {}) {
   const onStyle = vi.fn();
@@ -41,7 +41,7 @@ describe("ToolStyleBar", () => {
     const widths = within(screen.getByRole("group", { name: "Line width" }));
     expect(widths.getByRole("button", { name: "Medium", pressed: true })).toBeInTheDocument();
     await user.click(widths.getByRole("button", { name: "Thick" }));
-    expect(onStyle).toHaveBeenLastCalledWith({ strokeWidth: 4 });
+    expect(onStyle).toHaveBeenLastCalledWith({ strokeWidth: 3 });
     expect(screen.queryByRole("group", { name: "Fill" })).toBeNull();
   });
 

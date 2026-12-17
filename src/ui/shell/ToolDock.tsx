@@ -24,7 +24,7 @@ export interface ToolDockProps {
 /**
  * The tool dock (docs/design-system.md, section 9; Compact UI, Step 3): one island at the bottom center
  * on every device, as in the design's Dock. Icons with a tooltip, or with Accessible sizes the name under
- * each. The tool in use is filled, lifted and `aria-pressed`. Similar tools share a flyout: Shapes stands
+ * each. The tool in use is filled, lifted and `aria-pressed`. Similar tools share a flyout, and Shapes stands with the drawing tools (Pen, Highlighter, Eraser): Shapes stands
  * for Rectangle, Diamond, Oval, Line and Arrow (its kinds open in the tool style bar above, and R, D, O,
  * L and A still choose each). The dock is centered when it fits and scrolls sideways when it doesn't.
  */
@@ -80,16 +80,6 @@ export function ToolDock({ tool, onTool, onAdd, canvasReady, inert }: ToolDockPr
         {POINTERS.map(button)}
         {divider}
         {DRAWING.map(button)}
-        {divider}
-        {WRITING.map(button)}
-        {inline.length || hasShapes ? divider : null}
-        {workspace.id === "all" ? null : (
-          // The course's name, then only its tools. The other tools stay reachable from the command box and by key.
-          <span className="shrink-0 px-2 text-(length:--mc-text-sm) leading-tight font-semibold text-muted">
-            {workspace.label}
-          </span>
-        )}
-        {inline.map(button)}
         {hasShapes ? (
           <ToolButton
             look="dock"
@@ -102,6 +92,16 @@ export function ToolDock({ tool, onTool, onAdd, canvasReady, inert }: ToolDockPr
             className="shrink-0"
           />
         ) : null}
+        {divider}
+        {WRITING.map(button)}
+        {inline.length ? divider : null}
+        {workspace.id === "all" ? null : (
+          // The course's name, then only its tools. The other tools stay reachable from the command box and by key.
+          <span className="shrink-0 px-2 text-(length:--mc-text-sm) leading-tight font-semibold text-muted">
+            {workspace.label}
+          </span>
+        )}
+        {inline.map(button)}
         {divider}
         <ToolButton
           look="dock"

@@ -296,8 +296,8 @@ test.describe("the SVG board", () => {
     await expect(highlight).toHaveAttribute("fill", "#ffd43b");
     await expect(highlight).toHaveAttribute("fill-opacity", "0.4");
     expect(await highlight.evaluate((el) => getComputedStyle(el).mixBlendMode)).toBe("multiply");
-    // Wide: medium is 20 units across (the pen's 8.5).
-    expect((await highlight.boundingBox())!.height).toBeGreaterThan(18);
+    // Wide: medium is 15 units across (the pen's 6.4).
+    expect((await highlight.boundingBox())!.height).toBeGreaterThan(13);
     await expect(page.locator("#outline-region [role=option]").first()).toHaveAccessibleName(/^Highlight 1/);
 
     // The pen keeps its own color: black.
@@ -306,12 +306,12 @@ test.describe("the SVG board", () => {
       "aria-pressed",
       "true",
     );
-    // The Eraser takes highlights, by their width: 18 above its middle line reaches its edge (10 from the
-    // line) with the ring (10), where a pen stroke's (4.25) would be out of reach.
+    // The Eraser takes highlights, by their width: 16 above its middle line reaches its edge (7.5 from the
+    // line) with the ring (10), where a pen stroke's (3.2) would be out of reach.
     await page.getByRole("button", { name: "Eraser" }).click();
-    await page.mouse.move(box.x + 350, box.y + 300 - 18);
+    await page.mouse.move(box.x + 350, box.y + 300 - 16);
     await page.mouse.down();
-    await page.mouse.move(box.x + 360, box.y + 300 - 18, { steps: 3 });
+    await page.mouse.move(box.x + 360, box.y + 300 - 16, { steps: 3 });
     await page.mouse.up();
     await expect(highlight).toHaveCount(0);
   });

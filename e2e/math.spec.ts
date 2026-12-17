@@ -1127,7 +1127,7 @@ test.describe("style toolbar", () => {
       expect(stroke).toMatchObject({
         type: "freedraw",
         strokeColor: "#e03131",
-        strokeWidth: 4,
+        strokeWidth: 3,
         backgroundColor: "transparent",
       });
     }
@@ -1199,15 +1199,15 @@ test.describe("style toolbar", () => {
       // The new board draws a line and a shape's edge as wide as the pen stroke's outline.
       await expect.poll(async () => (await boardObjects(page)).length).toBe(3);
       const objects = page.locator(".mc-objects > [data-object-id]");
-      await expect(objects.nth(1).locator("polyline:not([data-part=hit])")).toHaveAttribute("stroke-width", "24");
-      await expect(objects.nth(2).locator("rect:not([data-part=hit])")).toHaveAttribute("stroke-width", "24");
+      await expect(objects.nth(1).locator("polyline:not([data-part=hit])")).toHaveAttribute("stroke-width", "16");
+      await expect(objects.nth(2).locator("rect:not([data-part=hit])")).toHaveAttribute("stroke-width", "16");
     } else {
       await expect.poll(async () => (await sceneElements(page)).length).toBe(3);
       // Excalidraw inks a pen stroke several times its width across; a line or a shape's edge just its width.
       expect((await sceneElements(page)).map((e) => [e.type, e.strokeWidth])).toEqual([
-        ["freedraw", 4],
-        ["line", 24],
-        ["rectangle", 24],
+        ["freedraw", 3],
+        ["line", 16],
+        ["rectangle", 16],
       ]);
     }
     // Still "thick" to the board, the style bar and the details.
@@ -1219,8 +1219,8 @@ test.describe("style toolbar", () => {
     if ((await boardKind(page)) === "svg") {
       await expect(
         page.locator(".mc-objects > [data-object-id]").nth(2).locator("rect:not([data-part=hit])"),
-      ).toHaveAttribute("stroke-width", "2.5");
-    } else await expect.poll(async () => (await sceneElements(page))[2]!.strokeWidth).toBe(2.5);
+      ).toHaveAttribute("stroke-width", "1.875");
+    } else await expect.poll(async () => (await sceneElements(page))[2]!.strokeWidth).toBe(1.875);
   });
 });
 

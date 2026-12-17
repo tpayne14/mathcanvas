@@ -43,7 +43,7 @@ import {
 export const DEFAULT_STYLE: ObjectStyle = {
   stroke: STROKE_COLORS[0]!.value,
   fill: null,
-  strokeWidth: 2,
+  strokeWidth: 1.5,
 };
 
 export const DEFAULT_FONT_SIZE = 28;
