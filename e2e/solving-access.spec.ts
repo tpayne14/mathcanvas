@@ -34,7 +34,7 @@ async function countPointerPresses(page: Page) {
 }
 const presses = (page: Page) => page.evaluate(() => (window as unknown as { __presses: number }).__presses);
 
-/** Opens solving on the selected equation from the keyboard: the details panel's Solve button, with Enter. */
+/** Opens solving on the selected equation from the keyboard: the details panel's Start step by step button, with Enter. */
 async function solveFromKeyboard(page: Page) {
   const solve = details(page).getByRole("button", { name: "Start step by step", exact: true });
   await solve.focus();

@@ -71,7 +71,7 @@ test.describe("the command box", () => {
     await focusBoard(page);
     await page.keyboard.press("/");
     await page.keyboard.type("2x+5=13");
-    await page.getByRole("option", { name: /Solve 2x\+5=13/ }).click();
+    await page.getByRole("option", { name: /Step by step on 2x\+5=13/ }).click();
     await expect(page.getByTestId("solve-steps")).toBeVisible();
   });
 
