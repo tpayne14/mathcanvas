@@ -36,6 +36,7 @@ Decisions and blockers only the owner can clear. Each says what it holds up.
 
 ## In progress
 
+- **Owner follow-ups of 17 December 2026:** geometry-editor shape colors (item 17) and the big keyboard for a motor profile (item 38). Claimed 2026-12-17, https://claude.ai/code/session_01DrsTcgVg3kd89gcrtD5GRr
 - **Republish needed (for a session that can reach the published pages):** the teacher page and the prototype. The owner's list (16 and 17 December 2026) changed both files in many batches: the command box is now "What would you like to do?", Shapes joined the drawing tools in the dock, and the teacher page has new items and "can do today" entries (sticky notes, grid snap, System of Equations, glossary cards, table swap and more). This session can't reach them. Republish both, then remove this line.
 
 ---
