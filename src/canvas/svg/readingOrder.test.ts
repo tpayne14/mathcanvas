@@ -1,8 +1,16 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { createFrame, createShape, createText } from "../../doc/factories";
+import { createFrame, createFreehand, createShape, createText } from "../../doc/factories";
 import { emptyDocument, type DocObject, type WorkspaceDocument } from "../../doc/types";
-import { readingOrder, readingOrderOf, type Placed } from "./readingOrder";
+import {
+  leadOf,
+  readingOrder,
+  readingOrderOf,
+  selectionFor,
+  stopName,
+  strokeGroupOf,
+  type Placed,
+} from "./readingOrder";
 
 const box = (id: string, x: number, y: number, w: number, h: number): Placed => ({
   id,
@@ -132,5 +140,77 @@ describe("reading order", () => {
       }),
       { seed: 20261127, numRuns: 300 },
     );
+  });
+});
+
+describe("pen strokes written together are one stop (owner list item 32)", () => {
+  const stroke = (id: string, x: number, y = 0): DocObject =>
+    createFreehand({
+      id,
+      position: { x, y },
+      points: [
+        { x: 0, y: 0 },
+        { x: 20, y: 40 },
+      ],
+    });
+  const word = (prefix: string, x: number, y = 0) =>
+    ["1", "2", "3", "4"].map((n, i) => stroke(prefix + n, x + i * 25, y));
+
+  it("reads a written word as one stop, named by its first stroke", () => {
+    const doc = docOf(word("a", 0));
+    expect(readingOrder(doc)).toEqual(["a1"]);
+    expect(strokeGroupOf(doc, "a3")).toBeDefined();
+    expect(leadOf(strokeGroupOf(doc, "a3")!)).toBe("a1");
+  });
+
+  it("reads two separate words as two stops, in reading order, with a shape between them in its place", () => {
+    const doc = docOf([...word("a", 0), ...word("b", 600), rect("r", 0, 300, 50, 50)]);
+    expect(readingOrder(doc)).toEqual(["a1", "b1", "r"]);
+  });
+
+  it("places the group by all its strokes, not only its first", () => {
+    // The first stroke is far down; the rest are high up beside a shape that sits between the two heights.
+    const doc = docOf([
+      stroke("s1", 0, 400),
+      stroke("s2", 25, 400),
+      stroke("s3", 50, 400),
+      rect("mid", 400, 200, 50, 50),
+    ]);
+    expect(readingOrder(doc)).toEqual(["mid", "s1"]);
+  });
+
+  it("lists each stroke again once the group is opened", () => {
+    const doc = docOf(word("a", 0));
+    expect(readingOrder(doc, new Set(["a1"]))).toEqual(["a1", "a2", "a3", "a4"]);
+  });
+
+  it("leaves single strokes and strokes of different colors as they were", () => {
+    const red = { ...stroke("r2", 25), style: { ...stroke("r2", 25).style, stroke: "#e03131" } } as DocObject;
+    const doc = docOf([stroke("r1", 0), red]);
+    expect(readingOrder(doc)).toEqual(["r1", "r2"]);
+  });
+
+  it("names a group's stop as the list does, and a single object by its own name", () => {
+    const doc = docOf([...word("a", 0), rect("r", 0, 300, 50, 50)]);
+    expect(stopName(doc, "a1")).toBe("Pen writing, 4 strokes, black");
+    expect(stopName(doc, "a1", new Set(["a1"]))).toBe("Freehand drawing");
+    expect(stopName(doc, "r")).toMatch(/rectangle/i);
+  });
+
+  it("selects the whole group from its stop, only the stroke once it is open, and just the object otherwise", () => {
+    const doc = docOf([...word("a", 0), rect("r", 0, 300, 50, 50)]);
+    expect(selectionFor(doc, "a1")).toEqual(["a1", "a2", "a3", "a4"]);
+    expect(selectionFor(doc, "a1", new Set(["a1"]))).toEqual(["a1"]);
+    expect(selectionFor(doc, "a2")).toEqual(["a2"]);
+    expect(selectionFor(doc, "r")).toEqual(["r"]);
+  });
+
+  it("is the list drawer's grouping: the same groups, so the two never disagree", () => {
+    const doc = docOf([...word("a", 0), ...word("b", 600)]);
+    const leads = readingOrder(doc).map((id) => strokeGroupOf(doc, id)!.ids);
+    expect(leads).toEqual([
+      ["a1", "a2", "a3", "a4"],
+      ["b1", "b2", "b3", "b4"],
+    ]);
   });
 });

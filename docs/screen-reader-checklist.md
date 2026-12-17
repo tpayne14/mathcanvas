@@ -379,6 +379,10 @@ Run with NVDA and VoiceOver, on the `redesign` build or the test link. Some of t
 - [ ] The ring is a thick dashed outline with a hatched fill (not color alone) and keeps it in every theme and at Largest.
 - [ ] In a text or math box the panel beside it reads "Typing" with Done typing and Keyboard, and says which keys do what. Done typing in the Add object dialog leaves the box and stays in the dialog (it does not close it).
 
+**Pen strokes written together**
+
+- [ ] A written word is one stop, read as "Pen writing, 7 strokes, blue, pen strokes" with the description "7 strokes written together. Press Enter to go through them one at a time, Escape to close them again." The strokes behind it are not read one by one in browse mode, and Tab steps over them. Enter opens the group so Tab reaches each stroke; Escape closes it and the focus is back on the group. Scanning and focus mode say the same name.
+
 **The big-key math keyboard**
 
 - [ ] It comes up only with switch scanning, dwell or "Big keys" on (Settings → Keys and shortcuts); with none of them, the math box's own keyboard comes up instead and ours is never offered. The Math keyboard button is read the same either way.

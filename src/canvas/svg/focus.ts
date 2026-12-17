@@ -3,6 +3,7 @@ import type { DocObject, ObjectId, WorkspaceDocument } from "../../doc/types";
 import { arrowheadPoints, drawnStrokeWidth, localBox, freehandSize, rotatePoint, rotationCenter } from "./drawing";
 import { FRAME_NAME_GAP, FRAME_NAME_SIZE } from "./objects";
 import { readingOrder } from "./readingOrder";
+import { useOpenStrokeGroups } from "./strokeGroupState";
 import { toScreen, type ScreenPoint, type Viewport } from "./viewport";
 
 /**
@@ -73,16 +74,17 @@ export interface Stop {
   readonly id: ObjectId;
 }
 
-const orders = new WeakMap<WorkspaceDocument, ObjectId[]>();
+const orders = new WeakMap<WorkspaceDocument, { opened: ReadonlySet<ObjectId>; order: ObjectId[] }>();
 
-/** The document's reading order, worked out once per document. */
+/** The document's reading order, worked out once per document and set of opened pen-stroke groups. */
 export function cachedReadingOrder(doc: WorkspaceDocument): ObjectId[] {
-  let order = orders.get(doc);
-  if (!order) {
-    order = readingOrder(doc);
-    orders.set(doc, order);
+  const opened = useOpenStrokeGroups.getState().open;
+  let found = orders.get(doc);
+  if (!found || found.opened !== opened) {
+    found = { opened, order: readingOrder(doc, opened) };
+    orders.set(doc, found);
   }
-  return order;
+  return found.order;
 }
 
 /**

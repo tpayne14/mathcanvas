@@ -1,6 +1,5 @@
 import { create } from "zustand";
-import { readingOrder } from "../canvas/svg/readingOrder";
-import { displayName } from "../doc/naming";
+import { readingOrder, stopName } from "../canvas/svg/readingOrder";
 import type { ObjectId, WorkspaceDocument } from "../doc/types";
 
 /**
@@ -27,8 +26,8 @@ const place = (doc: WorkspaceDocument, id: ObjectId) => {
 /** What the banner and the announcements say: "Focus: Text 1, problem 2 of 5". */
 export function describeFocus(doc: WorkspaceDocument, id: ObjectId): string {
   const { order, at } = place(doc, id);
-  const obj = doc.objects[id];
-  return `Focus: ${obj ? `${displayName(obj)}, ` : ""}problem ${at + 1} of ${order.length}`;
+  const name = doc.objects[id] ? stopName(doc, id) : "";
+  return `Focus: ${name ? `${name}, ` : ""}problem ${at + 1} of ${order.length}`;
 }
 
 /** Turns focus on: on the selected object, or the first one in reading order. */

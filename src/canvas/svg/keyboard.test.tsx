@@ -5,13 +5,14 @@ import { describe, expect, it, vi } from "vitest";
 import type { ObjectChange } from "../../doc/actions";
 import { useAnnouncements } from "../../a11y/announcer";
 import { describeInDocument } from "../../doc/describe";
-import { createEquation, createFrame, createShape, createText } from "../../doc/factories";
+import { createEquation, createFrame, createFreehand, createShape, createText } from "../../doc/factories";
 import { emptyDocument, type DocObject, type ObjectId, type WorkspaceDocument } from "../../doc/types";
 import { axeViolations } from "../../test/axe";
 import type { CanvasController, CanvasViewProps } from "../types";
 import { focusRingCorners } from "./focus";
 import { readingOrder } from "./readingOrder";
 import SvgCanvas from "./SvgCanvas";
+import { setStrokeGroupOpen } from "./strokeGroupState";
 
 // MathLive's element setup needs a real browser; the math layer only uses its markup.
 vi.mock("../../math/mathlive-setup", () => ({ plainLetters: () => {} }));
@@ -781,5 +782,81 @@ describe("text (step 13)", () => {
     await user.clear(field);
     await user.keyboard("{Escape}");
     expect(onChanges).toHaveBeenCalledWith([{ kind: "delete", id: "note" }]);
+  });
+});
+
+describe("pen strokes written together (owner list item 32)", () => {
+  const stroke = (id: string, x: number, y = 0): DocObject =>
+    createFreehand({
+      id,
+      position: { x, y },
+      points: [
+        { x: 0, y: 0 },
+        { x: 20, y: 40 },
+      ],
+    });
+  /** A written word of four strokes at the top, then a rectangle below it. */
+  function written(): WorkspaceDocument {
+    const objects = [
+      stroke("w1", 20),
+      stroke("w2", 45),
+      stroke("w3", 70),
+      stroke("w4", 95),
+      createShape({ id: "box", kind: "rectangle", position: { x: 20, y: 300 }, size: { width: 100, height: 40 } }),
+    ];
+    return {
+      ...emptyDocument(),
+      objects: Object.fromEntries(objects.map((o) => [o.id, o])),
+      order: objects.map((o) => o.id),
+    };
+  }
+
+  it("is one Tab stop with one name and description, the other strokes hidden from screen readers", async () => {
+    setStrokeGroupOpen("w1", false);
+    const { group, user, button, focusedId } = renderBoard(written());
+    expect(group("w1")).toHaveAccessibleName("Pen writing, 4 strokes, black");
+    expect(group("w1")).toHaveAttribute("aria-roledescription", "pen strokes");
+    expect(group("w1")).toHaveAccessibleDescription(/4 strokes written together\. Press Enter/);
+    for (const id of ["w2", "w3", "w4"]) {
+      expect(group(id)).toHaveAttribute("aria-hidden", "true");
+      expect(group(id)).not.toHaveAttribute("tabindex");
+    }
+    button("Before").focus();
+    await user.tab();
+    expect(focusedId()).toBe("w1");
+    await user.tab();
+    expect(focusedId()).toBe("box");
+    await user.tab();
+    expect(button("After")).toHaveFocus();
+  });
+
+  it("selects all its strokes when its stop is focused", async () => {
+    setStrokeGroupOpen("w1", false);
+    const { user, button, onSelectionChange } = renderBoard(written());
+    button("Before").focus();
+    await user.tab();
+    expect(onSelectionChange).toHaveBeenLastCalledWith(["w1", "w2", "w3", "w4"], undefined);
+  });
+
+  it("opens with Enter so each stroke is a Tab stop, and closes with Escape", async () => {
+    setStrokeGroupOpen("w1", false);
+    const { user, button, focusedId, group } = renderBoard(written());
+    button("Before").focus();
+    await user.tab();
+    await user.keyboard("{Enter}");
+    expect(group("w2")).toHaveAttribute("tabindex", "0");
+    const seen: (string | null)[] = [focusedId()];
+    for (let i = 0; i < 4; i++) {
+      await user.tab();
+      seen.push(focusedId());
+    }
+    expect(seen).toEqual(["w1", "w2", "w3", "w4", "box"]);
+    await user.tab({ shift: true });
+    await user.tab({ shift: true });
+    expect(focusedId()).toBe("w3");
+    await user.keyboard("{Escape}");
+    await vi.waitFor(() => expect(focusedId()).toBe("w1"));
+    expect(group("w3")).toHaveAttribute("aria-hidden", "true");
+    setStrokeGroupOpen("w1", false);
   });
 });

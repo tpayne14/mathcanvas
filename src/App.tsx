@@ -18,7 +18,7 @@ import { textForBoard, textForObjects, useReadAloud } from "./audio/useReadAloud
 import { Canvas, type CanvasController, type CanvasTool } from "./canvas";
 import type { ObjectChange } from "./doc/actions";
 import { displayName, typeName } from "./doc/naming";
-import { readingOrder } from "./canvas/svg/readingOrder";
+import { leadOf, readingOrder, selectionFor, stopName, strokeGroupOf } from "./canvas/svg/readingOrder";
 import type { WorkspaceEvent } from "./doc/store";
 import {
   createFrame,
@@ -266,10 +266,25 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   useScanning({
     objects: () => {
       const current = liveDoc(store.getState());
-      return readingOrder(current).map((id) => ({ id, label: displayName(current.objects[id]!) }));
+      return readingOrder(current).map((id) => ({ id, label: stopName(current, id) }));
     },
-    box: (id) => canvas.current?.screenBounds(id) ?? null,
-    select: (id) => actions.select([id]),
+    box: (id) => {
+      // A pen-stroke group is one stop: the box round all its strokes.
+      const group = strokeGroupOf(liveDoc(store.getState()), id);
+      const boxes = (group && leadOf(group) === id ? group.ids : [id]).flatMap(
+        (m) => canvas.current?.screenBounds(m) ?? [],
+      );
+      if (!boxes.length) return null;
+      const left = Math.min(...boxes.map((b) => b.left));
+      const top = Math.min(...boxes.map((b) => b.top));
+      return {
+        left,
+        top,
+        width: Math.max(...boxes.map((b) => b.left + b.width)) - left,
+        height: Math.max(...boxes.map((b) => b.top + b.height)) - top,
+      };
+    },
+    select: (id) => actions.select(selectionFor(liveDoc(store.getState()), id)),
   });
   const fileInput = useRef<HTMLInputElement>(null);
   const firstField = useRef<HTMLElement | null>(null);

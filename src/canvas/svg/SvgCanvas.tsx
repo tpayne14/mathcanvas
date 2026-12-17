@@ -56,6 +56,9 @@ import {
   rotatePoint,
   rotationCenter,
 } from "./drawing";
+import { leadOf, selectionFor, strokeGroupOf } from "./readingOrder";
+import { groupName } from "./strokeGroups";
+import { setStrokeGroupOpen, useOpenStrokeGroups } from "./strokeGroupState";
 import { besideBoard, boardStops, focusRingCorners, pixels, type Stop } from "./focus";
 import { arrowDelta, edgeSpeed, moveChanges, movingIds } from "./moving";
 import { BIG_GRID_STEPS, GRID_STEP, nudgeChanges, snapModeOf, snapMove, snapPoint } from "./snapping";
@@ -2093,6 +2096,28 @@ export default function SvgCanvas(props: CanvasViewProps) {
         announce(`Moved ${step.dx < 0 ? "left" : step.dx > 0 ? "right" : step.dy < 0 ? "up" : "down"}`);
         return;
       }
+      // A pen-stroke group is one stop; Enter opens it so each stroke is a stop, and Escape closes it again.
+      const strokes = strokeGroupOf(doc, id);
+      const lead = strokes ? leadOf(strokes) : null;
+      const open = useOpenStrokeGroups.getState().open;
+      if (strokes && lead && e.key === "Enter" && !e.shiftKey && lead === id && !open.has(lead)) {
+        e.preventDefault();
+        setStrokeGroupOpen(lead, true);
+        announce(
+          `${groupName(strokes)} opened. Tab goes through each of its ${strokes.ids.length} strokes. Escape closes it.`,
+        );
+        return;
+      }
+      if (strokes && lead && e.key === "Escape" && open.has(lead)) {
+        e.preventDefault();
+        setStrokeGroupOpen(lead, false);
+        // The focus goes to the group's stop; once drawn again as one, the board takes it from there.
+        requestAnimationFrame(() =>
+          el.querySelector<HTMLElement>(`[data-object-id="${CSS.escape(lead)}"]`)?.focus({ preventScroll: true }),
+        );
+        announce(`${groupName(strokes)} closed.`);
+        return;
+      }
       if (e.key === "Enter" && !e.shiftKey) {
         // Text and a shape's text are edited in place (step 13); anything else as Enter in the outline does
         // (equations, graphs and geometry open in place in step 14).
@@ -2244,8 +2269,10 @@ export default function SvgCanvas(props: CanvasViewProps) {
       const box = boundsOfObjects([obj])!;
       if (!isInView(s.view, box, width, height)) vp.set(centeredOn(s.view, box, width, height));
       if (!lastKey && performance.now() - touchClearedAt < 1000) return;
-      if (selection.length !== 1 || selection[0] !== s.focused) {
-        latest.current.onSelectionChange([s.focused], s.quietFocus ? { quiet: true } : undefined);
+      // A pen-stroke group's stop selects all its strokes, as its line in the list does.
+      const chosen = selectionFor(doc, s.focused, useOpenStrokeGroups.getState().open);
+      if (selection.length !== chosen.length || chosen.some((c, i) => selection[i] !== c)) {
+        latest.current.onSelectionChange(chosen, s.quietFocus ? { quiet: true } : undefined);
       }
     };
     const focusOut = (e: FocusEvent) => {
