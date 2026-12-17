@@ -6,6 +6,7 @@ import { EquationView } from "../../ui/math/EquationView";
 import { speakLatex } from "../../math/speech";
 import { useSettings } from "../../settings/settings";
 import { wiresOf } from "./wires";
+import { useBigKeyboard } from "../../ui/math/bigKeyboard";
 import { clearLabelFocus, setLabelFocus, startConnecting, stopConnecting, useConnectMode } from "../../ui/connectMode";
 import {
   allPoints,
@@ -167,6 +168,8 @@ export function ConnectionPoints({
   onMoveLabel?(graph: ObjectId, fn: string, place: GraphLabelPlace | null): void;
 }) {
   const { from, equations } = useConnectMode();
+  // The big keyboard lifts the bottom bar over the board: the points (not in use while typing) step aside for it.
+  const typing = useBigKeyboard((s) => s.height > 0);
   const showWires = useSettings((s) => s.showWires);
   const showLetters = useSettings((s) => s.showWireLetters);
 
@@ -252,17 +255,18 @@ export function ConnectionPoints({
   const wires = showWires ? wiresOf(doc) : [];
   const visible = (id: ObjectId) => id !== editing;
   if (!onConnect && !wires.length && !equations.length) return null;
-  const points = !onConnect
-    ? []
-    : from
-      ? allPoints(doc, () => true).filter((p) => visible(p.port.object))
-      : doc.order
-          .filter(visible)
-          .flatMap((id) =>
-            pointsOf(doc, id, equations.includes(id)).filter(
-              (p) => selection.includes(id) || p.port.function !== undefined,
-            ),
-          );
+  const points =
+    !onConnect || (typing && !from)
+      ? []
+      : from
+        ? allPoints(doc, () => true).filter((p) => visible(p.port.object))
+        : doc.order
+            .filter(visible)
+            .flatMap((id) =>
+              pointsOf(doc, id, equations.includes(id)).filter(
+                (p) => selection.includes(id) || p.port.function !== undefined,
+              ),
+            );
   const labels = doc.order.filter((id) => visible(id) && equations.includes(id)).flatMap((id) => labelsOf(doc, id));
   if (!points.length && !wires.length && !labels.length) return null;
   const offered = from ? new Set(offeredFrom(doc, from).map(portKey)) : new Set<string>();
