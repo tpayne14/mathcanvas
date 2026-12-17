@@ -63,6 +63,11 @@ export type BoardCommand =
   | { readonly kind: "addNote"; readonly words: string; readonly color?: NoteColor }
   /** The selected sticky notes take this color. */
   | { readonly kind: "noteColor"; readonly color: NoteColor }
+  /** A glossary card for a word ("" opens the picker); a word the glossary lacks opens it with that typed in. */
+  | { readonly kind: "addGlossaryCard"; readonly word: string }
+  /** Change the selected glossary card's word ("" opens the picker). */
+  | { readonly kind: "glossaryCardWord"; readonly word: string }
+  | { readonly kind: "glossaryCardFormat"; readonly format: "bold" | "italic" | "underline" }
   | { readonly kind: "select"; readonly target: SelectTarget }
   /** `target` null: what's selected. */
   | { readonly kind: "edit"; readonly target: SelectTarget | null }
@@ -1163,6 +1168,34 @@ const GLOSSARY_OPEN_PATTERN =
 const GLOSSARY_WORD_PATTERN =
   /^(?:what(?:'s|s|\s+is|\s+are)\s+(?:an?\s+)?|what\s+does\s+(?:an?\s+)?|define\s+(?:the\s+word\s+|an?\s+|the\s+)?|look\s+up\s+(?:an?\s+|the\s+)?|what\s+is\s+the\s+meaning\s+of\s+(?:an?\s+|the\s+)?)(.+?)(?:\s+mean)?$/i;
 
+/** "add a glossary card", "new glossary card for slope", "add a glossary card about the vertex". */
+const GLOSSARY_CARD_ADD_PATTERN =
+  /^(?:add|new|create|make|put|insert)\s+(?:(?:a|an|the)\s+)?(?:new\s+)?glossary\s+card(?:\s+(?:for|of|about|on|with)\s+(?:the\s+)?(?:word\s+)?(.+))?$/i;
+/** "change the word", "change the card's word to slope", "change the glossary card to slope". */
+const GLOSSARY_CARD_WORD_PATTERN =
+  /^(?:(?:change|set|switch)\s+(?:the\s+|this\s+)?(?:glossary\s+)?(?:card(?:'s)?\s+)?word(?:\s+(?:to|for)\s+(?:the\s+)?(.+))?|(?:change|switch)\s+(?:the\s+|this\s+)?glossary\s+card\s+to\s+(?:the\s+)?(.+))$/i;
+/** "make the glossary card bold", "card italic". */
+const GLOSSARY_CARD_FORMAT_PATTERN =
+  /^(?:(?:make|set|turn)\s+(?:the\s+|this\s+)?(?:glossary\s+)?card\s+|(?:glossary\s+)?card\s+)(bold|italic|underlined?)$/i;
+
+function parseGlossaryCard(text: string): BoardParse {
+  let m = GLOSSARY_CARD_ADD_PATTERN.exec(text);
+  if (m) return { command: { kind: "addGlossaryCard", word: m[1]?.trim() ?? "" } };
+  m = GLOSSARY_CARD_WORD_PATTERN.exec(text);
+  if (m) return { command: { kind: "glossaryCardWord", word: (m[1] ?? m[2] ?? "").trim() } };
+  m = GLOSSARY_CARD_FORMAT_PATTERN.exec(text);
+  if (m) {
+    const said = m[1]!.toLowerCase();
+    return {
+      command: {
+        kind: "glossaryCardFormat",
+        format: said.startsWith("underline") ? "underline" : (said as "bold" | "italic"),
+      },
+    };
+  }
+  return null;
+}
+
 /** Only a word the glossary has is a glossary question, so “what is the answer” and dictation are left alone. */
 function parseGlossary(text: string): BoardParse {
   if (GLOSSARY_OPEN_PATTERN.test(text)) return { command: { kind: "glossary", word: "" } };
@@ -1215,6 +1248,8 @@ function parseBoard(text: string): BoardParse {
   if (fixed) return { command: fixed };
   const page = parsePage(text);
   if (page) return page;
+  const glossaryCard = parseGlossaryCard(text);
+  if (glossaryCard) return glossaryCard;
   const glossary = parseGlossary(text);
   if (glossary) return glossary;
   const template = parseTemplate(text);
@@ -1467,6 +1502,14 @@ export const VOICE_COMMANDS: { readonly where: string; readonly rows: readonly [
       [
         "“open the glossary”, “what is a coefficient”, “define slope”",
         "Open the glossary, on a word if you say one: its meaning, an example and a picture",
+      ],
+      [
+        "“add a glossary card for slope”, “add a glossary card”",
+        "A card on the board with a glossary word's meaning, an example and its picture; without a word, you choose one from a list",
+      ],
+      [
+        "“change the word”, “change the word to vertex”, “make the card bold”",
+        "Change the selected glossary card's word, or make its writing bold, italic or underlined",
       ],
       [
         "“add two x tiles”, “add a negative x squared tile”, “add three negative ones”",

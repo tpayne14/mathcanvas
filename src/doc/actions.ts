@@ -11,6 +11,7 @@ import {
   createGeometry,
   createGraph,
   createNote,
+  createGlossaryCard,
   createPicture,
   createShape,
   createSystem,
@@ -132,6 +133,10 @@ export interface WorkspaceActions extends MathActions, FrameActions, GeometryAct
     fontSize?: number;
     label?: string;
   }): DocObject;
+  /** Adds a glossary card for a glossary word (its id, the entry's `word`). */
+  addGlossaryCard(input: { term: string; position: Point; fontSize?: number; width?: number }): DocObject;
+  /** Changes the word a glossary card shows (one undo step). */
+  setGlossaryTerm(id: ObjectId, term: string): boolean;
   addShape(input: { kind: ShapeKind; position: Point; size?: Size; text?: string; label?: string }): DocObject;
   addEquation(input: { latex: string; position: Point; fontSize?: number; label?: string }): DocObject;
   /** Adds a system: its functions (two empty ones by default) stacked under a brace. */
@@ -313,6 +318,18 @@ export function createActions(
       const obj = createNote(input);
       const [added] = actions.addObjects([obj]);
       return added ?? obj;
+    },
+
+    addGlossaryCard(input) {
+      const obj = createGlossaryCard(input);
+      const [added] = actions.addObjects([obj], `Added a glossary card: ${input.term}`);
+      return added ?? obj;
+    },
+
+    setGlossaryTerm(id, term) {
+      const obj = get(id);
+      if (!obj || obj.type !== "glossaryCard") return false;
+      return execute({ type: "update", id, patch: { term } }, `Changed the glossary card to ${term}`);
     },
 
     addSystem(input) {
@@ -593,6 +610,7 @@ export function createActions(
         !obj ||
         (obj.type !== "text" &&
           obj.type !== "note" &&
+          obj.type !== "glossaryCard" &&
           obj.type !== "equation" &&
           obj.type !== "system" &&
           obj.type !== "shape")

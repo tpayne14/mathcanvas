@@ -86,7 +86,9 @@ import { FocusBanner } from "./ui/FocusBanner";
 import { ReadingStrip } from "./ui/ReadingStrip";
 import { SettingsDialog } from "./ui/SettingsDialog";
 import { GlossaryDialog } from "./ui/glossary/GlossaryDialog";
-import { openGlossary } from "./ui/glossary/glossaryState";
+import { openCardPicker, openGlossary, type CardPickerTarget } from "./ui/glossary/glossaryState";
+import { GlossaryCardPicker } from "./ui/glossary/GlossaryCardPicker";
+import { GLOSSARY_CARD_DEFAULT_FONT_SIZE, GLOSSARY_CARD_DEFAULT_WIDTH } from "./doc/types";
 import { ShortcutsDialog } from "./ui/ShortcutsDialog";
 import { Button as BaseButton, Dialog, Drawer } from "./ui/base";
 import { ToolDock } from "./ui/shell/ToolDock";
@@ -894,6 +896,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   const editOnBoard = (id: ObjectId, addFunction?: string) => {
     const obj = store.getState().doc.objects[id];
     if (obj?.type === "note") requestAnimationFrame(() => canvas.current?.edit(id));
+    else if (obj?.type === "glossaryCard") openCardPicker({ kind: "change", id }, obj.term);
     else if (obj?.type === "calculator") startCalcEdit(id);
     else if (obj?.type === "graph") startGraphEdit(id, addFunction);
     else if (obj?.type === "geometry") openGeometry(id);
@@ -1232,6 +1235,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
         setShortcutsOpen(true);
       },
       openGlossary: (word) => openGlossary(word),
+      openGlossaryCardPicker: (target, query) => openCardPicker(target, query),
     };
   });
   useEffect(() => {
@@ -1262,6 +1266,24 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     setAddOpen(true);
   };
 
+  /** A word chosen in the glossary card picker: a new card in the middle of the view, or the word of a card changed. */
+  const chooseCardWord = (word: string, target: CardPickerTarget) => {
+    if (target.kind === "change") {
+      if (actions.setGlossaryTerm(target.id, word)) announce(`Glossary card changed to ${word}`);
+      requestAnimationFrame(() => canvas.current?.focus());
+      return;
+    }
+    const center = canvas.current?.getViewportCenter() ?? { x: 200, y: 150 };
+    const added = actions.addGlossaryCard({
+      term: word,
+      position: { x: center.x - GLOSSARY_CARD_DEFAULT_WIDTH / 2, y: center.y - 120 },
+      fontSize: GLOSSARY_CARD_DEFAULT_FONT_SIZE,
+    });
+    actions.select([added.id]);
+    announce(`Added a glossary card: ${word}`);
+    requestAnimationFrame(() => canvas.current?.focus());
+  };
+
   const onAdd = (request: AddRequest) => {
     const { kind, position, size } = request;
     if (kind === "worksheet") {
@@ -1287,48 +1309,53 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
             position,
             fontSize: rememberedTextSize("text", DEFAULT_FONT_SIZE),
           })
-        : kind === "note"
-          ? actions.addNote({ text: request.text, position })
-          : kind === "equation"
-            ? actions.addEquation({
-                latex: request.latex,
-                position,
-                fontSize: rememberedTextSize("equation", DEFAULT_EQUATION_FONT_SIZE),
-              })
-            : kind === "graph" || kind === "numberLine"
-              ? actions.addGraph({
+        : kind === "glossaryCard"
+          ? actions.addGlossaryCard({ term: request.term ?? "", position })
+          : kind === "note"
+            ? actions.addNote({ text: request.text, position })
+            : kind === "equation"
+              ? actions.addEquation({
+                  latex: request.latex,
                   position,
-                  size,
-                  functions: request.latex.trim() ? [request.latex] : [],
-                  textSize: rememberedTextSize("graph", DEFAULT_GRAPH_TEXT_SIZE),
-                  // Graph is on the plane, Number line a number line, as their tools make them.
-                  display: kind === "numberLine" ? ("numberLine" as const) : ("plane" as const),
+                  fontSize: rememberedTextSize("equation", DEFAULT_EQUATION_FONT_SIZE),
                 })
-              : kind === "geometry"
-                ? actions.addGeometry({
+              : kind === "graph" || kind === "numberLine"
+                ? actions.addGraph({
                     position,
                     size,
-                    textSize: rememberedTextSize("geometry", DEFAULT_GEOMETRY_TEXT_SIZE),
+                    functions: request.latex.trim() ? [request.latex] : [],
+                    textSize: rememberedTextSize("graph", DEFAULT_GRAPH_TEXT_SIZE),
+                    // Graph is on the plane, Number line a number line, as their tools make them.
+                    display: kind === "numberLine" ? ("numberLine" as const) : ("plane" as const),
                   })
-                : kind === "picture"
-                  ? actions.addPicture({ position, size, src: request.src, alt: request.text.trim() })
-                  : kind === "calculator"
-                    ? actions.addObjects([createCalculator({ position })], "Added a calculator")[0]!
-                    : kind === "tiles"
-                      ? actions.addObjects([createTiles({ position })], "Added algebra tiles")[0]!
-                      : kind === "system"
-                        ? actions.addSystem({
-                            position,
-                            functions: [request.latex, request.latex2 ?? ""],
-                            fontSize: rememberedTextSize("equation", DEFAULT_EQUATION_FONT_SIZE),
-                          })
-                        : kind === "table"
-                          ? actions.addObjects([
-                              createTable({ position, fontSize: rememberedTextSize("table", DEFAULT_TABLE_FONT_SIZE) }),
-                            ])[0]!
-                          : kind === "frame"
-                            ? actions.addObjects([createFrame({ position, size, label: request.text.trim() })])[0]!
-                            : actions.addShape({ kind, position, size, text: request.text });
+                : kind === "geometry"
+                  ? actions.addGeometry({
+                      position,
+                      size,
+                      textSize: rememberedTextSize("geometry", DEFAULT_GEOMETRY_TEXT_SIZE),
+                    })
+                  : kind === "picture"
+                    ? actions.addPicture({ position, size, src: request.src, alt: request.text.trim() })
+                    : kind === "calculator"
+                      ? actions.addObjects([createCalculator({ position })], "Added a calculator")[0]!
+                      : kind === "tiles"
+                        ? actions.addObjects([createTiles({ position })], "Added algebra tiles")[0]!
+                        : kind === "system"
+                          ? actions.addSystem({
+                              position,
+                              functions: [request.latex, request.latex2 ?? ""],
+                              fontSize: rememberedTextSize("equation", DEFAULT_EQUATION_FONT_SIZE),
+                            })
+                          : kind === "table"
+                            ? actions.addObjects([
+                                createTable({
+                                  position,
+                                  fontSize: rememberedTextSize("table", DEFAULT_TABLE_FONT_SIZE),
+                                }),
+                              ])[0]!
+                            : kind === "frame"
+                              ? actions.addObjects([createFrame({ position, size, label: request.text.trim() })])[0]!
+                              : actions.addShape({ kind, position, size, text: request.text });
     setAddOpen(false);
     // Wait for the dialog to close (and the page to stop being inert) before moving focus.
     requestAnimationFrame(() => {
@@ -1577,13 +1604,17 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                 ? { kind: "editing", editor: "tiles" }
                 : shownTool === "select" &&
                     selection.length === 1 &&
-                    (doc.objects[selection[0]!]?.type === "xbox" || doc.objects[selection[0]!]?.type === "calculator")
-                  ? { kind: "editing", editor: doc.objects[selection[0]!]!.type as "xbox" | "calculator" }
-                  : shownTool === "select" && selection.length
-                    ? { kind: "selection" }
-                    : editBackground && shownTool === "select"
-                      ? { kind: "mode", mode: "background" }
-                      : { kind: "tool", tool: shownTool };
+                    doc.objects[selection[0]!]?.type === "glossaryCard"
+                  ? { kind: "editing", editor: "glossaryCard" }
+                  : shownTool === "select" &&
+                      selection.length === 1 &&
+                      (doc.objects[selection[0]!]?.type === "xbox" || doc.objects[selection[0]!]?.type === "calculator")
+                    ? { kind: "editing", editor: doc.objects[selection[0]!]!.type as "xbox" | "calculator" }
+                    : shownTool === "select" && selection.length
+                      ? { kind: "selection" }
+                      : editBackground && shownTool === "select"
+                        ? { kind: "mode", mode: "background" }
+                        : { kind: "tool", tool: shownTool };
   // On a phone a drawer covers the board: the dock and corners go, the top row stays, and its hint becomes a way back.
   const phoneDrawerOpen = phone && (listOpen || detailsOpen);
   const boardInert = phoneDrawerOpen || covered;
@@ -2141,6 +2172,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
         }}
       />
       <GlossaryDialog />
+      <GlossaryCardPicker onChoose={chooseCardWord} />
       <ShortcutsDialog
         open={shortcutsOpen}
         view={shortcutsView}

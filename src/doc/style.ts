@@ -18,6 +18,7 @@ export function styleParts(obj: DocObject): StyleParts {
   switch (obj.type) {
     case "text":
     case "note":
+    case "glossaryCard":
     case "equation":
     case "system":
       return { stroke: true, fill: false, width: false };

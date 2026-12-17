@@ -116,6 +116,8 @@ export function estimatedBounds(objects: readonly DocObject[]): Bounds | null {
       }
       case "note":
         return [o.position, { x: x + o.size.width, y: y + o.size.height }];
+      case "glossaryCard":
+        return [o.position, { x: x + o.width, y: y + o.fontSize * 16 }];
       case "equation":
         return [o.position, { x: x + Math.max(1, o.latex.length) * o.fontSize * 0.5, y: y + o.fontSize * 1.5 }];
       case "system": {

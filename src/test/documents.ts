@@ -6,6 +6,7 @@ import fc from "fast-check";
 import {
   createEquation,
   createNote,
+  createGlossaryCard,
   createSystem,
   createFrame,
   createTable,
@@ -226,6 +227,7 @@ const KIND_TYPES: readonly DocObject["type"][] = [
   "equation",
   "system",
   "note",
+  "glossaryCard",
   "graph",
   "geometry",
   "image",
@@ -274,6 +276,15 @@ function objectKinds(id: string): fc.Arbitrary<DocObject>[] {
       .tuple(common, text, size, fc.constantFrom(...NOTE_COLORS))
       .map(([c, t, s, noteColor]) =>
         withCommon(createNote({ id, text: t, position: c.position, label: c.label, size: s, color: noteColor }), c),
+      ),
+    fc
+      .tuple(
+        common,
+        fc.constantFrom("slope", "like terms", "vertex", "not in the glossary"),
+        fc.integer({ min: 14, max: 48 }),
+      )
+      .map(([c, term, fontSize]) =>
+        withCommon(createGlossaryCard({ id, term, position: c.position, label: c.label, fontSize }), c),
       ),
     fc
       .tuple(common, fc.subarray(["y=2x+1", "y=x^2", "y=mx+b", "x>3"], { maxLength: 3 }), graphExtras)

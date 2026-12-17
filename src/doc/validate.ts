@@ -62,6 +62,10 @@ import {
   SYSTEM_FUNCTIONS_MAX,
   NOTE_COLORS,
   NOTE_DEFAULT_SIZE,
+  GLOSSARY_CARD_DEFAULT_FONT_SIZE,
+  GLOSSARY_CARD_DEFAULT_WIDTH,
+  GLOSSARY_CARD_MAX_WIDTH,
+  GLOSSARY_CARD_MIN_WIDTH,
   type NoteColor,
 } from "./types";
 import { canLink, webLink } from "./links";
@@ -575,6 +579,20 @@ function object(value: unknown, path: string, expectedId: string): DocObject {
         fontSize: o.fontSize === undefined ? DEFAULT_NOTE_FONT_SIZE : finite(o.fontSize, `${path}.fontSize`),
         size: noteSize,
         color,
+      };
+    }
+    case "glossaryCard": {
+      // The term is kept as it is: a word the glossary doesn't have is shown as such, not refused.
+      const width = o.width === undefined ? GLOSSARY_CARD_DEFAULT_WIDTH : finite(o.width, `${path}.width`);
+      return {
+        ...base,
+        type: "glossaryCard",
+        term: string(o.term, `${path}.term`),
+        width: Math.min(GLOSSARY_CARD_MAX_WIDTH, Math.max(GLOSSARY_CARD_MIN_WIDTH, width)),
+        fontSize: o.fontSize === undefined ? GLOSSARY_CARD_DEFAULT_FONT_SIZE : finite(o.fontSize, `${path}.fontSize`),
+        ...(o.bold === true ? { bold: true } : {}),
+        ...(o.italic === true ? { italic: true } : {}),
+        ...(o.underline === true ? { underline: true } : {}),
       };
     }
     case "shape": {

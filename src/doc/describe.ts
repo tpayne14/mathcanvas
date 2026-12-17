@@ -6,6 +6,7 @@ import { speakLatex } from "../math/speech";
 import { directionName, distance, formatPoint, roundForDisplay } from "./geometry";
 import { displayName, typeName } from "./naming";
 import { colorName, noteColor } from "./palette";
+import { glossaryEntry } from "../math/glossary";
 import { framePhrase } from "./frames";
 import { withMathAs } from "./inlineMath";
 import { linkName, linkOf } from "./links";
@@ -36,7 +37,7 @@ function rotationPhrase(rotation: number): string {
 function stylePhrase(obj: DocObject): string {
   const parts: string[] = [];
   const stroke = colorName(obj.style.stroke);
-  const textLike = obj.type === "text" || obj.type === "note" || obj.type === "equation";
+  const textLike = obj.type === "text" || obj.type === "note" || obj.type === "glossaryCard" || obj.type === "equation";
   if (stroke !== "black") parts.push(textLike ? `in ${stroke}` : `${stroke} outline`);
   if (obj.style.fill && !textLike) parts.push(`filled ${colorName(obj.style.fill)}`);
   return parts.length ? `, ${parts.join(", ")}` : "";
@@ -89,6 +90,11 @@ function describeUncached(obj: DocObject): string {
     case "note": {
       const said = obj.text.trim() ? `: ${quoted(obj.text)}` : ", empty";
       return `Sticky note, ${noteColor(obj.color).name}, at ${formatPoint(obj.position)}${style}${rotation}${said}`;
+    }
+    case "glossaryCard": {
+      const entry = glossaryEntry(obj.term);
+      const said = entry ? `${entry.word}. ${entry.definition}` : "This word isn't in the glossary any more";
+      return `Glossary card: ${entry?.word ?? obj.term}, at ${formatPoint(obj.position)}${style}${rotation}. ${said}`;
     }
     case "freehand": {
       const { width, height } = obj.size;
@@ -268,6 +274,12 @@ function readAloudBase(obj: DocObject): string {
       return withMathAs(obj.text, speakLatex).trim() || "Empty text";
     case "note":
       return obj.text.trim() ? `Sticky note: ${obj.text.trim()}` : "Empty sticky note";
+    case "glossaryCard": {
+      const entry = glossaryEntry(obj.term);
+      return entry
+        ? `Glossary card: ${entry.word}. ${entry.definition} ${entry.example.says} ${entry.pictureText}`
+        : "Glossary card. This word isn't in the glossary any more";
+    }
     case "equation":
       return workedSpeech(obj.latex, obj.solving);
     case "system":

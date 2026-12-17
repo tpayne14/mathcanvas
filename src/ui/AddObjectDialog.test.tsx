@@ -22,8 +22,8 @@ const open = (onAdd = vi.fn()) => {
 describe("AddObjectDialog", () => {
   it("shows the kinds as radio tiles, and the button names what it adds", async () => {
     open();
-    // Note, a sticky note (P9); and one System of equations, where there were a System and a Function system (P12).
-    expect(screen.getAllByRole("radio")).toHaveLength(17);
+    // Note, a sticky note (P9); Glossary card (P14); and one System of equations, where there were a System and a Function system (P12).
+    expect(screen.getAllByRole("radio")).toHaveLength(18);
     expect(screen.queryByRole("radio", { name: "Function system" })).toBeNull();
     expect(screen.getByRole("button", { name: "Add the text" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("radio", { name: "Number line" }));

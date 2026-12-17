@@ -116,6 +116,14 @@ export function allSuggestions(): Suggestion[] {
         color,
       }),
     ),
+    board("add-glossary-card", "Add a glossary card", "Add", "glossary word definition meaning vocabulary card term", {
+      kind: "addGlossaryCard",
+      word: "",
+    }),
+    board("change-card-word", "Change the glossary card's word", "Edit", "glossary card word change definition", {
+      kind: "glossaryCardWord",
+      word: "",
+    }),
     board("add-text", "Add text", "Add", "type write words", { kind: "addText", words: "" }),
     {
       id: "add-table",
