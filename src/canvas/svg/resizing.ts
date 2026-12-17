@@ -1,5 +1,14 @@
 import type { ObjectChange } from "../../doc/actions";
-import { isLineKind, NOTE_MIN_SIZE, type DocObject, type Point, type Shape } from "../../doc/types";
+import {
+  GLOSSARY_CARD_MAX_WIDTH,
+  GLOSSARY_CARD_MIN_FONT_SIZE,
+  GLOSSARY_CARD_MIN_WIDTH,
+  isLineKind,
+  NOTE_MIN_SIZE,
+  type DocObject,
+  type Point,
+  type Shape,
+} from "../../doc/types";
 import { equationSize, localBox, rotatePoint, rotationCenter } from "./drawing";
 import { toScreen, type ScreenPoint, type Viewport } from "./viewport";
 
@@ -135,6 +144,9 @@ export function sidesOf(obj: DocObject): readonly Side[] {
     case "frame":
     case "note":
       return ["n", "e", "s", "w"];
+    case "glossaryCard":
+      // Its height follows its content, so only its width is dragged.
+      return ["e", "w"];
     default:
       return [];
   }
@@ -208,6 +220,7 @@ export function cornerPoint(obj: DocObject, corner: Corner): Point {
  */
 export const keepsProportions = (obj: DocObject) =>
   obj.type === "text" ||
+  obj.type === "glossaryCard" ||
   obj.type === "equation" ||
   obj.type === "system" ||
   obj.type === "geometry" ||
@@ -274,6 +287,20 @@ export function resizeChange(obj: DocObject, r: Resize): ObjectChange | null {
     const width = Math.max(MIN_TEXT_WIDTH, tidy((b.maxX - b.minX) * r.sx));
     const shift = r.side === "w" ? (b.maxX - b.minX) * r.sx - width : 0;
     return update({ width, position: tidyPoint({ x: r.position.x + shift, y: obj.position.y }) });
+  }
+  if (obj.type === "glossaryCard") {
+    const width = Math.min(GLOSSARY_CARD_MAX_WIDTH, Math.max(GLOSSARY_CARD_MIN_WIDTH, tidy(obj.width * r.sx)));
+    if (r.side) {
+      // A side sets the width the lines wrap at; its writing stays the size it is.
+      const shift = r.side === "w" ? obj.width * r.sx - width : 0;
+      return update({ width, position: tidyPoint({ x: r.position.x + shift, y: obj.position.y }) });
+    }
+    // A corner scales the whole card, the writing with it (never under the least size).
+    const scale = Math.max(Math.min(r.sx, r.sy), GLOSSARY_CARD_MIN_FONT_SIZE / obj.fontSize);
+    const fontSize = tidy(obj.fontSize * scale);
+    const scaledWidth = Math.min(GLOSSARY_CARD_MAX_WIDTH, Math.max(GLOSSARY_CARD_MIN_WIDTH, tidy(obj.width * scale)));
+    if (fontSize === obj.fontSize && scaledWidth === obj.width) return null;
+    return update({ fontSize, width: scaledWidth, position: tidyPoint(r.position) });
   }
   switch (obj.type) {
     case "text":

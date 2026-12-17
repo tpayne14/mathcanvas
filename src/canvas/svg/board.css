@@ -833,3 +833,17 @@ rect.mc-handle-dot {
     stroke: Highlight;
   }
 }
+
+/* A glossary card is drawn with the theme's tokens. The dark board is the light drawing inverted (above), so inside
+   a card the tokens take their light-theme values and come out dark with the rest of the drawing. These are the
+   light theme's values in tokens.css. */
+.mc-board[data-theme="dark"] .mc-glossary-card {
+  --mc-bg: #ffffff;
+  --mc-surface: #f6f7f9;
+  --mc-fg: #16181d;
+  --mc-muted: #474d5c;
+  --mc-border: #5f6675;
+  --mc-accent: #1d4ed8;
+  --mc-ok: #166534;
+  --mc-warn: #7a4300;
+}

@@ -21,6 +21,9 @@ import {
   type Picture,
   type Point,
   type Note,
+  type GlossaryCard,
+  GLOSSARY_CARD_DEFAULT_FONT_SIZE,
+  GLOSSARY_CARD_DEFAULT_WIDTH,
   type NoteColor,
   NOTE_DEFAULT_SIZE,
   type Shape,
@@ -95,6 +98,27 @@ export function createNote(init: {
     fontSize: init.fontSize ?? DEFAULT_NOTE_FONT_SIZE,
     size: init.size ?? { width: NOTE_DEFAULT_SIZE, height: NOTE_DEFAULT_SIZE },
     color: init.color ?? "yellow",
+  };
+}
+
+export function createGlossaryCard(init: {
+  term: string;
+  position: Point;
+  width?: number;
+  fontSize?: number;
+  label?: string;
+  id?: string;
+}): GlossaryCard {
+  return {
+    id: init.id ?? newId(),
+    type: "glossaryCard",
+    position: init.position,
+    rotation: 0,
+    label: init.label ?? "",
+    style: DEFAULT_STYLE,
+    term: init.term,
+    width: init.width ?? GLOSSARY_CARD_DEFAULT_WIDTH,
+    fontSize: init.fontSize ?? GLOSSARY_CARD_DEFAULT_FONT_SIZE,
   };
 }
 

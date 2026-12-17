@@ -36,7 +36,15 @@ import {
   zeroPairs,
   DEFAULT_TILE_UNIT,
 } from "../doc/tiles";
-import { NO_TILES, NOTE_DEFAULT_SIZE, pagesOf, SYSTEM_FUNCTIONS_MAX, XBOX_MAX } from "../doc/types";
+import { glossaryEntry } from "../math/glossary";
+import {
+  GLOSSARY_CARD_DEFAULT_WIDTH,
+  NO_TILES,
+  NOTE_DEFAULT_SIZE,
+  pagesOf,
+  SYSTEM_FUNCTIONS_MAX,
+  XBOX_MAX,
+} from "../doc/types";
 import { focusedFunctionOf } from "../ui/system/functionKind";
 import {
   BOX_LABELS,
@@ -104,6 +112,8 @@ export interface BoardContext {
   openHelp(): void;
   /** Opens the glossary, on a word ("" for the list). */
   openGlossary(word: string): void;
+  /** Opens the glossary card picker: to make a card or change one's word, with this typed in the search box. */
+  openGlossaryCardPicker(target: { kind: "new" } | { kind: "change"; id: string }, query: string): void;
   /** Chooses a tool, as pressing it in the dock does. */
   chooseTool(tool: AppTool): void;
 }
@@ -200,6 +210,7 @@ const KINDS: [RegExp, Kind][] = [
   [/^(?:equations?|formulas?)$/, { singular: "equation", plural: "equations", is: (o) => o.type === "equation" }],
   [/^(?:function )?systems?$/, { singular: "system", plural: "systems", is: (o) => o.type === "system" }],
   [/^(?:texts?|text box(?:es)?)$/, { singular: "text box", plural: "text boxes", is: (o) => o.type === "text" }],
+  [/^glossary cards?$/, { singular: "glossary card", plural: "glossary cards", is: (o) => o.type === "glossaryCard" }],
   [/^(?:sticky )?notes?$/, { singular: "sticky note", plural: "sticky notes", is: (o) => o.type === "note" }],
   [
     /^(?:rectangles?|squares?|box(?:es)?)$/,
@@ -675,6 +686,55 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
       return {
         ok: true,
         message: lastChange(ctx, `Added a ${command.color ? `${command.color} ` : ""}sticky note`),
+        announce: false,
+      };
+    }
+
+    case "addGlossaryCard": {
+      const entry = command.word ? glossaryEntry(command.word) : undefined;
+      if (!entry) {
+        // No word, or one the glossary doesn't have: the picker, with what was said in its search box.
+        ctx.openGlossaryCardPicker({ kind: "new" }, command.word);
+        return { ok: true, message: "Choose a word for the glossary card", announce: false };
+      }
+      const center = ctx.canvas?.getViewportCenter() ?? { x: 200, y: 150 };
+      const added = actions.addGlossaryCard({
+        term: entry.word,
+        position: { x: center.x - GLOSSARY_CARD_DEFAULT_WIDTH / 2, y: center.y - 120 },
+      });
+      actions.select([added.id]);
+      return { ok: true, message: lastChange(ctx, `Added a glossary card: ${entry.word}`), announce: false };
+    }
+
+    case "glossaryCardWord": {
+      const chosen = selected(doc, selection).filter((o) => o.type === "glossaryCard");
+      const cards = doc.order.map((id) => doc.objects[id]).filter((o) => o?.type === "glossaryCard");
+      const targets = chosen.length ? chosen : cards.length === 1 ? cards : [];
+      if (targets.length !== 1)
+        return { ok: false, message: "Select one glossary card first, like “select glossary card 1”." };
+      const card = targets[0]!;
+      const entry = command.word ? glossaryEntry(command.word) : undefined;
+      if (!entry) {
+        ctx.openGlossaryCardPicker({ kind: "change", id: card.id }, command.word);
+        return { ok: true, message: "Choose the new word", announce: false };
+      }
+      actions.setGlossaryTerm(card.id, entry.word);
+      return { ok: true, message: lastChange(ctx, `Changed the glossary card to ${entry.word}`), announce: false };
+    }
+
+    case "glossaryCardFormat": {
+      const chosen = selected(doc, selection).filter((o) => o.type === "glossaryCard");
+      const cards = doc.order.map((id) => doc.objects[id]).filter((o) => o?.type === "glossaryCard");
+      const targets = chosen.length ? chosen : cards.length === 1 ? cards : [];
+      if (!targets.length) return { ok: false, message: "Select a glossary card first." };
+      // All on if any is off, else all off, so a mixed selection ends up the same.
+      const on = !targets.every((o) => o.type === "glossaryCard" && o[command.format]);
+      actions.applyChanges(
+        targets.map((o) => ({ kind: "update" as const, id: o!.id, patch: { [command.format]: on } })),
+      );
+      return {
+        ok: true,
+        message: lastChange(ctx, `Made the card ${on ? "" : "not "}${command.format}`),
         announce: false,
       };
     }

@@ -15,7 +15,18 @@ export interface HintPart {
 export type Hint = readonly HintPart[];
 
 /** Something being edited in place, or a mode over the board. */
-export const EDITORS = ["text", "note", "formula", "system", "table", "graph", "tiles", "xbox", "calculator"] as const;
+export const EDITORS = [
+  "text",
+  "note",
+  "glossaryCard",
+  "formula",
+  "system",
+  "table",
+  "graph",
+  "tiles",
+  "xbox",
+  "calculator",
+] as const;
 export type EditorKind = (typeof EDITORS)[number];
 export const MODES = ["geometry", "graphing", "solving", "background"] as const;
 export type ModeKind = (typeof MODES)[number];
@@ -66,6 +77,13 @@ export const TOOL_HINTS: Record<AppTool, Hint> = {
 export const EDITOR_HINTS: Record<EditorKind, Hint> = {
   text: [key("Enter", "new line"), key("Alt+=", "a function or formula"), key("Esc", "done")],
   note: [key("Enter", "new line"), key("Esc", "done")],
+  // A glossary card is not typed into: its bar changes the word, or say "change the word to slope".
+  glossaryCard: [
+    words("Change word in the bar picks another word"),
+    key("Enter", "does the same"),
+    words("or say “change the word to slope”"),
+    key("Arrows", "to nudge"),
+  ],
   formula: [
     words("Type the math"),
     key("Enter", "done"),

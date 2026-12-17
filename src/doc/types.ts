@@ -112,6 +112,31 @@ export interface Note extends ObjectBase {
   readonly color: NoteColor;
 }
 
+/** A glossary card's width when made, and the least and most it can be, in board units. */
+export const GLOSSARY_CARD_DEFAULT_WIDTH = 360;
+export const GLOSSARY_CARD_MIN_WIDTH = 240;
+export const GLOSSARY_CARD_MAX_WIDTH = 900;
+export const GLOSSARY_CARD_DEFAULT_FONT_SIZE = 20;
+export const GLOSSARY_CARD_MIN_FONT_SIZE = 14;
+
+/**
+ * A glossary card (Phase 2, P14; the owner's request, 16 December 2026): a glossary word shown as a clean card with
+ * its meaning, an example and its picture. It keeps the word's id (the glossary's `word`), not a copy of the text,
+ * so it follows the glossary; a word the glossary no longer has shows "This word isn't in the glossary any more".
+ * Its height follows its content. Text options as a text box has them: `fontSize`, the ink in `style.stroke`, and
+ * bold, italic and underline for the writing (the heading is always bold).
+ */
+export interface GlossaryCard extends ObjectBase {
+  readonly type: "glossaryCard";
+  /** The glossary entry, by its `word` ("slope", "like terms"). */
+  readonly term: string;
+  readonly width: number;
+  readonly fontSize: number;
+  readonly bold?: boolean;
+  readonly italic?: boolean;
+  readonly underline?: boolean;
+}
+
 export const BOX_KINDS = ["rectangle", "ellipse", "diamond"] as const;
 export const LINE_KINDS = ["line", "arrow"] as const;
 export type BoxKind = (typeof BOX_KINDS)[number];
@@ -779,6 +804,7 @@ export interface Calculator extends ObjectBase {
 export type DocObject =
   | TextBlock
   | Note
+  | GlossaryCard
   | Shape
   | Freehand
   | Equation
@@ -888,6 +914,7 @@ type Editable<T> = Partial<Omit<T, "id" | "type">>;
 export type ObjectPatch = Omit<
   Editable<TextBlock> &
     Editable<Note> &
+    Editable<GlossaryCard> &
     Editable<Shape> &
     Editable<Freehand> &
     Editable<Equation> &

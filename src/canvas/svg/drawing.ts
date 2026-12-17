@@ -7,7 +7,17 @@ import { getStroke } from "perfect-freehand";
 import { estimatedBounds } from "../../doc/frameActions";
 import { boundsOfPoints, type Bounds } from "../../doc/geometry";
 import { systemDrawnLatex } from "../../doc/system";
-import type { DocObject, Equation, Freehand, Note, Point, System, WorkspaceDocument } from "../../doc/types";
+import type {
+  DocObject,
+  Equation,
+  Freehand,
+  GlossaryCard,
+  Note,
+  Point,
+  System,
+  WorkspaceDocument,
+} from "../../doc/types";
+import { glossaryEntry, type GlossaryEntry } from "../../math/glossary";
 import { workedLatex } from "../../math/solving";
 import { toExcalidrawWidth } from "./strokeWidths";
 
@@ -175,6 +185,70 @@ export function noteLayout(obj: Note): { width: number; height: number; lines: s
   return { width, height: Math.max(obj.size.height, laid.height + padding * 2), lines: laid.lines, padding };
 }
 
+/** The size a glossary picture is drawn at (src/ui/glossary/GlossaryPicture.tsx), and the line height on a card. */
+export const GLOSSARY_PICTURE_SIZE = { width: 280, height: 170 };
+export const GLOSSARY_LINE_HEIGHT = 1.4;
+
+/** One run of lines on a glossary card, from `y` down. */
+export interface CardBlock {
+  readonly kind: "heading" | "body" | "label" | "missing";
+  readonly lines: string[];
+  readonly size: number;
+  readonly y: number;
+}
+
+/**
+ * A glossary card laid out: the word as a heading, its meaning, an "Example" label and the example in a sentence,
+ * then the picture, in one column with room round everything. Its height follows its content. A word the glossary
+ * no longer has gets a message instead (and the card stays editable).
+ */
+export function glossaryCardLayout(obj: GlossaryCard): {
+  width: number;
+  height: number;
+  padding: number;
+  entry: GlossaryEntry | undefined;
+  blocks: CardBlock[];
+  picture: { x: number; y: number; width: number; height: number } | null;
+} {
+  const entry = glossaryEntry(obj.term);
+  const padding = Math.round(Math.max(16, obj.fontSize * 1.1));
+  const gap = Math.round(obj.fontSize * 0.7);
+  const width = Math.max(1, obj.width);
+  const inner = Math.max(1, width - padding * 2);
+  const blocks: CardBlock[] = [];
+  let y = padding;
+  const add = (kind: CardBlock["kind"], text: string, size: number, bold: boolean, after = gap) => {
+    const laid = layoutText({ text, fontSize: size, width: inner, bold }, GLOSSARY_LINE_HEIGHT);
+    blocks.push({ kind, lines: laid.lines, size, y });
+    y += laid.height + after;
+  };
+  const headSize = Math.round(obj.fontSize * 1.4 * 10) / 10;
+  if (!entry) {
+    add("heading", obj.term || "Glossary card", headSize, true);
+    add(
+      "missing",
+      "This word isn't in the glossary any more. Use Change word to pick another.",
+      obj.fontSize,
+      false,
+      0,
+    );
+    return { width, height: y + padding, padding, entry, blocks, picture: null };
+  }
+  // The rule under the heading takes a little room of its own.
+  add("heading", entry.word, headSize, true, gap + 6);
+  add("body", entry.definition, obj.fontSize, Boolean(obj.bold));
+  add("label", "Example", Math.max(14, Math.round(obj.fontSize * 0.85)), true, Math.round(gap / 3));
+  add("body", entry.example.says, obj.fontSize, Boolean(obj.bold));
+  const scale = Math.min(1, inner / GLOSSARY_PICTURE_SIZE.width);
+  const picture = {
+    x: padding,
+    y,
+    width: GLOSSARY_PICTURE_SIZE.width * scale,
+    height: GLOSSARY_PICTURE_SIZE.height * scale,
+  };
+  return { width, height: y + picture.height + padding, padding, entry, blocks, picture };
+}
+
 /** An object's box before rotation, relative to its `position`. Text is estimated until step 13. */
 export function localBox(obj: DocObject): Bounds {
   switch (obj.type) {
@@ -197,6 +271,10 @@ export function localBox(obj: DocObject): Bounds {
     }
     case "note": {
       const { width, height } = noteLayout(obj);
+      return { minX: 0, minY: 0, maxX: width, maxY: height };
+    }
+    case "glossaryCard": {
+      const { width, height } = glossaryCardLayout(obj);
       return { minX: 0, minY: 0, maxX: width, maxY: height };
     }
     case "xbox": {

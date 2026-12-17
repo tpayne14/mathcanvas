@@ -1,4 +1,8 @@
 import {
+  Bold,
+  BookOpen,
+  Italic,
+  Underline,
   ArrowDown,
   Cable,
   Unplug,
@@ -581,6 +585,30 @@ export function ContextBar({
       />
     );
   };
+  // A glossary card's writing: Bold, Italic and Underline, each a toggle that says whether it is on (and by its
+  // letter and its style too, so never by color alone). They run the same words as voice does.
+  const formatButtons = () => (
+    <Fragment key="textFormat">
+      {(["bold", "italic", "underline"] as const).map((f) => {
+        const on = objects.every((o) => o.type === "glossaryCard" && Boolean(o[f]));
+        const word = `${f[0]!.toUpperCase()}${f.slice(1)}`;
+        return (
+          <Button
+            key={f}
+            data-bar-item=""
+            tabIndex={tab(n++)}
+            aria-pressed={on}
+            title={word}
+            aria-label={word}
+            className={`px-2 ${on ? "bg-selected shadow-[inset_0_0_0_2px_var(--mc-accent)]" : ""}`}
+            onClick={() => onCommand?.(`make the glossary card ${f}`)}
+          >
+            {f === "bold" ? <Bold size={18} /> : f === "italic" ? <Italic size={18} /> : <Underline size={18} />}
+          </Button>
+        );
+      })}
+    </Fragment>
+  );
   const textStep = () =>
     (only ? onFontSize : onFontSizes) && objects.length && objects.every(hasTextSize)
       ? ([1, -1] as const).map((d) => {
@@ -600,6 +628,7 @@ export function ContextBar({
                   size: stepFontSize(
                     (o.type === "text" ||
                     o.type === "note" ||
+                    o.type === "glossaryCard" ||
                     o.type === "equation" ||
                     o.type === "system" ||
                     o.type === "shape"
@@ -609,7 +638,7 @@ export function ContextBar({
                   ),
                 }));
                 if (only) {
-                  if (only.type !== "shape" && only.type !== "note")
+                  if (only.type !== "shape" && only.type !== "note" && only.type !== "glossaryCard")
                     rememberTextSize(
                       only.type === "system" ? "equation" : (only.type as "text" | "equation"),
                       sizes[0]!.size,
@@ -642,6 +671,9 @@ export function ContextBar({
     makeSquare: () => action("Make square", <Square size={18} />, () => onCommand!("make square")),
     editText: () => action("Edit", <Pencil size={18} />, () => canvas.current?.edit(only!.id), { primary: true }),
     noteColor: () => noteColorMenu(),
+    changeWord: () =>
+      action("Change word", <BookOpen size={18} />, () => onCommand!("change the word"), { primary: true }),
+    textFormat: () => formatButtons(),
     fillBoxes: () => action("Fill in the boxes", <Pencil size={18} />, onDetails, { primary: true }),
     boxMenu: () => boxMenu(),
     boxHint: () => action("Hint", <Lightbulb size={18} />, () => onCommand!("x box hint")),

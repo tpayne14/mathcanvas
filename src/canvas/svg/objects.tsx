@@ -7,6 +7,7 @@ import {
   type Frame,
   type Geometry,
   type Note,
+  type GlossaryCard,
   type Picture,
   type Shape,
   type Table,
@@ -19,6 +20,7 @@ import { noteColor } from "../../doc/palette";
 import { tileLabel, tilesLayout, totalTiles } from "../../doc/tiles";
 import { CALCULATOR_SHOWN_LINES, calculatorSize } from "../../doc/calculator";
 import { BOX_NAMES, quadraticLatex, xboxBoxes, xboxChecks, xboxSize } from "../../doc/xbox";
+import { GlossaryPictureArt } from "../../ui/glossary/GlossaryPicture";
 import { GeometryView } from "../../ui/geometry/GeometryView";
 import { layoutText, wrapText } from "./textLayout";
 import {
@@ -33,6 +35,8 @@ import {
   HIGHLIGHTER_SIZE_PER_WIDTH,
   LABEL_FONT_SIZE,
   LINE_HEIGHT,
+  GLOSSARY_LINE_HEIGHT,
+  glossaryCardLayout,
   localBox,
   noteLayout,
   midpointAlong,
@@ -57,8 +61,15 @@ const FRAME_RADIUS = 8;
 const UNNAMED_FRAME = "Frame";
 
 /** Lines of text, each a `<tspan>`, starting `top` units down and centered on `x` when `anchor` is middle. */
-function lines(text: string, fontSize: number, x: number, top: number, anchor: "start" | "middle") {
-  const step = fontSize * LINE_HEIGHT;
+function lines(
+  text: string,
+  fontSize: number,
+  x: number,
+  top: number,
+  anchor: "start" | "middle",
+  lineHeight = LINE_HEIGHT,
+) {
+  const step = fontSize * lineHeight;
   return textLines(text).map((line, i) => (
     // Not `dominant-baseline: central` (Safari on an iPhone ignores it, so the text sat in the top of its box):
     // the baseline is half a line down plus the 0.35 em that centers a line of text, as the editor's CSS does.
@@ -113,6 +124,71 @@ function drawNote(obj: Note): ReactNode {
         {lines(shown.join("\n"), obj.fontSize, padding, padding, "start")}
       </text>
     </>
+  );
+}
+
+/**
+ * A glossary card: a clean card (the surface color, a solid edge) with the word as a heading, its meaning, an example
+ * and the picture, in one column. It reads the glossary at draw time, so it follows the glossary. The text color is
+ * the object's, as a text box's is.
+ */
+function drawGlossaryCard(obj: GlossaryCard): ReactNode {
+  const { width, height, padding, blocks, picture, entry } = glossaryCardLayout(obj);
+  const rule = blocks.find((b) => b.kind === "heading");
+  const ruleY = rule ? rule.y + rule.lines.length * rule.size * GLOSSARY_LINE_HEIGHT + 3 : 0;
+  return (
+    <g className="mc-glossary-card">
+      <rect className="mc-note-shadow" data-part="shadow" x={3} y={4} width={width} height={height} rx={8} />
+      <rect
+        data-part="card"
+        width={width}
+        height={height}
+        rx={8}
+        fill="var(--mc-surface)"
+        stroke="var(--mc-border)"
+        strokeWidth={1.5}
+        vectorEffect="non-scaling-stroke"
+        pointerEvents="all"
+      />
+      {blocks.map((b, i) => (
+        <text
+          key={i}
+          className="mc-text"
+          fontSize={b.size}
+          fill={b.kind === "label" ? "var(--mc-muted)" : obj.style.stroke}
+          fontWeight={b.kind === "heading" || b.kind === "label" || obj.bold ? 700 : undefined}
+          fontStyle={obj.italic && b.kind !== "heading" && b.kind !== "label" ? "italic" : undefined}
+          textDecoration={obj.underline && (b.kind === "body" || b.kind === "missing") ? "underline" : undefined}
+          data-part={b.kind}
+        >
+          {lines(b.lines.join("\n"), b.size, padding, b.y, "start", GLOSSARY_LINE_HEIGHT)}
+        </text>
+      ))}
+      {entry ? (
+        <line
+          x1={padding}
+          x2={width - padding}
+          y1={ruleY}
+          y2={ruleY}
+          stroke="var(--mc-border)"
+          strokeWidth={1.5}
+          vectorEffect="non-scaling-stroke"
+        />
+      ) : null}
+      {entry && picture ? (
+        <svg
+          data-part="picture"
+          x={picture.x}
+          y={picture.y}
+          width={picture.width}
+          height={picture.height}
+          viewBox="0 0 280 170"
+          aria-hidden="true"
+        >
+          <GlossaryPictureArt entry={entry} />
+        </svg>
+      ) : null}
+    </g>
   );
 }
 
@@ -718,6 +794,8 @@ function drawing(obj: DocObject): ReactNode {
       return drawText(obj);
     case "note":
       return drawNote(obj);
+    case "glossaryCard":
+      return drawGlossaryCard(obj);
     case "shape":
       return drawShape(obj);
     case "freehand":

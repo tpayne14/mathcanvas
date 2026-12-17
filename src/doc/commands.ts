@@ -91,6 +91,18 @@ const PATCHABLE: Record<DocObject["type"], ReadonlySet<string>> = {
     "underline",
   ]),
   note: new Set(["position", "rotation", "label", "style", "text", "fontSize", "size", "color"]),
+  glossaryCard: new Set([
+    "position",
+    "rotation",
+    "label",
+    "style",
+    "term",
+    "width",
+    "fontSize",
+    "bold",
+    "italic",
+    "underline",
+  ]),
   shape: new Set([
     "position",
     "rotation",

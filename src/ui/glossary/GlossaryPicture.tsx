@@ -271,8 +271,22 @@ function Mapping({ spec }: { spec: Extract<PictureSpec, { kind: "mapping" }> }) 
   );
 }
 
-export function GlossaryPicture({ entry }: { entry: GlossaryEntry }) {
+/** What is drawn in a picture's box (280 by 170), without the box: the board draws it inside a glossary card. */
+export function GlossaryPictureArt({ entry }: { entry: GlossaryEntry }) {
   const spec = entry.picture;
+  return (
+    <>
+      {spec.kind === "expression" ? <Expression spec={spec} /> : null}
+      {spec.kind === "line" ? <Line spec={spec} /> : null}
+      {spec.kind === "parabola" ? <Parabola spec={spec} /> : null}
+      {spec.kind === "numberline" ? <NumberLine spec={spec} /> : null}
+      {spec.kind === "crossing" ? <Crossing /> : null}
+      {spec.kind === "mapping" ? <Mapping spec={spec} /> : null}
+    </>
+  );
+}
+
+export function GlossaryPicture({ entry }: { entry: GlossaryEntry }) {
   return (
     <svg
       role="img"
@@ -283,12 +297,7 @@ export function GlossaryPicture({ entry }: { entry: GlossaryEntry }) {
       className="max-w-full"
       data-testid="glossary-picture"
     >
-      {spec.kind === "expression" ? <Expression spec={spec} /> : null}
-      {spec.kind === "line" ? <Line spec={spec} /> : null}
-      {spec.kind === "parabola" ? <Parabola spec={spec} /> : null}
-      {spec.kind === "numberline" ? <NumberLine spec={spec} /> : null}
-      {spec.kind === "crossing" ? <Crossing /> : null}
-      {spec.kind === "mapping" ? <Mapping spec={spec} /> : null}
+      <GlossaryPictureArt entry={entry} />
     </svg>
   );
 }

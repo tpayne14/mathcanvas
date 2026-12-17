@@ -253,7 +253,7 @@ Plan:
 
 ### P14. Glossary cards (Plan, Sonnet; after P12)
 
-- [ ] **58.**
+- [x] **58.**
 
 The owner's wish: a Glossary card tool. It opens a search for a word, shows a short list to choose from, and the chosen word becomes a clean, easy-to-read card on the board with the glossary's information. Its context bar changes the word and has text formatting options.
 

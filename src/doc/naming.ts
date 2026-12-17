@@ -25,6 +25,8 @@ export function typeName(
       return "Text";
     case "note":
       return "Sticky note";
+    case "glossaryCard":
+      return "Glossary card";
     case "freehand":
       return obj.highlighter ? "Highlight" : "Freehand drawing";
     case "equation":
@@ -67,6 +69,7 @@ export function displayName(obj: DocObject): string {
   if (label) return label;
   if (obj.type === "text") return preview(obj.text) || "Empty text";
   if (obj.type === "note") return preview(obj.text) || "Empty sticky note";
+  if (obj.type === "glossaryCard") return `Glossary card: ${obj.term}`;
   if (obj.type === "equation") return preview(speakLatex(obj.latex), 60) || "Empty equation";
   if (obj.type === "system") return systemName(obj);
   return typeName(obj);
@@ -85,7 +88,7 @@ function systemName(obj: System): string {
  * Text blocks get no automatic label: their content names them.
  */
 export function nextAutoLabel(doc: WorkspaceDocument, obj: DocObject): string {
-  if (obj.type === "text" || obj.type === "note" || obj.type === "equation") return "";
+  if (obj.type === "text" || obj.type === "note" || obj.type === "glossaryCard" || obj.type === "equation") return "";
   const base = typeName(obj);
   const pattern = new RegExp(`^${base} (\\d+)$`);
   let highest = 0;

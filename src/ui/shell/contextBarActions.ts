@@ -17,6 +17,8 @@ export type BarAction =
   | "makeSquare"
   | "editText"
   | "noteColor"
+  | "changeWord"
+  | "textFormat"
   | "fillBoxes"
   | "boxMenu"
   | "boxHint"
@@ -51,6 +53,7 @@ export function hasTextSize(o: DocObject): boolean {
   return (
     o.type === "text" ||
     o.type === "note" ||
+    o.type === "glossaryCard" ||
     o.type === "equation" ||
     o.type === "system" ||
     (o.type === "shape" && Boolean(o.text))
@@ -137,6 +140,9 @@ export function barActions(ctx: BarContext): BarAction[] {
   add("editText", only?.type === "text" || only?.type === "note");
   // Sticky notes: their color, for one or several of them (every one selected is a note).
   add("noteColor", can.command && objects.every((o) => o.type === "note"));
+  // A glossary card: change its word (the picker), and the writing's bold, italic and underline.
+  add("changeWord", only?.type === "glossaryCard" && can.command);
+  add("textFormat", can.command && objects.every((o) => o.type === "glossaryCard"));
   add("fillBoxes", only?.type === "xbox");
   add("boxMenu", only?.type === "xbox" && can.command);
   add("boxHint", only?.type === "xbox" && can.command);

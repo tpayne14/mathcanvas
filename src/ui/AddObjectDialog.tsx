@@ -1,5 +1,14 @@
 import type { MathfieldElement } from "mathlive";
-import { Braces, Calculator, Frame as FrameIcon, Grid2x2, FileUp, Image as ImageIcon, Layers } from "lucide-react";
+import {
+  BookOpen,
+  Braces,
+  Calculator,
+  Frame as FrameIcon,
+  Grid2x2,
+  FileUp,
+  Image as ImageIcon,
+  Layers,
+} from "lucide-react";
 import { useId, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { DEFAULT_BOX_SIZE, DEFAULT_GEOMETRY_SIZE, DEFAULT_GRAPH_SIZE, DEFAULT_LINE_LENGTH } from "../doc/factories";
 import { TEMPLATES, templateInfo, type TemplateId } from "../doc/templates";
@@ -7,6 +16,8 @@ import { WORKSHEET_MAX_BYTES, WORKSHEET_MAX_SHEETS, worksheetRefusal } from "../
 import type { Point, ShapeKind } from "../doc/types";
 import { useSettings } from "../settings/settings";
 import { Button, Dialog, Field } from "./base";
+import { GlossarySearch } from "./glossary/GlossarySearch";
+import { searchGlossary } from "./glossary/glossaryState";
 import { MathField } from "./math/MathField";
 import { boardSize, readPicture } from "./pictures";
 import { TOOL_INFO } from "./tools";
@@ -14,6 +25,7 @@ import { TOOL_INFO } from "./tools";
 export type AddKind =
   | "text"
   | "note"
+  | "glossaryCard"
   | "equation"
   | "system"
   | "graph"
@@ -46,6 +58,7 @@ const KINDS: { value: AddKind; label: string; adds: string; icon: ReactNode }[] 
   { value: "calculator", label: "Calculator", adds: "calculator", icon: <Calculator size={20} /> },
   { value: "geometry", label: "Geometry", adds: "geometry", icon: TOOL_INFO.geometry.icon },
   { value: "frame", label: "Frame", adds: "frame", icon: <FrameIcon size={20} /> },
+  { value: "glossaryCard", label: "Glossary card", adds: "glossary card", icon: <BookOpen size={20} /> },
   { value: "picture", label: "Picture", adds: "picture", icon: <ImageIcon size={20} /> },
   // A teacher's: it goes on the locked background (Track D, step D3).
   { value: "template", label: "Template", adds: "template", icon: <Layers size={20} /> },
@@ -61,6 +74,8 @@ export interface AddRequest {
   src: string;
   /** Equations: the equation. Graphs: the first function (may be empty). Systems: the first equation (may be empty). */
   latex: string;
+  /** Glossary cards: the glossary word (its `word`). */
+  term?: string;
   /** Systems: the second equation (may be empty). */
   latex2?: string;
   position: Point;
@@ -174,6 +189,8 @@ function AddForm({
   const [endX, setEndX] = useState(String(Math.round(defaultPosition.x + DEFAULT_LINE_LENGTH)));
   const [endY, setEndY] = useState(String(Math.round(defaultPosition.y)));
   const [error, setError] = useState("");
+  // Glossary cards: what is typed in the word search.
+  const [term, setTerm] = useState("");
   const [template, setTemplate] = useState<TemplateId>("coordinatePlane");
   // Templates make what a student can't remove, so they are a teacher's to add.
   const teacher = useSettings((s) => s.mode) === "teacher";
@@ -189,6 +206,7 @@ function AddForm({
     !isLine &&
     kind !== "text" &&
     kind !== "note" &&
+    kind !== "glossaryCard" &&
     kind !== "equation" &&
     kind !== "system" &&
     kind !== "table" &&
@@ -238,6 +256,23 @@ function AddForm({
     const first = isMath ? (mathField.current?.value ?? latex) : latex;
     const typed2 = secondField.current?.value ?? second;
     const typed = first;
+    if (kind === "glossaryCard") {
+      const first = searchGlossary(term)[0];
+      if (!term.trim() || !first) {
+        setError("Type a word and choose it from the list.");
+        return;
+      }
+      onAdd({
+        kind,
+        text: "",
+        src: "",
+        latex: "",
+        term: first.word,
+        position: { x: px, y: py },
+        size: { width: w, height: h },
+      });
+      return;
+    }
     if (kind === "text" && !text.trim()) {
       setError("Type the text you want to add.");
       return;
@@ -335,7 +370,37 @@ function AddForm({
         </p>
       </div>
 
-      {kind === "template" ? (
+      {kind === "glossaryCard" ? (
+        <div className="flex flex-col gap-2">
+          <GlossarySearch
+            query={term}
+            onQuery={(q) => {
+              setTerm(q);
+              setError("");
+            }}
+            onChoose={(word) => {
+              const nums = [x, y].map(Number);
+              if (nums.some((n) => !Number.isFinite(n))) {
+                setError("Every number box needs a number.");
+                return;
+              }
+              onAdd({
+                kind,
+                text: "",
+                src: "",
+                latex: "",
+                term: word,
+                position: { x: nums[0]!, y: nums[1]! },
+                size: { width: 0, height: 0 },
+              });
+            }}
+          />
+          <p className="text-muted">
+            Choose a word to put its meaning, an example and a picture on the board as a card. Its bar changes the word
+            later.
+          </p>
+        </div>
+      ) : kind === "template" ? (
         <div className="flex flex-col gap-2">
           <label htmlFor={`${textId}-template`} className="text-(length:--mc-text-sm) text-muted">
             Template

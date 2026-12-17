@@ -14,6 +14,7 @@ import {
   createGeometry,
   createGraph,
   createNote,
+  createGlossaryCard,
   createPicture,
   createShape,
   createSystem,
@@ -956,6 +957,55 @@ describe("sticky notes under concurrent edits (P9)", () => {
             if (o.type !== "note") continue;
             expect(NOTE_COLORS).toContain(o.color);
             expect(o.size.width).toBeGreaterThan(0);
+            expect(validateObject(json(o), o.id)).toEqual(o);
+          }
+        },
+      ),
+      { numRuns: RUNS, endOnFailure: true },
+    );
+  });
+});
+
+describe("glossary cards under concurrent edits (P14)", () => {
+  const board = () => documentOf([createGlossaryCard({ id: "c", position: { x: 0, y: 0 }, term: "slope" })]);
+  const words = ["slope", "vertex", "like terms", "root", "not a word"];
+
+  it("random word changes, formatting, resizing, deleting, undos and redos end the same on three stores, with a card always sound", () => {
+    // Each step: which store, then: 0 undo, 1 redo, 2 change word, 3 format, 4 resize, 5 delete, 6 add another, 7 deliver some updates.
+    const op = fc.tuple(fc.nat(2), fc.nat(7), fc.nat(9));
+    fc.assert(
+      fc.property(
+        fc.array(op, { minLength: 1, maxLength: 24 }),
+        fc.uniqueArray(fc.integer({ min: 1, max: 2 ** 32 - 1 }), { minLength: 3, maxLength: 3 }),
+        fc.gen(),
+        (ops, ids, g) => {
+          const net = new Network();
+          const stores = [net.join(board(), ids[0]), net.join(undefined, ids[1]), net.join(undefined, ids[2])];
+          const actions = stores.map((s) => createActions(s));
+          net.hold();
+          for (const [who, kind, pick] of ops) {
+            const state = stores[who]!.getState();
+            const act = actions[who]!;
+            if (kind === 0) state.undo();
+            else if (kind === 1) state.redo();
+            else if (kind === 2) act.setGlossaryTerm("c", words[pick % words.length]!);
+            else if (kind === 3) act.update("c", { [["bold", "italic", "underline"][pick % 3]!]: pick % 2 === 0 });
+            else if (kind === 4) act.update("c", { width: 240 + pick * 30, fontSize: 14 + pick });
+            else if (kind === 5) act.remove(state.doc.objects.c ? ["c"] : []);
+            else if (kind === 6)
+              act.addGlossaryCard({ term: words[pick % words.length]!, position: { x: pick, y: pick } });
+            else net.deliver({ choose: (messages) => g(() => fc.shuffledSubarray([...messages])) });
+          }
+          net.deliver({
+            choose: (messages) =>
+              g(() => fc.shuffledSubarray([...messages], { minLength: messages.length, maxLength: messages.length })),
+          });
+          expect(net.waiting).toHaveLength(0);
+          const doc = expectConverged(stores);
+          for (const o of Object.values(doc.objects)) {
+            if (o.type !== "glossaryCard") continue;
+            expect(typeof o.term).toBe("string");
+            expect(o.width).toBeGreaterThan(0);
             expect(validateObject(json(o), o.id)).toEqual(o);
           }
         },
