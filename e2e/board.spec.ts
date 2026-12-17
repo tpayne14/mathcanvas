@@ -2116,7 +2116,7 @@ test.describe("the SVG board", () => {
     const animating = await page.evaluate(() =>
       document
         .getAnimations()
-        // The app's Reduce motion rule leaves only 0.01 ms transitions, which are instant.
+        // The app's Reduce motion rule leaves only 0.01 ms animations (and no transitions), which are instant.
         .filter((a) => Number(a.effect?.getTiming().duration) > 1)
         .filter((a) => (a.effect as KeyframeEffect | null)?.target?.closest?.(".mc-board"))
         .map((a) => {

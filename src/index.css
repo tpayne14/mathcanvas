@@ -134,7 +134,10 @@ body {
 :root[data-motion="reduce"] *::after {
   animation-duration: 0.01ms !important;
   animation-iteration-count: 1 !important;
-  transition-duration: 0.01ms !important;
+  /* None at all, not a very short one: a transition still paints the old value for a frame, so a panel moved
+     into place (a class or a position changing as it opens) was drawn where it was first, then jumped. */
+  transition-duration: 0s !important;
+  transition-delay: 0s !important;
   scroll-behavior: auto !important;
 }
 
