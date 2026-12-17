@@ -40,6 +40,8 @@ describe("voice commands on the board", () => {
     ["snap to grid off", { kind: "snapToGrid", on: false }],
     ["show the equations", { kind: "showEquations", on: true }],
     ["hide the equations", { kind: "showEquations", on: false }],
+    ["move label to the top", { kind: "moveLabel", side: "top" }],
+    ["put the label on the left", { kind: "moveLabel", side: "left" }],
     ["connect equation 1 to graph 1", { kind: "connect", from: "equation 1", to: "graph 1" }],
     [
       "connect graph 1 function 2 to table 1 column y",

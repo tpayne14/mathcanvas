@@ -886,3 +886,32 @@ describe("systems under concurrent edits (P6)", () => {
     );
   });
 });
+
+describe("function labels on a graph (P2)", () => {
+  const graph = () => createGraph({ id: "g", position: { x: 0, y: 0 }, functions: ["y=2x+1", "y=x^2"] });
+
+  it("a moved label reaches the other person, undoes, and is put back in its place", () => {
+    const { a, b, actionsA } = pair([graph()]);
+    const fn = (a.getState().doc.objects.g as unknown as { functions: { id: string }[] }).functions[0]!.id;
+    expect(actionsA.setGraphLabel("g", fn, { side: "top", t: 0.4 })).toBe(true);
+    const moved = expectConverged([a, b]).objects.g as { labelPlaces?: Record<string, unknown> };
+    expect(moved.labelPlaces?.[fn]).toEqual({ side: "top", t: 0.4 });
+    // The same place again changes nothing.
+    expect(actionsA.setGraphLabel("g", fn, { side: "top", t: 0.4 })).toBe(false);
+    expect(actionsA.undo()).toBe(true);
+    expect(expectConverged([a, b]).objects.g).not.toHaveProperty("labelPlaces");
+    expect(actionsA.redo()).toBe(true);
+    expect(actionsA.setGraphLabel("g", fn, null)).toBe(true);
+    expect(expectConverged([a, b]).objects.g).not.toHaveProperty("labelPlaces");
+  });
+
+  it("a stored place that is wrong is refused on load, and a missing one means today's default place", () => {
+    const g = JSON.parse(JSON.stringify(graph())) as Record<string, unknown>;
+    expect(() => validateObject({ ...g, labelPlaces: { f: { side: "middle", t: 0.5 } } }, "g")).toThrow();
+    expect(() => validateObject({ ...g, labelPlaces: { f: { side: "top", t: 2 } } }, "g")).toThrow();
+    expect(validateObject(g, "g")).not.toHaveProperty("labelPlaces");
+    expect(validateObject({ ...g, labelPlaces: { f: { side: "left", t: 1 } } }, "g")).toMatchObject({
+      labelPlaces: { f: { side: "left", t: 1 } },
+    });
+  });
+});

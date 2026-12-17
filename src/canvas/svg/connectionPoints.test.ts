@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { portKey } from "../../doc/connections";
-import { createEquation, createGraph, createTable } from "../../doc/factories";
-import type { Graph, Port } from "../../doc/types";
+import { createEquation, createGraph, createSystem, createTable } from "../../doc/factories";
+import type { Graph, Port, WorkspaceDocument } from "../../doc/types";
 import { documentOf } from "../../test/documents";
-import { allPoints, linkBetween, offeredFrom, pointsOf, refusalBetween } from "./connectionPoints";
+import { allPoints, labelsOf, linkBetween, offeredFrom, pointsOf, refusalBetween } from "./connectionPoints";
 
 const at = { x: 0, y: 0 };
 const board = () =>
@@ -57,5 +57,49 @@ describe("attachment points", () => {
   it("says why two ends can't be joined", () => {
     expect(refusalBetween(doc, { object: "e" }, { object: "t", column: 1 })).toMatch(/table column/i);
     expect(refusalBetween(doc, { object: "e" }, { object: "g" })).toBe("");
+  });
+});
+
+describe("function labels (P2)", () => {
+  it("default to the column on the right, in the order of the functions", () => {
+    const labels = labelsOf(doc, "g");
+    expect(labels.map((l) => l.side)).toEqual(["right", "right"]);
+    expect(labels.map((l) => l.latex)).toEqual(["y=2x+1", "y=x^2"]);
+    expect(labels.every((l) => l.port)).toBe(true);
+  });
+
+  it("follow a stored place, and an attachment point moves with its label", () => {
+    const g = doc.objects.g as Graph;
+    const moved = {
+      ...doc,
+      objects: { ...doc.objects, g: { ...g, labelPlaces: { [g.functions[0]!.id]: { side: "top", t: 0.5 } } } },
+    };
+    const first = labelsOf(moved as typeof doc, "g")[0]!;
+    expect(first.side).toBe("top");
+    const point = pointsOf(moved as typeof doc, "g", true).find((p) => portKey(p.port) === portKey(first.port!))!;
+    expect(point.at).toEqual(first.at);
+    expect(point.at.y).toBeLessThan(0);
+  });
+
+  it("include the functions of a linked system, labelled and moved the same way but with no output point", () => {
+    const withSystem = documentOf([
+      createGraph({ id: "g", position: at, functions: ["y=x"] }),
+      createSystem({ id: "s", position: { x: 0, y: 500 }, functions: ["y=2x+1", "x+y=7"] }),
+    ]);
+    const linked: WorkspaceDocument = { ...withSystem, links: { l1: { from: { object: "s" }, to: { object: "g" } } } };
+    const labels = labelsOf(linked, "g");
+    expect(labels).toHaveLength(3);
+    const system = labels.filter((l) => !l.port);
+    expect(system.map((l) => l.latex)).toEqual(["y=2x+1", "x+y=7"]);
+    const g = linked.objects.g as Graph;
+    const placed = {
+      ...linked,
+      objects: { ...linked.objects, g: { ...g, labelPlaces: { [system[0]!.fn]: { side: "bottom", t: 0.3 } } } },
+    };
+    expect(labelsOf(placed as WorkspaceDocument, "g").find((l) => l.fn === system[0]!.fn)!.side).toBe("bottom");
+    // Only the graph's own function has an output point.
+    expect(pointsOf(placed as WorkspaceDocument, "g", true).filter((p) => p.port.function !== undefined)).toHaveLength(
+      1,
+    );
   });
 });

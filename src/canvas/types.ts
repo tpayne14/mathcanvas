@@ -2,7 +2,7 @@ import type { Ref } from "react";
 import type { ObjectChange } from "../doc/actions";
 import type { BoardAction } from "./svg/boardActions";
 import type { Bounds } from "../doc/geometry";
-import type { Link, ObjectId, ObjectStyle, Point, Port, WorkspaceDocument } from "../doc/types";
+import type { GraphLabelPlace, Link, ObjectId, ObjectStyle, Point, Port, WorkspaceDocument } from "../doc/types";
 
 /**
  * The canvas adapter boundary. The rest of the app only talks to the canvas
@@ -83,6 +83,8 @@ export interface CanvasViewProps {
   onConnect?(link: Link): { ok: boolean; message: string };
   /** A wire's end was dropped on empty board, or a connected point and then empty board were clicked: remove the connections at that point. Returns the words to say. */
   onDisconnectPoint?(port: Port): string;
+  /** A function's label beside a graph was dragged or moved by key to this place (null: back to the default column). */
+  onMoveLabel?(graph: ObjectId, fn: string, place: GraphLabelPlace | null): void;
   /** "Unlink from graph" on a linked table's or equation's menus (one undo step). */
   onUnlinkGraph?(id: ObjectId): void;
   /** Text or a table is being edited in place on the board (null: neither): the key hint follows it. */

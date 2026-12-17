@@ -91,7 +91,9 @@ Follow-up (17 December): the voice and command box ways in were added: "change c
 
 ### P2. Show functions on a graph (Plan, Sonnet)
 
-- [ ] **28.**
+- [x] **28.**
+
+  - Built (17 December 2026): each function's label beside a graph with Show equations is typeset math (`EquationView`), not plain text, and can be dragged to any side of the graph: on release it snaps to the nearest side and stays clear of the other labels (`src/canvas/svg/labelPlaces.ts`: `snapLabel`, `placeLabels`, stacking along the side, a further row outside when a side is full). The place is stored on the graph as `labelPlaces` (function id → side and 0 to 1 along it; missing = today's default column on the right; checked on load in `validate.ts`; changed through the `update` command by `setGraphLabel`, one undo step, Yjs). By keyboard, Tab to a label, the arrow keys move it along its side (Shift further) and M moves it to the next side; the key hint says so while it has the focus. By voice and the command box: "move label to the top / right / bottom / left" (the label last used, else the selected graph's first). The graph's own function labels keep their attachment points, which move with the label; the functions of a linked equation or system (P6) get the same labels, placed and moved the same way, with no output point because they aren't the graph's own. Tests: `src/canvas/svg/labelPlaces.test.ts`, `connectionPoints.test.ts`, `sync.test.ts` (the command and the load check), `commands.test.ts`, `e2e/function-labels.spec.ts` (typeset, drag and undo, keyboard, command box). `e2e/connect-points.spec.ts` and `e2e/track-n.spec.ts` pass unchanged. The prototype doesn't show Show equations, so it is unchanged.
 
 The owner's wish: the functions shown on a graph ("Show equations") are typeset as math, and can be dragged, snapping to the sides of the graph.
 
@@ -178,6 +180,8 @@ Plan:
 ### P8. The big math keyboard: only for motor needs, and laid out like a keyboard (Plan, Sonnet; after S1)
 
 - [x] **38.**
+
+  - Small fix (17 December 2026): the open big keyboard covered the bottom tool dock. The whole bottom bar (zoom, undo, the dock) now lifts above the keyboard (`App.tsx`), and the keyboard's own height is capped to leave room for the bar (`--mc-bottom-bar-h`, `BigKeyboard.tsx`), so the dock stays on screen and usable at every text and button size and when the window is resized to a phone. Test: "the tool dock stays clear of the keyboard" in `e2e/big-keyboard-layout.spec.ts`.
 
   - Built (17 December 2026): `bigKeyboardAvailable` in `src/ui/math/keyboardPolicy.ts` (scanning, dwell, or Big keys chosen by hand; settings schema v22, the math keyboard setting is now Automatic / Standard / Big keys, and a saved Big keys choice is kept). The keyboard has ABC (QWERTY), 123 (number pad with the operations beside it) and Math (headed rows) tabs, every row ten units wide, the last tab remembered per kind of box, solving steps above the open tab. Tests: `src/ui/math/bigKeyboard.test.ts`, `src/settings/mathKeyboard.test.ts`, `e2e/big-keyboard-layout.spec.ts` (not offered with no motor setting, ½ + x², Enter on a key, grid alignment at Standard and Largest, axe on every tab in every theme). Two small fixes on the way: Enter on a focused key no longer finishes the formula, and Tab into the keys no longer finishes a formula being placed.
 

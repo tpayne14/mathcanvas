@@ -268,6 +268,12 @@ export function allSuggestions(): Suggestion[] {
       kind: "showEquations",
       on: false,
     }),
+    ...(["top", "right", "bottom", "left"] as const).map((side) =>
+      board(`label-${side}`, `Move label to the ${side}`, "Look", "graph function equation label side move", {
+        kind: "moveLabel",
+        side,
+      }),
+    ),
     board("focus-start", "Focus on one problem", "View", "focus mode one at a time dim distraction", {
       kind: "focus",
       what: "start",

@@ -5,8 +5,9 @@
  * undo step and is announced like any other.
  */
 import { describeLink, effectiveLinks, linkKey, linksOf, portKey, portLabel } from "../doc/connections";
-import { linkBetween, refusalBetween } from "../canvas/svg/connectionPoints";
-import { openConnectDialog, toggleEquations } from "../ui/connectMode";
+import { graphFrame, labelsOf, linkBetween, refusalBetween } from "../canvas/svg/connectionPoints";
+import { placeOf } from "../canvas/svg/labelPlaces";
+import { openConnectDialog, toggleEquations, useConnectMode } from "../ui/connectMode";
 import { endFocus, moveFocus, startFocus } from "../ui/focusMode";
 import { announce } from "../a11y/announcer";
 import { endParts, nextPart, previousPart, repeatPart, startParts } from "../audio/parts";
@@ -477,6 +478,23 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
         message: command.mode === "connect" ? "Choose where to connect it" : "Choose what to disconnect",
         announce: false,
       };
+    }
+    case "moveLabel": {
+      const { label } = useConnectMode.getState();
+      const graph = label && doc.objects[label.graph]?.type === "graph" ? label.graph : null;
+      const selected = selection.length === 1 && doc.objects[selection[0]!]?.type === "graph" ? selection[0]! : null;
+      const id = graph ?? selected;
+      if (!id) return { ok: false, message: "Select a graph or a function label first." };
+      const first = labelsOf(doc, id);
+      const target = (graph ? first.find((l) => l.fn === label!.fn) : undefined) ?? first[0];
+      const frame = graphFrame(doc, id);
+      if (!target || !frame)
+        return { ok: false, message: "That graph has no function label to move. Show its equations first." };
+      const place = placeOf(frame, target);
+      const moved = actions.setGraphLabel(id, target.fn, { side: command.side, t: place.t });
+      return moved
+        ? { ok: true, message: `Moved the label to the ${command.side}`, announce: true }
+        : { ok: true, message: `The label is already on the ${command.side}`, announce: true };
     }
     case "showEquations": {
       const graphsOf = (ids: readonly ObjectId[]) =>

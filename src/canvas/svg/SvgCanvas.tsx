@@ -2756,6 +2756,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
           editing={tableEdit}
           onConnect={props.onConnect}
           onDisconnectPoint={props.onDisconnectPoint}
+          onMoveLabel={props.onMoveLabel}
         />
         {tableEdit && objectOf(props.document, tableEdit)?.type === "table" ? (
           <TableEditor

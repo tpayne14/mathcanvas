@@ -22,6 +22,7 @@ import type {
   Graph,
   GraphDisplay,
   GraphFunction,
+  GraphLabelPlace,
   GraphParameter,
   ObjectId,
   ObjectPatch,
@@ -88,6 +89,11 @@ export interface MathActions {
   setGraphDisplay(id: ObjectId, display: GraphDisplay, slidersHeight: number): boolean;
   /** How thick a graph's lines are and how big its numbers, in board units. A number line's rows grow to fit. */
   setGraphLook(id: ObjectId, look: { lineWidth?: number; textSize?: number }): boolean;
+  /**
+   * Moves a function's label on a graph that shows its equations to a side and a place along it (0 to 1); null puts it
+   * back in the default column. One undo step. False if nothing changes.
+   */
+  setGraphLabel(id: ObjectId, fn: string, place: GraphLabelPlace | null): boolean;
 }
 
 /** What placing or changing pieces on a graph changes. */
@@ -508,6 +514,26 @@ export function createMathActions({ get, execute, autoLabel, linked }: Context):
         ? `, showing x from ${formatNumber(v.xMin)} to ${formatNumber(v.xMax)} and y from ${formatNumber(v.yMin)} to ${formatNumber(v.yMax)}`
         : "";
       return execute({ type: "update", id, patch: squared }, `Made ${displayName(g)} square${view}`);
+    },
+
+    setGraphLabel(id, fn, place) {
+      const g = graph(id);
+      if (!g) return false;
+      const places = { ...g.labelPlaces };
+      if (place) {
+        const t = Math.min(1, Math.max(0, place.t));
+        places[fn] = { side: place.side, t };
+      } else delete places[fn];
+      const empty = Object.keys(places).length === 0;
+      const said = place
+        ? `Moved the label of ${displayName(g)} to the ${place.side}`
+        : `Put the label of ${displayName(g)} back in its place`;
+      return execute(
+        empty
+          ? { type: "update", id, patch: {}, clear: ["labelPlaces"] }
+          : { type: "update", id, patch: { labelPlaces: places } },
+        said,
+      );
     },
 
     setGraphLook(id, look) {

@@ -701,11 +701,23 @@ rect.mc-handle-dot {
   outline-offset: var(--mc-focus-offset);
 }
 
-.mc-connect-text {
+/* A function's label beside a graph ("Show equations"): typeset, dragged along the graph's sides. The box sits just
+   outside the point on the side's own outward direction. */
+.mc-function-label {
   position: absolute;
-  left: calc(var(--mc-size-target) / 2 + 8px);
-  top: 0;
-  transform: translateY(-50%);
+  width: 0;
+  height: 0;
+  transform: scale(calc(1 / var(--mc-zoom, 1)));
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+
+.mc-function-label-body {
+  position: absolute;
+  min-width: var(--mc-size-target);
+  min-height: var(--mc-size-target);
+  display: grid;
+  place-items: center;
   white-space: nowrap;
   padding: 2px 8px;
   border: var(--mc-border-width) solid var(--mc-accent);
@@ -713,7 +725,43 @@ rect.mc-handle-dot {
   background: var(--mc-bg);
   color: var(--mc-fg);
   font: 14px/1.3 var(--mc-font);
-  pointer-events: none;
+  pointer-events: auto;
+  cursor: grab;
+  touch-action: none;
+}
+
+.mc-function-label[data-dragging] .mc-function-label-body {
+  cursor: grabbing;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 25%);
+}
+
+.mc-function-label-body:focus-visible {
+  outline: var(--mc-focus-width) solid var(--mc-focus);
+  outline-offset: var(--mc-focus-offset);
+}
+
+.mc-function-label[data-side="right"] .mc-function-label-body {
+  left: calc(var(--mc-size-target) / 2 + 8px);
+  top: 0;
+  transform: translateY(-50%);
+}
+
+.mc-function-label[data-side="left"] .mc-function-label-body {
+  right: calc(var(--mc-size-target) / 2 + 8px);
+  top: 0;
+  transform: translateY(-50%);
+}
+
+.mc-function-label[data-side="top"] .mc-function-label-body {
+  bottom: calc(var(--mc-size-target) / 2 + 8px);
+  left: 0;
+  transform: translateX(-50%);
+}
+
+.mc-function-label[data-side="bottom"] .mc-function-label-body {
+  top: calc(var(--mc-size-target) / 2 + 8px);
+  left: 0;
+  transform: translateX(-50%);
 }
 
 /* Wires (Track N, step N3): a dashed curve for each link, the dash and the letter at both ends the cue, never

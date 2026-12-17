@@ -27,6 +27,8 @@ import {
   type TriangleCenter,
   TRIANGLE_CENTERS,
   type GeoBackground,
+  type GraphLabelPlace,
+  type GraphLabelSide,
   type GeoPoint,
   type GraphDisplay,
   type GraphLine,
@@ -204,6 +206,20 @@ function plotLine(value: unknown, p: string): GraphLine {
 function shadedRegion(value: unknown, p: string): GraphRegion {
   const r = record(value, p);
   return { id: string(r.id, `${p}.id`), at: point(r.at, `${p}.at`), color: color(r.color, `${p}.color`) };
+}
+
+function labelPlaces(value: unknown, path: string): Record<string, GraphLabelPlace> {
+  const places: Record<string, GraphLabelPlace> = {};
+  for (const [id, raw] of Object.entries(record(value, path))) {
+    const place = record(raw, `${path}.${id}`);
+    const side = place.side;
+    if (side !== "top" && side !== "right" && side !== "bottom" && side !== "left")
+      fail(`${path}.${id}.side`, 'should be "top", "right", "bottom" or "left".');
+    const t = finite(place.t, `${path}.${id}.t`);
+    if (t < 0 || t > 1) fail(`${path}.${id}.t`, "should be from 0 to 1.");
+    places[id] = { side: side as GraphLabelSide, t };
+  }
+  return places;
 }
 
 function numberLinePiece(value: unknown, p: string): NumberLinePiece {
@@ -606,6 +622,7 @@ function object(value: unknown, path: string, expectedId: string): DocObject {
         ...(o.display === undefined ? {} : { display: graphDisplay(o.display, `${path}.display`) }),
         ...(o.lineWidth === undefined ? {} : { lineWidth: positive(o.lineWidth, `${path}.lineWidth`) }),
         ...(o.textSize === undefined ? {} : { textSize: positive(o.textSize, `${path}.textSize`) }),
+        ...(o.labelPlaces === undefined ? {} : { labelPlaces: labelPlaces(o.labelPlaces, `${path}.labelPlaces`) }),
         functions: list(o.functions, `${path}.functions`, (f, p) => {
           const fn = record(f, p);
           return {

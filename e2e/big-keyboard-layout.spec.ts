@@ -191,4 +191,29 @@ test.describe("the big keyboard is laid out like a keyboard", () => {
         await expectAccessible(page, testInfo, `big-keyboard-${tab}-${theme}`);
       }
     });
+
+  // The keyboard covers the bottom of the screen, so the bottom bar (tools dock, zoom, undo) lifts above it and stays usable.
+  for (const [name, viewport, state] of [
+    ["at the compact size", null, {}],
+    ["at the largest buttons and text", null, { buttonSize: "largest", textScale: 1.25 }],
+    // Resized to a phone after the keyboard is open: the dock follows.
+    ["on a phone", { width: 390, height: 844 }, {}],
+  ] as const)
+    test(`the tool dock stays clear of the keyboard and can be used ${name}`, async ({ page }) => {
+      await seed(page, { mathKeyboard: "big", ...state });
+      await openApp(page);
+      await startFormula(page);
+      await openKeyboard(page);
+      if (viewport) await page.setViewportSize(viewport);
+      const board = (await keyboard(page).boundingBox())!;
+      const dock = page.getByRole("navigation", { name: "Tools" });
+      const box = (await dock.boundingBox())!;
+      expect(box.y + box.height, "the dock ends above the keyboard").toBeLessThanOrEqual(board.y + 1);
+      expect(box.y, "the dock stays on screen").toBeGreaterThanOrEqual(0);
+      // A tool in the dock takes a press while the keyboard is open.
+      const rectangle = dock.getByRole("button", { name: /^Rectangle/ }).first();
+      if (await rectangle.isVisible()) {
+        await rectangle.click({ trial: true });
+      }
+    });
 });

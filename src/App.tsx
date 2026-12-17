@@ -10,7 +10,7 @@ import {
   Settings,
   ShieldCheck,
 } from "lucide-react";
-import { Suspense, useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
+import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ChangeEvent } from "react";
 import { flushSync } from "react-dom";
 import { announce } from "./a11y/announcer";
 import { LiveRegions } from "./a11y/LiveRegions";
@@ -97,6 +97,7 @@ import { useDwell } from "./access/useDwell";
 import { useScanning } from "./access/useScanning";
 import { isSwitchKey } from "./access/switchKeys";
 import { BigKeyboard } from "./ui/math/BigKeyboard";
+import { useBigKeyboard } from "./ui/math/bigKeyboard";
 import { chooseSuggestion, lastMathField } from "./ui/math/prediction";
 import { DwellKeyboardPanel, ScanPanel } from "./ui/shell/ScanPanel";
 import { ShellKeyHint } from "./ui/shell/KeyHint";
@@ -670,6 +671,8 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1 || e.key === " ") return;
       if (isTextEntry(e.target) || document.querySelector("dialog[open], [data-testid=solve-steps]")) return;
+      // A function label beside a graph reads its own M key (the arrows are its own too).
+      if (e.key.toLowerCase() === "m" && e.target instanceof Element && e.target.closest(".mc-function-label")) return;
       const target = e.target instanceof Element ? e.target : null;
       const inCanvas = Boolean(target?.closest("#canvas-region"));
       if (!inCanvas && !target?.closest("header, [data-floating-bar]") && target !== document.body) return;
@@ -967,6 +970,36 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   // and focused right there. The second tap goes no further: it doesn't drag the
   // object, and the mouse events a browser sends after a tap don't take the focus back.
   const canvasRegion = useRef<HTMLElement>(null);
+  // The big math keyboard sits over the bottom of the screen: the bottom bar (zoom, undo, tools) lifts above it, so
+  // the dock stays usable. It never lifts so far that the bar would leave the top of the window (a phone).
+  const bottomBar = useRef<HTMLDivElement>(null);
+  const keyboardHeight = useBigKeyboard((s) => s.height);
+  const textScale = useSettings((s) => s.textScale);
+  useLayoutEffect(() => {
+    const bar = bottomBar.current;
+    if (!bar) return;
+    // The keyboard keeps room for the bar (its max height reads this).
+    const publish = () =>
+      document.documentElement.style.setProperty(
+        "--mc-bottom-bar-h",
+        `${Math.round(bar.getBoundingClientRect().height)}px`,
+      );
+    publish();
+    const watch = new ResizeObserver(publish);
+    watch.observe(bar);
+    const lift = () => {
+      bar.style.transform = "";
+      if (!keyboardHeight) return;
+      const room = window.innerHeight - bar.getBoundingClientRect().height - 64;
+      bar.style.transform = `translateY(-${Math.max(0, Math.min(keyboardHeight + 16, room))}px)`;
+    };
+    lift();
+    window.addEventListener("resize", lift);
+    return () => {
+      watch.disconnect();
+      window.removeEventListener("resize", lift);
+    };
+  }, [keyboardHeight, textScale, buttonSize, phone]);
   useEffect(() => {
     const el = canvasRegion.current;
     if (!el || placement || inlineEdit || graphEdit) return;
@@ -1591,6 +1624,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
               <div
                 className={`relative flex flex-col gap-2 ${phoneDrawerOpen ? "hidden" : ""}`}
                 data-canvas-bar="bottom"
+                ref={bottomBar}
               >
                 {/* On a wide screen what the mic hears shows in the command field (top left); on a phone, whose field
                     is a search icon, it floats just above everything at the bottom, taking no room. */}
@@ -1719,6 +1753,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                     onLinkGraph={askForGraph}
                     onConnect={(link) => actions.connect(link)}
                     onDisconnectPoint={disconnectPoint}
+                    onMoveLabel={(graph, fn, place) => actions.setGraphLabel(graph, fn, place)}
                     onLinkFunction={linkFunction}
                     onUnlinkGraph={unlinkFromGraph}
                     onEmptyFrame={(frameId) => {

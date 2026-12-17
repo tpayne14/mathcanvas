@@ -1,7 +1,17 @@
 import { checkLink, effectiveLinks, portKey, portLabel } from "../../doc/connections";
 import { displayName } from "../../doc/naming";
-import { objectOf, type Link, type ObjectId, type Point, type Port, type WorkspaceDocument } from "../../doc/types";
+import {
+  objectOf,
+  type GraphLabelSide,
+  type Link,
+  type ObjectId,
+  type Point,
+  type Port,
+  type WorkspaceDocument,
+} from "../../doc/types";
+import { linkedFunctions } from "../../doc/linkedFunctions";
 import { placedBox, rotatePoint, rotationCenter } from "./drawing";
+import { placeLabels, LABEL_GAP, type Box } from "./labelPlaces";
 
 /**
  * Where the attachment points of a board are (Track N, step N2) and which ones a start may join. Pure: the board
@@ -21,11 +31,79 @@ export interface ConnectionPoint {
   readonly name: string;
   /** For a function: the function's writing, said beside its point. */
   readonly text?: string;
+  /** For a function: the side of the graph its label sits on. */
+  readonly side?: GraphLabelSide;
+}
+
+/** One function's label beside a graph ("Show equations"): typeset, draggable, and an attachment point if it has a port. */
+export interface FunctionLabel {
+  readonly graph: ObjectId;
+  /** The function's id: the graph's own, or a linked equation's or system's (`equation:…`). */
+  readonly fn: string;
+  readonly latex: string;
+  /** Its output port, for the graph's own functions; linked ones are shown and moved but have none. */
+  readonly port?: Port;
+  readonly side: GraphLabelSide;
+  /** The place on the board. */
+  readonly at: Point;
+  /** How far along its side it is, in the graph's own frame, in board units. */
+  readonly along: number;
+}
+
+/** The graph's box in its own (unrotated) frame, which the labels' places are measured in. */
+const frameOf = (box: ReturnType<typeof placedBox>): Box => box;
+
+/** The graph's own frame, for snapping a label (null if `id` isn't a graph). */
+export function graphFrame(doc: WorkspaceDocument, id: ObjectId): Box | null {
+  const obj = objectOf(doc, id);
+  return obj?.type === "graph" ? frameOf(placedBox(obj)) : null;
+}
+
+/** A board point in the graph's own (unrotated) frame, to snap a dragged label. */
+export function toGraphFrame(doc: WorkspaceDocument, id: ObjectId, p: Point): Point {
+  const obj = objectOf(doc, id);
+  if (!obj) return p;
+  return rotatePoint(
+    p,
+    { x: obj.position.x + rotationCenter(obj).x, y: obj.position.y + rotationCenter(obj).y },
+    -obj.rotation,
+  );
+}
+
+/**
+ * Every function's label of a graph, placed: the stored places, else the default column on the right, stacked so
+ * none lands on another. The graph's own functions come first, then the linked equations' and systems'.
+ */
+export function labelsOf(doc: WorkspaceDocument, id: ObjectId): FunctionLabel[] {
+  const obj = objectOf(doc, id);
+  if (obj?.type !== "graph" || obj.display === "numberLine") return [];
+  const own = obj.functions.map((fn, index) => ({ fn: fn.id, latex: fn.latex, index, own: true }));
+  const linked = linkedFunctions(doc, obj).map((fn, k) => ({
+    fn: fn.id,
+    latex: fn.latex,
+    index: obj.functions.length + k,
+    own: false,
+  }));
+  const shown = [...own, ...linked].filter((f) => f.latex.trim());
+  const box = frameOf(placedBox(obj));
+  const placed = placeLabels(
+    box,
+    shown.map((f) => ({ id: f.fn, place: obj.labelPlaces?.[f.fn] ?? null, index: f.index })),
+  );
+  return shown.map((f, i) => ({
+    graph: id,
+    fn: f.fn,
+    latex: f.latex,
+    ...(f.own ? { port: { object: id, function: f.fn } } : {}),
+    side: placed[i]!.side,
+    at: at(obj, placed[i]!.at.x, placed[i]!.at.y),
+    along: placed[i]!.along,
+  }));
 }
 
 /** The distance between the rows of the "Show equations" column, and how far it sits from the graph. */
 export const ROW_PITCH = 56;
-export const ROW_GAP = 28;
+export const ROW_GAP = LABEL_GAP;
 
 const at = (obj: Parameters<typeof placedBox>[0], x: number, y: number): Point =>
   rotatePoint(
@@ -56,15 +134,16 @@ export function pointsOf(doc: WorkspaceDocument, id: ObjectId, rows: boolean): C
       { port: { object: id }, at: at(obj, box.minX, box.minY), name: `${displayName(obj)}, input` },
     ];
     if (rows) {
-      obj.functions.forEach((fn, i) => {
-        if (!fn.latex.trim()) return;
+      for (const label of labelsOf(doc, id)) {
+        if (!label.port) continue;
         points.push({
-          port: { object: id, function: fn.id },
-          at: at(obj, box.maxX + ROW_GAP, box.minY + ROW_PITCH / 2 + i * ROW_PITCH),
-          name: `${portLabel(doc, { object: id, function: fn.id })}, output: ${fn.latex}`,
-          text: fn.latex,
+          port: label.port,
+          at: label.at,
+          name: `${portLabel(doc, label.port)}, output: ${label.latex}`,
+          text: label.latex,
+          side: label.side,
         });
-      });
+      }
     }
     return points;
   }

@@ -13,9 +13,22 @@ export interface ConnectState {
   readonly equations: readonly ObjectId[];
   /** The "Connect to…" or "Disconnect…" dialog, open for this object. */
   readonly dialog: { readonly id: ObjectId; readonly mode: "connect" | "disconnect" } | null;
+  /** The function label last focused or moved, which "move label to the top" by voice acts on. */
+  readonly label: { readonly graph: ObjectId; readonly fn: string } | null;
+  /** A function label has the keyboard focus right now (the key hint says how to move it). */
+  readonly labelFocused: boolean;
 }
 
-export const useConnectMode = create<ConnectState>(() => ({ from: null, equations: [], dialog: null }));
+export const useConnectMode = create<ConnectState>(() => ({
+  from: null,
+  equations: [],
+  dialog: null,
+  label: null,
+  labelFocused: false,
+}));
+
+export const setLabelFocus = (label: ConnectState["label"]) => useConnectMode.setState({ label, labelFocused: true });
+export const clearLabelFocus = () => useConnectMode.setState({ labelFocused: false });
 
 export const startConnecting = (from: Port) => useConnectMode.setState({ from });
 export const stopConnecting = () => useConnectMode.setState({ from: null });

@@ -41,6 +41,8 @@ export type BoardCommand =
   | { readonly kind: "snapToGrid"; readonly on: boolean }
   /** List the functions of the selected graph (or every graph) beside it, each with its attachment point. */
   | { readonly kind: "showEquations"; readonly on: boolean }
+  /** Move the function label last used on a graph (or the selected graph's first) to a side of the graph. */
+  | { readonly kind: "moveLabel"; readonly side: "top" | "right" | "bottom" | "left" }
   /** "Connect to…" or "Disconnect…" on the selected equation, graph or table: the dialog that lists the ways. */
   | { readonly kind: "connectDialog"; readonly mode: "connect" | "disconnect" }
   /** In the graph's sound explorer: jump to the next or previous intercept or turning point. */
@@ -483,6 +485,10 @@ const BOARD_PHRASES = table<BoardCommand>([
     { kind: "showEquations", on: true },
     ["show equations", "show the equations", "show the functions", "list the equations", "show equations on the graph"],
   ],
+  ...(["top", "right", "bottom", "left"] as const).map((side): [BoardCommand, string[]] => [
+    { kind: "moveLabel", side },
+    [`move label to the ${side}`, `move the label to the ${side}`, `put the label on the ${side}`],
+  ]),
   [
     { kind: "showEquations", on: false },
     ["hide equations", "hide the equations", "hide the functions", "stop showing the equations"],

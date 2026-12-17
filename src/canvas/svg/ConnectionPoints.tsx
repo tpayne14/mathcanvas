@@ -1,11 +1,25 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { announce } from "../../a11y/announcer";
 import { describeLink, portKey, portLabel } from "../../doc/connections";
-import type { Link, ObjectId, Port, WorkspaceDocument } from "../../doc/types";
+import type { GraphLabelPlace, Link, ObjectId, Point, Port, WorkspaceDocument } from "../../doc/types";
+import { EquationView } from "../../ui/math/EquationView";
+import { speakLatex } from "../../math/speech";
 import { useSettings } from "../../settings/settings";
 import { wiresOf } from "./wires";
-import { startConnecting, stopConnecting, useConnectMode } from "../../ui/connectMode";
-import { allPoints, linkBetween, linkedPortKeys, offeredFrom, pointsOf, refusalBetween } from "./connectionPoints";
+import { clearLabelFocus, setLabelFocus, startConnecting, stopConnecting, useConnectMode } from "../../ui/connectMode";
+import {
+  allPoints,
+  graphFrame,
+  labelsOf,
+  linkBetween,
+  linkedPortKeys,
+  offeredFrom,
+  pointsOf,
+  refusalBetween,
+  toGraphFrame,
+  type FunctionLabel,
+} from "./connectionPoints";
+import { nextSide, nudgeAlong, placeOf, snapLabel } from "./labelPlaces";
 
 /**
  * The attachment points as real buttons in the board's HTML layer (Track N, step N2). They show on a selected
@@ -40,12 +54,107 @@ export function WireLines({ doc }: { doc: WorkspaceDocument }) {
   );
 }
 
+/** A function's label beside a graph: typeset, dragged to any side (it snaps on release) or moved by the arrow keys. */
+function FunctionLabelView({
+  doc,
+  label,
+  onMove,
+}: {
+  doc: WorkspaceDocument;
+  label: FunctionLabel;
+  onMove?(graph: ObjectId, fn: string, place: GraphLabelPlace | null): void;
+}) {
+  const [drag, setDrag] = useState<Point | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const spoken = speakLatex(label.latex) || label.latex;
+  const helpId = `fn-label-help-${label.graph}-${label.fn}`.replace(/[^A-Za-z0-9_-]/g, "-");
+  const frame = graphFrame(doc, label.graph);
+  const current = () => (frame ? placeOf(frame, label) : null);
+
+  /** A pointer's place on the board: the layer's own origin and scale. */
+  const boardPoint = (event: { clientX: number; clientY: number }): Point => {
+    const layer = root.current?.closest(".mc-connect-points");
+    const rect = layer?.getBoundingClientRect();
+    const zoom = Number(layer && getComputedStyle(layer).getPropertyValue("--mc-zoom")) || 1;
+    return { x: (event.clientX - (rect?.left ?? 0)) / zoom, y: (event.clientY - (rect?.top ?? 0)) / zoom };
+  };
+  const start = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+
+  const keys = (event: React.KeyboardEvent) => {
+    const place = current();
+    if (!place || !onMove) return;
+    const back = event.key === "ArrowUp" || event.key === "ArrowLeft";
+    const forward = event.key === "ArrowDown" || event.key === "ArrowRight";
+    if (back || forward) {
+      event.preventDefault();
+      event.stopPropagation();
+      onMove(label.graph, label.fn, nudgeAlong(place, back ? -1 : 1, event.shiftKey ? 0.2 : 0.05));
+    } else if (event.key.toLowerCase() === "m" && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      event.preventDefault();
+      event.stopPropagation();
+      onMove(label.graph, label.fn, { side: nextSide(place.side), t: place.t });
+    }
+  };
+
+  const at = drag ?? label.at;
+  return (
+    <div
+      ref={root}
+      className="mc-function-label"
+      data-side={label.side}
+      data-dragging={drag ? "" : undefined}
+      data-function-label={label.fn}
+      style={{ left: at.x, top: at.y }}
+    >
+      <button
+        type="button"
+        className="mc-function-label-body"
+        aria-describedby={helpId}
+        onFocus={() => setLabelFocus({ graph: label.graph, fn: label.fn })}
+        onBlur={clearLabelFocus}
+        onKeyDown={keys}
+        onPointerDown={(event) => {
+          if (event.button !== 0 || !onMove) return;
+          event.currentTarget.setPointerCapture?.(event.pointerId);
+          start.current = { x: event.clientX, y: event.clientY, moved: false };
+          setLabelFocus({ graph: label.graph, fn: label.fn });
+        }}
+        onPointerMove={(event) => {
+          const s = start.current;
+          if (!s) return;
+          if (!s.moved && Math.hypot(event.clientX - s.x, event.clientY - s.y) < 6) return;
+          s.moved = true;
+          setDrag(boardPoint(event));
+        }}
+        onPointerUp={(event) => {
+          const s = start.current;
+          start.current = null;
+          setDrag(null);
+          if (!s?.moved || !frame) return;
+          const place = snapLabel(toGraphFrame(doc, label.graph, boardPoint(event)), frame);
+          onMove?.(label.graph, label.fn, place);
+        }}
+        onPointerCancel={() => {
+          start.current = null;
+          setDrag(null);
+        }}
+      >
+        <EquationView latex={label.latex} fontSize={18} spoken={spoken} />
+      </button>
+      <span id={helpId} className="sr-only">
+        {`Label on the ${label.side} of the graph. Arrow keys move it along the side, M moves it to the next side.`}
+      </span>
+    </div>
+  );
+}
+
 export function ConnectionPoints({
   doc,
   selection,
   editing,
   onConnect,
   onDisconnectPoint,
+  onMoveLabel,
 }: {
   doc: WorkspaceDocument;
   selection: readonly ObjectId[];
@@ -54,6 +163,8 @@ export function ConnectionPoints({
   onConnect?(link: Link): { ok: boolean; message: string };
   /** Every connection at this point is removed (one undo step each); the words to say. */
   onDisconnectPoint?(port: Port): string;
+  /** A function label was dragged or moved by key: its new place (a command is made). */
+  onMoveLabel?(graph: ObjectId, fn: string, place: GraphLabelPlace | null): void;
 }) {
   const { from, equations } = useConnectMode();
   const showWires = useSettings((s) => s.showWires);
@@ -139,8 +250,8 @@ export function ConnectionPoints({
   }, [doc, from]);
 
   const wires = showWires ? wiresOf(doc) : [];
-  if (!onConnect && !wires.length) return null;
   const visible = (id: ObjectId) => id !== editing;
+  if (!onConnect && !wires.length && !equations.length) return null;
   const points = !onConnect
     ? []
     : from
@@ -152,7 +263,8 @@ export function ConnectionPoints({
               (p) => selection.includes(id) || p.port.function !== undefined,
             ),
           );
-  if (!points.length && !wires.length) return null;
+  const labels = doc.order.filter((id) => visible(id) && equations.includes(id)).flatMap((id) => labelsOf(doc, id));
+  if (!points.length && !wires.length && !labels.length) return null;
   const offered = from ? new Set(offeredFrom(doc, from).map(portKey)) : new Set<string>();
   const joined = linkedPortKeys(doc);
 
@@ -211,14 +323,12 @@ export function ConnectionPoints({
                 {state === "offered" ? "+" : isStart ? "●" : ""}
               </span>
             </button>
-            {p.text ? (
-              <span className="mc-connect-text" aria-hidden="true">
-                {p.text}
-              </span>
-            ) : null}
           </div>
         );
       })}
+      {labels.map((label) => (
+        <FunctionLabelView key={`${label.graph}:${label.fn}`} doc={doc} label={label} onMove={onMoveLabel} />
+      ))}
     </div>
   );
 }

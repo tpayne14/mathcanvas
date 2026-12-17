@@ -300,6 +300,15 @@ export interface Viewport {
  */
 export type GraphDisplay = "plane" | "numberLine";
 
+/** The sides of a graph a function's label can sit on ("Show equations"). */
+export type GraphLabelSide = "top" | "right" | "bottom" | "left";
+
+/** Where a function's label sits: a side and how far along it, from 0 (top or left end) to 1. */
+export interface GraphLabelPlace {
+  readonly side: GraphLabelSide;
+  readonly t: number;
+}
+
 export interface Graph extends ObjectBase {
   readonly type: "graph";
   /** Size of the graph box on the board (top-left at `position`). */
@@ -324,6 +333,8 @@ export interface Graph extends ObjectBase {
   readonly lineWidth?: number;
   /** How big its numbers are, in board units. Missing: the default. */
   readonly textSize?: number;
+  /** Where each function's label sits when the graph shows its equations, by function id. Missing: the default column on the right. */
+  readonly labelPlaces?: Readonly<Record<string, GraphLabelPlace>>;
 }
 
 /** What's drawn behind a geometry object's shapes: nothing, a dot at each whole unit, or unit gridlines. */

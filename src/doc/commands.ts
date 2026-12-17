@@ -125,6 +125,7 @@ const PATCHABLE: Record<DocObject["type"], ReadonlySet<string>> = {
     "display",
     "lineWidth",
     "textSize",
+    "labelPlaces",
   ]),
   geometry: new Set([
     "position",
