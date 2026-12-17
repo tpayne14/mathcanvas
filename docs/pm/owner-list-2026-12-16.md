@@ -203,7 +203,9 @@ Plan:
 
 ### P12. One System of Equations object (Plan, Sonnet; after P2)
 
-- [ ] **39b.**
+- [x] **39b.**
+
+  - Built (17 December 2026): the `system` object takes over the old system. `solveLatex` (`src/doc/system.ts`) joins its functions into the line the solver read from the cases-equation; `System` has `solving` (steps and hint count) and a legacy `graphLink`; `addSolveStep`, `removeSolveStep`, `clearSolveSteps`, `countHint` and `setSolveVariable` work on it; `SolveSteps`, the details panel (`SolveSection`: Solve, like terms, glossary words, braille, LaTeX), the bar's Solve, the voice "solve" and the read-aloud/describe text all take a system. Old boards: `validate.ts` turns an equation that `isSystemLatex` into a system (same id, place, size, steps, link; row ids are the row numbers, so two devices convert it the same way and a graph label for a row keeps its place), and `ydiff.ts` writes the converted object's type and rows on its first change without touching other fields. Ways in: the Add object tile "System of equations" (the two boxes are optional; "Function system" is gone), the flyout, the command box and voice (the older phrases stay), `addEquation` and `setLatex` turn a system into the new object, `makeSystem` / `makeEquation` ("Add a second equation", "Make it one equation"); `EMPTY_SYSTEM` is removed. Name: "System of equations" everywhere. Tests: `src/doc/systemSolving.test.ts`, `oldSystems.test.ts` (incl. a merge with another store), `system.test.ts`, `SolveSteps.test.tsx`, `AddObjectDialog.test.tsx`, `e2e/system-of-equations.spec.ts` (old board, pointer, dwell, two switches), and the old system e2e (`solving.spec.ts`, `solving-access.spec.ts`, `link-function.spec.ts`) now run on the new object unchanged in strictness. The Add object tiles wrap their labels so the longer name fits on an iPhone.
 
 The owner's decision (17 December 2026): the new system object (P6) replaces the old one, and it is called **System of Equations**, not "function system" or "system of functions".
 
