@@ -90,6 +90,7 @@ const PATCHABLE: Record<DocObject["type"], ReadonlySet<string>> = {
     "italic",
     "underline",
   ]),
+  note: new Set(["position", "rotation", "label", "style", "text", "fontSize", "size", "color"]),
   shape: new Set([
     "position",
     "rotation",

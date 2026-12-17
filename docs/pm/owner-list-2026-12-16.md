@@ -210,7 +210,7 @@ These are on the board under "Needs a decision" as a Needs a plan line, for the 
 
 ### P9. Sticky notes (Plan, Sonnet)
 
-- [ ] **19.**
+- [x] **19.**
 
 The owner's answer (16 December 2026): a note bubble is a sticky-note object, placed anywhere on the board.
 

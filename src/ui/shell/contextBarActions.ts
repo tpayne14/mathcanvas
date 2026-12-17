@@ -16,6 +16,7 @@ export type BarAction =
   | "listen"
   | "makeSquare"
   | "editText"
+  | "noteColor"
   | "fillBoxes"
   | "boxMenu"
   | "boxHint"
@@ -47,7 +48,13 @@ export type BarAction =
 
 /** An object whose text can be made bigger or smaller (the text size action). */
 export function hasTextSize(o: DocObject): boolean {
-  return o.type === "text" || o.type === "equation" || o.type === "system" || (o.type === "shape" && Boolean(o.text));
+  return (
+    o.type === "text" ||
+    o.type === "note" ||
+    o.type === "equation" ||
+    o.type === "system" ||
+    (o.type === "shape" && Boolean(o.text))
+  );
 }
 
 /**
@@ -127,7 +134,9 @@ export function barActions(ctx: BarContext): BarAction[] {
     "makeSquare",
     !ctx.simple && only?.type === "graph" && only.display !== "numberLine" && can.command && !ctx.squareGraph,
   );
-  add("editText", only?.type === "text");
+  add("editText", only?.type === "text" || only?.type === "note");
+  // Sticky notes: their color, for one or several of them (every one selected is a note).
+  add("noteColor", can.command && objects.every((o) => o.type === "note"));
   add("fillBoxes", only?.type === "xbox");
   add("boxMenu", only?.type === "xbox" && can.command);
   add("boxHint", only?.type === "xbox" && can.command);

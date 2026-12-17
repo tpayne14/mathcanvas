@@ -5,6 +5,7 @@
 import fc from "fast-check";
 import {
   createEquation,
+  createNote,
   createSystem,
   createFrame,
   createTable,
@@ -30,6 +31,7 @@ import type {
   Point,
   WorkspaceDocument,
 } from "../doc/types";
+import { NOTE_COLORS } from "../doc/types";
 import { validateDocument } from "../doc/validate";
 
 /** One valid object of every type. */
@@ -223,6 +225,7 @@ const KIND_TYPES: readonly DocObject["type"][] = [
   "freehand",
   "equation",
   "system",
+  "note",
   "graph",
   "geometry",
   "image",
@@ -267,6 +270,11 @@ function objectKinds(id: string): fc.Arbitrary<DocObject>[] {
         // Ids from the position, so a run's systems are always the same.
         rows: rows.map((l, i) => ({ id: `r${i}`, latex: l })),
       })),
+    fc
+      .tuple(common, text, size, fc.constantFrom(...NOTE_COLORS))
+      .map(([c, t, s, noteColor]) =>
+        withCommon(createNote({ id, text: t, position: c.position, label: c.label, size: s, color: noteColor }), c),
+      ),
     fc
       .tuple(common, fc.subarray(["y=2x+1", "y=x^2", "y=mx+b", "x>3"], { maxLength: 3 }), graphExtras)
       .map(([c, functions, extras]) => {

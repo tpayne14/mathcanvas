@@ -126,7 +126,7 @@ import { ALIGNMENTS, alignMoves, type Align } from "./ui/shell/alignObjects";
 import { workspaceOf } from "./ui/shell/workspaces";
 import { OpenLink } from "./ui/OpenLink";
 import { SelectionStyle, type TextStyleKey } from "./ui/shell/SelectionStyle";
-import { ToolStyleBar } from "./ui/shell/ToolStyleBar";
+import { NoteFlyout, ToolStyleBar } from "./ui/shell/ToolStyleBar";
 import { FunctionFlyout } from "./ui/shell/FunctionFlyout";
 import { VoiceStrip } from "./ui/VoiceControls";
 import { useFullscreen } from "./ui/useFullscreen";
@@ -340,7 +340,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   const covered = Boolean(graphing || geometryOpen);
   const [canvasReady, setCanvasReady] = useState(false);
   /** Text or a table being edited in place on the board (reported by the canvas). */
-  const [boardEditing, setBoardEditing] = useState<"text" | "table" | null>(null);
+  const [boardEditing, setBoardEditing] = useState<"text" | "note" | "table" | null>(null);
   const [addOpen, setAddOpen] = useState(false);
   /** The table whose "Link to graph…" dialog is open. */
   const [linkingTable, setLinkingTable] = useState<ObjectId | null>(null);
@@ -774,6 +774,14 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
 
   /** What a placement tool placed: math to type right there, or a new geometry, opened in Geometry mode. */
   const placeOnBoard = (placed: Placed) => {
+    if (placed.kind === "note") {
+      // A sticky note is added at once and its writing opened, so what's typed goes straight onto it.
+      setPlacement(null);
+      const added = actions.addNote({ position: placed.position, size: placed.size });
+      actions.select([added.id]);
+      requestAnimationFrame(() => canvas.current?.edit(added.id));
+      return;
+    }
     if (placed.kind !== "geometry") {
       startInlineEdit(placed);
       return;
@@ -842,7 +850,8 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
    */
   const editOnBoard = (id: ObjectId, addFunction?: string) => {
     const obj = store.getState().doc.objects[id];
-    if (obj?.type === "graph") startGraphEdit(id, addFunction);
+    if (obj?.type === "note") requestAnimationFrame(() => canvas.current?.edit(id));
+    else if (obj?.type === "graph") startGraphEdit(id, addFunction);
     else if (obj?.type === "geometry") openGeometry(id);
     else if (obj?.type === "system") {
       startInlineEdit({
@@ -1224,45 +1233,47 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
             position,
             fontSize: rememberedTextSize("text", DEFAULT_FONT_SIZE),
           })
-        : kind === "equation"
-          ? actions.addEquation({
-              latex: request.latex,
-              position,
-              fontSize: rememberedTextSize("equation", DEFAULT_EQUATION_FONT_SIZE),
-            })
-          : kind === "graph" || kind === "numberLine"
-            ? actions.addGraph({
+        : kind === "note"
+          ? actions.addNote({ text: request.text, position })
+          : kind === "equation"
+            ? actions.addEquation({
+                latex: request.latex,
                 position,
-                size,
-                functions: request.latex.trim() ? [request.latex] : [],
-                textSize: rememberedTextSize("graph", DEFAULT_GRAPH_TEXT_SIZE),
-                // Graph is on the plane, Number line a number line, as their tools make them.
-                display: kind === "numberLine" ? ("numberLine" as const) : ("plane" as const),
+                fontSize: rememberedTextSize("equation", DEFAULT_EQUATION_FONT_SIZE),
               })
-            : kind === "geometry"
-              ? actions.addGeometry({
+            : kind === "graph" || kind === "numberLine"
+              ? actions.addGraph({
                   position,
                   size,
-                  textSize: rememberedTextSize("geometry", DEFAULT_GEOMETRY_TEXT_SIZE),
+                  functions: request.latex.trim() ? [request.latex] : [],
+                  textSize: rememberedTextSize("graph", DEFAULT_GRAPH_TEXT_SIZE),
+                  // Graph is on the plane, Number line a number line, as their tools make them.
+                  display: kind === "numberLine" ? ("numberLine" as const) : ("plane" as const),
                 })
-              : kind === "picture"
-                ? actions.addPicture({ position, size, src: request.src, alt: request.text.trim() })
-                : kind === "calculator"
-                  ? actions.addObjects([createCalculator({ position })], "Added a calculator")[0]!
-                  : kind === "tiles"
-                    ? actions.addObjects([createTiles({ position })], "Added algebra tiles")[0]!
-                    : kind === "functionSystem"
-                      ? actions.addSystem({
-                          position,
-                          fontSize: rememberedTextSize("equation", DEFAULT_EQUATION_FONT_SIZE),
-                        })
-                      : kind === "table"
-                        ? actions.addObjects([
-                            createTable({ position, fontSize: rememberedTextSize("table", DEFAULT_TABLE_FONT_SIZE) }),
-                          ])[0]!
-                        : kind === "frame"
-                          ? actions.addObjects([createFrame({ position, size, label: request.text.trim() })])[0]!
-                          : actions.addShape({ kind, position, size, text: request.text });
+              : kind === "geometry"
+                ? actions.addGeometry({
+                    position,
+                    size,
+                    textSize: rememberedTextSize("geometry", DEFAULT_GEOMETRY_TEXT_SIZE),
+                  })
+                : kind === "picture"
+                  ? actions.addPicture({ position, size, src: request.src, alt: request.text.trim() })
+                  : kind === "calculator"
+                    ? actions.addObjects([createCalculator({ position })], "Added a calculator")[0]!
+                    : kind === "tiles"
+                      ? actions.addObjects([createTiles({ position })], "Added algebra tiles")[0]!
+                      : kind === "functionSystem"
+                        ? actions.addSystem({
+                            position,
+                            fontSize: rememberedTextSize("equation", DEFAULT_EQUATION_FONT_SIZE),
+                          })
+                        : kind === "table"
+                          ? actions.addObjects([
+                              createTable({ position, fontSize: rememberedTextSize("table", DEFAULT_TABLE_FONT_SIZE) }),
+                            ])[0]!
+                          : kind === "frame"
+                            ? actions.addObjects([createFrame({ position, size, label: request.text.trim() })])[0]!
+                            : actions.addShape({ kind, position, size, text: request.text });
     setAddOpen(false);
     // Wait for the dialog to close (and the page to stop being inert) before moving focus.
     requestAnimationFrame(() => {
@@ -1681,6 +1692,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                     />
                   ) : null}
                   {placement === "formula" && canvasReady && !boardInert ? <FunctionFlyout /> : null}
+                  {placement === "note" && canvasReady && !boardInert ? <NoteFlyout onTool={chooseTool} /> : null}
                   {dock}
                 </div>
               </div>

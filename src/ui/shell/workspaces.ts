@@ -33,6 +33,7 @@ export const EVERYDAY_TOOLS: readonly AppTool[] = [
   "freehand",
   "highlighter",
   "text",
+  "note",
   "formula",
   "hand",
   "eraser",

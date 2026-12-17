@@ -58,7 +58,8 @@ import type { CanvasController } from "../../canvas";
 import { canLink } from "../../doc/links";
 import { typeName } from "../../doc/naming";
 import { TILE_GROUPS, tileName } from "../../doc/tiles";
-import type { DocObject } from "../../doc/types";
+import { NOTE_COLOR_INFO } from "../../doc/palette";
+import type { DocObject, Note } from "../../doc/types";
 import { Button } from "../base/Button";
 import { Menu, type MenuItem } from "../base/Menu";
 import { STEP_LABELS, type BoardAction, type StepAction } from "../../canvas/svg/boardActions";
@@ -546,6 +547,36 @@ export function ContextBar({
       children="Split"
     />
   );
+  // A sticky note's color: a menu of the six, each said by name (and shown by its fill), the note's own marked.
+  const noteColorMenu = () => {
+    const current = objects.every((o) => o.type === "note" && o.color === (objects[0] as Note).color)
+      ? (objects[0] as Note).color
+      : null;
+    const items: MenuItem[] = NOTE_COLOR_INFO.map((c) => ({
+      label:
+        current === c.id
+          ? `${c.name[0]!.toUpperCase()}${c.name.slice(1)} (now)`
+          : `${c.name[0]!.toUpperCase()}${c.name.slice(1)}`,
+      icon: (
+        <span
+          aria-hidden="true"
+          className="inline-block size-4 rounded-sm border border-border"
+          style={{ background: `var(--mc-note-${c.id})` }}
+        />
+      ),
+      onSelect: () => onCommand?.(`make the note ${c.name}`),
+    }));
+    return (
+      <Menu
+        key="note-color"
+        data-bar-item=""
+        tabIndex={tab(n++)}
+        icon={<Palette size={18} />}
+        items={items}
+        {...(names ? { children: "Note color" } : { iconOnly: true, "aria-label": "Note color" })}
+      />
+    );
+  };
   const textStep = () =>
     (only ? onFontSize : onFontSizes) && objects.length && objects.every(hasTextSize)
       ? ([1, -1] as const).map((d) => {
@@ -563,14 +594,18 @@ export function ContextBar({
                 const sizes = objects.map((o) => ({
                   id: o.id,
                   size: stepFontSize(
-                    (o.type === "text" || o.type === "equation" || o.type === "system" || o.type === "shape"
+                    (o.type === "text" ||
+                    o.type === "note" ||
+                    o.type === "equation" ||
+                    o.type === "system" ||
+                    o.type === "shape"
                       ? o.fontSize
                       : 20) ?? 20,
                     d,
                   ),
                 }));
                 if (only) {
-                  if (only.type !== "shape")
+                  if (only.type !== "shape" && only.type !== "note")
                     rememberTextSize(
                       only.type === "system" ? "equation" : (only.type as "text" | "equation"),
                       sizes[0]!.size,
@@ -602,6 +637,7 @@ export function ContextBar({
     listen: () => action("Listen", <Headphones size={18} />, () => onCommand!("play")),
     makeSquare: () => action("Make square", <Square size={18} />, () => onCommand!("make square")),
     editText: () => action("Edit", <Pencil size={18} />, () => canvas.current?.edit(only!.id), { primary: true }),
+    noteColor: () => noteColorMenu(),
     fillBoxes: () => action("Fill in the boxes", <Pencil size={18} />, onDetails, { primary: true }),
     boxMenu: () => boxMenu(),
     boxHint: () => action("Hint", <Lightbulb size={18} />, () => onCommand!("x box hint")),

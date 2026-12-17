@@ -20,6 +20,9 @@ import {
   type ObjectStyle,
   type Picture,
   type Point,
+  type Note,
+  type NoteColor,
+  NOTE_DEFAULT_SIZE,
   type Shape,
   type ShapeKind,
   type Size,
@@ -44,6 +47,8 @@ export const DEFAULT_STYLE: ObjectStyle = {
 };
 
 export const DEFAULT_FONT_SIZE = 28;
+/** A sticky note's writing is smaller than a text box's: a note holds a few lines. */
+export const DEFAULT_NOTE_FONT_SIZE = 22;
 export const DEFAULT_BOX_SIZE: Size = { width: 160, height: 100 };
 export const DEFAULT_LINE_LENGTH = 160;
 
@@ -67,6 +72,29 @@ export function createText(init: {
     style: DEFAULT_STYLE,
     text: init.text,
     fontSize: init.fontSize ?? DEFAULT_FONT_SIZE,
+  };
+}
+
+export function createNote(init: {
+  text?: string;
+  position: Point;
+  color?: NoteColor;
+  fontSize?: number;
+  size?: Size;
+  label?: string;
+  id?: string;
+}): Note {
+  return {
+    id: init.id ?? newId(),
+    type: "note",
+    position: init.position,
+    rotation: 0,
+    label: init.label ?? "",
+    style: DEFAULT_STYLE,
+    text: init.text ?? "",
+    fontSize: init.fontSize ?? DEFAULT_NOTE_FONT_SIZE,
+    size: init.size ?? { width: NOTE_DEFAULT_SIZE, height: NOTE_DEFAULT_SIZE },
+    color: init.color ?? "yellow",
   };
 }
 

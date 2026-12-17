@@ -8,6 +8,7 @@ import {
   DEFAULT_GRAPH_SIZE,
   DEFAULT_NUMBER_LINE_SIZE,
 } from "../doc/factories";
+import { NOTE_DEFAULT_SIZE, NOTE_MIN_SIZE } from "../doc/types";
 import { plainLetters } from "../math/mathlive-setup";
 import { Button } from "./base";
 import { focusField } from "./focusField";
@@ -99,6 +100,22 @@ export function PlacementLayer(props: {
     const zoom = view.getZoom();
     const dx = e.clientX - drag.x0;
     const dy = e.clientY - drag.y0;
+    // A sticky note: a click puts one of the usual size there, a drag draws the size.
+    if (tool === "note") {
+      if (Math.abs(dx) < CLICK_SLOP && Math.abs(dy) < CLICK_SLOP) {
+        onPlace({ kind: "note", position: start, size: { width: NOTE_DEFAULT_SIZE, height: NOTE_DEFAULT_SIZE } });
+        return;
+      }
+      onPlace({
+        kind: "note",
+        position: view.toScene(Math.min(drag.x0, e.clientX), Math.min(drag.y0, e.clientY)),
+        size: {
+          width: Math.max(NOTE_MIN_SIZE, Math.round(Math.abs(dx) / zoom)),
+          height: Math.max(NOTE_MIN_SIZE, Math.round(Math.abs(dy) / zoom)),
+        },
+      });
+      return;
+    }
     // The Graph tool's graphs are on the plane; the Number line tool's are number lines (the owner's request),
     // as long as they're dragged (their height is a row for each line, so only the drag's length counts).
     const line = tool === "numberLine";

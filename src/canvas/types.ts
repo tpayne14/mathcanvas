@@ -88,7 +88,7 @@ export interface CanvasViewProps {
   /** "Unlink from graph" on a linked table's or equation's menus (one undo step). */
   onUnlinkGraph?(id: ObjectId): void;
   /** Text or a table is being edited in place on the board (null: neither): the key hint follows it. */
-  onEditingChange?(editing: "text" | "table" | null): void;
+  onEditingChange?(editing: "text" | "note" | "table" | null): void;
   onReady?(): void;
   readonly ref?: Ref<CanvasController>;
 }

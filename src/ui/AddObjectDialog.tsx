@@ -14,6 +14,7 @@ import { TOOL_INFO } from "./tools";
 
 export type AddKind =
   | "text"
+  | "note"
   | "equation"
   | "system"
   | "functionSystem"
@@ -37,6 +38,7 @@ const KINDS: { value: AddKind; label: string; adds: string; icon: ReactNode }[] 
   { value: "line", label: "Line", adds: "line", icon: TOOL_INFO.line.icon },
   { value: "arrow", label: "Arrow", adds: "arrow", icon: TOOL_INFO.arrow.icon },
   { value: "text", label: "Text", adds: "text", icon: TOOL_INFO.text.icon },
+  { value: "note", label: "Note", adds: "sticky note", icon: TOOL_INFO.note.icon },
   { value: "equation", label: "Formula", adds: "formula", icon: TOOL_INFO.formula.icon },
   { value: "system", label: "System", adds: "system of equations", icon: TOOL_INFO.formula.icon },
   {
@@ -192,6 +194,7 @@ function AddForm({
   const isBox =
     !isLine &&
     kind !== "text" &&
+    kind !== "note" &&
     kind !== "equation" &&
     kind !== "system" &&
     kind !== "table" &&

@@ -52,6 +52,7 @@ import {
   forgetMeasuredBoxes,
   localBox,
   midpointAlong,
+  noteLayout,
   placedBox,
   rotatePoint,
   rotationCenter,
@@ -714,7 +715,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
   const [textEdit, setTextEdit] = useState<TextEdit | null>(null);
   const editing = useRef<TextEdit | null>(null);
   // The key hint at the top follows what's being edited.
-  const editingKind = tableEdit ? "table" : textEdit ? "text" : null;
+  const editingKind = tableEdit ? "table" : textEdit ? (textEdit.kind === "note" ? "note" : "text") : null;
   useEffect(() => {
     latest.current.onEditingChange?.(editingKind);
   }, [editingKind]);
@@ -757,6 +758,20 @@ export default function SvgCanvas(props: CanvasViewProps) {
         italic: obj.italic,
         underline: obj.underline,
         ...(formula !== undefined ? { formula } : {}),
+      };
+    } else if (obj?.type === "note") {
+      // Written inside the card, from its top left corner, wrapped as the card wraps it.
+      const { width, padding } = noteLayout(obj);
+      edit = {
+        id: obj.id,
+        kind: "note",
+        at: pointOnBoard(obj, { x: padding, y: padding }),
+        fontSize: obj.fontSize,
+        color: obj.style.stroke,
+        width: width - padding * 2,
+        rotation: obj.rotation,
+        value: obj.text,
+        name: `Text of ${displayName(obj)}`,
       };
     } else if (obj?.type === "shape") {
       const line = obj.kind === "line" || obj.kind === "arrow";
@@ -2197,7 +2212,10 @@ export default function SvgCanvas(props: CanvasViewProps) {
       // Enter with one text or shape selected edits its text in place (step 13); math is the app's.
       if (e.key === "Enter" && !e.shiftKey && !e.ctrlKey && !e.metaKey && selection.length === 1) {
         const only = objectOf(doc, selection[0]!);
-        if ((only?.type === "text" || only?.type === "shape") && startTextEdit.current(only.id)) {
+        if (
+          (only?.type === "text" || only?.type === "note" || only?.type === "shape") &&
+          startTextEdit.current(only.id)
+        ) {
           e.preventDefault();
           return;
         }

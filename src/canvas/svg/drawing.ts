@@ -7,7 +7,7 @@ import { getStroke } from "perfect-freehand";
 import { estimatedBounds } from "../../doc/frameActions";
 import { boundsOfPoints, type Bounds } from "../../doc/geometry";
 import { systemLatex } from "../../doc/system";
-import type { DocObject, Equation, Freehand, Point, System, WorkspaceDocument } from "../../doc/types";
+import type { DocObject, Equation, Freehand, Note, Point, System, WorkspaceDocument } from "../../doc/types";
 import { workedLatex } from "../../math/solving";
 import { toExcalidrawWidth } from "./strokeWidths";
 
@@ -158,6 +158,23 @@ export function equationSize(obj: Equation | System): { width: number; height: n
   return size;
 }
 
+/** The room round a sticky note's writing, for its font size. */
+export const notePadding = (fontSize: number) => Math.round(Math.max(10, fontSize * 0.6));
+
+/**
+ * A sticky note's card: its size, or taller when its writing needs more room (it grows downward as text is
+ * added), and the lines of its text wrapped inside the padding.
+ */
+export function noteLayout(obj: Note): { width: number; height: number; lines: string[]; padding: number } {
+  const padding = notePadding(obj.fontSize);
+  const width = Math.max(1, obj.size.width);
+  const laid = layoutText(
+    { text: obj.text, fontSize: obj.fontSize, width: Math.max(1, width - padding * 2) },
+    LINE_HEIGHT,
+  );
+  return { width, height: Math.max(obj.size.height, laid.height + padding * 2), lines: laid.lines, padding };
+}
+
 /** An object's box before rotation, relative to its `position`. Text is estimated until step 13. */
 export function localBox(obj: DocObject): Bounds {
   switch (obj.type) {
@@ -177,6 +194,10 @@ export function localBox(obj: DocObject): Bounds {
       if (measured) return { minX: 0, minY: 0, maxX: measured.width, maxY: measured.height };
       const b = estimatedBounds([obj])!;
       return { minX: 0, minY: 0, maxX: b.maxX - obj.position.x, maxY: b.maxY - obj.position.y };
+    }
+    case "note": {
+      const { width, height } = noteLayout(obj);
+      return { minX: 0, minY: 0, maxX: width, maxY: height };
     }
     case "xbox": {
       const { width, height } = xboxSize(obj.unit);

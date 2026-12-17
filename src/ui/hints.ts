@@ -15,7 +15,7 @@ export interface HintPart {
 export type Hint = readonly HintPart[];
 
 /** Something being edited in place, or a mode over the board. */
-export const EDITORS = ["text", "formula", "system", "table", "graph", "tiles", "xbox", "calculator"] as const;
+export const EDITORS = ["text", "note", "formula", "system", "table", "graph", "tiles", "xbox", "calculator"] as const;
 export type EditorKind = (typeof EDITORS)[number];
 export const MODES = ["geometry", "graphing", "solving", "background"] as const;
 export type ModeKind = (typeof MODES)[number];
@@ -49,7 +49,8 @@ export const TOOL_HINTS: Record<AppTool, Hint> = {
   line: STRAIGHT,
   freehand: [words("Drag to draw"), key("Ctrl+Z", "to undo")],
   highlighter: [words("Drag over anything to highlight it"), key("Ctrl+Z", "to undo")],
-  text: [words("Click to type"), words("Drag for a box the text wraps in")],
+  text: [words("Click to type"), words("Drag for a box the text wraps in"), words("Sticky note in the bar above")],
+  note: [words("Click for a sticky note"), words("Drag for a bigger one"), key("Enter", "puts one in the middle")],
   formula: [words("Click where the math goes"), words("then type it"), words("Function or System in the bar above")],
   graph: [words("Drag a box"), words("then type a function")],
   numberLine: [words("Drag a line"), words("then type an inequality like x > 3")],
@@ -60,6 +61,7 @@ export const TOOL_HINTS: Record<AppTool, Hint> = {
 
 export const EDITOR_HINTS: Record<EditorKind, Hint> = {
   text: [key("Enter", "new line"), key("Alt+=", "a function or formula"), key("Esc", "done")],
+  note: [key("Enter", "new line"), key("Esc", "done")],
   formula: [
     words("Type the math"),
     key("Enter", "done"),
@@ -150,6 +152,7 @@ export function hintText(hint: Hint): string {
 const TOUCH_OVERRIDES: Partial<Record<string, Hint>> = {
   selection: [words("Tap to select"), words("Drag to move"), words("Tap again for more")],
   "editing:text": [words("Type"), words("tap outside when finished")],
+  "editing:note": [words("Type"), words("tap outside when finished")],
   "editing:formula": [words("Type the math"), words("tap Done when finished")],
   "editing:system": [words("Type each function"), words("tap Add function for more"), words("tap Done when finished")],
   "editing:table": [words("Tap a cell to type"), words("tap outside when finished")],

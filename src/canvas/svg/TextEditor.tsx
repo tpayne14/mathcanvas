@@ -18,9 +18,10 @@ export interface TextEdit {
   id: ObjectId | null;
   /**
    * "text": a text object, written from its top left; "label": the text in a shape, centered on `at`;
+   * "note": the writing on a sticky note, from its top left inside the card, wrapped at `width`;
    * "name": a frame's name, one line, its baseline at `at` (Enter finishes it).
    */
-  kind: "text" | "label" | "name";
+  kind: "text" | "label" | "name" | "note";
   at: Point;
   fontSize: number;
   color: string;
@@ -76,11 +77,16 @@ function PlainTextEditor({ edit, onFinish }: { edit: TextEdit; onFinish(value: s
     color: edit.color,
     ...(edit.kind === "label"
       ? { width: edit.width, textAlign: "center", transform: `translate(-50%, -50%) rotate(${edit.rotation}deg)` }
-      : edit.kind === "name"
-        ? { transform: "translateY(-100%)", whiteSpace: "nowrap" }
-        : edit.rotation
-          ? { transform: `rotate(${edit.rotation}deg)`, transformOrigin: "0 0" }
-          : {}),
+      : edit.kind === "note"
+        ? {
+            width: edit.width,
+            ...(edit.rotation ? { transform: `rotate(${edit.rotation}deg)`, transformOrigin: "0 0" } : {}),
+          }
+        : edit.kind === "name"
+          ? { transform: "translateY(-100%)", whiteSpace: "nowrap" }
+          : edit.rotation
+            ? { transform: `rotate(${edit.rotation}deg)`, transformOrigin: "0 0" }
+            : {}),
   };
   return (
     <textarea

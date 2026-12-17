@@ -10,6 +10,7 @@ import { workspaceOf, workspaceTools } from "./workspaces";
 /** Select and Move, then the drawing tools, then Text and Formula: the tools every workspace has. */
 const POINTERS: readonly AppTool[] = ["select", "hand"];
 const DRAWING: readonly AppTool[] = ["freehand", "highlighter", "eraser"];
+// Note is reached from Text: its bar offers Text box or Sticky note (the dock has no room for another button).
 const WRITING: readonly AppTool[] = ["text", "formula"];
 
 export interface ToolDockProps {

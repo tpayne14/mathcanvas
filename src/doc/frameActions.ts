@@ -114,6 +114,8 @@ export function estimatedBounds(objects: readonly DocObject[]): Bounds | null {
         const tall = lines.length * o.fontSize * (hasInlineMath(o.text) ? 1.6 : 1.25);
         return [o.position, { x: x + longest * o.fontSize * 0.6, y: y + tall }];
       }
+      case "note":
+        return [o.position, { x: x + o.size.width, y: y + o.size.height }];
       case "equation":
         return [o.position, { x: x + Math.max(1, o.latex.length) * o.fontSize * 0.5, y: y + o.fontSize * 1.5 }];
       case "system": {

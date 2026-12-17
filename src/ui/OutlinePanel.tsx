@@ -9,6 +9,7 @@ import {
   MoveRight,
   Pencil,
   Braces,
+  StickyNote,
   Radical,
   Square,
   Grid2x2,
@@ -48,6 +49,7 @@ const ICON_SIZE = 18;
 
 function iconFor(obj: DocObject): ReactNode {
   if (obj.type === "text") return <Type size={ICON_SIZE} />;
+  if (obj.type === "note") return <StickyNote size={ICON_SIZE} />;
   if (obj.type === "freehand") return <Pencil size={ICON_SIZE} />;
   if (obj.type === "equation") return <Radical size={ICON_SIZE} />;
   if (obj.type === "system") return <Braces size={ICON_SIZE} />;
