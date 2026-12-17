@@ -9,8 +9,8 @@ The rules of the first list's "How each batch is built" apply unchanged: work on
 ## Answered or decided here
 
 - **T14 (F6 as Alt+Tab):** not possible. The operating system keeps Alt+Tab (⌘Tab on a Mac) for switching windows and a web page never receives it. F6 stays, as browsers and desktop apps use it. Told to the owner, 17 December.
-- **T23 (undo the "Close" text buttons):** the owner's sentence was cut off ("but do make sure the on iphone"). Read as: menus go back to the X icon button (accessible name and tooltip "Close"), and the X stays at the top right of its menu on every screen size, the iPhone included. Ask the owner if that reading is wrong.
-- **T5 / T22:** T5's sentence was cut off ("and should"); T22 says what is wanted, so they are built together.
+- **T23 (undo the "Close" text buttons):** the owner's sentence was cut off ("but do make sure the on iphone"). Read as: menus go back to the X icon button (accessible name and tooltip "Close"), and the X stays at the top right of its menu on every screen size, the iPhone included. Confirmed by the owner, 17 December: and in the glossary the X sits in the dialog's real top-right corner, on the title's line, never below other text.
+- **T5 / T22:** T5's sentence was cut off ("and should"); T22 says what is wanted, so they are built together (confirmed by the owner, 17 December).
 - **T9 name:** the Solve section and button become **"Step by step"** (the section) and **"Start step by step"** (the button): accurate for solving an equation and for simplifying an expression.
 
 ## Batches
