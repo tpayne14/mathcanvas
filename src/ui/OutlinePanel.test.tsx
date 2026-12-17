@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -176,7 +176,8 @@ describe("OutlinePanel", () => {
       const user = userEvent.setup();
       render(<Harness doc={written} />);
       await user.type(screen.getByRole("textbox", { name: "Find on the board" }), "freehand");
-      expect(screen.getAllByRole("option")).toHaveLength(4);
+      // Under load the last keystroke's render can land after user.type returns: wait for the filtered list.
+      await waitFor(() => expect(screen.getAllByRole("option")).toHaveLength(4));
     });
   });
 });
