@@ -5,7 +5,9 @@ import { addWithKeyboard, boardObjects, openApp } from "./helpers";
 /** Wires, shown equations and connection points while something is dragged (T5, T7, T18, T20, T21, T22, T38). */
 
 async function showEquations(page: Page) {
-  await page.getByRole("toolbar", { name: "Graph tools" }).getByRole("button", { name: "More", exact: true }).click();
+  // By keyboard: the bar's own layout (its wrapping at other font sizes) is not what these tests are about.
+  await page.getByRole("toolbar", { name: "Graph tools" }).getByRole("button", { name: "More", exact: true }).focus();
+  await page.keyboard.press("Enter");
   await page.getByRole("menuitem", { name: "Show equations" }).focus();
   await page.keyboard.press("Enter");
 }
