@@ -8,6 +8,7 @@ import {
   MoveHorizontal,
   MoveRight,
   Pencil,
+  Braces,
   Radical,
   Square,
   Grid2x2,
@@ -49,6 +50,7 @@ function iconFor(obj: DocObject): ReactNode {
   if (obj.type === "text") return <Type size={ICON_SIZE} />;
   if (obj.type === "freehand") return <Pencil size={ICON_SIZE} />;
   if (obj.type === "equation") return <Radical size={ICON_SIZE} />;
+  if (obj.type === "system") return <Braces size={ICON_SIZE} />;
   if (obj.type === "image") return <ImageIcon size={ICON_SIZE} />;
   if (obj.type === "frame") return <FrameIcon size={ICON_SIZE} />;
   if (obj.type === "geometry") return <Triangle size={ICON_SIZE} />;

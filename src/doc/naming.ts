@@ -1,5 +1,12 @@
 import { speakLatex } from "../math/speech";
-import { type DocObject, type GraphDisplay, objectOf, type ShapeKind, type WorkspaceDocument } from "./types";
+import {
+  type DocObject,
+  type System,
+  type GraphDisplay,
+  objectOf,
+  type ShapeKind,
+  type WorkspaceDocument,
+} from "./types";
 
 const KIND_NAMES: Record<ShapeKind, string> = {
   rectangle: "Rectangle",
@@ -20,6 +27,8 @@ export function typeName(
       return obj.highlighter ? "Highlight" : "Freehand drawing";
     case "equation":
       return "Equation";
+    case "system":
+      return "System";
     case "graph":
       return obj.display === "numberLine" ? "Number line" : "Graph";
     case "geometry":
@@ -56,7 +65,15 @@ export function displayName(obj: DocObject): string {
   if (label) return label;
   if (obj.type === "text") return preview(obj.text) || "Empty text";
   if (obj.type === "equation") return preview(speakLatex(obj.latex), 60) || "Empty equation";
+  if (obj.type === "system") return systemName(obj);
   return typeName(obj);
+}
+
+/** A system named by what it says: "System of 2 equations", or with its first function when it has one. */
+function systemName(obj: System): string {
+  const filled = obj.rows.filter((r) => r.latex.trim());
+  if (filled.length === 0) return "Empty system";
+  return preview(`System: ${filled.map((r) => speakLatex(r.latex)).join("; ")}`, 60);
 }
 
 /**

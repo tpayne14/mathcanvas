@@ -16,6 +16,7 @@ import {
   numberLineRows,
 } from "./factories";
 import { displayName } from "./naming";
+import { canRemoveFunction, withFunctionAdded } from "./system";
 import type {
   DocObject,
   Graph,
@@ -24,9 +25,10 @@ import type {
   GraphParameter,
   ObjectId,
   ObjectPatch,
+  SystemFunction,
   Viewport,
 } from "./types";
-import { MAX_HINTS_USED } from "./types";
+import { MAX_HINTS_USED, SYSTEM_FUNCTIONS_MAX } from "./types";
 
 /** Actions for equations and graphs (SPEC Phase 2). Each is one undoable command. */
 export interface MathActions {
@@ -41,6 +43,14 @@ export interface MathActions {
   countHint(id: ObjectId, variable: string): boolean;
   /** Changes the letter an equation is solved for. Its steps stay (they're checked for the new letter). */
   setSolveVariable(id: ObjectId, variable: string): boolean;
+  /** Changes one function of a system. One undo step. */
+  setSystemFunction(id: ObjectId, functionId: string, latex: string): boolean;
+  /** Adds an empty function to a system, at `index` (last by default); returns its id, or null (not a system, or full). */
+  addSystemFunction(id: ObjectId, index?: number): string | null;
+  /** Takes a function away from a system. A system keeps at least one, so the last can't go. */
+  removeSystemFunction(id: ObjectId, functionId: string): boolean;
+  /** Sets all of a system's functions at once (finishing editing it on the board): one undo step. */
+  setSystemRows(id: ObjectId, rows: readonly SystemFunction[]): boolean;
   setGraphFunctions(id: ObjectId, functions: readonly GraphFunction[], label?: string): boolean;
   addGraphFunction(id: ObjectId, latex: string): boolean;
   updateGraphFunction(id: ObjectId, functionId: string, change: Partial<Omit<GraphFunction, "id">>): boolean;
@@ -218,6 +228,54 @@ export function createMathActions({ get, execute, autoLabel, linked }: Context):
       return execute(
         { type: "update", id, patch: { solving: { ...obj.solving, variable } } },
         `Solving ${displayName(obj)} for ${variable}`,
+      );
+    },
+
+    setSystemFunction(id, functionId, latex) {
+      const obj = get(id);
+      if (obj?.type !== "system") return false;
+      const row = obj.rows.find((r) => r.id === functionId);
+      if (!row || row.latex === latex) return false;
+      const n = obj.rows.indexOf(row) + 1;
+      const spoken = speakLatex(latex);
+      return execute(
+        { type: "update", id, patch: { rows: obj.rows.map((r) => (r.id === functionId ? { ...r, latex } : r)) } },
+        spoken
+          ? `Changed function ${n} of ${displayName(obj)} to ${spoken}`
+          : `Cleared function ${n} of ${displayName(obj)}`,
+      );
+    },
+
+    addSystemFunction(id, index) {
+      const obj = get(id);
+      if (obj?.type !== "system") return null;
+      const next = withFunctionAdded(obj, index);
+      if (next === obj) return null;
+      const added = next.rows.find((r) => !obj.rows.some((o) => o.id === r.id))!;
+      const ok = execute(
+        { type: "update", id, patch: { rows: next.rows } },
+        `Added function ${next.rows.indexOf(added) + 1} to ${displayName(obj)}`,
+      );
+      return ok ? added.id : null;
+    },
+
+    removeSystemFunction(id, functionId) {
+      const obj = get(id);
+      if (obj?.type !== "system" || !canRemoveFunction(obj)) return false;
+      const at = obj.rows.findIndex((r) => r.id === functionId);
+      if (at < 0) return false;
+      return execute(
+        { type: "update", id, patch: { rows: obj.rows.filter((r) => r.id !== functionId) } },
+        `Deleted function ${at + 1} from ${displayName(obj)}`,
+      );
+    },
+
+    setSystemRows(id, rows) {
+      const obj = get(id);
+      if (obj?.type !== "system" || rows.length < 1 || rows.length > SYSTEM_FUNCTIONS_MAX) return false;
+      return execute(
+        { type: "update", id, patch: { rows: rows.map((r) => ({ id: r.id, latex: r.latex })) } },
+        `Changed ${displayName(obj)}`,
       );
     },
 

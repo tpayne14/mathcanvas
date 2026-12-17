@@ -4,7 +4,15 @@ import { checkLink, describeLink } from "./connections";
 import { linkedFunctions } from "./linkedFunctions";
 import { readTableRows, viewportAround } from "./tablePoints";
 import { deepEqual } from "./equality";
-import { createEquation, createGeometry, createGraph, createPicture, createShape, createText } from "./factories";
+import {
+  createEquation,
+  createGeometry,
+  createGraph,
+  createPicture,
+  createShape,
+  createSystem,
+  createText,
+} from "./factories";
 import { createGeometryActions, type GeometryActions } from "./geometryActions";
 import {
   capitalized,
@@ -111,6 +119,8 @@ export interface WorkspaceActions extends MathActions, FrameActions, GeometryAct
   addText(input: { text: string; position: Point; fontSize?: number; label?: string }): DocObject;
   addShape(input: { kind: ShapeKind; position: Point; size?: Size; text?: string; label?: string }): DocObject;
   addEquation(input: { latex: string; position: Point; fontSize?: number; label?: string }): DocObject;
+  /** Adds a system: its functions (two empty ones by default) stacked under a brace. */
+  addSystem(input: { functions?: readonly string[]; position: Point; fontSize?: number; label?: string }): DocObject;
   addGraph(input: {
     position: Point;
     functions?: readonly string[];
@@ -261,6 +271,12 @@ export function createActions(
 
     addEquation(input) {
       const obj = createEquation(input);
+      const [added] = actions.addObjects([obj]);
+      return added ?? obj;
+    },
+
+    addSystem(input) {
+      const obj = createSystem(input);
       const [added] = actions.addObjects([obj]);
       return added ?? obj;
     },

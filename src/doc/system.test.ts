@@ -1,0 +1,170 @@
+import { describe, expect, it } from "vitest";
+import { createActions } from "./actions";
+import { checkLink } from "./connections";
+import { describe as describeObject, describeInDocument, readAloudText } from "./describe";
+import { createGraph, createSystem, createTable } from "./factories";
+import { crossingPoints, equationsLinkedTo, linkedFunctions } from "./linkedFunctions";
+import { displayName } from "./naming";
+import { canRemoveFunction, systemLatex, withFunctionAdded } from "./system";
+import { SYSTEM_FUNCTIONS_MAX, type System } from "./types";
+import { validateObject } from "./validate";
+import { createWorkspaceStore } from "./store";
+import { documentOf } from "../test/documents";
+import { pointsOf } from "../canvas/svg/connectionPoints";
+
+const at = { x: 0, y: 0 };
+
+const setup = () => {
+  const store = createWorkspaceStore(
+    documentOf([
+      createGraph({ id: "g", position: at, functions: ["y=x"] }),
+      createTable({ id: "t", position: at, columns: 3 }),
+    ]),
+  );
+  const actions = createActions(store);
+  const sys = actions.addSystem({ functions: ["y=2x+1", "y=-x+7"], position: at }) as System;
+  const system = () => store.getState().doc.objects[sys.id] as System;
+  return { store, actions, sys, system };
+};
+
+describe("a system (Phase 2, P6)", () => {
+  it("starts with two empty functions, each with its own id, drawn stacked under a left brace", () => {
+    const s = createSystem({ position: at });
+    expect(s.rows).toHaveLength(2);
+    expect(new Set(s.rows.map((r) => r.id)).size).toBe(2);
+    expect(systemLatex(createSystem({ position: at, functions: ["y=2x+1", "x+y=7"] }))).toBe(
+      "\\begin{cases}y=2x+1\\\\x+y=7\\end{cases}",
+    );
+    expect(systemLatex(s)).toContain("\\placeholder{}");
+  });
+
+  it("adds and removes functions, each one undo step, and always keeps one", () => {
+    const { actions, store, sys, system } = setup();
+    const id = actions.addSystemFunction(sys.id)!;
+    expect(
+      system()
+        .rows.map((r) => r.id)
+        .at(-1),
+    ).toBe(id);
+    expect(system().rows).toHaveLength(3);
+    expect(actions.setSystemFunction(sys.id, id, "y=3")).toBe(true);
+    expect(system().rows[2]!.latex).toBe("y=3");
+    expect(actions.setSystemFunction(sys.id, id, "y=3")).toBe(false);
+    expect(actions.removeSystemFunction(sys.id, id)).toBe(true);
+    expect(system().rows).toHaveLength(2);
+    actions.undo();
+    expect(system().rows).toHaveLength(3);
+    expect(store.getState().past.at(-1)?.label).toMatch(/y=3|Changed|Added/);
+    expect(actions.removeSystemFunction(sys.id, system().rows[0]!.id)).toBe(true);
+    expect(actions.removeSystemFunction(sys.id, system().rows[0]!.id)).toBe(true);
+    expect(system().rows).toHaveLength(1);
+    expect(canRemoveFunction(system())).toBe(false);
+    expect(actions.removeSystemFunction(sys.id, system().rows[0]!.id)).toBe(false);
+    expect(system().rows).toHaveLength(1);
+  });
+
+  it("is full at its largest size", () => {
+    let s = createSystem({ position: at });
+    while (s.rows.length < SYSTEM_FUNCTIONS_MAX) s = withFunctionAdded(s);
+    expect(withFunctionAdded(s)).toBe(s);
+    const { actions, sys } = setup();
+    for (let i = 0; i < SYSTEM_FUNCTIONS_MAX; i++) actions.addSystemFunction(sys.id);
+    expect(actions.addSystemFunction(sys.id)).toBeNull();
+  });
+
+  it("is named and described in words", () => {
+    const { sys, actions, system } = setup();
+    expect(displayName(system())).toBe("System 1");
+    expect(describeObject(system())).toBe(
+      "System of 2 equations: y equals 2 x plus 1; y equals minus x plus 7 at (0, 0)",
+    );
+    expect(readAloudText(system())).toMatch(/^System of 2 equations: y equals 2 x plus 1/);
+    const empty = actions.addSystem({ position: at });
+    expect(describeObject(empty)).toMatch(/^System of 2 equations, empty at/);
+    expect(sys.type).toBe("system");
+  });
+
+  it("is saved and loaded through the document check", () => {
+    const { system } = setup();
+    expect(validateObject(JSON.parse(JSON.stringify(system())), system().id)).toEqual(system());
+    const bad = { ...system(), rows: [] };
+    expect(() => validateObject(bad, system().id)).toThrow(/1 to 12 functions/);
+    const twice = { ...system(), rows: [system().rows[0], system().rows[0]] };
+    expect(() => validateObject(twice, system().id)).toThrow(/same id/);
+    expect(() => validateObject({ ...system(), rows: [{ id: "a" }] }, system().id)).toThrow();
+  });
+
+  describe("linked to a graph", () => {
+    it("joins a graph through one port and puts every function on it, after the graph's own", () => {
+      const { actions, sys, store } = setup();
+      expect(pointsOf(store.getState().doc, sys.id, false)).toHaveLength(1);
+      expect(actions.connect({ from: { object: sys.id }, to: { object: "g" } }).ok).toBe(true);
+      const doc = store.getState().doc;
+      expect(equationsLinkedTo(doc, "g").map((o) => o.id)).toEqual([sys.id]);
+      const shown = linkedFunctions(doc, doc.objects.g as never);
+      expect(shown.map((f) => f.latex)).toEqual(["y=2x+1", "y=-x+7"]);
+      expect(new Set(shown.map((f) => f.id)).size).toBe(2);
+      expect(new Set(shown.map((f) => f.color)).size).toBe(2);
+      // The lines cross, where the graph marks it.
+      expect(crossingPoints(doc, "g").map((p) => p.name)).toEqual(["(2, 5)"]);
+      expect(describeInDocument(doc, doc.objects.g!)).toContain(
+        "Shows y equals 2 x plus 1 and y equals minus x plus 7",
+      );
+    });
+
+    it("follows the functions as they are added, changed and removed, and keeps the others' ids and colors", () => {
+      const { actions, sys, store, system } = setup();
+      actions.connect({ from: { object: sys.id }, to: { object: "g" } });
+      const shown = () => {
+        const doc = store.getState().doc;
+        return linkedFunctions(doc, doc.objects.g as never);
+      };
+      const before = shown();
+      const extra = actions.addSystemFunction(sys.id)!;
+      actions.setSystemFunction(sys.id, extra, "y=4");
+      expect(shown().map((f) => f.latex)).toEqual(["y=2x+1", "y=-x+7", "y=4"]);
+      actions.removeSystemFunction(sys.id, system().rows[0]!.id);
+      expect(shown().map((f) => f.latex)).toEqual(["y=-x+7", "y=4"]);
+      expect(shown()[0]!.id).toBe(before[1]!.id);
+      // An empty function adds nothing.
+      actions.setSystemFunction(sys.id, extra, "");
+      expect(shown().map((f) => f.latex)).toEqual(["y=-x+7"]);
+    });
+
+    it("unlinking takes them all away, and deleting either end drops the link, undo bringing both back", () => {
+      const { actions, sys, store } = setup();
+      const link = { from: { object: sys.id }, to: { object: "g" } };
+      actions.connect(link);
+      const count = () => linkedFunctions(store.getState().doc, store.getState().doc.objects.g as never).length;
+      expect(count()).toBe(2);
+      expect(actions.disconnect(link)).toBe(true);
+      expect(count()).toBe(0);
+      actions.undo();
+      expect(count()).toBe(2);
+      actions.remove([sys.id]);
+      expect(count()).toBe(0);
+      expect(store.getState().doc.links).toBeUndefined();
+      actions.undo();
+      expect(count()).toBe(2);
+      actions.remove(["g"]);
+      expect(store.getState().doc.links).toBeUndefined();
+      actions.undo();
+      expect(count()).toBe(2);
+    });
+
+    it("refuses a number line and a table column, with the reason", () => {
+      const { actions, sys, store } = setup();
+      const line = actions.addGraph({ position: at, display: "numberLine", functions: ["x>3"] });
+      expect(checkLink(store.getState().doc, { from: { object: sys.id }, to: { object: line.id } })).toMatchObject({
+        ok: false,
+        reason: expect.stringContaining("a system follows a graph"),
+      });
+      expect(
+        checkLink(store.getState().doc, { from: { object: sys.id }, to: { object: "t", column: 1 } }),
+      ).toMatchObject({
+        ok: false,
+        reason: "A table column can be filled from a graph's function, not from a system.",
+      });
+    });
+  });
+});

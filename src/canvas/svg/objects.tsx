@@ -704,6 +704,7 @@ function drawing(obj: DocObject): ReactNode {
     case "geometry":
       return drawGeometry(obj);
     case "equation":
+    case "system":
     case "graph": {
       const b = localBox(obj);
       return <rect data-part="box" width={b.maxX - b.minX} height={b.maxY - b.minY} fill="none" />;

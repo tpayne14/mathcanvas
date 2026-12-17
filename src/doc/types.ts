@@ -151,6 +151,26 @@ export interface Equation extends ObjectBase {
   readonly graphLink?: ObjectId;
 }
 
+/** One function of a system: its own id (stable as others are added and removed) and its LaTeX. */
+export interface SystemFunction {
+  readonly id: string;
+  readonly latex: string;
+}
+
+/** The most functions a system holds, and the fewest (it always has one). */
+export const SYSTEM_FUNCTIONS_MAX = 12;
+
+/**
+ * A system (Phase 2, P6): several functions (its `rows`) on the board, stacked under a left brace. Linked to a graph (by a
+ * `links` entry, like an equation) it puts all its functions on that graph. Each function is a LaTeX string with a
+ * stable id, so a graph's linked function for it keeps its color as others are added or taken away.
+ */
+export interface System extends ObjectBase {
+  readonly type: "system";
+  readonly rows: readonly SystemFunction[];
+  readonly fontSize: number;
+}
+
 /** One step written while solving an equation: the whole equation as it stands after it, as LaTeX. */
 export interface SolveStep {
   readonly id: string;
@@ -715,7 +735,19 @@ export interface Calculator extends ObjectBase {
 }
 
 export type DocObject =
-  TextBlock | Shape | Freehand | Equation | Graph | Geometry | Picture | Frame | Table | Tiles | XBox | Calculator;
+  | TextBlock
+  | Shape
+  | Freehand
+  | Equation
+  | System
+  | Graph
+  | Geometry
+  | Picture
+  | Frame
+  | Table
+  | Tiles
+  | XBox
+  | Calculator;
 export type ObjectType = DocObject["type"];
 
 /** One page of a board (roadmap 2.12): a lesson is a set of them. */
@@ -815,6 +847,7 @@ export type ObjectPatch = Omit<
     Editable<Shape> &
     Editable<Freehand> &
     Editable<Equation> &
+    Editable<System> &
     Editable<Graph> &
     Editable<Geometry> &
     Editable<Picture> &
