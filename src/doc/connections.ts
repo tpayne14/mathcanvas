@@ -57,16 +57,21 @@ export function checkLink(doc: WorkspaceDocument, link: Link): LinkCheck {
   if (!target) return no(`There's no object “${to.object}” on the board.`);
   const existing = linksOf(doc);
 
-  if (source.type === "equation" && target.type === "graph") {
+  if ((source.type === "equation" || source.type === "system") && target.type === "graph") {
+    const whole = source.type === "system" ? "A system" : "An equation";
     if (
       from.function !== undefined ||
       from.column !== undefined ||
       to.function !== undefined ||
       to.column !== undefined
     )
-      return no("An equation joins a graph as a whole.");
+      return no(`${whole} joins a graph as a whole.`);
     if (target.display === "numberLine")
-      return no("A number line can't show an equation: an equation follows a graph.");
+      return no(
+        source.type === "system"
+          ? "A number line can't show a system: a system follows a graph."
+          : "A number line can't show an equation: an equation follows a graph.",
+      );
     return {
       ok: true,
       kind: "equation",
@@ -110,10 +115,12 @@ export function checkLink(doc: WorkspaceDocument, link: Link): LinkCheck {
 
   const name = (type: string) => (type === "graph" ? "a graph" : `${/^[aeiou]/.test(type) ? "an" : "a"} ${type}`);
   if (source.type === "table" && target.type === "table") return no("A table can't link to another table.");
-  if (target.type === "table" && source.type === "equation")
-    return no("A table column can be filled from a graph's function, not from an equation.");
+  if (target.type === "table" && (source.type === "equation" || source.type === "system"))
+    return no(
+      `A table column can be filled from a graph's function, not from ${source.type === "system" ? "a system" : "an equation"}.`,
+    );
   return no(
-    `Nothing links ${name(source.type)} to ${name(target.type)}: only an equation to a graph, a graph's function to a table column, and a table column to a graph.`,
+    `Nothing links ${name(source.type)} to ${name(target.type)}: only an equation or a system to a graph, a graph's function to a table column, and a table column to a graph.`,
   );
 }
 

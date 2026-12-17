@@ -15,7 +15,15 @@ import { effectiveTable, readTableRows, skippedNote, tablesLinkedTo } from "./ta
 import { describeTiles } from "./tiles";
 import { describeCalculator } from "./calculator";
 import { describeXbox } from "./xbox";
-import { isLineKind, objectOf, type DocObject, type Shape, type Table, type WorkspaceDocument } from "./types";
+import {
+  isLineKind,
+  objectOf,
+  type DocObject,
+  type Shape,
+  type System,
+  type Table,
+  type WorkspaceDocument,
+} from "./types";
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
@@ -93,6 +101,8 @@ function describeUncached(obj: DocObject): string {
       const steps = describeSolving(obj.latex, obj.solving);
       return `Equation at ${formatPoint(obj.position)}${style}${rotation}${content}${steps ? `. ${steps.replace(/\.$/, "")}` : ""}`;
     }
+    case "system":
+      return `${describeSystem(obj)} at ${formatPoint(obj.position)}${style}${rotation}`;
     case "graph":
       return `${describeGraph(obj)}. Placed at ${formatPoint(obj.position)}${rotation}`;
     case "geometry":
@@ -139,6 +149,13 @@ function shownObject(doc: WorkspaceDocument, obj: DocObject): DocObject {
   return obj.type === "table" ? effectiveTable(doc, obj) : obj;
 }
 
+/** "System of 2 equations: y equals 2 x plus 1; y equals x plus 3" (the ones with something written in them). */
+export function describeSystem(obj: System): string {
+  const filled = obj.rows.filter((r) => r.latex.trim());
+  const what = `System of ${plural(obj.rows.length, "equation")}`;
+  return filled.length ? `${what}: ${filled.map((r) => speakLatex(r.latex)).join("; ")}` : `${what}, empty`;
+}
+
 /**
  * What a graph and a table linked to it say about the link (Phase 2, steps G2 and G3): a graph, how many points
  * each linked table plots on it ("3 points from Table 1"); a table, the graph it is plotted on, whether its y
@@ -151,9 +168,12 @@ export function graphLinkPhrase(doc: WorkspaceDocument, obj: DocObject): string 
       return `${n === 0 ? "no points yet" : plural(n, "point")} from ${displayName(table)}`;
     });
     // Each linked equation with something in it, said as it is now: "Shows y equals 2 x plus 1".
-    const shows = equationsLinkedTo(doc, obj.id)
-      .filter((eq) => eq.latex.trim())
-      .map((eq) => (eq.label.trim() ? `${eq.label.trim()}, ${speakLatex(eq.latex)}` : speakLatex(eq.latex)));
+    const shows = equationsLinkedTo(doc, obj.id).flatMap((eq) => {
+      if (eq.type === "system") return eq.rows.filter((r) => r.latex.trim()).map((r) => speakLatex(r.latex));
+      return eq.latex.trim()
+        ? [eq.label.trim() ? `${eq.label.trim()}, ${speakLatex(eq.latex)}` : speakLatex(eq.latex)]
+        : [];
+    });
     const crossing = crossingPoints(doc, obj.id).map((p) => `The two lines cross at ${p.name}`);
     // Which function fills which table column, said as it is made: "Table 1, column y: filled from Graph 1, function 2".
     const fills = effectiveLinks(doc)
@@ -167,6 +187,11 @@ export function graphLinkPhrase(doc: WorkspaceDocument, obj: DocObject): string 
     ]
       .filter(Boolean)
       .join(". ");
+  }
+  if (obj.type === "system") {
+    const joined = effectiveLinks(doc).filter((l) => l.from.object === obj.id);
+    const graph = joined[0] ? objectOf(doc, joined[0].to.object) : undefined;
+    return graph?.type === "graph" ? `Linked to ${displayName(graph)}, which shows all its functions` : "";
   }
   if (obj.type === "equation") {
     const mats = doc.order
@@ -236,6 +261,8 @@ function readAloudBase(obj: DocObject): string {
       return withMathAs(obj.text, speakLatex).trim() || "Empty text";
     case "equation":
       return workedSpeech(obj.latex, obj.solving);
+    case "system":
+      return `${describeSystem(obj)}.`;
     case "graph":
       return `${displayName(obj)}. ${describeGraph(obj)}.`;
     case "geometry":

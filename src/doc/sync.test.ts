@@ -15,6 +15,7 @@ import {
   createGraph,
   createPicture,
   createShape,
+  createSystem,
   createTable,
 } from "./factories";
 import type { WorkspaceStore } from "./store";
@@ -820,6 +821,65 @@ describe("links under concurrent edits", () => {
           });
           expect(net.waiting).toHaveLength(0);
           expectConverged(stores);
+        },
+      ),
+      { numRuns: RUNS, endOnFailure: true },
+    );
+  });
+});
+
+describe("systems under concurrent edits (P6)", () => {
+  const board = () => {
+    const at = { x: 0, y: 0 };
+    return documentOf([
+      createGraph({ id: "g", position: at, functions: ["y=x"] }),
+      createSystem({ id: "s", position: at, functions: ["y=2x+1", "y=x"] }),
+    ]);
+  };
+
+  it("random function edits, links, deletes, undos and redos end the same on three stores, with a system's rows always sound", () => {
+    // Each step: which store, then: 0 undo, 1 redo, 2 add a function, 3 remove one, 4 type in one, 5 connect or
+    // disconnect the system and the graph, 6 delete the system or the graph, 7 deliver some updates.
+    const op = fc.tuple(fc.nat(2), fc.nat(7), fc.nat(9));
+    fc.assert(
+      fc.property(
+        fc.array(op, { minLength: 1, maxLength: 24 }),
+        fc.uniqueArray(fc.integer({ min: 1, max: 2 ** 32 - 1 }), { minLength: 3, maxLength: 3 }),
+        fc.gen(),
+        (ops, ids, g) => {
+          const net = new Network();
+          const stores = [net.join(board(), ids[0]), net.join(undefined, ids[1]), net.join(undefined, ids[2])];
+          const actions = stores.map((s) => createActions(s));
+          net.hold();
+          for (const [who, kind, pick] of ops) {
+            const state = stores[who]!.getState();
+            const act = actions[who]!;
+            const system = state.doc.objects.s;
+            const rows = system?.type === "system" ? system.rows : [];
+            if (kind === 0) state.undo();
+            else if (kind === 1) state.redo();
+            else if (kind === 2) act.addSystemFunction("s", pick % 4);
+            else if (kind === 3 && rows.length) act.removeSystemFunction("s", rows[pick % rows.length]!.id);
+            else if (kind === 4 && rows.length) act.setSystemFunction("s", rows[pick % rows.length]!.id, `y=${pick}x`);
+            else if (kind === 5) {
+              const link = { from: { object: "s" }, to: { object: "g" } };
+              if (pick % 2) act.connect(link);
+              else act.disconnect(link);
+            } else if (kind === 6) act.remove([pick % 2 ? "s" : "g"].filter((id) => state.doc.objects[id]));
+            else net.deliver({ choose: (messages) => g(() => fc.shuffledSubarray([...messages])) });
+          }
+          net.deliver({
+            choose: (messages) =>
+              g(() => fc.shuffledSubarray([...messages], { minLength: messages.length, maxLength: messages.length })),
+          });
+          expect(net.waiting).toHaveLength(0);
+          const doc = expectConverged(stores);
+          const system = doc.objects.s;
+          if (system?.type === "system") {
+            expect(system.rows.length).toBeGreaterThanOrEqual(1);
+            expect(new Set(system.rows.map((r) => r.id)).size).toBe(system.rows.length);
+          }
+          for (const link of linksOf(doc)) expect(linkHolds(doc, link)).toBe(true);
         },
       ),
       { numRuns: RUNS, endOnFailure: true },

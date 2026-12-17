@@ -23,6 +23,7 @@ import {
   type Shape,
   type ShapeKind,
   type Size,
+  type System,
   type Table,
   type TileCounts,
   type Tiles,
@@ -356,6 +357,27 @@ export function createEquation(init: {
     label: init.label ?? "",
     style: DEFAULT_STYLE,
     latex: init.latex,
+    fontSize: init.fontSize ?? DEFAULT_EQUATION_FONT_SIZE,
+  };
+}
+
+export function createSystem(init: {
+  /** The LaTeX of each function; two empty ones if none are given. */
+  functions?: readonly string[];
+  position: Point;
+  fontSize?: number;
+  label?: string;
+  id?: string;
+}): System {
+  const latexes = init.functions?.length ? init.functions : ["", ""];
+  return {
+    id: init.id ?? newId(),
+    type: "system",
+    position: init.position,
+    rotation: 0,
+    label: init.label ?? "",
+    style: DEFAULT_STYLE,
+    rows: latexes.map((latex) => ({ id: newId(), latex })),
     fontSize: init.fontSize ?? DEFAULT_EQUATION_FONT_SIZE,
   };
 }

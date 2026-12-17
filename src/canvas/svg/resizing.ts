@@ -208,6 +208,7 @@ export function cornerPoint(obj: DocObject, corner: Corner): Point {
 export const keepsProportions = (obj: DocObject) =>
   obj.type === "text" ||
   obj.type === "equation" ||
+  obj.type === "system" ||
   obj.type === "geometry" ||
   obj.type === "tiles" ||
   obj.type === "xbox" ||
@@ -275,6 +276,7 @@ export function resizeChange(obj: DocObject, r: Resize): ObjectChange | null {
   }
   switch (obj.type) {
     case "text":
+    case "system":
     case "equation": {
       // Any size, not only whole ones, so the text grows smoothly with the pointer, as in Excalidraw. One
       // scale, kept above what the font and the wrap width can go down to, so the writing and its box
@@ -288,7 +290,7 @@ export function resizeChange(obj: DocObject, r: Resize): ObjectChange | null {
       const scaled = { ...obj, fontSize, ...(width ? { width } : {}) };
       const b = localBox(scaled);
       const size =
-        obj.type === "equation"
+        obj.type === "equation" || obj.type === "system"
           ? equationSize(scaled as typeof obj)
           : { width: b.maxX - b.minX, height: b.maxY - b.minY };
       let position = { x: r.middle.x - size.width / 2, y: r.middle.y - size.height / 2 };

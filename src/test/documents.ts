@@ -5,6 +5,7 @@
 import fc from "fast-check";
 import {
   createEquation,
+  createSystem,
   createFrame,
   createTable,
   createTiles,
@@ -221,6 +222,7 @@ const KIND_TYPES: readonly DocObject["type"][] = [
   "shape",
   "freehand",
   "equation",
+  "system",
   "graph",
   "geometry",
   "image",
@@ -258,6 +260,13 @@ function objectKinds(id: string): fc.Arbitrary<DocObject>[] {
         ? { solving: { variable: "x", steps: [{ id: "s1", latex: "2x=4" }], ...(hintsUsed ? { hintsUsed } : {}) } }
         : {}),
     })),
+    fc
+      .tuple(common, fc.array(latex, { minLength: 1, maxLength: 4 }), fc.constantFrom(20, 28, 40))
+      .map(([c, rows, fontSize]) => ({
+        ...withCommon(createSystem({ id, functions: rows, position: c.position, label: c.label, fontSize }), c),
+        // Ids from the position, so a run's systems are always the same.
+        rows: rows.map((l, i) => ({ id: `r${i}`, latex: l })),
+      })),
     fc
       .tuple(common, fc.subarray(["y=2x+1", "y=x^2", "y=mx+b", "x>3"], { maxLength: 3 }), graphExtras)
       .map(([c, functions, extras]) => {

@@ -1,8 +1,8 @@
 import { effectiveLinks } from "./connections";
 import { crossingOf } from "../math/systems";
-import { rowsOf, isSystemLatex } from "../math/systemRows";
+import { rowsOf, isSystemLatex, joinRows } from "../math/systemRows";
 import { createGraphFunction } from "./factories";
-import type { Equation, Graph, GraphFunction, GraphPoint, ObjectId, WorkspaceDocument } from "./types";
+import type { Equation, System, Graph, GraphFunction, GraphPoint, ObjectId, WorkspaceDocument } from "./types";
 import { objectOf } from "./types";
 
 /**
@@ -17,8 +17,11 @@ export const LINKED_FUNCTION_PREFIX = "equation:";
 
 export const isLinkedFunctionId = (id: string) => id.startsWith(LINKED_FUNCTION_PREFIX);
 
-/** The equations in the document linked to this graph, in the board's order. */
-export function equationsLinkedTo(doc: WorkspaceDocument, graphId: ObjectId): Equation[] {
+/**
+ * The equations and systems in the document linked to this graph, in the board's order. A system is linked as a
+ * whole, through its one port, and puts each of its functions on the graph.
+ */
+export function equationsLinkedTo(doc: WorkspaceDocument, graphId: ObjectId): (Equation | System)[] {
   const joined = new Set(
     effectiveLinks(doc)
       .filter((l) => l.to.object === graphId && l.to.function === undefined && l.to.column === undefined)
@@ -26,7 +29,7 @@ export function equationsLinkedTo(doc: WorkspaceDocument, graphId: ObjectId): Eq
   );
   return doc.order.flatMap((id) => {
     const obj = objectOf(doc, id);
-    return obj?.type === "equation" && joined.has(id) ? [obj] : [];
+    return (obj?.type === "equation" || obj?.type === "system") && joined.has(id) ? [obj] : [];
   });
 }
 
@@ -42,11 +45,19 @@ export function linkedFunctions(
 ): GraphFunction[] {
   return (
     equationsLinkedTo(doc, graph.id)
-      .map((eq) => ({ id: eq.id, latex: draft?.id === eq.id ? draft.latex : eq.latex }))
+      .flatMap((eq) =>
+        eq.type === "system"
+          ? // A system adds one function for each of its rows, in its own order, with ids that stay as rows come and go.
+            eq.rows
+              .map((row) => ({ id: `${eq.id}:${row.id}`, latex: draft?.id === row.id ? draft.latex : row.latex }))
+              .filter((row) => row.latex.trim())
+              .map((row) => ({ ...row, whole: true }))
+          : [{ id: eq.id, latex: draft?.id === eq.id ? draft.latex : eq.latex, whole: false }],
+      )
       .filter((eq) => eq.latex.trim())
       // A system of equations adds one function for each of its equations: both lines are drawn.
       .flatMap((eq) =>
-        isSystemLatex(eq.latex)
+        !eq.whole && isSystemLatex(eq.latex)
           ? rowsOf(eq.latex)
               .filter((row) => row.trim())
               .map((row, n) => ({ id: `${eq.id}:${n + 1}`, latex: row }))
@@ -70,8 +81,9 @@ export const isCrossingId = (id: string) => id.startsWith(CROSSING_PREFIX);
  */
 export function crossingPoints(doc: WorkspaceDocument, graphId: ObjectId): GraphPoint[] {
   return equationsLinkedTo(doc, graphId).flatMap((eq) => {
-    if (!isSystemLatex(eq.latex)) return [];
-    const at = crossingOf(eq.latex);
+    const latex = eq.type === "system" ? joinRows(eq.rows.map((r) => r.latex).filter((l) => l.trim())) : eq.latex;
+    if (!isSystemLatex(latex)) return [];
+    const at = crossingOf(latex);
     if (!at) return [];
     return [
       {

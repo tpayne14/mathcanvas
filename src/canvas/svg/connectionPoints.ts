@@ -39,12 +39,14 @@ export function pointsOf(doc: WorkspaceDocument, id: ObjectId, rows: boolean): C
   const obj = objectOf(doc, id);
   if (!obj) return [];
   const box = placedBox(obj);
-  if (obj.type === "equation") {
+  if (obj.type === "equation" || obj.type === "system") {
+    // A system has one port that carries all its functions.
     return [
       {
         port: { object: id },
         at: at(obj, box.maxX, (box.minY + box.maxY) / 2),
-        name: `Output of ${displayName(obj)}`,
+        name:
+          obj.type === "system" ? `Output of ${displayName(obj)}, all its functions` : `Output of ${displayName(obj)}`,
       },
     ];
   }
@@ -113,7 +115,10 @@ export function refusalBetween(doc: WorkspaceDocument, a: Port, b: Port): string
   const second = checkLink(doc, { from: b, to: a });
   if (first.ok || second.ok) return "";
   // An equation's end only goes out and a graph's only comes in; say the reason for the order that reads naturally.
-  const outOnly = (p: Port) => objectOf(doc, p.object)?.type === "equation" || p.function !== undefined;
+  const outOnly = (p: Port) => {
+    const type = objectOf(doc, p.object)?.type;
+    return type === "equation" || type === "system" || p.function !== undefined;
+  };
   return outOnly(a) || !outOnly(b) ? first.reason : second.reason;
 }
 

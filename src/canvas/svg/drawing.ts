@@ -6,7 +6,8 @@ import { hasInlineMath } from "../../doc/inlineMath";
 import { getStroke } from "perfect-freehand";
 import { estimatedBounds } from "../../doc/frameActions";
 import { boundsOfPoints, type Bounds } from "../../doc/geometry";
-import type { DocObject, Equation, Freehand, Point, WorkspaceDocument } from "../../doc/types";
+import { systemLatex } from "../../doc/system";
+import type { DocObject, Equation, Freehand, Point, System, WorkspaceDocument } from "../../doc/types";
 import { workedLatex } from "../../math/solving";
 import { toExcalidrawWidth } from "./strokeWidths";
 
@@ -142,8 +143,8 @@ function textMathSize(obj: { text: string; fontSize: number }): { width: number;
  * board measures it (`measureEquation`), so its glyphs, focus ring and bounds agree on both boards. Kept
  * per LaTeX and size, since measuring lays the markup out in the page.
  */
-export function equationSize(obj: Equation): { width: number; height: number } {
-  const latex = workedLatex(obj.latex, obj.solving);
+export function equationSize(obj: Equation | System): { width: number; height: number } {
+  const latex = obj.type === "system" ? systemLatex(obj) : workedLatex(obj.latex, obj.solving);
   const key = `${obj.fontSize}|${latex}`;
   let size = equationSizes.get(key);
   if (!size) {
@@ -160,7 +161,8 @@ export function equationSize(obj: Equation): { width: number; height: number } {
 /** An object's box before rotation, relative to its `position`. Text is estimated until step 13. */
 export function localBox(obj: DocObject): Bounds {
   switch (obj.type) {
-    case "equation": {
+    case "equation":
+    case "system": {
       const { width, height } = equationSize(obj);
       return { minX: 0, minY: 0, maxX: width, maxY: height };
     }

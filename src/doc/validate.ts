@@ -50,6 +50,7 @@ import {
   withPages,
   TABLE_MAX_ROWS,
   MAX_HINTS_USED,
+  SYSTEM_FUNCTIONS_MAX,
 } from "./types";
 import { canLink, webLink } from "./links";
 import { constraintFits, isConstraintKind } from "../math/geoConstraints";
@@ -580,6 +581,22 @@ function object(value: unknown, path: string, expectedId: string): DocObject {
         ...(o.solving === undefined ? {} : { solving: solving(o.solving, `${path}.solving`) }),
         ...(o.graphLink === undefined ? {} : { graphLink: string(o.graphLink, `${path}.graphLink`) }),
       };
+    case "system": {
+      const rows = list(o.rows, `${path}.rows`, (r, p) => {
+        const row = record(r, p);
+        return { id: string(row.id, `${p}.id`), latex: string(row.latex, `${p}.latex`) };
+      });
+      if (rows.length < 1 || rows.length > SYSTEM_FUNCTIONS_MAX)
+        fail(`${path}.rows`, `should hold 1 to ${SYSTEM_FUNCTIONS_MAX} functions.`);
+      if (new Set(rows.map((r) => r.id)).size !== rows.length)
+        fail(`${path}.rows`, "has two functions with the same id.");
+      return {
+        ...base,
+        type: "system",
+        rows,
+        fontSize: o.fontSize === undefined ? DEFAULT_EQUATION_FONT_SIZE : finite(o.fontSize, `${path}.fontSize`),
+      };
+    }
     case "graph":
       return {
         ...base,
