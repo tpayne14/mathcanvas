@@ -452,7 +452,7 @@ test.describe("voice commands", () => {
     await addWithKeyboard(page, { kind: "Text", text: "Size me", x: 100, y: 100 });
     const size = async () => ((await boardObjects(page))[0] as unknown as { fontSize: number }).fontSize;
     const start = await size();
-    await talk(page, "press make text bigger");
+    await talk(page, "press bigger text");
     await expect.poll(size).toBeGreaterThan(start);
     await talk(page, "press more");
     await expect(page.getByRole("menu")).toBeVisible();

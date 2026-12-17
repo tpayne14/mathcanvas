@@ -1,5 +1,5 @@
 import type { MathfieldElement } from "mathlive";
-import { Keyboard, MapPin } from "lucide-react";
+import { Keyboard, Volume2 } from "lucide-react";
 import { useEffect, useId, useRef } from "react";
 import { plainLetters } from "../../math/mathlive-setup";
 import { Button } from "../base";
@@ -104,10 +104,11 @@ export function MathField({ label, value, onInput, onCommit, hint, fieldRef }: M
           onClick={showKeyboard}
         />
         <Button
-          icon={<MapPin size={20} />}
+          icon={<Volume2 size={20} />}
           iconOnly
-          aria-label={`Where am I in ${label}`}
-          tooltip="Say where the cursor is (Alt + W)"
+          // A speaker, as the top bar's Read aloud has (the owner, 17 December 2026, T2): it reads the formula out.
+          aria-label={`Read out where the cursor is in ${label}`}
+          tooltip="Read the formula out, and say where the cursor is (Alt + W)"
           onClick={() => {
             const field = ref.current;
             if (!field) return;

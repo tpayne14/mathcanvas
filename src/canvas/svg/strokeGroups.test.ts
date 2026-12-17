@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createFreehand, createShape } from "../../doc/factories";
 import type { DocObject, Freehand } from "../../doc/types";
-import { groupName, groupStrokes } from "./strokeGroups";
+import { GAP_FACTOR, groupName, groupStrokes, MIN_GAP } from "./strokeGroups";
 
 /** A stroke: a 20 by 40 scribble at x, y. */
 function stroke(id: string, x: number, y = 0, extra: Partial<Freehand["style"]> & { highlighter?: boolean } = {}) {
@@ -51,8 +51,17 @@ describe("grouping pen strokes for the list", () => {
   });
 
   it("chains strokes: each only needs to be near another in the group", () => {
-    const row = Array.from({ length: 10 }, (_, i) => stroke(`s${i}`, i * 55));
+    const row = Array.from({ length: 10 }, (_, i) => stroke(`s${i}`, i * 38));
     expect(ids(row)).toEqual([row.map((s) => s.id)]);
+  });
+
+  it("does not group strokes a little too far apart: the reach is half what it was (T13)", () => {
+    // 20 wide strokes 55 apart leave a gap of 35: the old reach (the stroke's 40 height) caught it, half of it (20) does not.
+    expect(ids([stroke("a", 0), stroke("b", 55)])).toEqual([]);
+    // A gap of 15 (inside the half reach) still groups.
+    expect(ids([stroke("a", 0), stroke("b", 35)])).toEqual([["a", "b"]]);
+    expect(GAP_FACTOR).toBe(0.5);
+    expect(MIN_GAP).toBe(12);
   });
 
   it("is fast with hundreds of strokes and still groups them", () => {

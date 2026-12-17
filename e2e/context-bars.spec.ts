@@ -105,7 +105,7 @@ test.describe("the context bars", () => {
     await expect(page.getByRole("menu")).toHaveCount(0);
   });
 
-  test("a text bar has A+ and A−, and a shape with words has them too, with Edit text (items 12, 17)", async ({
+  test("a text bar has Bigger text and Smaller text (Word-style A with a caret, T16), and a shape with words has them too, with Edit text (items 12, 17)", async ({
     page,
   }) => {
     await openApp(page);
@@ -113,7 +113,7 @@ test.describe("the context bars", () => {
     let bar = page.getByRole("toolbar", { name: "Rectangle tools" });
     // Colors are always there; text options only once there are words in it.
     await expect(bar.getByRole("button", { name: /^Black/ })).toBeVisible();
-    await expect(bar.getByRole("button", { name: /^A\+/ })).toHaveCount(0);
+    await expect(bar.getByRole("button", { name: "Bigger text" })).toHaveCount(0);
     await bar.getByRole("button", { name: "More", exact: true }).click();
     await page.keyboard.press("Escape");
     await focusBoard(page);
@@ -123,15 +123,20 @@ test.describe("the context bars", () => {
     bar = page.getByRole("toolbar", { name: "Rectangle tools" });
     await expect(bar.getByRole("button", { name: "Edit text", exact: true })).toBeVisible();
     const size = async () => ((await boardObjects(page))[0] as unknown as { fontSize?: number }).fontSize;
-    await bar.getByRole("button", { name: "A+, make text bigger" }).click();
+    await bar.getByRole("button", { name: "Bigger text", exact: true }).click();
     await expect.poll(size).toBe(28);
-    await bar.getByRole("button", { name: "A\u2212, make text smaller" }).click();
+    await bar.getByRole("button", { name: "Smaller text", exact: true }).click();
     await expect.poll(size).toBe(20);
     // The same two on a formula.
     await addWithKeyboard(page, { kind: "Formula", latex: "x+1" });
     const formula = page.getByRole("toolbar", { name: "Equation tools" });
-    await expect(formula.getByRole("button", { name: "A+, make text bigger" })).toHaveText("A+");
-    await expect(formula.getByRole("button", { name: "A\u2212, make text smaller" })).toHaveText("A\u2212");
+    // Icons, not the letters "A+" and "A−": an A with a caret up, and a smaller A with a caret down.
+    const bigger = formula.getByRole("button", { name: "Bigger text", exact: true });
+    const smaller = formula.getByRole("button", { name: "Smaller text", exact: true });
+    await expect(bigger).toHaveText("");
+    await expect(smaller).toHaveText("");
+    await expect(bigger.locator("svg[data-icon=bigger-text]")).toBeVisible();
+    await expect(smaller.locator("svg[data-icon=smaller-text]")).toBeVisible();
   });
 
   test("Move and resize shows only with a motor setting, and arrows nudge the selection (item 13)", async ({
@@ -215,7 +220,7 @@ test.describe("the context bars", () => {
     await expect(bar.getByRole("group", { name: "Color" })).toBeVisible();
     await expect(bar.getByRole("group", { name: "Fill" })).toHaveCount(0);
     await expect(bar.getByRole("group", { name: "Line width" })).toHaveCount(0);
-    await expect(bar.getByRole("button", { name: /make text bigger/i })).toHaveCount(0);
+    await expect(bar.getByRole("button", { name: "Bigger text" })).toHaveCount(0);
     await bar.getByRole("button", { name: "Red" }).click();
     const strokes = async () =>
       (await boardObjects(page)).map((o) => (o as unknown as { style: { stroke: string } }).style.stroke);

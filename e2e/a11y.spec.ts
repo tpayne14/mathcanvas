@@ -400,6 +400,9 @@ test.describe("layout and targets", () => {
     // Moving through the outline and the details scrolls only the sidebar.
     await outlineItems(page).first().focus();
     await page.keyboard.press("End");
+    // The drawers are never open together (T24): opening Details closes the List.
+    await page.getByRole("button", { name: "Details", exact: true }).click();
+    await expect(page.locator("#outline-region")).toBeHidden();
     await page.locator("#details-region math-field").first().focus();
     expect(await shift()).toEqual(still);
     expect(await scrollsInside()).toEqual({ down: true, sideways: false });

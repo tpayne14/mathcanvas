@@ -112,10 +112,9 @@ test.describe("a board saved with an old system", () => {
   }) => {
     await openSaved(page, OLD_BOARD);
     await page.locator('[data-object-id="old"]').first().click();
-    await page
-      .getByRole("toolbar", { name: "System of equations tools" })
-      .getByRole("button", { name: "Add function" })
-      .click();
+    // Add function is no longer in the bar (T44); the command box makes the same change.
+    await page.getByRole("combobox", { name: "What would you like to do?" }).fill("add a function to the system");
+    await page.keyboard.press("Enter");
     await expect.poll(async () => (await systems(page))[0]?.rows.length).toBe(3);
     await page.reload();
     await expect(page.getByRole("button", { name: "Shapes" })).toBeEnabled({ timeout: 30_000 });

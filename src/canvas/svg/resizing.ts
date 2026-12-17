@@ -73,10 +73,11 @@ export function handleLayout(obj: DocObject, view: Viewport, target: number): Ha
   // "Up" and "down" on the object, turned with it.
   const a = (obj.rotation * Math.PI) / 180;
   const up = { x: Math.sin(a), y: -Math.cos(a) };
-  const away = target + HANDLE_GAP;
   const topMiddle = { x: (tl.x + tr.x) / 2, y: (tl.y + tr.y) / 2 };
-  // A corner handle reaches target / 2 past the box, so the rotation handle clears it by the gap.
-  const reach = target / 2 + away;
+  // The rotation handle is close to the top edge (the owner, 17 December 2026, T15: its distance was too far, 52 px
+  // clear of the edge, now 30). The side handle in the middle of that edge reaches target / 2 above it, so the
+  // rotation handle's middle is a target and a gap above the edge: 8 px clear of that handle, and of the corners.
+  const reach = target + HANDLE_GAP;
   const mid = (p: ScreenPoint, q: ScreenPoint) => ({ x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 });
   const roomy = (p: ScreenPoint, q: ScreenPoint) => Math.hypot(q.x - p.x, q.y - p.y) >= 2 * target + 2 * HANDLE_GAP;
   const which = sidesOf(obj);

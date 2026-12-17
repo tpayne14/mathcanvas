@@ -82,5 +82,12 @@ export function ShellKeyHint({ context }: { context: HintContext | null }) {
   const scan = scanning === "off" ? [] : scanningHint(scanning, nextKey, selectKey);
   const hint = dwell || scan.length ? [...scan, ...(dwell ? DWELL_HINT : []), ...(own ?? [])] : own;
   if (!on || !hint) return null;
-  return <KeyHint hint={hint} max={phone ? 2 : undefined} className="-my-1 mx-auto truncate py-1" testId="key-hint" />;
+  return (
+    <KeyHint
+      hint={hint}
+      max={phone ? 2 : undefined}
+      className="relative z-(--mc-z-hint) -my-1 mx-auto truncate py-1"
+      testId="key-hint"
+    />
+  );
 }

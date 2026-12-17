@@ -34,7 +34,7 @@ const pageNow = (ws: Workspace) =>
 const listed = () =>
   within(screen.getByRole("list", { name: "Pages of this board", hidden: true }))
     .getAllByRole("button", { hidden: true })
-    .map((b) => b.textContent);
+    .map((b) => b.querySelector(".sr-only")?.textContent);
 
 describe("the pages panel (List drawer)", () => {
   it("on a one-page board has nothing to go to, and Add a page makes the second", async () => {
@@ -62,8 +62,13 @@ describe("the pages panel (List drawer)", () => {
     const toggle = screen.getByRole("button", { name: "Pages, Page 3 of 3" });
     await user.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "true");
-    expect(listed()).toEqual(["Page 1", "Warm-up (page 2)", "Page 3, this page"]);
+    expect(listed()).toEqual(["Page 1", "Page 2, Warm-up", "Page 3, this page"]);
     expect(screen.getByRole("button", { name: "Page 3, this page" })).toHaveAttribute("aria-current", "page");
+    // Shown as an ordered list, "1. Page name", with no "(page 2)" after the name (T35).
+    expect(screen.getByRole("list", { name: "Pages of this board" }).tagName).toBe("OL");
+    expect(document.body.textContent).toContain("1. Page 1");
+    expect(document.body.textContent).toContain("2. Warm-up");
+    expect(document.body.textContent).not.toMatch(/\(page \d+\)/i);
     await user.click(screen.getByRole("button", { name: "Page 1" }));
     expect(pageNow(ws)).toBe("Page 1");
     // Enter on Next page, as a switch or a keyboard does.
@@ -86,7 +91,7 @@ describe("the pages panel (List drawer)", () => {
     await user.click(screen.getByRole("button", { name: "Move this page earlier" }));
     expect(pagesOf(ws.store.getState().doc)[0]!.name).toBe("Practice");
     expect(screen.getByRole("button", { name: "Move this page earlier" })).toHaveAttribute("aria-disabled", "true");
-    expect(listed()[0]).toBe("Practice (page 1), this page");
+    expect(listed()[0]).toBe("Page 1, Practice, this page");
 
     // Deleting asks first: Cancel keeps the page, and the confirm button takes it away.
     await user.click(screen.getByRole("button", { name: "Delete this page" }));

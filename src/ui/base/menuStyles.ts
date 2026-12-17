@@ -6,7 +6,9 @@ import { FOCUS_RING, TRANSITION, UNAVAILABLE } from "./styles";
  * icon, the words, the key at the end in `muted`; groups split by a hairline; deleting last, in `danger`.
  */
 export const MENU_PANEL = [
-  "flex w-max min-w-58 flex-col gap-(--mc-size-gap) p-1.5",
+  // Never taller than the screen: at large text sizes the rows scroll inside the panel, and every one stays
+  // reachable by mouse, touch, keyboard (focus scrolls to it) and switch (the owner, 17 December 2026, T4).
+  "flex max-h-[calc(100dvh-1rem)] w-max min-w-58 flex-col gap-(--mc-size-gap) overflow-y-auto overscroll-contain p-1.5",
   "rounded-(--mc-radius-lg) border border-solid border-line bg-bg shadow-(--mc-shadow)",
   FOCUS_RING,
 ].join(" ");

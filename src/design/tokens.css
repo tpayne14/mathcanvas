@@ -84,6 +84,7 @@
   --mc-ease: cubic-bezier(0.2, 0, 0, 1);
 
   /* Layers, lowest first */
+  --mc-z-hint: 1; /* the key hint: under every bar, menu and panel, so a context bar is never hard to read over it */
   --mc-z-dock: 5;
   --mc-z-bar: 20; /* the contextual bar */
   --mc-z-top: 35; /* the top bar: above the drawers, so the Aa panel and menus it opens are not covered by them */

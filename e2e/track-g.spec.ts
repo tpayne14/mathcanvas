@@ -113,7 +113,7 @@ test.describe("Track G at the largest buttons, in every theme", () => {
       await expect(page.locator("html")).toHaveAttribute("data-targets", "largest");
       const dialog = await formulaDialog(page);
       await page.keyboard.press("ArrowLeft");
-      await expect(dialog.getByRole("button", { name: /^Where am I in / })).toBeVisible();
+      await expect(dialog.getByRole("button", { name: /^Read out where the cursor is in / })).toBeVisible();
       await expectAccessible(page, testInfo, `track-g-field-${theme}`);
     });
   }
@@ -160,12 +160,12 @@ test.describe("Track G with two switches only", () => {
     await key("4");
     await choose(page, "Done typing");
     await choose(page, "Add object");
-    await choose(page, "Add object, part 3", /^Where am I in /);
+    await choose(page, "Add object, part 3", /^Read out where the cursor is in /);
     await expect.poll(() => ask(page)).toMatch(/^You are in 4.*The whole formula: .*three quarter/);
     // Out of the denominator with the keyboard's Right key, and ask again: now it is the whole formula.
     await key("Right");
     await choose(page, "Done typing");
-    await choose(page, "Add object", "Add object, part 3", /^Where am I in /);
+    await choose(page, "Add object", "Add object, part 3", /^Read out where the cursor is in /);
     await expect.poll(() => ask(page)).toMatch(/^The whole formula: .*three quarter/);
     expect(await presses(page)).toBe(0);
   });
@@ -202,7 +202,7 @@ test.describe("Track G with dwell only", () => {
         .poll(() => field.evaluate((f: HTMLElement & { value: string }) => f.value), slow)
         .toContain(value.slice(0, 5));
     }
-    await rest(dialog.getByRole("button", { name: /^Where am I in / }));
+    await rest(dialog.getByRole("button", { name: /^Read out where the cursor is in / }));
     await expect.poll(() => ask(page), slow).toMatch(/^You are in .*The whole formula: /);
     expect(await presses(page)).toBe(0);
   });

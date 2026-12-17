@@ -362,7 +362,7 @@ function PalettePanel(props: {
   onPick(color: string): void;
 }) {
   const { id, kind: title, value, dark, anchor, heading, onClose, onPick } = props;
-  const [at, setAt] = useState<{ left: number; bottom: number } | null>(null);
+  const [at, setAt] = useState<{ left: number; bottom: number; maxHeight: number } | null>(null);
   // The one swatch Tab reaches (roving focus): the last one focused, else the chosen color.
   const [cursor, setCursor] = useState<string | null>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -385,6 +385,8 @@ function PalettePanel(props: {
     setAt({
       left: Math.max(8, Math.min(b.left, window.innerWidth - width - 8)),
       bottom: window.innerHeight - b.top + 8,
+      // Above the anchor there may be little room at a large text size: it scrolls (T4).
+      maxHeight: Math.max(120, b.top - 16),
     });
   }, [anchor, narrow]);
 
@@ -446,8 +448,8 @@ function PalettePanel(props: {
       role="group"
       aria-label={title === "Fill" ? "Fill colors" : "Colors"}
       data-testid="more-colors"
-      className="fixed z-(--mc-z-bar) rounded-(--mc-radius-lg) border border-line bg-bg p-2 shadow-(--mc-shadow)"
-      style={at ? { left: at.left, bottom: at.bottom } : undefined}
+      className="fixed z-(--mc-z-bar) overflow-y-auto overscroll-contain rounded-(--mc-radius-lg) border border-line bg-bg p-2 shadow-(--mc-shadow)"
+      style={at ? { left: at.left, bottom: at.bottom, maxHeight: at.maxHeight } : undefined}
     >
       {heading ? (
         <p data-testid="palette-heading" className="m-0 mb-1 px-1 text-(length:--mc-text-sm) font-bold">

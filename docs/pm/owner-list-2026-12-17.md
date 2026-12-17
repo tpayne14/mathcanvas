@@ -17,15 +17,15 @@ The rules of the first list's "How each batch is built" apply unchanged: work on
 
 ### T-A. Context bars and layers (Sonnet)
 
-- [ ] **T1.** The key hint line is always below the context bar, menus and panels (z-order: hint under every floating UI). Context bars are always on top of the board's hint and tooltips' neighbors.
-- [ ] **T6.** The context bar (and every floating bar, menu and panel) consumes every pointer event over it: a double click on a bar button never reaches an object under it. Stop propagation on pointer down/up/click/dblclick at the bar's root; e2e: double-click a bar button over another object, that object doesn't start editing.
-- [ ] **T3.** In context bars, the toggle buttons (bold, italic, underline, show/hide and the like) sit together in one group on one line, keeping the fixed widths of item 7.
-- [ ] **T19.** While dragging a wire or connecting by clicks, the context bar is hidden; it comes back when the wire is done or cancelled.
-- [ ] **T44.** The System of Equations context bar no longer has "Add function" and "Delete function" (they stay in its edit menu).
-- [ ] **T17.** The frame's "Empty frame" is renamed **"Drop objects from frame"** with an icon that doesn't look like a download (for example objects leaving a box, outward arrows from a frame). Tooltip and accessible name match.
-- [ ] **T16.** Text size buttons look like Microsoft Word's: a capital A with a small ^ (bigger) and a slightly smaller A with a small ˅ (smaller). Accessible names stay "Bigger text" / "Smaller text"; drop the "A+"/"A−" text.
-- [ ] **T15.** The rotation handle sits closer to the object's top edge (about half its current distance, still 8 px clear of the resize handles).
-- [ ] **T47.** On a phone the context bar is never under the top bars: the space it may use starts below the top bar and command box (and ends above the dock). Keep item 61 (never over the object): try above, then below, then beside, then a scrolled bar.
+- [x] **T1.** The key hint line is always below the context bar, menus and panels (z-order: hint under every floating UI). Context bars are always on top of the board's hint and tooltips' neighbors.
+- [x] **T6.** The context bar (and every floating bar, menu and panel) consumes every pointer event over it: a double click on a bar button never reaches an object under it. Stop propagation on pointer down/up/click/dblclick at the bar's root; e2e: double-click a bar button over another object, that object doesn't start editing.
+- [x] **T3.** In context bars, the toggle buttons (bold, italic, underline, show/hide and the like) sit together in one group on one line, keeping the fixed widths of item 7.
+- [x] **T19.** While dragging a wire or connecting by clicks, the context bar is hidden; it comes back when the wire is done or cancelled.
+- [x] **T44.** The System of Equations context bar no longer has "Add function" and "Delete function" (they stay in its edit menu).
+- [x] **T17.** The frame's "Empty frame" is renamed **"Drop objects from frame"** with an icon that doesn't look like a download (for example objects leaving a box, outward arrows from a frame). Tooltip and accessible name match.
+- [x] **T16.** Text size buttons look like Microsoft Word's: a capital A with a small ^ (bigger) and a slightly smaller A with a small ˅ (smaller). Accessible names stay "Bigger text" / "Smaller text"; drop the "A+"/"A−" text.
+- [x] **T15.** The rotation handle sits closer to the object's top edge (about half its current distance, still 8 px clear of the resize handles).
+- [x] **T47.** On a phone the context bar is never under the top bars: the space it may use starts below the top bar and command box (and ends above the dock). Keep item 61 (never over the object): try above, then below, then beside, then a scrolled bar.
 
 ### T-B. Wires and shown equations (Sonnet)
 
@@ -38,16 +38,16 @@ The rules of the first list's "How each batch is built" apply unchanged: work on
 
 ### T-C. Menus, panels and the board (Sonnet)
 
-- [ ] **T4.** At large text sizes, options menus (⋯), right-click menus and flyouts scroll when they don't fit, with every item reachable by mouse, touch, keyboard and switch. Fix it once in the shared menu/popover code.
-- [ ] **T10.** On small screens the glossary keeps its desktop layout: the word list on the left, the meaning on the right. The word list scrolls on its own, independently of the meaning.
-- [ ] **T23.** Menus and dialogs go back to the X icon button for closing (accessible name and tooltip "Close"), always at the top right of the menu, on every screen size. Do it in the shared component item 59 made.
-- [ ] **T24.** The list drawer and the details drawer are never open at once: opening one closes the other.
-- [ ] **T35.** Pages are listed as an ordered list, "1. Page name", "2. Other page", without "(Page 1)" in the name. Reading aloud says "Page 1, Page name".
-- [ ] **T8.** The zoom controls float on their own, without the shared container, in the same places. The zoom percentage button is the same width as the others: show the percentage in a smaller (still ≥14 px) font, or round it to fit the target, with the full value in its tooltip and name.
-- [ ] **T41.** A multi-selection shows one box around all the selected objects (the group's bounds), as well as each object's own outline.
-- [ ] **T39.** With the grid on, graphs have an opaque background (the board color) so the board grid doesn't show through.
-- [ ] **T13.** Pen stroke grouping (P3) uses a smaller distance, about half today's, so strokes a little apart aren't grouped. Adjust its tests.
-- [ ] **T2.** The Add Object menu's Formula "read aloud" button gets a speaker icon (as the top bar's read-aloud), not a location pin. Tooltip and name say what it does.
+- [x] **T4.** At large text sizes, options menus (⋯), right-click menus and flyouts scroll when they don't fit, with every item reachable by mouse, touch, keyboard and switch. Fix it once in the shared menu/popover code.
+- [x] **T10.** On small screens the glossary keeps its desktop layout: the word list on the left, the meaning on the right. The word list scrolls on its own, independently of the meaning.
+- [x] **T23.** Menus and dialogs go back to the X icon button for closing (accessible name and tooltip "Close"), always at the top right of the menu, on every screen size. Do it in the shared component item 59 made.
+- [x] **T24.** The list drawer and the details drawer are never open at once: opening one closes the other.
+- [x] **T35.** Pages are listed as an ordered list, "1. Page name", "2. Other page", without "(Page 1)" in the name. Reading aloud says "Page 1, Page name".
+- [x] **T8.** The zoom controls float on their own, without the shared container, in the same places. The zoom percentage button is the same width as the others: show the percentage in a smaller (still ≥14 px) font, or round it to fit the target, with the full value in its tooltip and name.
+- [x] **T41.** A multi-selection shows one box around all the selected objects (the group's bounds), as well as each object's own outline.
+- [x] **T39.** With the grid on, graphs have an opaque background (the board color) so the board grid doesn't show through.
+- [x] **T13.** Pen stroke grouping (P3) uses a smaller distance, about half today's, so strokes a little apart aren't grouped. Adjust its tests.
+- [x] **T2.** The Add Object menu's Formula "read aloud" button gets a speaker icon (as the top bar's read-aloud), not a location pin. Tooltip and name say what it does.
 
 ### T-D. The calculator (Sonnet)
 

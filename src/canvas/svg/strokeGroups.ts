@@ -10,9 +10,9 @@ import { drawnBounds } from "./drawing";
  * A union-find over the strokes' boxes, found with a sweep along the board, keeps it fast with hundreds of strokes.
  */
 
-/** The nearest two boxes of one group may be: this much of the taller stroke, never less than `MIN_GAP`. */
-export const GAP_FACTOR = 1;
-export const MIN_GAP = 24;
+/** The nearest two boxes of one group may be: this much of the taller stroke, never less than `MIN_GAP` (half of what they were, T13: strokes a little apart are no longer caught). */
+export const GAP_FACTOR = 0.5;
+export const MIN_GAP = 12;
 
 export interface StrokeGroup {
   /** The strokes, in the order they were given (the first heads the group). */

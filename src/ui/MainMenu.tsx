@@ -78,6 +78,8 @@ export function MainMenu({ items, footer }: { items: readonly MenuItem[]; footer
         id={panelId}
         data-testid="main-menu"
         hidden={!open}
+        // Hangs below the button, so it may only be as tall as what is left of the screen (it scrolls).
+        style={{ maxHeight: "calc(100dvh - 5.5rem)" }}
         className={`absolute top-full left-0 z-40 mt-3 max-w-[calc(100vw-2rem)] min-w-70 ${MENU_PANEL}`}
       >
         {items.map((item) => (

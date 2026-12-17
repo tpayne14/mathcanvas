@@ -96,16 +96,18 @@ test.describe("the contextual bar", () => {
     await page.keyboard.up("Shift");
   });
 
-  test("A+ and A− change a text's size; the frame's Empty frame frees what is inside", async ({ page }) => {
+  test("Bigger text and Smaller text change a text's size; the frame's Drop objects from frame frees what is inside", async ({
+    page,
+  }) => {
     await addText(page);
     const bar = page.getByRole("toolbar", { name: "Text tools" });
     const size = async () => ((await boardObjects(page))[0] as unknown as { fontSize: number }).fontSize;
     const start = await size();
-    // The buttons read "A+" and "A−", and are named for what they do.
-    const bigger = bar.getByRole("button", { name: "A+, make text bigger", exact: true });
-    const smaller = bar.getByRole("button", { name: "A\u2212, make text smaller", exact: true });
-    await expect(bigger).toHaveText("A+");
-    await expect(smaller).toHaveText("A\u2212");
+    // The buttons are icons (an A with a caret), and are named for what they do.
+    const bigger = bar.getByRole("button", { name: "Bigger text", exact: true });
+    const smaller = bar.getByRole("button", { name: "Smaller text", exact: true });
+    await expect(bigger).toHaveText("");
+    await expect(smaller).toHaveText("");
     await bigger.click();
     await expect.poll(size).toBeGreaterThan(start);
     await smaller.click();
@@ -119,11 +121,11 @@ test.describe("the contextual bar", () => {
     await expect(frameBar.getByRole("button", { name: "Put in a frame" })).toHaveCount(0);
     const inFrame = async () => (await boardObjects(page)).filter((o) => (o as { frameId?: string }).frameId).length;
     await expect.poll(inFrame).toBe(1);
-    await frameBar.getByRole("button", { name: "Empty frame" }).click();
+    await frameBar.getByRole("button", { name: "Drop objects from frame" }).click();
     await expect.poll(inFrame).toBe(0);
     expect(await lastAnnouncement(page)).toMatch(/Took everything out of the frame/);
     // Nothing is left in it: the button goes.
-    await expect(frameBar.getByRole("button", { name: "Empty frame" })).toHaveCount(0);
+    await expect(frameBar.getByRole("button", { name: "Drop objects from frame" })).toHaveCount(0);
     await page.getByRole("button", { name: "Undo" }).click();
     await expect.poll(inFrame).toBe(1);
   });

@@ -44,8 +44,10 @@ describe("handles", () => {
       { x: 300, y: 200 },
       { x: 100, y: 200 },
     ]);
-    // Half a handle above the corner handles' tops, plus the gap, plus half its own.
-    expect(layout.rotate).toEqual({ x: 200, y: 100 - 22 - 44 - HANDLE_GAP });
+    // A handle and a gap above the top edge: 8 px clear of the middle side handle (which reaches half a handle above it).
+    expect(layout.rotate).toEqual({ x: 200, y: 100 - 44 - HANDLE_GAP });
+    const side = layout.sides.find((h) => h.side === "n")!;
+    expect(side.at.y - 22 - (layout.rotate!.y + 22)).toBe(HANDLE_GAP);
   });
 
   it("stay on the corners however small the object is on screen (the owner's request)", () => {
@@ -56,7 +58,7 @@ describe("handles", () => {
   it("turn with the object, and a frame has no rotation handle", () => {
     const turned = handleLayout(rect(90), at100, 44);
     // Turned 90° about its middle (200, 150), "up" points right.
-    expect(turned.rotate!.x).toBeCloseTo(200 + 50 + 22 + 44 + HANDLE_GAP);
+    expect(turned.rotate!.x).toBeCloseTo(200 + 50 + 44 + HANDLE_GAP);
     expect(turned.rotate!.y).toBeCloseTo(150);
     const frame = createFrame({ position: { x: 0, y: 0 }, size: { width: 300, height: 200 } });
     expect(handleLayout(frame, at100, 44).rotate).toBeNull();
