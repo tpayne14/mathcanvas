@@ -53,13 +53,17 @@ export function CalculatorEditor(props: {
     el.mathVirtualKeyboardPolicy = bigKeyboardChosen() ? "manual" : "auto";
     const text = () => latexToCalculatorText(el.value).slice(0, CALCULATOR_MAX_INPUT);
     let lastText = text();
+    // The sum that could not be worked out: its problem stays until the text changes from it.
+    let failedText: string | null = null;
     const finish = (byKeyboard: boolean) => {
       if (finished.current) return;
       finished.current = true;
       handlers.current.onDone(text(), byKeyboard);
     };
     const calculateNow = () => {
-      const r = handlers.current.onCalculate(text());
+      const typed = text();
+      const r = handlers.current.onCalculate(typed);
+      failedText = r.ok ? null : typed;
       setProblem(r.ok ? "" : r.message);
       if (r.ok) {
         el.value = "";
@@ -71,7 +75,7 @@ export function CalculatorEditor(props: {
     const onInput = () => {
       // MathLive also sends an input event for keys that change nothing (Enter): the problem stays then.
       const now = text();
-      if (now === lastText) return;
+      if (now === lastText || now === failedText) return;
       lastText = now;
       setProblem("");
       setPreview(previewOf(handlers.current.calc, now));
