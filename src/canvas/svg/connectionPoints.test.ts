@@ -3,7 +3,18 @@ import { portKey } from "../../doc/connections";
 import { createEquation, createGraph, createSystem, createTable } from "../../doc/factories";
 import type { Graph, Port, WorkspaceDocument } from "../../doc/types";
 import { documentOf } from "../../test/documents";
-import { allPoints, labelsOf, linkBetween, offeredFrom, pointsOf, refusalBetween } from "./connectionPoints";
+import {
+  allPoints,
+  labelsOf,
+  linkBetween,
+  offeredFrom,
+  PORT_GAP_PX,
+  PORT_RADIUS_PX,
+  pointsOf,
+  refusalBetween,
+  setLabelExtent,
+  setLabelZoom,
+} from "./connectionPoints";
 
 const at = { x: 0, y: 0 };
 const board = () =>
@@ -91,8 +102,52 @@ describe("function labels (P2)", () => {
     const first = labelsOf(moved as typeof doc, "g")[0]!;
     expect(first.side).toBe("top");
     const point = pointsOf(moved as typeof doc, "g", true).find((p) => portKey(p.port) === portKey(first.port!))!;
-    expect(point.at).toEqual(first.at);
+    expect(point.at).toEqual(first.portAt);
     expect(point.at.y).toBeLessThan(0);
+  });
+
+  it("T18: a label sits against the graph and its connection point is on the outer side, past the box", () => {
+    setLabelZoom(1);
+    const g = doc.objects.g as Graph;
+    const box = {
+      minX: g.position.x,
+      maxX: g.position.x + g.size.width,
+      minY: g.position.y,
+      maxY: g.position.y + g.size.height,
+    };
+    const right = labelsOf(doc, "g")[0]!;
+    // Against the graph: its box starts a few units from the edge, never a point's width away.
+    expect(right.at.x - box.maxX).toBeLessThanOrEqual(10);
+    expect(right.portAt.x).toBeGreaterThan(right.at.x);
+    expect(right.portAt.y).toBe(right.at.y);
+    // A measured label puts the point just past its real width, at any zoom.
+    setLabelExtent("g", g.functions[0]!.id, 100, 44);
+    expect(labelsOf(doc, "g")[0]!.portAt.x - right.at.x).toBe(100 + PORT_GAP_PX + PORT_RADIUS_PX);
+    setLabelZoom(2);
+    expect(labelsOf(doc, "g")[0]!.portAt.x - right.at.x).toBe((100 + PORT_GAP_PX + PORT_RADIUS_PX) / 2);
+    setLabelZoom(1);
+    // On the top and left the point is past the box on that side, not between box and graph.
+    const place = (side: "top" | "left") =>
+      ({
+        ...doc,
+        objects: { ...doc.objects, g: { ...g, labelPlaces: { [g.functions[0]!.id]: { side, t: 0.5 } } } },
+      }) as typeof doc;
+    const top = labelsOf(place("top"), "g")[0]!;
+    expect(top.portAt.y).toBeLessThan(top.at.y);
+    expect(top.at.y).toBeLessThan(box.minY);
+    const left = labelsOf(place("left"), "g")[0]!;
+    expect(left.portAt.x).toBeLessThan(left.at.x);
+    expect(left.at.x).toBeLessThan(box.minX);
+  });
+
+  it("T5: every point says which way is out of its object, so its hit area can sit outside it", () => {
+    expect(pointsOf(doc, "e", false)[0]!.out).toEqual({ x: 1, y: 0 });
+    expect(pointsOf(doc, "g", false)[0]!.out.x).toBeLessThan(0);
+    expect(
+      pointsOf(doc, "g", true)
+        .slice(1)
+        .every((p) => p.out.x > 0),
+    ).toBe(true);
   });
 
   it("include the functions of a linked system, labelled and moved the same way but with no output point", () => {

@@ -9,8 +9,8 @@ The rules of the first list's "How each batch is built" apply unchanged: work on
 ## Answered or decided here
 
 - **T14 (F6 as Alt+Tab):** not possible. The operating system keeps Alt+Tab (⌘Tab on a Mac) for switching windows and a web page never receives it. F6 stays, as browsers and desktop apps use it. Told to the owner, 17 December.
-- **T23 (undo the "Close" text buttons):** the owner's sentence was cut off ("but do make sure the on iphone"). Read as: menus go back to the X icon button (accessible name and tooltip "Close"), and the X stays at the top right of its menu on every screen size, the iPhone included. Ask the owner if that reading is wrong.
-- **T5 / T22:** T5's sentence was cut off ("and should"); T22 says what is wanted, so they are built together.
+- **T23 (undo the "Close" text buttons):** the owner's sentence was cut off ("but do make sure the on iphone"). Read as: menus go back to the X icon button (accessible name and tooltip "Close"), and the X stays at the top right of its menu on every screen size, the iPhone included. Confirmed by the owner, 17 December: and in the glossary the X sits in the dialog's real top-right corner, on the title's line, never below other text.
+- **T5 / T22:** T5's sentence was cut off ("and should"); T22 says what is wanted, so they are built together (confirmed by the owner, 17 December).
 - **T9 name:** the Solve section and button become **"Step by step"** (the section) and **"Start step by step"** (the button): accurate for solving an equation and for simplifying an expression.
 
 ## Batches
@@ -29,12 +29,12 @@ The rules of the first list's "How each batch is built" apply unchanged: work on
 
 ### T-B. Wires and shown equations (Sonnet)
 
-- [ ] **T5, T22.** Connection points are small (like Godot's or Blender's node editors: a dot about 10 px across, with a hit area that still meets the target size), placed at the object's edge so they never cover the function's text. With Accessible sizes or Largest, they keep today's size.
-- [ ] **T7.** While dragging a wire, the wire is drawn from the start point to the pointer in real time.
-- [ ] **T38.** Moving (or resizing) an object with wires: the wires follow in real time, not after the drop.
-- [ ] **T20.** Moving a graph: its shown equations move with it in real time.
-- [ ] **T21.** Dragging a shown equation: it snaps while dragging (shows where it will land) instead of only on drop.
-- [ ] **T18.** A shown equation snapped to a graph's side sits against the graph; its connection point is on the outer side, not between the equation and the graph.
+- [x] **T5, T22.** Connection points are small (like Godot's or Blender's node editors: a dot about 10 px across, with a hit area that still meets the target size), placed at the object's edge so they never cover the function's text. With Accessible sizes or Largest, they keep today's size.
+- [x] **T7.** While dragging a wire, the wire is drawn from the start point to the pointer in real time.
+- [x] **T38.** Moving (or resizing) an object with wires: the wires follow in real time, not after the drop.
+- [x] **T20.** Moving a graph: its shown equations move with it in real time.
+- [x] **T21.** Dragging a shown equation: it snaps while dragging (shows where it will land) instead of only on drop.
+- [x] **T18.** A shown equation snapped to a graph's side sits against the graph; its connection point is on the outer side, not between the equation and the graph.
 
 ### T-C. Menus, panels and the board (Sonnet)
 
