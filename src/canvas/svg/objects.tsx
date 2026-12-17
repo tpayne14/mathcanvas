@@ -409,6 +409,7 @@ function drawXBox(obj: XBox): ReactNode {
 
 /** A table's headings row is shaded lightly, as tables of values are in textbooks. */
 import { readTableRows } from "../../doc/tablePoints";
+import { isAcross, shownCells } from "../../doc/table";
 
 const TABLE_HEADING_FILL = "#eef1f5";
 
@@ -418,8 +419,11 @@ const TABLE_HEADING_FILL = "#eef1f5";
  */
 function drawTable(obj: Table): ReactNode {
   const { width, height } = obj.size;
-  const rows = obj.cells.length;
-  const columns = obj.cells[0]?.length ?? 0;
+  // Drawn as shown: for "across" the stored cells are turned round, so the headings are the first column.
+  const across = isAcross(obj);
+  const shown = shownCells(obj);
+  const rows = shown.length;
+  const columns = shown[0]?.length ?? 0;
   if (!rows || !columns) return null;
   const w = width / columns;
   const h = height / rows;
@@ -429,9 +433,9 @@ function drawTable(obj: Table): ReactNode {
       <clipPath id={clip}>
         <rect width={width} height={height} />
       </clipPath>
-      <rect data-part="headings" width={width} height={h} fill={TABLE_HEADING_FILL} />
+      <rect data-part="headings" width={across ? w : width} height={across ? height : h} fill={TABLE_HEADING_FILL} />
       <g clipPath={`url(#${clip})`}>
-        {obj.cells.map((row, r) =>
+        {shown.map((row, r) =>
           row.map((value, c) =>
             value ? (
               <text
@@ -440,7 +444,7 @@ function drawTable(obj: Table): ReactNode {
                 x={(c + 0.5) * w}
                 y={(r + 0.5) * h}
                 fontSize={obj.fontSize}
-                fontWeight={r === 0 ? 700 : undefined}
+                fontWeight={(across ? c === 0 : r === 0) ? 700 : undefined}
                 fill={obj.style.stroke}
                 textAnchor="middle"
                 dominantBaseline="central"
@@ -478,8 +482,9 @@ function drawTable(obj: Table): ReactNode {
               <title>{NOT_PLOTTED}</title>
               <text
                 className="mc-text"
-                x={width + 10}
-                y={(row + 0.5) * h}
+                x={across ? (row + 0.5) * w : width + 10}
+                y={across ? height + 14 : (row + 0.5) * h}
+                textAnchor={across ? "middle" : undefined}
                 fontSize={Math.max(18, Math.min(obj.fontSize, 22))}
                 style={{ fill: SKIPPED_ROW_COLOR }}
                 dominantBaseline="central"

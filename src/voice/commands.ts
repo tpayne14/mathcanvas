@@ -77,6 +77,7 @@ export type BoardCommand =
   | { readonly kind: "linkGraph"; readonly graph?: string }
   /** The selected equation or table let go of its graph. */
   | { readonly kind: "unlinkGraph" }
+  | { readonly kind: "swapTable" }
   /** "connect equation 1 to graph 1", "connect graph 1 function 2 to table 1 column y", "plot table 1 column y on graph 1". */
   | { readonly kind: "connect"; readonly from: string; readonly to: string }
   /** "disconnect table 1 column y": every connection that point is in. */
@@ -653,6 +654,17 @@ const BOARD_PHRASES = table<BoardCommand>([
       "link the function to the graph",
       "link the equation to the graph",
       "link the table to the graph",
+    ],
+  ],
+  [
+    { kind: "swapTable" },
+    [
+      "swap rows and columns",
+      "swap the rows and columns",
+      "swap table rows and columns",
+      "flip the table",
+      "flip table",
+      "transpose the table",
     ],
   ],
   [

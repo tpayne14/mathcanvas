@@ -203,9 +203,10 @@ export function viewportAround(points: readonly { x: number; y: number }[]): Vie
 }
 
 /** A sentence about the rows left out, for the table and for the screen reader; "" when none are. */
-export function skippedNote(skipped: readonly number[]): string {
+export function skippedNote(skipped: readonly number[], across = false): string {
   if (skipped.length === 0) return "";
-  const rows = skipped.length === 1 ? `Row ${skipped[0]} is` : `Rows ${skipped.join(", ")} are`;
+  const word = across ? "Column" : "Row";
+  const rows = skipped.length === 1 ? `${word} ${skipped[0]} is` : `${word}s ${skipped.join(", ")} are`;
   return `${rows} not plotted: x and y must both be numbers.`;
 }
 

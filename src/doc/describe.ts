@@ -223,7 +223,7 @@ export function graphLinkPhrase(doc: WorkspaceDocument, obj: DocObject): string 
   const plot = mine.find((l) => l.from.object === obj.id && l.from.column === 1);
   const graph = plot ? objectOf(doc, plot.to.object) : undefined;
   const shown = effectiveTable(doc, obj);
-  const note = skippedNote(readTableRows(shown.cells).skipped);
+  const note = skippedNote(readTableRows(shown.cells).skipped, shown.layout === "across");
   const others = mine.filter(
     (l) => l !== plot && !(l.to.column === 1 && graph && shown !== obj && l.from.object === graph.id),
   );
@@ -285,6 +285,20 @@ function readAloudBase(obj: DocObject): string {
   }
 }
 
+/** A table whose variables are rows: "Table, 2 rows across: x: 1, 2, 3; y: 2, 4, 6". */
+function describeAcross(obj: Table): string {
+  const [headings = [], ...values] = obj.cells;
+  const cell = (v: string) => (v.trim() ? withMathAs(v.trim(), speakLatex) : "blank");
+  const parts = [`Table, ${headings.length} ${headings.length === 1 ? "row" : "rows"} across`];
+  headings.forEach((h, c) => {
+    const name = h.trim() ? withMathAs(h.trim(), speakLatex) : `row ${c + 1}`;
+    parts.push(`${name}: ${values.map((r) => cell(r[c] ?? "")).join(", ")}`);
+  });
+  if (!values.some((r) => r.some((v) => v.trim())) && !headings.some((h) => h.trim()))
+    parts.push("nothing filled in yet");
+  return parts.join("; ");
+}
+
 /** Name and description together, for announcements. */
 export function summarize(obj: DocObject): string {
   return `${displayName(obj)}. ${describe(obj)}.`;
@@ -295,6 +309,7 @@ export function summarize(obj: DocObject): string {
  * anything in it, with a blank cell said as "blank".
  */
 export function describeTable(obj: Table): string {
+  if (obj.layout === "across") return describeAcross(obj);
   const [headings = [], ...rows] = obj.cells;
   const columns = headings.length;
   const cell = (v: string) => (v.trim() ? withMathAs(v.trim(), speakLatex) : "blank");

@@ -298,12 +298,20 @@ function objectKinds(id: string): fc.Arbitrary<DocObject>[] {
       rotation: 0,
     })),
     fc
-      .tuple(common, fc.integer({ min: 1, max: 4 }), fc.integer({ min: 1, max: 3 }), fc.array(text, { maxLength: 12 }))
-      .map(([c, rows, columns, words]) => {
+      .tuple(
+        common,
+        fc.integer({ min: 1, max: 4 }),
+        fc.integer({ min: 1, max: 3 }),
+        fc.array(text, { maxLength: 12 }),
+        fc.boolean(),
+      )
+      .map(([c, rows, columns, words, across]) => {
         const cells = Array.from({ length: rows }, (_, r) =>
           Array.from({ length: columns }, (_, col) => words[r * columns + col] ?? ""),
         );
-        return withCommon(createTable({ id, position: c.position, cells, label: c.label }), c);
+        const table = withCommon(createTable({ id, position: c.position, cells, label: c.label }), c);
+        // Some tables have their variables across (item 57): the document must keep and converge on that.
+        return across && table.type === "table" ? { ...table, layout: "across" as const } : table;
       }),
     fc
       .tuple(

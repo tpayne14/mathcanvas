@@ -77,6 +77,16 @@ describe("what a context bar offers", () => {
   });
 });
 
+describe("a table's bar (item 57)", () => {
+  const table = createTable({ id: "tb", position: { x: 0, y: 0 } });
+
+  it("offers Swap rows and columns beside Edit table, unless the table is locked or the bar can't run commands", () => {
+    expect(barActions(context([table]))).toEqual(expect.arrayContaining(["editTable", "swapTable"]));
+    expect(barActions(context([{ ...table, locked: true }]))).not.toContain("swapTable");
+    expect(barActions(context([table], { can: { ...can, command: false } }))).not.toContain("swapTable");
+  });
+});
+
 describe("a system's bar (P6)", () => {
   const system = createSystem({ id: "sys", position: { x: 0, y: 0 }, functions: ["y=x", "y=2x"] });
   const one = createSystem({ id: "one", position: { x: 0, y: 0 }, functions: ["y=x"] });

@@ -750,6 +750,35 @@ describe("the locked background under concurrent edits", () => {
   });
 });
 
+describe("tables swapped under concurrent edits (item 57)", () => {
+  it("two stores swapping, and one typing, end with the same table; undo brings the other layout back", () => {
+    const net = new Network();
+    const a = net.join(documentOf([createTable({ id: "t", position: { x: 0, y: 0 } })]));
+    const b = net.join();
+    const [actionsA, actionsB] = [createActions(a), createActions(b)];
+    net.hold();
+    expect(actionsA.swapTable("t")).toBe(true);
+    expect(
+      actionsB.update("t", {
+        cells: [
+          ["x", "y"],
+          ["1", "2"],
+        ],
+      }),
+    ).toBe(true);
+    net.deliver();
+    const table = expectConverged([a, b]).objects.t as import("./types").Table;
+    expect(table.layout).toBe("across");
+    expect(table.cells).toEqual([
+      ["x", "y"],
+      ["1", "2"],
+    ]);
+    a.getState().undo();
+    net.deliver();
+    expect((expectConverged([a, b]).objects.t as import("./types").Table).layout).toBeUndefined();
+  });
+});
+
 describe("links under concurrent edits", () => {
   const linkBoard = () => {
     const at = { x: 0, y: 0 };

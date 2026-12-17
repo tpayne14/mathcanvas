@@ -59,7 +59,7 @@ export const TOOL_HINTS: Record<AppTool, Hint> = {
   graph: [words("Drag a box"), words("then type a function")],
   numberLine: [words("Drag a line"), words("then type an inequality like x > 3")],
   geometry: [words("Drag a box"), words("then add shapes in Geometry mode")],
-  table: [words("Click to place a table")],
+  table: [words("Click to place a table"), words("drag wide for variables across, tall for down")],
   eraser: [words("Drag over a pen drawing to erase it")],
 };
 

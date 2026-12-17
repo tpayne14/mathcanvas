@@ -750,6 +750,7 @@ function object(value: unknown, path: string, expectedId: string): DocObject {
         fontSize: o.fontSize === undefined ? DEFAULT_TABLE_FONT_SIZE : positive(o.fontSize, `${path}.fontSize`),
         ...(o.graphLink === undefined ? {} : { graphLink: string(o.graphLink, `${path}.graphLink`) }),
         ...(o.graphLink !== undefined && o.fillY === true ? { fillY: true as const } : {}),
+        ...(o.layout === "across" ? { layout: "across" as const } : {}),
       };
     }
     case "tiles": {

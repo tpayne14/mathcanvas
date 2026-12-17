@@ -684,6 +684,13 @@ export interface Table extends ObjectBase {
    * it changes with the function. True only with a `graphLink`; missing: y is typed.
    */
   readonly fillY?: true;
+  /**
+   * Which way the variables run (the owner's item 57). Missing: the usual layout, each variable a column headed at
+   * the top, its values going down. `"across"`: each variable a row headed at the left, its values going across.
+   * `cells` is stored the same either way (first row the headings, each column one variable), so links, ports,
+   * plotting and fill keep working; only how the table is drawn, edited and read changes. `size` is the box as shown.
+   */
+  readonly layout?: "across";
 }
 
 /** How many rows and columns a table can have. */

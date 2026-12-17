@@ -165,6 +165,8 @@ describe("voice commands on the board", () => {
     ["Link it to the second graph.", { kind: "linkGraph", graph: "second graph" }],
     ["link the equation to graph one", { kind: "linkGraph", graph: "graph one" }],
     ["unlink it from the graph", { kind: "unlinkGraph" }],
+    ["swap rows and columns", { kind: "swapTable" }],
+    ["Flip the table.", { kind: "swapTable" }],
     ["make it a number line", { kind: "showAs", display: "numberLine" }],
     ["Show it on the coordinate plane.", { kind: "showAs", display: "plane" }],
     // The view, help, dialogs

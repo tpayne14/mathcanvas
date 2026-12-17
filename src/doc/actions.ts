@@ -5,6 +5,7 @@ import { checkLink, describeLink } from "./connections";
 import { linkedFunctions } from "./linkedFunctions";
 import { readTableRows, viewportAround } from "./tablePoints";
 import { deepEqual } from "./equality";
+import { swapped } from "./table";
 import {
   createEquation,
   createGeometry,
@@ -187,6 +188,8 @@ export interface WorkspaceActions extends MathActions, FrameActions, GeometryAct
   setLink(ids: readonly ObjectId[], link: string | null): boolean;
   addObjects(objects: readonly DocObject[], label?: string): DocObject[];
   update(id: ObjectId, patch: ObjectPatch, label?: string): boolean;
+  /** Swaps a table's rows and columns (its variables across instead of down, or back): one undo step; values stay with their variable. */
+  swapTable(id: ObjectId): boolean;
   setText(id: ObjectId, text: string): boolean;
   rename(id: ObjectId, label: string): boolean;
   moveTo(id: ObjectId, position: Point): boolean;
@@ -453,6 +456,22 @@ export function createActions(
       const obj = get(id);
       if (!obj) return false;
       return execute({ type: "update", id, patch }, label ?? `${verbForPatch(patch)} ${displayName(obj)}`);
+    },
+
+    swapTable(id) {
+      const table = get(id);
+      if (table?.type !== "table") return false;
+      const { layout, size, position } = swapped(table);
+      return execute(
+        {
+          type: "update",
+          id,
+          patch: { size, position, ...(layout ? { layout } : {}) },
+          ...(layout ? {} : { clear: ["layout"] }),
+        },
+        `Swapped the rows and columns of ${displayName(table)}: now ${layout ? "across" : "down"}`,
+        [id],
+      );
     },
 
     setText(id, text) {

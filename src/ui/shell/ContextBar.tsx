@@ -1,3 +1,5 @@
+import { SwapTableIcon } from "./SwapTableIcon";
+import { SWAP_LABEL, swapTooltip } from "../../doc/table";
 import {
   ArrowDown,
   Cable,
@@ -59,7 +61,7 @@ import { canLink } from "../../doc/links";
 import { typeName } from "../../doc/naming";
 import { TILE_GROUPS, tileName } from "../../doc/tiles";
 import { NOTE_COLOR_INFO } from "../../doc/palette";
-import type { DocObject, Note } from "../../doc/types";
+import type { DocObject, Note, Table } from "../../doc/types";
 import { Button } from "../base/Button";
 import { Menu, type MenuItem } from "../base/Menu";
 import { STEP_LABELS, type BoardAction, type StepAction } from "../../canvas/svg/boardActions";
@@ -423,7 +425,7 @@ export function ContextBar({
     label: string,
     icon: ReactNode,
     onClick: () => void,
-    options: { primary?: boolean; danger?: boolean; shortcut?: string; key?: string } = {},
+    options: { primary?: boolean; danger?: boolean; shortcut?: string; key?: string; tooltip?: string } = {},
   ) => {
     const common = {
       "data-bar-item": "",
@@ -437,7 +439,14 @@ export function ContextBar({
         {label}
       </Button>
     ) : (
-      <Button key={options.key ?? label} {...common} iconOnly aria-label={label} shortcut={options.shortcut} />
+      <Button
+        key={options.key ?? label}
+        {...common}
+        iconOnly
+        aria-label={label}
+        shortcut={options.shortcut}
+        tooltip={options.tooltip}
+      />
     );
   };
   // Moving and resizing without a drag: taps, for a student who can't aim (roadmap 2.5). Its own short menu, before
@@ -663,6 +672,10 @@ export function ContextBar({
     tilesTakeRight: () => tileMenu(false, "right"),
     editTable: () =>
       action("Edit table", <Table2 size={18} />, () => canvas.current?.edit(only!.id), { primary: true }),
+    swapTable: () =>
+      action(SWAP_LABEL, <SwapTableIcon />, () => onCommand!("swap rows and columns"), {
+        tooltip: swapTooltip(only as Table),
+      }),
     describe: () =>
       action("Describe", <FileText size={18} />, () => onDescribe!(only!), { primary: only!.type === "image" }),
     replace: () => (

@@ -26,6 +26,20 @@ describe("attachment points", () => {
     expect(pointsOf(doc, "t", false).map((p) => p.port.column)).toEqual([1, 2]);
   });
 
+  it("a table with its variables across has its points at the left edge, level with each variable", () => {
+    const across = documentOf([
+      createGraph({ id: "g", position: at, functions: ["y=x"] }),
+      { ...createTable({ id: "t", position: { x: 600, y: 100 }, columns: 3 }), layout: "across" as const },
+    ]);
+    const points = pointsOf(across, "t", false);
+    expect(points.map((p) => p.port.column)).toEqual([1, 2]);
+    // Three variables as rows of a 120-high box: rows 40 apart, the points on the left edge (x = 600).
+    const t = across.objects.t as import("../../doc/types").Table;
+    const row = t.size.height / 3;
+    expect(points.map((p) => p.at.x)).toEqual([600, 600]);
+    expect(points.map((p) => p.at.y)).toEqual([100 + 1.5 * row, 100 + 2.5 * row]);
+  });
+
   it("the rows sit beside the graph, one under another", () => {
     const rows = pointsOf(doc, "g", true).slice(1);
     expect(rows[0]!.at.x).toBeGreaterThan(pointsOf(doc, "g", false)[0]!.at.x);

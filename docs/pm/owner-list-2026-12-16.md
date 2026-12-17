@@ -239,7 +239,7 @@ Check each on Playwright's iPhone emulation (`devices["iPhone 14"]` or similar, 
 
 ### P13. Tables across or down, and swapping them (Plan, Sonnet)
 
-- [ ] **57.**
+- [x] **57.**
 
 The owner's wish: a table made by dragging comes out with its variables down the side (rows) or across the top (columns) depending on the shape dragged; once made, a button swaps it and keeps every value with its variable.
 

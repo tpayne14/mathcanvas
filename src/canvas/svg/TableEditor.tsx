@@ -26,7 +26,10 @@ import {
 import { textForObjects, useReadAloud } from "../../audio/useReadAloud";
 import {
   cellName,
-  sizeFor,
+  isAcross,
+  shownCells,
+  storedCells,
+  storedSpot,
   withCell,
   withColumnAdded,
   withColumnCleared,
@@ -66,13 +69,13 @@ type Open = { kind: "row" | "column"; at: number } | { kind: "more" };
 
 export function TableEditor({
   table,
-  onChange,
+  onChange: onStoredChange,
   onFinish,
   onDetails,
   yFilled = false,
 }: {
   table: Table;
-  /** The cells changed; `coalesce` joins a run of typing in one cell into one undo step. */
+  /** The (stored) cells changed; `coalesce` joins a run of typing in one cell into one undo step. */
   onChange(cells: Cells, coalesce?: string): void;
   onFinish(): void;
   /** More → Details: leave the editor and go to the table's details. */
@@ -80,7 +83,16 @@ export function TableEditor({
   /** The y column is worked out from the linked graph's function: it shows its values and can't be typed in. */
   yFilled?: boolean;
 }) {
-  const cells = table.cells;
+  // The editor works on the cells as shown (turned round for a table with its variables across); what it
+  // reports back is turned round again to the stored cells.
+  const across = isAcross(table);
+  const cells = shownCells(table);
+  const onChange: (cells: Cells, coalesce?: string) => void = (next, coalesce) =>
+    onStoredChange(storedCells(table, next), coalesce);
+  /** Whether this shown cell is a heading: the first row, or for "across" the first column. */
+  const isHeading = (r: number, c: number) => (across ? c === 0 : r === 0);
+  /** Whether this shown cell is in the y variable (the second), which a linked graph can fill. */
+  const isYCell = (r: number, c: number) => (across ? c > 0 && r === 1 : r > 0 && c === 1);
   const rows = cells.length;
   const columns = cells[0]?.length ?? 1;
   const box = useRef<HTMLDivElement>(null);
@@ -92,7 +104,9 @@ export function TableEditor({
   };
   const reader = useReadAloud();
   // The cell the caret is in (the bar and the grips work on it), and the menu that's open.
-  const [current, setCurrent] = useState<Spot>({ row: rows > 1 ? 1 : 0, column: 0 });
+  const [current, setCurrent] = useState<Spot>(
+    across ? { row: 0, column: columns > 1 ? 1 : 0 } : { row: rows > 1 ? 1 : 0, column: 0 },
+  );
   const [open, setOpen] = useState<Open | null>(null);
   const phone = useMediaQuery("(width < 48rem)");
   const phoneBar = useRef<HTMLDivElement>(null);
@@ -145,7 +159,9 @@ export function TableEditor({
   // Opened, the first row under the headings. A frame later: the press that opened it may still move the
   // focus to the board.
   useEffect(() => {
-    const frame = requestAnimationFrame(() => focusCell(table.cells.length > 1 ? 1 : 0, 0));
+    const frame = requestAnimationFrame(() =>
+      across ? focusCell(0, columns > 1 ? 1 : 0) : focusCell(rows > 1 ? 1 : 0, 0),
+    );
     return () => cancelAnimationFrame(frame);
     // Only where it starts.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -179,8 +195,13 @@ export function TableEditor({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const size = sizeFor(table, cells);
-  const skipped = readTableRows(cells).skipped;
+  /** A shown cell's name for screen readers, from where it is in the stored cells. */
+  const named = (r: number, col: number) => {
+    const at = storedSpot(table, r, col);
+    return cellName(table.cells, at.row, at.column, across);
+  };
+  const size = table.size;
+  const skipped = readTableRows(table.cells).skipped;
   const w = size.width / columns;
   const h = size.height / rows;
   const c = rotationCenter(table);
@@ -200,15 +221,16 @@ export function TableEditor({
   };
   /** Why a row can't be deleted, or null. The headings stay. */
   const rowDeleteReason = (at: number) =>
-    at === 0 ? "The first row is the headings" : rows <= 1 ? "A table needs at least one row" : null;
-  const columnDeleteReason = columns <= 1 ? "A table needs at least one column" : null;
+    !across && at === 0 ? "The first row is the headings" : rows <= 1 ? "A table needs at least one row" : null;
+  const columnDeleteReason = (at: number) =>
+    across && at === 0 ? "The first column is the headings" : columns <= 1 ? "A table needs at least one column" : null;
   const deleteRow = (at: number) => {
     if (rowDeleteReason(at)) return;
     onChange(withRowRemoved(cells, at));
     focusCell(Math.min(at, rows - 2), Math.min(cur.column, columns - 1));
   };
   const deleteColumn = (at: number) => {
-    if (columnDeleteReason) return;
+    if (columnDeleteReason(at)) return;
     onChange(withColumnRemoved(cells, at));
     focusCell(Math.min(cur.row, rows - 1), Math.min(at, columns - 2));
   };
@@ -230,20 +252,31 @@ export function TableEditor({
       e.preventDefault();
       finish();
     } else if (e.key === "Enter" && mod) {
-      // A row below this one, the caret in it.
+      // A value after this one, the caret in it: a row below, or for variables across a column to the right.
       e.preventDefault();
-      addRow(row + 1, column);
+      if (across) addColumn(column + 1, row);
+      else addRow(row + 1, column);
     } else if (e.key === "Enter") {
-      // Down the column, as in a spreadsheet; past the bottom, a new row.
+      // Along the variable's values, as in a spreadsheet (down, or across for a table across); past the end,
+      // a new value.
       e.preventDefault();
-      if (row + 1 >= rows) {
-        if (!canAddRow) return;
-        onChange(withRowAdded(cells, cells.length));
+      if (across) {
+        if (column + 1 >= columns) {
+          if (!canAddColumn) return;
+          onChange(withColumnAdded(cells, columns));
+        }
+        focusCell(row, column + 1);
+      } else {
+        if (row + 1 >= rows) {
+          if (!canAddRow) return;
+          onChange(withRowAdded(cells, cells.length));
+        }
+        focusCell(row + 1, column);
       }
-      focusCell(row + 1, column);
     } else if (e.key === "Backspace" && mod && e.shiftKey) {
       e.preventDefault();
-      deleteRow(row);
+      if (across) deleteColumn(column);
+      else deleteRow(row);
     } else if (!mod && !e.altKey && !e.shiftKey) {
       // Arrow keys carry on to the next cell once the caret is at the text's edge.
       const atStart = input.selectionStart === 0 && input.selectionEnd === 0;
@@ -257,6 +290,9 @@ export function TableEditor({
 
   // A press on the grips and the bar must not take the focus from the cell.
   const keepFocus = (e: MouseEvent) => e.preventDefault();
+  const columnGripName = across && cur.column === 0 ? "Headings column options" : `Column ${cur.column + 1} options`;
+  const rowGripName =
+    !across && cur.row === 0 ? "Headings row options" : `Row ${across ? cur.row + 1 : cur.row} options`;
   const rowMenuAt = open?.kind === "row" ? open.at : null;
   const columnMenuAt = open?.kind === "column" ? open.at : null;
   const closeMenu = (back: boolean) => {
@@ -302,8 +338,8 @@ export function TableEditor({
         label="Delete column"
         icon={<Columns3 size={20} />}
         danger
-        disabled={Boolean(columnDeleteReason)}
-        reason={columnDeleteReason ?? undefined}
+        disabled={Boolean(columnDeleteReason(cur.column))}
+        reason={columnDeleteReason(cur.column) ?? undefined}
         onClick={() => deleteColumn(cur.column)}
       />
       <Divider />
@@ -365,7 +401,7 @@ export function TableEditor({
       ref={box}
       className="mc-table-editor"
       role="group"
-      aria-label="Editing the table. Tab goes along the cells, Enter down a column, Ctrl + Enter adds a row below; Escape finishes."
+      aria-label="Editing the table. Tab goes along the cells, Enter to the next value, Ctrl + Enter adds one; Escape finishes."
       data-editing-id={table.id}
       onKeyDown={(e) => {
         // Escape on a grip or a bar button finishes too (a menu takes its own Escape first).
@@ -391,12 +427,10 @@ export function TableEditor({
               key={`${r},${col}`}
               data-row={r}
               data-column={col}
-              data-heading={r === 0 ? "" : undefined}
+              data-heading={isHeading(r, col) ? "" : undefined}
               data-band={r === cur.row || col === cur.column ? "" : undefined}
-              aria-label={
-                yFilled && r > 0 && col === 1 ? `${cellName(cells, r, col)}, from the graph` : cellName(cells, r, col)
-              }
-              readOnly={yFilled && r > 0 && col === 1}
+              aria-label={yFilled && isYCell(r, col) ? `${named(r, col)}, from the graph` : named(r, col)}
+              readOnly={yFilled && isYCell(r, col)}
               value={value}
               spellCheck={false}
               style={{ fontSize: table.fontSize }}
@@ -410,14 +444,18 @@ export function TableEditor({
 
       {table.graphLink !== undefined && skipped.length ? (
         <div role="status" className="sr-only">
-          {skippedNote(skipped)}
+          {skippedNote(skipped, across)}
         </div>
       ) : null}
       {yFilled ? (
         <div
           data-testid="table-y-filled"
           className="pointer-events-none absolute flex items-center whitespace-nowrap"
-          style={{ left: size.width + 10, top: 0, height: h, fontSize: 16, color: "var(--mc-muted)" }}
+          style={
+            across
+              ? { left: 0, top: size.height + 4, height: h, fontSize: 16, color: "var(--mc-muted)" }
+              : { left: size.width + 10, top: 0, height: h, fontSize: 16, color: "var(--mc-muted)" }
+          }
         >
           y comes from the graph
         </div>
@@ -428,7 +466,11 @@ export function TableEditor({
             <div
               key={`skipped-${row}`}
               className="absolute flex items-center whitespace-nowrap"
-              style={{ left: size.width + 10, top: row * h, height: h }}
+              style={
+                across
+                  ? { left: row * w, top: size.height + 4, width: w, justifyContent: "center", height: h }
+                  : { left: size.width + 10, top: row * h, height: h }
+              }
             >
               <Tooltip label={NOT_PLOTTED} placement="top">
                 <span
@@ -446,11 +488,11 @@ export function TableEditor({
 
       {/* The grips: above the current column and beside the current row. Their menus are the same actions. */}
       <div className="mc-table-grip mc-table-grip-column" style={{ left: cur.column * w, width: w }}>
-        <Tooltip label={`Column ${cur.column + 1} options`} placement="top">
+        <Tooltip label={columnGripName} placement="top">
           <button
             type="button"
             className="mc-table-grip-button"
-            aria-label={`Column ${cur.column + 1} options`}
+            aria-label={columnGripName}
             aria-haspopup="menu"
             aria-expanded={columnMenuAt !== null}
             onMouseDown={keepFocus}
@@ -461,17 +503,22 @@ export function TableEditor({
         </Tooltip>
         {columnMenuAt !== null ? (
           <EditorMenu
-            label={`Column ${columnMenuAt + 1}`}
+            label={across && columnMenuAt === 0 ? "Headings column" : `Column ${columnMenuAt + 1}`}
             style={{ left: 0, top: "var(--mc-size-target)" }}
             onClose={closeMenu}
             items={[
-              {
-                label: "Insert column left",
-                icon: <BetweenVerticalEnd size={18} className="-scale-x-100" />,
-                disabled: !canAddColumn,
-                reason: columnLimit,
-                onSelect: () => addColumn(columnMenuAt),
-              },
+              // Nothing goes left of the headings column of a table with its variables across.
+              ...(across && columnMenuAt === 0
+                ? []
+                : [
+                    {
+                      label: "Insert column left",
+                      icon: <BetweenVerticalEnd size={18} className="-scale-x-100" />,
+                      disabled: !canAddColumn,
+                      reason: columnLimit,
+                      onSelect: () => addColumn(columnMenuAt),
+                    },
+                  ]),
               {
                 label: "Insert column right",
                 icon: <BetweenVerticalEnd size={18} />,
@@ -489,8 +536,8 @@ export function TableEditor({
                 icon: <Trash2 size={18} />,
                 danger: true,
                 dividerBefore: true,
-                disabled: Boolean(columnDeleteReason),
-                reason: columnDeleteReason ?? undefined,
+                disabled: Boolean(columnDeleteReason(columnMenuAt)),
+                reason: columnDeleteReason(columnMenuAt) ?? undefined,
                 onSelect: () => deleteColumn(columnMenuAt),
               },
             ]}
@@ -498,11 +545,11 @@ export function TableEditor({
         ) : null}
       </div>
       <div className="mc-table-grip mc-table-grip-row" style={{ top: cur.row * h, height: h }}>
-        <Tooltip label={cur.row === 0 ? "Headings row options" : `Row ${cur.row} options`} placement="top">
+        <Tooltip label={rowGripName} placement="top">
           <button
             type="button"
             className="mc-table-grip-button"
-            aria-label={cur.row === 0 ? "Headings row options" : `Row ${cur.row} options`}
+            aria-label={rowGripName}
             aria-haspopup="menu"
             aria-expanded={rowMenuAt !== null}
             onMouseDown={keepFocus}
@@ -513,12 +560,12 @@ export function TableEditor({
         </Tooltip>
         {rowMenuAt !== null ? (
           <EditorMenu
-            label={rowMenuAt === 0 ? "Headings row" : `Row ${rowMenuAt}`}
+            label={!across && rowMenuAt === 0 ? "Headings row" : `Row ${across ? rowMenuAt + 1 : rowMenuAt}`}
             style={{ left: "var(--mc-size-target)", top: 0 }}
             onClose={closeMenu}
             items={[
               // Nothing goes above the headings.
-              ...(rowMenuAt > 0
+              ...(across || rowMenuAt > 0
                 ? [
                     {
                       label: "Insert row above",
@@ -541,7 +588,7 @@ export function TableEditor({
                 icon: <Eraser size={18} />,
                 onSelect: () => clear(withRowCleared(cells, rowMenuAt)),
               },
-              ...(rowMenuAt > 0
+              ...(across || rowMenuAt > 0
                 ? [
                     {
                       label: "Delete row",

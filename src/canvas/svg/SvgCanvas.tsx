@@ -110,7 +110,7 @@ import {
 import { MathLayer } from "./MathLayer";
 import { TextEditor, type TextEdit } from "./TextEditor";
 import { TableEditor } from "./TableEditor";
-import { sameCells, sizeFor, type Cells } from "../../doc/table";
+import { sameCells, sizeFor, tableFromDrag, type Cells } from "../../doc/table";
 import { Objects } from "./ObjectView";
 import { drawnAboveMath } from "./layers";
 import { drawObject, FRAME_NAME_GAP, FRAME_NAME_SIZE, labelFontSize, labelWidth } from "./objects";
@@ -1765,8 +1765,8 @@ export default function SvgCanvas(props: CanvasViewProps) {
         }
         return;
       }
-      if (drawing && e.pointerId === drawing.id && s.tool === "text") {
-        // A text box being dragged out: its outline, thin, as it'll be.
+      if (drawing && e.pointerId === drawing.id && (s.tool === "text" || s.tool === "table")) {
+        // A text box or table being dragged out: its outline, thin, as it'll be.
         if (!moved(drawing.startScreen, { x: e.clientX, y: e.clientY })) return;
         const to = onGrid(toScene(s.view, vp.local(e.clientX, e.clientY)), e.altKey);
         setDraft(shapeFromDrag("rectangle", drawing.start, to, { strokeWidth: 1, fill: null }, "draft"));
@@ -1926,16 +1926,30 @@ export default function SvgCanvas(props: CanvasViewProps) {
       if (drawing?.id === e.pointerId && s.tool === "table") {
         // The Table tool: a tap places a table of values there, its middle where it was tapped, selected and
         // open to fill in; back on Select, as after a shape.
-        const { start } = drawing;
+        const { start, startScreen } = drawing;
         drawing = null;
+        setDraft(null);
         if (e.type !== "pointerup") return;
         const made = createTable({
           position: { x: 0, y: 0 },
           fontSize: rememberedTextSize("table", DEFAULT_TABLE_FONT_SIZE),
         });
+        // A tap makes the usual table, its middle where it was tapped. A drag makes one as big as the box dragged,
+        // with its variables across when the box is wide and down when it is tall (item 57).
+        const dragged = moved(startScreen, at)
+          ? tableFromDrag(
+              start,
+              onGrid(toScene(s.view, vp.local(at.x, at.y)), e.altKey),
+              made.cells.length,
+              made.cells[0]!.length,
+            )
+          : null;
         const table = {
           ...made,
-          position: { x: Math.round(start.x - made.size.width / 2), y: Math.round(start.y - made.size.height / 2) },
+          position: dragged
+            ? dragged.position
+            : { x: Math.round(start.x - made.size.width / 2), y: Math.round(start.y - made.size.height / 2) },
+          ...(dragged ? { size: dragged.size, ...(dragged.layout ? { layout: dragged.layout } : {}) } : {}),
           style: { ...DEFAULT_STYLE, stroke: s.drawingStyle.stroke ?? DEFAULT_STYLE.stroke },
         };
         s.tool = "select";

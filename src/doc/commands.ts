@@ -151,7 +151,7 @@ const PATCHABLE: Record<DocObject["type"], ReadonlySet<string>> = {
     "crossingMarks",
   ]),
   image: new Set(["position", "rotation", "label", "style", "size", "src", "alt", "link"]),
-  table: new Set(["position", "rotation", "label", "style", "size", "cells", "fontSize"]),
+  table: new Set(["position", "rotation", "label", "style", "size", "cells", "fontSize", "layout"]),
   tiles: new Set(["position", "rotation", "label", "style", "counts", "unit", "right", "equation"]),
   xbox: new Set(["position", "rotation", "label", "style", "a", "b", "c", "entries", "unit", "equation"]),
   calculator: new Set(["position", "rotation", "label", "style", "angle", "lines", "input", "unit"]),

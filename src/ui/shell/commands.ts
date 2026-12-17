@@ -228,6 +228,9 @@ export function allSuggestions(): Suggestion[] {
     board("edit", "Edit what's selected", "Edit", "change", { kind: "edit", target: null }),
     board("square", "Make the graph square", "Edit", "circles round aspect", { kind: "square" }),
     board("link-graph", "Link to graph", "Edit", "equation function table plot follow", { kind: "linkGraph" }),
+    board("swap-table", "Swap rows and columns", "Edit", "flip transpose table values across down", {
+      kind: "swapTable",
+    }),
     board("unlink-graph", "Unlink from graph", "Edit", "equation function table", { kind: "unlinkGraph" }),
     board("press-move", "Press Move and resize", "Edit", "button bar nudge arrows bigger smaller press click", {
       kind: "press",

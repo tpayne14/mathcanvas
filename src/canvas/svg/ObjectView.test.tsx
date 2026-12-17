@@ -10,6 +10,7 @@ import {
   createGraph,
   createPicture,
   createShape,
+  createTable,
   createText,
   createTiles,
 } from "../../doc/factories";
@@ -138,6 +139,55 @@ describe("objects on the SVG board", () => {
     expect(oval).toHaveAttribute("ry", "30");
     expect(oval).toHaveAttribute("fill", "none");
     expect(group("diamond").querySelector("polygon")).toHaveAttribute("points", "30,0 60,30 30,60 0,30");
+  });
+
+  it("draws a table with its variables across: headings down the left, bold, each value beside its variable", () => {
+    const cells = [
+      ["x", "y"],
+      ["1", "2"],
+      ["2", "4"],
+    ];
+    const size = { width: 300, height: 80 };
+    const doc = {
+      ...emptyDocument(),
+      objects: {
+        usual: { ...createTable({ id: "usual", position: { x: 0, y: 0 }, cells }), size },
+        across: {
+          ...createTable({ id: "across", position: { x: 0, y: 200 }, cells }),
+          size,
+          layout: "across" as const,
+        },
+      },
+      order: ["usual", "across"],
+    };
+    const { group } = renderBoard(doc);
+    const texts = (id: string) =>
+      [...group(id).querySelectorAll<SVGTextElement>("text.mc-text")].map((t) => ({
+        text: t.textContent,
+        x: Number(t.getAttribute("x")),
+        y: Number(t.getAttribute("y")),
+        bold: t.getAttribute("font-weight") === "700",
+      }));
+    // The usual table: x and y side by side along the top, bold; 2 columns of 150, 3 rows of 80 / 3.
+    expect(texts("usual").filter((t) => t.bold)).toEqual([
+      { text: "x", x: 75, y: size.height / 6, bold: true },
+      { text: "y", x: 225, y: size.height / 6, bold: true },
+    ]);
+    // Across: 3 columns of 100, 2 rows of 40; x and y are bold at the left, their values going across.
+    const across = texts("across");
+    expect(across.filter((t) => t.bold)).toEqual([
+      { text: "x", x: 50, y: 20, bold: true },
+      { text: "y", x: 50, y: 60, bold: true },
+    ]);
+    expect(across.filter((t) => !t.bold).map((t) => [t.text, t.x, t.y])).toEqual([
+      ["1", 150, 20],
+      ["2", 250, 20],
+      ["2", 150, 60],
+      ["4", 250, 60],
+    ]);
+    const headings = group("across").querySelector('[data-part="headings"]')!;
+    expect(headings).toHaveAttribute("width", "100");
+    expect(headings).toHaveAttribute("height", "80");
   });
 
   it("draws lines plain and arrows with a head, at their widths", () => {

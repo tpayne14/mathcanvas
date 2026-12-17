@@ -34,6 +34,7 @@ export type BarAction =
   | "tilesAddRight"
   | "tilesTakeRight"
   | "editTable"
+  | "swapTable"
   | "describe"
   | "replace"
   | "rename"
@@ -154,6 +155,7 @@ export function barActions(ctx: BarContext): BarAction[] {
   add("tilesAddRight", mat);
   add("tilesTakeRight", mat);
   add("editTable", only?.type === "table");
+  add("swapTable", only?.type === "table" && can.command && !only.locked);
   add("describe", Boolean(only && (only.type === "image" || only.type === "graph") && can.describe));
   add("replace", only?.type === "image" && can.replace);
   add("rename", only?.type === "frame" && can.rename);

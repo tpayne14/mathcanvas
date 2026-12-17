@@ -1300,6 +1300,21 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
       };
     }
 
+    case "swapTable": {
+      const only = selection.length === 1 ? doc.objects[selection[0]!] : undefined;
+      const tables = doc.order.map((id) => doc.objects[id]).filter((o) => o?.type === "table");
+      const table = only?.type === "table" ? only : tables.length === 1 ? tables[0] : undefined;
+      if (table?.type !== "table") {
+        return { ok: false, message: "Select the table first, like “select table 1”." };
+      }
+      if (!actions.swapTable(table.id)) return { ok: false, message: `Couldn't swap ${displayName(table)}.` };
+      return {
+        ok: true,
+        message: lastChange(ctx, `Swapped the rows and columns of ${displayName(table)}`),
+        announce: false,
+      };
+    }
+
     case "unlinkGraph": {
       const only = selection.length === 1 ? doc.objects[selection[0]!] : undefined;
       if (only?.type !== "equation" && only?.type !== "system" && only?.type !== "table") {

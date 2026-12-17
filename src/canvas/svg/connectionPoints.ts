@@ -149,12 +149,14 @@ export function pointsOf(doc: WorkspaceDocument, id: ObjectId, rows: boolean): C
   }
   if (obj.type === "table") {
     const columns = obj.cells[0]?.length ?? 0;
-    const w = columns ? (box.maxX - box.minX) / columns : 0;
+    // Across, each variable is a row and its point is at the left edge, level with it.
+    const across = obj.layout === "across";
+    const step = columns ? (across ? box.maxY - box.minY : box.maxX - box.minX) / columns : 0;
     const points: ConnectionPoint[] = [];
     for (let c = 1; c < columns; c++) {
       points.push({
         port: { object: id, column: c },
-        at: at(obj, box.minX + (c + 0.5) * w, box.minY),
+        at: across ? at(obj, box.minX, box.minY + (c + 0.5) * step) : at(obj, box.minX + (c + 0.5) * step, box.minY),
         name: portLabel(doc, { object: id, column: c }),
       });
     }

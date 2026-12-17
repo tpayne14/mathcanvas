@@ -1,5 +1,20 @@
 import type { WorkspaceActions } from "../../doc/actions";
-import { cellName, sizeFor, tableShape, withCell, withShape, type Cells } from "../../doc/table";
+import {
+  cellName,
+  isAcross,
+  shownCells,
+  SWAP_LABEL,
+  sizeFor,
+  storedCells,
+  storedSpot,
+  swapTooltip,
+  tableShape,
+  withCell,
+  withShape,
+  type Cells,
+} from "../../doc/table";
+import { SwapTableIcon } from "../shell/SwapTableIcon";
+import { Button } from "../base/Button";
 import { TABLE_MAX_COLUMNS, TABLE_MAX_ROWS, type Table } from "../../doc/types";
 import { NumberField } from "../fields";
 import { rememberTextSize } from "../../settings/settings";
@@ -21,9 +36,18 @@ export function TableDetails({
   actions: WorkspaceActions;
   registerFirstField(el: HTMLElement | null): void;
 }) {
-  const { rows, columns } = tableShape(table.cells);
-  const change = (cells: Cells) =>
-    actions.update(table.id, { cells: cells.map((r) => [...r]), size: sizeFor(table, cells) });
+  // Everything here is as the table is shown: for variables across, rows are the variables and the cells turn round.
+  const across = isAcross(table);
+  const cells = shownCells(table);
+  const shownNow = shownCells(shown);
+  const { rows, columns } = tableShape(cells);
+  const change = (next: Cells) => {
+    const stored = storedCells(table, next);
+    actions.update(table.id, { cells: stored, size: sizeFor(table, stored) });
+  };
+  const stored = (r: number, c: number) => storedSpot(table, r, c);
+  /** Whether a shown cell is in the y variable, which a linked graph can fill. */
+  const isY = (r: number, c: number) => (across ? c > 0 && r === 1 : r > 0 && c === 1);
   return (
     <div className="flex flex-col gap-3" data-testid="table-details">
       <div className="grid grid-cols-2 gap-2">
@@ -33,7 +57,7 @@ export function TableDetails({
           min={1}
           max={TABLE_MAX_ROWS}
           inputMode="numeric"
-          onCommit={(n) => change(withShape(table.cells, n, columns))}
+          onCommit={(n) => change(withShape(cells, n, columns))}
         />
         <NumberField
           label="Columns"
@@ -41,7 +65,7 @@ export function TableDetails({
           min={1}
           max={TABLE_MAX_COLUMNS}
           inputMode="numeric"
-          onCommit={(n) => change(withShape(table.cells, rows, n))}
+          onCommit={(n) => change(withShape(cells, rows, n))}
         />
       </div>
       <NumberField
@@ -55,27 +79,37 @@ export function TableDetails({
           actions.update(table.id, { fontSize: n });
         }}
       />
+      <Button
+        icon={<SwapTableIcon />}
+        tooltip={swapTooltip(table)}
+        onClick={() => actions.swapTable(table.id)}
+        className="self-start"
+      >
+        {SWAP_LABEL}
+      </Button>
       <div className="overflow-x-auto">
         <table className="border-collapse">
-          <caption className="text-start font-semibold">Cells (the first row holds the headings)</caption>
+          <caption className="text-start font-semibold">
+            {across ? "Cells (the first column holds the headings)" : "Cells (the first row holds the headings)"}
+          </caption>
           <tbody>
-            {table.cells.map((row, r) => (
+            {cells.map((row, r) => (
               <tr key={r}>
-                {(shown.cells[r] ?? row).map((value, c) => (
+                {(shownNow[r] ?? row).map((value, c) => (
                   <td key={c} className="p-0.5">
                     <CellField
                       // Re-made when the cell changes elsewhere (the board), so it shows what's there.
                       key={value}
                       value={value}
                       name={
-                        shown !== table && r > 0 && c === 1
-                          ? `${cellName(table.cells, r, c)}, from the graph`
-                          : cellName(table.cells, r, c)
+                        shown !== table && isY(r, c)
+                          ? `${cellName(table.cells, stored(r, c).row, stored(r, c).column, across)}, from the graph`
+                          : cellName(table.cells, stored(r, c).row, stored(r, c).column, across)
                       }
-                      heading={r === 0}
-                      readOnly={shown !== table && r > 0 && c === 1}
+                      heading={across ? c === 0 : r === 0}
+                      readOnly={shown !== table && isY(r, c)}
                       register={r === 0 && c === 0 ? registerFirstField : undefined}
-                      onCommit={(v) => v !== value && change(withCell(table.cells, r, c, v))}
+                      onCommit={(v) => v !== value && change(withCell(cells, r, c, v))}
                     />
                   </td>
                 ))}
