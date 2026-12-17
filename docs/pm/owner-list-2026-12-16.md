@@ -228,9 +228,9 @@ Numbered on from the first list. Built the same way.
 
 Check each on Playwright's iPhone emulation (`devices["iPhone 14"]` or similar, touch on) as well as desktop.
 
-- [ ] **55.** The page icon in an object's context bar does nothing (seen on an iPhone, maybe elsewhere too). Find what it is meant to do, make it work by touch, mouse, keyboard and switch, and give it a tooltip that says so.
-- [ ] **59.** Menus and dialogs (the glossary and every other settings menu or dialog) close with a button that says "Close" (text, not an X), always at the top right of the menu, on every screen size. Do it once in the shared dialog/panel header, and add a unit test that every dialog uses it.
-- [ ] **61.** On a phone the context bar sometimes covers the selected object. It never should: place it above the object, else below, else beside it, else shrink or scroll it, so that it never overlaps the object's box (also with the on-screen keyboard open). Put the placement in one pure, unit-tested function, and add an e2e test on a phone viewport with objects near the top, bottom and edges of the screen.
+- [x] **55.** The page icon in an object's context bar does nothing (seen on an iPhone, maybe elsewhere too). Find what it is meant to do, make it work by touch, mouse, keyboard and switch, and give it a tooltip that says so.
+- [x] **59.** Menus and dialogs (the glossary and every other settings menu or dialog) close with a button that says "Close" (text, not an X), always at the top right of the menu, on every screen size. Do it once in the shared dialog/panel header, and add a unit test that every dialog uses it.
+- [x] **61.** On a phone the context bar sometimes covers the selected object. It never should: place it above the object, else below, else beside it, else shrink or scroll it, so that it never overlaps the object's box (also with the on-screen keyboard open). Put the placement in one pure, unit-tested function, and add an e2e test on a phone viewport with objects near the top, bottom and edges of the screen.
 
 ### S8. The tool dock and pen widths (Sonnet)
 

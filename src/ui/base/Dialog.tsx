@@ -1,4 +1,3 @@
-import { X } from "lucide-react";
 import {
   useEffect,
   useEffectEvent,
@@ -11,7 +10,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { Button } from "./Button";
+import { CloseButton } from "./CloseButton";
 import { focusableIn, focusIfConnected, lockScroll, setRef } from "./behaviour";
 import { FOCUS_RING } from "./styles";
 
@@ -260,14 +259,7 @@ function OpenDialog(props: DialogProps) {
               ) : null}
             </div>
             {headerExtras}
-            <Button
-              variant="quiet"
-              iconOnly
-              icon={<X />}
-              aria-label="Close"
-              onClick={requestClose}
-              aria-describedby={refused && cannotClose ? reasonId : undefined}
-            />
+            <CloseButton onClick={requestClose} aria-describedby={refused && cannotClose ? reasonId : undefined} />
           </div>
           {cannotClose ? (
             <p id={reasonId} role="status" className="m-0 px-4 font-bold text-(length:--mc-text-base) text-fg">

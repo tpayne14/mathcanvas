@@ -169,6 +169,11 @@ test.describe("the contextual bar", () => {
     const bar = page.getByRole("toolbar", { name: "Graph tools" });
     await bar.getByRole("button", { name: "Describe", exact: true }).click();
     await expect.poll(() => lastAnnouncement(page)).toMatch(/y equals 2 x plus 1/);
+    // Also shown, for a student who isn't using a screen reader (item 55): a dialog with the words and Close.
+    const shown = page.getByRole("dialog", { name: "Description of Graph" });
+    await expect(shown).toContainText(/y equals 2 x plus 1/);
+    await shown.getByRole("button", { name: "Close" }).click();
+    await expect(shown).toHaveCount(0);
   });
 
   test("is gone when nothing is selected", async ({ page }) => {

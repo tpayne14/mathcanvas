@@ -221,7 +221,11 @@ export function ContextBar({
         if (union && area) {
           // Never wider than the board it floats over (the drawers take the right of it): it wraps instead.
           el.style.maxWidth = `${Math.max(0, area.width - 16)}px`;
+          // Measured at its full height: a shrunk bar (placeBar's `maxHeight`) scrolls instead of covering the object.
+          el.style.maxHeight = "";
           const at = placeBar(union, { width: el.offsetWidth, height: el.offsetHeight }, area, pinned);
+          el.style.maxHeight = at.maxHeight ? `${at.maxHeight}px` : "";
+          el.style.overflowY = at.maxHeight ? "auto" : "";
           el.style.visibility = "visible";
           // left and top, not a transform: a transform would make the menus (fixed to the screen) follow the bar.
           el.style.left = `${Math.round(at.left)}px`;
@@ -813,5 +817,8 @@ function boardArea() {
   let bottom = board.bottom;
   const below = document.querySelector<HTMLElement>("[data-canvas-bar=bottom]")?.getBoundingClientRect();
   if (below && below.height > 0 && below.top > board.top) bottom = Math.min(bottom, below.top - 8);
+  // The on-screen keyboard (a phone) covers the bottom of the page: the bar stays above it.
+  const viewport = window.visualViewport;
+  if (viewport && viewport.scale <= 1.01) bottom = Math.min(bottom, viewport.offsetTop + viewport.height - 8);
   return { left: board.left, top: board.top, width: right - board.left, height: Math.max(0, bottom - board.top) };
 }

@@ -1,6 +1,15 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
-import { addWithKeyboard, boardObjects, boardView, chooseShape, mathOnBoard, openApp, selectedIds } from "./helpers";
+import {
+  addWithKeyboard,
+  boardObjects,
+  boardView,
+  chooseShape,
+  mathOnBoard,
+  openApp,
+  openSettings,
+  selectedIds,
+} from "./helpers";
 
 /** Phone screens (the owner's report from an iPhone, 5 December 2026): the editors that open over the board fit, and touch moves the board. */
 
@@ -345,5 +354,52 @@ test.describe("on a phone: tool colors and the graph editor's sections", () => {
     const card = page.getByTestId("graphing-card");
     await expect(card).toBeVisible();
     expect(await card.evaluate((el) => getComputedStyle(el).filter)).toContain("invert");
+  });
+
+  test("the context bar never covers the selected object, near the top, bottom and edges (item 61)", async ({
+    page,
+  }) => {
+    await openApp(page);
+    // Board positions chosen so the objects land near the top, the bottom and both sides of the phone's board.
+    for (const [x, y] of [
+      [200, 120],
+      [20, 300],
+      [260, 300],
+      [120, 520],
+      [120, 640],
+    ] as const) {
+      await addWithKeyboard(page, { kind: "Rectangle", x, y });
+      const [id] = await selectedIds(page);
+      const box = await page.locator(`[data-object-id="${id}"]`).first().boundingBox();
+      const bar = page
+        .getByRole("toolbar", { name: /tools$/ })
+        .filter({ has: page.getByRole("button", { name: "Delete" }) })
+        .first();
+      await expect(bar).toBeVisible();
+      await expect.poll(async () => (await bar.boundingBox())?.y ?? -1).toBeGreaterThan(0);
+      const barBox = (await bar.boundingBox())!;
+      const apart =
+        barBox.x + barBox.width <= box!.x ||
+        box!.x + box!.width <= barBox.x ||
+        barBox.y + barBox.height <= box!.y ||
+        box!.y + box!.height <= barBox.y;
+      expect(
+        apart,
+        `the bar ${JSON.stringify(barBox)} covers the object ${JSON.stringify(box)} added at ${x},${y}`,
+      ).toBe(true);
+    }
+  });
+
+  test("every settings menu and dialog closes with the word Close, at its top right (item 59)", async ({ page }) => {
+    await openApp(page);
+    const settings = await openSettings(page);
+    const close = settings.getByRole("button", { name: /^Close/ });
+    await expect(close).toHaveText("Close");
+    const dialogBox = (await settings.boundingBox())!;
+    const closeBox = (await close.boundingBox())!;
+    expect(closeBox.x + closeBox.width).toBeGreaterThan(dialogBox.x + dialogBox.width - 80);
+    expect(closeBox.y).toBeLessThan(dialogBox.y + 80);
+    await close.click();
+    await expect(settings).toHaveCount(0);
   });
 });

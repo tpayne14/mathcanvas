@@ -10,7 +10,7 @@ import { functionProblem, parametersFor } from "../math/graph";
 import { showsNumberLine } from "../math/numberLine";
 import { plainLetters } from "../math/mathlive-setup";
 import { ADD_FUNCTION_EVENT } from "../voice/voice";
-import { Button } from "./base";
+import { Button, CloseButton } from "./base";
 import { startEditing, stopEditing } from "./canvasEditing";
 import { focusField } from "./focusField";
 import { GAP, makeRoom, placePanel, type Box, type Side } from "./panelPlacement";
@@ -303,16 +303,7 @@ export function GraphEditPanel({ graph, canvas, onDone, addFunction, onInteracti
     >
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-(length:--mc-text-base) font-bold">Functions</h3>
-        <Button
-          variant="quiet"
-          iconOnly
-          icon={<X size={20} />}
-          aria-label="Close"
-          shortcut="Esc"
-          data-graph-done=""
-          onMouseDown={keepFocus}
-          onClick={() => finish(true)}
-        />
+        <CloseButton shortcut="Esc" data-graph-done="" onMouseDown={keepFocus} onClick={() => finish(true)} />
       </div>
       <div className="flex flex-col gap-2">
         {rows.map((fn, i) => (

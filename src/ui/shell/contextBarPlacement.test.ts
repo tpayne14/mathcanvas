@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GAP_ABOVE, GAP_BELOW, GAP_SIDE, placeBar } from "./contextBarPlacement";
+import { GAP_ABOVE, GAP_BELOW, GAP_SIDE, overlaps, placeBar } from "./contextBarPlacement";
 
 const area = { left: 0, top: 0, width: 800, height: 600 };
 const bar = { width: 200, height: 52 };
@@ -49,5 +49,48 @@ describe("placeBar", () => {
   it("is pinned to the bottom edge, centred, on a portrait phone", () => {
     const at = placeBar({ left: 10, top: 10, width: 20, height: 20 }, bar, area, true);
     expect(at).toEqual({ left: 300, top: 600 - 8 - 52 });
+  });
+
+  it("on a portrait phone, a pinned bar that would cover the object goes above or below it instead (item 61)", () => {
+    const phone = { left: 0, top: 0, width: 390, height: 600 };
+    const wide = { width: 360, height: 52 };
+    const nearBottom = { left: 100, top: 500, width: 120, height: 80 };
+    const at = placeBar(nearBottom, wide, phone, true);
+    expect(overlaps({ ...at, ...wide }, nearBottom)).toBe(false);
+    expect(at.top).toBe(500 - GAP_ABOVE - 52);
+  });
+  it("never overlaps the object for objects near the top, bottom and edges, with or without a pin", () => {
+    const phone = { left: 0, top: 0, width: 390, height: 600 };
+    const wide = { width: 340, height: 100 };
+    for (const pinned of [false, true]) {
+      for (const left of [0, 100, 300]) {
+        for (const top of [-20, 0, 100, 250, 400, 520]) {
+          for (const [width, height] of [
+            [90, 80],
+            [200, 200],
+            [60, 400],
+          ] as const) {
+            const object = { left, top, width, height };
+            const at = placeBar(object, wide, phone, pinned);
+            const barHeight = at.maxHeight ?? wide.height;
+            expect(
+              overlaps({ left: at.left, top: at.top, width: wide.width, height: barHeight }, object),
+              JSON.stringify({ object, pinned, at }),
+            ).toBe(false);
+            expect(at.left).toBeGreaterThanOrEqual(8);
+            expect(at.left + wide.width).toBeLessThanOrEqual(390 - 8);
+            expect(at.top).toBeGreaterThanOrEqual(8);
+            expect(at.top + barHeight).toBeLessThanOrEqual(600 - 8);
+          }
+        }
+      }
+    }
+  });
+  it("shrinks the bar (it scrolls) into the taller free strip when it fits nowhere whole", () => {
+    const phone = { left: 0, top: 0, width: 390, height: 600 };
+    const object = { left: 0, top: 150, width: 390, height: 300 };
+    const at = placeBar(object, { width: 340, height: 400 }, phone, false);
+    expect(at.maxHeight).toBeGreaterThanOrEqual(44);
+    expect(overlaps({ left: at.left, top: at.top, width: 340, height: at.maxHeight! }, object)).toBe(false);
   });
 });

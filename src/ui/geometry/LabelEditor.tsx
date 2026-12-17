@@ -1,7 +1,7 @@
-import { Eye, EyeOff, X } from "lucide-react";
+import { Eye, EyeOff } from "lucide-react";
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { MAX_HAND_MARKS, type LabelOverride } from "../../doc/types";
-import { Button, ToggleButton } from "../base";
+import { Button, CloseButton, ToggleButton } from "../base";
 import { FIELD_LOOK, FIELD_SIZE } from "../fields";
 import { useBesideSpot, useCloseOnOutsidePress, type Spot } from "../floatingMenu";
 
@@ -92,14 +92,7 @@ export function LabelEditor({
     >
       <div className="flex items-center justify-between gap-2">
         <p className="font-bold">{title}</p>
-        <Button
-          variant="quiet"
-          iconOnly
-          icon={<X size={18} />}
-          aria-label="Close options"
-          tooltip="Close"
-          onClick={close}
-        />
+        <CloseButton aria-label="Close options" onClick={close} />
       </div>
       {onSolve ? (
         <>

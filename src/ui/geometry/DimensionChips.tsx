@@ -1,7 +1,6 @@
-import { X } from "lucide-react";
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { pythagorean, readField, type Preset } from "../../math/geoPresets";
-import { Button } from "../base";
+import { Button, CloseButton } from "../base";
 import { FIELD_LOOK, FIELD_SIZE } from "../fields";
 import { useBesideSpot, useCloseOnOutsidePress, type Spot } from "../floatingMenu";
 
@@ -86,14 +85,7 @@ export function DimensionChips({
         <p className="font-bold">
           {preset.label.replace("…", "")}: {name}
         </p>
-        <Button
-          variant="quiet"
-          iconOnly
-          icon={<X size={18} />}
-          aria-label="Close sizes"
-          tooltip="Close"
-          onClick={onClose}
-        />
+        <CloseButton aria-label="Close sizes" onClick={onClose} />
       </div>
       <form onSubmit={apply} className="flex flex-wrap items-end gap-2">
         {preset.fields.map((f, i) => (

@@ -9,7 +9,7 @@ import {
   type MotionSetting,
   type ThemeSetting,
 } from "../settings/settings";
-import { ArrowLeft, Keyboard, Mic, Volume2, X } from "lucide-react";
+import { ArrowLeft, Keyboard, Mic, Volume2 } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { announce } from "../a11y/announcer";
 import { chooseVoice, isOnlineVoice, speak, speechSupported, useVoices, voiceProvider } from "../audio/speech";
@@ -25,7 +25,7 @@ import {
 } from "../voice/microphone";
 import { speechInputSupported } from "../voice/recognition";
 import { useVoice } from "../voice/voice";
-import { Button, Dialog, SegmentedControl, Switch } from "./base";
+import { Button, CloseButton, Dialog, SegmentedControl, Switch } from "./base";
 import { DWELL_TIMES } from "../access/dwell";
 import { MicMeter } from "./MicMeter";
 import { ProfilesSettings } from "./ProfilesSettings";
@@ -163,9 +163,7 @@ export function SettingsDialog({
       {({ titleId, close }) => {
         const showList = !phone || !sectionOpen;
         const showSection = !phone || sectionOpen;
-        const closeButton = (
-          <Button variant="quiet" iconOnly icon={<X size={20} />} aria-label="Close settings" onClick={close} />
-        );
+        const closeButton = <CloseButton aria-label="Close settings" onClick={close} />;
         return (
           <div className="grid min-h-0 flex-1 md:grid-cols-[13.75rem_minmax(0,1fr)]">
             {showList ? (
@@ -221,7 +219,7 @@ export function SettingsDialog({
                     ) : null}
                     <h3 className="m-0 text-(length:--mc-text-lg) font-bold">{current.label}</h3>
                   </div>
-                  {phone ? null : closeButton}
+                  {closeButton}
                 </header>
                 <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-7 pt-2 pb-6 max-md:px-4">
                   <SectionBody id={section} open={open} onShortcuts={onShortcuts} />

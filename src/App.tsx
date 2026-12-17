@@ -406,6 +406,8 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   const [addPosition, setAddPosition] = useState({ x: 100, y: 100 });
   const [focusRequest, setFocusRequest] = useState<{ id: ObjectId; seq: number } | null>(null);
   const [fileError, setFileError] = useState("");
+  /** The words of a graph's description, shown in a dialog (the context bar's Describe, item 55). */
+  const [described, setDescribed] = useState<{ name: string; text: string } | null>(null);
 
   // Restore saved work into the store's Y.Doc, then keep saving and take in
   // other tabs' changes. Loading saves anything made before it finished, so
@@ -1923,7 +1925,12 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                   onAlign={alignSelected}
                   onDescribe={(obj) => {
                     if (obj.type === "image") focusInSidebar(() => firstField.current);
-                    else announce(textForObjects([obj], doc));
+                    else {
+                      // Said aloud and shown: before, a sighted student saw nothing happen (owner's item 55).
+                      const text = textForObjects([obj], doc);
+                      announce(text);
+                      setDescribed({ name: typeName(obj), text });
+                    }
                   }}
                   onRename={() => focusInSidebar(() => nameField.current)}
                   onReplace={replacePicture}
@@ -2083,7 +2090,6 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
           onClose={() => setClassOpen(false)}
           title="Classes"
           description="Classes come in Phase 3 of the roadmap."
-          footer={<BaseButton onClick={() => setClassOpen(false)}>Close</BaseButton>}
         >
           <p>
             Soon you will be able to make a class, give students a code to join, and share a board with all of them.
@@ -2094,6 +2100,14 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
       </div>
 
       <LiveRegions />
+      <Dialog
+        open={described !== null}
+        onClose={() => setDescribed(null)}
+        title={described ? `Description of ${described.name}` : "Description"}
+        data-testid="describe-dialog"
+      >
+        <p>{described?.text}</p>
+      </Dialog>
       <LinkGraphDialog
         doc={doc}
         table={linkingTable ? ((doc.objects[linkingTable] as Table | undefined) ?? null) : null}

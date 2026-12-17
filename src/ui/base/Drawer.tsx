@@ -1,4 +1,3 @@
-import { X } from "lucide-react";
 import {
   useEffect,
   useEffectEvent,
@@ -9,7 +8,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { Button } from "./Button";
+import { CloseButton } from "./CloseButton";
 import { focusIfConnected, setRef } from "./behaviour";
 import { FOCUS_RING } from "./styles";
 
@@ -156,7 +155,7 @@ function OpenDrawer(props: DrawerProps) {
             </>
           ) : null}
         </h2>
-        <Button variant="quiet" iconOnly icon={<X />} aria-label="Close" onClick={onClose} />
+        <CloseButton onClick={onClose} />
       </div>
       <div className={`min-h-0 flex-1 overflow-y-auto ${bodyClassName || "px-5 py-4"}`}>{children}</div>
     </aside>
