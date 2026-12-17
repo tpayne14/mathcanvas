@@ -135,6 +135,19 @@ describe("a geometry's grid on the board (the owner's request)", () => {
 });
 
 describe("moving and resizing in steps", () => {
+  it("with Snap to grid, a move step goes to the next gridline, leaving the object on the grid", () => {
+    const doc = docOf(box("a", 5), box("b", 40));
+    expect(stepChanges(doc, ["a"], "moveRight", true)).toEqual([
+      { kind: "update", id: "a", patch: { position: { x: 20, y: 0 } } },
+    ]);
+    expect(stepChanges(doc, ["b"], "moveRight", true)).toEqual([
+      { kind: "update", id: "b", patch: { position: { x: 60, y: 0 } } },
+    ]);
+    expect(stepChanges(doc, ["b"], "moveLeft", true)).toEqual([
+      { kind: "update", id: "b", patch: { position: { x: 20, y: 0 } } },
+    ]);
+  });
+
   it("moves by the arrow keys' step, one update each, leaving locked objects", () => {
     const doc = docOf(box("a", 0), box("b", 50, true));
     expect(stepChanges(doc, ["a", "b"], "moveRight")).toEqual([

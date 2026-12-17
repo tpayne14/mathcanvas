@@ -46,6 +46,13 @@ export interface CanvasViewProps {
   /** The right-click menu's Show grid / Hide grid, or Ctrl + '. */
   onGridChange?(on: boolean): void;
   /**
+   * Snap to grid (item 20): while on, and the grid is shown, objects land on gridlines as they are moved, drawn,
+   * resized and nudged. Alt held turns it off for one drag.
+   */
+  readonly snapToGrid?: boolean;
+  /** The right-click menu's Snap to grid. */
+  onSnapToGridChange?(on: boolean): void;
+  /**
    * Edits made on the canvas, reported once each gesture finishes. `coalesce`: edits with the same key close
    * together are one undo step (a run of arrow-key moves).
    */

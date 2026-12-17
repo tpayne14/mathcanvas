@@ -52,6 +52,7 @@ const EVERYWHERE: Shortcut[] = [
     detail: "On a board with more than one page. Each page is read out as you arrive. The List drawer adds pages.",
   },
   { what: "Show or hide the grid", keys: ["Ctrl + '"] },
+  { what: "Turn off snapping to the grid for one drag", keys: ["Alt + drag"] },
   { what: "This list", keys: ["?"] },
 ];
 

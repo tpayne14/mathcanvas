@@ -403,6 +403,19 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
       ctx.read(textForBoard(doc, shownPage(state), backdropDoc(state)));
       return { ok: true, message: "Reading the board", announce: false };
     }
+    case "snapToGrid": {
+      const settings = useSettings.getState();
+      settings.update({ snapToGrid: command.on });
+      return {
+        ok: true,
+        message: command.on
+          ? settings.boardGrid
+            ? "Snap to grid on: objects land on the gridlines"
+            : "Snap to grid on. It works while the grid is shown: right-click the board, or press Ctrl + '"
+          : "Snap to grid off",
+        announce: true,
+      };
+    }
     case "colorTerms": {
       useSettings.getState().update({ colorTerms: command.on });
       return {

@@ -170,7 +170,7 @@ describe("settings versions 10 and 11 (profiles, repeat guard)", () => {
     useSettings.setState({ ...DEFAULT_SETTINGS });
     const id = useSettings.getState().makeProfile("Saved");
     const saved = JSON.parse(localStorage.getItem("mathcanvas-settings")!);
-    expect(saved.version).toBe(20);
+    expect(saved.version).toBe(21);
     expect(saved.state.activeProfile).toBe(id);
     expect(saved.state.profiles.some((p: { name: string }) => p.name === "Saved")).toBe(true);
     expect(Object.values(saved.state).every((v) => typeof v !== "function")).toBe(true);
@@ -227,6 +227,13 @@ describe("settings version 11 (repeat guard)", () => {
       showWires: false,
       showWireLetters: true,
     });
+  });
+
+  it("adds Snap to grid (off) in version 21, keeps a saved choice and cleans a bad one", () => {
+    expect(migrateSettings({}, 20)).toEqual({});
+    expect(migrateSettings({ snapToGrid: true }, 20)).toEqual({ snapToGrid: true });
+    expect(migrateSettings({ snapToGrid: "yes" }, 20)).toEqual({});
+    expect(DEFAULT_SETTINGS.snapToGrid).toBe(false);
   });
 
   it("is kept in a profile with the other accommodations", () => {

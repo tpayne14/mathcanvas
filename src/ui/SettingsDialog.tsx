@@ -299,6 +299,12 @@ function SectionBody({ id, open, onShortcuts }: { id: SectionId; open: boolean; 
             onCheckedChange={(colorTerms) => settings.update({ colorTerms })}
           />
           <Switch
+            label="Snap to grid"
+            description="Objects land on the board's gridlines as you move, draw, resize or nudge them (arrow keys move one grid step). Works only while the grid is shown (right-click the board, or Ctrl + '). Hold Alt to turn it off for one drag."
+            checked={settings.snapToGrid}
+            onCheckedChange={(snapToGrid) => settings.update({ snapToGrid })}
+          />
+          <Switch
             label="Show wires"
             description="The dashed wires between connected points. Turn off to see less on the board; the connections still work."
             checked={settings.showWires}

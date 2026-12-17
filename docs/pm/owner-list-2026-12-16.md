@@ -215,7 +215,7 @@ Plan:
 
 ### P10. Snap to the board grid (Plan, Sonnet; after S4)
 
-- [ ] **20.**
+- [x] **20.**
 
 The owner's answer (16 December 2026): objects snap to the board grid when this is turned on.
 

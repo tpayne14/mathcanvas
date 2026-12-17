@@ -233,6 +233,14 @@ export function allSuggestions(): Suggestion[] {
     board("play", "Play the graph's sound", "Listen", "hear audio sonify number line", { kind: "play", target: null }),
     board("read-selected", "Read the selection aloud", "Listen", "speak say hear", { kind: "read", what: "selection" }),
     board("read-board", "Read the board aloud", "Listen", "speak say hear everything", { kind: "read", what: "board" }),
+    board("snap-grid-on", "Snap to grid on", "Look", "board grid snapping gridlines align objects", {
+      kind: "snapToGrid",
+      on: true,
+    }),
+    board("snap-grid-off", "Snap to grid off", "Look", "board grid snapping gridlines align objects off", {
+      kind: "snapToGrid",
+      on: false,
+    }),
     board("color-terms-on", "Color the terms", "Look", "like terms color code equation tint", {
       kind: "colorTerms",
       on: true,

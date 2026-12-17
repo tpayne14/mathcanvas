@@ -80,6 +80,11 @@ export interface SettingsValues {
   stylusOnly: boolean;
   /** A grid on the board, behind everything (the right-click menu, Ctrl + '), as Excalidraw's. */
   boardGrid: boolean;
+  /**
+   * Snap to grid (item 20, 16 December 2026): objects land on the board grid's lines as they are moved, drawn,
+   * resized and nudged. Works only while the grid is shown. Off by default; Alt held turns it off for a drag.
+   */
+  snapToGrid: boolean;
   /** Hold Shift + Space to talk (voice input). Can be turned off (WCAG 2.1.4). */
   voiceShortcut: boolean;
   /** Tap the mic (or Shift + Space) to start and again to stop, instead of holding it. */
@@ -204,6 +209,7 @@ const BASE_SETTINGS: Omit<SettingsValues, "profiles" | "activeProfile"> = {
   buttonSize: "compact",
   stylusOnly: false,
   boardGrid: false,
+  snapToGrid: false,
   voiceShortcut: true,
   voiceTap: false,
   voiceCommands: true,
@@ -295,7 +301,7 @@ export const useSettings = create<SettingsState>()(
     }),
     {
       name: "mathcanvas-settings",
-      version: 20,
+      version: 21,
       storage: createJSONStorage(() => localStorage),
       migrate: migrateSettings,
       // Only the values, not the actions.
@@ -465,6 +471,8 @@ export function migrateSettings(persisted: unknown, version: number): Partial<Se
   // Version 20 added the editable color slots: settings saved before have none (the originals). A saved value that
   // is not a list of named colors per row is cleaned.
   if ("colorSlots" in stored) stored.colorSlots = sanitizeColorSlots(stored.colorSlots);
+  // Version 21 added Snap to grid: settings saved before have it off. A saved value that isn't on or off is cleaned.
+  if ("snapToGrid" in stored && typeof stored.snapToGrid !== "boolean") delete stored.snapToGrid;
   return values;
 }
 

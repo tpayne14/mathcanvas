@@ -36,6 +36,8 @@ describe("voice commands on the board", () => {
     ["read everything", { kind: "read", what: "board" }],
     ["color the terms", { kind: "colorTerms", on: true }],
     ["plain terms", { kind: "colorTerms", on: false }],
+    ["snap to grid on", { kind: "snapToGrid", on: true }],
+    ["snap to grid off", { kind: "snapToGrid", on: false }],
     ["show the equations", { kind: "showEquations", on: true }],
     ["hide the equations", { kind: "showEquations", on: false }],
     ["connect equation 1 to graph 1", { kind: "connect", from: "equation 1", to: "graph 1" }],

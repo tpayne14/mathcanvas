@@ -337,6 +337,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   const detailsSetting = useSettings((s) => s.detailsOpen);
   const stylusOnly = useSettings((s) => s.stylusOnly);
   const boardGrid = useSettings((s) => s.boardGrid);
+  const snapToGrid = useSettings((s) => s.snapToGrid);
   const [phoneDrawers, setPhoneDrawers] = useState({ list: false, details: false });
   const listOpen = phone ? phoneDrawers.list : listSetting;
   const detailsOpen = phone ? phoneDrawers.details : detailsSetting;
@@ -1619,6 +1620,8 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                     stylusOnly={stylusOnly}
                     grid={boardGrid}
                     onGridChange={(on) => useSettings.getState().update({ boardGrid: on })}
+                    snapToGrid={snapToGrid}
+                    onSnapToGridChange={(on) => useSettings.getState().update({ snapToGrid: on })}
                     onChanges={onCanvasChanges}
                     onSelectionChange={onCanvasSelection}
                     onToolChange={onCanvasTool}

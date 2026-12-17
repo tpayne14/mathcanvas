@@ -37,6 +37,8 @@ export type SelectTarget =
 export type BoardCommand =
   | { readonly kind: "undo" | "redo" | "stopReading" | "delete" | "help" | "done" | "close" | "braille" }
   | { readonly kind: "colorTerms"; readonly on: boolean }
+  /** Snap to grid on or off (item 20): objects land on the board's gridlines. */
+  | { readonly kind: "snapToGrid"; readonly on: boolean }
   /** List the functions of the selected graph (or every graph) beside it, each with its attachment point. */
   | { readonly kind: "showEquations"; readonly on: boolean }
   /** "Connect to…" or "Disconnect…" on the selected equation, graph or table: the dialog that lists the ways. */
@@ -458,6 +460,27 @@ const BOARD_PHRASES = table<BoardCommand>([
       "turn on color coded terms",
       "show like terms",
       "color the like terms",
+    ],
+  ],
+  [
+    { kind: "snapToGrid", on: true },
+    [
+      "snap to grid on",
+      "snap to the grid on",
+      "snap to grid",
+      "snap objects to the grid",
+      "turn on snap to grid",
+      "turn on snapping to the grid",
+    ],
+  ],
+  [
+    { kind: "snapToGrid", on: false },
+    [
+      "snap to grid off",
+      "snap to the grid off",
+      "stop snapping to the grid",
+      "turn off snap to grid",
+      "turn off snapping to the grid",
     ],
   ],
   [

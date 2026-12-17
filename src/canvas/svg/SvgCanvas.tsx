@@ -58,6 +58,7 @@ import {
 } from "./drawing";
 import { besideBoard, boardStops, focusRingCorners, pixels, type Stop } from "./focus";
 import { arrowDelta, edgeSpeed, moveChanges, movingIds } from "./moving";
+import { BIG_GRID_STEPS, GRID_STEP, nudgeChanges, snapModeOf, snapMove, snapPoint } from "./snapping";
 import { isSwitchKey } from "../../access/switchKeys";
 import { addPoint, fingerPans, strokeFrom } from "./pen";
 import { evenEnd, isLineTool, shapeFromDrag, shapeKindFor } from "./shapes";
@@ -202,8 +203,6 @@ const AXIS_DECIDE_PX = 8;
 /** The narrowest a text box can be dragged out or resized to, in board units. */
 const MIN_TEXT_WIDTH = 20;
 
-/** The board grid's step, in board units, as Excalidraw's. */
-const GRID_STEP = 20;
 /** Closer than this on screen (pixels), the grid shows every fifth line only. */
 const GRID_MIN_GAP = 8;
 
@@ -223,7 +222,7 @@ function menuItems(
   doc: WorkspaceDocument,
   selection: readonly ObjectId[],
   styleCopied: boolean,
-  can: { wrap: boolean; empty: boolean; link: boolean; graphLink: boolean; grid?: boolean },
+  can: { wrap: boolean; empty: boolean; link: boolean; graphLink: boolean; grid?: boolean; snap?: boolean },
 ): MenuEntry[] {
   const chosen = selection.map((id) => objectOf(doc, id)).filter((o): o is DocObject => Boolean(o));
   if (!chosen.length) {
@@ -234,6 +233,7 @@ function menuItems(
       ["selectAll", "Select all", { groupStart: true }],
     ];
     if (can.grid !== undefined) entries.push(["grid", can.grid ? "Hide grid" : "Show grid"]);
+    if (can.snap !== undefined) entries.push(["snapToGrid", can.snap ? "Don't snap to grid" : "Snap to grid"]);
     if (doc.order.some((id) => objectOf(doc, id)?.locked)) entries.push(["unlockAll", "Unlock all"]);
     return entries;
   }
@@ -627,7 +627,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
         if (!chosen.length) return;
         const free = unlockedIds(doc, chosen);
         if (!free.length) return locked();
-        const changes = stepChanges(doc, free, action);
+        const changes = stepChanges(doc, free, action, Boolean(latest.current.snapToGrid && latest.current.grid));
         // A run of taps is one undo step, as a run of arrow keys is.
         if (changes.length) latest.current.onChanges(changes, { coalesce: `step:${action}:${free.join(",")}` });
         announce(changes.length ? STEP_LABELS[action].done : "It can't go any further that way.");
@@ -655,6 +655,18 @@ export default function SvgCanvas(props: CanvasViewProps) {
       case "grid":
         latest.current.onGridChange?.(!latest.current.grid);
         return;
+      case "snapToGrid": {
+        const on = !latest.current.snapToGrid;
+        latest.current.onSnapToGridChange?.(on);
+        announce(
+          on
+            ? latest.current.grid
+              ? "Snap to grid on"
+              : "Snap to grid on. It works while the grid is shown."
+            : "Snap to grid off",
+        );
+        return;
+      }
       case "bold":
       case "italic":
       case "underline":
@@ -1169,6 +1181,8 @@ export default function SvgCanvas(props: CanvasViewProps) {
       /** The pointer now, and Shift, for moving the view at the board's edge. */
       last?: ScreenPoint;
       shiftNow?: boolean;
+      /** Alt, held: no snapping to the grid for this drag. */
+      altNow?: boolean;
       /** The direction a Shift + drag chose, kept until the pointer lifts. */
       axis?: "x" | "y";
       /** Once it's past 4 px with the object selected: what moves, and by how much so far (canvas units). */
@@ -1473,7 +1487,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
       };
       if (!middleButton && (s.tool === "text" || s.tool === "table")) {
         // The Text tool: a tap places a text box there to type into (step 13).
-        drawing = { id: e.pointerId, start: toScene(s.view, vp.local(at.x, at.y)), startScreen: at };
+        drawing = { id: e.pointerId, start: onGrid(toScene(s.view, vp.local(at.x, at.y)), e.altKey), startScreen: at };
         capture();
         return;
       }
@@ -1503,7 +1517,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
       }
       if (!middleButton && shapeKindFor(s.tool)) {
         // A shape tool draws wherever it's pressed, over objects too.
-        let start = lineStart ?? toScene(s.view, vp.local(at.x, at.y));
+        let start = lineStart ?? onGrid(toScene(s.view, vp.local(at.x, at.y)), e.altKey);
         if (isLineTool(s.tool) && !lineStart) {
           // A line starts on an attachment point if it's pressed very near one (and is joined there).
           const near = nearestAnchor(latest.current.document, start, ATTACH_REACH_PX / s.view.s);
@@ -1622,6 +1636,12 @@ export default function SvgCanvas(props: CanvasViewProps) {
       startDrag(e.pointerId, at);
     };
 
+    /** Whether keys and steps move by grid steps: Snap to grid is on and the grid is shown. */
+    const gridOn = () => Boolean(latest.current.snapToGrid && latest.current.grid);
+    /** Whether drags snap to the grid now: Snap to grid is on, the grid is shown, and Alt isn't held. */
+    const snapping = (alt: boolean) => Boolean(latest.current.snapToGrid && latest.current.grid) && !alt;
+    const onGrid = (p: Point, alt: boolean): Point => (snapping(alt) ? snapPoint(p, GRID_STEP) : p);
+
     /**
      * What objects being moved can line up with: their box, and the boxes of the other objects on screen (not
      * pen drawings, nor lines joined to them, which follow them).
@@ -1661,8 +1681,16 @@ export default function SvgCanvas(props: CanvasViewProps) {
       // Lined up with what's on screen when it comes very close, with a dashed guide while it is (the owner's
       // request, 1 December 2026).
       const { box: movingBox, others } = press.moving;
-      if (movingBox && others?.length) {
-        const lock = press.axis ?? (press.shiftNow ? (press.moving.dy === 0 ? "x" : "y") : undefined);
+      const lock = press.axis ?? (press.shiftNow ? (press.moving.dy === 0 ? "x" : "y") : undefined);
+      if (movingBox && snapping(Boolean(press.altNow))) {
+        // On the grid, the grid wins over the guides: the box's corner (an ellipse's center) lands on a gridline.
+        const doc = latest.current.document;
+        const mode = snapModeOf(press.moving.ids.flatMap((id) => objectOf(doc, id) ?? []));
+        const r = snapMove(movingBox, press.moving.dx, press.moving.dy, GRID_STEP, mode, lock);
+        press.moving.dx = r.dx;
+        press.moving.dy = r.dy;
+        setGuides([]);
+      } else if (movingBox && others?.length) {
         const r = alignMove(movingBox, others, press.moving.dx, press.moving.dy, ALIGN_REACH_PX / s.view.s, lock);
         press.moving.dx = r.dx;
         press.moving.dy = r.dy;
@@ -1722,14 +1750,14 @@ export default function SvgCanvas(props: CanvasViewProps) {
       if (drawing && e.pointerId === drawing.id && s.tool === "text") {
         // A text box being dragged out: its outline, thin, as it'll be.
         if (!moved(drawing.startScreen, { x: e.clientX, y: e.clientY })) return;
-        const to = toScene(s.view, vp.local(e.clientX, e.clientY));
+        const to = onGrid(toScene(s.view, vp.local(e.clientX, e.clientY)), e.altKey);
         setDraft(shapeFromDrag("rectangle", drawing.start, to, { strokeWidth: 1, fill: null }, "draft"));
         return;
       }
       if (drawing && e.pointerId === drawing.id) {
         const kind = shapeKindFor(s.tool);
         if (!kind || (!lineStart && !moved(drawing.startScreen, { x: e.clientX, y: e.clientY }))) return;
-        const to = toScene(s.view, vp.local(e.clientX, e.clientY));
+        const to = onGrid(toScene(s.view, vp.local(e.clientX, e.clientY)), e.altKey);
         const onPoint = isLineTool(s.tool) ? lineEnd(to) : null;
         if (onPoint) setDraft(shapeFromDrag(kind, drawing.start, onPoint, drawingStyle(), "draft"));
         else setDraft(shapeFromDrag(kind, drawing.start, to, drawingStyle(), "draft", e.shiftKey));
@@ -1738,7 +1766,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
       if (lineStart && !drawing && isLineTool(s.tool)) {
         // After a line's first tap it follows the pointer to where the second tap will end it.
         const kind = shapeKindFor(s.tool)!;
-        const to = toScene(s.view, vp.local(e.clientX, e.clientY));
+        const to = onGrid(toScene(s.view, vp.local(e.clientX, e.clientY)), e.altKey);
         const onPoint = lineEnd(to);
         if (onPoint) setDraft(shapeFromDrag(kind, lineStart, onPoint, drawingStyle(), "draft"));
         else setDraft(shapeFromDrag(kind, lineStart, to, drawingStyle(), "draft", e.shiftKey));
@@ -1746,7 +1774,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
       }
       if (groupDrag && e.pointerId === groupDrag.id) {
         const scene = toScene(s.view, vp.local(e.clientX, e.clientY));
-        const to = { x: scene.x + groupDrag.grab.x, y: scene.y + groupDrag.grab.y };
+        const to = onGrid({ x: scene.x + groupDrag.grab.x, y: scene.y + groupDrag.grab.y }, e.altKey);
         const { sx, sy, anchor } = groupScale(groupDrag.box, groupDrag.corner, to, e.shiftKey);
         groupDrag.changes = scaleTogether(groupDrag.objects, anchor, sx, sy);
         setLiveGroup(applyUpdates(groupDrag.objects, groupDrag.changes));
@@ -1779,7 +1807,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
           setLive({ ...obj, rotation: handle.rotation });
         } else {
           // The corner follows the pointer from where it was grabbed, not from the handle's middle.
-          const to = { x: scene.x + handle.grab.x, y: scene.y + handle.grab.y };
+          const to = onGrid({ x: scene.x + handle.grab.x, y: scene.y + handle.grab.y }, e.altKey);
           const r = handle.side
             ? resizeSide(obj, handle.side, to)
             : resizeBy(obj, handle.corner, to, e.shiftKey || keepsProportions(obj));
@@ -1805,6 +1833,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
         }
         press.last = at;
         press.shiftNow = e.shiftKey;
+        press.altNow = e.altKey;
         showMove();
         // Near the board's edge, the view moves that way, slowly, while the object is held there.
         if (!edgeFrame) edgeFrame = requestAnimationFrame(edgePan);
@@ -1866,7 +1895,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
         setDraft(null);
         if (e.type !== "pointerup") return;
         if (moved(startScreen, at)) {
-          const end = toScene(s.view, vp.local(at.x, at.y));
+          const end = onGrid(toScene(s.view, vp.local(at.x, at.y)), e.altKey);
           const left = Math.min(start.x, end.x);
           startTextEdit.current(
             null,
@@ -1906,7 +1935,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
           cancelDrawing.current();
           return;
         }
-        const end = toScene(s.view, vp.local(at.x, at.y));
+        const end = onGrid(toScene(s.view, vp.local(at.x, at.y)), e.altKey);
         if (moved(startScreen, at) || lineStart) finishShape(start, end, e.shiftKey);
         else if (isLineTool(s.tool)) {
           // One tap: the line starts here, and the next tap ends it.
@@ -2059,7 +2088,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
       if (step) {
         e.preventDefault();
         const ids = movingIds(doc, selection.includes(id) ? selection : [id]);
-        const changes = moveChanges(doc, ids, step.dx, step.dy);
+        const changes = nudgeChanges(doc, ids, step.dx, step.dy, gridOn(), e.shiftKey ? BIG_GRID_STEPS : 1);
         if (changes.length) latest.current.onChanges(changes, { coalesce: `arrow-move:${ids.join(",")}` });
         announce(`Moved ${step.dx < 0 ? "left" : step.dx > 0 ? "right" : step.dy < 0 ? "up" : "down"}`);
         return;
@@ -2180,7 +2209,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
           announce("It's locked. Unlock it first (Ctrl + Shift + L).");
           return;
         }
-        const changes = moveChanges(doc, ids, nudge.dx, nudge.dy);
+        const changes = nudgeChanges(doc, ids, nudge.dx, nudge.dy, gridOn(), e.shiftKey ? BIG_GRID_STEPS : 1);
         if (changes.length) latest.current.onChanges(changes, { coalesce: `arrow-move:${ids.join(",")}` });
         announce(`Moved ${nudge.dx < 0 ? "left" : nudge.dx > 0 ? "right" : nudge.dy < 0 ? "up" : "down"}`);
         return;
@@ -2737,6 +2766,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
             link: Boolean(props.onEditLink),
             graphLink: Boolean(props.onLinkGraph),
             grid: props.onGridChange ? Boolean(props.grid) : undefined,
+            snap: props.onSnapToGridChange ? Boolean(props.snapToGrid) : undefined,
           }).map(([action, label, extra]) => ({
             label,
             onSelect: () => boardAction.current(action),

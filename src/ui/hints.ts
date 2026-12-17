@@ -38,6 +38,7 @@ export const TOOL_HINTS: Record<AppTool, Hint> = {
     words("Click to select"),
     key("Shift", "click to add"),
     words("Drag to move"),
+    key("Alt", "drag: no grid snapping"),
     key("F6", "to reach the toolbars"),
   ],
   hand: [words("Drag to move around"), words("Scroll or pinch to zoom")],

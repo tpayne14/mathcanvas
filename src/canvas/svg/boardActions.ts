@@ -8,7 +8,8 @@ import {
   type WorkspaceDocument,
 } from "../../doc/types";
 import { boundsOfObjects, localBox, placedBox } from "./drawing";
-import { ARROW_STEP, moveChanges, movingIds } from "./moving";
+import { ARROW_STEP, movingIds } from "./moving";
+import { nudgeChanges } from "./snapping";
 import { resizableObjects, stepTogether } from "./groupResize";
 import { cornerPoint, resizeBy, resizeChange } from "./resizing";
 
@@ -183,6 +184,7 @@ export type BoardAction =
   | "selectAll"
   | "unlockAll"
   | "grid"
+  | "snapToGrid"
   | "geometryGrid"
   | "bold"
   | "italic"
@@ -212,16 +214,21 @@ export const STEP_LABELS: Record<StepAction, { menu: string; done: string }> = {
  * The changes one step makes to these objects (locked ones stay as they are): each moves by the arrow keys' step
  * (a frame takes its contents), or is scaled a tenth about its top left corner, keeping its shape (several together: about their box's).
  */
-export function stepChanges(doc: WorkspaceDocument, ids: readonly ObjectId[], action: StepAction): ObjectChange[] {
+export function stepChanges(
+  doc: WorkspaceDocument,
+  ids: readonly ObjectId[],
+  action: StepAction,
+  onGrid = false,
+): ObjectChange[] {
   switch (action) {
     case "moveLeft":
-      return moveChanges(doc, movingIds(doc, ids), -ARROW_STEP, 0);
+      return nudgeChanges(doc, movingIds(doc, ids), -ARROW_STEP, 0, onGrid);
     case "moveRight":
-      return moveChanges(doc, movingIds(doc, ids), ARROW_STEP, 0);
+      return nudgeChanges(doc, movingIds(doc, ids), ARROW_STEP, 0, onGrid);
     case "moveUp":
-      return moveChanges(doc, movingIds(doc, ids), 0, -ARROW_STEP);
+      return nudgeChanges(doc, movingIds(doc, ids), 0, -ARROW_STEP, onGrid);
     case "moveDown":
-      return moveChanges(doc, movingIds(doc, ids), 0, ARROW_STEP);
+      return nudgeChanges(doc, movingIds(doc, ids), 0, ARROW_STEP, onGrid);
     case "bigger":
     case "smaller": {
       const factor = action === "bigger" ? RESIZE_STEP : 1 / RESIZE_STEP;
