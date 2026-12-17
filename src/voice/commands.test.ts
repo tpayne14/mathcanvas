@@ -133,7 +133,15 @@ describe("voice commands on the board", () => {
     ["make this sticky note green", { kind: "noteColor", color: "green" }],
     ["note color orange", { kind: "noteColor", color: "orange" }],
     ["change the note color to purple", { kind: "noteColor", color: "purple" }],
-    ["make it blue", { kind: "noteColor", color: "blue" }],
+    // Color of the selection (owner follow-up, 17 December 2026): any palette color, not only a note's.
+    ["make it blue", { kind: "color", name: "blue" }],
+    ["Make it red.", { kind: "color", name: "red" }],
+    ["make this dark green", { kind: "color", name: "dark green" }],
+    ["color it purple", { kind: "color", name: "purple" }],
+    ["colour it light blue", { kind: "color", name: "light blue" }],
+    ["color it banana", { kind: "color", name: "banana" }],
+    ["change the color to black", { kind: "color", name: "black" }],
+    ["change color to orange", { kind: "color", name: "orange" }],
     ["note tool", { kind: "tool", tool: "note" }],
     // Selecting
     ["select graph 1", { kind: "select", target: { by: "name", name: "graph 1" } }],

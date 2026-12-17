@@ -13,7 +13,7 @@ import type { LengthUnit } from "../doc/types";
 import type { TriangleExtra } from "../math/geoConstruct";
 import type { ShapeTool } from "../math/geoShapes";
 import { parseAngle, parseLength } from "../math/geoSolve";
-import { cleanUtterance, spokenNumber, type Resolved } from "./commands";
+import { cleanUtterance, colorCommandName, spokenNumber, type Resolved } from "./commands";
 
 export type GeometryCommand =
   | { readonly kind: "done" | "undo" | "redo" | "read" | "stop" }
@@ -77,6 +77,8 @@ export type GeometryCommand =
   | { readonly kind: "radius"; readonly value: number }
   /** A triangle's center, medians, altitudes or squares on its sides, drawn or taken off. */
   | { readonly kind: "extra"; readonly extra: TriangleExtra; readonly on: boolean }
+  /** The selected shapes take a color by its spoken name ("make it red"); the name may be one the app lacks. */
+  | { readonly kind: "color"; readonly name: string }
   /** Dilate the shape (a copy) by a factor, from its middle or a point by its letter. */
   | { readonly kind: "dilate"; readonly factor: number; readonly from?: string }
   /** Compare the two shapes selected (or the only two). */
@@ -783,6 +785,8 @@ function amount(words: string, read: typeof parseLength): number | null {
 function parse(said: string): { command: GeometryCommand } | { error: string } | null {
   const fixed = PHRASES.get(said);
   if (fixed) return { command: fixed };
+  const color = colorCommandName(said);
+  if (color) return { command: { kind: "color", name: color } };
   const angle = ANGLE.exec(said);
   if (angle) {
     const value = amount(angle[2]!, parseAngle);
@@ -797,6 +801,7 @@ function parse(said: string): { command: GeometryCommand } | { error: string } |
   }
   const hand = handMarkSaid(said);
   if (hand) return hand;
+
   const tool = toolSaid(said);
   if (tool) return tool;
   const more = moreSaid(said);

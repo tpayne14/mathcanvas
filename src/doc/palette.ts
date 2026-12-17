@@ -105,6 +105,32 @@ export const ALL_COLORS: readonly NamedColor[] = [BLACK, WHITE, ...HUES.flatMap(
 
 const BY_VALUE = new Map(ALL_COLORS.map((c) => [c.value.toLowerCase(), c.name] as const));
 
+/**
+ * A color said aloud (owner follow-up, 17 December 2026): "red", "dark green", "light blue", "charcoal", "tan",
+ * "black". A shade's own name is found first; a bare hue name (red, blue, green...) is that hue's darkest shade,
+ * the one strokes and text use (yellow's is its bright shade, since the darkest "yellow" is the orange). Null when
+ * the words name no color.
+ */
+export function colorByName(said: string): NamedColor | null {
+  const words = said
+    .toLowerCase()
+    .replace(/\bcolou?r\b/g, "")
+    .replace(/\bgrey\b/g, "gray")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!words) return null;
+  const hue = HUES.find((h) => h.name === words);
+  if (hue) return hue.name === "yellow" ? hue.shades[3]! : hue.shades[4]!;
+  const exact = ALL_COLORS.find((c) => c.name === words);
+  if (exact) return exact;
+  // "dark green" is the hue's darkest shade, the same as "green".
+  const dark = /^dark (\w+)$/.exec(words);
+  return dark ? colorByName(dark[1]!) : null;
+}
+
+/** The names a person can say, for the help and the polite answer to a color the app doesn't know. */
+export const SPOKEN_COLOR_EXAMPLES = "black, red, orange, yellow, green, blue, purple, pink, brown or gray";
+
 /** A speakable name for a color, e.g. "blue" or "a custom color". */
 export function colorName(value: string): string {
   return BY_VALUE.get(value.toLowerCase()) ?? "a custom color";

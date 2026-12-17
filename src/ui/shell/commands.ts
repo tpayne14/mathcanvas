@@ -116,6 +116,12 @@ export function allSuggestions(): Suggestion[] {
         color,
       }),
     ),
+    ...["black", "red", "orange", "yellow", "green", "blue", "purple", "pink", "brown", "gray"].map((name) =>
+      board(`color-${name}`, `Make it ${name}`, "Edit", `color colour paint change the color to selected ${name}`, {
+        kind: "color",
+        name,
+      }),
+    ),
     board("add-glossary-card", "Add a glossary card", "Add", "glossary word definition meaning vocabulary card term", {
       kind: "addGlossaryCard",
       word: "",

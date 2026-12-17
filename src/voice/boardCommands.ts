@@ -59,6 +59,9 @@ import {
   type BoxName,
 } from "../doc/xbox";
 import { displayName } from "../doc/naming";
+import { colorByName, SPOKEN_COLOR_EXAMPLES } from "../doc/palette";
+import { styleParts } from "../doc/style";
+import { NOTE_COLORS, type NoteColor } from "../doc/types";
 import { templateInfo } from "../doc/templates";
 import { openWorksheetPicker } from "../ui/worksheetPicker";
 import { requestRenamePage } from "../ui/pageRequest";
@@ -749,6 +752,55 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
       return {
         ok: true,
         message: lastChange(ctx, `Made ${targets.length === 1 ? "the note" : "the notes"} ${command.color}`),
+        announce: false,
+      };
+    }
+
+    case "color": {
+      const color = colorByName(command.name);
+      if (!color) {
+        return {
+          ok: false,
+          message: `I don't know the color “${command.name}”. Try ${SPOKEN_COLOR_EXAMPLES}.`,
+        };
+      }
+      // With nothing selected and a single sticky note on the board, "make it pink" means that note (as before).
+      const lone = doc.order.map((id) => doc.objects[id]).filter((o) => o?.type === "note");
+      const chosen = selection.length || lone.length !== 1 ? selected(doc, selection) : [lone[0]!];
+      if (!chosen.length) {
+        return { ok: false, message: "Select something first, like “select line 1”, then say the color." };
+      }
+      // A sticky note has its own six colors; everything else with a color takes any in the palette.
+      const noteId = NOTE_COLORS.find((c) => c === color.name);
+      const notes = noteId ? chosen.filter((o) => o.type === "note") : [];
+      const others = chosen.filter((o) => o.type !== "note" && styleParts(o).stroke);
+      if (!notes.length && !others.length) {
+        const onlyNotes = chosen.every((o) => o.type === "note");
+        return {
+          ok: false,
+          message: onlyNotes
+            ? `A sticky note can't be ${color.name}. Its colors are ${NOTE_COLORS.join(", ")}.`
+            : "Nothing selected has a color to change. Select a shape, line, arrow, pen stroke, text or geometry first.",
+        };
+      }
+      const before = store.getState().lastEvent;
+      if (notes.length)
+        actions.applyChanges(
+          notes.map((o) => ({ kind: "update" as const, id: o.id, patch: { color: noteId as NoteColor } })),
+        );
+      if (others.length)
+        actions.restyle(
+          others.map((o) => o.id),
+          { stroke: color.value },
+        );
+      if (store.getState().lastEvent === before) {
+        return { ok: true, message: `Already ${color.name}`, announce: false };
+      }
+      const skipped = chosen.length - notes.length - others.length;
+      const target = chosen.length === 1 ? displayName(chosen[0]!) : `${chosen.length - skipped} objects`;
+      return {
+        ok: true,
+        message: `${lastChange(ctx, `Colored ${target} ${color.name}`)}${skipped ? `. ${skipped} selected can't take a color` : ""}`,
         announce: false,
       };
     }

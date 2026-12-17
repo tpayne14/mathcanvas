@@ -19,6 +19,7 @@
  * as math said into a field, and always lands in a field to check before it's
  * placed.
  */
+import { colorByName } from "../doc/palette";
 import type { PageTarget } from "../doc/pages";
 import { templateNamed, type TemplateId } from "../doc/templates";
 import { NOTE_COLORS, type NoteColor, type TileKind } from "../doc/types";
@@ -63,6 +64,8 @@ export type BoardCommand =
   | { readonly kind: "addNote"; readonly words: string; readonly color?: NoteColor }
   /** The selected sticky notes take this color. */
   | { readonly kind: "noteColor"; readonly color: NoteColor }
+  /** The selected objects take a color by its spoken name ("red", "dark green"); the name may be one the app lacks. */
+  | { readonly kind: "color"; readonly name: string }
   /** A glossary card for a word ("" opens the picker); a word the glossary lacks opens it with that typed in. */
   | { readonly kind: "addGlossaryCard"; readonly word: string }
   /** Change the selected glossary card's word ("" opens the picker). */
@@ -919,9 +922,27 @@ const NOTE_PATTERN = new RegExp(
 );
 /** "make the note pink", "make this sticky note blue", "note color green", "change the note color to orange". */
 const NOTE_COLOR_PATTERN = new RegExp(
-  String.raw`^(?:(?:make|turn|color|colour|change|set)\s+(?:(?:the|this|that|my)\s+)?(?:sticky\s+)?note(?:'s)?\s+(?:colou?r\s+)?(?:to\s+)?|(?:sticky\s+)?note\s+colou?r\s*(?:to\s+)?|(?:make|turn)\s+(?:it|this|that)\s+)(${NOTE_COLOR_WORDS})$`,
+  String.raw`^(?:(?:make|turn|color|colour|change|set)\s+(?:(?:the|this|that|my)\s+)?(?:sticky\s+)?note(?:'s)?\s+(?:colou?r\s+)?(?:to\s+)?|(?:sticky\s+)?note\s+colou?r\s*(?:to\s+)?)(${NOTE_COLOR_WORDS})$`,
   "i",
 );
+/**
+ * "make it red", "make this blue", "color it dark green", "change the color to purple" (owner follow-up, 17 December
+ * 2026): the selected objects take that color. "make it" is only a color command when the words after it name one
+ * ("make it square" is something else); "color it" and "change the color to" are always color commands, so a color
+ * the app doesn't know is answered politely.
+ */
+const MAKE_COLOR_PATTERN =
+  /^(?:make|turn|paint)\s+(?:it|this|that|them|these|those|the selection|the selected \w+)\s+(?:the\s+colou?r\s+)?(?:to\s+)?([a-z]+(?: [a-z]+)?)$/i;
+const SAY_COLOR_PATTERN =
+  /^(?:(?:color|colour|paint)\s+(?:it|this|that|them|these|those|the selection)\s+(?:in\s+)?|(?:change|set|switch)\s+(?:the\s+|its\s+|their\s+)?colou?r\s+(?:to|as)\s+)(?:the\s+colou?r\s+)?([a-z]+(?: [a-z]+)?)$/i;
+
+/** The color named in "make it red" or "color it dark green" (as said, lowercase), or null when it isn't one of those. */
+export function colorCommandName(text: string): string | null {
+  const said = SAY_COLOR_PATTERN.exec(text);
+  if (said) return said[1]!.toLowerCase();
+  const made = MAKE_COLOR_PATTERN.exec(text);
+  return made && colorByName(made[1]!) ? made[1]!.toLowerCase() : null;
+}
 
 /** What each tool is called when said. Several words can name one tool; a longer name is tried first. */
 const TOOL_NAMES: Record<string, AppTool> = {
@@ -1275,6 +1296,8 @@ function parseBoard(text: string): BoardParse {
 
   m = NOTE_COLOR_PATTERN.exec(text);
   if (m) return { command: { kind: "noteColor", color: m[1]!.toLowerCase() as NoteColor } };
+  const colored = colorCommandName(text);
+  if (colored) return { command: { kind: "color", name: colored } };
   m = NOTE_PATTERN.exec(text);
   if (m) {
     const color = m[1]?.toLowerCase() as NoteColor | undefined;
@@ -1492,6 +1515,10 @@ export const VOICE_COMMANDS: { readonly where: string; readonly rows: readonly [
       [
         "“make the note pink” (yellow, pink, blue, green, orange or purple)",
         "Change the color of the selected sticky note",
+      ],
+      [
+        "“make it red”, “color it dark green”, “change the color to blue”",
+        "Change the color of what is selected: a shape, line, arrow, pen stroke, text, a geometry object or the shape selected in it, or a sticky note (yellow, pink, blue, green, orange or purple)",
       ],
       ["“change color”, “edit colors”", "Open the palette for the chosen color, to change that place in the row"],
       ["“reset colors”", "Put every color place back to its original"],

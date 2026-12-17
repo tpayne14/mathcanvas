@@ -464,3 +464,64 @@ test.describe("Geometry: shortcuts, locks, menus, Measure, bisectors and lines t
     expect((await colors()).some((c) => c.toLowerCase() === "#e03131")).toBe(false);
   });
 });
+
+test.describe("Geometry: color one shape at a time, and by voice (owner follow-up, 17 December 2026)", () => {
+  const figureColors = (page: Page) =>
+    page.evaluate(() => {
+      const w = window as unknown as {
+        __mathcanvas: {
+          workspace: {
+            store: {
+              getState(): {
+                doc: { objects: Record<string, { type: string; figures?: { style: { color: string } }[] }> };
+              };
+            };
+          };
+        };
+      };
+      const geo = Object.values(w.__mathcanvas.workspace.store.getState().doc.objects).find(
+        (o) => o.type === "geometry",
+      );
+      return geo?.figures?.map((f) => f.style.color.toLowerCase()) ?? [];
+    });
+
+  test("the options of one selected shape color only that shape, by keyboard, with one undo; voice does the same", async ({
+    page,
+  }) => {
+    await fakeRecognition(page);
+    await openApp(page);
+    await newGeometry(page);
+    await addTriangle(page);
+    await talk(page, "add a square");
+    const wholes = page.locator("[data-handle]").and(page.getByRole("button", { name: /, the whole shape/ }));
+    await expect(wholes).toHaveCount(2);
+    const before = await figureColors(page);
+    expect(before).toHaveLength(2);
+
+    // The keyboard: focus the triangle, Enter opens its options, a color applies to it alone.
+    await handle(page, /^Triangle ABC, the whole shape/).focus();
+    await page.keyboard.press("Enter");
+    await expect(menu(page)).toBeVisible();
+    await menu(page).getByRole("button", { name: "red", exact: true }).click();
+    await expect.poll(() => lastAnnouncement(page)).toBe("Made Triangle ABC red");
+    const after = await figureColors(page);
+    expect(after[0]).toBe("#e03131");
+    expect(after[1]).toBe(before[1]);
+    // Color is never the only cue: the shape still has its letters.
+    await expect(plot(page).locator("text", { hasText: /^[ABC]$/ })).toHaveCount(3);
+    await page.keyboard.press("Control+z");
+    expect(await figureColors(page)).toEqual(before);
+
+    // Voice: with the square selected, "make it green" colors only the square.
+    await wholes.nth(1).focus();
+    await page.keyboard.press("Enter");
+    await expect(menu(page)).toBeVisible();
+    await talk(page, "make it green");
+    await expect.poll(() => lastAnnouncement(page)).toMatch(/^Made .* green$/);
+    const voiced = await figureColors(page);
+    expect(voiced[1]).toBe("#2f9e44");
+    expect(voiced[0]).toBe(before[0]);
+    await talk(page, "color it banana");
+    await expect(page.getByTestId("voice-strip").last()).toContainText("I don't know the color");
+  });
+});

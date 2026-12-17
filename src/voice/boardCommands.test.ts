@@ -549,3 +549,67 @@ describe("connecting by voice and the command box (Track N)", () => {
     expect(links()).toHaveLength(0);
   });
 });
+
+describe("color commands by voice and the command box (owner follow-up, 17 December 2026)", () => {
+  const setup = () => {
+    const workspace = createWorkspace();
+    const ctx = { workspace, canvas: null } as unknown as BoardContext;
+    const say = (text: string) => {
+      const parsed = boardCommand([text]);
+      if (parsed?.kind !== "command") throw new Error(`not a command: ${text}`);
+      return runBoardCommand(parsed.command, ctx);
+    };
+    const at = { x: 0, y: 0 };
+    const rect = workspace.actions.addShape({ kind: "rectangle", position: at });
+    const text = workspace.actions.addText({ text: "Hi", position: at });
+    const note = workspace.actions.addNote({ position: at });
+    const graph = workspace.actions.addGraph({ position: at, functions: ["y=x"] });
+    const geo = workspace.actions.addGeometry({ position: at });
+    const get = (id: string) => workspace.store.getState().doc.objects[id]!;
+    return { workspace, say, rect, text, note, graph, geo, get };
+  };
+
+  it("colors the selected shape, then a text, as one undo step each, and says what changed", () => {
+    const { workspace, say, rect, text, get } = setup();
+    workspace.actions.select([rect.id]);
+    expect(say("make it red")).toEqual({ ok: true, message: "Colored Rectangle 1 red", announce: false });
+    expect(get(rect.id).style.stroke).toBe("#e03131");
+    workspace.actions.select([rect.id, text.id]);
+    expect(say("color it blue")).toMatchObject({ ok: true, message: "Colored 2 objects blue" });
+    expect(get(text.id).style.stroke).toBe("#1971c2");
+    workspace.actions.undo();
+    expect(get(text.id).style.stroke).not.toBe("#1971c2");
+    expect(get(rect.id).style.stroke).toBe("#e03131");
+  });
+
+  it("colors a sticky note with its own colors and a geometry's shapes with any", () => {
+    const { workspace, say, note, geo, get } = setup();
+    workspace.actions.select([note.id]);
+    expect(say("make it pink")).toMatchObject({ ok: true });
+    expect(get(note.id)).toMatchObject({ color: "pink" });
+    expect(say("make it red")).toEqual({
+      ok: false,
+      message: "A sticky note can't be red. Its colors are yellow, pink, blue, green, orange, purple.",
+    });
+    // A geometry with no shapes has no color to change.
+    workspace.actions.select([geo.id]);
+    expect(say("make it red")).toMatchObject({ ok: false, message: expect.stringContaining("Nothing selected") });
+  });
+
+  it("answers politely when nothing is selected, nothing can take a color, or the color is unknown", () => {
+    const { workspace, say, rect, graph, note } = setup();
+    // With one note on the board and nothing selected, "make it pink" means that note; so take it away here.
+    workspace.actions.remove([note.id]);
+    workspace.actions.select([]);
+    expect(say("make it red")).toMatchObject({ ok: false, message: expect.stringContaining("Select something first") });
+    workspace.actions.select([graph.id]);
+    expect(say("make it green")).toMatchObject({ ok: false, message: expect.stringContaining("Nothing selected") });
+    workspace.actions.select([rect.id]);
+    expect(say("color it banana")).toEqual({
+      ok: false,
+      message: expect.stringContaining("I don't know the color “banana”"),
+    });
+    expect(say("make it red")).toMatchObject({ ok: true });
+    expect(say("make it red")).toEqual({ ok: true, message: "Already red", announce: false });
+  });
+});

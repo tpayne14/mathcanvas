@@ -158,6 +158,7 @@ import {
 } from "./FigureTools";
 import { compareFigures } from "../../math/geoCompare";
 import { transformFigures, type Transform } from "../../math/geoTransform";
+import { colorByName, SPOKEN_COLOR_EXAMPLES } from "../../doc/palette";
 import { FigureMenu } from "./FigureMenu";
 import { MoreShapes } from "./MoreShapes";
 import { CONSTRUCTIONS } from "../../math/geoConstruct";
@@ -2582,6 +2583,24 @@ export function GeometryMode({ geometry, actions, dark, onClose, canvas, read, h
         if (pair.length !== 2)
           return { ok: false, message: "Select two shapes to compare (Shift and tap the second).", heard };
         return said(`${compareFigures(pair[0]!, pair[1]!, byId).sentence}.`);
+      }
+      case "color": {
+        const color = colorByName(command.name);
+        if (!color)
+          return {
+            ok: false,
+            message: `I don't know the color “${command.name}”. Try ${SPOKEN_COLOR_EXAMPLES}.`,
+            heard,
+          };
+        // The selected shapes, or all of them when none is selected (the same as the Color choices).
+        const targets = selected.length ? selected : content.figures;
+        if (!targets.length) return { ok: false, message: "There's no shape to color yet.", heard };
+        if (targets.every((f) => f.style.color.toLowerCase() === color.value.toLowerCase()))
+          return said(`Already ${color.name}`);
+        const change = { color: color.value };
+        const ids = targets.map((f) => f.id);
+        save(restyleFigures(content, ids, change), restyledLabel(targets, byId, change));
+        return said(restyledLabel(targets, byId, change));
       }
       case "coordinates":
         if (!actions.setShowCoordinates(geometry.id, command.on))
