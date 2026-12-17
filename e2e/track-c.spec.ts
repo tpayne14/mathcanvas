@@ -10,6 +10,7 @@ import {
   outlineItems,
   say,
 } from "./helpers";
+import { chooseKeyByName } from "./bigKeyboardKeys";
 
 /**
  * Track C, the whole track (roadmap 2.11, Step C4): absolute value, ≠, a compound inequality and a piecewise function
@@ -181,16 +182,16 @@ async function choose(page: Page, ...names: (RegExp | string)[]) {
     await page.keyboard.press("Enter");
   }
 }
-/** Chooses a key of the big keyboard: the keyboard, the group it is in, then the key. */
-async function chooseKey(page: Page, group: RegExp, name: string) {
-  await choose(page, "On-screen keyboard", group, name);
+/** Chooses a key of the big keyboard by name: its tab first when it is not open, then the keyboard, the row, the key. */
+async function chooseKey(page: Page, name: string) {
+  await chooseKeyByName(page, (group, key) => choose(page, "On-screen keyboard", group, key), name);
 }
-/** Opens Add object's Graph, types with the big keyboard (a key is [group, name]) and adds it. */
-async function addGraphWithSwitches(page: Page, keys: [RegExp, string][], expected: string) {
+/** Opens Add object's Graph, types with the big keyboard (a key is its name) and adds it. */
+async function addGraphWithSwitches(page: Page, keys: string[], expected: string) {
   await choose(page, "Dock", "Tools, part 5", "Add object", "Add object", "Add object, part 2", "Graph");
   await choose(page, "Add object", "Add object, part 3", /^Math keyboard for Function/);
   await expect(page.getByTestId("big-keyboard")).toBeVisible();
-  for (const [group, name] of keys) await chooseKey(page, group, name);
+  for (const name of keys) await chooseKey(page, name);
   await expect(page.getByRole("dialog", { name: "Add object" }).locator("math-field")).toHaveJSProperty(
     "value",
     expected,
@@ -212,53 +213,18 @@ test.describe("Track C with two switches only", () => {
     // The first Enter starts the ring; from here on only Space and Enter are pressed.
     await page.keyboard.press("Enter");
 
-    const letters = /^Letters/;
-    const numbers = /^Numbers/;
-    const ops = /^Operations/;
-    const symbols = /^Symbols/;
-    const templates = /^Templates/;
-    const moving = /^Moving and deleting/;
-
     // y ≠ x.
-    await addGraphWithSwitches(
-      page,
-      [
-        [letters, "y"],
-        [symbols, "Not equal to"],
-        [letters, "x"],
-      ],
-      "y\\ne x",
-    );
+    await addGraphWithSwitches(page, ["y", "Not equal to", "x"], "y\\ne x");
     await expect(page.locator("#outline-region")).toContainText(TOLD.notEqual);
 
     // y = |x − 2|: the bars are a template; the caret is inside them.
-    await addGraphWithSwitches(
-      page,
-      [
-        [letters, "y"],
-        [ops, "Equals"],
-        [templates, "|x| absolute value"],
-        [letters, "x"],
-        [ops, "Minus"],
-        [numbers, "2"],
-      ],
-      "y=\\left|x-2\\right|",
-    );
+    await addGraphWithSwitches(page, ["y", "Equals", "|x| absolute value", "x", "Minus", "2"], "y=\\left|x-2\\right|");
     await expect(page.locator("#outline-region")).toContainText(TOLD.absolute);
 
     // y > −4 and y < 4.
     await addGraphWithSwitches(
       page,
-      [
-        [letters, "y"],
-        [symbols, "Greater than"],
-        [ops, "Minus"],
-        [numbers, "4"],
-        [symbols, "And"],
-        [letters, "y"],
-        [symbols, "Less than"],
-        [numbers, "4"],
-      ],
+      ["y", "Greater than", "Minus", "4", "And", "y", "Less than", "4"],
       "y>-4\\land y<4",
     );
     await expect(page.locator("#outline-region")).toContainText(TOLD.compound);
@@ -267,20 +233,20 @@ test.describe("Track C with two switches only", () => {
     await addGraphWithSwitches(
       page,
       [
-        [letters, "y"],
-        [ops, "Equals"],
-        [templates, "{ cases piecewise"],
-        [letters, "x"],
-        [moving, "Right"],
-        [letters, "x"],
-        [symbols, "Less than"],
-        [numbers, "0"],
-        [moving, "Right"],
-        [numbers, "2"],
-        [moving, "Right"],
-        [letters, "x"],
-        [symbols, "Greater than or equal to"],
-        [numbers, "0"],
+        "y",
+        "Equals",
+        "{ cases piecewise",
+        "x",
+        "Right",
+        "x",
+        "Less than",
+        "0",
+        "Right",
+        "2",
+        "Right",
+        "x",
+        "Greater than or equal to",
+        "0",
       ],
       "y=\\begin{cases}x & x<0\\\\ 2 & x\\ge0\\end{cases}",
     );

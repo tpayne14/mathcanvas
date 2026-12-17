@@ -150,9 +150,11 @@ export interface SettingsValues {
   typingKeys: "scan" | "type";
   /**
    * The on-screen math keyboard (roadmap 2.4, src/ui/math/BigKeyboard.tsx): "standard" is MathLive's; "big" is ours, with
-   * large keys, one-tap templates and, while solving, step keys, for scanning and dwell. Kept in profiles.
+   * large keys laid out like a keyboard, one-tap templates and, while solving, step keys, for scanning and dwell. "auto"
+   * (the default, since version 22) is the big one only when switch scanning or dwell is on, and MathLive's otherwise;
+   * "big" turns it on by hand. Kept in profiles.
    */
-  mathKeyboard: "standard" | "big";
+  mathKeyboard: "auto" | "standard" | "big";
   /**
    * A row of suggestions above the big-key math keyboard (roadmap 2.7, src/ui/math/prediction.ts): the closing bracket,
    * the likely next symbol and, while solving, the next step. Worked out by rules on the device. Kept in profiles; on in
@@ -230,7 +232,7 @@ const BASE_SETTINGS: Omit<SettingsValues, "profiles" | "activeProfile"> = {
   scanKeyNext: " ",
   scanKeySelect: "Enter",
   typingKeys: "type",
-  mathKeyboard: "standard",
+  mathKeyboard: "auto",
   mathSuggestions: false,
   colorTerms: false,
   showWires: true,
@@ -301,7 +303,7 @@ export const useSettings = create<SettingsState>()(
     }),
     {
       name: "mathcanvas-settings",
-      version: 21,
+      version: 22,
       storage: createJSONStorage(() => localStorage),
       migrate: migrateSettings,
       // Only the values, not the actions.
@@ -427,7 +429,22 @@ export function migrateSettings(persisted: unknown, version: number): Partial<Se
       return { ...p, values: { ...p.values, mathKeyboard: ready?.values.mathKeyboard ?? "standard" } };
     });
   }
-  if ("mathKeyboard" in stored && !["standard", "big"].includes(stored.mathKeyboard as string))
+  // Version 22 made "auto" the default: the big keyboard shows by itself only for switch scanning or dwell. A saved
+  // "standard" becomes "auto", unless scanning or dwell is on (then it was a choice not to have the big one); a saved
+  // "big" is kept. A saved value that is not one of the three is dropped.
+  if (version < 22) {
+    const motor = (v: Record<string, unknown>) =>
+      (v.scanning !== undefined && v.scanning !== "off") || v.dwell === true;
+    if (stored.mathKeyboard === "standard" && !motor(stored)) stored.mathKeyboard = "auto";
+    if (Array.isArray(stored.profiles)) {
+      stored.profiles = stored.profiles.map((p) =>
+        p.values.mathKeyboard === "standard" && !motor(p.values)
+          ? { ...p, values: { ...p.values, mathKeyboard: "auto" } }
+          : p,
+      );
+    }
+  }
+  if ("mathKeyboard" in stored && !["auto", "standard", "big"].includes(stored.mathKeyboard as string))
     delete stored.mathKeyboard;
   // Version 16 added the math suggestions (off) and put them in profiles: a profile saved before has them off, except
   // the ready-made Switch and Eye gaze ones. A saved value that is not true or false is dropped.

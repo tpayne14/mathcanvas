@@ -10,6 +10,7 @@ import {
   openApp,
   say,
 } from "./helpers";
+import { chooseKeyByName } from "./bigKeyboardKeys";
 
 /**
  * Track B, the whole track (roadmap 2.10, Step B4): one problem taken from start to finish with one way of working
@@ -188,9 +189,9 @@ async function chooseFromBar(page: Page, bar: string, button: string, then?: str
   await chooseInParts(page, button);
   if (then) await choose(page, "Menu", then);
 }
-/** Chooses a key of the big keyboard: the keyboard, the group it is in, then the key. */
-async function chooseKey(page: Page, group: RegExp, name: string) {
-  await choose(page, "On-screen keyboard", group, name);
+/** Chooses a key of the big keyboard by name: its tab first when it is not open, then the keyboard, the row, the key. */
+async function chooseKey(page: Page, name: string) {
+  await chooseKeyByName(page, (group, key) => choose(page, "On-screen keyboard", group, key), name);
 }
 const keyboardOpen = (page: Page) => page.getByTestId("big-keyboard");
 
@@ -222,12 +223,12 @@ test.describe("Track B with two switches only", () => {
     await choose(page, "Dock", "Tools, part 5", "Add object", "Add object", "Add object, part 2", "Formula");
     await choose(page, "Add object", "Add object, part 3", "Math keyboard for Formula");
     await expect(keyboardOpen(page)).toBeVisible();
-    await chooseKey(page, /^Numbers/, "2");
-    await chooseKey(page, /^Letters/, "x");
-    await chooseKey(page, /^Operations/, "Plus");
-    await chooseKey(page, /^Numbers/, "3");
-    await chooseKey(page, /^Operations/, "Equals");
-    await chooseKey(page, /^Numbers/, "7");
+    await chooseKey(page, "2");
+    await chooseKey(page, "x");
+    await chooseKey(page, "Plus");
+    await chooseKey(page, "3");
+    await chooseKey(page, "Equals");
+    await chooseKey(page, "7");
     await expect(page.getByRole("dialog", { name: "Add object" }).locator("math-field")).toHaveJSProperty(
       "value",
       "2x+3=7",
@@ -253,15 +254,15 @@ test.describe("Track B with two switches only", () => {
     await toTop(page);
     await choose(page, "Dock", "Tools, part 5", "Add object", "Add object", "Add object, part 2", "Formula");
     await choose(page, "Add object", "Add object, part 3", "Math keyboard for Formula");
-    await chooseKey(page, /^Letters/, "x");
-    await chooseKey(page, /^Templates/, "xⁿ exponent");
-    await chooseKey(page, /^Numbers/, "2");
-    await chooseKey(page, /^Moving and deleting/, "Right");
-    await chooseKey(page, /^Operations/, "Plus");
-    await chooseKey(page, /^Numbers/, "5");
-    await chooseKey(page, /^Letters/, "x");
-    await chooseKey(page, /^Operations/, "Plus");
-    await chooseKey(page, /^Numbers/, "6");
+    await chooseKey(page, "x");
+    await chooseKey(page, "xⁿ exponent");
+    await chooseKey(page, "2");
+    await chooseKey(page, "Right");
+    await chooseKey(page, "Plus");
+    await chooseKey(page, "5");
+    await chooseKey(page, "x");
+    await chooseKey(page, "Plus");
+    await chooseKey(page, "6");
     await expect(page.getByRole("dialog", { name: "Add object" }).locator("math-field")).toHaveJSProperty(
       "value",
       "x^2+5x+6",

@@ -198,7 +198,7 @@ test.describe("math suggestions by one switch", () => {
       await tickTo(page, name);
       await page.keyboard.press("Enter");
     };
-    await choose(/^Numbers/, "2");
+    await choose(/^Templates, 1 2 3/, "2");
     await expect.poll(() => value(field)).toBe("2");
     await choose(/^Suggestions/, "Suggestion 1: x");
     await expect.poll(() => value(field)).toBe("2x");

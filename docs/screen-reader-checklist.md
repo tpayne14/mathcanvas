@@ -170,7 +170,7 @@ Run with NVDA and VoiceOver. Nothing here holds a release up on its own: list ev
 - [ ] Graph `y > -4 and y < 4`. It reads "Shaded between the boundaries, with cross-hatching", then each part with its boundary dashed or solid. An "or" reads "Shaded beyond the boundaries… with horizontal lines".
 - [ ] Graph a piecewise function (the Piecewise button, or say "graph y equals x for x less than 0 and 2 for x at least 0"). It reads "Piecewise function in 2 pieces. Piece 1: … Open circle (not included) at (0, 0). Closed circle (included) at (0, 2)". A hollow ring and a filled dot are told apart by shape.
 - [ ] Listen → the Explore slider says each end ("x is 0, y is 1, open circle where y is 0 (not included), closed circle"), a V's corner ("x is 2, y is 0, on the x-axis"), and "on the boundary, which is not included" for ≠.
-- [ ] The big keyboard (Add object → Graph → Math keyboard) has Not equal to, And and Or under Symbols and Absolute value under Templates, each read by its name, so switch scanning reaches all four kinds of graph.
+- [ ] The big keyboard (Add object → Graph → Math keyboard) has Not equal to, And and Or in the Math tab (Comparing and joining) and Absolute value under Structures, each read by its name, so switch scanning reaches all four kinds of graph.
 - [ ] Read board reads all four graphs in words, as above.
 
 ## 6b-5. Pages, the background and templates (Phase 2, Track D)
@@ -381,7 +381,9 @@ Run with NVDA and VoiceOver, on the `redesign` build or the test link. Some of t
 
 **The big-key math keyboard**
 
-- [ ] It is a group named "Math keyboard" (or "Letters keyboard" in a text box) with groups Templates, Numbers, Operations, Letters, Symbols, Solving steps (while solving), Moving and deleting and Keyboard, each read by name.
+- [ ] It comes up only with switch scanning, dwell or "Big keys" on (Settings → Keys and shortcuts); with none of them, the math box's own keyboard comes up instead and ours is never offered. The Math keyboard button is read the same either way.
+- [ ] It is a group named "Math keyboard" (or "Letters keyboard" in a text box), laid out like a real keyboard: a "Keyboard tabs" group (ABC letters tab, 123 numbers tab, Math tab, Hide keyboard; the open tab is read as pressed), then one group per row. 123 reads "Operations, 7 8 9", "Comparing, 4 5 6", "Templates, 1 2 3", "Letters, 0 point equals"; ABC reads the three letter rows and "Space and moving"; Math reads Structures, Comparing and joining, Letters and cases and Editing, each with its heading; "Solving steps" sits above the open tab while solving.
+- [ ] Shift is read as "Shift on" or "Shift off, capital letters" and is pressed; with it on the letters are read as "Capital q". Enter on a key (reached with Tab) presses it and does not finish the formula. The last tab used is the one that opens next time.
 - [ ] Each key is read by what it does: "a/b fraction", "xⁿ exponent", "Minus", "Divided by", "Subtract from both sides". Pressing one keeps the focus in the box and the box's own spoken value is updated (Read it back says the same).
 - [ ] In the Formula tool's island the buttons read "a⁄b fraction" and "x² power" (the visible text is part of the name), and the Aa-sized keys are still at least 44 px at every size.
 - [ ] In the Add object dialog the dialog moves up so the keyboard does not cover the formula box or the Add button, and Hide keyboard puts it back.

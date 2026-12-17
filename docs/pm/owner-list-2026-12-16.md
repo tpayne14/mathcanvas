@@ -176,7 +176,9 @@ Plan:
 
 ### P8. The big math keyboard: only for motor needs, and laid out like a keyboard (Plan, Sonnet; after S1)
 
-- [ ] **38.**
+- [x] **38.**
+
+  - Built (17 December 2026): `bigKeyboardAvailable` in `src/ui/math/keyboardPolicy.ts` (scanning, dwell, or Big keys chosen by hand; settings schema v22, the math keyboard setting is now Automatic / Standard / Big keys, and a saved Big keys choice is kept). The keyboard has ABC (QWERTY), 123 (number pad with the operations beside it) and Math (headed rows) tabs, every row ten units wide, the last tab remembered per kind of box, solving steps above the open tab. Tests: `src/ui/math/bigKeyboard.test.ts`, `src/settings/mathKeyboard.test.ts`, `e2e/big-keyboard-layout.spec.ts` (not offered with no motor setting, ½ + x², Enter on a key, grid alignment at Standard and Largest, axe on every tab in every theme). Two small fixes on the way: Enter on a focused key no longer finishes the formula, and Tab into the keys no longer finishes a formula being placed.
 
 The owner's decision (16 December 2026): the big keyboard (`src/ui/math/BigKeyboard.tsx`, `bigKeyboard.ts`) and the calculator's keyboard in the details panel are hidden by default and appear only when a motor profile, switch scanning or dwell is on. Everyone else uses the equation field's virtual keyboard. And the big keyboard is reorganized: today it "looks like a collection of random buttons with no similarity to a regular keyboard".
 

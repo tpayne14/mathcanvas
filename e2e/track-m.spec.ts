@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./test";
 import { expectAccessible, fakeRecognition, focusBoard, openApp, say, selectedIds } from "./helpers";
+import { chooseKeyByName } from "./bigKeyboardKeys";
 
 /**
  * Track M's check (Phase 2, Step M9): one Algebra 1 problem, 2x + 3 = 11, added, solved a step at a time and finished with
@@ -162,11 +163,19 @@ test.describe("Track M: 2x + 3 = 11 with one kind of input", () => {
       await press("Enter");
     };
     /** A key of the on-screen keyboard: its keys, the group, then the key. */
-    const chooseKey = async (group: RegExp, name: RegExp | string) => {
+    const chooseGroupKey = async (group: RegExp, name: RegExp | string) => {
       await choose("On-screen keyboard");
       await choose(group);
       await choose(name);
     };
+    const chooseKey = (name: string) =>
+      chooseKeyByName(
+        page,
+        async (group, k) => {
+          await chooseGroupKey(group, k);
+        },
+        name,
+      );
 
     // Start scanning, then Add object, Formula and the keyboard.
     await press("Enter");
@@ -178,13 +187,13 @@ test.describe("Track M: 2x + 3 = 11 with one kind of input", () => {
     await chooseIn("Formula");
     await chooseIn(/^Math keyboard for Formula/);
     await expect(keyboard(page)).toBeVisible();
-    await chooseKey(/^Numbers/, "2");
-    await chooseKey(/^Suggestions/, "Suggestion 1: x");
-    await chooseKey(/^Operations/, "Plus");
-    await chooseKey(/^Numbers/, "3");
-    await chooseKey(/^Operations/, "Equals");
-    await chooseKey(/^Numbers/, "1");
-    await chooseKey(/^Numbers/, "1");
+    await chooseKey("2");
+    await chooseGroupKey(/^Suggestions/, "Suggestion 1: x");
+    await chooseKey("Plus");
+    await chooseKey("3");
+    await chooseKey("Equals");
+    await chooseKey("1");
+    await chooseKey("1");
     await expect(dialog.locator("math-field")).toHaveJSProperty("value", "2x+3=11");
     await choose("Done typing");
     await chooseIn(/^Add the /);
@@ -197,9 +206,9 @@ test.describe("Track M: 2x + 3 = 11 with one kind of input", () => {
     await expect(card(page)).toBeVisible();
     for (let i = 0; i < 8 && !(await solved(page).isVisible()); i++) {
       const before = await lines(page).count();
-      await chooseKey(/^Suggestions/, /^Suggestion \d: Next step/);
+      await chooseGroupKey(/^Suggestions/, /^Suggestion \d: Next step/);
       await expect(page.getByTestId("solve-right")).not.toHaveJSProperty("value", "");
-      await chooseKey(/^Solving steps/, "Check the line");
+      await chooseGroupKey(/^Solving steps/, "Check the line");
       await expect(lines(page)).toHaveCount(before + 1);
     }
     await expect(solved(page)).toContainText("x=4");

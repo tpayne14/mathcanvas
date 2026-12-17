@@ -1,9 +1,20 @@
 import type { MathfieldElement } from "mathlive";
-import { useSettings } from "../../settings/settings";
+import { useSettings, type SettingsValues } from "../../settings/settings";
 import { hideBigKeyboard, showBigKeyboard, toggleBigKeyboard, useBigKeyboard } from "./bigKeyboard";
 
-/** Whether the keyboard in use is the big-key one (Settings → Profiles, the math keyboard). */
-export const bigKeyboardChosen = () => useSettings.getState().mathKeyboard === "big";
+/**
+ * Whether the big-key keyboard is available: when a motor need is on (switch scanning or dwell, which the Switch and
+ * Eye gaze profiles turn on), or it was turned on by hand in Settings ("Big keys"). Everyone else uses the math
+ * box's own virtual keyboard. "Standard" in Settings keeps it away even with scanning or dwell on.
+ */
+export function bigKeyboardAvailable(s: Pick<SettingsValues, "mathKeyboard" | "scanning" | "dwell">): boolean {
+  if (s.mathKeyboard === "big") return true;
+  if (s.mathKeyboard === "standard") return false;
+  return s.scanning !== "off" || s.dwell;
+}
+
+/** Whether the keyboard in use is the big-key one (see `bigKeyboardAvailable`). */
+export const bigKeyboardChosen = () => bigKeyboardAvailable(useSettings.getState());
 
 /**
  * Brings up the math keyboard that is chosen: ours (big keys) or MathLive's. Ours also types into text boxes. With

@@ -1,5 +1,5 @@
 import type { MathfieldElement } from "mathlive";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { announce } from "../../a11y/announcer";
 import { useSettings } from "../../settings/settings";
@@ -7,14 +7,18 @@ import { Button } from "../base";
 import { ISLAND } from "../base/styles";
 import {
   hideBigKeyboard,
+  HIDE,
+  keyboardTabs,
   keyboardTarget,
-  mathGroups,
   pressMathKey,
   pressTextKey,
-  textGroups,
+  ROW_UNITS,
+  showKeyboardTab,
+  SOLVING_ROW,
+  TAB_BAR_KEYS,
   useBigKeyboard,
   type BigKey,
-  type KeyGroup,
+  type KeyRow as KeyRowData,
 } from "./bigKeyboard";
 import { rememberMathField, suggestionName, suggestionsFor, type Suggestion } from "./prediction";
 
@@ -85,24 +89,70 @@ function useSuggestions(target: { kind: "math" | "text"; el: HTMLElement } | nul
 /** A press on a key leaves the focus in the box being typed in. */
 const keepFocus = (e: { preventDefault(): void }) => e.preventDefault();
 
-function KeyRow({ group, capitals, onKey }: { group: KeyGroup; capitals: boolean; onKey(key: BigKey): void }) {
+/** One key: the same look everywhere, its width in units of the grid (see `ROW_UNITS`). */
+function KeyButton({
+  keyDef,
+  width = 1,
+  pressed,
+  variant = "default",
+  onKey,
+  style,
+}: {
+  keyDef: BigKey;
+  width?: number;
+  pressed?: boolean;
+  variant?: "default" | "primary";
+  onKey(key: BigKey): void;
+  style?: CSSProperties;
+}) {
   return (
-    <div role="group" aria-label={group.name} className="flex flex-wrap gap-(--mc-size-gap)">
-      {group.keys.map((key) => (
-        <Button
-          key={key.name}
-          size="key"
-          variant="default"
-          aria-label={key.speak ?? key.name}
-          data-big-key={key.name}
-          aria-pressed={"self" in key.action && key.action.self === "capitals" ? capitals : undefined}
-          className="px-2! font-sans text-(length:--mc-text-base)"
-          onMouseDown={keepFocus}
-          onClick={() => onKey(key)}
-        >
-          <span aria-hidden="true">{key.label}</span>
-        </Button>
-      ))}
+    <Button
+      size="key"
+      variant={variant}
+      aria-label={keyDef.speak ?? keyDef.name}
+      data-big-key={keyDef.name}
+      aria-pressed={pressed}
+      style={{ gridColumn: `span ${width}`, ...style }}
+      className="h-full min-w-0 px-1! font-sans leading-tight text-(length:--mc-text-lg) whitespace-normal"
+      onMouseDown={keepFocus}
+      // Enter on a key presses it here: left to the button it would go on to the box, which takes Enter as "done".
+      onKeyDown={(e) => {
+        if (e.key !== "Enter") return;
+        e.preventDefault();
+        e.stopPropagation();
+        onKey(keyDef);
+      }}
+      onClick={() => onKey(keyDef)}
+    >
+      <span aria-hidden="true">{keyDef.label}</span>
+    </Button>
+  );
+}
+
+/** Every row is a grid of ROW_UNITS equal columns, so the keys of one row sit exactly under those of the next. */
+const GRID_STYLE = {
+  gridTemplateColumns: `repeat(${ROW_UNITS}, minmax(var(--mc-size-target-key), 1fr))`,
+} as const;
+
+function KeyRow({ row, capitals, onKey }: { row: KeyRowData; capitals: boolean; onKey(key: BigKey): void }) {
+  return (
+    <div role="group" aria-label={row.name} className="flex flex-col gap-1">
+      {row.heading ? (
+        <div aria-hidden="true" className="text-(length:--mc-text-sm) font-semibold text-(--mc-muted)">
+          {row.heading}
+        </div>
+      ) : null}
+      <div className="grid gap-(--mc-size-gap)" style={GRID_STYLE}>
+        {row.cells.map((c) => (
+          <KeyButton
+            key={c.key.name}
+            keyDef={c.key}
+            width={c.width}
+            pressed={"self" in c.key.action && c.key.action.self === "capitals" ? capitals : undefined}
+            onKey={onKey}
+          />
+        ))}
+      </div>
     </div>
   );
 }
@@ -117,6 +167,7 @@ function KeyRow({ group, capitals, onKey }: { group: KeyGroup; capitals: boolean
 export function BigKeyboard() {
   const open = useBigKeyboard((s) => s.open);
   const capitals = useBigKeyboard((s) => s.capitals);
+  const openTabs = useBigKeyboard((s) => s.tabs);
   const target = useTarget();
   const root = useRef<HTMLDivElement>(null);
   const shown = open && target !== null;
@@ -155,10 +206,16 @@ export function BigKeyboard() {
 
   if (!shown) return null;
   const solving = target.kind === "math" && Boolean(target.el.closest("[data-solve-steps]"));
-  const groups = target.kind === "math" ? mathGroups(solving) : textGroups(capitals);
+  const tabs = keyboardTabs(target.kind, capitals);
+  const tab = tabs.find((t) => t.id === openTabs[target.kind]) ?? tabs[0]!;
 
   const onKey = (key: BigKey) => {
     const action = key.action;
+    if ("tab" in action) {
+      showKeyboardTab(target.kind, action.tab);
+      announce(`${TAB_BAR_KEYS[action.tab].name.replace(" tab", "")} keys shown`, "polite");
+      return;
+    }
     if ("self" in action) {
       if (action.self === "hide") {
         hideBigKeyboard();
@@ -189,7 +246,7 @@ export function BigKeyboard() {
       data-keeps-editing=""
       data-testid="big-keyboard"
       data-scan-keyboard=""
-      className={`${ISLAND} fixed bottom-2 left-1/2 z-(--mc-z-top) max-h-[60vh] w-[min(64rem,calc(100vw-1rem))] -translate-x-1/2 flex-col items-stretch gap-(--mc-size-gap) overflow-y-auto`}
+      className={`${ISLAND} fixed bottom-2 left-1/2 z-(--mc-z-top) max-h-[80dvh] w-[min(60rem,calc(100vw-1rem))] -translate-x-1/2 flex-col items-stretch gap-(--mc-size-gap) overflow-auto`}
     >
       {suggestions.length ? (
         <div
@@ -216,11 +273,23 @@ export function BigKeyboard() {
           ))}
         </div>
       ) : null}
-      <div className="flex flex-wrap gap-x-3 gap-y-(--mc-size-gap)">
-        {groups.map((group) => (
-          <KeyRow key={group.name} group={group} capitals={capitals} onKey={onKey} />
+      <div role="group" aria-label="Keyboard tabs" className="grid gap-(--mc-size-gap)" style={GRID_STYLE}>
+        {tabs.map((t) => (
+          <KeyButton
+            key={t.id}
+            keyDef={TAB_BAR_KEYS[t.id]}
+            width={2}
+            pressed={t.id === tab.id}
+            variant={t.id === tab.id ? "primary" : "default"}
+            onKey={onKey}
+          />
         ))}
+        <KeyButton keyDef={HIDE} width={2} onKey={onKey} style={{ gridColumn: "9 / span 2" }} />
       </div>
+      {solving ? <KeyRow row={SOLVING_ROW} capitals={capitals} onKey={onKey} /> : null}
+      {tab.rows.map((row) => (
+        <KeyRow key={`${tab.id}-${row.name}`} row={row} capitals={capitals} onKey={onKey} />
+      ))}
     </div>
   );
   return createPortal(board, host);

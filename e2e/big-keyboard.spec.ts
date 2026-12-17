@@ -9,6 +9,7 @@ import {
   openApp,
   openSettings,
 } from "./helpers";
+import { chooseKeyByName } from "./bigKeyboardKeys";
 
 /**
  * The big-key math keyboard (roadmap 2.4, Step M6): typed with the pointer, then with one switch (the ring moves on
@@ -60,8 +61,8 @@ async function tickTo(page: Page, name: RegExp | string, max = 60) {
   throw new Error(`The ring never reached ${String(name)}; it went over ${seen.join(" | ")}`);
 }
 
-/** One switch: chooses a key of the on-screen keyboard: its keys, the group it is in, then the key. */
-async function chooseKey(page: Page, group: RegExp, name: string) {
+/** One switch: chooses a key of the on-screen keyboard: its keys, the row it is in, then the key. */
+async function chooseInRow(page: Page, group: RegExp, name: string) {
   await tickTo(page, "On-screen keyboard");
   await page.keyboard.press("Enter");
   await tickTo(page, group);
@@ -69,6 +70,10 @@ async function chooseKey(page: Page, group: RegExp, name: string) {
   await tickTo(page, name);
   await page.keyboard.press("Enter");
 }
+
+/** The same by name: first the tab it is on, when that is not the one open. */
+const chooseKey = (page: Page, name: string) =>
+  chooseKeyByName(page, (group, key) => chooseInRow(page, group, key), name);
 
 /** One switch: chooses something at the top of the typing panel (Done typing, Keyboard). */
 async function choosePanel(page: Page, name: string) {
@@ -109,7 +114,7 @@ test.describe("the big-key math keyboard", () => {
     const box = await key(page, "Fraction").boundingBox();
     expect(box!.height).toBeGreaterThanOrEqual(44);
     expect(box!.width).toBeGreaterThanOrEqual(44);
-    await expect(keyboard(page).getByRole("group", { name: "Templates" })).toBeVisible();
+    await expect(keyboard(page).getByRole("group", { name: "Templates, 1 2 3" })).toBeVisible();
 
     // \frac{x}{2}=3 with nothing but the keys; the focus never leaves the box.
     for (const name of ["Fraction", "x", "Right", "2", "Right", "Equals", "3"]) {
@@ -164,13 +169,13 @@ test.describe("the big-key math keyboard", () => {
     await expect.poll(() => labelText(page)).toBe("On-screen keyboard");
     await expect(field).toBeFocused();
 
-    await chooseKey(page, /^Templates/, "a/b fraction");
-    await chooseKey(page, /^Letters/, "x");
-    await chooseKey(page, /^Moving and deleting/, "Right");
-    await chooseKey(page, /^Numbers/, "2");
-    await chooseKey(page, /^Moving and deleting/, "Right");
-    await chooseKey(page, /^Operations/, "Equals");
-    await chooseKey(page, /^Numbers/, "3");
+    await chooseKey(page, "a/b fraction");
+    await chooseKey(page, "x");
+    await chooseKey(page, "Right");
+    await chooseKey(page, "2");
+    await chooseKey(page, "Right");
+    await chooseKey(page, "Equals");
+    await chooseKey(page, "3");
     await expect.poll(() => value(field)).toBe(String.raw`\frac{x}{2}=3`);
 
     // Done typing places the formula; then to the board's object, its bar, and Solve.
@@ -191,10 +196,10 @@ test.describe("the big-key math keyboard", () => {
 
     // One step: 2, Multiply both sides, Check the line.
     await tickTo(page, "On-screen keyboard");
-    await chooseKey(page, /^Numbers/, "2");
-    await chooseKey(page, /^Solving steps/, "Multiply both sides");
+    await chooseKey(page, "2");
+    await chooseInRow(page, /^Solving steps/, "Multiply both sides");
     await expect(left).toHaveJSProperty("value", String.raw`\frac{x}{2}\cdot 2`);
-    await chooseKey(page, /^Solving steps/, "Check the line");
+    await chooseInRow(page, /^Solving steps/, "Check the line");
     await expect(page.getByTestId("solve-step-list").locator('[data-mark="ok"]')).toHaveCount(1);
   });
 
@@ -293,10 +298,10 @@ test.describe("the big-key math keyboard", () => {
       await moveTo(name);
       await page.keyboard.press("Enter");
     };
-    await choose(/^Editing/, "Space");
-    await choose(/^Letters h to n/, "i");
-    await choose(/^Editing/, "ABC capital letters");
-    await choose(/^Letters v to z/, "Capital w");
+    await choose(/^Space and marks/, "Space");
+    await choose(/^Letters, first row/, "i");
+    await choose(/^Letters, third row/, "Shift off, capital letters");
+    await choose(/^Letters, first row/, "Capital w");
     await expect(editor).toContainText("Hello iW");
     // The letters went into the box and the focus never left it.
     await expect(
