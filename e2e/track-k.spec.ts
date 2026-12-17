@@ -92,7 +92,7 @@ test.describe("Track K with only the keyboard", () => {
   }) => {
     await countPointerPresses(page);
     await openApp(page);
-    // The command box and keys only: type the problem and press Enter on "Solve".
+    // The command box and keys only: type the problem and press Enter on "Step by step".
     await focusBoard(page);
     await page.keyboard.press("/");
     await page.keyboard.type("3x+2x=10");
