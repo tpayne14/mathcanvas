@@ -342,6 +342,8 @@ export default function SvgCanvas(props: CanvasViewProps) {
   const ring = useRef<SVGPolygonElement>(null);
   const eraserRing = useRef<SVGCircleElement>(null);
   const outlines = useRef<SVGGElement>(null);
+  /** The one box round a multi-selection (T41). */
+  const groupOutline = useRef<SVGPolygonElement>(null);
   const handles = useRef<SVGGElement>(null);
   /**
    * The object being resized or turned, as the drag would leave it: drawn instead of the document's until
@@ -972,6 +974,29 @@ export default function SvgCanvas(props: CanvasViewProps) {
       const corners = focusRingCorners(objectOf(doc, id)!, view, 1);
       el.setAttribute("points", corners.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" "));
     });
+    // Two or more selected: one box round all of them (their bounds together), as well as each one's own outline.
+    const around = groupOutline.current;
+    if (around) {
+      const all = ids.length >= 2 ? boundsOfObjects(ids.map((id) => objectOf(doc, id)!)) : null;
+      if (all) {
+        // Drawn a little outside the objects' own outlines, turned with the view (board corners, then screen).
+        const pad = 8;
+        const [a, b, c, d] = boxCorners(all).map((p) => toScreen(view, p)) as [
+          ScreenPoint,
+          ScreenPoint,
+          ScreenPoint,
+          ScreenPoint,
+        ];
+        const corners = [
+          { x: a.x - pad, y: a.y - pad },
+          { x: b.x + pad, y: b.y - pad },
+          { x: c.x + pad, y: c.y + pad },
+          { x: d.x - pad, y: d.y + pad },
+        ];
+        around.setAttribute("points", corners.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" "));
+        around.setAttribute("visibility", "visible");
+      } else around.setAttribute("visibility", "hidden");
+    }
     if (ids.length === 1) drawHandles.current(objectOf(doc, ids[0]!)!);
     else {
       // Two or more that can be resized: one box round them with the corner handles (resized together).
@@ -2723,7 +2748,14 @@ export default function SvgCanvas(props: CanvasViewProps) {
   }, []);
 
   return (
-    <div ref={board} className="mc-board" tabIndex={-1} data-tool="select" data-theme={props.theme}>
+    <div
+      ref={board}
+      className="mc-board"
+      tabIndex={-1}
+      data-tool="select"
+      data-theme={props.theme}
+      data-grid={props.grid ? "" : undefined}
+    >
       {props.grid ? (
         <svg className="mc-board-grid" aria-hidden="true">
           <g className="mc-grid" data-testid="board-grid">
@@ -2788,6 +2820,12 @@ export default function SvgCanvas(props: CanvasViewProps) {
         </g>
         <g className="mc-selection" aria-hidden="true">
           <g ref={outlines} />
+          <polygon
+            ref={groupOutline}
+            className="mc-selection-group"
+            data-testid="selection-group"
+            visibility="hidden"
+          />
           <g ref={handles} className="mc-handles" />
           <rect ref={selectBox} className="mc-select-box" visibility="hidden" />
           <polygon ref={ring} className="mc-focus-ring" visibility="hidden" />

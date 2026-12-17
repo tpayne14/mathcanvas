@@ -61,7 +61,7 @@ test.describe("asking where you are", () => {
   test("the Where am I button does the same", async ({ page }) => {
     await fakeSpeech(page);
     const dialog = await inDenominator(page);
-    await dialog.getByRole("button", { name: /^Where am I in / }).click();
+    await dialog.getByRole("button", { name: /^Read out where the cursor is in / }).click();
     await expect.poll(() => lastAnnouncement(page, "assertive")).toMatch(WHOLE);
     await expect.poll(() => lastAnnouncement(page, "assertive")).toMatch(/^You are in 4/);
   });

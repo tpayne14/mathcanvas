@@ -246,20 +246,30 @@ function OpenDialog(props: DialogProps) {
       ) : (
         <>
           <div
-            className={`flex flex-wrap items-center gap-x-4 gap-y-2 ${size === "md" ? "px-5 pt-3" : "border-0 border-b border-solid border-line px-7 py-3 pe-4"}`}
+            data-testid="dialog-header"
+            className={`flex flex-col gap-2 ${size === "md" ? "px-5 pt-3" : "border-0 border-b border-solid border-line px-7 py-3 pe-4"}`}
           >
-            <div className="me-auto flex min-w-0 flex-col gap-1">
-              <h2 id={titleId} className="m-0 text-(length:--mc-text-lg) leading-tight font-bold">
-                {title}
-              </h2>
-              {description ? (
-                <p id={descriptionId} className="m-0 text-muted">
-                  {description}
-                </p>
-              ) : null}
+            {/* The title and the Close X are one row, the X pinned at the top right of the dialog (the owner, 17
+                December 2026: in the glossary it sat below the title and the search). Anything else the header
+                carries (headerExtras: a search field) is its own row under them. */}
+            <div className="flex items-start gap-4">
+              <div className="me-auto flex min-w-0 flex-1 flex-col gap-1">
+                <h2 id={titleId} className="m-0 text-(length:--mc-text-lg) leading-tight font-bold">
+                  {title}
+                </h2>
+                {description ? (
+                  <p id={descriptionId} className="m-0 text-muted">
+                    {description}
+                  </p>
+                ) : null}
+              </div>
+              <CloseButton
+                className="-mt-1 shrink-0"
+                onClick={requestClose}
+                aria-describedby={refused && cannotClose ? reasonId : undefined}
+              />
             </div>
             {headerExtras}
-            <CloseButton onClick={requestClose} aria-describedby={refused && cannotClose ? reasonId : undefined} />
           </div>
           {cannotClose ? (
             <p id={reasonId} role="status" className="m-0 px-4 font-bold text-(length:--mc-text-base) text-fg">

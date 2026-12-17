@@ -114,10 +114,12 @@ export function Menu(props: MenuProps) {
   };
 
   // Focus follows the active item, or the menu itself when no item can be chosen.
+  // Not before it is placed: until then it is `visibility: hidden`, which a browser won't focus into (so a menu opened
+  // by a click or Enter kept the focus on its button, and its arrow keys closed it).
   useEffect(() => {
-    if (!open) return;
+    if (!open || !placement) return;
     (active >= 0 ? itemEls.current[active] : menu.current)?.focus();
-  }, [open, active]);
+  }, [open, active, placement]);
 
   // A press outside closes it, and focus goes wherever the press put it.
   useEffect(() => {
@@ -155,6 +157,8 @@ export function Menu(props: MenuProps) {
     left = Math.max(left, edge);
     let top = from.bottom + 4;
     if (top + box.height > window.innerHeight - edge && from.top - box.height - 4 >= 0) top = from.top - box.height - 4;
+    // Kept on screen whole; a menu taller than the screen is as tall as it (MENU_PANEL's max-height) and scrolls.
+    top = Math.max(edge, Math.min(top, window.innerHeight - edge - box.height));
     setPlacement({ left, top });
   }, [open, align]);
 

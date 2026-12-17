@@ -57,10 +57,12 @@ export function GlossaryDialog() {
         tabIndex={-1}
         role="group"
         aria-label="Glossary"
-        className="grid min-h-full outline-none md:grid-cols-[minmax(0,16rem)_minmax(0,1fr)]"
+        // The same two columns at every size (the owner, T10): the words on the left, the meaning on the right, and each
+        // column scrolls by itself.
+        className="grid h-full min-h-0 grid-cols-[minmax(0,2fr)_minmax(0,3fr)] grid-rows-[minmax(0,1fr)] outline-none md:grid-cols-[minmax(0,16rem)_minmax(0,1fr)]"
       >
         <ul
-          className="m-0 flex list-none flex-col gap-2 border-0 border-solid border-line p-4 md:border-e"
+          className="m-0 flex min-h-0 list-none flex-col gap-2 overflow-y-auto overscroll-contain border-0 border-e border-solid border-line p-2 md:p-4"
           data-testid="glossary-list"
         >
           {list.map((e) => (
@@ -78,7 +80,11 @@ export function GlossaryDialog() {
           ))}
           {list.length === 0 ? <li className="text-muted">No word matches “{query}”.</li> : null}
         </ul>
-        <section aria-live="polite" className="flex flex-col gap-4 p-6" data-testid="glossary-entry">
+        <section
+          aria-live="polite"
+          className="flex min-h-0 flex-col gap-4 overflow-y-auto overscroll-contain p-4 md:p-6"
+          data-testid="glossary-entry"
+        >
           {entry ? (
             <>
               <h3 className="m-0 text-(length:--mc-text-xl)">{entry.word}</h3>

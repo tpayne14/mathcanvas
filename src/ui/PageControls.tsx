@@ -17,7 +17,7 @@ import { TEMPLATES } from "../doc/templates";
 import { useSettings } from "../settings/settings";
 import { openWorksheetPicker } from "./worksheetPicker";
 import { registerRenamePageHandler } from "./pageRequest";
-import { pageName, PAGE_NAME_MAX, type ObjectId, type Page } from "../doc/types";
+import { PAGE_NAME_MAX, type ObjectId, type Page } from "../doc/types";
 
 export interface PageControlsProps {
   /** The board's pages, in order (always at least one). */
@@ -38,9 +38,12 @@ function describePage({ pages, current }: PageControlsProps) {
   return { at, place, name, label: name ? `${name}, ${place.toLowerCase()}` : place };
 }
 
-/** What a page is called in a list: its name and place, or just its place ("Warm-up (page 2)", "Page 3"). */
-const listName = (pages: readonly Page[], i: number) =>
-  pages[i]!.name.trim() ? `${pages[i]!.name.trim()} (page ${i + 1})` : pageName({ pages }, pages[i]!.id);
+/** What a page says in the list: its place as an ordered list, then its name ("1. Warm-up", "3. Page 3"). */
+const listName = (pages: readonly Page[], i: number) => `${i + 1}. ${pages[i]!.name.trim() || `Page ${i + 1}`}`;
+
+/** What a page is called aloud, and in a dialog's words: its place, then its name ("Page 2, Warm-up", "Page 3"). */
+const spokenName = (pages: readonly Page[], i: number) =>
+  pages[i]!.name.trim() ? `Page ${i + 1}, ${pages[i]!.name.trim()}` : `Page ${i + 1}`;
 
 /** The dialog that names a page: Enter saves it, an empty name takes the name off. */
 function NamePageDialog(props: { open: boolean; initial: string; onClose(): void; onSave(name: string): void }) {
@@ -269,7 +272,7 @@ export function PageBar(props: PageControlsProps) {
       <TemplatePageDialog open={templating} onClose={() => setTemplating(false)} actions={actions} />
       <DeletePageDialog
         open={deleting}
-        label={listName(pages, at)}
+        label={spokenName(pages, at)}
         onClose={() => setDeleting(false)}
         onDelete={() => void actions.deletePage()}
       />
@@ -350,7 +353,7 @@ export function PagesPanel(props: PageControlsProps) {
         ) : null}
       </ButtonGroup>
       <div id={listId} hidden={!open} className="flex flex-col gap-2">
-        <ul aria-label="Pages of this board" className="m-0 flex list-none flex-col gap-(--mc-size-gap) p-0">
+        <ol aria-label="Pages of this board" className="m-0 flex list-none flex-col gap-(--mc-size-gap) p-0">
           {pages.map((p, i) => (
             <li key={p.id}>
               <Button
@@ -360,12 +363,16 @@ export function PagesPanel(props: PageControlsProps) {
                 data-page-item={i + 1}
                 onClick={() => void actions.goToPage(p.id)}
               >
-                {listName(pages, i)}
-                {p.id === current ? <span className="sr-only">, this page</span> : null}
+                {/* Shown as "1. Name"; said as "Page 1, Name" (the number is not read twice). */}
+                <span aria-hidden="true">{listName(pages, i)}</span>
+                <span className="sr-only">
+                  {spokenName(pages, i)}
+                  {p.id === current ? ", this page" : ""}
+                </span>
               </Button>
             </li>
           ))}
-        </ul>
+        </ol>
         <ButtonGroup label="This page">
           <Button icon={<Pencil size={18} />} onClick={() => setRenaming(true)}>
             Name this page
@@ -392,7 +399,7 @@ export function PagesPanel(props: PageControlsProps) {
       <TemplatePageDialog open={templating} onClose={() => setTemplating(false)} actions={actions} />
       <DeletePageDialog
         open={deleting}
-        label={listName(pages, at)}
+        label={spokenName(pages, at)}
         returnFocus={toggle}
         onClose={() => setDeleting(false)}
         onDelete={() => void actions.deletePage()}

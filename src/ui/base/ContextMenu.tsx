@@ -123,7 +123,7 @@ export function ContextMenu({ at, label, title, items, onClose, container }: Con
       onKeyDown={onKeyDown}
       onContextMenu={(event) => event.preventDefault()}
       style={{ left: place.x, top: place.y }}
-      className={`fixed z-(--mc-z-dialog) max-h-[calc(100dvh-1rem)] overflow-y-auto ${MENU_PANEL}`}
+      className={`fixed z-(--mc-z-dialog) ${MENU_PANEL}`}
       data-testid="context-menu"
     >
       <div aria-hidden="true" className={MENU_TITLE}>

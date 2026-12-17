@@ -225,7 +225,7 @@ test.describe("naming and deleting pages (owner list items 47, 48, 50)", () => {
     await ask(page, "rename page 2 to Warm-up");
     await expect(pageMenu(page)).toHaveAccessibleName("Pages, Page 3 of 3");
     await pageMenu(page).click();
-    await expect(panel(page).getByRole("button", { name: "Warm-up (page 2)" })).toBeVisible();
+    await expect(panel(page).getByRole("button", { name: "Page 2, Warm-up" })).toBeVisible();
     // The command box's "Rename this page" opens the dialog on the page being looked at.
     await ask(page, "rename this page");
     const dialog = page.getByRole("dialog", { name: "Name this page" });
@@ -246,8 +246,8 @@ test.describe("naming and deleting pages (owner list items 47, 48, 50)", () => {
     await page.reload();
     await expect(page.getByRole("button", { name: "Shapes" })).toBeEnabled({ timeout: 30_000 });
     await pageMenu(page).click();
-    await expect(panel(page).getByRole("button", { name: "Warm-up (page 2)" })).toBeVisible();
-    await expect(panel(page).getByRole("button", { name: "Exit ticket (page 3)" })).toBeVisible();
+    await expect(panel(page).getByRole("button", { name: "Page 2, Warm-up" })).toBeVisible();
+    await expect(panel(page).getByRole("button", { name: "Page 3, Exit ticket" })).toBeVisible();
   });
 
   test("Delete this page is red, asks first, and one undo brings the page and its work back", async ({ page }) => {

@@ -144,6 +144,19 @@
   background-color: transparent;
 }
 
+/* With the board's grid on, a graph is opaque (the board's color), so the board's grid lines don't mix into its own
+   (the owner, 17 December 2026, T39). Strokes under it are covered then; with the grid off it stays see-through. */
+.mc-board[data-grid] .mc-board-math[data-math="graph"],
+.mc-board[data-grid] .mc-board-plot .mc-graph.jxgbox {
+  background-color: var(--mc-bg);
+}
+
+/* The dark theme inverts the graph's layer (above), so its opaque back is the light that inverts to the board's dark. */
+.mc-board[data-theme="dark"][data-grid] .mc-board-math[data-math="graph"],
+.mc-board[data-theme="dark"][data-grid] .mc-board-plot .mc-graph.jxgbox {
+  background-color: #fff;
+}
+
 .mc-board-graph .mc-graph-sliders input {
   pointer-events: auto;
 }
@@ -163,6 +176,17 @@
   pointer-events: none;
 }
 
+/* The one box round a multi-selection (T41): dashed and thicker, so it differs from each object's own solid outline
+   by more than color. */
+.mc-selection-group {
+  fill: none;
+  stroke: var(--mc-accent);
+  stroke-width: calc(var(--mc-border-width) + 0.5px);
+  stroke-dasharray: 8 5;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
 .mc-select-box {
   fill: color-mix(in srgb, var(--mc-accent) 8%, transparent);
   stroke: var(--mc-accent);
@@ -173,6 +197,7 @@
 
 @media (forced-colors: active) {
   .mc-selection-outline,
+  .mc-selection-group,
   .mc-select-box {
     stroke: Highlight;
   }

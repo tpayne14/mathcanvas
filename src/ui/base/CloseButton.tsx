@@ -1,3 +1,4 @@
+import { X } from "lucide-react";
 import { Button, type ButtonProps } from "./Button";
 
 export type CloseButtonProps = Omit<ButtonProps, "children" | "icon" | "iconOnly" | "variant"> & {
@@ -6,14 +7,21 @@ export type CloseButtonProps = Omit<ButtonProps, "children" | "icon" | "iconOnly
 };
 
 /**
- * The one Close button of every dialog, drawer and floating menu (owner's item 59): the word "Close", not an X,
- * so it reads the same on every screen size. It is always the last thing in the header's row, which puts it at
- * the top right of its menu. Quiet, at --mc-size-target like every button.
+ * The one Close button of every dialog, drawer and floating menu: an X icon with the accessible name and the
+ * tooltip "Close" (the owner, 17 December 2026, T23, undoing item 59's text button), at the top right of its
+ * menu on every screen size, the iPhone included. It is always the last thing in the header's row. Quiet, at
+ * --mc-size-target like every button.
  */
-export function CloseButton(props: CloseButtonProps) {
+export function CloseButton({ "aria-label": label = "Close", tooltip = "Close", ...props }: CloseButtonProps) {
   return (
-    <Button variant="quiet" data-close-button="" {...props}>
-      Close
-    </Button>
+    <Button
+      variant="quiet"
+      data-close-button=""
+      iconOnly
+      icon={<X size={20} aria-hidden="true" />}
+      aria-label={label}
+      tooltip={tooltip}
+      {...props}
+    />
   );
 }

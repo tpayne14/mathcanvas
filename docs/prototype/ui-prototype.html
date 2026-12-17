@@ -753,26 +753,28 @@
     display: flex;
     /* Zoom stands as a column, to leave more room for the board (owner list 16 December 2026, item 29). */
     flex-direction: column;
-    background: var(--bg);
-    border: 1.5px solid var(--border);
-    border-radius: 0.8em;
-    box-shadow: var(--shadow);
-    overflow: hidden;
+    /* No box round the buttons: each floats on its own (owner list 17 December 2026, T8). */
+    gap: 4px;
+    pointer-events: none;
   }
   .zoom button {
+    pointer-events: auto;
     min-width: calc(2.75em * var(--tgt));
     min-height: calc(2.75em * var(--tgt));
-    border: 0;
-    background: transparent;
+    border: 1.5px solid var(--border);
+    border-radius: 0.8em;
+    background: var(--bg);
+    box-shadow: var(--shadow);
     font-size: 1em;
     font-variant-numeric: tabular-nums;
   }
   .zoom button:hover {
     background: var(--surface-2);
   }
+  /* The percentage is as wide as the other buttons, in a smaller (still 14px) type. */
   .zoom #zoom-fit {
-    min-width: calc(3.6em * var(--tgt));
-    border-block: 1px solid var(--line);
+    font-size: 0.875rem;
+    letter-spacing: -0.02em;
   }
 
   /* Solving, written on the board under the equation */

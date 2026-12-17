@@ -387,7 +387,14 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
           open ? { list: which === "list", details: which === "details" } : { ...d, [which]: false },
         );
       } else {
-        useSettings.getState().update(which === "list" ? { listOpen: open } : { detailsOpen: open });
+        // The List and Details drawers are never open together: opening one closes the other (T24).
+        useSettings
+          .getState()
+          .update(
+            which === "list"
+              ? { listOpen: open, ...(open ? { detailsOpen: false } : {}) }
+              : { detailsOpen: open, ...(open ? { listOpen: false } : {}) },
+          );
       }
     },
     [phone],

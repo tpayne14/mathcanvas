@@ -390,11 +390,14 @@ test.describe("on a phone: tool colors and the graph editor's sections", () => {
     }
   });
 
-  test("every settings menu and dialog closes with the word Close, at its top right (item 59)", async ({ page }) => {
+  test("every settings menu and dialog closes with an X named Close, at its top right (item 59, T23)", async ({
+    page,
+  }) => {
     await openApp(page);
     const settings = await openSettings(page);
     const close = settings.getByRole("button", { name: /^Close/ });
-    await expect(close).toHaveText("Close");
+    await expect(close).toHaveText("");
+    await expect(close.locator("svg")).toHaveCount(1);
     const dialogBox = (await settings.boundingBox())!;
     const closeBox = (await close.boundingBox())!;
     expect(closeBox.x + closeBox.width).toBeGreaterThan(dialogBox.x + dialogBox.width - 80);
