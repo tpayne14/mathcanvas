@@ -33,6 +33,8 @@ export interface ConnectionPoint {
   readonly text?: string;
   /** For a function: the side of the graph its label sits on. */
   readonly side?: GraphLabelSide;
+  /** Which way is out of its object (a unit vector): the small dot sits on the edge and its hit area just outside. */
+  readonly out: Point;
 }
 
 /** One function's label beside a graph ("Show equations"): typeset, draggable, and an attachment point if it has a port. */
@@ -44,11 +46,36 @@ export interface FunctionLabel {
   /** Its output port, for the graph's own functions; linked ones are shown and moved but have none. */
   readonly port?: Port;
   readonly side: GraphLabelSide;
-  /** The place on the board. */
+  /** Where its box starts, against the graph's edge (board units). */
   readonly at: Point;
+  /** Its connection point: on the outer side of the box, so it is never between the label and the graph (T18). */
+  readonly portAt: Point;
   /** How far along its side it is, in the graph's own frame, in board units. */
   readonly along: number;
 }
+
+/**
+ * What the board has measured of the labels: the board's zoom, and each label's size on screen (they stay the same
+ * size at any zoom). The connection point of a label sits just past its box, so it needs both. Set by the board;
+ * until a label is measured, a guess from its writing stands in.
+ */
+const metrics = { zoom: 1, extent: new Map<string, { w: number; h: number }>() };
+export const setLabelZoom = (zoom: number) => {
+  metrics.zoom = zoom > 0 ? zoom : 1;
+};
+/** Records a label's size in screen pixels; true if it changed. */
+export function setLabelExtent(graph: ObjectId, fn: string, w: number, h: number): boolean {
+  const key = `${graph}:${fn}`;
+  const was = metrics.extent.get(key);
+  if (was && was.w === w && was.h === h) return false;
+  metrics.extent.set(key, { w, h });
+  return true;
+}
+/** The space between a label's box and its connection point's dot, and the dot's radius (screen pixels). */
+export const PORT_GAP_PX = 4;
+export const PORT_RADIUS_PX = 5;
+const sizeOf = (graph: ObjectId, fn: string, latex: string) =>
+  metrics.extent.get(`${graph}:${fn}`) ?? { w: Math.max(44, 16 + latex.length * 9), h: 44 };
 
 /** The graph's box in its own (unrotated) frame, which the labels' places are measured in. */
 const frameOf = (box: ReturnType<typeof placedBox>): Box => box;
@@ -90,20 +117,43 @@ export function labelsOf(doc: WorkspaceDocument, id: ObjectId): FunctionLabel[] 
     box,
     shown.map((f) => ({ id: f.fn, place: obj.labelPlaces?.[f.fn] ?? null, index: f.index })),
   );
-  return shown.map((f, i) => ({
-    graph: id,
-    fn: f.fn,
-    latex: f.latex,
-    ...(f.own ? { port: { object: id, function: f.fn } } : {}),
-    side: placed[i]!.side,
-    at: at(obj, placed[i]!.at.x, placed[i]!.at.y),
-    along: placed[i]!.along,
-  }));
+  return shown.map((f, i) => {
+    const p = placed[i]!;
+    const size = sizeOf(id, f.fn, f.latex);
+    // The point is past the box, along the side's outward direction (in the graph's own frame, then turned with it).
+    const reach =
+      ((p.side === "left" || p.side === "right" ? size.w : size.h) + PORT_GAP_PX + PORT_RADIUS_PX) / metrics.zoom;
+    const out = OUTWARD[p.side];
+    return {
+      graph: id,
+      fn: f.fn,
+      latex: f.latex,
+      ...(f.own ? { port: { object: id, function: f.fn } } : {}),
+      side: p.side,
+      at: at(obj, p.at.x, p.at.y),
+      portAt: at(obj, p.at.x + out.x * reach, p.at.y + out.y * reach),
+      along: p.along,
+    };
+  });
 }
+
+const OUTWARD: Record<GraphLabelSide, Point> = {
+  top: { x: 0, y: -1 },
+  right: { x: 1, y: 0 },
+  bottom: { x: 0, y: 1 },
+  left: { x: -1, y: 0 },
+};
 
 /** The distance between the rows of the "Show equations" column, and how far it sits from the graph. */
 export const ROW_PITCH = 56;
 export const ROW_GAP = LABEL_GAP;
+
+/** A direction turned with the object. */
+const turned = (obj: Parameters<typeof placedBox>[0], x: number, y: number): Point => {
+  const r = (obj.rotation * Math.PI) / 180;
+  const c = (n: number) => Math.round(n * 1000) / 1000;
+  return { x: c(x * Math.cos(r) - y * Math.sin(r)), y: c(x * Math.sin(r) + y * Math.cos(r)) };
+};
 
 const at = (obj: Parameters<typeof placedBox>[0], x: number, y: number): Point =>
   rotatePoint(
@@ -123,6 +173,7 @@ export function pointsOf(doc: WorkspaceDocument, id: ObjectId, rows: boolean): C
       {
         port: { object: id },
         at: at(obj, box.maxX, (box.minY + box.maxY) / 2),
+        out: turned(obj, 1, 0),
         name:
           obj.type === "system" ? `Output of ${displayName(obj)}, all its functions` : `Output of ${displayName(obj)}`,
       },
@@ -131,17 +182,23 @@ export function pointsOf(doc: WorkspaceDocument, id: ObjectId, rows: boolean): C
   if (obj.type === "graph") {
     if (obj.display === "numberLine") return [];
     const points: ConnectionPoint[] = [
-      { port: { object: id }, at: at(obj, box.minX, box.minY), name: `${displayName(obj)}, input` },
+      {
+        port: { object: id },
+        at: at(obj, box.minX, box.minY),
+        out: turned(obj, -0.707, -0.707),
+        name: `${displayName(obj)}, input`,
+      },
     ];
     if (rows) {
       for (const label of labelsOf(doc, id)) {
         if (!label.port) continue;
         points.push({
           port: label.port,
-          at: label.at,
+          at: label.portAt,
           name: `${portLabel(doc, label.port)}, output: ${label.latex}`,
           text: label.latex,
           side: label.side,
+          out: turned(obj, OUTWARD[label.side].x, OUTWARD[label.side].y),
         });
       }
     }
@@ -158,6 +215,7 @@ export function pointsOf(doc: WorkspaceDocument, id: ObjectId, rows: boolean): C
         port: { object: id, column: c },
         at: across ? at(obj, box.minX, box.minY + (c + 0.5) * step) : at(obj, box.minX + (c + 0.5) * step, box.minY),
         name: portLabel(doc, { object: id, column: c }),
+        out: across ? turned(obj, -1, 0) : turned(obj, 0, -1),
       });
     }
     return points;

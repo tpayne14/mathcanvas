@@ -29,12 +29,12 @@ The rules of the first list's "How each batch is built" apply unchanged: work on
 
 ### T-B. Wires and shown equations (Sonnet)
 
-- [ ] **T5, T22.** Connection points are small (like Godot's or Blender's node editors: a dot about 10 px across, with a hit area that still meets the target size), placed at the object's edge so they never cover the function's text. With Accessible sizes or Largest, they keep today's size.
-- [ ] **T7.** While dragging a wire, the wire is drawn from the start point to the pointer in real time.
-- [ ] **T38.** Moving (or resizing) an object with wires: the wires follow in real time, not after the drop.
-- [ ] **T20.** Moving a graph: its shown equations move with it in real time.
-- [ ] **T21.** Dragging a shown equation: it snaps while dragging (shows where it will land) instead of only on drop.
-- [ ] **T18.** A shown equation snapped to a graph's side sits against the graph; its connection point is on the outer side, not between the equation and the graph.
+- [x] **T5, T22.** Connection points are small (like Godot's or Blender's node editors: a dot about 10 px across, with a hit area that still meets the target size), placed at the object's edge so they never cover the function's text. With Accessible sizes or Largest, they keep today's size.
+- [x] **T7.** While dragging a wire, the wire is drawn from the start point to the pointer in real time.
+- [x] **T38.** Moving (or resizing) an object with wires: the wires follow in real time, not after the drop.
+- [x] **T20.** Moving a graph: its shown equations move with it in real time.
+- [x] **T21.** Dragging a shown equation: it snaps while dragging (shows where it will land) instead of only on drop.
+- [x] **T18.** A shown equation snapped to a graph's side sits against the graph; its connection point is on the outer side, not between the equation and the graph.
 
 ### T-C. Menus, panels and the board (Sonnet)
 

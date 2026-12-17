@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { announce } from "../../a11y/announcer";
 import { describeLink, portKey, portLabel } from "../../doc/connections";
 import type { GraphLabelPlace, Link, ObjectId, Point, Port, WorkspaceDocument } from "../../doc/types";
 import { EquationView } from "../../ui/math/EquationView";
 import { speakLatex } from "../../math/speech";
 import { useSettings } from "../../settings/settings";
-import { wiresOf } from "./wires";
+import { portAt, wirePath, wiresOf } from "./wires";
+import { clearLive, queueLive, useLiveDoc, useLiveDrag } from "./liveDrag";
 import { useBigKeyboard } from "../../ui/math/bigKeyboard";
 import { clearLabelFocus, setLabelFocus, startConnecting, stopConnecting, useConnectMode } from "../../ui/connectMode";
 import {
@@ -17,6 +18,7 @@ import {
   offeredFrom,
   pointsOf,
   refusalBetween,
+  setLabelExtent,
   toGraphFrame,
   type FunctionLabel,
 } from "./connectionPoints";
@@ -42,7 +44,9 @@ function connectEnds(
 }
 
 /** The wires themselves, drawn behind every object on the board (they take no pointer); the points and letters stay above. */
-export function WireLines({ doc }: { doc: WorkspaceDocument }) {
+export function WireLines({ doc: baseDoc }: { doc: WorkspaceDocument }) {
+  // From the document and what a drag in progress shows of it, so the wires follow a move as it happens (T38).
+  const doc = useLiveDoc(baseDoc);
   const showWires = useSettings((s) => s.showWires);
   const wires = showWires ? wiresOf(doc) : [];
   if (!wires.length) return null;
@@ -57,19 +61,37 @@ export function WireLines({ doc }: { doc: WorkspaceDocument }) {
 
 /** A function's label beside a graph: typeset, dragged to any side (it snaps on release) or moved by the arrow keys. */
 function FunctionLabelView({
-  doc,
+  baseDoc,
   label,
   onMove,
 }: {
-  doc: WorkspaceDocument;
+  /** The saved document, which a live place is worked out from (the label itself is drawn from the live one). */
+  baseDoc: WorkspaceDocument;
   label: FunctionLabel;
   onMove?(graph: ObjectId, fn: string, place: GraphLabelPlace | null): void;
 }) {
-  const [drag, setDrag] = useState<Point | null>(null);
+  // While dragged it is drawn where it would snap (T21): the live place is in the shared drag state.
+  const [dragging, setDragging] = useState(false);
   const root = useRef<HTMLDivElement>(null);
+  const body = useRef<HTMLButtonElement>(null);
+
+  // Its connection point sits past its box, so the box's size (the same at any zoom) is told to the board.
+  useLayoutEffect(() => {
+    const el = body.current;
+    if (!el) return;
+    const tell = () => {
+      if (setLabelExtent(label.graph, label.fn, el.offsetWidth, el.offsetHeight))
+        useLiveDrag.setState((s) => ({ measured: s.measured + 1 }));
+    };
+    tell();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(tell);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [label.graph, label.fn]);
   const spoken = speakLatex(label.latex) || label.latex;
   const helpId = `fn-label-help-${label.graph}-${label.fn}`.replace(/[^A-Za-z0-9_-]/g, "-");
-  const frame = graphFrame(doc, label.graph);
+  const frame = graphFrame(baseDoc, label.graph);
   const current = () => (frame ? placeOf(frame, label) : null);
 
   /** A pointer's place on the board: the layer's own origin and scale. */
@@ -97,17 +119,18 @@ function FunctionLabelView({
     }
   };
 
-  const at = drag ?? label.at;
+  const at = label.at;
   return (
     <div
       ref={root}
       className="mc-function-label"
       data-side={label.side}
-      data-dragging={drag ? "" : undefined}
+      data-dragging={dragging ? "" : undefined}
       data-function-label={label.fn}
       style={{ left: at.x, top: at.y }}
     >
       <button
+        ref={body}
         type="button"
         className="mc-function-label-body"
         aria-describedby={helpId}
@@ -125,19 +148,28 @@ function FunctionLabelView({
           if (!s) return;
           if (!s.moved && Math.hypot(event.clientX - s.x, event.clientY - s.y) < 6) return;
           s.moved = true;
-          setDrag(boardPoint(event));
+          setDragging(true);
+          if (!frame) return;
+          const place = snapLabel(toGraphFrame(baseDoc, label.graph, boardPoint(event)), frame);
+          queueLive({ base: baseDoc, label: { graph: label.graph, fn: label.fn, place } });
         }}
         onPointerUp={(event) => {
           const s = start.current;
           start.current = null;
-          setDrag(null);
-          if (!s?.moved || !frame) return;
-          const place = snapLabel(toGraphFrame(doc, label.graph, boardPoint(event)), frame);
+          setDragging(false);
+          if (!s?.moved || !frame) {
+            clearLive();
+            return;
+          }
+          const place = snapLabel(toGraphFrame(baseDoc, label.graph, boardPoint(event)), frame);
           onMove?.(label.graph, label.fn, place);
+          // One command for the whole drag; the live place goes when the new document arrives (and now, if none).
+          clearLive();
         }}
         onPointerCancel={() => {
           start.current = null;
-          setDrag(null);
+          setDragging(false);
+          clearLive();
         }}
       >
         <EquationView latex={label.latex} fontSize={18} spoken={spoken} />
@@ -150,7 +182,7 @@ function FunctionLabelView({
 }
 
 export function ConnectionPoints({
-  doc,
+  doc: baseDoc,
   selection,
   editing,
   onConnect,
@@ -167,6 +199,10 @@ export function ConnectionPoints({
   /** A function label was dragged or moved by key: its new place (a command is made). */
   onMoveLabel?(graph: ObjectId, fn: string, place: GraphLabelPlace | null): void;
 }) {
+  // Drawn from the document as a move, a resize or a label being dragged leaves it, so points, wires and labels
+  // follow in real time (T20, T38); the saved document is only written once, on drop.
+  const doc = useLiveDoc(baseDoc);
+  const liveWire = useLiveDrag((s) => s.wire);
   const { from, equations } = useConnectMode();
   // The big keyboard lifts the bottom bar over the board: the points (not in use while typing) step aside for it.
   const typing = useBigKeyboard((s) => s.height > 0);
@@ -213,22 +249,43 @@ export function ConnectionPoints({
       const port = key ? allPoints(latest.current.doc, () => true).find((p) => portKey(p.port) === key)?.port : null;
       drag.current = port && event.button === 0 ? { port, x: event.clientX, y: event.clientY, moved: false } : null;
     };
+    /** The pointer on the board (this layer's origin and scale), or the point it would join if it is over one. */
+    const wireEnd = (event: PointerEvent, from: Port): Point => {
+      const layer = document.querySelector(".mc-connect-points");
+      const rect = layer?.getBoundingClientRect();
+      const zoom = Number(layer && getComputedStyle(layer).getPropertyValue("--mc-zoom")) || 1;
+      const key = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>("[data-port]")
+        ?.dataset.port;
+      const over = key ? allPoints(latest.current.doc, () => true).find((p) => portKey(p.port) === key) : undefined;
+      if (over && linkBetween(latest.current.doc, from, over.port)) return over.at;
+      return { x: (event.clientX - (rect?.left ?? 0)) / zoom, y: (event.clientY - (rect?.top ?? 0)) / zoom };
+    };
     const move = (event: PointerEvent) => {
       const d = drag.current;
-      if (!d || d.moved || Math.hypot(event.clientX - d.x, event.clientY - d.y) < 8) return;
-      d.moved = true;
-      startConnecting(d.port);
-      announce(`Connecting from ${portLabel(latest.current.doc, d.port)}. Drop it on another point.`);
+      if (!d) return;
+      if (!d.moved) {
+        if (Math.hypot(event.clientX - d.x, event.clientY - d.y) < 8) return;
+        d.moved = true;
+        startConnecting(d.port);
+        announce(`Connecting from ${portLabel(latest.current.doc, d.port)}. Drop it on another point.`);
+      }
+      // The wire follows the pointer in real time (T7): drawn from the start point, never written to the document.
+      queueLive({ wire: { from: d.port, to: wireEnd(event, d.port) } });
     };
     const up = (event: PointerEvent) => {
       const d = drag.current;
       drag.current = null;
       if (!d?.moved) return;
+      clearLive();
       const { doc: now, onConnect: connect, disconnect } = latest.current;
       const key = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>("[data-port]")
         ?.dataset.port;
       const target = key ? allPoints(now, () => true).find((p) => portKey(p.port) === key)?.port : undefined;
       stopConnecting();
+      if (event.type === "pointercancel") {
+        announce("Connection cancelled.");
+        return;
+      }
       if (!target || portKey(target) === portKey(d.port)) {
         // Dropping the end of a connected point on empty board takes the connection away.
         if (!target && disconnect && linkedPortKeys(now).has(portKey(d.port))) announce(disconnect(d.port));
@@ -240,10 +297,12 @@ export function ConnectionPoints({
     window.addEventListener("pointerdown", down, true);
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
     return () => {
       window.removeEventListener("pointerdown", down, true);
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
     };
   }, []);
 
@@ -253,6 +312,7 @@ export function ConnectionPoints({
   }, [doc, from]);
 
   const wires = showWires ? wiresOf(doc) : [];
+  const liveWireFrom = liveWire ? portAt(doc, liveWire.from) : null;
   const visible = (id: ObjectId) => id !== editing;
   if (!onConnect && !wires.length && !equations.length) return null;
   const points =
@@ -268,7 +328,7 @@ export function ConnectionPoints({
               ),
             );
   const labels = doc.order.filter((id) => visible(id) && equations.includes(id)).flatMap((id) => labelsOf(doc, id));
-  if (!points.length && !wires.length && !labels.length) return null;
+  if (!points.length && !wires.length && !labels.length && !liveWire) return null;
   const offered = from ? new Set(offeredFrom(doc, from).map(portKey)) : new Set<string>();
   const joined = linkedPortKeys(doc);
 
@@ -290,6 +350,11 @@ export function ConnectionPoints({
 
   return (
     <div className="mc-connect-points" role="group" aria-label="Connection points">
+      {liveWire && liveWireFrom ? (
+        <svg className="mc-wires mc-wire-live" aria-hidden="true">
+          <path className="mc-wire" data-testid="live-wire" d={wirePath(liveWireFrom, liveWire.to)} />
+        </svg>
+      ) : null}
       {(showLetters ? wires : []).flatMap((w) =>
         [w.from, w.to].map((p, i) => (
           <div key={`${w.tag}${i}`} className="mc-wire-tag" aria-hidden="true" style={{ left: p.x, top: p.y }}>
@@ -314,7 +379,7 @@ export function ConnectionPoints({
             className="mc-connect-point"
             data-state={state}
             data-joined={joined.has(key) ? "" : undefined}
-            style={{ left: p.at.x, top: p.at.y }}
+            style={{ left: p.at.x, top: p.at.y, "--out-x": p.out.x, "--out-y": p.out.y } as React.CSSProperties}
           >
             <button
               type="button"
@@ -331,7 +396,7 @@ export function ConnectionPoints({
         );
       })}
       {labels.map((label) => (
-        <FunctionLabelView key={`${label.graph}:${label.fn}`} doc={doc} label={label} onMove={onMoveLabel} />
+        <FunctionLabelView key={`${label.graph}:${label.fn}`} baseDoc={baseDoc} label={label} onMove={onMoveLabel} />
       ))}
     </div>
   );

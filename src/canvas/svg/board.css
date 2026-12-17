@@ -712,8 +712,75 @@ rect.mc-handle-dot {
   outline-offset: var(--mc-focus-offset);
 }
 
-/* A function's label beside a graph ("Show equations"): typeset, dragged along the graph's sides. The box sits just
-   outside the point on the side's own outward direction. */
+/* Compact (the default): a small dot, like a node editor's socket, about 10 px across (T5, T22). It sits on the object's
+   edge where the wire ends; the button around it keeps the target size but is moved outward (--out-x, --out-y is the
+   way out) so it never covers the function's text. Accessible sizes and Largest keep the big round buttons above. */
+:root:not([data-targets="accessible"]):not([data-targets="largest"]) .mc-connect-point {
+  --shift: calc(var(--mc-size-target) / 2 - 6px);
+}
+
+:root:not([data-targets="accessible"]):not([data-targets="largest"]) .mc-connect-point button {
+  left: calc(var(--mc-size-target) / -2 + var(--out-x, 0) * var(--shift));
+  top: calc(var(--mc-size-target) / -2 + var(--out-y, 0) * var(--shift));
+  border: none;
+  background: transparent;
+  font-size: var(--mc-text-sm);
+}
+
+:root:not([data-targets="accessible"]):not([data-targets="largest"]) .mc-connect-point button::before {
+  width: 10px;
+  height: 10px;
+  transform: translate(calc(var(--out-x, 0) * var(--shift) * -1), calc(var(--out-y, 0) * var(--shift) * -1));
+}
+
+:root:not([data-targets="accessible"]):not([data-targets="largest"]) .mc-connect-mark {
+  transform: translate(calc(var(--out-x, 0) * var(--shift) * -1), calc(var(--out-y, 0) * var(--shift) * -1));
+}
+
+:root:not([data-targets="accessible"]):not([data-targets="largest"]) .mc-connect-point button:focus-visible {
+  outline: none;
+}
+
+:root:not([data-targets="accessible"]):not([data-targets="largest"]) .mc-connect-point button:focus-visible::before {
+  outline: var(--mc-focus-width) solid var(--mc-focus);
+  outline-offset: var(--mc-focus-offset);
+}
+
+/* Starting a connection: a bigger filled dot with a ring. Offered ends: a ring with a "+". Refused: dashed. */
+:root:not([data-targets="accessible"]):not([data-targets="largest"])
+  .mc-connect-point[data-state="start"]
+  button::before {
+  width: 14px;
+  height: 14px;
+  box-shadow: 0 0 0 3px var(--mc-bg);
+}
+
+:root:not([data-targets="accessible"]):not([data-targets="largest"])
+  .mc-connect-point[data-state="start"]
+  .mc-connect-mark {
+  display: none;
+}
+
+:root:not([data-targets="accessible"]):not([data-targets="largest"]) .mc-connect-point[data-state="offered"] button {
+  outline: none;
+}
+
+:root:not([data-targets="accessible"]):not([data-targets="largest"])
+  .mc-connect-point[data-state="offered"]
+  button::before {
+  display: block;
+  width: 20px;
+  height: 20px;
+  border-width: calc(var(--mc-border-width) * 2);
+}
+
+/* The live wire while one is dragged: the same dashed curve, drawn above the objects. */
+.mc-wire-live {
+  z-index: 1;
+}
+
+/* A function's label beside a graph ("Show equations"): typeset, dragged along the graph's sides. The box sits against the graph's edge and
+   reaches outward; its connection point is past the box's outer end (T18). */
 .mc-function-label {
   position: absolute;
   width: 0;
@@ -752,25 +819,25 @@ rect.mc-handle-dot {
 }
 
 .mc-function-label[data-side="right"] .mc-function-label-body {
-  left: calc(var(--mc-size-target) / 2 + 8px);
+  left: 0;
   top: 0;
   transform: translateY(-50%);
 }
 
 .mc-function-label[data-side="left"] .mc-function-label-body {
-  right: calc(var(--mc-size-target) / 2 + 8px);
+  right: 0;
   top: 0;
   transform: translateY(-50%);
 }
 
 .mc-function-label[data-side="top"] .mc-function-label-body {
-  bottom: calc(var(--mc-size-target) / 2 + 8px);
+  bottom: 0;
   left: 0;
   transform: translateX(-50%);
 }
 
 .mc-function-label[data-side="bottom"] .mc-function-label-body {
-  top: calc(var(--mc-size-target) / 2 + 8px);
+  top: 0;
   left: 0;
   transform: translateX(-50%);
 }

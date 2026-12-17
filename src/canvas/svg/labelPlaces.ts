@@ -14,8 +14,8 @@ export interface Box {
 
 export const SIDES: readonly GraphLabelSide[] = ["top", "right", "bottom", "left"];
 
-/** How far a label's point sits outside the graph's edge, and the space between labels on one side. */
-export const LABEL_GAP = 28;
+/** How far a label sits outside the graph's edge (against it, 8 units), and the space between labels on one side. */
+export const LABEL_GAP = 8;
 export const LABEL_PITCH_VERTICAL = 56;
 /** Labels along a top or bottom edge are wide, so they need more room along it. */
 export const LABEL_PITCH_HORIZONTAL = 200;

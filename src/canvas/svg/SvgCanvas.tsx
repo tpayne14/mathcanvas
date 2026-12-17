@@ -29,6 +29,8 @@ import {
 } from "./attaching";
 import { AttachPoints } from "./AttachPoints";
 import { ConnectionPoints, WireLines } from "./ConnectionPoints";
+import { queueLive, useLiveDrag } from "./liveDrag";
+import { setLabelZoom } from "./connectionPoints";
 import { ringTouches } from "./erasing";
 import { ALIGN_REACH_PX, alignMove, type Box, type Guide } from "./aligning";
 import { canLink } from "../../doc/links";
@@ -416,6 +418,15 @@ export default function SvgCanvas(props: CanvasViewProps) {
     if (lines) doc = { ...doc, objects: { ...doc.objects, ...lines } };
     return doc;
   }, [live, liveGroup, following, props.document, fontsVersion]);
+  // What a resize or turn in progress leaves, for the wires and points to follow in real time (T38).
+  useEffect(() => {
+    const objects: Record<ObjectId, DocObject> = {
+      ...(live ? { [live.id]: live } : {}),
+      ...Object.fromEntries((liveGroup ?? []).map((o) => [o.id, o])),
+    };
+    if (Object.keys(objects).length) queueLive({ base: props.document, objects });
+    else if (useLiveDrag.getState().objects) queueLive({ objects: null });
+  }, [live, liveGroup, props.document]);
   // The board's grid (the right-click menu, Ctrl + '): a pattern in screen pixels, moved and sized with the view.
   const gridId = `mc-grid-${useId().replace(/[^\w-]/g, "")}`;
   const gridPattern = useRef<SVGPatternElement>(null);
@@ -1077,6 +1088,8 @@ export default function SvgCanvas(props: CanvasViewProps) {
     show(ids: readonly ObjectId[], dx: number, dy: number) {
       const root = board.current;
       if (!root) return;
+      // The wires, connection points and labels follow in real time too (T20, T38): drawn from this shift, once a frame.
+      queueLive({ base: latest.current.document, move: { ids: [...ids], dx, dy } });
       this.ids = [...ids];
       this.dx = dx;
       this.dy = dy;
@@ -1094,6 +1107,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
     clear() {
       const root = board.current;
       if (!root || !this.ids.length) return;
+      queueLive({ move: null });
       for (const id of this.ids) {
         const sel = `[data-object-id="${CSS.escape(id)}"]`;
         root.querySelector(`.mc-objects > ${sel}`)?.removeAttribute("transform");
@@ -1137,6 +1151,9 @@ export default function SvgCanvas(props: CanvasViewProps) {
       }
       if (view.s !== s.reportedZoom) {
         s.reportedZoom = view.s;
+        // The function labels' connection points sit a screen distance from their boxes: the zoom sets the board distance.
+        setLabelZoom(view.s);
+        useLiveDrag.setState({ zoom: view.s });
         latest.current.onZoomChange(view.s);
       }
     };
