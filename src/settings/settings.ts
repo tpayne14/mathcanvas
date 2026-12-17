@@ -1,6 +1,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
+import { sanitizeColorSlots, type ColorSlots } from "../doc/colorSlots";
 import type { MicSensitivity } from "../voice/microphone";
 import {
   makeProfile,
@@ -106,6 +107,8 @@ export interface SettingsValues {
    * owner's request, 4 December 2026). Missing: the kind's own default.
    */
   textSizes: TextSizes;
+  /** Colors changed in the color rows (pen, highlighter), kept in this browser only; see `src/doc/colorSlots.ts`. */
+  colorSlots: ColorSlots;
   /**
    * Accommodation profiles (roadmap 2.1): named snapshots of the accommodation settings, on this device only.
    * They start with the ready-made ones (Switch, Eye gaze, Voice, Keyboard only).
@@ -212,6 +215,7 @@ const BASE_SETTINGS: Omit<SettingsValues, "profiles" | "activeProfile"> = {
   geometryMeasurements: "ready",
   snapRightAngles: true,
   textSizes: {},
+  colorSlots: {},
   repeatGuardMs: 0,
   dwell: false,
   dwellMs: 1000,
@@ -291,7 +295,7 @@ export const useSettings = create<SettingsState>()(
     }),
     {
       name: "mathcanvas-settings",
-      version: 19,
+      version: 20,
       storage: createJSONStorage(() => localStorage),
       migrate: migrateSettings,
       // Only the values, not the actions.
@@ -458,6 +462,9 @@ export function migrateSettings(persisted: unknown, version: number): Partial<Se
   }
   if ("showWires" in stored && typeof stored.showWires !== "boolean") delete stored.showWires;
   if ("showWireLetters" in stored && typeof stored.showWireLetters !== "boolean") delete stored.showWireLetters;
+  // Version 20 added the editable color slots: settings saved before have none (the originals). A saved value that
+  // is not a list of named colors per row is cleaned.
+  if ("colorSlots" in stored) stored.colorSlots = sanitizeColorSlots(stored.colorSlots);
   return values;
 }
 

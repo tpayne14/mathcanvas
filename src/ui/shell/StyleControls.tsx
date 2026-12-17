@@ -8,9 +8,11 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
 } from "react";
+import { announce } from "../../a11y/announcer";
+import { paletteColor, slotsChanged, slotsFor, withSlot, withoutSlots, type SlotRow } from "../../doc/colorSlots";
 import { BLACK, colorName, HUES, STROKE_WIDTHS, WHITE, type NamedColor } from "../../doc/palette";
-import { useMediaQuery } from "../../settings/settings";
-import { ToggleButton, Tooltip } from "../base";
+import { useMediaQuery, useSettings } from "../../settings/settings";
+import { Button, ToggleButton, Tooltip } from "../base";
 import { FOCUS_RING, TRANSITION } from "../base/styles";
 import { capital, fillFor, same, TEXT_SIZE_CHOICES } from "./styleHelpers";
 
@@ -49,6 +51,7 @@ export function Swatch({
   chosen,
   dark,
   onPick,
+  changeable = false,
   ...rest
 }: {
   /** A color, or null for "No fill" (an empty circle with a line through it). */
@@ -56,16 +59,19 @@ export function Swatch({
   name: string;
   chosen: boolean;
   dark: boolean;
-  onPick(): void;
+  /** Given the button, so a palette can open beside it. */
+  onPick(button: HTMLButtonElement): void;
+  /** Pressing the chosen swatch again opens the palette to change this slot. */
+  changeable?: boolean;
 } & Omit<React.ComponentProps<"button">, "onClick" | "aria-pressed" | "aria-label">) {
   return (
-    <Tooltip label={name}>
+    <Tooltip label={chosen && changeable ? `${name}: press again to change` : name}>
       <button
         type="button"
         aria-pressed={chosen}
         aria-label={chosen ? `${capital(name)}, chosen` : capital(name)}
         data-swatch=""
-        onClick={onPick}
+        onClick={(e) => onPick(e.currentTarget)}
         className={`relative inline-flex size-(--mc-size-swatch) shrink-0 items-center justify-center rounded-full border-0 bg-transparent p-0 ${TRANSITION} ${FOCUS_RING}`}
         style={chosen ? { boxShadow: "0 0 0 2px var(--mc-bg), 0 0 0 4px var(--mc-accent)" } : undefined}
         {...rest}
@@ -101,28 +107,85 @@ export function Swatch({
   );
 }
 
-/** The quick-pick colors as swatches, then "More colors". */
+/**
+ * The quick-pick colors as swatches, then "More colors". With a `row`, the swatches are slots a person can change:
+ * pressing the chosen swatch again opens the palette, and the color picked there takes that slot (and is used).
+ * "Reset colors" shows only while a slot differs from the original, and puts them all back.
+ */
 export function ColorSwatches(props: {
   title?: string;
+  /** The original slots. */
   picks: readonly NamedColor[];
+  /** Which row of slots these are; missing: they can't be changed. */
+  row?: SlotRow;
   value: string | null | undefined;
   dark: boolean;
   onPick(color: string): void;
 }) {
-  const { title = "Color", picks, value, dark, onPick } = props;
+  const { title = "Color", picks: originals, row, value, dark, onPick } = props;
+  const saved = useSettings((s) => s.colorSlots);
+  const picks = row ? slotsFor(row, originals, saved) : originals;
+  const changed = row ? slotsChanged(row, originals, saved) : false;
+  const [editing, setEditing] = useState<{ index: number; anchor: HTMLElement } | null>(null);
+  const reset = () => {
+    if (!row) return;
+    const { colorSlots, update } = useSettings.getState();
+    update({ colorSlots: withoutSlots(row, colorSlots) });
+    announce("Colors reset to the originals", "polite");
+  };
   return (
     <ControlGroup title={title}>
-      {picks.map((c) => (
-        <Swatch
-          key={c.value}
-          color={c.value}
-          name={c.name}
-          chosen={same(value, c.value)}
-          dark={dark}
-          onPick={() => onPick(c.value)}
-        />
-      ))}
+      {picks.map((c, i) => {
+        const chosen = same(value, c.value);
+        return (
+          <Swatch
+            key={i}
+            color={c.value}
+            name={c.name}
+            chosen={chosen}
+            dark={dark}
+            changeable={Boolean(row)}
+            onPick={(button) => {
+              if (row && chosen) setEditing({ index: i, anchor: button });
+              else onPick(c.value);
+            }}
+          />
+        );
+      })}
       <MoreColors title={title} picks={picks} value={value} dark={dark} onPick={onPick} />
+      {row && changed ? (
+        <Button
+          variant="quiet"
+          aria-label="Reset colors"
+          tooltip="Put every color back to the original"
+          onClick={reset}
+          className="px-2"
+        >
+          Reset
+        </Button>
+      ) : null}
+      {row && editing ? (
+        <PalettePanel
+          kind={title}
+          value={value}
+          dark={dark}
+          anchor={editing.anchor}
+          heading={`Change ${colorName(picks[editing.index]?.value ?? "")}`}
+          onClose={(refocus) => {
+            setEditing(null);
+            if (refocus) editing.anchor.focus();
+          }}
+          onPick={(color) => {
+            const { colorSlots, update } = useSettings.getState();
+            const named = paletteColor(color);
+            if (named) {
+              update({ colorSlots: withSlot(row, originals, colorSlots, editing.index, named) });
+              announce(`${capital(named.name)} is now in this place. It is chosen.`, "polite");
+            }
+            onPick(color);
+          }}
+        />
+      ) : null}
     </ControlGroup>
   );
 }
@@ -228,10 +291,7 @@ export function TextSizeChoice({ size, onPick }: { size: number | null | undefin
   );
 }
 
-/**
- * Excalidraw's full palette in a popover: black and white, then twelve hues in five shades. Arrow keys move
- * around it; Escape or a click outside closes it.
- */
+/** The "More colors" button, and the full palette it opens. */
 export function MoreColors(props: {
   title: string;
   picks: readonly NamedColor[];
@@ -241,13 +301,70 @@ export function MoreColors(props: {
 }) {
   const { title, picks, value, dark, onPick } = props;
   const [open, setOpen] = useState(false);
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const panelId = useId();
+  const custom = value && !picks.some((c) => same(c.value, value)) ? value : null;
+  const label = `More ${title === "Fill" ? "fill colors" : "colors"}${custom ? `, ${colorName(custom)} chosen` : ""}`;
+  return (
+    <div className="relative">
+      <Tooltip label={label}>
+        <button
+          ref={button}
+          type="button"
+          aria-expanded={open}
+          aria-controls={panelId}
+          aria-label={label}
+          data-swatch=""
+          onClick={(e) => {
+            setAnchor(e.currentTarget);
+            setOpen((o) => !o);
+          }}
+          className={`inline-flex size-(--mc-size-swatch) shrink-0 items-center justify-center rounded-full border border-solid border-muted bg-bg p-0 text-fg ${TRANSITION} ${FOCUS_RING}`}
+          style={custom ? { background: custom } : undefined}
+        >
+          {custom ? <Check size={14} aria-hidden="true" /> : <Plus size={16} aria-hidden="true" />}
+        </button>
+      </Tooltip>
+      {open ? (
+        <PalettePanel
+          id={panelId}
+          kind={title}
+          value={value}
+          dark={dark}
+          anchor={anchor}
+          onClose={(refocus) => {
+            setOpen(false);
+            if (refocus) button.current?.focus();
+          }}
+          onPick={onPick}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * Excalidraw's full palette in a popover above its anchor: black and white, then twelve hues in five shades. Arrow
+ * keys move around it; Escape or a click outside closes it. Every color has a name. With a `heading` it is
+ * changing a slot ("Change blue"), and the color picked takes that slot.
+ */
+function PalettePanel(props: {
+  id?: string;
+  /** The row it picks for: "Color" or "Fill". */
+  kind: string;
+  value: string | null | undefined;
+  dark: boolean;
+  anchor: HTMLElement | null;
+  heading?: string;
+  onClose(refocus: boolean): void;
+  onPick(color: string): void;
+}) {
+  const { id, kind: title, value, dark, anchor, heading, onClose, onPick } = props;
   const [at, setAt] = useState<{ left: number; bottom: number } | null>(null);
   // The one swatch Tab reaches (roving focus): the last one focused, else the chosen color.
   const [cursor, setCursor] = useState<string | null>(null);
-  const wrapper = useRef<HTMLDivElement>(null);
-  const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
-  const panelId = useId();
   // Hues as columns where there's room; as rows on a narrow screen.
   const narrow = useMediaQuery("(width < 36rem)");
 
@@ -255,14 +372,12 @@ export function MoreColors(props: {
   const body = narrow ? shades : shades[0]!.map((_, s) => shades.map((hue) => hue[s]!));
   const rows: (readonly NamedColor[])[] = [[BLACK, WHITE], ...body];
 
-  const custom = value && !picks.some((c) => same(c.value, value)) ? value : null;
   const current = rows.flat().find((c) => same(c.value, value));
   const tabStop = cursor ?? (current ?? rows[0]![0]!).value;
 
-  // Place the popover above its button (the bars float near the bottom), kept on screen; below if no room above.
+  // Place the popover above its anchor (the bars float near the bottom), kept on screen.
   useLayoutEffect(() => {
-    if (!open) return;
-    const b = button.current?.getBoundingClientRect();
+    const b = anchor?.getBoundingClientRect();
     const p = panel.current;
     if (!b || !p) return;
     const width = p.offsetWidth;
@@ -270,32 +385,28 @@ export function MoreColors(props: {
       left: Math.max(8, Math.min(b.left, window.innerWidth - width - 8)),
       bottom: window.innerHeight - b.top + 8,
     });
-  }, [open, narrow]);
+  }, [anchor, narrow]);
 
   useEffect(() => {
-    if (!open) return;
     // Start on the chosen color, or black.
     const p = panel.current;
     (
       p?.querySelector<HTMLElement>('[aria-pressed="true"]') ?? p?.querySelector<HTMLElement>('[data-cell="0-0"]')
     )?.focus();
-    const close = (refocus: boolean) => {
-      setOpen(false);
-      if (refocus) button.current?.focus();
-    };
+    const inside = (node: Node | null) => Boolean(node && (panel.current?.contains(node) || anchor?.contains(node)));
     const onPointerDown = (e: PointerEvent) => {
-      if (!wrapper.current?.contains(e.target as Node)) close(false);
+      if (!inside(e.target as Node)) onClose(false);
     };
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       e.stopPropagation();
-      close(true);
+      onClose(true);
     };
     const onFocusOut = (e: FocusEvent) => {
       const next = e.relatedTarget as Node | null;
-      if (next && !wrapper.current?.contains(next)) close(false);
+      if (next && !inside(next)) onClose(false);
     };
-    const el = wrapper.current;
+    const el = panel.current;
     document.addEventListener("pointerdown", onPointerDown, true);
     document.addEventListener("keydown", onKeyDown, true);
     el?.addEventListener("focusout", onFocusOut);
@@ -304,7 +415,9 @@ export function MoreColors(props: {
       document.removeEventListener("keydown", onKeyDown, true);
       el?.removeEventListener("focusout", onFocusOut);
     };
-  }, [open]);
+    // Opened once per mount.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const onGridKey = (e: ReactKeyboardEvent, row: number, col: number) => {
     const moves: Record<string, [number, number]> = {
@@ -325,70 +438,55 @@ export function MoreColors(props: {
     panel.current?.querySelector<HTMLElement>(`[data-cell="${r}-${c}"]`)?.focus();
   };
 
-  const label = `More ${title === "Fill" ? "fill colors" : "colors"}${custom ? `, ${colorName(custom)} chosen` : ""}`;
   return (
-    <div ref={wrapper} className="relative">
-      <Tooltip label={label}>
-        <button
-          ref={button}
-          type="button"
-          aria-expanded={open}
-          aria-controls={panelId}
-          aria-label={label}
-          data-swatch=""
-          onClick={() => setOpen((o) => !o)}
-          className={`inline-flex size-(--mc-size-swatch) shrink-0 items-center justify-center rounded-full border border-solid border-muted bg-bg p-0 text-fg ${TRANSITION} ${FOCUS_RING}`}
-          style={custom ? { background: custom } : undefined}
-        >
-          {custom ? <Check size={14} aria-hidden="true" /> : <Plus size={16} aria-hidden="true" />}
-        </button>
-      </Tooltip>
+    <div
+      ref={panel}
+      id={id}
+      role="group"
+      aria-label={title === "Fill" ? "Fill colors" : "Colors"}
+      data-testid="more-colors"
+      className="fixed z-(--mc-z-bar) rounded-(--mc-radius-lg) border border-line bg-bg p-2 shadow-(--mc-shadow)"
+      style={at ? { left: at.left, bottom: at.bottom } : undefined}
+    >
+      {heading ? (
+        <p data-testid="palette-heading" className="m-0 mb-1 px-1 text-(length:--mc-text-sm) font-bold">
+          {heading}: pick its new color
+        </p>
+      ) : null}
       <div
-        ref={panel}
-        id={panelId}
-        role="group"
-        aria-label={title === "Fill" ? "Fill colors" : "Colors"}
-        hidden={!open}
-        data-testid="more-colors"
-        className="fixed z-(--mc-z-bar) rounded-(--mc-radius-lg) border border-line bg-bg p-2 shadow-(--mc-shadow)"
-        style={at ? { left: at.left, bottom: at.bottom } : undefined}
+        className="grid gap-(--mc-size-gap)"
+        style={{ gridTemplateColumns: `repeat(${rows[1]!.length}, var(--mc-size-target))` }}
       >
-        <div
-          className="grid gap-(--mc-size-gap)"
-          style={{ gridTemplateColumns: `repeat(${rows[1]!.length}, var(--mc-size-target))` }}
-        >
-          {rows.map((row, r) =>
-            row.map((c, col) => (
-              <Tooltip label={capital(c.name)}>
-                <button
-                  key={c.value}
-                  type="button"
-                  data-cell={`${r}-${col}`}
-                  tabIndex={c.value === tabStop ? 0 : -1}
-                  onFocus={() => setCursor(c.value)}
-                  aria-pressed={same(value, c.value)}
-                  aria-label={capital(c.name)}
-                  className={`inline-flex min-h-(--mc-size-target) min-w-(--mc-size-target) items-center justify-center rounded-(--mc-radius) border-0 bg-transparent p-0 hover:bg-surface-2 aria-pressed:bg-selected ${FOCUS_RING}`}
-                  // Each row starts a new line of the grid (the first row is shorter).
-                  style={col === 0 ? { gridColumnStart: 1 } : undefined}
-                  onKeyDown={(e) => onGridKey(e, r, col)}
-                  onClick={() => {
-                    setOpen(false);
-                    button.current?.focus();
-                    onPick(c.value);
-                  }}
-                >
-                  <span
-                    aria-hidden="true"
-                    className={`block size-6 rounded-full border border-solid border-muted ${dark ? "mc-embed-dark" : ""}`}
-                    style={{ background: c.value }}
-                  />
-                </button>
-              </Tooltip>
-            )),
-          )}
-        </div>
+        {rows.map((row, r) =>
+          row.map((c, col) => (
+            <Tooltip key={c.value} label={capital(c.name)}>
+              <button
+                type="button"
+                data-cell={`${r}-${col}`}
+                tabIndex={c.value === tabStop ? 0 : -1}
+                onFocus={() => setCursor(c.value)}
+                aria-pressed={same(value, c.value)}
+                aria-label={capital(c.name)}
+                className={`inline-flex min-h-(--mc-size-target) min-w-(--mc-size-target) items-center justify-center rounded-(--mc-radius) border-0 bg-transparent p-0 hover:bg-surface-2 aria-pressed:bg-selected ${FOCUS_RING}`}
+                // Each row starts a new line of the grid (the first row is shorter).
+                style={col === 0 ? { gridColumnStart: 1 } : undefined}
+                onKeyDown={(e) => onGridKey(e, r, col)}
+                onClick={() => {
+                  onClose(true);
+                  onPick(c.value);
+                }}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`block size-6 rounded-full border border-solid border-muted ${dark ? "mc-embed-dark" : ""}`}
+                  style={{ background: c.value }}
+                />
+              </button>
+            </Tooltip>
+          )),
+        )}
       </div>
+      <p className="m-0 mt-1 px-1 text-(length:--mc-text-sm) text-muted">Arrow keys move, Enter picks, Escape closes</p>
     </div>
   );
 }

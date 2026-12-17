@@ -1,6 +1,6 @@
 import { Bold, Italic, Underline } from "lucide-react";
 import type { ReactNode } from "react";
-import { STROKE_COLORS, type NamedColor } from "../../doc/palette";
+import { HIGHLIGHTER_COLORS, STROKE_COLORS, type NamedColor } from "../../doc/palette";
 import type { ShownStyle, StyleParts } from "../../doc/style";
 import type { ObjectStyle } from "../../doc/types";
 import { ToggleButton, Tooltip } from "../base";
@@ -62,6 +62,7 @@ export function SelectionStyle({
       {parts.stroke ? (
         <ColorSwatches
           picks={strokePicks}
+          row={strokePicks === STROKE_PICKS ? "stroke" : strokePicks === HIGHLIGHTER_COLORS ? "highlighter" : undefined}
           value={value.stroke}
           // A highlight's swatches always show their own colors; the board dims them on a dark canvas.
           dark={dark && strokePicks === STROKE_PICKS}

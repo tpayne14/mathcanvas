@@ -66,6 +66,7 @@ export function ToolStyleBar({ tool, style, onStyle, onTool, dark, textSize, onT
       {parts.stroke ? (
         <ColorSwatches
           picks={highlighter ? HIGHLIGHTER_COLORS : STROKE_PICKS}
+          row={highlighter ? "highlighter" : "stroke"}
           value={style.stroke}
           // The highlighter's swatches always show their own colors; the board dims them on a dark canvas.
           dark={dark && !highlighter}
