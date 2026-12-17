@@ -9,6 +9,7 @@ import {
   focusBoard,
   openApp,
   outlineItems,
+  putSelectionBehind,
   say,
 } from "./helpers";
 
@@ -167,10 +168,11 @@ test.describe("templates", () => {
     await dialog.getByRole("textbox", { name: "Description (alt text)" }).fill("A worksheet of ten problems");
     await dialog.getByRole("button", { name: /^Add the / }).click();
     await outlineItems(page).first().click();
-    await page
-      .getByRole("toolbar", { name: /tools$/ })
-      .getByRole("button", { name: "Use as the background" })
-      .click();
+    // The picture's "Use as the background" button is gone (locking does the same job): the bar doesn't offer it.
+    await expect(
+      page.getByRole("toolbar", { name: /tools$/ }).getByRole("button", { name: "Use as the background" }),
+    ).toHaveCount(0);
+    await putSelectionBehind(page);
     await expect.poll(async () => (await objects(page))[0]?.onBackground).toBe(true);
     await expect(outlineItems(page)).toHaveCount(0);
     await expect(backgroundList(page)).toContainText("Picture");

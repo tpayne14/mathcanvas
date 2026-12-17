@@ -10,6 +10,7 @@ import {
   lastAnnouncement,
   openApp,
   outlineItems,
+  putSelectionBehind,
   say,
 } from "./helpers";
 
@@ -70,15 +71,6 @@ async function talk(page: Page, ...alternatives: string[]) {
   await expect(page.getByTestId("mic").last()).toHaveAttribute("aria-pressed", "false");
 }
 
-/** Puts the selected object on the background with the bar's More menu, by keys alone. */
-async function putBehind(page: Page) {
-  const more = page.getByRole("toolbar", { name: /tools$/ }).getByRole("button", { name: "More", exact: true });
-  await more.focus();
-  await page.keyboard.press("Enter");
-  await page.getByRole("menuitem", { name: "Put on the background" }).focus();
-  await page.keyboard.press("Enter");
-}
-
 test.describe("Track D, one input method at a time", () => {
   test("with the keyboard only: a lesson of three pages, a template and a worksheet behind, worked on top", async ({
     page,
@@ -99,7 +91,7 @@ test.describe("Track D, one input method at a time", () => {
     await command(page, "add a page");
     await expect(pageMenu(page)).toHaveAccessibleName("Pages, Page 3 of 3");
     await addWithKeyboard(page, { kind: "Rectangle", x: 100, y: 100 });
-    await putBehind(page);
+    await putSelectionBehind(page);
     await expect.poll(async () => (await objects(page)).filter((o) => o.onBackground).length).toBe(2);
     await addWithKeyboard(page, { kind: "Text", text: "my answer", x: 300, y: 300 });
     await expect(outlineItems(page)).toHaveCount(1);
@@ -165,7 +157,7 @@ test.describe("Track D at the largest buttons, in every theme", () => {
       await page.getByTestId("pages-panel").getByRole("button", { name: "Add a page", exact: true }).click();
       await expect(pageMenu(page)).toHaveAccessibleName("Pages, Page 3 of 3");
       await addWithKeyboard(page, { kind: "Rectangle", x: 100, y: 100 });
-      await putBehind(page);
+      await putSelectionBehind(page);
       await expect(backgroundList(page)).toContainText("Rectangle");
       await addWithKeyboard(page, { kind: "Text", text: "answer", x: 300, y: 300 });
       await expect(page.getByTestId("page-bar")).toBeVisible();

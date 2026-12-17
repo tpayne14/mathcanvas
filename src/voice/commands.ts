@@ -86,7 +86,7 @@ export type BoardCommand =
    * The page's locked background (Track D, step D2): read what's on it, unlock it for a teacher to edit or lock it
    * again, and put the selection on it or take it off.
    */
-  | { readonly kind: "background"; readonly what: "read" | "unlock" | "lock" | "put" | "take" }
+  | { readonly kind: "background"; readonly what: "read" | "unlock" | "lock" }
   /** A template (graph paper, a Frayer model…) on the locked background, or on a new page of its own. */
   | { readonly kind: "template"; readonly id: TemplateId; readonly newPage: boolean }
   /** A new, empty set of algebra tiles in the middle of the view. */
@@ -298,33 +298,6 @@ const BOARD_PHRASES = table<BoardCommand>([
       "stop editing the background",
       "done with the background",
       "finish the background",
-    ],
-  ],
-  [
-    { kind: "background", what: "put" },
-    [
-      "use this picture as the background",
-      "use this as the background",
-      "use this picture as a background",
-      "put this on the background",
-      "put it on the background",
-      "put that on the background",
-      "put on the background",
-      "move this to the background",
-      "move it to the background",
-      "send to the background",
-      "send this to the background",
-    ],
-  ],
-  [
-    { kind: "background", what: "take" },
-    [
-      "take this off the background",
-      "take it off the background",
-      "take that off the background",
-      "take off the background",
-      "move this off the background",
-      "move it off the background",
     ],
   ],
   [
@@ -1413,10 +1386,6 @@ export const VOICE_COMMANDS: { readonly where: string; readonly rows: readonly [
       [
         "“read the background”, “edit the background”, “lock the background”",
         "Say what the page's locked worksheet or template holds; a teacher unlocks it to change it, and locks it again",
-      ],
-      [
-        "“put this on the background”, “take this off the background”",
-        "A teacher moves the selected object onto the locked background, or off it",
       ],
       ["“add geometry”", "A new geometry object, opened in Geometry mode to add shapes"],
       ["“geometry mode”", "Open the selected geometry in Geometry mode, to add, move and reshape shapes"],

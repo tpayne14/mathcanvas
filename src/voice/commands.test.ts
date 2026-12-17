@@ -7,6 +7,20 @@ const board = (...alternatives: string[]) => {
   return result?.kind === "command" ? result.command : result;
 };
 
+describe("the removed background commands", () => {
+  it.each([
+    "put this on the background",
+    "put it on the background",
+    "move it to the background",
+    "send to the background",
+    "take this off the background",
+    "take it off the background",
+    "use this picture as the background",
+  ])("%s is not a command", (said) => {
+    expect(boardCommand([said])).toBeNull();
+  });
+});
+
 describe("voice commands on the board", () => {
   it.each([
     // Undo and redo
@@ -557,10 +571,6 @@ describe("voice commands for pages", () => {
     ["unlock the background", { kind: "background", what: "unlock" }],
     ["lock the background", { kind: "background", what: "lock" }],
     ["stop editing the background", { kind: "background", what: "lock" }],
-    ["put this on the background", { kind: "background", what: "put" }],
-    ["move it to the background", { kind: "background", what: "put" }],
-    ["take this off the background", { kind: "background", what: "take" }],
-    ["use this picture as the background", { kind: "background", what: "put" }],
     ["add graph paper", { kind: "template", id: "graphPaper", newPage: false }],
     ["add the Frayer model template", { kind: "template", id: "frayer", newPage: false }],
     ["add a coordinate plane template", { kind: "template", id: "coordinatePlane", newPage: false }],

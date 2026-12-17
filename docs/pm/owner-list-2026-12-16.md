@@ -228,7 +228,7 @@ Plan:
 
 ### P11. No "Put in the background" (Plan, Sonnet)
 
-- [ ] **49.**
+- [x] **49.**
 
 The owner's decision (16 December 2026): "Put in the background" goes, because locking does the same job. A lock only a teacher can undo needs teacher roles, so it comes with Phase 3 (classes).
 

@@ -15,7 +15,6 @@ const can = {
 const context = (objects: BarContext["objects"], more: Partial<BarContext> = {}): BarContext => ({
   objects,
   simple: false,
-  teacher: false,
   can,
   moveAndResize: false,
   squareGraph: false,

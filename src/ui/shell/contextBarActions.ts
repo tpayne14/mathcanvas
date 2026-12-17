@@ -32,7 +32,6 @@ export type BarAction =
   | "editTable"
   | "describe"
   | "replace"
-  | "useAsBackground"
   | "rename"
   | "align"
   | "editShapeText"
@@ -60,7 +59,6 @@ export interface BarContext {
   readonly objects: readonly DocObject[];
   /** The Simple view: fewer actions. */
   readonly simple: boolean;
-  readonly teacher: boolean;
   readonly can: {
     readonly edit: boolean;
     readonly command: boolean;
@@ -138,7 +136,6 @@ export function barActions(ctx: BarContext): BarAction[] {
   add("editTable", only?.type === "table");
   add("describe", Boolean(only && (only.type === "image" || only.type === "graph") && can.describe));
   add("replace", only?.type === "image" && can.replace);
-  add("useAsBackground", ctx.teacher && only?.type === "image" && !only.onBackground && can.command);
   add("rename", only?.type === "frame" && can.rename);
   add("align", objects.length > 1 && can.align);
   // A shape with words in it has the text options: edit them, and make them bigger or smaller.
