@@ -147,7 +147,7 @@ Plan:
 
 ### P6. The Function tool's flyout and systems (Plan, Sonnet)
 
-- [ ] **39.**
+- [x] **39.**
 
 The owner's wish: choosing the Function tool opens a flyout with two choices, Function and System. A system holds several functions, with buttons to add and delete one. A system links to graphs; a linked system puts all its functions on the graph.
 
