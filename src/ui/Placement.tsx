@@ -211,7 +211,9 @@ export function InlineMathEditor(props: {
       // MathLive's on-screen keyboard keeps focus in the field; anything else is
       // "clicking away", except the Interactive graphing button beside it.
       requestAnimationFrame(() => {
-        if (!holder.current?.contains(document.activeElement)) finish(false);
+        const now = document.activeElement;
+        // The big keyboard's keys (reached with Tab) are part of typing here too.
+        if (!holder.current?.contains(now) && !now?.closest("[data-big-keyboard]")) finish(false);
       });
     };
     // An equation being edited tells the graph linked to it what's typed, as it's typed.

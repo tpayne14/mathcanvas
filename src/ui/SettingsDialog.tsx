@@ -385,18 +385,21 @@ function SectionBody({ id, open, onShortcuts }: { id: SectionId; open: boolean; 
             checked={settings.keyHints}
             onCheckedChange={(keyHints) => settings.update({ keyHints })}
           />
-          <Segment<"standard" | "big">
+          <Segment<"auto" | "standard" | "big">
             legend="On-screen math keyboard"
             value={settings.mathKeyboard}
             onChange={(mathKeyboard) => settings.update({ mathKeyboard })}
             options={[
+              { value: "auto", label: "Automatic" },
               { value: "standard", label: "Standard" },
               { value: "big", label: "Big keys" },
             ]}
             caption={
               settings.mathKeyboard === "big"
-                ? "Big keys: large keys, one-tap fraction, exponent, square root and brackets, and (while solving) a key for each step. It also types into text boxes, and a switch or dwell can press every key."
-                : "Standard: the keyboard that comes with the math box."
+                ? "Big keys: a large keyboard laid out like a real one, with ABC, 123 and Math tabs, one-tap fraction, exponent, square root and brackets, and (while solving) a key for each step. It also types into text boxes, and a switch or dwell can press every key."
+                : settings.mathKeyboard === "standard"
+                  ? "Standard: the keyboard that comes with the math box, even with switch scanning or dwell on."
+                  : "Automatic: the big keys come up when switch scanning or dwell is on; otherwise the keyboard that comes with the math box."
             }
           />
           <Switch

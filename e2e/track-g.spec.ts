@@ -10,6 +10,7 @@ import {
   say,
   typeMath,
 } from "./helpers";
+import { chooseKeyByName } from "./bigKeyboardKeys";
 
 /**
  * Track G, the whole track (roadmap 2.16, Step G3): moving through `3/4 + √5` and asking where you are, with one way
@@ -152,16 +153,17 @@ test.describe("Track G with two switches only", () => {
     await choose(page, "Dock", "Tools, part 5", "Add object", "Add object", "Add object, part 2", "Formula");
     await choose(page, "Add object", "Add object, part 3", /^Math keyboard for Formula/);
     await expect(page.getByTestId("big-keyboard")).toBeVisible();
-    const key = (group: RegExp, name: string) => choose(page, "On-screen keyboard", group, name);
-    await key(/^Numbers/, "3");
-    await key(/^Templates/, "a/b fraction");
-    await key(/^Numbers/, "4");
+    const key = (name: string) =>
+      chooseKeyByName(page, (group, k) => choose(page, "On-screen keyboard", group, k), name);
+    await key("3");
+    await key("a/b fraction");
+    await key("4");
     await choose(page, "Done typing");
     await choose(page, "Add object");
     await choose(page, "Add object, part 3", /^Where am I in /);
     await expect.poll(() => ask(page)).toMatch(/^You are in 4.*The whole formula: .*three quarter/);
     // Out of the denominator with the keyboard's Right key, and ask again: now it is the whole formula.
-    await key(/^Moving and deleting/, "Right");
+    await key("Right");
     await choose(page, "Done typing");
     await choose(page, "Add object", "Add object, part 3", /^Where am I in /);
     await expect.poll(() => ask(page)).toMatch(/^The whole formula: .*three quarter/);
