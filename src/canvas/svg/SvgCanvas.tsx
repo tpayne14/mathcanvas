@@ -4,7 +4,7 @@ import { ContextMenu } from "../../ui/base/ContextMenu";
 import type { MenuItem } from "../../ui/base/Menu";
 import { boardPicture, copyToClipboard, type PictureKind } from "./boardPicture";
 import { clipboardText, copiedObjects, pasteCopies, readClipboard } from "../../doc/clipboard";
-import { createPicture } from "../../doc/factories";
+import { createPicture, createShape } from "../../doc/factories";
 import { boardSize, readPicture } from "../../ui/pictures";
 import {
   createTable,
@@ -76,6 +76,16 @@ import {
   type Resize,
   type Side,
 } from "./resizing";
+import {
+  applyUpdates,
+  boxCorners,
+  groupBox,
+  groupScale,
+  resizableObjects,
+  resizesTogether,
+  scaleTogether,
+  type Box as GroupBox,
+} from "./groupResize";
 import { addToSelection, boxBetween, clickSelection, objectsInBox } from "./selection";
 import {
   flipChanges,
@@ -166,6 +176,19 @@ const wheelInput = (event: WheelEvent): WheelInput => ({
   metaKey: event.metaKey,
   shiftKey: event.shiftKey,
 });
+
+/** The id the handles of a selection resized together carry (in place of an object's). */
+const GROUP_HANDLE = "selection";
+
+/** A stand-in for the selection's box, so the same corner handles are laid out round it. */
+function groupHandleObject(box: GroupBox): DocObject {
+  return createShape({
+    id: GROUP_HANDLE,
+    kind: "rectangle",
+    position: { x: box.minX, y: box.minY },
+    size: { width: box.maxX - box.minX, height: box.maxY - box.minY },
+  });
+}
 
 /** The object as a resize would leave it, drawn live during the drag. */
 function resizedObject(obj: DocObject, r: Resize): DocObject {
@@ -320,6 +343,8 @@ export default function SvgCanvas(props: CanvasViewProps) {
    * the board draws it the one way it draws everything.
    */
   const [live, setLive] = useState<DocObject | null>(null);
+  /** A selection being resized together, as the drag would leave it (drawn instead of the document's). */
+  const [liveGroup, setLiveGroup] = useState<readonly DocObject[] | null>(null);
   /** The tools the last two presses on the board were made with, and when, the latest last (for double-clicks). */
   const pressTools = useRef<{ tool: CanvasTool; at: number }[]>([]);
   /**
@@ -375,6 +400,8 @@ export default function SvgCanvas(props: CanvasViewProps) {
       doc = { ...doc, objects };
     }
     if (live) doc = { ...doc, objects: { ...doc.objects, [live.id]: live } };
+    if (liveGroup)
+      doc = { ...doc, objects: { ...doc.objects, ...Object.fromEntries(liveGroup.map((o) => [o.id, o])) } };
     // Lines joined to what's being resized or turned follow it live (the owner's request).
     const lines =
       following?.doc === props.document
@@ -384,7 +411,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
           : null;
     if (lines) doc = { ...doc, objects: { ...doc.objects, ...lines } };
     return doc;
-  }, [live, following, props.document, fontsVersion]);
+  }, [live, liveGroup, following, props.document, fontsVersion]);
   // The board's grid (the right-click menu, Ctrl + '): a pattern in screen pixels, moved and sized with the view.
   const gridId = `mc-grid-${useId().replace(/[^\w-]/g, "")}`;
   const gridPattern = useRef<SVGPatternElement>(null);
@@ -904,7 +931,16 @@ export default function SvgCanvas(props: CanvasViewProps) {
       const corners = focusRingCorners(objectOf(doc, id)!, view, 1);
       el.setAttribute("points", corners.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" "));
     });
-    drawHandles.current(ids.length === 1 ? objectOf(doc, ids[0]!)! : null);
+    if (ids.length === 1) drawHandles.current(objectOf(doc, ids[0]!)!);
+    else {
+      // Two or more that can be resized: one box round them with the corner handles (resized together).
+      const box = resizesTogether(doc, ids) ? groupBox(resizableObjects(doc, ids)) : null;
+      drawHandles.current(
+        null,
+        box ? groupHandleObject(box) : undefined,
+        ids.length - resizableObjects(doc, ids).length,
+      );
+    }
   });
 
   /**
@@ -913,8 +949,9 @@ export default function SvgCanvas(props: CanvasViewProps) {
    * turn it.
    */
   const handleDragged = useRef(false);
-  const drawHandles = useRef((obj: DocObject | null) => {
+  const drawHandles = useRef((single: DocObject | null, together?: DocObject, skipped = 0) => {
     const group = handles.current;
+    const obj = single ?? together ?? null;
     if (!group) return;
     // A locked object has none: it can't be resized or turned until it's unlocked.
     if (!obj || !board.current || obj.locked || editing.current) {
@@ -922,7 +959,9 @@ export default function SvgCanvas(props: CanvasViewProps) {
       return;
     }
     const target = targetSize(board.current);
-    const layout = handleLayout(obj, state.current.view, target);
+    const whole = handleLayout(obj, state.current.view, target);
+    // Resized together: the box's four corners only (no sides, no turning).
+    const layout = together ? { ...whole, sides: [], rotate: null } : whole;
     let wanted: [string, ScreenPoint][] = [
       ...layout.corners.map((at, i): [string, ScreenPoint] => [String(i), at]),
       ...layout.points.map((at, i): [string, ScreenPoint] => [`p${i}`, at]),
@@ -968,7 +1007,17 @@ export default function SvgCanvas(props: CanvasViewProps) {
       g.append(title, hit, dot);
       group.append(g);
     };
-    layout.corners.forEach((at, i) => add(String(i), at, "Drag to resize"));
+    layout.corners.forEach((at, i) =>
+      add(
+        String(i),
+        at,
+        together
+          ? skipped
+            ? "Drag to resize all together (locked ones stay as they are)"
+            : "Drag to resize all together"
+          : "Drag to resize",
+      ),
+    );
     layout.points.forEach((at, i) =>
       add(
         `p${i}`,
@@ -1208,6 +1257,16 @@ export default function SvgCanvas(props: CanvasViewProps) {
       grab: Point;
       resize?: Resize;
       rotation?: number;
+    } | null = null;
+    // A drag on a corner handle of a selection resized together (item 33): the box and objects it began with.
+    let groupDrag: {
+      id: number;
+      corner: Corner;
+      /** From the pointer to the grabbed corner when it was pressed (canvas units). */
+      grab: Point;
+      box: GroupBox;
+      objects: readonly DocObject[];
+      changes?: CanvasChange[];
     } | null = null;
     let pinch: { zoom: number; gesture: TwoFingerGesture; anchor: { x: number; y: number } } | null = null;
     // The view follows two fingers once a frame, after both fingers' moves for it are in: worked out from each
@@ -1463,6 +1522,20 @@ export default function SvgCanvas(props: CanvasViewProps) {
         // A frame's name, which a corner handle can cover, is for moving it, as on the Excalidraw board.
         const named = grip ? frameNameAt(el, e.clientX, e.clientY) : null;
         if (named) grip = null;
+        if (grip && grip.dataset.objectHandle === GROUP_HANDLE) {
+          const { document: doc, selection } = latest.current;
+          const objects = resizableObjects(doc, selection);
+          const box = groupBox(objects);
+          const corner = (Number(grip.dataset.boardHandle) || 0) as Corner;
+          if (box && objects.length >= 2) {
+            const pressed = toScene(s.view, vp.local(at.x, at.y));
+            const c = boxCorners(box)[corner];
+            groupDrag = { id: e.pointerId, corner, grab: { x: c.x - pressed.x, y: c.y - pressed.y }, box, objects };
+            handleDragged.current = true;
+            capture();
+            return;
+          }
+        }
         if (grip) {
           const name = grip.dataset.boardHandle!;
           const corner = (Number(name) || 0) as Corner;
@@ -1671,6 +1744,14 @@ export default function SvgCanvas(props: CanvasViewProps) {
         else setDraft(shapeFromDrag(kind, lineStart, to, drawingStyle(), "draft", e.shiftKey));
         return;
       }
+      if (groupDrag && e.pointerId === groupDrag.id) {
+        const scene = toScene(s.view, vp.local(e.clientX, e.clientY));
+        const to = { x: scene.x + groupDrag.grab.x, y: scene.y + groupDrag.grab.y };
+        const { sx, sy, anchor } = groupScale(groupDrag.box, groupDrag.corner, to, e.shiftKey);
+        groupDrag.changes = scaleTogether(groupDrag.objects, anchor, sx, sy);
+        setLiveGroup(applyUpdates(groupDrag.objects, groupDrag.changes));
+        return;
+      }
       if (handle && e.pointerId === handle.id) {
         const obj = objectOf(latest.current.document, handle.object);
         if (!obj) return;
@@ -1831,6 +1912,15 @@ export default function SvgCanvas(props: CanvasViewProps) {
           // One tap: the line starts here, and the next tap ends it.
           lineStart = start;
         } else finishShape(start, null);
+        return;
+      }
+      if (groupDrag?.id === e.pointerId) {
+        // The whole drag is one batch of changes: one undo step ("Resized 3 objects").
+        const done = groupDrag;
+        groupDrag = null;
+        handleDragged.current = false;
+        setLiveGroup(null);
+        if (e.type === "pointerup" && done.changes?.length) latest.current.onChanges(done.changes);
         return;
       }
       if (handle?.id === e.pointerId) {
