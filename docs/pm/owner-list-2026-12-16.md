@@ -220,6 +220,52 @@ Plan:
 5. **Tests:** replace the old system e2e and unit tests (solving a system by substitution and by elimination, hints, graphing) with the same checks run on the new object, just as strict; add the migration tests; check keyboard, voice, two-switch scanning and dwell paths.
 6. Update `docs/roadmap.md` (2.8 and 2.23 notes), the teacher page, and the prototype if it shows systems.
 
+## The owner's second list (17 December 2026)
+
+Numbered on from the first list. Built the same way.
+
+### S7. Phone fixes (Sonnet)
+
+Check each on Playwright's iPhone emulation (`devices["iPhone 14"]` or similar, touch on) as well as desktop.
+
+- [ ] **55.** The page icon in an object's context bar does nothing (seen on an iPhone, maybe elsewhere too). Find what it is meant to do, make it work by touch, mouse, keyboard and switch, and give it a tooltip that says so.
+- [ ] **59.** Menus and dialogs (the glossary and every other settings menu or dialog) close with a button that says "Close" (text, not an X), always at the top right of the menu, on every screen size. Do it once in the shared dialog/panel header, and add a unit test that every dialog uses it.
+- [ ] **61.** On a phone the context bar sometimes covers the selected object. It never should: place it above the object, else below, else beside it, else shrink or scroll it, so that it never overlaps the object's box (also with the on-screen keyboard open). Put the placement in one pure, unit-tested function, and add an e2e test on a phone viewport with objects near the top, bottom and edges of the screen.
+
+### S8. The tool dock and pen widths (Sonnet)
+
+- [ ] **56.** In the tool dock, Shapes sits in the same group as Pen, Highlighter and Eraser (the drawing tools), keeping the dock's order and grouping rules; update the prototype.
+- [ ] **60.** The pen's three line widths each step down a little (for example 2, 4 and 6 board units where they are 3, 6 and 9 now; check `src/canvas/svg/strokeWidths.ts`), keeping them clearly different from each other. Existing strokes keep their width. Update the prototype if it shows them.
+
+### P13. Tables across or down, and swapping them (Plan, Sonnet)
+
+- [ ] **57.**
+
+The owner's wish: a table made by dragging comes out with its variables down the side (rows) or across the top (columns) depending on the shape dragged; once made, a button swaps it and keeps every value with its variable.
+
+Plan:
+
+1. **Keep the data as it is.** `cells` stays column-major (first row the headings, each column one variable), so graph links, wires and ports, fill y, plotting and tests keep working. Add `layout?: "across"` to the table: missing means the usual layout (variables as columns, values going down); `"across"` means the variables are rows, with values going across. Command, Yjs, load check and a `sync.test.ts` property.
+2. **Drawing** and **editing** follow the layout: the board picture, the table editor, keyboard moving between cells (the arrows follow what is shown), the reading order and screen-reader text ("Table, 2 rows across: x: 1, 2, 3; y: 2, 4, 6"), print, the ports of Track N (on the side where each variable is), and the "not plotted" icon (item 37).
+3. **Making one by dragging:** wider than tall (width / height above about 1.5) makes an `"across"` table; otherwise the usual one. Clicking without dragging keeps today's default.
+4. **The button:** in the table's context bar and details, named **"Swap rows and columns"**, tooltip "Show the values across instead of down" (or "down instead of across", by the current layout), with a transpose icon (a square split on its diagonal with a curved two-way arrow, in the icon set's style). Voice and command box: "swap rows and columns", "flip the table". It changes only `layout`, in one undo step, so every value stays with its variable; the table's box swaps width and height round its center.
+5. **Tests:** unit tests for the transposed drawing and keyboard moves; a sync property; e2e: drag a wide table and a tall one, type values, swap, check every value is with its heading, undo; a linked table still plots after swapping.
+
+### P14. Glossary cards (Plan, Sonnet; after P12)
+
+- [ ] **58.**
+
+The owner's wish: a Glossary card tool. It opens a search for a word, shows a short list to choose from, and the chosen word becomes a clean, easy-to-read card on the board with the glossary's information. Its context bar changes the word and has text formatting options.
+
+Plan:
+
+1. **Model:** a new object type `glossaryCard`: the glossary term's id, a size, a font size, and the text options text objects have (bold headings stay; size, color if text has it). It stores the term id, not a copy of the text, so it follows the glossary; if the id is unknown on load, the card says "This word isn't in the glossary any more" and stays editable. Factories, commands, describe ("Glossary card: slope. …"), Yjs, load check, `sync.test.ts`, following how P6/P9 added object types.
+2. **The card:** the term as a heading, its short meaning, an example and the picture from `src/ui/glossary/GlossaryPicture.tsx` where there is one; one column, generous spacing, the design tokens, readable in every theme and at every text size; read aloud as one item.
+3. **The picker:** choosing the tool (in the dock where it fits best, the Add Object menu, voice "add a glossary card for slope", the command box) opens a small search panel: a search box, up to six matching terms (match the start of the word first, then anywhere, then the meaning), each a 44 px row; arrows and Enter, switch scanning and dwell work. Choosing places the card where the tool was used (or the middle of the view). Reuse the glossary dialog's search code (`glossaryState.ts`).
+4. **Context bar:** "Change word" (opens the picker for this card, one undo step), A+ / A−, and the text options the text object has. Group resize (P4), snap (P10), multi-select (P5) should work through the shared lists.
+5. Key hint in `src/ui/hints.ts`; roadmap item in Phase 2 of `docs/roadmap.md`, the teacher page and the prototype if the dock changes.
+6. **Tests:** unit and sync tests; e2e: add a card by search (mouse, keyboard, voice), change its word, undo; axe in every theme; a card for a term with a picture.
+
 ## Opus: for the planner
 
 - **41. Algebra tiles you can move:** move tiles, snap them to each other's sides (allowing for their sizes), add more from a bank, and take them away to delete (like the Interactive graph editor).
