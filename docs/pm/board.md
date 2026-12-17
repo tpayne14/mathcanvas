@@ -36,8 +36,7 @@ Decisions and blockers only the owner can clear. Each says what it holds up.
 
 ## In progress
 
-- **The owner's list of 16 December 2026** (54 bugs and changes, sorted in [`owner-list-2026-12-16.md`](owner-list-2026-12-16.md)): claimed 16 December 2026 by a third session, https://claude.ai/code/session_01DrsTcgVg3kd89gcrtD5GRr, which builds it batch by batch with Sonnet subagents. Batches S1 to S6 and plans P1 to P14 (with the second list, items 55 to 61, of 17 December 2026). The Sonnet worker: please leave these items alone, and keep taking the loose ends in handoff 3.3 that aren't on that list.
-- **Republish needed (for a session that can reach the published pages):** the teacher page and the prototype. Batch S2 renamed the command box to "What would you like to do?" in both files (16 December 2026). This session can't reach them. Republish both, then remove this line.
+- **Republish needed (for a session that can reach the published pages):** the teacher page and the prototype. The owner's list (16 and 17 December 2026) changed both files in many batches: the command box is now "What would you like to do?", Shapes joined the drawing tools in the dock, and the teacher page has new items and "can do today" entries (sticky notes, grid snap, System of Equations, glossary cards, table swap and more). This session can't reach them. Republish both, then remove this line.
 
 ---
 
@@ -54,6 +53,8 @@ After Track N, Phase 3 stays on hold until the owner finishes testing; the worke
 ---
 
 ## Done
+
+- **The owner's list of 16 and 17 December 2026**, 17 December 2026 (session https://claude.ai/code/session_01DrsTcgVg3kd89gcrtD5GRr): all 61 items in [`owner-list-2026-12-16.md`](owner-list-2026-12-16.md) are built (batches S1 to S8, plans P1 to P14) except 41 and 43, the interactive algebra tiles, which wait for the Opus planner under "Needs a plan". CI is green on 277e69f. The owner is testing them on 18 December. Three questions to the owner are still open: Add Object buttons at 40 px or 44 px, color options for geometry-editor shapes (item 17), and whether a motor profile alone shows the big keyboard.
 
 - **Loose end: a removable hole is marked**, 14 December 2026: an ordinary function that is 0/0 at one place but agrees on both sides, like (x² − 1)/(x − 1) at 1, shows an open circle there and says "Hole, an open circle, at (1, 2)" in its description. Poles and a log's edge are not marked.
 
