@@ -73,6 +73,7 @@ import { spokenNumber, type BoardCommand, type SelectTarget } from "./commands";
 import { TOOL_INFO, type AppTool } from "../ui/tools";
 import { focusRegion, regionName } from "../ui/regions";
 import { pressButton } from "./pressCommands";
+import { editChosenColor, resetColors } from "./colorSlotCommands";
 import { spokenToLatex } from "./spokenMath";
 
 export interface BoardContext {
@@ -1361,6 +1362,11 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
       return name
         ? { ok: true, message: `Went to ${name}`, announce: false }
         : { ok: false, message: `${regionName(command.region)} isn't on the screen right now.` };
+    }
+
+    case "colorSlots": {
+      const done = command.action === "edit" ? editChosenColor() : resetColors();
+      return done.ok ? { ok: true, message: done.message, announce: false } : { ok: false, message: done.message };
     }
 
     case "help":

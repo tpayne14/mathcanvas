@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { createFrame, createShape, createText } from "../doc/factories";
+import { createFrame, createFreehand, createShape, createText } from "../doc/factories";
 import type { ObjectId, WorkspaceDocument } from "../doc/types";
 import { axeViolations } from "../test/axe";
 import { OutlinePanel, type OutlinePanelProps } from "./OutlinePanel";
@@ -116,5 +116,67 @@ describe("OutlinePanel", () => {
     await user.keyboard("{End}");
     expect(options[3]).toHaveFocus();
     expect(await axeViolations(container)).toEqual([]);
+  });
+
+  describe("pen strokes written together", () => {
+    const stroke = (id: string, x: number, y = 0) =>
+      createFreehand({
+        id,
+        position: { x, y },
+        points: [
+          { x: 0, y: 0 },
+          { x: 20, y: 40 },
+        ],
+      });
+    const written: WorkspaceDocument = {
+      schemaVersion: 1,
+      objects: {
+        s1: stroke("s1", 0),
+        s2: stroke("s2", 25),
+        s3: stroke("s3", 50),
+        far: stroke("far", 3000, 3000),
+        b: createShape({ id: "b", kind: "rectangle", position: { x: 10, y: 20 }, label: "Rectangle 1" }),
+      },
+      order: ["s1", "s2", "s3", "far", "b"],
+    };
+
+    it("lists them as one entry that selects every stroke and opens to list each", async () => {
+      const user = userEvent.setup();
+      const onSelect = vi.fn();
+      const { container } = render(<Harness doc={written} onSelect={onSelect} />);
+      let options = screen.getAllByRole("option");
+      expect(options.map((o) => o.id)).toEqual(["outline-item-g:s1", "outline-item-far", "outline-item-b"]);
+      expect(options[0]).toHaveAccessibleName(/^Pen writing, 3 strokes, .*Group$/);
+      expect(options[0]).toHaveAccessibleDescription(/Right arrow lists each stroke/);
+      expect(options[0]).toHaveAccessibleDescription(/3 pen strokes written together/);
+      await user.click(options[0]!);
+      expect(onSelect).toHaveBeenLastCalledWith(["s1", "s2", "s3"]);
+      options[0]!.focus();
+      await user.keyboard("{ArrowRight}");
+      options = screen.getAllByRole("option");
+      expect(options.map((o) => o.id)).toEqual(["g:s1", "s1", "s2", "s3", "far", "b"].map((k) => `outline-item-${k}`));
+      expect(options[0]).toHaveAccessibleDescription(/Left arrow hides each stroke/);
+      expect(await axeViolations(container)).toEqual([]);
+      await user.keyboard("{ArrowLeft}");
+      expect(screen.getAllByRole("option")).toHaveLength(3);
+    });
+
+    it("deletes and nudges all of a group's strokes", async () => {
+      const user = userEvent.setup();
+      const handlers = { onDelete: vi.fn(), onNudge: vi.fn() };
+      render(<Harness doc={written} {...handlers} />);
+      screen.getAllByRole("option")[0]!.focus();
+      await user.keyboard("{Alt>}{ArrowRight}{/Alt}");
+      expect(handlers.onNudge).toHaveBeenCalledWith(["s1", "s2", "s3"], 10, 0);
+      await user.keyboard("{Delete}");
+      expect(handlers.onDelete).toHaveBeenCalledWith(["s1", "s2", "s3"]);
+    });
+
+    it("lists single strokes while searching", async () => {
+      const user = userEvent.setup();
+      render(<Harness doc={written} />);
+      await user.type(screen.getByRole("textbox", { name: "Find on the board" }), "freehand");
+      expect(screen.getAllByRole("option")).toHaveLength(4);
+    });
   });
 });

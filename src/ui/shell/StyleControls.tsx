@@ -71,6 +71,7 @@ export function Swatch({
         aria-pressed={chosen}
         aria-label={chosen ? `${capital(name)}, chosen` : capital(name)}
         data-swatch=""
+        data-changeable={changeable ? "" : undefined}
         onClick={(e) => onPick(e.currentTarget)}
         className={`relative inline-flex size-(--mc-size-swatch) shrink-0 items-center justify-center rounded-full border-0 bg-transparent p-0 ${TRANSITION} ${FOCUS_RING}`}
         style={chosen ? { boxShadow: "0 0 0 2px var(--mc-bg), 0 0 0 4px var(--mc-accent)" } : undefined}
