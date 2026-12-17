@@ -201,6 +201,23 @@ Plan:
 5. Tests: unit test of the key layout (every row the same total width, no key missing that was there before); an e2e test per input (click, keyboard, two-switch scanning, dwell) typing ½ + x² with it; axe in every theme; and an e2e test that it isn't offered with no motor setting on.
 6. Update the prototype if it shows the keyboard, and the screen-reader checklist.
 
+### P12. One System of Equations object (Plan, Sonnet; after P2)
+
+- [ ] **39b.**
+
+The owner's decision (17 December 2026): the new system object (P6) replaces the old one, and it is called **System of Equations**, not "function system" or "system of functions".
+
+The old one is an `equation` object whose LaTeX is a `\begin{cases}` environment (`src/math/systemRows.ts`, `EMPTY_SYSTEM`), solved step by step by substitution and elimination (`src/math/systems.ts`, `src/ui/solving/SolveSteps.tsx`, roadmap 2.8), with hints, and graphed through `src/doc/linkedFunctions.ts`. Nothing it can do may be lost.
+
+Plan:
+
+1. **Solving moves to the system object.** A `system` gets the same `solving?: Solving` the equation has, and "Solve step by step" on it uses the existing system solver: join its rows with `joinRows` and hand them to the code the old cases-equation used, so checks, hints, the hint count, the glossary words and the "Math keys" toolbar all work unchanged. The steps show under the system as they did under the old one.
+2. **Loading old boards:** on load (the document's load check / migration), an `equation` whose LaTeX `isSystemLatex` becomes a `system` with the same id, place, font size, rows (from `rowsOf`), solving steps and links. Old graph links (`graphLink`) become the system's links. Test it with a stored board from before, in a unit test and in `sync.test.ts` (an old system merged with an edit from another store converts once, not twice).
+3. **No more ways to make the old one:** "add a system", "add a system of equations", the command box, the Add Object menu and the Function tool's flyout all make the new object. Keep the "function system" / "system of functions" phrases as extra ways in. Remove `EMPTY_SYSTEM` as a way to add an equation; typing a `cases` environment into a plain equation turns it into a system object (or say why not).
+4. **The name everywhere:** "System of equations" in the flyout, the Add Object tile (check it fits on an iPhone viewport), the details panel, the context bar, the describe text ("System of 2 equations: …"), hints, voice help, the roadmap item 2.23 and the teacher page.
+5. **Tests:** replace the old system e2e and unit tests (solving a system by substitution and by elimination, hints, graphing) with the same checks run on the new object, just as strict; add the migration tests; check keyboard, voice, two-switch scanning and dwell paths.
+6. Update `docs/roadmap.md` (2.8 and 2.23 notes), the teacher page, and the prototype if it shows systems.
+
 ## Opus: for the planner
 
 - **41. Algebra tiles you can move:** move tiles, snap them to each other's sides (allowing for their sizes), add more from a bank, and take them away to delete (like the Interactive graph editor).
