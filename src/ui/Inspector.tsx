@@ -26,6 +26,7 @@ import { GraphEditor } from "./inspector/GraphEditor";
 import { LinkDetails } from "./inspector/LinkDetails";
 import { rememberTextSize } from "../settings/settings";
 import { FONT_SIZES } from "./shell/textSizes";
+import { SystemDetails } from "./inspector/SystemDetails";
 import { SelectionStyle } from "./shell/SelectionStyle";
 import { SECTION, SECTION_TITLE } from "./inspector/sections";
 
@@ -124,7 +125,7 @@ export function Inspector({
     obj.type === "image" ||
     obj.type === "frame" ||
     obj.type === "table";
-  const textLike = obj.type === "text" || obj.type === "equation";
+  const textLike = obj.type === "text" || obj.type === "equation" || obj.type === "system";
 
   const styled =
     !(obj.type === "graph" || obj.type === "geometry" || obj.type === "image" || obj.type === "frame") &&
@@ -188,6 +189,10 @@ export function Inspector({
           />
         ) : null}
 
+        {obj.type === "system" ? (
+          <SystemDetails system={obj} actions={actions} registerFirstField={registerFirstField} />
+        ) : null}
+
         <TextField
           label="Name"
           value={obj.label}
@@ -196,9 +201,16 @@ export function Inspector({
           onCommit={(label) => actions.rename(id, label)}
           inputRef={(el) => {
             registerNameField(el);
-            const ownFirst = ["equation", "graph", "geometry", "image", "table", "xbox", "calculator"].includes(
-              obj.type,
-            );
+            const ownFirst = [
+              "equation",
+              "system",
+              "graph",
+              "geometry",
+              "image",
+              "table",
+              "xbox",
+              "calculator",
+            ].includes(obj.type);
             if (!hasText && !ownFirst) {
               registerFirstField(el);
             }
@@ -283,7 +295,7 @@ export function Inspector({
           />
           {textLike ? (
             <SelectField
-              label={obj.type === "equation" ? "Equation size" : "Text size"}
+              label={obj.type === "equation" || obj.type === "system" ? "Equation size" : "Text size"}
               value={String(obj.fontSize)}
               options={[
                 ...(FONT_SIZES.includes(obj.fontSize as (typeof FONT_SIZES)[number])
@@ -292,7 +304,7 @@ export function Inspector({
                 ...FONT_SIZES.map((s) => ({ value: String(s), label: String(s) })),
               ]}
               onChange={(size) => {
-                rememberTextSize(obj.type === "equation" ? "equation" : "text", Number(size));
+                rememberTextSize(obj.type === "equation" || obj.type === "system" ? "equation" : "text", Number(size));
                 actions.setFontSize(id, Number(size));
               }}
             />

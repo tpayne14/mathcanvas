@@ -79,6 +79,11 @@ describe("voice commands on the board", () => {
     ["write the equation a squared plus b squared equals c squared", { kind: "addEquation", latex: "a^2+b^2=c^2" }],
     ["add a system of equations", { kind: "addEquation", latex: EMPTY_SYSTEM }],
     ["new system", { kind: "addEquation", latex: EMPTY_SYSTEM }],
+    // A system of functions (P6), apart from the system of equations above
+    ["add a system of functions", { kind: "addSystem" }],
+    ["new function system", { kind: "addSystem" }],
+    ["add a function to the system", { kind: "systemFunction", what: "add" }],
+    ["delete a function from the system", { kind: "systemFunction", what: "remove" }],
     ["add graph", { kind: "addGraph", latex: "" }],
     ["add a graph of y equals x", { kind: "addGraph", latex: "y=x" }],
     ["plot", { kind: "addGraph", latex: "" }],

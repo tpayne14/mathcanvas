@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { createActions } from "./actions";
-import { checkLink } from "./connections";
+import { checkLink, linksOf } from "./connections";
 import { describe as describeObject, describeInDocument, readAloudText } from "./describe";
-import { createGraph, createSystem, createTable } from "./factories";
+import { createEquation, createGraph, createSystem, createTable } from "./factories";
+import { styleParts } from "./style";
+import { createWorkspace } from "./workspace";
+import { runBoardCommand, type BoardContext } from "../voice/boardCommands";
 import { crossingPoints, equationsLinkedTo, linkedFunctions } from "./linkedFunctions";
 import { displayName } from "./naming";
 import { canRemoveFunction, systemLatex, withFunctionAdded } from "./system";
@@ -166,5 +169,60 @@ describe("a system (Phase 2, P6)", () => {
         reason: "A table column can be filled from a graph's function, not from a system.",
       });
     });
+  });
+});
+
+describe("systems by voice and the command box (P6)", () => {
+  function board() {
+    const workspace = createWorkspace();
+    const { actions, store } = workspace;
+    const graph = actions.addGraph({ position: at, functions: [] });
+    const system = actions.addSystem({ functions: ["y=x", "y=2x"], position: at }) as System;
+    const edited: unknown[][] = [];
+    const ctx = {
+      workspace,
+      canvas: null,
+      read() {},
+      editOnBoard: (...args: unknown[]) => edited.push(args),
+    } as unknown as BoardContext;
+    const run = (command: Parameters<typeof runBoardCommand>[0]) => runBoardCommand(command, ctx);
+    return { store, actions, graph, system, run, edited };
+  }
+
+  it("adds a function to the selected system and opens it there, and deletes one, never the last", () => {
+    const { actions, store, system, run, edited } = board();
+    actions.select([system.id]);
+    expect(run({ kind: "systemFunction", what: "add" })).toMatchObject({ ok: true });
+    const rows = () => (store.getState().doc.objects[system.id] as System).rows;
+    expect(rows()).toHaveLength(3);
+    expect(edited).toEqual([[system.id, rows()[2]!.id]]);
+    expect(run({ kind: "systemFunction", what: "remove" })).toMatchObject({ ok: true });
+    expect(rows()).toHaveLength(2);
+    run({ kind: "systemFunction", what: "remove" });
+    expect(rows()).toHaveLength(1);
+    expect(run({ kind: "systemFunction", what: "remove" })).toMatchObject({
+      ok: false,
+      message: "A system keeps at least one function.",
+    });
+  });
+
+  it("says what to select when there is no system to change", () => {
+    const { actions, system, run } = board();
+    actions.remove([system.id]);
+    expect(run({ kind: "systemFunction", what: "add" })).toMatchObject({ ok: false });
+  });
+
+  it("links the selected system to the only graph, and unlinks it", () => {
+    const { actions, store, system, run } = board();
+    actions.select([system.id]);
+    expect(run({ kind: "linkGraph" })).toMatchObject({ ok: true });
+    expect(linksOf(store.getState().doc)).toHaveLength(1);
+    expect(run({ kind: "unlinkGraph" })).toMatchObject({ ok: true });
+    expect(linksOf(store.getState().doc)).toHaveLength(0);
+  });
+
+  it("shares a text's style parts and size, like an equation", () => {
+    const { system } = board();
+    expect(styleParts(system)).toEqual(styleParts(createEquation({ position: at, latex: "x" })));
   });
 });

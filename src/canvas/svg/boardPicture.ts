@@ -1,3 +1,4 @@
+import { systemLatex } from "../../doc/system";
 import { contentPicture, copyTextFonts, embeddedFonts, FontsUsed } from "./mathPicture";
 import { hasInlineMath } from "../../doc/inlineMath";
 import type { DocObject, TextBlock } from "../../doc/types";
@@ -44,7 +45,7 @@ export async function boardPicture(
   const fonts = new FontsUsed();
   const parts = await Promise.all(
     objects.map(async (obj) => {
-      if (obj.type === "equation" || obj.type === "graph") return mathImage(obj, parent);
+      if (obj.type === "equation" || obj.type === "system" || obj.type === "graph") return mathImage(obj, parent);
       if (obj.type === "text" && hasInlineMath(obj.text)) return textWithMathCopy(obj, parent, fonts);
       // In either drawing layer (below or above the HTML layer).
       const drawn = (svg.ownerSVGElement ?? svg).parentElement?.querySelector(
@@ -137,11 +138,25 @@ function drawingCopy(drawn: Element, fonts: FontsUsed): string {
 }
 
 /** An equation or graph as a picture of itself at its box, turned as the board turns it. */
-async function mathImage(obj: DocObject & { type: "equation" | "graph" }, parent: HTMLElement): Promise<string> {
+async function mathImage(
+  obj: DocObject & { type: "equation" | "system" | "graph" },
+  parent: HTMLElement,
+): Promise<string> {
   const b = localBox(obj);
   const width = b.maxX - b.minX;
   const height = b.maxY - b.minY;
-  const picture = await contentPicture(obj, width, height, parent, { svgPlot: true });
+  // A system is drawn as one piece of math: its functions stacked under a brace.
+  const content =
+    obj.type === "system"
+      ? {
+          type: "equation" as const,
+          latex: systemLatex(obj),
+          fontSize: obj.fontSize,
+          style: obj.style,
+          solving: undefined,
+        }
+      : obj;
+  const picture = await contentPicture(content, width, height, parent, { svgPlot: true });
   if (!picture) return "";
   const x = obj.position.x + b.minX;
   const y = obj.position.y + b.minY;

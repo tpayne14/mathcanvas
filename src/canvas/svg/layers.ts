@@ -3,7 +3,10 @@ import type { DocObject, ObjectId, WorkspaceDocument } from "../../doc/types";
 
 /** Whether an object is drawn in the board's HTML layer (MathLayer), which is above the SVG drawing. */
 const inHtml = (obj: DocObject) =>
-  obj.type === "equation" || obj.type === "graph" || (obj.type === "text" && hasInlineMath(obj.text));
+  obj.type === "equation" ||
+  obj.type === "system" ||
+  obj.type === "graph" ||
+  (obj.type === "text" && hasInlineMath(obj.text));
 
 /**
  * The objects drawn after the topmost one in the HTML layer that aren't in it themselves: drawn in an SVG above

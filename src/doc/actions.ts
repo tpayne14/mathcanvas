@@ -52,6 +52,7 @@ import {
   type Point,
   type ShapeKind,
   type Size,
+  type SystemFunction,
   type WorkspaceDocument,
 } from "./types";
 
@@ -120,7 +121,13 @@ export interface WorkspaceActions extends MathActions, FrameActions, GeometryAct
   addShape(input: { kind: ShapeKind; position: Point; size?: Size; text?: string; label?: string }): DocObject;
   addEquation(input: { latex: string; position: Point; fontSize?: number; label?: string }): DocObject;
   /** Adds a system: its functions (two empty ones by default) stacked under a brace. */
-  addSystem(input: { functions?: readonly string[]; position: Point; fontSize?: number; label?: string }): DocObject;
+  addSystem(input: {
+    functions?: readonly string[];
+    rows?: readonly SystemFunction[];
+    position: Point;
+    fontSize?: number;
+    label?: string;
+  }): DocObject;
   addGraph(input: {
     position: Point;
     functions?: readonly string[];
@@ -533,7 +540,8 @@ export function createActions(
 
     setFontSize(id, fontSize) {
       const obj = get(id);
-      if (!obj || (obj.type !== "text" && obj.type !== "equation" && obj.type !== "shape")) return false;
+      if (!obj || (obj.type !== "text" && obj.type !== "equation" && obj.type !== "system" && obj.type !== "shape"))
+        return false;
       return execute(
         { type: "update", id, patch: { fontSize } },
         `Set text size of ${displayName(obj)} to ${fontSize}`,

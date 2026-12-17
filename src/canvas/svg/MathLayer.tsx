@@ -3,6 +3,7 @@ import { hasInlineMath, splitInlineMath } from "../../doc/inlineMath";
 import type {
   DocObject,
   Equation,
+  System,
   Graph,
   GraphFunction,
   GraphPoint,
@@ -17,6 +18,8 @@ import { parametersFor } from "../../math/graph";
 import { showsNumberLine } from "../../math/numberLine";
 import { useCanvasEditing } from "../../ui/canvasEditing";
 import { workedLatex, workedSpeech } from "../../math/solving";
+import { describeSystem } from "../../doc/describe";
+import { systemLatex } from "../../doc/system";
 import { EquationView } from "../../ui/math/EquationView";
 import { GraphSliders } from "../../ui/math/GraphSliders";
 import { GraphView } from "../../ui/math/GraphView";
@@ -112,6 +115,27 @@ function EquationGlyphs({ obj }: { obj: Equation }) {
         spoken={obj.solving?.steps.length ? workedSpeech(obj.latex, obj.solving) : undefined}
         decorative
         terms
+      />
+    </div>
+  );
+}
+
+/** A system: its functions stacked under a left brace, typeset as one piece of math. */
+function SystemGlyphs({ obj }: { obj: System }) {
+  const editing = useCanvasEditing((e) => e.id === obj.id);
+  return (
+    <div
+      data-object-id={obj.id}
+      data-math="system"
+      className={`mc-board-math mc-embed ${editing ? "invisible" : ""}`}
+      style={placement(obj)}
+    >
+      <EquationView
+        latex={systemLatex(obj)}
+        fontSize={obj.fontSize}
+        color={obj.style.stroke}
+        spoken={describeSystem(obj)}
+        decorative
       />
     </div>
   );
@@ -256,6 +280,7 @@ const MathItem = memo(function MathItem({
   linkedFunctions: readonly GraphFunction[];
 } & ItemCallbacks) {
   if (obj.type === "equation") return <EquationGlyphs obj={obj} />;
+  if (obj.type === "system") return <SystemGlyphs obj={obj} />;
   if (obj.type === "text") return hasInlineMath(obj.text) ? <TextWithMath obj={obj} /> : null;
   if (obj.type === "graph")
     return <GraphBox obj={obj} tablePoints={tablePoints} linkedFunctions={linkedFunctions} {...callbacks} />;
@@ -273,7 +298,8 @@ export const MathLayer = memo(function MathLayer({ doc, inert, ...callbacks }: M
     <>
       {doc.order.map((id) => {
         const obj = doc.objects[id];
-        if (!obj || !(obj.type === "equation" || obj.type === "graph" || obj.type === "text")) return null;
+        if (!obj || !(obj.type === "equation" || obj.type === "system" || obj.type === "graph" || obj.type === "text"))
+          return null;
         const item = (
           <MathItem
             key={inert?.has(id) ? undefined : id}

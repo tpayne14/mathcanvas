@@ -106,6 +106,7 @@ const SELECTED: Shortcut[] = [
 const EDITOR_NAMES: Record<EditorKind, string> = {
   text: "Editing text",
   formula: "Editing a formula",
+  system: "Editing a system",
   table: "Editing a table",
   graph: "Editing a graph",
   tiles: "Algebra tiles",

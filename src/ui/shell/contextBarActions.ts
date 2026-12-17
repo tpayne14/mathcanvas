@@ -10,6 +10,9 @@ import type { ButtonSize, SettingsValues } from "../../settings/settings";
 export type BarAction =
   | "edit"
   | "solve"
+  | "addFunction"
+  | "removeFunction"
+  | "linkSystem"
   | "listen"
   | "makeSquare"
   | "editText"
@@ -44,7 +47,7 @@ export type BarAction =
 
 /** An object whose text can be made bigger or smaller (the text size action). */
 export function hasTextSize(o: DocObject): boolean {
-  return o.type === "text" || o.type === "equation" || (o.type === "shape" && Boolean(o.text));
+  return o.type === "text" || o.type === "equation" || o.type === "system" || (o.type === "shape" && Boolean(o.text));
 }
 
 /**
@@ -108,8 +111,16 @@ export function barActions(ctx: BarContext): BarAction[] {
 
   add(
     "edit",
-    Boolean(only && can.edit && (only.type === "equation" || only.type === "graph" || only.type === "geometry")),
+    Boolean(
+      only &&
+      can.edit &&
+      (only.type === "equation" || only.type === "system" || only.type === "graph" || only.type === "geometry"),
+    ),
   );
+  // A system: one more function, or one less (the one last typed in); a system keeps at least one.
+  add("addFunction", only?.type === "system" && can.command);
+  add("linkSystem", only?.type === "system" && !only.locked);
+  add("removeFunction", only?.type === "system" && can.command && only.rows.length > 1);
   add("solve", only?.type === "equation" && can.command);
   add("listen", only?.type === "graph" && can.command);
   add(
