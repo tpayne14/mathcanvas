@@ -177,7 +177,7 @@ describe("OutlinePanel", () => {
       render(<Harness doc={written} />);
       await user.type(screen.getByRole("textbox", { name: "Find on the board" }), "freehand");
       // Under load the last keystroke's render can land after user.type returns: wait for the filtered list.
-      await waitFor(() => expect(screen.getAllByRole("option")).toHaveLength(4));
+      await waitFor(() => expect(screen.getAllByRole("option")).toHaveLength(4), { timeout: 5000 });
     });
   });
 });
