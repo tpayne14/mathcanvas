@@ -1184,7 +1184,10 @@ export function TileMode({ mat, link, actions, dark, onClose, canvas, read, hist
             >
               {BANK.map((tile) => {
                 const label = `${tile.sign === "negative" ? "−" : "+"}${tile.kind === "xx" ? `${variable}²` : tile.kind === "x" ? variable : "1"}`;
-                const said = nameOf(tile.kind, tile.sign, 1, variable).replace(/ tile$/, "");
+                // The name holds the visible "x²", so a voice user who says what they see is understood.
+                const said = nameOf(tile.kind, tile.sign, 1, variable)
+                  .replace(/ tile$/, "")
+                  .replace(" squared", "²");
                 const dims = tileDims(tile.kind, false);
                 return (
                   <Tooltip key={`${tile.kind}-${tile.sign}`} label="Drag onto the mat, or tap to add">

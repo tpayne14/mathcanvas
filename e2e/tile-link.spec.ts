@@ -171,7 +171,7 @@ test.describe("a mat linked to an equation (O4)", () => {
     await page.locator(`[data-object-id="${m!.id}"]`).first().click();
     await openMode(page);
     await expect(bank(page, "x")).toHaveAccessibleName("Add a tile: n");
-    await expect(bank(page, "xx")).toHaveAccessibleName("Add a tile: n squared");
+    await expect(bank(page, "xx")).toHaveAccessibleName("Add a tile: n²");
     await expect(page.getByTestId("tile-sum")).toHaveText("3n + 1 = 7");
   });
 });

@@ -295,6 +295,20 @@ Run with NVDA and VoiceOver, in each theme (light, dark, high contrast) and at t
 - [ ] Wires and their letters are not the only cue: Show wires off hides them (and Show wire letters adds the letters) and nothing else changes.
 - [ ] Voice: "connect equation 1 to graph 1", "plot table 1 column y on graph 1", "disconnect equation 1", "show the equations" all work and are read back.
 
+## 6b-15. Algebra tiles you move by hand (Phase 2, Track O)
+
+Run with NVDA and VoiceOver, in each theme and at the Largest button size. List every ❌ and ⚠️ as an issue. The automated checks (the link and layout gestures with only the keyboard, only voice, two switches and dwell, and axe in every theme at Largest) are in `e2e/tile-access.spec.ts`.
+
+- [ ] Select a tiles mat: its name and what is on it are read ("Algebra tiles 1: two x tiles, three 1 tiles"); on an equation mat each side is read, and "Balanced" or "Not balanced" is added.
+- [ ] Edit tiles opens the tile mode; focus lands inside it and Escape or Done returns to the mat. The tray's tiles are named ("Add a tile: negative x²") and Enter adds one.
+- [ ] A tile is a button ("x tile, 2 across, 1 down. Press to pick up"); Space picks it up, the places it can go are buttons ("Put here: next to the x tile, above it"), Enter puts it down and the move is said, with any zero pair.
+- [ ] "Remove zero pairs" is a labelled button, disabled when no pair touches; "Removed 1 zero pair" is said, and with no pair "No zero pairs are touching".
+- [ ] A mat linked to an equation says "Following 2x + 3 = 7" in the mode; typing in the equation changes the tiles and moving tiles changes the equation, each said once, politely. One Undo takes both back.
+- [ ] An equation tiles can't show (x³, a fraction, a decimal, two letters) leaves the tiles as they were and says "Not linked: this can't be shown with tiles", with the reason in its description; the equation's Details and Read aloud say the link is paused.
+- [ ] Equation mat: moving tiles to one side is never refused; "Not balanced" is said once when the sides stop matching, and the quiet ≠ is not the only cue (the words are in the mat's description).
+- [ ] Area frame: the top edge, left edge, inside and corner are named when a tile is placed ("on the top edge"); "Fill the rectangle" is read when the inside doesn't match the factors, and the product is read once it does.
+- [ ] Voice: "make an area frame", "put the x tile on the top edge", "remove zero pairs", "make a mat from the equation" all work and are read back.
+
 ## 6c. Pictures
 
 - [ ] A pasted or dropped picture announces "Added Picture 1. Describe it in the details panel so it can be read aloud", and its outline entry reads "Picture 1, Picture", then "…not described yet".
