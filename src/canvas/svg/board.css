@@ -246,6 +246,7 @@ rect.mc-handle-dot {
   pointer-events: none;
 }
 
+[data-tile-mode] .mc-handles,
 .mc-board:not([data-tool="select"]) .mc-handles,
 .mc-board[data-moving] .mc-handles {
   visibility: hidden;

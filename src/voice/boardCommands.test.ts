@@ -113,14 +113,25 @@ describe("algebra tiles by voice and the command box", () => {
     expect(say("remove five x tiles")).toEqual({ ok: false, message: "There are no x tiles to take away." });
   });
 
-  it("removes zero pairs, and says when there are none", () => {
-    const { say, sets } = setup();
-    say("add two x tiles");
-    say("add two negative x tiles");
+  it("removes the zero pairs that touch, and says when none do", () => {
+    const { say, sets, workspace } = setup();
+    say("add an x tile");
+    say("add a negative x tile");
     say("add one tile");
+    // Added tiles are put apart: nothing touches, so nothing goes.
+    expect(say("remove zero pairs")).toEqual({ ok: true, message: "No zero pairs are touching", announce: true });
+    expect(left(sets()[0])).toEqual(six({ x: 1, negX: 1, one: 1 }));
+    // Move the negative x tile against the x tile: now they touch.
+    const mat = sets()[0]!;
+    const [pos, neg] = Object.entries(mat.pieces).filter(([, p]) => p.kind === "x");
+    workspace.actions.update(
+      mat.id,
+      { pieces: { ...mat.pieces, [neg![0]]: { ...neg![1], x: pos![1].x, y: pos![1].y + 1 } } },
+      "Move",
+    );
     expect(say("remove zero pairs")).toMatchObject({ ok: true });
     expect(left(sets()[0])).toEqual(six({ one: 1 }));
-    expect(say("remove zero pairs")).toMatchObject({ ok: true, message: "There are no zero pairs to remove" });
+    expect(say("remove zero pairs")).toMatchObject({ message: "No zero pairs are touching" });
   });
 
   it("asks which set when there are two and none is selected, and finds one by name", () => {

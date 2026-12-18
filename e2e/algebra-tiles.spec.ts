@@ -157,7 +157,11 @@ test.describe("algebra tiles", () => {
     // A mat with a tile command opens the tile mode, where the tiles are, with its sum on the top line.
     await expect(tileMode(page)).toBeVisible();
     await expect(page.getByTestId("tile-sum")).toHaveText("x² − 3");
+    // Only pairs that touch go (as the mode's button): tiles put in free spots don't touch.
     await ask(page, "remove zero pairs");
+    await expect.poll(() => lastAnnouncement(page)).toContain("No zero pairs are touching");
+    await ask(page, "remove two x tiles");
+    await ask(page, "remove two negative x tiles");
     await expect.poll(() => countsOf(page)).toEqual({ one: 0, negOne: 3, x: 0, negX: 0, xx: 1, negXx: 0 });
     await ask(page, "remove a negative one tile");
     await expect.poll(() => countsOf(page)).toMatchObject({ negOne: 2 });
@@ -169,6 +173,8 @@ test.describe("algebra tiles", () => {
     await leaveTileMode(page);
     await page.getByRole("button", { name: "Undo" }).click();
     await expect.poll(() => countsOf(page)).toMatchObject({ negOne: 3, x: 0, negX: 0 });
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect.poll(() => countsOf(page)).toMatchObject({ negOne: 3, x: 0, negX: 2 });
     await page.getByRole("button", { name: "Undo" }).click();
     await expect.poll(() => countsOf(page)).toMatchObject({ negOne: 3, x: 2, negX: 2 });
   });
@@ -194,6 +200,9 @@ test.describe("algebra tiles", () => {
     await expect.poll(async () => (await countsOf(page)).x).toBe(2);
     await talk("add two negative x tiles");
     await talk("remove zero pairs");
+    await expect.poll(() => lastAnnouncement(page)).toContain("No zero pairs are touching");
+    await talk("remove two x tiles");
+    await talk("remove two negative x tiles");
     await expect.poll(() => countsOf(page)).toMatchObject({ x: 0, negX: 0, negXx: 1 });
     expect(await sets(page)).toHaveLength(1);
   });
@@ -382,6 +391,10 @@ test.describe("an equation mat", () => {
     await ask(page, "add one negative x tile to the left side");
     await expect.poll(async () => left((await mats(page))[0]!)).toMatchObject({ x: 3, negX: 1 });
     await ask(page, "remove zero pairs");
+    await expect.poll(() => lastAnnouncement(page)).toContain("No zero pairs are touching");
+    await ask(page, "remove one negative x tile from the left side");
+    await expect.poll(async () => left((await mats(page))[0]!)).toMatchObject({ x: 3, negX: 0 });
+    await ask(page, "remove one x tile from the left side");
     await expect.poll(async () => left((await mats(page))[0]!)).toMatchObject({ x: 2, negX: 0 });
     await ask(page, "split into 2 equal groups");
     await expect.poll(async () => right((await mats(page))[0]!).one).toBe(3);
