@@ -1,9 +1,10 @@
 import { solveLatex, systemLatex } from "../../doc/system";
 import { contentPicture, copyTextFonts, embeddedFonts, FontsUsed } from "./mathPicture";
 import { hasInlineMath } from "../../doc/inlineMath";
-import type { DocObject, TextBlock } from "../../doc/types";
+import type { DocObject, GridMath, TextBlock } from "../../doc/types";
 export { copiedObjects } from "../../doc/clipboard";
 import { boundsOfObjects, localBox, rotationCenter } from "./drawing";
+import { BOX_LINE_OPACITY, fontSizeOf, layoutOf } from "../../doc/gridMath";
 
 /**
  * "Copy to clipboard as PNG" and "as SVG" on MathCanvas's own board (the board-only part of 1.8, the owner's
@@ -46,6 +47,7 @@ export async function boardPicture(
   const parts = await Promise.all(
     objects.map(async (obj) => {
       if (obj.type === "equation" || obj.type === "system" || obj.type === "graph") return mathImage(obj, parent);
+      if (obj.type === "gridMath") return gridMathCopy(obj, parent);
       if (obj.type === "text" && hasInlineMath(obj.text)) return textWithMathCopy(obj, parent, fonts);
       // In either drawing layer (below or above the HTML layer).
       const drawn = (svg.ownerSVGElement ?? svg).parentElement?.querySelector(
@@ -111,6 +113,44 @@ async function textWithMathCopy(obj: TextBlock, parent: HTMLElement, fonts: Font
   return obj.rotation
     ? `<g transform="rotate(${num(obj.rotation)} ${num(obj.position.x + c.x)} ${num(obj.position.y + c.y)})">${parts.join("")}</g>`
     : parts.join("");
+}
+
+/**
+ * A block of grid math as a picture of itself (Track P, decision 13): its faint box lines, as the board draws them (the
+ * block's ink at the same opacity, so a printed page keeps the boxes), and what is written in each box as a picture of
+ * itself at the box.
+ */
+async function gridMathCopy(obj: GridMath, parent: HTMLElement): Promise<string> {
+  const layout = layoutOf(obj);
+  const font = fontSizeOf(obj.box);
+  const ink = escapeAttr(obj.style.stroke);
+  const lines = layout.rows.flatMap((row) =>
+    row.cells.map(
+      (cell) =>
+        `<rect x="${num(obj.position.x + cell.x)}" y="${num(obj.position.y + cell.y)}" width="${num(cell.width)}" ` +
+        `height="${num(cell.height)}" fill="none" stroke="${ink}" stroke-opacity="${BOX_LINE_OPACITY}" stroke-width="1"/>`,
+    ),
+  );
+  const writing = await Promise.all(
+    layout.rows.flatMap((row, r) =>
+      row.cells.map(async (place) => {
+        const cell = obj.gridRows[r]!.cells[place.index]!;
+        if (!cell.content.trim()) return "";
+        const latex = cell.kind === "text" ? `\\text{${cell.content}}` : cell.content;
+        const picture = await contentPicture(
+          { type: "equation", latex, fontSize: font, style: obj.style, solving: undefined },
+          place.width,
+          place.height,
+          parent,
+        );
+        return picture
+          ? `<image x="${num(obj.position.x + place.x)}" y="${num(obj.position.y + place.y)}" width="${num(place.width)}" ` +
+              `height="${num(place.height)}" preserveAspectRatio="none" href="${picture}"/>`
+          : "";
+      }),
+    ),
+  );
+  return lines.join("") + writing.join("");
 }
 
 /** A formula's highlight in a copied picture: the light theme's (--mc-math-highlight), as the picture is on white. */

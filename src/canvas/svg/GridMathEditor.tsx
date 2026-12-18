@@ -5,17 +5,9 @@ import { plainLetters } from "../../math/mathlive-setup";
 import { focusField } from "../../ui/focusField";
 import { bigKeyboardChosen } from "../../ui/math/keyboardPolicy";
 import { onVirtualReturn } from "../../ui/math/virtualReturn";
-import {
-  boxPlace,
-  cellOf,
-  fontSizeOf,
-  nextCell,
-  previousCell,
-  verticalCell,
-  withContent,
-  type CellRef,
-} from "../../doc/gridMath";
-import type { GridMath } from "../../doc/types";
+import { boxPlace, cellOf, fontSizeOf, nextCell, previousCell, verticalCell, type CellRef } from "../../doc/gridMath";
+import { backspaceEmpty, deleteEmpty, enterRow, typeInto } from "../../doc/gridTyping";
+import type { GridCell, GridMath } from "../../doc/types";
 import { setGridEditing } from "./gridEditing";
 
 /**
@@ -32,10 +24,14 @@ export interface GridMathEditorProps {
   at: CellRef;
   /** The block changed: `coalesce` joins a run of typing in one box into one undo step. */
   onChange(next: GridMath, coalesce: string): boolean;
-  onMove(to: CellRef): void;
+  /** `say`: said aloud (moving by key), not for the box a sign advanced to, which the typing already says. */
+  onMove(to: CellRef, say?: boolean): void;
   /** `byKeyboard`: finished with the keyboard, so the focus goes back to the board. */
   onFinish(byKeyboard: boolean): void;
 }
+
+/** What the field shows for a box: its math, or its words as text. */
+const shown = (c: GridCell | undefined) => (c?.kind === "text" ? `\\text{${c.content}}` : c ? c.content : "");
 
 export function GridMathEditor(props: GridMathEditorProps) {
   const { block, at } = props;
@@ -66,7 +62,7 @@ export function GridMathEditor(props: GridMathEditorProps) {
   useEffect(() => {
     const el = field.current;
     if (!el) return;
-    const text = cell?.kind === "math" ? cell.content : "";
+    const text = shown(cell);
     if (el.value !== text) el.value = text;
     el.position = el.lastOffset;
     setGridEditing(block.id, at.row, at.index, cell?.id ?? null);
@@ -81,27 +77,49 @@ export function GridMathEditor(props: GridMathEditorProps) {
     plainLetters(el);
     el.mathVirtualKeyboardPolicy = bigKeyboardChosen() ? "manual" : "auto";
     const current = () => latest.current;
+    /** Shows the box at `to` in the field, the caret at its end, and tells the board. */
+    const show = (to: CellRef, say = true) => {
+      where.current = to;
+      el.mode = "math";
+      el.value = shown(cellOf(working.current, to.row, to.index));
+      el.position = el.lastOffset;
+      current().onMove(to, say);
+    };
     const onInput = () => {
       const a = where.current;
       const b = working.current;
-      const next = withContent(b, a.row, a.index, "math", el.value);
-      if (next === b) return;
-      const c = cellOf(next, a.row, a.index);
-      if (current().onChange(next, `grid:${b.id}:${c?.id ?? "new"}`)) working.current = next;
-      else {
+      const r = typeInto(b, a, el.value);
+      if (r.block === b) return;
+      if (current().onChange(r.block, `grid:${b.id}:${r.key ?? "new"}`)) {
+        working.current = r.block;
+        // A sign closed the term: the writing goes on in the next box.
+        if (r.at.row !== a.row || r.at.index !== a.index) show(r.at, false);
+      } else {
         // Refused (no room): the box goes back to what it held.
-        el.value = cellOf(b, a.row, a.index)?.content ?? "";
+        el.value = shown(cellOf(b, a.row, a.index));
         el.position = el.lastOffset;
       }
     };
     const go = (to: CellRef) => {
       // What was typed is taken in first: MathLive tells the page of a key a moment after it has taken it in.
       onInput();
-      where.current = to;
-      const c = cellOf(working.current, to.row, to.index);
-      el.value = c?.kind === "math" ? c.content : "";
-      el.position = el.lastOffset;
-      current().onMove(to);
+      show(to);
+    };
+    /** Enter: a new row under the first box of this one; on an empty last row, done. */
+    const newRow = () => {
+      onInput();
+      const r = enterRow(working.current, where.current);
+      if (!r) return finish(true);
+      if (current().onChange(r.block, `grid:${r.block.id}:${r.key}`)) {
+        working.current = r.block;
+        show(r.at);
+      }
+    };
+    /** Takes a box away (it was empty) and shows the box the writing goes back to. */
+    const remove = (next: GridMath, to: CellRef) => {
+      if (next !== working.current && !current().onChange(next, `grid:${next.id}:gone${Date.now()}`)) return;
+      working.current = next;
+      show(to);
     };
     const finish = (byKeyboard: boolean) => {
       if (finished.current) return;
@@ -110,6 +128,9 @@ export function GridMathEditor(props: GridMathEditorProps) {
       current().onFinish(byKeyboard);
     };
     const onKeyDown = (e: KeyboardEvent) => {
+      // Whatever the keys before this one wrote is taken in first, so each term is a step of its own however fast the
+      // typing (MathLive tells the page of a key only a moment after it has taken it in).
+      onInput();
       if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
       const a = where.current;
       const b = working.current;
@@ -117,10 +138,37 @@ export function GridMathEditor(props: GridMathEditorProps) {
         e.preventDefault();
         e.stopPropagation();
       };
-      if (e.key === "Escape" || (e.key === "Enter" && !e.shiftKey)) {
+      if (e.key === "Escape") {
         stop();
         // A frame later, once the field has taken in every key typed before this one.
         requestAnimationFrame(() => finish(true));
+      } else if (e.key === "Enter" && !e.shiftKey) {
+        stop();
+        newRow();
+      } else if (e.key === " " && el.mode === "math") {
+        // Space: on to the next box (the one not written yet at the end of the row), once this one has something.
+        stop();
+        if (el.value.trim()) {
+          onInput();
+          const to = nextCell(working.current, where.current);
+          const row = working.current.gridRows[where.current.row]!;
+          const last = to.row === where.current.row && to.index === where.current.index;
+          if (last || (to.row !== where.current.row && where.current.index >= row.cells.length - 1))
+            show({ row: where.current.row, index: row.cells.length });
+          else show(to);
+        }
+      } else if (e.key === '"' && !el.value) {
+        // A word or label: the box is read as text (decision 11).
+        stop();
+        el.mode = "text";
+      } else if (e.key === "Backspace" && !el.value) {
+        stop();
+        const r = backspaceEmpty(working.current, where.current);
+        if (r) remove(r.block, r.at);
+      } else if (e.key === "Delete" && !el.value) {
+        stop();
+        const next = deleteEmpty(working.current, where.current);
+        if (next) remove(next, where.current);
       } else if (e.key === "Tab") {
         stop();
         const written = Boolean(el.value.trim());
@@ -166,7 +214,7 @@ export function GridMathEditor(props: GridMathEditorProps) {
     el.addEventListener("input", onInput);
     el.addEventListener("keydown", onKeyDown, true);
     el.addEventListener("focusout", onFocusOut);
-    const stopReturn = onVirtualReturn(el, () => finish(true));
+    const stopReturn = onVirtualReturn(el, newRow);
     const stopFocusing = focusField(el, () => finished.current);
     return () => {
       stopFocusing();

@@ -32,8 +32,10 @@ import {
 } from "../../doc/gridMath";
 import type { GridMath } from "../../doc/types";
 import { GridMathEditor } from "./GridMathEditor";
-import { setGridEditing, useGridEditing } from "./gridEditing";
-import { GridMathChrome } from "./gridMathView";
+import { setGridEditing, setGridReading, useGridEditing } from "./gridEditing";
+import { boxBeingRead, cellSpeech } from "../../doc/gridReading";
+import { useReading } from "../../audio/speech";
+import { GridMathChrome, GridMathReading } from "./gridMathView";
 import { displayName, typeName } from "../../doc/naming";
 import { measureBoxesWith, nearestAnchor } from "../../doc/bindings";
 import {
@@ -778,7 +780,24 @@ export default function SvgCanvas(props: CanvasViewProps) {
     if (stored?.type === "gridMath") return stored;
     return gridEdit.draft ?? null;
   })();
-  const reading = useGridEditing((s) => s.reading);
+  // The box being read aloud (decision 12) follows the word being said, in a block whose words are in what is read.
+  const gridReading = useGridEditing((s) => s.reading);
+  const saying = useReading((s) => s.speaking);
+  const sayingText = useReading((s) => s.text);
+  const sayingWord = useReading((s) => s.wordStart);
+  const gridBlocks = useMemo(
+    () =>
+      props.document.order
+        .map((id) => objectOf(props.document, id))
+        .filter((o): o is GridMath => o?.type === "gridMath"),
+    [props.document],
+  );
+  useEffect(() => {
+    const now = saying && gridBlocks.length ? boxBeingRead(gridBlocks, sayingText, sayingWord) : null;
+    const was = useGridEditing.getState().reading;
+    if (now?.id !== was?.id || now?.cellId !== was?.cellId) setGridReading(now);
+  }, [saying, sayingText, sayingWord, gridBlocks]);
+  const readBlock = gridReading ? (gridBlocks.find((b) => b.id === gridReading.id) ?? null) : null;
   // The box-sized grid while writing in boxes: the Grid math tool is chosen, or a block is being written in.
   const boxGrid = gridBlock
     ? gridBlock.box
@@ -882,13 +901,24 @@ export default function SvgCanvas(props: CanvasViewProps) {
     latest.current.onChanges([{ kind: "update", id: next.id, patch: { gridRows: next.gridRows } }], { coalesce });
     return true;
   };
-  const moveGridAt = (to: CellRef) => {
+  const moveGridAt = (to: CellRef, say = true) => {
     const was = gridEditRef.current;
     if (!was) return;
     // The ref first: the next keystroke may arrive before the board has drawn this one.
     const moved = { ...was, row: to.row, index: to.index };
     gridEditRef.current = moved;
     setGridEdit(moved);
+    if (!say) return;
+    // Arrows, Tab and Space say each box (decision 12): "2 x, box 1, row 1".
+    const stored = objectOf(latest.current.document, was.id);
+    const block = stored?.type === "gridMath" ? stored : was.draft;
+    const cell = block?.gridRows[to.row]?.cells[to.index];
+    // A moment later, so it is not covered by the "Changed Grid math" the typing before it makes.
+    const words = `${(cell && cellSpeech(cell)) || "Empty box"}, box ${to.index + 1}, row ${to.row + 1}`;
+    window.setTimeout(() => {
+      const now = gridEditRef.current;
+      if (now && now.row === to.row && now.index === to.index) announce(words);
+    }, 150);
   };
   const finishGridEdit = (n: number, byKeyboard: boolean) => {
     const edit = gridEditRef.current;
@@ -3080,14 +3110,8 @@ export default function SvgCanvas(props: CanvasViewProps) {
             </g>
           ) : null}
           {attach ? <AttachPoints doc={shown} ids={attach.ids} hot={attach.hot} zoom={attach.zoom} /> : null}
-          {gridEdit && gridBlock ? (
-            <GridMathChrome
-              obj={gridBlock}
-              row={gridEdit.row}
-              index={gridEdit.index}
-              box={reading && reading.id === gridBlock.id ? null : null}
-            />
-          ) : null}
+          {gridEdit && gridBlock ? <GridMathChrome obj={gridBlock} row={gridEdit.row} index={gridEdit.index} /> : null}
+          {readBlock && gridReading ? <GridMathReading obj={readBlock} cellId={gridReading.cellId} /> : null}
         </g>
         <g className="mc-selection" aria-hidden="true">
           <g ref={outlines} />
