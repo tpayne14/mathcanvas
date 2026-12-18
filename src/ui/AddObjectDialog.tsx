@@ -449,7 +449,7 @@ function AddForm({
         </p>
       ) : kind === "tiles" ? (
         <p className="text-muted">
-          An empty set of algebra tiles. Its bar has an Add tile menu for 1, x and x squared tiles, each positive or
+          An empty mat for algebra tiles. Choose Edit tiles to drag 1, x and x squared tiles onto it, each positive or
           negative, and you can say “add two x tiles”.
         </p>
       ) : kind === "table" ? (

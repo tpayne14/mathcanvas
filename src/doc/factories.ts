@@ -3,6 +3,7 @@ import { parametersFor, parameterValues } from "../math/graph";
 import { numberLineRange, showsNumberLine } from "../math/numberLine";
 import { sizeOfPoints } from "./geometry";
 import { DEFAULT_TILE_UNIT } from "./tiles";
+import { defaultMatSize, migrateTiles } from "./tilePieces";
 import { DEFAULT_CALCULATOR_UNIT } from "./calculator";
 import { DEFAULT_XBOX_UNIT } from "./xbox";
 import { STROKE_COLORS } from "./palette";
@@ -33,6 +34,7 @@ import {
   type SystemFunction,
   type Table,
   type TileCounts,
+  type TileLayout,
   type Tiles,
   type XBox,
   type Calculator,
@@ -283,17 +285,38 @@ export function createTable(init: {
   };
 }
 
-/** A set of algebra tiles (empty unless `counts` says): their layout comes from the counts alone. */
+/**
+ * A mat of algebra tiles (empty unless `counts` or `pieces` say). `counts` (and `right`, making an equation mat) are
+ * laid out in tidy rows, as an old count-only set was; `pieces` are placed as given.
+ */
 export function createTiles(init: {
   position: Point;
   counts?: Partial<TileCounts>;
-  /** A mat: the right side (`counts` is the left). */
+  /** An equation mat: the right side (`counts` is the left). */
   right?: Partial<TileCounts>;
   equation?: string;
+  matLayout?: TileLayout;
+  pieces?: Tiles["pieces"];
+  size?: Size;
+  equalsX?: number;
+  variable?: string;
   unit?: number;
   label?: string;
   id?: string;
 }): Tiles {
+  const unit = init.unit ?? DEFAULT_TILE_UNIT;
+  const hasCounts = Boolean(init.counts) || Boolean(init.right);
+  const migrated = hasCounts
+    ? migrateTiles({
+        counts: { ...NO_TILES, ...init.counts },
+        ...(init.right ? { right: { ...NO_TILES, ...init.right } } : {}),
+        unit,
+      })
+    : null;
+  const matLayout: TileLayout = init.matLayout ?? migrated?.matLayout ?? "plain";
+  const empty = !init.pieces && !migrated;
+  const size = init.size ?? (empty || !migrated ? defaultMatSize(unit, matLayout) : migrated.size);
+  const equalsX = init.equalsX ?? migrated?.equalsX;
   return {
     id: init.id ?? newId(),
     type: "tiles",
@@ -301,10 +324,13 @@ export function createTiles(init: {
     rotation: 0,
     label: init.label ?? "",
     style: DEFAULT_STYLE,
-    counts: { ...NO_TILES, ...init.counts },
-    unit: init.unit ?? DEFAULT_TILE_UNIT,
-    ...(init.right ? { right: { ...NO_TILES, ...init.right } } : {}),
-    ...(init.right && init.equation ? { equation: init.equation } : {}),
+    pieces: init.pieces ?? migrated?.pieces ?? {},
+    matLayout,
+    ...(init.variable && init.variable !== "x" ? { variable: init.variable } : {}),
+    unit,
+    size,
+    ...(matLayout === "equation" ? { equalsX: equalsX ?? size.width / unit / 2 } : {}),
+    ...(init.equation ? { equation: init.equation } : {}),
   };
 }
 

@@ -17,7 +17,7 @@ import {
   type Calculator,
 } from "../../doc/types";
 import { noteColor } from "../../doc/palette";
-import { tileLabel, tilesLayout, totalTiles } from "../../doc/tiles";
+import { MatArea, TileHatch, TilePieces } from "./tileDrawing";
 import { CALCULATOR_SHOWN_LINES, calculatorSize } from "../../doc/calculator";
 import { BOX_NAMES, quadraticLatex, xboxBoxes, xboxChecks, xboxSize } from "../../doc/xbox";
 import { GlossaryPictureArt } from "../../ui/glossary/GlossaryPicture";
@@ -193,31 +193,24 @@ function drawGlossaryCard(obj: GlossaryCard): ReactNode {
 }
 
 /**
- * A set of algebra tiles. A positive tile has a plain tint, a solid edge and a plus sign; a negative tile has
- * diagonal hatching, a dashed edge and a minus sign, so the two never differ by color alone (the sign is
- * written on it, and the pattern and edge differ too). Colors are the object's own.
+ * A mat of algebra tiles (Track O): its area, then each tile where it lies (drawn as in the tile mode,
+ * tileDrawing.tsx). With no tiles it says so, in the mat's own words.
  */
 function drawTiles(obj: Tiles): ReactNode {
-  const layout = tilesLayout(obj);
   const hatch = clipIdFor(`tiles-${obj.id}`);
   const font = Math.max(12, obj.unit * 0.55);
-  if (!totalTiles(obj.counts) && !obj.right) {
-    return (
-      <>
-        <rect
-          data-part="empty"
-          width={layout.width}
-          height={layout.height}
-          fill="none"
-          stroke={obj.style.stroke}
-          strokeWidth={1}
-          strokeDasharray="4 4"
-          vectorEffect="non-scaling-stroke"
-        />
+  const empty = Object.keys(obj.pieces).length === 0;
+  return (
+    <>
+      <defs>
+        <TileHatch id={hatch} stroke={obj.style.stroke} />
+      </defs>
+      <MatArea mat={obj} unit={obj.unit} width={obj.size.width} height={obj.size.height} stroke={obj.style.stroke} />
+      {empty ? (
         <text
           className="mc-text"
-          x={layout.width / 2}
-          y={layout.height / 2}
+          x={obj.size.width / 2}
+          y={obj.size.height / 2 + (obj.matLayout === "equation" ? obj.unit * 1.5 : 0)}
           fontSize={font}
           fill={obj.style.stroke}
           textAnchor="middle"
@@ -225,74 +218,14 @@ function drawTiles(obj: Tiles): ReactNode {
         >
           No tiles yet
         </text>
-      </>
-    );
-  }
-  return (
-    <>
-      <defs>
-        <pattern id={hatch} width={6} height={6} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-          <rect width={6} height={6} fill="#ffffff" />
-          <path d="M0 0V6" stroke={obj.style.stroke} strokeWidth={2.5} />
-        </pattern>
-      </defs>
-      {layout.equalsX !== undefined ? (
-        <text
-          data-part="equals"
-          className="mc-text"
-          x={layout.equalsX}
-          y={layout.height / 2}
-          fontSize={obj.unit * 1.2}
-          fontWeight={700}
-          fill={obj.style.stroke}
-          textAnchor="middle"
-          dominantBaseline="central"
-        >
-          =
-        </text>
       ) : null}
-      {layout.tiles.map((t, i) => {
-        const negative = t.sign === "negative";
-        const text = tileLabel(t.kind, t.sign);
-        const wide = font * 0.62 * text.length + 6;
-        return (
-          <g key={i} data-part={negative ? "negative-tile" : "positive-tile"} transform={`translate(${t.x} ${t.y})`}>
-            <rect
-              width={t.width}
-              height={t.height}
-              rx={2}
-              fill={negative ? `url(#${hatch})` : obj.style.stroke}
-              fillOpacity={negative ? 1 : 0.14}
-              stroke={obj.style.stroke}
-              strokeWidth={2}
-              strokeDasharray={negative ? "7 3" : undefined}
-              vectorEffect="non-scaling-stroke"
-            />
-            {negative ? (
-              <rect
-                x={(t.width - wide) / 2}
-                y={(t.height - font * 1.3) / 2}
-                width={wide}
-                height={font * 1.3}
-                rx={3}
-                fill="#ffffff"
-              />
-            ) : null}
-            <text
-              className="mc-text"
-              x={t.width / 2}
-              y={t.height / 2}
-              fontSize={font}
-              fontWeight={700}
-              fill={obj.style.stroke}
-              textAnchor="middle"
-              dominantBaseline="central"
-            >
-              {text}
-            </text>
-          </g>
-        );
-      })}
+      <TilePieces
+        pieces={obj.pieces}
+        unit={obj.unit}
+        variable={obj.variable}
+        stroke={obj.style.stroke}
+        hatchId={hatch}
+      />
     </>
   );
 }

@@ -28,7 +28,7 @@ export const EDITORS = [
   "calculator",
 ] as const;
 export type EditorKind = (typeof EDITORS)[number];
-export const MODES = ["geometry", "graphing", "solving", "background"] as const;
+export const MODES = ["geometry", "graphing", "solving", "background", "tiles"] as const;
 export type ModeKind = (typeof MODES)[number];
 
 export type HintContext =
@@ -112,12 +112,8 @@ export const EDITOR_HINTS: Record<EditorKind, Hint> = {
     words("or say “calculate 3 times 4”"),
     key("Arrows", "to nudge"),
   ],
-  // Algebra tiles are not typed into: the bar's two menus add and take away, or say "add two x tiles".
-  tiles: [
-    words("Tap Add tile, Take away tile or a mat move in the bar"),
-    words("or say “add two x tiles”"),
-    key("Arrows", "to nudge"),
-  ],
+  // Algebra tiles are placed on a mat, in the tile mode: not typed into.
+  tiles: [key("Enter", "to move the tiles by hand"), words("or say “add two x tiles”"), key("Arrows", "to nudge")],
 };
 
 /** The modes' own lines (Geometry and Interactive graphing replace these with what the tool in hand does). */
@@ -125,6 +121,7 @@ const MODE_HINTS: Record<ModeKind, Hint> = {
   geometry: [words("Drag a shape from the sidebar"), key("Esc", "back")],
   graphing: [words("Drag a piece from the sidebar onto the graph"), key("Esc", "back")],
   solving: [words("Write the next line"), key("Tab", "other side"), key("Enter", "check"), key("Esc", "stop")],
+  tiles: [words("Drag a tile from the tray onto the mat"), words("drag tiles to move them"), key("Esc", "back")],
   // A teacher has unlocked the page's background (Track D, step D2): it is selected and changed like anything else.
   background: [
     words("Background unlocked: select and change it like anything else"),
@@ -187,6 +184,7 @@ const TOUCH_OVERRIDES: Partial<Record<string, Hint>> = {
   ],
   "mode:geometry": [words("Drag a shape from the dock below"), words("tap Done when finished")],
   "mode:graphing": [words("Drag a piece from the dock below onto the graph"), words("tap Done when finished")],
+  "mode:tiles": [words("Drag a tile from the tray onto the mat"), words("tap Done when finished")],
   "tool:select": [words("Tap to select"), words("Drag to move")],
   "tool:hand": [words("Drag to move around"), words("Pinch to zoom")],
 };

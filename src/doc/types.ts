@@ -738,26 +738,44 @@ export interface TileCounts {
 export const TILES_MAX = 20;
 export const NO_TILES: TileCounts = { one: 0, negOne: 0, x: 0, negX: 0, xx: 0, negXx: 0 };
 
+/** A tile's sign. */
+export type TileSign = "positive" | "negative";
+
 /**
- * A set of algebra tiles (roadmap 2.10, Track B step B1): how many 1, x and x squared tiles, each positive or
- * negative. They are laid out in tidy rows from the counts alone (src/doc/tiles.ts), so there is no
- * position to drag: a tile is added or taken away by a tap, and the whole set moves as one object.
- * `unit` is the side of the 1 tile in board units; an x tile is three of them long.
+ * One tile on a mat (roadmap 2.26, Track O): its kind and sign, its top left corner in tile units from the mat's
+ * top left, and whether it lies turned a quarter (an x tile up and down instead of across).
+ */
+export interface TilePiece {
+  readonly kind: TileKind;
+  readonly sign: TileSign;
+  readonly x: number;
+  readonly y: number;
+  readonly turned: boolean;
+}
+/** The most tiles a mat holds in all (past that it would be unreadable); more that arrive from elsewhere are dropped on load. */
+export const TILE_PIECES_MAX = 240;
+/** How a mat is used: a plain work area, an equation (two zones split by an = line) or an area-model frame. */
+export const TILE_LAYOUTS = ["plain", "equation", "area"] as const;
+export type TileLayout = (typeof TILE_LAYOUTS)[number];
+
+/**
+ * A mat of algebra tiles (roadmap 2.26, Track O): a work area that moves and resizes on the board, with tiles
+ * each in a place of their own. The expression is what is on the mat; the counts are worked out from the pieces
+ * (`tileCountsOf` in src/doc/tilePieces.ts). `pieces` maps a tile's id to the tile, and is stored one key for each
+ * tile (src/doc/ydoc.ts), so two people moving different tiles at once both keep their move. `unit` is the side of
+ * the 1 tile in board units; `size` is the mat's area, in board units.
  */
 export interface Tiles extends ObjectBase {
   readonly type: "tiles";
-  /** The tiles on the left (a mat: the left side of the equation). */
-  readonly counts: TileCounts;
+  readonly pieces: Readonly<Record<string, TilePiece>>;
+  readonly matLayout: TileLayout;
+  /** The one letter the tiles stand for (x unless it was linked to an equation in another letter). */
+  readonly variable?: string;
   readonly unit: number;
-  /**
-   * Present: the set is a mat (Track B step B2), `counts` being its left side and `right` its right side, an
-   * equation in tiles. Missing: a plain set of tiles.
-   */
-  readonly right?: TileCounts;
-  /**
-   * The equation this mat was made from or written to (a soft link: if that equation is gone, the mat simply
-   * isn't linked). Only means something with `right`.
-   */
+  readonly size: Size;
+  /** An equation mat: where its = line is, in tile units from the mat's left. A tile whose middle is left of it is on the left side. */
+  readonly equalsX?: number;
+  /** The equation this mat was made from or written to (a soft link: if that equation is gone, the mat isn't linked). */
   readonly equation?: ObjectId;
 }
 

@@ -12,12 +12,9 @@ import {
   Cable,
   Unplug,
   ListTree,
-  Divide,
-  Eraser,
   Grid2x2,
   Lightbulb,
   X,
-  Minus,
   Plus,
   ArrowLeft,
   ArrowRight,
@@ -65,7 +62,6 @@ import { announce } from "../../a11y/announcer";
 import type { CanvasController } from "../../canvas";
 import { canLink } from "../../doc/links";
 import { typeName } from "../../doc/naming";
-import { TILE_GROUPS, tileName } from "../../doc/tiles";
 import type { DocObject, Note, Table } from "../../doc/types";
 import { Button } from "../base/Button";
 import { Menu, type MenuItem } from "../base/Menu";
@@ -523,39 +519,6 @@ export function ContextBar({
       {...(names ? { children: "More" } : { iconOnly: true, "aria-label": "More" })}
     />
   );
-  // Algebra tiles: two menus, each a tap to open and a tap to choose (no drag). Each item runs the same command
-  // that is said or typed ("add two x tiles"), so the bar, the voice and the command box are one path.
-  const tileMenu = (add: boolean, where: "" | "both" | "left" | "right" = "") => {
-    const verb = add ? "Add" : "Take away";
-    const phrase = where === "both" ? " both sides" : where ? ` the ${where} side` : "";
-    const to = add ? " to" : " from";
-    const items: MenuItem[] = TILE_GROUPS.map((g, i) => ({
-      label: `${verb} ${tileName(g.kind, g.sign)}${where ? `${to}${phrase}` : ""}`,
-      onSelect: () =>
-        onCommand?.(`${add ? "add" : "remove"} ${tileName(g.kind, g.sign)}${where ? `${to}${phrase}` : ""}`),
-      groupStart: i === 2 || i === 4,
-    }));
-    const name =
-      where === "both"
-        ? add
-          ? "Add to both sides"
-          : "Take from both sides"
-        : where
-          ? `${add ? "Add to" : "Take from"} ${where} side`
-          : add
-            ? "Add tile"
-            : "Take away tile";
-    return (
-      <Menu
-        key={name}
-        data-bar-item=""
-        tabIndex={tab(n++)}
-        icon={add ? <Plus size={18} /> : <Minus size={18} />}
-        items={items}
-        children={name}
-      />
-    );
-  };
   // The X-box's boxes one more or one less, for a switch or dwell user who can't type a number (the details panel is
   // beyond the screen's edge for someone who can't scroll). Each item runs "x box top add 1" and the like.
   const boxMenu = () => (
@@ -573,19 +536,6 @@ export function ContextBar({
         { label: `Take 1 from the ${name} box`, onSelect: () => onCommand?.(`x box ${name} take away 1`) },
       ])}
       children="Change a box"
-    />
-  );
-  const splitMenu = () => (
-    <Menu
-      key="split"
-      data-bar-item=""
-      tabIndex={tab(n++)}
-      icon={<Divide size={18} />}
-      items={[2, 3, 4, 5].map((groups) => ({
-        label: `Split into ${groups} equal groups`,
-        onSelect: () => onCommand?.(`split into ${groups} equal groups`),
-      }))}
-      children="Split"
     />
   );
   // A sticky note's color: one Note color button (a note-shaped swatch) with the six colors in a flyout, each said by
@@ -686,9 +636,14 @@ export function ContextBar({
   // Each action of the bar, drawn: barActions (contextBarActions.ts) says which, and in what order.
   const render: Partial<Record<BarAction, () => ReactNode>> = {
     edit: () =>
-      action(only!.type === "geometry" ? "Edit shape" : "Edit", <Pencil size={18} />, () => onEdit!(only!.id), {
-        primary: only!.type !== "equation" && only!.type !== "system",
-      }),
+      action(
+        only!.type === "geometry" ? "Edit shape" : only!.type === "tiles" ? "Edit tiles" : "Edit",
+        <Pencil size={18} />,
+        () => onEdit!(only!.id),
+        {
+          primary: only!.type !== "equation" && only!.type !== "system",
+        },
+      ),
     solve: () => action("Step by step", <ListChecks size={18} />, () => onCommand!("solve"), { primary: true }),
     linkSystem: () => action("Link to graph", <Cable size={18} />, () => openConnectDialog(only!.id, "connect")),
     listen: () => action("Listen", <Headphones size={18} />, () => onCommand!("play")),
@@ -703,20 +658,6 @@ export function ContextBar({
     boxHint: () => action("Hint", <Lightbulb size={18} />, () => onCommand!("x box hint")),
     factoredForm: () =>
       action("Write factored form", <Pencil size={18} />, () => onCommand!("write the factored form")),
-    tilesAdd: () => tileMenu(true),
-    tilesTake: () => tileMenu(false),
-    tilesAddBoth: () => tileMenu(true, "both"),
-    tilesTakeBoth: () => tileMenu(false, "both"),
-    tilesSplit: () => splitMenu(),
-    tilesZeroPairs: () => action("Remove zero pairs", <Eraser size={18} />, () => onCommand!("remove zero pairs")),
-    tilesWriteEquation: () =>
-      action("Write equation", <Pencil size={18} />, () => onCommand!("write the mat as an equation")),
-    tilesUpdate: () =>
-      action("Update from equation", <Table2 size={18} />, () => onCommand!("update the mat from the equation")),
-    tilesAddLeft: () => tileMenu(true, "left"),
-    tilesTakeLeft: () => tileMenu(false, "left"),
-    tilesAddRight: () => tileMenu(true, "right"),
-    tilesTakeRight: () => tileMenu(false, "right"),
     editTable: () =>
       action("Edit table", <Table2 size={18} />, () => canvas.current?.edit(only!.id), { primary: true }),
     swapTable: () =>

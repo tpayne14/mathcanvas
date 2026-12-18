@@ -19,12 +19,14 @@ import {
   createShape,
   createSystem,
   createTable,
+  createTiles,
 } from "./factories";
+import { addTiles, deleteTiles, flipTiles, moveTiles, pieceList, turnTiles } from "./tilePieces";
 import type { WorkspaceStore } from "./store";
 import { backdropDoc, liveDoc, pageObjectIds, shownDoc } from "./pages";
 import { TEMPLATE_IDS } from "./templates";
-import { DEFAULT_PAGE_ID, NOTE_COLORS, pageOf, pagesOf } from "./types";
-import type { DocObject, Figure, GeoPoint, Geometry, Shape, WorkspaceDocument } from "./types";
+import { DEFAULT_PAGE_ID, NOTE_COLORS, pageOf, pagesOf, TILE_KINDS, TILE_PIECES_MAX } from "./types";
+import type { DocObject, Figure, GeoPoint, Geometry, Shape, Tiles, WorkspaceDocument } from "./types";
 import { validateObject } from "./validate";
 import { fromYDoc, objectsOf } from "./ydoc";
 import { anyCommand } from "../test/commands";
@@ -1037,6 +1039,81 @@ describe("glossary cards under concurrent edits (P14)", () => {
             expect(o.width).toBeGreaterThan(0);
             expect(validateObject(json(o), o.id)).toEqual(o);
           }
+        },
+      ),
+      { numRuns: RUNS, endOnFailure: true },
+    );
+  });
+});
+
+describe("tile mats under concurrent edits (O1)", () => {
+  const board = () => documentOf([createTiles({ id: "m", position: { x: 0, y: 0 }, counts: { x: 2, one: 3 } })]);
+
+  it("two stores moving different tiles offline both keep their move", () => {
+    const net = new Network();
+    const a = net.join(board());
+    const b = net.join();
+    const actionsA = createActions(a);
+    const actionsB = createActions(b);
+    const mat = a.getState().doc.objects.m as Tiles;
+    const [one, other] = pieceList(mat.pieces);
+    net.hold();
+    actionsA.update("m", { pieces: moveTiles(mat, [one!.id], 5, 0).pieces });
+    actionsB.update("m", { pieces: moveTiles(mat, [other!.id], 0, 7).pieces });
+    net.deliver();
+    const doc = expectConverged([a, b]);
+    const pieces = (doc.objects.m as Tiles).pieces;
+    expect(pieces[one!.id]!.x).toBeCloseTo(one!.x + 5);
+    expect(pieces[other!.id]!.y).toBeCloseTo(other!.y + 7);
+  });
+
+  it("random tile adds, moves, turns, flips, deletes, undos and redos end the same on three stores, every mat sound", () => {
+    // Each step: which store, then: 0 undo, 1 redo, 2 add, 3 move, 4 turn, 5 flip, 6 delete, 7 deliver some updates.
+    const op = fc.tuple(fc.nat(2), fc.nat(7), fc.nat(9));
+    fc.assert(
+      fc.property(
+        fc.array(op, { minLength: 1, maxLength: 24 }),
+        fc.uniqueArray(fc.integer({ min: 1, max: 2 ** 32 - 1 }), { minLength: 3, maxLength: 3 }),
+        fc.gen(),
+        (ops, ids, g) => {
+          const net = new Network();
+          const stores = [net.join(board(), ids[0]), net.join(undefined, ids[1]), net.join(undefined, ids[2])];
+          const actions = stores.map((s) => createActions(s));
+          net.hold();
+          for (const [who, kind, pick] of ops) {
+            const state = stores[who]!.getState();
+            const act = actions[who]!;
+            const mat = state.doc.objects.m as Tiles | undefined;
+            const ids = mat ? Object.keys(mat.pieces).sort() : [];
+            const target = ids.length ? [ids[pick % ids.length]!] : [];
+            if (kind === 0) state.undo();
+            else if (kind === 1) state.redo();
+            else if (!mat && kind !== 7) continue;
+            else if (kind === 2) {
+              const added = addTiles(mat!, TILE_KINDS[pick % 3]!, pick % 2 ? "positive" : "negative", 1);
+              if (!("error" in added))
+                act.update("m", { pieces: added.pieces, ...(added.size ? { size: added.size } : {}) });
+            } else if (kind === 3) act.update("m", { pieces: moveTiles(mat!, target, pick, 1).pieces });
+            else if (kind === 4) {
+              const r = turnTiles(mat!, target);
+              if (!("error" in r)) act.update("m", { pieces: r.pieces });
+            } else if (kind === 5) {
+              const r = flipTiles(mat!, target);
+              if (!("error" in r)) act.update("m", { pieces: r.pieces });
+            } else if (kind === 6) {
+              const r = deleteTiles(mat!, target);
+              if (!("error" in r)) act.update("m", { pieces: r.pieces });
+            } else net.deliver({ choose: (messages) => g(() => fc.shuffledSubarray([...messages])) });
+          }
+          net.deliver({
+            choose: (messages) =>
+              g(() => fc.shuffledSubarray([...messages], { minLength: messages.length, maxLength: messages.length })),
+          });
+          expect(net.waiting).toHaveLength(0);
+          const doc = expectConverged(stores);
+          const mat = doc.objects.m as Tiles;
+          expect(Object.keys(mat.pieces).length).toBeLessThanOrEqual(TILE_PIECES_MAX);
+          expect(validateObject(json(mat), "m")).toEqual(mat);
         },
       ),
       { numRuns: RUNS, endOnFailure: true },

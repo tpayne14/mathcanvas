@@ -21,18 +21,6 @@ export type BarAction =
   | "boxMenu"
   | "boxHint"
   | "factoredForm"
-  | "tilesAdd"
-  | "tilesTake"
-  | "tilesAddBoth"
-  | "tilesTakeBoth"
-  | "tilesSplit"
-  | "tilesZeroPairs"
-  | "tilesWriteEquation"
-  | "tilesUpdate"
-  | "tilesAddLeft"
-  | "tilesTakeLeft"
-  | "tilesAddRight"
-  | "tilesTakeRight"
   | "editTable"
   | "swapTable"
   | "describe"
@@ -115,15 +103,17 @@ export function barActions(ctx: BarContext): BarAction[] {
   const add = (action: BarAction, when = true) => {
     if (when) out.push(action);
   };
-  const tiles = only?.type === "tiles" && can.command ? only : null;
-  const mat = Boolean(tiles?.right);
 
   add(
     "edit",
     Boolean(
       only &&
       can.edit &&
-      (only.type === "equation" || only.type === "system" || only.type === "graph" || only.type === "geometry"),
+      (only.type === "equation" ||
+        only.type === "system" ||
+        only.type === "graph" ||
+        only.type === "geometry" ||
+        only.type === "tiles"),
     ),
   );
   // A system's "Add function" and "Delete function" are in its edit menu only (the owner, 17 December 2026, T44).
@@ -144,18 +134,6 @@ export function barActions(ctx: BarContext): BarAction[] {
   add("boxMenu", only?.type === "xbox" && can.command);
   add("boxHint", only?.type === "xbox" && can.command);
   add("factoredForm", only?.type === "xbox" && can.command);
-  add("tilesAdd", Boolean(tiles && !mat));
-  add("tilesTake", Boolean(tiles && !mat));
-  add("tilesAddBoth", mat);
-  add("tilesTakeBoth", mat);
-  add("tilesSplit", mat);
-  add("tilesZeroPairs", Boolean(tiles));
-  add("tilesWriteEquation", mat);
-  add("tilesUpdate", mat && Boolean(only?.type === "tiles" && only.equation));
-  add("tilesAddLeft", mat);
-  add("tilesTakeLeft", mat);
-  add("tilesAddRight", mat);
-  add("tilesTakeRight", mat);
   add("editTable", only?.type === "table");
   add("swapTable", only?.type === "table" && can.command && !only.locked);
   add("describe", Boolean(only && (only.type === "image" || only.type === "graph") && can.describe));

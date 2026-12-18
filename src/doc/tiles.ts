@@ -1,13 +1,14 @@
 /**
- * Algebra tiles (roadmap 2.10, Track B step B1): the counts, how they change, how they are laid out and how they are
- * said. Pure functions of plain data. The board changes a set of tiles only by an `update` of its `counts`, built
- * here, so every change is one checked, undoable command.
+ * Algebra tiles (roadmap 2.10, Track B; 2.26, Track O): the counts, how they change, how they are said and the
+ * equation mat's checked moves. Pure functions of plain data. Where each tile is on a mat, and the changes to a mat's
+ * tiles, are in `tilePieces.ts`; the counts here are worked out from them (`tileCountsOf`).
  */
 import { formatNumber } from "../math/format";
 import { checkStep, phraseText, tilePolynomials } from "../math/solving";
-import { TILES_MAX, type TileCounts, type TileKind, type Tiles } from "./types";
+import { tileCountsOf, touchingZeroPairs } from "./tilePieces";
+import { TILES_MAX, type TileCounts, type TileKind, type TileSign, type Tiles } from "./types";
 
-export type TileSign = "positive" | "negative";
+export type { TileSign };
 
 /** The six counts, in the order they are drawn and read: x squared, x, then 1; positive before negative. */
 export const TILE_GROUPS: readonly {
@@ -23,6 +24,7 @@ export const TILE_GROUPS: readonly {
   { kind: "one", sign: "negative", key: "negOne" },
 ];
 
+/** The side of the 1 tile on a new mat, in board units. */
 export const DEFAULT_TILE_UNIT = 28;
 
 /** The key of the count for a kind and sign. */
@@ -31,15 +33,15 @@ export function countKey(kind: TileKind, sign: TileSign): keyof TileCounts {
 }
 
 /** How a tile is named aloud and on a button: "x squared tile", "negative 1 tile". */
-export function tileName(kind: TileKind, sign: TileSign, count = 1): string {
-  const base = kind === "xx" ? "x squared" : kind === "x" ? "x" : "1";
+export function tileName(kind: TileKind, sign: TileSign, count = 1, variable = "x"): string {
+  const base = kind === "xx" ? `${variable} squared` : kind === "x" ? variable : "1";
   const signed = sign === "negative" ? `negative ${base}` : base;
   return `${signed} ${count === 1 ? "tile" : "tiles"}`;
 }
 
 /** The text on a tile: "+x²", "−x", "+1". The sign is in the writing as well as the pattern. */
-export function tileLabel(kind: TileKind, sign: TileSign): string {
-  const base = kind === "xx" ? "x²" : kind === "x" ? "x" : "1";
+export function tileLabel(kind: TileKind, sign: TileSign, variable = "x"): string {
+  const base = kind === "xx" ? `${variable}²` : kind === "x" ? variable : "1";
   return `${sign === "negative" ? "−" : "+"}${base}`;
 }
 
@@ -99,7 +101,7 @@ export function tilesValue(counts: TileCounts): { readonly xx: number; readonly 
 }
 
 /** The sum as LaTeX ("x^2+2x-3"), or "0" when it adds up to nothing. */
-export function tilesLatex(counts: TileCounts): string {
+export function tilesLatex(counts: TileCounts, variable = "x"): string {
   const v = tilesValue(counts);
   let out = "";
   const term = (coef: number, letter: string) => {
@@ -108,14 +110,14 @@ export function tilesLatex(counts: TileCounts): string {
     const body = letter ? `${size === 1 ? "" : formatNumber(size)}${letter}` : formatNumber(size);
     out += coef < 0 ? `-${body}` : out ? `+${body}` : body;
   };
-  term(v.xx, "x^2");
-  term(v.x, "x");
+  term(v.xx, `${variable}^2`);
+  term(v.x, variable);
   term(v.one, "");
   return out || "0";
 }
 
 /** The sum in words for a screen reader: "x squared plus 2 x minus 3". */
-export function tilesSpoken(counts: TileCounts): string {
+export function tilesSpoken(counts: TileCounts, variable = "x"): string {
   const v = tilesValue(counts);
   const parts: { neg: boolean; text: string }[] = [];
   const add = (coef: number, word: string) => {
@@ -126,8 +128,8 @@ export function tilesSpoken(counts: TileCounts): string {
       text: word ? (size === 1 ? word : `${formatNumber(size)} ${word}`) : formatNumber(size),
     });
   };
-  add(v.xx, "x squared");
-  add(v.x, "x");
+  add(v.xx, `${variable} squared`);
+  add(v.x, variable);
   add(v.one, "");
   if (!parts.length) return "zero";
   return parts
@@ -135,35 +137,55 @@ export function tilesSpoken(counts: TileCounts): string {
     .join(" ");
 }
 
-function sideWords(c: TileCounts): string {
+/** The sum as plain written text, "x² + 2x − 3" (or "0"): what a mat's top line shows as the tiles change. */
+export function tilesText(counts: TileCounts, variable = "x"): string {
+  const v = tilesValue(counts);
+  const parts: string[] = [];
+  const add = (coef: number, body: string) => {
+    if (!coef) return;
+    const size = Math.abs(coef);
+    const term = body ? `${size === 1 ? "" : formatNumber(size)}${body}` : formatNumber(size);
+    parts.push(parts.length ? `${coef < 0 ? "−" : "+"} ${term}` : `${coef < 0 ? "−" : ""}${term}`);
+  };
+  add(v.xx, `${variable}²`);
+  add(v.x, variable);
+  add(v.one, "");
+  return parts.join(" ") || "0";
+}
+
+function sideWords(c: TileCounts, variable = "x"): string {
   if (!totalTiles(c)) return "no tiles";
   return TILE_GROUPS.filter((g) => c[g.key] > 0)
-    .map((g) => `${c[g.key]} ${tileName(g.kind, g.sign, c[g.key])}`)
+    .map((g) => `${c[g.key]} ${tileName(g.kind, g.sign, c[g.key], variable)}`)
     .join(", ");
 }
 
-/** Read aloud: what is there, then what it adds up to. A mat says each side, then the equation they make. */
-export function describeTiles(obj: Pick<Tiles, "counts" | "right">, linked?: string): string {
-  const c = obj.counts;
-  if (obj.right) {
-    const r = obj.right;
-    const pairs = zeroPairs(c) + zeroPairs(r);
+/** Read aloud: what is there, then what it adds up to. An equation mat says each side, then the equation they make. */
+export function describeTiles(
+  obj: Pick<Tiles, "pieces" | "matLayout" | "size" | "unit" | "equalsX" | "variable">,
+  linked?: string,
+): string {
+  const v = obj.variable ?? "x";
+  const { left: c, right: r } = tileCountsOf(obj);
+  const pairs = touchingZeroPairs(obj).length;
+  const touching = pairs ? [`${pairs} ${pairs === 1 ? "zero pair" : "zero pairs"} touching`] : [];
+  if (r) {
     return [
-      `Equation mat. Left side: ${sideWords(c)}. Right side: ${sideWords(r)}`,
-      `Together: ${tilesSpoken(c)} equals ${tilesSpoken(r)}`,
-      ...(pairs ? [`${pairs} ${pairs === 1 ? "zero pair" : "zero pairs"} can be taken away`] : []),
+      `Equation mat. Left side: ${sideWords(c, v)}. Right side: ${sideWords(r, v)}`,
+      `Together: ${tilesSpoken(c, v)} equals ${tilesSpoken(r, v)}`,
+      ...touching,
       ...(linked ? [`Linked to ${linked}`] : []),
     ].join(". ");
   }
-  if (!totalTiles(c)) return "Algebra tiles, none yet. Add tiles with the Add tile menu";
+  if (!totalTiles(c)) return "Algebra tiles, none yet. Open the tile mode to add tiles, or say “add two x tiles”";
   const groups = TILE_GROUPS.filter((g) => c[g.key] > 0).map(
-    (g) => `${c[g.key]} ${tileName(g.kind, g.sign, c[g.key])}`,
+    (g) => `${c[g.key]} ${tileName(g.kind, g.sign, c[g.key], v)}`,
   );
-  const pairs = zeroPairs(c);
   return [
     `Algebra tiles: ${groups.join(", ")}`,
-    `Together: ${tilesSpoken(c)}`,
-    ...(pairs ? [`${pairs} ${pairs === 1 ? "zero pair" : "zero pairs"} can be taken away`] : []),
+    `Equals ${tilesSpoken(c, v)}`,
+    ...touching,
+    ...(linked ? [`Linked to ${linked}`] : []),
   ].join(". ");
 }
 
@@ -175,8 +197,8 @@ export interface Mat {
 }
 
 /** The mat as an equation in x: `x^2+2x-3=4`. Zero pairs cancel in it, so it is what the tiles are worth. */
-export function matLatex(mat: Mat): string {
-  return `${tilesLatex(mat.left)}=${tilesLatex(mat.right)}`;
+export function matLatex(mat: Mat, variable = "x"): string {
+  return `${tilesLatex(mat.left, variable)}=${tilesLatex(mat.right, variable)}`;
 }
 
 const countsFor = (c: number, a: number, b: number): TileCounts => ({
@@ -280,96 +302,9 @@ export function applyMatMove(mat: Mat, move: MatMove): (Mat & { readonly said: s
   return { ...next, said };
 }
 
-// ---------------------------------------------------------------- layout
-
-/** One tile as drawn, in the object's own units from its top left. */
-export interface PlacedTile {
-  readonly kind: TileKind;
-  readonly sign: TileSign;
-  readonly x: number;
-  readonly y: number;
-  readonly width: number;
-  readonly height: number;
+/** What a mat's tiles say, as written text: "x² + 2x − 3", or "2x + 3 = 7" for an equation mat. */
+export function matText(mat: Pick<Tiles, "pieces" | "matLayout" | "size" | "unit" | "equalsX" | "variable">): string {
+  const counts = tileCountsOf(mat);
+  const v = mat.variable ?? "x";
+  return counts.right ? `${tilesText(counts.left, v)} = ${tilesText(counts.right, v)}` : tilesText(counts.left, v);
 }
-
-/** The side of the tiles of this kind in units of the 1 tile: 1 is a square, an x tile is 1 by 3, x squared 3 by 3. */
-export const TILE_SIDES: Record<TileKind, { readonly w: number; readonly h: number }> = {
-  one: { w: 1, h: 1 },
-  x: { w: 3, h: 1 },
-  xx: { w: 3, h: 3 },
-};
-
-/** How many tiles of a kind fit along a row before it wraps. */
-const PER_ROW: Record<TileKind, number> = { one: 10, x: 4, xx: 4 };
-
-/** The gap between tiles, as a part of the 1 tile. */
-const GAP = 0.25;
-/** The room an empty set takes, so it can be selected and found. */
-export const EMPTY_TILES_SIZE = { width: 6, height: 2 };
-
-/** One side's tiles (or one plain set): a block for each of the six counts, from the counts alone. */
-function sideLayout(counts: TileCounts, u: number): { tiles: PlacedTile[]; width: number; height: number } {
-  const tiles: PlacedTile[] = [];
-  let top = 0;
-  let width = 0;
-  for (const g of TILE_GROUPS) {
-    const n = counts[g.key];
-    if (!n) continue;
-    const side = TILE_SIDES[g.kind];
-    const w = side.w * u;
-    const h = side.h * u;
-    const step = GAP * u;
-    for (let i = 0; i < n; i += 1) {
-      const col = i % PER_ROW[g.kind];
-      const row = Math.floor(i / PER_ROW[g.kind]);
-      tiles.push({ kind: g.kind, sign: g.sign, x: col * (w + step), y: top + row * (h + step), width: w, height: h });
-    }
-    const rows = Math.ceil(n / PER_ROW[g.kind]);
-    const cols = Math.min(n, PER_ROW[g.kind]);
-    width = Math.max(width, cols * w + (cols - 1) * step);
-    top += rows * h + (rows - 1) * step + step * 2;
-  }
-  return { tiles, width, height: tiles.length ? top - GAP * u * 2 : 0 };
-}
-
-/** The room between the two sides of a mat, in 1 tiles, with the equals sign in the middle. */
-const MAT_GAP = 3;
-/** The least room a mat's side takes, so an empty side can be seen and found. */
-const MAT_SIDE_MIN = { width: 3, height: 2 };
-
-/**
- * Where each tile goes: a block for each of the six counts (x squared, x, then 1; the positive tiles above the
- * negative ones), each wrapped in rows, the blocks one under another. From the counts alone, so the same
- * counts always look the same and nothing is placed by hand. A mat (`right` given) lays its left side and its
- * right side next to each other with room for the equals sign between them (`equalsX`).
- */
-export function tilesLayout(obj: Pick<Tiles, "counts" | "unit" | "right">): {
-  readonly tiles: readonly PlacedTile[];
-  readonly width: number;
-  readonly height: number;
-  readonly equalsX?: number;
-} {
-  const u = obj.unit;
-  const left = sideLayout(obj.counts, u);
-  if (!obj.right) {
-    if (!left.tiles.length)
-      return { tiles: [], width: EMPTY_TILES_SIZE.width * u, height: EMPTY_TILES_SIZE.height * u };
-    return left;
-  }
-  const right = sideLayout(obj.right, u);
-  const leftWidth = Math.max(left.width, MAT_SIDE_MIN.width * u);
-  const rightWidth = Math.max(right.width, MAT_SIDE_MIN.width * u);
-  const shift = leftWidth + MAT_GAP * u;
-  return {
-    tiles: [...left.tiles, ...right.tiles.map((t) => ({ ...t, x: t.x + shift }))],
-    width: shift + rightWidth,
-    height: Math.max(left.height, right.height, MAT_SIDE_MIN.height * u),
-    equalsX: leftWidth + (MAT_GAP * u) / 2,
-  };
-}
-
-/** The box a set of tiles takes, from its counts. */
-export const tilesSize = (obj: Pick<Tiles, "counts" | "unit" | "right">) => {
-  const { width, height } = tilesLayout(obj);
-  return { width, height };
-};

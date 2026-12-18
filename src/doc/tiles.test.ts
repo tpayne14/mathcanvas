@@ -14,14 +14,16 @@ import {
   tileLabel,
   tileName,
   tilesLatex,
-  tilesLayout,
   tilesSpoken,
   tilesValue,
   totalTiles,
   withoutZeroPairs,
   zeroPairs,
 } from "./tiles";
-import { NO_TILES, TILES_MAX, type DocObject, type TileCounts, type WorkspaceDocument } from "./types";
+import { addTiles, matUnits, pieceList, pieceRect, tileCountsOf, tileDims, X_LENGTH } from "./tilePieces";
+import * as Y from "yjs";
+import { objectsOf } from "./ydoc";
+import { NO_TILES, TILES_MAX, TILE_PIECES_MAX, type DocObject, type TileCounts, type WorkspaceDocument } from "./types";
 import { validateDocument, validateObject, DocumentFormatError } from "./validate";
 import { fromYDoc, toYDoc } from "./ydoc";
 
@@ -85,34 +87,34 @@ describe("the tiles' counts", () => {
   });
 });
 
-describe("the tiles' layout", () => {
-  it("comes from the counts alone, with every tile apart and inside the box", () => {
+describe("the tiles' places", () => {
+  it("come from the counts as tidy rows, every tile apart and inside the mat", () => {
     const obj = createTiles({ position: { x: 0, y: 0 }, counts: { xx: 2, negX: 5, one: 12, negOne: 1 } });
-    const layout = tilesLayout(obj);
-    expect(layout.tiles).toHaveLength(20);
-    expect(tilesLayout(obj)).toEqual(layout);
-    for (const t of layout.tiles) {
-      expect(t.x).toBeGreaterThanOrEqual(0);
-      expect(t.y).toBeGreaterThanOrEqual(0);
-      expect(t.x + t.width).toBeLessThanOrEqual(layout.width + 0.001);
-      expect(t.y + t.height).toBeLessThanOrEqual(layout.height + 0.001);
+    const list = pieceList(obj.pieces);
+    expect(list).toHaveLength(20);
+    expect(tileCountsOf(obj).left).toEqual(counts({ xx: 2, negX: 5, one: 12, negOne: 1 }));
+    const rects = list.map(pieceRect);
+    const { w, h } = matUnits(obj);
+    for (const r of rects) {
+      expect(r.x).toBeGreaterThanOrEqual(0);
+      expect(r.y).toBeGreaterThanOrEqual(0);
+      expect(r.x + r.w).toBeLessThanOrEqual(w + 0.001);
+      expect(r.y + r.h).toBeLessThanOrEqual(h + 0.001);
     }
-    for (const [i, a] of layout.tiles.entries())
-      for (const b of layout.tiles.slice(i + 1)) {
-        const apart = a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y;
-        expect(apart).toBe(true);
-      }
+    for (const [i, a] of rects.entries())
+      for (const b of rects.slice(i + 1))
+        expect(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y).toBe(true);
   });
 
-  it("makes an x tile three times a 1 tile and x squared its square, and is never empty", () => {
-    const u = 10;
-    const kinds = tilesLayout({ counts: counts({ one: 1, x: 1, xx: 1 }), unit: u }).tiles;
-    expect(kinds.find((t) => t.kind === "one")).toMatchObject({ width: u, height: u });
-    expect(kinds.find((t) => t.kind === "x")).toMatchObject({ width: 3 * u, height: u });
-    expect(kinds.find((t) => t.kind === "xx")).toMatchObject({ width: 3 * u, height: 3 * u });
-    const empty = tilesLayout({ counts: NO_TILES, unit: u });
-    expect(empty.width).toBeGreaterThan(0);
-    expect(empty.height).toBeGreaterThan(0);
+  it("make an x tile X long (not a whole number) and x squared its square, and an empty mat can be found", () => {
+    expect(X_LENGTH).toBe(3.6);
+    expect(tileDims("one")).toEqual({ w: 1, h: 1 });
+    expect(tileDims("x")).toEqual({ w: X_LENGTH, h: 1 });
+    expect(tileDims("x", true)).toEqual({ w: 1, h: X_LENGTH });
+    expect(tileDims("xx")).toEqual({ w: X_LENGTH, h: X_LENGTH });
+    const empty = createTiles({ position: { x: 0, y: 0 } });
+    expect(empty.size.width).toBeGreaterThan(0);
+    expect(empty.size.height).toBeGreaterThan(0);
   });
 
   it("is found in the reading order like any object", () => {
@@ -123,42 +125,95 @@ describe("the tiles' layout", () => {
 });
 
 describe("the tiles are read aloud", () => {
-  it("say what is there, what it adds up to and that zero pairs can go", () => {
+  it("say what is there, what it adds up to and that zero pairs touch", () => {
     const obj = createTiles({ position: { x: 0, y: 0 }, counts: { xx: 1, x: 2, negX: 1, negOne: 3 } });
+    // Tidy rows keep tiles apart, so no pair touches.
     expect(describeTiles(obj)).toBe(
-      "Algebra tiles: 1 x squared tile, 2 x tiles, 1 negative x tile, 3 negative 1 tiles. Together: x squared plus x minus 3. 1 zero pair can be taken away",
+      "Algebra tiles: 1 x squared tile, 2 x tiles, 1 negative x tile, 3 negative 1 tiles. Equals x squared plus x minus 3",
     );
+    const touching = {
+      ...obj,
+      pieces: {
+        a: { kind: "x", sign: "positive", x: 0, y: 0, turned: false },
+        b: { kind: "x", sign: "negative", x: X_LENGTH, y: 0, turned: false },
+      },
+    } as typeof obj;
+    expect(describeTiles(touching)).toContain("1 zero pair touching");
     expect(describeObject(obj)).toContain("Algebra tiles: 1 x squared tile");
     expect(describeTiles(createTiles({ position: { x: 0, y: 0 } }))).toContain("none yet");
+    expect(describeTiles({ ...obj, variable: "n" })).toContain("n squared tile");
   });
 });
 
 describe("the tiles object is checked", () => {
   const good = createTiles({ id: "t", position: { x: 5, y: 6 }, counts: { x: 2 } });
 
-  it("reads a good object back as it is, and a missing count as none", () => {
+  it("reads a good object back as it is", () => {
     expect(validateObject(JSON.parse(JSON.stringify(good)), "t")).toEqual(good);
-    const { one: _one, ...fewer } = good.counts;
-    expect(validateObject({ ...good, counts: fewer }, "t")).toMatchObject({ counts: good.counts });
+  });
+
+  it("converts an old count-only set on open, the same way every time, keeping what it held", () => {
+    const old = { ...JSON.parse(JSON.stringify(good)), counts: counts({ x: 2, negOne: 1 }) };
+    delete old.pieces;
+    delete old.matLayout;
+    delete old.size;
+    const a = validateObject(old, "t") as typeof good;
+    const b = validateObject(old, "t") as typeof good;
+    expect(a).toEqual(b);
+    expect(a.matLayout).toBe("plain");
+    expect(tileCountsOf(a).left).toEqual(counts({ x: 2, negOne: 1 }));
+    // And with no counts at all, an empty mat.
+    expect(Object.keys((validateObject({ ...old, counts: undefined }, "t") as typeof good).pieces)).toHaveLength(0);
+  });
+
+  it("converts an old mat with each side in its zone, keeping the link", () => {
+    const old = {
+      ...JSON.parse(JSON.stringify(good)),
+      counts: counts({ x: 2, one: 3 }),
+      right: counts({ one: 7 }),
+      equation: "e",
+    };
+    delete old.pieces;
+    delete old.matLayout;
+    delete old.size;
+    const m = validateObject(old, "t") as typeof good;
+    expect(m.matLayout).toBe("equation");
+    expect(m.equation).toBe("e");
+    const sides = tileCountsOf(m);
+    expect(sides.left).toEqual(counts({ x: 2, one: 3 }));
+    expect(sides.right).toEqual(counts({ one: 7 }));
   });
 
   it.each([
-    ["a negative count", { x: -1 }],
-    ["a fraction", { x: 1.5 }],
-    ["too many", { xx: TILES_MAX + 1 }],
-    ["a word", { one: "3" }],
-  ])("refuses %s", (_name, bad) => {
-    expect(() => validateObject({ ...good, counts: { ...good.counts, ...bad } }, "t")).toThrow(DocumentFormatError);
+    ["a kind that isn't one", { kind: "y" }],
+    ["a sign that isn't one", { sign: "neutral" }],
+    ["a place that isn't a number", { x: "3" }],
+  ])("refuses a tile with %s", (_name, bad) => {
+    const piece = { kind: "x", sign: "positive", x: 1, y: 1, turned: false, ...bad };
+    expect(() => validateObject({ ...JSON.parse(JSON.stringify(good)), pieces: { p: piece } }, "t")).toThrow(
+      DocumentFormatError,
+    );
   });
 
-  it("refuses a unit that is not a positive number, and keeps the file valid as a whole", () => {
+  it("refuses a variable that is not one letter, a unit that is not positive; keeps the file valid as a whole", () => {
+    expect(() => validateObject({ ...good, variable: "xy" }, "t")).toThrow(DocumentFormatError);
     expect(() => validateObject({ ...good, unit: 0 }, "t")).toThrow(DocumentFormatError);
     expect(validateDocument(JSON.parse(JSON.stringify(docOf(good)))).objects.t).toEqual(good);
   });
 
-  it("survives the Yjs document as it is", () => {
+  it("drops tiles past the most a mat holds instead of refusing the mat", () => {
+    const pieces: Record<string, unknown> = {};
+    for (let i = 0; i < TILE_PIECES_MAX + 5; i += 1)
+      pieces[`p${String(i).padStart(4, "0")}`] = { kind: "one", sign: "positive", x: i, y: 0, turned: false };
+    const read = validateObject({ ...JSON.parse(JSON.stringify(good)), pieces }, "t") as typeof good;
+    expect(Object.keys(read.pieces)).toHaveLength(TILE_PIECES_MAX);
+  });
+
+  it("survives the Yjs document as it is, one key for each tile", () => {
     const doc = docOf(good, createTiles({ id: "u", position: { x: 0, y: 0 }, counts: { negXx: 4 }, unit: 40 }));
-    expect(fromYDoc(toYDoc(doc))).toEqual(doc);
+    const y = toYDoc(doc);
+    expect([...(objectsOf(y).get("t") as Y.Map<unknown>).keys()].filter((k) => k.startsWith("piece:"))).toHaveLength(2);
+    expect(fromYDoc(y)).toEqual(doc);
   });
 });
 
@@ -166,22 +221,19 @@ describe("the tiles change only through commands", () => {
   const start = createTiles({ id: "t", position: { x: 0, y: 0 }, counts: { x: 1 } });
   const doc = docOf(start);
 
-  it("update the counts, and undo puts them back", () => {
-    const next = changeTiles(start.counts, "one", "negative", 2) as { counts: TileCounts };
-    const done = applyCommand(doc, { type: "update", id: "t", patch: { counts: next.counts } });
+  it("update the tiles, and undo puts them back", () => {
+    const next = addTiles(start, "one", "negative", 2) as { pieces: typeof start.pieces };
+    const done = applyCommand(doc, { type: "update", id: "t", patch: { pieces: next.pieces } });
     expect(done.changed).toBe(true);
-    expect((done.doc.objects.t as typeof start).counts).toEqual(counts({ x: 1, negOne: 2 }));
+    expect(tileCountsOf(done.doc.objects.t as typeof start).left).toEqual(counts({ x: 1, negOne: 2 }));
     expect(applyCommand(done.doc, done.inverse).doc).toEqual(doc);
-    expect(applyCommand(doc, { type: "update", id: "t", patch: { counts: start.counts } }).changed).toBe(false);
+    expect(applyCommand(doc, { type: "update", id: "t", patch: { pieces: start.pieces } }).changed).toBe(false);
   });
 
   it("have no other field to change", () => {
     expect(() => applyCommand(doc, { type: "update", id: "t", patch: { cells: [["x"]] } as never })).toThrow(
       CommandError,
     );
-    expect(() =>
-      applyCommand(doc, { type: "update", id: "t", patch: { size: { width: 1, height: 1 } } as never }),
-    ).toThrow(CommandError);
   });
 });
 
@@ -277,7 +329,7 @@ describe("the equation mat", () => {
 });
 
 describe("the mat as an object", () => {
-  it("lays out two sides with an equals sign between, and reads aloud", () => {
+  it("has two zones with an equals line between, and reads aloud", () => {
     const obj = createTiles({
       id: "m",
       position: { x: 0, y: 0 },
@@ -285,27 +337,21 @@ describe("the mat as an object", () => {
       right: { one: 7 },
       equation: "e",
     });
-    const layout = tilesLayout(obj);
-    expect(layout.equalsX).toBeGreaterThan(0);
-    expect(layout.tiles).toHaveLength(12);
-    const left = layout.tiles.filter((t) => t.x < layout.equalsX!);
-    const right = layout.tiles.filter((t) => t.x > layout.equalsX!);
-    expect(left).toHaveLength(5);
-    expect(right).toHaveLength(7);
+    expect(Object.keys(obj.pieces)).toHaveLength(12);
+    expect(obj.equalsX).toBeGreaterThan(0);
+    const sides = tileCountsOf(obj);
+    expect(sides.left).toEqual(counts({ x: 2, one: 3 }));
+    expect(sides.right).toEqual(counts({ one: 7 }));
     expect(describeTiles(obj, "Equation 1")).toBe(
       "Equation mat. Left side: 2 x tiles, 3 1 tiles. Right side: 7 1 tiles. Together: 2 x plus 3 equals 7. Linked to Equation 1",
     );
   });
 
-  it("is checked: sides, a link, and an empty mat that can still be found", () => {
+  it("is checked and survives Yjs, an empty mat included", () => {
     const obj = createTiles({ id: "m", position: { x: 0, y: 0 }, right: { x: 1 }, equation: "e" });
     expect(validateObject(JSON.parse(JSON.stringify(obj)), "m")).toEqual(obj);
-    expect(() => validateObject({ ...obj, right: { x: -1 } }, "m")).toThrow(DocumentFormatError);
-    // A link means nothing without a right side.
-    const { right: _r, ...plain } = obj;
-    expect(validateObject(plain, "m")).not.toHaveProperty("equation");
-    const empty = createTiles({ id: "n", position: { x: 0, y: 0 }, right: {} });
-    expect(tilesLayout(empty).width).toBeGreaterThan(0);
+    const empty = createTiles({ id: "n", position: { x: 0, y: 0 }, matLayout: "equation" });
+    expect(empty.size.width).toBeGreaterThan(0);
     expect(fromYDoc(toYDoc(docOf(obj, empty)))).toEqual(docOf(obj, empty));
   });
 });

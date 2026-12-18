@@ -1,6 +1,7 @@
 import { withValidLinks } from "./connections";
 import { isSystemLatex, rowsOf } from "../math/systemRows";
 import { DEFAULT_TILE_UNIT } from "./tiles";
+import { defaultMatSize, migrateTiles } from "./tilePieces";
 import { DEFAULT_CALCULATOR_UNIT, CALCULATOR_MAX_LINES } from "./calculator";
 import { CALCULATOR_MAX_INPUT } from "../math/calculate";
 import { DEFAULT_XBOX_UNIT } from "./xbox";
@@ -54,6 +55,9 @@ import {
   type WorkspaceDocument,
   TABLE_MAX_COLUMNS,
   TILES_MAX,
+  TILE_KINDS,
+  TILE_PIECES_MAX,
+  type TilePiece,
   XBOX_MAX,
   withoutGraphLink,
   withPages,
@@ -772,14 +776,15 @@ function object(value: unknown, path: string, expectedId: string): DocObject {
       };
     }
     case "tiles": {
-      // Six whole counts (a missing one is 0), each within the limit; the size of the 1 tile.
-      const c = o.counts === undefined ? {} : record(o.counts, `${path}.counts`);
-      const counts = (value: Json) => {
+      const unit = o.unit === undefined ? DEFAULT_TILE_UNIT : positive(o.unit, `${path}.unit`);
+      // A mat saved before Track O has counts (and a right side) and no pieces: it becomes a mat with the same tiles
+      // laid out in tidy rows as they looked (decision 18), the same way on every device that opens it.
+      const counts = (value: Json, at: string) => {
         const count = (key: string) => {
           const v = value[key];
           if (v === undefined) return 0;
           if (typeof v !== "number" || !Number.isInteger(v) || v < 0 || v > TILES_MAX)
-            fail(`${path}.counts.${key}`, `should be a whole number from 0 to ${TILES_MAX}.`);
+            fail(`${at}.${key}`, `should be a whole number from 0 to ${TILES_MAX}.`);
           return v;
         };
         return {
@@ -791,15 +796,77 @@ function object(value: unknown, path: string, expectedId: string): DocObject {
           negXx: count("negXx"),
         };
       };
+      const equation = o.equation !== undefined ? { equation: string(o.equation, `${path}.equation`) } : {};
+      const old =
+        o.pieces === undefined && (o.counts !== undefined || o.right !== undefined || o.matLayout === undefined);
+      if (old) {
+        const migrated = migrateTiles({
+          counts: counts(o.counts === undefined ? {} : record(o.counts, `${path}.counts`), `${path}.counts`),
+          ...(o.right === undefined ? {} : { right: counts(record(o.right, `${path}.right`), `${path}.right`) }),
+          unit,
+        });
+        const empty = Object.keys(migrated.pieces).length === 0;
+        return {
+          ...base,
+          type: "tiles",
+          ...migrated,
+          // An empty old set takes the size a new mat has, so it can be found and used.
+          size: empty ? defaultMatSize(unit, migrated.matLayout) : migrated.size,
+          unit,
+          ...(o.right !== undefined && o.equation !== undefined ? equation : {}),
+        };
+      }
+      const matLayout = o.matLayout === undefined ? "plain" : o.matLayout;
+      if (matLayout !== "plain" && matLayout !== "equation" && matLayout !== "area")
+        fail(`${path}.matLayout`, 'should be "plain", "equation" or "area".');
+      const rawPieces = o.pieces === undefined ? {} : record(o.pieces, `${path}.pieces`);
+      const pieces: Record<string, TilePiece> = {};
+      // Past the most a mat holds, the rest are left out (the first by id are kept), so two people adding at once never make the mat invalid.
+      for (const id of Object.keys(rawPieces).sort().slice(0, TILE_PIECES_MAX)) {
+        const p = record(rawPieces[id], `${path}.pieces.${id}`);
+        const at = `${path}.pieces.${id}`;
+        if (typeof p.kind !== "string" || !(TILE_KINDS as readonly string[]).includes(p.kind))
+          fail(`${at}.kind`, 'should be "one", "x" or "xx".');
+        if (p.sign !== "positive" && p.sign !== "negative") fail(`${at}.sign`, 'should be "positive" or "negative".');
+        const coord = (v: unknown, name: string) => {
+          if (typeof v !== "number" || !Number.isFinite(v) || Math.abs(v) > 100000)
+            fail(`${at}.${name}`, "should be a number.");
+          return v as number;
+        };
+        pieces[id] = {
+          kind: p.kind as TilePiece["kind"],
+          sign: p.sign as TilePiece["sign"],
+          x: coord(p.x, "x"),
+          y: coord(p.y, "y"),
+          turned: p.turned === true,
+        };
+      }
+      let variable: string | undefined;
+      if (o.variable !== undefined) {
+        variable = string(o.variable, `${path}.variable`);
+        if (!/^\p{L}$/u.test(variable)) fail(`${path}.variable`, "should be one letter.");
+      }
       return {
         ...base,
         type: "tiles",
-        counts: counts(c),
-        unit: o.unit === undefined ? DEFAULT_TILE_UNIT : positive(o.unit, `${path}.unit`),
-        ...(o.right === undefined ? {} : { right: counts(record(o.right, `${path}.right`)) }),
-        ...(o.right !== undefined && o.equation !== undefined
-          ? { equation: string(o.equation, `${path}.equation`) }
+        pieces,
+        matLayout,
+        ...(variable && variable !== "x" ? { variable } : {}),
+        unit,
+        size: o.size === undefined ? defaultMatSize(unit, matLayout) : size(o.size, `${path}.size`),
+        ...(matLayout === "equation"
+          ? {
+              equalsX:
+                o.equalsX === undefined
+                  ? (o.size === undefined
+                      ? defaultMatSize(unit, matLayout).width
+                      : size(o.size, `${path}.size`).width) /
+                    unit /
+                    2
+                  : finite(o.equalsX, `${path}.equalsX`),
+            }
           : {}),
+        ...equation,
       };
     }
     case "xbox": {

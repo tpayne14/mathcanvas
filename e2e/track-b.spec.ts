@@ -19,15 +19,56 @@ import { chooseKeyByName } from "./bigKeyboardKeys";
  */
 
 type Counts = { one: number; negOne: number; x: number; negX: number; xx: number; negXx: number };
-type Tiles = { id: string; type: "tiles"; counts: Counts; right?: Counts; equation?: string };
+type Piece = { kind: "one" | "x" | "xx"; sign: "positive" | "negative"; x: number; turned: boolean };
+type Tiles = {
+  id: string;
+  type: "tiles";
+  pieces: Record<string, Piece>;
+  matLayout: "plain" | "equation" | "area";
+  equalsX?: number;
+  unit: number;
+  size: { width: number; height: number };
+  equation?: string;
+};
+const X_LENGTH = 3.6;
+const KEYS = {
+  one: { positive: "one", negative: "negOne" },
+  x: { positive: "x", negative: "negX" },
+  xx: { positive: "xx", negative: "negXx" },
+} as const;
+/** The counts on a mat, or on one side of an equation mat, worked out from where the tiles lie. */
+const countsOn = (mat: Tiles, side?: "left" | "right"): Counts => {
+  const c: Counts = { one: 0, negOne: 0, x: 0, negX: 0, xx: 0, negXx: 0 };
+  for (const p of Object.values(mat.pieces)) {
+    const w = p.kind === "one" ? 1 : p.kind === "x" && p.turned ? 1 : X_LENGTH;
+    const onLeft = mat.matLayout !== "equation" || p.x + w / 2 < (mat.equalsX ?? mat.size.width / mat.unit / 2);
+    if (side === "right" ? onLeft : side === "left" && !onLeft) continue;
+    c[KEYS[p.kind][p.sign]] += 1;
+  }
+  return c;
+};
+const left = (m: Tiles) => countsOn(m, "left");
+const right = (m: Tiles) => countsOn(m, "right");
+const tileMode = (page: Page) => page.getByTestId("tile-mode");
+/** A tile command with a mat in hand opens the tile mode, which covers the command box: Escape goes back first. */
+async function leaveTileMode(page: Page) {
+  // A command just run opens the mode a moment later.
+  await tileMode(page)
+    .waitFor({ state: "visible", timeout: 500 })
+    .catch(() => {});
+  if (await tileMode(page).isVisible()) {
+    await page.keyboard.press("Escape");
+    await expect(tileMode(page)).toBeHidden();
+  }
+}
 type Box = { id: string; type: "xbox"; a: number; b: number; c: number; entries: Record<string, number> };
 type Eq = { id: string; type: "equation"; latex: string };
 
 const THEMES = ["light", "dark", "high-contrast"] as const;
 const of = async <T extends { type: string }>(page: Page, type: string) =>
   ((await boardObjects(page)) as unknown as T[]).filter((o) => o.type === type);
-const sets = async (page: Page) => (await of<Tiles>(page, "tiles")).filter((o) => !o.right);
-const mats = async (page: Page) => (await of<Tiles>(page, "tiles")).filter((o) => o.right);
+const sets = async (page: Page) => (await of<Tiles>(page, "tiles")).filter((o) => o.matLayout !== "equation");
+const mats = async (page: Page) => (await of<Tiles>(page, "tiles")).filter((o) => o.matLayout === "equation");
 const boxes = (page: Page) => of<Box>(page, "xbox");
 const equations = (page: Page) => of<Eq>(page, "equation");
 
@@ -78,10 +119,10 @@ test.describe("Track B, one input method at a time", () => {
     // Make tiles.
     await talk(page, "add two x tiles");
     await talk(page, "add three one tiles");
-    await expect.poll(async () => (await sets(page))[0]?.counts).toMatchObject({ x: 2, one: 3 });
+    await expect.poll(async () => countsOn((await sets(page))[0]!)).toMatchObject({ x: 2, one: 3 });
     await talk(page, "add a negative x tile");
     await talk(page, "remove zero pairs");
-    await expect.poll(async () => (await sets(page))[0]?.counts).toMatchObject({ x: 1, negX: 0 });
+    await expect.poll(async () => countsOn((await sets(page))[0]!)).toMatchObject({ x: 1, negX: 0 });
 
     // The equation, said and checked, then its mat.
     await talk(page, "add equation 2x plus 3 equals 7");
@@ -90,13 +131,14 @@ test.describe("Track B, one input method at a time", () => {
     await expect.poll(async () => (await equations(page)).length).toBe(1);
     await talk(page, "make an equation mat");
     await expect.poll(async () => (await mats(page)).length).toBe(1);
-    expect((await mats(page))[0]).toMatchObject({ counts: { x: 2, one: 3 }, right: { one: 7 } });
+    expect(left((await mats(page))[0]!)).toMatchObject({ x: 2, one: 3 });
+    expect(right((await mats(page))[0]!)).toMatchObject({ one: 7 });
 
     // Solve: take 3 from both sides, share into 2 equal groups, write the equation.
     await talk(page, "remove three one tiles from both sides");
-    await expect.poll(async () => (await mats(page))[0]!.right!.one).toBe(4);
+    await expect.poll(async () => right((await mats(page))[0]!).one).toBe(4);
     await talk(page, "split into 2 equal groups");
-    await expect.poll(async () => (await mats(page))[0]!.right!.one).toBe(2);
+    await expect.poll(async () => right((await mats(page))[0]!).one).toBe(2);
     await talk(page, "write the mat as an equation");
     await expect.poll(async () => (await equations(page))[0]!.latex).toBe("x=2");
 
@@ -206,17 +248,16 @@ test.describe("Track B with two switches only", () => {
     // The first Enter starts the ring; from here on only Space and Enter are pressed.
     await page.keyboard.press("Enter");
 
-    // Make tiles: Add object, Algebra tiles, Add, then two x tiles and a negative one from the bar's menus.
+    // Make a mat: Add object, Algebra tiles, Add. Its bar has Edit tiles, which opens the tile mode; Done goes back.
     await choose(page, "Dock", "Tools, part 5", "Add object", "Add object", "Add object, part 2", "Algebra tiles");
     await choose(page, "Add object", "Add object, part 3", "Add the algebra tiles");
     await expect.poll(async () => (await sets(page)).length).toBe(1);
     const tilesBar = "Algebra tiles tools";
-    await chooseFromBar(page, tilesBar, "Add tile", "Add x tile");
-    await chooseFromBar(page, tilesBar, "Add tile", "Add x tile");
-    await chooseFromBar(page, tilesBar, "Add tile", "Add negative 1 tile");
-    await expect.poll(async () => (await sets(page))[0]?.counts).toMatchObject({ x: 2, negOne: 1 });
-
-    await expect.poll(async () => (await sets(page))[0]?.counts).toMatchObject({ x: 2, negOne: 1 });
+    await chooseFromBar(page, tilesBar, "Edit tiles");
+    await expect(tileMode(page)).toBeVisible();
+    await choose(page, /^Tile mode/);
+    await chooseInParts(page, "Done");
+    await expect(tileMode(page)).toBeHidden();
 
     // The equation, typed on the big keyboard: Add object, Formula, its keyboard, six keys, Add the formula.
     await toTop(page);
@@ -237,18 +278,11 @@ test.describe("Track B with two switches only", () => {
     await choose(page, "Add object", "Add object, part 3", "Add the formula");
     await expect.poll(async () => (await equations(page)).length).toBe(1);
 
-    // The mat: Show with tiles on the equation's bar, then each move from the mat's bar.
+    // The mat: Show with tiles on the equation's bar; the tiles' moves are made in the tile mode (O2 and O3).
     await chooseFromBar(page, "Equation tools", "More", "Show with tiles");
     await expect.poll(async () => (await mats(page)).length).toBe(1);
-    expect((await mats(page))[0]).toMatchObject({ counts: { x: 2, one: 3 }, right: { one: 7 } });
-    for (let i = 0; i < 3; i++)
-      await chooseFromBar(page, tilesBar, "Take from both sides", "Take away 1 tile from both sides");
-    await expect.poll(async () => (await mats(page))[0]!.right!.one).toBe(4);
-    await chooseFromBar(page, tilesBar, "Split", "Split into 2 equal groups");
-    await expect.poll(async () => (await mats(page))[0]!.right!.one).toBe(2);
-    expect((await mats(page))[0]!.counts).toMatchObject({ x: 1, one: 0 });
-    await chooseFromBar(page, tilesBar, "Write equation");
-    await expect.poll(async () => (await equations(page))[0]!.latex).toBe("x=2");
+    expect(left((await mats(page))[0]!)).toMatchObject({ x: 2, one: 3 });
+    expect(right((await mats(page))[0]!)).toMatchObject({ one: 7 });
 
     // The quadratic, typed the same way: x, its exponent 2, out of the exponent, + 5 x + 6.
     await toTop(page);
@@ -348,16 +382,14 @@ test.describe("Track B with dwell only", () => {
       await expect(dialog.getByRole("radio", { name: kind, exact: true })).toBeChecked(slow);
     };
 
-    // Make tiles.
+    // Make a mat, and rest on Edit tiles to open the tile mode and on Done to leave it.
     await addObject("Algebra tiles");
     await rest(dialog.getByRole("button", { name: /^Add the/ }));
     await expect.poll(async () => (await sets(page)).length, slow).toBe(1);
-    await fromBar("Algebra tiles tools", "Add tile", "Add x tile");
-    await expect.poll(async () => (await sets(page))[0]!.counts.x, slow).toBe(1);
-    await fromBar("Algebra tiles tools", "Add tile", "Add x tile");
-    await expect.poll(async () => (await sets(page))[0]!.counts.x, slow).toBe(2);
-    await fromBar("Algebra tiles tools", "Add tile", "Add negative 1 tile");
-    await expect.poll(async () => (await sets(page))[0]!.counts, slow).toMatchObject({ x: 2, negOne: 1 });
+    await rest(bar("Algebra tiles tools").getByRole("button", { name: "Edit tiles", exact: true }));
+    await expect(tileMode(page)).toBeVisible(slow);
+    await rest(tileMode(page).getByRole("button", { name: "Done", exact: true }));
+    await expect(tileMode(page)).toBeHidden(slow);
 
     // 2x + 3 = 7, typed on the big keyboard by resting on its keys.
     await addObject("Formula");
@@ -368,17 +400,10 @@ test.describe("Track B with dwell only", () => {
     await rest(dialog.getByRole("button", { name: /^Add the/ }));
     await expect.poll(async () => (await equations(page)).length, slow).toBe(1);
 
-    // The mat, and its moves.
+    // The mat from the equation.
     await fromBar("Equation tools", "More", "Show with tiles");
     await expect.poll(async () => (await mats(page)).length, slow).toBe(1);
-    for (let i = 1; i <= 3; i++) {
-      await fromBar("Algebra tiles tools", "Take from both sides", "Take away 1 tile from both sides");
-      await expect.poll(async () => (await mats(page))[0]!.right!.one, slow).toBe(7 - i);
-    }
-    await fromBar("Algebra tiles tools", "Split", "Split into 2 equal groups");
-    await expect.poll(async () => (await mats(page))[0]!.right!.one, slow).toBe(2);
-    await fromBar("Algebra tiles tools", "Write equation");
-    await expect.poll(async () => (await equations(page))[0]!.latex, slow).toBe("x=2");
+    expect(right((await mats(page))[0]!)).toMatchObject({ one: 7 });
 
     // x² + 5x + 6, and its X-box.
     await addObject("Formula");
@@ -422,6 +447,7 @@ test.describe("Track B read aloud", () => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Formula", latex: "x^2+5x+6=0", x: 40, y: 40 });
     const spokenText = async () => {
+      await leaveTileMode(page);
       await page.getByRole("button", { name: "Read selected" }).click();
       const strip = page.getByTestId("reading-strip");
       await expect(strip).toBeVisible();
@@ -430,6 +456,7 @@ test.describe("Track B read aloud", () => {
       return text;
     };
     const ask = async (text: string) => {
+      await leaveTileMode(page);
       await page.getByRole("combobox", { name: "What would you like to do?" }).fill(text);
       await page.keyboard.press("Enter");
       await expect(page.getByRole("listbox", { name: "Things to do" })).toHaveCount(0);
@@ -442,7 +469,7 @@ test.describe("Track B read aloud", () => {
     expect(tiles).toContain("Algebra tiles");
     expect(tiles).toContain("2 x tiles");
     expect(tiles).toContain("3 negative 1 tiles");
-    expect(tiles).toContain("Together: 2 x minus 3");
+    expect(tiles).toContain("Equals 2 x minus 3");
 
     await ask("select equation 1");
     await ask("make an equation mat");
@@ -477,6 +504,7 @@ test.describe("Track B at the largest buttons, in every theme", () => {
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
       await expect(page.locator("html")).toHaveAttribute("data-targets", "largest");
       const ask = async (text: string) => {
+        await leaveTileMode(page);
         await page.getByRole("combobox", { name: "What would you like to do?" }).fill(text);
         await page.keyboard.press("Enter");
         await expect(page.getByRole("listbox", { name: "Things to do" })).toHaveCount(0);
@@ -488,13 +516,15 @@ test.describe("Track B at the largest buttons, in every theme", () => {
       await ask("add four one tiles to the right side");
       await ask("add a negative x tile to the right side");
       await expect.poll(async () => (await mats(page)).length).toBe(1);
+      await leaveTileMode(page);
       const matBar = page.getByRole("toolbar", { name: "Algebra tiles tools" });
       await expect(matBar).toBeVisible();
       await expectAccessible(page, testInfo, `track-b-mat-${theme}`);
-      await matBar.getByRole("button", { name: "Add to both sides", exact: true }).click();
-      await expect(page.getByRole("menuitem", { name: "Add x tile to both sides", exact: true })).toBeVisible();
-      await expectAccessible(page, testInfo, `track-b-mat-menu-${theme}`);
+      await matBar.getByRole("button", { name: "Edit tiles", exact: true }).click();
+      await expect(tileMode(page)).toBeVisible();
+      await expectAccessible(page, testInfo, `track-b-mat-mode-${theme}`);
       await page.keyboard.press("Escape");
+      await expect(tileMode(page)).toBeHidden();
 
       await ask("make an x box for x squared minus x minus 12");
       await expect.poll(async () => (await boxes(page)).length).toBe(1);

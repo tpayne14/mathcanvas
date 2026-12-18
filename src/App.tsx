@@ -43,6 +43,7 @@ import type {
   Geometry,
   Calculator,
   Graph,
+  Tiles,
   GraphFunction,
   GraphParameter,
   ObjectId,
@@ -111,6 +112,7 @@ import { setCanvasZoom } from "./ui/canvasZoom";
 import { startEditing, stopEditing } from "./ui/canvasEditing";
 import { GraphEditPanel } from "./ui/GraphEditPanel";
 import { InteractiveGraphing } from "./ui/graphing/InteractiveGraphing";
+import { TileMode } from "./ui/tiles/TileMode";
 import { GeometryMode } from "./ui/geometry/GeometryMode";
 import { SolveSteps } from "./ui/solving/SolveSteps";
 import { pasteMathIntoFields } from "./ui/math/pasteMath";
@@ -330,6 +332,8 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   const [solvingId, setSolvingId] = useState<ObjectId | null>(null);
   /** The geometry open in Geometry mode, over everything else. */
   const [geometryId, setGeometryId] = useState<ObjectId | null>(null);
+  /** The mat open in the tile mode, over everything else. */
+  const [tilesId, setTilesId] = useState<ObjectId | null>(null);
   /** The color, fill and line width new drawings get. Fills only go on boxes. */
   const [drawStyle, setDrawStyle] = useState<ObjectStyle>(DEFAULT_STYLE);
   // The Highlighter keeps its own color and width, starting yellow, so the pen's black doesn't carry over.
@@ -348,8 +352,11 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
       ? solvingId
       : null;
   const geometryOpen = geometryId && doc.objects[geometryId]?.type === "geometry" ? geometryId : null;
+  const tilesOpen = tilesId && doc.objects[tilesId]?.type === "tiles" ? tilesId : null;
+  // Choosing anything else on the board (an equation said aloud, say) leaves the tile mode.
+  if (tilesId && (inlineEdit || !(selection.length === 1 && selection[0] === tilesId))) setTilesId(null);
   /** Something covers the board and sidebar: they're out of reach until it closes. */
-  const covered = Boolean(graphing || geometryOpen);
+  const covered = Boolean(graphing || geometryOpen || tilesOpen);
   const [canvasReady, setCanvasReady] = useState(false);
   /** Text or a table being edited in place on the board (reported by the canvas). */
   const [boardEditing, setBoardEditing] = useState<"text" | "note" | "table" | null>(null);
@@ -471,7 +478,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
       if (e.key === "F6") {
         if (
           document.querySelector(
-            "dialog[open], [data-testid=interactive-graphing], [data-testid=solve-steps], [data-testid=geometry-mode]",
+            "dialog[open], [data-testid=interactive-graphing], [data-testid=solve-steps], [data-testid=geometry-mode], [data-testid=tile-mode]",
           )
         )
           return;
@@ -662,6 +669,22 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     stopEditing();
     setGeometryId(id);
     actions.select([id]);
+  };
+
+  /** Opens a mat in the tile mode (decision 2 of Track O), closing anything being typed on the board. */
+  const openTiles = (id: ObjectId) => {
+    setPlacement(null);
+    setInlineEdit(null);
+    stopEditing();
+    setTilesId(id);
+    actions.select([id]);
+  };
+
+  const closeTiles = () => {
+    setTilesId(null);
+    requestAnimationFrame(() => {
+      if (!document.activeElement || document.activeElement === document.body) canvas.current?.focus();
+    });
   };
 
   const closeGeometry = () => {
@@ -908,6 +931,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     else if (obj?.type === "calculator") startCalcEdit(id);
     else if (obj?.type === "graph") startGraphEdit(id, addFunction);
     else if (obj?.type === "geometry") openGeometry(id);
+    else if (obj?.type === "tiles") openTiles(id);
     else if (obj?.type === "system" && obj.solving?.steps.length) openSolving(id);
     else if (obj?.type === "system") {
       startInlineEdit({
@@ -1023,6 +1047,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
         obj?.type !== "system" &&
         obj?.type !== "graph" &&
         obj?.type !== "geometry" &&
+        obj?.type !== "tiles" &&
         obj?.type !== "calculator"
       )
         return;
@@ -1099,7 +1124,12 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
       const id = canvas.current?.objectAt(e.clientX, e.clientY);
       const type = id ? store.getState().doc.objects[id]?.type : undefined;
       return id &&
-        (type === "equation" || type === "system" || type === "graph" || type === "geometry" || type === "calculator")
+        (type === "equation" ||
+          type === "system" ||
+          type === "graph" ||
+          type === "geometry" ||
+          type === "tiles" ||
+          type === "calculator")
         ? id
         : null;
     };
@@ -1246,6 +1276,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
       editDetails: () => focusInSidebar(() => firstField.current ?? nameField.current),
       openGraphing: (id) => openGraphing(id),
       openGeometry: (id) => openGeometry(id),
+      openTiles: (id) => openTiles(id),
       newGeometry: () => {
         if (canvas.current) placeOnBoard(centredPlacement("geometry", canvas.current.getViewportCenter()));
       },
@@ -1688,7 +1719,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
               inert={covered}
             >
               <div className="flex flex-col gap-2">
-                <div className={geometryOpen || graphing ? "hidden" : "contents"}>
+                <div className={geometryOpen || graphing || tilesOpen ? "hidden" : "contents"}>
                   <TopCorners
                     menuItems={menuItems}
                     menuFooter={menuFooter}
@@ -1793,7 +1824,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                 </div>
                 {/* The tool style bar (for the drawing tool in hand) just above the dock, which is centered. */}
                 <div
-                  className={`flex min-w-0 flex-col items-center gap-2 ${cornersBesideDock ? "mx-auto max-w-[calc(100%-39rem)]" : ""} ${geometryOpen || graphing ? "hidden" : ""}`}
+                  className={`flex min-w-0 flex-col items-center gap-2 ${cornersBesideDock ? "mx-auto max-w-[calc(100%-39rem)]" : ""} ${geometryOpen || graphing || tilesOpen ? "hidden" : ""}`}
                 >
                   {toolStyle && !placement && tool !== "select" && canvasReady && !boardInert ? (
                     <ToolStyleBar
@@ -1835,6 +1866,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                   obj?.type !== "system" &&
                   obj?.type !== "graph" &&
                   obj?.type !== "geometry" &&
+                  obj?.type !== "tiles" &&
                   obj?.type !== "calculator"
                 )
                   return;
@@ -2048,6 +2080,28 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                   supported: reader.supported,
                   speaking: reader.speaking,
                   read: () => reader.read(textForObjects([doc.objects[graphing]!], doc)),
+                  stop: reader.stop,
+                }}
+                history={{
+                  canUndo: Boolean(lastPast),
+                  canRedo: Boolean(lastFuture),
+                  undoLabel: lastPast,
+                  redoLabel: lastFuture,
+                }}
+              />
+            ) : null}
+            {tilesOpen ? (
+              <TileMode
+                key={tilesOpen}
+                mat={doc.objects[tilesOpen] as Tiles}
+                actions={actions}
+                dark={resolved.canvasTheme === "dark"}
+                onClose={closeTiles}
+                canvas={canvas}
+                read={{
+                  supported: reader.supported,
+                  speaking: reader.speaking,
+                  read: () => reader.read(textForObjects([doc.objects[tilesOpen]!], doc)),
                   stop: reader.stop,
                 }}
                 history={{

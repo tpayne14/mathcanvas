@@ -24,27 +24,19 @@ import {
   DEFAULT_BOX_SIZE,
   DEFAULT_FONT_SIZE,
 } from "../doc/factories";
+import { matFromEquation, matLatex, tileName, tilesSpoken, DEFAULT_TILE_UNIT } from "../doc/tiles";
+import { matMove } from "../doc/tileMoves";
 import {
-  applyMatMove,
-  changeTiles,
-  matFromEquation,
-  matLatex,
-  tileName,
-  tilesSize,
-  tilesSpoken,
-  withoutZeroPairs,
-  zeroPairs,
-  DEFAULT_TILE_UNIT,
-} from "../doc/tiles";
+  addTiles,
+  allZeroPairs,
+  defaultMatSize,
+  reconcile,
+  takePairs,
+  takeTiles,
+  tileCountsOf,
+} from "../doc/tilePieces";
 import { glossaryEntry } from "../math/glossary";
-import {
-  GLOSSARY_CARD_DEFAULT_WIDTH,
-  NO_TILES,
-  NOTE_DEFAULT_SIZE,
-  pagesOf,
-  SYSTEM_FUNCTIONS_MAX,
-  XBOX_MAX,
-} from "../doc/types";
+import { GLOSSARY_CARD_DEFAULT_WIDTH, NOTE_DEFAULT_SIZE, pagesOf, SYSTEM_FUNCTIONS_MAX, XBOX_MAX } from "../doc/types";
 import { focusedFunctionOf } from "../ui/system/functionKind";
 import {
   BOX_LABELS,
@@ -104,6 +96,8 @@ export interface BoardContext {
   openGraphing(id: ObjectId): void;
   /** Opens a geometry in Geometry mode. */
   openGeometry(id: ObjectId): void;
+  /** Opens a mat in the tile mode (where tile commands are carried out by hand or by voice). */
+  openTiles(id: ObjectId): void;
   /** Adds an empty geometry in the middle of the view and opens it in Geometry mode. */
   newGeometry(): void;
   /** A new system of functions, typed in the middle of the view. */
@@ -1078,19 +1072,22 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
       };
     }
     case "addTilesSet": {
-      const size = tilesSize({ counts: NO_TILES, unit: DEFAULT_TILE_UNIT });
+      const size = defaultMatSize(DEFAULT_TILE_UNIT);
       const [added] = actions.addObjects([createTiles({ position: centred(ctx, size) })], "Added algebra tiles");
       actions.select([added!.id]);
       return {
         ok: true,
-        message: `${lastChange(ctx, "Added algebra tiles")}. Say “add two x tiles” or use the Add tile menu`,
+        message: `${lastChange(ctx, "Added algebra tiles")}. Say “add two x tiles”, or choose Edit tiles to move them by hand`,
         announce: false,
       };
     }
     case "tilesMat": {
       const chosen = selected(doc, selection);
       const equations = doc.order.map((id) => doc.objects[id]).filter((o) => o?.type === "equation");
-      const mat = chosen.length === 1 && chosen[0]!.type === "tiles" && chosen[0]!.right ? chosen[0] : undefined;
+      const mat =
+        chosen.length === 1 && chosen[0]!.type === "tiles" && chosen[0]!.matLayout === "equation"
+          ? chosen[0]
+          : undefined;
       const linked = mat?.type === "tiles" && mat.equation ? doc.objects[mat.equation] : undefined;
       const source =
         chosen.length === 1 && chosen[0]!.type === "equation"
@@ -1104,9 +1101,13 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
         if (chosen.length || equations.length > 1)
           return { ok: false, message: "Select the equation first, like “select equation 1”." };
         // No equation: an empty mat to set up with “add two x tiles to the left side”.
-        const size = tilesSize({ counts: NO_TILES, right: NO_TILES, unit: DEFAULT_TILE_UNIT });
         const [added] = actions.addObjects(
-          [createTiles({ position: centred(ctx, size), right: NO_TILES })],
+          [
+            createTiles({
+              position: centred(ctx, defaultMatSize(DEFAULT_TILE_UNIT, "equation")),
+              matLayout: "equation",
+            }),
+          ],
           "Added an equation mat",
         );
         actions.select([added!.id]);
@@ -1119,23 +1120,17 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
       const made = matFromEquation(source.latex);
       if ("error" in made) return { ok: false, message: made.error };
       if (mat?.type === "tiles") {
+        const rebuilt = reconcile(mat, made);
         actions.update(
           mat.id,
-          { counts: made.left, right: made.right, equation: source.id },
+          { pieces: rebuilt.pieces, size: rebuilt.size, equation: source.id },
           "Updated the mat from the equation",
         );
         actions.select([mat.id]);
       } else {
         const at = { x: Math.round(source.position.x), y: Math.round(source.position.y + 80) };
         const [added] = actions.addObjects(
-          [
-            createTiles({
-              position: at,
-              counts: made.left,
-              right: made.right,
-              equation: source.id,
-            }),
-          ],
+          [createTiles({ position: at, counts: made.left, right: made.right, equation: source.id })],
           `Made a mat from ${displayName(source)}`,
         );
         actions.select([added!.id]);
@@ -1144,20 +1139,23 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
     }
     case "tilesWrite": {
       const chosen = selected(doc, selection);
-      const mat = chosen.length === 1 && chosen[0]!.type === "tiles" && chosen[0]!.right ? chosen[0] : undefined;
-      if (mat?.type !== "tiles" || !mat.right)
+      const mat =
+        chosen.length === 1 && chosen[0]!.type === "tiles" && chosen[0]!.matLayout === "equation"
+          ? chosen[0]
+          : undefined;
+      if (mat?.type !== "tiles")
         return { ok: false, message: "Select an equation mat first, like “select algebra tiles 1”." };
-      const latex = matLatex({ left: mat.counts, right: mat.right });
+      const counts = tileCountsOf(mat);
+      const latex = matLatex({ left: counts.left, right: counts.right! }, mat.variable);
       const linked = mat.equation ? doc.objects[mat.equation] : undefined;
       if (linked?.type === "equation") {
         if (!actions.setLatex(linked.id, latex))
           return { ok: true, message: `${displayName(linked)} already says it`, announce: true };
         return { ok: true, message: lastChange(ctx, `Wrote ${displayName(linked)}`), announce: false };
       }
-      const size = tilesSize(mat);
       const eq = createEquation({
         latex,
-        position: { x: Math.round(mat.position.x + size.width + 40), y: mat.position.y },
+        position: { x: Math.round(mat.position.x + mat.size.width + 40), y: mat.position.y },
       });
       actions.applyChanges([
         { kind: "add", object: eq },
@@ -1168,19 +1166,22 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
     }
     case "tilesSplit": {
       const chosen = selected(doc, selection);
-      const mats = doc.order.map((id) => doc.objects[id]).filter((o) => o?.type === "tiles" && o.right);
+      const mats = doc.order
+        .map((id) => doc.objects[id])
+        .filter((o) => o?.type === "tiles" && o.matLayout === "equation");
       const mat =
         chosen.length === 1 && chosen[0]!.type === "tiles"
           ? chosen[0]
           : !chosen.length && mats.length === 1
             ? mats[0]
             : undefined;
-      if (mat?.type !== "tiles" || !mat.right)
+      if (mat?.type !== "tiles" || mat.matLayout !== "equation")
         return { ok: false, message: "Select an equation mat first, like “select algebra tiles 1”." };
-      const moved = applyMatMove({ left: mat.counts, right: mat.right }, { kind: "split", groups: command.groups });
+      const moved = matMove(mat, { kind: "split", groups: command.groups });
       if ("error" in moved) return { ok: false, message: moved.error };
-      actions.update(mat.id, { counts: moved.left, right: moved.right }, moved.said);
+      actions.update(mat.id, { pieces: moved.pieces, ...(moved.size ? { size: moved.size } : {}) }, moved.said);
       actions.select([mat.id]);
+      ctx.openTiles(mat.id);
       return {
         ok: true,
         message: `${moved.said}. Now ${tilesSpoken(moved.left)} equals ${tilesSpoken(moved.right)}`,
@@ -1201,93 +1202,104 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
               ? "Select the tiles first, like “select algebra tiles 1”."
               : "There are no tiles on the board.",
           };
-        if (target.right) {
-          const moved = applyMatMove({ left: target.counts, right: target.right }, { kind: "zeroPairs" });
+        if (target.matLayout === "equation") {
+          const moved = matMove(target, { kind: "zeroPairs" });
           if ("error" in moved) return { ok: true, message: moved.error, announce: true };
-          actions.update(target.id, { counts: moved.left, right: moved.right }, moved.said);
+          actions.update(target.id, { pieces: moved.pieces }, moved.said);
+          actions.select([target.id]);
+          ctx.openTiles(target.id);
           return { ok: true, message: lastChange(ctx, moved.said), announce: false };
         }
-        if (!zeroPairs(target.counts))
-          return { ok: true, message: "There are no zero pairs to remove", announce: true };
-        const pairs = zeroPairs(target.counts);
-        actions.update(
-          target.id,
-          { counts: withoutZeroPairs(target.counts) },
-          `Removed ${pairs} ${pairs === 1 ? "zero pair" : "zero pairs"}`,
-        );
-        return { ok: true, message: lastChange(ctx, "Removed zero pairs"), announce: false };
+        const taken = takePairs(target, allZeroPairs(target));
+        if ("error" in taken) return { ok: true, message: "There are no zero pairs to remove", announce: true };
+        actions.update(target.id, { pieces: taken.pieces }, taken.said);
+        actions.select([target.id]);
+        ctx.openTiles(target.id);
+        return { ok: true, message: lastChange(ctx, taken.said), announce: false };
       }
-      const word = tileName(command.tile, command.sign, command.count);
+      const v = target?.type === "tiles" ? (target.variable ?? "x") : "x";
+      const word = tileName(command.tile, command.sign, command.count, v);
       // With no set on the board, "add two x tiles" makes one even when something else (an equation) is selected.
       if (!target && sets.length)
         return { ok: false, message: "Select the tiles first, like “select algebra tiles 1”." };
       if (!target && command.change === "remove") return { ok: false, message: "There are no tiles on the board." };
       if (target && target.type !== "tiles") return { ok: false, message: "Select the tiles first." };
-      if (target?.type === "tiles" && target.right) {
+      if (target?.type === "tiles" && target.matLayout === "equation") {
         // A mat: tiles go on both sides (a move, checked by the solver) or on one side (setting the equation up).
         if (!command.side)
           return {
             ok: false,
             message: "On an equation mat, say which side: “add two x tiles to both sides”, or “to the left side”.",
           };
-        const mat = { left: target.counts, right: target.right };
-        const n = command.change === "add" ? command.count : -command.count;
         if (command.side === "both") {
-          const moved = applyMatMove(mat, {
+          const moved = matMove(target, {
             kind: command.change === "add" ? "addBoth" : "removeBoth",
             tile: command.tile,
             sign: command.sign,
             count: command.count,
           });
           if ("error" in moved) return { ok: false, message: moved.error };
-          actions.update(target.id, { counts: moved.left, right: moved.right }, moved.said);
+          actions.update(target.id, { pieces: moved.pieces, ...(moved.size ? { size: moved.size } : {}) }, moved.said);
           actions.select([target.id]);
+          ctx.openTiles(target.id);
           return {
             ok: true,
-            message: `${moved.said}. Now ${tilesSpoken(moved.left)} equals ${tilesSpoken(moved.right)}`,
+            message: `${moved.said}. Now ${tilesSpoken(moved.left, v)} equals ${tilesSpoken(moved.right, v)}`,
             announce: true,
           };
         }
-        const changedSide = changeTiles(command.side === "left" ? mat.left : mat.right, command.tile, command.sign, n);
+        const changedSide =
+          command.change === "add"
+            ? addTiles(target, command.tile, command.sign, command.count, command.side)
+            : takeTiles(target, command.tile, command.sign, command.count, command.side);
         if ("error" in changedSide) return { ok: false, message: changedSide.error };
         const label = `${command.change === "add" ? "Added" : "Removed"} ${command.count} ${word} ${command.change === "add" ? "to" : "from"} the ${command.side} side`;
         actions.update(
           target.id,
-          command.side === "left" ? { counts: changedSide.counts } : { right: changedSide.counts },
+          { pieces: changedSide.pieces, ...(changedSide.size ? { size: changedSide.size } : {}) },
           label,
         );
         actions.select([target.id]);
-        const now =
-          command.side === "left" ? { l: changedSide.counts, r: mat.right } : { l: mat.left, r: changedSide.counts };
+        ctx.openTiles(target.id);
+        const after = tileCountsOf({ ...target, pieces: changedSide.pieces });
         return {
           ok: true,
-          message: `${label}. Now ${tilesSpoken(now.l)} equals ${tilesSpoken(now.r)}`,
+          message: `${label}. Now ${tilesSpoken(after.left, v)} equals ${tilesSpoken(after.right!, v)}`,
           announce: true,
         };
       }
-      const changed = changeTiles(
-        target?.type === "tiles" ? target.counts : NO_TILES,
-        command.tile,
-        command.sign,
-        command.change === "add" ? command.count : -command.count,
-      );
-      if ("error" in changed) return { ok: false, message: changed.error };
       const label = `${command.change === "add" ? "Added" : "Removed"} ${command.count} ${word}`;
       if (target?.type === "tiles") {
-        actions.update(target.id, { counts: changed.counts }, label);
+        const changed =
+          command.change === "add"
+            ? addTiles(target, command.tile, command.sign, command.count)
+            : takeTiles(target, command.tile, command.sign, command.count);
+        if ("error" in changed) return { ok: false, message: changed.error };
+        actions.update(target.id, { pieces: changed.pieces, ...(changed.size ? { size: changed.size } : {}) }, label);
         actions.select([target.id]);
-      } else {
-        // No set yet: one is made with the tiles in it, as a single undo step.
-        const size = tilesSize({ counts: changed.counts, unit: DEFAULT_TILE_UNIT });
-        const [added] = actions.addObjects(
-          [createTiles({ position: centred(ctx, size), counts: changed.counts })],
-          label,
-        );
-        actions.select([added!.id]);
+        ctx.openTiles(target.id);
+        const now = tileCountsOf({ ...target, pieces: changed.pieces }).left;
+        return { ok: true, message: `${label}. Together: ${tilesSpoken(now, v)}`, announce: true };
       }
+      // No set yet: one is made with the tiles in it, as a single undo step.
+      const fresh = createTiles({ position: { x: 0, y: 0 } });
+      const made = addTiles(fresh, command.tile, command.sign, command.count);
+      if ("error" in made) return { ok: false, message: made.error };
+      const [added] = actions.addObjects(
+        [
+          {
+            ...fresh,
+            pieces: made.pieces,
+            ...(made.size ? { size: made.size } : {}),
+            position: centred(ctx, made.size ?? fresh.size),
+          },
+        ],
+        label,
+      );
+      actions.select([added!.id]);
       return {
         ok: true,
-        message: `${label}. Together: ${tilesSpoken(changed.counts)}`,
+        message: `${label}. Together: ${tilesSpoken(tileCountsOf({ ...fresh, pieces: made.pieces }).left)}`,
         announce: true,
       };
     }

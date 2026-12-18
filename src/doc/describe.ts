@@ -209,7 +209,7 @@ export function graphLinkPhrase(doc: WorkspaceDocument, obj: DocObject): string 
   if (obj.type === "equation") {
     const mats = doc.order
       .map((id) => objectOf(doc, id))
-      .filter((o) => o?.type === "tiles" && o.right && o.equation === obj.id);
+      .filter((o) => o?.type === "tiles" && o.matLayout === "equation" && o.equation === obj.id);
     const asTiles = mats.length ? `Shown as tiles on ${listPhrase(mats.map((m) => displayName(m!)))}` : "";
     const joined = effectiveLinks(doc).find((l) => l.from.object === obj.id);
     const graph = joined ? objectOf(doc, joined.to.object) : undefined;
@@ -221,7 +221,7 @@ export function graphLinkPhrase(doc: WorkspaceDocument, obj: DocObject): string 
     return eq?.type === "equation" ? `Linked to ${displayName(eq)}` : "";
   }
   if (obj.type === "tiles") {
-    const eq = obj.right && obj.equation !== undefined ? objectOf(doc, obj.equation) : undefined;
+    const eq = obj.matLayout === "equation" && obj.equation !== undefined ? objectOf(doc, obj.equation) : undefined;
     return eq?.type === "equation" ? `Linked to ${displayName(eq)}` : "";
   }
   if (obj.type !== "table") return "";

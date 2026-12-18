@@ -145,10 +145,16 @@ export function runTypedCommand(text: string, command?: BoardCommand): boolean {
  */
 export type ModeCommands = (alternatives: readonly string[]) => (BoardOutcome & { heard?: string }) | null;
 let modeCommands: ModeCommands | null = null;
+let modeFallsBack = false;
 
-/** Interactive graphing takes what's said while it's open, and gives it back when it closes. */
-export function setModeCommands(handler: ModeCommands | null) {
+/**
+ * Interactive graphing takes what's said while it's open, and gives it back when it closes. With `fallsBack`, what
+ * the mode doesn't know goes to the board's commands, as typed commands do (the tile mode: its tile commands, and
+ * "select equation 1" to leave it).
+ */
+export function setModeCommands(handler: ModeCommands | null, fallsBack = false) {
   modeCommands = handler;
+  modeFallsBack = Boolean(handler) && fallsBack;
 }
 
 type Target =
@@ -485,10 +491,12 @@ function deliver(target: Target, phrases: readonly (readonly string[])[]) {
       return;
     }
     case "board": {
-      if (modeCommands) {
+      // A mode that lets the board's commands through (the tile mode) is tried first, then the board.
+      const modeOutcome = modeCommands && commands ? modeCommands(alternatives) : null;
+      if (modeCommands && !(modeFallsBack && !modeOutcome)) {
         if (!commands)
           return fail(words, "Voice commands are turned off in Settings, so there's nowhere to put words.");
-        const outcome = modeCommands(alternatives);
+        const outcome = modeOutcome;
         if (!outcome)
           return fail(
             words,

@@ -1,4 +1,3 @@
-import { tilesSize } from "../../doc/tiles";
 import { calculatorSize } from "../../doc/calculator";
 import { xboxSize } from "../../doc/xbox";
 import { layoutText } from "./textLayout";
@@ -285,10 +284,8 @@ export function localBox(obj: DocObject): Bounds {
       const { width, height } = calculatorSize(obj.unit);
       return { minX: 0, minY: 0, maxX: width, maxY: height };
     }
-    case "tiles": {
-      const { width, height } = tilesSize(obj);
-      return { minX: 0, minY: 0, maxX: width, maxY: height };
-    }
+    case "tiles":
+      return { minX: 0, minY: 0, maxX: obj.size.width, maxY: obj.size.height };
     case "freehand":
     case "shape":
       if (obj.points.length) return boundsOfPoints(obj.points);

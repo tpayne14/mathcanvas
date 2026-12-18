@@ -9,6 +9,7 @@ import {
   type Point,
   type Shape,
 } from "../../doc/types";
+import { tilesNeed } from "../../doc/tilePieces";
 import { equationSize, localBox, rotatePoint, rotationCenter } from "./drawing";
 import { toScreen, type ScreenPoint, type Viewport } from "./viewport";
 
@@ -225,7 +226,6 @@ export const keepsProportions = (obj: DocObject) =>
   obj.type === "equation" ||
   obj.type === "system" ||
   obj.type === "geometry" ||
-  obj.type === "tiles" ||
   obj.type === "xbox" ||
   obj.type === "calculator";
 
@@ -368,9 +368,14 @@ export function resizeChange(obj: DocObject, r: Resize): ObjectChange | null {
       return update({ unit, position: tidyPoint(r.position) });
     }
     case "tiles": {
-      // Every tile grows and shrinks with the box, by the smaller stretch, about the same top left corner.
-      const unit = Math.max(8, tidy(obj.unit * Math.min(r.sx, r.sy)));
-      return update({ unit, position: tidyPoint(r.position) });
+      // A mat is a work area: resizing makes the area bigger or smaller (never so small it hides a tile), and the
+      // tiles keep their size and their places. Tiles are drawn at their own size, so nothing is stretched.
+      const needed = tilesNeed(obj);
+      const next = sized(obj.size, r);
+      return update({
+        size: { width: Math.max(next.width, needed.width), height: Math.max(next.height, needed.height) },
+        position: tidyPoint(r.position),
+      });
     }
     case "table":
       // Its writing grows and shrinks with its cells, by the smaller stretch so it still fits.

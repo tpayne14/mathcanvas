@@ -53,6 +53,12 @@ export const GEO_CONTENT_KEY = "geoContent";
 export const SHAPE_CONTENT_KEY = "shapeContent";
 /** A shape's fields stored together under SHAPE_CONTENT_KEY (before it, keys of their own). */
 export const SHAPE_CONTENT_FIELDS = ["kind", "points"] as const;
+/**
+ * A mat of tiles stores each tile under a key of its own, `piece:<id>`, holding that tile as plain JSON (replaced whole),
+ * so two people moving, adding or taking away different tiles at once both keep their change. They are read back
+ * into the object's `pieces`.
+ */
+export const PIECE_KEY_PREFIX = "piece:";
 
 export function metaOf(ydoc: Y.Doc): Y.Map<unknown> {
   return ydoc.getMap("meta");
@@ -158,8 +164,11 @@ export function objectEntries(obj: DocObject): [string, unknown][] {
     if (value === undefined) continue;
     if (obj.type === "geometry" && (key === "geoPoints" || key === "figures")) continue;
     if (obj.type === "shape" && (key === "kind" || key === "points")) continue;
+    if (obj.type === "tiles" && key === "pieces") continue;
     entries.push([key, wellFormed(value)]);
   }
+  if (obj.type === "tiles")
+    for (const [id, piece] of Object.entries(obj.pieces)) entries.push([PIECE_KEY_PREFIX + wellFormedText(id), piece]);
   if (obj.type === "geometry")
     entries.push([GEO_CONTENT_KEY, wellFormed({ geoPoints: obj.geoPoints, figures: obj.figures })]);
   if (obj.type === "shape") entries.push([SHAPE_CONTENT_KEY, wellFormed({ kind: obj.kind, points: obj.points })]);
@@ -208,6 +217,7 @@ function plainFields(ymap: Y.Map<unknown>): Record<string, unknown> {
       key === Z_KEY ||
       key === GEO_CONTENT_KEY ||
       key === SHAPE_CONTENT_KEY ||
+      key.startsWith(PIECE_KEY_PREFIX) ||
       key === "geoPoints" ||
       key === "figures"
     )
@@ -224,6 +234,17 @@ function plainFields(ymap: Y.Map<unknown>): Record<string, unknown> {
       fields.kind = kind;
       fields.points = points;
     }
+  }
+  if (fields.type === "tiles") {
+    // One key for each tile; a board saved with `pieces` whole under one key (none was) would still be read.
+    const pieces: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
+    let any = false;
+    for (const [key, value] of ymap.entries())
+      if (key.startsWith(PIECE_KEY_PREFIX)) {
+        pieces[key.slice(PIECE_KEY_PREFIX.length)] = value;
+        any = true;
+      }
+    if (any) fields.pieces = Object.fromEntries(Object.entries(pieces));
   }
   const geo = ymap.get(GEO_CONTENT_KEY);
   if (typeof geo === "object" && geo !== null && !Array.isArray(geo)) {

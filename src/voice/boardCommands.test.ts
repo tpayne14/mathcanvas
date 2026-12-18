@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { linksOf } from "../doc/connections";
 import { createEquation, createTable } from "../doc/factories";
 import { liveDoc, shownDoc } from "../doc/pages";
-import { pagesOf } from "../doc/types";
+import { reconcile, tileCountsOf } from "../doc/tilePieces";
+import { NO_TILES, pagesOf, type TileCounts, type Tiles } from "../doc/types";
 import { useSettings } from "../settings/settings";
 import { createWorkspace } from "../doc/workspace";
 import { findObjects, runBoardCommand, type BoardContext } from "./boardCommands";
@@ -57,10 +58,14 @@ describe("finding what a student named", () => {
   });
 });
 
+const left = (o: unknown) => tileCountsOf(o as Tiles).left;
+const right = (o: unknown) => tileCountsOf(o as Tiles).right;
+const six = (c: Partial<TileCounts>): TileCounts => ({ ...NO_TILES, ...c });
+
 describe("algebra tiles by voice and the command box", () => {
   const setup = () => {
     const workspace = createWorkspace();
-    const ctx = { workspace, canvas: null } as unknown as BoardContext;
+    const ctx = { workspace, canvas: null, openTiles: () => {} } as unknown as BoardContext;
     const say = (text: string) => {
       const parsed = boardCommand([text]);
       if (parsed?.kind !== "command") throw new Error(`not a command: ${text}`);
@@ -78,7 +83,8 @@ describe("algebra tiles by voice and the command box", () => {
     const result = say("add two x tiles");
     expect(result).toMatchObject({ ok: true });
     expect(sets()).toHaveLength(1);
-    expect(sets()[0]).toMatchObject({ counts: { x: 2 }, label: "Algebra tiles 1" });
+    expect(sets()[0]).toMatchObject({ label: "Algebra tiles 1" });
+    expect(left(sets()[0])).toEqual(six({ x: 2 }));
     expect(workspace.store.getState().selection).toEqual([sets()[0]!.id]);
     workspace.actions.undo();
     expect(sets()).toHaveLength(0);
@@ -90,7 +96,7 @@ describe("algebra tiles by voice and the command box", () => {
     workspace.actions.select([equation!.id]);
     expect(say("add two x tiles")).toMatchObject({ ok: true });
     expect(sets()).toHaveLength(1);
-    expect(sets()[0]).toMatchObject({ counts: { x: 2 } });
+    expect(left(sets()[0])).toEqual(six({ x: 2 }));
     // With a set on the board, another object selected is still refused: it is not clear which set is meant.
     workspace.actions.select([equation!.id]);
     expect(say("add two x tiles")).toMatchObject({ ok: false, message: expect.stringContaining("Select the tiles") });
@@ -101,9 +107,9 @@ describe("algebra tiles by voice and the command box", () => {
     say("add an x squared tile");
     const result = say("add three negative ones");
     expect(result).toMatchObject({ ok: true, message: expect.stringContaining("Together: x squared minus 3") });
-    expect(sets()[0]).toMatchObject({ counts: { xx: 1, negOne: 3 } });
+    expect(left(sets()[0])).toEqual(six({ xx: 1, negOne: 3 }));
     say("remove a negative one tile");
-    expect(sets()[0]).toMatchObject({ counts: { xx: 1, negOne: 2 } });
+    expect(left(sets()[0])).toEqual(six({ xx: 1, negOne: 2 }));
     expect(say("remove five x tiles")).toEqual({ ok: false, message: "There are no x tiles to take away." });
   });
 
@@ -113,7 +119,7 @@ describe("algebra tiles by voice and the command box", () => {
     say("add two negative x tiles");
     say("add one tile");
     expect(say("remove zero pairs")).toMatchObject({ ok: true });
-    expect(sets()[0]).toMatchObject({ counts: { x: 0, negX: 0, one: 1 } });
+    expect(left(sets()[0])).toEqual(six({ one: 1 }));
     expect(say("remove zero pairs")).toMatchObject({ ok: true, message: "There are no zero pairs to remove" });
   });
 
@@ -125,14 +131,14 @@ describe("algebra tiles by voice and the command box", () => {
     expect(say("add an x tile")).toMatchObject({ ok: false });
     expect(say("select algebra tiles 2")).toMatchObject({ ok: true });
     expect(say("add an x tile")).toMatchObject({ ok: true });
-    expect(sets().map((s) => (s.type === "tiles" ? s.counts.x : -1))).toEqual([0, 1]);
+    expect(sets().map((s) => left(s).x)).toEqual([0, 1]);
   });
 });
 
 describe("the equation mat by voice and the command box", () => {
   const setup = () => {
     const workspace = createWorkspace();
-    const ctx = { workspace, canvas: null } as unknown as BoardContext;
+    const ctx = { workspace, canvas: null, openTiles: () => {} } as unknown as BoardContext;
     const say = (text: string) => {
       const parsed = boardCommand([text]);
       if (parsed?.kind !== "command") throw new Error(`not a command: ${text}`);
@@ -156,18 +162,23 @@ describe("the equation mat by voice and the command box", () => {
     workspace.actions.select([eq.id]);
     expect(say("make a mat from the equation")).toMatchObject({ ok: true });
     expect(mats()).toHaveLength(1);
-    expect(mats()[0]).toMatchObject({ counts: { x: 2, one: 3 }, right: { one: 7 }, equation: eq.id });
+    expect(mats()[0]).toMatchObject({ equation: eq.id });
+    expect(left(mats()[0])).toEqual(six({ x: 2, one: 3 }));
+    expect(right(mats()[0])).toEqual(six({ one: 7 }));
     expect(say("remove three one tiles from both sides")).toMatchObject({ ok: true });
-    expect(mats()[0]).toMatchObject({ counts: { x: 2, one: 0 }, right: { one: 4 } });
+    expect(left(mats()[0])).toEqual(six({ x: 2 }));
+    expect(right(mats()[0])).toEqual(six({ one: 4 }));
     expect(say("split into 2 equal groups")).toMatchObject({ ok: true });
-    expect(mats()[0]).toMatchObject({ counts: { x: 1 }, right: { one: 2 } });
+    expect(left(mats()[0])).toEqual(six({ x: 1 }));
+    expect(right(mats()[0])).toEqual(six({ one: 2 }));
     // The equation follows the mat on request, and the mat is linked to it.
     expect(say("write the mat as an equation")).toMatchObject({ ok: true });
     expect(workspace.store.getState().doc.objects[eq.id]).toMatchObject({ latex: "x=2" });
     workspace.actions.undo();
     expect(workspace.store.getState().doc.objects[eq.id]).toMatchObject({ latex: "2x+3=7" });
     workspace.actions.undo();
-    expect(mats()[0]).toMatchObject({ counts: { x: 2 }, right: { one: 4 } });
+    expect(left(mats()[0])).toEqual(six({ x: 2 }));
+    expect(right(mats()[0])).toEqual(six({ one: 4 }));
   });
 
   it("refuses what the solver would not keep, and says why", () => {
@@ -177,15 +188,19 @@ describe("the equation mat by voice and the command box", () => {
     say("make a mat from the equation");
     expect(say("remove an x tile from both sides")).toMatchObject({ ok: false });
     expect(say("add two x tiles")).toMatchObject({ ok: false, message: expect.stringContaining("which side") });
-    workspace.actions.update(mats()[0]!.id, { right: { one: 8, negOne: 0, x: 0, negX: 0, xx: 0, negXx: 0 } });
+    const m = mats()[0] as Tiles;
+    workspace.actions.update(m.id, {
+      pieces: reconcile(m, { left: left(m), right: six({ one: 8 }) }).pieces,
+    });
     expect(say("split into 2 equal groups")).toMatchObject({ ok: false });
-    expect(mats()[0]).toMatchObject({ counts: { x: 2, one: 3 }, right: { one: 8 } });
+    expect(left(mats()[0])).toEqual(six({ x: 2, one: 3 }));
+    expect(right(mats()[0])).toEqual(six({ one: 8 }));
   });
 
   it("sets an empty mat up one side at a time, and writes it as a new equation", () => {
     const { say, mats, equations } = setup();
     expect(say("make an equation mat")).toMatchObject({ ok: true });
-    expect(mats()[0]).toMatchObject({ right: { one: 0 } });
+    expect(right(mats()[0])).toEqual(NO_TILES);
     say("add two x tiles to the left side");
     say("add four one tiles to the right side");
     expect(say("write the mat as an equation")).toMatchObject({ ok: true });
@@ -207,7 +222,8 @@ describe("the equation mat by voice and the command box", () => {
     say("remove three one tiles from both sides");
     workspace.actions.select([mats()[0]!.id]);
     expect(say("update the mat from the equation")).toMatchObject({ ok: true });
-    expect(mats()[0]).toMatchObject({ counts: { x: 2, one: 3 }, right: { one: 7 } });
+    expect(left(mats()[0])).toEqual(six({ x: 2, one: 3 }));
+    expect(right(mats()[0])).toEqual(six({ one: 7 }));
     workspace.actions.setLatex(eq.id, "x/2=1");
     expect(say("update the mat from the equation")).toMatchObject({ ok: false });
   });
@@ -216,7 +232,7 @@ describe("the equation mat by voice and the command box", () => {
 describe("the X-box by voice and the command box", () => {
   const setup = () => {
     const workspace = createWorkspace();
-    const ctx = { workspace, canvas: null } as unknown as BoardContext;
+    const ctx = { workspace, canvas: null, openTiles: () => {} } as unknown as BoardContext;
     const say = (text: string) => {
       const parsed = boardCommand([text]);
       if (parsed?.kind !== "command") throw new Error(`not a command: ${text}`);
@@ -299,7 +315,7 @@ describe("the X-box by voice and the command box", () => {
 describe("pages by voice and the command box", () => {
   const setup = () => {
     const workspace = createWorkspace();
-    const ctx = { workspace, canvas: null } as unknown as BoardContext;
+    const ctx = { workspace, canvas: null, openTiles: () => {} } as unknown as BoardContext;
     const say = (text: string) => {
       const parsed = boardCommand([text]);
       if (parsed?.kind !== "command") throw new Error(`not a command: ${text}`);
@@ -497,7 +513,7 @@ describe("the locked background by voice and the command box", () => {
 describe("connecting by voice and the command box (Track N)", () => {
   const setup = () => {
     const workspace = createWorkspace();
-    const ctx = { workspace, canvas: null } as unknown as BoardContext;
+    const ctx = { workspace, canvas: null, openTiles: () => {} } as unknown as BoardContext;
     const at = { x: 0, y: 0 };
     workspace.actions.addGraph({ position: at, functions: ["y=2x+1", "y=x^2"] });
     workspace.actions.addEquation({ latex: "y=3x", position: at });
@@ -553,7 +569,7 @@ describe("connecting by voice and the command box (Track N)", () => {
 describe("color commands by voice and the command box (owner follow-up, 17 December 2026)", () => {
   const setup = () => {
     const workspace = createWorkspace();
-    const ctx = { workspace, canvas: null } as unknown as BoardContext;
+    const ctx = { workspace, canvas: null, openTiles: () => {} } as unknown as BoardContext;
     const say = (text: string) => {
       const parsed = boardCommand([text]);
       if (parsed?.kind !== "command") throw new Error(`not a command: ${text}`);
