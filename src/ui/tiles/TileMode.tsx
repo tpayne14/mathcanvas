@@ -43,7 +43,6 @@ import { Button, Tooltip } from "../base";
 import { FocusFrame } from "../shell/FocusFrame";
 import { KeyHint } from "../shell/KeyHint";
 import { ModeCorners } from "../shell/ModeCorners";
-import { ModeDock, type ModeDockItem } from "../shell/ModeDock";
 import { ModeTop } from "../shell/ModeTop";
 import { useDrawerInset } from "../shell/useDrawerInset";
 import { ReadingStrip } from "../ReadingStrip";
@@ -237,6 +236,13 @@ export function TileMode({ mat, actions, dark, onClose, canvas, read, history }:
     return () => cancelAnimationFrame(frame);
   });
 
+  // The mat's board handles (resize, rotate) are hidden while the mode is open: it isn't for resizing the mat.
+  useEffect(() => {
+    const region = document.getElementById("canvas-region");
+    region?.setAttribute("data-tile-mode", "");
+    return () => region?.removeAttribute("data-tile-mode");
+  }, []);
+
   // The board zooms to this mat so it lies under its card, and goes back when this closes.
   useEffect(() => {
     const board = document.getElementById("canvas-region")?.getBoundingClientRect();
@@ -264,7 +270,7 @@ export function TileMode({ mat, actions, dark, onClose, canvas, read, history }:
     0.1,
     Math.min(
       (stageSize.width - 2 * (stageSize.width > 600 ? SIDE : MARGIN)) / mat.size.width,
-      (stageSize.height - 2 * MARGIN - trayHeight) / mat.size.height,
+      (stageSize.height - 3 * MARGIN - trayHeight) / mat.size.height,
     ),
   );
   const scale = fit * zoom;
@@ -831,18 +837,6 @@ export function TileMode({ mat, actions, dark, onClose, canvas, read, history }:
     const size = { width: Math.min(BAR_SIZE.width, Math.max(0, geo.stage.width - 16)), height: BAR_SIZE.height };
     return { ...placeTileBar(sel, size, area, avoid), width: size.width };
   })();
-  const dock: ModeDockItem[][] = [
-    [
-      {
-        id: "zero-pairs",
-        label: "Remove zero pairs",
-        icon: <CircleSlash2 size={26} aria-hidden="true" />,
-        disabled: !pairs.length,
-        onPress: removePairs,
-        buttonProps: { "data-testid": "remove-zero-pairs" },
-      },
-    ],
-  ];
   const anyX = selection.some((id) => mat.pieces[id]?.kind === "x");
 
   return (
@@ -918,7 +912,8 @@ export function TileMode({ mat, actions, dark, onClose, canvas, read, history }:
             style={{
               opacity: settled ? 1 : 0,
               width: cardW,
-              marginTop: Math.max(MARGIN, (stageSize.height - cardH - trayHeight) / 2),
+              // The same box the board's mat is zoomed into (see the zoom above), so the two lie one on the other.
+              marginTop: MARGIN + Math.max(0, (stageSize.height - 3 * MARGIN - trayHeight - cardH) / 2),
               marginBottom: MARGIN,
             }}
           >
@@ -1244,7 +1239,22 @@ export function TileMode({ mat, actions, dark, onClose, canvas, read, history }:
           </div>
         ) : null}
         <div className={`relative z-[1] flex justify-center px-3 ${phone ? "pb-[4.5rem]" : "pb-3"}`}>
-          <ModeDock label="Tile tools" testId="tile-dock" groups={dock} active="" onSelect={() => {}} />
+          <div role="group" aria-label="Tile tools" data-testid="tile-dock" className="flex items-center gap-2">
+            <Button
+              icon={<CircleSlash2 size={20} aria-hidden="true" />}
+              disabled={!pairs.length}
+              onClick={removePairs}
+              tooltip={
+                pairs.length
+                  ? "Take away every positive and negative pair that touches"
+                  : "No zero pairs are touching: put a positive and a negative tile of one kind side by side"
+              }
+              data-testid="remove-zero-pairs"
+              className="border border-line bg-bg shadow-(--mc-shadow)"
+            >
+              Remove zero pairs
+            </Button>
+          </div>
         </div>
         <ModeCorners
           zoom={{

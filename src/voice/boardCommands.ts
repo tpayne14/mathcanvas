@@ -28,7 +28,7 @@ import { matFromEquation, matLatex, tileName, tilesSpoken, DEFAULT_TILE_UNIT } f
 import { matMove } from "../doc/tileMoves";
 import {
   addTiles,
-  allZeroPairs,
+  touchingZeroPairs,
   defaultMatSize,
   reconcile,
   takePairs,
@@ -1202,16 +1202,9 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
               ? "Select the tiles first, like “select algebra tiles 1”."
               : "There are no tiles on the board.",
           };
-        if (target.matLayout === "equation") {
-          const moved = matMove(target, { kind: "zeroPairs" });
-          if ("error" in moved) return { ok: true, message: moved.error, announce: true };
-          actions.update(target.id, { pieces: moved.pieces }, moved.said);
-          actions.select([target.id]);
-          ctx.openTiles(target.id);
-          return { ok: true, message: lastChange(ctx, moved.said), announce: false };
-        }
-        const taken = takePairs(target, allZeroPairs(target));
-        if ("error" in taken) return { ok: true, message: "There are no zero pairs to remove", announce: true };
+        // The same as the mode's button (decision 10): only the pairs that touch, on any kind of mat.
+        const taken = takePairs(target, touchingZeroPairs(target));
+        if ("error" in taken) return { ok: true, message: "No zero pairs are touching", announce: true };
         actions.update(target.id, { pieces: taken.pieces }, taken.said);
         actions.select([target.id]);
         ctx.openTiles(target.id);

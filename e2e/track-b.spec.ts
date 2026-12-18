@@ -7,6 +7,7 @@ import {
   fakeRecognition,
   fakeSpeech,
   focusBoard,
+  lastAnnouncement,
   openApp,
   say,
 } from "./helpers";
@@ -122,6 +123,9 @@ test.describe("Track B, one input method at a time", () => {
     await expect.poll(async () => countsOn((await sets(page))[0]!)).toMatchObject({ x: 2, one: 3 });
     await talk(page, "add a negative x tile");
     await talk(page, "remove zero pairs");
+    await expect.poll(() => lastAnnouncement(page)).toContain("No zero pairs are touching");
+    await talk(page, "remove a negative x tile");
+    await talk(page, "remove an x tile");
     await expect.poll(async () => countsOn((await sets(page))[0]!)).toMatchObject({ x: 1, negX: 0 });
 
     // The equation, said and checked, then its mat.

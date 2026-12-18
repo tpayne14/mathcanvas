@@ -331,6 +331,17 @@ test("screenshots: the bank, a mat on the board", async ({ page }) => {
   await bank(page, "one", "negative").click();
   await bank(page, "one").click();
   await expect.poll(async () => (await pieces(page)).length).toBe(4);
+  // The board's own handles for the mat (resize corners, the rotation circle) are hidden in the mode, and the mode's
+  // mat lies on the board's mat (the zoom and the card use the same room).
+  await expect(page.locator(".mc-handles").first()).toBeHidden();
+  const outline = (await page.locator(".mc-selection-outline").first().boundingBox())!;
+  const card = (await page.getByTestId("tile-card").boundingBox())!;
+  expect(Math.abs(outline.x - card.x)).toBeLessThan(3);
+  expect(Math.abs(outline.y - card.y)).toBeLessThan(3);
+  expect(Math.abs(outline.width - card.width)).toBeLessThan(4);
+  expect(Math.abs(outline.height - card.height)).toBeLessThan(4);
+  // Zero pairs are a labelled button, unavailable until a pair touches.
+  await expect(page.getByRole("button", { name: "Remove zero pairs" })).toHaveAttribute("aria-disabled", "true");
   await page.screenshot({ path: `${SHOTS}/2-tile-mode-bank.png` });
   await page.getByRole("button", { name: "Done", exact: true }).click();
   await expect(mode(page)).toBeHidden();
