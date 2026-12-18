@@ -136,6 +136,8 @@ export function typeInto(obj: GridMath, at: CellRef, value: string): TypeResult 
     return { block: withCell(obj, at.row, at.index, { kind: "math", content: "" }), at, key: here.id };
   }
   const [first, ...rest] = pieces as [Piece, ...Piece[]];
+  // The box as it already is (a sign shown in its own box and left again): no change, and no new box after it.
+  if (here && rest.length === 0 && first.kind === here.kind && first.content === here.content) return same;
   let next = obj;
   if (here) next = withCell(next, at.row, at.index, { kind: first.kind, content: first.content });
   else next = withCellInserted(next, at.row, row.cells.length, asCell(obj, first));

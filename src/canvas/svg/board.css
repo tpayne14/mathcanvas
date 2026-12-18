@@ -975,10 +975,21 @@ rect.mc-handle-dot {
   justify-content: center;
   overflow: visible;
 }
-.mc-grid-row {
-  fill: var(--mc-math-highlight);
-  fill-opacity: 0.7;
-  stroke: none;
+/* The shade behind the writing: the row being worked on, and the box being read. The HTML layer is inverted in the dark
+   theme, so inside a block the two tokens take their light-theme values and come out dark with the rest. */
+.mc-grid-shade {
+  position: absolute;
+  background: var(--mc-math-highlight);
+  /* Partly clear, so the box lines drawn under it stay in view. */
+  opacity: 0.7;
+  pointer-events: none;
+}
+.mc-grid-shade[data-shade="reading"] {
+  background: var(--mc-selected);
+}
+.mc-board[data-theme="dark"] .mc-grid-math {
+  --mc-math-highlight: #e3eeff;
+  --mc-selected: #dbe7ff;
 }
 .mc-grid-current {
   fill: none;
@@ -988,8 +999,7 @@ rect.mc-handle-dot {
   vector-effect: non-scaling-stroke;
 }
 .mc-grid-reading {
-  fill: var(--mc-selected);
-  fill-opacity: 0.8;
+  fill: none;
   stroke: var(--mc-accent);
   stroke-width: 2;
   stroke-dasharray: 6 4;

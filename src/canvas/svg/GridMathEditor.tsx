@@ -24,7 +24,8 @@ export interface GridMathEditorProps {
   at: CellRef;
   /** The block changed: `coalesce` joins a run of typing in one box into one undo step. */
   onChange(next: GridMath, coalesce: string): boolean;
-  onMove(to: CellRef): void;
+  /** `say`: said aloud (moving by key), not for the box a sign advanced to, which the typing already says. */
+  onMove(to: CellRef, say?: boolean): void;
   /** `byKeyboard`: finished with the keyboard, so the focus goes back to the board. */
   onFinish(byKeyboard: boolean): void;
 }
@@ -77,12 +78,12 @@ export function GridMathEditor(props: GridMathEditorProps) {
     el.mathVirtualKeyboardPolicy = bigKeyboardChosen() ? "manual" : "auto";
     const current = () => latest.current;
     /** Shows the box at `to` in the field, the caret at its end, and tells the board. */
-    const show = (to: CellRef) => {
+    const show = (to: CellRef, say = true) => {
       where.current = to;
       el.mode = "math";
       el.value = shown(cellOf(working.current, to.row, to.index));
       el.position = el.lastOffset;
-      current().onMove(to);
+      current().onMove(to, say);
     };
     const onInput = () => {
       const a = where.current;
@@ -92,7 +93,7 @@ export function GridMathEditor(props: GridMathEditorProps) {
       if (current().onChange(r.block, `grid:${b.id}:${r.key ?? "new"}`)) {
         working.current = r.block;
         // A sign closed the term: the writing goes on in the next box.
-        if (r.at.row !== a.row || r.at.index !== a.index) show(r.at);
+        if (r.at.row !== a.row || r.at.index !== a.index) show(r.at, false);
       } else {
         // Refused (no room): the box goes back to what it held.
         el.value = shown(cellOf(b, a.row, a.index));

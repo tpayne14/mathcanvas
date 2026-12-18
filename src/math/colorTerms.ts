@@ -170,6 +170,11 @@ export function likeTermGroups(latex: string): string[][] {
   return [...groups.values()].filter((g) => g.length >= 2);
 }
 
+/** One term colored and lined by its kind (0, 1 or 2); a later kind is left plain. */
+export function colorTerm(body: string, kind: number, palette: TermPalette): string {
+  return wrap(body, kind, palette);
+}
+
 function wrap(body: string, kind: number, palette: TermPalette): string {
   const color = palette.kinds[kind];
   if (color === undefined) return body;

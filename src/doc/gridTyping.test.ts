@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { describeGridMath, describeGridMathBoxes, boxBeingRead } from "./gridReading";
 import { isTall, createGridMath, newCell, newRows } from "./gridMath";
 import { backspaceEmpty, deleteEmpty, enterRow, splitTerms, textOf, typeInto } from "./gridTyping";
 import type { GridMath } from "./types";
@@ -98,6 +99,10 @@ describe("typing into a box", () => {
     const r = typeInto(block([["2x", "+"]]), { row: 0, index: 1 }, "");
     expect(r.block.gridRows[0]!.cells[1]).toMatchObject({ kind: "math", content: "" });
   });
+  it("a sign box left as it is makes no new box after it", () => {
+    const b = block([["2x", "+", "3"]]);
+    expect(typeInto(b, { row: 0, index: 1 }, "+").block).toBe(b);
+  });
   it("nothing changes for the same writing", () => {
     const b = block([["2x"]]);
     expect(typeInto(b, { row: 0, index: 0 }, "2x").block).toBe(b);
@@ -145,5 +150,37 @@ describe("Backspace, Delete and Enter", () => {
     const r = enterRow(b, { row: 0, index: 0 })!;
     expect(r.block.gridRows.map((x) => x.cells[0]!.content)).toEqual(["a", "", "b"]);
     expect(enterRow(block([["a"], [""]]), { row: 1, index: 0 })).toBeNull();
+  });
+});
+
+describe("reading box by box (P3)", () => {
+  const two = () =>
+    block([
+      ["2x", "+", "3", "=", "7"],
+      ["2x", "=", "4"],
+    ]);
+  it("says each written box with its place in the words", () => {
+    const { text, boxes } = describeGridMathBoxes(two());
+    expect(text).toBe("Grid math, 2 rows. Row 1: 2 x, plus, 3, equals, 7. Row 2: 2 x, equals, 4");
+    expect(boxes).toHaveLength(8);
+    expect(text.slice(boxes[1]!.start, boxes[1]!.end)).toBe("plus");
+    expect(text.slice(boxes[5]!.start, boxes[5]!.end)).toBe("2 x");
+    expect(describeGridMath(two())).toBe(text);
+  });
+  it("finds the box a word being said is in, even inside a longer reading", () => {
+    const b = two();
+    const { text, boxes } = describeGridMathBoxes(b);
+    const reading = `Grid math. ${text}`;
+    const at = reading.indexOf(text);
+    expect(boxBeingRead([b], reading, at + boxes[3]!.start)).toEqual({ id: b.id, cellId: b.gridRows[0]!.cells[3]!.id });
+    expect(boxBeingRead([b], reading, at + boxes[6]!.start)).toEqual({ id: b.id, cellId: b.gridRows[1]!.cells[1]!.id });
+    // On the comma between two boxes the one just said stays lit; before the block's words, none.
+    expect(boxBeingRead([b], reading, at + boxes[0]!.end + 1)?.cellId).toBe(b.gridRows[0]!.cells[0]!.id);
+    expect(boxBeingRead([b], reading, 2)).toBeNull();
+    expect(boxBeingRead([b], "Something else entirely", 3)).toBeNull();
+  });
+  it("skips empty boxes and says an empty block", () => {
+    expect(describeGridMathBoxes(block([[""]]))).toEqual({ text: "Grid math, empty", boxes: [] });
+    expect(describeGridMathBoxes(block([["a", "", "b"]])).boxes).toHaveLength(2);
   });
 });
