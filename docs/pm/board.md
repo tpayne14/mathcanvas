@@ -38,7 +38,6 @@ Decisions and blockers only the owner can clear. Each says what it holds up.
 
 ## In progress
 
-- **The owner's third list of 17 December 2026** (T1 to T50, sorted in [`owner-list-2026-12-17.md`](owner-list-2026-12-17.md)): claimed 17 December 2026 by https://claude.ai/code/session_01DrsTcgVg3kd89gcrtD5GRr, built batch by batch with Sonnet subagents (batches T-A to T-D, plans P15 to P18). The Sonnet worker: please leave these items alone. T40 (ModMath) is for the Opus planner, above.
 - **Republish needed (for a session that can reach the published pages):** the teacher page and the prototype. The owner's list (16 and 17 December 2026) changed both files in many batches: the command box is now "What would you like to do?", Shapes joined the drawing tools in the dock, and the teacher page has new items and "can do today" entries (sticky notes, grid snap, System of Equations, glossary cards, table swap and more). This session can't reach them. Republish both, then remove this line.
 
 ---
@@ -56,6 +55,8 @@ After Track N, Phase 3 stays on hold until the owner finishes testing; the worke
 ---
 
 ## Done
+
+- **The owner's third list of 17 December 2026**, 18 December 2026 (session https://claude.ai/code/session_01DrsTcgVg3kd89gcrtD5GRr): T1 to T50 in [`owner-list-2026-12-17.md`](owner-list-2026-12-17.md) are built (batches T-A to T-D, plans P15 to P18, then an eye gaze and zoom label polish), except T40 (ModMath), which waits for the Opus planner under "Needs a plan". T14 was answered (Alt+Tab belongs to the operating system; F6 stays). CI is green on 7556102. Known limit: on a board narrower than about 900 px (an iPad with a drawer open at Eye gaze's largest buttons) the big keyboard still spans the page, over the drawer.
 
 - **Owner follow-ups of 17 December 2026 (2)** (2026-12-17): one geometry shape's own color (already in Geometry mode; now tested) and color by voice and command box ("make it red", "color it blue", "change the color to green") for shapes, lines, pen strokes, text, geometry objects and shapes, with polite answers.
 - **Owner follow-ups of 17 December 2026** (session https://claude.ai/code/session_01DrsTcgVg3kd89gcrtD5GRr): a geometry object's context bar has color options that color all its shapes (item 17), and choosing a motor profile alone makes the big keyboard available (item 38). No voice color command for shapes exists yet, so "make it red" was not added.
