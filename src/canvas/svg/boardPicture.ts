@@ -4,7 +4,7 @@ import { hasInlineMath } from "../../doc/inlineMath";
 import type { DocObject, GridMath, TextBlock } from "../../doc/types";
 export { copiedObjects } from "../../doc/clipboard";
 import { boundsOfObjects, localBox, rotationCenter } from "./drawing";
-import { BOX_LINE_OPACITY, fontSizeOf, layoutOf } from "../../doc/gridMath";
+import { BOX_LINE_COLOR, fontSizeOf, layoutOf } from "../../doc/gridMath";
 
 /**
  * "Copy to clipboard as PNG" and "as SVG" on MathCanvas's own board (the board-only part of 1.8, the owner's
@@ -117,18 +117,17 @@ async function textWithMathCopy(obj: TextBlock, parent: HTMLElement, fonts: Font
 
 /**
  * A block of grid math as a picture of itself (Track P, decision 13): its faint box lines, as the board draws them (the
- * block's ink at the same opacity, so a printed page keeps the boxes), and what is written in each box as a picture of
+ * same one faint color, so a printed page keeps the boxes), and what is written in each box as a picture of
  * itself at the box.
  */
 async function gridMathCopy(obj: GridMath, parent: HTMLElement): Promise<string> {
   const layout = layoutOf(obj);
   const font = fontSizeOf(obj.box);
-  const ink = escapeAttr(obj.style.stroke);
   const lines = layout.rows.flatMap((row) =>
     row.cells.map(
       (cell) =>
         `<rect x="${num(obj.position.x + cell.x)}" y="${num(obj.position.y + cell.y)}" width="${num(cell.width)}" ` +
-        `height="${num(cell.height)}" fill="none" stroke="${ink}" stroke-opacity="${BOX_LINE_OPACITY}" stroke-width="1"/>`,
+        `height="${num(cell.height)}" fill="none" stroke="${BOX_LINE_COLOR}" stroke-width="1" shape-rendering="crispEdges"/>`,
     ),
   );
   const writing = await Promise.all(

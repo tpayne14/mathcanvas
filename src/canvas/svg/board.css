@@ -968,6 +968,11 @@ rect.mc-handle-dot {
 .mc-grid-math {
   pointer-events: none;
 }
+/* Every box line is the same faint line (Track P, decision 13), from a token. The dark theme inverts the drawing layer,
+   so the layer paints the token's pre-inverted twin. */
+[data-part="boxes"] [data-part="cell"] {
+  stroke: var(--mc-box-line-drawn);
+}
 .mc-grid-cell {
   position: absolute;
   display: flex;

@@ -40,23 +40,24 @@ High contrast is white and yellow on black, with 7:1 contrast for all text, soli
 
 Every color is a role, not a hue: components use `--mc-accent`, never `#1d4ed8`. Each theme sets every role itself, and the test fails if a theme leaves one out.
 
-| Role                     | Token                  | Used for                                                            | Must reach                                    |
-| ------------------------ | ---------------------- | ------------------------------------------------------------------- | --------------------------------------------- |
-| Background               | `bg`                   | The board and the page                                              | —                                             |
-| Surface                  | `surface`, `surface-2` | Bars, panels and fields; hover, and a panel inside a panel          | —                                             |
-| Text                     | `fg`                   | Text and icons                                                      | 4.5:1 (7:1 in high contrast)                  |
-| Secondary text           | `muted`                | Hints, captions, labels                                             | 4.5:1 (7:1)                                   |
-| Control edge             | `border`               | The edge of anything that can be pressed or typed in                | 3:1 against what's around it                  |
-| Divider                  | `line`                 | Lines between areas                                                 | Decoration: never a control's only edge       |
-| Board grid               | `gridline`, `dot`      | The board's grid and dots                                           | Decoration                                    |
-| Accent                   | `accent`, `accent-fg`  | The main action, links, the selection's outline; text on the accent | 4.5:1 as text, 3:1 as an edge                 |
-| Selected fill            | `selected`             | Behind something selected or pressed                                | Decoration: always with an outline or a check |
-| Focus                    | `focus`                | The focus ring                                                      | 3:1 against every background                  |
-| Danger                   | `danger`               | Errors and deleting                                                 | 4.5:1 (7:1)                                   |
-| Correct                  | `ok`, `ok-bg`          | "That's right" beside a step                                        | 4.5:1 (7:1)                                   |
-| Check this               | `warn`, `warn-bg`      | "Check this step"                                                   | 4.5:1 (7:1)                                   |
-| Color-coded terms (2.19) | `term-x`, `term-c`     | Letters and numbers in an equation                                  | 4.5:1 (7:1)                                   |
-| Message                  | `toast-bg`, `toast-fg` | Short messages that come and go                                     | 4.5:1 (7:1)                                   |
+| Role                     | Token                        | Used for                                                                   | Must reach                                                                                         |
+| ------------------------ | ---------------------------- | -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Background               | `bg`                         | The board and the page                                                     | —                                                                                                  |
+| Surface                  | `surface`, `surface-2`       | Bars, panels and fields; hover, and a panel inside a panel                 | —                                                                                                  |
+| Text                     | `fg`                         | Text and icons                                                             | 4.5:1 (7:1 in high contrast)                                                                       |
+| Secondary text           | `muted`                      | Hints, captions, labels                                                    | 4.5:1 (7:1)                                                                                        |
+| Control edge             | `border`                     | The edge of anything that can be pressed or typed in                       | 3:1 against what's around it                                                                       |
+| Divider                  | `line`                       | Lines between areas                                                        | Decoration: never a control's only edge                                                            |
+| Board grid               | `gridline`, `dot`            | The board's grid and dots                                                  | Decoration                                                                                         |
+| Grid math box lines      | `box-line`, `box-line-drawn` | The faint lines between a grid math block's boxes (one line, never darker) | 3:1 (`box-line-drawn` is what the inverted dark and high-contrast drawing layer paints to show it) |
+| Accent                   | `accent`, `accent-fg`        | The main action, links, the selection's outline; text on the accent        | 4.5:1 as text, 3:1 as an edge                                                                      |
+| Selected fill            | `selected`                   | Behind something selected or pressed                                       | Decoration: always with an outline or a check                                                      |
+| Focus                    | `focus`                      | The focus ring                                                             | 3:1 against every background                                                                       |
+| Danger                   | `danger`                     | Errors and deleting                                                        | 4.5:1 (7:1)                                                                                        |
+| Correct                  | `ok`, `ok-bg`                | "That's right" beside a step                                               | 4.5:1 (7:1)                                                                                        |
+| Check this               | `warn`, `warn-bg`            | "Check this step"                                                          | 4.5:1 (7:1)                                                                                        |
+| Color-coded terms (2.19) | `term-x`, `term-c`           | Letters and numbers in an equation                                         | 4.5:1 (7:1)                                                                                        |
+| Message                  | `toast-bg`, `toast-fg`       | Short messages that come and go                                            | 4.5:1 (7:1)                                                                                        |
 
 - **Color-coded terms always carry a second cue:** letters get a solid underline and numbers a dotted one, so they still read in grayscale and for color-blind students.
 - **Correct and "check this" always carry words and an icon** (✓ "That's right", "Check this step"), never just green or orange.

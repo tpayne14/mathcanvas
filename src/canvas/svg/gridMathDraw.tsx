@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
-import { BOX_LINE_OPACITY, layoutOf } from "../../doc/gridMath";
+import { layoutOf } from "../../doc/gridMath";
 import type { GridMath } from "../../doc/types";
 
-/** The block's faint box lines, drawn in the board's SVG (inside the object's own group, from its position). */
+/** The block's faint box lines (one token color, painted in board.css), drawn in the board's SVG (inside the object's own group, from its position). */
 export function drawGridMath(obj: GridMath): ReactNode {
   const layout = layoutOf(obj);
   return (
@@ -18,9 +18,8 @@ export function drawGridMath(obj: GridMath): ReactNode {
             width={cell.width}
             height={cell.height}
             fill="none"
-            stroke={obj.style.stroke}
-            strokeOpacity={BOX_LINE_OPACITY}
             strokeWidth={1}
+            shapeRendering="crispEdges"
             vectorEffect="non-scaling-stroke"
           />
         )),

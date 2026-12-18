@@ -264,10 +264,41 @@ test.describe("grid math, step P3", () => {
     const [src] = await page.evaluate(() => (window as unknown as { __atPrint: string[] }).__atPrint);
     const svg = decodeURIComponent(src!.slice(src!.indexOf(",") + 1));
     // A faint line round each of the 8 boxes (and the 2 empty ones to make the rows even are not drawn), and the writing.
-    expect((svg.match(/stroke-opacity="0\.55"/g) ?? []).length).toBe(8);
+    expect((svg.match(/stroke="#8a8f9a"/g) ?? []).length).toBe(8);
     expect((svg.match(/<image /g) ?? []).length).toBe(8);
     await page.emulateMedia({ media: "print" });
     await page.screenshot({ path: `${shots}/p3-print-preview.png` });
     await page.emulateMedia({ media: "screen" });
   });
+});
+
+test.describe("grid math, Part 0: one faint box line in every theme", () => {
+  const shots = "/tmp/claude-0/s/618840262453/scratchpad/track-p";
+  for (const theme of ["light", "dark", "high-contrast"]) {
+    test(`every box line is the same faint line, ${theme} theme`, async ({ page }) => {
+      await page.addInitScript((value) => {
+        const key = "mathcanvas-settings";
+        const saved = JSON.parse(localStorage.getItem(key) ?? '{"state":{},"version":16}');
+        saved.state = { ...saved.state, theme: value, colorTerms: true };
+        localStorage.setItem(key, JSON.stringify(saved));
+      }, theme);
+      await openApp(page);
+      await page.getByRole("button", { name: "Grid math", exact: true }).click();
+      await writeAt(page, 300, 250);
+      await page.keyboard.type("2x+3=7");
+      await page.keyboard.press("Enter");
+      await page.keyboard.type("2x=4");
+      await expect.poll(async () => (await blocks(page)).length).toBe(1);
+      await page.screenshot({ path: `${shots}/p0-${theme}-writing.png` });
+      // Every box rectangle is painted with the one token, whichever side of the block it is on.
+      const strokes = await page.evaluate(() =>
+        [...document.querySelectorAll('[data-part="cell"]')].map((e) => getComputedStyle(e).stroke),
+      );
+      expect(new Set(strokes).size).toBe(1);
+      expect(await page.evaluate(() => [...document.querySelectorAll('[data-part="cell"]')].length)).toBeGreaterThan(5);
+      await page.keyboard.press("Escape");
+      await expect(page.locator(".mc-grid-editor")).toHaveCount(0);
+      await page.screenshot({ path: `${shots}/p0-${theme}-rest.png` });
+    });
+  }
 });

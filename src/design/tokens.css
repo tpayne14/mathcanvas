@@ -20,6 +20,8 @@
   --mc-line: #d3d8e0; /* dividers between areas (decoration) */
   --mc-gridline: #e6e9ef; /* the board's grid (decoration) */
   --mc-dot: #d9dde5; /* the board's dot grid (decoration) */
+  --mc-box-line: #8a8f9a; /* grid math's box lines (Track P): one faint line, 3:1 against the board, always lighter than the writing */
+  --mc-box-line-drawn: #8a8f9a; /* what the board's drawing layer paints to show --mc-box-line (the dark theme inverts that layer) */
   --mc-accent: #1d4ed8; /* the main action, links, and the selection's outline */
   --mc-accent-fg: #ffffff; /* text and icons on the accent */
   --mc-selected: #dbe7ff; /* the fill behind something selected or pressed; always with a border or a check too */
@@ -107,6 +109,8 @@
   --mc-line: #343a46;
   --mc-gridline: #232832;
   --mc-dot: #2a2f3a;
+  --mc-box-line: #767676;
+  --mc-box-line-drawn: #8a8a8a; /* inverts to --mc-box-line */
   --mc-accent: #8ab4ff;
   --mc-accent-fg: #0b1220;
   --mc-selected: #213a63;
@@ -147,6 +151,8 @@
   --mc-line: #ffffff;
   --mc-gridline: #3a3a3a;
   --mc-dot: #333333;
+  --mc-box-line: #8c8c8c;
+  --mc-box-line-drawn: #717171; /* inverts to --mc-box-line (high contrast draws dark as the dark theme does) */
   --mc-accent: #ffff00;
   --mc-accent-fg: #000000;
   --mc-selected: #00307a;

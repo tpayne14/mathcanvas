@@ -80,6 +80,8 @@ const EDGE_PAIRS: [string, string][] = [
   ["focus", "surface-2"],
   ["focus", "selected"],
   ["danger", "bg"],
+  // Grid math's box lines (Track P): faint, but a line that shows where each term goes.
+  ["box-line", "bg"],
 ];
 
 const COLOR_NAMES = [...light.keys()].filter((name) => parseHex(light.get(name)!));
@@ -126,6 +128,22 @@ describe("design tokens", () => {
 
   it("makes Largest at least 64px, for eye gaze and head pointers (roadmap 2.3)", () => {
     expect(rem(rules.get(':root[data-targets="largest"]')!.get("--mc-size-target"))).toBeGreaterThanOrEqual(64);
+  });
+});
+
+describe("grid math's box lines", () => {
+  // The dark and high-contrast boards draw in an inverted layer (filter: invert(93%)), which turns a grey c into
+  // 237.15 - 0.86c, so the layer paints the twin that comes out as the token.
+  it.each(["dark", "high-contrast"] as const)(
+    "are painted in the %s theme as the twin that inverts to the token",
+    (theme) => {
+      const drawn = parseHex(color(theme, "box-line-drawn"))!;
+      const shown = parseHex(color(theme, "box-line"))!;
+      drawn.forEach((d, i) => expect(Math.abs(237.15 - 0.86 * d - shown[i]!)).toBeLessThan(3));
+    },
+  );
+  it("is plainly the same in the light theme", () => {
+    expect(color("light", "box-line-drawn")).toBe(color("light", "box-line"));
   });
 });
 

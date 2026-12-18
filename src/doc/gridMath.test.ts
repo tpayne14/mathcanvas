@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { contrastRatio } from "../design/contrast";
+import tokensCss from "../design/tokens.css?raw";
 import {
   boxAt,
-  BOX_LINE_OPACITY,
+  BOX_LINE_COLOR,
   boxCorner,
   boxFor,
   cellAtPoint,
@@ -266,18 +268,9 @@ describe("checking and reading", () => {
 });
 
 describe("the faint box lines", () => {
-  it("are at least 3:1 against the board in the block's ink (black on white)", () => {
-    const channel = (c: number) => {
-      const v = c / 255;
-      return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-    };
-    const luminance = (v: number) => channel(v) * 0.2126 + channel(v) * 0.7152 + channel(v) * 0.0722;
-    // The ink at BOX_LINE_OPACITY over white: the darkest ink is the worst case for how faint the line looks, the
-    // lightest ink that a board can have (still readable) is the worst case for the ratio.
-    for (const ink of [0, 30, 60]) {
-      const line = Math.round(255 - BOX_LINE_OPACITY * (255 - ink));
-      const ratio = (luminance(255) + 0.05) / (luminance(line) + 0.05);
-      expect(ratio, `ink ${ink}`).toBeGreaterThanOrEqual(3);
-    }
+  it("are one color, the light token's, at least 3:1 against the white board (print keeps it)", () => {
+    const token = /--mc-box-line:\s*(#[0-9a-f]{6})/i.exec(tokensCss)?.[1];
+    expect(BOX_LINE_COLOR.toLowerCase()).toBe(token?.toLowerCase());
+    expect(contrastRatio(BOX_LINE_COLOR, "#ffffff")).toBeGreaterThanOrEqual(3);
   });
 });

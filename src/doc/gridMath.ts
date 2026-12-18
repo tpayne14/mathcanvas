@@ -35,10 +35,12 @@ export interface BoxRect {
 export const DEFAULT_GRID_MATH_FONT_SIZE = 28;
 
 /**
- * Box lines are the block's ink at this share (the board shows them faint, never gone). Black ink at this share over
- * the white board is at least 3:1, as lines that carry meaning need (gridMath.test.ts checks it).
+ * Every box line is one faint line, the same everywhere in a block (the lines between boxes as light as its outer edge),
+ * painted from a token and not from the block's ink, so the writing is always the boldest thing. This is the light theme's
+ * `--mc-box-line`, which prints on white (3:1 against it, as lines that carry meaning need); the board's other themes
+ * have their own values in `tokens.css` (checked in `tokens.test.ts`).
  */
-export const BOX_LINE_OPACITY = 0.55;
+export const BOX_LINE_COLOR = "#8a8f9a";
 
 /** Padding on each side of a term in its box, as a share of the text size. */
 const PAD = 0.3;
