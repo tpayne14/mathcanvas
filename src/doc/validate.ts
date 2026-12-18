@@ -5,6 +5,8 @@ import { defaultMatSize, migrateTiles } from "./tilePieces";
 import { DEFAULT_CALCULATOR_UNIT, CALCULATOR_MAX_LINES } from "./calculator";
 import { CALCULATOR_MAX_INPUT } from "../math/calculate";
 import { DEFAULT_XBOX_UNIT } from "./xbox";
+import { boxFor, DEFAULT_GRID_MATH_FONT_SIZE } from "./gridMath";
+import { generateKeyBetween } from "fractional-indexing";
 import {
   DEFAULT_EQUATION_FONT_SIZE,
   DEFAULT_FONT_SIZE,
@@ -71,6 +73,13 @@ import {
   GLOSSARY_CARD_MAX_WIDTH,
   GLOSSARY_CARD_MIN_WIDTH,
   type NoteColor,
+  GRID_CELL_KINDS,
+  GRID_MATH_MAX_CELLS,
+  GRID_MATH_MAX_CONTENT,
+  GRID_MATH_MAX_ROWS,
+  GRID_MATH_MAX_SPAN,
+  type GridCell,
+  type GridRow,
 } from "./types";
 import { canLink, webLink } from "./links";
 import { constraintFits, isConstraintKind } from "../math/geoConstraints";
@@ -913,6 +922,73 @@ function object(value: unknown, path: string, expectedId: string): DocObject {
         input: o.input === undefined ? "" : string(o.input, `${path}.input`).slice(0, CALCULATOR_MAX_INPUT),
         unit: o.unit === undefined ? DEFAULT_CALCULATOR_UNIT : positive(o.unit, `${path}.unit`),
       };
+    }
+    case "gridMath": {
+      const box = o.box === undefined ? boxFor(DEFAULT_GRID_MATH_FONT_SIZE) : size(o.box, `${path}.box`);
+      if (box.width < 8 || box.height < 8) fail(`${path}.box`, "should be at least 8 by 8.");
+      const rowsIn = Array.isArray(o.gridRows) ? o.gridRows : fail(`${path}.gridRows`, "should be a list of rows.");
+      if (!rowsIn.length || rowsIn.length > GRID_MATH_MAX_ROWS)
+        fail(`${path}.gridRows`, `should have 1 to ${GRID_MATH_MAX_ROWS} rows.`);
+      const seenRows = new Set<string>();
+      const read: { row: GridRow; at: number }[] = [];
+      rowsIn.forEach((r: unknown, at: number) => {
+        const row = record(r, `${path}.gridRows[${at}]`);
+        const rowId = string(row.id, `${path}.gridRows[${at}].id`);
+        if (seenRows.has(rowId)) return;
+        seenRows.add(rowId);
+        const cellsIn = Array.isArray(row.cells) ? row.cells : [];
+        const seenCells = new Set<string>();
+        const cells: GridCell[] = cellsIn.slice(0, GRID_MATH_MAX_CELLS).map((c: unknown, i: number) => {
+          const cell = record(c, `${path}.gridRows[${at}].cells[${i}]`);
+          let cellId = string(cell.id, `${path}.gridRows[${at}].cells[${i}].id`);
+          while (seenCells.has(cellId)) cellId += "-";
+          seenCells.add(cellId);
+          const kind = cell.kind === undefined ? "math" : cell.kind;
+          if (typeof kind !== "string" || !(GRID_CELL_KINDS as readonly string[]).includes(kind))
+            fail(`${path}.gridRows[${at}].cells[${i}].kind`, 'should be "math", "sign" or "text".');
+          const span = cell.span === undefined ? 1 : cell.span;
+          if (typeof span !== "number" || !Number.isInteger(span) || span < 1 || span > GRID_MATH_MAX_SPAN)
+            fail(
+              `${path}.gridRows[${at}].cells[${i}].span`,
+              `should be a whole number from 1 to ${GRID_MATH_MAX_SPAN}.`,
+            );
+          return {
+            id: cellId,
+            kind: kind as GridCell["kind"],
+            content:
+              cell.content === undefined
+                ? ""
+                : string(cell.content, `${path}.gridRows[${at}].cells[${i}].content`).slice(0, GRID_MATH_MAX_CONTENT),
+            span,
+          };
+        });
+        let key: string | null = typeof row.key === "string" ? row.key : null;
+        try {
+          if (key !== null) generateKeyBetween(key, null);
+        } catch {
+          key = null;
+        }
+        read.push({ row: { id: rowId, key: key ?? "", cells }, at });
+      });
+      // Rows by their key (a missing or malformed one last, by where it was), then by id, as objects are by `z`.
+      read.sort((a, b) => {
+        if (a.row.key !== b.row.key) {
+          if (!a.row.key) return 1;
+          if (!b.row.key) return -1;
+          return a.row.key < b.row.key ? -1 : 1;
+        }
+        if (!a.row.key) return a.at - b.at;
+        return a.row.id < b.row.id ? -1 : a.row.id > b.row.id ? 1 : 0;
+      });
+      // Every row gets a key of its own that sorts where it is: a row with none (a hand-made file) is given one.
+      const gridRows: GridRow[] = [];
+      for (const { row } of read) {
+        let key = row.key;
+        const before = gridRows.at(-1)?.key ?? null;
+        if (!key || (before !== null && key <= before)) key = generateKeyBetween(before, null);
+        gridRows.push(key === row.key ? row : { ...row, key });
+      }
+      return { ...base, type: "gridMath", box, gridRows };
     }
     case "frame": {
       // A frame is never in a frame, and can't be turned.

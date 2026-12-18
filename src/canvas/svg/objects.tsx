@@ -17,6 +17,7 @@ import {
   type Calculator,
 } from "../../doc/types";
 import { noteColor } from "../../doc/palette";
+import { drawGridMath } from "./gridMathDraw";
 import { MatArea, TileHatch, TilePieces } from "./tileDrawing";
 import { CALCULATOR_SHOWN_LINES, calculatorSize } from "../../doc/calculator";
 import { BOX_NAMES, quadraticLatex, xboxBoxes, xboxChecks, xboxSize } from "../../doc/xbox";
@@ -748,6 +749,8 @@ function drawing(obj: DocObject): ReactNode {
       return drawXBox(obj);
     case "calculator":
       return drawCalculator(obj);
+    case "gridMath":
+      return drawGridMath(obj);
     case "frame":
       return drawFrame(obj);
     case "geometry":

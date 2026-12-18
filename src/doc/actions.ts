@@ -36,6 +36,7 @@ import { withBindings } from "./bindings";
 import { formatPoint, roundForDisplay, scalePoints } from "./geometry";
 import { createMathActions, type MathActions } from "./mathActions";
 import { displayName, nextAutoLabel } from "./naming";
+import { settledPosition } from "./gridMath";
 import { colorName, widthName } from "./palette";
 import { styleParts } from "./style";
 import type { WorkspaceStore } from "./store";
@@ -510,6 +511,8 @@ export function createActions(
       if (!obj) return false;
       // A frame takes what's in it along, as it does on the canvas.
       if (obj.type === "frame") return actions.moveBy([id], position.x - obj.position.x, position.y - obj.position.y);
+      // A grid math block lands on its box grid, clear of the other blocks.
+      if (obj.type === "gridMath") position = settledPosition(doc(), obj, position, new Set([id]));
       return execute(
         { type: "update", id, patch: { position } },
         `Moved ${displayName(obj)} to ${formatPoint(position)}`,
@@ -524,13 +527,18 @@ export function createActions(
       if (targets.length === 0) return false;
       const asked = ids.map(get).filter((o): o is DocObject => Boolean(o));
       const frame = asked.length === 1 && asked[0]!.type === "frame" ? asked[0]! : undefined;
+      const moving = new Set(targets.map((o) => o.id));
+      const landing = (o: DocObject) =>
+        o.type === "gridMath"
+          ? settledPosition(doc(), o, { x: o.position.x + dx, y: o.position.y + dy }, moving)
+          : { x: o.position.x + dx, y: o.position.y + dy };
       const commands: Command[] = targets.map((o) => ({
         type: "update",
         id: o.id,
-        patch: { position: { x: o.position.x + dx, y: o.position.y + dy } },
+        patch: { position: landing(o) },
       }));
       const only = frame ?? targets[0]!;
-      const to = `Moved ${displayName(only)} to ${formatPoint({ x: only.position.x + dx, y: only.position.y + dy })}`;
+      const to = `Moved ${displayName(only)} to ${formatPoint(landing(only))}`;
       const label =
         targets.length === 1
           ? to

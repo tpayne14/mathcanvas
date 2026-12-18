@@ -59,6 +59,12 @@ export const SHAPE_CONTENT_FIELDS = ["kind", "points"] as const;
  * into the object's `pieces`.
  */
 export const PIECE_KEY_PREFIX = "piece:";
+/**
+ * A grid math block stores each row under a key of its own, `row:<id>`, holding `{ key, cells }` as plain JSON (replaced
+ * whole), `key` being the row's fractional index, so two people writing in different rows, or adding rows, at once both
+ * keep their work. They are read back into the object's `gridRows`, sorted by that key.
+ */
+export const ROW_KEY_PREFIX = "row:";
 
 export function metaOf(ydoc: Y.Doc): Y.Map<unknown> {
   return ydoc.getMap("meta");
@@ -165,8 +171,12 @@ export function objectEntries(obj: DocObject): [string, unknown][] {
     if (obj.type === "geometry" && (key === "geoPoints" || key === "figures")) continue;
     if (obj.type === "shape" && (key === "kind" || key === "points")) continue;
     if (obj.type === "tiles" && key === "pieces") continue;
+    if (obj.type === "gridMath" && key === "gridRows") continue;
     entries.push([key, wellFormed(value)]);
   }
+  if (obj.type === "gridMath")
+    for (const row of obj.gridRows)
+      entries.push([ROW_KEY_PREFIX + wellFormedText(row.id), wellFormed({ key: row.key, cells: row.cells })]);
   if (obj.type === "tiles")
     for (const [id, piece] of Object.entries(obj.pieces)) entries.push([PIECE_KEY_PREFIX + wellFormedText(id), piece]);
   if (obj.type === "geometry")
@@ -218,6 +228,7 @@ function plainFields(ymap: Y.Map<unknown>): Record<string, unknown> {
       key === GEO_CONTENT_KEY ||
       key === SHAPE_CONTENT_KEY ||
       key.startsWith(PIECE_KEY_PREFIX) ||
+      key.startsWith(ROW_KEY_PREFIX) ||
       key === "geoPoints" ||
       key === "figures"
     )
@@ -245,6 +256,13 @@ function plainFields(ymap: Y.Map<unknown>): Record<string, unknown> {
         any = true;
       }
     if (any) fields.pieces = Object.fromEntries(Object.entries(pieces));
+  }
+  if (fields.type === "gridMath") {
+    const rows: unknown[] = [];
+    for (const [key, value] of ymap.entries())
+      if (key.startsWith(ROW_KEY_PREFIX) && typeof value === "object" && value !== null && !Array.isArray(value))
+        rows.push({ ...(value as Record<string, unknown>), id: key.slice(ROW_KEY_PREFIX.length) });
+    fields.gridRows = rows;
   }
   const geo = ymap.get(GEO_CONTENT_KEY);
   if (typeof geo === "object" && geo !== null && !Array.isArray(geo)) {

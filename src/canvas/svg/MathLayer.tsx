@@ -30,6 +30,7 @@ import { GraphView } from "../../ui/math/GraphView";
 import { NumberLineView } from "../../ui/math/NumberLineView";
 import { measureEquation, safeMarkup } from "../../ui/math/equationMarkup";
 import { trustedMath } from "../../security/trustedTypes";
+import { GridMathCells } from "./gridMathView";
 import { LINE_HEIGHT, localBox, rotationCenter, setEquationMeasure, setTextMathMeasure } from "./drawing";
 
 // Equations' boxes on the board are their typeset size, measured as the Excalidraw board measures them.
@@ -328,6 +329,7 @@ const MathItem = memo(function MathItem({
   if (obj.type === "equation") return <EquationGlyphs obj={obj} />;
   if (obj.type === "system") return <SystemGlyphs obj={obj} />;
   if (obj.type === "calculator") return <CalculatorGlyphs obj={obj} />;
+  if (obj.type === "gridMath") return <GridMathCells obj={obj} style={placement(obj)} />;
   if (obj.type === "text") return hasInlineMath(obj.text) ? <TextWithMath obj={obj} /> : null;
   if (obj.type === "graph")
     return <GraphBox obj={obj} tablePoints={tablePoints} linkedFunctions={linkedFunctions} {...callbacks} />;
@@ -352,6 +354,7 @@ export const MathLayer = memo(function MathLayer({ doc, inert, ...callbacks }: M
             obj.type === "system" ||
             obj.type === "graph" ||
             obj.type === "text" ||
+            obj.type === "gridMath" ||
             obj.type === "calculator"
           )
         )

@@ -22,6 +22,7 @@ export type BarAction =
   | "boxHint"
   | "factoredForm"
   | "editTable"
+  | "editGridMath"
   | "swapTable"
   | "describe"
   | "replace"
@@ -135,6 +136,7 @@ export function barActions(ctx: BarContext): BarAction[] {
   add("boxHint", only?.type === "xbox" && can.command);
   add("factoredForm", only?.type === "xbox" && can.command);
   add("editTable", only?.type === "table");
+  add("editGridMath", only?.type === "gridMath" && !only.locked);
   add("swapTable", only?.type === "table" && can.command && !only.locked);
   add("describe", Boolean(only && (only.type === "image" || only.type === "graph") && can.describe));
   add("replace", only?.type === "image" && can.replace);

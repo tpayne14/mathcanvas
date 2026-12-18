@@ -961,3 +961,67 @@ rect.mc-handle-dot {
   gap: 8px;
   overflow: hidden;
 }
+
+/* Grid math (Track P): a block's boxes. The faint lines are drawn in the board's SVG in the block's ink; what is
+   written in each box is in the HTML layer, centered in its box; the row being worked on and the current box are
+   in the chrome layer, which the dark theme leaves alone, so they use the theme's tokens. */
+.mc-grid-math {
+  pointer-events: none;
+}
+.mc-grid-cell {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: visible;
+}
+.mc-grid-row {
+  fill: var(--mc-math-highlight);
+  fill-opacity: 0.7;
+  stroke: none;
+}
+.mc-grid-current {
+  fill: none;
+  stroke: var(--mc-accent);
+  stroke-width: 3;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.mc-grid-reading {
+  fill: var(--mc-selected);
+  fill-opacity: 0.8;
+  stroke: var(--mc-accent);
+  stroke-width: 2;
+  stroke-dasharray: 6 4;
+  vector-effect: non-scaling-stroke;
+}
+/* The box-sized board grid while writing in boxes (Track P, decision 5): the same grid lines, box-sized. */
+.mc-board[data-tool="gridMath"] {
+  cursor: cell;
+}
+
+/* The field over the box being written in (GridMathEditor): the box's own size, on the board's colors (this layer is
+   not inverted in the dark theme), the term centered, no toggles of its own (the math keyboard is in the bar). */
+.mc-grid-editor {
+  pointer-events: auto;
+}
+.mc-grid-field {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: 0 4px;
+  border: 0;
+  background: var(--mc-bg);
+  color: var(--mc-fg);
+  outline: none;
+  --contains-highlight-background-color: transparent;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.mc-grid-field::part(menu-toggle),
+.mc-grid-field::part(virtual-keyboard-toggle) {
+  display: none;
+}

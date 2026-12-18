@@ -826,6 +826,54 @@ export interface Calculator extends ObjectBase {
   readonly unit: number;
 }
 
+/** The three kinds of box a grid math cell is: math (LaTeX), a sign (+ − = × ÷ and the like) or a short word. */
+export const GRID_CELL_KINDS = ["math", "sign", "text"] as const;
+export type GridCellKind = (typeof GRID_CELL_KINDS)[number];
+
+/** The signs that have a box to themselves (grid math, decision 1). Stored as these characters. */
+export const GRID_SIGNS = ["+", "\u2212", "=", "\u00d7", "\u00f7", "<", ">", "\u2264", "\u2265", "\u2260"] as const;
+
+/** Limits that keep a grid math block a sensible size (and a file from elsewhere from making a huge one). */
+export const GRID_MATH_MAX_ROWS = 60;
+export const GRID_MATH_MAX_CELLS = 40;
+export const GRID_MATH_MAX_SPAN = 8;
+export const GRID_MATH_MAX_CONTENT = 400;
+
+/** One box of grid math, or the run of boxes (`span`, at least 1) a term too wide for one box takes. */
+export interface GridCell {
+  /** Stable, so a cell keeps its identity as boxes before it are added or taken away. */
+  readonly id: string;
+  readonly kind: GridCellKind;
+  /** LaTeX for math, the sign for a sign, the words for text. Empty: a box with nothing in it yet. */
+  readonly content: string;
+  /** How many boxes wide, 1 to GRID_MATH_MAX_SPAN. */
+  readonly span: number;
+}
+
+/**
+ * One row of boxes. `key` is a fractional index (as an object's `z` is): rows sort by it, so two people adding a row
+ * at once both keep theirs and neither disturbs the other's. A row's height is worked out from its tallest box.
+ */
+export interface GridRow {
+  readonly id: string;
+  readonly key: string;
+  readonly cells: readonly GridCell[];
+}
+
+/**
+ * Grid math (Track P, roadmap 2.27; the owner's wish from ModMath): math written one term and one sign to a box of the
+ * board's grid, so it is easier to read and stays lined up. `position` is a corner of the box grid (a multiple of
+ * `box`); `box` is the width and height of one box in board units, fixed when the block is made from the text size
+ * then in use, so it looks the same to everyone sharing the board. Its size is worked out from its rows (see
+ * src/doc/gridMath.ts), so it is never stored.
+ */
+export interface GridMath extends ObjectBase {
+  readonly type: "gridMath";
+  readonly box: Size;
+  /** Named `gridRows`, not `rows`, because a system already has `rows` and the two would clash in `ObjectPatch`. */
+  readonly gridRows: readonly GridRow[];
+}
+
 export type DocObject =
   | TextBlock
   | Note
@@ -841,7 +889,8 @@ export type DocObject =
   | Table
   | Tiles
   | XBox
-  | Calculator;
+  | Calculator
+  | GridMath;
 export type ObjectType = DocObject["type"];
 
 /** One page of a board (roadmap 2.12): a lesson is a set of them. */
@@ -951,7 +1000,8 @@ export type ObjectPatch = Omit<
     Editable<Table> &
     Editable<Tiles> &
     Editable<XBox> &
-    Editable<Calculator>,
+    Editable<Calculator> &
+    Editable<GridMath>,
   "frameId" | "link" | "locked" | "onBackground"
 > & {
   readonly frameId?: ObjectId | null;

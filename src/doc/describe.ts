@@ -1,4 +1,5 @@
 import { describeGeometry } from "../math/geoDescribe";
+import { describeGridMath } from "./gridReading";
 import { listPhrase } from "../math/format";
 import { describeGraph } from "../math/graph";
 import { describeSolving, workedSpeech } from "../math/solving";
@@ -132,6 +133,8 @@ function describeUncached(obj: DocObject): string {
       return `${describeCalculator(obj)}, at ${formatPoint(obj.position)}${rotation}`;
     case "tiles":
       return `${describeTiles(obj)}, at ${formatPoint(obj.position)}${rotation}`;
+    case "gridMath":
+      return `${describeGridMath(obj)}, at ${formatPoint(obj.position)}`;
     case "image": {
       const { width, height } = obj.size;
       const shows = obj.alt.trim() ? `, showing ${quoted(obj.alt)}` : ", not described yet";

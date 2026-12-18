@@ -1,6 +1,7 @@
 import type { ObjectChange } from "../../doc/actions";
 import { frameContents } from "../../doc/frames";
-import { objectOf, type ObjectId, type WorkspaceDocument } from "../../doc/types";
+import { settledPosition, snapToBoxGrid } from "../../doc/gridMath";
+import { objectOf, type GridMath, type ObjectId, type WorkspaceDocument } from "../../doc/types";
 
 /**
  * Moving objects on the new board (docs/canvas-plan.md, section 3, step 9): the pure parts.
@@ -41,12 +42,43 @@ export function movingIds(doc: WorkspaceDocument, ids: readonly ObjectId[]): Obj
   return doc.order.filter((id) => moving.has(id));
 }
 
+/**
+ * Where a block of grid math lands when moved by (dx, dy): on a corner of its own box grid (always, so its boxes line
+ * up with the board's boxes), a box at a time when the move is smaller than a box (an arrow key), and clear of every
+ * other block that isn't moving (blocks never overlap).
+ */
+export function gridBlockPosition(
+  doc: WorkspaceDocument,
+  block: GridMath,
+  dx: number,
+  dy: number,
+  moving: ReadonlySet<ObjectId>,
+): { x: number; y: number } {
+  const { box } = block;
+  let want = { x: block.position.x + dx, y: block.position.y + dy };
+  const snapped = snapToBoxGrid(box, want);
+  // A nudge too small to reach the next gridline still moves one box that way.
+  if (snapped.x === block.position.x && snapped.y === block.position.y && (dx || dy)) {
+    want =
+      Math.abs(dx) >= Math.abs(dy)
+        ? { x: block.position.x + Math.sign(dx) * box.width, y: block.position.y }
+        : { x: block.position.x, y: block.position.y + Math.sign(dy) * box.height };
+  }
+  return settledPosition(doc, block, want, moving);
+}
+
 /** The changes that move these objects by (dx, dy) canvas units: one position update each. */
 export function moveChanges(doc: WorkspaceDocument, ids: readonly ObjectId[], dx: number, dy: number): ObjectChange[] {
   if (!dx && !dy) return [];
+  const moving = new Set(ids);
   return ids.flatMap((id) => {
     const obj = objectOf(doc, id);
     if (!obj) return [];
+    if (obj.type === "gridMath") {
+      const at = gridBlockPosition(doc, obj, dx, dy, moving);
+      if (at.x === obj.position.x && at.y === obj.position.y) return [];
+      return [{ kind: "update" as const, id, patch: { position: at } }];
+    }
     const position = { x: tidy(obj.position.x + dx), y: tidy(obj.position.y + dy) };
     return [{ kind: "update" as const, id, patch: { position } }];
   });

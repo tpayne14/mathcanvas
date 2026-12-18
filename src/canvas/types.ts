@@ -22,6 +22,7 @@ export const CANVAS_TOOLS = [
   "highlighter",
   "text",
   "table",
+  "gridMath",
   "eraser",
 ] as const;
 export type CanvasTool = (typeof CANVAS_TOOLS)[number];
@@ -49,6 +50,8 @@ export interface CanvasViewProps {
   readonly reducedMotion: boolean;
   /** Once a stylus is used, only it draws (fingers move the board). Off: fingers always draw. */
   readonly stylusOnly?: boolean;
+  /** The Grid math tool is chosen (Track P): the board shows its grid box-sized, so each box is one square. */
+  readonly gridMathTool?: boolean;
   /** Whether the board shows a grid behind everything. */
   readonly grid?: boolean;
   /** The right-click menu's Show grid / Hide grid, or Ctrl + '. */
@@ -96,7 +99,7 @@ export interface CanvasViewProps {
   /** "Unlink from graph" on a linked table's or equation's menus (one undo step). */
   onUnlinkGraph?(id: ObjectId): void;
   /** Text or a table is being edited in place on the board (null: neither): the key hint follows it. */
-  onEditingChange?(editing: "text" | "note" | "table" | null): void;
+  onEditingChange?(editing: "text" | "note" | "table" | "gridMath" | null): void;
   onReady?(): void;
   readonly ref?: Ref<CanvasController>;
 }

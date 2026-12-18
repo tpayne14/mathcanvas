@@ -359,7 +359,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   const covered = Boolean(graphing || geometryOpen || tilesOpen);
   const [canvasReady, setCanvasReady] = useState(false);
   /** Text or a table being edited in place on the board (reported by the canvas). */
-  const [boardEditing, setBoardEditing] = useState<"text" | "note" | "table" | null>(null);
+  const [boardEditing, setBoardEditing] = useState<"text" | "note" | "table" | "gridMath" | null>(null);
   const [addOpen, setAddOpen] = useState(false);
   /** The table whose "Link to graph…" dialog is open. */
   const [linkingTable, setLinkingTable] = useState<ObjectId | null>(null);
@@ -499,7 +499,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
       const key = e.key.toLowerCase();
       if (!mod || e.altKey || (key !== "z" && key !== "y")) return;
       // A table's cells on the board go into the board as they're typed, so Ctrl + Z there undoes the board.
-      const inTable = e.target instanceof Element && Boolean(e.target.closest(".mc-table-editor"));
+      const inTable = e.target instanceof Element && Boolean(e.target.closest(".mc-table-editor, .mc-grid-editor"));
       if ((isTextEntry(e.target) && !inTable) || document.querySelector("dialog[open]")) return;
       e.preventDefault();
       e.stopPropagation();
@@ -1895,6 +1895,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                     reducedMotion={resolved.reducedMotion}
                     stylusOnly={stylusOnly}
                     grid={boardGrid}
+                    gridMathTool={tool === "gridMath"}
                     onGridChange={(on) => useSettings.getState().update({ boardGrid: on })}
                     snapToGrid={snapToGrid}
                     onSnapToGridChange={(on) => useSettings.getState().update({ snapToGrid: on })}

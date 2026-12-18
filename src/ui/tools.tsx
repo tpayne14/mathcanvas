@@ -12,6 +12,7 @@ import {
   Radical,
   Square,
   StickyNote,
+  Grid3x3,
   Table as TableIcon,
   Triangle,
   Type,
@@ -108,6 +109,13 @@ export const TOOL_INFO: Record<AppTool, ToolInfo> = {
   },
   // T is Text's, so Table takes the letter it's said with.
   table: { label: "Table", hint: "Click to place a table of values", icon: <TableIcon size={ICON} />, key: "B" },
+  // The owner's wish from ModMath, 18 December 2026 (Track P). T, G, B, M, O and the rest are taken: X, as in boXes.
+  gridMath: {
+    label: "Grid math",
+    hint: "Write math one term to a box of the grid",
+    icon: <Grid3x3 size={ICON} />,
+    key: "X",
+  },
   eraser: { label: "Eraser", hint: "Erase pen drawings you touch", icon: <Eraser size={ICON} />, key: "E" },
 };
 

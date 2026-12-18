@@ -22,6 +22,7 @@ export const EDITORS = [
   "formula",
   "system",
   "table",
+  "gridMath",
   "graph",
   "tiles",
   "xbox",
@@ -71,6 +72,11 @@ export const TOOL_HINTS: Record<AppTool, Hint> = {
   numberLine: [words("Drag a line"), words("then type an inequality like x > 3")],
   geometry: [words("Drag a box"), words("then add shapes in Geometry mode")],
   table: [words("Click to place a table"), words("drag wide for variables across, tall for down")],
+  gridMath: [
+    words("Click a box to write there"),
+    key("Enter", "starts a block in the middle"),
+    words("or say “grid math”"),
+  ],
   eraser: [words("Drag over a pen drawing to erase it")],
 };
 
@@ -99,6 +105,12 @@ export const EDITOR_HINTS: Record<EditorKind, Hint> = {
   ],
   table: [key("Tab", "next cell"), key("Enter", "next row"), key("Ctrl+Enter", "insert row"), key("Esc", "done")],
   graph: [words("Type a function"), key("Enter", "done"), key("Esc", "done")],
+  gridMath: [
+    words("One term to a box"),
+    key("Tab", "next box"),
+    words("Arrows move between boxes"),
+    key("Esc", "done"),
+  ],
   xbox: [
     words("Fill in the four boxes in Details"),
     words("or say “x box product 6”"),
@@ -182,6 +194,7 @@ const TOUCH_OVERRIDES: Partial<Record<string, Hint>> = {
   "editing:formula": [words("Type the math"), words("tap Done when finished")],
   "editing:system": [words("Type each function"), words("tap Add function for more"), words("tap Done when finished")],
   "editing:table": [words("Tap a cell to type"), words("tap outside when finished")],
+  "editing:gridMath": [words("Tap a box to write there"), words("tap outside when finished")],
   "editing:graph": [words("Type a function"), words("tap outside when finished")],
   "mode:solving": [words("Write the next line"), words("Check to try it")],
   "mode:background": [

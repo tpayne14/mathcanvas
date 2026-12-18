@@ -49,6 +49,8 @@ export function typeName(
       return "X-box";
     case "calculator":
       return "Calculator";
+    case "gridMath":
+      return "Grid math";
     case "shape":
       return obj.kind ? KIND_NAMES[obj.kind] : "Shape";
   }

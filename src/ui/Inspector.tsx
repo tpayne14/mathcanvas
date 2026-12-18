@@ -301,8 +301,8 @@ export function Inspector({
             />
           </fieldset>
         ) : null}
-        {/* A frame can't be turned. */}
-        <div className="grid grid-cols-2 gap-3" hidden={obj.type === "frame"}>
+        {/* A frame can't be turned, nor can grid math: its boxes sit on the board's grid. */}
+        <div className="grid grid-cols-2 gap-3" hidden={obj.type === "frame" || obj.type === "gridMath"}>
           <NumberField
             label="Rotation (degrees)"
             value={obj.rotation}
