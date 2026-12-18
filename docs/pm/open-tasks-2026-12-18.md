@@ -2,10 +2,10 @@
 
 Everything in MathCanvas that isn't done yet, as of 18 December 2026. The live list stays on the [board](board.md); this file is a snapshot for the owner.
 
-## Waiting on a plan from the Opus planner
+## Done since this list was written
 
-- [ ] **Interactive algebra tiles** (items 41 and 43 of the [first list](owner-list-2026-12-16.md)): move tiles, snap them together, add from a bank, take them away; tiles made from a function stay linked to it.
-- [ ] **ModMath's features** (T40 of the [third list](owner-list-2026-12-17.md)): typing in grid boxes to line math up, perhaps as a mode you turn on and off. Needs design questions for the owner.
+- [x] **Interactive algebra tiles** (items 41 and 43 of the [first list](owner-list-2026-12-16.md)): planned and built on 18 December as Track O, roadmap 2.26. Test checks are in Part 4 of the [test list](test-list-2026-12-18.md).
+- [x] **ModMath's features** (T40 of the [third list](owner-list-2026-12-17.md)): planned and built on 18 December as grid math, Track P, roadmap 2.27. Test checks are in Part 4 of the [test list](test-list-2026-12-18.md).
 
 ## Waiting on the other account's sessions
 
