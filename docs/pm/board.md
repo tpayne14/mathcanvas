@@ -34,7 +34,7 @@ Decisions and blockers only the owner can clear. Each says what it holds up.
 
 ## In progress
 
-- **Track P, grid math (2.27, the owner's ModMath wish, T40):** planned 18 December 2026 with the owner (every design question answered; [`phase2-plan.md`](../phase2-plan.md) Track P) and claimed by https://claude.ai/code/session_01DrsTcgVg3kd89gcrtD5GRr, built step by step (P1 to P6) by its Sonnet subagents. The Opus planner and the Sonnet worker: this replaces the ModMath "Needs a plan" line, so please leave it alone.
+- **Republish needed (for a session that can reach the published pages):** the teacher page (`docs/roadmap-teachers.html`: 2.27 grid math is now Done, with both "Last updated" lines). The prototype did not change. This account can't republish artifacts.
 
 ---
 
@@ -52,6 +52,7 @@ After Track N, Phase 3 stays on hold until the owner finishes testing; the worke
 
 ## Done
 
+- **Track P, grid math (2.27, the owner's ModMath wish, T40)**, 18 December 2026 (session https://claude.ai/code/session_01DrsTcgVg3kd89gcrtD5GRr): a Grid math tool that writes math in the board grid's boxes, one term or sign to a box (typing, widening, fractions, words, a highlighted row and box, box-by-box reading, color-coded terms, print with faint boxes); terms moved by dragging or by pick up and place with the keyboard, switches, dwell or voice; a sum dictated into boxes; Put in grid boxes and Make an equation; a row wired to a graph. Checked with only a switch, only dwell, only voice and only the keyboard, and with axe in every theme at Largest. Steps P1 to P6 in [`phase2-plan.md`](../phase2-plan.md).
 - **Republished the teacher page and the prototype**, 18 December 2026: both pages are updated to the branch's current files (the command box wording, Shapes in the dock, the new items and "can do today" entries from the owner's list of 16 and 17 December). Session https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL
 
 - **Track O, algebra tiles moved by hand (2.26)**, 18 December 2026 (session https://claude.ai/code/session_01DrsTcgVg3kd89gcrtD5GRr): a tile mode with a tray, snapping, turning, flipping, zero pairs and moving with no pointer; a mat linked live both ways to its equation (paused when tiles can't show it); an equation mat with a quiet ≠; an area-model frame; checked with only a switch, only dwell, only voice and only the keyboard, and axe at Largest in every theme. The teacher page still needs republishing from a session with the Artifact tool.

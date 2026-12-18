@@ -1,7 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./test";
-import { boardObjects, fakeRecognition, focusBoard, lastAnnouncement, openApp, say } from "./helpers";
-import type { GridMath } from "../src/doc/types";
+import { addWithKeyboard, boardObjects, fakeRecognition, focusBoard, lastAnnouncement, openApp, say } from "./helpers";
+import type { Equation, GridMath } from "../src/doc/types";
 
 /**
  * Grid math (Track P, roadmap 2.27) with only one kind of input: only the keyboard, only voice, only two switches, only
@@ -11,6 +11,8 @@ import type { GridMath } from "../src/doc/types";
 const blocks = async (page: Page) => (await boardObjects(page)).filter((o): o is GridMath => o.type === "gridMath");
 const rows = (b: GridMath) => b.gridRows.map((r) => r.cells.map((c) => c.content));
 const allRows = async (page: Page) => (await blocks(page)).map(rows);
+const equations = async (page: Page) => (await boardObjects(page)).filter((o): o is Equation => o.type === "equation");
+const curves = (page: Page) => page.locator('[data-math="graph"] [data-function^="equation:"]');
 
 /** Counts pointer presses from now on (the page is already open). */
 async function countPointerPresses(page: Page) {
@@ -34,8 +36,15 @@ const presses = (page: Page) => page.evaluate(() => (window as unknown as { __pr
  * Writes `2x+3=7` in a block (with the keyboard, before any other input is turned on), then reopens the page with these
  * settings on and the block as it was left (the board is kept on the device).
  */
-async function withSum(page: Page, settings: Record<string, unknown>, text = "2x+3=7") {
+async function withSum(
+  page: Page,
+  settings: Record<string, unknown>,
+  text = "2x+3=7",
+  /** More on the board, added with the keyboard before the settings change. */
+  extra?: (page: Page) => Promise<void>,
+) {
   await openApp(page);
+  if (extra) await extra(page);
   await page.getByRole("button", { name: "Grid math", exact: true }).click();
   await page.mouse.click(300, 250);
   await expect(page.locator(".mc-grid-editor math-field")).toBeFocused();
@@ -205,6 +214,131 @@ test.describe("only dwell", () => {
     await rest(page.getByTestId("grid-place"));
     await expect(page.getByTestId("grid-place")).toHaveCount(0, slow);
     await expect.poll(async () => (await allRows(page))[0]![0], slow).not.toEqual(["2x", "+", "3", "=", "7"]);
+    expect(await presses(page)).toBe(0);
+  });
+});
+
+// ---------------------------------------------------------------- step P5's actions, step P6's checks
+
+/** A graph, clear of where the block is written, added with the keyboard (before any other input is turned on). */
+const addGraph = (page: Page) => addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 100, y: 430 });
+
+test.describe("only the keyboard: the links", () => {
+  test("Put in grid boxes, Connect to… and Make an equation from the menus; no pointer press", async ({ page }) => {
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 520, y: 60 });
+    await addWithKeyboard(page, { kind: "Formula", latex: "y=2x+1", x: 30, y: 300 });
+    await countPointerPresses(page);
+    const pick = async (tools: string, item: string) => {
+      await page.getByRole("toolbar", { name: tools }).getByRole("button", { name: "More", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await page.getByRole("menuitem", { name: item }).focus();
+      await page.keyboard.press("Enter");
+    };
+    await pick("Equation tools", "Put in grid boxes");
+    await expect.poll(() => allRows(page)).toEqual([[["y", "=", "2x", "+", "1"]]]);
+    await pick("Grid math tools", "Connect to…");
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: /^Graph/ })
+      .first()
+      .focus();
+    await page.keyboard.press("Enter");
+    await expect(curves(page)).toHaveCount(1);
+    await pick("Grid math tools", "Make an equation");
+    await expect.poll(async () => (await equations(page)).map((e) => e.latex)).toEqual(["y=2x+1", "y=2x+1"]);
+    expect(await presses(page)).toBe(0);
+  });
+});
+
+test.describe("only voice: the links", () => {
+  test("“put in grid boxes”, “connect grid math 1 row 1 to graph 1”, “make an equation from the grid”; no pointer press", async ({
+    page,
+  }) => {
+    await fakeRecognition(page);
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 520, y: 60 });
+    await addWithKeyboard(page, { kind: "Formula", latex: "y=2x+1", x: 30, y: 300 });
+    await countPointerPresses(page);
+    const talk = async (words: string) => {
+      await page.keyboard.down("Shift");
+      await page.keyboard.down("Space");
+      await say(page, words);
+      await page.keyboard.up("Space");
+      await page.keyboard.up("Shift");
+      await expect(page.getByTestId("mic").last()).toHaveAttribute("aria-pressed", "false");
+    };
+    await talk("put in grid boxes");
+    await expect.poll(() => allRows(page)).toEqual([[["y", "=", "2x", "+", "1"]]]);
+    await talk("connect grid math 1 row 1 to graph 1");
+    await expect(curves(page)).toHaveCount(1);
+    await talk("select grid math 1");
+    await talk("make an equation from the grid");
+    await expect.poll(async () => (await equations(page)).length).toBe(2);
+    // The refusal is said, with its reason.
+    await talk("put in grid boxes");
+    await talk("undo");
+    expect(await presses(page)).toBe(0);
+  });
+});
+
+test.describe("only two switches: the links", () => {
+  test("Make an equation, then Connect to… the graph, from the block's menu; no pointer press", async ({ page }) => {
+    test.setTimeout(300_000);
+    await withSum(page, { scanning: "two" }, "y=2x+1", addGraph);
+    await countPointerPresses(page);
+    await focusBoard(page);
+    await page.keyboard.press("Enter");
+    await choose(page, "Board", "Grid math 1");
+    await expect.poll(() => labelText(page)).toMatch(/, part 1$/);
+    await chooseInParts(page, "More");
+    await expect.poll(() => labelText(page)).toBe("Menu");
+    await choose(page, "Menu", "Connect to…");
+    await expect(page.getByRole("dialog", { name: "Connect to…" })).toBeVisible();
+    await choose(page, /Connect to…/, /^Graph/);
+    await expect(curves(page)).toHaveCount(1);
+    // The block is still chosen: the ring is back at the top, over its bar.
+    await expect.poll(() => labelText(page)).toBe("Grid math tools");
+    await choose(page, "Grid math tools");
+    await chooseInParts(page, "More");
+    await expect.poll(() => labelText(page)).toBe("Menu");
+    await choose(page, "Menu", "Make an equation");
+    await expect.poll(async () => (await equations(page)).map((e) => e.latex)).toEqual(["y=2x+1"]);
+    expect(await presses(page)).toBe(0);
+  });
+});
+
+test.describe("only dwell: the links", () => {
+  test("resting on the block, More and Make an equation, then Connect to… and the graph; no pointer press", async ({
+    page,
+  }) => {
+    test.setTimeout(300_000);
+    await withSum(page, { dwell: true, dwellMs: 500, scanning: "off" }, "y=2x+1", addGraph);
+    await countPointerPresses(page);
+    const slow = { timeout: 15_000 };
+    const rest = async (el: Locator) => {
+      await expect(el).toBeVisible(slow);
+      await page.waitForTimeout(900);
+      await page.mouse.move(2, 898);
+      const box = (await el.boundingBox())!;
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    };
+    await page.getByRole("button", { name: "Select", exact: true }).focus();
+    await page.mouse.move(2, 898);
+    await page.mouse.move(310, 270);
+    const bar = page.getByRole("toolbar", { name: "Grid math tools" });
+    await rest(bar.getByRole("button", { name: "More", exact: true }));
+    await rest(page.getByRole("menuitem", { name: "Connect to…" }));
+    await rest(
+      page
+        .getByRole("dialog")
+        .getByRole("button", { name: /^Graph/ })
+        .first(),
+    );
+    await expect(curves(page)).toHaveCount(1, slow);
+    await rest(bar.getByRole("button", { name: "More", exact: true }));
+    await rest(page.getByRole("menuitem", { name: "Make an equation" }));
+    await expect.poll(async () => (await equations(page)).map((e) => e.latex), slow).toEqual(["y=2x+1"]);
     expect(await presses(page)).toBe(0);
   });
 });

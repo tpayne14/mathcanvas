@@ -309,6 +309,23 @@ Run with NVDA and VoiceOver, in each theme and at the Largest button size. List 
 - [ ] Area frame: the top edge, left edge, inside and corner are named when a tile is placed ("on the top edge"); "Fill the rectangle" is read when the inside doesn't match the factors, and the product is read once it does.
 - [ ] Voice: "make an area frame", "put the x tile on the top edge", "remove zero pairs", "make a mat from the equation" all work and are read back.
 
+## 6b-16. Grid math (Phase 2, Track P)
+
+Run with NVDA and VoiceOver, in each theme and at the Largest button size. List every ❌ and ⚠️ as an issue. The automated checks (every action with only the keyboard, only voice, two switches and dwell, and axe in every theme at Largest over every state) are in `e2e/grid-math-access.spec.ts`, `e2e/grid-math-move.spec.ts`, `e2e/grid-math-links.spec.ts` and `e2e/grid-math-p6.spec.ts`.
+
+- [ ] Choose the Grid math tool: the hint says how to use it; clicking an empty box starts a block and focus lands in a math field named for the box ("Grid math, row 1, box 1").
+- [ ] Typing `2x+3=7`: each term and sign goes in its own box; Tab, Shift+Tab, Space and the arrows say each box ("plus, box 2, row 1"; an empty box says "Empty box") once, politely, after the "Changed Grid math" for the typing.
+- [ ] Enter starts a new row under the first box; Backspace in an empty box goes back and closes the gap; "Deleted the box" is said.
+- [ ] A selected block is named with what is in it, box by box: "Grid math, 2 rows. Row 1: 2 x, plus, 3, equals, 7. Row 2: …"; a widened term and a fraction are read the same as any other.
+- [ ] Read aloud (the speaker, or "read selected") says the block box by box; the box being said is outlined with a thick dashed line and shaded, and nothing is left outlined when it ends.
+- [ ] Move a term (Alt+M, or "Move a term" in the block's bar): the bar's name is "Grid math box tools"; the term picked up and the place it would go are said ("Moving equals: in place of 4 (place 14 of 15)"); Next spot, Previous spot, Place here and Cancel are labelled buttons; Escape puts the term back and says nothing moved; the result is said ("Moved …" or "Swapped …").
+- [ ] A dragged term has no spoken part (it is a pointer gesture): the same move is possible with the keys above, and the move is said afterward.
+- [ ] Voice: "new line", "next box", "go back", "delete this box", "move 3 to the end", "swap 2x and 7", "pick up 3", "next spot", "place it" and "two x plus three equals seven" each do their thing and are read back; a phrase that can't be done says why (for example "I can't see 3 in the boxes").
+- [ ] More → "Put in grid boxes" on an equation adds a block beside it and says "Put Equation 1 in grid boxes: y equals 2 x plus 1. The equation is still there"; More → "Make an equation" on a block adds an equation for each written row and says them; one Undo takes either back.
+- [ ] A row with words ("Step 1") is refused with the reason said assertively: the box “Step 1” holds words, and an equation can't have words in it.
+- [ ] More → "Connect to…" on a block lists "Output of Grid math 1, row 1" and the graphs; after connecting, the graph's description says "Shows y equals 2 x plus 1" and the block's says "Row 1 is linked to Graph 1, which follows it"; changing a box changes the graph; Disconnect… lists "Grid math 1, row 1: shown on Graph 1".
+- [ ] In the dark and high-contrast themes the faint box lines, the current box outline, the row shade and the picked-up term's places are all visible without color alone (outline thickness and dashes carry them).
+
 ## 6c. Pictures
 
 - [ ] A pasted or dropped picture announces "Added Picture 1. Describe it in the details panel so it can be read aloud", and its outline entry reads "Picture 1, Picture", then "…not described yet".

@@ -3227,7 +3227,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
         <ConnectionPoints
           doc={props.document}
           selection={props.selection}
-          editing={tableEdit}
+          editing={tableEdit ?? gridEdit?.id ?? carried?.id ?? dragBlock?.id ?? null}
           onConnect={props.onConnect}
           onDisconnectPoint={props.onDisconnectPoint}
           onMoveLabel={props.onMoveLabel}

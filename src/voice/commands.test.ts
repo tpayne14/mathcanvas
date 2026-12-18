@@ -42,6 +42,7 @@ describe("voice commands on the board", () => {
     ["move label to the top", { kind: "moveLabel", side: "top" }],
     ["put the label on the left", { kind: "moveLabel", side: "left" }],
     ["connect equation 1 to graph 1", { kind: "connect", from: "equation 1", to: "graph 1" }],
+    ["connect grid math 1 row 2 to graph 1", { kind: "connect", from: "grid math 1 row 2", to: "graph 1" }],
     [
       "connect graph 1 function 2 to table 1 column y",
       { kind: "connect", from: "graph 1 function 2", to: "table 1 column y" },

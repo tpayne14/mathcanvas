@@ -363,7 +363,7 @@ function templateCorner(ctx: BoardContext) {
  */
 function portNamed(doc: WorkspaceDocument, spoken: string): { port: Port } | { error: string } {
   const text = spoken.trim();
-  const part = /^(.+?)\s+(function|column)\s+(.+)$/i.exec(text);
+  const part = /^(.+?)\s+(function|column|row)\s+(.+)$/i.exec(text);
   const found = findObjects(doc, part ? part[1]! : text);
   if ("error" in found) return found;
   const hit = selected(doc, found.ids);
@@ -372,6 +372,12 @@ function portNamed(doc: WorkspaceDocument, spoken: string): { port: Port } | { e
   if (!part) return { port: { object: obj.id } };
   const which = part[3]!.trim();
   const n = spokenNumber(which);
+  if (part[2]!.toLowerCase() === "row") {
+    const row = n === null ? undefined : obj.type === "gridMath" ? obj.gridRows[n - 1] : undefined;
+    if (obj.type !== "gridMath") return { error: `${displayName(obj)} has no rows of boxes.` };
+    if (!row) return { error: `${displayName(obj)} has no row ${which}.` };
+    return { port: { object: obj.id, function: row.id } };
+  }
   if (part[2]!.toLowerCase() === "function") {
     if (obj.type !== "graph" || n === null || !obj.functions[n - 1])
       return { error: `${displayName(obj)} has no function ${which}.` };
