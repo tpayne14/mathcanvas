@@ -65,7 +65,7 @@ export const FRACTION_MIN_FONT = 14;
 
 /** Whether this box holds a stacked fraction, which makes its row two boxes tall. */
 export function isTall(cell: Pick<GridCell, "kind" | "content">): boolean {
-  return cell.kind === "math" && /\\[dt]?frac\b|\\binom\b/.test(cell.content);
+  return cell.kind === "math" && /\\[dt]?frac(?![a-zA-Z])|\\binom(?![a-zA-Z])/.test(cell.content);
 }
 
 /** How many boxes tall a row is: 2 when any of its boxes is a fraction, otherwise 1. */

@@ -107,8 +107,9 @@ export const EDITOR_HINTS: Record<EditorKind, Hint> = {
   graph: [words("Type a function"), key("Enter", "done"), key("Esc", "done")],
   gridMath: [
     words("One term to a box"),
-    key("Tab", "next box"),
-    words("Arrows move between boxes"),
+    key("Space", "next box"),
+    key("Enter", "new row"),
+    words("Arrows and Tab move between boxes"),
     key("Esc", "done"),
   ],
   xbox: [

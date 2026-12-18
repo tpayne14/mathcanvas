@@ -72,3 +72,82 @@ test.describe("grid math, step P1", () => {
     expect(a!.position.x + a!.box.width).toBeLessThanOrEqual(b!.position.x);
   });
 });
+
+test.describe("grid math, step P2", () => {
+  const start = async (page: Page) => {
+    await openApp(page);
+    await page.getByRole("button", { name: "Grid math", exact: true }).click();
+    await writeAt(page, 300, 250);
+  };
+
+  test("typing 2x+3=7, Enter, 2x=4 fills a box for each term and sign, and a new row under the first box", async ({
+    page,
+  }) => {
+    await start(page);
+    await page.keyboard.type("2x+3=7");
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".mc-grid-editor math-field")).toBeFocused();
+    await page.keyboard.type("2x=4");
+    await expect
+      .poll(async () => (await blocks(page)).map(rows))
+      .toEqual([
+        [
+          ["2x", "+", "3", "=", "7"],
+          ["2x", "=", "4"],
+        ],
+      ]);
+    const [b] = await blocks(page);
+    expect(b!.gridRows[0]!.cells.map((c) => c.kind)).toEqual(["math", "sign", "math", "sign", "math"]);
+    await page.screenshot({ path: "/tmp/claude-0/s/618840262453/scratchpad/track-p/p2-two-rows-writing.png" });
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".mc-grid-editor")).toHaveCount(0);
+    await page.screenshot({ path: "/tmp/claude-0/s/618840262453/scratchpad/track-p/p2-two-rows-rest.png" });
+  });
+
+  test("Space moves to the next box and Backspace in an empty box goes back, closing the gap", async ({ page }) => {
+    await start(page);
+    await page.keyboard.type("5");
+    await page.keyboard.press("Space");
+    await page.keyboard.type("6");
+    await expect.poll(async () => (await blocks(page)).map(rows)).toEqual([[["5", "6"]]]);
+    await page.keyboard.press("Space");
+    await page.keyboard.press("Backspace");
+    await page.keyboard.press("Backspace");
+    await page.keyboard.press("Backspace");
+    await expect.poll(async () => (await blocks(page)).map(rows)).toEqual([[["5"]]]);
+  });
+
+  test("a term too wide for a box widens to two", async ({ page }) => {
+    await start(page);
+    await page.keyboard.type("-125x^2");
+    await expect.poll(async () => (await blocks(page))[0]?.gridRows[0]?.cells[0]?.span).toBe(2);
+    await page.waitForTimeout(200);
+    await page.screenshot({ path: "/tmp/claude-0/s/618840262453/scratchpad/track-p/p2-widened.png" });
+  });
+
+  test("typing a term at a time undoes a term at a time", async ({ page }) => {
+    await start(page);
+    await page.keyboard.type("2x+3");
+    await expect.poll(async () => (await blocks(page)).map(rows)).toEqual([[["2x", "+", "3"]]]);
+    await page.keyboard.press("Control+z");
+    await expect.poll(async () => (await blocks(page)).map(rows)).toEqual([[["2x", "+"]]]);
+  });
+
+  test("a word in quotes is a text box, and a fraction makes the row taller", async ({ page }) => {
+    await start(page);
+    await page.keyboard.type('"Step');
+    await page.keyboard.press("Space");
+    await page.keyboard.type("1");
+    await page.keyboard.press("Tab");
+    await expect.poll(async () => (await blocks(page))[0]?.gridRows[0]?.cells[0]).toMatchObject({ kind: "text" });
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("1/2");
+    await page.keyboard.press("Tab");
+    await expect.poll(async () => (await blocks(page))[0]?.gridRows[1]?.cells[0]?.content).toMatch(/frac/);
+    // The row grows to two boxes tall for the stacked fraction.
+    await expect
+      .poll(async () => (await page.locator('.mc-grid-cell[data-row="1"]').first().boundingBox())?.height)
+      .toBeGreaterThan(100);
+    await page.screenshot({ path: "/tmp/claude-0/s/618840262453/scratchpad/track-p/p2-fraction.png" });
+  });
+});
