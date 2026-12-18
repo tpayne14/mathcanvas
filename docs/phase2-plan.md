@@ -563,6 +563,43 @@ Added 18 December 2026 by the third session (https://claude.ai/code/session_01Dr
 
 **Step O6. Check the track.** Every gesture with only a switch, only dwell, only voice and only the keyboard; axe in every theme at Largest; reading aloud each change; screenshots (scratchpad) of the board view, the mode, a zero pair, pick up and place, an equation mat out of balance and a filled area frame, checked against the design system; a Track O section in `docs/screen-reader-checklist.md`; roadmap 2.26 Done; the teacher page ("can do today", dates) and the prototype.
 
+### Track P: grid math, writing math in the board grid's boxes (2.27)
+
+Added 18 December 2026 by the third session (https://claude.ai/code/session_01DrsTcgVg3kd89gcrtD5GRr), from the owner's answers of the same day to every design question (T40 of [`pm/owner-list-2026-12-17.md`](pm/owner-list-2026-12-17.md), the owner's wish from ModMath). The point is to make math easier to read for students who find reading hard and to keep it lined up for students who find writing hard: each term in its own box of the board's grid. There is no separate grid object: the boxes are the board's own grid, made box-sized while writing. It is a workspace, not a checker: the student types what they mean, including the = sign. Built by Sonnet subagents, steps in order: P1 to P3 by one, then P4 to P6 by the next.
+
+**The owner's decisions (18 December 2026), so every step agrees:**
+
+1. **One term per box.** Each term (2x, 12x², 7) is in its own box, and every sign (+, −, =, ×, ÷) in a box of its own, so like terms and = signs line up down the page.
+2. **Box size:** a box is wide enough for "12x²" at the block's text size with padding (so ordinary terms never need more), and about twice the line height tall. A term that still doesn't fit (−125x², a long decimal) **widens to two boxes** (or more), and the rest of the row moves right.
+3. **Fractions** sit stacked in one box, smaller but never under 14 px; that box's row grows taller to fit. Exponents stay in their term's box.
+4. **A Grid math tool** in the dock (its own key, a voice command "grid math", and in the command box). With it chosen, the board's grid shows box-sized, and clicking any box starts writing there.
+5. **The board's grid becomes box-sized while writing in boxes** (the tool chosen or a block being edited), and goes back to the usual grid (or none) otherwise. A block always keeps its own faint box lines.
+6. **Separate blocks.** Each place someone starts writing is its own block: rows of boxes that move, copy, link and read aloud as one object, always aligned to the box grid. Clicking an empty box away from any block starts a new block. Blocks never overlap (a new block or a moved one is kept clear, as snapping keeps objects apart).
+7. **Enter** starts a new row under the first box of the row above (same start, like a new line on paper). Nothing is lined up or filled in for the student.
+8. **Typing auto-advances:** typing a sign closes the term, puts the sign in its own box and moves on; Space also moves to the next box; arrows, Tab and Shift+Tab move between boxes; Backspace in an empty box goes back one.
+9. **Deleting a box** (Delete or Backspace on an empty box, or the box's Delete) closes the gap: the rest of the row shifts left.
+10. **Dragging terms:** drag a term to another box; dropped between two boxes it is inserted, dropped on a box they swap. Pick up and place with the keyboard, a switch and dwell (as Track O), and by voice ("move 3 to the end", "swap 2x and 7").
+11. **Words too:** a box may hold a short word or label ("Step 1", "check"), read as text.
+12. **Reading and writing supports:** the row being worked on is softly shaded and the current box outlined; read aloud goes box by box with each box highlighted, and the arrows say each box as they move; color-coded terms (2.19) color the boxes' terms when that setting is on, the sign still in the text.
+13. **Looks:** faint box lines (at least 3:1 against the board, as meaningful lines need), the math the boldest thing, a clear outline on the current box. **Print and PDF** keep the faint boxes.
+14. **Math links:** "Put in grid boxes" on an equation and "Make an equation" on a grid row convert between them; a row that is an equation (y = 2x + 1) can be wired to a graph like an equation (Track N's link model, the row being the output).
+15. **Voice:** dictating "two x plus three equals seven" fills boxes from the current one; "new line", "next box", "go back", "delete this box" move and edit. The math keyboard and the big keyboard type into the current box. Voice must be as quick as touch (the owner's aim, ahead of the planned dictation model, which will plug into the recognizer interface of T46).
+16. **No profile change:** grid math is a tool any profile can use.
+
+**Data (P1):** a new object kind `gridMath`: its box grid origin (a corner on the box grid), `box` (width and height in board units, fixed when the block is made from the text size then in use, so it looks the same for everyone sharing the board), and `rows`: each row an ordered list of cells `{ id, kind: "math" | "sign" | "text", content (LaTeX for math, the sign, or the words), span (boxes wide, at least 1) }`, a row's height derived from its tallest cell. Stored so two people editing different rows both keep their edits (follow how `sync.ts` stores the closest nested parts). Every change is a checked command with one undo step; validation in `validate.ts`; a `sync.test.ts` property for concurrent row and cell edits; `describe.ts` reads it row by row ("Grid math, 2 rows. Row 1: 2x, plus, 3, equals, 7").
+
+**Step P1. The block and the box grid.** The data above; drawing blocks with faint boxes, the current box and row; the box-sized board grid while writing (decision 5), aligned so blocks sit exactly on it; the Grid math tool in the dock with its key, key hint in `src/ui/hints.ts`, voice and command box; clicking a box to start or continue a block; moving, copying and deleting blocks; blocks kept apart. Unit tests (box size from text size, the grid alignment, keeping apart), sync property, e2e of making two blocks.
+
+**Step P2. Typing in boxes.** Decisions 7, 8, 9, 2 (widening), 3 (fractions), 11 (words); the math keyboard and big keyboard typing into the current box; undo of typing in sensible steps (a term at a time). Unit tests of the typing rules (each sign, Space, Backspace and Delete, widening, Enter's new row start); e2e typing "2x+3=7", Enter, "2x=4".
+
+**Step P3. Reading and writing supports.** Decisions 12 and 13: the row and box highlight, box-by-box read aloud with highlighting, arrows saying each box, color-coded terms, print and PDF with faint boxes. e2e: read a two-row block aloud box by box (a fake synthesizer), print preview holds the boxes.
+
+**Step P4. Moving terms and voice.** Decision 10 (drag with insert or swap, live while dragging and one command on drop; pick up and place with keyboard, switch and dwell) and decision 15 (dictation into boxes, the navigation and editing phrases). e2e with only the keyboard, only two switches, only dwell and only voice.
+
+**Step P5. Math links.** Decision 14: converting both ways (one undo step) and a row wired to a graph (a new allowed link kind in `checkLink`, with its port and wire), updating live as the row changes. Unit tests for conversion (signs, fractions, exponents, words refused with a plain reason) and the link; e2e.
+
+**Step P6. Check the track.** Every action with only a switch, only dwell, only voice and only the keyboard; axe in every theme at Largest; screenshots (scratchpad) of a two-row block while writing and at rest, a widened term, a fraction row, box-by-box reading, and print, checked against the design system; a Track P section in `docs/screen-reader-checklist.md`; roadmap 2.27 Done; the teacher page ("can do today", dates) and the prototype (the dock's new tool).
+
 ## Calls made here (the owner can overrule)
 
 - Profiles stay on the device. Bringing them from the class comes in Phase 3, after the security review.
