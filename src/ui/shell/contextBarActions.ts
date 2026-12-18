@@ -23,6 +23,7 @@ export type BarAction =
   | "factoredForm"
   | "editTable"
   | "editGridMath"
+  | "moveGridTerm"
   | "swapTable"
   | "describe"
   | "replace"
@@ -137,6 +138,10 @@ export function barActions(ctx: BarContext): BarAction[] {
   add("factoredForm", only?.type === "xbox" && can.command);
   add("editTable", only?.type === "table");
   add("editGridMath", only?.type === "gridMath" && !only.locked);
+  add(
+    "moveGridTerm",
+    only?.type === "gridMath" && !only.locked && only.gridRows.some((r) => r.cells.some((c) => c.content.trim())),
+  );
   add("swapTable", only?.type === "table" && can.command && !only.locked);
   add("describe", Boolean(only && (only.type === "image" || only.type === "graph") && can.describe));
   add("replace", only?.type === "image" && can.replace);

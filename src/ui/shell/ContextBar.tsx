@@ -14,6 +14,7 @@ import {
   ListTree,
   Grid2x2,
   Grid3x3,
+  GripVertical,
   Lightbulb,
   X,
   Plus,
@@ -663,6 +664,7 @@ export function ContextBar({
       action("Edit table", <Table2 size={18} />, () => canvas.current?.edit(only!.id), { primary: true }),
     editGridMath: () =>
       action("Write in boxes", <Grid3x3 size={18} />, () => canvas.current?.edit(only!.id), { primary: true }),
+    moveGridTerm: () => action("Move a term", <GripVertical size={18} />, () => canvas.current?.moveTerm(only!.id)),
     swapTable: () =>
       action(SWAP_LABEL, <SwapTableIcon />, () => onCommand!("swap rows and columns"), {
         tooltip: swapTooltip(only as Table),

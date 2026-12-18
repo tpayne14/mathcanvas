@@ -23,6 +23,7 @@ export const EDITORS = [
   "system",
   "table",
   "gridMath",
+  "gridMove",
   "graph",
   "tiles",
   "xbox",
@@ -74,6 +75,7 @@ export const TOOL_HINTS: Record<AppTool, Hint> = {
   table: [words("Click to place a table"), words("drag wide for variables across, tall for down")],
   gridMath: [
     words("Click a box to write there"),
+    words("Drag a written term to move it"),
     key("Enter", "starts a block in the middle"),
     words("or say “grid math”"),
   ],
@@ -110,7 +112,16 @@ export const EDITOR_HINTS: Record<EditorKind, Hint> = {
     key("Space", "next box"),
     key("Enter", "new row"),
     words("Arrows and Tab move between boxes"),
+    key("Alt+M", "move this term"),
     key("Esc", "done"),
+    words("or say “new line”, “swap 2x and 7”"),
+  ],
+  // A term picked up (Move term, Alt+M, or "pick up"): where it goes is chosen, then put down.
+  gridMove: [
+    words("Arrows or Next spot and Previous spot choose where it goes"),
+    key("Enter", "puts it down"),
+    key("Esc", "puts it back"),
+    words("or say “place it”"),
   ],
   xbox: [
     words("Fill in the four boxes in Details"),
@@ -196,6 +207,7 @@ const TOUCH_OVERRIDES: Partial<Record<string, Hint>> = {
   "editing:system": [words("Type each function"), words("tap Add function for more"), words("tap Done when finished")],
   "editing:table": [words("Tap a cell to type"), words("tap outside when finished")],
   "editing:gridMath": [words("Tap a box to write there"), words("tap outside when finished")],
+  "editing:gridMove": [words("Next spot and Previous spot choose where it goes"), words("Place here puts it down")],
   "editing:graph": [words("Type a function"), words("tap outside when finished")],
   "mode:solving": [words("Write the next line"), words("Check to try it")],
   "mode:background": [

@@ -16,7 +16,7 @@ import { colorTerm, termKind, type TermPalette } from "../../math/colorTerms";
  */
 
 /** What one box shows: typeset math, a sign or words, centered, in the block's ink. */
-function CellContent({
+export function CellContent({
   cell,
   font,
   color,

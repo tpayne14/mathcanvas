@@ -28,6 +28,8 @@ export interface GridMathEditorProps {
   onMove(to: CellRef, say?: boolean): void;
   /** `byKeyboard`: finished with the keyboard, so the focus goes back to the board. */
   onFinish(byKeyboard: boolean): void;
+  /** Alt + M: pick up the term in this box, to put it somewhere else. */
+  onPickUp(): void;
 }
 
 /** What the field shows for a box: its math, or its words as text. */
@@ -131,6 +133,12 @@ export function GridMathEditor(props: GridMathEditorProps) {
       // Whatever the keys before this one wrote is taken in first, so each term is a step of its own however fast the
       // typing (MathLive tells the page of a key only a moment after it has taken it in).
       onInput();
+      if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === "KeyM") {
+        e.preventDefault();
+        e.stopPropagation();
+        current().onPickUp();
+        return;
+      }
       if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
       const a = where.current;
       const b = working.current;
@@ -207,7 +215,7 @@ export function GridMathEditor(props: GridMathEditorProps) {
       requestAnimationFrame(() => {
         const now = document.activeElement;
         if (finished.current || now === el || el.contains(now) || now?.closest("[data-big-keyboard]")) return;
-        if (now?.closest(".ML__keyboard, .mc-grid-editor")) return;
+        if (now?.closest(".ML__keyboard, .mc-grid-editor, [data-grid-tools]")) return;
         finish(false);
       });
     };

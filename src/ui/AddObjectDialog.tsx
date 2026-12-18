@@ -34,6 +34,7 @@ export type AddKind =
   | "picture"
   | "table"
   | "tiles"
+  | "gridMath"
   | "calculator"
   | "frame"
   | "template"
@@ -55,6 +56,7 @@ const KINDS: { value: AddKind; label: string; adds: string; icon: ReactNode }[] 
   { value: "numberLine", label: "Number line", adds: "number line", icon: TOOL_INFO.numberLine.icon },
   { value: "table", label: "Table", adds: "table", icon: TOOL_INFO.table.icon },
   { value: "tiles", label: "Algebra tiles", adds: "algebra tiles", icon: <Grid2x2 size={20} /> },
+  { value: "gridMath", label: "Grid math", adds: "grid math", icon: TOOL_INFO.gridMath.icon },
   { value: "calculator", label: "Calculator", adds: "calculator", icon: <Calculator size={20} /> },
   { value: "geometry", label: "Geometry", adds: "geometry", icon: TOOL_INFO.geometry.icon },
   { value: "frame", label: "Frame", adds: "frame", icon: <FrameIcon size={20} /> },
@@ -211,6 +213,7 @@ function AddForm({
     kind !== "system" &&
     kind !== "table" &&
     kind !== "tiles" &&
+    kind !== "gridMath" &&
     kind !== "calculator" &&
     kind !== "template" &&
     kind !== "worksheet" &&
@@ -451,6 +454,11 @@ function AddForm({
         <p className="text-muted">
           An empty mat for algebra tiles. Choose Edit tiles to drag 1, x and x squared tiles onto it, each positive or
           negative, and you can say “add two x tiles”.
+        </p>
+      ) : kind === "gridMath" ? (
+        <p className="text-muted">
+          A block of boxes to write math in, one term to a box. Choose Write in boxes to type in it, or say “write two x
+          plus three in grid boxes”.
         </p>
       ) : kind === "table" ? (
         <p className="text-muted">

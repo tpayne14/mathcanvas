@@ -1010,6 +1010,112 @@ rect.mc-handle-dot {
   stroke-dasharray: 6 4;
   vector-effect: non-scaling-stroke;
 }
+/* Moving a term (Track P, P4): where it would go is a thick bar with a marker (between boxes) or a thick dashed
+   outline (on a box), and the term itself is outlined with a dashed line where it is: never color alone. */
+.mc-grid-spot-insert {
+  stroke: var(--mc-accent);
+  stroke-width: 5;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.mc-grid-spot-marker {
+  fill: var(--mc-accent);
+}
+.mc-grid-spot-swap {
+  fill: var(--mc-selected);
+  fill-opacity: 0.55;
+  stroke: var(--mc-accent);
+  stroke-width: 4;
+  stroke-dasharray: 10 5;
+  vector-effect: non-scaling-stroke;
+}
+.mc-grid-source {
+  fill: var(--mc-selected);
+  fill-opacity: 0.4;
+  stroke: var(--mc-fg);
+  stroke-width: 2;
+  stroke-dasharray: 4 4;
+  vector-effect: non-scaling-stroke;
+}
+/* The term following the pointer while it is dragged. */
+.mc-grid-ghost {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  background: var(--mc-bg);
+  color: var(--mc-fg);
+  border: 2px solid var(--mc-accent);
+  border-radius: var(--mc-radius-sm);
+  box-shadow: var(--mc-shadow);
+  opacity: 0.92;
+}
+/* The bar under a block: Move term and Delete box while writing, and the buttons that do what a drag does with no
+   pointer. Counter-scaled so its buttons are one size on the screen at any zoom. */
+.mc-grid-tools {
+  position: absolute;
+  transform-origin: 0 0;
+  transform: scale(calc(1 / var(--mc-zoom, 1)));
+  padding-top: 0.5rem;
+  pointer-events: auto;
+  width: max-content;
+  max-width: 26rem;
+  z-index: 2;
+}
+.mc-grid-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: max(var(--mc-size-gap), 0.5rem);
+  padding: 0.25rem;
+  background: var(--mc-bg);
+  color: var(--mc-fg);
+  border: var(--mc-border-width) solid var(--mc-border);
+  border-radius: var(--mc-radius);
+  box-shadow: var(--mc-shadow);
+}
+.mc-grid-status {
+  margin: 0;
+  padding: 0 0.5rem;
+  font-size: var(--mc-text-base);
+  font-weight: 700;
+  flex-basis: 100%;
+}
+.mc-grid-tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  min-height: var(--mc-size-target);
+  min-width: var(--mc-size-target);
+  padding: 0 0.75rem;
+  background: var(--mc-surface);
+  color: var(--mc-fg);
+  border: var(--mc-border-width) solid var(--mc-border);
+  border-radius: var(--mc-radius);
+  font: inherit;
+  font-size: var(--mc-text-base);
+  font-weight: 700;
+  cursor: pointer;
+}
+.mc-grid-tool[data-primary] {
+  background: var(--mc-accent);
+  color: var(--mc-accent-fg);
+  border-color: var(--mc-accent);
+}
+.mc-grid-tool[aria-disabled="true"] {
+  cursor: not-allowed;
+  border-style: dashed;
+  color: var(--mc-muted);
+}
+.mc-grid-tool:hover:not([aria-disabled="true"]):not([data-primary]) {
+  background: var(--mc-surface-2);
+}
+.mc-grid-tool:focus-visible {
+  outline: var(--mc-focus-width) solid var(--mc-focus);
+  outline-offset: var(--mc-focus-offset);
+}
 /* The box-sized board grid while writing in boxes (Track P, decision 5): the same grid lines, box-sized. */
 .mc-board[data-tool="gridMath"] {
   cursor: cell;

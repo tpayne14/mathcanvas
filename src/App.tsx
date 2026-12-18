@@ -32,6 +32,7 @@ import {
   DEFAULT_STYLE,
   DEFAULT_TABLE_FONT_SIZE,
 } from "./doc/factories";
+import { createGridMath, DEFAULT_GRID_MATH_FONT_SIZE } from "./doc/gridMath";
 import { estimatedBounds } from "./doc/frameActions";
 import { describeLink, effectiveLinks, linkKey, linksOf, portKey } from "./doc/connections";
 import { canLink, linkOf } from "./doc/links";
@@ -360,7 +361,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   const covered = Boolean(graphing || geometryOpen || tilesOpen);
   const [canvasReady, setCanvasReady] = useState(false);
   /** Text or a table being edited in place on the board (reported by the canvas). */
-  const [boardEditing, setBoardEditing] = useState<"text" | "note" | "table" | "gridMath" | null>(null);
+  const [boardEditing, setBoardEditing] = useState<"text" | "note" | "table" | "gridMath" | "gridMove" | null>(null);
   const [addOpen, setAddOpen] = useState(false);
   /** The table whose "Link to graph…" dialog is open. */
   const [linkingTable, setLinkingTable] = useState<ObjectId | null>(null);
@@ -1397,24 +1398,34 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                     ? actions.addPicture({ position, size, src: request.src, alt: request.text.trim() })
                     : kind === "calculator"
                       ? actions.addObjects([createCalculator({ position })], "Added a calculator")[0]!
-                      : kind === "tiles"
-                        ? actions.addObjects([createTiles({ position })], "Added algebra tiles")[0]!
-                        : kind === "system"
-                          ? actions.addSystem({
-                              position,
-                              functions: [request.latex, request.latex2 ?? ""],
-                              fontSize: rememberedTextSize("equation", DEFAULT_EQUATION_FONT_SIZE),
-                            })
-                          : kind === "table"
-                            ? actions.addObjects([
-                                createTable({
-                                  position,
-                                  fontSize: rememberedTextSize("table", DEFAULT_TABLE_FONT_SIZE),
-                                }),
-                              ])[0]!
-                            : kind === "frame"
-                              ? actions.addObjects([createFrame({ position, size, label: request.text.trim() })])[0]!
-                              : actions.addShape({ kind, position, size, text: request.text });
+                      : kind === "gridMath"
+                        ? actions.addObjects(
+                            [
+                              createGridMath({
+                                position,
+                                fontSize: rememberedTextSize("equation", DEFAULT_GRID_MATH_FONT_SIZE),
+                              }),
+                            ],
+                            "Added grid math",
+                          )[0]!
+                        : kind === "tiles"
+                          ? actions.addObjects([createTiles({ position })], "Added algebra tiles")[0]!
+                          : kind === "system"
+                            ? actions.addSystem({
+                                position,
+                                functions: [request.latex, request.latex2 ?? ""],
+                                fontSize: rememberedTextSize("equation", DEFAULT_EQUATION_FONT_SIZE),
+                              })
+                            : kind === "table"
+                              ? actions.addObjects([
+                                  createTable({
+                                    position,
+                                    fontSize: rememberedTextSize("table", DEFAULT_TABLE_FONT_SIZE),
+                                  }),
+                                ])[0]!
+                              : kind === "frame"
+                                ? actions.addObjects([createFrame({ position, size, label: request.text.trim() })])[0]!
+                                : actions.addShape({ kind, position, size, text: request.text });
     setAddOpen(false);
     // Wait for the dialog to close (and the page to stop being inert) before moving focus.
     requestAnimationFrame(() => {
@@ -2036,7 +2047,9 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                   onUnlink={unlinkFromGraph}
                   canvas={canvas}
                   pinned={compact && !shortScreen}
-                  hidden={Boolean(placement || inlineEdit || calcEdit || graphEdit || solving)}
+                  hidden={Boolean(
+                    placement || inlineEdit || calcEdit || graphEdit || solving || boardEditing === "gridMove",
+                  )}
                   onEdit={(id) => editOnBoard(id)}
                   onRead={reader.supported ? (objects) => reader.read(textForObjects(objects, doc)) : undefined}
                   onDetails={() => {

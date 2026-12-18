@@ -99,7 +99,7 @@ export interface CanvasViewProps {
   /** "Unlink from graph" on a linked table's or equation's menus (one undo step). */
   onUnlinkGraph?(id: ObjectId): void;
   /** Text or a table is being edited in place on the board (null: neither): the key hint follows it. */
-  onEditingChange?(editing: "text" | "note" | "table" | "gridMath" | null): void;
+  onEditingChange?(editing: "text" | "note" | "table" | "gridMath" | "gridMove" | null): void;
   onReady?(): void;
   readonly ref?: Ref<CanvasController>;
 }
@@ -165,6 +165,8 @@ export interface CanvasController {
   setDrawingStyle(style: Partial<ObjectStyle>): void;
   /** Starts editing an object's text or a table's cells in place (what Enter or a double-click does). False if it has none. */
   edit(id: ObjectId): boolean;
+  /** Starts moving a term of a block of grid math: choose a term, then where it goes (Track P). False if nothing is written. */
+  moveTerm(id: ObjectId): boolean;
   /**
    * A picture of the page as it is drawn now (its locked background and its objects, equations and graphs
    * included), as SVG code, for printing; `withoutStudents` leaves out what a student added (a worksheet). Null

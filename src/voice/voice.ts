@@ -44,6 +44,7 @@ import {
 } from "./recognition";
 import { isCloseRequest, isHintRequest, isWholeStep, SOLVE_CLOSE_EVENT, SOLVE_HINT_EVENT } from "./solvingCommands";
 import { bestSpokenMath, spokenToLatex } from "./spokenMath";
+import { runGridVoice } from "./gridVoice";
 
 export type VoiceStatus = "idle" | "starting" | "listening" | "finishing";
 
@@ -116,6 +117,13 @@ export function runTypedCommand(text: string, command?: BoardCommand): boolean {
     return true;
   }
   if (!chosen) {
+    // Grid math's own phrases ("swap 2x and 7", "new line" while writing in a block) before the board's.
+    const grid = runGridVoice([text], "typed");
+    if (grid) {
+      if (!grid.ok) fail(grid.heard ?? text, grid.message);
+      else announce(grid.message);
+      return true;
+    }
     const parsed = boardCommand([text]);
     if (!parsed) {
       if (!modeOutcome) return false;
@@ -425,6 +433,14 @@ function deliver(target: Target, phrases: readonly (readonly string[])[]) {
         show({ kind: "command", heard: close, message: "Stopped solving" });
         return;
       }
+      // Writing in a block of grid math: its own commands ("new line", "move 3 to the end") first.
+      const grid = commands && target.el.closest(".mc-grid-editor") ? runGridVoice(alternatives, "math") : null;
+      if (grid) {
+        if (!grid.ok) return fail(grid.heard ?? words, grid.message);
+        show({ kind: "command", heard: grid.heard ?? words, message: grid.message });
+        announce(grid.message);
+        return;
+      }
       const command = commands ? fieldCommand(alternatives, "math") : null;
       if (command?.kind === "command") {
         const done = runMathFieldCommand(target.el, command.command);
@@ -507,6 +523,15 @@ function deliver(target: Target, phrases: readonly (readonly string[])[]) {
         lastCommandMath = null;
         show({ kind: "command", heard, message: outcome.message });
         if (outcome.announce) announce(outcome.message);
+        return;
+      }
+      // A block of grid math being written in, picked up from or selected, or the Grid math tool: it takes its own
+      // commands and a dictated sum (and opens or continues its block), as the tile mode takes its own.
+      const grid = commands ? runGridVoice(alternatives, "board") : null;
+      if (grid) {
+        if (!grid.ok) return fail(grid.heard ?? words, grid.message);
+        show({ kind: "command", heard: grid.heard ?? words, message: grid.message });
+        announce(grid.message);
         return;
       }
       const command = commands && boardCommands ? boardCommand(alternatives) : null;

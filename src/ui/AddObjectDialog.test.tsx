@@ -23,7 +23,7 @@ describe("AddObjectDialog", () => {
   it("shows the kinds as radio tiles, and the button names what it adds", async () => {
     open();
     // Note, a sticky note (P9); Glossary card (P14); and one System of equations, where there were a System and a Function system (P12).
-    expect(screen.getAllByRole("radio")).toHaveLength(18);
+    expect(screen.getAllByRole("radio")).toHaveLength(19);
     expect(screen.queryByRole("radio", { name: "Function system" })).toBeNull();
     expect(screen.getByRole("button", { name: "Add the text" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("radio", { name: "Number line" }));
@@ -79,6 +79,15 @@ describe("AddObjectDialog", () => {
     await userEvent.click(screen.getByRole("radio", { name: "Frame" }));
     expect(screen.getByRole("spinbutton", { name: "Width" })).toBeInTheDocument();
     expect(screen.queryByRole("spinbutton", { name: "End X" })).toBeNull();
+  });
+
+  it("adds a block of grid math where it was asked, asking only for a position", async () => {
+    const onAdd = open();
+    await userEvent.click(screen.getByRole("radio", { name: "Grid math" }));
+    expect(screen.getByRole("group", { name: "Position" })).toBeInTheDocument();
+    expect(screen.queryByRole("spinbutton", { name: "Width" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Add the grid math" }));
+    expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ kind: "gridMath", position: { x: 10, y: 20 } }));
   });
 
   it("adds a set of algebra tiles where it was asked, asking only for a position", async () => {
