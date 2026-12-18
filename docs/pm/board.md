@@ -34,8 +34,6 @@ Decisions and blockers only the owner can clear. Each says what it holds up.
 
 ## In progress
 
-- **Republish needed (for a session that can reach the published pages):** the teacher page (`docs/roadmap-teachers.html`: 2.27 grid math is now Done, with both "Last updated" lines). The prototype did not change. This account can't republish artifacts.
-
 ---
 
 ## Up next
@@ -51,6 +49,8 @@ After Track N, Phase 3 stays on hold until the owner finishes testing; the worke
 ---
 
 ## Done
+
+- **Republished the teacher page for grid math (2.27 Done)**, 18 December 2026. The prototype did not change. Session https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL
 
 - **Track P, grid math (2.27, the owner's ModMath wish, T40)**, 18 December 2026 (session https://claude.ai/code/session_01DrsTcgVg3kd89gcrtD5GRr): a Grid math tool that writes math in the board grid's boxes, one term or sign to a box (typing, widening, fractions, words, a highlighted row and box, box-by-box reading, color-coded terms, print with faint boxes); terms moved by dragging or by pick up and place with the keyboard, switches, dwell or voice; a sum dictated into boxes; Put in grid boxes and Make an equation; a row wired to a graph. Checked with only a switch, only dwell, only voice and only the keyboard, and with axe in every theme at Largest. Steps P1 to P6 in [`phase2-plan.md`](../phase2-plan.md).
 - **Republished the teacher page and the prototype**, 18 December 2026: both pages are updated to the branch's current files (the command box wording, Shapes in the dock, the new items and "can do today" entries from the owner's list of 16 and 17 December). Session https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL
