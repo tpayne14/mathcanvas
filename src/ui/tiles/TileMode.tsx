@@ -1,4 +1,4 @@
-import { FlipHorizontal2, RotateCw, Square, Trash2, Volume2 } from "lucide-react";
+import { CircleSlash2, FlipHorizontal2, RotateCw, Square, Trash2, Volume2, X } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, type RefObject } from "react";
 import { announce } from "../../a11y/announcer";
 import type { CanvasController } from "../../canvas";
@@ -16,11 +16,26 @@ import {
   nameOf,
   pieceList,
   pieceRect,
+  takePairs,
   tileDims,
+  touchingZeroPairs,
   type IdPiece,
   type TileResult,
 } from "../../doc/tilePieces";
-import { overlapping, settleTiles, snapTiles, turnTilesClear, type SnapEdge } from "../../doc/tileSnap";
+import {
+  applySpot,
+  describeSpot,
+  moveNextTo,
+  moveToSide,
+  overlapping,
+  pickUpSpots,
+  placeAt,
+  settleTiles,
+  snapTiles,
+  turnTilesClear,
+  type PlaceSpot,
+  type SnapEdge,
+} from "../../doc/tileSnap";
 import type { TileKind, TilePiece, TileSign, Tiles } from "../../doc/types";
 import { useMediaQuery } from "../../settings/settings";
 import { setModeCommands, type ModeCommands } from "../../voice/voice";
@@ -28,20 +43,22 @@ import { Button, Tooltip } from "../base";
 import { FocusFrame } from "../shell/FocusFrame";
 import { KeyHint } from "../shell/KeyHint";
 import { ModeCorners } from "../shell/ModeCorners";
+import { ModeDock, type ModeDockItem } from "../shell/ModeDock";
 import { ModeTop } from "../shell/ModeTop";
 import { useDrawerInset } from "../shell/useDrawerInset";
 import { ReadingStrip } from "../ReadingStrip";
 import { VoiceButton, VoiceStrip } from "../VoiceControls";
 import { hintFor } from "../hints";
 import { placeTileBar, type Box } from "./tileBarPlacement";
-import { parseTileVoice } from "./tileVoice";
+import { parseTileVoice, type TileWord } from "./tileVoice";
 
 /** Room around the enlarged mat, in pixels. */
 const MARGIN = 16;
 /** Room kept beside the mat for the zoom, undo and redo corners when the board is wide enough for it (pixels). */
 const SIDE = 64;
-/** Room kept clear under the mat for the undo, redo and zoom corners (pixels). */
-const CORNERS = 68;
+/** The corners' buttons stand in these strips at the board's bottom corners (pixels), which the small bar keeps clear of. */
+const CORNER_LEFT = { width: 64, height: 190 };
+const CORNER_RIGHT = { width: 64, height: 120 };
 /** How far the pointer must move before a press is a drag (pixels). */
 const DRAG_START = 5;
 /** The small bar's size, for placing it (pixels). */
@@ -103,6 +120,18 @@ type Drag =
       removing: boolean;
     };
 
+/** The strips at the board's bottom corners where the zoom, undo and redo buttons stand. */
+function cornerBoxes(stage: Box): Box[] {
+  return [
+    { left: stage.left, top: stage.top + stage.height - CORNER_LEFT.height, ...CORNER_LEFT },
+    {
+      left: stage.left + stage.width - CORNER_RIGHT.width,
+      top: stage.top + stage.height - CORNER_RIGHT.height,
+      ...CORNER_RIGHT,
+    },
+  ];
+}
+
 /** A client point as tile units on the mat whose card is at `card`. */
 function unitsAt(client: Point, card: Box | undefined, unitPx: number): Point {
   return card ? { x: (client.x - card.left) / unitPx, y: (client.y - card.top) / unitPx } : { x: 0, y: 0 };
@@ -157,6 +186,8 @@ export function TileMode({ mat, actions, dark, onClose, canvas, read, history }:
   const [zoom, setZoom] = useState(1);
   const [selectedIds, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [drag, setDragState] = useState<Drag | null>(null);
+  /** Tiles picked up without a pointer, and the places they could go (`index` is the one in view). */
+  const [carry, setCarry] = useState<{ ids: string[]; spots: PlaceSpot[]; index: number } | null>(null);
   const dragRef = useRef<Drag | null>(null);
   const measureRef = useRef<() => void>(() => {});
   const setDrag = (d: Drag | null) => {
@@ -211,15 +242,17 @@ export function TileMode({ mat, actions, dark, onClose, canvas, read, history }:
     const board = document.getElementById("canvas-region")?.getBoundingClientRect();
     const area = stage.current?.getBoundingClientRect();
     if (!board || !area || !stageSize.width) return;
+    // The same room the card leaves, so the board's mat lies under the card.
+    const side = area.width > 600 ? SIDE : MARGIN;
     canvas.current?.zoomToObject(mat.id, {
       margin: {
-        left: area.left - board.left + MARGIN,
-        right: board.right - area.right + MARGIN,
+        left: area.left - board.left + side,
+        right: board.right - area.right + side,
         top: area.top - board.top + MARGIN,
-        bottom: board.bottom - area.bottom + MARGIN,
+        bottom: board.bottom - area.bottom + 2 * MARGIN + trayHeight,
       },
     });
-  }, [canvas, mat.id, stageSize.width, stageSize.height]);
+  }, [canvas, mat.id, stageSize.width, stageSize.height, trayHeight]);
   useEffect(
     () => () => {
       canvas.current?.restoreView();
@@ -231,7 +264,7 @@ export function TileMode({ mat, actions, dark, onClose, canvas, read, history }:
     0.1,
     Math.min(
       (stageSize.width - 2 * (stageSize.width > 600 ? SIDE : MARGIN)) / mat.size.width,
-      (stageSize.height - MARGIN - trayHeight - CORNERS) / mat.size.height,
+      (stageSize.height - 2 * MARGIN - trayHeight) / mat.size.height,
     ),
   );
   const scale = fit * zoom;
@@ -245,9 +278,9 @@ export function TileMode({ mat, actions, dark, onClose, canvas, read, history }:
   const selectedSet = useMemo(() => new Set(selection), [selection]);
 
   // The latest of everything the pointer and key handlers need, so they never act on a stale mat.
-  const latest = useRef({ mat, selection, unitPx, geo });
+  const latest = useRef({ mat, selection, unitPx, geo, carry });
   useEffect(() => {
-    latest.current = { mat, selection, unitPx, geo };
+    latest.current = { mat, selection, unitPx, geo, carry };
   });
 
   /** Writes a change to the mat as one undoable step, and says it. */
@@ -258,9 +291,23 @@ export function TileMode({ mat, actions, dark, onClose, canvas, read, history }:
     }
     const m = latest.current.mat;
     actions.update(m.id, { pieces: { ...result.pieces }, ...(result.size ? { size: result.size } : {}) }, label);
-    announce(result.said);
+    // A move that leaves a zero pair touching says so, quietly.
+    const pairs = touchingZeroPairs({ ...m, pieces: result.pieces }).length;
+    const before = touchingZeroPairs(m).length;
+    announce(
+      pairs > before && !/taken away|Removed/.test(result.said)
+        ? `${result.said}. ${pairs} ${pairs === 1 ? "zero pair" : "zero pairs"} touching`
+        : result.said,
+    );
     return true;
   };
+  const removePairs = () => {
+    const m = latest.current.mat;
+    const pairs = touchingZeroPairs(m);
+    return pairs.length ? run(takePairs(m, pairs), "Remove zero pairs") : false;
+  };
+  const removePair = (pair: readonly [string, string]) =>
+    run(takePairs(latest.current.mat, [pair]), "Remove zero pair");
   const needSelection = () => {
     announce("Pick a tile first: press it, or say “select the x tile”.", "assertive");
     return false;
@@ -399,10 +446,12 @@ export function TileMode({ mat, actions, dark, onClose, canvas, read, history }:
     window.addEventListener("pointercancel", onEnd);
   };
 
-  const onMatPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
+  const onMatPointerDown = (e: React.PointerEvent<Element>) => {
     if (e.button !== 0) return;
+    if (latest.current.carry) setCarry(null);
     const client = { x: e.clientX, y: e.clientY };
-    const id = (e.target as Element).closest("[data-tile-id]")?.getAttribute("data-tile-id");
+    const hit = (e.target as Element).closest("[data-tile-id],[data-tile-button]");
+    const id = hit?.getAttribute("data-tile-id") ?? hit?.getAttribute("data-tile-button");
     const start = toUnits(client);
     if (id) {
       let next = new Set(selectedSet);
@@ -451,6 +500,102 @@ export function TileMode({ mat, actions, dark, onClose, canvas, read, history }:
     track();
   };
 
+  // ------------------------------------------------------------------ pick up and place (no pointer)
+
+  /** The first place is in focus as tiles are picked up, and its words are already in what was said then. */
+  const skipSpotSay = useRef(false);
+  const focusTile = (id: string) =>
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-tile-button="${id}"]`)?.focus());
+  /** Picks tiles up: the places they could go are offered, nearest first, with the nearest in view. */
+  const pickUp = (id: string) => {
+    const { mat: m, selection: sel } = latest.current;
+    const ids = sel.includes(id) && sel.length > 1 ? sel : [id];
+    const spots = pickUpSpots(m, ids);
+    if (!spots.length) {
+      announce("There is nowhere to put that down. Take something away, or make the mat bigger.", "assertive");
+      return;
+    }
+    const first = m.pieces[ids[0]!]!;
+    const what =
+      ids.length === 1 ? `the ${nameOf(first.kind, first.sign, 1, m.variable ?? "x")}` : `${ids.length} tiles`;
+    setSelected(new Set(ids));
+    setCarry({ ids, spots, index: 0 });
+    skipSpotSay.current = true;
+    const here: IdPiece[] = ids.flatMap((i) => (m.pieces[i] ? [{ id: i, ...m.pieces[i]! }] : []));
+    announce(
+      `Picked up ${what}. ${spots.length} ${spots.length === 1 ? "place" : "places"}, nearest ${describeSpot(m, here, spots[0]!)}. Arrow keys or Tab choose another, Space puts it down, Escape puts it back`,
+    );
+  };
+  const cancelCarry = () => {
+    const c = latest.current.carry;
+    if (!c) return;
+    setCarry(null);
+    announce("Put back");
+    focusTile(c.ids[0]!);
+  };
+  const putDown = (index: number) => {
+    const { mat: m, carry: c } = latest.current;
+    const spot = c?.spots[index];
+    if (!c || !spot) return;
+    const placed = placeAt(m, c.ids, spot);
+    setCarry(null);
+    if (!placed) {
+      announce("There is no room there, so the tiles went back.", "assertive");
+      focusTile(c.ids[0]!);
+      return;
+    }
+    const moving: IdPiece[] = c.ids.flatMap((id) => (m.pieces[id] ? [{ id, ...m.pieces[id]! }] : []));
+    const first = moving[0]!;
+    const what =
+      moving.length === 1 ? `the ${nameOf(first.kind, first.sign, 1, m.variable ?? "x")}` : `${moving.length} tiles`;
+    run(
+      { pieces: placed, said: `Moved ${what}, ${spot.edge ? "" : "to "}${describeSpot(m, moving, spot)}` },
+      "Move tiles",
+    );
+    focusTile(c.ids[0]!);
+  };
+  // The first place is in focus when tiles are picked up.
+  const carrying = carry ? carry.ids.join(",") : "";
+  useEffect(() => {
+    if (!carrying) return;
+    const frame = requestAnimationFrame(() =>
+      document.querySelector<HTMLElement>('[data-testid="tile-spot"][data-spot-index="0"]')?.focus(),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [carrying]);
+  /** Arrow keys on a place go to the nearest place that way; on a tile, to the nearest tile that way. */
+  const arrow = (
+    e: React.KeyboardEvent,
+    here: { x: number; y: number },
+    others: readonly { id: string; x: number; y: number }[],
+    pick: (id: string) => void,
+  ) => {
+    const dir: Record<string, [number, number]> = {
+      ArrowRight: [1, 0],
+      ArrowLeft: [-1, 0],
+      ArrowDown: [0, 1],
+      ArrowUp: [0, -1],
+    };
+    const d = dir[e.key];
+    if (!d) return;
+    e.preventDefault();
+    let best: string | null = null;
+    let bestCost = Infinity;
+    for (const o of others) {
+      const dx = o.x - here.x;
+      const dy = o.y - here.y;
+      const along = dx * d[0] + dy * d[1];
+      const across = Math.abs(dx * d[1] + dy * d[0]);
+      if (along <= 0.01 || across > along * 2.5) continue;
+      const cost = along + across * 1.5;
+      if (cost < bestCost) {
+        bestCost = cost;
+        best = o.id;
+      }
+    }
+    if (best) pick(best);
+  };
+
   // ------------------------------------------------------------------ the keys
 
   // Escape cancels a drag, or else goes back to the board, wherever the focus is (the command box and voice strip keep
@@ -462,7 +607,8 @@ export function TileMode({ mat, actions, dark, onClose, canvas, read, history }:
         if (e.target instanceof Element && e.target.closest("[data-keeps-escape]")) return;
         e.preventDefault();
         e.stopPropagation();
-        if (dragRef.current) setDrag(null);
+        if (latest.current.carry) cancelCarry();
+        else if (dragRef.current) setDrag(null);
         else onClose();
         return;
       }
@@ -475,7 +621,7 @@ export function TileMode({ mat, actions, dark, onClose, canvas, read, history }:
         }
         return;
       }
-      if (typing(e.target) || dragRef.current) return;
+      if (typing(e.target) || dragRef.current || latest.current.carry) return;
       const key = e.key.toLowerCase();
       const act =
         key === "r" ? doTurn : key === "f" ? doFlip : key === "delete" || key === "backspace" ? doDelete : null;
@@ -521,6 +667,32 @@ export function TileMode({ mat, actions, dark, onClose, canvas, read, history }:
             );
             return { ok: true as const, message: result.said, announce: true };
           }
+          case "moveNext":
+          case "moveSide": {
+            const m = latest.current.mat;
+            const v = m.variable ?? "x";
+            const all = pieceList(m.pieces);
+            const find = (w: TileWord) => all.filter((p) => p.kind === w.tile && (!w.sign || p.sign === w.sign));
+            const said = (w: TileWord) => nameOf(w.tile, w.sign ?? "positive", 1, v);
+            const movers = find(parsed.what);
+            if (!movers.length) return { ok: false as const, message: `There is no ${said(parsed.what)} on the mat.` };
+            // The one picked if it is one of them, else the newest.
+            const mover = movers.find((p) => latest.current.selection.includes(p.id)) ?? movers[movers.length - 1]!;
+            let result: TileResult;
+            if (parsed.kind === "moveSide") result = moveToSide(m, [mover.id], parsed.zone);
+            else {
+              const targets = find(parsed.to).filter((p) => p.id !== mover.id);
+              if (!targets.length)
+                return { ok: false as const, message: `There is no other ${said(parsed.to)} on the mat.` };
+              const at = pieceRect(mover);
+              const near = (p: IdPiece) => Math.hypot(p.x - at.x, p.y - at.y);
+              const target = targets.sort((a, b) => near(a) - near(b))[0]!;
+              result = moveNextTo(m, mover.id, target.id, parsed.on);
+            }
+            if ("error" in result) return { ok: false as const, message: result.error };
+            actions.update(m.id, { pieces: { ...result.pieces } }, "Move tiles");
+            return { ok: true as const, message: result.said, announce: true };
+          }
           case "selectAll":
           case "selectNone":
           case "select": {
@@ -554,21 +726,77 @@ export function TileMode({ mat, actions, dark, onClose, canvas, read, history }:
 
   const toNow = (p: Point) => unitsAt(p, geo?.card, unitPx);
   const moving = drag?.kind === "move" && drag.moved ? movedPieces(mat, drag, toNow(drag.pointer)) : null;
-  const shown: Record<string, TilePiece> = moving ? { ...mat.pieces, ...moving.snapped.pieces } : mat.pieces;
+  const carried = carry ? carry.ids.flatMap((id) => (mat.pieces[id] ? [{ id, ...mat.pieces[id]! }] : [])) : [];
+  const inView = carry ? carry.spots[carry.index] : undefined;
+  const carryShown = inView ? applySpot(carried, inView) : null;
+  const shown: Record<string, TilePiece> = moving
+    ? { ...mat.pieces, ...moving.snapped.pieces }
+    : carryShown
+      ? { ...mat.pieces, ...carryShown }
+      : mat.pieces;
+  // Zero pairs: a positive and a negative tile of one kind that touch (as they lie now, or would if let go).
+  const pairs = touchingZeroPairs({ ...mat, pieces: shown });
   const bankMoving = drag?.kind === "bank" && drag.moved ? drag : null;
   const bankOverMat = bankMoving && !bankMoving.removing;
   const bankPreview = bankMoving && bankOverMat ? bankDrop(mat, bankMoving.tile, toNow(bankMoving.pointer)) : null;
   const edge: SnapEdge | null = moving?.snapped.edge ?? bankPreview?.snapped.edge ?? null;
   const box = drag?.kind === "box" && drag.moved ? drag : null;
   const draggingTiles = drag?.kind === "move" && drag.moved;
+  const idle = !drag && !carry;
   const faded = useMemo(
     () => (drag?.kind === "move" && drag.moved && drag.removing ? new Set(drag.ids) : undefined),
     [drag],
   );
 
+  // Each pair's box on the screen, and where its small × (Remove this zero pair) goes, in clear space.
+  const pairRects = pairs.map((pair) => {
+    const rs = pair.map((id) => pieceRect(shown[id]!));
+    const x0 = Math.min(...rs.map((r) => r.x));
+    const y0 = Math.min(...rs.map((r) => r.y));
+    return {
+      pair,
+      x: x0,
+      y: y0,
+      w: Math.max(...rs.map((r) => r.x + r.w)) - x0,
+      h: Math.max(...rs.map((r) => r.y + r.h)) - y0,
+    };
+  });
+  const tileBoxes: Box[] = geo
+    ? pieceList(shown).map((p) => {
+        const r = pieceRect(p);
+        return {
+          left: geo.card.left + r.x * unitPx,
+          top: geo.card.top + r.y * unitPx,
+          width: r.w * unitPx,
+          height: r.h * unitPx,
+        };
+      })
+    : [];
+  const removeTaken: Box[] = [];
+  const removeAt =
+    geo && idle
+      ? pairRects.map((r) => {
+          const size = { width: 44, height: 44 };
+          const sel: Box = {
+            left: geo.card.left + r.x * unitPx - 6,
+            top: geo.card.top + r.y * unitPx - 6,
+            width: r.w * unitPx + 12,
+            height: r.h * unitPx + 12,
+          };
+          const at = placeTileBar(sel, size, geo.stage, [
+            geo.tray,
+            ...tileBoxes,
+            ...cornerBoxes(geo.stage),
+            ...removeTaken,
+          ]);
+          removeTaken.push({ ...at, ...size });
+          return { ...at, pair: r.pair };
+        })
+      : [];
+
   // The small bar (Flip, Rotate, Delete): beside the tiles picked, in clear space.
-  const barAt = useMemo(() => {
-    if (!geo || !selection.length || drag) return null;
+  const barAt = (() => {
+    if (!geo || !selection.length || !idle) return null;
     const rects = selection.map((id) => pieceRect(mat.pieces[id]!));
     const x0 = Math.min(...rects.map((r) => r.x));
     const y0 = Math.min(...rects.map((r) => r.y));
@@ -593,11 +821,28 @@ export function TileMode({ mat, actions, dark, onClose, canvas, read, history }:
           height: r.h * unitPx,
         };
       });
-    const avoid = [geo.tray, ...others];
-    const area: Box = { ...geo.stage, height: Math.max(0, geo.stage.height - CORNERS + MARGIN) };
+    const avoid = [
+      geo.tray,
+      ...others,
+      ...cornerBoxes(geo.stage),
+      ...removeAt.map((r) => ({ left: r.left, top: r.top, width: 44, height: 44 })),
+    ];
+    const area: Box = geo.stage;
     const size = { width: Math.min(BAR_SIZE.width, Math.max(0, geo.stage.width - 16)), height: BAR_SIZE.height };
     return { ...placeTileBar(sel, size, area, avoid), width: size.width };
-  }, [geo, selection, mat.pieces, selectedSet, unitPx, drag]);
+  })();
+  const dock: ModeDockItem[][] = [
+    [
+      {
+        id: "zero-pairs",
+        label: "Remove zero pairs",
+        icon: <CircleSlash2 size={26} aria-hidden="true" />,
+        disabled: !pairs.length,
+        onPress: removePairs,
+        buttonProps: { "data-testid": "remove-zero-pairs" },
+      },
+    ],
+  ];
   const anyX = selection.some((id) => mat.pieces[id]?.kind === "x");
 
   return (
@@ -673,8 +918,8 @@ export function TileMode({ mat, actions, dark, onClose, canvas, read, history }:
             style={{
               opacity: settled ? 1 : 0,
               width: cardW,
-              marginTop: Math.max(MARGIN, (stageSize.height - CORNERS - cardH - trayHeight) / 2),
-              marginBottom: CORNERS,
+              marginTop: Math.max(MARGIN, (stageSize.height - cardH - trayHeight) / 2),
+              marginBottom: MARGIN,
             }}
           >
             <div
@@ -714,6 +959,24 @@ export function TileMode({ mat, actions, dark, onClose, canvas, read, history }:
                   selected={selectedSet}
                   faded={faded}
                 />
+                {pairRects.map((r) => (
+                  <rect
+                    key={r.pair.join("|")}
+                    data-part="zero-pair"
+                    data-testid="zero-pair"
+                    x={r.x * mat.unit - 5}
+                    y={r.y * mat.unit - 5}
+                    width={r.w * mat.unit + 10}
+                    height={r.h * mat.unit + 10}
+                    rx={7}
+                    fill="none"
+                    stroke={mat.style.stroke}
+                    strokeWidth={3}
+                    strokeDasharray="3 4"
+                    vectorEffect="non-scaling-stroke"
+                    pointerEvents="none"
+                  />
+                ))}
                 {bankPreview ? (
                   <g data-testid="tile-preview" pointerEvents="none">
                     <TileShape
@@ -759,6 +1022,103 @@ export function TileMode({ mat, actions, dark, onClose, canvas, read, history }:
                   />
                 ) : null}
               </svg>
+              <div role="group" aria-label="Tiles on the mat" data-testid="tile-buttons">
+                {pieceList(shown).map((p) => {
+                  const r = pieceRect(p);
+                  const n = nameOf(p.kind, p.sign, 1, variable);
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      data-tile-button={p.id}
+                      data-dwell=""
+                      aria-label={`${n}, ${Math.floor(r.x / 2) + 1} across, ${Math.floor(r.y / 2) + 1} down. Press to pick up`}
+                      aria-pressed={selectedSet.has(p.id)}
+                      className="absolute touch-none rounded-sm focus-visible:outline-[3px] focus-visible:outline-offset-4"
+                      style={{ left: r.x * unitPx, top: r.y * unitPx, width: r.w * unitPx, height: r.h * unitPx }}
+                      onPointerDown={onMatPointerDown}
+                      onFocus={(e) => {
+                        // Reaching a tile by key picks it (for R, F and Delete); a press picks it in its own way.
+                        if (e.currentTarget.matches(":focus-visible") && !selectedSet.has(p.id))
+                          setSelected(new Set([p.id]));
+                      }}
+                      onClick={(e) => {
+                        // A key, a switch or dwell "clicks" a tile to pick it up; a press is a select or a drag.
+                        if (e.detail === 0) pickUp(p.id);
+                      }}
+                      onKeyDown={(e) =>
+                        arrow(
+                          e,
+                          { x: r.x + r.w / 2, y: r.y + r.h / 2 },
+                          pieceList(mat.pieces).map((o) => {
+                            const q = pieceRect(o);
+                            return { id: o.id, x: q.x + q.w / 2, y: q.y + q.h / 2 };
+                          }),
+                          (id) => document.querySelector<HTMLElement>(`[data-tile-button="${id}"]`)?.focus(),
+                        )
+                      }
+                    />
+                  );
+                })}
+              </div>
+              {carry ? (
+                <div role="group" aria-label="Places to put the tiles" data-testid="tile-spots">
+                  {carry.spots.map((spot, i) => {
+                    const placed = Object.values(applySpot(carried, spot)).map(pieceRect);
+                    const x0 = Math.min(...placed.map((r) => r.x));
+                    const y0 = Math.min(...placed.map((r) => r.y));
+                    const w = Math.max(...placed.map((r) => r.x + r.w)) - x0;
+                    const h = Math.max(...placed.map((r) => r.y + r.h)) - y0;
+                    const here = { x: x0 + w / 2, y: y0 + h / 2 };
+                    const inFocus = i === carry.index;
+                    return (
+                      <button
+                        key={i}
+                        type="button"
+                        data-testid="tile-spot"
+                        data-spot-index={i}
+                        data-current={inFocus ? "" : undefined}
+                        aria-label={`Put here: ${describeSpot(mat, carried, spot)}`}
+                        className={`absolute rounded-sm border-dashed bg-transparent focus-visible:outline-[3px] focus-visible:outline-offset-2 ${inFocus ? "border-4" : "border-2"}`}
+                        style={{
+                          left: x0 * unitPx,
+                          top: y0 * unitPx,
+                          width: w * unitPx,
+                          height: h * unitPx,
+                          borderColor: mat.style.stroke,
+                        }}
+                        onFocus={() => {
+                          setCarry((c) => (c ? { ...c, index: i } : c));
+                          if (skipSpotSay.current) skipSpotSay.current = false;
+                          else announce(describeSpot(mat, carried, spot));
+                        }}
+                        onPointerEnter={() => setCarry((c) => (c ? { ...c, index: i } : c))}
+                        onClick={() => putDown(i)}
+                        onKeyDown={(e) =>
+                          arrow(
+                            e,
+                            here,
+                            carry.spots.map((o, j) => {
+                              const rs = Object.values(applySpot(carried, o)).map(pieceRect);
+                              const ox = Math.min(...rs.map((r) => r.x));
+                              const oy = Math.min(...rs.map((r) => r.y));
+                              return {
+                                id: String(j),
+                                x: ox + (Math.max(...rs.map((r) => r.x + r.w)) - ox) / 2,
+                                y: oy + (Math.max(...rs.map((r) => r.y + r.h)) - oy) / 2,
+                              };
+                            }),
+                            (id) =>
+                              document
+                                .querySelector<HTMLElement>(`[data-testid="tile-spot"][data-spot-index="${id}"]`)
+                                ?.focus(),
+                          )
+                        }
+                      />
+                    );
+                  })}
+                </div>
+              ) : null}
               {draggingTiles ? (
                 <div
                   ref={trashRef}
@@ -847,6 +1207,20 @@ export function TileMode({ mat, actions, dark, onClose, canvas, read, history }:
             </g>
           </svg>
         ) : null}
+        {removeAt.map((r) => (
+          <Button
+            key={r.pair.join("|")}
+            iconOnly
+            icon={<X size={20} />}
+            aria-label="Remove this zero pair"
+            tooltip="Remove this zero pair"
+            data-testid="zero-pair-remove"
+            data-floating-bar=""
+            className="fixed z-(--mc-z-bar) border border-line bg-bg shadow-(--mc-shadow)"
+            style={{ left: r.left, top: r.top }}
+            onClick={() => removePair(r.pair)}
+          />
+        ))}
         {barAt ? (
           <div
             role="toolbar"
@@ -869,6 +1243,9 @@ export function TileMode({ mat, actions, dark, onClose, canvas, read, history }:
             </Button>
           </div>
         ) : null}
+        <div className={`relative z-[1] flex justify-center px-3 ${phone ? "pb-[4.5rem]" : "pb-3"}`}>
+          <ModeDock label="Tile tools" testId="tile-dock" groups={dock} active="" onSelect={() => {}} />
+        </div>
         <ModeCorners
           zoom={{
             canvasReady: true,

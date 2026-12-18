@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { applySpot, middleOnMat, settleTiles, snapSpots, snapTiles } from "./tileSnap";
+import {
+  applySpot,
+  describeSpot,
+  middleOnMat,
+  moveNextTo,
+  moveToSide,
+  pickUpSpots,
+  placeAt,
+  settleTiles,
+  snapSpots,
+  snapTiles,
+} from "./tileSnap";
 import { X_LENGTH, type IdPiece } from "./tilePieces";
 import type { TileKind } from "./types";
 
@@ -127,5 +138,53 @@ describe("settling a drop", () => {
     expect(middleOnMat(m, tile("a", "xx", 17.5, 1))).toBe(true);
     expect(middleOnMat(m, tile("a", "xx", 18.5, 1))).toBe(false);
     expect(middleOnMat(m, tile("a", "one", 3, -1))).toBe(false);
+  });
+});
+
+describe("pick up and place, with no pointer", () => {
+  const m = (pieces: IdPiece[]) => mat(pieces);
+  it("offers matching sides and open places, nearest first, and never where it is", () => {
+    const xx = tile("a", "xx", 2, 2);
+    const one = tile("b", "one", 12, 8);
+    const obj = m([xx, one]);
+    const spots = pickUpSpots(obj, ["b"]);
+    expect(spots.length).toBeGreaterThan(2);
+    expect(spots.length).toBeLessThanOrEqual(24);
+    // Sorted nearest first.
+    for (let i = 1; i < spots.length; i++) expect(spots[i]!.cost).toBeGreaterThanOrEqual(spots[i - 1]!.cost - 1e-9);
+    // Sides of the big tile are offered to a 1 tile only if the side is the same length: none (3.6 against 1).
+    expect(spots.filter((s) => s.edge)).toHaveLength(0);
+    expect(spots.every((s) => Math.abs(s.dx) > 0.01 || Math.abs(s.dy) > 0.01)).toBe(true);
+  });
+  it("offers each side of a tile of the same length", () => {
+    const a = tile("a", "one", 5, 5);
+    const b = tile("b", "one", 12, 8);
+    const spots = pickUpSpots(m([a, b]), ["b"]).filter((s) => s.edge);
+    expect(spots.map((s) => s.edge!.side).sort()).toEqual(["above", "below", "left", "right"]);
+  });
+  it("puts a group down where a spot says, keeping it on the mat", () => {
+    const a = tile("a", "one", 5, 5);
+    const b = tile("b", "one", 12, 8);
+    const obj = m([a, b]);
+    const spot = pickUpSpots(obj, ["b"]).find((s) => s.edge?.side === "left")!;
+    const placed = placeAt(obj, ["b"], spot)!;
+    expect(placed.b).toMatchObject({ x: 6, y: 5 });
+    expect(describeSpot({ ...obj, variable: "x" }, [{ id: "b", ...obj.pieces.b! }], spot)).toBe(
+      "next to the 1 tile, on its right",
+    );
+  });
+  it("moves a tile next to another by name, on the named side, turning an x tile if it has to", () => {
+    const xx = tile("a", "xx", 2, 2);
+    const x = tile("b", "x", 12, 8);
+    const obj = m([xx, x]);
+    const r = moveNextTo(obj, "b", "a", "right");
+    expect("pieces" in r && r.pieces.b).toMatchObject({ x: 2 + X_LENGTH, y: 2 });
+    const r2 = moveNextTo(m([xx, tile("c", "one", 12, 8)]), "c", "a");
+    expect("error" in r2).toBe(true);
+  });
+  it("moves a tile to one side of a plain mat's width", () => {
+    const obj = m([tile("a", "one", 2, 2)]);
+    const r = moveToSide(obj, ["a"], "right");
+    expect("pieces" in r && r.pieces.a!.x).toBeGreaterThanOrEqual(10);
   });
 });

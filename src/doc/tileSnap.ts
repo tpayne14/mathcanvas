@@ -7,7 +7,18 @@
  * but a 1 tile does not meet an x tile's long side). Decision 7: a single x tile also turns on its own when
  * turning it gives a matching side that runs the other way.
  */
-import { pieceList, pieceRect, round, tileDims, type IdPiece, type TileRect, type TileResult } from "./tilePieces";
+import {
+  nameOf,
+  pieceList,
+  pieceRect,
+  round,
+  tileDims,
+  zoneArea,
+  type IdPiece,
+  type TileRect,
+  type TileResult,
+  type TileZone,
+} from "./tilePieces";
 import type { TilePiece, Tiles } from "./types";
 
 /** How far (tile units) a tile may be from a matching side and still be drawn to it. */
@@ -133,6 +144,9 @@ export function snapSpots(stationary: readonly IdPiece[], moving: readonly IdPie
   );
 }
 
+/** A place to put tiles down (pick up and place): a spot against a side, or an open place on a coarse grid. */
+export type PlaceSpot = Omit<SnapSpot, "edge"> & { readonly edge: SnapEdge | null };
+
 /** The result of snapping what is being dragged. */
 export interface Snapped {
   /** Where each mover is drawn (with a lone x tile turned if it had to be). */
@@ -142,7 +156,7 @@ export interface Snapped {
 }
 
 /** Applies a spot to the movers: `dx, dy` are from the place a mover covers (turned first, for a turned spot). */
-export function applySpot(moving: readonly IdPiece[], spot: SnapSpot): Record<string, TilePiece> {
+export function applySpot(moving: readonly IdPiece[], spot: PlaceSpot): Record<string, TilePiece> {
   const pieces: Record<string, TilePiece> = {};
   for (const m of moving) {
     const { id, ...p } = m;
@@ -246,4 +260,204 @@ export function turnTilesClear(obj: MatShape, ids: readonly string[]): TileResul
     turned.push(next);
   }
   return { pieces, said: `Turned ${chosen.length} ${chosen.length === 1 ? "tile" : "tiles"}` };
+}
+
+// ---------------------------------------------------------------- pick up and place (no pointer)
+
+/** The grid open places are offered on (tile units), and the most places offered at once. */
+const GRID = 2;
+const MAX_SPOTS = 24;
+const MAX_SIDE_SPOTS = 16;
+const EDGE = 0.5;
+
+/** The rectangles the movers would cover at a spot. */
+function rectsAt(moving: readonly IdPiece[], spot: PlaceSpot): TileRect[] {
+  return moving.map((m) => {
+    const r = spot.turn && m.kind === "x" ? turnedRect(m, spot.anchor) : pieceRect(m);
+    return { x: r.x + spot.dx, y: r.y + spot.dy, w: r.w, h: r.h };
+  });
+}
+
+/**
+ * Where tiles picked up could be put down: every spot flush against a side of the same length that fits on the mat
+ * (a lone x tile also turned), and open places on a coarse grid, nearest first (a side spot before an open place at
+ * the same distance), at most 24. Where they are now is not offered.
+ */
+export function pickUpSpots(obj: MatShape, ids: readonly string[]): PlaceSpot[] {
+  const all = pieceList(obj.pieces);
+  const moving = all.filter((p) => ids.includes(p.id));
+  if (!moving.length) return [];
+  const stationary = all.filter((p) => !ids.includes(p.id));
+  const a = area(obj);
+  const others = stationary.map(pieceRect);
+  const inside = (rs: readonly TileRect[]) =>
+    rs.every(
+      (r) => r.x >= a.x - 1e-9 && r.y >= a.y - 1e-9 && r.x + r.w <= a.x + a.w + 1e-9 && r.y + r.h <= a.y + a.h + 1e-9,
+    );
+  const seen = new Set<string>();
+  const side: PlaceSpot[] = [];
+  for (const s of snapSpots(stationary, moving)) {
+    if (!s.turn && Math.abs(s.dx) < 0.01 && Math.abs(s.dy) < 0.01) continue;
+    if (!inside(rectsAt(moving, s))) continue;
+    const key = `${s.dx}|${s.dy}|${s.turn}${s.anchor}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    side.push(s);
+  }
+  const rects = moving.map(pieceRect);
+  const x0 = Math.min(...rects.map((r) => r.x));
+  const y0 = Math.min(...rects.map((r) => r.y));
+  const x1 = Math.max(...rects.map((r) => r.x + r.w));
+  const y1 = Math.max(...rects.map((r) => r.y + r.h));
+  const free: PlaceSpot[] = [];
+  // Open places are a group's width and height apart (and at least GRID), so their outlines don't pile up.
+  const stepX = Math.max(GRID, Math.ceil((x1 - x0 + 0.5) * 2) / 2);
+  const stepY = Math.max(GRID, Math.ceil((y1 - y0 + 0.5) * 2) / 2);
+  for (let gy = a.y + EDGE; gy + (y1 - y0) <= a.y + a.h - EDGE + 1e-9; gy += stepY)
+    for (let gx = a.x + EDGE; gx + (x1 - x0) <= a.x + a.w - EDGE + 1e-9; gx += stepX) {
+      const spot: PlaceSpot = {
+        dx: round(gx - x0),
+        dy: round(gy - y0),
+        turn: false,
+        anchor: "middle",
+        edge: null,
+        cost: 0,
+      };
+      if (Math.abs(spot.dx) < 0.01 && Math.abs(spot.dy) < 0.01) continue;
+      const at = rectsAt(moving, spot);
+      if (!inside(at) || at.some((r) => others.some((o) => overlapping(r, o)))) continue;
+      free.push({ ...spot, cost: Math.hypot(spot.dx, spot.dy) });
+    }
+  free.sort((p, q) => p.cost - q.cost);
+  const keepSide = side.slice(0, MAX_SIDE_SPOTS);
+  const picked = [...keepSide, ...free.slice(0, Math.max(0, MAX_SPOTS - keepSide.length))];
+  return picked.sort((p, q) => p.cost - q.cost || (p.edge ? -1 : 0) - (q.edge ? -1 : 0));
+}
+
+const SIDE_WORDS: Record<SnapEdge["side"], string> = {
+  // The side of the tile put down that meets the other: its right side meets, so it lies to the other's left.
+  right: "on its left",
+  left: "on its right",
+  below: "above it",
+  above: "below it",
+};
+
+/** What a spot is, in words: "next to the x squared tile, on its left", or "an open place, 3 across and 2 down". */
+export function describeSpot(
+  obj: Pick<Tiles, "pieces" | "variable" | "unit">,
+  moving: readonly IdPiece[],
+  spot: PlaceSpot,
+): string {
+  if (spot.edge) {
+    const t = obj.pieces[spot.edge.to];
+    const name = t ? nameOf(t.kind, t.sign, 1, obj.variable ?? "x") : "tile";
+    return `next to the ${name}, ${SIDE_WORDS[spot.edge.side]}${spot.turn ? ", turned" : ""}`;
+  }
+  const r = rectsAt(moving, spot)[0]!;
+  return `an open place, ${Math.floor(r.x / GRID) + 1} across and ${Math.floor(r.y / GRID) + 1} down`;
+}
+
+/** The tiles named moved by a spot, as the whole mat's tiles. */
+export function placeAt(obj: MatShape, ids: readonly string[], spot: PlaceSpot): Record<string, TilePiece> | null {
+  const all = pieceList(obj.pieces);
+  const moving = all.filter((p) => ids.includes(p.id));
+  const stationary = all.filter((p) => !ids.includes(p.id));
+  const placed = Object.entries(applySpot(moving, spot)).map(([id, p]) => ({ id, ...p }));
+  const settled = settleTiles(obj, stationary, placed);
+  return settled ? { ...obj.pieces, ...settled } : null;
+}
+
+/** Which side of the other tile a spoken move names. */
+export type NextSide = "left" | "right" | "above" | "below";
+
+/**
+ * One tile moved next to another (by voice: "move the x tile next to the x squared tile"): the nearest spot on a
+ * matching side of the target, on the named side if one is named. A plain reason when no side matches.
+ */
+export function moveNextTo(
+  obj: MatShape & { readonly variable?: string },
+  id: string,
+  targetId: string,
+  on?: NextSide,
+): TileResult {
+  const v = obj.variable ?? "x";
+  const all = pieceList(obj.pieces);
+  const mover = all.find((p) => p.id === id);
+  const target = all.find((p) => p.id === targetId);
+  if (!mover || !target) return { error: "I can't find those tiles." };
+  const a = area(obj);
+  const want: Record<NextSide, SnapEdge["side"]> = { left: "right", right: "left", above: "below", below: "above" };
+  const spots = snapSpots(
+    all.filter((p) => p.id !== id),
+    [mover],
+  ).filter((s) => {
+    if (s.edge.to !== targetId || (on && s.edge.side !== want[on])) return false;
+    return rectsAt([mover], s).every(
+      (r) => r.x >= -1e-9 && r.y >= -1e-9 && r.x + r.w <= a.w + 1e-9 && r.y + r.h <= a.h + 1e-9,
+    );
+  });
+  const best = spots[0];
+  const names = `${nameOf(mover.kind, mover.sign, 1, v)} and the ${nameOf(target.kind, target.sign, 1, v)}`;
+  if (!best)
+    return {
+      error: on
+        ? `There is no room for the ${nameOf(mover.kind, mover.sign, 1, v)} on the ${on} of the ${nameOf(target.kind, target.sign, 1, v)}, or their sides are not the same length.`
+        : `The sides of the ${names} are not the same length, or there is no room.`,
+    };
+  const settled = placeAt(obj, [id], best);
+  if (!settled) return { error: "There is no room there." };
+  return {
+    pieces: settled,
+    said: `Moved the ${nameOf(mover.kind, mover.sign, 1, v)}, next to the ${nameOf(target.kind, target.sign, 1, v)}${best.turn ? ", turned" : ""}`,
+  };
+}
+
+/**
+ * Tiles moved to one side of the mat (by voice: "put the negative 1 tile on the right side"): the first open place in
+ * that side's zone on an equation mat, or its left or right half on a plain mat, reading from the top left.
+ */
+export function moveToSide(
+  obj: MatShape & { readonly variable?: string },
+  ids: readonly string[],
+  zone: TileZone,
+): TileResult {
+  const v = obj.variable ?? "x";
+  const all = pieceList(obj.pieces);
+  const moving = all.filter((p) => ids.includes(p.id));
+  if (!moving.length) return { error: "There is no tile to move." };
+  const stationary = all.filter((p) => !ids.includes(p.id));
+  const whole = area(obj);
+  const region: TileRect =
+    obj.matLayout === "equation"
+      ? zoneArea(obj, zone)
+      : zone === "left"
+        ? { x: 0, y: 0, w: whole.w / 2, h: whole.h }
+        : { x: whole.w / 2, y: 0, w: whole.w / 2, h: whole.h };
+  const rects = moving.map(pieceRect);
+  const x0 = Math.min(...rects.map((r) => r.x));
+  const y0 = Math.min(...rects.map((r) => r.y));
+  const bw = Math.max(...rects.map((r) => r.x + r.w)) - x0;
+  const bh = Math.max(...rects.map((r) => r.y + r.h)) - y0;
+  const others = stationary.map(pieceRect);
+  const clear = 0.25;
+  for (let y = region.y + EDGE; y + bh <= region.y + region.h - EDGE + 1e-9; y += STEP)
+    for (let x = region.x + EDGE; x + bw <= region.x + region.w - EDGE + 1e-9; x += STEP) {
+      const spot: PlaceSpot = {
+        dx: round(x - x0),
+        dy: round(y - y0),
+        turn: false,
+        anchor: "middle",
+        edge: null,
+        cost: 0,
+      };
+      const at = rectsAt(moving, spot);
+      const grown = at.map((r) => ({ x: r.x - clear, y: r.y - clear, w: r.w + 2 * clear, h: r.h + 2 * clear }));
+      if (grown.some((r) => others.some((o) => overlapping(r, o)))) continue;
+      const placed = placeAt(obj, ids, spot);
+      if (!placed) continue;
+      const first = moving[0]!;
+      const what = moving.length === 1 ? `the ${nameOf(first.kind, first.sign, 1, v)}` : `${moving.length} tiles`;
+      return { pieces: placed, said: `Moved ${what} to the ${zone} side` };
+    }
+  return { error: `There is no room on the ${zone} side.` };
 }

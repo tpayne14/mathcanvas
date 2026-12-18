@@ -122,8 +122,7 @@ const MODE_HINTS: Record<ModeKind, Hint> = {
   graphing: [words("Drag a piece from the sidebar onto the graph"), key("Esc", "back")],
   solving: [words("Write the next line"), key("Tab", "other side"), key("Enter", "check"), key("Esc", "stop")],
   tiles: [
-    words("Drag a tile from the tray onto the mat"),
-    words("drag to move"),
+    words("Drag tiles from the tray or around the mat"),
     key("R", "turn"),
     key("F", "flip"),
     key("Delete", "take away"),

@@ -8,7 +8,22 @@ export type TileVoice =
   | { readonly kind: "delete" }
   | { readonly kind: "selectAll" }
   | { readonly kind: "selectNone" }
-  | { readonly kind: "select"; readonly tile: TileKind; readonly sign?: TileSign };
+  | { readonly kind: "select"; readonly tile: TileKind; readonly sign?: TileSign }
+  /** "move the x tile next to the x squared tile", "put the 1 tile to the left of the x tile". */
+  | {
+      readonly kind: "moveNext";
+      readonly what: TileWord;
+      readonly to: TileWord;
+      readonly on?: "left" | "right" | "above" | "below";
+    }
+  /** "put the negative 1 tile on the right side". */
+  | { readonly kind: "moveSide"; readonly what: TileWord; readonly zone: "left" | "right" };
+
+/** A tile as named aloud: its kind, and its sign if said. */
+export interface TileWord {
+  readonly tile: TileKind;
+  readonly sign?: TileSign;
+}
 
 const IT = "(?:\\s+(?:it|them|that|this|those|the\\s+selected(?:\\s+tiles?)?|the\\s+selection|the\\s+tiles?))?";
 const letter = (v: string) => v.replace(/[^a-z]/gi, "").toLowerCase() || "x";
@@ -48,6 +63,35 @@ export function parseTileVoice(said: string, variable = "x"): TileVoice | null {
         : "one";
     const sign: TileSign | undefined = m[1] ? (/^(negative|minus)$/.test(m[1]) ? "negative" : "positive") : undefined;
     return { kind: "select", tile, ...(sign ? { sign } : {}) };
+  }
+  const word = `(?:the |an? )?(?:(negative|minus|positive|plus) )?(${v}\\s*(?:squared|square|2|two)|${v}|ones?|1|units?)(?: tiles?)?`;
+  const tileOf = (sign: string | undefined, kind: string): TileWord => ({
+    tile: /squared|square|2|two/.test(kind) ? "xx" : kind.startsWith(v) && kind !== "one" ? "x" : "one",
+    ...(sign ? { sign: /^(negative|minus)$/.test(sign) ? ("negative" as const) : ("positive" as const) } : {}),
+  });
+  const verb = "(?:move|put|place|slide|drag)";
+  const sideMove = new RegExp(`^${verb} ${word} (?:to|on|onto|at|in) (?:the )?(left|right)(?: side)?$`).exec(text);
+  if (sideMove)
+    return { kind: "moveSide", what: tileOf(sideMove[1], sideMove[2]!), zone: sideMove[3] as "left" | "right" };
+  const next = new RegExp(
+    `^${verb} ${word} (next to|beside|against|by|near|(?:on|to) the (left|right) of|(left|right) of|above|over|on top of|below|under|underneath) ${word}$`,
+  ).exec(text);
+  if (next) {
+    const phrase = next[3]!;
+    const on =
+      next[4] ??
+      next[5] ??
+      (/^(above|over|on top of)$/.test(phrase)
+        ? "above"
+        : /^(below|under|underneath)$/.test(phrase)
+          ? "below"
+          : undefined);
+    return {
+      kind: "moveNext",
+      what: tileOf(next[1], next[2]!),
+      to: tileOf(next[6], next[7]!),
+      ...(on ? { on: on as "left" | "right" | "above" | "below" } : {}),
+    };
   }
   return null;
 }

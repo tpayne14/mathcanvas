@@ -20,7 +20,7 @@ const pieces = async (page: Page) => Object.entries((await mats(page))[0]!.piece
 const mode = (page: Page) => page.getByTestId("tile-mode");
 const bank = (page: Page, kind: string, sign: "positive" | "negative" = "positive") =>
   page.getByTestId(`bank-${kind}-${sign}`);
-const tileEl = (page: Page, id: string) => mode(page).locator(`[data-tile-id="${id}"]`);
+const tileEl = (page: Page, id: string) => mode(page).locator(`[data-tile-button="${id}"]`);
 
 async function centre(el: Locator) {
   const b = (await el.boundingBox())!;
