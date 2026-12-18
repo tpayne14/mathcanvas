@@ -231,6 +231,12 @@ export function allSuggestions(): Suggestion[] {
     board("tiles-zero-pairs", "Remove zero pairs (algebra tiles)", "Edit", "cancel positive negative tiles", {
       kind: "tilesZeroPairs",
     }),
+    board("grid-boxes", "Put the equation in grid boxes", "Edit", "grid math terms signs write math boxes convert", {
+      kind: "gridBoxes",
+    }),
+    board("grid-equation", "Make an equation from the grid boxes", "Edit", "grid math row convert write boxes", {
+      kind: "gridEquation",
+    }),
     board("add-geometry", "Add geometry", "Add", "shape triangle angle", { kind: "addGeometry" }),
     board("add-rectangle", "Add a rectangle", "Add", "shape box square", { kind: "addShape", shape: "rectangle" }),
     board("add-oval", "Add an oval", "Add", "shape circle ellipse", { kind: "addShape", shape: "ellipse" }),

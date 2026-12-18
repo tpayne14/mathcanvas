@@ -58,4 +58,14 @@ describe("grid math voice", () => {
     expect(parseWriteInBoxes("grid math")).toBeNull();
     expect(parseWriteInBoxes("add a rectangle")).toBeNull();
   });
+
+  it("doesn't take the convert phrases for writing", () => {
+    for (const said of [
+      "put in grid boxes",
+      "put it in grid boxes",
+      "put the equation in grid boxes",
+      "write the equation in boxes",
+    ])
+      expect(parseWriteInBoxes(said)).toBeNull();
+  });
 });

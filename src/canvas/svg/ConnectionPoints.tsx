@@ -320,13 +320,12 @@ export function ConnectionPoints({
       ? []
       : from
         ? allPoints(doc, () => true).filter((p) => visible(p.port.object))
-        : doc.order
-            .filter(visible)
-            .flatMap((id) =>
-              pointsOf(doc, id, equations.includes(id)).filter(
-                (p) => selection.includes(id) || p.port.function !== undefined,
-              ),
-            );
+        : doc.order.filter(visible).flatMap((id) =>
+            pointsOf(doc, id, equations.includes(id)).filter(
+              // A graph's function rows show their points; a block of grid math shows its rows' only when selected.
+              (p) => selection.includes(id) || (p.port.function !== undefined && doc.objects[id]?.type !== "gridMath"),
+            ),
+          );
   const labels = doc.order.filter((id) => visible(id) && equations.includes(id)).flatMap((id) => labelsOf(doc, id));
   if (!points.length && !wires.length && !labels.length && !liveWire) return null;
   const offered = from ? new Set(offeredFrom(doc, from).map(portKey)) : new Set<string>();

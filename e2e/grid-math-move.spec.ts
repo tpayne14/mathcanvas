@@ -177,7 +177,7 @@ test.describe("grid math, step P4: voice", () => {
     await focusBoard(page);
     await talk(page, "x squared plus one");
     await expect.poll(() => allRows(page)).toEqual([[["x^2", "+", "1"]]]);
-    await page.keyboard.press("Escape");
+    // One Escape leaves the writing with the block still selected: it takes the next sum as a new row.
     await page.keyboard.press("Escape");
     await talk(page, "x equals two");
     await expect.poll(async () => (await allRows(page))[0]!.length).toBe(2);

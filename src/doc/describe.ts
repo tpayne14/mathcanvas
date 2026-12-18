@@ -12,8 +12,9 @@ import { framePhrase } from "./frames";
 import { withMathAs } from "./inlineMath";
 import { linkName, linkOf } from "./links";
 import { solveLatex } from "./system";
-import { crossingPoints, equationsLinkedTo } from "./linkedFunctions";
-import { describeLink, effectiveLinks } from "./connections";
+import { crossingPoints, equationsLinkedTo, rowsLinkedTo } from "./linkedFunctions";
+import { rowEquation } from "./gridConvert";
+import { describeLink, effectiveLinks, portLabel } from "./connections";
 import { effectiveTable, readTableRows, skippedNote, tablesLinkedTo } from "./tablePoints";
 import { describeTiles } from "./tiles";
 import { frameLine } from "./tileFrame";
@@ -192,6 +193,11 @@ export function graphLinkPhrase(doc: WorkspaceDocument, obj: DocObject): string 
         ? [eq.label.trim() ? `${eq.label.trim()}, ${speakLatex(eq.latex)}` : speakLatex(eq.latex)]
         : [];
     });
+    // Each row of boxes wired to the graph, as it is now: "Shows y equals 2 x plus 1".
+    for (const { row } of rowsLinkedTo(doc, obj.id)) {
+      const latex = rowEquation(row);
+      if (latex) shows.push(speakLatex(latex));
+    }
     const crossing = crossingPoints(doc, obj.id).map((p) => `The two lines cross at ${p.name}`);
     // Which function fills which table column, said as it is made: "Table 1, column y: filled from Graph 1, function 2".
     const fills = effectiveLinks(doc)
@@ -222,6 +228,15 @@ export function graphLinkPhrase(doc: WorkspaceDocument, obj: DocObject): string 
     const graph = joined ? objectOf(doc, joined.to.object) : undefined;
     const onGraph = graph?.type === "graph" ? `Linked to ${displayName(graph)}, which follows it` : "";
     return [onGraph, asTiles].filter(Boolean).join(". ");
+  }
+  if (obj.type === "gridMath") {
+    const joined = effectiveLinks(doc).filter((l) => l.from.object === obj.id && l.from.function !== undefined);
+    return joined
+      .map(
+        (l) =>
+          `${portLabel(doc, l.from).replace(/^.*, r/, "R")} is linked to ${portLabel(doc, l.to)}, which follows it`,
+      )
+      .join(". ");
   }
   if (obj.type === "xbox") {
     const eq = obj.equation !== undefined ? objectOf(doc, obj.equation) : undefined;

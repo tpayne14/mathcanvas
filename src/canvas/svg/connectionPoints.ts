@@ -9,6 +9,7 @@ import {
   type Port,
   type WorkspaceDocument,
 } from "../../doc/types";
+import { layoutOf } from "../../doc/gridMath";
 import { linkedFunctions } from "../../doc/linkedFunctions";
 import { placedBox, rotatePoint, rotationCenter } from "./drawing";
 import { placeLabels, LABEL_GAP, type Box } from "./labelPlaces";
@@ -21,6 +22,7 @@ import { placeLabels, LABEL_GAP, type Box } from "./labelPlaces";
  * - a graph has one input, on its top-left corner, for equations and table columns; a mat of tiles has one, in the
  *   same place, for an equation;
  * - each function of a graph has an output in a column of rows beside the graph (the "Show equations" view);
+ * - each row of a block of grid math has an output, on the block's right edge, level with the row (Track P);
  * - each table column after the first has one, at the top of the column: an input from a function, an output to
  *   a graph.
  */
@@ -205,6 +207,15 @@ export function pointsOf(doc: WorkspaceDocument, id: ObjectId, rows: boolean): C
     }
     return points;
   }
+  if (obj.type === "gridMath") {
+    const layout = layoutOf(obj);
+    return layout.rows.map((row, i) => ({
+      port: { object: id, function: obj.gridRows[i]!.id },
+      at: { x: obj.position.x + layout.width, y: obj.position.y + row.y + row.height / 2 },
+      out: { x: 1, y: 0 },
+      name: `Output of ${portLabel(doc, { object: id, function: obj.gridRows[i]!.id })}`,
+    }));
+  }
   if (obj.type === "tiles") {
     // A mat of tiles has one input, on its top-left corner, for the equation it shows and follows.
     return [
@@ -268,7 +279,7 @@ export function refusalBetween(doc: WorkspaceDocument, a: Port, b: Port): string
   // An equation's end only goes out and a graph's only comes in; say the reason for the order that reads naturally.
   const outOnly = (p: Port) => {
     const type = objectOf(doc, p.object)?.type;
-    return type === "equation" || type === "system" || p.function !== undefined;
+    return type === "equation" || type === "system" || type === "gridMath" || p.function !== undefined;
   };
   return outOnly(a) || !outOnly(b) ? first.reason : second.reason;
 }

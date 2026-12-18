@@ -145,6 +145,10 @@ export type BoardCommand =
   | { readonly kind: "tilesMat" }
   /** The selected mat written as an equation: the linked one is changed, or a new one is added. */
   | { readonly kind: "tilesWrite" }
+  /** The selected equation (or system) put in grid boxes, a term to a box: a block added beside it (Track P, P5). */
+  | { readonly kind: "gridBoxes" }
+  /** The selected block of grid math made an equation, one for each row written: added beside it (Track P, P5). */
+  | { readonly kind: "gridEquation" }
   /** An empty area frame (a multiplication frame: factors along the top and left edges, the product inside). */
   | { readonly kind: "tilesFrame" }
   /** Every zero pair (a positive and a negative tile of one kind) taken off the selected tiles. */
@@ -424,6 +428,34 @@ const BOARD_PHRASES = table<BoardCommand>([
       "show the equation as tiles",
       "tile the equation",
       "update the mat from the equation",
+    ],
+  ],
+  [
+    { kind: "gridBoxes" },
+    [
+      "put in grid boxes",
+      "put it in grid boxes",
+      "put this in grid boxes",
+      "put the equation in grid boxes",
+      "put the equation in boxes",
+      "write the equation in grid boxes",
+      "write the equation in boxes",
+      "show the equation in grid boxes",
+    ],
+  ],
+  [
+    { kind: "gridEquation" },
+    [
+      "make an equation from the grid",
+      "make an equation from the boxes",
+      "make an equation from the grid boxes",
+      "make an equation from the row",
+      "make the row an equation",
+      "make the boxes an equation",
+      "write the boxes as an equation",
+      "write the grid as an equation",
+      "write the row as an equation",
+      "turn the boxes into an equation",
     ],
   ],
   [

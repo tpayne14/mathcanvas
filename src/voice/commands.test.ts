@@ -529,6 +529,8 @@ describe("voice commands for the equation mat", () => {
     ["make an area frame", { kind: "tilesFrame" }],
     ["show the equation with tiles", { kind: "tilesMat" }],
     ["write the mat as an equation", { kind: "tilesWrite" }],
+    ["put in grid boxes", { kind: "gridBoxes" }],
+    ["make an equation from the grid", { kind: "gridEquation" }],
   ])("“%s”", (said, command) => {
     expect(board(said)).toEqual(command);
   });

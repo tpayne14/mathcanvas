@@ -2,7 +2,18 @@ import { effectiveLinks } from "./connections";
 import { crossingOf } from "../math/systems";
 import { rowsOf, isSystemLatex, joinRows } from "../math/systemRows";
 import { createGraphFunction } from "./factories";
-import type { Equation, System, Graph, GraphFunction, GraphPoint, ObjectId, WorkspaceDocument } from "./types";
+import { rowEquation } from "./gridConvert";
+import type {
+  Equation,
+  System,
+  Graph,
+  GraphFunction,
+  GraphPoint,
+  GridMath,
+  GridRow,
+  ObjectId,
+  WorkspaceDocument,
+} from "./types";
 import { objectOf } from "./types";
 
 /**
@@ -30,6 +41,24 @@ export function equationsLinkedTo(doc: WorkspaceDocument, graphId: ObjectId): (E
   return doc.order.flatMap((id) => {
     const obj = objectOf(doc, id);
     return (obj?.type === "equation" || obj?.type === "system") && joined.has(id) ? [obj] : [];
+  });
+}
+
+/**
+ * The rows of grid math wired to this graph (Track P, step P5), in the board's order and each block's row order:
+ * a row is the output, so the graph draws what the row says as its boxes change.
+ */
+export function rowsLinkedTo(doc: WorkspaceDocument, graphId: ObjectId): { block: GridMath; row: GridRow }[] {
+  const joined = new Set(
+    effectiveLinks(doc)
+      .filter((l) => l.to.object === graphId && l.to.function === undefined && l.to.column === undefined)
+      .flatMap((l) => (l.from.function !== undefined ? [`${l.from.object}/${l.from.function}`] : [])),
+  );
+  return doc.order.flatMap((id) => {
+    const block = objectOf(doc, id);
+    return block?.type === "gridMath"
+      ? block.gridRows.filter((row) => joined.has(`${id}/${row.id}`)).map((row) => ({ block, row }))
+      : [];
   });
 }
 
@@ -62,6 +91,13 @@ export function linkedFunctions(
               .filter((row) => row.trim())
               .map((row, n) => ({ id: `${eq.id}:${n + 1}`, latex: row }))
           : [eq],
+      )
+      .concat(
+        // A row of boxes wired to the graph: its boxes joined, when they say an equation (words and empty rows draw nothing).
+        rowsLinkedTo(doc, graph.id).flatMap(({ block, row }) => {
+          const latex = rowEquation(row);
+          return latex ? [{ id: `${block.id}:${row.id}`, latex, whole: true }] : [];
+        }),
       )
       .map((eq, i) => createGraphFunction(eq.latex, graph.functions.length + i, `${LINKED_FUNCTION_PREFIX}${eq.id}`))
   );

@@ -24,6 +24,8 @@ export type BarAction =
   | "editTable"
   | "editGridMath"
   | "moveGridTerm"
+  | "putInBoxes"
+  | "makeEquation"
   | "swapTable"
   | "describe"
   | "replace"

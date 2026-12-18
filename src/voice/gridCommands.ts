@@ -131,5 +131,8 @@ export function parseWriteInBoxes(said: string): string | null {
   if (lead && !/^(?:tool|mode|math|boxes|grid)$/.test(lead[1]!)) return lead[1]!;
   const tail =
     /^(?:write |put |type )?(.+?) (?:in|into|on) (?:the )?(?:grid boxes|boxes|grid|grid math|math grid)$/.exec(text);
+  // "put the equation in grid boxes" converts the selected equation (a board command); it writes nothing.
+  if (tail && /^(?:put|write|show|type|it|this|that|(?:the )?(?:equation|row|expression|boxes))$/.test(tail[1]!))
+    return null;
   return tail ? tail[1]! : null;
 }

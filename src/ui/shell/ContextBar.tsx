@@ -368,7 +368,32 @@ export function ContextBar({
           },
         ]
       : []),
-    ...(only && (only.type === "equation" || only.type === "system" || only.type === "table" || only.type === "graph")
+    ...((only?.type === "equation" || only?.type === "system") && onCommand
+      ? [
+          {
+            label: "Put in grid boxes",
+            icon: <Grid3x3 size={18} />,
+            groupStart: true,
+            onSelect: () => onCommand("put in grid boxes"),
+          },
+        ]
+      : []),
+    ...(only?.type === "gridMath" && onCommand
+      ? [
+          {
+            label: "Make an equation",
+            icon: <Pencil size={18} />,
+            groupStart: true,
+            onSelect: () => onCommand("make an equation from the grid"),
+          },
+        ]
+      : []),
+    ...(only &&
+    (only.type === "equation" ||
+      only.type === "system" ||
+      only.type === "table" ||
+      only.type === "graph" ||
+      only.type === "gridMath")
       ? [
           {
             label: "Connect to…",

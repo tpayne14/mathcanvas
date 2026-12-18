@@ -12,9 +12,11 @@ import { LINKS_MAX, objectOf, type Graph, type Link, type Port, type WorkspaceDo
  * - `equation`: an equation to a graph (the graph draws it and follows it as it is typed);
  * - `fill`: a graph's function to a table column after the first (the function fills the column from the x values);
  * - `plot`: a table column after the first to a graph (the rows plot as points, the first column as x);
- * - `tiles`: an equation to a mat of algebra tiles (Track O: each follows the other, live).
+ * - `tiles`: an equation to a mat of algebra tiles (Track O: each follows the other, live);
+ * - `row`: one row of a block of grid math to a graph (Track P: the row is the output, so the graph draws what the
+ *   row says and follows it as the boxes change). The row is the port's `function`, as a graph's function is.
  */
-export type LinkKind = "equation" | "fill" | "plot" | "tiles";
+export type LinkKind = "equation" | "fill" | "plot" | "tiles" | "row";
 
 /** A port as text: the object, then `/function id` or `#column`. */
 export function portKey(port: Port): string {
@@ -83,6 +85,22 @@ export function checkLink(doc: WorkspaceDocument, link: Link): LinkCheck {
     };
   }
 
+  if (source.type === "gridMath" && target.type === "graph") {
+    if (from.function === undefined || !source.gridRows.some((r) => r.id === from.function))
+      return no("Choose one row of the grid math to show on a graph.");
+    if (from.column !== undefined || to.function !== undefined || to.column !== undefined)
+      return no("A row of boxes joins a graph as a whole.");
+    if (target.display === "numberLine") return no("A number line can't show a row of boxes: a row follows a graph.");
+    // One graph for a row; the row's own equation, though, may also be an equation object on another graph.
+    return {
+      ok: true,
+      kind: "row",
+      replaces: existing.filter(
+        (l) => samePort(l.from, from) && !samePort(l.to, to) && objectOf(doc, l.to.object)?.type === "graph",
+      ),
+    };
+  }
+
   if (source.type === "equation" && target.type === "tiles") {
     if (
       from.function !== undefined ||
@@ -139,6 +157,12 @@ export function checkLink(doc: WorkspaceDocument, link: Link): LinkCheck {
 
   const name = (type: string) => (type === "graph" ? "a graph" : `${/^[aeiou]/.test(type) ? "an" : "a"} ${type}`);
   if (source.type === "table" && target.type === "table") return no("A table can't link to another table.");
+  if (source.type === "gridMath")
+    return no(
+      target.type === "gridMath"
+        ? "A row of boxes can't link to another block."
+        : `A row of boxes shows on a graph, not on ${name(target.type)}.`,
+    );
   if (source.type === "system" && target.type === "tiles")
     return no("Tiles show one equation or expression, not a system.");
   if (source.type === "tiles" && target.type === "tiles") return no("A mat can't link to another mat.");
@@ -147,7 +171,7 @@ export function checkLink(doc: WorkspaceDocument, link: Link): LinkCheck {
       `A table column can be filled from a graph's function, not from ${source.type === "system" ? "a system" : "an equation"}.`,
     );
   return no(
-    `Nothing links ${name(source.type)} to ${name(target.type)}: only an equation or a system to a graph, an equation to a mat of tiles, a graph's function to a table column, and a table column to a graph.`,
+    `Nothing links ${name(source.type)} to ${name(target.type)}: only an equation, a system or a row of grid math to a graph, an equation to a mat of tiles, a graph's function to a table column, and a table column to a graph.`,
   );
 }
 
@@ -156,7 +180,10 @@ export function linkHolds(doc: WorkspaceDocument, link: Link): boolean {
   const check = (port: Port): boolean => {
     const obj = objectOf(doc, port.object);
     if (!obj) return false;
-    if (port.function !== undefined) return obj.type === "graph" && obj.functions.some((f) => f.id === port.function);
+    if (port.function !== undefined) {
+      if (obj.type === "gridMath") return obj.gridRows.some((r) => r.id === port.function);
+      return obj.type === "graph" && obj.functions.some((f) => f.id === port.function);
+    }
     if (port.column !== undefined) return obj.type === "table" && port.column < tableShape(obj.cells).columns;
     return true;
   };
@@ -237,6 +264,10 @@ export function portLabel(doc: WorkspaceDocument, port: Port): string {
   if (port.function !== undefined && obj.type === "graph") {
     const n = obj.functions.findIndex((f) => f.id === port.function);
     return n < 0 ? name : `${name}, function ${n + 1}`;
+  }
+  if (port.function !== undefined && obj.type === "gridMath") {
+    const n = obj.gridRows.findIndex((r) => r.id === port.function);
+    return n < 0 ? name : `${name}, row ${n + 1}`;
   }
   if (port.column !== undefined && obj.type === "table") {
     const heading = obj.cells[0]?.[port.column]?.trim();

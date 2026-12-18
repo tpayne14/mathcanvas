@@ -27,6 +27,10 @@ import {
 import { tileName, tilesSpoken, DEFAULT_TILE_UNIT } from "../doc/tiles";
 import { formOf, latexOfMat, tileLinkOf } from "../doc/tileLink";
 import { matMove } from "../doc/tileMoves";
+import { equationToRows, rowsToLatex } from "../doc/gridConvert";
+import { createGridMath, DEFAULT_GRID_MATH_FONT_SIZE, layoutOf, newRows, settledPosition } from "../doc/gridMath";
+import { joinRows } from "../math/systemRows";
+import { placedBox } from "../canvas/svg/drawing";
 import { addTiles, touchingZeroPairs, defaultMatSize, takePairs, takeTiles, tileCountsOf } from "../doc/tilePieces";
 import { glossaryEntry } from "../math/glossary";
 import { GLOSSARY_CARD_DEFAULT_WIDTH, NOTE_DEFAULT_SIZE, pagesOf, SYSTEM_FUNCTIONS_MAX, XBOX_MAX } from "../doc/types";
@@ -471,9 +475,13 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
       const only = selection.length === 1 ? doc.objects[selection[0]!] : undefined;
       if (
         !only ||
-        (only.type !== "equation" && only.type !== "system" && only.type !== "table" && only.type !== "graph")
+        (only.type !== "equation" &&
+          only.type !== "system" &&
+          only.type !== "table" &&
+          only.type !== "graph" &&
+          only.type !== "gridMath")
       )
-        return { ok: false, message: "Select one equation, system, graph or table to connect." };
+        return { ok: false, message: "Select one equation, system, graph, table or block of grid math to connect." };
       openConnectDialog(only.id, command.mode);
       return {
         ok: true,
@@ -1171,6 +1179,63 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
       return {
         ok: true,
         message: `Wrote the mat as an equation: ${speakLatex(latex)}. They follow each other`,
+        announce: true,
+      };
+    }
+    case "gridBoxes": {
+      const chosen = selected(doc, selection);
+      const eq = chosen.length === 1 ? chosen[0] : undefined;
+      if (eq?.type !== "equation" && eq?.type !== "system")
+        return { ok: false, message: "Select an equation first, like “select equation 1”." };
+      const latex = eq.type === "system" ? joinRows(eq.rows.map((r) => r.latex).filter((l) => l.trim())) : eq.latex;
+      const probe = createGridMath({ position: { x: 0, y: 0 }, fontSize: DEFAULT_GRID_MATH_FONT_SIZE });
+      const made = equationToRows(latex, probe.box);
+      if (!made.ok) return { ok: false, message: made.reason };
+      const block = createGridMath({
+        position: { x: 0, y: 0 },
+        box: probe.box,
+        rows: newRows(made.value),
+        stroke: eq.style.stroke,
+      });
+      const want = { x: placedBox(eq).maxX + 40, y: placedBox(eq).minY };
+      const [added] = actions.addObjects(
+        [{ ...block, position: settledPosition(doc, block, want, new Set()) }],
+        `Put ${displayName(eq)} in grid boxes`,
+      );
+      actions.select([added!.id]);
+      return {
+        ok: true,
+        message: `Put ${displayName(eq)} in grid boxes: ${speakLatex(latex)}. The equation is still there`,
+        announce: true,
+      };
+    }
+    case "gridEquation": {
+      const chosen = selected(doc, selection);
+      const block = chosen.length === 1 ? chosen[0] : undefined;
+      if (block?.type !== "gridMath")
+        return { ok: false, message: "Select a block of grid math first, like “select grid math 1”." };
+      const made = rowsToLatex(block.gridRows);
+      if (!made.ok) return { ok: false, message: made.reason };
+      const layout = layoutOf(block);
+      const x = block.position.x + layout.width + 40;
+      const equations = made.value.map(({ row, latex }) =>
+        createEquation({
+          latex,
+          position: { x, y: block.position.y + layout.rows[row]!.y },
+          fontSize: DEFAULT_FONT_SIZE,
+        }),
+      );
+      const said = made.value.map((r) => speakLatex(r.latex)).join("; ");
+      const added = actions.addObjects(
+        equations,
+        equations.length === 1
+          ? "Made an equation from the boxes"
+          : `Made ${equations.length} equations from the boxes`,
+      );
+      actions.select(added.map((o) => o.id));
+      return {
+        ok: true,
+        message: `Made ${equations.length === 1 ? "an equation" : `${equations.length} equations`} from the boxes: ${said}`,
         announce: true,
       };
     }
