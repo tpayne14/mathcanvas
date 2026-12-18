@@ -1,5 +1,6 @@
 import { calculatorSize } from "./calculator";
 import { xboxSize } from "./xbox";
+import { gridMathSize } from "./gridMath";
 import { hasInlineMath, splitInlineMath } from "./inlineMath";
 import type { ObjectChange } from "./actions";
 import type { Command } from "./commands";
@@ -140,6 +141,10 @@ export function estimatedBounds(objects: readonly DocObject[]): Bounds | null {
       }
       case "tiles":
         return [o.position, { x: x + o.size.width, y: y + o.size.height }];
+      case "gridMath": {
+        const { width, height } = gridMathSize(o);
+        return [o.position, { x: x + width, y: y + height }];
+      }
       default:
         return [o.position, { x: x + o.size.width, y: y + o.size.height }];
     }

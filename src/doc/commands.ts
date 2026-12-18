@@ -179,6 +179,8 @@ const PATCHABLE: Record<DocObject["type"], ReadonlySet<string>> = {
   ]),
   xbox: new Set(["position", "rotation", "label", "style", "a", "b", "c", "entries", "unit", "equation"]),
   calculator: new Set(["position", "rotation", "label", "style", "angle", "lines", "input", "unit"]),
+  // Grid math cannot be turned (its boxes sit on the board's grid); its rows are its whole content.
+  gridMath: new Set(["position", "label", "style", "gridRows", "box"]),
   // A frame is a plain box with a name: it can't be turned or colored, as on Excalidraw's canvas.
   frame: new Set(["position", "label", "size"]),
 };

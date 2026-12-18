@@ -21,7 +21,7 @@ import {
   Type,
 } from "lucide-react";
 import { useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
-import { ChevronDown, ChevronRight, Search } from "lucide-react";
+import { ChevronDown, ChevronRight, Grid3x3, Search } from "lucide-react";
 import { SegmentedControl } from "./base";
 import { describeInDocument } from "../doc/describe";
 import { frameContentsByFrame, frameOf, outlineOrder } from "../doc/frames";
@@ -62,6 +62,7 @@ function iconFor(obj: DocObject): ReactNode {
   if (obj.type === "tiles") return <Grid2x2 size={ICON_SIZE} />;
   if (obj.type === "xbox") return <XIcon size={ICON_SIZE} />;
   if (obj.type === "calculator") return <CalculatorIcon size={ICON_SIZE} />;
+  if (obj.type === "gridMath") return <Grid3x3 size={ICON_SIZE} />;
   if (obj.type === "graph") {
     return showsNumberLine(obj.display, obj.functions) ? (
       <MoveHorizontal size={ICON_SIZE} />

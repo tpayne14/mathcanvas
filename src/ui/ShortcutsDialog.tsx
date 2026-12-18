@@ -110,6 +110,7 @@ const EDITOR_NAMES: Record<EditorKind, string> = {
   formula: "Editing a formula",
   system: "Editing a system",
   table: "Editing a table",
+  gridMath: "Writing grid math",
   graph: "Editing a graph",
   tiles: "Algebra tiles",
   xbox: "X-box",

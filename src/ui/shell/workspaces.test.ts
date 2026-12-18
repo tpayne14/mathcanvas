@@ -14,7 +14,7 @@ describe("course workspaces", () => {
     }
   });
   it("gives the course its tools", () => {
-    expect(workspaceTools("algebra")).toEqual(["graph", "table", "numberLine"]);
+    expect(workspaceTools("algebra")).toEqual(["graph", "table", "numberLine", "gridMath"]);
     expect(workspaceTools("statistics")).toEqual(["table"]);
   });
   it("falls back to All tools for an unknown name", () => {

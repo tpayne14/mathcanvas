@@ -3,6 +3,8 @@
  * samples), and a fast-check arbitrary of random valid documents.
  */
 import fc from "fast-check";
+import { generateNKeysBetween } from "fractional-indexing";
+import { boxFor, createGridMath, spanFor } from "../doc/gridMath";
 import {
   createEquation,
   createNote,
@@ -236,6 +238,7 @@ const KIND_TYPES: readonly DocObject["type"][] = [
   "tiles",
   "xbox",
   "calculator",
+  "gridMath",
 ];
 
 /** Random objects with this id, one arbitrary per kind (frameId set later). */
@@ -383,6 +386,35 @@ function objectKinds(id: string): fc.Arbitrary<DocObject>[] {
       .map(([c, angle, lines, input]) =>
         withCommon(createCalculator({ id, position: c.position, label: c.label, angle, lines, input }), c),
       ),
+    // Grid math: rows and boxes with ids from their places, so a run's blocks are always the same.
+    fc
+      .tuple(
+        common,
+        fc.constantFrom(20, 28, 36),
+        fc.array(
+          fc.array(
+            fc.tuple(
+              fc.constantFrom("math" as const, "sign" as const, "text" as const),
+              fc.constantFrom("2x", "+", "-125x^2", "\\frac{1}{2}", "check", ""),
+            ),
+            { minLength: 1, maxLength: 5 },
+          ),
+          { minLength: 1, maxLength: 4 },
+        ),
+      )
+      .map(([c, fontSize, rows]) => {
+        const box = boxFor(fontSize);
+        const keys = generateNKeysBetween(null, null, rows.length);
+        const gridRows = rows.map((cells, r) => ({
+          id: `row${r}`,
+          key: keys[r]!,
+          cells: cells.map(([kind, content], i) => {
+            const cell = { id: `r${r}c${i}`, kind, content, span: 1 };
+            return { ...cell, span: spanFor(cell, box) };
+          }),
+        }));
+        return withCommon(createGridMath({ id, position: c.position, label: c.label, box, rows: gridRows }), c);
+      }),
   ];
 }
 

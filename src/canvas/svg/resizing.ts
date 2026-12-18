@@ -87,6 +87,10 @@ export function handleLayout(obj: DocObject, view: Viewport, target: number): Ha
   if (which.includes("e") && roomy(tr, br)) sides.push({ side: "e", at: mid(tr, br) });
   if (which.includes("s") && roomy(bl, br)) sides.push({ side: "s", at: mid(bl, br) });
   if (which.includes("w") && roomy(tl, bl)) sides.push({ side: "w", at: mid(tl, bl) });
+  if (obj.type === "gridMath") {
+    // A block is as big as its rows make it and sits on the box grid: it is moved, never stretched or turned.
+    return { corners: [], points: [], sides: [], rotate: null };
+  }
   if (obj.type === "shape" && isLineKind(obj.kind)) {
     // A line or arrow is resized by its points, as in Excalidraw, not by a box round it; nor turned.
     return {
@@ -384,6 +388,8 @@ export function resizeChange(obj: DocObject, r: Resize): ObjectChange | null {
         position: tidyPoint(r.position),
         fontSize: Math.max(8, tidy(obj.fontSize * Math.min(r.sx, r.sy))),
       });
+    case "gridMath":
+      return update({});
     default:
       return update({ size: sized(obj.size, r), position: tidyPoint(r.position) });
   }

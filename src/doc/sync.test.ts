@@ -21,12 +21,21 @@ import {
   createTable,
   createTiles,
 } from "./factories";
+import {
+  createGridMath,
+  newCell,
+  newRows,
+  withCellRemoved,
+  withContent,
+  withRowInserted,
+  withRowRemoved,
+} from "./gridMath";
 import { addTiles, deleteTiles, flipTiles, moveTiles, pieceList, turnTiles } from "./tilePieces";
 import type { WorkspaceStore } from "./store";
 import { backdropDoc, liveDoc, pageObjectIds, shownDoc } from "./pages";
 import { TEMPLATE_IDS } from "./templates";
 import { DEFAULT_PAGE_ID, NOTE_COLORS, pageOf, pagesOf, TILE_KINDS, TILE_PIECES_MAX } from "./types";
-import type { DocObject, Figure, GeoPoint, Geometry, Shape, Tiles, WorkspaceDocument } from "./types";
+import type { DocObject, Figure, GeoPoint, Geometry, GridMath, Shape, Tiles, WorkspaceDocument } from "./types";
 import { validateObject } from "./validate";
 import { fromYDoc, objectsOf } from "./ydoc";
 import { anyCommand } from "../test/commands";
@@ -1114,6 +1123,113 @@ describe("tile mats under concurrent edits (O1)", () => {
           const mat = doc.objects.m as Tiles;
           expect(Object.keys(mat.pieces).length).toBeLessThanOrEqual(TILE_PIECES_MAX);
           expect(validateObject(json(mat), "m")).toEqual(mat);
+        },
+      ),
+      { numRuns: RUNS, endOnFailure: true },
+    );
+  });
+});
+
+describe("grid math under concurrent edits (P1)", () => {
+  const board = () =>
+    documentOf([
+      createGridMath({
+        id: "g",
+        position: { x: 0, y: 0 },
+        fontSize: 28,
+        rows: newRows([
+          [newCell("math", "2x"), newCell("sign", "+"), newCell("math", "3")],
+          [newCell("math", "7")],
+          [newCell("math", "1")],
+        ]),
+      }),
+    ]);
+
+  it("two stores writing in different rows offline both keep their writing", () => {
+    const net = new Network();
+    const a = net.join(board());
+    const b = net.join();
+    const actionsA = createActions(a);
+    const actionsB = createActions(b);
+    const block = a.getState().doc.objects.g as GridMath;
+    net.hold();
+    actionsA.update("g", { gridRows: withContent(block, 0, 0, "math", "5x").gridRows });
+    actionsB.update("g", { gridRows: withContent(block, 1, 0, "math", "9").gridRows });
+    net.deliver();
+    const doc = expectConverged([a, b]);
+    const rows = (doc.objects.g as GridMath).gridRows.map((r) => r.cells.map((c) => c.content));
+    expect(rows).toEqual([["5x", "+", "3"], ["9"], ["1"]]);
+  });
+
+  it("two stores adding a row at once both keep theirs, in a steady order", () => {
+    const net = new Network();
+    const a = net.join(board());
+    const b = net.join();
+    const actionsA = createActions(a);
+    const actionsB = createActions(b);
+    const block = a.getState().doc.objects.g as GridMath;
+    net.hold();
+    actionsA.update("g", { gridRows: withRowInserted(block, 0, [newCell("math", "A")]).gridRows });
+    actionsB.update("g", { gridRows: withRowInserted(block, 0, [newCell("math", "B")]).gridRows });
+    net.deliver();
+    const doc = expectConverged([a, b]);
+    const rows = (doc.objects.g as GridMath).gridRows.map((r) => r.cells[0]!.content);
+    expect(rows).toHaveLength(5);
+    expect(rows[0]).toBe("2x");
+    expect(rows.slice(1, 3).sort()).toEqual(["A", "B"]);
+  });
+
+  it("random writing, new rows, rows and boxes taken away, undos and redos end the same on three stores, every block sound", () => {
+    // Each step: which store, then: 0 undo, 1 redo, 2 write, 3 add a row, 4 take a row away, 5 take a box away, 6 move, 7 deliver some updates.
+    const op = fc.tuple(fc.nat(2), fc.nat(7), fc.nat(9));
+    fc.assert(
+      fc.property(
+        fc.array(op, { minLength: 1, maxLength: 24 }),
+        fc.uniqueArray(fc.integer({ min: 1, max: 2 ** 32 - 1 }), { minLength: 3, maxLength: 3 }),
+        fc.gen(),
+        (ops, ids, g) => {
+          const net = new Network();
+          const stores = [net.join(board(), ids[0]), net.join(undefined, ids[1]), net.join(undefined, ids[2])];
+          const actions = stores.map((s) => createActions(s));
+          net.hold();
+          for (const [who, kind, pick] of ops) {
+            const state = stores[who]!.getState();
+            const act = actions[who]!;
+            const block = state.doc.objects.g as GridMath | undefined;
+            const row = block ? pick % block.gridRows.length : 0;
+            if (kind === 0) state.undo();
+            else if (kind === 1) state.redo();
+            else if (!block && kind !== 7) continue;
+            else if (kind === 2) {
+              const at = pick % (block!.gridRows[row]!.cells.length + 1);
+              act.update("g", { gridRows: withContent(block!, row, at, "math", `${pick}x^2`).gridRows });
+            } else if (kind === 3)
+              act.update("g", { gridRows: withRowInserted(block!, row, [newCell("math", String(pick))]).gridRows });
+            else if (kind === 4) {
+              const r = withRowRemoved(block!, row);
+              if (r) act.update("g", { gridRows: r.gridRows });
+            } else if (kind === 5)
+              act.update("g", {
+                gridRows: withCellRemoved(block!, row, pick % block!.gridRows[row]!.cells.length).gridRows,
+              });
+            else if (kind === 6) act.moveTo("g", { x: pick * 50, y: pick * 20 });
+            else net.deliver({ choose: (messages) => g(() => fc.shuffledSubarray([...messages])) });
+          }
+          net.deliver({
+            choose: (messages) =>
+              g(() => fc.shuffledSubarray([...messages], { minLength: messages.length, maxLength: messages.length })),
+          });
+          expect(net.waiting).toHaveLength(0);
+          const doc = expectConverged(stores);
+          const block = doc.objects.g as GridMath;
+          expect(block.gridRows.length).toBeGreaterThanOrEqual(1);
+          expect(validateObject(json(block), "g")).toEqual(block);
+          // Rows keep to their keys' order.
+          const keys = block.gridRows.map((r) => r.key);
+          expect(keys).toEqual([...keys].sort());
+          // It sits on its box grid, wherever it was moved to.
+          expect(Math.abs(block.position.x % block.box.width)).toBe(0);
+          expect(Math.abs(block.position.y % block.box.height)).toBe(0);
         },
       ),
       { numRuns: RUNS, endOnFailure: true },

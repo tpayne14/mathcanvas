@@ -1,5 +1,6 @@
 import { calculatorSize } from "../../doc/calculator";
 import { xboxSize } from "../../doc/xbox";
+import { gridMathSize } from "../../doc/gridMath";
 import { layoutText } from "./textLayout";
 import { hasInlineMath } from "../../doc/inlineMath";
 import { getStroke } from "perfect-freehand";
@@ -286,6 +287,10 @@ export function localBox(obj: DocObject): Bounds {
     }
     case "tiles":
       return { minX: 0, minY: 0, maxX: obj.size.width, maxY: obj.size.height };
+    case "gridMath": {
+      const { width, height } = gridMathSize(obj);
+      return { minX: 0, minY: 0, maxX: width, maxY: height };
+    }
     case "freehand":
     case "shape":
       if (obj.points.length) return boundsOfPoints(obj.points);

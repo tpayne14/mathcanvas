@@ -6,6 +6,8 @@ const inHtml = (obj: DocObject) =>
   obj.type === "equation" ||
   obj.type === "system" ||
   obj.type === "graph" ||
+  // What is written in its boxes is typeset there (Track P).
+  obj.type === "gridMath" ||
   // Its history is typeset there (T45).
   (obj.type === "calculator" && obj.lines.length > 0) ||
   (obj.type === "text" && hasInlineMath(obj.text));

@@ -86,6 +86,7 @@ const TOOL_WORDS: Partial<Record<AppTool, string>> = {
   numberLine: "inequality",
   geometry: "shape triangle angle",
   table: "values grid",
+  gridMath: "boxes grid terms signs line up dyslexia write math modmath",
   ellipse: "circle oval",
   eraser: "rub out remove",
 };

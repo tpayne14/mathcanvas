@@ -1016,6 +1016,9 @@ const TOOL_NAMES: Record<string, AppTool> = {
   "number line": "numberLine",
   geometry: "geometry",
   table: "table",
+  "grid math": "gridMath",
+  "math grid": "gridMath",
+  "grid boxes": "gridMath",
   eraser: "eraser",
   rubber: "eraser",
 };
@@ -1328,6 +1331,9 @@ function parseBoard(text: string): BoardParse {
   // A tool by name and a button to press come first: "graph tool" is not "graph" and then something to plot.
   let m = PRESS_PATTERN.exec(text);
   if (m) return { command: { kind: "press", name: m[1]!.trim() } };
+  // "grid math" alone (or "start grid math") chooses the tool: nothing else is called that.
+  if (/^(?:start |open |begin )?(?:the )?(?:grid math|math grid)$/i.test(text.trim()))
+    return { command: { kind: "tool", tool: "gridMath" } };
   m = TOOL_PATTERN.exec(text) ?? USE_PATTERN.exec(text);
   const tool = m ? toolNamed(m[1]!) : null;
   if (tool) return { command: { kind: "tool", tool } };

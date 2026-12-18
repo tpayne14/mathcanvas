@@ -14,6 +14,26 @@ import {
   DEFAULT_TABLE_FONT_SIZE,
 } from "../../doc/factories";
 import { rememberedTextSize } from "../../settings/settings";
+import {
+  boxAt,
+  boxCorner,
+  boxFor,
+  cellAtPoint,
+  clearPosition,
+  createGridMath,
+  DEFAULT_GRID_MATH_FONT_SIZE,
+  gridMathRect,
+  gridMathSize,
+  snapToBoxGrid,
+  otherBlocks,
+  tidied,
+  touchesOthers,
+  type CellRef,
+} from "../../doc/gridMath";
+import type { GridMath } from "../../doc/types";
+import { GridMathEditor } from "./GridMathEditor";
+import { setGridEditing, useGridEditing } from "./gridEditing";
+import { GridMathChrome } from "./gridMathView";
 import { displayName, typeName } from "../../doc/naming";
 import { measureBoxesWith, nearestAnchor } from "../../doc/bindings";
 import {
@@ -449,6 +469,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
   useEffect(() => {
     if (props.grid) drawGrid.current();
   }, [props.grid]);
+
   // What's drawn above the HTML layer (equations, graphs, text with formulas): everything after the topmost of them.
   // The locked background (step D2) is drawn first, under everything, and nothing in it is reachable.
   const { drawn, backdropIds } = useMemo(() => {
@@ -519,7 +540,19 @@ export default function SvgCanvas(props: CanvasViewProps) {
   }, [copiedStyle]);
   /** Puts copies of objects on the board, selected (Paste, Duplicate). */
   const addCopies = useRef((objects: readonly DocObject[], offset?: number) => {
-    const copies = pasteCopies(objects, offset);
+    // A copy of a grid math block sits on the box grid, clear of every block (the copies of one paste keep apart too).
+    const placed: DocObject[] = [];
+    const copies = pasteCopies(objects, offset).map((copy) => {
+      if (copy.type !== "gridMath") return copy;
+      const others = [
+        ...otherBlocks(latest.current.document, new Set()),
+        ...placed.map((p) => gridMathRect(p as GridMath)),
+      ];
+      const at = clearPosition(gridMathSize(copy), copy.box, snapToBoxGrid(copy.box, copy.position), others);
+      const next = { ...copy, position: at };
+      placed.push(next);
+      return next;
+    });
     if (!copies.length) return;
     latest.current.onChanges(copies.map((object) => ({ kind: "add", object })));
     latest.current.onSelectionChange(
@@ -725,11 +758,168 @@ export default function SvgCanvas(props: CanvasViewProps) {
         ?.focus({ preventScroll: true });
     });
   };
+  // Grid math (Track P): the block being written in and its box. A block not yet on the board (a click on an empty box,
+  // until the first thing is typed) is `draft`. `n` tells one writing session from the next, so the end of an old one
+  // (its field losing focus a frame after a click) can't end a new one.
+  const [gridEdit, setGridEdit] = useState<{
+    n: number;
+    id: ObjectId;
+    row: number;
+    index: number;
+    draft?: GridMath;
+    /** The draft has been added to the board. */
+    added?: boolean;
+  } | null>(null);
+  const gridEditRef = useRef(gridEdit);
+  const gridSessions = useRef(0);
+  const gridBlock: GridMath | null = (() => {
+    if (!gridEdit) return null;
+    const stored = objectOf(props.document, gridEdit.id);
+    if (stored?.type === "gridMath") return stored;
+    return gridEdit.draft ?? null;
+  })();
+  const reading = useGridEditing((s) => s.reading);
+  // The box-sized grid while writing in boxes: the Grid math tool is chosen, or a block is being written in.
+  const boxGrid = gridBlock
+    ? gridBlock.box
+    : props.gridMathTool
+      ? boxFor(rememberedTextSize("equation", DEFAULT_GRID_MATH_FONT_SIZE))
+      : null;
+  const boxGridId = `mc-box-grid-${useId().replace(/[^\w-]/g, "")}`;
+  const boxPattern = useRef<SVGPatternElement>(null);
+  const boxGridSize = useRef(boxGrid);
+  useEffect(() => {
+    boxGridSize.current = boxGrid;
+  });
+  const drawBoxGrid = useRef(() => {
+    const pattern = boxPattern.current;
+    const box = boxGridSize.current;
+    if (!pattern || !box) return;
+    const { tx, ty, s } = state.current.view;
+    const w = box.width * s;
+    const h = box.height * s;
+    const n = (v: number) => String(Math.round(v * 100) / 100);
+    pattern.setAttribute("width", n(w));
+    pattern.setAttribute("height", n(h));
+    pattern.setAttribute("x", n(tx % w));
+    pattern.setAttribute("y", n(ty % h));
+    pattern.firstElementChild?.setAttribute("d", `M ${n(w)} 0 L 0 0 0 ${n(h)}`);
+  });
+  useEffect(() => {
+    drawBoxGrid.current();
+  }, [boxGrid?.width, boxGrid?.height]);
+  /** Ends a writing session on `block`: its trailing empty boxes go, and a block with nothing in it is not kept. */
+  const settleGrid = useRef((id: ObjectId) => {
+    const stored = objectOf(latest.current.document, id);
+    if (stored?.type !== "gridMath") return;
+    const tidy = tidied(stored);
+    if (tidy === null) latest.current.onChanges([{ kind: "delete", id }]);
+    else if (tidy !== stored) latest.current.onChanges([{ kind: "update", id, patch: { gridRows: tidy.gridRows } }]);
+  });
+  /** Starts writing in a block's box, or at a point on the board (a new block if no block is there). */
+  const startGridEdit = useRef((target: { id: ObjectId; row?: number; index?: number } | { at: Point }) => {
+    const { document: doc } = latest.current;
+    const before = gridEditRef.current;
+    const n = ++gridSessions.current;
+    let next: NonNullable<typeof gridEdit> | null = null;
+    if ("id" in target) {
+      const block = objectOf(doc, target.id);
+      if (block?.type !== "gridMath" || block.locked) return false;
+      const last = block.gridRows.length - 1;
+      const row = Math.min(target.row ?? last, last);
+      next = { n, id: block.id, row, index: target.index ?? block.gridRows[row]!.cells.length };
+    } else {
+      for (const id of [...doc.order].reverse()) {
+        const o = objectOf(doc, id);
+        if (o?.type !== "gridMath" || o.locked || o.onBackground) continue;
+        const hit = cellAtPoint(o, { x: target.at.x - o.position.x, y: target.at.y - o.position.y });
+        if (hit) {
+          next = { n, id, row: hit.row, index: hit.index };
+          break;
+        }
+      }
+      if (!next) {
+        const box = boxFor(rememberedTextSize("equation", DEFAULT_GRID_MATH_FONT_SIZE));
+        const spot = boxAt(box, target.at);
+        const made = createGridMath({
+          position: boxCorner(box, spot.col, spot.row),
+          box,
+          stroke: state.current.drawingStyle.stroke,
+        });
+        const position = clearPosition(gridMathSize(made), box, made.position, otherBlocks(doc, new Set()));
+        const draft = { ...made, position };
+        next = { n, id: draft.id, row: 0, index: 0, draft };
+      }
+    }
+    if (before && before.id !== next.id) settleGrid.current(before.id);
+    gridEditRef.current = next;
+    setGridEdit(next);
+    if (!next.draft) latest.current.onSelectionChange([next.id], { quiet: true });
+    return true;
+  });
+  /** A change made in the grid editor: into the board at once (a new block is added by its first writing). */
+  const changeGrid = (next: GridMath, coalesce: string): boolean => {
+    const { document: doc } = latest.current;
+    // A block can't grow into another: the change is refused and the writing goes back to what it was.
+    if (touchesOthers(doc, next)) {
+      announce("There is no room here. Move the other block, or this one.");
+      return false;
+    }
+    const edit = gridEditRef.current;
+    if (edit?.draft && !edit.added && edit.id === next.id) {
+      // The first writing in a new block adds it; the writing after it (which may come before the board has drawn
+      // the block) changes it.
+      gridEditRef.current = { ...edit, draft: next, added: true };
+      setGridEdit(gridEditRef.current);
+      latest.current.onChanges([{ kind: "add", object: next }]);
+      latest.current.onSelectionChange([next.id], { quiet: true });
+      return true;
+    }
+    if (edit?.draft && edit.id === next.id) {
+      gridEditRef.current = { ...edit, draft: next };
+      setGridEdit(gridEditRef.current);
+    }
+    latest.current.onChanges([{ kind: "update", id: next.id, patch: { gridRows: next.gridRows } }], { coalesce });
+    return true;
+  };
+  const moveGridAt = (to: CellRef) => {
+    const was = gridEditRef.current;
+    if (!was) return;
+    // The ref first: the next keystroke may arrive before the board has drawn this one.
+    const moved = { ...was, row: to.row, index: to.index };
+    gridEditRef.current = moved;
+    setGridEdit(moved);
+  };
+  const finishGridEdit = (n: number, byKeyboard: boolean) => {
+    const edit = gridEditRef.current;
+    if (!edit || edit.n !== n) return;
+    gridEditRef.current = null;
+    setGridEdit(null);
+    setGridEditing(null);
+    settleGrid.current(edit.id);
+    requestAnimationFrame(() => {
+      const root = board.current;
+      const active = document.activeElement;
+      // Not if writing has begun again meanwhile (a click in another box), which has the focus now.
+      if (!root || gridEditRef.current || root.querySelector(".mc-grid-editor")) return;
+      if (active && active !== document.body && !root.contains(active) && !byKeyboard) return;
+      const group = root.querySelector<SVGGElement>(`.mc-objects > [data-object-id="${CSS.escape(edit.id)}"]`);
+      (group ?? root).focus({ preventScroll: true });
+    });
+  };
   // Text being edited in place (step 13), and the object it's for.
   const [textEdit, setTextEdit] = useState<TextEdit | null>(null);
   const editing = useRef<TextEdit | null>(null);
   // The key hint at the top follows what's being edited.
-  const editingKind = tableEdit ? "table" : textEdit ? (textEdit.kind === "note" ? "note" : "text") : null;
+  const editingKind = tableEdit
+    ? "table"
+    : gridEdit
+      ? "gridMath"
+      : textEdit
+        ? textEdit.kind === "note"
+          ? "note"
+          : "text"
+        : null;
   useEffect(() => {
     latest.current.onEditingChange?.(editingKind);
   }, [editingKind]);
@@ -738,6 +928,8 @@ export default function SvgCanvas(props: CanvasViewProps) {
     const { document: doc } = latest.current;
     let edit: TextEdit | null = null;
     const obj = id ? objectOf(doc, id) : undefined;
+    // Grid math is written in its boxes (GridMathEditor).
+    if (obj?.type === "gridMath") return startGridEdit.current({ id: obj.id });
     // A table's cells are edited in place in a grid of fields (TableEditor).
     if (obj?.type === "table") {
       if (obj.locked) return false;
@@ -1164,6 +1356,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
       if (!s.drawn || !sameView(s.drawn, view)) {
         viewLayer.current?.setAttribute("transform", viewTransform(view));
         drawGrid.current();
+        drawBoxGrid.current();
         topViewLayer.current?.setAttribute("transform", viewTransform(view));
         chromeViewLayer.current?.setAttribute("transform", viewTransform(view));
         for (const layer of [wireLayer.current, htmlLayer.current, htmlTopLayer.current]) {
@@ -1546,9 +1739,17 @@ export default function SvgCanvas(props: CanvasViewProps) {
           // It still works while the pointer stays over the board.
         }
       };
-      if (!middleButton && (s.tool === "text" || s.tool === "table")) {
+      if (!middleButton && (s.tool === "text" || s.tool === "table" || s.tool === "gridMath")) {
         // The Text tool: a tap places a text box there to type into (step 13).
-        drawing = { id: e.pointerId, start: onGrid(toScene(s.view, vp.local(at.x, at.y)), e.altKey), startScreen: at };
+        drawing = {
+          id: e.pointerId,
+          // Grid math finds the box under the pointer itself: the grid's snapping would move it across a box's edge.
+          start:
+            s.tool === "gridMath"
+              ? toScene(s.view, vp.local(at.x, at.y))
+              : onGrid(toScene(s.view, vp.local(at.x, at.y)), e.altKey),
+          startScreen: at,
+        };
         capture();
         return;
       }
@@ -1966,6 +2167,14 @@ export default function SvgCanvas(props: CanvasViewProps) {
         } else startTextEdit.current(null, start);
         return;
       }
+      if (drawing?.id === e.pointerId && s.tool === "gridMath") {
+        // The Grid math tool: a tap in a box starts writing there (a new block if no block is there).
+        const { start, startScreen } = drawing;
+        drawing = null;
+        setDraft(null);
+        if (e.type === "pointerup" && !moved(startScreen, at)) startGridEdit.current({ at: start });
+        return;
+      }
       if (drawing?.id === e.pointerId && s.tool === "table") {
         // The Table tool: a tap places a table of values there, its middle where it was tapped, selected and
         // open to fill in; back on Select, as after a shape.
@@ -2266,11 +2475,28 @@ export default function SvgCanvas(props: CanvasViewProps) {
       }
       if (e.target !== el || e.altKey) return;
       const { document: doc, selection } = latest.current;
+      // The Grid math tool: Enter starts a block in the middle of the view (the way in without a pointer), Escape
+      // goes back to Select.
+      if (state.current.tool === "gridMath" && !e.ctrlKey && !e.metaKey) {
+        if (e.key === "Enter" && !e.shiftKey) {
+          const size = vp.size();
+          e.preventDefault();
+          startGridEdit.current({ at: toScene(state.current.view, { x: size.width / 2, y: size.height / 2 }) });
+          return;
+        }
+        if (e.key === "Escape") {
+          e.preventDefault();
+          state.current.tool = "select";
+          el.dataset.tool = "select";
+          latest.current.onToolChange("select");
+          return;
+        }
+      }
       // Enter with one text or shape selected edits its text in place (step 13); math is the app's.
       if (e.key === "Enter" && !e.shiftKey && !e.ctrlKey && !e.metaKey && selection.length === 1) {
         const only = objectOf(doc, selection[0]!);
         if (
-          (only?.type === "text" || only?.type === "note" || only?.type === "shape") &&
+          (only?.type === "text" || only?.type === "note" || only?.type === "shape" || only?.type === "gridMath") &&
           startTextEdit.current(only.id)
         ) {
           e.preventDefault();
@@ -2775,7 +3001,25 @@ export default function SvgCanvas(props: CanvasViewProps) {
       data-theme={props.theme}
       data-grid={props.grid ? "" : undefined}
     >
-      {props.grid ? (
+      {boxGrid ? (
+        // While writing in boxes the board's grid is box-sized, so each box is one square of it (Track P, decision 5).
+        <svg className="mc-board-grid" aria-hidden="true">
+          <g className="mc-grid" data-testid="box-grid">
+            <defs>
+              <pattern
+                id={boxGridId}
+                ref={boxPattern}
+                patternUnits="userSpaceOnUse"
+                width={boxGrid.width}
+                height={boxGrid.height}
+              >
+                <path d={`M ${boxGrid.width} 0 L 0 0 0 ${boxGrid.height}`} />
+              </pattern>
+            </defs>
+            <rect width="100%" height="100%" fill={`url(#${boxGridId})`} />
+          </g>
+        </svg>
+      ) : props.grid ? (
         <svg className="mc-board-grid" aria-hidden="true">
           <g className="mc-grid" data-testid="board-grid">
             <defs>
@@ -2836,6 +3080,14 @@ export default function SvgCanvas(props: CanvasViewProps) {
             </g>
           ) : null}
           {attach ? <AttachPoints doc={shown} ids={attach.ids} hot={attach.hot} zoom={attach.zoom} /> : null}
+          {gridEdit && gridBlock ? (
+            <GridMathChrome
+              obj={gridBlock}
+              row={gridEdit.row}
+              index={gridEdit.index}
+              box={reading && reading.id === gridBlock.id ? null : null}
+            />
+          ) : null}
         </g>
         <g className="mc-selection" aria-hidden="true">
           <g ref={outlines} />
@@ -2872,6 +3124,16 @@ export default function SvgCanvas(props: CanvasViewProps) {
             onChange={(cells, coalesce) => changeTable(tableEdit, cells, coalesce)}
             onFinish={() => finishTableEdit(tableEdit)}
             onDetails={() => latest.current.onEditRequest?.(tableEdit)}
+          />
+        ) : null}
+        {gridEdit && gridBlock ? (
+          <GridMathEditor
+            key={gridEdit.n}
+            block={gridBlock}
+            at={{ row: gridEdit.row, index: gridEdit.index }}
+            onChange={changeGrid}
+            onMove={moveGridAt}
+            onFinish={(byKeyboard) => finishGridEdit(gridEdit.n, byKeyboard)}
           />
         ) : null}
         {textEdit ? (

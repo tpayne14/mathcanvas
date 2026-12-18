@@ -17,9 +17,9 @@ export interface Workspace {
 
 export const WORKSPACES: readonly Workspace[] = [
   { id: "all", label: "All tools" },
-  { id: "elementary", label: "Elementary", tools: ["numberLine", "table"] },
-  { id: "middle", label: "Middle school", tools: ["numberLine", "graph", "table", "geometry"] },
-  { id: "algebra", label: "Algebra", tools: ["graph", "table", "numberLine"] },
+  { id: "elementary", label: "Elementary", tools: ["numberLine", "table", "gridMath"] },
+  { id: "middle", label: "Middle school", tools: ["numberLine", "graph", "table", "geometry", "gridMath"] },
+  { id: "algebra", label: "Algebra", tools: ["graph", "table", "numberLine", "gridMath"] },
   { id: "geometry", label: "Geometry", tools: ["geometry", "rectangle", "ellipse", "diamond", "line", "arrow"] },
   { id: "calculus", label: "Precalculus and calculus", tools: ["graph", "table"] },
   { id: "statistics", label: "Statistics", tools: ["table"] },
@@ -50,6 +50,7 @@ export const OTHER_TOOLS: readonly AppTool[] = [
   "numberLine",
   "geometry",
   "table",
+  "gridMath",
 ];
 
 /** The tools the dock shows after the everyday ones for this workspace. */

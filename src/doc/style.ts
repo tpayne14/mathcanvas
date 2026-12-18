@@ -34,6 +34,7 @@ export function styleParts(obj: DocObject): StyleParts {
     case "frame":
       return NO_STYLE;
     case "table":
+    case "gridMath":
     case "tiles":
     case "xbox":
     case "calculator":
