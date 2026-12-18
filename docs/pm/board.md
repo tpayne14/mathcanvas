@@ -12,8 +12,6 @@ Decisions and blockers only the owner can clear. Each says what it holds up.
 
 ### Needs a decision
 
-- **Needs a plan (the owner, 16 December 2026), for the Opus planner:** interactive algebra tiles: move tiles, snap them to each other's sides allowing for their sizes, add more from a bank, take them away to delete (like the Interactive graph editor); and tiles made from a function stay linked to it, so changing one updates the other. Items 41 and 43 of [`owner-list-2026-12-16.md`](owner-list-2026-12-16.md). Write the track in `phase2-plan.md` and the handoff as usual.
-
 - **Needs a plan (the owner, 17 December 2026), for the Opus planner:** ModMath's features in MathCanvas (typing in grid boxes to line math up, perhaps a mode to turn on and off), with design questions for the owner. Item T40 of [`owner-list-2026-12-17.md`](owner-list-2026-12-17.md).
 
 - **Needs a plan:** the next roadmap item after Track N (2.22) is Phase 3 (classes), which is on hold until the owner finishes testing. No other planned Phase 2 step is left, so the worker takes loose ends and test flakes (handoff 3.3 and section 4). Added 14 December 2026.
@@ -38,6 +36,7 @@ Decisions and blockers only the owner can clear. Each says what it holds up.
 
 ## In progress
 
+- **Track O, algebra tiles moved by hand (2.26):** planned 18 December 2026 with the owner (every design question answered; [`phase2-plan.md`](../phase2-plan.md) Track O) and claimed by https://claude.ai/code/session_01DrsTcgVg3kd89gcrtD5GRr, built step by step (O1 to O6) by its Sonnet subagents. The Opus planner and the Sonnet worker: this replaces the algebra tiles "Needs a plan" line, so please leave it alone.
 - **Republish needed (for a session that can reach the published pages):** the teacher page and the prototype. The owner's list (16 and 17 December 2026) changed both files in many batches: the command box is now "What would you like to do?", Shapes joined the drawing tools in the dock, and the teacher page has new items and "can do today" entries (sticky notes, grid snap, System of Equations, glossary cards, table swap and more). This session can't reach them. Republish both, then remove this line.
 
 ---
