@@ -271,7 +271,9 @@ export function BigKeyboard() {
   // In a dialog (the page behind it is inert) the keyboard has to be inside it.
   const host: Element = target.el.closest("dialog") ?? document.body;
   // Centred on the board beside an open drawer; on the whole page in a dialog (or before it has been measured).
-  const width = span ? Math.min(960, Math.max(0, span.width - 16)) : null;
+  // A board too narrow to hold the keys (a phone, or a tablet with a drawer open) uses the whole page, as it did.
+  const beside = span !== null && span.width - 16 >= 900 ? span : null;
+  const width = beside ? Math.min(960, beside.width - 16) : null;
   const board: ReactNode = (
     <div
       ref={root}
@@ -282,9 +284,18 @@ export function BigKeyboard() {
       data-testid="big-keyboard"
       data-scan-keyboard=""
       className={`${ISLAND} fixed bottom-2 z-(--mc-z-top) max-h-[45dvh] flex-col items-stretch gap-(--mc-size-gap) overflow-auto ${
-        span ? "" : "left-1/2 w-[min(60rem,calc(100vw-1rem))] -translate-x-1/2"
+        beside ? "" : "left-1/2 w-[min(60rem,calc(100vw-1rem))] -translate-x-1/2"
       }`}
-      style={span && width !== null ? { left: span.left + (span.width - width) / 2, width } : undefined}
+      style={
+        span && width !== null
+          ? {
+              left: span.left + (span.width - width) / 2,
+              width,
+              minWidth: "min-content",
+              maxWidth: "calc(100vw - 1rem)",
+            }
+          : undefined
+      }
     >
       {suggestions.length ? (
         <div

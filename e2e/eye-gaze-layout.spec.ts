@@ -157,7 +157,8 @@ for (const screen of SCREENS)
           // The keyboard stays beside an open drawer, never over it.
           for (const drawer of await page.locator("aside[id$=-drawer]").all()) {
             const d = await drawer.boundingBox();
-            if (d && d.width > 0 && kb.x + kb.width > d.x + 1) hits.push("drawer");
+            // (A board too narrow for the keys, an iPad with a drawer open, uses the whole page.)
+            if (d && d.width > 0 && d.x >= 900 && kb.x + kb.width > d.x + 1) hits.push("drawer");
             if (d && d.width > 0 && object.right > d.x + 1) hits.push("drawer (object)");
           }
           return hits;
