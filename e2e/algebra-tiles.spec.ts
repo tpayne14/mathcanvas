@@ -134,8 +134,8 @@ test.describe("algebra tiles", () => {
     await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2);
     await expect(tileMode(page)).toBeVisible();
     await expect(page.getByTestId("tile-sum")).toHaveText("2x − 3");
-    await expect(tileMode(page).locator('[data-part="positive-tile"]')).toHaveCount(2);
-    await expect(tileMode(page).locator('[data-part="negative-tile"]')).toHaveCount(3);
+    await expect(page.getByTestId("tile-mat").locator('[data-part="positive-tile"]')).toHaveCount(2);
+    await expect(page.getByTestId("tile-mat").locator('[data-part="negative-tile"]')).toHaveCount(3);
     await tileMode(page).getByRole("button", { name: "Done", exact: true }).click();
     await expect(tileMode(page)).toBeHidden();
     expect(JSON.stringify((await sets(page))[0]!.pieces)).toBe(before);

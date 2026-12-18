@@ -1,16 +1,30 @@
-import { Square, Volume2 } from "lucide-react";
+import { FlipHorizontal2, RotateCw, Square, Trash2, Volume2 } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, type RefObject } from "react";
+import { announce } from "../../a11y/announcer";
 import type { CanvasController } from "../../canvas";
 import { clipIdFor } from "../../canvas/svg/drawing";
-import { MatArea, TileHatch, TilePieces } from "../../canvas/svg/tileDrawing";
+import { MatArea, TileHatch, TilePieces, TileShape } from "../../canvas/svg/tileDrawing";
 import { FOCUS_MS } from "../../canvas/svg/viewport";
 import type { WorkspaceActions } from "../../doc/actions";
 import { displayName } from "../../doc/naming";
 import { matText } from "../../doc/tiles";
-import type { Tiles } from "../../doc/types";
+import {
+  addTileAt,
+  addTiles,
+  deleteTiles,
+  flipTiles,
+  nameOf,
+  pieceList,
+  pieceRect,
+  tileDims,
+  type IdPiece,
+  type TileResult,
+} from "../../doc/tilePieces";
+import { overlapping, settleTiles, snapTiles, turnTilesClear, type SnapEdge } from "../../doc/tileSnap";
+import type { TileKind, TilePiece, TileSign, Tiles } from "../../doc/types";
 import { useMediaQuery } from "../../settings/settings";
 import { setModeCommands, type ModeCommands } from "../../voice/voice";
-import { Button } from "../base";
+import { Button, Tooltip } from "../base";
 import { FocusFrame } from "../shell/FocusFrame";
 import { KeyHint } from "../shell/KeyHint";
 import { ModeCorners } from "../shell/ModeCorners";
@@ -19,9 +33,31 @@ import { useDrawerInset } from "../shell/useDrawerInset";
 import { ReadingStrip } from "../ReadingStrip";
 import { VoiceButton, VoiceStrip } from "../VoiceControls";
 import { hintFor } from "../hints";
+import { placeTileBar, type Box } from "./tileBarPlacement";
+import { parseTileVoice } from "./tileVoice";
 
 /** Room around the enlarged mat, in pixels. */
 const MARGIN = 16;
+/** Room kept beside the mat for the zoom, undo and redo corners when the board is wide enough for it (pixels). */
+const SIDE = 64;
+/** Room kept clear under the mat for the undo, redo and zoom corners (pixels). */
+const CORNERS = 68;
+/** How far the pointer must move before a press is a drag (pixels). */
+const DRAG_START = 5;
+/** The small bar's size, for placing it (pixels). */
+const BAR_SIZE = { width: 320, height: 60 };
+
+/** The tray's six tiles, in the order they are offered. */
+const BANK: readonly { kind: TileKind; sign: TileSign }[] = [
+  { kind: "one", sign: "positive" },
+  { kind: "one", sign: "negative" },
+  { kind: "x", sign: "positive" },
+  { kind: "x", sign: "negative" },
+  { kind: "xx", sign: "positive" },
+  { kind: "xx", sign: "negative" },
+];
+/** How big a tray tile is drawn: a 1 tile this many pixels across (so an x tile is 3.6 times as long). */
+const TRAY_UNIT = 16;
 
 export interface TileModeProps {
   mat: Tiles;
@@ -35,20 +71,98 @@ export interface TileModeProps {
   history: { canUndo: boolean; canRedo: boolean; undoLabel?: string; redoLabel?: string };
 }
 
+interface Point {
+  x: number;
+  y: number;
+}
+/** A press and drag in progress. */
+type Drag =
+  | {
+      kind: "move";
+      ids: string[];
+      origin: Record<string, TilePiece>;
+      start: Point;
+      startClient: Point;
+      moved: boolean;
+      /** Where the pointer is over: the mat, or somewhere a tile is taken away (the tray, the trash, off the mat). */
+      removing: boolean;
+      pointer: Point;
+      /** A plain press on a tile that was one of several selected, which then selects just it. */
+      narrow: boolean;
+      /** The tile pressed. */
+      pressed: string;
+    }
+  | { kind: "box"; start: Point; now: Point; startClient: Point; moved: boolean; base: Set<string> }
+  | {
+      kind: "bank";
+      tile: { kind: TileKind; sign: TileSign };
+      startClient: Point;
+      pointer: Point;
+      moved: boolean;
+      /** The pointer is over a place that takes the tile away (the tray, or off the mat): nothing is added. */
+      removing: boolean;
+    };
+
+/** A client point as tile units on the mat whose card is at `card`. */
+function unitsAt(client: Point, card: Box | undefined, unitPx: number): Point {
+  return card ? { x: (client.x - card.left) / unitPx, y: (client.y - card.top) / unitPx } : { x: 0, y: 0 };
+}
+
+/** The tiles of a move as dragged (the pointer at `now`, tile units), and where they would come to rest. */
+function movedPieces(m: Tiles, d: Extract<Drag, { kind: "move" }>, now: Point) {
+  const dx = now.x - d.start.x;
+  const dy = now.y - d.start.y;
+  const moving: IdPiece[] = d.ids.flatMap((id) => {
+    const o = d.origin[id];
+    return o ? [{ id, ...o, x: o.x + dx, y: o.y + dy }] : [];
+  });
+  const stationary = pieceList(m.pieces).filter((p) => !d.ids.includes(p.id));
+  return { moving, stationary, snapped: snapTiles(stationary, moving) };
+}
+
+/** A tile dragged out of the tray as it would sit if let go with the pointer at `now`. */
+function bankDrop(m: Tiles, tile: { kind: TileKind; sign: TileSign }, now: Point) {
+  const dims = tileDims(tile.kind, false);
+  const moving: IdPiece[] = [
+    { id: "new", kind: tile.kind, sign: tile.sign, turned: false, x: now.x - dims.w / 2, y: now.y - dims.h / 2 },
+  ];
+  const stationary = pieceList(m.pieces);
+  return { moving, stationary, snapped: snapTiles(stationary, moving) };
+}
+
+const within = (p: Point, r: DOMRect | undefined | null) =>
+  !!r && p.x >= r.left && p.x <= r.right && p.y >= r.top && p.y <= r.bottom;
+
 /**
  * The tile mode (roadmap 2.26, Track O): a mat enlarged to fill the board area, modelled on Interactive graphing
- * (top line with Done, the key hint and voice; the dock and corners below). Done or Escape goes back to the board with
- * the mat looking as it was left.
+ * (top line with Done, the key hint and voice; the dock and corners below). Tiles are dragged from the tray along the
+ * mat's edge, moved, turned, flipped and taken away by hand; they snap to a matching side. Done or Escape goes back
+ * to the board with the mat looking as it was left.
  */
 export function TileMode({ mat, actions, dark, onClose, canvas, read, history }: TileModeProps) {
   const titleId = useId();
   const drawerInset = useDrawerInset();
   const phone = useMediaQuery("(width < 48rem)");
   const name = displayName(mat);
+  const variable = mat.variable ?? "x";
   const stage = useRef<HTMLDivElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const trayRef = useRef<HTMLDivElement>(null);
+  const trashRef = useRef<HTMLDivElement>(null);
+  const svgRef = useRef<SVGSVGElement>(null);
   const [stageSize, setStageSize] = useState({ width: 0, height: 0 });
+  const [trayHeight, setTrayHeight] = useState(72);
+  const [geo, setGeo] = useState<{ stage: Box; card: Box; tray: Box } | null>(null);
   const [settled, setSettled] = useState(() => document.documentElement.dataset.motion === "reduce");
   const [zoom, setZoom] = useState(1);
+  const [selectedIds, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const [drag, setDragState] = useState<Drag | null>(null);
+  const dragRef = useRef<Drag | null>(null);
+  const measureRef = useRef<() => void>(() => {});
+  const setDrag = (d: Drag | null) => {
+    dragRef.current = d;
+    setDragState(d);
+  };
   useEffect(() => {
     const timer = setTimeout(() => setSettled(true), FOCUS_MS + 60);
     return () => clearTimeout(timer);
@@ -56,12 +170,41 @@ export function TileMode({ mat, actions, dark, onClose, canvas, read, history }:
   useEffect(() => {
     const el = stage.current;
     if (!el) return;
-    const measure = () => setStageSize({ width: el.offsetWidth, height: el.offsetHeight });
+    const box = (e: Element | null): Box => {
+      const r = e?.getBoundingClientRect();
+      return { left: r?.left ?? 0, top: r?.top ?? 0, width: r?.width ?? 0, height: r?.height ?? 0 };
+    };
+    const measure = () => {
+      setStageSize((p) =>
+        p.width === el.offsetWidth && p.height === el.offsetHeight
+          ? p
+          : { width: el.offsetWidth, height: el.offsetHeight },
+      );
+      setTrayHeight(trayRef.current?.offsetHeight ?? 72);
+      const next = { stage: box(el), card: box(cardRef.current), tray: box(trayRef.current) };
+      setGeo((p) => (p && JSON.stringify(p) === JSON.stringify(next) ? p : next));
+    };
+    measureRef.current = measure;
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(el);
-    return () => observer.disconnect();
+    if (cardRef.current) observer.observe(cardRef.current);
+    if (trayRef.current) observer.observe(trayRef.current);
+    el.addEventListener("scroll", measure);
+    window.addEventListener("resize", measure);
+    return () => {
+      observer.disconnect();
+      el.removeEventListener("scroll", measure);
+      window.removeEventListener("resize", measure);
+    };
   }, []);
+
+  // Where things are on the screen is measured again after every change that could move them (a size that stays
+  // the same can still move: the mat is centred).
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => measureRef.current());
+    return () => cancelAnimationFrame(frame);
+  });
 
   // The board zooms to this mat so it lies under its card, and goes back when this closes.
   useEffect(() => {
@@ -86,36 +229,316 @@ export function TileMode({ mat, actions, dark, onClose, canvas, read, history }:
 
   const fit = Math.max(
     0.1,
-    Math.min((stageSize.width - 2 * MARGIN) / mat.size.width, (stageSize.height - 2 * MARGIN) / mat.size.height),
+    Math.min(
+      (stageSize.width - 2 * (stageSize.width > 600 ? SIDE : MARGIN)) / mat.size.width,
+      (stageSize.height - MARGIN - trayHeight - CORNERS) / mat.size.height,
+    ),
   );
   const scale = fit * zoom;
+  const unitPx = scale * mat.unit;
+  const cardW = mat.size.width * scale;
+  const cardH = mat.size.height * scale;
   const hatch = useMemo(() => clipIdFor(`tile-mode-${mat.id}`), [mat.id]);
 
-  // Escape goes back to the board, wherever the focus is (the command box and voice strip keep their own Escape).
+  // Tiles taken away elsewhere (undo, voice) leave the selection.
+  const selection = useMemo(() => [...selectedIds].filter((id) => mat.pieces[id]), [selectedIds, mat.pieces]);
+  const selectedSet = useMemo(() => new Set(selection), [selection]);
+
+  // The latest of everything the pointer and key handlers need, so they never act on a stale mat.
+  const latest = useRef({ mat, selection, unitPx, geo });
+  useEffect(() => {
+    latest.current = { mat, selection, unitPx, geo };
+  });
+
+  /** Writes a change to the mat as one undoable step, and says it. */
+  const run = (result: TileResult, label: string): boolean => {
+    if ("error" in result) {
+      announce(result.error, "assertive");
+      return false;
+    }
+    const m = latest.current.mat;
+    actions.update(m.id, { pieces: { ...result.pieces }, ...(result.size ? { size: result.size } : {}) }, label);
+    announce(result.said);
+    return true;
+  };
+  const needSelection = () => {
+    announce("Pick a tile first: press it, or say “select the x tile”.", "assertive");
+    return false;
+  };
+  const doTurn = () => {
+    const { mat: m, selection: sel } = latest.current;
+    return sel.length ? run(turnTilesClear(m, sel), "Turn tiles") : needSelection();
+  };
+  const doFlip = () => {
+    const { mat: m, selection: sel } = latest.current;
+    return sel.length ? run(flipTiles(m, sel, m.variable ?? "x"), "Flip tiles") : needSelection();
+  };
+  const doDelete = () => {
+    const { mat: m, selection: sel } = latest.current;
+    return sel.length ? run(deleteTiles(m, sel, m.variable ?? "x"), "Take away tiles") : needSelection();
+  };
+  const selectWhere = (test: (p: IdPiece) => boolean) => {
+    const ids = pieceList(latest.current.mat.pieces)
+      .filter(test)
+      .map((p) => p.id);
+    setSelected(new Set(ids));
+    return ids;
+  };
+
+  // ------------------------------------------------------------------ the pointer
+
+  const toUnits = (client: Point): Point => unitsAt(client, latest.current.geo?.card, latest.current.unitPx);
+  /** Where the pointer is a place that takes tiles away: over the tray, over the trash spot, or off the mat. */
+  const removesAt = (client: Point) =>
+    within(client, trayRef.current?.getBoundingClientRect()) ||
+    within(client, trashRef.current?.getBoundingClientRect()) ||
+    !within(client, cardRef.current?.getBoundingClientRect());
+
+  const finishMove = (d: Extract<Drag, { kind: "move" }>, pointer: Point) => {
+    const m = latest.current.mat;
+    if (removesAt(pointer)) {
+      run(deleteTiles(m, d.ids, m.variable ?? "x"), "Take away tiles");
+      return;
+    }
+    const { stationary, snapped } = movedPieces(m, d, toUnits(pointer));
+    const placed: IdPiece[] = Object.entries(snapped.pieces).map(([id, p]) => ({ id, ...p }));
+    const settledPieces = settleTiles(m, stationary, placed);
+    if (!settledPieces) {
+      announce("There is no room there, so the tiles went back.", "assertive");
+      return;
+    }
+    const pieces = { ...m.pieces, ...settledPieces };
+    const changed = d.ids.some((id) => {
+      const a = m.pieces[id]!;
+      const b = pieces[id]!;
+      return a.x !== b.x || a.y !== b.y || a.turned !== b.turned;
+    });
+    if (!changed) return;
+    const first = pieces[d.ids[0]!]!;
+    const turned = d.ids.length === 1 && m.pieces[d.ids[0]!]!.turned !== first.turned;
+    const next = snapped.edge ? m.pieces[snapped.edge.to] : undefined;
+    const what =
+      d.ids.length === 1 ? `the ${nameOf(first.kind, first.sign, 1, m.variable ?? "x")}` : `${d.ids.length} tiles`;
+    run(
+      {
+        pieces,
+        said: `Moved ${what}${turned ? ", turned" : ""}${next ? `, next to the ${nameOf(next.kind, next.sign, 1, m.variable ?? "x")}` : ""}`,
+      },
+      "Move tiles",
+    );
+  };
+
+  const finishBank = (d: Extract<Drag, { kind: "bank" }>, pointer: Point) => {
+    const m = latest.current.mat;
+    if (!d.moved) {
+      run(addTiles(m, d.tile.kind, d.tile.sign, 1), "Add tiles");
+      return;
+    }
+    if (removesAt(pointer)) {
+      // Let go off the mat or back on the tray: nothing was added.
+      announce("Cancelled: no tile added.");
+      return;
+    }
+    const { snapped, stationary } = bankDrop(m, d.tile, toUnits(pointer));
+    const placed = { id: "new", ...snapped.pieces.new! };
+    const settledPieces = settleTiles(m, stationary, [placed]);
+    if (!settledPieces) {
+      announce("There is no room there. Drop it on a clear spot.", "assertive");
+      return;
+    }
+    const { id: _id, ...piece } = { id: "new", ...settledPieces.new! };
+    void _id;
+    run(addTileAt(m, piece), "Add tiles");
+  };
+
+  /** Starts watching the pointer for the rest of a press (moves and the release), wherever it goes. */
+  const track = () => {
+    const onMove = (e: PointerEvent) => {
+      const d = dragRef.current;
+      if (!d) return;
+      const pointer = { x: e.clientX, y: e.clientY };
+      const moved = d.moved || Math.hypot(pointer.x - d.startClient.x, pointer.y - d.startClient.y) > DRAG_START;
+      if (d.kind === "move") setDrag({ ...d, moved, pointer, removing: moved && removesAt(pointer) });
+      else if (d.kind === "box") setDrag({ ...d, moved, now: toUnits(pointer) });
+      else setDrag({ ...d, moved, pointer, removing: moved && removesAt(pointer) });
+    };
+    const onEnd = (e: PointerEvent) => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onEnd);
+      window.removeEventListener("pointercancel", onEnd);
+      const d = dragRef.current;
+      setDrag(null);
+      if (!d || e.type === "pointercancel") return;
+      const pointer = { x: e.clientX, y: e.clientY };
+      if (d.kind === "move") {
+        if (!d.moved) {
+          if (d.narrow && !e.shiftKey) setSelected(new Set([d.pressed]));
+          return;
+        }
+        finishMove(d, pointer);
+      } else if (d.kind === "box") {
+        if (!d.moved) {
+          if (!e.shiftKey) setSelected(new Set());
+          return;
+        }
+        const x0 = Math.min(d.start.x, d.now.x);
+        const x1 = Math.max(d.start.x, d.now.x);
+        const y0 = Math.min(d.start.y, d.now.y);
+        const y1 = Math.max(d.start.y, d.now.y);
+        const hit = pieceList(latest.current.mat.pieces)
+          .filter((p) => overlapping(pieceRect(p), { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }))
+          .map((p) => p.id);
+        setSelected(new Set([...d.base, ...hit]));
+        if (hit.length) announce(`${hit.length} ${hit.length === 1 ? "tile" : "tiles"} selected`);
+      } else {
+        finishBank({ ...d, moved: d.moved }, pointer);
+      }
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onEnd);
+    window.addEventListener("pointercancel", onEnd);
+  };
+
+  const onMatPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (e.button !== 0) return;
+    const client = { x: e.clientX, y: e.clientY };
+    const id = (e.target as Element).closest("[data-tile-id]")?.getAttribute("data-tile-id");
+    const start = toUnits(client);
+    if (id) {
+      let next = new Set(selectedSet);
+      let narrow = false;
+      if (e.shiftKey) {
+        if (next.has(id)) {
+          next.delete(id);
+          setSelected(next);
+          return;
+        }
+        next.add(id);
+      } else if (!next.has(id)) next = new Set([id]);
+      else narrow = next.size > 1;
+      setSelected(next);
+      const ids = [...next];
+      const origin = Object.fromEntries(ids.map((i) => [i, mat.pieces[i]!]));
+      setDrag({
+        kind: "move",
+        ids,
+        origin,
+        start,
+        startClient: client,
+        moved: false,
+        removing: false,
+        pointer: client,
+        narrow,
+        pressed: id,
+      });
+    } else {
+      setDrag({
+        kind: "box",
+        start,
+        now: start,
+        startClient: client,
+        moved: false,
+        base: e.shiftKey ? new Set(selectedSet) : new Set(),
+      });
+    }
+    track();
+  };
+
+  const onTrayDown = (tile: { kind: TileKind; sign: TileSign }) => (e: React.PointerEvent) => {
+    if (e.button !== 0) return;
+    const client = { x: e.clientX, y: e.clientY };
+    setDrag({ kind: "bank", tile, startClient: client, pointer: client, moved: false, removing: false });
+    track();
+  };
+
+  // ------------------------------------------------------------------ the keys
+
+  // Escape cancels a drag, or else goes back to the board, wherever the focus is (the command box and voice strip keep
+  // their own Escape). R, F and Delete turn, flip and take away the tiles picked.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || e.defaultPrevented) return;
-      if (e.target instanceof Element && e.target.closest("[data-keeps-escape]")) return;
+      if (e.key === "Escape") {
+        if (e.defaultPrevented) return;
+        if (e.target instanceof Element && e.target.closest("[data-keeps-escape]")) return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (dragRef.current) setDrag(null);
+        else onClose();
+        return;
+      }
+      if (e.ctrlKey || e.metaKey || e.altKey) {
+        if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "a" && !typing(e.target)) {
+          e.preventDefault();
+          e.stopPropagation();
+          const ids = selectWhere(() => true);
+          announce(`${ids.length} ${ids.length === 1 ? "tile" : "tiles"} selected`);
+        }
+        return;
+      }
+      if (typing(e.target) || dragRef.current) return;
+      const key = e.key.toLowerCase();
+      const act =
+        key === "r" ? doTurn : key === "f" ? doFlip : key === "delete" || key === "backspace" ? doDelete : null;
+      if (!act) return;
       e.preventDefault();
       e.stopPropagation();
-      onClose();
+      act();
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
   });
 
-  // What's said while it's open is its own: "done", "undo".
+  // ------------------------------------------------------------------ voice
+
+  // What's said while it's open is its own where it knows it, and the board's where it doesn't ("add two x tiles").
   const voice = useRef<ModeCommands>(() => null);
   useEffect(() => {
     voice.current = (alternatives) => {
-      const text =
-        alternatives[0]
-          ?.trim()
-          .toLowerCase()
-          .replace(/[.!?]+$/, "") ?? "";
-      if (/^(done|close|finish|go back)$/.test(text)) {
-        onClose();
-        return { ok: true, message: `Closed the tile mode for ${name}`, announce: true };
+      for (const said of alternatives) {
+        const parsed = parseTileVoice(said, variable);
+        if (!parsed) continue;
+        const sel = latest.current.selection;
+        switch (parsed.kind) {
+          case "done":
+            onClose();
+            return { ok: true as const, message: `Closed the tile mode for ${name}`, announce: true };
+          case "turn":
+          case "flip":
+          case "delete": {
+            if (!sel.length) return { ok: false as const, message: "Pick a tile first, like “select the x tile”." };
+            const m = latest.current.mat;
+            const result =
+              parsed.kind === "turn"
+                ? turnTilesClear(m, sel)
+                : parsed.kind === "flip"
+                  ? flipTiles(m, sel, m.variable ?? "x")
+                  : deleteTiles(m, sel, m.variable ?? "x");
+            if ("error" in result) return { ok: false as const, message: result.error };
+            actions.update(
+              m.id,
+              { pieces: { ...result.pieces } },
+              parsed.kind === "turn" ? "Turn tiles" : parsed.kind === "flip" ? "Flip tiles" : "Take away tiles",
+            );
+            return { ok: true as const, message: result.said, announce: true };
+          }
+          case "selectAll":
+          case "selectNone":
+          case "select": {
+            const ids =
+              parsed.kind === "selectNone"
+                ? selectWhere(() => false)
+                : parsed.kind === "selectAll"
+                  ? selectWhere(() => true)
+                  : selectWhere((p) => p.kind === parsed.tile && (!parsed.sign || p.sign === parsed.sign));
+            if (parsed.kind === "selectNone") return { ok: true as const, message: "Nothing selected", announce: true };
+            if (!ids.length) return { ok: false as const, message: "There are no tiles like that on the mat." };
+            return {
+              ok: true,
+              message: `${ids.length} ${ids.length === 1 ? "tile" : "tiles"} selected`,
+              announce: true,
+            };
+          }
+        }
       }
       return null;
     };
@@ -126,6 +549,56 @@ export function TileMode({ mat, actions, dark, onClose, canvas, read, history }:
   }, []);
 
   const hint = hintFor({ kind: "mode", mode: "tiles" })!;
+
+  // ------------------------------------------------------------------ what is drawn
+
+  const toNow = (p: Point) => unitsAt(p, geo?.card, unitPx);
+  const moving = drag?.kind === "move" && drag.moved ? movedPieces(mat, drag, toNow(drag.pointer)) : null;
+  const shown: Record<string, TilePiece> = moving ? { ...mat.pieces, ...moving.snapped.pieces } : mat.pieces;
+  const bankMoving = drag?.kind === "bank" && drag.moved ? drag : null;
+  const bankOverMat = bankMoving && !bankMoving.removing;
+  const bankPreview = bankMoving && bankOverMat ? bankDrop(mat, bankMoving.tile, toNow(bankMoving.pointer)) : null;
+  const edge: SnapEdge | null = moving?.snapped.edge ?? bankPreview?.snapped.edge ?? null;
+  const box = drag?.kind === "box" && drag.moved ? drag : null;
+  const draggingTiles = drag?.kind === "move" && drag.moved;
+  const faded = useMemo(
+    () => (drag?.kind === "move" && drag.moved && drag.removing ? new Set(drag.ids) : undefined),
+    [drag],
+  );
+
+  // The small bar (Flip, Rotate, Delete): beside the tiles picked, in clear space.
+  const barAt = useMemo(() => {
+    if (!geo || !selection.length || drag) return null;
+    const rects = selection.map((id) => pieceRect(mat.pieces[id]!));
+    const x0 = Math.min(...rects.map((r) => r.x));
+    const y0 = Math.min(...rects.map((r) => r.y));
+    const x1 = Math.max(...rects.map((r) => r.x + r.w));
+    const y1 = Math.max(...rects.map((r) => r.y + r.h));
+    // The picked tiles' rings stand a few pixels outside them.
+    const RING = 8;
+    const sel: Box = {
+      left: geo.card.left + x0 * unitPx - RING,
+      top: geo.card.top + y0 * unitPx - RING,
+      width: (x1 - x0) * unitPx + 2 * RING,
+      height: (y1 - y0) * unitPx + 2 * RING,
+    };
+    const others: Box[] = pieceList(mat.pieces)
+      .filter((p) => !selectedSet.has(p.id))
+      .map((p) => {
+        const r = pieceRect(p);
+        return {
+          left: geo.card.left + r.x * unitPx,
+          top: geo.card.top + r.y * unitPx,
+          width: r.w * unitPx,
+          height: r.h * unitPx,
+        };
+      });
+    const avoid = [geo.tray, ...others];
+    const area: Box = { ...geo.stage, height: Math.max(0, geo.stage.height - CORNERS + MARGIN) };
+    const size = { width: Math.min(BAR_SIZE.width, Math.max(0, geo.stage.width - 16)), height: BAR_SIZE.height };
+    return { ...placeTileBar(sel, size, area, avoid), width: size.width };
+  }, [geo, selection, mat.pieces, selectedSet, unitPx, drag]);
+  const anyX = selection.some((id) => mat.pieces[id]?.kind === "x");
 
   return (
     <div
@@ -199,24 +672,27 @@ export function TileMode({ mat, actions, dark, onClose, canvas, read, history }:
             className="relative mx-auto transition-opacity duration-300"
             style={{
               opacity: settled ? 1 : 0,
-              width: mat.size.width * scale,
-              height: mat.size.height * scale,
-              marginTop: Math.max(MARGIN, (stageSize.height - mat.size.height * scale) / 2),
+              width: cardW,
+              marginTop: Math.max(MARGIN, (stageSize.height - CORNERS - cardH - trayHeight) / 2),
+              marginBottom: CORNERS,
             }}
           >
             <div
+              ref={cardRef}
               data-testid="tile-card"
-              className={`rounded-md bg-white shadow-md ${dark ? "mc-embed-dark" : ""}`}
-              style={{ width: mat.size.width * scale, height: mat.size.height * scale, color: "#1e1e1e" }}
+              className={`relative rounded-md bg-white shadow-md ${dark ? "mc-embed-dark" : ""}`}
+              style={{ width: cardW, height: cardH, color: "#1e1e1e" }}
             >
               <svg
-                width={mat.size.width * scale}
-                height={mat.size.height * scale}
+                ref={svgRef}
+                width={cardW}
+                height={cardH}
                 viewBox={`0 0 ${mat.size.width} ${mat.size.height}`}
                 role="img"
                 aria-label={`${name}: ${matText(mat)}`}
                 data-testid="tile-mat"
-                className="block"
+                className="block touch-none select-none"
+                onPointerDown={onMatPointerDown}
               >
                 <defs>
                   <TileHatch id={hatch} stroke={mat.style.stroke} />
@@ -229,17 +705,170 @@ export function TileMode({ mat, actions, dark, onClose, canvas, read, history }:
                   stroke={mat.style.stroke}
                 />
                 <TilePieces
-                  pieces={mat.pieces}
+                  pieces={shown}
                   unit={mat.unit}
                   variable={mat.variable}
                   stroke={mat.style.stroke}
                   hatchId={hatch}
                   minFont={14 / scale}
+                  selected={selectedSet}
+                  faded={faded}
                 />
+                {bankPreview ? (
+                  <g data-testid="tile-preview" pointerEvents="none">
+                    <TileShape
+                      piece={bankPreview.snapped.pieces.new!}
+                      unit={mat.unit}
+                      variable={mat.variable}
+                      stroke={mat.style.stroke}
+                      hatchId={hatch}
+                      minFont={14 / scale}
+                      faded
+                    />
+                  </g>
+                ) : null}
+                {edge ? (
+                  <line
+                    data-testid="snap-edge"
+                    data-side={edge.side}
+                    x1={edge.x1 * mat.unit}
+                    y1={edge.y1 * mat.unit}
+                    x2={edge.x2 * mat.unit}
+                    y2={edge.y2 * mat.unit}
+                    stroke={mat.style.stroke}
+                    strokeWidth={6}
+                    strokeLinecap="round"
+                    vectorEffect="non-scaling-stroke"
+                    pointerEvents="none"
+                  />
+                ) : null}
+                {box ? (
+                  <rect
+                    data-testid="tile-box"
+                    x={Math.min(box.start.x, box.now.x) * mat.unit}
+                    y={Math.min(box.start.y, box.now.y) * mat.unit}
+                    width={Math.abs(box.now.x - box.start.x) * mat.unit}
+                    height={Math.abs(box.now.y - box.start.y) * mat.unit}
+                    fill={mat.style.stroke}
+                    fillOpacity={0.08}
+                    stroke={mat.style.stroke}
+                    strokeWidth={2}
+                    strokeDasharray="5 4"
+                    vectorEffect="non-scaling-stroke"
+                    pointerEvents="none"
+                  />
+                ) : null}
               </svg>
+              {draggingTiles ? (
+                <div
+                  ref={trashRef}
+                  data-testid="tile-trash"
+                  className={`pointer-events-none absolute end-2 bottom-2 flex min-h-(--mc-size-target) items-center gap-2 rounded-[14px] border-2 border-dashed px-3 text-(length:--mc-text-base) font-bold ${
+                    drag.removing ? "border-fg bg-fg text-bg" : "border-fg bg-white text-fg"
+                  }`}
+                >
+                  <Trash2 size={20} aria-hidden="true" />
+                  Take away
+                </div>
+              ) : null}
+            </div>
+            <div
+              ref={trayRef}
+              role="group"
+              aria-label="Tile tray"
+              data-testid="tile-tray"
+              className="mt-2 flex flex-wrap items-center justify-center gap-2 rounded-[14px] border border-line bg-bg p-2 text-fg shadow-(--mc-shadow)"
+            >
+              {BANK.map((tile) => {
+                const label = `${tile.sign === "negative" ? "−" : "+"}${tile.kind === "xx" ? `${variable}²` : tile.kind === "x" ? variable : "1"}`;
+                const said = nameOf(tile.kind, tile.sign, 1, variable).replace(/ tile$/, "");
+                const dims = tileDims(tile.kind, false);
+                return (
+                  <Tooltip key={`${tile.kind}-${tile.sign}`} label="Drag onto the mat, or tap to add">
+                    <button
+                      type="button"
+                      data-testid={`bank-${tile.kind}-${tile.sign}`}
+                      aria-label={`Add a tile: ${said}`}
+                      className="flex min-h-(--mc-size-target) touch-none select-none items-center gap-2 rounded-md border border-line bg-bg px-2 text-(length:--mc-text-base) font-bold hover:bg-selected focus-visible:outline-2 focus-visible:outline-offset-2"
+                      onPointerDown={onTrayDown(tile)}
+                      onClick={(e) => {
+                        // A press is handled on pointer down and up; this is a key, a switch or dwell "clicking" it.
+                        if (e.detail === 0) run(addTiles(mat, tile.kind, tile.sign, 1), "Add tiles");
+                      }}
+                    >
+                      <svg width={dims.w * TRAY_UNIT + 4} height={dims.h * TRAY_UNIT + 4} aria-hidden="true">
+                        <g transform="translate(2 2)">
+                          <TileShape
+                            piece={{ ...tile, x: 0, y: 0, turned: false }}
+                            unit={TRAY_UNIT}
+                            variable={mat.variable}
+                            stroke={mat.style.stroke}
+                            hatchId={hatch}
+                            at={{ x: 0, y: 0 }}
+                            bare
+                          />
+                        </g>
+                      </svg>
+                      <span>{label}</span>
+                    </button>
+                  </Tooltip>
+                );
+              })}
             </div>
           </div>
         </div>
+        {bankMoving && !bankOverMat ? (
+          <svg
+            data-testid="tile-ghost"
+            aria-hidden="true"
+            className="pointer-events-none fixed z-(--mc-z-bar)"
+            width={tileDims(bankMoving.tile.kind).w * unitPx + 4}
+            height={tileDims(bankMoving.tile.kind).h * unitPx + 4}
+            style={{
+              left: bankMoving.pointer.x - (tileDims(bankMoving.tile.kind).w * unitPx) / 2,
+              top: bankMoving.pointer.y - (tileDims(bankMoving.tile.kind).h * unitPx) / 2,
+              color: "#1e1e1e",
+            }}
+          >
+            <defs>
+              <TileHatch id={`${hatch}-ghost`} stroke={mat.style.stroke} />
+            </defs>
+            <g transform="translate(2 2)">
+              <TileShape
+                piece={{ ...bankMoving.tile, x: 0, y: 0, turned: false }}
+                unit={unitPx}
+                variable={mat.variable}
+                stroke={mat.style.stroke}
+                hatchId={`${hatch}-ghost`}
+                at={{ x: 0, y: 0 }}
+                minFont={14}
+                faded
+              />
+            </g>
+          </svg>
+        ) : null}
+        {barAt ? (
+          <div
+            role="toolbar"
+            aria-label="Tile actions"
+            data-testid="tile-bar"
+            data-floating-bar=""
+            className="fixed z-(--mc-z-bar) flex items-center justify-center gap-2 rounded-[14px] border border-line bg-bg p-1.5 shadow-(--mc-shadow)"
+            style={{ left: barAt.left, top: barAt.top, width: barAt.width }}
+          >
+            <Button icon={<FlipHorizontal2 size={20} />} onClick={doFlip} data-testid="tile-flip" shortcut="F">
+              Flip
+            </Button>
+            {anyX ? (
+              <Button icon={<RotateCw size={20} />} onClick={doTurn} data-testid="tile-rotate" shortcut="R">
+                Rotate
+              </Button>
+            ) : null}
+            <Button icon={<Trash2 size={20} />} onClick={doDelete} data-testid="tile-delete" shortcut="Delete">
+              Delete
+            </Button>
+          </div>
+        ) : null}
         <ModeCorners
           zoom={{
             canvasReady: true,
@@ -259,5 +888,13 @@ export function TileMode({ mat, actions, dark, onClose, canvas, read, history }:
         />
       </div>
     </div>
+  );
+}
+
+/** Whether a key press is going into a text box (R, F and Delete are then letters, not tile moves). */
+function typing(target: EventTarget | null): boolean {
+  return (
+    target instanceof HTMLElement &&
+    (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
   );
 }

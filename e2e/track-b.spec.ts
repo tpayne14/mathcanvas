@@ -255,6 +255,10 @@ test.describe("Track B with two switches only", () => {
     const tilesBar = "Algebra tiles tools";
     await chooseFromBar(page, tilesBar, "Edit tiles");
     await expect(tileMode(page)).toBeVisible();
+    // In the mode, the tray's +x tile is chosen to add a tile, then Done.
+    await choose(page, /^Tile mode/);
+    await chooseInParts(page, "Add a tile: x");
+    await expect.poll(async () => Object.keys((await sets(page))[0]!.pieces).length).toBe(1);
     await choose(page, /^Tile mode/);
     await chooseInParts(page, "Done");
     await expect(tileMode(page)).toBeHidden();
@@ -388,6 +392,9 @@ test.describe("Track B with dwell only", () => {
     await expect.poll(async () => (await sets(page)).length, slow).toBe(1);
     await rest(bar("Algebra tiles tools").getByRole("button", { name: "Edit tiles", exact: true }));
     await expect(tileMode(page)).toBeVisible(slow);
+    // Resting on the tray's +x tile adds one; resting on Done leaves.
+    await rest(tileMode(page).getByRole("button", { name: "Add a tile: x", exact: true }));
+    await expect.poll(async () => Object.keys((await sets(page))[0]!.pieces).length, slow).toBe(1);
     await rest(tileMode(page).getByRole("button", { name: "Done", exact: true }));
     await expect(tileMode(page)).toBeHidden(slow);
 

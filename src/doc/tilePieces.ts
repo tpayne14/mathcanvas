@@ -320,6 +320,24 @@ export function addTiles(
 }
 
 /**
+ * One more tile of a kind and sign put at a place (tile units): what dropping a tile from the tray makes. The same
+ * limits as `addTiles`.
+ */
+export function addTileAt(
+  obj: MatShape & { readonly variable?: string },
+  tile: TilePiece,
+  id = newTileId(),
+): TileResult {
+  const v = obj.variable ?? "x";
+  const have = Object.values(obj.pieces).filter((p) => p.kind === tile.kind && p.sign === tile.sign).length;
+  if (have + 1 > TILES_MAX || Object.keys(obj.pieces).length + 1 > TILE_PIECES_MAX)
+    return {
+      error: `A mat holds at most ${TILES_MAX} of each kind of tile, so ${nameOf(tile.kind, tile.sign, 2, v)} stay at ${have}.`,
+    };
+  return { pieces: { ...obj.pieces, [id]: tile }, said: `Added 1 ${nameOf(tile.kind, tile.sign, 1, v)}` };
+}
+
+/**
  * `n` tiles of a kind and sign taken away, the most recently added first (in the zone, for a side of an equation mat).
  */
 export function takeTiles(

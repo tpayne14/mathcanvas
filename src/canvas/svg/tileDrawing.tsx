@@ -21,6 +21,8 @@ export interface TileDrawing {
   readonly paired?: ReadonlySet<string>;
   /** Tiles lifted off the mat in a drag are drawn here by the mode, not here. */
   readonly skip?: ReadonlySet<string>;
+  /** Tiles drawn faded (a tile being dragged where letting go takes it away). */
+  readonly faded?: ReadonlySet<string>;
   /** The smallest text, in the same units as `unit`. */
   readonly minFont?: number;
 }
@@ -37,6 +39,8 @@ export function TileShape({
   minFont,
   id,
   at,
+  bare,
+  faded,
 }: {
   piece: TilePiece;
   unit: number;
@@ -48,6 +52,9 @@ export function TileShape({
   minFont?: number;
   id?: string;
   at?: { x: number; y: number };
+  /** No writing on it (the tray names a tile beside it, in text that can be as large as it needs). */
+  bare?: boolean;
+  faded?: boolean;
 }): ReactNode {
   const r = pieceRect(piece);
   const w = r.w * unit;
@@ -61,6 +68,7 @@ export function TileShape({
       data-part={negative ? "negative-tile" : "positive-tile"}
       data-tile-id={id}
       data-selected={selected ? "" : undefined}
+      opacity={faded ? 0.45 : undefined}
       transform={`translate(${at ? at.x : piece.x * unit} ${at ? at.y : piece.y * unit})`}
     >
       <rect
@@ -74,21 +82,23 @@ export function TileShape({
         strokeDasharray={negative ? "7 3" : undefined}
         vectorEffect="non-scaling-stroke"
       />
-      {negative ? (
+      {negative && !bare ? (
         <rect x={(w - wide) / 2} y={(h - font * 1.3) / 2} width={wide} height={font * 1.3} rx={3} fill="#ffffff" />
       ) : null}
-      <text
-        className="mc-text"
-        x={w / 2}
-        y={h / 2}
-        fontSize={font}
-        fontWeight={700}
-        fill={stroke}
-        textAnchor="middle"
-        dominantBaseline="central"
-      >
-        {text}
-      </text>
+      {bare ? null : (
+        <text
+          className="mc-text"
+          x={w / 2}
+          y={h / 2}
+          fontSize={font}
+          fontWeight={700}
+          fill={stroke}
+          textAnchor="middle"
+          dominantBaseline="central"
+        >
+          {text}
+        </text>
+      )}
       {paired ? (
         <rect
           data-part="zero-pair"
@@ -147,6 +157,7 @@ export function TilePieces(d: TileDrawing): ReactNode {
         hatchId={d.hatchId}
         selected={d.selected?.has(p.id)}
         paired={d.paired?.has(p.id)}
+        faded={d.faded?.has(p.id)}
         minFont={d.minFont}
       />
     ));

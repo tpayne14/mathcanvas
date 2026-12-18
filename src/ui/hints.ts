@@ -121,7 +121,14 @@ const MODE_HINTS: Record<ModeKind, Hint> = {
   geometry: [words("Drag a shape from the sidebar"), key("Esc", "back")],
   graphing: [words("Drag a piece from the sidebar onto the graph"), key("Esc", "back")],
   solving: [words("Write the next line"), key("Tab", "other side"), key("Enter", "check"), key("Esc", "stop")],
-  tiles: [words("Drag a tile from the tray onto the mat"), words("drag tiles to move them"), key("Esc", "back")],
+  tiles: [
+    words("Drag a tile from the tray onto the mat"),
+    words("drag to move"),
+    key("R", "turn"),
+    key("F", "flip"),
+    key("Delete", "take away"),
+    key("Esc", "back"),
+  ],
   // A teacher has unlocked the page's background (Track D, step D2): it is selected and changed like anything else.
   background: [
     words("Background unlocked: select and change it like anything else"),
