@@ -775,7 +775,14 @@ export interface Tiles extends ObjectBase {
   readonly size: Size;
   /** An equation mat: where its = line is, in tile units from the mat's left. A tile whose middle is left of it is on the left side. */
   readonly equalsX?: number;
-  /** The equation this mat was made from or written to (a soft link: if that equation is gone, the mat isn't linked). */
+  /** An area frame: where the inside begins, in tile units from the mat's top left (the factors lie along the top and left edges). */
+  readonly frameAt?: { readonly x: number; readonly y: number };
+  /**
+   * An equation mat kept equal to an equation: the equation (LaTeX) the two sides must stay equivalent to, which
+   * moves on each time they do. When they stop being equivalent the mat shows ≠.
+   */
+  readonly balancedFrom?: string;
+  /** Before Track O: the equation this mat was made from or written to. It is now a link (`connections.ts`); this is only read from old boards. */
   readonly equation?: ObjectId;
 }
 

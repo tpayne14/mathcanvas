@@ -1,5 +1,6 @@
 import { checkLink, dropBrokenLinks, linkKey, withLink } from "./connections";
 import { deepEqual } from "./equality";
+import { balanceFollowUps, followTileLinks } from "./tileLink";
 import {
   objectOf,
   pageOf,
@@ -174,6 +175,8 @@ const PATCHABLE: Record<DocObject["type"], ReadonlySet<string>> = {
     "matLayout",
     "variable",
     "equalsX",
+    "frameAt",
+    "balancedFrom",
     "unit",
     "equation",
   ]),
@@ -467,6 +470,16 @@ function applyConnect(doc: WorkspaceDocument, cmd: Extract<Command, { type: "con
 
 function applyDisconnect(doc: WorkspaceDocument, cmd: Extract<Command, { type: "disconnect" }>): ApplyResult {
   const key = linkKey(cmd.link);
+  // A mat saved before Track O names its equation in a field of its own: that is the link, and it goes with it.
+  const mat = objectOf(doc, cmd.link.to.object);
+  if (
+    (!doc.links || !Object.hasOwn(doc.links, key)) &&
+    mat?.type === "tiles" &&
+    mat.equation !== undefined &&
+    mat.equation === cmd.link.from.object
+  ) {
+    return applyUpdate(doc, { type: "update", id: mat.id, patch: {}, clear: ["equation"] });
+  }
   if (!doc.links || !Object.hasOwn(doc.links, key)) return noChange(doc);
   return {
     doc: withLink(doc, doc.links[key]!, false),
@@ -481,17 +494,50 @@ function applyDisconnect(doc: WorkspaceDocument, cmd: Extract<Command, { type: "
  */
 export function applyCommand(doc: WorkspaceDocument, cmd: Command): ApplyResult {
   const result = applyCommandOnly(doc, cmd);
-  if (!result.changed || !result.doc.links) return result;
-  const { doc: kept, dropped } = dropBrokenLinks(result.doc);
-  if (dropped.length === 0) return result;
-  return {
-    doc: kept,
-    inverse: {
-      type: "batch",
-      commands: [result.inverse, ...dropped.map((link) => ({ type: "connect" as const, link }))],
-    },
-    changed: true,
+  if (!result.changed) return result;
+  let current = result;
+  if (result.doc.links) {
+    const { doc: kept, dropped } = dropBrokenLinks(result.doc);
+    if (dropped.length > 0)
+      current = {
+        doc: kept,
+        inverse: {
+          type: "batch",
+          commands: [result.inverse, ...dropped.map((link) => ({ type: "connect" as const, link }))],
+        },
+        changed: true,
+      };
+  }
+  return withTileFollowing(doc, current);
+}
+
+/**
+ * A mat of tiles and its equation follow each other (Track O, step O4): when the change touched one end of such a
+ * link, the other end is updated in the same step, so one undo takes both back. The follow-ups are made here
+ * directly (not through `applyCommand`), so they can't follow each other round again.
+ */
+function withTileFollowing(before: WorkspaceDocument, result: ApplyResult): ApplyResult {
+  const { updates, fromEquation } = followTileLinks(before, result.doc);
+  let current = result.doc;
+  const inverses: Command[] = [];
+  const make = (follow: readonly { id: string; patch: ObjectPatch; clear?: readonly string[] }[]) => {
+    for (const f of follow) {
+      const applied = applyUpdate(current, {
+        type: "update",
+        id: f.id,
+        patch: f.patch,
+        ...(f.clear ? { clear: f.clear } : {}),
+      });
+      if (!applied.changed) continue;
+      current = applied.doc;
+      inverses.unshift(applied.inverse);
+    }
   };
+  make(updates);
+  // An equation mat's baseline moves with each balanced step, once the mat's tiles are settled.
+  make(balanceFollowUps(before, current, fromEquation));
+  if (inverses.length === 0) return result;
+  return { doc: current, inverse: { type: "batch", commands: [...inverses, result.inverse] }, changed: true };
 }
 
 function applyCommandOnly(doc: WorkspaceDocument, cmd: Command): ApplyResult {

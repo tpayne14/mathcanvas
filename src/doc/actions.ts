@@ -1,6 +1,6 @@
 import { announce } from "../a11y/announcer";
 import { isSystemLatex, rowsOf } from "../math/systemRows";
-import { graphLinkOf, type Command } from "./commands";
+import { applyCommand, graphLinkOf, type Command } from "./commands";
 import { checkLink, describeLink } from "./connections";
 import { linkedFunctions } from "./linkedFunctions";
 import { readTableRows, viewportAround } from "./tablePoints";
@@ -169,6 +169,11 @@ export interface WorkspaceActions extends MathActions, FrameActions, GeometryAct
   connect(link: Link): { ok: boolean; message: string };
   /** Takes a link away. One undo step. False if there is no such link. */
   disconnect(link: Link): boolean;
+  /**
+   * Adds an object and joins it to another by a link (an equation's mat, a mat's equation), in one undo step. The
+   * link's ends may name the new object. Refused (nothing added) if the link isn't allowed.
+   */
+  addLinked(object: DocObject, link: Link, label: string): { ok: boolean; message: string; object?: DocObject };
   /**
    * Makes a new graph beside a table, showing its points, and links the table to it, in one undo step.
    * Returns the new graph, or null if there's no such table.
@@ -390,6 +395,25 @@ export function createActions(
       const said = describeLink(doc(), link);
       const done = execute({ type: "connect", link }, `Connected ${said}`, [link.from.object]);
       return { ok: true, message: done ? `Connected ${said}` : `Already connected: ${said}` };
+    },
+
+    addLinked(object, link, label) {
+      const [added] = withAutoLabels(doc(), [object]);
+      // The link is checked as it will stand once the object is on the board.
+      const probe = applyCommand(doc(), { type: "add", entries: [{ object: added! }] }).doc;
+      const checked = checkLink(probe, link);
+      if (!checked.ok) return { ok: false, message: checked.reason };
+      execute(
+        {
+          type: "batch",
+          commands: [
+            { type: "add", entries: [{ object: added! }] },
+            { type: "connect", link },
+          ],
+        },
+        label,
+      );
+      return { ok: true, message: label, object: get(added!.id) ?? added! };
     },
 
     disconnect(link) {

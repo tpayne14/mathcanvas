@@ -113,6 +113,7 @@ import { startEditing, stopEditing } from "./ui/canvasEditing";
 import { GraphEditPanel } from "./ui/GraphEditPanel";
 import { InteractiveGraphing } from "./ui/graphing/InteractiveGraphing";
 import { TileMode } from "./ui/tiles/TileMode";
+import { tileLinkStatus } from "./doc/tileLink";
 import { GeometryMode } from "./ui/geometry/GeometryMode";
 import { SolveSteps } from "./ui/solving/SolveSteps";
 import { pasteMathIntoFields } from "./ui/math/pasteMath";
@@ -566,7 +567,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
 
   /** Takes a link away: a stored one by `disconnect`, an older one by unlinking its table or equation. */
   const disconnectLink = (link: Link, stored: boolean): boolean => {
-    if (stored) return actions.disconnect(link);
+    if (stored || store.getState().doc.objects[link.to.object]?.type === "tiles") return actions.disconnect(link);
     // An older link lives on its table or equation, whichever end that is.
     const current = store.getState().doc;
     const source = [link.from.object, link.to.object].find((id) => current.objects[id]?.type !== "graph");
@@ -2095,6 +2096,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
               <TileMode
                 key={tilesOpen}
                 mat={doc.objects[tilesOpen] as Tiles}
+                link={tileLinkStatus(doc, doc.objects[tilesOpen] as Tiles)}
                 actions={actions}
                 dark={resolved.canvasTheme === "dark"}
                 onClose={closeTiles}

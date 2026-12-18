@@ -5,6 +5,7 @@ import { displayName, typeName } from "../../doc/naming";
 import type { DocObject, ObjectId, WorkspaceDocument } from "../../doc/types";
 import { clipFrameOf, clipIdFor, elementIdFor, objectTransform } from "./drawing";
 import { drawObject } from "./objects";
+import { PAUSED_MESSAGE, tileLinkStatus } from "../../doc/tileLink";
 import { useFocusMode } from "../../ui/focusMode";
 import { drawnBounds } from "./drawing";
 import { leadOf, strokeGroupOf } from "./readingOrder";
@@ -33,8 +34,11 @@ export const ObjectView = memo(
     description,
     inert,
     stroke,
+    note,
   }: {
     object: DocObject;
+    /** A line the drawing shows beside the object (a mat whose link is paused says so under itself). */
+    note?: string;
     clipTo?: string;
     description: string;
     /**
@@ -65,7 +69,7 @@ export const ObjectView = memo(
           clipPath={clipTo ? `url(#${clipIdFor(clipTo)})` : undefined}
           aria-hidden="true"
         >
-          <g transform={objectTransform(object)}>{drawObject(object)}</g>
+          <g transform={objectTransform(object)}>{drawObject(object, note)}</g>
         </g>
       );
     if (closedMember)
@@ -78,7 +82,7 @@ export const ObjectView = memo(
           className={dim ? "mc-dim" : undefined}
           aria-hidden="true"
         >
-          <g transform={objectTransform(object)}>{drawObject(object)}</g>
+          <g transform={objectTransform(object)}>{drawObject(object, note)}</g>
         </g>
       );
     const asGroup = isLead && !opened;
@@ -104,7 +108,7 @@ export const ObjectView = memo(
         </desc>
         {focused ? <FocusMark object={object} /> : null}
         <g transform={objectTransform(object)} aria-hidden="true">
-          {drawObject(object)}
+          {drawObject(object, note)}
         </g>
       </g>
     );
@@ -115,10 +119,16 @@ export const ObjectView = memo(
     a.clipTo === b.clipTo &&
     a.description === b.description &&
     a.inert === b.inert &&
+    a.note === b.note &&
     a.stroke?.lead === b.stroke?.lead &&
     a.stroke?.name === b.stroke?.name &&
     a.stroke?.size === b.stroke?.size,
 );
+
+/** What a mat says under itself: its link to an equation is paused (decision 15). */
+function tileNote(doc: WorkspaceDocument, mat: Extract<DocObject, { type: "tiles" }>): string | undefined {
+  return tileLinkStatus(doc, mat).status === "paused" ? PAUSED_MESSAGE : undefined;
+}
 
 /** A pen stroke's group, as `ObjectView` takes it. */
 function strokeOf(doc: WorkspaceDocument, id: ObjectId) {
@@ -156,6 +166,7 @@ export const Objects = memo(function Objects({
             description={inert?.has(id) ? "" : describeInDocument(doc, obj, contents.get(id))}
             inert={inert?.has(id)}
             stroke={strokeOf(doc, id)}
+            note={obj.type === "tiles" ? tileNote(doc, obj) : undefined}
           />
         ) : null;
       })}

@@ -18,7 +18,8 @@ import {
 } from "../../doc/types";
 import { noteColor } from "../../doc/palette";
 import { drawGridMath } from "./gridMathDraw";
-import { MatArea, TileHatch, TilePieces } from "./tileDrawing";
+import { MatArea, MatNotes, TileHatch, TilePieces } from "./tileDrawing";
+import { isBalanced } from "../../doc/tileLink";
 import { CALCULATOR_SHOWN_LINES, calculatorSize } from "../../doc/calculator";
 import { BOX_NAMES, quadraticLatex, xboxBoxes, xboxChecks, xboxSize } from "../../doc/xbox";
 import { GlossaryPictureArt } from "../../ui/glossary/GlossaryPicture";
@@ -197,7 +198,7 @@ function drawGlossaryCard(obj: GlossaryCard): ReactNode {
  * A mat of algebra tiles (Track O): its area, then each tile where it lies (drawn as in the tile mode,
  * tileDrawing.tsx). With no tiles it says so, in the mat's own words.
  */
-function drawTiles(obj: Tiles): ReactNode {
+function drawTiles(obj: Tiles, note?: string): ReactNode {
   const hatch = clipIdFor(`tiles-${obj.id}`);
   const font = Math.max(12, obj.unit * 0.55);
   const empty = Object.keys(obj.pieces).length === 0;
@@ -206,7 +207,15 @@ function drawTiles(obj: Tiles): ReactNode {
       <defs>
         <TileHatch id={hatch} stroke={obj.style.stroke} />
       </defs>
-      <MatArea mat={obj} unit={obj.unit} width={obj.size.width} height={obj.size.height} stroke={obj.style.stroke} />
+      <MatArea
+        mat={obj}
+        unit={obj.unit}
+        width={obj.size.width}
+        height={obj.size.height}
+        stroke={obj.style.stroke}
+        balanced={isBalanced(obj)}
+      />
+      <MatNotes mat={obj} note={note} unit={obj.unit} height={obj.size.height} stroke={obj.style.stroke} />
       {empty ? (
         <text
           className="mc-text"
@@ -673,10 +682,10 @@ function drawGeometry(obj: Geometry): ReactNode {
  * board's HTML layer (MathLayer.tsx); here they're their box, which the focus, the ring and, later, the
  * pointer use.
  */
-export function drawObject(obj: DocObject): ReactNode {
+export function drawObject(obj: DocObject, note?: string): ReactNode {
   return (
     <>
-      {drawing(obj)}
+      {drawing(obj, note)}
       {hitArea(obj)}
     </>
   );
@@ -727,7 +736,7 @@ function hitArea(obj: DocObject): ReactNode {
   }
 }
 
-function drawing(obj: DocObject): ReactNode {
+function drawing(obj: DocObject, note?: string): ReactNode {
   switch (obj.type) {
     case "text":
       return drawText(obj);
@@ -744,7 +753,7 @@ function drawing(obj: DocObject): ReactNode {
     case "table":
       return drawTable(obj);
     case "tiles":
-      return drawTiles(obj);
+      return drawTiles(obj, note);
     case "xbox":
       return drawXBox(obj);
     case "calculator":

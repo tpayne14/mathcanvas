@@ -499,7 +499,7 @@ function linearText(p: Linear, variable: string): string {
 // ------------------------------------------------------------------ quadratic sides
 
 /** A side worked out as c·x² + a·x + b: a polynomial of degree 2 or less in the one variable. */
-type Quad = Linear & { readonly c: number };
+export type Quad = Linear & { readonly c: number };
 
 /** A side as a polynomial of degree 2 or less in the variable (and no other letters), if it is one. */
 function quadOf(side: Json, variable: string): Quad | null {
@@ -543,6 +543,46 @@ export function tilePolynomials(
   const whole = [left, right].every((q) => [q.c, q.a, q.b].every((v) => Number.isInteger(v) && Math.abs(v) <= 20));
   if (!whole) return { error: "Tiles need whole numbers, each no bigger than 20." };
   return { left, right };
+}
+
+/**
+ * What a line says as tiles, for a mat linked to an equation or an expression (Track O, step O4): the one letter
+ * it uses (any name; `null` when it has none), the polynomial of degree 2 or less on each side of an "=" (a plain
+ * expression has only a left), and, when tiles can't show it, a plain reason (a power past 2, a second letter,
+ * a coefficient that isn't a whole number, more than 20 of a tile).
+ */
+export type TileForm =
+  | {
+      readonly letter: string | null;
+      readonly left: Quad;
+      readonly right?: Quad;
+    }
+  | { readonly error: string };
+
+export function tileForm(latex: string): TileForm {
+  if (!latex.trim()) return { error: "There is nothing written to show." };
+  const wholeNumbers = (...quads: Quad[]) =>
+    quads.every((q) => [q.c, q.a, q.b].every((v) => Number.isInteger(v) && Math.abs(v) <= 20));
+  const expression = readExpression(latex);
+  if (expression.ok) {
+    if (expression.letters.length > 1) return { error: "Tiles show one letter only." };
+    const letter = expression.letters[0] ?? null;
+    const left = quadOf(expression.json, letter ?? "x");
+    if (!left) return { error: "Tiles show a letter, its square and whole numbers only." };
+    if (!wholeNumbers(left)) return { error: "Tiles need whole numbers, each no bigger than 20." };
+    return { letter, left };
+  }
+  const read = readStep(latex);
+  if (!read.ok) return { error: phraseText(read.message) };
+  const st = read.step.statement;
+  if (st.kind !== "simple" || st.relation !== "=") return { error: "Tiles show one equation with an equals sign." };
+  if (read.step.letters.length > 1) return { error: "Tiles show one letter only." };
+  const letter = read.step.letters[0] ?? null;
+  const left = quadOf(st.left, letter ?? "x");
+  const right = quadOf(st.right, letter ?? "x");
+  if (!left || !right) return { error: "Tiles show a letter, its square and whole numbers only." };
+  if (!wholeNumbers(left, right)) return { error: "Tiles need whole numbers, each no bigger than 20." };
+  return { letter, left, right };
 }
 
 const quadMinus = (p: Quad, q: Quad): Quad => ({ c: tidy(p.c - q.c), a: tidy(p.a - q.a), b: tidy(p.b - q.b) });

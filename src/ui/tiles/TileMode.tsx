@@ -3,11 +3,13 @@ import { useEffect, useId, useMemo, useRef, useState, type RefObject } from "rea
 import { announce } from "../../a11y/announcer";
 import type { CanvasController } from "../../canvas";
 import { clipIdFor } from "../../canvas/svg/drawing";
-import { MatArea, TileHatch, TilePieces, TileShape } from "../../canvas/svg/tileDrawing";
+import { MatArea, MatNotes, TileHatch, TilePieces, TileShape } from "../../canvas/svg/tileDrawing";
 import { FOCUS_MS } from "../../canvas/svg/viewport";
 import type { WorkspaceActions } from "../../doc/actions";
 import { displayName } from "../../doc/naming";
 import { matText } from "../../doc/tiles";
+import { frameLine, frameState, layoutChange } from "../../doc/tileFrame";
+import { isBalanced, PAUSED_MESSAGE, type TileLinkStatus } from "../../doc/tileLink";
 import {
   addTileAt,
   addTiles,
@@ -77,6 +79,8 @@ const TRAY_UNIT = 16;
 
 export interface TileModeProps {
   mat: Tiles;
+  /** What the mat is joined to: its equation, or that link paused. */
+  link: TileLinkStatus;
   actions: WorkspaceActions;
   /** The board is dark: the mat is drawn inverted, as on the board. */
   dark: boolean;
@@ -167,12 +171,19 @@ const within = (p: Point, r: DOMRect | undefined | null) =>
  * mat's edge, moved, turned, flipped and taken away by hand; they snap to a matching side. Done or Escape goes back
  * to the board with the mat looking as it was left.
  */
-export function TileMode({ mat, actions, dark, onClose, canvas, read, history }: TileModeProps) {
+export function TileMode({ mat, link, actions, dark, onClose, canvas, read, history }: TileModeProps) {
   const titleId = useId();
   const drawerInset = useDrawerInset();
   const phone = useMediaQuery("(width < 48rem)");
   const name = displayName(mat);
   const variable = mat.variable ?? "x";
+  const balanced = isBalanced(mat);
+  const wasBalanced = useRef(balanced);
+  // Said once, politely, when the two sides stop matching: no explanation (decision 16).
+  useEffect(() => {
+    if (wasBalanced.current && !balanced) announce("Not balanced");
+    wasBalanced.current = balanced;
+  }, [balanced]);
   const stage = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const trayRef = useRef<HTMLDivElement>(null);
@@ -838,6 +849,32 @@ export function TileMode({ mat, actions, dark, onClose, canvas, read, history }:
     return { ...placeTileBar(sel, size, area, avoid), width: size.width };
   })();
   const anyX = selection.some((id) => mat.pieces[id]?.kind === "x");
+  // One quiet line under the sum: what it follows, that the link is paused, or what the frame wants.
+  const status =
+    link.status === "paused"
+      ? PAUSED_MESSAGE
+      : mat.matLayout === "area"
+        ? frameLine(mat)
+        : link.status === "linked"
+          ? `Following ${displayName(link.equation)}`
+          : "";
+  // The sum of all the tiles means nothing on a frame, whose edges and inside say different things.
+  const frame = mat.matLayout === "area" ? frameState(mat) : null;
+  const sum = frame
+    ? frame.state === "fill" || frame.state === "filled"
+      ? frame.factors
+      : "Area frame"
+    : matText(mat);
+  const setLayout = (layout: Tiles["matLayout"]) => {
+    const change = layoutChange(latest.current.mat, layout);
+    if (!change) return;
+    actions.update(
+      mat.id,
+      change.patch as Parameters<WorkspaceActions["update"]>[1],
+      `Made ${displayName(mat)} ${layout === "area" ? "an area frame" : layout === "equation" ? "an equation mat" : "a plain mat"}`,
+    );
+    announce(layout === "area" ? "Area frame" : layout === "equation" ? "Equation mat" : "Plain mat");
+  };
 
   return (
     <div
@@ -867,10 +904,19 @@ export function TileMode({ mat, actions, dark, onClose, canvas, read, history }:
             <p
               data-testid="tile-sum"
               className="text-(length:--mc-text-base) font-bold text-fg"
-              aria-label={`The tiles say ${matText(mat)}`}
+              aria-label={`The tiles say ${sum}`}
             >
-              {matText(mat)}
+              {sum}
             </p>
+            {status ? (
+              <p
+                data-testid="tile-status"
+                className="m-0 text-(length:--mc-text-base) text-fg"
+                aria-description={link.status === "paused" ? link.why : undefined}
+              >
+                {status}
+              </p>
+            ) : null}
             <KeyHint hint={hint} testId="tiles-hint" />
           </div>
         }
@@ -943,7 +989,9 @@ export function TileMode({ mat, actions, dark, onClose, canvas, read, history }:
                   width={mat.size.width}
                   height={mat.size.height}
                   stroke={mat.style.stroke}
+                  balanced={balanced}
                 />
+                <MatNotes mat={mat} unit={mat.unit} height={mat.size.height} stroke={mat.style.stroke} insideOnly />
                 <TilePieces
                   pieces={shown}
                   unit={mat.unit}
@@ -1254,6 +1302,24 @@ export function TileMode({ mat, actions, dark, onClose, canvas, read, history }:
             >
               Remove zero pairs
             </Button>
+            {(["plain", "equation", "area"] as const).map((layout) => (
+              <Button
+                key={layout}
+                aria-pressed={mat.matLayout === layout}
+                onClick={() => setLayout(layout)}
+                data-testid={`mat-${layout}`}
+                tooltip={
+                  layout === "plain"
+                    ? "A free mat"
+                    : layout === "equation"
+                      ? "Two sides split by an equals line"
+                      : "A frame: factors on the top and left edges, their product inside"
+                }
+                className={`border border-line shadow-(--mc-shadow) ${mat.matLayout === layout ? "bg-selected" : "bg-bg"}`}
+              >
+                {layout === "plain" ? "Plain mat" : layout === "equation" ? "Equation mat" : "Area frame"}
+              </Button>
+            ))}
           </div>
         </div>
         <ModeCorners

@@ -351,14 +351,10 @@ async function matFromEquation(page: Page, latex: string) {
 }
 
 test.describe("an equation mat", () => {
-  test("keyboard only: 2x + 3 = 7 is solved with checked tile moves and written back as an equation", async ({
-    page,
-  }) => {
+  test("keyboard only: 2x + 3 = 7 is solved with tile moves, and the linked equation follows", async ({ page }) => {
     await countPointerPresses(page);
     await openApp(page);
     await matFromEquation(page, "2x+3=7");
-    const eqId = (await equations(page))[0]!.id;
-    expect((await mats(page))[0]).toMatchObject({ equation: eqId });
     expect(left((await mats(page))[0]!)).toMatchObject({ x: 2, one: 3 });
     expect(right((await mats(page))[0]!)).toMatchObject({ one: 7 });
 
@@ -370,13 +366,7 @@ test.describe("an equation mat", () => {
     await expect.poll(async () => right((await mats(page))[0]!).one).toBe(2);
     expect(left((await mats(page))[0]!)).toMatchObject({ x: 1 });
 
-    // A move the solver would not keep is refused, with a reason, and changes nothing.
-    await ask(page, "remove an x tile from both sides");
-    await expect.poll(() => lastAnnouncement(page, "assertive")).toContain("need");
-    expect(left((await mats(page))[0]!)).toMatchObject({ x: 1 });
-
-    // The equation follows the mat on request.
-    await ask(page, "write the mat as an equation");
+    // The linked equation follows the mat at once, with no command needed.
     await expect.poll(async () => (await equations(page))[0]!.latex).toBe("x=2");
     expect(await presses(page)).toBe(0);
   });

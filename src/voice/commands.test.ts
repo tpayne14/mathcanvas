@@ -526,6 +526,7 @@ describe("voice commands for the equation mat", () => {
     ["split into 2 equal groups", { kind: "tilesSplit", groups: 2 }],
     ["share the tiles into three groups", { kind: "tilesSplit", groups: 3 }],
     ["make an equation mat", { kind: "tilesMat" }],
+    ["make an area frame", { kind: "tilesFrame" }],
     ["show the equation with tiles", { kind: "tilesMat" }],
     ["write the mat as an equation", { kind: "tilesWrite" }],
   ])("“%s”", (said, command) => {

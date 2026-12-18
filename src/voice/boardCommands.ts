@@ -24,17 +24,10 @@ import {
   DEFAULT_BOX_SIZE,
   DEFAULT_FONT_SIZE,
 } from "../doc/factories";
-import { matFromEquation, matLatex, tileName, tilesSpoken, DEFAULT_TILE_UNIT } from "../doc/tiles";
+import { tileName, tilesSpoken, DEFAULT_TILE_UNIT } from "../doc/tiles";
+import { formOf, latexOfMat, tileLinkOf } from "../doc/tileLink";
 import { matMove } from "../doc/tileMoves";
-import {
-  addTiles,
-  touchingZeroPairs,
-  defaultMatSize,
-  reconcile,
-  takePairs,
-  takeTiles,
-  tileCountsOf,
-} from "../doc/tilePieces";
+import { addTiles, touchingZeroPairs, defaultMatSize, takePairs, takeTiles, tileCountsOf } from "../doc/tilePieces";
 import { glossaryEntry } from "../math/glossary";
 import { GLOSSARY_CARD_DEFAULT_WIDTH, NOTE_DEFAULT_SIZE, pagesOf, SYSTEM_FUNCTIONS_MAX, XBOX_MAX } from "../doc/types";
 import { focusedFunctionOf } from "../ui/system/functionKind";
@@ -463,7 +456,7 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
       const stored = new Set(linksOf(doc).map(linkKey));
       let undone = 0;
       for (const link of mine) {
-        if (stored.has(linkKey(link))) {
+        if (stored.has(linkKey(link)) || doc.objects[link.to.object]?.type === "tiles") {
           if (actions.disconnect(link)) undone++;
         } else {
           const source = [link.from.object, link.to.object].find((id) => doc.objects[id]?.type !== "graph");
@@ -1084,15 +1077,12 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
     case "tilesMat": {
       const chosen = selected(doc, selection);
       const equations = doc.order.map((id) => doc.objects[id]).filter((o) => o?.type === "equation");
-      const mat =
-        chosen.length === 1 && chosen[0]!.type === "tiles" && chosen[0]!.matLayout === "equation"
-          ? chosen[0]
-          : undefined;
-      const linked = mat?.type === "tiles" && mat.equation ? doc.objects[mat.equation] : undefined;
+      const mat = chosen.length === 1 && chosen[0]!.type === "tiles" ? chosen[0] : undefined;
+      const linked = mat?.type === "tiles" ? tileLinkOf(doc, mat.id)?.equation : undefined;
       const source =
         chosen.length === 1 && chosen[0]!.type === "equation"
           ? chosen[0]
-          : linked?.type === "equation"
+          : linked
             ? linked
             : !chosen.length && equations.length === 1
               ? equations[0]
@@ -1117,38 +1107,52 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
           announce: false,
         };
       }
-      const made = matFromEquation(source.latex);
-      if ("error" in made) return { ok: false, message: made.error };
+      const form = formOf(source.latex);
+      if ("error" in form) return { ok: false, message: form.error };
       if (mat?.type === "tiles") {
-        const rebuilt = reconcile(mat, made);
-        actions.update(
-          mat.id,
-          { pieces: rebuilt.pieces, size: rebuilt.size, equation: source.id },
-          "Updated the mat from the equation",
-        );
+        const link = { from: { object: source.id }, to: { object: mat.id } };
+        if (linked?.id === source.id)
+          return { ok: true, message: `${displayName(mat)} already follows ${displayName(source)}`, announce: true };
+        const made = actions.connect(link);
+        if (!made.ok) return { ok: false, message: made.message };
         actions.select([mat.id]);
       } else {
         const at = { x: Math.round(source.position.x), y: Math.round(source.position.y + 80) };
-        const [added] = actions.addObjects(
-          [createTiles({ position: at, counts: made.left, right: made.right, equation: source.id })],
+        const fresh = createTiles({ position: at, matLayout: form.right ? "equation" : "plain" });
+        const made = actions.addLinked(
+          fresh,
+          { from: { object: source.id }, to: { object: fresh.id } },
           `Made a mat from ${displayName(source)}`,
         );
-        actions.select([added!.id]);
+        if (!made.ok) return { ok: false, message: made.message };
+        actions.select([fresh.id]);
       }
-      return { ok: true, message: `${lastChange(ctx, "Made a mat")}. ${speakLatex(source.latex)}`, announce: false };
+      return {
+        ok: true,
+        message: `${lastChange(ctx, "Made a mat")}. ${speakLatex(source.latex)}. The tiles and the equation follow each other`,
+        announce: false,
+      };
+    }
+    case "tilesFrame": {
+      const [added] = actions.addObjects(
+        [createTiles({ position: centred(ctx, defaultMatSize(DEFAULT_TILE_UNIT, "area")), matLayout: "area" })],
+        "Added an area frame",
+      );
+      actions.select([added!.id]);
+      ctx.openTiles(added!.id);
+      return {
+        ok: true,
+        message: `${lastChange(ctx, "Added an area frame")}. Say “put the x tile on the top edge”, or drag tiles from the tray`,
+        announce: false,
+      };
     }
     case "tilesWrite": {
       const chosen = selected(doc, selection);
-      const mat =
-        chosen.length === 1 && chosen[0]!.type === "tiles" && chosen[0]!.matLayout === "equation"
-          ? chosen[0]
-          : undefined;
-      if (mat?.type !== "tiles")
-        return { ok: false, message: "Select an equation mat first, like “select algebra tiles 1”." };
-      const counts = tileCountsOf(mat);
-      const latex = matLatex({ left: counts.left, right: counts.right! }, mat.variable);
-      const linked = mat.equation ? doc.objects[mat.equation] : undefined;
-      if (linked?.type === "equation") {
+      const mat = chosen.length === 1 && chosen[0]!.type === "tiles" ? chosen[0] : undefined;
+      if (mat?.type !== "tiles") return { ok: false, message: "Select a mat first, like “select algebra tiles 1”." };
+      const latex = latexOfMat(mat);
+      const linked = tileLinkOf(doc, mat.id)?.equation;
+      if (linked) {
         if (!actions.setLatex(linked.id, latex))
           return { ok: true, message: `${displayName(linked)} already says it`, announce: true };
         return { ok: true, message: lastChange(ctx, `Wrote ${displayName(linked)}`), announce: false };
@@ -1157,12 +1161,18 @@ export function runBoardCommand(command: BoardCommand, ctx: BoardContext): Board
         latex,
         position: { x: Math.round(mat.position.x + mat.size.width + 40), y: mat.position.y },
       });
-      actions.applyChanges([
-        { kind: "add", object: eq },
-        { kind: "update", id: mat.id, patch: { equation: eq.id } },
-      ]);
+      const made = actions.addLinked(
+        eq,
+        { from: { object: eq.id }, to: { object: mat.id } },
+        `Wrote the mat as an equation: ${speakLatex(latex)}`,
+      );
+      if (!made.ok) return { ok: false, message: made.message };
       actions.select([mat.id]);
-      return { ok: true, message: `Wrote the mat as an equation: ${speakLatex(latex)}`, announce: true };
+      return {
+        ok: true,
+        message: `Wrote the mat as an equation: ${speakLatex(latex)}. They follow each other`,
+        announce: true,
+      };
     }
     case "tilesSplit": {
       const chosen = selected(doc, selection);

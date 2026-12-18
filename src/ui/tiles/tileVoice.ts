@@ -16,8 +16,12 @@ export type TileVoice =
       readonly to: TileWord;
       readonly on?: "left" | "right" | "above" | "below";
     }
-  /** "put the negative 1 tile on the right side". */
-  | { readonly kind: "moveSide"; readonly what: TileWord; readonly zone: "left" | "right" };
+  /** "put the negative 1 tile on the right side", "put the x tile on the top edge" (an area frame). */
+  | {
+      readonly kind: "moveSide";
+      readonly what: TileWord;
+      readonly zone: "left" | "right" | "top" | "edge" | "inside";
+    };
 
 /** A tile as named aloud: its kind, and its sign if said. */
 export interface TileWord {
@@ -73,6 +77,17 @@ export function parseTileVoice(said: string, variable = "x"): TileVoice | null {
   const sideMove = new RegExp(`^${verb} ${word} (?:to|on|onto|at|in) (?:the )?(left|right)(?: side)?$`).exec(text);
   if (sideMove)
     return { kind: "moveSide", what: tileOf(sideMove[1], sideMove[2]!), zone: sideMove[3] as "left" | "right" };
+  const frameMove = new RegExp(
+    `^${verb} ${word} (?:to|on|onto|at|in|into|along) (?:the )?(top edge|top|left edge|inside(?: the (?:frame|rectangle|box))?)$`,
+  ).exec(text);
+  if (frameMove) {
+    const where = frameMove[3]!;
+    return {
+      kind: "moveSide",
+      what: tileOf(frameMove[1], frameMove[2]!),
+      zone: where.startsWith("top") ? "top" : where.startsWith("left") ? "edge" : "inside",
+    };
+  }
   const next = new RegExp(
     `^${verb} ${word} (next to|beside|against|by|near|(?:on|to) the (left|right) of|(left|right) of|above|over|on top of|below|under|underneath) ${word}$`,
   ).exec(text);

@@ -206,6 +206,15 @@ export function allSuggestions(): Suggestion[] {
     board("tiles-mat", "Make an equation mat (tiles on each side)", "Edit", "equation algebra tiles solve balance", {
       kind: "tilesMat",
     }),
+    board(
+      "tiles-frame",
+      "Make an area frame (multiply with tiles)",
+      "Add",
+      "area model multiply factor algebra tiles",
+      {
+        kind: "tilesFrame",
+      },
+    ),
     board("xbox-make", "Make an X-box to factor", "Edit", "quadratic factoring algebra", {
       kind: "xboxMake",
       latex: "",

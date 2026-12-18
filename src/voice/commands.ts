@@ -145,6 +145,8 @@ export type BoardCommand =
   | { readonly kind: "tilesMat" }
   /** The selected mat written as an equation: the linked one is changed, or a new one is added. */
   | { readonly kind: "tilesWrite" }
+  /** An empty area frame (a multiplication frame: factors along the top and left edges, the product inside). */
+  | { readonly kind: "tilesFrame" }
   /** Every zero pair (a positive and a negative tile of one kind) taken off the selected tiles. */
   | { readonly kind: "tilesZeroPairs" }
   /** The selected graph in Interactive graphing, to place points, lines and shading by dragging. */
@@ -422,6 +424,18 @@ const BOARD_PHRASES = table<BoardCommand>([
       "show the equation as tiles",
       "tile the equation",
       "update the mat from the equation",
+    ],
+  ],
+  [
+    { kind: "tilesFrame" },
+    [
+      "make an area frame",
+      "add an area frame",
+      "new area frame",
+      "make an area model",
+      "add an area model",
+      "make a multiplication frame",
+      "add a multiplication frame",
     ],
   ],
   [
@@ -1592,6 +1606,10 @@ export const VOICE_COMMANDS: { readonly where: string; readonly rows: readonly [
       [
         "“make an equation mat”, “show the equation with tiles”",
         "An equation mat: the selected equation (or the board's one) as tiles on each side, or an empty mat",
+      ],
+      [
+        "“make an area frame”, “put the x tile on the top edge”, “put the 1 tile on the left edge”",
+        "An area frame to multiply: the factors along the top and left edges, the product inside",
       ],
       [
         "“add two x tiles to both sides”, “remove a negative one tile from both sides”, “split into 2 equal groups”",

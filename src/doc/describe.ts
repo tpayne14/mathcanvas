@@ -16,6 +16,8 @@ import { crossingPoints, equationsLinkedTo } from "./linkedFunctions";
 import { describeLink, effectiveLinks } from "./connections";
 import { effectiveTable, readTableRows, skippedNote, tablesLinkedTo } from "./tablePoints";
 import { describeTiles } from "./tiles";
+import { frameLine } from "./tileFrame";
+import { isBalanced, matsOfEquation, PAUSED_MESSAGE, tileLinkStatus } from "./tileLink";
 import { describeCalculator } from "./calculator";
 import { describeXbox } from "./xbox";
 import {
@@ -132,7 +134,7 @@ function describeUncached(obj: DocObject): string {
     case "calculator":
       return `${describeCalculator(obj)}, at ${formatPoint(obj.position)}${rotation}`;
     case "tiles":
-      return `${describeTiles(obj)}, at ${formatPoint(obj.position)}${rotation}`;
+      return `${describeTiles(obj)}${tileExtras(obj)}, at ${formatPoint(obj.position)}${rotation}`;
     case "gridMath":
       return `${describeGridMath(obj)}, at ${formatPoint(obj.position)}`;
     case "image": {
@@ -210,11 +212,13 @@ export function graphLinkPhrase(doc: WorkspaceDocument, obj: DocObject): string 
     return graph?.type === "graph" ? `Linked to ${displayName(graph)}, which shows all its functions` : "";
   }
   if (obj.type === "equation") {
-    const mats = doc.order
-      .map((id) => objectOf(doc, id))
-      .filter((o) => o?.type === "tiles" && o.matLayout === "equation" && o.equation === obj.id);
-    const asTiles = mats.length ? `Shown as tiles on ${listPhrase(mats.map((m) => displayName(m!)))}` : "";
-    const joined = effectiveLinks(doc).find((l) => l.from.object === obj.id);
+    const mats = matsOfEquation(doc, obj.id);
+    const asTiles = mats.length
+      ? `Shown as tiles on ${listPhrase(mats.map((m) => displayName(m)))}, and following them`
+      : "";
+    const joined = effectiveLinks(doc).find(
+      (l) => l.from.object === obj.id && objectOf(doc, l.to.object)?.type === "graph",
+    );
     const graph = joined ? objectOf(doc, joined.to.object) : undefined;
     const onGraph = graph?.type === "graph" ? `Linked to ${displayName(graph)}, which follows it` : "";
     return [onGraph, asTiles].filter(Boolean).join(". ");
@@ -224,8 +228,10 @@ export function graphLinkPhrase(doc: WorkspaceDocument, obj: DocObject): string 
     return eq?.type === "equation" ? `Linked to ${displayName(eq)}` : "";
   }
   if (obj.type === "tiles") {
-    const eq = obj.matLayout === "equation" && obj.equation !== undefined ? objectOf(doc, obj.equation) : undefined;
-    return eq?.type === "equation" ? `Linked to ${displayName(eq)}` : "";
+    const state = tileLinkStatus(doc, obj);
+    if (state.status === "linked") return `Linked to ${displayName(state.equation)}, and following it`;
+    if (state.status === "paused") return `Linked to ${displayName(state.equation)}. ${PAUSED_MESSAGE}`;
+    return "";
   }
   if (obj.type !== "table") return "";
   const mine = effectiveLinks(doc).filter((l) => l.from.object === obj.id || l.to.object === obj.id);
@@ -337,4 +343,11 @@ export function describeTable(obj: Table): string {
   ];
   if (!filled.length) parts.push("nothing filled in yet");
   return parts.join("; ");
+}
+
+/** What a mat says beyond its tiles: an equation mat's balance, and what an area frame wants or has made. */
+function tileExtras(obj: Extract<DocObject, { type: "tiles" }>): string {
+  if (obj.matLayout === "equation") return isBalanced(obj) ? ". Balanced" : ". Not balanced";
+  if (obj.matLayout === "area") return `. Area frame: ${frameLine(obj)}`;
+  return "";
 }

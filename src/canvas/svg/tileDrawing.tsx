@@ -1,3 +1,4 @@
+import { frameState } from "../../doc/tileFrame";
 import type { ReactNode } from "react";
 import { labelOf, pieceList, pieceRect, tileFont } from "../../doc/tilePieces";
 import type { TilePiece, Tiles } from "../../doc/types";
@@ -170,13 +171,17 @@ export function MatArea({
   width,
   height,
   stroke,
+  balanced = true,
 }: {
-  mat: Pick<Tiles, "matLayout" | "equalsX" | "variable">;
+  mat: Pick<Tiles, "matLayout" | "equalsX" | "variable"> & { readonly frameAt?: Tiles["frameAt"] };
   unit: number;
   width: number;
   height: number;
   stroke: string;
+  /** An equation mat whose sides have stopped matching what it was set to: the = becomes a quiet ≠. */
+  balanced?: boolean;
 }): ReactNode {
+  const corner = mat.matLayout === "area" ? (mat.frameAt ?? { x: 5, y: 5 }) : null;
   const equalsX = mat.matLayout === "equation" ? (mat.equalsX ?? width / unit / 2) * unit : null;
   return (
     <>
@@ -216,12 +221,110 @@ export function MatArea({
             fill={stroke}
             textAnchor="middle"
             dominantBaseline="central"
+            // Not balanced: a muted ≠ in the same place (the mark differs from =, so it isn't colour alone).
+            fillOpacity={balanced ? 1 : 0.55}
             style={{ paintOrder: "stroke", stroke: "#ffffff", strokeWidth: 6 }}
           >
-            =
+            {balanced ? "=" : "≠"}
           </text>
         </>
       ) : null}
+      {corner ? (
+        <>
+          <line
+            data-part="frame-edge"
+            x1={corner.x * unit}
+            x2={corner.x * unit}
+            y1={0}
+            y2={height}
+            stroke={stroke}
+            strokeOpacity={0.55}
+            strokeWidth={1.5}
+            vectorEffect="non-scaling-stroke"
+          />
+          <line
+            data-part="frame-edge"
+            x1={0}
+            x2={width}
+            y1={corner.y * unit}
+            y2={corner.y * unit}
+            stroke={stroke}
+            strokeOpacity={0.55}
+            strokeWidth={1.5}
+            vectorEffect="non-scaling-stroke"
+          />
+          <text
+            data-part="frame-times"
+            className="mc-text"
+            x={(corner.x * unit) / 2}
+            y={(corner.y * unit) / 2}
+            fontSize={Math.max(14, unit * 1.2)}
+            fontWeight={700}
+            fill={stroke}
+            fillOpacity={0.55}
+            textAnchor="middle"
+            dominantBaseline="central"
+          >
+            ×
+          </text>
+        </>
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * What a mat says in words, drawn with it: an area frame still to fill says so quietly inside its bottom edge; under
+ * the mat go a paused link ("Not linked: …") and, once a frame is filled, the product it makes.
+ */
+export function MatNotes({
+  mat,
+  note,
+  unit,
+  height,
+  stroke,
+  insideOnly = false,
+}: {
+  mat: Parameters<typeof frameState>[0] & { readonly matLayout: Tiles["matLayout"] };
+  note?: string;
+  /** Only what goes inside the mat (the tile mode says the rest in its top line). */
+  insideOnly?: boolean;
+  unit: number;
+  height: number;
+  stroke: string;
+}): ReactNode {
+  const frame = mat.matLayout === "area" ? frameState(mat) : null;
+  const under = [note, frame?.state === "filled" ? frame.written : undefined].filter(Boolean) as string[];
+  const size = Math.max(14, unit * 0.55);
+  return (
+    <>
+      {frame && frame.state === "fill" ? (
+        <text
+          data-part="frame-status"
+          className="mc-text"
+          x={8}
+          y={height - 10}
+          fontSize={Math.max(14, unit * 0.5)}
+          fill={stroke}
+          fillOpacity={0.7}
+        >
+          {frame.message}
+        </text>
+      ) : null}
+      {(insideOnly ? [] : under).map((line, i) => (
+        <text
+          key={i}
+          data-part="mat-note"
+          className="mc-text"
+          x={0}
+          y={height + (i + 1) * Math.max(18, unit * 0.75)}
+          fontSize={size}
+          fontWeight={frame?.state === "filled" && line === frame.written ? 700 : 400}
+          fill={stroke}
+        >
+          {line}
+        </text>
+      ))}
     </>
   );
 }

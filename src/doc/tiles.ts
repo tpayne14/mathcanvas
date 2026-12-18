@@ -201,7 +201,8 @@ export function matLatex(mat: Mat, variable = "x"): string {
   return `${tilesLatex(mat.left, variable)}=${tilesLatex(mat.right, variable)}`;
 }
 
-const countsFor = (c: number, a: number, b: number): TileCounts => ({
+/** The tiles for c·x² + a·x + b (whole numbers): positives and negatives, none for a zero. */
+export const countsFor = (c: number, a: number, b: number): TileCounts => ({
   xx: Math.max(c, 0),
   negXx: Math.max(-c, 0),
   x: Math.max(a, 0),
@@ -250,8 +251,7 @@ export function checkMat(before: Mat, after: Mat): { readonly ok: true } | { rea
 }
 
 /**
- * One move on a mat: the new sides, said in words, once the solver (`checkStep`) has agreed it keeps the same
- * answers. Or a plain reason it can't be done, and nothing changes.
+ * One move on a mat: the new sides, said in words. Or a plain reason it can't be done, and nothing changes.
  */
 export function applyMatMove(mat: Mat, move: MatMove): (Mat & { readonly said: string }) | { readonly error: string } {
   let next: Mat;
@@ -297,8 +297,8 @@ export function applyMatMove(mat: Mat, move: MatMove): (Mat & { readonly said: s
     }
   }
   if (sameCounts(next.left, mat.left) && sameCounts(next.right, mat.right)) return { error: "That changes nothing." };
-  const checked = checkMat(mat, next);
-  if ("error" in checked) return checked;
+  // Moves are free on the mat now (the quiet ≠ says when the sides stop matching), and each of these keeps the
+  // two sides equal by what it does, so there is no refusal here.
   return { ...next, said };
 }
 

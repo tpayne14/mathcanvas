@@ -18,7 +18,8 @@ import { placeLabels, LABEL_GAP, type Box } from "./labelPlaces";
  * draws each as a real button at `at` (board units), and a tap on one then another makes the `connect` command.
  *
  * - an equation has one output, on its right edge;
- * - a graph has one input, on its top-left corner, for equations and table columns;
+ * - a graph has one input, on its top-left corner, for equations and table columns; a mat of tiles has one, in the
+ *   same place, for an equation;
  * - each function of a graph has an output in a column of rows beside the graph (the "Show equations" view);
  * - each table column after the first has one, at the top of the column: an input from a function, an output to
  *   a graph.
@@ -203,6 +204,17 @@ export function pointsOf(doc: WorkspaceDocument, id: ObjectId, rows: boolean): C
       }
     }
     return points;
+  }
+  if (obj.type === "tiles") {
+    // A mat of tiles has one input, on its top-left corner, for the equation it shows and follows.
+    return [
+      {
+        port: { object: id },
+        at: at(obj, box.minX, box.minY),
+        out: turned(obj, -0.707, -0.707),
+        name: `${displayName(obj)}, input`,
+      },
+    ];
   }
   if (obj.type === "table") {
     const columns = obj.cells[0]?.length ?? 0;

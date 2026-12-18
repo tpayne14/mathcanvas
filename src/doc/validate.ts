@@ -875,6 +875,18 @@ function object(value: unknown, path: string, expectedId: string): DocObject {
                   : finite(o.equalsX, `${path}.equalsX`),
             }
           : {}),
+        ...(matLayout === "area"
+          ? {
+              frameAt:
+                o.frameAt === undefined
+                  ? { x: 5, y: 5 }
+                  : {
+                      x: finite(record(o.frameAt, `${path}.frameAt`).x, `${path}.frameAt.x`),
+                      y: finite(record(o.frameAt, `${path}.frameAt`).y, `${path}.frameAt.y`),
+                    },
+            }
+          : {}),
+        ...(typeof o.balancedFrom === "string" && o.balancedFrom.length <= 500 ? { balancedFrom: o.balancedFrom } : {}),
         ...equation,
       };
     }

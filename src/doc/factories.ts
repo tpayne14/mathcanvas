@@ -330,6 +330,7 @@ export function createTiles(init: {
     unit,
     size,
     ...(matLayout === "equation" ? { equalsX: equalsX ?? size.width / unit / 2 } : {}),
+    ...(matLayout === "area" ? { frameAt: { x: 5, y: 5 } } : {}),
     ...(init.equation ? { equation: init.equation } : {}),
   };
 }

@@ -428,11 +428,19 @@ export function moveToSide(
   const stationary = all.filter((p) => !ids.includes(p.id));
   const whole = area(obj);
   const region: TileRect =
-    obj.matLayout === "equation"
+    obj.matLayout === "equation" || obj.matLayout === "area"
       ? zoneArea(obj, zone)
       : zone === "left"
         ? { x: 0, y: 0, w: whole.w / 2, h: whole.h }
         : { x: whole.w / 2, y: 0, w: whole.w / 2, h: whole.h };
+  const place =
+    zone === "top"
+      ? "on the top edge"
+      : zone === "edge"
+        ? "on the left edge"
+        : zone === "inside"
+          ? "inside the frame"
+          : `to the ${zone} side`;
   const rects = moving.map(pieceRect);
   const x0 = Math.min(...rects.map((r) => r.x));
   const y0 = Math.min(...rects.map((r) => r.y));
@@ -457,7 +465,7 @@ export function moveToSide(
       if (!placed) continue;
       const first = moving[0]!;
       const what = moving.length === 1 ? `the ${nameOf(first.kind, first.sign, 1, v)}` : `${moving.length} tiles`;
-      return { pieces: placed, said: `Moved ${what} to the ${zone} side` };
+      return { pieces: placed, said: `Moved ${what} ${place}` };
     }
-  return { error: `There is no room on the ${zone} side.` };
+  return { error: `There is no room ${place}.` };
 }

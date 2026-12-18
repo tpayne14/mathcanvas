@@ -8,12 +8,13 @@ import { LINKS_MAX, objectOf, type Graph, type Link, type Port, type WorkspaceDo
  * refuse any other pair (with the reason, said and shown), and what a link replaces. Pure; the commands
  * `connect` and `disconnect` (commands.ts) use it, and so does everything that draws, reads or describes links.
  *
- * The three links, and nothing else:
+ * The four links, and nothing else:
  * - `equation`: an equation to a graph (the graph draws it and follows it as it is typed);
  * - `fill`: a graph's function to a table column after the first (the function fills the column from the x values);
- * - `plot`: a table column after the first to a graph (the rows plot as points, the first column as x).
+ * - `plot`: a table column after the first to a graph (the rows plot as points, the first column as x);
+ * - `tiles`: an equation to a mat of algebra tiles (Track O: each follows the other, live).
  */
-export type LinkKind = "equation" | "fill" | "plot";
+export type LinkKind = "equation" | "fill" | "plot" | "tiles";
 
 /** A port as text: the object, then `/function id` or `#column`. */
 export function portKey(port: Port): string {
@@ -75,7 +76,30 @@ export function checkLink(doc: WorkspaceDocument, link: Link): LinkCheck {
     return {
       ok: true,
       kind: "equation",
-      replaces: existing.filter((l) => samePort(l.from, from) && !samePort(l.to, to)),
+      // Only another graph: the same equation may also be on a mat of tiles.
+      replaces: existing.filter(
+        (l) => samePort(l.from, from) && !samePort(l.to, to) && objectOf(doc, l.to.object)?.type === "graph",
+      ),
+    };
+  }
+
+  if (source.type === "equation" && target.type === "tiles") {
+    if (
+      from.function !== undefined ||
+      from.column !== undefined ||
+      to.function !== undefined ||
+      to.column !== undefined
+    )
+      return no("An equation joins a mat of tiles as a whole.");
+    // One mat for an equation, one equation for a mat.
+    return {
+      ok: true,
+      kind: "tiles",
+      replaces: existing.filter(
+        (l) =>
+          !(samePort(l.from, from) && samePort(l.to, to)) &&
+          ((samePort(l.from, from) && objectOf(doc, l.to.object)?.type === "tiles") || samePort(l.to, to)),
+      ),
     };
   }
 
@@ -115,12 +139,15 @@ export function checkLink(doc: WorkspaceDocument, link: Link): LinkCheck {
 
   const name = (type: string) => (type === "graph" ? "a graph" : `${/^[aeiou]/.test(type) ? "an" : "a"} ${type}`);
   if (source.type === "table" && target.type === "table") return no("A table can't link to another table.");
+  if (source.type === "system" && target.type === "tiles")
+    return no("Tiles show one equation or expression, not a system.");
+  if (source.type === "tiles" && target.type === "tiles") return no("A mat can't link to another mat.");
   if (target.type === "table" && (source.type === "equation" || source.type === "system"))
     return no(
       `A table column can be filled from a graph's function, not from ${source.type === "system" ? "a system" : "an equation"}.`,
     );
   return no(
-    `Nothing links ${name(source.type)} to ${name(target.type)}: only an equation or a system to a graph, a graph's function to a table column, and a table column to a graph.`,
+    `Nothing links ${name(source.type)} to ${name(target.type)}: only an equation or a system to a graph, an equation to a mat of tiles, a graph's function to a table column, and a table column to a graph.`,
   );
 }
 
@@ -223,11 +250,13 @@ export function describeLink(doc: WorkspaceDocument, link: Link): string {
   const [from, to] = [portLabel(doc, link.from), portLabel(doc, link.to)];
   const check = checkLink(doc, link);
   const kind = check.ok ? check.kind : null;
-  return kind === "fill"
-    ? `${to}: filled from ${from}`
-    : kind === "plot"
-      ? `${from}: plotted on ${to}`
-      : `${from}: shown on ${to}`;
+  return kind === "tiles"
+    ? `${from}: shown as tiles on ${to}, and following them`
+    : kind === "fill"
+      ? `${to}: filled from ${from}`
+      : kind === "plot"
+        ? `${from}: plotted on ${to}`
+        : `${from}: shown on ${to}`;
 }
 
 /** The id of the first of a graph's functions a table can be filled from (a plain y = f(x)), if it has one. */
@@ -254,6 +283,12 @@ export function effectiveLinks(doc: WorkspaceDocument): Link[] {
   const hasTo = (port: Port) => stored.some((l) => samePort(l.to, port));
   for (const id of doc.order) {
     const obj = objectOf(doc, id);
+    // A mat saved before Track O names its equation in a field of its own: that is this link.
+    if (obj?.type === "tiles" && obj.equation !== undefined && objectOf(doc, obj.equation)?.type === "equation") {
+      const to: Port = { object: obj.id };
+      if (!hasTo(to)) result.push({ from: { object: obj.equation }, to });
+      continue;
+    }
     if (
       !obj ||
       (obj.type !== "table" && obj.type !== "equation" && obj.type !== "system") ||

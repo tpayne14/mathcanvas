@@ -173,26 +173,31 @@ describe("the equation mat by voice and the command box", () => {
     workspace.actions.select([eq.id]);
     expect(say("make a mat from the equation")).toMatchObject({ ok: true });
     expect(mats()).toHaveLength(1);
-    expect(mats()[0]).toMatchObject({ equation: eq.id });
+    expect(Object.values(workspace.store.getState().doc.links ?? {})).toEqual([
+      { from: { object: eq.id }, to: { object: mats()[0]!.id } },
+    ]);
     expect(left(mats()[0])).toEqual(six({ x: 2, one: 3 }));
     expect(right(mats()[0])).toEqual(six({ one: 7 }));
     expect(say("remove three one tiles from both sides")).toMatchObject({ ok: true });
     expect(left(mats()[0])).toEqual(six({ x: 2 }));
     expect(right(mats()[0])).toEqual(six({ one: 4 }));
+    // The equation follows the tiles at once, in the same undo step.
+    expect(workspace.store.getState().doc.objects[eq.id]).toMatchObject({ latex: "2x=4" });
     expect(say("split into 2 equal groups")).toMatchObject({ ok: true });
     expect(left(mats()[0])).toEqual(six({ x: 1 }));
     expect(right(mats()[0])).toEqual(six({ one: 2 }));
-    // The equation follows the mat on request, and the mat is linked to it.
-    expect(say("write the mat as an equation")).toMatchObject({ ok: true });
     expect(workspace.store.getState().doc.objects[eq.id]).toMatchObject({ latex: "x=2" });
+    expect(say("write the mat as an equation")).toMatchObject({
+      ok: true,
+      message: expect.stringContaining("already"),
+    });
     workspace.actions.undo();
-    expect(workspace.store.getState().doc.objects[eq.id]).toMatchObject({ latex: "2x+3=7" });
-    workspace.actions.undo();
+    expect(workspace.store.getState().doc.objects[eq.id]).toMatchObject({ latex: "2x=4" });
     expect(left(mats()[0])).toEqual(six({ x: 2 }));
     expect(right(mats()[0])).toEqual(six({ one: 4 }));
   });
 
-  it("refuses what the solver would not keep, and says why", () => {
+  it("says why a move can't be done, and changes nothing", () => {
     const { workspace, say, mats } = setup();
     const eq = workspace.actions.addEquation({ latex: "2x+3=7", position: { x: 0, y: 0 } });
     workspace.actions.select([eq.id]);
@@ -209,7 +214,7 @@ describe("the equation mat by voice and the command box", () => {
   });
 
   it("sets an empty mat up one side at a time, and writes it as a new equation", () => {
-    const { say, mats, equations } = setup();
+    const { say, mats, equations, state } = setup();
     expect(say("make an equation mat")).toMatchObject({ ok: true });
     expect(right(mats()[0])).toEqual(NO_TILES);
     say("add two x tiles to the left side");
@@ -217,25 +222,30 @@ describe("the equation mat by voice and the command box", () => {
     expect(say("write the mat as an equation")).toMatchObject({ ok: true });
     expect(equations()).toHaveLength(1);
     expect(equations()[0]).toMatchObject({ latex: "2x=4" });
-    expect(mats()[0]).toMatchObject({ equation: equations()[0]!.id });
-    // A second time it changes that equation instead of adding another.
+    expect(Object.values(state().doc.links ?? {})).toHaveLength(1);
+    // Linked, the equation follows the mat: a second time there is no other equation.
     say("split into 2 equal groups");
     say("write the mat as an equation");
     expect(equations()).toHaveLength(1);
     expect(equations()[0]).toMatchObject({ latex: "x=2" });
   });
 
-  it("refreshes a mat from its equation, and says why an equation can't be tiled", () => {
+  it("keeps a mat following its equation, and says why an equation can't be tiled", () => {
     const { workspace, say, mats } = setup();
     const eq = workspace.actions.addEquation({ latex: "2x+3=7", position: { x: 0, y: 0 } });
     workspace.actions.select([eq.id]);
     say("make a mat from the equation");
     say("remove three one tiles from both sides");
     workspace.actions.select([mats()[0]!.id]);
-    expect(say("update the mat from the equation")).toMatchObject({ ok: true });
-    expect(left(mats()[0])).toEqual(six({ x: 2, one: 3 }));
-    expect(right(mats()[0])).toEqual(six({ one: 7 }));
+    expect(say("update the mat from the equation")).toMatchObject({
+      ok: true,
+      message: expect.stringContaining("already"),
+    });
+    expect(left(mats()[0])).toEqual(six({ x: 2 }));
+    expect(right(mats()[0])).toEqual(six({ one: 4 }));
+    // Typing an equation tiles can't show pauses the link: the mat keeps its tiles.
     workspace.actions.setLatex(eq.id, "x/2=1");
+    expect(left(mats()[0])).toEqual(six({ x: 2 }));
     expect(say("update the mat from the equation")).toMatchObject({ ok: false });
   });
 });

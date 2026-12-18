@@ -82,13 +82,28 @@ export const matUnits = (obj: Pick<Tiles, "size" | "unit">) => ({
 /** Where an equation mat's = line is, in tile units (halfway across if it was never moved). */
 export const equalsAt = (obj: Pick<Tiles, "size" | "unit" | "equalsX">) => obj.equalsX ?? matUnits(obj).w / 2;
 
-export type TileZone = "left" | "right";
+/**
+ * Where on a mat a tile is: the left or right side of an equation mat; on an area frame, along the top edge, along
+ * the left edge, in the corner where the edges meet, or inside. A plain mat has one zone, the left.
+ */
+export type TileZone = "left" | "right" | "top" | "edge" | "corner" | "inside";
 
-/** Which side of an equation mat a tile is on, by its middle. A plain mat has one zone, the left. */
-export function zoneOf(obj: Pick<Tiles, "matLayout" | "size" | "unit" | "equalsX">, p: TilePiece): TileZone {
-  if (obj.matLayout !== "equation") return "left";
+/** Where an area frame's inside begins, in tile units (the factors lie along the edges, above and left of it). */
+export const frameCornerOf = (obj: Pick<Tiles, "frameAt">) => obj.frameAt ?? { x: 5, y: 5 };
+
+/** Which zone of the mat a tile is in, by its middle. */
+export function zoneOf(
+  obj: Pick<Tiles, "matLayout" | "size" | "unit" | "equalsX"> & { readonly frameAt?: Tiles["frameAt"] },
+  p: TilePiece,
+): TileZone {
   const r = pieceRect(p);
-  return r.x + r.w / 2 < equalsAt(obj) ? "left" : "right";
+  const [mx, my] = [r.x + r.w / 2, r.y + r.h / 2];
+  if (obj.matLayout === "area") {
+    const c = frameCornerOf(obj);
+    return mx >= c.x ? (my >= c.y ? "inside" : "top") : my >= c.y ? "edge" : "corner";
+  }
+  if (obj.matLayout !== "equation") return "left";
+  return mx < equalsAt(obj) ? "left" : "right";
 }
 
 /** The counts on a mat: all of them, or, for an equation mat, each side's (the sides, by zone). */
@@ -123,11 +138,25 @@ export function boundsOfRects(rects: readonly TileRect[]): TileRect | null {
 }
 
 /** The part of a mat a tile may be put in: all of it, or one side of an equation mat. */
-export function zoneArea(obj: Pick<Tiles, "matLayout" | "size" | "unit" | "equalsX">, zone: TileZone): TileRect {
+export function zoneArea(
+  obj: Pick<Tiles, "matLayout" | "size" | "unit" | "equalsX"> & { readonly frameAt?: Tiles["frameAt"] },
+  zone: TileZone,
+): TileRect {
   const { w, h } = matUnits(obj);
+  if (obj.matLayout === "area") {
+    const c = frameCornerOf(obj);
+    // Tiles added without saying where go inside the frame.
+    return zone === "top"
+      ? { x: c.x, y: 0, w: w - c.x, h: c.y }
+      : zone === "edge"
+        ? { x: 0, y: c.y, w: c.x, h: h - c.y }
+        : zone === "corner"
+          ? { x: 0, y: 0, w: c.x, h: c.y }
+          : { x: c.x, y: c.y, w: w - c.x, h: h - c.y };
+  }
   if (obj.matLayout !== "equation") return { x: 0, y: 0, w, h };
   const e = equalsAt(obj);
-  return zone === "left" ? { x: 0, y: 0, w: e, h } : { x: e, y: 0, w: w - e, h };
+  return zone === "right" ? { x: e, y: 0, w: w - e, h } : { x: 0, y: 0, w: e, h };
 }
 
 const STEP = 0.25;
@@ -264,7 +293,7 @@ export interface TileChange {
 }
 export type TileResult = TileChange | { readonly error: string };
 
-type MatShape = Pick<Tiles, "pieces" | "matLayout" | "size" | "unit" | "equalsX">;
+type MatShape = Pick<Tiles, "pieces" | "matLayout" | "size" | "unit" | "equalsX" | "frameAt">;
 
 function baseName(kind: TileKind, variable: string) {
   return kind === "xx" ? `${variable} squared` : kind === "x" ? variable : "1";
