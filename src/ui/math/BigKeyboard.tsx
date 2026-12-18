@@ -56,6 +56,37 @@ function useTarget() {
 }
 
 /**
+ * The width of the page the big keyboard may use: the board, up to the left edge of an open List or Details drawer
+ * (the keyboard sits beside a drawer, never over it; owner list 17 December 2026, T48). Measured again while the
+ * keyboard is up, since a drawer opens and closes and the window resizes.
+ */
+function useBoardSpan(on: boolean) {
+  const [span, setSpan] = useState<{ left: number; width: number } | null>(null);
+  useEffect(() => {
+    if (!on) return;
+    const read = () => {
+      const board = document.getElementById("canvas-region")?.getBoundingClientRect();
+      const left = board && board.width > 0 ? board.left : 0;
+      let right = board && board.width > 0 ? board.right : window.innerWidth;
+      for (const drawer of document.querySelectorAll<HTMLElement>("aside[id$=-drawer]")) {
+        const box = drawer.getBoundingClientRect();
+        if (box.width > 0 && box.left < right && box.right > left) right = Math.max(left, box.left);
+      }
+      const next = { left: Math.round(left), width: Math.round(right - left) };
+      setSpan((was) => (was && was.left === next.left && was.width === next.width ? was : next));
+    };
+    read();
+    const timer = setInterval(read, 250);
+    window.addEventListener("resize", read);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("resize", read);
+    };
+  }, [on]);
+  return on ? span : null;
+}
+
+/**
  * What is suggested for a math box, worked out again whenever its math or its caret changes, or the solving screen
  * around it has a new next step. Nothing for a text box, or with the setting off.
  */
@@ -173,6 +204,8 @@ export function BigKeyboard() {
   const shown = open && target !== null;
   const suggest = useSettings((s) => s.mathSuggestions);
   const suggestions = useSuggestions(shown ? target : null, suggest);
+  const inDialog = shown && Boolean(target.el.closest("dialog"));
+  const span = useBoardSpan(shown && !inDialog);
 
   // How tall it is, so what is typed in can be kept above it.
   useEffect(() => {
@@ -237,6 +270,8 @@ export function BigKeyboard() {
 
   // In a dialog (the page behind it is inert) the keyboard has to be inside it.
   const host: Element = target.el.closest("dialog") ?? document.body;
+  // Centred on the board beside an open drawer; on the whole page in a dialog (or before it has been measured).
+  const width = span ? Math.min(960, Math.max(0, span.width - 16)) : null;
   const board: ReactNode = (
     <div
       ref={root}
@@ -246,7 +281,10 @@ export function BigKeyboard() {
       data-keeps-editing=""
       data-testid="big-keyboard"
       data-scan-keyboard=""
-      className={`${ISLAND} fixed bottom-2 left-1/2 z-(--mc-z-top) max-h-[45dvh] w-[min(60rem,calc(100vw-1rem))] -translate-x-1/2 flex-col items-stretch gap-(--mc-size-gap) overflow-auto`}
+      className={`${ISLAND} fixed bottom-2 z-(--mc-z-top) max-h-[45dvh] flex-col items-stretch gap-(--mc-size-gap) overflow-auto ${
+        span ? "" : "left-1/2 w-[min(60rem,calc(100vw-1rem))] -translate-x-1/2"
+      }`}
+      style={span && width !== null ? { left: span.left + (span.width - width) / 2, width } : undefined}
     >
       {suggestions.length ? (
         <div

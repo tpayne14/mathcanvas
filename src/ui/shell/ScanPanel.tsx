@@ -156,6 +156,13 @@ export function DwellKeyboardPanel() {
         .map((bar) => bar.getBoundingClientRect())
         .filter((r) => r.width > 0 && r.height > 0)
         .map((r) => ({ left: r.left, top: r.top, width: r.width, height: r.height }));
+      // The object being edited (its equation hides under the field) is not covered either (T48).
+      for (const object of document.querySelectorAll(
+        ".mc-objects > [data-editing], .mc-board-html > .mc-text-math[data-editing]",
+      )) {
+        const r = object.getBoundingClientRect();
+        if (r.width > 0 && r.height > 0) avoid.push({ left: r.left, top: r.top, width: r.width, height: r.height });
+      }
       // The box may have moved since it took the focus (the editor lifts above the keyboard): read it again.
       const active = document.activeElement;
       const now = active && isTypingTarget(active) && keyboardTarget(active) ? (boxOf(active) ?? field) : field;

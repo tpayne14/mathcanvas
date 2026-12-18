@@ -220,6 +220,18 @@ test.describe("T-C: menus, panels and the board", () => {
     expect([...widths]).toHaveLength(1);
     const percent = page.getByTestId("zoom-percent");
     await expect(percent).toContainText("100%");
+    // The number has room round it: its text is narrower than the button, with padding to spare (T8).
+    for (const zoom of ["100", "25", "400"]) {
+      const fits = await percent.evaluate((el, value) => {
+        const span = el.querySelector("[aria-hidden]")!;
+        span.textContent = value;
+        const text = span.getBoundingClientRect();
+        const box = el.getBoundingClientRect();
+        return { left: text.left - box.left, right: box.right - text.right };
+      }, zoom);
+      expect(fits.left, `${zoom} touches the left edge`).toBeGreaterThanOrEqual(6);
+      expect(fits.right, `${zoom} touches the right edge`).toBeGreaterThanOrEqual(6);
+    }
     const size = await percent.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
     expect(size).toBeGreaterThanOrEqual(14);
     await expect(percent).toHaveAccessibleName("Reset zoom, currently 100%");

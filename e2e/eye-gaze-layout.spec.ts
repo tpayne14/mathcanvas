@@ -78,6 +78,24 @@ async function floatingBars(page: Page) {
   });
 }
 
+/** The box of the object being edited (its equation hides under the field) and of the field, client pixels. */
+async function editedObject(page: Page) {
+  return page.evaluate(() => {
+    const boxes = [
+      ...document.querySelectorAll(".mc-objects > [data-editing], .mc-board-html > .mc-text-math[data-editing]"),
+      ...document.querySelectorAll("[data-testid=inline-math]"),
+    ]
+      .map((el) => el.getBoundingClientRect())
+      .filter((r) => r.width > 0 && r.height > 0);
+    return {
+      left: Math.min(...boxes.map((r) => r.left)),
+      top: Math.min(...boxes.map((r) => r.top)),
+      right: Math.max(...boxes.map((r) => r.right)),
+      bottom: Math.max(...boxes.map((r) => r.bottom)),
+    };
+  });
+}
+
 const SCREENS = [
   { name: "a 1920 x 1080 desktop", width: 1920, height: 1080 },
   { name: "a 1366 x 768 laptop", width: 1366, height: 768 },
@@ -101,6 +119,51 @@ for (const screen of SCREENS)
         expect(sideways, "the dock scrolls sideways").toBeLessThanOrEqual(1);
         const page_ = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
         expect(page_, "the page scrolls sideways").toBeLessThanOrEqual(1);
+      });
+
+      test("editing a formula with the big keyboard open keeps the object clear of every bar, the keyboard and the drawers", async ({
+        page,
+      }) => {
+        await seedEyeGaze(page, drawers);
+        await (drawers ? openApp(page) : openShell(page));
+        await page.getByRole("button", { name: "Formula", exact: true }).click();
+        const x = Math.round(screen.width * 0.3);
+        const y = Math.round(screen.height * 0.4);
+        await page.mouse.click(x, y);
+        await page.keyboard.type("x+1");
+        await page.keyboard.press("Enter");
+        await expect(page.locator("[data-testid=inline-math]")).toHaveCount(0);
+        await page.mouse.dblclick(x + 20, y + 15);
+        await page.getByRole("button", { name: "Math keyboard", exact: true }).click();
+        const keyboard = page.getByTestId("big-keyboard");
+        await expect(keyboard).toBeVisible();
+        await expect(page.getByTestId("dwell-typing-panel")).toBeVisible();
+        const clear = async () => {
+          const object = await editedObject(page);
+          const { boxes } = await floatingBars(page);
+          const hits = boxes
+            .filter(
+              (b) =>
+                Math.min(b.right, object.right) - Math.max(b.left, object.left) > 1 &&
+                Math.min(b.bottom, object.bottom) - Math.max(b.top, object.top) > 1,
+            )
+            .map((b) => b.name);
+          // The object is in the visible area: on the screen, above the keyboard, under the top bar.
+          const kb = (await keyboard.boundingBox())!;
+          const topBar = (await page.locator("[data-canvas-bar=top]").first().boundingBox())!;
+          if (object.bottom > kb.y) hits.push("keyboard");
+          if (object.top < topBar.y + topBar.height) hits.push("top bar");
+          if (object.left < 0 || object.right > screen.width) hits.push("screen edge");
+          // The keyboard stays beside an open drawer, never over it.
+          for (const drawer of await page.locator("aside[id$=-drawer]").all()) {
+            const d = await drawer.boundingBox();
+            if (d && d.width > 0 && kb.x + kb.width > d.x + 1) hits.push("drawer");
+            if (d && d.width > 0 && object.right > d.x + 1) hits.push("drawer (object)");
+          }
+          return hits;
+        };
+        // The board pans to make room, so give it a moment.
+        await expect.poll(clear, { timeout: 5000 }).toEqual([]);
       });
 
       test("the big keyboard overlays the bottom, under half the screen, over nothing", async ({ page }) => {

@@ -64,7 +64,7 @@ export function ZoomBar(props: ZoomBarProps) {
         disabled={!canvasReady}
         title={`Reset zoom to 100% (now ${zoomLabel(props.percent ?? zoom).full})`}
         data-testid="zoom-percent"
-        className={`${FLOAT} w-(--mc-size-target) px-0 text-(length:--mc-text-sm)! tabular-nums tracking-tight`}
+        className={`${FLOAT} w-(--mc-size-target) min-w-(--mc-size-target) px-1 text-(length:--mc-text-sm)! tabular-nums`}
       >
         <ZoomPercent own={props.percent} />
       </Button>

@@ -771,7 +771,7 @@
   .zoom button:hover {
     background: var(--surface-2);
   }
-  /* The percentage is as wide as the other buttons, in a smaller (still 14px) type. */
+  /* The percentage is as wide as the other buttons, in a smaller (still 14px) type, without its % sign (kept in the name). */
   .zoom #zoom-fit {
     font-size: 0.875rem;
     letter-spacing: -0.02em;
@@ -2027,7 +2027,7 @@
       </div>
       <div class="zoom" id="zoom" role="group" aria-label="Zoom">
         <button id="zoom-in" aria-label="Zoom in">+</button>
-        <button id="zoom-fit"><span id="zoom-pct">100%</span></button>
+        <button id="zoom-fit" title="Reset zoom to 100%"><span id="zoom-pct">100</span></button>
         <button id="zoom-out" aria-label="Zoom out">−</button>
       </div>
       <div class="pagebar" id="pagebar" role="group" aria-label="Pages" hidden>
@@ -2576,7 +2576,9 @@
     }
     function updateZoom() {
       const pct = Math.round(view.s * 100) + "%";
-      $("#zoom-pct").textContent = pct;
+      // The button shows the number without its % sign, so it has room round it; the name and tooltip keep it.
+      $("#zoom-pct").textContent = pct.slice(0, -1);
+      $("#zoom-fit").title = `Reset zoom to 100% (now ${pct})`;
       $("#zoom-fit").setAttribute("aria-label", `Fit the board to the screen. Now ${pct}.`);
     }
     function toWorld(clientX, clientY) {

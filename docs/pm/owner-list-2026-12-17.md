@@ -43,7 +43,7 @@ The rules of the first list's "How each batch is built" apply unchanged: work on
 - [x] **T23.** Menus and dialogs go back to the X icon button for closing (accessible name and tooltip "Close"), always at the top right of the menu, on every screen size. Do it in the shared component item 59 made.
 - [x] **T24.** The list drawer and the details drawer are never open at once: opening one closes the other.
 - [x] **T35.** Pages are listed as an ordered list, "1. Page name", "2. Other page", without "(Page 1)" in the name. Reading aloud says "Page 1, Page name".
-- [x] **T8.** The zoom controls float on their own, without the shared container, in the same places. The zoom percentage button is the same width as the others: show the percentage in a smaller (still ≥14 px) font, or round it to fit the target, with the full value in its tooltip and name.
+- [x] **T8.** The zoom controls float on their own, without the shared container, in the same places. The zoom percentage button is the same width as the others: show the percentage in a smaller (still ≥14 px) font, or round it to fit the target, with the full value in its tooltip and name. _Polish (18 Dec): the button now shows the number without its % sign ("100", "25", "400"; "10×" from 1000%) at 14 px with padding; the % stays in its name and tooltip; prototype updated; e2e checks 100, 25 and 400 have 6 px or more each side._
 - [x] **T41.** A multi-selection shows one box around all the selected objects (the group's bounds), as well as each object's own outline.
 - [x] **T39.** With the grid on, graphs have an opaque background (the board color) so the board grid doesn't show through.
 - [x] **T13.** Pen stroke grouping (P3) uses a smaller distance, about half today's, so strokes a little apart aren't grouped. Adjust its tests.
@@ -85,7 +85,7 @@ Plan:
 
 ### P17. Eye gaze and profiles (Plan, Sonnet; after T-A and T-C; T48, T49, T50)
 
-- [x] **T48.** With the Eye gaze profile: the keyboard button doesn't cover the edit menu; the big math keyboard never pushes the other bars up (it overlays the board area at the bottom, and the dock and bars stay where they are or sit above it without overlapping); at the regular text size everything fits and is usable (the owner's screenshot shows the dock scrolling sideways, bars overlapping the top bar and the keyboard cut off).
+- [x] **T48.** With the Eye gaze profile: the keyboard button doesn't cover the edit menu; the big math keyboard never pushes the other bars up (it overlays the board area at the bottom, and the dock and bars stay where they are or sit above it without overlapping); at the regular text size everything fits and is usable (the owner's screenshot shows the dock scrolling sideways, bars overlapping the top bar and the keyboard cut off). _Polish (18 Dec): the big keyboard is centred on the board beside an open drawer, never over it; while editing, the view pans with `bringIntoView` so the object, field and menu sit above the keyboard and the editor follows; the formula menu sits below the edited object's whole box and the Keyboard button avoids it; e2e (1920, 1366, iPad, drawers open and closed) checks the object clears every bar, the keyboard and the drawers._
 - [x] **T49.** Turning the Eye gaze profile off removes its dashed outlines.
 - [x] **T50.** Each profile choice, "No profile" included, remembers the settings last used with it: switching back to it restores them.
 

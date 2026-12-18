@@ -1915,6 +1915,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                 <InlineMathEditor
                   key={JSON.stringify(inlineEdit.edit.position)}
                   edit={inlineEdit.edit as InlineEdit}
+                  canvas={canvas}
                   at={inlineEdit.at}
                   zoom={inlineEdit.zoom}
                   onDone={(latex, byKeyboard) => finishInlineEdit(inlineEdit.edit as InlineEdit, latex, byKeyboard)}

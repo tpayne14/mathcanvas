@@ -28,6 +28,7 @@ import { onVirtualReturn } from "./math/virtualReturn";
 import { useKeyboardInset } from "./math/useKeyboardInset";
 import { bigKeyboardChosen } from "./math/keyboardPolicy";
 import { MathInsertKeys } from "./math/InsertKeys";
+import { visibleBoardArea } from "./visibleBoard";
 
 /** A drag shorter than this (screen pixels) is a click: the graph gets its default size. */
 const CLICK_SLOP = 8;
@@ -186,8 +187,15 @@ export function InlineMathEditor(props: {
   onDone(latex: string, byKeyboard: boolean): void;
   /** A new graph only: finishes it with what's typed and opens it in Interactive graphing. */
   onInteractive?(latex: string): void;
+  /** The board, so the view can move to keep the formula above the keyboard (`bringIntoView`, T48). */
+  canvas?: RefObject<CanvasController | null>;
 }) {
-  const { edit, at, zoom } = props;
+  const { edit, zoom, canvas } = props;
+  const { at } = props;
+  // Where the editor is now: the board may move under it (the view pans to keep it above the keyboard).
+  const [pos, setPos] = useState(at);
+  // How far the edited object reaches below the field, so the island under the field never covers it (T48).
+  const [overhang, setOverhang] = useState(0);
   // On a phone the math keyboard is half the screen: the field moves up above it.
   const keyboardInset = useKeyboardInset();
   const field = useRef<MathfieldElement | null>(null);
@@ -203,6 +211,41 @@ export function InlineMathEditor(props: {
     watch.observe(el);
     return () => watch.disconnect();
   }, []);
+  const objectId = edit.kind === "formula" ? edit.id : undefined;
+  useLayoutEffect(() => {
+    const c = canvas?.current;
+    const f = field.current?.getBoundingClientRect();
+    const box = objectId ? c?.screenBounds(objectId) : null;
+    if (!f || !box) return setOverhang(0);
+    const next = Math.max(0, Math.ceil(box.top + box.height - f.bottom)) + (box.top + box.height > f.bottom ? 8 : 0);
+    setOverhang((was) => (was === next ? was : next));
+  }, [canvas, objectId, pos, zoom, holderHeight]);
+  // With a keyboard up, the view pans so the formula, its object and its menu sit in the visible area above it and
+  // beside any open drawer, and the editor follows the board as it moves.
+  useEffect(() => {
+    const c = canvas?.current;
+    const el = holder.current;
+    if (!c || !el || !keyboardInset) return;
+    let frame = 0;
+    const follow = (until: number) => {
+      const p = c.toClient(edit.position);
+      setPos((was) => (Math.abs(was.x - p.x) < 0.5 && Math.abs(was.y - p.y) < 0.5 ? was : p));
+      if (performance.now() < until) frame = requestAnimationFrame(() => follow(until));
+    };
+    const here = c.toClient(edit.position);
+    const size = el.getBoundingClientRect();
+    const object = objectId ? c.screenBounds(objectId) : null;
+    const box = {
+      left: Math.min(here.x, object?.left ?? here.x),
+      top: Math.min(here.y, object?.top ?? here.y),
+      right: Math.max(here.x + size.width, object ? object.left + object.width : 0),
+      bottom: Math.max(here.y + holderHeight, object ? object.top + object.height : 0),
+    };
+    const area = visibleBoardArea();
+    if (area && c.bringIntoView(box, area, { zoom: false })) follow(performance.now() + 700);
+    return () => cancelAnimationFrame(frame);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- when the keyboard comes or changes height
+  }, [keyboardInset, holderHeight]);
   const finished = useRef(false);
   const finishRef = useRef<(byKeyboard: boolean) => void>(() => {});
   const [openedAt] = useState(() => performance.now());
@@ -321,8 +364,8 @@ export function InlineMathEditor(props: {
           }
         }}
         style={{
-          left: at.x,
-          top: keyboardInset ? Math.min(at.y, window.innerHeight - keyboardInset - holderHeight - 8) : at.y,
+          left: pos.x,
+          top: keyboardInset ? Math.min(pos.y, window.innerHeight - keyboardInset - holderHeight - 8) : pos.y,
         }}
       >
         <math-field
@@ -340,7 +383,7 @@ export function InlineMathEditor(props: {
           data-typing-island=""
           className="flex flex-wrap items-center gap-(--mc-size-gap) rounded-(--mc-radius-lg) border border-solid border-line bg-bg p-1 shadow-(--mc-shadow)"
           // On a narrow screen it wraps rather than run off the edge.
-          style={{ maxWidth: Math.max(160, window.innerWidth - at.x - 8) }}
+          style={{ maxWidth: Math.max(160, window.innerWidth - pos.x - 8), marginTop: overhang || undefined }}
           onMouseDown={(e) => e.preventDefault()}
         >
           <MathInsertKeys target={() => field.current} graph={isGraph} />
