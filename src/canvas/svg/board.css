@@ -666,6 +666,11 @@ rect.mc-handle-dot {
   top: 0;
 }
 
+/* Not in the tile mode: the mat's ports aren't offered there (as with its handles). */
+[data-tile-mode] .mc-connect-points {
+  display: none;
+}
+
 .mc-connect-point {
   position: absolute;
   width: 0;

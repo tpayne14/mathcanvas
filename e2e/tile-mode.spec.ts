@@ -334,6 +334,16 @@ test("screenshots: the bank, a mat on the board", async ({ page }) => {
   // The board's own handles for the mat (resize corners, the rotation circle) are hidden in the mode, and the mode's
   // mat lies on the board's mat (the zoom and the card use the same room).
   await expect(page.locator(".mc-handles").first()).toBeHidden();
+  // No board handle, rotation handle or connection port dot shows on the mat in the mode.
+  await expect(page.locator(".mc-handle-dot:visible")).toHaveCount(0);
+  expect(
+    await page.evaluate(
+      () =>
+        [...document.querySelectorAll(".mc-connect-point, .mc-connect-mark")].filter((e) =>
+          e.checkVisibility({ visibilityProperty: true }),
+        ).length,
+    ),
+  ).toBe(0);
   const outline = (await page.locator(".mc-selection-outline").first().boundingBox())!;
   const card = (await page.getByTestId("tile-card").boundingBox())!;
   expect(Math.abs(outline.x - card.x)).toBeLessThan(3);
@@ -343,7 +353,11 @@ test("screenshots: the bank, a mat on the board", async ({ page }) => {
   // Zero pairs are a labelled button, unavailable until a pair touches.
   await expect(page.getByRole("button", { name: "Remove zero pairs" })).toHaveAttribute("aria-disabled", "true");
   await page.screenshot({ path: `${SHOTS}/2-tile-mode-bank.png` });
+  await page.screenshot({ path: `${SHOTS}/fix-corner-handle.png` });
   await page.getByRole("button", { name: "Done", exact: true }).click();
   await expect(mode(page)).toBeHidden();
+  // Outside the mode the mat's handles and ports are back.
+  await expect(page.locator(".mc-handle-dot").first()).toBeVisible();
+  await expect(page.locator(".mc-connect-point").first()).toBeAttached();
   await page.screenshot({ path: `${SHOTS}/1-board-mat.png` });
 });

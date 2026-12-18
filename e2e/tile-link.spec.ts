@@ -241,6 +241,16 @@ test.describe("the area frame (O5)", () => {
     await expect(page.getByTestId("tile-status")).toHaveText("Fill the rectangle");
     for (let i = 0; i < 6; i += 1) await bank(page, "one").click();
     await expect(page.getByTestId("tile-status")).toHaveText("(x + 2)(x + 3) = x² + 5x + 6");
+    // No board handle, rotation handle or connection port dot on the mat while the mode is open.
+    // (Counted by what is rendered: a port is a zero-size box that Playwright's own "visible" skips.)
+    const shown = () =>
+      page.evaluate(
+        () =>
+          [...document.querySelectorAll(".mc-handle-dot, .mc-connect-point, .mc-connect-mark")].filter((e) =>
+            e.checkVisibility({ visibilityProperty: true }),
+          ).length,
+      );
+    expect(await shown()).toBe(0);
     await page.screenshot({ path: `${SHOTS}/o5-area-frame-filled.png` });
     await page.keyboard.press("Escape");
     await expect(page.locator('[data-part="mat-note"]')).toHaveText("(x + 2)(x + 3) = x² + 5x + 6");
