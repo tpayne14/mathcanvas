@@ -50,6 +50,8 @@ After Track N, Phase 3 stays on hold until the owner finishes testing; the worke
 
 ## Done
 
+- **Schedules stopped (owner, 19 December 2026):** the hourly Sonnet worker wake-up and the daily Opus planner check-in are switched off (disabled, not deleted). The owner starts sessions by hand from now on; nothing runs on its own. Session https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL
+
 - **Republished the teacher page for grid math (2.27 Done)**, 18 December 2026. The prototype did not change. Session https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL
 
 - **Track P, grid math (2.27, the owner's ModMath wish, T40)**, 18 December 2026 (session https://claude.ai/code/session_01DrsTcgVg3kd89gcrtD5GRr): a Grid math tool that writes math in the board grid's boxes, one term or sign to a box (typing, widening, fractions, words, a highlighted row and box, box-by-box reading, color-coded terms, print with faint boxes); terms moved by dragging or by pick up and place with the keyboard, switches, dwell or voice; a sum dictated into boxes; Put in grid boxes and Make an equation; a row wired to a graph. Checked with only a switch, only dwell, only voice and only the keyboard, and with axe in every theme at Largest. Steps P1 to P6 in [`phase2-plan.md`](../phase2-plan.md).
