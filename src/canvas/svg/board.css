@@ -247,6 +247,7 @@ rect.mc-handle-dot {
 }
 
 [data-tile-mode] .mc-handles,
+[data-object-mode] .mc-handles,
 .mc-board:not([data-tool="select"]) .mc-handles,
 .mc-board[data-moving] .mc-handles {
   visibility: hidden;
@@ -667,7 +668,8 @@ rect.mc-handle-dot {
 }
 
 /* Not in the tile mode: the mat's ports aren't offered there (as with its handles). */
-[data-tile-mode] .mc-connect-points {
+[data-tile-mode] .mc-connect-points,
+[data-object-mode] .mc-connect-points {
   display: none;
 }
 

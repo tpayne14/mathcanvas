@@ -57,6 +57,9 @@ function TooltipWithWords({ label, shortcut, placement = "top", children }: Tool
   }, []);
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
+  // A control whose menu is open (aria-expanded) has no tooltip: it would cover the menu's items.
+  const expanded = children.props["aria-expanded"] === true || children.props["aria-expanded"] === "true";
+
   // Escape hides it, wherever the focus is (without stopping what Escape does elsewhere).
   useEffect(() => {
     if (!anchor) return;
@@ -98,6 +101,7 @@ function TooltipWithWords({ label, shortcut, placement = "top", children }: Tool
 
   const show = (el: HTMLElement, delay: number) => {
     window.clearTimeout(timer.current);
+    if (expanded) return;
     if (delay <= 0) setAnchor(el);
     else timer.current = window.setTimeout(() => setAnchor(el), delay);
   };
@@ -148,7 +152,7 @@ function TooltipWithWords({ label, shortcut, placement = "top", children }: Tool
   return (
     <>
       {trigger}
-      {anchor
+      {anchor && !expanded
         ? createPortal(
             <div
               ref={tip}

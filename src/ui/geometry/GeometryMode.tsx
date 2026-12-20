@@ -648,6 +648,13 @@ export function GeometryMode({ geometry, actions, dark, onClose, canvas, read, h
 
   // ------------------------------------------------------------ layout
 
+  // The geometry's board handles (resize, rotate) and ports are hidden while the mode is open.
+  useEffect(() => {
+    const region = document.getElementById("canvas-region");
+    region?.setAttribute("data-object-mode", "");
+    return () => region?.removeAttribute("data-object-mode");
+  }, []);
+
   useEffect(() => {
     const el = stage.current;
     if (!el) return;

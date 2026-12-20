@@ -76,11 +76,18 @@ export function FigureMenu({
   // bar's own size, so opening it never moves the bar (the owner's report).
   const morePanel = useRef<HTMLDivElement>(null);
   const [moreAbove, setMoreAbove] = useState(false);
+  // The most height the panel may take: the room on the side it opens to (below or above the bar), so its last
+  // row is reached by scrolling inside it, never cut off by the window's edge.
+  const [moreRoom, setMoreRoom] = useState<number | null>(null);
   useLayoutEffect(() => {
     if (!more || !menu.current || !morePanel.current) return;
     const bar = menu.current.getBoundingClientRect();
-    const room = window.innerHeight - bar.bottom - 8 - 8;
-    setMoreAbove(room < morePanel.current.offsetHeight && bar.top - 16 > room);
+    const below = window.innerHeight - bar.bottom - 8 - 8;
+    const over = bar.top - 8 - 8;
+    const natural = morePanel.current.firstElementChild?.scrollHeight ?? 0;
+    const up = natural > below && over > below;
+    setMoreAbove(up);
+    setMoreRoom(Math.max(120, Math.floor(up ? over : below)));
   }, [more, menu, at.left, at.top]);
   // A press anywhere outside the More panel closes it (the bar's other buttons and empty edge too), not only a
   // press outside the whole menu; the More button itself toggles it.
@@ -265,13 +272,15 @@ export function FigureMenu({
       {more ? (
         <div
           ref={morePanel}
+          data-testid="figure-more-wrap"
+          style={moreRoom ? { maxHeight: moreRoom } : undefined}
           className={`absolute inset-x-0 mx-auto flex w-full max-w-[300px] max-md:max-w-none ${moreAbove ? "bottom-full mb-2" : "top-full mt-2"}`}
         >
           <ModePanel
             title={`More options for ${name}`}
             testId="figure-more"
             onClose={() => setMore(false)}
-            className="max-h-[50vh] overflow-y-auto"
+            className="overflow-y-auto"
           >
             {/* Only a shape with an inside can be filled, and a point has no line to dash. */}
             {fillable

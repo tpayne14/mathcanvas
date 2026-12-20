@@ -9,7 +9,7 @@ import {
   Image as ImageIcon,
   Layers,
 } from "lucide-react";
-import { useId, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { DEFAULT_BOX_SIZE, DEFAULT_GEOMETRY_SIZE, DEFAULT_GRAPH_SIZE, DEFAULT_LINE_LENGTH } from "../doc/factories";
 import { TEMPLATES, templateInfo, type TemplateId } from "../doc/templates";
 import { WORKSHEET_MAX_BYTES, WORKSHEET_MAX_SHEETS, worksheetRefusal } from "../doc/worksheet";
@@ -179,6 +179,13 @@ function AddForm({
 }: Pick<AddObjectDialogProps, "onAdd" | "defaultPosition"> & { onKind(adds: string): void }) {
   const textId = useId();
   const [kind, setKind] = useState<AddKind>("text");
+  // The form starts fresh as Text each time the dialog opens, so the button's words must start there too.
+  useEffect(() => {
+    onKind("text");
+    // Focus goes to the chosen tile, so the focus ring and the chosen fill are on the same one.
+    const frame = requestAnimationFrame(() => document.getElementById("add-kind-text")?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [onKind]);
   const [text, setText] = useState("");
   const [latex, setLatex] = useState("");
   const mathField = useRef<MathfieldElement | null>(null);
