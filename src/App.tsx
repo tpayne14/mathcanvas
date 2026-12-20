@@ -723,6 +723,8 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
       if (e.key.toLowerCase() === "m" && e.target instanceof Element && e.target.closest(".mc-function-label")) return;
       const target = e.target instanceof Element ? e.target : null;
       const inCanvas = Boolean(target?.closest("#canvas-region"));
+      // Geometry mode has its own letter keys (S, M, L, A…): its panels' switches and choices must not hand them to the board.
+      if (target?.closest("[data-testid=geometry-mode]")) return;
       if (!inCanvas && !target?.closest("header, [data-floating-bar]") && target !== document.body) return;
       const letters = useSettings.getState().letterShortcuts;
       // I: the selected graph in Interactive graphing, or the selected geometry in Geometry mode.
@@ -1545,12 +1547,6 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     { label: "Save file", icon: <Download size={20} />, onSelect: onExport },
     { label: "Print or save as PDF", icon: <Printer size={20} />, onSelect: () => setPrintOpen("board"), dialog: true },
     {
-      label: "Print as a worksheet",
-      icon: <Printer size={20} />,
-      onSelect: () => setPrintOpen("worksheet"),
-      dialog: true,
-    },
-    {
       label: "Settings",
       icon: <Settings size={20} />,
       onSelect: () => setSettingsOpen(true),
@@ -2261,7 +2257,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
         open={printOpen !== false}
         worksheet={printOpen === "worksheet"}
         onClose={() => setPrintOpen(false)}
-        onPrint={(scope) => doPrint(scope, printOpen === "worksheet")}
+        onPrint={doPrint}
         pageCount={pages.length}
       />
       <AddObjectDialog open={addOpen} onClose={() => setAddOpen(false)} onAdd={onAdd} defaultPosition={addPosition} />

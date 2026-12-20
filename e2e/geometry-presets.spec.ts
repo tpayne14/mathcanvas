@@ -43,11 +43,23 @@ async function newGeometry(page: Page) {
   await expect(mode(page).locator("[data-zooming]")).toHaveCount(0);
 }
 
+/** Shows the More shapes tab a shape is on. */
+async function pickTab(page: Page, name: string | RegExp) {
+  const n = String(name);
+  const tab = /Square|Rectangle|Rhombus|Parallelogram|Trapezoid|Kite/.test(n)
+    ? "Quadrilaterals"
+    : /gon$/.test(n)
+      ? "Polygons"
+      : "Triangles";
+  await more(page).getByRole("radio", { name: tab }).click();
+}
+
 /** A preset from More shapes, by its button's name. */
 async function addPreset(page: Page, name: string | RegExp) {
   await openMoreShapes(page);
   await expect(more(page)).toBeVisible();
-  await more(page).getByRole("button", { name }).click();
+  await pickTab(page, name);
+  await more(page).getByRole("button", { name, exact: true }).click();
 }
 
 test.describe("Geometry mode: presets, resets and whole sides", () => {
@@ -142,7 +154,7 @@ test.describe("Geometry mode: presets, resets and whole sides", () => {
   }) => {
     await openApp(page);
     await newGeometry(page);
-    await addPreset(page, "Rectangle…");
+    await addPreset(page, "Rectangle");
     await expect(chips(page)).toBeVisible();
     await expect(chips(page).getByLabel("Width")).toBeFocused();
     await chips(page).getByLabel("Width").fill("5");
@@ -180,7 +192,7 @@ test.describe("Geometry mode: presets, resets and whole sides", () => {
   }) => {
     await openApp(page);
     await newGeometry(page);
-    await addPreset(page, "Right triangle…");
+    await addPreset(page, "Right triangle");
     await expect(chips(page).getByTestId("pythagorean")).toHaveText("Hypotenuse 5");
     await chips(page).getByLabel("Leg").first().fill("4");
     await chips(page).getByLabel("Leg").nth(1).fill("5");
@@ -218,10 +230,14 @@ test.describe("Geometry mode: presets, resets and whole sides", () => {
     await page.keyboard.press("6");
     await expect(more(page)).toBeVisible();
     await expect(more(page).getByRole("button", { name: "Right triangle 3-4-5" })).toBeFocused();
-    for (const group of ["Right triangles", "Triangles", "Quadrilaterals", "Regular polygons"])
-      await expect(more(page).getByRole("group", { name: group, exact: true })).toBeVisible();
+    for (const tab of ["Triangles", "Quadrilaterals", "Polygons"])
+      await expect(more(page).getByRole("radio", { name: tab })).toBeVisible();
     await expectAccessible(page, testInfo, "more shapes");
-    await more(page).getByRole("button", { name: "Octagon…" }).press("Enter");
+    // Arrow keys move between the tiles.
+    await page.keyboard.press("ArrowRight");
+    await expect(more(page).getByRole("button", { name: "Right triangle 6-8-10" })).toBeFocused();
+    await more(page).getByRole("radio", { name: "Polygons" }).click();
+    await more(page).getByRole("button", { name: "Octagon", exact: true }).press("Enter");
     await expect(chips(page)).toBeVisible();
     await expect(chips(page).getByLabel("Side")).toBeFocused();
     await expectAccessible(page, testInfo, "preset sizes");

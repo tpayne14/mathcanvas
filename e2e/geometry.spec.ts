@@ -392,9 +392,13 @@ test.describe("Geometry mode", () => {
     await openApp(page);
     await newGeometry(page);
     await openSnapPanel(page);
-    await expect(page.getByTestId("geometry-text-size")).toHaveValue("18");
-    await page.getByTestId("geometry-text-size").selectOption("24");
-    await expect(page.getByTestId("geometry-text-size")).toHaveValue("24");
+    await expect(
+      page.getByTestId("geometry-text-size").getByRole("radio", { name: "Medium", exact: true }),
+    ).toBeChecked();
+    await page.getByTestId("geometry-text-size").getByRole("radio", { name: "Large", exact: true }).click();
+    await expect(
+      page.getByTestId("geometry-text-size").getByRole("radio", { name: "Large", exact: true }),
+    ).toBeChecked();
     await page.getByRole("button", { name: "Done" }).click();
     await expect(mode(page)).toHaveCount(0);
 
@@ -408,13 +412,17 @@ test.describe("Geometry mode", () => {
     };
     await startAnother(1);
     await openSnapPanel(page);
-    await expect(page.getByTestId("geometry-text-size")).toHaveValue("24");
-    await page.getByTestId("geometry-text-size").selectOption("14");
+    await expect(
+      page.getByTestId("geometry-text-size").getByRole("radio", { name: "Large", exact: true }),
+    ).toBeChecked();
+    await page.getByTestId("geometry-text-size").getByRole("radio", { name: "Small", exact: true }).click();
     await page.getByRole("button", { name: "Done" }).click();
     await expect(mode(page)).toHaveCount(0);
     await startAnother(1);
     await openSnapPanel(page);
-    await expect(page.getByTestId("geometry-text-size")).toHaveValue("14");
+    await expect(
+      page.getByTestId("geometry-text-size").getByRole("radio", { name: "Small", exact: true }),
+    ).toBeChecked();
   });
 
   test("on a phone the shapes are along the bottom, and it passes axe in the dark theme", async ({

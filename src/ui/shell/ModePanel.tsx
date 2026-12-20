@@ -1,4 +1,5 @@
 import type { KeyboardEvent, ReactNode, RefObject } from "react";
+import { CloseButton } from "../base/CloseButton";
 import { ISLAND } from "../base/styles";
 
 /**
@@ -14,6 +15,7 @@ export function ModePanel({
   returnFocus,
   testId,
   className = "",
+  largeTitle = false,
   ...rest
 }: {
   title: ReactNode;
@@ -22,6 +24,8 @@ export function ModePanel({
   returnFocus?: RefObject<HTMLElement | null>;
   testId?: string;
   className?: string;
+  /** A 20 px bold title with a Close button beside it, in place of the small muted caption. */
+  largeTitle?: boolean;
 } & Record<`data-${string}`, string | undefined>) {
   const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
     if (e.key !== "Escape" || !onClose) return;
@@ -40,7 +44,22 @@ export function ModePanel({
       onKeyDown={onKeyDown}
       className={`${ISLAND} pointer-events-auto flex-col items-stretch gap-3 p-3 w-full max-w-[300px] max-md:max-w-none ${className}`}
     >
-      <h3 className="text-(length:--mc-text-sm) text-muted">{title}</h3>
+      {largeTitle ? (
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-(length:--mc-text-lg) font-bold">{title}</h3>
+          {onClose ? (
+            <CloseButton
+              aria-label={`Close ${typeof title === "string" ? title.toLowerCase() : "panel"}`}
+              onClick={() => {
+                onClose();
+                returnFocus?.current?.focus();
+              }}
+            />
+          ) : null}
+        </div>
+      ) : (
+        <h3 className="text-(length:--mc-text-sm) text-muted">{title}</h3>
+      )}
       {children}
     </section>
   );
