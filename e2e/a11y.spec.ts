@@ -1,10 +1,12 @@
 import { expect, test } from "./test";
 import {
   addWithKeyboard,
+  boardPanelButton,
   chooseFromMenu,
   expectAccessible,
   mathOnBoard,
   openApp,
+  openDetails,
   outlineItems,
   openSettings,
 } from "./helpers";
@@ -37,6 +39,7 @@ test.describe("axe: no serious or critical violations", () => {
       await addWithKeyboard(page, { kind: "Arrow" });
       await expect(outlineItems(page)).toHaveCount(3);
       await outlineItems(page).nth(1).click();
+      await openDetails(page);
       await expect(page.getByRole("heading", { name: /^Details: Rectangle 1/ })).toBeVisible();
       await expectAccessible(page, testInfo, `objects-${theme}`);
     });
@@ -46,6 +49,7 @@ test.describe("axe: no serious or critical violations", () => {
       await setTheme(page, theme);
       await openApp(page);
       await addWithKeyboard(page, { kind: "Formula", latex: "x^2+3x=10", x: 0, y: 0 });
+      await openDetails(page);
       await expect(page.locator("#details-region math-field")).toBeVisible();
       await expectAccessible(page, testInfo, `equation-${theme}`);
       await addWithKeyboard(page, { kind: "Graph", latex: "y=mx+b", x: 300, y: 0 });
@@ -147,10 +151,9 @@ test.describe("axe: no serious or critical violations", () => {
     await expectAccessible(page, testInfo, "shortcuts-dialog");
   });
 
-  test("menu open, drawers closed", async ({ page }, testInfo) => {
+  test("menu open, Board panel closed", async ({ page }, testInfo) => {
     await openApp(page);
-    await page.getByRole("button", { name: "List", exact: true }).click();
-    await page.getByRole("button", { name: "Details", exact: true }).click();
+    await boardPanelButton(page).click();
     await page.getByRole("button", { name: "Menu", exact: true }).click();
     await expect(page.getByRole("button", { name: "Save file" })).toBeVisible();
     await expectAccessible(page, testInfo, "menu-folded");
@@ -161,20 +164,20 @@ test.describe("axe: no serious or critical violations", () => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Oval" });
     await expectAccessible(page, testInfo, "phone");
-    // On a phone the drawers start closed and one covers the board when opened.
-    // On a phone List and Details are in the Display panel.
+    // On a phone the Board panel starts closed and covers the board when opened.
+    // On a phone its button is in the Display panel.
     await page.getByRole("button", { name: "Settings", exact: true }).click();
-    const list = page.getByRole("group", { name: "Panels" }).getByRole("button", { name: "List", exact: true });
+    const list = page.getByRole("group", { name: "Panels" }).getByRole("button", { name: "Board panel", exact: true });
     // The panel is over the floating zoom buttons: nothing of them is on top of its buttons.
     const topmost = await list.evaluate((el) => {
       const r = el.getBoundingClientRect();
       return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
     });
-    expect(topmost, "the List button is covered").toBe(true);
+    expect(topmost, "the Board panel button is covered").toBe(true);
     await list.click();
     await expect(outlineItems(page)).toHaveCount(1);
     await expectAccessible(page, testInfo, "phone-outline");
-    await page.locator("#list-drawer").getByRole("button", { name: "Close" }).click();
+    await page.locator("#board-panel").getByRole("button", { name: "Close" }).click();
     await expect(page.getByRole("button", { name: "Settings", exact: true })).toBeFocused();
   });
 });
@@ -234,6 +237,7 @@ test.describe("axe: the Phase 1 shell", () => {
       await page.getByRole("button", { name: "Done", exact: true }).click();
 
       await addWithKeyboard(page, { kind: "Formula", latex: "2x+3=7", x: 200, y: 20 });
+      await openDetails(page);
       await page.locator("#details-region").getByRole("button", { name: "Start step by step", exact: true }).click();
       await expect(page.getByTestId("solve-steps")).toBeVisible();
       await expectAccessible(page, testInfo, `solving-in-place-${theme}`);
@@ -332,13 +336,11 @@ test.describe("layout and targets", () => {
     expect(tools.y).toBeGreaterThan(canvas.y + view.height / 2);
   });
 
-  test("the List and Details drawers close, stay closed, and open from their buttons, F6 and the skip link", async ({
-    page,
-  }) => {
+  test("the Board panel closes, stays closed, and opens from its button and the skip link", async ({ page }) => {
     await openApp(page);
-    const list = page.getByRole("button", { name: "List", exact: true });
+    const list = boardPanelButton(page);
     await expect(list).toHaveAttribute("aria-expanded", "true");
-    await page.locator("#list-drawer").getByRole("button", { name: "Close" }).click();
+    await page.locator("#board-panel").getByRole("button", { name: "Close" }).click();
     await expect(page.locator("#outline-region")).toHaveCount(0);
     await expect(list).toBeFocused();
     await expect(list).toHaveAttribute("aria-expanded", "false");
@@ -349,13 +351,13 @@ test.describe("layout and targets", () => {
     // The List button opens it again and moves focus in.
     await list.click();
     await expect(page.locator("#outline-region")).toBeVisible();
-    await page.locator("#list-drawer").getByRole("button", { name: "Close" }).click();
+    await page.locator("#board-panel").getByRole("button", { name: "Close" }).click();
 
     // The skip link opens it too.
     await page.getByRole("link", { name: "Skip to outline" }).focus();
     await page.keyboard.press("Enter");
     await expect(page.locator("#outline-region")).toBeFocused();
-    // Escape inside a drawer closes it.
+    // Escape inside the panel closes it.
     await page.keyboard.press("Escape");
     await expect(page.locator("#outline-region")).toHaveCount(0);
   });
@@ -367,6 +369,7 @@ test.describe("layout and targets", () => {
     await addWithKeyboard(page, { kind: "Text", text: "A sentence much too long to fit on one line of the outline" });
     await addWithKeyboard(page, { kind: "Graph", latex: "y=ax^2+bx+c" });
     await outlineItems(page).last().click();
+    await page.getByRole("tab", { name: "Details" }).click();
     await expect(page.locator("#details-region")).toContainText("Graph 1");
 
     /** How far the page reaches past the window, and anything around the canvas scrolled away from 0. */
@@ -380,7 +383,7 @@ test.describe("layout and targets", () => {
         return { right: html.scrollWidth - html.clientWidth, below: html.scrollHeight - html.clientHeight, scrolled };
       });
     const still = { right: 0, below: 0, scrolled: [] };
-    const sidebar = page.locator("#details-drawer > div").last();
+    const sidebar = page.locator("#details-region");
     const scrollsInside = () =>
       sidebar.evaluate((el) => ({
         down: el.scrollHeight > el.clientHeight,
@@ -390,14 +393,15 @@ test.describe("layout and targets", () => {
     expect(await shift()).toEqual(still);
     expect(await scrollsInside()).toEqual({ down: true, sideways: false });
 
-    // Closed and opened again with its button.
-    await page.getByRole("button", { name: "List", exact: true }).click();
-    await page.getByRole("button", { name: "List", exact: true }).click();
+    // Closed and opened again with its button, on the tab it was on.
+    await boardPanelButton(page).click();
+    await boardPanelButton(page).click();
+    await page.getByRole("tab", { name: /^List/ }).click();
     await expect(page.locator("#outline-region")).toBeVisible();
     expect(await shift()).toEqual(still);
 
     // With the skip link, which moves focus into it.
-    await page.getByRole("button", { name: "List", exact: true }).click();
+    await boardPanelButton(page).click();
     await page.getByRole("link", { name: "Skip to outline" }).focus();
     await page.keyboard.press("Enter");
     await expect(page.locator("#outline-region")).toBeFocused();
@@ -406,8 +410,8 @@ test.describe("layout and targets", () => {
     // Moving through the outline and the details scrolls only the sidebar.
     await outlineItems(page).first().focus();
     await page.keyboard.press("End");
-    // The drawers are never open together (T24): opening Details closes the List.
-    await page.getByRole("button", { name: "Details", exact: true }).click();
+    // The List and Details are two tabs: Details hides the List.
+    await page.getByRole("tab", { name: "Details" }).click();
     await expect(page.locator("#outline-region")).toBeHidden();
     await page.locator("#details-region math-field").first().focus();
     expect(await shift()).toEqual(still);

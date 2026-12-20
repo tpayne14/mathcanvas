@@ -200,8 +200,8 @@ const PREVIOUS = { label: "Previous page", shortcut: "Alt + Page Up", keys: "Alt
 const NEXT = { label: "Next page", shortcut: "Alt + Page Down", keys: "Alt+PageDown" };
 
 /**
- * The page switcher at the bottom left of the board, beside the zoom bar, on a board with more than one page
- * (roadmap 2.12, Track D step D1): Previous page, a menu of what can be done to the page being looked at, Next
+ * The page switcher at the bottom left of the board, beside the zoom bar, on every board (roadmap 2.12, Track D
+ * step D1; a one-page board's has Add a page and Name this page, since the List's pages panel went in Track Q, Q5): Previous page, a menu of what can be done to the page being looked at, Next
  * page. Each is a button of the usual size, so keys, switch scanning and dwell reach it, and none needs a drag.
  * Going to a page by its number is the List drawer's list, "go to page 3" said or typed, and the keys Alt + Page
  * Down and Alt + Page Up.
@@ -212,10 +212,27 @@ export function PageBar(props: PageControlsProps) {
   const [templating, setTemplating] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const teacher = useSettings((s) => s.mode) === "teacher";
-  if (pages.length < 2) return null;
   const { at, label, place, name } = describePage(props);
+  // On a one-page board there is nothing to go to, move or delete, and Add a page is how the second page is made (the
+  // List no longer has the pages panel; Q7 redesigns this bar).
+  const only = pages.length < 2;
   const items: MenuItem[] = [
-    { label: "Add a page", icon: <FilePlus2 size={18} />, onSelect: () => void actions.addPage() },
+    // Every page by number and name, the one being looked at checked: the way to a page by its number now that the
+    // List no longer has the pages panel (Q7 shapes this menu).
+    ...(only
+      ? []
+      : pages.map((p, i) => ({
+          label: listName(pages, i),
+          checked: p.id === props.current,
+          data: { "data-page-item": String(i + 1) } as Record<`data-${string}`, string>,
+          onSelect: () => void actions.goToPage(p.id),
+        }))),
+    {
+      label: "Add a page",
+      icon: <FilePlus2 size={18} />,
+      groupStart: pages.length > 1,
+      onSelect: () => void actions.addPage(),
+    },
     ...(teacher
       ? [
           { label: "New page from template…", icon: <Layers size={18} />, onSelect: () => setTemplating(true) },
@@ -227,9 +244,17 @@ export function PageBar(props: PageControlsProps) {
         ]
       : []),
     { label: "Name this page", icon: <Pencil size={18} />, onSelect: () => setRenaming(true) },
-    { label: "Move this page earlier", disabled: at === 0, onSelect: () => void actions.movePage(at) },
-    { label: "Move this page later", disabled: at === pages.length - 1, onSelect: () => void actions.movePage(at + 2) },
-    { label: "Delete this page", icon: <Trash2 size={18} />, onSelect: () => setDeleting(true) },
+    ...(only
+      ? []
+      : [
+          { label: "Move this page earlier", disabled: at === 0, onSelect: () => void actions.movePage(at) },
+          {
+            label: "Move this page later",
+            disabled: at === pages.length - 1,
+            onSelect: () => void actions.movePage(at + 2),
+          },
+          { label: "Delete this page", icon: <Trash2 size={18} />, onSelect: () => setDeleting(true) },
+        ]),
   ];
   return (
     <div className={ISLAND} data-testid="page-bar">

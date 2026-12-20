@@ -9,6 +9,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
+import { Check } from "lucide-react";
 import { Button, type ButtonProps, type ButtonVariant } from "./Button";
 import { isUnavailable, setRef, stepIndex, type Labelled } from "./behaviour";
 import { ICON } from "./styles";
@@ -25,6 +26,8 @@ export type MenuItem = {
   disabled?: boolean;
   /** Its keyboard shortcut, shown at the end in words ("Ctrl + D") and given as aria-keyshortcuts. */
   shortcut?: { label: string; keys: string };
+  /** One choice of several (a sort order): the chosen one is checked. Makes the item a `menuitemradio`. */
+  checked?: boolean;
   /** Starts a new group: a line above it (ContextMenu only). */
   groupStart?: boolean;
   /** `data-*` attributes for the item (a hook for specs, such as `data-solve-take-back`). */
@@ -40,6 +43,8 @@ export type MenuProps = Omit<
     items: readonly MenuItem[];
     /** The trigger's look, as Button's. */
     variant?: ButtonVariant;
+    /** What an icon-only trigger's tooltip says when that is more than its aria-label, as Button's. */
+    tooltip?: string;
     /** Which edge of the trigger the menu lines up with: its start (default) or its end, as the More menu. */
     align?: "start" | "end";
     // The menu sets these itself. Hyphenated props escape the excess-property check, so refused by name.
@@ -54,9 +59,10 @@ type Opening = "first" | "last";
 /**
  * A list of actions that opens from a button (docs/design-system.md, section 9), following the WAI-ARIA
  * menu button pattern. The trigger is a Button with aria-haspopup="menu", aria-expanded and, while open,
- * aria-controls; the popup is `role="menu"`, named by the trigger, holding `role="menuitem"` buttons.
+ * aria-controls; the popup is `role="menu"`, named by the trigger, holding `role="menuitem"` buttons (or
+ * `menuitemradio`, checked, for one choice of several such as a sort order: set `checked` on every item).
  *
- * Only `menuitem`: section 9 calls a menu a list of actions. Settings that are on or off or one of several
+ * Mostly `menuitem`: section 9 calls a menu a list of actions. Settings that are on or off or one of several
  * (the prototype's Aa menu: switches and button sizes) aren't actions, and a `role="menu"` can't hold a
  * switch or a radio group; they belong in a popover of Switch and SegmentedControl, not here.
  *
@@ -258,13 +264,14 @@ export function Menu(props: MenuProps) {
                   itemEls.current[index] = el;
                 }}
                 type="button"
-                role="menuitem"
+                role={item.checked === undefined ? "menuitem" : "menuitemradio"}
+                aria-checked={item.checked}
                 tabIndex={-1}
                 aria-disabled={item.disabled || undefined}
                 aria-keyshortcuts={item.shortcut?.keys}
                 {...item.data}
                 onClick={() => choose(index)}
-                className={`${MENU_ITEM} ${dangerous(item.label) ? "text-danger" : ""}`}
+                className={`${MENU_ITEM} ${dangerous(item.label) ? "text-danger!" : ""}`}
               >
                 {item.icon ? (
                   <span aria-hidden="true" className={ICON}>
@@ -272,6 +279,7 @@ export function Menu(props: MenuProps) {
                   </span>
                 ) : null}
                 {item.label}
+                {item.checked ? <Check size={18} aria-hidden="true" className="ms-auto" /> : null}
                 {item.shortcut ? (
                   <span aria-hidden="true" className={MENU_KEY}>
                     {item.shortcut.label}

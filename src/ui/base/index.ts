@@ -11,3 +11,5 @@ export { Dialog, type DialogProps } from "./Dialog";
 export { Drawer, type DrawerProps } from "./Drawer";
 export { Tooltip, TOOLTIP_DELAY_MS, type TooltipProps } from "./Tooltip";
 export { CloseButton, type CloseButtonProps } from "./CloseButton";
+export { Tabs, type TabOption, type TabsProps } from "./Tabs";
+export { tabId, tabPanelId } from "./tabIds";

@@ -37,6 +37,12 @@ export const BUTTON_SIZES: readonly { value: ButtonSize; label: string; hint: st
 
 const isButtonSize = (value: unknown): value is ButtonSize => BUTTON_SIZES.some((s) => s.value === value);
 
+/** The Board panel (Track Q, Q5): one floating panel with a List tab and a Details tab. Closed by default. */
+export interface BoardPanelState {
+  open: boolean;
+  tab: "list" | "details";
+}
+
 export interface SettingsValues {
   theme: ThemeSetting;
   font: FontSetting;
@@ -63,16 +69,14 @@ export interface SettingsValues {
   solveHints: boolean;
   /** The old sidebar (before the List and Details drawers); kept so settings saved with it still load. */
   sidebarOpen: boolean;
-  /** The List drawer (the outline) is open (on wide screens). Closed by default. */
-  listOpen: boolean;
+  /** The Board panel (the list and the details of what's on the board): open or not, and which tab it shows. */
+  boardPanel: BoardPanelState;
   /** The course workspace whose tools the dock shows after the everyday ones ("all": every tool). */
   workspace: string;
   /** Who is using the board: a student (Simple view) or a teacher (Advanced view, and the Class button). */
   mode: "student" | "teacher";
   /** Simple: the contextual bar's main actions and More. Advanced: all of its controls. */
   view: "simple" | "advanced";
-  /** The Details drawer is open (on wide screens). Closed by default. */
-  detailsOpen: boolean;
   /** How big buttons and fields are: 40, 56 or 64 pixels. Set from Aa and Settings → Look and text (Accessible sizes, Largest). */
   buttonSize: ButtonSize;
   /**
@@ -211,11 +215,10 @@ const BASE_SETTINGS: Omit<SettingsValues, "profiles" | "activeProfile" | "noProf
   solveMarks: true,
   solveHints: true,
   sidebarOpen: false,
-  listOpen: false,
+  boardPanel: { open: false, tab: "list" },
   workspace: "all",
   view: "advanced",
   mode: "student",
-  detailsOpen: false,
   buttonSize: "compact",
   stylusOnly: false,
   boardGrid: false,
@@ -328,18 +331,10 @@ export const useSettings = create<SettingsState>()(
     }),
     {
       name: "mathcanvas-settings",
-      version: 23,
+      version: 24,
       storage: createJSONStorage(() => localStorage),
       migrate: migrateSettings,
-      // The List and Details drawers are never open together (T24): a saved state with both open keeps the List.
-      merge: (persisted, current) => {
-        const merged = { ...current, ...(persisted as Partial<SettingsValues>) };
-        // Only the end-to-end test build, which asks for it, may keep both open: most of its older tests start with
-        // both drawers showing. The shipped app never does.
-        const e2eKeepsBoth =
-          import.meta.env.MODE === "e2e" && (persisted as { e2eBothDrawers?: boolean } | null)?.e2eBothDrawers;
-        return e2eKeepsBoth ? merged : oneDrawerOnly(merged);
-      },
+      merge: (persisted, current) => ({ ...current, ...(persisted as Partial<SettingsValues>) }),
       // Only the values, not the actions.
       partialize: (state): SettingsValues =>
         Object.fromEntries(
@@ -348,11 +343,6 @@ export const useSettings = create<SettingsState>()(
     },
   ),
 );
-
-/** T24: the List and Details drawers are never open together. With both saved open, only the List stays open. */
-export function oneDrawerOnly<T extends { listOpen: boolean; detailsOpen: boolean }>(values: T): T {
-  return values.listOpen && values.detailsOpen ? { ...values, detailsOpen: false } : values;
-}
 
 /** Remembers the text size just chosen for a kind of object, for the next new one of that kind. */
 export function rememberTextSize(kind: TextSizeKind, size: number): void {
@@ -532,6 +522,23 @@ export function migrateSettings(persisted: unknown, version: number): Partial<Se
   // Version 23 added the settings "No profile" goes back to (null until a profile is chosen): settings saved before
   // have none. A saved value that is not a set of settings is dropped, and one that is keeps only accommodation fields.
   if (version < 23) delete (stored as { noProfileSettings?: unknown }).noProfileSettings;
+  // Version 24 replaced the List and Details drawers with one Board panel (Track Q, Q5): whichever drawer was open
+  // (the List, if somehow both) is the panel open on that tab. A saved panel that isn't one is dropped.
+  const old = stored as { listOpen?: unknown; detailsOpen?: unknown; e2eBothDrawers?: unknown };
+  if (version < 24) {
+    if (old.listOpen === true) stored.boardPanel = { open: true, tab: "list" };
+    else if (old.detailsOpen === true) stored.boardPanel = { open: true, tab: "details" };
+    delete old.listOpen;
+    delete old.detailsOpen;
+    delete old.e2eBothDrawers;
+  }
+  if ("boardPanel" in stored) {
+    const panel = stored.boardPanel as Partial<BoardPanelState> | null | undefined;
+    stored.boardPanel =
+      panel && typeof panel.open === "boolean" && (panel.tab === "list" || panel.tab === "details")
+        ? { open: panel.open, tab: panel.tab }
+        : DEFAULT_SETTINGS.boardPanel;
+  }
   if ("noProfileSettings" in stored) {
     const saved = stored.noProfileSettings as unknown;
     if (saved && typeof saved === "object" && !Array.isArray(saved))

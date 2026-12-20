@@ -81,9 +81,7 @@ export function Inspector({
         <h2 id="details-heading" className="sr-only">
           Details
         </h2>
-        <p className="m-0 text-muted">
-          Select an object in the outline or on the canvas to see and change its details.
-        </p>
+        <p className="m-0 text-muted">Choose something on the board or in the list to see its details.</p>
       </section>
     );
   }

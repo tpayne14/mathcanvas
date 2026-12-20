@@ -28,7 +28,11 @@ async function seedEyeGaze(page: Page, drawers: boolean) {
     ([values, open]) => {
       const key = "mathcanvas-settings";
       const saved = JSON.parse(localStorage.getItem(key) ?? '{"state":{},"version":22}');
-      saved.state = { ...saved.state, ...(values as object), ...(open ? { listOpen: true, detailsOpen: true } : {}) };
+      saved.state = {
+        ...saved.state,
+        ...(values as object),
+        ...(open ? { boardPanel: { open: true, tab: "list" } } : {}),
+      };
       saved.version = 22;
       localStorage.setItem(key, JSON.stringify(saved));
     },

@@ -26,6 +26,16 @@ export type DrawerProps = Omit<
   titleExtra?: ReactNode;
   /** What's in the drawer. Scrolls; the title and Close stay put. */
   children?: ReactNode;
+  /**
+   * A floating panel instead of a full-height drawer (Track Q, Q5): `--mc-radius-lg` all round, 8 px in from the end
+   * edge, as tall as its content up to the space the shell leaves it (`floatingClassName` sets where), and over the
+   * board without moving anything. The shell uses it for the Board panel; a portrait phone keeps the drawer.
+   */
+  floating?: boolean;
+  /** Where a floating panel sits and how tall it can be (classes). Ignored unless `floating`. */
+  floatingClassName?: string;
+  /** Something between the title and Close, such as tabs. */
+  headerExtra?: ReactNode;
   /** Which side it opens on: the end (right in English, left in right-to-left languages) by default. */
   side?: "start" | "end";
   /** What gets focus on opening (a list item to pick up from). Otherwise the title. */
@@ -70,6 +80,9 @@ function OpenDrawer(props: DrawerProps) {
     titleExtra,
     children,
     side = "end",
+    floating = false,
+    floatingClassName = "",
+    headerExtra,
     initialFocus,
     returnFocus,
     bodyClassName = "",
@@ -111,7 +124,11 @@ function OpenDrawer(props: DrawerProps) {
     onClose();
   };
 
-  const edge = side === "end" ? "end-0 border-s" : "start-0 border-e";
+  const edge = floating
+    ? `${side === "end" ? "end-2" : "start-2"} rounded-(--mc-radius-lg) border ${floatingClassName}`
+    : side === "end"
+      ? "end-0 border-s"
+      : "start-0 border-e";
   const slide =
     side === "end"
       ? "starting:translate-x-full starting:rtl:-translate-x-full"
@@ -130,7 +147,8 @@ function OpenDrawer(props: DrawerProps) {
       aria-labelledby={titleId}
       onKeyDown={handleKeyDown}
       className={[
-        "absolute inset-y-0 z-(--mc-z-drawer) box-border flex w-[min(24rem,100%)] flex-col",
+        "absolute z-(--mc-z-drawer) box-border flex flex-col",
+        floating ? "w-[min(22rem,calc(100%-1rem))]" : "inset-y-0 w-[min(24rem,100%)]",
         edge,
         "border-0 border-solid border-line bg-bg shadow-(--mc-shadow)",
         "font-sans text-(length:--mc-text-base) leading-(--mc-leading) text-fg",
@@ -140,12 +158,14 @@ function OpenDrawer(props: DrawerProps) {
       ].join(" ")}
     >
       {/* The Direction C design: the title with a quiet note after it, a quiet X, and a hairline under them. */}
-      <div className="flex items-center gap-2 border-0 border-b border-solid border-line py-3 ps-5 pe-3">
+      <div
+        className={`flex items-center gap-2 border-0 border-b border-solid border-line py-3 pe-3 ${floating ? "flex-wrap ps-4" : "ps-5"}`}
+      >
         <h2
           ref={heading}
           id={titleId}
           tabIndex={-1}
-          className={`m-0 me-auto flex min-w-0 items-baseline gap-2 text-(length:--mc-text-lg) leading-tight font-bold ${FOCUS_RING}`}
+          className={`m-0 ${headerExtra ? "" : "me-auto"} flex min-w-0 items-baseline gap-2 text-(length:--mc-text-lg) leading-tight font-bold ${FOCUS_RING}`}
         >
           {title}
           {titleExtra ? (
@@ -155,7 +175,8 @@ function OpenDrawer(props: DrawerProps) {
             </>
           ) : null}
         </h2>
-        <CloseButton onClick={onClose} />
+        {headerExtra}
+        <CloseButton onClick={onClose} className={headerExtra ? "ms-auto" : ""} />
       </div>
       <div className={`min-h-0 flex-1 overflow-y-auto ${bodyClassName || "px-5 py-4"}`}>{children}</div>
     </aside>

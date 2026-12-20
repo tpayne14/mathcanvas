@@ -85,17 +85,19 @@ test.describe("switch scanning, the board and the contextual bar", () => {
     await expect(label(page)).not.toHaveText("Red");
   });
 
-  test("the List and Details drawers are scanned when they are open", async ({ page }) => {
+  test("the Board panel, with its List and Details tabs, is scanned when it is open", async ({ page }) => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Rectangle", x: 100, y: 100 });
     await turnScanningOn(page, "Two switches");
     await focusBoard(page);
     await page.keyboard.press("Enter");
-    await scanTo(page, "List");
+    await scanTo(page, "Board panel");
     await page.keyboard.press("Enter");
     await expect(page.getByRole("button", { name: "Back", exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "Back", exact: true }).click();
+    // Its tabs and its rows are in the panel's region: choosing the Details tab shows the Details.
     await scanTo(page, "Details");
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("tab", { name: "Details" })).toHaveAttribute("aria-selected", "true");
   });
 
   test("types in a text box, and leaves it with the switch", async ({ page }) => {

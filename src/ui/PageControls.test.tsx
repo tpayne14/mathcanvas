@@ -146,11 +146,15 @@ describe("the pages panel (List drawer)", () => {
 });
 
 describe("the page bar", () => {
-  it("is there only with more than one page", () => {
-    const { ws } = setup(true);
-    expect(screen.queryByTestId("page-bar")).toBeNull();
-    act(() => void ws.actions.addPage());
+  it("is there on a one-page board too, offering Add a page and Name this page, with nowhere to go", async () => {
+    const { ws, user } = setup(true);
     expect(screen.getByTestId("page-bar")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Previous page" })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("button", { name: "Next page" })).toHaveAttribute("aria-disabled", "true");
+    await user.click(screen.getByRole("button", { name: "Pages, Page 1 of 1" }));
+    expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Add a page", "Name this page"]);
+    await user.click(screen.getByRole("menuitem", { name: "Add a page" }));
+    expect(pagesOf(ws.store.getState().doc)).toHaveLength(2);
   });
 
   it("goes between pages and has a menu to add, name, move and delete", async () => {

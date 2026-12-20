@@ -126,7 +126,7 @@ test.describe("the table editor", () => {
       localStorage.setItem(
         "mathcanvas-settings",
         JSON.stringify({
-          state: { theme: "dark", listOpen: true, detailsOpen: true, e2eBothDrawers: true },
+          state: { theme: "dark", boardPanel: { open: true, tab: "list" } },
           version: 9,
         }),
       );

@@ -1,5 +1,13 @@
 import { expect, test } from "./test";
-import { addWithKeyboard, dragOnCanvas, focusBoard, openApp, openShell, outlineItems } from "./helpers";
+import {
+  addWithKeyboard,
+  boardPanelButton,
+  dragOnCanvas,
+  focusBoard,
+  openApp,
+  openShell,
+  outlineItems,
+} from "./helpers";
 import type { Page } from "@playwright/test";
 
 /** The owner's third list (17 December 2026), batch T-C: menus, panels and the board. */
@@ -25,7 +33,7 @@ async function openGlossary(page: Page) {
 test.describe("T-C: menus, panels and the board", () => {
   /** Adds a rectangle at the normal size, then makes the text 200% and the window short: only the menus are tested. */
   async function shortScreenAtLargeText(page: Page, height: number) {
-    await setSetting(page, { listOpen: false, detailsOpen: false });
+    await setSetting(page, { boardPanel: { open: false, tab: "list" } });
     await openApp(page);
     await addWithKeyboard(page, { kind: "Rectangle", x: 300, y: 250 });
     await page.evaluate(() => {
@@ -139,32 +147,41 @@ test.describe("T-C: menus, panels and the board", () => {
     expect(await list.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
   });
 
-  test("T24: opening the List drawer closes Details and the other way round", async ({ page }) => {
+  test("T24: the List and Details are two tabs of one panel, so only one shows at a time", async ({ page }) => {
     await openShell(page);
-    const list = page.getByRole("button", { name: "List", exact: true });
-    const details = page.getByRole("button", { name: "Details", exact: true });
-    await list.click();
-    await expect(list).toHaveAttribute("aria-expanded", "true");
+    const button = boardPanelButton(page);
+    const list = page.getByRole("tab", { name: /^List/ });
+    const details = page.getByRole("tab", { name: "Details" });
+    await button.click();
+    await expect(list).toHaveAttribute("aria-selected", "true");
+    await expect(page.locator("#outline-region")).toBeVisible();
+    await expect(page.locator("#details-region")).toBeHidden();
     await details.click();
-    await expect(details).toHaveAttribute("aria-expanded", "true");
-    await expect(list).toHaveAttribute("aria-expanded", "false");
+    await expect(details).toHaveAttribute("aria-selected", "true");
+    await expect(page.locator("#outline-region")).toBeHidden();
+    await expect(page.locator("#details-region")).toBeVisible();
     await list.click();
-    await expect(list).toHaveAttribute("aria-expanded", "true");
-    await expect(details).toHaveAttribute("aria-expanded", "false");
+    await expect(page.locator("#details-region")).toBeHidden();
   });
 
-  test("T24: selecting an object, the outline, the command box and a saved state with both open never show both", async ({
+  test("T24: selecting an object, the outline and the command box never show both, and a saved state with either drawer open shows the panel", async ({
     page,
   }) => {
+    // A state saved before the Board panel (both drawers open) opens the panel on the List.
     await setSetting(page, { listOpen: true, detailsOpen: true });
+    await page.addInitScript(() => {
+      const saved = JSON.parse(localStorage.getItem("mathcanvas-settings") ?? "{}");
+      saved.version = 23;
+      localStorage.setItem("mathcanvas-settings", JSON.stringify(saved));
+    });
     await openShell(page);
-    const list = page.getByRole("button", { name: "List", exact: true });
-    const details = page.getByRole("button", { name: "Details", exact: true });
+    const list = page.getByRole("tab", { name: /^List/ });
+    const details = page.getByRole("tab", { name: "Details" });
     const onlyOne = async (which: "list" | "details") => {
-      await expect(list).toHaveAttribute("aria-expanded", String(which === "list"));
-      await expect(details).toHaveAttribute("aria-expanded", String(which === "details"));
+      await expect(list).toHaveAttribute("aria-selected", String(which === "list"));
+      await expect(details).toHaveAttribute("aria-selected", String(which === "details"));
     };
-    await onlyOne("list"); // both saved open: only the List stays
+    await onlyOne("list");
     await addWithKeyboard(page, { kind: "Rectangle", x: 300, y: 200 });
     await details.click();
     await onlyOne("details");
@@ -178,27 +195,28 @@ test.describe("T-C: menus, panels and the board", () => {
     await page.keyboard.press("/");
     await page.keyboard.type("outline objects");
     await page.keyboard.press("Enter");
-    await expect(list).toHaveAttribute("aria-expanded", "true");
-    await expect(details).toHaveAttribute("aria-expanded", "false");
+    await onlyOne("list");
   });
 
-  test("T35: pages are an ordered list, '1. Page name', and say 'Page 2, Name' aloud", async ({ page }) => {
+  test("T35: pages are an ordered list, '1. Page name', in the page menu, and say 'Page 2, Name' aloud", async ({
+    page,
+  }) => {
     await openApp(page);
     await page.getByRole("combobox", { name: "What would you like to do?" }).fill("add a page");
     await page.keyboard.press("Enter");
     await page.getByRole("combobox", { name: "What would you like to do?" }).fill("rename this page to Warm-up");
     await page.keyboard.press("Enter");
     await page
-      .getByTestId("pages-panel")
+      .getByTestId("page-bar")
       .getByRole("button", { name: /^Pages, / })
       .click();
-    const list = page.getByRole("list", { name: "Pages of this board" });
-    await expect(list).toBeVisible();
-    expect(await list.evaluate((el) => el.tagName)).toBe("OL");
-    await expect(list).toContainText("1. Page 1");
-    await expect(list).toContainText("2. Warm-up");
-    await expect(list).not.toContainText("(page");
-    await expect(list.getByRole("button", { name: "Page 2, Warm-up, this page" })).toBeVisible();
+    const first = page.getByRole("menuitemradio", { name: "1. Page 1" });
+    await expect(first).toBeVisible();
+    await expect(page.getByRole("menuitemradio", { name: "2. Warm-up" })).toHaveAttribute("aria-checked", "true");
+    await expect(page.getByRole("menu")).not.toContainText("(page");
+    await expect(
+      page.getByTestId("page-bar").getByRole("button", { name: "Pages, Warm-up, page 2 of 2" }),
+    ).toBeVisible();
   });
 
   test("T8: the zoom buttons float on their own, all one width, with the percentage in 14 px or more", async ({

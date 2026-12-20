@@ -108,7 +108,7 @@ export function ScanningSettings() {
         Switch scanning moves a ring over the screen and a switch chooses what it is on, for someone who works the
         device with one or two switches. A switch is any button that sends a key, such as Space or Enter. While it is
         on, the two keys are used for scanning (in a box being typed in, as you choose below). It scans the board
-        objects, the bar over the one chosen, and the List and Details drawers.
+        objects, the bar over the one chosen, and the Board panel.
       </p>
       <div className="flex flex-col gap-1.5">
         <span id={modeId} className="text-(length:--mc-text-sm) text-muted">

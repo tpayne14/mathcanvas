@@ -229,7 +229,7 @@ function boardNode(board: ScanBoard, root: ParentNode): ScanNode | null {
 
 /**
  * The top level: the open popup alone, else the selected object's bar (when it is showing), the shell's regions,
- * the board's objects, and the List and Details drawers when they are open: whichever have something to press.
+ * the board's objects, and the Board panel when it is open: whichever have something to press.
  */
 export function buildScanTree(root: ParentNode = document, board?: ScanBoard): ScanNode[] {
   const popup = openPopup(root);
@@ -245,13 +245,8 @@ export function buildScanTree(root: ParentNode = document, board?: ScanBoard): S
   }
   const objects = board ? boardNode(board, root) : null;
   if (objects) regions.push(objects);
-  for (const [id, label] of [
-    ["list-drawer", "List"],
-    ["details-drawer", "Details"],
-  ] as const) {
-    const drawer = root.querySelector(`#${id}`);
-    if (drawer && visible(drawer)) regions.push(regionNode(label, [drawer], [], root));
-  }
+  const panel = root.querySelector("#board-panel");
+  if (panel && visible(panel)) regions.push(regionNode("Board panel", [panel], [], root));
   return regions.filter((node) => node.children!().length > 0);
 }
 

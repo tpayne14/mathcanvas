@@ -365,12 +365,10 @@ describe("the board, the contextual bar, the drawers and typing", () => {
     expect(labels(tree[3]!.children!())).toEqual(["Rectangle 1", "Oval 1"]);
   });
 
-  it("has the List and Details drawers when they are open, and not when they are not", () => {
-    document.body.insertAdjacentHTML(
-      "beforeend",
-      `<aside id="list-drawer"><button>Rectangle 1 row</button></aside><aside id="details-drawer" hidden><button>Size</button></aside>`,
-    );
-    expect(labels(buildScanTree(document))).toEqual(["Top corners", "Dock", "Bottom corners", "List"]);
+  it("has the Board panel when it is open, and not when it is not", () => {
+    expect(labels(buildScanTree(document))).toEqual(["Top corners", "Dock", "Bottom corners"]);
+    document.body.insertAdjacentHTML("beforeend", `<aside id="board-panel"><button>Rectangle 1 row</button></aside>`);
+    expect(labels(buildScanTree(document))).toEqual(["Top corners", "Dock", "Bottom corners", "Board panel"]);
   });
 
   it("puts the selected object's bar first, as a region of its own", () => {

@@ -11,6 +11,7 @@ import {
   openSettings,
   say,
   selectedIds,
+  openDetails,
 } from "./helpers";
 
 /** Algebra tiles (roadmap 2.10, Track B step B1): a set of tiles added, changed and read with taps, keys, voice and switches. */
@@ -232,9 +233,8 @@ test.describe("algebra tiles", () => {
     expect((await sets(page))[0]!.unit).toBe(before.unit);
     expect((await sets(page))[0]!.pieces).toEqual(before.pieces);
     // Typed coordinates in the details panel, as for every object.
-    await page.getByRole("button", { name: "Details" }).first().focus();
+    await openDetails(page);
     const x = page.getByRole("spinbutton", { name: "X", exact: true });
-    if (!(await x.isVisible())) await page.keyboard.press("Enter");
     await x.focus();
     await page.keyboard.press("ControlOrMeta+A");
     await page.keyboard.type("250");

@@ -28,22 +28,22 @@ export async function openDrawers(page: Page) {
   await page.addInitScript(() => {
     const key = "mathcanvas-settings";
     const saved = JSON.parse(localStorage.getItem(key) ?? '{"state":{},"version":6}');
-    // e2eBothDrawers: the test build alone lets this start with both showing (the app itself never does; T24).
-    saved.state = { listOpen: true, detailsOpen: true, e2eBothDrawers: true, ...saved.state };
+    // The Board panel starts open on the List tab (Track Q, Q5); a test that works in Details uses `openDetails`.
+    saved.state = { boardPanel: { open: true, tab: "list" }, ...saved.state };
     localStorage.setItem(key, JSON.stringify(saved));
   });
 }
 
 export async function openApp(page: Page) {
-  // The List and Details drawers start closed (the new shell), but most tests work in them: open them unless
-  // the page's saved settings already say otherwise. A test of the shell itself uses `openShell`.
+  // The Board panel starts closed (the new shell), but most tests work in it: open it unless the page's saved
+  // settings already say otherwise. A test of the shell itself uses `openShell`.
   await openDrawers(page);
   await page.goto("/");
   // Drawing tools are enabled once the canvas has loaded its scene.
   await expect(page.getByRole("button", { name: "Shapes" })).toBeEnabled({ timeout: 30_000 });
 }
 
-/** Opens the app as a new visitor sees it: nothing saved, so both drawers are closed. */
+/** Opens the app as a new visitor sees it: nothing saved, so the Board panel is closed. */
 export async function openShell(page: Page) {
   await page.goto("/");
   await expect(page.getByRole("button", { name: "Shapes" })).toBeEnabled({ timeout: 30_000 });
@@ -236,16 +236,26 @@ export async function boardSelection(page: Page): Promise<string[]> {
     .evaluateAll((els) => els.map((el) => (el as SVGElement).dataset.selectedId ?? ""));
 }
 
-/** Opens the List drawer if it isn't open (the Details drawer closes then: they're never open together). */
-export async function openList(page: Page) {
-  const button = page.getByRole("button", { name: "List", exact: true });
+/** The Board panel: its one top-bar button, and the panel itself. */
+export const boardPanelButton = (page: Page) => page.getByRole("button", { name: "Board panel", exact: true });
+export const boardPanel = (page: Page) => page.locator("#board-panel");
+
+/** Opens the Board panel if it is shut, and shows one of its tabs (Track Q, Q5). */
+export async function openBoardPanel(page: Page, tab: "List" | "Details") {
+  const button = boardPanelButton(page);
   if ((await button.getAttribute("aria-expanded")) !== "true") await button.click();
+  const wanted = boardPanel(page).getByRole("tab", { name: new RegExp(`^${tab}`) });
+  if ((await wanted.getAttribute("aria-selected")) !== "true") await wanted.click();
 }
 
-/** Opens the Details drawer if it isn't open (the List drawer closes then). */
+/** Opens the Board panel on its List tab (it stays open if it is). */
+export async function openList(page: Page) {
+  await openBoardPanel(page, "List");
+}
+
+/** Opens the Board panel on its Details tab. */
 export async function openDetails(page: Page) {
-  const button = page.getByRole("button", { name: "Details", exact: true });
-  if ((await button.getAttribute("aria-expanded")) !== "true") await button.click();
+  await openBoardPanel(page, "Details");
 }
 
 export function outlineItems(page: Page) {

@@ -67,6 +67,7 @@ import { typeName } from "../../doc/naming";
 import type { DocObject, Note, Table } from "../../doc/types";
 import { Button } from "../base/Button";
 import { Menu, type MenuItem } from "../base/Menu";
+import { publishObjectMenu, selectionKey } from "./objectMenu";
 import { STEP_LABELS, type BoardAction, type StepAction } from "../../canvas/svg/boardActions";
 import { overlaps, placeBar } from "./contextBarPlacement";
 import { stepFontSize } from "./textSizes";
@@ -469,6 +470,12 @@ export function ContextBar({
     { label: "Details", icon: <PanelRight size={18} />, onSelect: onDetails, groupStart: true },
   ];
 
+  // The Board panel's list opens this same menu from a row's More button.
+  useEffect(() => {
+    publishObjectMenu({ key: selectionKey(ids), items: more });
+  });
+  useEffect(() => () => publishObjectMenu(null), []);
+
   const tab = (i: number) => (active === i ? 0 : -1);
   let n = 0;
   /** An action in the bar: icon only with a tooltip in Compact (its words with Accessible sizes), or its words as the primary action. */
@@ -862,7 +869,7 @@ function boardArea() {
   const board = document.getElementById("canvas-region")?.getBoundingClientRect();
   if (!board) return undefined;
   let right = board.right;
-  for (const drawer of document.querySelectorAll<HTMLElement>("aside[id$=-drawer]")) {
+  for (const drawer of document.querySelectorAll<HTMLElement>("aside#board-panel")) {
     const box = drawer.getBoundingClientRect();
     if (box.width > 0 && box.left < right && box.right > board.left) right = Math.max(board.left, box.left);
   }

@@ -12,7 +12,7 @@ async function seed(page: Page) {
   await page.addInitScript(() => {
     const key = "mathcanvas-settings";
     const saved = JSON.parse(localStorage.getItem(key) ?? '{"state":{},"version":6}');
-    saved.state = { listOpen: true, detailsOpen: true, e2eBothDrawers: true, ...saved.state, motion: "reduce" };
+    saved.state = { boardPanel: { open: true, tab: "list" }, ...saved.state, motion: "reduce" };
     localStorage.setItem(key, JSON.stringify(saved));
   });
 }

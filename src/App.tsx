@@ -1,6 +1,9 @@
 import {
   ArrowLeft,
   CloudOff,
+  Copy,
+  Lock,
+  PanelRight,
   Download,
   FilePlus,
   FolderOpen,
@@ -66,6 +69,7 @@ import {
   rememberTextSize,
   useApplySettings,
   useMediaQuery,
+  type BoardPanelState,
   useResolvedSettings,
   useSettings,
 } from "./settings/settings";
@@ -77,7 +81,7 @@ import { type MenuItem } from "./ui/MainMenu";
 import { templateInfo } from "./doc/templates";
 import { BackgroundList } from "./ui/BackgroundList";
 import { OutlinePanel } from "./ui/OutlinePanel";
-import { PageBar, PagesPanel, RenamePageHost } from "./ui/PageControls";
+import { PageBar, RenamePageHost } from "./ui/PageControls";
 import { cycleRegion } from "./ui/regions";
 import { importWorksheetFile } from "./ui/worksheet";
 import { PrintDialog } from "./ui/PrintDialog";
@@ -92,7 +96,8 @@ import { openCardPicker, openGlossary, type CardPickerTarget } from "./ui/glossa
 import { GlossaryCardPicker } from "./ui/glossary/GlossaryCardPicker";
 import { GLOSSARY_CARD_DEFAULT_FONT_SIZE, GLOSSARY_CARD_DEFAULT_WIDTH } from "./doc/types";
 import { ShortcutsDialog } from "./ui/ShortcutsDialog";
-import { Button as BaseButton, Dialog, Drawer } from "./ui/base";
+import { Button as BaseButton, Dialog } from "./ui/base";
+import { BoardPanel, type BoardTab } from "./ui/shell/BoardPanel";
 import { ToolDock } from "./ui/shell/ToolDock";
 import { HistoryBar, ZoomBar } from "./ui/shell/ZoomBar";
 import { stepScale } from "./ui/shell/textScale";
@@ -186,6 +191,11 @@ function isTextEntry(target: EventTarget | null): boolean {
 
 /** Two taps this close together in time (ms) and place (px) on the same equation or graph are a double-tap. */
 /** A drawer on a phone starts under the top row (menu, search, Aa), which stays on screen over it. */
+/**
+ * Where the floating Board panel sits (Track Q, Q5): under the top row, 8 px in from the right edge, as tall as its
+ * content up to the room above the bottom row (the dock and the undo corner), so it never covers them.
+ */
+const PANEL_PLACE = "top-[calc(var(--mc-size-target)+2.25rem)] max-h-[calc(100%-var(--mc-size-target)*2-6.25rem)]";
 const PHONE_DRAWER = "pt-[calc(var(--mc-size-target)+2rem)]";
 const DOUBLE_TAP_MS = 400;
 const DOUBLE_TAP_SLOP = 30;
@@ -380,42 +390,50 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   const shortScreen = useMediaQuery("(height <= 520px)");
   const rememberedText = useSettings((s) => s.textSizes.text);
   const buttonSize = useSettings((s) => s.buttonSize);
-  const listSetting = useSettings((s) => s.listOpen);
-  const detailsSetting = useSettings((s) => s.detailsOpen);
+  const panelSetting = useSettings((s) => s.boardPanel);
   const stylusOnly = useSettings((s) => s.stylusOnly);
   const boardGrid = useSettings((s) => s.boardGrid);
   const snapToGrid = useSettings((s) => s.snapToGrid);
-  const [phoneDrawers, setPhoneDrawers] = useState({ list: false, details: false });
-  const listOpen = phone ? phoneDrawers.list : listSetting;
-  const detailsOpen = phone ? phoneDrawers.details : detailsSetting;
-  /** Opens or closes the List or the Details drawer. On a phone only one is open, since each covers the board. */
-  const setDrawer = useCallback(
-    (which: "list" | "details", open: boolean) => {
-      if (phone) {
-        setPhoneDrawers((d) =>
-          open ? { list: which === "list", details: which === "details" } : { ...d, [which]: false },
-        );
-      } else {
-        // The List and Details drawers are never open together: opening one closes the other (T24).
-        useSettings
-          .getState()
-          .update(
-            which === "list"
-              ? { listOpen: open, ...(open ? { detailsOpen: false } : {}) }
-              : { detailsOpen: open, ...(open ? { listOpen: false } : {}) },
-          );
+  const [phonePanel, setPhonePanel] = useState<BoardPanelState>({ open: false, tab: "list" });
+  /** The Board panel: open or not, and the tab it shows. On a phone it starts closed each visit. */
+  const panel = phone ? phonePanel : panelSetting;
+  const panelOpen = panel.open;
+  const detailsShown = panel.open && panel.tab === "details";
+  /** Opens the Board panel (on a tab, or the one it was on), or closes it. */
+  const setPanel = useCallback(
+    (open: boolean, tab?: BoardTab) => {
+      if (phone) setPhonePanel((p) => ({ open, tab: tab ?? p.tab }));
+      else {
+        const state = useSettings.getState();
+        state.update({ boardPanel: { open, tab: tab ?? state.boardPanel.tab } });
       }
     },
     [phone],
   );
-  /** Drawers open when the page loads (saved open) don't take the focus; ones the student opens do. */
+  /** Shows the List or the Details tab (opening the panel), or closes the panel. */
+  const setDrawer = useCallback(
+    (which: BoardTab, open: boolean) => (open ? setPanel(true, which) : setPanel(false)),
+    [setPanel],
+  );
+  /** A panel open when the page loads (saved open) doesn't take the focus; one the student opens does. */
   const [quietDrawers, setQuietDrawers] = useState(true);
+  /** Focus is in the Board panel's list: the key hint then says the list's keys (it no longer prints them in a footer). */
+  const [listFocused, setListFocused] = useState(false);
+  useEffect(() => {
+    const check = () => setListFocused(Boolean(document.activeElement?.closest("#outline")));
+    const later = () => requestAnimationFrame(check);
+    document.addEventListener("focusin", check);
+    document.addEventListener("focusout", later);
+    return () => {
+      document.removeEventListener("focusin", check);
+      document.removeEventListener("focusout", later);
+    };
+  }, []);
   /** The Class dialog (Teacher mode): classes come in Phase 3. */
   const [classOpen, setClassOpen] = useState(false);
-  const bodyRef = useRef<HTMLElement | null>(document.body);
-  /** Opens a drawer if it's closed (the Details one by default), then focuses an element in it. */
+  /** Opens the Board panel on a tab (Details by default), then focuses an element in it. */
   const focusInSidebar = useCallback(
-    (find: () => HTMLElement | null | undefined, which: "list" | "details" = "details") => {
+    (find: () => HTMLElement | null | undefined, which: BoardTab = "details") => {
       setQuietDrawers(false);
       setDrawer(which, true);
       requestAnimationFrame(() => find()?.focus());
@@ -1461,7 +1479,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   // The link icon shows on one selected equation, graph or geometry, while nothing is being typed or dragged on the
   // board, and only while the details panel is closed (the owner's request: open, it's already showing them).
   const linked =
-    !detailsOpen &&
+    !detailsShown &&
     selectedObjects.length === 1 &&
     (selectedObjects[0]!.type === "equation" ||
       selectedObjects[0]!.type === "graph" ||
@@ -1660,44 +1678,54 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   // What the key hint at the top says (src/ui/hints.ts): the editor, else the tool, else the selection.
   const hintContext: HintContext | null = covered
     ? null
-    : solving
-      ? { kind: "mode", mode: "solving" }
-      : calcEdit
-        ? { kind: "editing", editor: "calculator" }
-        : inlineEdit
-          ? { kind: "editing", editor: inlineEdit.edit.kind === "system" ? "system" : "formula" }
-          : graphEdit
-            ? { kind: "editing", editor: "graph" }
-            : boardEditing
-              ? { kind: "editing", editor: boardEditing }
-              : shownTool === "select" && selection.length === 1 && doc.objects[selection[0]!]?.type === "tiles"
-                ? { kind: "editing", editor: "tiles" }
-                : shownTool === "select" &&
-                    selection.length === 1 &&
-                    doc.objects[selection[0]!]?.type === "glossaryCard"
-                  ? { kind: "editing", editor: "glossaryCard" }
+    : listFocused
+      ? { kind: "list" }
+      : solving
+        ? { kind: "mode", mode: "solving" }
+        : calcEdit
+          ? { kind: "editing", editor: "calculator" }
+          : inlineEdit
+            ? { kind: "editing", editor: inlineEdit.edit.kind === "system" ? "system" : "formula" }
+            : graphEdit
+              ? { kind: "editing", editor: "graph" }
+              : boardEditing
+                ? { kind: "editing", editor: boardEditing }
+                : shownTool === "select" && selection.length === 1 && doc.objects[selection[0]!]?.type === "tiles"
+                  ? { kind: "editing", editor: "tiles" }
                   : shownTool === "select" &&
                       selection.length === 1 &&
-                      (doc.objects[selection[0]!]?.type === "xbox" || doc.objects[selection[0]!]?.type === "calculator")
-                    ? { kind: "editing", editor: doc.objects[selection[0]!]!.type as "xbox" | "calculator" }
-                    : shownTool === "select" && selection.length
-                      ? { kind: "selection" }
-                      : editBackground && shownTool === "select"
-                        ? { kind: "mode", mode: "background" }
-                        : { kind: "tool", tool: shownTool };
+                      doc.objects[selection[0]!]?.type === "glossaryCard"
+                    ? { kind: "editing", editor: "glossaryCard" }
+                    : shownTool === "select" &&
+                        selection.length === 1 &&
+                        (doc.objects[selection[0]!]?.type === "xbox" ||
+                          doc.objects[selection[0]!]?.type === "calculator")
+                      ? { kind: "editing", editor: doc.objects[selection[0]!]!.type as "xbox" | "calculator" }
+                      : shownTool === "select" && selection.length
+                        ? { kind: "selection" }
+                        : editBackground && shownTool === "select"
+                          ? { kind: "mode", mode: "background" }
+                          : { kind: "tool", tool: shownTool };
   // On a phone a drawer covers the board: the dock and corners go, the top row stays, and its hint becomes a way back.
-  const phoneDrawerOpen = phone && (listOpen || detailsOpen);
+  const phoneDrawerOpen = phone && panelOpen;
   const boardInert = phoneDrawerOpen || covered;
-  const cornersBesideDock = wideScreen && buttonSize === "compact" && !((listOpen || detailsOpen) && !phone);
-  const listButton = useRef<HTMLButtonElement>(null);
-  const detailsButton = useRef<HTMLButtonElement>(null);
+  // The Board panel floats over the board and moves nothing, so it doesn't change where the corners sit.
+  const cornersBesideDock = wideScreen && buttonSize === "compact";
+  const panelButton = useRef<HTMLButtonElement>(null);
   const dock = (
     <ToolDock tool={shownTool} onTool={chooseTool} onAdd={openAdd} canvasReady={canvasReady} inert={covered} />
   );
 
-  const toggleDrawer = (which: "list" | "details") => {
+  /** The top bar's Board panel button: opens the panel (on the tab it was on) or closes it. */
+  const togglePanel = () => {
     setQuietDrawers(false);
-    setDrawer(which, !(which === "list" ? listOpen : detailsOpen));
+    setPanel(!panelOpen);
+  };
+  /** The command box and voice's "list" and "details": show that tab, or close the panel if it is already showing. */
+  const toggleDrawer = (which: BoardTab) => {
+    setQuietDrawers(false);
+    if (panelOpen && panel.tab === which) setPanel(false);
+    else setPanel(true, which);
   };
 
   return (
@@ -1726,7 +1754,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
         <div className="flex min-h-0 flex-1 flex-row">
           <div className="@container relative min-h-0 min-w-0 flex-1">
             <div
-              className={`pointer-events-none absolute inset-0 flex flex-col justify-between gap-2 p-2 ${(listOpen || detailsOpen) && !phone ? "pe-[24.5rem]" : ""}`}
+              className="pointer-events-none absolute inset-0 flex flex-col justify-between gap-2 p-2"
               data-floating-bar=""
               inert={covered}
             >
@@ -1756,8 +1784,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                           icon={<ArrowLeft size={18} />}
                           className="pointer-events-auto relative z-(--mc-z-top) mx-auto bg-bg shadow-(--mc-shadow)"
                           onClick={() => {
-                            setDrawer("list", false);
-                            setDrawer("details", false);
+                            setPanel(false);
                           }}
                         >
                           Back to board
@@ -1767,12 +1794,9 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                       )
                     }
                     phone={phone}
-                    listRef={listButton}
-                    detailsRef={detailsButton}
-                    listOpen={listOpen}
-                    onToggleList={() => toggleDrawer("list")}
-                    detailsOpen={detailsOpen}
-                    onToggleDetails={() => toggleDrawer("details")}
+                    panelRef={panelButton}
+                    panelOpen={panelOpen}
+                    onTogglePanel={togglePanel}
                     inert={covered}
                   />
                 </div>
@@ -2143,80 +2167,100 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                 }}
               />
             ) : null}
-            <Drawer
-              open={listOpen}
-              onClose={() => setDrawer("list", false)}
-              title="List"
-              titleExtra={`${doc.order.length} ${doc.order.length === 1 ? "thing" : "things"}`}
-              bodyClassName="flex flex-col p-0"
-              initialFocus={quietDrawers ? bodyRef : undefined}
-              className={listOpen && detailsOpen && !phone ? "bottom-1/2! border-b!" : phone ? PHONE_DRAWER : ""}
-              id="list-drawer"
-              inert={covered}
-              returnFocus={listButton}
-            >
-              <PagesPanel pages={pages} current={page} actions={actions} />
-              {backdrop ? (
-                <BackgroundList
-                  backdrop={backdrop}
-                  onRead={(text) => {
-                    reader.read(text);
-                    announce(text);
-                  }}
-                />
-              ) : null}
-              <div id="outline-region" tabIndex={-1} className="flex min-h-0 flex-1 flex-col">
-                <OutlinePanel
-                  doc={doc}
-                  selection={selection}
-                  onSelect={(ids) => actions.select(ids)}
-                  onEdit={() => (firstField.current ?? nameField.current)?.focus()}
-                  onRename={() => nameField.current?.focus()}
-                  onDelete={(ids) => actions.remove(ids)}
-                  onNudge={(ids, dx, dy) => actions.moveBy(ids, dx, dy)}
-                  focusRequest={focusRequest}
-                />
-              </div>
-            </Drawer>
-            <Drawer
-              open={detailsOpen}
-              onClose={() => setDrawer("details", false)}
-              title="Details"
-              titleExtra={selectedObjects.length === 1 ? typeName(selectedObjects[0]!) : undefined}
-              bodyClassName="p-0"
-              initialFocus={quietDrawers ? bodyRef : undefined}
-              className={listOpen && detailsOpen && !phone ? "top-1/2!" : phone ? PHONE_DRAWER : ""}
-              id="details-drawer"
-              inert={covered}
-              returnFocus={detailsButton}
-            >
-              <div id="details-region">
-                <Inspector
-                  objects={selectedObjects}
-                  actions={actions}
-                  dark={resolved.canvasTheme === "dark"}
-                  onShowOnCanvas={(ids) => {
-                    if (phone) setDrawer("details", false);
-                    canvas.current?.scrollToObjects(ids);
-                  }}
-                  onRead={reader.supported ? (objects) => reader.read(textForObjects(objects, doc)) : undefined}
-                  registerFirstField={(el) => {
-                    firstField.current = el;
-                  }}
-                  registerNameField={(el) => {
-                    nameField.current = el;
-                  }}
-                  registerLinkField={(el) => {
-                    linkField.current = el;
-                  }}
-                  onInteractive={openGraphing}
-                  onGeometry={openGeometry}
-                  onSolve={openSolving}
-                  doc={doc}
-                  onWrapInFrame={wrapInFrame}
-                />
-              </div>
-            </Drawer>
+            {panelOpen ? (
+              <BoardPanel
+                tab={panel.tab}
+                onTab={(tab) => setPanel(true, tab)}
+                onClose={() => setPanel(false)}
+                count={doc.order.length}
+                selected={selectedObjects}
+                takeFocus={!quietDrawers}
+                returnFocus={panelButton}
+                phoneClassName={phone ? PHONE_DRAWER : undefined}
+                floatingClassName={PANEL_PLACE}
+                inert={covered}
+                onBack={() => {
+                  setPanel(true, "list");
+                  requestAnimationFrame(() =>
+                    document
+                      .querySelector<HTMLElement>(
+                        '#outline [role="option"][aria-selected="true"], #outline [role="option"][tabindex="0"]',
+                      )
+                      ?.focus(),
+                  );
+                }}
+                list={
+                  <>
+                    {backdrop ? (
+                      <BackgroundList
+                        backdrop={backdrop}
+                        onRead={(text) => {
+                          reader.read(text);
+                          announce(text);
+                        }}
+                      />
+                    ) : null}
+                    <OutlinePanel
+                      doc={doc}
+                      selection={selection}
+                      onSelect={(ids) => actions.select(ids)}
+                      onEdit={(id) => {
+                        // Enter or a double-click: this object's Details, in its first field.
+                        if (selection.length !== 1 || selection[0] !== id) actions.select([id]);
+                        focusInSidebar(() => firstField.current ?? nameField.current);
+                      }}
+                      onRename={() => focusInSidebar(() => nameField.current)}
+                      onDelete={(ids) => actions.remove(ids)}
+                      onNudge={(ids, dx, dy) => actions.moveBy(ids, dx, dy)}
+                      focusRequest={focusRequest}
+                      onShowOnBoard={(ids) => {
+                        if (phone) setPanel(false);
+                        canvas.current?.scrollToObjects(ids);
+                      }}
+                      moreFallback={() => [
+                        {
+                          label: "Duplicate",
+                          icon: <Copy size={18} />,
+                          onSelect: () => canvas.current?.runAction("duplicate"),
+                        },
+                        {
+                          label: "Lock or unlock",
+                          icon: <Lock size={18} />,
+                          onSelect: () => canvas.current?.runAction("lock"),
+                        },
+                        { label: "Details", icon: <PanelRight size={18} />, onSelect: () => setPanel(true, "details") },
+                      ]}
+                    />
+                  </>
+                }
+                details={
+                  <Inspector
+                    objects={selectedObjects}
+                    actions={actions}
+                    dark={resolved.canvasTheme === "dark"}
+                    onShowOnCanvas={(ids) => {
+                      if (phone) setPanel(false);
+                      canvas.current?.scrollToObjects(ids);
+                    }}
+                    onRead={reader.supported ? (objects) => reader.read(textForObjects(objects, doc)) : undefined}
+                    registerFirstField={(el) => {
+                      firstField.current = el;
+                    }}
+                    registerNameField={(el) => {
+                      nameField.current = el;
+                    }}
+                    registerLinkField={(el) => {
+                      linkField.current = el;
+                    }}
+                    onInteractive={openGraphing}
+                    onGeometry={openGeometry}
+                    onSolve={openSolving}
+                    doc={doc}
+                    onWrapInFrame={wrapInFrame}
+                  />
+                }
+              />
+            ) : null}
           </div>
         </div>
         <Dialog

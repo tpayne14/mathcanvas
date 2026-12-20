@@ -44,7 +44,7 @@ function editingArea(): Box {
   const bottom = document.querySelector("[data-canvas-bar=bottom]")?.getBoundingClientRect();
   // An open drawer covers the board's right edge: the panel stays clear of it.
   const drawerLeft = Math.min(
-    ...Array.from(document.querySelectorAll("#list-drawer, #details-drawer"), (d) => d.getBoundingClientRect().left),
+    ...Array.from(document.querySelectorAll("#board-panel"), (d) => d.getBoundingClientRect().left),
   );
   return {
     left: (region?.left ?? 0) + GAP,

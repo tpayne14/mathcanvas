@@ -17,7 +17,7 @@ export function visibleBoardArea(): PixelRect | null {
     const box = bar.getBoundingClientRect();
     if (box.height > 0 && box.bottom > top && box.top < top + board.height / 2) top = Math.max(top, box.bottom + GAP);
   }
-  for (const drawer of document.querySelectorAll<HTMLElement>("aside[id$=-drawer]")) {
+  for (const drawer of document.querySelectorAll<HTMLElement>("aside#board-panel")) {
     const box = drawer.getBoundingClientRect();
     if (box.width > 0 && box.left < right && box.right > left) right = Math.max(left, box.left);
   }

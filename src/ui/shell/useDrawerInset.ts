@@ -10,7 +10,7 @@ export function useDrawerInset(): number {
     let frame = 0;
     const measure = () => {
       const region = document.getElementById("canvas-region")?.getBoundingClientRect();
-      const lefts = Array.from(document.querySelectorAll("#list-drawer, #details-drawer"), (d) => {
+      const lefts = Array.from(document.querySelectorAll("#board-panel"), (d) => {
         const r = d.getBoundingClientRect();
         return r.width > 0 ? r.left : Number.POSITIVE_INFINITY;
       });

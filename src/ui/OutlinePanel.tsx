@@ -1,35 +1,24 @@
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import {
-  ChartSpline,
-  Circle,
-  Diamond,
-  Frame as FrameIcon,
-  Image as ImageIcon,
-  Minus,
-  MoveHorizontal,
-  MoveRight,
-  Pencil,
-  Braces,
-  StickyNote,
-  BookOpen,
-  Radical,
-  Square,
-  Grid2x2,
-  X as XIcon,
-  Calculator as CalculatorIcon,
-  Table as TableIcon,
-  Triangle,
-  Type,
+  ArrowDownUp,
+  ChevronDown,
+  ChevronRight,
+  Link as LinkGlyph,
+  Lock,
+  LocateFixed,
+  MoreHorizontal,
+  Search,
 } from "lucide-react";
-import { useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
-import { ChevronDown, ChevronRight, Grid3x3, Search } from "lucide-react";
-import { SegmentedControl } from "./base";
+import { Button, Menu, type MenuItem } from "./base";
+import { iconFor } from "./objectIcon";
+import { useObjectMenu } from "./shell/objectMenu";
+import { effectiveLinks } from "../doc/connections";
 import { describeInDocument } from "../doc/describe";
 import { frameContentsByFrame, frameOf, outlineOrder } from "../doc/frames";
 import { groupName, groupStrokes, type StrokeGroup } from "../canvas/svg/strokeGroups";
 import { colorName } from "../doc/palette";
-import { showsNumberLine } from "../math/numberLine";
 import { displayName, typeName } from "../doc/naming";
-import type { DocObject, ObjectId, WorkspaceDocument } from "../doc/types";
+import type { ObjectId, WorkspaceDocument } from "../doc/types";
 
 export interface OutlinePanelProps {
   doc: WorkspaceDocument;
@@ -44,45 +33,14 @@ export interface OutlinePanelProps {
   onNudge(ids: readonly ObjectId[], dx: number, dy: number): void;
   /** Lets the app move focus to an item (e.g. after adding an object). */
   focusRequest?: { id: ObjectId; seq: number } | null;
+  /** The selected row's "Show on board": brings the selection into view. */
+  onShowOnBoard?(ids: readonly ObjectId[]): void;
+  /** The selected row's More menu when the context bar isn't showing one (it is the context bar's ··· when it is). */
+  moreFallback?(ids: readonly ObjectId[]): readonly MenuItem[];
 }
 
-const ICON_SIZE = 18;
-
-function iconFor(obj: DocObject): ReactNode {
-  if (obj.type === "text") return <Type size={ICON_SIZE} />;
-  if (obj.type === "note") return <StickyNote size={ICON_SIZE} />;
-  if (obj.type === "glossaryCard") return <BookOpen size={ICON_SIZE} />;
-  if (obj.type === "freehand") return <Pencil size={ICON_SIZE} />;
-  if (obj.type === "equation") return <Radical size={ICON_SIZE} />;
-  if (obj.type === "system") return <Braces size={ICON_SIZE} />;
-  if (obj.type === "image") return <ImageIcon size={ICON_SIZE} />;
-  if (obj.type === "frame") return <FrameIcon size={ICON_SIZE} />;
-  if (obj.type === "geometry") return <Triangle size={ICON_SIZE} />;
-  if (obj.type === "table") return <TableIcon size={ICON_SIZE} />;
-  if (obj.type === "tiles") return <Grid2x2 size={ICON_SIZE} />;
-  if (obj.type === "xbox") return <XIcon size={ICON_SIZE} />;
-  if (obj.type === "calculator") return <CalculatorIcon size={ICON_SIZE} />;
-  if (obj.type === "gridMath") return <Grid3x3 size={ICON_SIZE} />;
-  if (obj.type === "graph") {
-    return showsNumberLine(obj.display, obj.functions) ? (
-      <MoveHorizontal size={ICON_SIZE} />
-    ) : (
-      <ChartSpline size={ICON_SIZE} />
-    );
-  }
-  switch (obj.kind) {
-    case "rectangle":
-      return <Square size={ICON_SIZE} />;
-    case "ellipse":
-      return <Circle size={ICON_SIZE} />;
-    case "diamond":
-      return <Diamond size={ICON_SIZE} />;
-    case "arrow":
-      return <MoveRight size={ICON_SIZE} />;
-    case "line":
-      return <Minus size={ICON_SIZE} />;
-  }
-}
+/** Room at the end of the selected row for the two buttons laid over it: two targets, the gap and the row's edge. */
+const ACTIONS_ROOM = "pe-[calc(2*var(--mc-size-target)+var(--mc-size-gap)+0.75rem)]";
 
 const outlineItemId = (key: string) => `outline-item-${key}`;
 
@@ -111,6 +69,8 @@ export function OutlinePanel({
   onDelete,
   onNudge,
   focusRequest,
+  onShowOnBoard,
+  moreFallback,
 }: OutlinePanelProps) {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [hasFocus, setHasFocus] = useState(false);
@@ -137,6 +97,9 @@ export function OutlinePanel({
         )
       : matching;
   const selected = new Set(selection);
+  // Which objects have a connection (a link between two of them), for the link icon on a row.
+  const connected = new Set(effectiveLinks(doc).flatMap((l) => [l.from.object, l.to.object]));
+  const listRef = useRef<HTMLDivElement>(null);
 
   // Pen strokes written together are one line (the list only: the document is unchanged); each group can be opened.
   // While searching they stay single strokes, so a find matches what each is called.
@@ -297,7 +260,7 @@ export function OutlinePanel({
         </p>
       ) : (
         <>
-          {/* The canvas's ListDrawer: find on the board, and the order to list it in. */}
+          {/* Find on the board, full width, and the order to list it in (a menu). */}
           <div className="flex items-center gap-2 border-0 border-b border-solid border-line px-4 py-3">
             <label className="flex h-(--mc-size-target) min-w-0 flex-1 items-center gap-2 rounded-(--mc-radius) bg-surface ps-2.5 pe-2">
               <Search size={18} aria-hidden="true" className="shrink-0 text-muted" />
@@ -309,13 +272,15 @@ export function OutlinePanel({
                 onChange={(e) => setQuery(e.target.value)}
               />
             </label>
-            <SegmentedControl
-              label="Order"
-              value={sort}
-              onValueChange={setSort}
-              options={[
-                { value: "board", label: "Board order" },
-                { value: "az", label: "A–Z" },
+            <Menu
+              iconOnly
+              icon={<ArrowDownUp size={20} />}
+              aria-label="Sort"
+              tooltip={sort === "az" ? "Sort: A to Z" : "Sort: board order"}
+              align="end"
+              items={[
+                { label: "Board order", checked: sort === "board", onSelect: () => setSort("board") },
+                { label: "A to Z", checked: sort === "az", onSelect: () => setSort("az") },
               ]}
             />
           </div>
@@ -323,103 +288,204 @@ export function OutlinePanel({
             Arrow keys: move between objects; on a group of strokes, right and left arrows list or hide each stroke.
             Enter: edit. F2: rename. Delete: remove. Alt + arrow keys: move on the board.
           </p>
-          <div
-            id="outline"
-            role="listbox"
-            aria-labelledby="outline-heading"
-            aria-describedby="outline-help"
-            aria-multiselectable="true"
-            tabIndex={-1}
-            onFocus={() => setHasFocus(true)}
-            onBlur={(e) => {
-              if (!e.currentTarget.contains(e.relatedTarget)) setHasFocus(false);
-            }}
-            className="relative flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2.5 py-2"
-          >
-            {order.length === 0 ? <p className="m-0 px-2.5 py-2 text-muted">Nothing matches “{query}”.</p> : null}
-            {rows.map((row) => {
-              const { key, group } = row;
-              const obj = doc.objects[row.ids[0]!]!;
-              const isSelected = row.ids.every((id) => selected.has(id));
-              const name = group ? groupName(group) : displayName(obj);
-              const kind = group ? "Group" : typeName(obj);
-              const inFrame = !group && sort === "board" && !words.length && Boolean(frameOf(doc, obj));
-              const isOpen = group ? opened.has(key) : undefined;
-              return (
-                <div
-                  key={key}
-                  id={outlineItemId(key)}
-                  role="option"
-                  aria-selected={isSelected}
-                  aria-describedby={`${outlineItemId(key)}-desc`}
-                  tabIndex={key === tabStop ? 0 : -1}
-                  onKeyDown={onKeyDown}
-                  onFocus={() => setActiveId(key)}
-                  onClick={(e) => {
-                    setActiveId(key);
-                    const additive = e.ctrlKey || e.metaKey || e.shiftKey;
-                    onSelect(
-                      additive
-                        ? isSelected
-                          ? selection.filter((s) => !row.ids.includes(s))
-                          : [...selection.filter((s) => !row.ids.includes(s)), ...row.ids]
-                        : [...row.ids],
-                    );
-                  }}
-                  onDoubleClick={() => onEdit(row.ids[0]!)}
-                  className={`flex min-h-(--mc-size-target) shrink-0 cursor-pointer items-center gap-2.5 rounded-(--mc-radius-sm) ps-2.5 pe-2 text-[0.9375rem] ${
-                    isSelected
-                      ? "bg-selected font-bold shadow-[inset_0_0_0_2px_var(--mc-accent)]"
-                      : "hover:bg-surface-2"
-                  } ${inFrame || row.child ? "ms-7" : ""}`}
-                >
-                  <span aria-hidden="true" className="flex shrink-0 text-muted">
-                    {iconFor(obj)}
-                  </span>
-                  {/* The option's name comes from this visible text (WCAG 2.5.3, label in name). */}
-                  {/* `relative`: the hidden comma stays inside the shortened name, not past the list's edge. */}
-                  <span className="relative min-w-0 truncate">
-                    {name}
-                    {name !== kind ? <span className="sr-only">,</span> : null}
-                  </span>
-                  {name !== kind ? (
-                    <span className="ms-auto shrink-0 text-(length:--mc-text-sm) font-normal text-muted">{kind}</span>
-                  ) : null}
-                  {group ? (
-                    // The pointer's way to open the group; the keyboard's is the right and left arrows (said in the
-                    // description), so this is not a second tab stop.
-                    <span
-                      aria-hidden="true"
-                      data-testid="stroke-group-toggle"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        toggleGroup(key, !isOpen);
-                      }}
-                      className="flex size-(--mc-size-target) shrink-0 items-center justify-center rounded-(--mc-radius-sm) text-muted hover:bg-surface-2"
-                    >
-                      {isOpen ? <ChevronDown size={18} /> : <ChevronRight size={18} />}
+          <div className="relative flex min-h-0 flex-1 flex-col">
+            <div
+              ref={listRef}
+              id="outline"
+              role="listbox"
+              aria-labelledby="outline-heading"
+              aria-describedby="outline-help"
+              aria-multiselectable="true"
+              tabIndex={-1}
+              onFocus={() => setHasFocus(true)}
+              onBlur={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget)) setHasFocus(false);
+              }}
+              className="relative flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2.5 py-2"
+            >
+              {order.length === 0 ? <p className="m-0 px-2.5 py-2 text-muted">Nothing matches “{query}”.</p> : null}
+              {rows.map((row) => {
+                const { key, group } = row;
+                const obj = doc.objects[row.ids[0]!]!;
+                const isSelected = row.ids.every((id) => selected.has(id));
+                const name = group ? groupName(group) : displayName(obj);
+                const kind = group ? "Group" : typeName(obj);
+                const inFrame = !group && sort === "board" && !words.length && Boolean(frameOf(doc, obj));
+                const isOpen = group ? opened.has(key) : undefined;
+                const locked = row.ids.some((id) => doc.objects[id]?.locked);
+                const linked = !group && (Boolean(obj.link) || connected.has(obj.id));
+                // The selected row makes room at its end for Show on board and More (RowActions, laid over it).
+                const withActions = selection.length > 0 && key === keyOfId(selection[0]!);
+                return (
+                  <div
+                    key={key}
+                    id={outlineItemId(key)}
+                    role="option"
+                    aria-selected={isSelected}
+                    aria-describedby={`${outlineItemId(key)}-desc`}
+                    tabIndex={key === tabStop ? 0 : -1}
+                    onKeyDown={onKeyDown}
+                    onFocus={() => setActiveId(key)}
+                    onClick={(e) => {
+                      setActiveId(key);
+                      const additive = e.ctrlKey || e.metaKey || e.shiftKey;
+                      onSelect(
+                        additive
+                          ? isSelected
+                            ? selection.filter((s) => !row.ids.includes(s))
+                            : [...selection.filter((s) => !row.ids.includes(s)), ...row.ids]
+                          : [...row.ids],
+                      );
+                    }}
+                    onDoubleClick={() => onEdit(row.ids[0]!)}
+                    className={`flex min-h-(--mc-size-target) shrink-0 cursor-pointer items-center gap-2.5 rounded-(--mc-radius-sm) ps-2.5 pe-2 text-[0.9375rem] ${
+                      isSelected
+                        ? "bg-selected font-bold shadow-[inset_0_0_0_2px_var(--mc-accent)]"
+                        : "hover:bg-surface-2"
+                    } ${inFrame || row.child ? "ms-7" : ""} ${withActions ? ACTIONS_ROOM : ""}`}
+                  >
+                    <span aria-hidden="true" className="flex shrink-0 text-muted">
+                      {iconFor(obj)}
                     </span>
-                  ) : null}
-                  {/* Hidden from the name, but still read as the description via aria-describedby. */}
-                  <span id={`${outlineItemId(key)}-desc`} aria-hidden="true" className="sr-only">
-                    {group
-                      ? `${group.ids.length} ${group.highlighter ? "highlighter" : "pen"} strokes written together, ${colorName(group.color).toLowerCase()}. ${isOpen ? "Left arrow hides each stroke." : "Right arrow lists each stroke."}`
-                      : describeInDocument(doc, obj, contents.get(row.ids[0]!))}
-                  </span>
-                </div>
-              );
-            })}
+                    {/* The option's name comes from this visible text (WCAG 2.5.3, label in name). */}
+                    {/* `relative`: the hidden comma stays inside the shortened name, not past the list's edge. */}
+                    <span className="relative min-w-0 truncate">
+                      {name}
+                      {name !== kind ? <span className="sr-only">,</span> : null}
+                    </span>
+                    {name !== kind ? (
+                      <span className="ms-auto shrink-0 text-(length:--mc-text-sm) font-normal text-muted">{kind}</span>
+                    ) : null}
+                    {locked ? (
+                      <span role="img" aria-label="Locked" className="flex shrink-0 text-muted">
+                        <Lock size={16} />
+                      </span>
+                    ) : null}
+                    {linked ? (
+                      <span
+                        role="img"
+                        aria-label={obj.link ? "Has a link" : "Connected"}
+                        className="flex shrink-0 text-muted"
+                      >
+                        <LinkGlyph size={16} />
+                      </span>
+                    ) : null}
+                    {group ? (
+                      // The pointer's way to open the group; the keyboard's is the right and left arrows (said in the
+                      // description), so this is not a second tab stop.
+                      <span
+                        aria-hidden="true"
+                        data-testid="stroke-group-toggle"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          toggleGroup(key, !isOpen);
+                        }}
+                        className="flex size-(--mc-size-target) shrink-0 items-center justify-center rounded-(--mc-radius-sm) text-muted hover:bg-surface-2"
+                      >
+                        {isOpen ? <ChevronDown size={18} /> : <ChevronRight size={18} />}
+                      </span>
+                    ) : null}
+                    {/* Hidden from the name, but still read as the description via aria-describedby. */}
+                    <span id={`${outlineItemId(key)}-desc`} aria-hidden="true" className="sr-only">
+                      {group
+                        ? `${group.ids.length} ${group.highlighter ? "highlighter" : "pen"} strokes written together, ${colorName(group.color).toLowerCase()}. ${isOpen ? "Left arrow hides each stroke." : "Right arrow lists each stroke."}`
+                        : describeInDocument(doc, obj, contents.get(row.ids[0]!))}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+            {selection.length && rowOf.has(keyOfId(selection[0]!)) ? (
+              <RowActions
+                listRef={listRef}
+                rowId={outlineItemId(keyOfId(selection[0]!))}
+                ids={selection}
+                name={displayName(doc.objects[selection[0]!]!)}
+                onShowOnBoard={onShowOnBoard}
+                moreFallback={moreFallback}
+              />
+            ) : null}
           </div>
-          <p
-            aria-hidden="true"
-            className="m-0 border-0 border-t border-solid border-line px-5 py-3 text-(length:--mc-text-sm) text-(color:--mc-hint)"
-          >
-            <kbd className="rounded border border-solid border-line px-1 font-sans">Arrows</kbd> move ·{" "}
-            <kbd className="rounded border border-solid border-line px-1 font-sans">Enter</kbd> edit ·{" "}
-            <kbd className="rounded border border-solid border-line px-1 font-sans">Del</kbd> delete
-          </p>
         </>
       )}
     </section>
+  );
+}
+
+/**
+ * The selected row's two quiet buttons, Show on board and More (Track Q, Q5), laid over the end of the row. They
+ * are not inside the row: an option's children are presentational, and a button in one can't be reached by a screen
+ * reader. They follow straight after the list in the page, so Tab from a row reaches them, and the list's own
+ * scrolling moves them with it.
+ */
+function RowActions({
+  listRef,
+  rowId,
+  ids,
+  name,
+  onShowOnBoard,
+  moreFallback,
+}: {
+  listRef: RefObject<HTMLDivElement | null>;
+  rowId: string;
+  ids: readonly ObjectId[];
+  name: string;
+  onShowOnBoard?: (ids: readonly ObjectId[]) => void;
+  moreFallback?: (ids: readonly ObjectId[]) => readonly MenuItem[];
+}) {
+  const [box, setBox] = useState<{ top: number; height: number } | null>(null);
+  const published = useObjectMenu(ids);
+  const measure = () => {
+    const list = listRef.current;
+    const row = document.getElementById(rowId);
+    if (!list || !row) return setBox(null);
+    const next = { top: row.offsetTop - list.scrollTop, height: row.offsetHeight };
+    setBox((prev) => (prev && prev.top === next.top && prev.height === next.height ? prev : next));
+  };
+  useLayoutEffect(measure);
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+    list.addEventListener("scroll", measure);
+    const observer = typeof ResizeObserver === "function" ? new ResizeObserver(measure) : null;
+    observer?.observe(list);
+    return () => {
+      list.removeEventListener("scroll", measure);
+      observer?.disconnect();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- measure reads only refs and the row's id
+  }, [rowId]);
+  if (!box) return null;
+  const items = published ?? moreFallback?.(ids) ?? [];
+  return (
+    <div className="pointer-events-none absolute inset-0 overflow-hidden" data-testid="outline-row-actions">
+      <div
+        className="absolute end-3 flex items-center gap-(--mc-size-gap)"
+        style={{ top: box.top, height: box.height }}
+      >
+        {onShowOnBoard ? (
+          <Button
+            variant="quiet"
+            iconOnly
+            icon={<LocateFixed size={20} />}
+            aria-label={`Show ${name} on the board`}
+            tooltip="Show on board"
+            className="pointer-events-auto"
+            onClick={() => onShowOnBoard(ids)}
+          />
+        ) : null}
+        <Menu
+          variant="quiet"
+          iconOnly
+          icon={<MoreHorizontal size={20} />}
+          aria-label={`More actions for ${name}`}
+          tooltip="More"
+          align="end"
+          className="pointer-events-auto"
+          items={items}
+          disabled={items.length === 0}
+        />
+      </div>
+    </div>
   );
 }

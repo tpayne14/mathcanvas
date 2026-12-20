@@ -18,6 +18,13 @@ describe("key hints", () => {
     for (const editor of EDITORS) expect(hintFor({ kind: "editing", editor }), editor).not.toBeNull();
     for (const mode of MODES) expect(hintFor({ kind: "mode", mode }), mode).not.toBeNull();
     expect(hintFor({ kind: "selection" })).not.toBeNull();
+    expect(hintFor({ kind: "list" })).not.toBeNull();
+  });
+
+  it("tells the list's keys, which its footer used to print", () => {
+    expect(hintText(hintFor({ kind: "list" })!)).toBe(
+      "Arrows move · Enter edit · F2 rename · Del delete · Alt + arrows move on the board",
+    );
   });
 
   it("tells the real keys for a table and a selection", () => {
@@ -46,6 +53,7 @@ describe("key hints", () => {
       ...EDITORS.map((editor) => ({ kind: "editing", editor }) as const),
       ...MODES.map((mode) => ({ kind: "mode", mode }) as const),
       { kind: "selection" },
+      { kind: "list" },
     ];
     for (const context of contexts) {
       const hint = touchHintFor(context);

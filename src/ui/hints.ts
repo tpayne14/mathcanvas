@@ -37,6 +37,8 @@ export type HintContext =
   | { kind: "tool"; tool: AppTool }
   /** The Select tool with something selected. */
   | { kind: "selection" }
+  /** Focus is in the Board panel's list (Track Q, Q5): its keys, which the list no longer prints in its footer. */
+  | { kind: "list" }
   | { kind: "editing"; editor: EditorKind }
   | { kind: "mode"; mode: ModeKind };
 
@@ -161,6 +163,14 @@ const MODE_HINTS: Record<ModeKind, Hint> = {
 
 const SELECTION: Hint = [key("Enter", "to edit"), key("Del", "to delete"), key("Arrows", "to nudge, Shift for more")];
 
+const LIST: Hint = [
+  key("Arrows", "move"),
+  key("Enter", "edit"),
+  key("F2", "rename"),
+  key("Del", "delete"),
+  key("Alt + arrows", "move on the board"),
+];
+
 /** The hint for what the student is doing, or null where there's nothing to say. */
 export function hintFor(context: HintContext): Hint | null {
   switch (context.kind) {
@@ -168,6 +178,8 @@ export function hintFor(context: HintContext): Hint | null {
       return TOOL_HINTS[context.tool];
     case "selection":
       return SELECTION;
+    case "list":
+      return LIST;
     case "editing":
       return EDITOR_HINTS[context.editor];
     case "mode":
@@ -201,6 +213,7 @@ export function hintText(hint: Hint): string {
  */
 const TOUCH_OVERRIDES: Partial<Record<string, Hint>> = {
   selection: [words("Tap to select"), words("Drag to move"), words("Tap again for more")],
+  list: [words("Tap a row to select it"), words("tap it again for its details")],
   "editing:text": [words("Type"), words("tap outside when finished")],
   "editing:note": [words("Type"), words("tap outside when finished")],
   "editing:formula": [words("Type the math"), words("tap Done when finished")],
@@ -230,7 +243,8 @@ function touchWords(hint: Hint): Hint | null {
 
 /** `hintFor`, for a device with only touch: see TOUCH_OVERRIDES. */
 export function touchHintFor(context: HintContext): Hint | null {
-  const id = context.kind === "selection" ? "selection" : `${context.kind}:${contextName(context)}`;
+  const id =
+    context.kind === "selection" || context.kind === "list" ? context.kind : `${context.kind}:${contextName(context)}`;
   return TOUCH_OVERRIDES[id] ?? (hintFor(context) ? touchWords(hintFor(context)!) : null);
 }
 
@@ -243,6 +257,7 @@ function contextName(context: HintContext): string {
     case "mode":
       return context.mode;
     case "selection":
+    case "list":
       return "";
   }
 }

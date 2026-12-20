@@ -1,4 +1,4 @@
-import { List, PanelRight, Users, Volume2 } from "lucide-react";
+import { PanelRight, Users, Volume2 } from "lucide-react";
 import type { ReactNode, RefObject } from "react";
 import { ToolButton, Tooltip } from "../base";
 import { ISLAND } from "../base/styles";
@@ -17,20 +17,18 @@ export interface TopCornersProps extends Pick<CommandFieldProps, "onRun" | "onRe
   readLabel: string;
   speechSupported: boolean;
   onRead(): void;
-  listOpen: boolean;
-  onToggleList(): void;
-  detailsOpen: boolean;
-  onToggleDetails(): void;
+  /** The Board panel (the List and Details as two tabs): open or not, and its one button. */
+  panelOpen: boolean;
+  onTogglePanel(): void;
   /** The Class button (Teacher mode): opens what says classes are coming. */
   onClass(): void;
   /** Whether the page's locked background is unlocked for editing, and the switch for it (Teacher mode, in Aa). */
   backgroundEditing?: boolean;
   onBackgroundEditing?(on: boolean): void;
-  /** A portrait phone: Menu and a search icon at the top left, and List, Details and Class inside Aa. */
+  /** A portrait phone: Menu and a search icon at the top left, and the Board panel and Class inside Aa. */
   phone: boolean;
-  /** The List and Details buttons, which the drawers return focus to when they close. */
-  listRef?: RefObject<HTMLButtonElement | null>;
-  detailsRef?: RefObject<HTMLButtonElement | null>;
+  /** The Board panel button, which the panel returns focus to when it closes. */
+  panelRef?: RefObject<HTMLButtonElement | null>;
   /** The key hint, shown in the top row between the islands. */
   hint?: ReactNode;
   inert?: boolean;
@@ -42,12 +40,12 @@ const OPEN = "aria-expanded:border-accent aria-expanded:bg-selected aria-expande
 /**
  * The top corners (docs/design-system.md; Compact UI, Step 6), two islands over the board in place of a bar:
  * top left, the menu, the board's name and the command field with the mic inside; top right, Read aloud,
- * List, Details, Class (Teacher only) and Aa. Both carry `data-canvas-bar="top"`, which F6, the letter
+ * the Board panel, Class (Teacher only) and Aa. Both carry `data-canvas-bar="top"`, which F6, the letter
  * shortcuts and the graph panel look for. On a portrait phone the top left is Menu and a search icon that
- * spreads the field across the top, and List, Details and Class are in the Aa panel.
+ * spreads the field across the top, and the Board panel and Class are in the Aa panel.
  */
 export function TopCorners(props: TopCornersProps) {
-  const { phone, listRef, detailsRef } = props;
+  const { phone, panelRef } = props;
   const mode = useSettings((s) => s.mode);
   return (
     <div className="flex w-full items-start justify-between gap-2" data-testid="top-corners">
@@ -87,25 +85,15 @@ export function TopCorners(props: TopCornersProps) {
         {phone ? null : (
           <>
             <ToolButton
-              ref={listRef}
+              ref={panelRef}
               nameBySize
-              label="List"
-              icon={<List size={20} />}
-              pressed={null}
-              aria-expanded={props.listOpen}
-              aria-controls="list-drawer"
-              onSelect={props.onToggleList}
-              className={`shrink-0 ${OPEN}`}
-            />
-            <ToolButton
-              ref={detailsRef}
-              nameBySize
-              label="Details"
+              label="Board panel"
               icon={<PanelRight size={20} />}
               pressed={null}
-              aria-expanded={props.detailsOpen}
-              aria-controls="details-drawer"
-              onSelect={props.onToggleDetails}
+              aria-expanded={props.panelOpen}
+              aria-controls="board-panel"
+              title="Board panel: list and details"
+              onSelect={props.onTogglePanel}
               className={`shrink-0 ${OPEN}`}
             />
             {mode === "teacher" ? (
@@ -123,12 +111,9 @@ export function TopCorners(props: TopCornersProps) {
         )}
         <AaMenu
           phone={phone}
-          listRef={listRef}
-          detailsRef={detailsRef}
-          listOpen={props.listOpen}
-          detailsOpen={props.detailsOpen}
-          onToggleList={props.onToggleList}
-          onToggleDetails={props.onToggleDetails}
+          panelRef={panelRef}
+          panelOpen={props.panelOpen}
+          onTogglePanel={props.onTogglePanel}
           onClass={props.onClass}
           backgroundEditing={props.backgroundEditing}
           onBackgroundEditing={props.onBackgroundEditing}

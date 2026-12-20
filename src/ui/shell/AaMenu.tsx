@@ -1,4 +1,4 @@
-import { List, Minus, PanelRight, Plus, Settings, Users } from "lucide-react";
+import { Minus, PanelRight, Plus, Settings, Users } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { useSettings, type ThemeSetting } from "../../settings/settings";
 import { announce } from "../../a11y/announcer";
@@ -12,14 +12,11 @@ import { WorkspaceSelect } from "./WorkspaceSelect";
 export const WRAPPING_CHOICES = "w-full grid-flow-row! grid-cols-[repeat(auto-fit,minmax(min-content,1fr))]!";
 
 export interface AaMenuProps {
-  /** A portrait phone: List, Details and Class are in the panel, not at the top. */
+  /** A portrait phone: the Board panel and Class are in the panel, not at the top. */
   phone?: boolean;
-  listRef?: RefObject<HTMLButtonElement | null>;
-  detailsRef?: RefObject<HTMLButtonElement | null>;
-  listOpen?: boolean;
-  detailsOpen?: boolean;
-  onToggleList?(): void;
-  onToggleDetails?(): void;
+  panelRef?: RefObject<HTMLButtonElement | null>;
+  panelOpen?: boolean;
+  onTogglePanel?(): void;
   onClass?(): void;
   /** Teacher mode: the page's locked background is unlocked for editing, and the switch for it. */
   backgroundEditing?: boolean;
@@ -42,12 +39,9 @@ const THEMES: { value: ThemeSetting; label: string }[] = [
  */
 export function AaMenu({
   phone = false,
-  listRef,
-  detailsRef,
-  listOpen,
-  detailsOpen,
-  onToggleList,
-  onToggleDetails,
+  panelRef,
+  panelOpen,
+  onTogglePanel,
   onClass,
   backgroundEditing,
   onBackgroundEditing,
@@ -134,11 +128,8 @@ export function AaMenu({
       <ToolButton
         ref={(el) => {
           button.current = el;
-          // On a phone List and Details are inside this panel, so closing a drawer returns focus to this button.
-          if (phone) {
-            if (listRef) listRef.current = el;
-            if (detailsRef) detailsRef.current = el;
-          }
+          // On a phone the Board panel's button is inside this panel, so closing it returns focus to this button.
+          if (phone && panelRef) panelRef.current = el;
         }}
         nameBySize
         label="Settings"
@@ -222,26 +213,15 @@ export function AaMenu({
           {phone ? (
             <div role="group" aria-label="Panels" className="flex flex-wrap gap-(--mc-size-gap)">
               <Button
-                icon={<List size={20} />}
-                aria-expanded={listOpen}
-                aria-controls="list-drawer"
-                onClick={() => {
-                  setOpen(false);
-                  onToggleList?.();
-                }}
-              >
-                List
-              </Button>
-              <Button
                 icon={<PanelRight size={20} />}
-                aria-expanded={detailsOpen}
-                aria-controls="details-drawer"
+                aria-expanded={panelOpen}
+                aria-controls="board-panel"
                 onClick={() => {
                   setOpen(false);
-                  onToggleDetails?.();
+                  onTogglePanel?.();
                 }}
               >
-                Details
+                Board panel
               </Button>
               {mode === "teacher" ? (
                 <Button

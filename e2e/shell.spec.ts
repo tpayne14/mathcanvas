@@ -1,9 +1,9 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./test";
-import { expectAccessible, openShell } from "./helpers";
+import { boardPanelButton, expectAccessible, openShell } from "./helpers";
 
 /**
- * The new shell (Phase 1, step 2): the top bar, the tool dock, zoom and undo, and the List and Details drawers,
+ * The new shell (Phase 1, step 2): the top bar, the tool dock, zoom and undo, and the Board panel,
  * in the prototype's three layouts: a wide screen, a portrait phone and a phone held sideways.
  */
 
@@ -144,26 +144,30 @@ test.describe("the shell", () => {
     await expect(page.getByRole("button", { name: "Rectangle", exact: true })).toHaveAttribute("aria-pressed", "true");
   });
 
-  test("a new visitor starts with the List and Details drawers closed; each opens, closes and returns focus", async ({
+  test("a new visitor starts with the Board panel closed; it opens on the List, closes and returns focus", async ({
     page,
   }) => {
     await openShell(page);
-    const list = page.getByRole("button", { name: "List", exact: true });
-    const details = page.getByRole("button", { name: "Details", exact: true });
-    for (const button of [list, details]) await expect(button).toHaveAttribute("aria-expanded", "false");
-    await expect(page.locator("#list-drawer")).toHaveCount(0);
+    const button = boardPanelButton(page);
+    await expect(button).toHaveAttribute("aria-expanded", "false");
+    await expect(page.locator("#board-panel")).toHaveCount(0);
 
-    await list.click();
-    await expect(page.getByRole("complementary", { name: "List" })).toBeVisible();
+    await button.click();
+    await expect(button).toHaveAttribute("aria-expanded", "true");
+    await expect(page.getByRole("complementary", { name: "Board" })).toBeVisible();
+    await expect(page.getByRole("tab", { name: /^List/ })).toHaveAttribute("aria-selected", "true");
     await expect(page.locator("#outline-region")).toBeVisible();
     await page.keyboard.press("Escape");
-    await expect(page.locator("#list-drawer")).toHaveCount(0);
-    await expect(list).toBeFocused();
+    await expect(page.locator("#board-panel")).toHaveCount(0);
+    await expect(button).toBeFocused();
 
-    await details.click();
-    await expect(page.getByRole("complementary", { name: "Details" })).toBeVisible();
-    await page.getByRole("complementary", { name: "Details" }).getByRole("button", { name: "Close" }).click();
-    await expect(details).toBeFocused();
+    // It comes back on the tab it was on; Details has its own tab, and Close puts focus back on the button.
+    await button.click();
+    await page.getByRole("tab", { name: "Details" }).click();
+    await page.getByRole("complementary", { name: "Board" }).getByRole("button", { name: "Close" }).click();
+    await expect(button).toBeFocused();
+    await button.click();
+    await expect(page.getByRole("tab", { name: "Details" })).toHaveAttribute("aria-selected", "true");
   });
 
   test("the Aa menu changes the text size, the button size and high contrast", async ({ page }) => {
@@ -182,15 +186,16 @@ test.describe("the shell", () => {
   });
 
   for (const theme of ["light", "dark", "high-contrast"] as const) {
-    test(`the shell passes axe in the ${theme} theme, with the drawers open`, async ({ page }, testInfo) => {
+    test(`the shell passes axe in the ${theme} theme, with the Board panel open`, async ({ page }, testInfo) => {
       await page.addInitScript((t) => {
         localStorage.setItem("mathcanvas-settings", JSON.stringify({ state: { theme: t }, version: 6 }));
       }, theme);
       await openShell(page);
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
       await expectAccessible(page, testInfo, `shell-${theme}`);
-      await page.getByRole("button", { name: "List", exact: true }).click();
-      await page.getByRole("button", { name: "Details", exact: true }).click();
+      await boardPanelButton(page).click();
+      await expectAccessible(page, testInfo, `shell-list-${theme}`);
+      await page.getByRole("tab", { name: "Details" }).click();
       await expectAccessible(page, testInfo, `shell-drawers-${theme}`);
     });
   }

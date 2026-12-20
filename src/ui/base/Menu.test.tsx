@@ -349,3 +349,23 @@ describe("Menu", () => {
     expect(await axeViolations(container)).toEqual([]);
   });
 });
+
+describe("Menu: one choice of several", () => {
+  it("makes items with `checked` menuitemradio, with the chosen one checked", async () => {
+    const user = userEvent.setup();
+    render(
+      <Menu
+        iconOnly
+        icon={<span />}
+        aria-label="Sort"
+        items={[
+          { label: "Board order", checked: true, onSelect: () => {} },
+          { label: "A to Z", checked: false, onSelect: () => {} },
+        ]}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "Sort" }));
+    expect(screen.getByRole("menuitemradio", { name: "Board order" })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("menuitemradio", { name: "A to Z" })).toHaveAttribute("aria-checked", "false");
+  });
+});
