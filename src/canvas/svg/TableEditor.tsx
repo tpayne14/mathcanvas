@@ -2,12 +2,11 @@ import {
   BetweenHorizontalEnd,
   BetweenVerticalEnd,
   Check,
-  Columns3,
+  ChevronDown,
   Eraser,
   GripHorizontal,
   GripVertical,
   MoreHorizontal,
-  Rows3,
   Trash2,
   Volume2,
 } from "lucide-react";
@@ -41,8 +40,9 @@ import {
   type Cells,
 } from "../../doc/table";
 import { TABLE_MAX_COLUMNS, TABLE_MAX_ROWS, type Table } from "../../doc/types";
-import { BUTTON_BASE, HOVER, ISLAND, TARGET } from "../../ui/base/styles";
+import { ISLAND, TARGET } from "../../ui/base/styles";
 import { Button } from "../../ui/base/Button";
+import { Menu } from "../../ui/base/Menu";
 import { Tooltip } from "../../ui/base/Tooltip";
 import { useMediaQuery } from "../../settings/settings";
 import { rotationCenter } from "./drawing";
@@ -52,8 +52,8 @@ import { readTableRows, skippedNote } from "../../doc/tablePoints";
 /**
  * Editing a table of values in place on the board (the owner's request, 30 November 2026; redesigned 8
  * December 2026 as on the Design canvas's Table-Edit): a field over each cell, in the board's HTML layer so
- * it moves and zooms with the board. A compact bar sits under the table (insert and delete at the current
- * cell, read aloud, more, Done), and a grip beside the current row and above the current column opens a menu
+ * it moves and zooms with the board. A compact bar sits under the table (Row ▾ and Column ▾ menus that work at the current
+ * cell, read aloud, More, Done; the owner's pick, 20 December 2026), and a grip beside the current row and above the current column opens a menu
  * for it. The first row is always the headings, so it can't be deleted.
  *
  * Keys: Tab goes along the cells (then the grips and the bar); Enter goes down a column, adding a row at the
@@ -65,7 +65,7 @@ import { readTableRows, skippedNote } from "../../doc/tablePoints";
  */
 
 type Spot = { row: number; column: number };
-type Open = { kind: "row" | "column"; at: number } | { kind: "more" };
+type Open = { kind: "row" | "column"; at: number };
 
 export function TableEditor({
   table,
@@ -129,8 +129,6 @@ export function TableEditor({
         const top = Math.min(table.bottom + edge, height - el.offsetHeight - edge);
         const at = (vv?.offsetTop ?? 0) + Math.max(edge, top);
         el.style.top = `${at}px`;
-        // The More menu opens above the bar (fixed to the screen, so the bar's sideways scroll can't clip it).
-        el.style.setProperty("--mc-table-bar-top", `${at}px`);
         el.style.visibility = "visible";
       }
       frame = requestAnimationFrame(place);
@@ -309,75 +307,109 @@ export function TableEditor({
       aria-label="Table actions"
       onMouseDown={keepFocus}
     >
-      <BarButton
-        label="Insert row below"
-        icon={<BetweenHorizontalEnd size={20} />}
-        shortcut="Ctrl + Enter"
-        disabled={!canAddRow}
-        reason={rowLimit}
-        onClick={() => addRow(cur.row + 1)}
-      />
-      <BarButton
-        label="Insert column right"
-        icon={<BetweenVerticalEnd size={20} />}
-        disabled={!canAddColumn}
-        reason={columnLimit}
-        onClick={() => addColumn(cur.column + 1)}
-      />
-      <Divider />
-      <BarButton
-        label="Delete row"
-        icon={<Rows3 size={20} />}
-        shortcut="Ctrl + Shift + Backspace"
-        danger
-        disabled={Boolean(rowDeleteReason(cur.row))}
-        reason={rowDeleteReason(cur.row) ?? undefined}
-        onClick={() => deleteRow(cur.row)}
-      />
-      <BarButton
-        label="Delete column"
-        icon={<Columns3 size={20} />}
-        danger
-        disabled={Boolean(columnDeleteReason(cur.column))}
-        reason={columnDeleteReason(cur.column) ?? undefined}
-        onClick={() => deleteColumn(cur.column)}
-      />
+      <Menu
+        variant="quiet"
+        className="gap-1"
+        items={[
+          ...(across || cur.row > 0
+            ? [
+                {
+                  label: "Add a row above",
+                  icon: <BetweenHorizontalEnd size={18} className="-scale-y-100" />,
+                  disabled: !canAddRow,
+                  onSelect: () => addRow(cur.row),
+                },
+              ]
+            : []),
+          {
+            label: "Add a row below",
+            icon: <BetweenHorizontalEnd size={18} />,
+            disabled: !canAddRow,
+            shortcut: { label: "Ctrl + Enter", keys: "Control+Enter" },
+            onSelect: () => addRow(cur.row + 1),
+          },
+          {
+            label: "Clear this row",
+            icon: <Eraser size={18} />,
+            groupStart: true,
+            onSelect: () => clear(withRowCleared(cells, cur.row)),
+          },
+          {
+            label: "Delete this row",
+            icon: <Trash2 size={18} />,
+            groupStart: true,
+            disabled: Boolean(rowDeleteReason(cur.row)),
+            shortcut: { label: "Ctrl + Shift + Backspace", keys: "Control+Shift+Backspace" },
+            onSelect: () => deleteRow(cur.row),
+          },
+        ]}
+      >
+        Row
+        <ChevronDown size={18} aria-hidden="true" />
+      </Menu>
+      <Menu
+        variant="quiet"
+        className="gap-1"
+        items={[
+          ...(!across || cur.column > 0
+            ? [
+                {
+                  label: "Add a column to the left",
+                  icon: <BetweenVerticalEnd size={18} className="-scale-x-100" />,
+                  disabled: !canAddColumn,
+                  onSelect: () => addColumn(cur.column),
+                },
+              ]
+            : []),
+          {
+            label: "Add a column to the right",
+            icon: <BetweenVerticalEnd size={18} />,
+            disabled: !canAddColumn,
+            onSelect: () => addColumn(cur.column + 1),
+          },
+          {
+            label: "Clear this column",
+            icon: <Eraser size={18} />,
+            groupStart: true,
+            onSelect: () => clear(withColumnCleared(cells, cur.column)),
+          },
+          {
+            label: "Delete this column",
+            icon: <Trash2 size={18} />,
+            groupStart: true,
+            disabled: Boolean(columnDeleteReason(cur.column)),
+            onSelect: () => deleteColumn(cur.column),
+          },
+        ]}
+      >
+        Column
+        <ChevronDown size={18} aria-hidden="true" />
+      </Menu>
       <Divider />
       {reader.supported ? (
-        <BarButton
-          label="Read aloud"
+        <Button
+          variant="quiet"
+          iconOnly
           icon={<Volume2 size={20} />}
+          aria-label="Read aloud"
           onClick={() => reader.read(textForObjects([table]))}
         />
       ) : null}
-      <div className="relative">
-        <BarButton
-          label="More"
-          icon={<MoreHorizontal size={20} />}
-          popup
-          expanded={open?.kind === "more"}
-          onClick={() => setOpen(open?.kind === "more" ? null : { kind: "more" })}
-        />
-        {open?.kind === "more" ? (
-          <EditorMenu
-            label="More"
-            style={
-              phone
-                ? { position: "fixed", right: 8, bottom: "calc(100dvh - var(--mc-table-bar-top, 0px) + 4px)" }
-                : { right: 0, bottom: "calc(100% + 4px)" }
-            }
-            onClose={closeMenu}
-            items={[
-              {
-                label: "Clear table",
-                icon: <Eraser size={18} />,
-                onSelect: () => clear(withTableCleared(cells)),
-              },
-              ...(onDetails ? [{ label: "Details", icon: null, onSelect: () => (finish(), onDetails()) }] : []),
-            ]}
-          />
-        ) : null}
-      </div>
+      <Menu
+        variant="quiet"
+        iconOnly
+        icon={<MoreHorizontal size={20} />}
+        aria-label="More"
+        align="end"
+        items={[
+          {
+            label: "Clear table",
+            icon: <Eraser size={18} />,
+            onSelect: () => clear(withTableCleared(cells)),
+          },
+          ...(onDetails ? [{ label: "Details", onSelect: () => (finish(), onDetails()) }] : []),
+        ]}
+      />
       <Divider />
       <Button variant="primary" size="key" icon={<Check size={20} />} onClick={finish}>
         Done
@@ -612,54 +644,6 @@ export function TableEditor({
 }
 
 const Divider = () => <span aria-hidden="true" className="mx-0.5 w-px self-stretch bg-line" />;
-
-/** A compact icon button in the bar: its name in a tooltip (and under the icon with Accessible sizes). */
-function BarButton({
-  label,
-  icon,
-  onClick,
-  shortcut,
-  disabled,
-  reason,
-  danger,
-  popup,
-  expanded,
-}: {
-  label: string;
-  icon: ReactNode;
-  onClick(): void;
-  shortcut?: string;
-  disabled?: boolean;
-  /** Why it's unavailable, said in its tooltip. */
-  reason?: string;
-  danger?: boolean;
-  popup?: boolean;
-  expanded?: boolean;
-}) {
-  return (
-    <Tooltip
-      label={disabled && reason ? `${label}: ${reason}` : label}
-      shortcut={disabled ? undefined : shortcut}
-      placement="bottom"
-    >
-      <button
-        type="button"
-        className={`${BUTTON_BASE} ${TARGET} flex-col gap-1 px-1 py-2 text-center text-(length:--mc-text-sm) border-transparent bg-transparent ${HOVER} ${danger ? "text-danger" : "text-fg"} aria-expanded:border-accent aria-expanded:bg-selected`}
-        aria-disabled={disabled || undefined}
-        aria-haspopup={popup ? "menu" : undefined}
-        aria-expanded={popup ? Boolean(expanded) : undefined}
-        onClick={() => {
-          if (!disabled) onClick();
-        }}
-      >
-        <span aria-hidden="true" className="flex size-5 items-center justify-center">
-          {icon}
-        </span>
-        <span className="sr-only names:not-sr-only">{label}</span>
-      </button>
-    </Tooltip>
-  );
-}
 
 interface EditorMenuItem {
   label: string;

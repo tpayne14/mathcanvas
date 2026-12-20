@@ -36,9 +36,10 @@ Decisions and blockers only the owner can clear. Each says what it holds up.
 
 - **Track Q, menu redesign (2.28), the owner's picks of 20 December 2026** ([plan](../menu-redesign-plan.md)). Run by the session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ with Sonnet subagents, each pushing to `redesign`:
   - Q0. The six audit bugs. Sonnet, claimed 20 December 2026.
-  - Q1. Table edit bar: Row ▾ and Column ▾ menus. Sonnet, claimed 20 December 2026.
+  - Q1. Table edit bar: Row ▾ and Column ▾ menus. **Done** 20 December 2026 (b49292b, merged a407e50; CI check green).
   - Q2. Compact Print dialog. Sonnet, claimed 20 December 2026.
   - Q3. Geometry panels: Snap and labels, More shapes in tabs, Constructions icons. Sonnet, claimed 20 December 2026.
+  - Q11. The Glossary's word list as a plain list. **Done** 20 December 2026 (0ea1561, merged 56dbfdb).
   - Q4 to Q8 (planned by Opus, built by Sonnet): the geometry shape bar, the Board panel (List and Details tabs, Details sections, page bar), the shared ··· and right-click menu, the function row, and the Add menu. Claimed 20 December 2026.
 
 ---

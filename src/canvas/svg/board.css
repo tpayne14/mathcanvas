@@ -600,17 +600,17 @@ rect.mc-handle-dot {
   border-radius: 8px;
   background: var(--mc-surface-2);
   color: var(--mc-fg);
-  min-width: 24px;
-  min-height: 24px;
+  min-width: 28px;
+  min-height: 28px;
 }
 .mc-table-grip-column .mc-table-grip-button {
-  width: min(100%, 48px);
-  height: 24px;
+  width: max(var(--mc-size-target), min(100%, 48px));
+  height: 28px;
   margin-bottom: 4px;
 }
 .mc-table-grip-row .mc-table-grip-button {
-  width: 24px;
-  height: min(100%, 48px);
+  width: 28px;
+  height: max(var(--mc-size-target), min(100%, 48px));
   margin-right: 4px;
 }
 .mc-table-grip-button:hover {
