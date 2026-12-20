@@ -34,6 +34,8 @@ Decisions and blockers only the owner can clear. Each says what it holds up.
 
 ## In progress
 
+- **UI audit and design options for menus not yet matching the design system** (the owner's request, 20 December 2026): the geometry editor's Edit menu, the List and Details drawers and every other menu that isn't streamlined; design options published for the owner to review. Claimed 20 December 2026, session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ
+
 ---
 
 ## Up next
