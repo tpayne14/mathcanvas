@@ -679,11 +679,17 @@ export function GeometryMode({ geometry, actions, dark, onClose, canvas, read, h
   useLayoutEffect(() => {
     const el = stage.current;
     if (!el) return;
-    if (el.offsetWidth !== stageSize.width || el.offsetHeight !== stageSize.height)
+    if (el.offsetWidth !== stageSize.width || el.offsetHeight !== stageSize.height) {
       el.setAttribute("data-layout-stale", "");
-    // Its room changed and changed back before the observer told the state: nothing is about to move.
-    else if (!el.querySelector("[data-zooming]") && el.hasAttribute("data-layout-stale"))
-      el.removeAttribute("data-layout-stale");
+      // The room can change and change back before the observer reports it (Exact… closing as Snap and labels
+      // opens): the state is then as it was, nothing is about to move, and the mark goes after a couple of frames.
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          if (el.offsetWidth === stageSize.width && el.offsetHeight === stageSize.height)
+            el.removeAttribute("data-layout-stale");
+        }),
+      );
+    }
   });
 
   // The board zooms to this geometry so it lies exactly under the plot (the stage's size fits it the same way),

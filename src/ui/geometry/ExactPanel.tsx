@@ -1,5 +1,4 @@
 import { type ReactNode, type RefObject } from "react";
-import { CloseButton } from "../base";
 import { ModePanel } from "../shell/ModePanel";
 
 /**
@@ -20,17 +19,8 @@ export function ExactPanel({
 }) {
   return (
     <ModePanel
-      title={
-        <span className="flex items-center justify-between gap-2">
-          <span className="text-(length:--mc-text-base) font-bold text-fg">{name}</span>
-          <CloseButton
-            onClick={() => {
-              onClose();
-              returnFocus.current?.focus();
-            }}
-          />
-        </span>
-      }
+      title={name}
+      largeTitle
       testId="figure-exact-panel"
       data-keeps-menu=""
       onClose={onClose}
