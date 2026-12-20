@@ -1547,12 +1547,6 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     { label: "Save file", icon: <Download size={20} />, onSelect: onExport },
     { label: "Print or save as PDF", icon: <Printer size={20} />, onSelect: () => setPrintOpen("board"), dialog: true },
     {
-      label: "Print as a worksheet",
-      icon: <Printer size={20} />,
-      onSelect: () => setPrintOpen("worksheet"),
-      dialog: true,
-    },
-    {
       label: "Settings",
       icon: <Settings size={20} />,
       onSelect: () => setSettingsOpen(true),
@@ -2263,7 +2257,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
         open={printOpen !== false}
         worksheet={printOpen === "worksheet"}
         onClose={() => setPrintOpen(false)}
-        onPrint={(scope) => doPrint(scope, printOpen === "worksheet")}
+        onPrint={doPrint}
         pageCount={pages.length}
       />
       <AddObjectDialog open={addOpen} onClose={() => setAddOpen(false)} onAdd={onAdd} defaultPosition={addPosition} />

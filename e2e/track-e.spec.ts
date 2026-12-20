@@ -108,10 +108,11 @@ test.describe("Track E, one input method at a time", () => {
     await (await chooser).setFiles(FIXTURE);
     await expectImported(page);
     await talk(page, "print as a worksheet");
-    await page
-      .getByRole("dialog", { name: "Print as a worksheet" })
-      .getByRole("button", { name: /^All pages/ })
-      .focus();
+    const printing = page.getByRole("dialog", { name: "Print" });
+    await expect(printing.getByRole("switch", { name: "Blank worksheet" })).toBeChecked();
+    await printing.getByRole("radio", { name: /^All pages/ }).focus();
+    await page.keyboard.press("Space");
+    await printing.getByRole("button", { name: "Print", exact: true }).focus();
     await page.keyboard.press("Enter");
     await expect.poll(() => prints(page)).toBe(1);
     await expect(root(page).locator(".print-name-line")).toHaveCount(3);
@@ -135,11 +136,10 @@ test.describe("Track E at the largest buttons, in every theme", () => {
       await expectImported(page);
       await addWithKeyboard(page, { kind: "Text", text: "answer", x: 300, y: 300 });
       await chooseFromMenu(page, "Print or save as PDF");
-      await expect(page.getByRole("dialog", { name: "Print or save as PDF" })).toBeVisible();
+      const printing = page.getByRole("dialog", { name: "Print" });
+      await expect(printing).toBeVisible();
       await expectAccessible(page, testInfo, `track-e-print-${theme}`);
-      await page.keyboard.press("Escape");
-      await chooseFromMenu(page, "Print as a worksheet");
-      await expect(page.getByRole("dialog", { name: "Print as a worksheet" })).toBeVisible();
+      await printing.getByRole("switch", { name: "Blank worksheet" }).click();
       await expectAccessible(page, testInfo, `track-e-blank-${theme}`);
     });
   }
@@ -181,7 +181,11 @@ test.describe("Track E with two switches only", () => {
     // The ring goes into the top corners to the menu button; once the menu is open it lists the menu's items.
     await choose(page, "Top corners", "Top corners, part 1", "Menu");
     await choose(page, "Top corners", /^Top corners, part 1/, "Print or save as PDF");
-    await choose(page, "Print or save as PDF", /^All pages/);
+    await choose(page, "Print", "Print, part 2");
+    await choose(page, /^All pages/);
+    await choose(page, "Print", "Print, part 3");
+    await scanTo(page, "Print");
+    await page.keyboard.press("Enter");
     await expectPrintedAll(page);
     expect(await presses(page)).toBe(0);
   });
@@ -206,7 +210,10 @@ test.describe("Track E with dwell only", () => {
     await expect(pageMenu(page)).toHaveAccessibleName("Pages, Worksheet p. 1, page 2 of 3", slow);
     await rest(page.getByRole("button", { name: "Menu", exact: true }));
     await rest(page.getByRole("button", { name: "Print or save as PDF", exact: true }));
-    await rest(page.getByRole("dialog", { name: "Print or save as PDF" }).getByRole("button", { name: /^All pages/ }));
+    const allPages = page.getByRole("dialog", { name: "Print" }).getByRole("radio", { name: /^All pages/ });
+    await rest(allPages);
+    await expect(allPages).toBeChecked(slow);
+    await rest(page.getByRole("dialog", { name: "Print" }).getByRole("button", { name: "Print", exact: true }));
     await expectPrintedAll(page);
     expect(await presses(page)).toBe(0);
   });

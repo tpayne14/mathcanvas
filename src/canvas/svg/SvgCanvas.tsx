@@ -315,8 +315,14 @@ function menuItems(
     ["forward", "Bring forward", off(none)],
     ["back", "Send to back", off(none)],
     ["front", "Bring to front", off(none)],
-    ["flipHorizontal", "Flip horizontal", { groupStart: true, ...off(none) }],
-    ["flipVertical", "Flip vertical", off(none)],
+  );
+  // Flip is offered only when everything chosen can be mirrored (shapes, lines, arrows, pen strokes, pictures).
+  if (chosen.every((o) => o.type === "shape" || o.type === "freehand" || o.type === "image"))
+    entries.push(
+      ["flipHorizontal", "Flip horizontal", { groupStart: true, ...off(none) }],
+      ["flipVertical", "Flip vertical", off(none)],
+    );
+  entries.push(
     ["duplicate", "Duplicate", { groupStart: true, ...off(none) }],
     ["lock", none ? "Unlock" : "Lock"],
     ["delete", "Delete", { groupStart: true, ...off(none) }],

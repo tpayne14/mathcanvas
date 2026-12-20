@@ -127,7 +127,7 @@ test.describe("Track K with only the keyboard", () => {
     await page.keyboard.press("Escape");
     await runCommand(page, "glossary", /glossary/i);
     await expect(dialog(page)).toBeVisible();
-    await page.getByRole("button", { name: "vertex", exact: true }).focus();
+    await page.getByRole("option", { name: "vertex", exact: true }).focus();
     await page.keyboard.press("Enter");
     await expect(page.getByTestId("glossary-entry").getByRole("heading", { level: 3 })).toHaveText("vertex");
     await expect(page.getByTestId("glossary-picture")).toHaveAttribute("aria-label", /vertex/);
@@ -159,7 +159,7 @@ test.describe("Track K with dwell only", () => {
     await expect(hintsUsed(page)).toHaveText("Hints used: 1", { timeout: 15_000 });
     await rest(page.getByTestId("solve-hints").locator("[data-glossary-word]").first());
     await expect(dialog(page)).toBeVisible({ timeout: 15_000 });
-    await rest(dialog(page).getByRole("button", { name: "slope", exact: true }));
+    await rest(dialog(page).getByRole("option", { name: "slope", exact: true }));
     await expect(page.getByTestId("glossary-entry").getByRole("heading", { level: 3 })).toHaveText("slope", {
       timeout: 15_000,
     });
@@ -216,7 +216,7 @@ test.describe("Track K accessibility", () => {
       await expect(hintsUsed(page)).toHaveText("Hints used: 1");
       await expectAccessible(page, testInfo, `hint-count-${theme}`);
       await page.getByTestId("solve-hints").locator("[data-glossary-word]").first().click();
-      await dialog(page).getByRole("button", { name: "slope", exact: true }).click();
+      await dialog(page).getByRole("option", { name: "slope", exact: true }).click();
       await expect(page.getByTestId("glossary-picture")).toBeVisible();
       await expectAccessible(page, testInfo, `glossary-${theme}`);
     });

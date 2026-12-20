@@ -119,6 +119,7 @@ Dividers between areas are 1px in `line`.
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | Hover                 | `surface-2` fill. Nothing depends on hover: everything it shows is also there on focus or tap                                   |
 | Pressed or on         | `selected` fill, a 2px `accent` outline and bold text, or a check mark                                                          |
+| Chosen row in a list  | `selected` fill, a 3px `accent` bar on its leading edge and bold text (the Glossary's words, the List's rows)                   |
 | Selected on the board | A 2px `accent` outline with handles, and the contextual bar beside it                                                           |
 | Unavailable           | Avoided where possible: better to keep the control and say why it can't be used yet. If needed, 50% opacity and `aria-disabled` |
 | Error                 | `danger` text with an icon and a sentence saying what to do                                                                     |

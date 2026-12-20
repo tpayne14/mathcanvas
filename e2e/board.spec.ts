@@ -1,6 +1,14 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
-import { expectAccessible, focusBoard, lastAnnouncement, openDrawers, selectedIds, chooseShape } from "./helpers";
+import {
+  chooseTableBarItem,
+  expectAccessible,
+  focusBoard,
+  lastAnnouncement,
+  openDrawers,
+  selectedIds,
+  chooseShape,
+} from "./helpers";
 
 /**
  * MathCanvas's own board (docs/canvas-plan.md), opened with ?canvas=svg. Step 1: the empty board, pan and
@@ -1507,7 +1515,7 @@ test.describe("the SVG board", () => {
     // Enter goes down the column; past the bottom, a new row.
     for (let i = 0; i < 4; i++) await page.keyboard.press("Enter");
     await expect(editor.getByRole("textbox", { name: "y, row 5" })).toBeFocused();
-    await editor.getByRole("button", { name: "Insert column right" }).click();
+    await chooseTableBarItem(editor, "Column", "Add a column to the right");
     await page.keyboard.press("Escape");
     await expect.poll(cells).toEqual([
       ["x", "y", ""],
@@ -1535,7 +1543,7 @@ test.describe("the SVG board", () => {
     // Delete row takes the row the caret is in, and Ctrl + Z while still editing puts it back.
     await table.dblclick();
     await expect(editor.getByRole("textbox", { name: "x, row 1" })).toBeFocused();
-    await editor.getByRole("button", { name: "Delete row" }).click();
+    await chooseTableBarItem(editor, "Row", "Delete this row");
     await expect.poll(async () => (await cells())?.length).toBe(5);
     expect((await cells())?.[1]).toEqual(["", "", ""]);
     await page.keyboard.press("ControlOrMeta+z");
@@ -1544,12 +1552,12 @@ test.describe("the SVG board", () => {
     // With the caret in the bottom row, removing it keeps the table open, the caret in the row above (the
     // owner's report); so does removing the right column with the caret in it.
     await editor.getByRole("textbox", { name: "x, row 5" }).click();
-    await editor.getByRole("button", { name: "Delete row" }).click();
+    await chooseTableBarItem(editor, "Row", "Delete this row");
     await expect.poll(async () => (await cells())?.length).toBe(5);
     await expect(editor).toBeVisible();
     await expect(editor.getByRole("textbox", { name: "x, row 4" })).toBeFocused();
     await editor.getByRole("textbox", { name: "Heading of column 3" }).click();
-    await editor.getByRole("button", { name: "Delete column" }).click();
+    await chooseTableBarItem(editor, "Column", "Delete this column");
     await expect.poll(async () => (await cells())?.[0]).toEqual(["x", "y"]);
     await expect(editor.getByRole("textbox", { name: "Heading of column 2" })).toBeFocused();
     await page.keyboard.press("ControlOrMeta+z");
