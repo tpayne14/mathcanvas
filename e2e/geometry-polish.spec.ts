@@ -8,7 +8,10 @@ import {
   say,
   openMoreShapes,
   openFlyout,
-  openMoreOptions,
+  chooseShapeColor,
+  chooseShapeItem,
+  openExact,
+  openShapeMenu,
   openSnapPanel,
   zoomSettled,
   chooseBarColor,
@@ -149,9 +152,7 @@ test.describe("Geometry: on the board, sizes, lines, marks and text", () => {
 
     await handle(page, /^Triangle ABC, the whole shape/).focus();
     await page.keyboard.press("Enter");
-    await openMoreOptions(menu(page));
-    const section = menu(page).getByTestId("hand-marks-section");
-    await section.locator("summary").click();
+    const section = (await openExact(menu(page))).getByTestId("hand-marks-section");
     await section.getByLabel("Angle B", { exact: true }).selectOption({ label: "None" });
     await expect.poll(() => lastAnnouncement(page)).toBe("Took the arcs off angle B of Triangle ABC");
     await expect(arcs).toHaveCount(1);
@@ -219,9 +220,9 @@ test.describe("Geometry: on the board, sizes, lines, marks and text", () => {
     // Scaled down by a hundred, it's zoomed in by as much.
     await handle(page, /^Triangle ABC, the whole shape/).focus();
     await page.keyboard.press("Enter");
-    await openMoreOptions(menu(page));
-    await menu(page).getByLabel("Scale by").fill("1/100");
-    await menu(page).getByRole("button", { name: "Scale", exact: true }).click();
+    const exact = await openExact(menu(page));
+    await exact.getByLabel("Scale by").fill("1/100");
+    await exact.getByRole("button", { name: "Scale", exact: true }).click();
     await expect.poll(async () => (await geometries(page)).geometries[0]!.unit).toBeCloseTo(was!.unit * 10);
     await page.keyboard.press("Escape");
     await expect.poll(across).toBeCloseTo(before, -1);
@@ -328,8 +329,7 @@ test.describe("Geometry: shortcuts, locks, menus, Measure, bisectors and lines t
     await expect(badge).toHaveText("right triangle");
     await handle(page, /^Triangle ABC, the whole shape/).focus();
     await page.keyboard.press("Enter");
-    await openMoreOptions(menu(page));
-    await menu(page).getByRole("button", { name: "Free this shape" }).click();
+    await chooseShapeItem(menu(page), "Reset", /^Free this shape/);
     await expect(badge).toHaveCount(0);
     // Not on the board.
     await page.keyboard.press("ControlOrMeta+Z");
@@ -365,10 +365,11 @@ test.describe("Geometry: shortcuts, locks, menus, Measure, bisectors and lines t
     // A line: its color and solid or dashed, but no fill or snapping.
     await handle(page, /^Parallel to AB through C, the whole line/).focus();
     await page.keyboard.press("Enter");
-    await openMoreOptions(menu(page));
-    await expect(menu(page).getByRole("group", { name: "Line" })).toBeVisible();
-    await expect(menu(page).getByRole("group", { name: "Fill" })).toHaveCount(0);
-    await expect(menu(page).getByRole("button", { name: "Whole sides" })).toHaveCount(0);
+    const style = await openShapeMenu(menu(page), "Style");
+    await expect(style.getByRole("menuitemradio", { name: "Dashed line" })).toBeVisible();
+    await expect(style.getByRole("menuitemradio", { name: "Filled" })).toHaveCount(0);
+    await expect(menu(page).getByTestId("figure-reset")).toHaveCount(0);
+    await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");
 
     // A point: its color, but no fill, line, snapping, or turning and flipping.
@@ -376,10 +377,10 @@ test.describe("Geometry: shortcuts, locks, menus, Measure, bisectors and lines t
       .first()
       .focus();
     await page.keyboard.press("Enter");
-    await expect(menu(page).getByRole("group", { name: "Color" })).toBeVisible();
-    for (const name of ["Fill", "Line"]) await expect(menu(page).getByRole("group", { name })).toHaveCount(0);
-    await expect(menu(page).getByTestId("transform-section")).toHaveCount(0);
-    await expect(menu(page).getByRole("button", { name: "Whole sides" })).toHaveCount(0);
+    await expect(menu(page).getByTestId("figure-color")).toBeVisible();
+    for (const which of ["style", "reset", "show"])
+      await expect(menu(page).getByTestId(`figure-${which}`)).toHaveCount(0);
+    await expect((await openExact(menu(page))).getByTestId("transform-section")).toHaveCount(0);
   });
 
   test("an angle bisector shows the two angles it makes, and its options hide them", async ({ page }) => {
@@ -394,12 +395,12 @@ test.describe("Geometry: shortcuts, locks, menus, Measure, bisectors and lines t
     await expect(halves).toHaveText(["18.43°", "18.43°"]);
     await handle(page, /^Bisector of angle ABC, the whole line/).focus();
     await page.keyboard.press("Enter");
-    await openMoreOptions(menu(page));
-    const toggle = menu(page).getByTestId("show-halves");
-    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+    const list = await openShapeMenu(menu(page), "Show");
+    const toggle = list.getByRole("menuitemcheckbox", { name: "The two angles" });
+    await expect(toggle).toHaveAttribute("aria-checked", "true");
     await toggle.click();
     await expect(halves).toHaveCount(0);
-    await expect(toggle).toHaveAttribute("aria-pressed", "false");
+    await expect(toggle).toHaveAttribute("aria-checked", "false");
   });
 
   test("a parallel line can go through any spot: a new point is made there", async ({ page }) => {
@@ -503,7 +504,7 @@ test.describe("Geometry: color one shape at a time, and by voice (owner follow-u
     await handle(page, /^Triangle ABC, the whole shape/).focus();
     await page.keyboard.press("Enter");
     await expect(menu(page)).toBeVisible();
-    await menu(page).getByRole("button", { name: "red", exact: true }).click();
+    await chooseShapeColor(menu(page), "red");
     await expect.poll(() => lastAnnouncement(page)).toBe("Made Triangle ABC red");
     const after = await figureColors(page);
     expect(after[0]).toBe("#e03131");

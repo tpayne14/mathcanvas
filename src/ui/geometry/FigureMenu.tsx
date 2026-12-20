@@ -1,5 +1,5 @@
-import { Check, Copy, MoreHorizontal, Trash, Unlink } from "lucide-react";
-import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { ChevronDown, Copy, Trash } from "lucide-react";
+import { useEffect, type ReactNode, type Ref } from "react";
 import { colorName } from "../../doc/palette";
 import {
   CIRCLE_MEASURES,
@@ -7,258 +7,361 @@ import {
   type FigureMarks,
   type FigureStyle,
   type GeoPoint,
-  type LabelsShown,
+  type LengthUnit,
 } from "../../doc/types";
 import type { CircleDisplay, SegmentDisplay } from "../../math/geoEdits";
+import { TRIANGLE_EXTRAS, type TriangleExtra } from "../../math/geoConstruct";
 import { constraintNoun, constraintOf } from "../../math/geoConstraints";
 import { groupName } from "../../math/geoDescribe";
 import { marksOf } from "../../math/geoMarks";
-import { Button, ToggleButton, Tooltip } from "../base";
+import { Button, Menu, type MenuItem } from "../base";
 import { ISLAND } from "../base/styles";
-import { FIELD_LOOK, FIELD_SIZE } from "../fields";
 import { useCloseOnOutsidePress, useUnderSpot, type Spot } from "../floatingMenu";
-import { ModePanel } from "../shell/ModePanel";
 import { PIECE_COLORS } from "../graphing/pieceEdits";
+import { UNIT_OPTIONS } from "./units";
+
+/** A worded menu button: its name and a chevron ("Show ▾"). */
+const Worded = ({ children }: { children: ReactNode }) => (
+  <>
+    {children}
+    <ChevronDown aria-hidden="true" size={16} />
+  </>
+);
+
+const Swatch = ({ color }: { color: string | null }) => (
+  <span
+    aria-hidden="true"
+    className="block size-5 rounded-full border border-solid border-black/25"
+    style={
+      color
+        ? { background: color }
+        : { background: "repeating-linear-gradient(135deg, var(--mc-muted) 0 3px, var(--mc-bg) 3px 6px)" }
+    }
+  />
+);
+
+const Divider = () => <span aria-hidden="true" className="mx-1 my-1.5 w-px self-stretch bg-line" />;
 
 /**
- * The options for the shapes selected (one tapped, or several in a box),
- * beside them, never over them: their color, filled or not, solid or dashed,
- * which side lengths and angles are written on them, equal marks, letters,
- * what a shape is kept as (with Free this shape),
- * Reset angles, Reset sides, Snap to whole sides, Scale by, Duplicate and
- * Delete. Several selected show only
- * what they share, and each choice applies to them all as one undo step; a
- * choice is pressed when they all have it. Escape, × or tapping elsewhere closes it.
+ * The options for the shapes selected (one tapped, or several in a box), beside them, never over them, in one short
+ * row that never wraps: Color, Show, Style, Reset, then Exact… (a side panel for what needs typing), Duplicate and
+ * Delete. Show, Style and Reset are menus: choosing an item applies it to them all as one undo step and leaves the
+ * menu open, so several can be changed in a row. Several selected show only what they share, an item checked when
+ * they all have it. Escape or tapping elsewhere closes it.
  */
 export function FigureMenu({
   selected,
   byId,
   anchor,
+  unit,
+  onUnit,
   onChange,
   onMarks,
   onCircle,
   onSegment,
+  bisectors,
+  onHalves,
+  triangleHas,
+  onTriangleExtra,
   onReset,
   onSnapWhole,
-  onScale,
   onFree,
+  exactOpen,
+  onExact,
+  exactRef,
   onDuplicate,
   onDelete,
   onClose,
-  children,
 }: {
   selected: readonly Figure[];
   byId: ReadonlyMap<string, GeoPoint>;
   anchor: Spot;
+  /** The geometry's length unit (the whole geometry's), and choosing another. */
+  unit: LengthUnit | undefined;
+  onUnit(unit: LengthUnit | null): void;
   onChange(change: Partial<FigureStyle>): void;
   onMarks(change: Partial<FigureMarks>): void;
   /** What circles show: their measures, center and letter. */
   onCircle?(change: CircleDisplay): void;
   /** What lines show: their points' letters, and their points on the board. */
   onSegment?(change: SegmentDisplay): void;
+  /** The angle bisectors among them, and whether they all show their two angles. */
+  bisectors: { all: boolean } | null;
+  onHalves(on: boolean): void;
+  /** For one triangle: which of its extras it has now (null when it isn't one triangle). */
+  triangleHas: ReadonlySet<TriangleExtra> | null;
+  onTriangleExtra(extra: TriangleExtra): void;
   /** Reset angles (equal angles) or Reset sides (equal sides). */
   onReset(what: "angles" | "sides"): void;
   /** Snap to whole sides: the nearest shape whose sides are all whole numbers. */
   onSnapWhole(): void;
-  /** Scales by a typed factor ("2", "1/2"); returns why it can't, or null when done. */
-  onScale(typed: string): string | null;
   /** Takes the constraint off: each corner moves on its own again. */
   onFree(): void;
+  /** Exact…, the side panel for what needs typing, is open. */
+  exactOpen: boolean;
+  onExact(): void;
+  exactRef: Ref<HTMLButtonElement>;
   onDuplicate(): void;
-  /** More of its options, folded: measures, turning and flipping, coordinates. */
-  children?: ReactNode;
   onDelete(): void;
   onClose(): void;
 }) {
   const { menu, at } = useUnderSpot(anchor);
-  const [more, setMore] = useState(false);
-  // The More panel hangs off the bar (under it, or over it when there's no room below) and is not part of the
-  // bar's own size, so opening it never moves the bar (the owner's report).
-  const morePanel = useRef<HTMLDivElement>(null);
-  const [moreAbove, setMoreAbove] = useState(false);
-  // The most height the panel may take: the room on the side it opens to (below or above the bar), so its last
-  // row is reached by scrolling inside it, never cut off by the window's edge.
-  const [moreRoom, setMoreRoom] = useState<number | null>(null);
-  useLayoutEffect(() => {
-    if (!more || !menu.current || !morePanel.current) return;
-    const bar = menu.current.getBoundingClientRect();
-    const below = window.innerHeight - bar.bottom - 8 - 8;
-    const over = bar.top - 8 - 8;
-    const natural = morePanel.current.firstElementChild?.scrollHeight ?? 0;
-    const up = natural > below && over > below;
-    setMoreAbove(up);
-    setMoreRoom(Math.max(120, Math.floor(up ? over : below)));
-  }, [more, menu, at.left, at.top]);
-  // A press anywhere outside the More panel closes it (the bar's other buttons and empty edge too), not only a
-  // press outside the whole menu; the More button itself toggles it.
-  useEffect(() => {
-    if (!more) return;
-    const onDown = (e: PointerEvent) => {
-      if (!(e.target instanceof Element)) return;
-      if (morePanel.current?.contains(e.target) || e.target.closest("[data-more-toggle]")) return;
-      setMore(false);
-    };
-    document.addEventListener("pointerdown", onDown, true);
-    return () => document.removeEventListener("pointerdown", onDown, true);
-  }, [more]);
   const name = groupName(selected, byId);
   const title = name.charAt(0).toUpperCase() + name.slice(1);
   const all = (test: (f: Figure) => boolean) => selected.length > 0 && selected.every(test);
   const color = all((f) => f.style.color === selected[0]?.style.color) ? selected[0]?.style.color : null;
+  // Its menus open away from the shape: below the bar when the bar is under it, above when the bar is over it.
+  const barOverShape = at.top < anchor.top;
 
-  // Opens with its first choice focused, so the keyboard and screen readers land in it.
+  // Opens with its first choice focused, so the keyboard and screen readers land in it (unless focus is already in
+  // it: a choice that changes what is selected, such as a copy, mustn't take the focus from the menu being used).
   const ids = selected.map((f) => f.id).join(" ");
   useEffect(() => {
+    if (menu.current?.contains(document.activeElement)) return;
     menu.current?.querySelector<HTMLElement>("button, [role=radio]")?.focus();
   }, [ids, menu]);
   useCloseOnOutsidePress(menu, onClose);
 
-  const group = (label: string, choices: { label: string; apply(): void; is: (f: Figure) => boolean }[]) => (
-    <div role="group" aria-label={label} className="flex flex-wrap items-center gap-1">
-      <span aria-hidden="true" className="min-w-16 text-sm text-muted">
-        {label}
-      </span>
-      {choices.map((c) => (
-        <ToggleButton key={c.label} pressed={all(c.is)} onPressedChange={() => c.apply()}>
-          {c.label}
-        </ToggleButton>
-      ))}
-    </div>
-  );
-  const style = (label: string, change: Partial<FigureStyle>, is: (f: Figure) => boolean) => ({
-    label,
-    apply: () => onChange(change),
-    is,
-  });
-  const shown = (key: "lengths" | "angles") =>
-    (["none", "all", "unknown"] as const).map((value: LabelsShown) => ({
-      label: value === "none" ? "None" : value === "all" ? "All" : "Unknown",
-      apply: () => onMarks({ [key]: value }),
-      is: (f: Figure) => marksOf(f)[key] === value,
-    }));
-  const onOff = (key: "equalMarks" | "letters") => [
-    { label: "Off", apply: () => onMarks({ [key]: false }), is: (f: Figure) => !marksOf(f)[key] },
-    { label: "On", apply: () => onMarks({ [key]: true }), is: (f: Figure) => marksOf(f)[key] },
-  ];
   const polygons = selected.every((f) => f.type === "polygon");
   const circles = selected.length > 0 && selected.every((f) => f.type === "circle");
   const segments = selected.length > 0 && selected.every((f) => f.type === "segment");
   const shows = (f: Figure) => (f.type === "circle" ? (f.shows ?? []) : []);
   const fillable = selected.every((f) => f.type === "polygon" || f.type === "circle");
   const lined = selected.every((f) => f.type !== "point");
+  const measured = selected.some((f) => f.type === "polygon" || f.type === "circle");
   const kept = selected.map((f) => {
     const c = constraintOf(f);
     return c && f.type === "polygon" ? constraintNoun(c, f.vertexIds.length) : null;
   });
   const keptAs = kept[0] && kept.every((k) => k === kept[0]) ? kept[0] : null;
-  const scaleId = useId();
-  const scaleErrorId = useId();
-  const [scaleBy, setScaleBy] = useState("2");
-  const [scaleError, setScaleError] = useState("");
-  const scale = (e: FormEvent) => {
-    e.preventDefault();
-    setScaleError(onScale(scaleBy) ?? "");
-  };
 
-  const toggle = (label: string, pressed: boolean, apply: () => void, title: string) => (
-    <ToggleButton key={label} variant="quiet" pressed={pressed} onPressedChange={apply} title={title}>
-      {label}
-    </ToggleButton>
-  );
+  /** A checkable item that leaves the menu open. */
+  const check = (label: string, on: boolean, apply: () => void, heading?: string, groupStart?: boolean): MenuItem => ({
+    label,
+    check: { on },
+    keepOpen: true,
+    onSelect: apply,
+    heading,
+    groupStart,
+  });
+  /** One of a few choices, the chosen one checked. */
+  const choice = (label: string, on: boolean, apply: () => void, heading?: string): MenuItem => ({
+    label,
+    check: { on, kind: "radio" },
+    keepOpen: true,
+    onSelect: apply,
+    heading,
+  });
   const marksOnAll = (key: "lengths" | "angles") => all((f) => marksOf(f)[key] !== "none");
+  const markIs = (key: "lengths" | "angles", value: "unknown") => all((f) => marksOf(f)[key] === value);
 
+  const showItems: MenuItem[] = [];
+  if (polygons) {
+    const lettersOn = all((f) => Boolean(marksOf(f).letters));
+    const equalOn = all((f) => Boolean(marksOf(f).equalMarks));
+    const sumOn = all((f) => Boolean(marksOf(f).angleSum));
+    showItems.push(
+      check("Letters", lettersOn, () => onMarks({ letters: !lettersOn }), "On the shape"),
+      check("Side lengths", marksOnAll("lengths"), () => onMarks({ lengths: marksOnAll("lengths") ? "none" : "all" })),
+      check("Angles", marksOnAll("angles"), () => onMarks({ angles: marksOnAll("angles") ? "none" : "all" })),
+      check("Equal marks", equalOn, () => onMarks({ equalMarks: !equalOn })),
+      check("The angle sum", sumOn, () => onMarks({ angleSum: !sumOn })),
+      check(
+        "Lengths as unknown (?)",
+        markIs("lengths", "unknown"),
+        () => onMarks({ lengths: markIs("lengths", "unknown") ? "all" : "unknown" }),
+        "Hide for a puzzle",
+        true,
+      ),
+      check("Angles as unknown (?)", markIs("angles", "unknown"), () =>
+        onMarks({ angles: markIs("angles", "unknown") ? "all" : "unknown" }),
+      ),
+    );
+    if (triangleHas)
+      TRIANGLE_EXTRAS.forEach((x, i) =>
+        showItems.push(
+          check(
+            x.label,
+            triangleHas.has(x.id),
+            () => onTriangleExtra(x.id),
+            i === 0 ? "Triangle centers and more" : undefined,
+            i === 0,
+          ),
+        ),
+      );
+  }
+  if (circles) {
+    showItems.push(
+      check(
+        "Center",
+        all((f) => f.type === "circle" && !f.centerHidden),
+        () => onCircle?.({ centerHidden: all((f) => f.type === "circle" && !f.centerHidden) }),
+        "On the circle",
+      ),
+      check(
+        "Letter",
+        all((f) => f.type === "circle" && !f.letterHidden),
+        () => onCircle?.({ letterHidden: all((f) => f.type === "circle" && !f.letterHidden) }),
+      ),
+    );
+    CIRCLE_MEASURES.forEach((m, i) => {
+      const on = all((f) => shows(f).includes(m));
+      showItems.push({
+        ...check(
+          m.charAt(0).toUpperCase() + m.slice(1),
+          on,
+          () =>
+            onCircle?.({
+              shows: on ? shows(selected[0]!).filter((x) => x !== m) : [...shows(selected[0]!), m],
+            }),
+          i === 0 ? "Measures" : undefined,
+          i === 0,
+        ),
+        data: { "data-circle-shows": m },
+      });
+    });
+  }
+  if (segments) {
+    showItems.push(
+      check(
+        "Letters",
+        all((f) => f.type === "segment" && Boolean(f.lettersShown)),
+        () => onSegment?.({ lettersShown: !all((f) => f.type === "segment" && Boolean(f.lettersShown)) }),
+      ),
+      check(
+        "Points on the board",
+        all((f) => f.type === "segment" && Boolean(f.pointsShown)),
+        () => onSegment?.({ pointsShown: !all((f) => f.type === "segment" && Boolean(f.pointsShown)) }),
+      ),
+    );
+  }
+  if (bisectors)
+    showItems.push({
+      ...check("The two angles", bisectors.all, () => onHalves(!bisectors.all)),
+      data: { "data-testid": "show-halves" },
+    });
+
+  const styleItems: MenuItem[] = [];
+  if (fillable)
+    styleItems.push(
+      choice(
+        "No fill",
+        all((f) => !f.style.filled),
+        () => onChange({ filled: false }),
+        "Fill",
+      ),
+      choice(
+        "Filled",
+        all((f) => f.style.filled),
+        () => onChange({ filled: true }),
+      ),
+    );
+  if (lined)
+    styleItems.push(
+      choice(
+        "Solid line",
+        all((f) => !f.style.dashed),
+        () => onChange({ dashed: false }),
+        "Line",
+      ),
+      choice(
+        "Dashed line",
+        all((f) => f.style.dashed),
+        () => onChange({ dashed: true }),
+      ),
+    );
+  if (measured)
+    UNIT_OPTIONS.forEach((o, i) =>
+      styleItems.push(
+        choice(
+          o.value === "" ? "No units" : o.label,
+          (unit ?? "") === o.value,
+          () => onUnit(o.value === "" ? null : o.value),
+          i === 0 ? "Units (the whole geometry)" : undefined,
+        ),
+      ),
+    );
+
+  const resetItems: MenuItem[] = [];
+  if (polygons) {
+    resetItems.push(
+      {
+        label: "Reset angles (R)",
+        onSelect: () => onReset("angles"),
+        data: { "data-testid": "reset-angles", "data-reset": "angles" },
+      },
+      {
+        label: "Reset sides (E)",
+        onSelect: () => onReset("sides"),
+        data: { "data-testid": "reset-sides", "data-reset": "sides" },
+      },
+      { label: "Snap to whole sides (W)", onSelect: onSnapWhole },
+    );
+    if (kept.some(Boolean))
+      resetItems.push({
+        label: keptAs
+          ? `Free this shape (now kept ${/^[aeiou]/.test(keptAs) ? "an" : "a"} ${keptAs})`
+          : "Free this shape",
+        onSelect: onFree,
+        data: { "data-testid": "free-shape" },
+      });
+  }
+
+  const colorItems: MenuItem[] = PIECE_COLORS.map((c) => ({
+    label: colorName(c),
+    icon: <Swatch color={c} />,
+    check: { on: color === c },
+    onSelect: () => onChange({ color: c }),
+  }));
+
+  const placing = { preferAbove: barOverShape, beside: true, avoid: { top: anchor.top, bottom: anchor.bottom } };
   return (
     <div
       ref={menu}
       role="group"
       aria-label={`${title} options`}
       data-testid="figure-menu"
-      className="fixed z-[40] flex w-max max-w-[min(44rem,calc(100vw-1rem))] flex-col items-center gap-2 text-fg"
+      className="fixed z-[40] flex w-max max-w-[calc(100vw-1rem)] flex-col items-center gap-2 text-fg"
       style={{ left: at.left, top: at.top }}
     >
-      <div role="toolbar" aria-label="Shape actions" className={`${ISLAND} flex-wrap gap-x-2`}>
-        <div role="group" aria-label="Color" className="flex items-center">
-          {PIECE_COLORS.map((c) => (
-            <Tooltip label={colorName(c)}>
-              <button
-                key={c}
-                type="button"
-                aria-pressed={color === c}
-                aria-label={colorName(c)}
-                onClick={() => onChange({ color: c })}
-                className="flex size-(--mc-size-target) items-center justify-center rounded-(--mc-radius) border-2 border-transparent hover:bg-surface-2 aria-pressed:border-fg"
-              >
-                <span
-                  aria-hidden="true"
-                  className="flex size-6 items-center justify-center rounded-full text-white"
-                  style={{ background: c }}
-                >
-                  {color === c ? <Check size={16} strokeWidth={3} /> : null}
-                </span>
-              </button>
-            </Tooltip>
-          ))}
-        </div>
-        {polygons ? (
-          <>
-            <span aria-hidden="true" className="mx-1 my-1.5 w-px self-stretch bg-line" />
-            {toggle(
-              "Letters",
-              all((f) => Boolean(marksOf(f).letters)),
-              () => onMarks({ letters: !all((f) => Boolean(marksOf(f).letters)) }),
-              "Write the letters on the corners",
-            )}
-            {toggle(
-              "Lengths",
-              marksOnAll("lengths"),
-              () => onMarks({ lengths: marksOnAll("lengths") ? "none" : "all" }),
-              "Write the side lengths",
-            )}
-            {toggle(
-              "Angles",
-              marksOnAll("angles"),
-              () => onMarks({ angles: marksOnAll("angles") ? "none" : "all" }),
-              "Write the angles",
-            )}
-            {toggle(
-              "Equal marks",
-              all((f) => Boolean(marksOf(f).equalMarks)),
-              () => onMarks({ equalMarks: !all((f) => Boolean(marksOf(f).equalMarks)) }),
-              "Mark equal sides and angles",
-            )}
-            <span aria-hidden="true" className="mx-1 my-1.5 w-px self-stretch bg-line" />
-            <Button
-              variant="quiet"
-              onClick={() => onReset("angles")}
-              title="Make every angle the same (R)"
-              data-reset="angles"
-              data-testid="reset-angles"
-            >
-              Reset angles
-            </Button>
-            <Button
-              variant="quiet"
-              onClick={() => onReset("sides")}
-              title="Make every side the same length (E)"
-              data-reset="sides"
-              data-testid="reset-sides"
-            >
-              Reset sides
-            </Button>
-          </>
-        ) : null}
-        <span aria-hidden="true" className="mx-1 my-1.5 w-px self-stretch bg-line" />
-        <ToggleButton
+      <div role="toolbar" aria-label="Shape actions" className={`${ISLAND} flex-nowrap gap-x-1`}>
+        <Menu
+          {...placing}
           variant="quiet"
           iconOnly
-          icon={<MoreHorizontal size={20} />}
-          aria-label="More options"
-          data-more-toggle=""
-          tooltip="More options for this shape"
-          aria-expanded={more}
-          pressed={more}
-          onPressedChange={setMore}
+          icon={<Swatch color={color ?? null} />}
+          aria-label={`Color: ${color ? colorName(color) : "mixed"}`}
+          items={colorItems}
+          data-testid="figure-color"
         />
+        <Divider />
+        {showItems.length ? (
+          <Menu {...placing} variant="quiet" items={showItems} data-testid="figure-show">
+            <Worded>Show</Worded>
+          </Menu>
+        ) : null}
+        {styleItems.length ? (
+          <Menu {...placing} variant="quiet" items={styleItems} data-testid="figure-style">
+            <Worded>Style</Worded>
+          </Menu>
+        ) : null}
+        {resetItems.length ? (
+          <Menu {...placing} variant="quiet" items={resetItems} data-testid="figure-reset">
+            <Worded>Reset</Worded>
+          </Menu>
+        ) : null}
+        <Divider />
+        <Button
+          ref={exactRef}
+          variant="quiet"
+          aria-pressed={exactOpen}
+          aria-expanded={exactOpen}
+          data-testid="figure-exact"
+          className="aria-pressed:border-accent"
+          onClick={onExact}
+        >
+          Exact…
+        </Button>
         <Button variant="quiet" iconOnly icon={<Copy size={20} />} aria-label="Duplicate" onClick={onDuplicate} />
         <Button
           variant="danger"
@@ -269,175 +372,6 @@ export function FigureMenu({
           onClick={onDelete}
         />
       </div>
-      {more ? (
-        <div
-          ref={morePanel}
-          data-testid="figure-more-wrap"
-          style={moreRoom ? { maxHeight: moreRoom } : undefined}
-          className={`absolute inset-x-0 mx-auto flex w-full max-w-[300px] max-md:max-w-none ${moreAbove ? "bottom-full mb-2" : "top-full mt-2"}`}
-        >
-          <ModePanel
-            title={`More options for ${name}`}
-            testId="figure-more"
-            onClose={() => setMore(false)}
-            className="overflow-y-auto"
-          >
-            {/* Only a shape with an inside can be filled, and a point has no line to dash. */}
-            {fillable
-              ? group("Fill", [
-                  style("None", { filled: false }, (f) => !f.style.filled),
-                  style("Filled", { filled: true }, (f) => f.style.filled),
-                ])
-              : null}
-            {lined
-              ? group("Line", [
-                  style("Solid", { dashed: false }, (f) => !f.style.dashed),
-                  style("Dashed", { dashed: true }, (f) => f.style.dashed),
-                ])
-              : null}
-            {circles ? (
-              <>
-                {/* Any of its measures, each on or off; None takes them all off. */}
-                <div role="group" aria-label="Show" className="flex flex-wrap items-center gap-1">
-                  <span aria-hidden="true" className="min-w-16 text-sm text-muted">
-                    Show
-                  </span>
-                  <ToggleButton
-                    pressed={all((f) => !shows(f).length)}
-                    onPressedChange={() => onCircle?.({ shows: [] })}
-                  >
-                    None
-                  </ToggleButton>
-                  {CIRCLE_MEASURES.map((m) => {
-                    const on = all((f) => shows(f).includes(m));
-                    return (
-                      <ToggleButton
-                        key={m}
-                        pressed={on}
-                        data-circle-shows={m}
-                        onPressedChange={() =>
-                          onCircle?.({
-                            shows: on ? shows(selected[0]!).filter((x) => x !== m) : [...shows(selected[0]!), m],
-                          })
-                        }
-                      >
-                        {m.charAt(0).toUpperCase() + m.slice(1)}
-                      </ToggleButton>
-                    );
-                  })}
-                </div>
-                {group("Center", [
-                  {
-                    label: "Shown",
-                    apply: () => onCircle?.({ centerHidden: false }),
-                    is: (f) => f.type === "circle" && !f.centerHidden,
-                  },
-                  {
-                    label: "Hidden",
-                    apply: () => onCircle?.({ centerHidden: true }),
-                    is: (f) => f.type === "circle" && Boolean(f.centerHidden),
-                  },
-                ])}
-                {group("Letter", [
-                  {
-                    label: "Off",
-                    apply: () => onCircle?.({ letterHidden: true }),
-                    is: (f) => f.type === "circle" && Boolean(f.letterHidden),
-                  },
-                  {
-                    label: "On",
-                    apply: () => onCircle?.({ letterHidden: false }),
-                    is: (f) => f.type === "circle" && !f.letterHidden,
-                  },
-                ])}
-              </>
-            ) : null}
-            {segments ? (
-              <>
-                {group("Letters", [
-                  {
-                    label: "Off",
-                    apply: () => onSegment?.({ lettersShown: false }),
-                    is: (f) => f.type === "segment" && !f.lettersShown,
-                  },
-                  {
-                    label: "On",
-                    apply: () => onSegment?.({ lettersShown: true }),
-                    is: (f) => f.type === "segment" && Boolean(f.lettersShown),
-                  },
-                ])}
-                {group("Points on the board", [
-                  {
-                    label: "Hidden",
-                    apply: () => onSegment?.({ pointsShown: false }),
-                    is: (f) => f.type === "segment" && !f.pointsShown,
-                  },
-                  {
-                    label: "Shown",
-                    apply: () => onSegment?.({ pointsShown: true }),
-                    is: (f) => f.type === "segment" && Boolean(f.pointsShown),
-                  },
-                ])}
-              </>
-            ) : null}
-            {polygons ? (
-              <>
-                {group("Lengths", shown("lengths"))}
-                {group("Angles", shown("angles"))}
-                {group("Equal marks", onOff("equalMarks"))}
-                {group("Letters", onOff("letters"))}
-                <Button onClick={onSnapWhole} title="Move to the nearest shape whose sides are all whole numbers (W)">
-                  Snap to whole sides
-                </Button>
-                {kept.some(Boolean) ? (
-                  <div role="group" aria-label="Kept as" className="flex flex-wrap items-center gap-2">
-                    {keptAs ? (
-                      <Tooltip label={`Dragging a corner keeps it ${/^[aeiou]/.test(keptAs) ? "an" : "a"} ${keptAs}`}>
-                        <span
-                          data-testid="kept-chip"
-                          className="rounded-full border-2 border-fg px-2 py-0.5 text-sm font-semibold"
-                        >
-                          {keptAs.charAt(0).toUpperCase() + keptAs.slice(1)}
-                        </span>
-                      </Tooltip>
-                    ) : null}
-                    <Button icon={<Unlink size={18} />} onClick={onFree} title="Each corner moves on its own again">
-                      Free this shape
-                    </Button>
-                  </div>
-                ) : null}
-                <form onSubmit={scale} className="flex flex-wrap items-end gap-2">
-                  <div className="flex flex-col gap-1">
-                    <label htmlFor={scaleId} className="text-sm font-semibold">
-                      Scale by
-                    </label>
-                    <input
-                      id={scaleId}
-                      className={`${FIELD_SIZE} w-20 ${FIELD_LOOK}`}
-                      inputMode="decimal"
-                      autoComplete="off"
-                      value={scaleBy}
-                      aria-describedby={scaleError ? scaleErrorId : undefined}
-                      aria-invalid={scaleError ? true : undefined}
-                      onChange={(e) => {
-                        setScaleBy(e.target.value);
-                        setScaleError("");
-                      }}
-                    />
-                  </div>
-                  <Button type="submit">Scale</Button>
-                </form>
-                {scaleError ? (
-                  <p id={scaleErrorId} role="alert" className="text-sm font-semibold text-danger">
-                    {scaleError}
-                  </p>
-                ) : null}
-              </>
-            ) : null}
-            {children}
-          </ModePanel>
-        </div>
-      ) : null}
     </div>
   );
 }

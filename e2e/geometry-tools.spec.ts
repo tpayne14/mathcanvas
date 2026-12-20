@@ -6,7 +6,9 @@ import {
   openApp,
   openMoreShapes,
   openFlyout,
-  openMoreOptions,
+  chooseShapeItem,
+  openExact,
+  openShapeMenu,
   openSnapPanel,
 } from "./helpers";
 
@@ -256,17 +258,17 @@ test.describe("Geometry mode: measuring, constructing and moving shapes", () => 
     await expect(letters).toHaveCount(0);
     await handle(page, /^Line AB, the whole line/).focus();
     await page.keyboard.press("Enter");
-    const options = menu(page);
-    await openMoreOptions(options);
-    await expect(options.getByRole("group", { name: "Letters" }).getByRole("button", { name: "Off" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
+    const show = await openShapeMenu(menu(page), "Show");
+    await expect(show.getByRole("menuitemcheckbox", { name: "Letters", exact: true })).toHaveAttribute(
+      "aria-checked",
+      "false",
     );
-    await options.getByRole("group", { name: "Letters" }).getByRole("button", { name: "On" }).click();
+    await show.getByRole("menuitemcheckbox", { name: "Letters", exact: true }).click();
     await expect.poll(() => lastAnnouncement(page)).toBe("Showed the letters of Line AB");
     await expect(letters).toHaveCount(2);
-    await options.getByRole("group", { name: "Points on the board" }).getByRole("button", { name: "Shown" }).click();
+    await show.getByRole("menuitemcheckbox", { name: "Points on the board" }).click();
     await expect.poll(() => lastAnnouncement(page)).toBe("Showed the points of Line AB on the board");
+    await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "Done" }).click();
     // On the board now: its two points are dots, and its letters are written.
@@ -303,8 +305,7 @@ test.describe("Geometry mode: measuring, constructing and moving shapes", () => 
     // The ready-made triangle is kept a right triangle, which decides where its corners go: free it first.
     await handle(page, /^Triangle ABC, the whole shape/).focus();
     await page.keyboard.press("Enter");
-    await openMoreOptions(menu(page));
-    await menu(page).getByRole("button", { name: "Free this shape" }).click();
+    await chooseShapeItem(menu(page), "Reset", /^Free this shape/);
     await page.keyboard.press("Escape");
     await expect(menu(page)).toHaveCount(0);
     // The Snap panel narrows the board, so it's opened before anything is measured.
@@ -384,25 +385,22 @@ test.describe("Geometry mode: measuring, constructing and moving shapes", () => 
     const body = handle(page, /^Triangle ABC, the whole shape/);
     await body.focus();
     await page.keyboard.press("Enter");
-    await openMoreOptions(menu(page));
-    await menu(page).getByTestId("transform-section").locator("summary").click();
-    await menu(page).getByRole("button", { name: "Turn 90° left" }).click();
+    const exact = await openExact(menu(page));
+    await exact.getByRole("button", { name: "Turn 90° left" }).click();
     await expect
       .poll(() => lastAnnouncement(page))
       .toBe("Made Triangle A′B′C′: Triangle ABC turned 90 degrees counterclockwise about its middle");
     await expect(handle(page, /^Triangle A′B′C′, the whole shape/)).toHaveCount(1);
     // The copy is selected now, its options still open there; flip it across the y-axis, this time moving it.
-    await expect(menu(page).getByTestId("transform-section")).toHaveAttribute("open", "");
-    await menu(page)
-      .getByLabel(/Make a copy/)
-      .uncheck();
-    await menu(page).getByLabel("Flip across").selectOption({ label: "The y-axis" });
-    await menu(page).getByRole("button", { name: "Flip" }).click();
+    await expect(exact.getByTestId("transform-section")).toBeVisible();
+    await exact.getByLabel(/Make a copy/).uncheck();
+    await exact.getByLabel("Flip across").selectOption({ label: "The y-axis" });
+    await exact.getByRole("button", { name: "Flip" }).click();
     await expect.poll(() => lastAnnouncement(page)).toBe("Triangle A′B′C′ flipped across the y-axis");
     // Slid by typed amounts.
-    await menu(page).getByLabel("Slide across").fill("20");
-    await menu(page).getByLabel("and up").fill("-1");
-    await menu(page).getByRole("button", { name: "Slide" }).click();
+    await exact.getByLabel("Slide across").fill("20");
+    await exact.getByLabel("and up").fill("-1");
+    await exact.getByRole("button", { name: "Slide" }).click();
     await expect.poll(() => lastAnnouncement(page)).toBe("Triangle A′B′C′ slid by (20, -1)");
     // One undo takes back the slide.
     await mode(page).getByRole("button", { name: "Undo", exact: true }).click();
@@ -416,12 +414,10 @@ test.describe("Geometry mode: measuring, constructing and moving shapes", () => 
     const body = handle(page, /^Triangle ABC, the whole shape/);
     await body.focus();
     await page.keyboard.press("Enter");
-    await openMoreOptions(menu(page));
-    const measures = menu(page).getByTestId("measures-section");
-    await measures.locator("summary").click();
-    await measures.getByLabel(/Units/).selectOption("cm");
+    await chooseShapeItem(menu(page), "Style", /\(cm\)/);
+    const measures = (await openExact(menu(page))).getByTestId("measures-section");
     await expect(measures.getByTestId("measures")).toHaveText("Perimeter 12 cm · Area 6 cm² · Angles add up to 180°");
-    await measures.getByRole("button", { name: "Show the angle sum" }).click();
+    await chooseShapeItem(menu(page), "Show", "The angle sum");
     await expect(page.getByTestId("geometry-plot").getByTestId("angle-sum")).toHaveText("Angle sum 180°");
     await expect(body).toHaveAccessibleName(/perimeter 12 cm, area 6 square cm; its angles add up to 180 degrees/);
 
@@ -437,9 +433,7 @@ test.describe("Geometry mode: measuring, constructing and moving shapes", () => 
     ]);
     await body.focus();
     await page.keyboard.press("Enter");
-    await openMoreOptions(menu(page));
-    const corners = menu(page).getByTestId("corners-section");
-    await corners.locator("summary").click();
+    const corners = (await openExact(menu(page))).getByTestId("corners-section");
     await corners.getByLabel("C: y").fill("3");
     await corners.getByLabel("C: y").press("Enter");
     await expect.poll(() => lastAnnouncement(page)).toMatch(/^Moved Vertex C of Triangle ABC at \(-2, 3\)/);

@@ -137,7 +137,7 @@ import { clean, geoGridStep, shapeCorners, type ShapeTool } from "../../math/geo
 import { rememberTextSize, useMediaQuery, useSettings } from "../../settings/settings";
 import { geometryCommand } from "../../voice/geometryCommands";
 import { setModeCommands, type ModeCommands } from "../../voice/voice";
-import { Button, ToggleButton } from "../base";
+import { Button } from "../base";
 import { ModeCorners } from "../shell/ModeCorners";
 import { ModeDock, type ModeDockItem, type ModeTool } from "../shell/ModeDock";
 import { ModeTop } from "../shell/ModeTop";
@@ -153,12 +153,13 @@ import {
   HandMarksSection,
   MeasuresSection,
   TransformSection,
-  TriangleSection,
+  ScaleSection,
   type LineChoice,
 } from "./FigureTools";
 import { compareFigures } from "../../math/geoCompare";
 import { transformFigures, type Transform } from "../../math/geoTransform";
 import { colorByName, SPOKEN_COLOR_EXAMPLES } from "../../doc/palette";
+import { ExactPanel } from "./ExactPanel";
 import { FigureMenu } from "./FigureMenu";
 import { MoreShapes } from "./MoreShapes";
 import { CONSTRUCTIONS } from "../../math/geoConstruct";
@@ -396,9 +397,11 @@ function labelSpotsOf(shown: GeometryPicture, scale: number): LabelSpot[] {
             ? "hidden"
             : mark.label.kind === "custom"
               ? `labeled ${mark.label.text}`
-              : which === "side"
-                ? `${formatMeasure(lengths[i]!)} long`
-                : `${formatMeasure(angles[i]!)} degrees`;
+              : mark.label.kind === "unknown"
+                ? "unknown, shown as ?"
+                : which === "side"
+                  ? `${formatMeasure(lengths[i]!)} long`
+                  : `${formatMeasure(angles[i]!)} degrees`;
         out.push({
           key: `label:${which}:${figure.id}:${i}`,
           figure,
@@ -575,6 +578,10 @@ export function GeometryMode({ geometry, actions, dark, onClose, canvas, read, h
   const [tool, setTool] = useState<GeometryTool>("select");
   const [drag, setDrag] = useState<Drag | null>(null);
   const [menu, setMenu] = useState<{ ids: readonly string[]; anchor: Spot; byKeyboard: boolean } | null>(null);
+  // Exact…, the side panel for what needs typing: takes the right side where Snap and labels opens, one at a time.
+  const [exactOpen, setExactOpen] = useState(false);
+  const exactButton = useRef<HTMLButtonElement>(null);
+  if (!menu && exactOpen) setExactOpen(false);
   const [liveView, setLiveView] = useState<View | null>(null);
   const [poly, setPoly] = useState<Poly | null>(null);
   /** With Line: where its first point was tapped, waiting for the second. */
@@ -671,9 +678,12 @@ export function GeometryMode({ geometry, actions, dark, onClose, canvas, read, h
   // test, or anything else watching) isn't taken for where it stays. The glide's first step takes it away.
   useLayoutEffect(() => {
     const el = stage.current;
-    if (el && (el.offsetWidth !== stageSize.width || el.offsetHeight !== stageSize.height)) {
+    if (!el) return;
+    if (el.offsetWidth !== stageSize.width || el.offsetHeight !== stageSize.height)
       el.setAttribute("data-layout-stale", "");
-    }
+    // Its room changed and changed back before the observer told the state: nothing is about to move.
+    else if (!el.querySelector("[data-zooming]") && el.hasAttribute("data-layout-stale"))
+      el.removeAttribute("data-layout-stale");
   });
 
   // The board zooms to this geometry so it lies exactly under the plot (the stage's size fits it the same way),
@@ -2089,6 +2099,12 @@ export function GeometryMode({ geometry, actions, dark, onClose, canvas, read, h
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target instanceof HTMLElement ? e.target : null;
       const typing = Boolean(target?.closest("input, textarea, select, math-field, [contenteditable=true]"));
+      // Escape in one of the shape bar's open menus, or in its Exact… panel, closes just that.
+      if (
+        e.key === "Escape" &&
+        target?.closest('[data-testid="figure-menu"] [role="menu"], [data-testid="figure-exact-panel"]')
+      )
+        return;
       if (e.key === "Escape") {
         e.preventDefault();
         e.stopPropagation();
@@ -2339,7 +2355,55 @@ export function GeometryMode({ geometry, actions, dark, onClose, canvas, read, h
     save(built.content, built.label);
     return built.label;
   };
-  const sumShown = selected.length > 0 && selected.every((f) => f.type !== "polygon" || Boolean(marksOf(f).angleSum));
+
+  /** Exact…, the side panel, is open for what is selected. */
+  const exactShown = exactOpen && Boolean(menu) && selected.length > 0;
+  /** What Exact… holds, in order; the parts that don't fit what is selected are left out. */
+  const exactSections = (
+    <>
+      {selected.some((f) => f.type === "polygon" || f.type === "circle") ? (
+        <MeasuresSection
+          onRadius={(figureId, r) => {
+            const next = setRadius(content, figureId, r);
+            saveResized(next, movedLabel(next, { kind: "radius", figureId }));
+          }}
+          selected={selected}
+          byId={byId}
+          unit={geometry.lengthUnit}
+        />
+      ) : null}
+      {selected.every((f) => f.type === "polygon") ? (
+        <ScaleSection onScale={(typed) => scaleBy(typed, selected)} />
+      ) : null}
+      {/* A point on its own isn't turned, flipped or slid: it's moved, or follows what it's made from. */}
+      {selected.some((f) => f.type !== "point") ? (
+        <TransformSection
+          points={visiblePoints}
+          lines={lineChoices}
+          middle={selectionMiddle}
+          onTransform={(t, copy) => void transform(t, copy)}
+        />
+      ) : null}
+      {selected.length === 1 ? (
+        <CornersSection
+          figure={selected[0]!}
+          byId={byId}
+          describe={(id) => describeVertex(content, id)}
+          onMove={(pointId, to) => actions.moveGeoPoint(geometry.id, pointId, to)}
+        />
+      ) : null}
+      {selected.length === 1 && selected[0]!.type === "polygon" ? (
+        <HandMarksSection
+          figure={selected[0]!}
+          byId={byId}
+          onChange={(which, index, count) => void markByHand(selected[0]!.id, which, index, count)}
+        />
+      ) : null}
+      {selected.length === 2 ? (
+        <CompareSection sentence={compareFigures(selected[0]!, selected[1]!, byId).sentence} />
+      ) : null}
+    </>
+  );
 
   // ------------------------------------------------------------ reading and voice
 
@@ -3188,7 +3252,10 @@ export function GeometryMode({ geometry, actions, dark, onClose, canvas, read, h
               aria-pressed={panelOpen}
               data-testid="snap-labels-button"
               className="aria-pressed:border-accent"
-              onClick={() => setPanelOpen((o) => !o)}
+              onClick={() => {
+                if (!panelOpen) setExactOpen(false);
+                setPanelOpen((o) => !o);
+              }}
             />
           </>
         }
@@ -3236,10 +3303,23 @@ export function GeometryMode({ geometry, actions, dark, onClose, canvas, read, h
               />
             </div>
           ) : null}
+          {exactShown ? (
+            <div
+              className={`pointer-events-none absolute bottom-[calc(var(--mc-size-target-key)+1.75rem)] top-0 z-[3] flex flex-col ${phone ? "inset-x-3" : "end-3 w-[300px]"}`}
+            >
+              <ExactPanel
+                name={groupName(selected, byId).replace(/^./, (c) => c.toUpperCase())}
+                onClose={() => setExactOpen(false)}
+                returnFocus={exactButton}
+              >
+                {exactSections}
+              </ExactPanel>
+            </div>
+          ) : null}
           <div
             ref={stage}
             // The Snap and labels panel takes the stage's right side while it is open, so it never covers the plot.
-            style={{ marginRight: panelOpen && !phone ? 312 : 0 }}
+            style={{ marginRight: (panelOpen || exactShown) && !phone ? 312 : 0 }}
             className="relative min-h-0 min-w-0 flex-1 overflow-hidden"
             onPointerDown={(e) => {
               if (e.target === e.currentTarget) onClose();
@@ -3686,84 +3766,29 @@ export function GeometryMode({ geometry, actions, dark, onClose, canvas, read, h
           }
           onReset={(what) => reset(what, selected)}
           onSnapWhole={() => snapWhole(selected)}
-          onScale={(typed) => scaleBy(typed, selected)}
           onFree={() => freeShapes(selected)}
-          children={
-            <>
-              {selected.some((f) => f.type === "polygon" || f.type === "circle") ? (
-                <MeasuresSection
-                  onRadius={(figureId, r) => {
-                    const next = setRadius(content, figureId, r);
-                    saveResized(next, movedLabel(next, { kind: "radius", figureId }));
-                  }}
-                  selected={selected}
-                  byId={byId}
-                  unit={geometry.lengthUnit}
-                  onUnit={(unit) => actions.setLengthUnit(geometry.id, unit)}
-                  angleSumShown={sumShown}
-                  onAngleSum={(on) =>
-                    save(
-                      setMarks(
-                        content,
-                        selected.map((f) => f.id),
-                        { angleSum: on },
-                      ),
-                      `${on ? "Wrote" : "Took off"} the angle sum of ${groupName(selected, byId)}`,
-                    )
-                  }
-                />
-              ) : null}
-              {bisectorsIn(selected).length ? (
-                <ToggleButton
-                  pressed={bisectorsIn(selected).every((f) => f.type === "segment" && Boolean(f.halves))}
-                  className="self-start"
-                  data-testid="show-halves"
-                  onPressedChange={(on) => void showHalves(selected, on)}
-                >
-                  Show the two angles
-                </ToggleButton>
-              ) : null}
-              {selected.length === 1 && selected[0]!.type === "polygon" ? (
-                <HandMarksSection
-                  figure={selected[0]!}
-                  byId={byId}
-                  onChange={(which, index, count) => void markByHand(selected[0]!.id, which, index, count)}
-                />
-              ) : null}
-              {selected.length === 1 && selected[0]!.type === "polygon" && selected[0]!.vertexIds.length === 3 ? (
-                <TriangleSection
-                  has={
-                    new Set(
-                      TRIANGLE_EXTRAS.filter((x) => extraFigures(content, selected[0]!.id, x.id).length).map(
-                        (x) => x.id,
-                      ),
-                    )
-                  }
-                  onToggle={(extra) => void toggleExtra(selected[0]!, extra)}
-                />
-              ) : null}
-              {selected.length === 2 ? (
-                <CompareSection sentence={compareFigures(selected[0]!, selected[1]!, byId).sentence} />
-              ) : null}
-              {/* A point on its own isn't turned, flipped or slid: it's moved, or follows what it's made from. */}
-              {selected.some((f) => f.type !== "point") ? (
-                <TransformSection
-                  points={visiblePoints}
-                  lines={lineChoices}
-                  middle={selectionMiddle}
-                  onTransform={(t, copy) => void transform(t, copy)}
-                />
-              ) : null}
-              {selected.length === 1 ? (
-                <CornersSection
-                  figure={selected[0]!}
-                  byId={byId}
-                  describe={(id) => describeVertex(content, id)}
-                  onMove={(pointId, to) => actions.moveGeoPoint(geometry.id, pointId, to)}
-                />
-              ) : null}
-            </>
+          unit={geometry.lengthUnit}
+          onUnit={(unit) => actions.setLengthUnit(geometry.id, unit)}
+          bisectors={
+            bisectorsIn(selected).length
+              ? { all: bisectorsIn(selected).every((f) => f.type === "segment" && Boolean(f.halves)) }
+              : null
           }
+          onHalves={(on) => void showHalves(selected, on)}
+          triangleHas={
+            selected.length === 1 && selected[0]!.type === "polygon" && selected[0]!.vertexIds.length === 3
+              ? new Set(
+                  TRIANGLE_EXTRAS.filter((x) => extraFigures(content, selected[0]!.id, x.id).length).map((x) => x.id),
+                )
+              : null
+          }
+          onTriangleExtra={(extra) => void toggleExtra(selected[0]!, extra)}
+          exactOpen={exactShown}
+          onExact={() => {
+            setExactOpen(!exactShown);
+            setPanelOpen(false);
+          }}
+          exactRef={exactButton}
           onDuplicate={() => {
             const copied = duplicateFigures(
               content,

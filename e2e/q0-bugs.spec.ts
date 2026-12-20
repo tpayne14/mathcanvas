@@ -1,6 +1,14 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
-import { addWithKeyboard, expectAccessible, openApp, openFlyout, openMoreOptions, zoomSettled } from "./helpers";
+import {
+  addWithKeyboard,
+  expectAccessible,
+  openApp,
+  openExact,
+  openFlyout,
+  openShapeMenu,
+  zoomSettled,
+} from "./helpers";
 
 /** Bugs found by the UI audit of 20 December 2026. */
 
@@ -92,7 +100,7 @@ test("right-click offers Flip for a shape but not for a graph", async ({ page })
 });
 
 test.describe("Geometry menus", () => {
-  test("the More options panel fits the window, its last row reachable", async ({ page }) => {
+  test("the shape bar's Style menu and Exact panel fit the window, their last row reachable", async ({ page }) => {
     await openApp(page);
     await newGeometry(page);
     const plot = (await page.getByTestId("geometry-plot").boundingBox())!;
@@ -109,21 +117,30 @@ test.describe("Geometry menus", () => {
     await page.mouse.click(body.x + body.width / 2, body.y + body.height / 2);
     const menu = page.getByTestId("figure-menu");
     await expect(menu).toBeVisible();
-    await openMoreOptions(menu);
-    const panel = page.getByTestId("figure-more");
-    await expect(panel).toBeVisible();
-    const box = (await panel.boundingBox())!;
     const bar = (await menu.boundingBox())!;
     const height = page.viewportSize()!.height;
+    const list = await openShapeMenu(menu, "Style");
+    await expect(list).toBeVisible();
+    const box = (await list.boundingBox())!;
     expect(box.y).toBeGreaterThanOrEqual(0);
     expect(box.y + box.height).toBeLessThanOrEqual(height);
     // Not over the bar it hangs from.
     expect(box.y >= bar.y + bar.height - 1 || box.y + box.height <= bar.y + 1).toBe(true);
-    // Scrolled to the end, the last row is wholly inside the panel.
-    await panel.evaluate((el) => (el.scrollTop = el.scrollHeight));
-    const last = (await panel.locator(":scope > *").last().boundingBox())!;
-    const after = (await panel.boundingBox())!;
+    // Scrolled to the end, the last row is wholly inside the menu.
+    await list.evaluate((el) => (el.scrollTop = el.scrollHeight));
+    const last = (await list.locator(":scope > [role^=menuitem]").last().boundingBox())!;
+    const after = (await list.boundingBox())!;
     expect(last.y + last.height).toBeLessThanOrEqual(after.y + after.height + 1);
+    await page.keyboard.press("Escape");
+    // The Exact panel too: inside the window, its last section reachable.
+    const panel = await openExact(menu);
+    const pbox = (await panel.boundingBox())!;
+    expect(pbox.y).toBeGreaterThanOrEqual(0);
+    expect(pbox.y + pbox.height).toBeLessThanOrEqual(height);
+    await panel.evaluate((el) => (el.scrollTop = el.scrollHeight));
+    const lastSection = (await panel.locator("section").last().boundingBox())!;
+    const pafter = (await panel.boundingBox())!;
+    expect(lastSection.y + lastSection.height).toBeLessThanOrEqual(pafter.y + pafter.height + 1);
   });
 
   test("a dock button's tooltip hides while its flyout is open", async ({ page }) => {

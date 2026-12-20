@@ -6,7 +6,7 @@ import {
   openApp,
   openMoreShapes,
   pickShape,
-  openMoreOptions,
+  chooseShapeItem,
   openSnapPanel,
   zoomSettled,
 } from "./helpers";
@@ -112,7 +112,7 @@ test.describe("Geometry mode: presets, resets and whole sides", () => {
     // The options open with Enter; Reset angles is in them, and in the top bar.
     await page.keyboard.press("Enter");
     await expect(menu(page)).toBeVisible();
-    await menu(page).getByRole("button", { name: "Reset angles" }).click();
+    await chooseShapeItem(menu(page), "Reset", "Reset angles (R)");
     await expect
       .poll(() => lastAnnouncement(page))
       .toMatch(
@@ -124,7 +124,7 @@ test.describe("Geometry mode: presets, resets and whole sides", () => {
     await expect(body).toHaveAccessibleName(before!);
     await body.focus();
     await page.keyboard.press("Enter");
-    await mode(page).getByTestId("reset-angles").click();
+    await chooseShapeItem(menu(page), "Reset", "Reset angles (R)");
     await expect(body).toHaveAccessibleName(/a rectangle;/);
     // A corner dragged now keeps it a rectangle.
     const c = handle(page, /^Vertex C/);
@@ -198,8 +198,7 @@ test.describe("Geometry mode: presets, resets and whole sides", () => {
     // Snap to whole sides: the nearest whole-number right triangle.
     await body.focus();
     await page.keyboard.press("Enter");
-    await openMoreOptions(menu(page));
-    await menu(page).getByRole("button", { name: "Snap to whole sides" }).click();
+    await chooseShapeItem(menu(page), "Reset", "Snap to whole sides (W)");
     await expect
       .poll(() => lastAnnouncement(page))
       .toMatch(/^Snapped Triangle ABC to whole sides: .*That's the closest whole-number right triangle: 3, 4, 5$/);

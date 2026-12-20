@@ -29,16 +29,18 @@ export function marksOf(figure: Figure): FigureMarks {
   return figure.type === "polygon" ? (figure.marks ?? NO_MEASUREMENTS) : NO_MEASUREMENTS;
 }
 
-/** What one measurement shows: its value, text put in its place, a hidden one (a puzzle), or nothing. */
+/** What one measurement shows: its value, text put in its place, a "?" for an unknown, a hidden one, or nothing. */
 export type MeasureLabel =
   | { readonly kind: "value"; readonly text: string }
+  | { readonly kind: "unknown"; readonly text: string }
   | { readonly kind: "custom"; readonly text: string }
   | { readonly kind: "hidden" };
 
 /**
  * What side `index` (or the angle at corner `index`) shows, by its own setting
  * and its polygon's. Null: nothing is written there. Text put in a measurement's
- * place shows unless the polygon shows none; its value only when it shows all.
+ * place shows unless the polygon shows none; its value only when it shows all; a "?" stands in for it when the
+ * polygon shows the unknowns (a puzzle: the student works the value out).
  */
 export function measureLabel(
   shown: FigureMarks["lengths"],
@@ -48,6 +50,7 @@ export function measureLabel(
   if (shown === "none") return null;
   if (override && "hidden" in override) return { kind: "hidden" };
   if (override) return { kind: "custom", text: override.text };
+  if (shown === "unknown") return { kind: "unknown", text: "?" };
   return shown === "all" ? { kind: "value", text: value } : null;
 }
 
