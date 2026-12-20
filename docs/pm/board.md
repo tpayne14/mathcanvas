@@ -39,6 +39,7 @@ Decisions and blockers only the owner can clear. Each says what it holds up.
   - Q1. Table edit bar: Row ▾ and Column ▾ menus. Sonnet, claimed 20 December 2026.
   - Q2. Compact Print dialog. Sonnet, claimed 20 December 2026.
   - Q3. Geometry panels: Snap and labels, More shapes in tabs, Constructions icons. Sonnet, claimed 20 December 2026.
+  - Q11. The Glossary's word list as a plain list. Sonnet, claimed 20 December 2026.
   - Q4 to Q8 (planned by Opus, built by Sonnet): the geometry shape bar, the Board panel (List and Details tabs, Details sections, page bar), the shared ··· and right-click menu, the function row, and the Add menu. Claimed 20 December 2026.
 
 ---
