@@ -136,7 +136,7 @@ export function SnapPanel(props: SnapPanelProps) {
               options={props.textSizes.map((o) => ({ value: o.value, label: o.label }))}
               value={props.textSize}
               onValueChange={(v) => props.onTextSize(Number(v))}
-              className="w-full"
+              className="w-full [&>button]:px-1"
               data-testid="geometry-text-size"
             />
           </Tooltip>
