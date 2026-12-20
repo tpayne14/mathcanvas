@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
-import { addWithKeyboard, fakeRecognition, fakeSpeech, openApp, say } from "./helpers";
+import { addWithKeyboard, expectAccessible, fakeRecognition, fakeSpeech, openApp, say } from "./helpers";
 
 /** The glossary (roadmap 2.20, Track K step K3): opened four ways, a word at a time, with a picture and Read aloud. */
 
@@ -30,12 +30,12 @@ test.describe("glossary", () => {
     await openApp(page);
     await runCommand(page, "glossary");
     await expect(dialog(page)).toBeVisible();
-    await expect(page.getByTestId("glossary-list").getByRole("button")).toHaveCount(20);
+    await expect(page.getByTestId("glossary-list").getByRole("option")).toHaveCount(20);
 
     // Typing narrows the list; choosing a word shows its entry.
     await dialog(page).getByRole("textbox", { name: "Find a word" }).fill("slo");
-    await expect(page.getByTestId("glossary-list").getByRole("button")).toHaveCount(1);
-    await page.getByRole("button", { name: "slope", exact: true }).click();
+    await expect(page.getByTestId("glossary-list").getByRole("option")).toHaveCount(1);
+    await page.getByRole("option", { name: "slope", exact: true }).click();
     await expect(page.getByTestId("glossary-definition")).toContainText("how steep a line is");
     const picture = page.getByTestId("glossary-picture");
     await expect(picture).toHaveAttribute("role", "img");
@@ -57,7 +57,7 @@ test.describe("glossary", () => {
     await page.getByRole("button", { name: "Menu", exact: true }).click();
     await page.getByRole("button", { name: "Glossary", exact: true }).click();
     await expect(dialog(page)).toBeVisible();
-    await expect(page.getByTestId("glossary-entry")).toContainText("Choose a word");
+    await expect(page.getByTestId("glossary-entry").getByRole("heading", { level: 3 })).toHaveText("term");
   });
 
   test("by voice: “what is a coefficient” opens it on that word, “open the glossary” on the list", async ({ page }) => {
@@ -70,7 +70,7 @@ test.describe("glossary", () => {
     await expect(dialog(page)).toBeHidden();
     await talk(page, "open the glossary");
     await expect(dialog(page)).toBeVisible();
-    await expect(page.getByTestId("glossary-entry")).toContainText("Choose a word");
+    await expect(page.getByTestId("glossary-entry").getByRole("heading", { level: 3 })).toHaveText("term");
   });
 
   test("a glossary word in a hint is a button that opens its entry, and the equation's details list its words", async ({
@@ -92,4 +92,81 @@ test.describe("glossary", () => {
     await page.keyboard.press("Escape");
     await expect(dialog(page)).toBeHidden();
   });
+
+  test("it opens on the first word, the arrow keys, Home, End and a letter move through the words, and the chosen one is marked", async ({
+    page,
+  }) => {
+    await openApp(page);
+    await runCommand(page, "glossary");
+    const heading = page.getByTestId("glossary-entry").getByRole("heading", { level: 3 });
+    const list = page.getByTestId("glossary-list");
+    const options = list.getByRole("option");
+    const first = options.first();
+    await expect(first).toHaveAttribute("aria-selected", "true");
+    await expect(heading).toHaveText((await first.textContent())!.trim());
+    const firstWord = (await first.textContent())!.trim();
+
+    // The chosen row: the accent bar on its leading edge, bold text, and the selected fill.
+    const look = (loc: import("@playwright/test").Locator) =>
+      loc.evaluate((el) => {
+        const cs = getComputedStyle(el);
+        return { bar: cs.borderInlineStartWidth, barColor: cs.borderInlineStartColor, weight: Number(cs.fontWeight) };
+      });
+    const on = await look(first);
+    const off = await look(options.nth(1));
+    expect(on.bar).toBe("3px");
+    expect(on.weight).toBeGreaterThanOrEqual(700);
+    expect(off.weight).toBeLessThan(700);
+    expect(on.barColor).not.toBe(off.barColor);
+    expect(await first.evaluate((el) => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(40);
+
+    await first.focus();
+    await page.keyboard.press("ArrowDown");
+    const second = (await options.nth(1).textContent())!.trim();
+    await expect(options.nth(1)).toHaveAttribute("aria-selected", "true");
+    await expect(options.nth(1)).toBeFocused();
+    await expect(heading).toHaveText(second);
+    await page.keyboard.press("ArrowUp");
+    await expect(heading).toHaveText(firstWord);
+    await page.keyboard.press("End");
+    await expect(heading).toHaveText((await options.last().textContent())!.trim());
+    await page.keyboard.press("Home");
+    await expect(heading).toHaveText(firstWord);
+    await page.keyboard.press("v");
+    await expect(heading).toHaveText("variable");
+    await expect(options.filter({ hasText: "variable" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  test("Find chooses the first match, and with no match says so in plain words", async ({ page }) => {
+    await openApp(page);
+    await runCommand(page, "glossary");
+    const find = dialog(page).getByRole("textbox", { name: "Find a word" });
+    const entry = page.getByTestId("glossary-entry");
+    await find.fill("slo");
+    await expect(entry.getByRole("heading", { level: 3 })).toHaveText("slope");
+    await find.fill("zzzq");
+    await expect(page.getByTestId("glossary-list").getByRole("option")).toHaveCount(0);
+    await expect(entry).toHaveText("No word matches “zzzq”. Try another spelling.");
+  });
+
+  for (const theme of ["light", "dark", "high-contrast"] as const) {
+    for (const buttonSize of ["compact", "largest"] as const) {
+      test(`the glossary has no serious accessibility problems, ${theme}, ${buttonSize} buttons`, async ({
+        page,
+      }, testInfo) => {
+        await page.addInitScript(
+          ([t, b]) =>
+            localStorage.setItem(
+              "mathcanvas-settings",
+              JSON.stringify({ state: { theme: t, buttonSize: b }, version: 3 }),
+            ),
+          [theme, buttonSize],
+        );
+        await openApp(page);
+        await runCommand(page, "glossary");
+        await expect(dialog(page)).toBeVisible();
+        await expectAccessible(page, testInfo, `glossary-${theme}-${buttonSize}`);
+      });
+    }
+  }
 });

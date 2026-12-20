@@ -662,3 +662,9 @@ export async function chooseBarColor(scope: Page | Locator, color: string) {
   await scope.getByRole("button", { name: /^(Color|Text color): / }).click();
   await page.getByTestId("color-flyout").getByRole("button", { name: color, exact: true }).click();
 }
+
+/** In the table editor's bar: open the Row or Column menu and choose one of its items. */
+export async function chooseTableBarItem(editor: Locator, menu: "Row" | "Column", item: string) {
+  await editor.getByRole("group", { name: "Table actions" }).getByRole("button", { name: menu, exact: true }).click();
+  await editor.page().getByRole("menuitem", { name: item, exact: true }).click();
+}
