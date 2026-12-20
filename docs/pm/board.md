@@ -38,7 +38,7 @@ Decisions and blockers only the owner can clear. Each says what it holds up.
   - Q0. The six audit bugs. **Done** 20 December 2026 (f46d9d4, merged 2408dc0; new e2e/q0-bugs.spec.ts).
   - Q1. Table edit bar: Row ▾ and Column ▾ menus. **Done** 20 December 2026 (b49292b, merged a407e50; CI check green).
   - Q2. Compact Print dialog. **Done** 20 December 2026 (2201b12, merged bdca184).
-  - Q3. Geometry panels: Snap and labels, More shapes in tabs, Constructions icons. Sonnet, claimed 20 December 2026.
+  - Q3. Geometry panels: Snap and labels, More shapes in tabs, Constructions icons. **Done** 20 December 2026 (7b84d2a, b9412e7, ed631eb; e2e/geometry-panels-a11y.spec.ts, to re-run after Q4 lands).
   - Q11. The Glossary's word list as a plain list. **Done** 20 December 2026 (0ea1561, merged 56dbfdb).
   - Q4 (shape bar) and Q8 (shared ··· and right-click menu): Sonnet, started 20 December 2026. Q10 waits for Q5, Q6 and Q7 for Q5, Q9 for Q6.
   - Q4 to Q8 (planned by Opus, built by Sonnet): the geometry shape bar, the Board panel (List and Details tabs, Details sections, page bar), the shared ··· and right-click menu, the function row, and the Add menu. Claimed 20 December 2026.
