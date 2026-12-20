@@ -53,11 +53,14 @@ export interface SnapPanelProps {
  * coordinates, axes and the text size.
  */
 export function SnapPanel(props: SnapPanelProps) {
+  const snapId = useId();
+  const showId = useId();
   const textId = useId();
   const { snapping, suspended } = props;
   return (
     <ModePanel
       title="Snap and labels"
+      largeTitle
       testId="snap-panel"
       onClose={props.onClose}
       returnFocus={props.returnFocus}
@@ -65,10 +68,13 @@ export function SnapPanel(props: SnapPanelProps) {
     >
       <div
         role="group"
-        aria-label={suspended ? "Snapping, off while Ctrl is held" : "Snapping"}
+        aria-labelledby={snapId}
         data-testid="snap-switches"
         className={`flex flex-col ${suspended ? "opacity-50" : ""}`}
       >
+        <p id={snapId} className="px-3 text-(length:--mc-text-sm) font-bold text-muted">
+          Snapping{suspended ? ", off while Ctrl is held" : ""}
+        </p>
         {SNAPS.map((s) => (
           <Switch
             key={s.which}
@@ -80,21 +86,18 @@ export function SnapPanel(props: SnapPanelProps) {
           />
         ))}
       </div>
-      <hr className="border-line" />
-      <div role="group" aria-label="Labels" className="flex flex-col">
-        <div className="flex items-center justify-between gap-3 px-3">
-          <span className="text-(length:--mc-text-base)">Letters on points</span>
-          <SegmentedControl
-            label="Letters on points"
-            options={[
-              { value: "show", label: "Show" },
-              { value: "hide", label: "Hide" },
-            ]}
-            value={props.letters as "show" | "hide"}
-            onValueChange={(v) => props.onLetters(v === "show")}
-            data-testid="letters-on-points"
-          />
-        </div>
+      <hr className="border-t border-line" />
+      <div role="group" aria-labelledby={showId} className="flex flex-col">
+        <p id={showId} className="px-3 text-(length:--mc-text-sm) font-bold text-muted">
+          Show on the figure
+        </p>
+        <Switch
+          label="Letters on points"
+          checked={props.letters === "show"}
+          onCheckedChange={props.onLetters}
+          title="Write each corner's letter beside it"
+          data-testid="letters-on-points"
+        />
         <Switch
           label="Side lengths"
           checked={props.lengths}
@@ -123,24 +126,19 @@ export function SnapPanel(props: SnapPanelProps) {
           title="Bold axes: draw the x and y axes dark and thick"
           data-testid="bold-axes"
         />
-        <div className="flex items-center justify-between gap-3 px-3 py-1">
-          <label htmlFor={textId} className="text-(length:--mc-text-base)">
+        <div className="flex flex-col gap-1 px-3 py-1">
+          <span id={textId} className="text-(length:--mc-text-base)">
             Text size
-          </label>
-          <Tooltip label={"How big the letters and measurements are written"}>
-            <select
-              id={textId}
-              data-testid="geometry-text-size"
-              className="min-h-(--mc-size-target) rounded-(--mc-radius) border border-border bg-bg px-2 text-(length:--mc-text-base) text-fg"
+          </span>
+          <Tooltip label="How big the letters and measurements are written">
+            <SegmentedControl
+              aria-labelledby={textId}
+              options={props.textSizes.map((o) => ({ value: o.value, label: o.label }))}
               value={props.textSize}
-              onChange={(e) => props.onTextSize(Number(e.target.value))}
-            >
-              {props.textSizes.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
+              onValueChange={(v) => props.onTextSize(Number(v))}
+              className="w-full"
+              data-testid="geometry-text-size"
+            />
           </Tooltip>
         </div>
       </div>

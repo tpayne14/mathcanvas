@@ -723,6 +723,8 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
       if (e.key.toLowerCase() === "m" && e.target instanceof Element && e.target.closest(".mc-function-label")) return;
       const target = e.target instanceof Element ? e.target : null;
       const inCanvas = Boolean(target?.closest("#canvas-region"));
+      // Geometry mode has its own letter keys (S, M, L, A…): its panels' switches and choices must not hand them to the board.
+      if (target?.closest("[data-testid=geometry-mode]")) return;
       if (!inCanvas && !target?.closest("header, [data-floating-bar]") && target !== document.body) return;
       const letters = useSettings.getState().letterShortcuts;
       // I: the selected graph in Interactive graphing, or the selected geometry in Geometry mode.

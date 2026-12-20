@@ -245,7 +245,7 @@ test.describe("Geometry: on the board, sizes, lines, marks and text", () => {
     expect(b.x - a.x).toBeLessThan(box.width * 0.6);
   });
 
-  test("the text size is chosen in Geometry mode, in the details and by voice", async ({ page }) => {
+  test("the text size is chosen in Geometry mode, in the details and by voice", async ({ page }, testInfo) => {
     await fakeRecognition(page);
     await openApp(page);
     await newGeometry(page);
@@ -256,13 +256,17 @@ test.describe("Geometry: on the board, sizes, lines, marks and text", () => {
     await expect(length).toHaveAttribute("font-size", "16");
 
     await openSnapPanel(page);
-    await page.getByTestId("geometry-text-size").selectOption({ label: "Largest" });
+    await expect(page.getByTestId("snap-panel").locator("select")).toHaveCount(0);
+    await expectAccessible(page, testInfo, "snap and labels panel");
+    await page.getByTestId("geometry-text-size").getByRole("radio", { name: "Largest", exact: true }).click();
     await expect.poll(() => lastAnnouncement(page)).toBe("Set the text size of Geometry 1 to Largest");
     await expect(letter).toHaveAttribute("font-size", "32");
     expect(Number(await length.getAttribute("font-size"))).toBeCloseTo((16 * 32) / 18);
 
     await talk(page, "smaller text");
-    await expect(page.getByTestId("geometry-text-size")).toHaveValue("24");
+    await expect(
+      page.getByTestId("geometry-text-size").getByRole("radio", { name: "Large", exact: true }),
+    ).toBeChecked();
     await expect(letter).toHaveAttribute("font-size", "24");
 
     // On the board, and in its details.
@@ -311,10 +315,12 @@ test.describe("Geometry: shortcuts, locks, menus, Measure, bisectors and lines t
     await expect(page.locator('[data-geometry-tool="select"]')).toHaveAttribute("aria-pressed", "true");
     // With a list of choices focused, a letter is still a tool's shortcut, not a jump to a choice.
     await openSnapPanel(page);
-    await page.getByTestId("geometry-text-size").focus();
+    await page.getByTestId("geometry-text-size").getByRole("radio", { name: "Medium", exact: true }).focus();
     await page.keyboard.press("m");
     await expect(page.locator('[data-geometry-tool="pan"]')).toHaveAttribute("aria-pressed", "true");
-    await expect(page.getByTestId("geometry-text-size")).toHaveValue("18");
+    await expect(
+      page.getByTestId("geometry-text-size").getByRole("radio", { name: "Medium", exact: true }),
+    ).toBeChecked();
     // The enlarged geometry itself has no focus ring.
     await expect(plot(page)).not.toHaveClass(/focus-visible:ring/);
   });

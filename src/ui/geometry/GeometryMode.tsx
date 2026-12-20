@@ -165,7 +165,7 @@ import { CONSTRUCTIONS } from "../../math/geoConstruct";
 import { SHAPE_TOOLS } from "../../math/geoShapes";
 import {
   CIRCLE_TOOL,
-  CONSTRUCT_ICON,
+  CONSTRUCT_ICONS,
   GEOMETRY_TOOLS,
   LINE_TOOL,
   MEASURE_TOOL,
@@ -3084,11 +3084,10 @@ export function GeometryMode({ geometry, actions, dark, onClose, canvas, read, h
     [
       {
         flyout: "Constructions",
-        icon: CONSTRUCT_ICON,
         members: CONSTRUCTIONS.map((c) => ({
           id: c.id,
           label: c.label,
-          icon: CONSTRUCT_ICON,
+          icon: CONSTRUCT_ICONS[c.id],
           buttonProps: { title: `${c.label}: ${c.hint}` },
           onPress: ({ detail }) => {
             chooseTool(c.id, false);
