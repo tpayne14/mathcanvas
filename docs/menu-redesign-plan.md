@@ -22,6 +22,7 @@ Steps Q0 to Q3 were simple enough to hand to Sonnet with a brief and no written 
 - **Q1.** Table edit bar: Row ▾ and Column ▾ menus.
 - **Q2.** One compact Print dialog.
 - **Q3.** Geometry panels: Snap and labels with switches and segmented controls only, More shapes as picture tiles in three tabs, an icon for each construction.
+- **Q11.** The Glossary's word list as a plain list with the chosen word highlighted, opening on the first word (the owner, 20 December 2026).
 
 Steps Q4 to Q10 are planned below. Order: Q4, Q5, Q8 and Q10 can run side by side. Q6 and Q7 come after Q5, and Q9 after Q6.
 
