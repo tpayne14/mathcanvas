@@ -12,6 +12,7 @@ Decisions and blockers only the owner can clear. Each says what it holds up.
 
 ### Needs a decision
 
+- **Menu redesign: pick one option per menu** (asked 20 December 2026): an audit of every menu, drawer and panel against the design system found 14 that don't match it (the geometry shape menu, the Details drawer and the old right-click menu first; then the List drawer, the More menu, three function editors, the table edit bar, Add object, pages, and smaller fixes). Options with mock-ups and today's screenshots: https://claude.ai/artifact/ALM2CFE64QDvtnM2tGvBrU (private until shared). Holds up the menu redesign work. Six bugs found on the way (listed on that page) can be fixed now. Session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ
 - **Needs a plan:** the next roadmap item after Track N (2.22) is Phase 3 (classes), which is on hold until the owner finishes testing. No other planned Phase 2 step is left, so the worker takes loose ends and test flakes (handoff 3.3 and section 4). Added 14 December 2026.
 - **Phase 3 is on hold (owner, 14 December 2026):** "Wait, I have testing to do." Don't start Phase 3 or write its plan until the owner says so; carry on with loose ends and flakes. Nothing else needs a decision.
 
@@ -34,7 +35,6 @@ Decisions and blockers only the owner can clear. Each says what it holds up.
 
 ## In progress
 
-- **UI audit and design options for menus not yet matching the design system** (the owner's request, 20 December 2026): the geometry editor's Edit menu, the List and Details drawers and every other menu that isn't streamlined; design options published for the owner to review. Claimed 20 December 2026, session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ
 
 ---
 
