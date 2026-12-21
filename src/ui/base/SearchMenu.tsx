@@ -45,6 +45,11 @@ export interface SearchMenuProps<T extends SearchMenuOption = SearchMenuOption> 
   onClose(returnFocus: boolean): void;
   /** Said and shown when nothing fits. */
   empty?: string;
+  /**
+   * Whether the search box takes the focus when it opens (default). Switch scanning turns this off: a focused text box
+   * puts scanning into its typing panel, and the options are what it should scan. The box is still a Tab or a press away.
+   */
+  focusSearch?: boolean;
   /** The id of the menu's box, which the anchor's `aria-controls` names while it is open. */
   id: string;
 }
@@ -70,6 +75,7 @@ export function SearchMenu<T extends SearchMenuOption>(props: SearchMenuProps<T>
     onClose,
     empty = "Nothing fits that.",
     id,
+    focusSearch = true,
   } = props;
   if (!open) return null;
   return (
@@ -83,6 +89,7 @@ export function SearchMenu<T extends SearchMenuOption>(props: SearchMenuProps<T>
       onClose={onClose}
       empty={empty}
       id={id}
+      focusSearch={focusSearch}
     />
   );
 }
@@ -97,7 +104,8 @@ function Popup<T extends SearchMenuOption>({
   onClose,
   empty,
   id,
-}: Omit<SearchMenuProps<T>, "open"> & { empty: string }) {
+  focusSearch,
+}: Omit<SearchMenuProps<T>, "open" | "focusSearch"> & { empty: string; focusSearch: boolean }) {
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const [placement, setPlacement] = useState<{ left: number; top?: number; bottom?: number; maxHeight: number } | null>(
@@ -150,8 +158,8 @@ function Popup<T extends SearchMenuOption>({
 
   useEffect(() => {
     if (!placement) return;
-    input.current?.focus({ preventScroll: true });
-  }, [placement]);
+    (focusSearch ? input.current : box.current)?.focus({ preventScroll: true });
+  }, [placement, focusSearch]);
 
   // A press outside, or focus leaving both the menu and its button, closes it without taking focus back.
   useEffect(() => {
@@ -204,12 +212,22 @@ function Popup<T extends SearchMenuOption>({
 
   let row = -1;
   return (
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Escape from a row's button-less list
     <div
       ref={box}
       id={id}
       role="group"
       aria-label={label}
+      tabIndex={-1}
       data-search-menu=""
+      onKeyDown={(event) => {
+        // Escape from anywhere but the search box (which handles its own): close and give focus back.
+        if (event.key === "Escape") {
+          event.preventDefault();
+          event.stopPropagation();
+          onClose(true);
+        }
+      }}
       style={
         placement
           ? { left: placement.left, top: placement.top, bottom: placement.bottom, maxHeight: placement.maxHeight }

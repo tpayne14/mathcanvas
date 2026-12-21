@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
 import {
+  addWithFile,
   addWithKeyboard,
   chooseFromMenu,
   chooseShape,
@@ -212,15 +213,7 @@ test.describe("what each printed page holds (owner list item 51)", () => {
       .getByRole("button", { name: /^Graph paper/ })
       .click();
     await addWithKeyboard(page, { kind: "Text", text: "beta words", x: 300, y: 300 });
-    await page.getByRole("button", { name: "Add object" }).focus();
-    await page.keyboard.press("Enter");
-    const dialog = page.getByRole("dialog", { name: "Add object" });
-    await dialog.getByRole("radio", { name: "Worksheet", exact: true }).focus();
-    await page.keyboard.press("Space");
-    await dialog.getByLabel("Worksheet file (PDF or picture)").setInputFiles("e2e/fixtures/worksheet.pdf");
-    await dialog.getByRole("button", { name: "Add the worksheet" }).focus();
-    await page.keyboard.press("Enter");
-    await expect(dialog).toBeHidden();
+    await addWithFile(page, "Worksheet", "e2e/fixtures/worksheet.pdf");
     await expect(pageMenu(page)).toHaveAccessibleName(/Worksheet p\. 1, page 3 of 4/, { timeout: 20_000 });
     await addWithKeyboard(page, { kind: "Text", text: "gamma words", x: 300, y: 300 });
 

@@ -1,7 +1,11 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
 import {
+  addWithFile,
+  addWithKeyboard,
   boardObjects,
+  chooseAdd,
+  openAddMenu,
   expectAccessible,
   fakeRecognition,
   fakeSpeech,
@@ -42,40 +46,25 @@ async function seed(page: Page, state: Record<string, unknown>) {
 }
 
 async function addText(page: Page, text: string) {
-  await page.getByRole("button", { name: "Add object" }).focus();
-  await page.keyboard.press("Enter");
-  const dialog = page.getByRole("dialog", { name: "Add object" });
-  await dialog.getByRole("radio", { name: "Text", exact: true }).focus();
-  await page.keyboard.press("Space");
-  await dialog.getByRole("textbox").focus();
-  await page.keyboard.type(text);
-  await dialog.getByRole("button", { name: /^Add the / }).focus();
-  await page.keyboard.press("Enter");
-  await expect(dialog).toBeHidden();
+  await addWithKeyboard(page, { kind: "Text", text });
 }
 
 test.describe("templates", () => {
-  test("a student does not see Template in Add object", async ({ page }) => {
+  test("a student does not see Template in the Add menu, even by searching for it", async ({ page }) => {
     await openApp(page);
-    await page.getByRole("button", { name: "Add object" }).click();
-    await expect(page.getByRole("radio", { name: "Template", exact: true })).toHaveCount(0);
+    const search = await openAddMenu(page);
+    await expect(page.getByRole("option", { name: /^Template/ })).toHaveCount(0);
+    await search.fill("template");
+    await expect(page.getByRole("option")).toHaveCount(0);
   });
 
-  test("Add object adds each template to the locked background, named by structure, and the student writes on it", async ({
+  test("Add → Template adds each template to the locked background, named by structure, and the student writes on it", async ({
     page,
   }) => {
     await seed(page, { mode: "teacher" });
     await openApp(page);
     for (const [id, name] of Object.entries(NAMES)) {
-      await page.getByRole("button", { name: "Add object" }).focus();
-      await page.keyboard.press("Enter");
-      const dialog = page.getByRole("dialog", { name: "Add object" });
-      await dialog.getByRole("radio", { name: "Template", exact: true }).focus();
-      await page.keyboard.press("Space");
-      await dialog.getByRole("combobox", { name: "Template" }).selectOption(id);
-      await dialog.getByRole("button", { name: "Add the template" }).focus();
-      await page.keyboard.press("Enter");
-      await expect(dialog).toBeHidden();
+      await chooseAdd(page, `Template: ${name}`);
       await expect(backgroundList(page)).toContainText(name);
     }
     const all = await objects(page);
@@ -160,16 +149,11 @@ test.describe("templates", () => {
       canvas.getContext("2d")!.fillRect(0, 0, 200, 120);
       return canvas.toDataURL("image/png").split(",")[1]!;
     });
-    await page.getByRole("button", { name: "Add object" }).click();
-    const dialog = page.getByRole("dialog", { name: "Add object" });
-    await dialog.getByRole("radio", { name: "Picture", exact: true }).check();
-    await dialog.getByLabel("Picture file").setInputFiles({
+    await addWithFile(page, "Picture", {
       name: "worksheet.png",
       mimeType: "image/png",
       buffer: Buffer.from(base64, "base64"),
     });
-    await dialog.getByRole("textbox", { name: "Description (alt text)" }).fill("A worksheet of ten problems");
-    await dialog.getByRole("button", { name: /^Add the / }).click();
     await outlineItems(page).first().click();
     // The picture's "Use as the background" button is gone (locking does the same job): the bar doesn't offer it.
     await expect(
@@ -184,7 +168,7 @@ test.describe("templates", () => {
 
 test.describe("templates at the largest buttons, in every theme", () => {
   for (const theme of THEMES) {
-    test(`axe passes with a template behind work, the template dialogs and the page menu, ${theme} theme`, async ({
+    test(`axe passes with a template behind work, the Add menu's templates, the template dialog and the page menu, ${theme} theme`, async ({
       page,
     }, testInfo) => {
       await seed(page, { theme, buttonSize: "largest", motion: "reduce", mode: "teacher" });
@@ -193,11 +177,10 @@ test.describe("templates at the largest buttons, in every theme", () => {
       await addText(page, "word");
       await expect(page.locator("html")).toHaveAttribute("data-targets", "largest");
       await expectAccessible(page, testInfo, `template-${theme}`);
-      await page.getByRole("button", { name: "Add object" }).click();
-      const add = page.getByRole("dialog", { name: "Add object" });
-      await add.getByRole("radio", { name: "Template", exact: true }).check();
+      await openAddMenu(page);
+      await expect(page.getByRole("option", { name: /^Template: / }).first()).toBeVisible();
       await expectAccessible(page, testInfo, `template-add-${theme}`);
-      await add.getByRole("button", { name: "Cancel" }).click();
+      await page.keyboard.press("Escape");
       await page
         .getByTestId("page-bar")
         .getByRole("button", { name: /^Pages, / })

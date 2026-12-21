@@ -186,18 +186,24 @@ async function choose(page: Page, ...names: (RegExp | string)[]) {
 async function chooseKey(page: Page, name: string) {
   await chooseKeyByName(page, (group, key) => choose(page, "On-screen keyboard", group, key), name);
 }
-/** Opens Add object's Graph, types with the big keyboard (a key is its name) and adds it. */
+/** Adds a graph from the Add menu, types its function with the big keyboard (a key is its name) and finishes. */
 async function addGraphWithSwitches(page: Page, keys: string[], expected: string) {
-  await choose(page, "Dock", "Tools, part 5", "Add object", "Add object", "Add object, part 2", "Graph");
-  await choose(page, "Add object", "Add object, part 3", /^Math keyboard for Function/);
+  await choose(page, "Dock", "Tools, part 5", "Add object", "Add", "Math, part 1", "Graph");
+  // The function's field opens on the board, where the graph goes: the typing panel's Keyboard is the big one.
+  await expect(page.getByTestId("inline-math")).toBeFocused();
+  // It stays open from the last graph: Keyboard would shut it.
+  await page.waitForTimeout(300);
+  if (!(await page.getByTestId("big-keyboard").isVisible())) await choose(page, "Keyboard");
   await expect(page.getByTestId("big-keyboard")).toBeVisible();
+  // The ring reads the page again once the keyboard is drawn: let it, so a Space is not lost to that.
+  await page.waitForTimeout(400);
   for (const name of keys) await chooseKey(page, name);
-  await expect(page.getByRole("dialog", { name: "Add object" }).locator("math-field")).toHaveJSProperty(
-    "value",
-    expected,
-  );
+  await expect(page.getByTestId("inline-math")).toHaveJSProperty("value", expected);
   await choose(page, "Done typing");
-  await choose(page, "Add object", "Add object, part 3", /^Add the /);
+  await expect(page.getByTestId("inline-math")).toHaveCount(0);
+  // The ring reads the page again a moment after the field goes (and goes to the new graph's bar): let it.
+  await expect.poll(() => labelText(page)).toBe("Graph tools");
+  await page.waitForTimeout(300);
 }
 
 test.describe("Track C with two switches only", () => {

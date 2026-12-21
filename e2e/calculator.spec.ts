@@ -19,7 +19,7 @@ import {
 type Obj = { type: string; angle?: string; lines: { expr: string; result: string }[]; input?: string };
 
 test.describe("the calculator object", () => {
-  test("Add object → Calculator puts an empty one on the board, named and read aloud", async ({ page }, testInfo) => {
+  test("Add → Calculator puts an empty one on the board, named and read aloud", async ({ page }, testInfo) => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Calculator", x: 200, y: 200 });
     const [calc] = (await boardObjects(page)) as unknown as Obj[];

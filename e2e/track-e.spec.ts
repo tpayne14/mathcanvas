@@ -1,7 +1,9 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./test";
 import {
+  addWithFile,
   addWithKeyboard,
+  openAddMenu,
   chooseFromMenu,
   expectAccessible,
   fakeRecognition,
@@ -121,18 +123,15 @@ test.describe("Track E, one input method at a time", () => {
 
 test.describe("Track E at the largest buttons, in every theme", () => {
   for (const theme of THEMES) {
-    test(`axe passes with the Worksheet tile and both print dialogs, ${theme} theme`, async ({ page }, testInfo) => {
+    test(`axe passes with the Worksheet row and both print dialogs, ${theme} theme`, async ({ page }, testInfo) => {
       await seed(page, { theme, buttonSize: "largest", motion: "reduce", mode: "teacher" });
       await instrument(page);
       await openApp(page);
       await expect(page.locator("html")).toHaveAttribute("data-targets", "largest");
-      await page.getByRole("button", { name: "Add object" }).click();
-      const add = page.getByRole("dialog", { name: "Add object" });
-      await add.getByRole("radio", { name: "Worksheet", exact: true }).click();
-      await expect(add.getByLabel("Worksheet file (PDF or picture)")).toBeVisible();
+      await openAddMenu(page);
+      await expect(page.getByRole("option", { name: "Worksheet", exact: true })).toBeVisible();
       await expectAccessible(page, testInfo, `track-e-tile-${theme}`);
-      await add.getByLabel("Worksheet file (PDF or picture)").setInputFiles(FIXTURE);
-      await add.getByRole("button", { name: "Add the worksheet" }).click();
+      await addWithFile(page, "Worksheet", FIXTURE);
       await expectImported(page);
       await addWithKeyboard(page, { kind: "Text", text: "answer", x: 300, y: 300 });
       await chooseFromMenu(page, "Print or save as PDF");

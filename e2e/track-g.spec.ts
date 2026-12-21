@@ -1,12 +1,14 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./test";
 import {
+  addWithKeyboard,
   expectAccessible,
   focusBoard,
   fakeRecognition,
   fakeSpeech,
   lastAnnouncement,
   openApp,
+  openDetails,
   say,
   typeMath,
 } from "./helpers";
@@ -46,15 +48,13 @@ async function countPointerPresses(page: Page) {
 }
 const presses = (page: Page) => page.evaluate(() => (window as unknown as { __presses: number }).__presses);
 
-/** A formula dialog with 3/4 + √5 typed in, the cursor at the end. */
-async function formulaDialog(page: Page) {
-  await page.getByRole("button", { name: "Add object" }).focus();
-  await page.keyboard.press("Enter");
-  const dialog = page.getByRole("dialog", { name: "Add object" });
-  await dialog.getByRole("radio", { name: "Formula", exact: true }).focus();
-  await page.keyboard.press("Space");
-  await typeMath(page, dialog.locator("math-field"), "\\frac{3}{4}+\\sqrt{5}");
-  return dialog;
+/** A formula with 3/4 + √5, open in the Details tab's Equation field with the cursor at its end. */
+async function formulaField(page: Page) {
+  await addWithKeyboard(page, { kind: "Formula", latex: "\\frac{3}{4}+\\sqrt{5}" });
+  await openDetails(page);
+  const details = page.locator("#details-region");
+  await typeMath(page, details.locator("math-field").first(), "\\frac{3}{4}+\\sqrt{5}");
+  return details;
 }
 const ask = (page: Page, priority: "polite" | "assertive" = "assertive") => lastAnnouncement(page, priority);
 
@@ -74,10 +74,10 @@ test.describe("Track G, one input method at a time", () => {
     await countPointerPresses(page);
     await fakeSpeech(page);
     await openApp(page);
-    await formulaDialog(page);
+    await formulaField(page);
     const live = () =>
       page.evaluate(() => {
-        const f = document.querySelector("dialog math-field") as HTMLElement;
+        const f = document.querySelector("#details-region math-field") as HTMLElement;
         return [...f.shadowRoot!.querySelectorAll("[aria-live]")].map((e) => e.textContent ?? "").join(" ");
       });
     const parts: string[] = [];
@@ -97,7 +97,7 @@ test.describe("Track G, one input method at a time", () => {
     await fakeRecognition(page);
     await fakeSpeech(page);
     await openApp(page);
-    await formulaDialog(page);
+    await formulaField(page);
     await talk(page, "go to the start");
     await talk(page, "next term");
     await talk(page, "where am i");
@@ -111,9 +111,9 @@ test.describe("Track G at the largest buttons, in every theme", () => {
       await seed(page, { theme, buttonSize: "largest", motion: "reduce" });
       await openApp(page);
       await expect(page.locator("html")).toHaveAttribute("data-targets", "largest");
-      const dialog = await formulaDialog(page);
+      const details = await formulaField(page);
       await page.keyboard.press("ArrowLeft");
-      await expect(dialog.getByRole("button", { name: /^Read out where the cursor is in / })).toBeVisible();
+      await expect(details.getByRole("button", { name: /^Read out where the cursor is in / })).toBeVisible();
       await expectAccessible(page, testInfo, `track-g-field-${theme}`);
     });
   }
@@ -141,31 +141,41 @@ async function choose(page: Page, ...names: (RegExp | string)[]) {
 }
 
 test.describe("Track G with two switches only", () => {
-  test("move with the big keyboard's arrows and ask where you are, with no pointer press", async ({ page }) => {
+  test("type 3/4 with the big keyboard, move out of the fraction and ask where you are, with no pointer press", async ({
+    page,
+  }) => {
     test.setTimeout(240_000);
-    await seed(page, { scanning: "two", mathKeyboard: "big", typingKeys: "scan" });
+    await seed(page, {
+      scanning: "two",
+      mathKeyboard: "big",
+      typingKeys: "scan",
+      boardPanel: { open: true, tab: "details" },
+    });
     await countPointerPresses(page);
     await fakeSpeech(page);
     await openApp(page);
     await focusBoard(page);
     // The first Enter starts the ring; from here on only Space and Enter are pressed.
     await page.keyboard.press("Enter");
-    await choose(page, "Dock", "Tools, part 5", "Add object", "Add object", "Add object, part 2", "Formula");
-    await choose(page, "Add object", "Add object, part 3", /^Math keyboard for Formula/);
+    await choose(page, "Dock", "Tools, part 5", "Add object", "Add", "Math, part 1", "Equation");
+    // The formula's field opens on the board; the typing panel's Keyboard is the big one.
+    await expect(page.getByTestId("inline-math")).toBeFocused();
+    await choose(page, "Keyboard");
     await expect(page.getByTestId("big-keyboard")).toBeVisible();
+    await page.waitForTimeout(400);
     const key = (name: string) =>
       chooseKeyByName(page, (group, k) => choose(page, "On-screen keyboard", group, k), name);
     await key("3");
     await key("a/b fraction");
     await key("4");
-    await choose(page, "Done typing");
-    await choose(page, "Add object");
-    await choose(page, "Add object, part 3", /^Read out where the cursor is in /);
-    await expect.poll(() => ask(page)).toMatch(/^You are in 4.*The whole formula: .*three quarter/);
-    // Out of the denominator with the keyboard's Right key, and ask again: now it is the whole formula.
+    // Out of the denominator with the keyboard's Right key.
     await key("Right");
+    await expect(page.getByTestId("inline-math")).toHaveJSProperty("value", "\\frac34");
     await choose(page, "Done typing");
-    await choose(page, "Add object", "Add object, part 3", /^Read out where the cursor is in /);
+    // The equation is on the board and selected: its Details has the field and the Where am I button.
+    await page.waitForTimeout(600);
+    await choose(page, "Board panel");
+    await choose(page, "Board panel, part 1", /^Read out where the cursor is in /);
     await expect.poll(() => ask(page)).toMatch(/^The whole formula: .*three quarter/);
     expect(await presses(page)).toBe(0);
   });
@@ -174,7 +184,13 @@ test.describe("Track G with two switches only", () => {
 test.describe("Track G with dwell only", () => {
   test("the formula is typed on the big keyboard and asked about, with no pointer press", async ({ page }) => {
     test.setTimeout(120_000);
-    await seed(page, { dwell: true, dwellMs: 500, scanning: "off", mathKeyboard: "big" });
+    await seed(page, {
+      dwell: true,
+      dwellMs: 500,
+      scanning: "off",
+      mathKeyboard: "big",
+      boardPanel: { open: true, tab: "details" },
+    });
     await countPointerPresses(page);
     await fakeSpeech(page);
     await openApp(page);
@@ -187,12 +203,12 @@ test.describe("Track G with dwell only", () => {
       await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     };
     await rest(page.getByRole("button", { name: "Add object" }));
-    const dialog = page.getByRole("dialog", { name: "Add object" });
-    await rest(dialog.getByRole("radio", { name: "Formula", exact: true }));
-    await rest(dialog.getByRole("button", { name: /^Math keyboard for Formula/ }));
+    await rest(page.getByRole("option", { name: "Equation", exact: true }));
+    // The formula's field opens on the board, with its island: the math keyboard is a button there.
+    await rest(page.getByRole("button", { name: "Math keyboard", exact: true }));
     const keyboard = page.getByTestId("big-keyboard");
     await expect(keyboard).toBeVisible(slow);
-    const field = dialog.locator("math-field");
+    const field = page.getByTestId("inline-math");
     for (const [name, value] of [
       ["3", "3"],
       ["a/b fraction", "\\frac{3}{\\placeholder{}}"],
@@ -202,8 +218,10 @@ test.describe("Track G with dwell only", () => {
         .poll(() => field.evaluate((f: HTMLElement & { value: string }) => f.value), slow)
         .toContain(value.slice(0, 5));
     }
-    await rest(dialog.getByRole("button", { name: /^Read out where the cursor is in / }));
-    await expect.poll(() => ask(page), slow).toMatch(/^You are in .*The whole formula: /);
+    await rest(page.getByRole("button", { name: "Done", exact: true }));
+    // The equation's Details has the Where am I button.
+    await rest(page.locator("#details-region").getByRole("button", { name: /^Read out where the cursor is in / }));
+    await expect.poll(() => ask(page), slow).toMatch(/The whole formula: /);
     expect(await presses(page)).toBe(0);
   });
 });

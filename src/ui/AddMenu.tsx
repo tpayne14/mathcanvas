@@ -55,6 +55,7 @@ export interface AddMenuProps {
  */
 export function AddMenu({ open, anchor, id, onChoose, onClose }: AddMenuProps) {
   const teacher = useSettings((s) => s.mode) === "teacher";
+  const scanning = useSettings((s) => s.scanning) !== "off";
   const rows = useMemo(
     () => addItemsFor(teacher).map((item): Row => ({ id: item.id, label: item.label, icon: ICONS[item.kind], item })),
     [teacher],
@@ -87,6 +88,7 @@ export function AddMenu({ open, anchor, id, onChoose, onClose }: AddMenuProps) {
       search={search}
       onChoose={(row) => onChoose(row.item)}
       onClose={onClose}
+      focusSearch={!scanning}
       empty="Nothing fits that. Try another word, like graph, note or picture."
     />
   );

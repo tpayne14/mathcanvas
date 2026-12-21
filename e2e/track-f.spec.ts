@@ -192,9 +192,7 @@ test.describe("Track F with dwell only", () => {
       await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     };
     await rest(page.getByRole("button", { name: "Add object" }));
-    const dialog = page.getByRole("dialog", { name: "Add object" });
-    await rest(dialog.getByRole("radio", { name: "Calculator", exact: true }));
-    await rest(dialog.getByRole("button", { name: "Add the calculator" }));
+    await rest(page.getByRole("option", { name: "Calculator", exact: true }));
     await expect.poll(async () => (await calc(page)).type, { timeout: 15_000 }).toBe("calculator");
     const slow = { timeout: 15_000 };
     for (const [name, typed] of [

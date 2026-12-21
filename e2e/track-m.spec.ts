@@ -71,22 +71,19 @@ test.describe("Track M: 2x + 3 = 11 with one kind of input", () => {
       await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 4 });
     };
 
-    // Add object, Formula, the keyboard, and the keys.
+    // Add object, Equation, the keyboard, and the keys.
     await dwellOn(page.getByRole("button", { name: "Add object" }));
-    const dialog = page.getByRole("dialog", { name: "Add object" });
-    await expect(dialog).toBeVisible();
-    await dwellOn(dialog.getByRole("radio", { name: "Formula", exact: true }));
-    await expect(dialog.getByRole("radio", { name: "Formula", exact: true })).toBeChecked();
-    await dwellOn(dialog.getByRole("button", { name: "Math keyboard for Formula" }));
+    await dwellOn(page.getByRole("option", { name: "Equation", exact: true }));
+    await dwellOn(page.getByRole("button", { name: "Math keyboard", exact: true }));
     await expect(keyboard(page)).toBeVisible();
     for (const name of ["2", "x", "Plus", "3", "Equals", "1", "1"]) {
       await dwellOn(key(page, name));
       await expect(page.locator(".mc-dwell-ring")).toHaveCount(0);
     }
-    await expect(dialog.locator("math-field")).toHaveJSProperty("value", "2x+3=11");
-    const add = dialog.getByRole("button", { name: /^Add the / });
-    await dwellOn(add);
-    await expect(dialog).toBeHidden();
+    const field = page.getByTestId("inline-math");
+    await expect(field).toHaveJSProperty("value", "2x+3=11");
+    await dwellOn(page.getByRole("button", { name: "Done", exact: true }));
+    await expect(field).toBeHidden();
 
     // Solve it: the details panel's Solve, then the solver's own next step, checked, until solved.
     await dwellOn(page.locator("#details-region").getByRole("button", { name: "Start step by step", exact: true }));
@@ -111,7 +108,8 @@ test.describe("Track M: 2x + 3 = 11 with one kind of input", () => {
       window.addEventListener(
         "keydown",
         (e) => {
-          if (e.key !== " " && e.key !== "Enter") w.__other.push(e.key);
+          // Only keys a person pressed: Done typing sends the field its own Escape.
+          if (e.isTrusted && e.key !== " " && e.key !== "Enter") w.__other.push(e.key);
         },
         true,
       );
@@ -184,16 +182,21 @@ test.describe("Track M: 2x + 3 = 11 with one kind of input", () => {
         name,
       );
 
-    // Start scanning, then Add object, Formula and the keyboard.
+    // Start scanning, then Add object, Equation and the keyboard.
     await press("Enter");
     await choose("Dock");
     await choose(/^Tools, part 5/);
     await choose("Add object");
-    const dialog = page.getByRole("dialog", { name: "Add object" });
-    await expect(dialog).toBeVisible();
-    await chooseIn("Formula");
-    await chooseIn(/^Math keyboard for Formula/);
+    await choose("Add");
+    await choose(/^Math, part 1/);
+    await choose("Equation");
+    const field = page.getByTestId("inline-math");
+    await expect(field).toBeFocused();
+    await page.waitForTimeout(300);
+    // The field's typing panel has Keyboard, which is the big one.
+    await choose("Keyboard");
     await expect(keyboard(page)).toBeVisible();
+    await page.waitForTimeout(400);
     await chooseKey("2");
     await chooseGroupKey(/^Suggestions/, "Suggestion 1: x");
     await chooseKey("Plus");
@@ -201,10 +204,10 @@ test.describe("Track M: 2x + 3 = 11 with one kind of input", () => {
     await chooseKey("Equals");
     await chooseKey("1");
     await chooseKey("1");
-    await expect(dialog.locator("math-field")).toHaveJSProperty("value", "2x+3=11");
+    await expect(field).toHaveJSProperty("value", "2x+3=11");
     await choose("Done typing");
-    await chooseIn(/^Add the /);
-    await expect(dialog).toBeHidden();
+    await expect(field).toBeHidden();
+    await page.waitForTimeout(500);
 
     // The new equation is selected: its bar, Solve.
     await expect.poll(() => selectedIds(page)).toHaveLength(1);

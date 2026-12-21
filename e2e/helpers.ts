@@ -811,3 +811,16 @@ export async function chooseTableBarItem(editor: Locator, menu: "Row" | "Column"
   await editor.getByRole("group", { name: "Table actions" }).getByRole("button", { name: menu, exact: true }).click();
   await editor.page().getByRole("menuitem", { name: item, exact: true }).click();
 }
+
+/** Chooses a kind from the Add menu that opens the browser's file chooser (Picture, Worksheet), and gives it the file. */
+export async function addWithFile(
+  page: Page,
+  kind: string,
+  files: string | { name: string; mimeType: string; buffer: Buffer },
+) {
+  const search = await openAddMenu(page);
+  await search.fill(kind);
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.keyboard.press("Enter")]);
+  await chooser.setFiles(files);
+  await expect(search).toBeHidden();
+}

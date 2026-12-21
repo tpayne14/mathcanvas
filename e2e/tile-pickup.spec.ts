@@ -302,8 +302,7 @@ test.describe("moving tiles with two switches only", () => {
     await openApp(page);
     await focusBoard(page);
     await page.keyboard.press("Enter");
-    await choose(page, "Dock", "Tools, part 5", "Add object", "Add object", "Add object, part 2", "Algebra tiles");
-    await choose(page, "Add object", "Add object, part 3", "Add the algebra tiles");
+    await choose(page, "Dock", "Tools, part 5", "Add object", "Add", "Math, part 1", "Algebra tiles");
     await expect.poll(async () => (await mats(page)).length).toBe(1);
     // Edit tiles, from the bar.
     await choose(page, "Algebra tiles tools");
@@ -348,12 +347,9 @@ test.describe("moving tiles with dwell only", () => {
       const box = (await el.boundingBox())!;
       await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     };
-    const dialog = page.getByRole("dialog", { name: "Add object" });
     await rest(page.getByRole("button", { name: "Add object", exact: true }));
-    await expect(dialog).toBeVisible();
-    await rest(dialog.getByRole("radio", { name: "Algebra tiles", exact: true }));
-    await expect(dialog.getByRole("radio", { name: "Algebra tiles", exact: true })).toBeChecked(slow);
-    await rest(dialog.getByRole("button", { name: /^Add the/ }));
+    await expect(page.getByRole("option", { name: "Algebra tiles", exact: true })).toBeVisible();
+    await rest(page.getByRole("option", { name: "Algebra tiles", exact: true }));
     await expect.poll(async () => (await mats(page)).length, slow).toBe(1);
     await rest(
       page

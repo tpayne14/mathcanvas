@@ -241,6 +241,26 @@ async function chooseKey(page: Page, name: string) {
   await chooseKeyByName(page, (group, key) => choose(page, "On-screen keyboard", group, key), name);
 }
 const keyboardOpen = (page: Page) => page.getByTestId("big-keyboard");
+/**
+ * Adds an equation from the Add menu and types it with the big keyboard: its field opens on the board, the typing
+ * panel's Keyboard is the big one (shut it only if it is open already), and Done typing makes the equation.
+ */
+async function addEquationWithSwitches(page: Page, keys: string[], expected: string) {
+  await toTop(page);
+  await choose(page, "Dock", "Tools, part 5", "Add object", "Add", "Math, part 1", "Equation");
+  await expect(page.getByTestId("inline-math")).toBeFocused();
+  await page.waitForTimeout(300);
+  if (!(await keyboardOpen(page).isVisible())) await choose(page, "Keyboard");
+  await expect(keyboardOpen(page)).toBeVisible();
+  // The ring reads the page again once the keyboard is drawn: let it, so a Space is not lost to that.
+  await page.waitForTimeout(400);
+  for (const key of keys) await chooseKey(page, key);
+  await expect(page.getByTestId("inline-math")).toHaveJSProperty("value", expected);
+  await choose(page, "Done typing");
+  await expect(page.getByTestId("inline-math")).toHaveCount(0);
+  // The ring reads the page again a moment after the field goes: let it.
+  await page.waitForTimeout(500);
+}
 
 test.describe("Track B with two switches only", () => {
   test("tiles, 2x + 3 = 7 solved on a mat, and x² + 5x + 6 factored in an X-box", async ({ page }) => {
@@ -258,9 +278,8 @@ test.describe("Track B with two switches only", () => {
     // The first Enter starts the ring; from here on only Space and Enter are pressed.
     await page.keyboard.press("Enter");
 
-    // Make a mat: Add object, Algebra tiles, Add. Its bar has Edit tiles, which opens the tile mode; Done goes back.
-    await choose(page, "Dock", "Tools, part 5", "Add object", "Add object", "Add object, part 2", "Algebra tiles");
-    await choose(page, "Add object", "Add object, part 3", "Add the algebra tiles");
+    // Make a mat: Add object, Algebra tiles. Its bar has Edit tiles, which opens the tile mode; Done goes back.
+    await choose(page, "Dock", "Tools, part 5", "Add object", "Add", "Math, part 1", "Algebra tiles");
     await expect.poll(async () => (await sets(page)).length).toBe(1);
     const tilesBar = "Algebra tiles tools";
     await chooseFromBar(page, tilesBar, "Edit tiles");
@@ -273,23 +292,8 @@ test.describe("Track B with two switches only", () => {
     await chooseInParts(page, "Done");
     await expect(tileMode(page)).toBeHidden();
 
-    // The equation, typed on the big keyboard: Add object, Formula, its keyboard, six keys, Add the formula.
-    await toTop(page);
-    await choose(page, "Dock", "Tools, part 5", "Add object", "Add object", "Add object, part 2", "Formula");
-    await choose(page, "Add object", "Add object, part 3", "Math keyboard for Formula");
-    await expect(keyboardOpen(page)).toBeVisible();
-    await chooseKey(page, "2");
-    await chooseKey(page, "x");
-    await chooseKey(page, "Plus");
-    await chooseKey(page, "3");
-    await chooseKey(page, "Equals");
-    await chooseKey(page, "7");
-    await expect(page.getByRole("dialog", { name: "Add object" }).locator("math-field")).toHaveJSProperty(
-      "value",
-      "2x+3=7",
-    );
-    await choose(page, "Done typing");
-    await choose(page, "Add object", "Add object, part 3", "Add the formula");
+    // The equation, typed on the big keyboard: Add object, Equation, its keyboard, six keys, Done typing.
+    await addEquationWithSwitches(page, ["2", "x", "Plus", "3", "Equals", "7"], "2x+3=7");
     await expect.poll(async () => (await equations(page)).length).toBe(1);
 
     // The mat: Show with tiles on the equation's bar; the tiles' moves are made in the tile mode (O2 and O3).
@@ -299,24 +303,7 @@ test.describe("Track B with two switches only", () => {
     expect(right((await mats(page))[0]!)).toMatchObject({ one: 7 });
 
     // The quadratic, typed the same way: x, its exponent 2, out of the exponent, + 5 x + 6.
-    await toTop(page);
-    await choose(page, "Dock", "Tools, part 5", "Add object", "Add object", "Add object, part 2", "Formula");
-    await choose(page, "Add object", "Add object, part 3", "Math keyboard for Formula");
-    await chooseKey(page, "x");
-    await chooseKey(page, "xⁿ exponent");
-    await chooseKey(page, "2");
-    await chooseKey(page, "Right");
-    await chooseKey(page, "Plus");
-    await chooseKey(page, "5");
-    await chooseKey(page, "x");
-    await chooseKey(page, "Plus");
-    await chooseKey(page, "6");
-    await expect(page.getByRole("dialog", { name: "Add object" }).locator("math-field")).toHaveJSProperty(
-      "value",
-      "x^2+5x+6",
-    );
-    await choose(page, "Done typing");
-    await choose(page, "Add object", "Add object, part 3", "Add the formula");
+    await addEquationWithSwitches(page, ["x", "xⁿ exponent", "2", "Right", "Plus", "5", "x", "Plus", "6"], "x^2+5x+6");
     await expect.poll(async () => (await equations(page)).length).toBe(2);
 
     // The X-box, made from it; its boxes are filled with the bar's Change a box menu, a choice each.
@@ -394,17 +381,14 @@ test.describe("Track B with dwell only", () => {
             .not.toBe(before);
       }
     };
-    const dialog = page.getByRole("dialog", { name: "Add object" });
     const addObject = async (kind: string) => {
       await rest(page.getByRole("button", { name: "Add object", exact: true }));
-      await expect(dialog).toBeVisible();
-      await rest(dialog.getByRole("radio", { name: kind, exact: true }));
-      await expect(dialog.getByRole("radio", { name: kind, exact: true })).toBeChecked(slow);
+      await rest(page.getByRole("option", { name: kind, exact: true }));
     };
+    const field = page.getByTestId("inline-math");
 
     // Make a mat, and rest on Edit tiles to open the tile mode and on Done to leave it.
     await addObject("Algebra tiles");
-    await rest(dialog.getByRole("button", { name: /^Add the/ }));
     await expect.poll(async () => (await sets(page)).length, slow).toBe(1);
     await rest(bar("Algebra tiles tools").getByRole("button", { name: "Edit tiles", exact: true }));
     await expect(tileMode(page)).toBeVisible(slow);
@@ -415,12 +399,12 @@ test.describe("Track B with dwell only", () => {
     await expect(tileMode(page)).toBeHidden(slow);
 
     // 2x + 3 = 7, typed on the big keyboard by resting on its keys.
-    await addObject("Formula");
-    await rest(dialog.getByRole("button", { name: "Math keyboard for Formula" }));
+    await addObject("Equation");
+    await rest(page.getByRole("button", { name: "Math keyboard", exact: true }));
     await expect(page.getByTestId("big-keyboard")).toBeVisible();
-    await typeKeys(dialog.locator("math-field"), "2", "x", "Plus", "3", "Equals", "7");
-    await expect(dialog.locator("math-field")).toHaveJSProperty("value", "2x+3=7");
-    await rest(dialog.getByRole("button", { name: /^Add the/ }));
+    await typeKeys(field, "2", "x", "Plus", "3", "Equals", "7");
+    await expect(field).toHaveJSProperty("value", "2x+3=7");
+    await rest(page.getByRole("button", { name: "Done", exact: true }));
     await expect.poll(async () => (await equations(page)).length, slow).toBe(1);
 
     // The mat from the equation.
@@ -429,12 +413,12 @@ test.describe("Track B with dwell only", () => {
     expect(right((await mats(page))[0]!)).toMatchObject({ one: 7 });
 
     // x² + 5x + 6, and its X-box.
-    await addObject("Formula");
-    await rest(dialog.getByRole("button", { name: "Math keyboard for Formula" }));
+    await addObject("Equation");
+    await rest(page.getByRole("button", { name: "Math keyboard", exact: true }));
     await expect(page.getByTestId("big-keyboard")).toBeVisible();
-    await typeKeys(dialog.locator("math-field"), "x", "Exponent", "2", "Right", "Plus", "5", "x", "Plus", "6");
-    await expect(dialog.locator("math-field")).toHaveJSProperty("value", "x^2+5x+6");
-    await rest(dialog.getByRole("button", { name: /^Add the/ }));
+    await typeKeys(field, "x", "Exponent", "2", "Right", "Plus", "5", "x", "Plus", "6");
+    await expect(field).toHaveJSProperty("value", "x^2+5x+6");
+    await rest(page.getByRole("button", { name: "Done", exact: true }));
     await expect.poll(async () => (await equations(page)).length, slow).toBe(2);
     await fromBar("Equation tools", "More", "An X-box");
     await expect.poll(async () => (await boxes(page)).length, slow).toBe(1);

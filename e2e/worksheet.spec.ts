@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
-import { boardObjects, lastAnnouncement, openApp, outlineItems } from "./helpers";
+import { addWithFile, addSearch, boardObjects, lastAnnouncement, openAddMenu, openApp, outlineItems } from "./helpers";
 
 /** Bringing a worksheet in (roadmap 2.14, Track E step E1): a PDF as a page per sheet, each on its locked background. */
 
@@ -25,26 +25,22 @@ async function seed(page: Page, state: Record<string, unknown>) {
 }
 
 test.describe("a worksheet brought in as pages", () => {
-  test("a student does not see Worksheet in Add object", async ({ page }) => {
+  test("a student does not see Worksheet in the Add menu", async ({ page }) => {
     await openApp(page);
-    await page.getByRole("button", { name: "Add object" }).click();
-    await expect(page.getByRole("radio", { name: "Worksheet", exact: true })).toHaveCount(0);
+    const search = await openAddMenu(page);
+    await expect(page.getByRole("option", { name: "Equation", exact: true })).toBeVisible();
+    await expect(page.getByRole("option", { name: "Worksheet", exact: true })).toHaveCount(0);
+    await search.fill("worksheet");
+    await expect(page.getByRole("option")).toHaveCount(0);
+    await expect(addSearch(page)).toBeVisible();
   });
 
-  test("Add object → Worksheet makes a page for each sheet, each with a locked background that reads its words", async ({
+  test("Add → Worksheet makes a page for each sheet, each with a locked background that reads its words", async ({
     page,
   }) => {
     await seed(page, { mode: "teacher" });
     await openApp(page);
-    await page.getByRole("button", { name: "Add object" }).focus();
-    await page.keyboard.press("Enter");
-    const dialog = page.getByRole("dialog", { name: "Add object" });
-    await dialog.getByRole("radio", { name: "Worksheet", exact: true }).focus();
-    await page.keyboard.press("Space");
-    await dialog.getByLabel("Worksheet file (PDF or picture)").setInputFiles(FIXTURE);
-    await dialog.getByRole("button", { name: "Add the worksheet" }).focus();
-    await page.keyboard.press("Enter");
-    await expect(dialog).toBeHidden();
+    await addWithFile(page, "Worksheet", FIXTURE);
 
     await expect(pageMenu(page)).toHaveAccessibleName("Pages, Worksheet p. 1, page 2 of 3", { timeout: 20_000 });
     const sheets = (await objects(page)).filter((o) => o.type === "image");
