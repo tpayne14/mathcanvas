@@ -21,7 +21,7 @@ function open() {
         items={[
           { label: "Copy to clipboard as PNG", onSelect: png },
           { label: "Wrap selection in frame", onSelect: vi.fn(), disabled: true },
-          { label: "Copy to clipboard as PNG", onSelect: svg },
+          { label: "Copy to clipboard as SVG", onSelect: svg },
         ]}
         onClose={onClose}
       />
@@ -51,7 +51,7 @@ describe("ContextMenu", () => {
     const user = userEvent.setup();
     const { svg, onClose } = open();
     await user.keyboard("{ArrowDown}");
-    expect(screen.getByRole("menuitem", { name: "Copy to clipboard as PNG" })).toHaveFocus();
+    expect(screen.getByRole("menuitem", { name: "Copy to clipboard as SVG" })).toHaveFocus();
     await user.keyboard("{ArrowDown}");
     expect(screen.getByRole("menuitem", { name: "Copy to clipboard as PNG" })).toHaveFocus();
     await user.keyboard("{End}{Enter}");
