@@ -1,9 +1,20 @@
 import type { Page } from "@playwright/test";
 import { devices } from "@playwright/test";
 import { expect, test } from "./test";
-import { fakeRecognition, focusBoard, openApp, say } from "./helpers";
+import {
+  addWithFile,
+  boardObjects,
+  chooseAdd,
+  expectAccessible,
+  fakeRecognition,
+  focusBoard,
+  lastAnnouncement,
+  openApp,
+  say,
+  selectedIds,
+} from "./helpers";
 
-/** The Add object menu and the command box (the owner's list of 16 December 2026, batch S2). */
+/** The Add menu (Track Q, Q10) and the command box (the owner's list of 16 December 2026, batch S2). */
 
 async function seed(page: Page, state: Record<string, unknown>) {
   await page.addInitScript((values) => {
@@ -14,65 +25,156 @@ async function seed(page: Page, state: Record<string, unknown>) {
   }, state);
 }
 
-async function openAdd(page: Page) {
-  await page.getByRole("button", { name: "Add object" }).click();
-  const dialog = page.getByRole("dialog", { name: "Add object" });
-  await expect(dialog).toBeVisible();
-  return dialog;
-}
+const THEMES = ["light", "dark", "high-contrast"] as const;
+const search = (page: Page) => page.getByRole("combobox", { name: "Search what to add" });
+const menu = (page: Page) => page.getByRole("group", { name: "Add", exact: true });
+const options = (page: Page) => menu(page).getByRole("option");
 
-test.describe("the Add object menu", () => {
-  test("a tooltip over a button in the menu shows above the menu, not behind it", async ({ page }) => {
-    await openApp(page);
-    const dialog = await openAdd(page);
-    await dialog.getByRole("radio", { name: "Formula", exact: true }).click();
-    await dialog.getByRole("button", { name: /^Math keyboard for Formula/ }).hover();
-    const tip = page.getByRole("tooltip");
-    await expect(tip).toBeVisible();
-    // In the top layer (a popover), so over the dialog, which is in the top layer too.
-    await expect(tip)
-      .toHaveJSProperty("matches", undefined)
-      .catch(() => {});
-    expect(await tip.evaluate((el) => el.matches(":popover-open"))).toBe(true);
-  });
-
-  test("Tab reaches every kind, and the arrow keys move between them", async ({ page }) => {
-    await openApp(page);
-    const dialog = await openAdd(page);
-    const kinds = dialog.getByRole("radio");
-    const count = await kinds.count();
-    expect(count).toBeGreaterThan(10);
-    await kinds.first().focus();
-    const seen = new Set<string>();
-    for (let i = 0; i < count; i++) {
-      seen.add(
-        await page.evaluate(
-          () => document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.textContent ?? "",
-        ),
-      );
-      await page.keyboard.press("Tab");
-    }
-    expect(seen.size).toBe(count);
-    await kinds.first().focus();
-    await page.keyboard.press("ArrowRight");
-    await expect(kinds.nth(1)).toBeFocused();
-    await expect(kinds.nth(1)).toHaveAttribute("aria-checked", "true");
-  });
-
-  test("the picture choice is a button with the chosen file's name, and cancelling the picker keeps the menu open", async ({
+test.describe("the Add menu", () => {
+  test("+ opens a searchable menu above it, named Add, with the search box focused and the rows in three groups", async ({
     page,
   }) => {
     await openApp(page);
-    const dialog = await openAdd(page);
-    await dialog.getByRole("radio", { name: "Picture", exact: true }).click();
-    const choose = dialog.locator("label", { hasText: "Choose a picture file" });
-    await expect(choose).toBeVisible();
-    expect((await choose.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-    await expect(dialog.getByTestId("chosen-file")).toHaveText("No file chosen");
-    // The system picker's Cancel sends a `cancel` event from the file input, which bubbles.
-    await dialog.getByLabel("Choose a picture file").dispatchEvent("cancel", { bubbles: true });
-    await expect(dialog).toBeVisible();
-    await dialog.getByLabel("Choose a picture file").setInputFiles({
+    const plus = page.getByRole("button", { name: "Add object" });
+    await expect(plus).toHaveAttribute("aria-haspopup", "listbox");
+    await expect(plus).toHaveAttribute("aria-expanded", "false");
+    await plus.click();
+    await expect(plus).toHaveAttribute("aria-expanded", "true");
+    await expect(search(page)).toBeFocused();
+    for (const group of ["Math", "Writing and shapes", "Pictures and more"])
+      await expect(menu(page).getByRole("group", { name: group, exact: true })).toBeVisible();
+    await expect(menu(page).getByRole("group", { name: "For teachers" })).toHaveCount(0);
+    await expect(options(page)).toHaveText([
+      "Equation",
+      "System of equations",
+      "Graph",
+      "Number line",
+      "Table",
+      "Algebra tiles",
+      "Grid math",
+      "Calculator",
+      "Geometry",
+      "Text",
+      "Sticky note",
+      "Rectangle",
+      "Oval",
+      "Diamond",
+      "Line",
+      "Arrow",
+      "Picture",
+      "Frame",
+      "Glossary card",
+    ]);
+    // It sits above the + button and never covers it.
+    const box = (await menu(page).boundingBox())!;
+    const at = (await plus.boundingBox())!;
+    expect(box.y + box.height).toBeLessThanOrEqual(at.y);
+    // Each row is at least a target tall (40 px at Compact).
+    for (const row of await options(page).all()) expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(40);
+  });
+
+  test("typing narrows it to the best matches, by name and by other words", async ({ page }) => {
+    await openApp(page);
+    await page.getByRole("button", { name: "Add object" }).click();
+    for (const [typed, first] of [
+      ["line", "Line"],
+      ["formula", "Equation"],
+      ["function", "Graph"],
+      ["image", "Picture"],
+      ["tiles", "Algebra tiles"],
+      ["x-box", "Algebra tiles"],
+      ["note", "Sticky note"],
+      ["glossary", "Glossary card"],
+    ] as const) {
+      await search(page).fill(typed);
+      await expect(options(page).first()).toHaveText(first);
+    }
+    await search(page).fill("shape");
+    await expect(options(page)).toHaveText(["Rectangle", "Oval", "Diamond", "Line", "Arrow", "Geometry"]);
+    await search(page).fill("zzz");
+    await expect(options(page)).toHaveCount(0);
+    await expect(page.getByText(/^Nothing fits that/)).toBeVisible();
+    // Clearing the box brings the groups back.
+    await search(page).fill("");
+    await expect(options(page)).toHaveCount(19);
+  });
+
+  test("the arrow keys move the highlight, Enter adds, and Escape closes and returns to +", async ({ page }) => {
+    await openApp(page);
+    const plus = page.getByRole("button", { name: "Add object" });
+    await plus.focus();
+    await page.keyboard.press("Enter");
+    await expect(search(page)).toBeFocused();
+    await expect(options(page).first()).toHaveAttribute("aria-selected", "true");
+    await page.keyboard.press("ArrowDown");
+    await expect(options(page).nth(1)).toHaveAttribute("aria-selected", "true");
+    await expect(search(page)).toHaveAttribute(
+      "aria-activedescendant",
+      (await options(page).nth(1).getAttribute("id"))!,
+    );
+    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("ArrowUp");
+    // Wraps to the last row.
+    await expect(options(page).last()).toHaveAttribute("aria-selected", "true");
+    await page.keyboard.press("Escape");
+    await expect(search(page)).toBeHidden();
+    await expect(plus).toBeFocused();
+    await expect(plus).toHaveAttribute("aria-expanded", "false");
+    // Reopened, it starts fresh.
+    await page.keyboard.press("Enter");
+    await expect(search(page)).toHaveValue("");
+    await search(page).fill("rect");
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Enter");
+    await expect(search(page)).toHaveValue("");
+    await expect(options(page)).toHaveCount(19);
+  });
+
+  test("a press outside closes it", async ({ page }) => {
+    await openApp(page);
+    await page.getByRole("button", { name: "Add object" }).click();
+    await expect(search(page)).toBeVisible();
+    await page.mouse.click(300, 300);
+    await expect(search(page)).toBeHidden();
+  });
+
+  test("choosing an item adds it in the middle of the board, selected and said aloud", async ({ page }) => {
+    await openApp(page);
+    await chooseAdd(page, "Rectangle");
+    await expect.poll(async () => (await boardObjects(page)).map((o) => o.type)).toEqual(["shape"]);
+    await expect.poll(() => selectedIds(page)).toHaveLength(1);
+    expect(await lastAnnouncement(page)).toMatch(/^Added Rectangle 1/);
+    // One undo step takes it away.
+    await page.keyboard.press("ControlOrMeta+Z");
+    await expect.poll(async () => (await boardObjects(page)).length).toBe(0);
+  });
+
+  test("Equation, Graph, Number line and System open their field on the board; Text, Sticky note and Table open for typing", async ({
+    page,
+  }) => {
+    await openApp(page);
+    for (const kind of ["Equation", "Graph", "Number line"]) {
+      await chooseAdd(page, kind);
+      await expect(page.getByTestId("inline-math")).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(page.getByTestId("inline-math")).toBeHidden();
+    }
+    await chooseAdd(page, "System of equations");
+    await expect(page.getByTestId("inline-system-row").first()).toBeFocused();
+    await page.keyboard.press("Escape");
+    await chooseAdd(page, "Text");
+    await expect(page.locator("#canvas-region [contenteditable=true], #canvas-region textarea").first()).toBeFocused();
+    await page.keyboard.type("hello");
+    await page.keyboard.press("Escape");
+    await expect.poll(async () => (await boardObjects(page)).map((o) => o.type)).toContain("text");
+    await chooseAdd(page, "Sticky note");
+    await expect(page.locator("#canvas-region [contenteditable=true], #canvas-region textarea").first()).toBeFocused();
+    await page.keyboard.press("Escape");
+  });
+
+  test("Picture opens the file chooser and adds the picture it gets", async ({ page }) => {
+    await openApp(page);
+    await addWithFile(page, "Picture", {
       name: "orange.png",
       mimeType: "image/png",
       buffer: Buffer.from(
@@ -80,16 +182,64 @@ test.describe("the Add object menu", () => {
         "base64",
       ),
     });
-    await expect(dialog.getByTestId("chosen-file")).toHaveText("orange.png");
+    await expect.poll(async () => (await boardObjects(page)).map((o) => o.type)).toEqual(["image"]);
   });
+
+  test("Glossary card opens the glossary card picker", async ({ page }) => {
+    await openApp(page);
+    await chooseAdd(page, "Glossary card");
+    await expect(page.getByRole("dialog", { name: "Add a glossary card" })).toBeVisible();
+  });
+
+  test("a student has no Template or Worksheet, and a teacher has them in their own group", async ({ page }) => {
+    await openApp(page);
+    await page.getByRole("button", { name: "Add object" }).click();
+    await search(page).fill("template");
+    await expect(options(page)).toHaveCount(0);
+    await page.close();
+    page = await page.context().newPage();
+    await seed(page, { mode: "teacher" });
+    await openApp(page);
+    await page.getByRole("button", { name: "Add object" }).click();
+    await expect(menu(page).getByRole("group", { name: "For teachers" })).toBeVisible();
+    await expect(options(page).filter({ hasText: /^Worksheet$/ })).toBeVisible();
+    await expect(
+      options(page)
+        .filter({ hasText: /^Template: / })
+        .first(),
+    ).toBeVisible();
+  });
+
+  for (const size of ["compact", "largest"] as const) {
+    for (const theme of THEMES) {
+      test(`passes axe, ${theme} theme, ${size} buttons, with every row inside the screen`, async ({
+        page,
+      }, testInfo) => {
+        await seed(page, { theme, buttonSize: size });
+        await openApp(page);
+        await expect(page.locator("html")).toHaveAttribute("data-targets", size);
+        await page.getByRole("button", { name: "Add object" }).click();
+        await expect(search(page)).toBeFocused();
+        await expectAccessible(page, testInfo, `add-menu-${theme}-${size}`);
+        await search(page).fill("e");
+        await expectAccessible(page, testInfo, `add-menu-found-${theme}-${size}`);
+        const view = page.viewportSize()!;
+        const box = (await menu(page).boundingBox())!;
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.y).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual(view.width);
+        expect(box.y + box.height).toBeLessThanOrEqual(view.height);
+      });
+    }
+  }
 });
 
-test.describe("the Add object menu on an iPhone", () => {
+test.describe("the Add menu on an iPhone", () => {
   // The iPhone's screen, touch and user agent (its browser type can't be set inside a describe).
   const { defaultBrowserType: _browser, ...iPhone } = devices["iPhone 13"];
   test.use(iPhone);
 
-  test("fills the width, with targets of 44 px and nothing clipped", async ({ page }) => {
+  test("fits the width, with targets of at least 40 px and nothing clipped, and a tap adds", async ({ page }) => {
     await openApp(page);
     await page
       .getByRole("button", { name: "Add object" })
@@ -99,29 +249,26 @@ test.describe("the Add object menu on an iPhone", () => {
         await page.getByRole("button", { name: "Menu", exact: true }).tap();
         await page.getByRole("menuitem", { name: "Add object" }).tap();
       });
-    const dialog = page.getByRole("dialog", { name: "Add object" });
-    await expect(dialog).toBeVisible();
+    await expect(search(page)).toBeVisible();
     const view = page.viewportSize()!;
-    const box = (await dialog.boundingBox())!;
-    expect(box.width).toBeGreaterThanOrEqual(view.width - 1);
-    const tiles = await dialog.getByRole("radio").evaluateAll((els) =>
+    const box = (await menu(page).boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(view.width);
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height).toBeLessThanOrEqual(view.height);
+    const rows = await options(page).evaluateAll((els) =>
       els.map((el) => {
         const r = el.getBoundingClientRect();
-        return { w: r.width, h: r.height, x: r.x, right: r.right, clipped: el.scrollWidth > el.clientWidth + 1 };
+        return { h: r.height, clipped: el.scrollWidth > el.clientWidth + 1 };
       }),
     );
-    for (const t of tiles) {
-      expect(t.w).toBeGreaterThanOrEqual(44);
-      expect(t.h).toBeGreaterThanOrEqual(44);
-      expect(t.x).toBeGreaterThanOrEqual(0);
-      expect(t.right).toBeLessThanOrEqual(view.width);
-      expect(t.clipped).toBe(false);
+    for (const r of rows) {
+      expect(r.h).toBeGreaterThanOrEqual(40);
+      expect(r.clipped).toBe(false);
     }
-    for (const name of [/^Cancel$/, /^Add the /]) {
-      const b = (await dialog.getByRole("button", { name }).first().boundingBox())!;
-      expect(b.height).toBeGreaterThanOrEqual(44);
-      expect(b.x + b.width).toBeLessThanOrEqual(view.width);
-    }
+    await search(page).fill("calculator");
+    await options(page).first().tap();
+    await expect.poll(async () => (await boardObjects(page)).map((o) => o.type)).toEqual(["calculator"]);
   });
 });
 

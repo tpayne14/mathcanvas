@@ -175,12 +175,12 @@ test.describe("keyboard-only use", () => {
     await expect(dialog).toBeHidden();
   });
 
-  test("the add dialog explains mistakes instead of failing silently", async ({ page }) => {
+  test("the Add menu says so when nothing fits what was typed, instead of showing an empty list", async ({ page }) => {
     await openApp(page);
     await page.getByRole("button", { name: "Add object" }).click();
-    const dialog = page.getByRole("dialog", { name: "Add object" });
-    await dialog.getByRole("button", { name: /^Add the / }).click();
-    await expect(dialog.getByRole("alert")).toHaveText("Type the text you want to add.");
+    await page.getByRole("combobox", { name: "Search what to add" }).fill("zzz");
+    await expect(page.getByText(/^Nothing fits that/)).toBeVisible();
+    await expect(page.getByRole("option")).toHaveCount(0);
   });
 });
 

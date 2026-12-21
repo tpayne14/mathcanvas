@@ -818,9 +818,12 @@ export async function addWithFile(
   kind: string,
   files: string | { name: string; mimeType: string; buffer: Buffer },
 ) {
+  // The listener goes up first: Playwright takes the chooser over only once it is listening, which is not instant.
+  const chooser = page.waitForEvent("filechooser");
   const search = await openAddMenu(page);
   await search.fill(kind);
-  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.keyboard.press("Enter")]);
-  await chooser.setFiles(files);
+  await expect(page.getByRole("group", { name: "Add", exact: true }).getByRole("option").first()).toHaveText(kind);
+  await page.keyboard.press("Enter");
+  await (await chooser).setFiles(files);
   await expect(search).toBeHidden();
 }

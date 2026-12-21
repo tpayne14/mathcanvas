@@ -2,6 +2,7 @@ import { expect, test } from "./test";
 import {
   addWithKeyboard,
   boardPanelButton,
+  chooseAdd,
   chooseFromMenu,
   expectAccessible,
   mathOnBoard,
@@ -120,21 +121,22 @@ test.describe("axe: no serious or critical violations", () => {
     });
   }
 
-  test("math keyboard open in the Add dialog", async ({ page }, testInfo) => {
+  test("math keyboard open under a new formula from the Add menu", async ({ page }, testInfo) => {
     await openApp(page);
-    await page.getByRole("button", { name: "Add object" }).click();
-    await page.getByRole("radio", { name: "Formula" }).check();
-    await page.getByRole("button", { name: "Math keyboard for Formula" }).click();
-    await expect(page.locator("dialog .ML__keyboard .MLK__plate")).toBeVisible();
+    await chooseAdd(page, "Equation");
+    await page.getByRole("button", { name: "Math keyboard", exact: true }).click();
+    await expect(page.locator(".ML__keyboard .MLK__plate")).toBeVisible();
     await expectAccessible(page, testInfo, "math-keyboard");
   });
 
-  test("Add object dialog", async ({ page }, testInfo) => {
+  test("Add menu", async ({ page }, testInfo) => {
     await openApp(page);
     await page.getByRole("button", { name: "Add object" }).click();
-    await expect(page.getByRole("dialog", { name: "Add object" })).toBeVisible();
-    await page.getByRole("radio", { name: "Arrow" }).check();
-    await expectAccessible(page, testInfo, "add-dialog");
+    await expect(page.getByRole("combobox", { name: "Search what to add" })).toBeFocused();
+    await expectAccessible(page, testInfo, "add-menu");
+    await page.keyboard.type("arrow");
+    await expect(page.getByRole("option")).toHaveCount(1);
+    await expectAccessible(page, testInfo, "add-menu-found");
   });
 
   test("Settings dialog", async ({ page }, testInfo) => {

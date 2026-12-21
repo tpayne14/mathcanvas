@@ -1,6 +1,16 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
-import { boardKind, lastAnnouncement, openApp, openDetails, openList, outlineItems, outlineName } from "./helpers";
+import {
+  addWithFile,
+  boardKind,
+  lastAnnouncement,
+  openApp,
+  openDetails,
+  openList,
+  outlineItems,
+  outlineName,
+  selectedIds,
+} from "./helpers";
 
 function details(page: Page) {
   return page.getByTestId("details-description");
@@ -130,20 +140,23 @@ test.describe("pictures", () => {
     await expect(details(page)).toContainText("showing “An orange rectangle”");
   });
 
-  test("Add object adds a picture from a file, with its description, sized to fit", async ({ page }) => {
+  test("Add → Picture adds a picture from a file, selected and sized to fit, and its description is added in Details", async ({
+    page,
+  }) => {
     await openApp(page);
     const base64 = await pngBase64(page);
-    await page.getByRole("button", { name: "Add object" }).click();
-    const dialog = page.getByRole("dialog", { name: "Add object" });
-    await dialog.getByRole("radio", { name: "Picture", exact: true }).check();
-    await dialog.getByLabel("Picture file").setInputFiles({
+    await addWithFile(page, "Picture", {
       name: "orange.png",
       mimeType: "image/png",
       buffer: Buffer.from(base64, "base64"),
     });
-    await expect(dialog.locator("img")).toBeVisible();
-    await dialog.getByRole("textbox", { name: "Description (alt text)" }).fill("An orange rectangle");
-    await dialog.getByRole("button", { name: /^Add the / }).click();
+    await expect
+      .poll(() => lastAnnouncement(page))
+      .toBe("Added Picture 1. Describe it in the details panel so it can be read aloud");
+    await expect.poll(() => selectedIds(page)).toHaveLength(1);
+    await openDetails(page);
+    await page.getByRole("textbox", { name: "Description (alt text)" }).fill("An orange rectangle");
+    await page.getByRole("textbox", { name: "Description (alt text)" }).press("Tab");
     await expect(outlineItems(page).first()).toHaveAccessibleName(outlineName("Picture 1, Picture"));
     await expect(details(page)).toContainText("Picture 200 wide by 120 tall");
     await expect(details(page)).toContainText("showing “An orange rectangle”");

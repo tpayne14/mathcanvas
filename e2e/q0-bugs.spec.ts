@@ -30,19 +30,17 @@ async function drag(page: Page, from: { x: number; y: number }, to: { x: number;
   await page.mouse.up();
 }
 
-test.describe("Add object dialog", () => {
-  test("reopened, the chosen tile, the focused tile and the button's words agree", async ({ page }) => {
+test.describe("Add menu", () => {
+  test("reopened, it starts fresh: the search box empty and focused, every group showing", async ({ page }) => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Table" });
     await page.getByRole("button", { name: "Add object" }).click();
-    const dialog = page.getByRole("dialog", { name: "Add object" });
-    await expect(dialog).toBeVisible();
-    await expect(dialog.getByRole("radio", { checked: true })).toHaveCount(1);
-    await expect(dialog.getByRole("radio", { name: "Text", exact: true })).toBeChecked();
-    await expect(dialog.getByRole("button", { name: "Add the text" })).toBeVisible();
-    await expect(dialog.getByRole("radio", { name: "Text", exact: true })).toBeFocused();
-    await dialog.getByRole("radio", { name: "Table", exact: true }).click();
-    await expect(dialog.getByRole("button", { name: "Add the table" })).toBeVisible();
+    const search = page.getByRole("combobox", { name: "Search what to add" });
+    await expect(search).toBeFocused();
+    await expect(search).toHaveValue("");
+    const menu = page.getByRole("group", { name: "Add", exact: true });
+    await expect(menu.getByRole("option")).toHaveCount(19);
+    await expect(menu.getByRole("option", { selected: true })).toHaveText("Equation");
   });
 });
 

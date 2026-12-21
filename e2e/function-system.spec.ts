@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
 import type { System } from "../src/doc/types";
-import { addWithKeyboard, boardObjects, expectAccessible, focusBoard, openApp } from "./helpers";
+import { addSystem, addWithKeyboard, boardObjects, expectAccessible, focusBoard, openApp } from "./helpers";
 
 /** The Function tool's flyout and systems (the owner's list of 16 December 2026, item 39; Phase 2). */
 
@@ -148,7 +148,7 @@ test.describe("a system", () => {
     await expect(curves).toHaveCount(0);
   });
 
-  test("is added by the command box and by the Add object menu", async ({ page }) => {
+  test("is added by the command box and by the Add menu", async ({ page }) => {
     await openApp(page);
     const box = page.getByRole("combobox", { name: "What would you like to do?" });
     await box.fill("add a system of functions");
@@ -161,7 +161,7 @@ test.describe("a system", () => {
     await page.keyboard.type("y=-x");
     await page.keyboard.press("Enter");
     await expect.poll(async () => (await systems(page))[0]?.rows.map((r) => r.latex)).toEqual(["y=x", "y=-x"]);
-    await addWithKeyboard(page, { kind: "System of equations", x: 600, y: 500 });
+    await addSystem(page, "y=x", "y=-x", { x: 600, y: 500 });
     await expect.poll(async () => (await systems(page)).length).toBe(2);
   });
 

@@ -63,7 +63,7 @@ test.describe("templates", () => {
   }) => {
     await seed(page, { mode: "teacher" });
     await openApp(page);
-    for (const [id, name] of Object.entries(NAMES)) {
+    for (const name of Object.values(NAMES)) {
       await chooseAdd(page, `Template: ${name}`);
       await expect(backgroundList(page)).toContainText(name);
     }

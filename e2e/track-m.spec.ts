@@ -154,15 +154,6 @@ test.describe("Track M: 2x + 3 = 11 with one kind of input", () => {
       }
       return false;
     };
-    /** Chooses an item in a dialog, wherever it is among the parts. */
-    const chooseIn = async (name: RegExp | string) => {
-      visited.clear();
-      // A choice starts the ring again from the top: the open dialog is one level of its own.
-      await choose("Add object");
-      expect(await find(name), `the ring found ${String(name)}`).toBe(true);
-      // The ring starts again from the top once the page has drawn what that did.
-      await page.waitForTimeout(400);
-    };
     const choose = async (name: RegExp | string) => {
       await scanTo(name);
       await press("Enter");

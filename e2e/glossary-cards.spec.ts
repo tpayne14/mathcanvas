@@ -1,23 +1,33 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
 import type { GlossaryCard } from "../src/doc/types";
-import { boardObjects, expectAccessible, fakeRecognition, focusBoard, openApp, say, openDetails } from "./helpers";
+import {
+  boardObjects,
+  chooseAdd,
+  expectAccessible,
+  fakeRecognition,
+  focusBoard,
+  openApp,
+  say,
+  openDetails,
+} from "./helpers";
 
 /** Glossary cards (the owner's list of 16 December 2026, item 58; Phase 2, P14). */
 
 const cards = async (page: Page) =>
   (await boardObjects(page)).filter((o): o is GlossaryCard => o.type === "glossaryCard");
 
-/** Opens the Add object menu and chooses the Glossary card tile. */
+/** Opens the Add menu, chooses Glossary card, and returns the picker it opens. */
 async function openAddPicker(page: Page) {
   await page.getByRole("button", { name: "Add object" }).click();
-  const dialog = page.getByRole("dialog", { name: "Add object" });
-  await dialog.getByRole("radio", { name: "Glossary card" }).click();
+  await page.getByRole("option", { name: "Glossary card", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Add a glossary card" });
+  await expect(dialog).toBeVisible();
   return dialog;
 }
 
 test.describe("a glossary card", () => {
-  test("is added from the Add object menu by searching, with the mouse", async ({ page }) => {
+  test("is added from the Add menu by searching, with the mouse", async ({ page }) => {
     await openApp(page);
     const dialog = await openAddPicker(page);
     await dialog.getByRole("combobox", { name: "Find a word" }).fill("slo");
@@ -36,11 +46,9 @@ test.describe("a glossary card", () => {
 
   test("is added by keyboard: type, arrow down, Enter", async ({ page }) => {
     await openApp(page);
-    await page.getByRole("button", { name: "Add object" }).focus();
-    await page.keyboard.press("Enter");
-    const dialog = page.getByRole("dialog", { name: "Add object" });
-    await dialog.getByRole("radio", { name: "Glossary card", exact: true }).focus();
-    await page.keyboard.press("Space");
+    await chooseAdd(page, "Glossary card");
+    const dialog = page.getByRole("dialog", { name: "Add a glossary card" });
+    await expect(dialog).toBeVisible();
     await dialog.getByRole("combobox", { name: "Find a word" }).focus();
     await page.keyboard.type("e");
     await page.keyboard.press("ArrowDown");

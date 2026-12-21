@@ -327,7 +327,7 @@ test.describe("solving step by step, on the board", () => {
   }, testInfo) => {
     await fakeRecognition(page);
     await openApp(page);
-    // Add object has a System entry with a box for each equation.
+    // The Add menu has a System of equations item, with a box for each equation.
     await addSystem(page, "y=2x+1", "x+y=7");
     await openDetails(page);
     await details(page).getByRole("button", { name: "Start step by step", exact: true }).click();

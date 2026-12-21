@@ -86,15 +86,9 @@ test.describe("a sticky note", () => {
     await expect(bar.getByRole("button", { name: "Note color: blue" })).toBeFocused();
   });
 
-  test("is added from the Add object menu and by the command box, and recolored by the command box", async ({
-    page,
-  }) => {
+  test("is added from the Add menu and by the command box, and recolored by the command box", async ({ page }) => {
     await openApp(page);
-    await page.getByRole("button", { name: "Add object" }).click();
-    const dialog = page.getByRole("dialog", { name: "Add object" });
-    await dialog.getByRole("radio", { name: "Note" }).click();
-    await dialog.getByRole("textbox", { name: /Text on it/ }).fill("From the menu");
-    await dialog.getByRole("button", { name: "Add the sticky note" }).click();
+    await addWithKeyboard(page, { kind: "Sticky note", text: "From the menu" });
     await expect.poll(async () => (await notes(page)).map((n) => n.text)).toEqual(["From the menu"]);
 
     await focusBoard(page);

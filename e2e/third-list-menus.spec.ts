@@ -5,6 +5,7 @@ import {
   dragOnCanvas,
   focusBoard,
   openApp,
+  openDetails,
   openShell,
   outlineItems,
 } from "./helpers";
@@ -309,12 +310,10 @@ test.describe("T-C: menus, panels and the board", () => {
 
   test("T2: the formula field's read-out button has a speaker icon", async ({ page }) => {
     await openApp(page);
-    await page.getByRole("button", { name: "Add object" }).focus();
-    await page.keyboard.press("Enter");
-    const dialog = page.getByRole("dialog", { name: "Add object" });
-    await dialog.getByRole("radio", { name: "Formula", exact: true }).focus();
-    await page.keyboard.press("Space");
-    const button = dialog.getByRole("button", { name: /^Read out where the cursor is in / });
+    // The button is in the Details tab's Equation field.
+    await addWithKeyboard(page, { kind: "Formula", latex: "x+1" });
+    await openDetails(page);
+    const button = page.locator("#details-region").getByRole("button", { name: /^Read out where the cursor is in / });
     await expect(button).toBeVisible();
     await expect(button.locator("svg")).toHaveClass(/volume/);
     await expect(button.locator("svg")).not.toHaveClass(/map-pin/);
