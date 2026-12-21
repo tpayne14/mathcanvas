@@ -25,7 +25,6 @@ import type { Graph, GraphParameter } from "../../doc/types";
 import { formatNumber } from "../../math/format";
 import { describeFunction, functionProblem } from "../../math/graph";
 import { showsNumberLine } from "../../math/numberLine";
-import { numberLineRows } from "../../math/numberLineSound";
 import { Button } from "../base";
 import { NumberField, TextField } from "../fields";
 import { ChoiceField } from "./ChoiceField";
@@ -332,12 +331,6 @@ export function GraphLinked({ linked }: { linked: string }) {
       </p>
     </>
   );
-}
-
-/** What a graph's sound offers: Details' Listen and read section. */
-export function graphHasSound(graph: Graph): boolean {
-  const numberLine = showsNumberLine(graph.display, graph.functions);
-  return numberLine ? numberLineRows(graph).length > 0 : graph.functions.length > 0 || Boolean(graph.plotLines?.length);
 }
 
 export function GraphListen({ graph }: { graph: Graph }) {

@@ -14,6 +14,7 @@ import {
   boardPanelButton,
   openDetails,
   chooseOption,
+  openDetailsSection,
 } from "./helpers";
 
 const mode = (page: Page) => page.getByTestId("interactive-graphing");
@@ -500,6 +501,7 @@ test.describe("Interactive graphing", () => {
     await chooseOption(details(page), "Line 1: drawn", "Dashed");
     await expect(details(page)).toContainText("Line 1, dashed red");
     // Lines play like functions.
+    await openDetailsSection(page, "Listen and read");
     await expect(details(page).getByRole("button", { name: "Play line 1" })).toBeVisible();
     await details(page).getByRole("button", { name: "Add shading" }).click();
     await expect(details(page)).toContainText("Shaded region 1, green: above Line 1");
