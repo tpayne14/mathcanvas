@@ -12,6 +12,7 @@ import {
 import { Button, Menu, type MenuItem } from "./base";
 import { iconFor } from "./objectIcon";
 import { useObjectMenu } from "./shell/objectMenu";
+import { ObjectMenuButton } from "./shell/ObjectMenu";
 import { effectiveLinks } from "../doc/connections";
 import { describeInDocument } from "../doc/describe";
 import { frameContentsByFrame, frameOf, outlineOrder } from "../doc/frames";
@@ -464,7 +465,7 @@ function RowActions({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- measure reads only refs and the row's id
   }, [rowId]);
   if (!box) return null;
-  const items = published ?? moreFallback?.(ids) ?? [];
+  const items = moreFallback?.(ids) ?? [];
   return (
     <div className="pointer-events-none absolute inset-0 overflow-hidden" data-testid="outline-row-actions">
       <div
@@ -482,17 +483,29 @@ function RowActions({
             onClick={() => onShowOnBoard(ids)}
           />
         ) : null}
-        <Menu
-          variant="quiet"
-          iconOnly
-          icon={<MoreHorizontal size={20} />}
-          aria-label={`More actions for ${name}`}
-          tooltip="More"
-          align="end"
-          className="pointer-events-auto"
-          items={items}
-          disabled={items.length === 0}
-        />
+        {published ? (
+          <ObjectMenuButton
+            variant="quiet"
+            iconOnly
+            icon={<MoreHorizontal size={20} />}
+            aria-label={`More actions for ${name}`}
+            tooltip="More"
+            className="pointer-events-auto"
+            model={published}
+          />
+        ) : (
+          <Menu
+            variant="quiet"
+            iconOnly
+            icon={<MoreHorizontal size={20} />}
+            aria-label={`More actions for ${name}`}
+            tooltip="More"
+            align="end"
+            className="pointer-events-auto"
+            items={items}
+            disabled={items.length === 0}
+          />
+        )}
       </div>
     </div>
   );

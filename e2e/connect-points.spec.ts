@@ -325,9 +325,9 @@ test.describe("Connect to… with two switches only", () => {
     // Choosing the graph puts the ring in its bar: Edit, Listen … More.
     await expect(ring(page)).toHaveText("Edit");
     await choose(page, "More");
-    // The menu is the only thing scanned while it is open.
+    // The menu is the only thing scanned while it is open: the tile row first, then each group.
     await expect(ring(page)).toHaveText("Menu");
-    await choose(page, "Menu", "Connect to…");
+    await choose(page, "Menu", /^Links/, "Connect to…");
     await expect(page.getByRole("dialog", { name: "Connect to…" })).toBeVisible();
     await expect(ring(page)).toHaveText(/Connect to…/);
     await choose(page, /Connect to…/, /^Table/);

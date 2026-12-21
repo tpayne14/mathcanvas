@@ -233,7 +233,8 @@ async function toTop(page: Page) {
 async function chooseFromBar(page: Page, bar: string, button: string, then?: string) {
   if (!/, part \d+$/.test(await labelText(page))) await choose(page, bar);
   await chooseInParts(page, button);
-  if (then) await choose(page, "Menu", then);
+  // The object menu is scanned as its parts: the tile row, then each labeled group; Algebra tiles and An X-box are in Show as.
+  if (then) await choose(page, "Menu", ...(then === "Algebra tiles" || then === "An X-box" ? [/^Show as/] : []), then);
 }
 /** Chooses a key of the big keyboard by name: its tab first when it is not open, then the keyboard, the row, the key. */
 async function chooseKey(page: Page, name: string) {
@@ -292,7 +293,7 @@ test.describe("Track B with two switches only", () => {
     await expect.poll(async () => (await equations(page)).length).toBe(1);
 
     // The mat: Show with tiles on the equation's bar; the tiles' moves are made in the tile mode (O2 and O3).
-    await chooseFromBar(page, "Equation tools", "More", "Show with tiles");
+    await chooseFromBar(page, "Equation tools", "More", "Algebra tiles");
     await expect.poll(async () => (await mats(page)).length).toBe(1);
     expect(left((await mats(page))[0]!)).toMatchObject({ x: 2, one: 3 });
     expect(right((await mats(page))[0]!)).toMatchObject({ one: 7 });
@@ -319,7 +320,7 @@ test.describe("Track B with two switches only", () => {
     await expect.poll(async () => (await equations(page)).length).toBe(2);
 
     // The X-box, made from it; its boxes are filled with the bar's Change a box menu, a choice each.
-    await chooseFromBar(page, "Equation tools", "More", "Factor in an X-box");
+    await chooseFromBar(page, "Equation tools", "More", "An X-box");
     await expect.poll(async () => (await boxes(page)).length).toBe(1);
     expect((await boxes(page))[0]).toMatchObject({ a: 1, b: 5, c: 6, entries: {} });
     const xboxBar = "X-box tools";
@@ -423,7 +424,7 @@ test.describe("Track B with dwell only", () => {
     await expect.poll(async () => (await equations(page)).length, slow).toBe(1);
 
     // The mat from the equation.
-    await fromBar("Equation tools", "More", "Show with tiles");
+    await fromBar("Equation tools", "More", "Algebra tiles");
     await expect.poll(async () => (await mats(page)).length, slow).toBe(1);
     expect(right((await mats(page))[0]!)).toMatchObject({ one: 7 });
 
@@ -435,7 +436,7 @@ test.describe("Track B with dwell only", () => {
     await expect(dialog.locator("math-field")).toHaveJSProperty("value", "x^2+5x+6");
     await rest(dialog.getByRole("button", { name: /^Add the/ }));
     await expect.poll(async () => (await equations(page)).length, slow).toBe(2);
-    await fromBar("Equation tools", "More", "Factor in an X-box");
+    await fromBar("Equation tools", "More", "An X-box");
     await expect.poll(async () => (await boxes(page)).length, slow).toBe(1);
     // The bar's Change a box menu: a rest to open it, a rest on an item, with nothing to type and nothing to scroll to.
     let soFar = 0;

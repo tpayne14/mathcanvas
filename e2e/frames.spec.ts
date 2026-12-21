@@ -122,7 +122,7 @@ function menuItem(page: Page, name: string) {
 async function wrapOnCanvas(page: Page, at: { x: number; y: number }) {
   const point = await toScreen(page, at.x, at.y);
   await page.mouse.click(point.x, point.y, { button: "right" });
-  await menuItem(page, "Wrap selection in frame").click();
+  await menuItem(page, "Put in a new frame").click();
 }
 
 const shotDir = process.env.FRAME_SHOTS;
@@ -138,7 +138,7 @@ test.describe("frames", () => {
     await dragOnCanvas(page, [320, 100], [440, 220]);
     await expect(outlineItems(page)).toHaveCount(2);
 
-    // Select both with a box drawn around them, then "Wrap selection in frame" from the right-click menu.
+    // Select both with a box drawn around them, then "Put in a new frame" from the right-click menu.
     // (On the new board a plain drag pans: Shift + drag draws the box.)
     const svg = (await boardKind(page)) === "svg";
     if (svg) await page.keyboard.down("Shift");
@@ -231,10 +231,10 @@ test.describe("frames", () => {
     expect(await lastAnnouncement(page)).toBe("Renamed Frame 1 to Problem 1");
     expect((await frames(page))[0]!.name).toBe("Problem 1");
 
-    // "Remove all elements from frame" from the right-click menu on the frame.
+    // "Take everything out of the frame" from the right-click menu on the frame.
     const label = (await frameName(page, "Problem 1").boundingBox())!;
     await page.mouse.click(label.x + 10, label.y + label.height / 2, { button: "right" });
-    await menuItem(page, "Remove all elements from frame").click();
+    await menuItem(page, "Take everything out of the frame").click();
     // Now in no frame, the shapes are listed in stacking order again, the frame (on top) last.
     await expect(outlineItems(page).last()).toHaveAccessibleDescription(/\. Nothing in it yet$/);
     expect(await lastAnnouncement(page)).toBe("Took 2 objects out of Problem 1");

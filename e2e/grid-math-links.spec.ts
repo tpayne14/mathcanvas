@@ -44,7 +44,7 @@ test.describe("grid math, step P5: converting", () => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Formula", latex: "y=\\frac{1}{2}x^2+1", x: 100, y: 300 });
     await expect.poll(async () => (await equations(page)).length).toBe(1);
-    await pick(page, "Equation tools", "Put in grid boxes");
+    await pick(page, "Equation tools", "Grid boxes");
     await expect.poll(() => allRows(page)).toEqual([[["y", "=", "\\frac12x^2", "+", "1"]]]);
     expect(await equations(page)).toHaveLength(1);
     expect(await lastAnnouncement(page)).toMatch(/Put .* in grid boxes/);
@@ -68,7 +68,7 @@ test.describe("grid math, step P5: converting", () => {
     await page.getByRole("button", { name: "Select", exact: true }).click();
     const [block] = await blocks(page);
     await select(page, block!.id);
-    await pick(page, "Grid math tools", "Make an equation");
+    await pick(page, "Grid math tools", "An equation");
     await expect.poll(async () => (await equations(page)).map((e) => e.latex)).toEqual(["y=2x+1", "y=x-4"]);
     expect(await lastAnnouncement(page)).toMatch(/Made 2 equations/);
     await page.keyboard.press("Control+z");
@@ -82,7 +82,7 @@ test.describe("grid math, step P5: converting", () => {
     const [block] = await blocks(page);
     expect(block!.gridRows[0]!.cells[0]).toMatchObject({ kind: "text", content: "check" });
     await select(page, block!.id);
-    await pick(page, "Grid math tools", "Make an equation");
+    await pick(page, "Grid math tools", "An equation");
     await expect.poll(() => lastAnnouncement(page, "assertive")).toMatch(/“check” holds words/);
     expect(await equations(page)).toHaveLength(0);
   });

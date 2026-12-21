@@ -53,8 +53,11 @@ test.describe("T-C: menus, panels and the board", () => {
     const box = (await menu.boundingBox())!;
     expect(box.y).toBeGreaterThanOrEqual(0);
     expect(box.y + box.height).toBeLessThanOrEqual(420);
-    expect(await menu.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
-    expect(await menu.evaluate((el) => getComputedStyle(el).overflowY)).toBe("auto");
+    // The tile row stays at the top; the list under it is what scrolls.
+    const list = menu.locator("[data-object-menu-list]");
+    expect(await list.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+    expect(await list.evaluate((el) => getComputedStyle(el).overflowY)).toBe("auto");
+    await expect(menu.getByRole("group", { name: "Common actions" })).toBeInViewport();
     // By keyboard: End goes to the last item and scrolls it into view.
     await page.keyboard.press("End");
     const last = menu.getByRole("menuitem").last();
@@ -73,7 +76,7 @@ test.describe("T-C: menus, panels and the board", () => {
     const box = (await menu.boundingBox())!;
     expect(box.y).toBeGreaterThanOrEqual(0);
     expect(box.y + box.height).toBeLessThanOrEqual(420);
-    expect(await menu.evaluate((el) => getComputedStyle(el).overflowY)).toBe("auto");
+    expect(await menu.locator("[data-object-menu-list]").evaluate((el) => getComputedStyle(el).overflowY)).toBe("auto");
     await page.keyboard.press("End");
     await expect(menu.getByRole("menuitem").last()).toBeFocused();
   });

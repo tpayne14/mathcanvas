@@ -347,7 +347,7 @@ async function matFromEquation(page: Page, latex: string) {
   await expect.poll(async () => (await equations(page)).length).toBe(1);
   const equationBar = page.getByRole("toolbar", { name: "Equation tools" });
   await expect(equationBar).toBeVisible();
-  await chooseFromBar(page, "More", "Show with tiles", equationBar);
+  await chooseFromBar(page, "More", "Algebra tiles", equationBar);
   await expect.poll(async () => (await mats(page)).length).toBe(1);
 }
 

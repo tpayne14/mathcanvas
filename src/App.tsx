@@ -740,6 +740,8 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
       // A function label beside a graph reads its own M key (the arrows are its own too).
       if (e.key.toLowerCase() === "m" && e.target instanceof Element && e.target.closest(".mc-function-label")) return;
       const target = e.target instanceof Element ? e.target : null;
+      // A letter typed in an open menu goes to the next item starting with it (the object menu's type-ahead).
+      if (target?.closest("[role=menu]")) return;
       const inCanvas = Boolean(target?.closest("#canvas-region"));
       // Geometry mode has its own letter keys (S, M, L, A…): its panels' switches and choices must not hand them to the board.
       if (target?.closest("[data-testid=geometry-mode]")) return;
@@ -1949,6 +1951,12 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                       focusInSidebar(() => firstField.current ?? nameField.current);
                     }}
                     onWrapInFrame={wrapInFrame}
+                    objectMenuHost={{
+                      command: (text) => runTypedCommand(text),
+                      details: () => setDrawer("details", true),
+                      linkedHere,
+                      unlink: unlinkFromGraph,
+                    }}
                     onEditLink={editLink}
                     onLinkGraph={askForGraph}
                     onConnect={(link) => actions.connect(link)}
@@ -2024,6 +2032,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
               {canvasReady && !boardInert && tool === "select" && selectedObjects.length ? (
                 <ContextBar
                   objects={tool === "select" ? selectedObjects : []}
+                  doc={doc}
                   title={TOOL_INFO[tool].label}
                   style={
                     styleBar ? (

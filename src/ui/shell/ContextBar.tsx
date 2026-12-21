@@ -10,13 +10,9 @@ import {
   Underline,
   ArrowDown,
   Cable,
-  Unplug,
-  ListTree,
-  Grid2x2,
   Grid3x3,
   GripVertical,
   Lightbulb,
-  X,
   Plus,
   ArrowLeft,
   ArrowRight,
@@ -24,26 +20,16 @@ import {
   Move,
   Minimize2,
   ArrowUp,
-  ChevronsDown,
-  ChevronsUp,
   Headphones,
   AlignStartVertical,
   FileText,
   ImagePlus,
   Table2,
-  ChartLine,
-  Unlink,
   TextCursorInput,
   ListChecks,
   Square,
-  Copy,
-  Image as ImageIcon,
-  Link,
-  Lock,
-  LockOpen,
   MoreHorizontal,
   Palette,
-  PanelRight,
   Pencil,
   Trash2,
   Volume2,
@@ -62,12 +48,14 @@ import {
 import { useSettings } from "../../settings/settings";
 import { announce } from "../../a11y/announcer";
 import type { CanvasController } from "../../canvas";
-import { canLink } from "../../doc/links";
 import { typeName } from "../../doc/naming";
-import type { DocObject, Note, Table } from "../../doc/types";
+import type { DocObject, Note, Table, WorkspaceDocument } from "../../doc/types";
 import { Button } from "../base/Button";
 import { Menu, type MenuItem } from "../base/Menu";
 import { publishObjectMenu, selectionKey } from "./objectMenu";
+import { ObjectMenuButton } from "./ObjectMenu";
+import { objectMenu } from "../objectMenu";
+import { useCopiedStyle } from "../../canvas/svg/copiedStyle";
 import { STEP_LABELS, type BoardAction, type StepAction } from "../../canvas/svg/boardActions";
 import { overlaps, placeBar } from "./contextBarPlacement";
 import { stepFontSize } from "./textSizes";
@@ -90,6 +78,7 @@ export const DROP_FROM_FRAME = "Drop objects from frame";
  */
 export function ContextBar({
   objects,
+  doc,
   canvas,
   pinned,
   hidden,
@@ -112,6 +101,8 @@ export function ContextBar({
   onUnlink,
 }: {
   objects: readonly DocObject[];
+  /** The board's document: the object menu reads frames and links from it. */
+  doc: WorkspaceDocument;
   canvas: RefObject<CanvasController | null>;
   /** Portrait phone: at the board's bottom edge. */
   pinned: boolean;
@@ -168,7 +159,6 @@ export function ContextBar({
   const setStyleOpen = (open: boolean | ((o: boolean) => boolean)) =>
     setStyleOpenFor((was) => ((typeof open === "function" ? open(was === key) : open) ? key : null));
   const only = objects.length === 1 ? objects[0]! : null;
-  const allLocked = objects.length > 0 && objects.every((o) => o.locked);
   // Teacher mode: move the selection onto the page's locked background, or off it (Track D, step D2).
   const label = only ? typeName(only) : objects.length ? `${objects.length} objects` : (title ?? "Drawing");
 
@@ -333,146 +323,24 @@ export function ContextBar({
   };
 
   const showingEquations = useConnectMode((s) => Boolean(only && s.equations.includes(only.id)));
-  const more: MenuItem[] = [
-    {
-      label: "Duplicate",
-      icon: <Copy size={18} />,
-      onSelect: () => run("duplicate"),
-      shortcut: { label: "Ctrl + D", keys: "Control+D" },
-    },
-    {
-      label: allLocked ? "Unlock" : "Lock",
-      icon: allLocked ? <LockOpen size={18} /> : <Lock size={18} />,
-      onSelect: () => run("lock"),
-      shortcut: { label: "Ctrl + Shift + L", keys: "Control+Shift+L" },
-    },
-    ...(only && onLink && canLink(only)
-      ? [{ label: "Link", icon: <Link size={18} />, onSelect: () => onLink(only.id) }]
-      : []),
-    ...(only?.type === "equation" && onCommand
-      ? [
-          {
-            label: "Factor in an X-box",
-            icon: <X size={18} />,
-            groupStart: true,
-            onSelect: () => onCommand("make an x box"),
-          },
-        ]
-      : []),
-    ...(only?.type === "equation" && onCommand
-      ? [
-          {
-            label: "Show with tiles",
-            icon: <Grid2x2 size={18} />,
-            groupStart: true,
-            onSelect: () => onCommand("make a mat from the equation"),
-          },
-        ]
-      : []),
-    ...((only?.type === "equation" || only?.type === "system") && onCommand
-      ? [
-          {
-            label: "Put in grid boxes",
-            icon: <Grid3x3 size={18} />,
-            groupStart: true,
-            onSelect: () => onCommand("put in grid boxes"),
-          },
-        ]
-      : []),
-    ...(only?.type === "gridMath" && onCommand
-      ? [
-          {
-            label: "Make an equation",
-            icon: <Pencil size={18} />,
-            groupStart: true,
-            onSelect: () => onCommand("make an equation from the grid"),
-          },
-        ]
-      : []),
-    ...(only &&
-    (only.type === "equation" ||
-      only.type === "system" ||
-      only.type === "table" ||
-      only.type === "graph" ||
-      only.type === "gridMath")
-      ? [
-          {
-            label: "Connect to…",
-            icon: <Cable size={18} />,
-            groupStart: true,
-            onSelect: () => openConnectDialog(only.id, "connect"),
-            disabled: Boolean(only.locked),
-          },
-          {
-            label: "Disconnect…",
-            icon: <Unplug size={18} />,
-            onSelect: () => openConnectDialog(only.id, "disconnect"),
-            disabled: Boolean(only.locked),
-          },
-        ]
-      : []),
-    ...(only?.type === "graph" && only.display !== "numberLine" && onCommand
-      ? [
-          {
-            label: showingEquations ? "Hide equations" : "Show equations",
-            icon: <ListTree size={18} />,
-            groupStart: true,
-            onSelect: () => onCommand(showingEquations ? "hide the equations" : "show the equations"),
-          },
-        ]
-      : []),
-    ...((only?.type === "equation" || only?.type === "system") && only.graphLink
-      ? [
-          {
-            label: "Unlink from graph",
-            icon: <Unlink size={18} />,
-            groupStart: true,
-            onSelect: () => run("unlinkGraph"),
-            disabled: Boolean(only.locked),
-          },
-        ]
-      : []),
-    // A graph lists what is linked to it, so each can be unlinked from here.
-    ...(only?.type === "graph" && onUnlink
-      ? (linkedHere ?? []).map((link, i) => ({
-          label: `Unlink ${link.name}`,
-          icon: <Unlink size={18} />,
-          groupStart: i === 0,
-          onSelect: () => onUnlink(link.id),
-        }))
-      : []),
-    ...(only?.type === "table"
-      ? [
-          {
-            label: only.graphLink ? "Change graph…" : "Link to graph…",
-            icon: <ChartLine size={18} />,
-            groupStart: true,
-            onSelect: () => run("linkGraph"),
-            disabled: Boolean(only.locked),
-          },
-          ...(only.graphLink
-            ? [
-                {
-                  label: "Unlink from graph",
-                  icon: <Unlink size={18} />,
-                  onSelect: () => run("unlinkGraph"),
-                  disabled: Boolean(only.locked),
-                },
-              ]
-            : []),
-        ]
-      : []),
-    { label: "Copy as picture", icon: <ImageIcon size={18} />, onSelect: () => run("png"), groupStart: true },
-    { label: "Bring forward", icon: <ArrowUp size={18} />, onSelect: () => run("forward"), groupStart: true },
-    { label: "Send backward", icon: <ArrowDown size={18} />, onSelect: () => run("backward") },
-    { label: "Bring to front", icon: <ChevronsUp size={18} />, onSelect: () => run("front") },
-    { label: "Send to back", icon: <ChevronsDown size={18} />, onSelect: () => run("back") },
-    { label: "Details", icon: <PanelRight size={18} />, onSelect: onDetails, groupStart: true },
-  ];
+  const styleCopied = useCopiedStyle((s) => s.style !== null);
+  // The object menu (··· here, right-click on the board): one model, shown the same in both.
+  const menuModel = objectMenu(doc, ids, {
+    where: "bar",
+    run,
+    command: onCommand,
+    details: onDetails,
+    link: onLink,
+    connect: openConnectDialog,
+    linkedHere,
+    unlink: onUnlink,
+    showingEquations,
+    styleCopied,
+  });
 
   // The Board panel's list opens this same menu from a row's More button.
   useEffect(() => {
-    publishObjectMenu({ key: selectionKey(ids), items: more });
+    publishObjectMenu({ key: selectionKey(ids), model: menuModel });
   });
   useEffect(() => () => publishObjectMenu(null), []);
 
@@ -544,12 +412,15 @@ export function ContextBar({
       />
     ) : null;
   const moreMenu = () => (
-    <Menu
+    <ObjectMenuButton
       data-bar-item=""
       tabIndex={tab(n++)}
-      align="end"
       icon={<MoreHorizontal size={18} />}
-      items={more}
+      model={menuModel}
+      objectBox={() => {
+        const box = ids.length ? (editorBox(ids) ?? boundsUnion(canvas.current, ids)) : null;
+        return box ? { top: box.top, height: box.height } : null;
+      }}
       {...(names ? { children: "More" } : { iconOnly: true, "aria-label": "More" })}
     />
   );

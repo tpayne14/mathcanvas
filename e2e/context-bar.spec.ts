@@ -21,7 +21,7 @@ async function wrapInFrame(page: import("@playwright/test").Page) {
   const object = page.locator(".mc-objects > [data-object-id]:not([data-object-type=frame])").first();
   const box = (await object.boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { button: "right" });
-  await page.getByRole("menuitem", { name: "Wrap selection in frame" }).click();
+  await page.getByRole("menuitem", { name: "Put in a new frame" }).click();
 }
 
 test.describe("the contextual bar", () => {

@@ -1,7 +1,9 @@
 import { useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { announce } from "../../a11y/announcer";
-import { ContextMenu } from "../../ui/base/ContextMenu";
-import type { MenuItem } from "../../ui/base/Menu";
+import { ObjectContextMenu } from "../../ui/shell/ObjectMenu";
+import { objectMenu } from "../../ui/objectMenu";
+import { openConnectDialog, useConnectMode } from "../../ui/connectMode";
+import { setCopiedStyle, useCopiedStyle } from "./copiedStyle";
 import { boardPicture, copyToClipboard, type PictureKind } from "./boardPicture";
 import { clipboardText, copiedObjects, pasteCopies, readClipboard } from "../../doc/clipboard";
 import { createPicture, createShape } from "../../doc/factories";
@@ -127,7 +129,6 @@ import {
   pasteStyleChanges,
   reorderChange,
   textStyleChanges,
-  SHORTCUTS,
   STEP_LABELS,
   stepChanges,
   unlockAllChanges,
@@ -240,95 +241,6 @@ const GRID_MIN_GAP = 8;
 
 /** How far a duplicate sits from what it copies, in board units, as Excalidraw's Duplicate. */
 const DUPLICATE_OFFSET = 10;
-
-type MenuEntry = [BoardAction, string, Pick<MenuItem, "disabled" | "groupStart">?];
-
-/**
- * The right-click menu, as Excalidraw's (the owner's request, 30 November 2026). On objects: cut, copy and
- * paste; copy as a picture; copy and paste styles; a link; frames; the order; flips; duplicate; lock; delete.
- * On the empty board: paste, copy the board as a picture, select all, and unlock all when anything is
- * locked. Locked objects offer only what leaves them as they are, and Unlock. Groups aren't here: the board
- * file has no groups (docs/canvas-plan.md).
- */
-function menuItems(
-  doc: WorkspaceDocument,
-  selection: readonly ObjectId[],
-  styleCopied: boolean,
-  can: { wrap: boolean; empty: boolean; link: boolean; graphLink: boolean; grid?: boolean; snap?: boolean },
-): MenuEntry[] {
-  const chosen = selection.map((id) => objectOf(doc, id)).filter((o): o is DocObject => Boolean(o));
-  if (!chosen.length) {
-    const entries: MenuEntry[] = [
-      ["paste", "Paste"],
-      ["png", "Copy to clipboard as PNG", { groupStart: true }],
-      ["svg", "Copy to clipboard as SVG"],
-      ["selectAll", "Select all", { groupStart: true }],
-    ];
-    if (can.grid !== undefined) entries.push(["grid", can.grid ? "Hide grid" : "Show grid"]);
-    if (can.snap !== undefined) entries.push(["snapToGrid", can.snap ? "Don't snap to grid" : "Snap to grid"]);
-    if (doc.order.some((id) => objectOf(doc, id)?.locked)) entries.push(["unlockAll", "Unlock all"]);
-    return entries;
-  }
-  const free = chosen.filter((o) => !o.locked);
-  const none = !free.length;
-  const off = (disabled: boolean) => (disabled ? { disabled: true } : {});
-  const loose = free.filter((o) => o.type !== "frame");
-  const frame = chosen.length === 1 && chosen[0]!.type === "frame" ? chosen[0]! : null;
-  const one = chosen.length === 1 ? chosen[0]! : null;
-  const entries: MenuEntry[] = [
-    ["cut", "Cut", off(none)],
-    ["copy", "Copy"],
-    ["paste", "Paste"],
-    ["png", "Copy to clipboard as PNG", { groupStart: true }],
-    ["svg", "Copy to clipboard as SVG"],
-    ["copyStyles", "Copy styles", { groupStart: true, ...off(chosen.length !== 1) }],
-    ["pasteStyles", "Paste styles", off(!styleCopied || none)],
-  ];
-  if (can.link && one && canLink(one))
-    entries.push(["link", one.link ? "Edit link" : "Add link", { groupStart: true, ...off(Boolean(one.locked)) }]);
-  // An equation and a graph, and nothing else, selected: the graph can follow the equation (the owner's request).
-  if (
-    can.graphLink &&
-    chosen.length === 2 &&
-    chosen.some((o) => o.type === "equation" || o.type === "system") &&
-    chosen.some((o) => o.type === "graph")
-  )
-    entries.push(["linkFunction", "Link Function to Graph", { groupStart: true, ...off(none) }]);
-  if (can.graphLink && (one?.type === "equation" || one?.type === "system") && one.graphLink)
-    entries.push(["unlinkGraph", "Unlink from graph", { groupStart: true, ...off(Boolean(one.locked)) }]);
-  if (can.graphLink && one?.type === "table") {
-    const off1 = Boolean(one.locked);
-    entries.push(["linkGraph", one.graphLink ? "Change graph…" : "Link to graph…", { groupStart: true, ...off(off1) }]);
-    if (one.graphLink) entries.push(["unlinkGraph", "Unlink from graph", off(off1)]);
-  }
-  if (one?.type === "geometry")
-    entries.push([
-      "geometryGrid",
-      one.backgroundOnBoard ? "Hide grid in geometry" : "Show grid in geometry",
-      { groupStart: true, ...off(Boolean(one.locked)) },
-    ]);
-  if (can.wrap && loose.length) entries.push(["wrap", "Wrap selection in frame", { groupStart: true }]);
-  if (can.empty && frame && doc.order.some((id) => doc.objects[id]?.frameId === frame.id))
-    entries.push(["emptyFrame", "Remove all elements from frame", loose.length ? {} : { groupStart: true }]);
-  entries.push(
-    ["backward", "Send backward", { groupStart: true, ...off(none) }],
-    ["forward", "Bring forward", off(none)],
-    ["back", "Send to back", off(none)],
-    ["front", "Bring to front", off(none)],
-  );
-  // Flip is offered only when everything chosen can be mirrored (shapes, lines, arrows, pen strokes, pictures).
-  if (chosen.every((o) => o.type === "shape" || o.type === "freehand" || o.type === "image"))
-    entries.push(
-      ["flipHorizontal", "Flip horizontal", { groupStart: true, ...off(none) }],
-      ["flipVertical", "Flip vertical", off(none)],
-    );
-  entries.push(
-    ["duplicate", "Duplicate", { groupStart: true, ...off(none) }],
-    ["lock", none ? "Unlock" : "Lock"],
-    ["delete", "Delete", { groupStart: true, ...off(none) }],
-  );
-  return entries;
-}
 
 /** The frame whose name, written above it, is at (x, y) on the page; null for none. */
 function frameNameAt(board: Element, x: number, y: number): ObjectId | null {
@@ -544,7 +456,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
     );
   });
   // The style Copy styles took, for Paste styles (kept while the board is open, as Excalidraw keeps it).
-  const [copiedStyle, setCopiedStyle] = useState<ObjectStyle | null>(null);
+  const copiedStyle = useCopiedStyle((s) => s.style);
   const copiedStyleNow = useRef<ObjectStyle | null>(null);
   useEffect(() => {
     copiedStyleNow.current = copiedStyle;
@@ -3294,29 +3206,37 @@ export default function SvgCanvas(props: CanvasViewProps) {
         ) : null}
       </div>
       {menu ? (
-        <ContextMenu
+        <ObjectContextMenu
           at={menu}
           label="Board"
-          title={(() => {
+          heading={(() => {
             // What it's for, as the design titles it: the one thing selected, or how many, or the board.
             const picked = props.selection.map((id) => props.document.objects[id]).filter(Boolean);
             if (picked.length === 1) return typeName(picked[0]!);
             return picked.length > 1 ? `${picked.length} objects` : "Board";
           })()}
           container={menu.region}
-          items={menuItems(props.document, props.selection, copiedStyle !== null, {
-            wrap: Boolean(props.onWrapInFrame),
-            empty: Boolean(props.onEmptyFrame),
-            link: Boolean(props.onEditLink),
-            graphLink: Boolean(props.onLinkGraph),
-            grid: props.onGridChange ? Boolean(props.grid) : undefined,
-            snap: props.onSnapToGridChange ? Boolean(props.snapToGrid) : undefined,
-          }).map(([action, label, extra]) => ({
-            label,
-            onSelect: () => boardAction.current(action),
-            shortcut: SHORTCUTS[action],
-            ...extra,
-          }))}
+          model={() =>
+            objectMenu(props.document, props.selection, {
+              where: "board",
+              run: (action) => boardAction.current(action),
+              command: props.objectMenuHost?.command,
+              details: props.objectMenuHost?.details,
+              link: props.onEditLink,
+              connect: openConnectDialog,
+              linkedHere: props.objectMenuHost?.linkedHere(
+                props.selection.length === 1 ? props.document.objects[props.selection[0]!] : undefined,
+              ),
+              unlink: props.objectMenuHost?.unlink,
+              showingEquations:
+                props.selection.length === 1 && useConnectMode.getState().equations.includes(props.selection[0]!),
+              styleCopied: copiedStyle !== null,
+              wrap: Boolean(props.onWrapInFrame),
+              emptyFrame: Boolean(props.onEmptyFrame),
+              grid: props.onGridChange ? Boolean(props.grid) : undefined,
+              snap: props.onSnapToGridChange ? Boolean(props.snapToGrid) : undefined,
+            })
+          }
           onClose={(returnFocus) => {
             const from = menu.from;
             setMenu(null);

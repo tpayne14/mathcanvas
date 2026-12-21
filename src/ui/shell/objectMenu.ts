@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import type { MenuItem } from "../base/Menu";
+import type { ObjectMenuModel } from "../objectMenu";
 
 /**
  * The object's More menu (the context bar's ···), shared with the Board panel's list: the context bar publishes
@@ -9,7 +9,7 @@ import type { MenuItem } from "../base/Menu";
  */
 interface Published {
   key: string;
-  items: readonly MenuItem[];
+  model: ObjectMenuModel;
 }
 
 let current: Published | null = null;
@@ -20,13 +20,13 @@ export const selectionKey = (ids: readonly string[]) => ids.join("|");
 
 /** Called by the context bar while it shows a More menu; `null` when it goes. */
 export function publishObjectMenu(next: Published | null) {
-  if (current === next || (current && next && current.key === next.key && current.items === next.items)) return;
+  if (current === next || (current && next && current.key === next.key && current.model === next.model)) return;
   current = next;
   for (const listener of listeners) listener();
 }
 
-/** The items the context bar has for this selection, or none while it isn't showing one. */
-export function useObjectMenu(ids: readonly string[]): readonly MenuItem[] | null {
+/** The menu the context bar has for this selection, or none while it isn't showing one. */
+export function useObjectMenu(ids: readonly string[]): ObjectMenuModel | null {
   const published = useSyncExternalStore(
     (onChange) => {
       listeners.add(onChange);
@@ -35,5 +35,5 @@ export function useObjectMenu(ids: readonly string[]): readonly MenuItem[] | nul
     () => current,
     () => null,
   );
-  return published && published.key === selectionKey(ids) ? published.items : null;
+  return published && published.key === selectionKey(ids) ? published.model : null;
 }
