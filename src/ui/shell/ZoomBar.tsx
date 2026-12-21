@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Fullscreen, Maximize, Minimize, Redo2, Undo2, ZoomIn, ZoomOut } from "lucide-react";
 import { Button, ButtonGroup } from "../base";
 import { ISLAND } from "../base/styles";
@@ -23,6 +24,8 @@ export interface HistoryBarProps {
   redoLabel?: string;
   onUndo(): void;
   onRedo(): void;
+  /** The page bar, shown above undo and redo in the same island. */
+  above?: ReactNode;
 }
 
 /** The zoom as a percentage: the only part of the app redrawn as the board zooms. */
@@ -102,30 +105,33 @@ export function ZoomBar(props: ZoomBarProps) {
   );
 }
 
-/** Undo and redo, a column at the bottom right of the board. */
+/** Undo and redo, a column at the bottom right of the board, with the page bar above them when given. */
 export function HistoryBar(props: HistoryBarProps) {
   return (
-    <ButtonGroup label="History" orientation="vertical" className={ISLAND}>
-      <Button
-        iconOnly
-        icon={<Undo2 size={20} />}
-        aria-label="Undo"
-        tooltip={props.undoLabel ? `Undo: ${props.undoLabel}` : "Undo"}
-        shortcut="Ctrl + Z"
-        onClick={props.onUndo}
-        disabled={!props.canUndo}
-        aria-keyshortcuts="Control+Z"
-      />
-      <Button
-        iconOnly
-        icon={<Redo2 size={20} />}
-        aria-label="Redo"
-        tooltip={props.redoLabel ? `Redo: ${props.redoLabel}` : "Redo"}
-        shortcut="Ctrl + Y"
-        onClick={props.onRedo}
-        disabled={!props.canRedo}
-        aria-keyshortcuts="Control+Y Control+Shift+Z"
-      />
-    </ButtonGroup>
+    <div className={`${ISLAND} flex-col items-end`}>
+      {props.above}
+      <ButtonGroup label="History" orientation="vertical">
+        <Button
+          iconOnly
+          icon={<Undo2 size={20} />}
+          aria-label="Undo"
+          tooltip={props.undoLabel ? `Undo: ${props.undoLabel}` : "Undo"}
+          shortcut="Ctrl + Z"
+          onClick={props.onUndo}
+          disabled={!props.canUndo}
+          aria-keyshortcuts="Control+Z"
+        />
+        <Button
+          iconOnly
+          icon={<Redo2 size={20} />}
+          aria-label="Redo"
+          tooltip={props.redoLabel ? `Redo: ${props.redoLabel}` : "Redo"}
+          shortcut="Ctrl + Y"
+          onClick={props.onRedo}
+          disabled={!props.canRedo}
+          aria-keyshortcuts="Control+Y Control+Shift+Z"
+        />
+      </ButtonGroup>
+    </div>
   );
 }

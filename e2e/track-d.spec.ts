@@ -154,8 +154,7 @@ test.describe("Track D at the largest buttons, in every theme", () => {
       await expect(pageMenu(page)).toHaveAccessibleName("Pages, Page 2 of 2");
       await addWithKeyboard(page, { kind: "Text", text: "word", x: 300, y: 300 });
       await expect(page.getByTestId("save-status")).toHaveAttribute("data-status", "saved");
-      await pageMenu(page).click();
-      await page.getByRole("menuitem", { name: "Add a page", exact: true }).click();
+      await page.getByTestId("page-bar").getByRole("button", { name: "New page" }).click();
       await expect(pageMenu(page)).toHaveAccessibleName("Pages, Page 3 of 3");
       await addWithKeyboard(page, { kind: "Rectangle", x: 100, y: 100 });
       await putSelectionBehind(page);
@@ -215,8 +214,7 @@ test.describe("Track D with two switches only", () => {
     await page.keyboard.press("Enter");
 
     // The menu opens as a level of its own: once it is placed, choose it, then the item.
-    await choose(page, "Bottom corners", /^Pages, part \d+$/, /^Pages, Page /);
-    await chooseInMenu(page, "Add a page");
+    await choose(page, "Bottom corners", /^Pages, part \d+$/, "New page");
     await expect(pageMenu(page)).toHaveAccessibleName("Pages, Page 2 of 2");
     await choose(page, "Bottom corners", /^Pages, part \d+$/, /^Pages, Page /);
     await chooseInMenu(page, "New page from template…");
@@ -247,8 +245,7 @@ test.describe("Track D with dwell only", () => {
     await rest(dialog.getByRole("button", { name: /^Graph paper/ }));
     await expect(pageMenu(page)).toHaveAccessibleName("Pages, Page 2 of 2", slow);
     await expect(backgroundList(page)).toContainText("Graph paper");
-    await rest(pageMenu(page));
-    await rest(page.getByRole("menuitem", { name: "Add a page", exact: true }));
+    await rest(page.getByTestId("page-bar").getByRole("button", { name: "New page" }));
     await expect(pageMenu(page)).toHaveAccessibleName("Pages, Page 3 of 3", slow);
     await rest(page.getByTestId("page-bar").getByRole("button", { name: "Previous page" }));
     await expect(pageMenu(page)).toHaveAccessibleName("Pages, Page 2 of 3", slow);

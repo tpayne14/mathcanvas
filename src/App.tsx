@@ -1836,7 +1836,6 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                       onResetZoom={() => canvas.current?.resetZoom()}
                       onFit={() => canvas.current?.fitToContent()}
                     />
-                    <PageBar pages={pages} current={page} actions={actions} />
                     <RenamePageHost pages={pages} current={page} actions={actions} />
                     {/* Saving is silent; only a browser that can't save gets a warning on screen. */}
                     {saveStatus === "unavailable" ? (
@@ -1853,6 +1852,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                       redoLabel={lastFuture}
                       onUndo={() => actions.undo()}
                       onRedo={() => actions.redo()}
+                      above={<PageBar pages={pages} current={page} actions={actions} />}
                     />
                   </div>
                 </div>
