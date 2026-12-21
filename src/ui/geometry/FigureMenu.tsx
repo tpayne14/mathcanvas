@@ -1,6 +1,5 @@
 import { ChevronDown, Copy, Trash } from "lucide-react";
 import { useEffect, type ReactNode, type Ref } from "react";
-import { colorName } from "../../doc/palette";
 import {
   CIRCLE_MEASURES,
   type Figure,
@@ -17,6 +16,7 @@ import { marksOf } from "../../math/geoMarks";
 import { Button, Menu, type MenuItem } from "../base";
 import { ISLAND } from "../base/styles";
 import { useCloseOnOutsidePress, useUnderSpot, type Spot } from "../floatingMenu";
+import { ColorMenu } from "../shell/ColorMenu";
 import { PIECE_COLORS } from "../graphing/pieceEdits";
 import { UNIT_OPTIONS } from "./units";
 
@@ -26,18 +26,6 @@ const Worded = ({ children }: { children: ReactNode }) => (
     {children}
     <ChevronDown aria-hidden="true" size={16} />
   </>
-);
-
-const Swatch = ({ color }: { color: string | null }) => (
-  <span
-    aria-hidden="true"
-    className="block size-5 rounded-full border border-solid border-black/25"
-    style={
-      color
-        ? { background: color }
-        : { background: "repeating-linear-gradient(135deg, var(--mc-muted) 0 3px, var(--mc-bg) 3px 6px)" }
-    }
-  />
 );
 
 const Divider = () => <span aria-hidden="true" className="mx-1 my-1.5 w-px self-stretch bg-line" />;
@@ -307,13 +295,6 @@ export function FigureMenu({
       });
   }
 
-  const colorItems: MenuItem[] = PIECE_COLORS.map((c) => ({
-    label: colorName(c),
-    icon: <Swatch color={c} />,
-    check: { on: color === c },
-    onSelect: () => onChange({ color: c }),
-  }));
-
   const placing = { preferAbove: barOverShape, beside: true, avoid: { top: anchor.top, bottom: anchor.bottom } };
   return (
     <div
@@ -325,13 +306,11 @@ export function FigureMenu({
       style={{ left: at.left, top: at.top }}
     >
       <div role="toolbar" aria-label="Shape actions" className={`${ISLAND} flex-nowrap gap-x-1`}>
-        <Menu
+        <ColorMenu
           {...placing}
-          variant="quiet"
-          iconOnly
-          icon={<Swatch color={color ?? null} />}
-          aria-label={`Color: ${color ? colorName(color) : "mixed"}`}
-          items={colorItems}
+          colors={PIECE_COLORS}
+          color={color ?? null}
+          onPick={(c) => onChange({ color: c })}
           data-testid="figure-color"
         />
         <Divider />

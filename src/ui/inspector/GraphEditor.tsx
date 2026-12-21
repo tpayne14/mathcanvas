@@ -14,13 +14,12 @@ import {
 import { useId } from "react";
 import type { WorkspaceActions } from "../../doc/actions";
 import {
-  FUNCTION_COLORS,
   GRAPH_LINE_WIDTHS,
+  nextPieceColor,
   GRAPH_TEXT_SIZES,
   graphLineWidth,
   graphTextSize,
 } from "../../doc/factories";
-import { colorName } from "../../doc/palette";
 import type { Graph, GraphParameter } from "../../doc/types";
 import { formatNumber } from "../../math/format";
 import { describeFunction, functionProblem } from "../../math/graph";
@@ -29,7 +28,7 @@ import { Button } from "../base";
 import { NumberField, TextField } from "../fields";
 import { ChoiceField } from "./ChoiceField";
 import { TextSizeControl } from "./TextSizeControl";
-import { MathField } from "../math/MathField";
+import { FunctionRow } from "../math/FunctionRow";
 import { isSquareGraph, makeGraphSquare } from "../math/squareGraph";
 import { GraphSound, NumberLineSound } from "./GraphSound";
 import { NumberLinePiecesEditor, PlanePiecesEditor, PointLookFields } from "./PiecesEditor";
@@ -121,7 +120,6 @@ export function GraphEditor({
   onInteractive?(): void;
 }) {
   const v = graph.viewport;
-  const colorOptions = FUNCTION_COLORS.map((c) => ({ value: c, label: colorName(c) }));
   const numberLine = showsNumberLine(graph.display, graph.functions);
 
   return (
@@ -132,48 +130,36 @@ export function GraphEditor({
         </Button>
       ) : null}
       <Section title="Functions">
-        {graph.functions.length === 0 ? <p className="text-muted">No functions yet.</p> : null}
-        {graph.functions.map((fn, i) => {
-          const summary = functionProblem(fn.latex, graph) || describeFunction(fn, graph);
-          return (
-            <div key={fn.id} className="flex flex-col gap-2 border-b-2 border-border pb-3 last:border-b-0 last:pb-0">
-              <MathField
-                label={`Function ${i + 1}`}
-                value={fn.latex}
-                onCommit={(latex) => actions.updateGraphFunction(graph.id, fn.id, { latex })}
-                hint={summary}
-                fieldRef={i === 0 ? registerFirstField : undefined}
-              />
-              <div className="flex flex-wrap items-end gap-2">
-                <div className="min-w-40 flex-1">
-                  <ChoiceField
-                    label={`Color of function ${i + 1}`}
-                    value={fn.color}
-                    options={
-                      colorOptions.some((o) => o.value === fn.color)
-                        ? colorOptions
-                        : [...colorOptions, { value: fn.color, label: colorName(fn.color) }]
-                    }
-                    onChange={(color) => actions.updateGraphFunction(graph.id, fn.id, { color })}
-                  />
-                </div>
-                <Button
-                  variant="danger"
-                  icon={<Trash size={ICON} />}
-                  onClick={() => actions.removeGraphFunction(graph.id, fn.id)}
-                >
-                  Remove function {i + 1}
-                </Button>
-              </div>
-            </div>
-          );
-        })}
-        <Button
-          icon={<Plus size={ICON} />}
-          onClick={() => actions.addGraphFunction(graph.id, numberLine ? "x>0" : "y=x")}
-        >
-          Add function
-        </Button>
+        {graph.functions.map((fn, i) => (
+          <FunctionRow
+            key={fn.id}
+            index={i}
+            latex={fn.latex}
+            color={fn.color}
+            dash={fn.dash}
+            summary={functionProblem(fn.latex, graph) || describeFunction(fn, graph)}
+            error={Boolean(fn.latex.trim()) && functionProblem(fn.latex, graph) !== ""}
+            register={i === 0 ? registerFirstField : undefined}
+            onCommit={(latex) => actions.updateGraphFunction(graph.id, fn.id, { latex })}
+            onColor={(color) => actions.updateGraphFunction(graph.id, fn.id, { color })}
+            onDash={(dash) => actions.updateGraphFunction(graph.id, fn.id, { dash })}
+            // At least one function always remains.
+            onDelete={graph.functions.length > 1 ? () => actions.removeGraphFunction(graph.id, fn.id) : undefined}
+          />
+        ))}
+        {/* The empty row: typing a function into it adds one (and it starts over, empty, below). */}
+        <FunctionRow
+          key={`new-${graph.functions.length}`}
+          index={graph.functions.length}
+          latex=""
+          color={nextPieceColor(graph.functions.length)}
+          isNew
+          placeholder="Type a function"
+          register={graph.functions.length === 0 ? registerFirstField : undefined}
+          onCommit={(latex) => {
+            if (latex.trim()) actions.addGraphFunction(graph.id, latex);
+          }}
+        />
       </Section>
 
       {graph.parameters.length ? (

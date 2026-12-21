@@ -118,7 +118,7 @@ test.describe("graphs", () => {
     await addWithKeyboard(page, { kind: "Graph", latex: "y=2x+1" });
 
     await openDetails(page);
-    await page.getByRole("button", { name: "Add function" }).click();
+    // The empty row under the functions adds one when it's typed into.
     await typeMath(page, page.locator("#details-region math-field").nth(1), "y=x^2-4");
     await page.keyboard.press("Enter");
     await expect(details(page)).toContainText(
@@ -352,11 +352,14 @@ test.describe("graphs", () => {
     const panel = page.getByTestId("graph-edit");
     await expect(panel).toHaveAccessibleName("Edit Number line 1");
     const rows = panel.getByTestId("graph-function");
-    await panel.getByRole("button", { name: "Add a function" }).click();
+    await expect(panel.getByTestId("graph-function").first()).toBeFocused();
+    // The empty row at the end of the list adds a function when typed into.
+    await rows.nth(1).click();
     await expect(rows.nth(1)).toBeFocused();
     await page.keyboard.type("x<-1 or x>3");
     await expect(panel).not.toContainText("x is less than -1, or greater than 3");
-    await panel.getByRole("button", { name: "Add a function" }).click();
+    // The empty row at the end of the list adds a function when typed into.
+    await rows.nth(2).click();
     await expect(rows.nth(2)).toBeFocused();
     // (The bars as typed text: a synthetic "|" key press reaches the math field as a backslash.)
     await page.keyboard.insertText("|");
@@ -734,7 +737,8 @@ test.describe("editing math on the board", () => {
     await expect(page.getByTestId("graph-sliders").locator('input[data-parameter-value="a"]')).toHaveValue("1");
     await expect(panel).not.toContainText("Parabola opening upward");
 
-    await panel.getByRole("button", { name: "Add a function" }).click();
+    // The empty row at the end of the list adds a function when typed into.
+    await panel.getByTestId("graph-function").nth(1).click();
     await expect(panel.getByTestId("graph-function").nth(1)).toBeFocused();
     await page.keyboard.type("y=-x");
     await page.keyboard.press("Enter");
@@ -807,11 +811,14 @@ test.describe("editing math on the board", () => {
     const graph = (await mathOnBoard(page).boundingBox())!;
     await page.mouse.dblclick(graph.x + graph.width * 0.25, graph.y + graph.height * 0.25);
     const panel = page.getByRole("group", { name: "Edit Graph 1" });
-    await panel.getByRole("button", { name: "Add a function" }).click();
+    await expect(panel.getByTestId("graph-function").first()).toBeFocused();
+    // The empty row at the end of the list adds a function when typed into.
+    await panel.getByTestId("graph-function").nth(1).click();
     await expect(panel.getByTestId("graph-function").nth(1)).toBeFocused();
     await page.keyboard.type("x=3");
     await expect(panel).not.toContainText("Vertical line at x = 3");
-    await panel.getByRole("button", { name: "Add a function" }).click();
+    // The empty row at the end of the list adds a function when typed into.
+    await panel.getByTestId("graph-function").nth(2).click();
     await expect(panel.getByTestId("graph-function").nth(2)).toBeFocused();
     await page.keyboard.type("xy=4");
     await expect(panel).not.toContainText(
@@ -954,7 +961,7 @@ test.describe("editing math on the board", () => {
     expect(await page.locator(".excalidraw-wysiwyg").count()).toBe(0);
   });
 
-  test("pressing Add function or a remove button leaves focus in the math field until the click", async ({ page }) => {
+  test("pressing a function row's delete button leaves focus in the math field until the click", async ({ page }) => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 300, y: 300 });
     const graph = (await mathOnBoard(page).boundingBox())!;
@@ -969,16 +976,17 @@ test.describe("editing math on the board", () => {
       await page.mouse.down();
       await page.waitForTimeout(150);
     };
-    await press("Add a function");
-    await expect(fields.first()).toBeFocused();
-    await page.mouse.up();
+    // The empty row at the end of the list adds a function when typed into.
+    await fields.nth(1).click();
     await expect(fields.nth(1)).toBeFocused();
     await page.keyboard.type("y=2x");
-    await press("Remove function 2");
+    await expect(fields).toHaveCount(3);
+    await press("Delete function 2");
     await expect(fields.nth(1)).toBeFocused();
     await page.mouse.up();
-    await expect(fields).toHaveCount(1);
-    await expect(fields.first()).toBeFocused();
+    // The list is the one function and the empty row again; focus stays in the panel, on the empty row.
+    await expect(fields).toHaveCount(2);
+    await expect(fields.nth(1)).toBeFocused();
   });
 
   test("the graph editor keeps its side of the graph while it still fits there", async ({ page }) => {
@@ -1002,9 +1010,11 @@ test.describe("editing math on the board", () => {
 
     // Rows are added until the panel no longer fits above: then it goes to another side (below, or beside the graph
     // when the panel, which now also has the description and the Listen and Interactive buttons, fits better there).
+    await expect(panel.getByTestId("graph-function").first()).toBeFocused();
     const moved = async () => !(await above());
     for (let i = 0; i < 8 && !(await moved()); i++) {
-      await panel.getByRole("button", { name: "Add a function" }).click();
+      // The empty row at the end of the list adds a function when typed into.
+      await panel.getByTestId("graph-function").last().click();
       await expect(panel.getByTestId("graph-function").last()).toBeFocused();
       await page.keyboard.type("y=x+1");
       await page.waitForTimeout(50);
@@ -1012,7 +1022,7 @@ test.describe("editing math on the board", () => {
     await expect.poll(moved).toBe(true);
     // Removing one would let it fit above again, but it stays where it is.
     const rows = await panel.getByTestId("graph-function").count();
-    await panel.getByRole("button", { name: `Remove function ${rows}` }).click();
+    await panel.getByRole("button", { name: `Delete function ${rows - 1}` }).click();
     await page.waitForTimeout(100);
     expect(await moved()).toBe(true);
   });
@@ -1103,21 +1113,25 @@ test.describe("copying math", () => {
         .toBe(2);
     }).toPass({ timeout: 20_000 });
     await page.mouse.dblclick(chart!.left + chart!.width * 0.3, chart!.top + 40);
-    await panel.getByRole("button", { name: /Add a function/ }).click();
+    // The empty row at the end of the list takes the first; the rest become functions above the new empty row.
+    await fields.nth(1).click();
     await expect(fields.nth(1)).toBeFocused();
     await page.keyboard.press("ControlOrMeta+V");
     await expect
       .poll(() => fields.evaluateAll((all) => all.map((m) => (m as HTMLInputElement).value)))
-      .toEqual(["y=2x+1", "y=2x+1", "y=x^2"]);
+      .toEqual(["y=2x+1", "y=2x+1", "y=x^2", ""]);
     expect(await lastAnnouncement(page)).toBe("Pasted 2 functions, each on its own row");
 
     // Text copied from anywhere else pastes as it always did.
     await page.keyboard.press("Escape");
     await page.evaluate(() => navigator.clipboard.writeText("x^2+1"));
     await page.mouse.dblclick(chart!.left + chart!.width * 0.3, chart!.top + 40);
-    await panel.getByRole("button", { name: /Add a function/ }).click();
+    // Into the empty row after the three functions (a new empty row follows it).
+    await expect(fields.first()).toBeFocused();
+    await fields.nth(3).click();
+    await expect(fields.nth(3)).toBeFocused();
     await page.keyboard.press("ControlOrMeta+V");
-    await expect.poll(() => fields.last().evaluate((m) => (m as HTMLInputElement).value)).toBe("x^2+1");
+    await expect.poll(() => fields.nth(3).evaluate((m) => (m as HTMLInputElement).value)).toBe("x^2+1");
   });
 });
 

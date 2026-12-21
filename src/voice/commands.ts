@@ -851,6 +851,7 @@ const BOARD_PHRASES = table<BoardCommand>([
   [
     { kind: "graphing" },
     [
+      "move points",
       "interactive mode",
       "interactive graphing",
       "interactive graphing mode",
@@ -1680,7 +1681,7 @@ export const VOICE_COMMANDS: { readonly where: string; readonly rows: readonly [
         "With an equation and a graph selected, or a table and a graph, the graph follows the equation or plots the table; with only the equation or table selected, it links to the board's one graph",
       ],
       [
-        "“interactive mode”",
+        "“move points” (or “interactive mode”)",
         "Open the selected graph in Interactive graphing, to place points, lines and shading by dragging",
       ],
       [
