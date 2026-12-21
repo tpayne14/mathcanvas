@@ -337,65 +337,128 @@ export async function dragOnCanvas(page: Page, from: [number, number], to: [numb
   await page.mouse.up();
 }
 
-/** Adds an object through the Add object dialog using only the keyboard. */
+/** The Add menu's search box: it is there while the menu is open. */
+export const addSearch = (page: Page) => page.getByRole("combobox", { name: "Search what to add" });
+
+/** Opens the Add menu from the + button with the keyboard, and returns its search box. */
+export async function openAddMenu(page: Page) {
+  const search = addSearch(page);
+  // Under load the first Enter can be lost while the page is still settling: try again until the menu is open.
+  await expect(async () => {
+    if (!(await search.isVisible())) {
+      await page.getByRole("button", { name: "Add object" }).focus();
+      await page.keyboard.press("Enter");
+    }
+    await expect(search).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 15_000 });
+  return search;
+}
+
+/** What the old dialog's tiles were called, and what the Add menu calls them. */
+const ADD_NAMES: Record<string, string> = { Formula: "Equation", Note: "Sticky note" };
+
+/** Opens the Add menu, searches for a kind by name and chooses the first match with Enter. */
+export async function chooseAdd(page: Page, kind: string) {
+  const search = await openAddMenu(page);
+  await search.fill(ADD_NAMES[kind] ?? kind);
+  await page.keyboard.press("Enter");
+  await expect(search).toBeHidden();
+}
+
+/** Types into the text being edited in place on the board, then finishes it with Escape. */
+async function typeIntoBoardText(page: Page, text: string) {
+  const editor = page.locator("#canvas-region [contenteditable=true], #canvas-region textarea").first();
+  await expect(editor).toBeFocused({ timeout: 10_000 });
+  await page.keyboard.type(text);
+  await page.keyboard.press("Escape");
+  await expect(editor).toBeHidden();
+}
+
+/**
+ * Types the new object's place into Details, Position, then puts the Board panel back as it was and the focus on the
+ * board. The new object is selected, as the Add menu leaves it.
+ */
+export async function setPositionWithKeyboard(page: Page, at: { x?: number; y?: number }) {
+  const button = boardPanelButton(page);
+  const wasOpen = (await button.getAttribute("aria-expanded")) === "true";
+  const wasTab = wasOpen
+    ? (await boardPanel(page).getByRole("tab", { selected: true }).textContent())?.startsWith("Details")
+      ? "Details"
+      : "List"
+    : null;
+  await openDetails(page);
+  await openDetailsSection(page, "Position");
+  for (const [name, value] of [
+    ["X", at.x],
+    ["Y", at.y],
+  ] as const) {
+    if (value === undefined) continue;
+    const field = page.locator("#details-region").getByRole("spinbutton", { name, exact: true });
+    await field.focus();
+    await page.keyboard.press("ControlOrMeta+A");
+    await page.keyboard.type(String(value));
+    await page.keyboard.press("Enter");
+    await expect(field).toHaveValue(String(value));
+  }
+  if (!wasOpen) {
+    await button.focus();
+    await page.keyboard.press("Enter");
+  } else if (wasTab === "List") await openList(page);
+  await boardElement(page).focus();
+}
+
+/**
+ * Adds an object through the Add menu using only the keyboard (Track Q, Q10): + opens it, the kind's name is typed
+ * in its search box, Enter adds it, `text` or `latex` is typed into what opens, and `x` and `y` are typed into
+ * Details, Position.
+ */
 export async function addWithKeyboard(
   page: Page,
   options: { kind: string; text?: string; latex?: string; x?: number; y?: number },
 ) {
-  const dialog = page.getByRole("dialog", { name: "Add object" });
-  // Under load the first Enter can be lost while the page is still settling: try again until the dialog is open.
-  await expect(async () => {
-    if (!(await dialog.isVisible())) {
-      await page.getByRole("button", { name: "Add object" }).focus();
-      await page.keyboard.press("Enter");
-    }
-    await expect(dialog).toBeVisible({ timeout: 2000 });
-  }).toPass({ timeout: 15_000 });
-  await dialog.getByRole("radio", { name: options.kind, exact: true }).focus();
-  await page.keyboard.press("Space");
-  if (options.text !== undefined) {
-    await dialog.getByRole("textbox").focus();
-    await page.keyboard.type(options.text);
+  const kind = ADD_NAMES[options.kind] ?? options.kind;
+  await chooseAdd(page, kind);
+  const math = kind === "Equation" || kind === "Graph" || kind === "Number line";
+  if (math) {
+    // The math field opens on the board where the object goes; Enter makes it.
+    const field = page.getByTestId("inline-math");
+    await expect(field).toBeVisible();
+    if (options.latex !== undefined) await typeMath(page, field, options.latex);
+    await page.keyboard.press("Enter");
+    await expect(field).toBeHidden();
+  } else if (kind === "System of equations") {
+    const rows = page.getByTestId("inline-system-row");
+    await expect(rows.first()).toBeVisible();
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter");
+    await expect(rows.first()).toBeHidden();
+  } else if (kind === "Text" || kind === "Sticky note") {
+    await typeIntoBoardText(page, options.text ?? "");
+  } else if (kind === "Table") {
+    // Its cells open for typing: leave them as they are.
+    await page.keyboard.press("Escape");
+  } else if (options.text !== undefined) {
+    // A shape's words: Enter on the selected shape opens them.
+    await boardElement(page).focus();
+    await page.keyboard.press("Enter");
+    await typeIntoBoardText(page, options.text);
   }
-  if (options.latex !== undefined) {
-    await typeMath(page, dialog.locator("math-field"), options.latex);
-  }
-  if (options.x !== undefined) {
-    await dialog.getByRole("spinbutton", { name: "X", exact: true }).focus();
-    await page.keyboard.press("ControlOrMeta+A");
-    await page.keyboard.type(String(options.x));
-  }
-  if (options.y !== undefined) {
-    await dialog.getByRole("spinbutton", { name: "Y", exact: true }).focus();
-    await page.keyboard.press("ControlOrMeta+A");
-    await page.keyboard.type(String(options.y));
-  }
-  await dialog.getByRole("button", { name: /^Add the / }).focus();
-  await page.keyboard.press("Enter");
-  await expect(dialog).toBeHidden();
+  if (options.x !== undefined || options.y !== undefined) await setPositionWithKeyboard(page, options);
+  else await boardElement(page).focus();
 }
 
-/** Adds a system of two equations from Add object's System tile, a box for each equation. */
+/** Adds a system of two equations from the Add menu: its two functions are typed where it goes. */
 export async function addSystem(page: Page, first: string, second: string, at?: { x: number; y: number }) {
-  await page.getByRole("button", { name: "Add object" }).focus();
+  await chooseAdd(page, "System of equations");
+  const rows = page.getByTestId("inline-system-row");
+  await expect(rows.first()).toBeVisible();
+  await typeMath(page, rows.nth(0), first);
   await page.keyboard.press("Enter");
-  const dialog = page.getByRole("dialog", { name: "Add object" });
-  await expect(dialog).toBeVisible();
-  await dialog.getByRole("radio", { name: "System of equations", exact: true }).focus();
-  await page.keyboard.press("Space");
-  await typeMath(page, dialog.locator("math-field").nth(0), first);
-  await typeMath(page, dialog.locator("math-field").nth(1), second);
-  if (at) {
-    await dialog.getByRole("spinbutton", { name: "X", exact: true }).focus();
-    await page.keyboard.press("ControlOrMeta+A");
-    await page.keyboard.type(String(at.x));
-    await dialog.getByRole("spinbutton", { name: "Y", exact: true }).focus();
-    await page.keyboard.press("ControlOrMeta+A");
-    await page.keyboard.type(String(at.y));
-  }
-  await dialog.getByRole("button", { name: /^Add the system of equations/ }).focus();
+  await typeMath(page, rows.nth(1), second);
   await page.keyboard.press("Enter");
-  await expect(dialog).toBeHidden();
+  await expect(rows.first()).toBeHidden();
+  if (at) await setPositionWithKeyboard(page, at);
+  else await boardElement(page).focus();
 }
 
 /**

@@ -74,7 +74,7 @@ import {
   useResolvedSettings,
   useSettings,
 } from "./settings/settings";
-import { AddObjectDialog, type AddRequest } from "./ui/AddObjectDialog";
+import { addPositionFor, defaultAddSize, type AddItem } from "./ui/addObject";
 import { LinkGraphDialog } from "./ui/LinkGraphDialog";
 import { ConnectDialog } from "./ui/ConnectDialog";
 import { DetailsName, Inspector } from "./ui/Inspector";
@@ -88,7 +88,7 @@ import { importWorksheetFile } from "./ui/worksheet";
 import { PrintDialog } from "./ui/PrintDialog";
 import { isPreparingPrint, printBoard, type PrintScope } from "./ui/print";
 import { registerPrintHandler } from "./ui/printRequest";
-import { registerWorksheetHandler } from "./ui/worksheetPicker";
+import { openWorksheetPicker, registerWorksheetHandler } from "./ui/worksheetPicker";
 import { FocusBanner } from "./ui/FocusBanner";
 import { ReadingStrip } from "./ui/ReadingStrip";
 import { SettingsDialog } from "./ui/SettingsDialog";
@@ -137,7 +137,7 @@ import { CalculatorEditor } from "./ui/CalculatorEditor";
 import { calculateLine } from "./doc/calculatorKeys";
 import { InlineSystemEditor } from "./ui/SystemEditor";
 import { LinkIcon } from "./ui/LinkIcon";
-import { boardSize, readPicture } from "./ui/pictures";
+import { boardSize, pickPictureFile, readPicture } from "./ui/pictures";
 import { ContextBar } from "./ui/shell/ContextBar";
 import { ALIGNMENTS, alignMoves, type Align } from "./ui/shell/alignObjects";
 import { workspaceOf } from "./ui/shell/workspaces";
@@ -374,7 +374,6 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   const [canvasReady, setCanvasReady] = useState(false);
   /** Text or a table being edited in place on the board (reported by the canvas). */
   const [boardEditing, setBoardEditing] = useState<"text" | "note" | "table" | "gridMath" | "gridMove" | null>(null);
-  const [addOpen, setAddOpen] = useState(false);
   /** The table whose "Link to graph…" dialog is open. */
   const [linkingTable, setLinkingTable] = useState<ObjectId | null>(null);
   /** Counts requests to focus the command field (the `/` key, Ctrl or ⌘ + K, and the commands that open it). */
@@ -442,7 +441,6 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     },
     [setDrawer],
   );
-  const [addPosition, setAddPosition] = useState({ x: 100, y: 100 });
   const [focusRequest, setFocusRequest] = useState<{ id: ObjectId; seq: number } | null>(null);
   const [fileError, setFileError] = useState("");
   /** The words of a graph's description, shown in a dialog (the context bar's Describe, item 55). */
@@ -1345,14 +1343,6 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     canvas.current?.setDrawingStyle({ ...drawStyle, fill: fillable ? drawStyle.fill : null });
   }, [canvasReady, drawStyle, highlightStyle, tool]);
 
-  const openAdd = () => {
-    const center = canvas.current?.getViewportCenter() ?? { x: 200, y: 150 };
-    // Stagger so several keyboard-added objects don't land exactly on top of each other.
-    const offset = (doc.order.length % 5) * 24;
-    setAddPosition({ x: center.x - 80 + offset, y: center.y - 50 + offset });
-    setAddOpen(true);
-  };
-
   /** A word chosen in the glossary card picker: a new card in the middle of the view, or the word of a card changed. */
   const chooseCardWord = (word: string, target: CardPickerTarget) => {
     if (target.kind === "change") {
@@ -1371,94 +1361,92 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
     requestAnimationFrame(() => canvas.current?.focus());
   };
 
-  const onAdd = (request: AddRequest) => {
-    const { kind, position, size } = request;
+  /**
+   * Something chosen in the Add menu (Track Q, Q10): put in the middle of the visible board, selected, and opened for
+   * typing when it has typing. Equations, systems and graphs are typed right where they go, as the dock's tools do.
+   */
+  const addFromMenu = (row: AddItem) => {
+    const view = canvas.current;
+    const center = view?.getViewportCenter() ?? { x: 200, y: 150 };
+    const { kind } = row;
+    const position = addPositionFor(center, doc.order.length);
+    const size = defaultAddSize(kind);
+    // The menu has closed and focus is back on the + button: what opens next takes it a frame later.
+    const afterwards = (fn: () => void) => requestAnimationFrame(fn);
+    const show = (obj: DocObject, type: boolean) => {
+      actions.select([obj.id]);
+      afterwards(() => {
+        view?.scrollToObjects([obj.id]);
+        if (type && canvas.current?.edit(obj.id)) return;
+        setFocusRequest({ id: obj.id, seq: Date.now() });
+      });
+    };
     if (kind === "worksheet") {
-      setAddOpen(false);
-      if (request.file)
-        void importWorksheetFile(request.file, {
-          addWorksheet: (sheets) => actions.addWorksheet(sheets),
-          say: announce,
-        });
+      openWorksheetPicker();
       return;
     }
     if (kind === "template") {
-      const made = actions.addTemplate(request.template ?? "coordinatePlane", { at: position });
-      setAddOpen(false);
+      const made = actions.addTemplate(row.template ?? "coordinatePlane", { at: position });
       if (made)
-        announce(`Added the ${templateInfo(request.template ?? "coordinatePlane").name} template to the background`);
+        announce(`Added the ${templateInfo(row.template ?? "coordinatePlane").name} template to the background`);
+      return;
+    }
+    if (kind === "glossaryCard") {
+      openCardPicker({ kind: "new" });
+      return;
+    }
+    if (kind === "picture") {
+      pickPictureFile((file) => {
+        readPicture(file).then(
+          (read) =>
+            show(
+              actions.addPicture({ position, size: boardSize(read.width, read.height), src: read.src, alt: "" }),
+              false,
+            ),
+          (problem) => announce(problem instanceof Error ? problem.message : String(problem), "assertive"),
+        );
+      });
+      return;
+    }
+    if (
+      kind === "equation" ||
+      kind === "system" ||
+      kind === "graph" ||
+      kind === "numberLine" ||
+      kind === "geometry" ||
+      kind === "note"
+    ) {
+      // Where the other kinds go (the staggered spot near the middle of the view), not centred on it.
+      const base: Placed =
+        kind === "equation"
+          ? centredEdit("formula", center)
+          : kind === "system"
+            ? newSystemEdit(position)
+            : centredPlacement(kind, center);
+      const placed: Placed = { ...base, position };
+      afterwards(() => placeOnBoard(placed));
       return;
     }
     const obj =
       kind === "text"
-        ? actions.addText({
-            text: request.text,
-            position,
-            fontSize: rememberedTextSize("text", DEFAULT_FONT_SIZE),
-          })
-        : kind === "glossaryCard"
-          ? actions.addGlossaryCard({ term: request.term ?? "", position })
-          : kind === "note"
-            ? actions.addNote({ text: request.text, position })
-            : kind === "equation"
-              ? actions.addEquation({
-                  latex: request.latex,
-                  position,
-                  fontSize: rememberedTextSize("equation", DEFAULT_EQUATION_FONT_SIZE),
-                })
-              : kind === "graph" || kind === "numberLine"
-                ? actions.addGraph({
-                    position,
-                    size,
-                    functions: request.latex.trim() ? [request.latex] : [],
-                    textSize: rememberedTextSize("graph", DEFAULT_GRAPH_TEXT_SIZE),
-                    // Graph is on the plane, Number line a number line, as their tools make them.
-                    display: kind === "numberLine" ? ("numberLine" as const) : ("plane" as const),
-                  })
-                : kind === "geometry"
-                  ? actions.addGeometry({
-                      position,
-                      size,
-                      textSize: rememberedTextSize("geometry", DEFAULT_GEOMETRY_TEXT_SIZE),
-                    })
-                  : kind === "picture"
-                    ? actions.addPicture({ position, size, src: request.src, alt: request.text.trim() })
-                    : kind === "calculator"
-                      ? actions.addObjects([createCalculator({ position })], "Added a calculator")[0]!
-                      : kind === "gridMath"
-                        ? actions.addObjects(
-                            [
-                              createGridMath({
-                                position,
-                                fontSize: rememberedTextSize("equation", DEFAULT_GRID_MATH_FONT_SIZE),
-                              }),
-                            ],
-                            "Added grid math",
-                          )[0]!
-                        : kind === "tiles"
-                          ? actions.addObjects([createTiles({ position })], "Added algebra tiles")[0]!
-                          : kind === "system"
-                            ? actions.addSystem({
-                                position,
-                                functions: [request.latex, request.latex2 ?? ""],
-                                fontSize: rememberedTextSize("equation", DEFAULT_EQUATION_FONT_SIZE),
-                              })
-                            : kind === "table"
-                              ? actions.addObjects([
-                                  createTable({
-                                    position,
-                                    fontSize: rememberedTextSize("table", DEFAULT_TABLE_FONT_SIZE),
-                                  }),
-                                ])[0]!
-                              : kind === "frame"
-                                ? actions.addObjects([createFrame({ position, size, label: request.text.trim() })])[0]!
-                                : actions.addShape({ kind, position, size, text: request.text });
-    setAddOpen(false);
-    // Wait for the dialog to close (and the page to stop being inert) before moving focus.
-    requestAnimationFrame(() => {
-      setFocusRequest({ id: obj.id, seq: Date.now() });
-      canvas.current?.scrollToObjects([obj.id]);
-    });
+        ? actions.addText({ text: "", position, fontSize: rememberedTextSize("text", DEFAULT_FONT_SIZE) })
+        : kind === "calculator"
+          ? actions.addObjects([createCalculator({ position })], "Added a calculator")[0]!
+          : kind === "gridMath"
+            ? actions.addObjects(
+                [createGridMath({ position, fontSize: rememberedTextSize("equation", DEFAULT_GRID_MATH_FONT_SIZE) })],
+                "Added grid math",
+              )[0]!
+            : kind === "tiles"
+              ? actions.addObjects([createTiles({ position })], "Added algebra tiles")[0]!
+              : kind === "table"
+                ? actions.addObjects([
+                    createTable({ position, fontSize: rememberedTextSize("table", DEFAULT_TABLE_FONT_SIZE) }),
+                  ])[0]!
+                : kind === "frame"
+                  ? actions.addObjects([createFrame({ position, size, label: "" })])[0]!
+                  : actions.addShape({ kind, position, size, text: "" });
+    show(obj, kind === "text" || kind === "table" || kind === "gridMath");
   };
 
   const onImport = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -1716,7 +1704,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   const cornersBesideDock = wideScreen && buttonSize === "compact";
   const panelButton = useRef<HTMLButtonElement>(null);
   const dock = (
-    <ToolDock tool={shownTool} onTool={chooseTool} onAdd={openAdd} canvasReady={canvasReady} inert={covered} />
+    <ToolDock tool={shownTool} onTool={chooseTool} onAdd={addFromMenu} canvasReady={canvasReady} inert={covered} />
   );
 
   /** The top bar's Board panel button: opens the panel (on the tab it was on) or closes it. */
@@ -2333,7 +2321,6 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
         onPrint={doPrint}
         pageCount={pages.length}
       />
-      <AddObjectDialog open={addOpen} onClose={() => setAddOpen(false)} onAdd={onAdd} defaultPosition={addPosition} />
       <SettingsDialog
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}

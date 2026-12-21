@@ -14,3 +14,4 @@ export { CloseButton, type CloseButtonProps } from "./CloseButton";
 export { Tabs, type TabOption, type TabsProps } from "./Tabs";
 export { tabId, tabPanelId } from "./tabIds";
 export { Section, type SectionProps } from "./Section";
+export { SearchMenu, type SearchMenuGroup, type SearchMenuOption, type SearchMenuProps } from "./SearchMenu";

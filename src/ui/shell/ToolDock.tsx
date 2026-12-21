@@ -1,6 +1,8 @@
 import { Plus } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useSettings } from "../../settings/settings";
+import { AddMenu } from "../AddMenu";
+import type { AddItem } from "../addObject";
 import { ToolButton } from "../base";
 import { ISLAND } from "../base/styles";
 import { TOOL_INFO, type AppTool } from "../tools";
@@ -16,7 +18,8 @@ const WRITING: readonly AppTool[] = ["text", "formula"];
 export interface ToolDockProps {
   tool: AppTool;
   onTool(tool: AppTool): void;
-  onAdd(): void;
+  /** Something chosen from the Add menu (the + button). */
+  onAdd(item: AddItem): void;
   canvasReady: boolean;
   inert?: boolean;
 }
@@ -32,6 +35,10 @@ export function ToolDock({ tool, onTool, onAdd, canvasReady, inert }: ToolDockPr
   const letters = useSettings((s) => s.letterShortcuts);
   const workspace = workspaceOf(useSettings((s) => s.workspace));
   const nav = useRef<HTMLElement>(null);
+  // The + button's Add menu: a searchable menu above it.
+  const addButton = useRef<HTMLButtonElement>(null);
+  const [addOpen, setAddOpen] = useState(false);
+  const addMenuId = useId();
   const others = workspaceTools(workspace.id);
   const inline = others.filter((t) => !isShapeTool(t));
   const hasShapes = others.some(isShapeTool);
@@ -115,9 +122,22 @@ export function ToolDock({ tool, onTool, onAdd, canvasReady, inert }: ToolDockPr
           label="Add object"
           icon={<Plus size={20} />}
           pressed={null}
-          onSelect={onAdd}
-          aria-haspopup="dialog"
+          onSelect={() => setAddOpen((was) => !was)}
+          ref={addButton}
+          aria-haspopup="listbox"
+          aria-expanded={addOpen}
+          aria-controls={addOpen ? addMenuId : undefined}
           className="shrink-0"
+        />
+        <AddMenu
+          open={addOpen}
+          anchor={addButton}
+          id={addMenuId}
+          onClose={(returnFocus) => {
+            setAddOpen(false);
+            if (returnFocus) addButton.current?.focus();
+          }}
+          onChoose={onAdd}
         />
       </div>
     </nav>

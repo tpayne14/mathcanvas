@@ -55,3 +55,23 @@ export function boardSize(width: number, height: number): { width: number; heigh
   const scale = Math.min(1, BOARD_FIT.width / width, BOARD_FIT.height / height);
   return { width: Math.round(width * scale), height: Math.round(height * scale) };
 }
+
+/**
+ * Opens the browser's own file chooser for a picture (the Add menu's Picture) and gives the file chosen to `onFile`.
+ * A chooser can only be opened from a press or a key, so call this from one. Cancelling the chooser does nothing.
+ */
+export function pickPictureFile(onFile: (file: File) => void): void {
+  const input = document.createElement("input");
+  input.type = "file";
+  input.accept = "image/*";
+  input.hidden = true;
+  input.setAttribute("aria-label", "Picture file");
+  input.addEventListener("change", () => {
+    const file = input.files?.[0];
+    input.remove();
+    if (file) onFile(file);
+  });
+  input.addEventListener("cancel", () => input.remove());
+  document.body.append(input);
+  input.click();
+}
