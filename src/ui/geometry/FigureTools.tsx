@@ -13,55 +13,88 @@ import {
   sidesCross,
 } from "../../math/geoMeasure";
 import { parseAngle } from "../../math/geoSolve";
-import { TRIANGLE_EXTRAS, type TriangleExtra } from "../../math/geoConstruct";
 import { parseScale } from "../../math/normalize";
 import type { Transform } from "../../math/geoTransform";
 import { parseTypedNumber } from "../../math/format";
-import { Button, ToggleButton } from "../base";
+import { Button } from "../base";
 import { FIELD_LOOK, FIELD_SIZE, NumberField } from "../fields";
-import { UNIT_OPTIONS } from "./units";
 
 const INPUT = `${FIELD_SIZE} w-20 ${FIELD_LOOK}`;
 const SELECT = `${FIELD_SIZE} max-w-full ${FIELD_LOOK}`;
 
-/** A folded part of a shape's options: its heading opens it (native, so Enter and Space work). */
+/** A labeled part of the Exact panel: a heading, then its fields. */
 function Section({ title, children, testId }: { title: string; children: ReactNode; testId: string }) {
+  const id = useId();
   return (
-    <details
-      className="group rounded-(--mc-radius) border-(length:--mc-border-width) border-solid border-border"
-      data-testid={testId}
-    >
-      <summary className="flex min-h-(--mc-size-target) cursor-pointer items-center px-2 font-semibold">
+    <section aria-labelledby={id} className="flex flex-col gap-2" data-testid={testId}>
+      <h4 id={id} className="text-(length:--mc-text-base) font-bold">
         {title}
-      </summary>
-      <div className="flex flex-col gap-2 p-2 pt-0">{children}</div>
-    </details>
+      </h4>
+      {children}
+    </section>
+  );
+}
+
+/** Scale by a typed factor ("2", "1/2"): its field, what's wrong with it, and Scale. */
+export function ScaleSection({ onScale }: { onScale(typed: string): string | null }) {
+  const id = useId();
+  const errorId = useId();
+  const [scaleBy, setScaleBy] = useState("2");
+  const [error, setError] = useState("");
+  return (
+    <Section title="Scale" testId="scale-section">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          setError(onScale(scaleBy) ?? "");
+        }}
+        className="flex flex-wrap items-end gap-2"
+      >
+        <div className="flex flex-col gap-1">
+          <label htmlFor={id} className="text-sm font-semibold">
+            Scale by
+          </label>
+          <input
+            id={id}
+            className={INPUT}
+            inputMode="decimal"
+            autoComplete="off"
+            value={scaleBy}
+            aria-describedby={error ? errorId : undefined}
+            aria-invalid={error ? true : undefined}
+            onChange={(e) => {
+              setScaleBy(e.target.value);
+              setError("");
+            }}
+          />
+        </div>
+        <Button type="submit">Scale</Button>
+      </form>
+      {error ? (
+        <p id={errorId} role="alert" className="text-sm font-semibold text-danger">
+          {error}
+        </p>
+      ) : null}
+    </Section>
   );
 }
 
 /**
  * Measures: each polygon's perimeter, area and what its angles add up to (in
- * the geometry's unit), Show the angle sum on it, and the geometry's unit.
+ * the geometry's unit), and a circle's radius to type. (Showing the angle sum and the unit are in the bar's menus.)
  */
 export function MeasuresSection({
   selected,
   byId,
   unit,
-  onUnit,
-  angleSumShown,
-  onAngleSum,
   onRadius,
 }: {
   selected: readonly Figure[];
   byId: ReadonlyMap<string, GeoPoint>;
   unit: LengthUnit | undefined;
-  onUnit(unit: LengthUnit | null): void;
-  angleSumShown: boolean;
-  onAngleSum(on: boolean): void;
   /** A circle's radius typed. */
   onRadius?(figureId: string, radius: number): void;
 }) {
-  const unitId = useId();
   const polygons = selected.filter((f) => f.type === "polygon");
   const circles = selected.filter((f) => f.type === "circle");
   return (
@@ -87,28 +120,6 @@ export function MeasuresSection({
           </p>
         );
       })}
-      {polygons.length ? (
-        <ToggleButton pressed={angleSumShown} className="self-start" onPressedChange={() => onAngleSum(!angleSumShown)}>
-          Show the angle sum
-        </ToggleButton>
-      ) : null}
-      <div className="flex flex-col gap-1">
-        <label htmlFor={unitId} className="text-sm font-semibold">
-          Units (the whole geometry)
-        </label>
-        <select
-          id={unitId}
-          className={SELECT}
-          value={unit ?? ""}
-          onChange={(e) => onUnit(e.target.value === "" ? null : (e.target.value as LengthUnit))}
-        >
-          {UNIT_OPTIONS.map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
-            </option>
-          ))}
-        </select>
-      </div>
     </Section>
   );
 }
@@ -166,7 +177,7 @@ export function HandMarksSection({
     );
   };
   return (
-    <Section title="Arcs and ticks" testId="hand-marks-section">
+    <Section title="Marks by hand" testId="hand-marks-section">
       <p className="text-sm text-muted">
         Give equal angles the same number of arcs, and equal sides the same number of tick marks. Automatic follows the
         shape&apos;s Angles and Equal marks.
@@ -288,7 +299,7 @@ export function TransformSection({
     onTransform({ kind: "translate", dx: x, dy: y }, copy);
   };
   return (
-    <Section title="Turn, flip or slide" testId="transform-section">
+    <Section title="Turn, flip and slide" testId="transform-section">
       <label htmlFor={ids.copy} className="flex min-h-(--mc-size-target) items-center gap-2 text-sm">
         <input
           id={ids.copy}
@@ -432,7 +443,7 @@ export function CornersSection({
   onMove(pointId: string, to: Point): void;
 }) {
   return (
-    <Section title="Coordinates" testId="corners-section">
+    <Section title="Corners" testId="corners-section">
       {figurePoints(figure, byId).map((p) =>
         isGuide(p) ? null : p.rule ? (
           <p key={p.id} className="text-sm">
@@ -499,41 +510,10 @@ function CircleMeasures({
   );
 }
 
-/**
- * A triangle's extras, each a toggle: its centroid, circumcenter, incenter
- * and orthocenter, its medians and altitudes, and squares on its sides.
- */
-export function TriangleSection({
-  has,
-  onToggle,
-}: {
-  /** Which it has now. */
-  has: ReadonlySet<TriangleExtra>;
-  onToggle(extra: TriangleExtra): void;
-}) {
-  return (
-    <Section title="Triangle centers and more" testId="triangle-section">
-      <div className="flex flex-wrap gap-1">
-        {TRIANGLE_EXTRAS.map((x) => (
-          <ToggleButton
-            key={x.id}
-            pressed={has.has(x.id)}
-            title={x.hint}
-            data-extra={x.id}
-            onPressedChange={() => onToggle(x.id)}
-          >
-            {x.label}
-          </ToggleButton>
-        ))}
-      </div>
-    </Section>
-  );
-}
-
 /** Two shapes compared: similar, congruent, or neither and why. */
 export function CompareSection({ sentence }: { sentence: string }) {
   return (
-    <Section title="Compare them" testId="compare-section">
+    <Section title="Compare" testId="compare-section">
       <p className="text-sm" data-testid="comparison">
         {sentence}.
       </p>

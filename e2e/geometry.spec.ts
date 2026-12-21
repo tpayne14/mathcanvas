@@ -6,7 +6,8 @@ import {
   lastAnnouncement,
   openApp,
   outlineItems,
-  openMoreOptions,
+  chooseShapeColor,
+  chooseShapeItem,
   pickShape,
   openSnapPanel,
   zoomSettled,
@@ -208,12 +209,14 @@ test.describe("Geometry mode", () => {
     await page.keyboard.press("Enter");
     const menu = page.getByTestId("figure-menu");
     await expect(menu).toBeVisible();
-    await menu.getByRole("button", { name: "red", exact: true }).click();
+    await chooseShapeColor(menu, "red");
     await expect.poll(() => lastAnnouncement(page)).toBe("Made Triangle ABC red");
-    await openMoreOptions(menu);
-    await menu.getByRole("button", { name: "Filled" }).click();
+    await chooseShapeItem(menu, "Style", "Filled");
     await expect.poll(() => lastAnnouncement(page)).toBe("Filled Triangle ABC");
-    // Escape closes the options and goes back to the shape.
+    // Escape closes the Style menu (it stays open to change more), and again the options, back to the shape.
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await expect(menu.getByTestId("figure-style")).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(menu).toHaveCount(0);
     await expect(whole).toBeFocused();
@@ -389,9 +392,13 @@ test.describe("Geometry mode", () => {
     await openApp(page);
     await newGeometry(page);
     await openSnapPanel(page);
-    await expect(page.getByTestId("geometry-text-size")).toHaveValue("18");
-    await page.getByTestId("geometry-text-size").selectOption("24");
-    await expect(page.getByTestId("geometry-text-size")).toHaveValue("24");
+    await expect(
+      page.getByTestId("geometry-text-size").getByRole("radio", { name: "Medium", exact: true }),
+    ).toBeChecked();
+    await page.getByTestId("geometry-text-size").getByRole("radio", { name: "Large", exact: true }).click();
+    await expect(
+      page.getByTestId("geometry-text-size").getByRole("radio", { name: "Large", exact: true }),
+    ).toBeChecked();
     await page.getByRole("button", { name: "Done" }).click();
     await expect(mode(page)).toHaveCount(0);
 
@@ -405,13 +412,17 @@ test.describe("Geometry mode", () => {
     };
     await startAnother(1);
     await openSnapPanel(page);
-    await expect(page.getByTestId("geometry-text-size")).toHaveValue("24");
-    await page.getByTestId("geometry-text-size").selectOption("14");
+    await expect(
+      page.getByTestId("geometry-text-size").getByRole("radio", { name: "Large", exact: true }),
+    ).toBeChecked();
+    await page.getByTestId("geometry-text-size").getByRole("radio", { name: "Small", exact: true }).click();
     await page.getByRole("button", { name: "Done" }).click();
     await expect(mode(page)).toHaveCount(0);
     await startAnother(1);
     await openSnapPanel(page);
-    await expect(page.getByTestId("geometry-text-size")).toHaveValue("14");
+    await expect(
+      page.getByTestId("geometry-text-size").getByRole("radio", { name: "Small", exact: true }),
+    ).toBeChecked();
   });
 
   test("on a phone the shapes are along the bottom, and it passes axe in the dark theme", async ({

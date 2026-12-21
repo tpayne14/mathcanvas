@@ -120,14 +120,47 @@ export const LINE_TOOL: GeometryToolInfo = { tool: "line", key: "9", icon: ICONS
 /** Measure, after More shapes: 7. */
 export const MEASURE_TOOL: GeometryToolInfo = { tool: "measure", key: "7", icon: ICONS.measure, ...INFO.measure };
 
-/** The Construct button's icon: a side with a line square to it through its middle. */
-export const CONSTRUCT_ICON = icon(
-  <>
-    <path d="M3 18 L21 18" />
-    <path d="M12 21 L12 3" strokeDasharray="3 3" />
-    <circle cx={12} cy={18} r={2.2} fill="currentColor" />
-  </>,
-);
+/** Each construction's own icon: the figure it makes, dashed, on a side or corner. */
+export const CONSTRUCT_ICONS: Record<Construction, ReactNode> = {
+  // A side with a dot halfway along it.
+  midpoint: icon(
+    <>
+      <path d="M3 17 L21 17" />
+      <circle cx={12} cy={17} r={2.6} fill="currentColor" />
+      <path d="M3 13 L3 21 M21 13 L21 21" />
+    </>,
+  ),
+  // A side with a line square to it through its middle.
+  perpendicularBisector: icon(
+    <>
+      <path d="M3 18 L21 18" />
+      <path d="M12 21 L12 3" strokeDasharray="3 3" />
+      <circle cx={12} cy={18} r={2.2} fill="currentColor" />
+    </>,
+  ),
+  // A corner with the ray that halves it.
+  angleBisector: icon(
+    <>
+      <path d="M4 20 L20 20 M4 20 L17 6" />
+      <path d="M4 20 L21 13" strokeDasharray="3 3" />
+    </>,
+  ),
+  // Two lines that never meet.
+  parallel: icon(
+    <>
+      <path d="M3 17 L21 17" />
+      <path d="M3 8 L21 8" strokeDasharray="3 3" />
+    </>,
+  ),
+  // A line and one square to it.
+  perpendicular: icon(
+    <>
+      <path d="M3 18 L21 18" />
+      <path d="M8 21 L8 3" strokeDasharray="3 3" />
+      <path d="M8 14 L12 14 L12 18" strokeWidth={1.8} />
+    </>,
+  ),
+};
 
 export function isConstruction(tool: GeometryTool): tool is Construction {
   return CONSTRUCTIONS.some((c) => c.id === tool);

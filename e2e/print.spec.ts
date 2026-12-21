@@ -66,10 +66,11 @@ test.describe("print or save as PDF", () => {
     await stubPrint(page);
     await twoPages(page);
     await chooseFromMenu(page, "Print or save as PDF");
-    const dialog = page.getByRole("dialog", { name: "Print or save as PDF" });
+    const dialog = page.getByRole("dialog", { name: "Print" });
     await expect(dialog).toBeVisible();
     await expectAccessible(page, testInfo, "print-dialog");
-    await dialog.getByRole("button", { name: /^All pages/ }).click();
+    await dialog.getByRole("radio", { name: /^All pages/ }).click();
+    await dialog.getByRole("button", { name: "Print", exact: true }).click();
     await expect.poll(() => prints(page)).toBe(1);
     await expect(root(page).locator("section.print-page")).toHaveCount(2);
     await expect(root(page).locator(".print-footer").first()).toHaveText("Page 1, page 1 of 2");
@@ -116,7 +117,7 @@ test.describe("print or save as PDF", () => {
     await page.keyboard.type("print or save as pdf");
     await expect(page.getByRole("listbox", { name: "Things to do" }).getByRole("option").first()).toBeVisible();
     await page.keyboard.press("Enter");
-    await expect(page.getByRole("dialog", { name: "Print or save as PDF" })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "Print" })).toBeVisible();
     await expect.poll(() => lastAnnouncement(page)).toBeDefined();
   });
 });
@@ -134,11 +135,13 @@ test.describe("print as a worksheet", () => {
     await page.getByTestId("pages-panel").getByRole("button", { name: "Add a page", exact: true }).click();
     await addWithKeyboard(page, { kind: "Text", text: "teacher question two", x: 100, y: 100 });
 
-    await chooseFromMenu(page, "Print as a worksheet");
-    const dialog = page.getByRole("dialog", { name: "Print as a worksheet" });
+    await chooseFromMenu(page, "Print or save as PDF");
+    const dialog = page.getByRole("dialog", { name: "Print" });
     await expect(dialog).toBeVisible();
+    await dialog.getByRole("switch", { name: "Blank worksheet" }).click();
     await expectAccessible(page, testInfo, "print-worksheet-dialog");
-    await dialog.getByRole("button", { name: /^All pages/ }).click();
+    await dialog.getByRole("radio", { name: /^All pages/ }).click();
+    await dialog.getByRole("button", { name: "Print", exact: true }).click();
     await expect.poll(() => prints(page)).toBe(1);
     await expect(root(page).locator(".print-name-line")).toHaveCount(2);
     await expect(root(page).locator(".print-name-line").first()).toContainText("Name");
@@ -178,7 +181,9 @@ test.describe("print as a worksheet", () => {
     await page.keyboard.type("print as a worksheet");
     await expect(page.getByRole("listbox", { name: "Things to do" }).getByRole("option").first()).toBeVisible();
     await page.keyboard.press("Enter");
-    await expect(page.getByRole("dialog", { name: "Print as a worksheet" })).toBeVisible();
+    const sheet = page.getByRole("dialog", { name: "Print" });
+    await expect(sheet).toBeVisible();
+    await expect(sheet.getByRole("switch", { name: "Blank worksheet" })).toBeChecked();
   });
 });
 
@@ -221,9 +226,10 @@ test.describe("what each printed page holds (owner list item 51)", () => {
 
     await chooseFromMenu(page, "Print or save as PDF");
     await page
-      .getByRole("dialog", { name: "Print or save as PDF" })
-      .getByRole("button", { name: /^All pages/ })
+      .getByRole("dialog", { name: "Print" })
+      .getByRole("radio", { name: /^All pages/ })
       .click();
+    await page.getByRole("dialog", { name: "Print" }).getByRole("button", { name: "Print", exact: true }).click();
     await expect.poll(() => prints(page)).toBe(1);
     // The browser takes its snapshot when print() is called: every page's picture has to be in by then.
     const atPrint = await page.evaluate(() => (window as unknown as { __atPrint: string[] }).__atPrint);

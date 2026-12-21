@@ -616,10 +616,41 @@ export async function pickShape(page: Page, shape: string) {
   await page.keyboard.press("Escape");
 }
 
-/** Opens a shape's "More options" panel (the bar under it has the main choices), if it isn't open. */
-export async function openMoreOptions(menu: Locator) {
-  const more = menu.getByRole("button", { name: "More options" });
-  if ((await more.getAttribute("aria-expanded")) !== "true") await more.click();
+/**
+ * Opens one of a shape bar's menus ("Show", "Style" or "Reset") if it isn't open, and gives it. Choosing a Show or Style
+ * item leaves the menu open, so several can be changed in a row.
+ */
+export async function openShapeMenu(menu: Locator, which: "Show" | "Style" | "Reset") {
+  const button = menu.getByTestId(`figure-${which.toLowerCase()}`);
+  if ((await button.getAttribute("aria-expanded")) !== "true") await button.click();
+  return menu.page().getByRole("menu", { name: which });
+}
+
+/** Chooses a color in a shape bar's Color menu. */
+export async function chooseShapeColor(menu: Locator, color: string) {
+  await menu.getByTestId("figure-color").click();
+  await menu.page().getByRole("menuitemcheckbox", { name: color, exact: true }).click();
+}
+
+/** Opens a shape bar's Exact… side panel (what needs typing), if it isn't open, and gives it. */
+export async function openExact(menu: Locator) {
+  const button = menu.getByTestId("figure-exact");
+  if ((await button.getAttribute("aria-expanded")) !== "true") await button.click();
+  const panel = menu.page().getByTestId("figure-exact-panel");
+  await expect(panel).toBeVisible();
+  return panel;
+}
+
+/** Chooses a checkable or one-of item in a shape bar's menu, opening the menu first. */
+export async function chooseShapeItem(menu: Locator, which: "Show" | "Style" | "Reset", item: string | RegExp) {
+  const list = await openShapeMenu(menu, which);
+  const options = { name: item, exact: typeof item === "string" } as const;
+  await list
+    .getByRole("menuitem", options)
+    .or(list.getByRole("menuitemcheckbox", options))
+    .or(list.getByRole("menuitemradio", options))
+    .click();
+  return list;
 }
 
 /** Opens Geometry's "Snap and labels" panel (closed to start with, so the figure has the room), if it isn't open. */
