@@ -13,6 +13,7 @@ import {
   openSettings,
   openDetails,
   openList,
+  openDetailsSection,
 } from "./helpers";
 
 test.describe("keyboard-only use", () => {
@@ -50,6 +51,7 @@ test.describe("keyboard-only use", () => {
 
     // Typed coordinates are the non-drag way to move things.
     await openDetails(page);
+    await openDetailsSection(page, "Position");
     const x = page.getByRole("spinbutton", { name: "X", exact: true });
     await x.focus();
     await page.keyboard.press("ControlOrMeta+A");

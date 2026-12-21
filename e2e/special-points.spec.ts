@@ -1,6 +1,15 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
-import { addWithKeyboard, fakeRecognition, fakeSpeech, lastAnnouncement, openApp, say, openDetails } from "./helpers";
+import {
+  addWithKeyboard,
+  fakeRecognition,
+  fakeSpeech,
+  lastAnnouncement,
+  openApp,
+  say,
+  openDetails,
+  openDetailsSection,
+} from "./helpers";
 
 /** The sound explorer's jumps to intercepts and turning points (roadmap 2.21, Track L step L2). */
 
@@ -32,6 +41,7 @@ test.describe("special points in the sound explorer", () => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Graph", latex: "y=x^2-4x+3" });
     await openDetails(page);
+    await openDetailsSection(page, "Listen and read", { optional: true });
     await slider(page).focus();
     for (const words of [
       "y-intercept at (0, 3)",
@@ -64,6 +74,7 @@ test.describe("special points in the sound explorer", () => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Graph", latex: "y=2x+1" });
     await openDetails(page);
+    await openDetailsSection(page, "Listen and read", { optional: true });
     await slider(page).focus();
     // It starts at 0, which is the y-intercept: "next" says it, "previous" goes left of it.
     await page.keyboard.press("[");
@@ -80,6 +91,7 @@ test.describe("special points in the sound explorer", () => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Graph", latex: "y=x^2-4x+3" });
     await openDetails(page);
+    await openDetailsSection(page, "Listen and read", { optional: true });
     await listen(page).getByRole("button", { name: "Next special point" }).click();
     await expect(slider(page)).toHaveAttribute("aria-valuetext", "y-intercept at (0, 3)");
     await listen(page).getByRole("button", { name: "Next special point" }).click();
@@ -95,6 +107,7 @@ test.describe("special points in the sound explorer", () => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Graph", latex: "y=x^2-4x+3" });
     await openDetails(page);
+    await openDetailsSection(page, "Listen and read", { optional: true });
     await slider(page).focus();
     await talk(page, "next special point");
     await expect(slider(page)).toHaveAttribute("aria-valuetext", "y-intercept at (0, 3)");
@@ -111,6 +124,7 @@ test.describe("special points in the sound explorer", () => {
     await expect.poll(() => lastAnnouncement(page, "assertive")).toContain("Select a graph");
     await addWithKeyboard(page, { kind: "Graph", latex: "y=1/x" });
     await openDetails(page);
+    await openDetailsSection(page, "Listen and read", { optional: true });
     await expect(listen(page).getByText("No intercepts or turning points in view.")).toBeVisible();
   });
 
@@ -120,6 +134,7 @@ test.describe("special points in the sound explorer", () => {
     await addWithKeyboard(page, { kind: "Number line", latex: "x>3" });
     await talk(page, "play the sound");
     await openDetails(page);
+    await openDetailsSection(page, "Listen and read", { optional: true });
     await expect(listen(page).getByRole("button", { name: "Stop function 1" })).toBeVisible();
   });
   test("a number line can be stepped along and jumped across by keyboard", async ({ page }) => {
@@ -127,6 +142,7 @@ test.describe("special points in the sound explorer", () => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Number line", latex: "x>3" });
     await openDetails(page);
+    await openDetailsSection(page, "Listen and read", { optional: true });
     const slider = listen(page).getByTestId("number-line-explore");
     await slider.focus();
     await slider.press("]");

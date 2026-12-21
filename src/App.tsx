@@ -67,6 +67,7 @@ import { downloadDocument, parseDocumentFile } from "./persistence/file";
 import {
   rememberedTextSize,
   rememberTextSize,
+  setDetailsSection,
   useApplySettings,
   useMediaQuery,
   type BoardPanelState,
@@ -76,7 +77,7 @@ import {
 import { AddObjectDialog, type AddRequest } from "./ui/AddObjectDialog";
 import { LinkGraphDialog } from "./ui/LinkGraphDialog";
 import { ConnectDialog } from "./ui/ConnectDialog";
-import { Inspector } from "./ui/Inspector";
+import { DetailsName, Inspector } from "./ui/Inspector";
 import { type MenuItem } from "./ui/MainMenu";
 import { templateInfo } from "./doc/templates";
 import { BackgroundList } from "./ui/BackgroundList";
@@ -664,6 +665,7 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
   /** The board's "Add link" (its right-click menu, Ctrl + K): the object's Link field in the details panel. */
   const editLink = (id: ObjectId) => {
     actions.select([id]);
+    setDetailsSection("links", true);
     focusInSidebar(() => document.querySelector<HTMLInputElement>('[data-testid="link-details"] input'));
   };
 
@@ -1220,8 +1222,10 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
       e.stopPropagation();
       const { selection, doc: current } = store.getState();
       const chosen = selection.map((id) => current.objects[id]).filter((o): o is DocObject => Boolean(o));
-      if (chosen.length === 1 && canLink(chosen[0]!)) focusInSidebar(() => linkField.current);
-      else if (chosen.length === 1)
+      if (chosen.length === 1 && canLink(chosen[0]!)) {
+        setDetailsSection("links", true);
+        focusInSidebar(() => linkField.current);
+      } else if (chosen.length === 1)
         announce(`${displayName(chosen[0]!)} can't have a link. Text, shapes, drawings and pictures can.`);
       else
         announce(
@@ -2049,7 +2053,10 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                       />
                     ) : undefined
                   }
-                  onLink={() => focusInSidebar(() => linkField.current)}
+                  onLink={() => {
+                    setDetailsSection("links", true);
+                    focusInSidebar(() => linkField.current);
+                  }}
                   onCommand={(text) => runTypedCommand(text)}
                   onFontSize={(id, size) => actions.setFontSize(id, size)}
                   onFontSizes={(sizes) =>
@@ -2238,21 +2245,33 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
                     />
                   </>
                 }
+                name={
+                  selectedObjects.length === 1 ? (
+                    <DetailsName
+                      obj={selectedObjects[0]!}
+                      actions={actions}
+                      registerNameField={(el) => {
+                        nameField.current = el;
+                      }}
+                    />
+                  ) : null
+                }
                 details={
                   <Inspector
                     objects={selectedObjects}
                     actions={actions}
                     dark={resolved.canvasTheme === "dark"}
-                    onShowOnCanvas={(ids) => {
+                    onEdit={(id) => {
+                      if (phone) setPanel(false);
+                      canvas.current?.edit(id);
+                    }}
+                    onShowOnBoard={(ids) => {
                       if (phone) setPanel(false);
                       canvas.current?.scrollToObjects(ids);
                     }}
                     onRead={reader.supported ? (objects) => reader.read(textForObjects(objects, doc)) : undefined}
                     registerFirstField={(el) => {
                       firstField.current = el;
-                    }}
-                    registerNameField={(el) => {
-                      nameField.current = el;
                     }}
                     registerLinkField={(el) => {
                       linkField.current = el;

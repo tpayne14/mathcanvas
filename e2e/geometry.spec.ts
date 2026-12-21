@@ -13,6 +13,8 @@ import {
   zoomSettled,
   openDetails,
   openList,
+  chooseOption,
+  openDetailsSection,
 } from "./helpers";
 
 const mode = (page: Page) => page.getByTestId("geometry-mode");
@@ -363,12 +365,13 @@ test.describe("Geometry mode", () => {
     await expect.poll(() => lastAnnouncement(page)).toMatch(/^Moved Vertex B of Triangle ABC at \(7, 2.5\)/);
 
     // The background can be dots, a grid or blank: in Geometry mode (on the board, the shapes stand on their own).
-    await details(page).getByLabel("Background").selectOption("dots");
+    await openDetailsSection(page, "Look");
+    await chooseOption(details(page), "Background", "Dots");
     await expect.poll(() => lastAnnouncement(page)).toBe("Made the background of Geometry 1 dots");
     await expect(page.locator("[data-object-id] [data-testid=geometry-dots]")).toHaveCount(0);
 
     // "Geometry mode" opens it again.
-    await details(page).getByRole("button", { name: "Geometry mode" }).click();
+    await details(page).getByRole("button", { name: "Open geometry" }).click();
     await expect(mode(page)).toBeVisible();
     await expect(mode(page).locator("[data-zooming]")).toHaveCount(0);
     await expect(mode(page).getByTestId("geometry-dots")).toHaveCount(1);

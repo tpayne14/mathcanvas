@@ -8,7 +8,8 @@ import { colorName } from "../../doc/palette";
 import type { Graph, GraphLine, NumberLinePiece } from "../../doc/types";
 import { describeLine, describeNumberLinePiece, describeRegion, endOpen, pieceNames } from "../../math/pieces";
 import { Button } from "../base";
-import { NumberField, SelectField } from "../fields";
+import { NumberField } from "../fields";
+import { ChoiceField } from "./ChoiceField";
 import {
   addedLabel,
   movedLabel,
@@ -131,7 +132,7 @@ export function PlanePiecesEditor({ graph, actions }: { graph: Graph; actions: W
                   value={line.b.y}
                   onCommit={(v) => moveEnd(line, "b", "y", v)}
                 />
-                <SelectField
+                <ChoiceField
                   label={`${name}: goes`}
                   value={line.kind}
                   options={[
@@ -140,7 +141,7 @@ export function PlanePiecesEditor({ graph, actions }: { graph: Graph; actions: W
                   ]}
                   onChange={(kind) => edits.restyle(piece, { kind })}
                 />
-                <SelectField
+                <ChoiceField
                   label={`${name}: drawn`}
                   value={line.dashed ? "dashed" : "solid"}
                   options={[
@@ -151,13 +152,13 @@ export function PlanePiecesEditor({ graph, actions }: { graph: Graph; actions: W
                 />
                 {line.kind === "segment" ? (
                   <>
-                    <SelectField
+                    <ChoiceField
                       label={`${name}: first point`}
                       value={endOpen(line, "a") ? "open" : "closed"}
                       options={DOT_OPTIONS}
                       onChange={(look) => edits.restyle(piece, { aOpen: look === "open" })}
                     />
-                    <SelectField
+                    <ChoiceField
                       label={`${name}: second point`}
                       value={endOpen(line, "b") ? "open" : "closed"}
                       options={DOT_OPTIONS}
@@ -165,7 +166,7 @@ export function PlanePiecesEditor({ graph, actions }: { graph: Graph; actions: W
                     />
                   </>
                 ) : null}
-                <SelectField
+                <ChoiceField
                   label={`${name}: color`}
                   value={line.color}
                   options={colorOptions(line.color)}
@@ -218,7 +219,7 @@ export function PlanePiecesEditor({ graph, actions }: { graph: Graph; actions: W
                   step={0.5}
                   onCommit={(y) => edits.move({ ...piece, value: { ...region, at: { ...region.at, y } } })}
                 />
-                <SelectField
+                <ChoiceField
                   label={`${name}: color`}
                   value={region.color}
                   options={colorOptions(region.color)}
@@ -261,7 +262,7 @@ export function PointLookFields({
   const color = point.color ?? "#1e1e1e";
   return (
     <>
-      <SelectField
+      <ChoiceField
         label={`${point.name}: look`}
         value={point.open ? "open" : "closed"}
         options={[
@@ -270,7 +271,7 @@ export function PointLookFields({
         ]}
         onChange={(look) => edits.restyle(piece, { open: look === "open" })}
       />
-      <SelectField
+      <ChoiceField
         label={`${point.name}: color`}
         value={color}
         options={colorOptions(color)}
@@ -286,7 +287,7 @@ export function NumberLinePiecesEditor({ graph, actions }: { graph: Graph; actio
   const names = pieceNames(graph);
   const placed = edits.pieces.numberLinePieces;
   const dot = (label: string, open: boolean, change: (open: boolean) => Restyle, piece: Piece) => (
-    <SelectField
+    <ChoiceField
       label={label}
       value={open ? "open" : "closed"}
       options={DOT_OPTIONS}
@@ -327,7 +328,7 @@ export function NumberLinePiecesEditor({ graph, actions }: { graph: Graph; actio
                 </>
               )}
               {p.kind === "ray" ? (
-                <SelectField
+                <ChoiceField
                   label={`${name}: points`}
                   value={p.toward}
                   options={[
@@ -337,7 +338,7 @@ export function NumberLinePiecesEditor({ graph, actions }: { graph: Graph; actio
                   onChange={(toward) => edits.restyle(piece, { toward })}
                 />
               ) : null}
-              <SelectField
+              <ChoiceField
                 label={`${name}: color`}
                 value={p.color}
                 options={colorOptions(p.color)}

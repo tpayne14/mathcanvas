@@ -13,3 +13,4 @@ export { Tooltip, TOOLTIP_DELAY_MS, type TooltipProps } from "./Tooltip";
 export { CloseButton, type CloseButtonProps } from "./CloseButton";
 export { Tabs, type TabOption, type TabsProps } from "./Tabs";
 export { tabId, tabPanelId } from "./tabIds";
+export { Section, type SectionProps } from "./Section";

@@ -68,7 +68,7 @@ test.describe("the Board panel", () => {
     await rows.first().click();
     await page.keyboard.press("Enter");
     await expect(page.getByRole("tab", { name: "Details" })).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByTestId("details-title")).toHaveText(/Rectangle/);
+    await expect(page.getByTestId("details-title")).toHaveValue(/Rectangle/);
     await expect(page.locator("#details-region").locator("input, textarea, math-field").first()).toBeFocused();
 
     await page.getByRole("button", { name: "Back to list" }).click();

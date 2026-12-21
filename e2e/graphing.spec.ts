@@ -82,7 +82,7 @@ async function newGraphInMode(page: Page, latex = "") {
   const field = page.getByTestId("inline-math");
   await expect(field).toBeFocused();
   if (latex) await page.keyboard.type(latex);
-  await page.getByRole("button", { name: "Interactive graphing" }).click();
+  await page.getByRole("button", { name: "Move points" }).click();
   await expect(mode(page)).toBeVisible();
 }
 
@@ -317,7 +317,7 @@ test.describe("Interactive graphing", () => {
     await openApp(page);
     await newGraph(page, "y=x");
     await openDetails(page);
-    await details(page).getByRole("button", { name: "Interactive graphing" }).click();
+    await details(page).getByRole("button", { name: "Move points" }).click();
     await expect(mode(page)).toBeVisible();
     await expect(tool(page, "select")).toBeFocused();
 
@@ -434,7 +434,7 @@ test.describe("Interactive graphing", () => {
     await page.getByRole("button", { name: "Done" }).click();
     await expect(details(page)).toContainText("Graph showing x from -10 to 10");
     await openDetails(page);
-    await details(page).getByRole("button", { name: "Interactive graphing" }).click();
+    await details(page).getByRole("button", { name: "Move points" }).click();
     await tool(page, "pan").click();
     await drag(page, await at(page, 0, 0), await at(page, -5, 0));
     await expect.poll(() => lastAnnouncement(page)).toMatch(/^Graph now shows x from -?\d/);
@@ -448,7 +448,7 @@ test.describe("Interactive graphing", () => {
     await newGraph(page, "x>3", undefined, "Number line");
     const before = (await mathOnBoard(page).boundingBox())!.height;
     await openDetails(page);
-    await details(page).getByRole("button", { name: "Interactive graphing" }).click();
+    await details(page).getByRole("button", { name: "Move points" }).click();
     await expect(page.getByRole("heading", { name: "Interactive graphing: Number line 1" })).toBeVisible();
     await expect(tool(page, "shade")).toHaveCount(0);
 
@@ -695,7 +695,7 @@ test.describe("Interactive graphing", () => {
       await field.fill(value);
       await field.press("Enter");
     }
-    await details(page).getByRole("button", { name: "Interactive graphing" }).click();
+    await details(page).getByRole("button", { name: "Move points" }).click();
     await expect(mode(page)).toBeVisible();
     // −2 to 2, numbered every 1: a gridline every 0.5 (halfway between numbers), enlarged or not.
     const box = (await page.getByTestId("graphing-plot").boundingBox())!;

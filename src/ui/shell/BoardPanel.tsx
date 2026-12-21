@@ -2,7 +2,6 @@ import { ArrowLeft, Layers } from "lucide-react";
 import { useEffect, useMemo, useRef, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { Button, Drawer, Tabs } from "../base";
 import { tabId, tabPanelId } from "../base/tabIds";
-import { displayName } from "../../doc/naming";
 import type { DocObject } from "../../doc/types";
 import { iconFor } from "../objectIcon";
 
@@ -31,6 +30,8 @@ export function BoardPanel(props: {
   /** The tab's content. */
   list: ReactNode;
   details: ReactNode;
+  /** The selected object's name, edited in place (Details' heading), when one thing is selected. */
+  name?: ReactNode;
   /** Back to list: shows the list again with the selected row focused. */
   onBack(): void;
   /** The panel's button, which gets focus back on closing. */
@@ -135,9 +136,13 @@ export function BoardPanel(props: {
           <span aria-hidden="true" className="flex shrink-0 text-muted">
             {only ? iconFor(only) : <Layers size={18} />}
           </span>
-          <span className="min-w-0 truncate font-bold" data-testid="details-title">
-            {only ? displayName(only) : selected.length > 1 ? `${selected.length} things selected` : "Nothing selected"}
-          </span>
+          {only && props.name ? (
+            props.name
+          ) : (
+            <span className="min-w-0 truncate font-bold" data-testid="details-title">
+              {selected.length > 1 ? `${selected.length} things` : "Nothing selected"}
+            </span>
+          )}
         </div>
         <div id="details-region" className="min-h-0 flex-1 overflow-y-auto">
           {props.details}

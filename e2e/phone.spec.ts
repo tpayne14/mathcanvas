@@ -304,7 +304,7 @@ test.describe("on a phone, with a coarse pointer", () => {
     await page.getByRole("button", { name: "Number line", exact: true }).click();
     await page.mouse.click(195, 300);
     await page.keyboard.type("x>3");
-    await page.getByRole("button", { name: "Interactive graphing" }).tap();
+    await page.getByRole("button", { name: "Move points" }).tap();
     const card = page.getByTestId("graphing-card");
     await expect(card).toBeVisible();
     await page.waitForTimeout(800);
@@ -351,7 +351,7 @@ test.describe("on a phone: tool colors and the graph editor's sections", () => {
     await page.getByRole("button", { name: "Graph", exact: true }).click();
     await page.mouse.click(195, 300);
     await page.keyboard.type("y=x");
-    await page.getByRole("button", { name: "Interactive graphing" }).tap();
+    await page.getByRole("button", { name: "Move points" }).tap();
     const card = page.getByTestId("graphing-card");
     await expect(card).toBeVisible();
     expect(await card.evaluate((el) => getComputedStyle(el).filter)).toContain("invert");

@@ -37,7 +37,7 @@ import {
 } from "../../math/numberLineSound";
 import { speakLatex } from "../../math/speech";
 import { useSettings } from "../../settings/settings";
-import { Button } from "../base";
+import { Button, Switch } from "../base";
 
 /**
  * Hear a graph (SPEC item 12): each function played as a tone whose pitch
@@ -59,18 +59,12 @@ export function GraphSound({ graph }: { graph: Graph }) {
         where it crosses the x-axis. Or step along it with the arrow keys on its slider.
       </p>
       {!supported ? <p className="font-semibold">This browser can't play sounds.</p> : null}
-      <label className="flex min-h-(--mc-size-target) cursor-pointer items-center gap-2">
-        <input
-          type="checkbox"
-          checked={sayPoints}
-          onChange={(e) => update({ sayPoints: e.target.checked })}
-          className="size-5 shrink-0"
-        />
-        <span>
-          Say each point aloud
-          <span className="block text-sm text-muted">Turn off if a screen reader already reads them.</span>
-        </span>
-      </label>
+      <Switch
+        label="Say each point aloud"
+        description="Turn off if a screen reader already reads them."
+        checked={sayPoints}
+        onCheckedChange={(on) => update({ sayPoints: on })}
+      />
       {graph.functions.map((fn, i) => (
         <FunctionSound key={fn.id} graph={graph} fn={fn} index={i} supported={supported} />
       ))}

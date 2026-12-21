@@ -11,6 +11,7 @@ import {
   openSettings,
   selectedIds,
   openDetails,
+  openDetailsSection,
 } from "./helpers";
 
 /**
@@ -132,6 +133,7 @@ test.describe("one System of Equations object", () => {
     await addSystem(page, "3x+2x=10", "y=x", { x: 30, y: 300 });
     await openDetails(page);
     await expect(details(page).getByRole("button", { name: "Start step by step", exact: true })).toBeVisible();
+    await openDetailsSection(page, "Words");
     const words = page.getByTestId("equation-words");
     await expect(words.getByRole("button", { name: "like terms" })).toBeVisible();
     await expect(words.getByRole("button", { name: "coefficient" })).toBeVisible();

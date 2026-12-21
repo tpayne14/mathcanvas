@@ -55,7 +55,7 @@ test("opening Interactive graphing from a graph being edited puts the math keybo
   );
   await expect.poll(visible).toBe(true);
   // A button tapped on an iPhone doesn't take the focus, so the field is still focused as the editor goes.
-  await panel.getByRole("button", { name: "Interactive graphing" }).dispatchEvent("click");
+  await panel.getByRole("button", { name: "Move points" }).dispatchEvent("click");
   await expect(page.getByTestId("interactive-graphing")).toBeVisible();
   await expect.poll(visible, { timeout: 4000 }).toBe(false);
 });

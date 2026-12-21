@@ -71,6 +71,8 @@ export interface SettingsValues {
   sidebarOpen: boolean;
   /** The Board panel (the list and the details of what's on the board): open or not, and which tab it shows. */
   boardPanel: BoardPanelState;
+  /** Details sections the student opened (true) or closed (false), by section name; a section not here is as it starts (Track Q, Q6). */
+  detailsSections: Record<string, boolean>;
   /** The course workspace whose tools the dock shows after the everyday ones ("all": every tool). */
   workspace: string;
   /** Who is using the board: a student (Simple view) or a teacher (Advanced view, and the Class button). */
@@ -216,6 +218,7 @@ const BASE_SETTINGS: Omit<SettingsValues, "profiles" | "activeProfile" | "noProf
   solveHints: true,
   sidebarOpen: false,
   boardPanel: { open: false, tab: "list" },
+  detailsSections: {},
   workspace: "all",
   view: "advanced",
   mode: "student",
@@ -331,7 +334,7 @@ export const useSettings = create<SettingsState>()(
     }),
     {
       name: "mathcanvas-settings",
-      version: 24,
+      version: 25,
       storage: createJSONStorage(() => localStorage),
       migrate: migrateSettings,
       merge: (persisted, current) => ({ ...current, ...(persisted as Partial<SettingsValues>) }),
@@ -539,6 +542,15 @@ export function migrateSettings(persisted: unknown, version: number): Partial<Se
         ? { open: panel.open, tab: panel.tab }
         : DEFAULT_SETTINGS.boardPanel;
   }
+  // Version 25 added which Details sections are open: settings saved before have none. A saved value that isn't a
+  // set of true and false is dropped.
+  if ("detailsSections" in stored) {
+    const saved = stored.detailsSections as unknown;
+    const clean: Record<string, boolean> = {};
+    if (saved && typeof saved === "object" && !Array.isArray(saved))
+      for (const [name, open] of Object.entries(saved)) if (typeof open === "boolean") clean[name] = open;
+    stored.detailsSections = clean;
+  }
   if ("noProfileSettings" in stored) {
     const saved = stored.noProfileSettings as unknown;
     if (saved && typeof saved === "object" && !Array.isArray(saved))
@@ -600,4 +612,10 @@ export function useApplySettings(resolved: ResolvedSettings): void {
     root.style.setProperty("--mc-text-scale", String(resolved.textScale));
     root.style.colorScheme = resolved.theme === "light" ? "light" : "dark";
   }, [resolved.theme, resolved.font, resolved.reducedMotion, resolved.textScale, resolved.buttonSize]);
+}
+
+/** Opens or closes one Details section, and remembers it. */
+export function setDetailsSection(name: string, open: boolean): void {
+  const { detailsSections, update } = useSettings.getState();
+  update({ detailsSections: { ...detailsSections, [name]: open } });
 }

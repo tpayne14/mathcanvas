@@ -9,6 +9,7 @@ import {
   openApp,
   say,
   openDetails,
+  openDetailsSection,
 } from "./helpers";
 
 /**
@@ -28,6 +29,7 @@ test.describe("braille for a formula", () => {
     await openApp(page);
     await formula(page, "\\frac{3}{4}");
     await openDetails(page);
+    await openDetailsSection(page, "Listen and read");
     await section(page).getByRole("button", { name: "Show braille" }).focus();
     await page.keyboard.press("Enter");
     await expect(section(page).getByTestId("braille-cells")).toHaveText(FRACTION);
@@ -42,6 +44,7 @@ test.describe("braille for a formula", () => {
     await openApp(page);
     await formula(page, "x+1");
     await openDetails(page);
+    await openDetailsSection(page, "Listen and read");
     await section(page).getByRole("button", { name: "Show braille" }).click();
     await expect(section(page).getByTestId("braille-cells")).toHaveText("⠭⠬⠂");
   });
@@ -88,6 +91,7 @@ test.describe("braille for a formula", () => {
       await openApp(page);
       await formula(page, "2x+3=7");
       await openDetails(page);
+      await openDetailsSection(page, "Listen and read");
       await section(page).getByRole("button", { name: "Show braille" }).click();
       await expect(section(page).getByTestId("braille-cells")).toBeVisible();
       await expectAccessible(page, testInfo, `braille-${theme}`);

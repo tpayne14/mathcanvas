@@ -109,7 +109,7 @@ test.describe("Geometry: on the board, sizes, lines, marks and text", () => {
     await expect(onBoard(page).getByTestId("side-length")).toHaveCount(3);
 
     // Emptied in Geometry mode and left, it's removed, as an undo step of its own.
-    await page.getByRole("button", { name: "Geometry mode" }).click();
+    await page.getByRole("button", { name: "Open geometry" }).click();
     await expect(mode(page)).toBeVisible();
     await expect(mode(page).locator("[data-zooming]")).toHaveCount(0);
     await handle(page, /^Triangle ABC, the whole shape/).focus();
@@ -276,9 +276,10 @@ test.describe("Geometry: on the board, sizes, lines, marks and text", () => {
     await page.getByRole("button", { name: "Done" }).click();
     await expect(onBoard(page).locator("text", { hasText: /^A$/ })).toHaveAttribute("font-size", "24");
     await openDetails(page);
-    const details = page.getByRole("combobox", { name: "Text size" });
-    await expect(details).toHaveValue("24");
-    await details.selectOption({ label: "Small" });
+    await expect(page.getByTestId("text-size-value")).toHaveText("Large");
+    await page.getByRole("button", { name: "Smaller text size" }).click();
+    await page.getByRole("button", { name: "Smaller text size" }).click();
+    await expect(page.getByTestId("text-size-value")).toHaveText("Small");
     await expect(onBoard(page).locator("text", { hasText: /^A$/ })).toHaveAttribute("font-size", "14");
   });
 

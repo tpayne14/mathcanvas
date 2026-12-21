@@ -14,6 +14,7 @@ import {
   openList,
   outlineItems,
   sceneElements,
+  openDetailsSection,
 } from "./helpers";
 
 test.describe("links", () => {
@@ -80,6 +81,7 @@ test.describe("links", () => {
     await page.reload();
     await outlineItems(page).first().click();
     await openDetails(page);
+    await openDetailsSection(page, "Links");
     await expect(page.getByTestId("open-link")).toHaveAttribute("href", "https://example.com/math");
     await page.locator("#details-region").getByRole("button", { name: "Remove link" }).click();
     await expect.poll(() => lastAnnouncement(page)).toBe("Removed the link from Rectangle 1");

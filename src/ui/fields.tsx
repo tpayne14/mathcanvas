@@ -139,6 +139,7 @@ export function NumberField(
     max?: number;
     step?: number;
     hint?: string;
+    inputRef?: (el: HTMLInputElement | null) => void;
   } & Pick<InputHTMLAttributes<HTMLInputElement>, "inputMode">,
 ) {
   const shown = String(Math.round(props.value * 100) / 100);
@@ -151,6 +152,7 @@ export function NumberField(
       {({ inputId, hintId }) => (
         <input
           id={inputId}
+          ref={props.inputRef}
           type="number"
           inputMode={props.inputMode ?? "decimal"}
           className={INPUT}
@@ -200,5 +202,55 @@ export function SelectField<T extends string>(props: {
         </select>
       )}
     </FieldShell>
+  );
+}
+
+/**
+ * A name edited in place, styled as the heading of a panel (Details' header, Track Q, Q6): a text field with no box
+ * until it has focus or the pointer is over it, so it reads as a title and is still plainly a field. Its value only
+ * reaches the document on Enter or leaving the field (one undo step); Escape puts back what was there.
+ */
+export function HeadingField(props: {
+  label: string;
+  value: string;
+  placeholder?: string;
+  /** Said after the label by a screen reader. */
+  hint?: string;
+  onCommit(value: string): void;
+  inputRef?: (el: HTMLInputElement | null) => void;
+  maxLength?: number;
+  testId?: string;
+}) {
+  const field = useCommitted(props.value, props.onCommit);
+  const hintId = useId();
+  return (
+    <>
+      <input
+        ref={(el) => props.inputRef?.(el)}
+        type="text"
+        aria-label={props.label}
+        data-testid={props.testId}
+        aria-describedby={props.hint ? hintId : undefined}
+        maxLength={props.maxLength}
+        placeholder={props.placeholder}
+        value={field.value}
+        onFocus={field.onFocus}
+        onChange={field.onChange}
+        onBlur={field.onBlur}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") field.finish();
+          if (e.key === "Escape" && field.value !== props.value) {
+            field.cancel();
+            e.stopPropagation();
+          }
+        }}
+        className="min-h-(--mc-size-target) min-w-0 flex-1 rounded-(--mc-radius) border-(length:--mc-border-width) border-solid border-transparent bg-transparent px-2 py-1 text-(length:--mc-text-lg) font-bold text-fg placeholder:text-muted hover:border-border focus-visible:border-border focus-visible:bg-bg focus-visible:outline-(length:--mc-focus-width) focus-visible:outline-offset-(--mc-focus-offset) focus-visible:outline-focus focus-visible:outline-solid"
+      />
+      {props.hint ? (
+        <span id={hintId} className="sr-only">
+          {props.hint}
+        </span>
+      ) : null}
+    </>
   );
 }

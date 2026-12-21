@@ -4,7 +4,7 @@ import { frameContents, frameOf, framesOf } from "../../doc/frames";
 import { displayName } from "../../doc/naming";
 import type { DocObject, Frame, ObjectId, WorkspaceDocument } from "../../doc/types";
 import { Button } from "../base";
-import { SelectField } from "../fields";
+import { ChoiceField } from "./ChoiceField";
 
 /**
  * What's in a frame, each with a button to take it out, and a button to select
@@ -72,7 +72,7 @@ export function FrameChoice({
   const frames = framesOf(doc);
   if (frames.length === 0) return null;
   return (
-    <SelectField<string>
+    <ChoiceField<string>
       label="Frame"
       value={frameOf(doc, obj)?.id ?? NO_FRAME}
       options={[

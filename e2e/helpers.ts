@@ -267,6 +267,32 @@ export async function openDetails(page: Page) {
   await openBoardPanel(page, "Details");
 }
 
+/**
+ * Opens one of the Details tab's collapsible sections (Look, Words, Listen and read, Links or Position) if it is
+ * shut, and returns it (Track Q, Q6). Open the Details tab first.
+ */
+export async function openDetailsSection(page: Page, name: string, options: { optional?: boolean } = {}) {
+  const header = page.locator("#details-region").getByRole("button", { name, exact: true });
+  if (options.optional && (await header.count()) === 0) return header;
+  if ((await header.getAttribute("aria-expanded")) === "false") await header.click();
+  return header;
+}
+
+/**
+ * Chooses one of the choices of a Details field that used to be a native select: a segmented control (a radio group
+ * named by the label) or a menu button named "Label: current value" that opens a menu of radio items.
+ */
+export async function chooseOption(scope: Page | Locator, label: string, option: string | RegExp) {
+  const radios = scope.getByRole("radiogroup", { name: label, exact: true });
+  if ((await radios.count()) > 0) {
+    await radios.getByRole("radio", { name: option, exact: typeof option === "string" }).click();
+    return;
+  }
+  await scope.getByRole("button", { name: new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}:`) }).click();
+  const page = "page" in scope && typeof scope.page === "function" ? scope.page() : (scope as Page);
+  await page.getByRole("menuitemradio", { name: option, exact: typeof option === "string" }).click();
+}
+
 export function outlineItems(page: Page) {
   return page.getByRole("listbox", { name: /Outline/ }).getByRole("option");
 }

@@ -1,6 +1,15 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
-import { addWithKeyboard, expectAccessible, fakeRecognition, fakeSpeech, openApp, say, openDetails } from "./helpers";
+import {
+  addWithKeyboard,
+  expectAccessible,
+  fakeRecognition,
+  fakeSpeech,
+  openApp,
+  say,
+  openDetails,
+  openDetailsSection,
+} from "./helpers";
 
 /** The glossary (roadmap 2.20, Track K step K3): opened four ways, a word at a time, with a picture and Read aloud. */
 
@@ -79,6 +88,7 @@ test.describe("glossary", () => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Formula", latex: "3x+2x=10" });
     await openDetails(page);
+    await openDetailsSection(page, "Words");
     const words = page.getByTestId("equation-words");
     await expect(words.getByRole("button", { name: "like terms" })).toBeVisible();
     await expect(words.getByRole("button", { name: "coefficient" })).toBeVisible();

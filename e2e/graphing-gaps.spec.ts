@@ -13,6 +13,7 @@ import {
   say,
   typeMath,
   openDetails,
+  openDetailsSection,
 } from "./helpers";
 
 /** Track C (roadmap 2.11, the graphing gaps): absolute value and ≠ (C1), compound inequalities (C2). */
@@ -64,6 +65,7 @@ test.describe("absolute value", () => {
 
     const explore = listen(page).getByRole("slider", { name: "Explore function 1" });
     await openDetails(page);
+    await openDetailsSection(page, "Listen and read", { optional: true });
     await explore.focus();
     await expect(explore).toHaveAttribute("aria-valuetext", "x is 0, y is 2");
     await page.keyboard.press("ArrowRight");
@@ -94,6 +96,7 @@ test.describe("not equal to", () => {
     // The sound follows the boundary and says it's left out.
     const explore = listen(page).getByRole("slider", { name: "Explore function 1" });
     await openDetails(page);
+    await openDetailsSection(page, "Listen and read", { optional: true });
     await explore.focus();
     await expect(explore).toHaveAttribute(
       "aria-valuetext",
@@ -137,6 +140,7 @@ test.describe("compound inequalities", () => {
     // Two tones where the sound is: a boundary above and a boundary below.
     const explore = listen(page).getByRole("slider", { name: "Explore function 1" });
     await openDetails(page);
+    await openDetailsSection(page, "Listen and read", { optional: true });
     await explore.focus();
     await expect(explore).toHaveAttribute("aria-valuetext", "x is 0, y is -4 or 4");
     await expectAccessible(page, testInfo, "compound-and");
@@ -240,6 +244,7 @@ test.describe("piecewise functions", () => {
     // The sound says which end is which at the jump.
     const explore = listen(page).getByRole("slider", { name: "Explore function 1" });
     await openDetails(page);
+    await openDetailsSection(page, "Listen and read", { optional: true });
     await explore.focus();
     await expect(explore).toHaveAttribute(
       "aria-valuetext",

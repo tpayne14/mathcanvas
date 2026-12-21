@@ -23,6 +23,8 @@ import {
   openSettings,
   openDetails,
   openList,
+  chooseOption,
+  openDetailsSection,
 } from "./helpers";
 
 function details(page: Page) {
@@ -46,7 +48,7 @@ test.describe("equations", () => {
 
     // LaTeX and MathJSON are shown on request.
     await openDetails(page);
-    await page.getByText("Show LaTeX and MathJSON").click();
+    await openDetailsSection(page, "Listen and read");
     await expect(page.getByTestId("latex-source")).toHaveText("x^2+3x=10");
     await expect(page.getByTestId("mathjson-source")).toContainText('"Power","x",2');
 
@@ -69,7 +71,8 @@ test.describe("equations", () => {
     await expect.poll(async () => (await drawnObjects(page)).length).toBe(1);
     const before = (await drawnObjects(page))[0]!.height;
     await openDetails(page);
-    await page.getByRole("combobox", { name: "Equation size" }).selectOption("64");
+    for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "Larger equation size" }).click();
+    await expect(page.getByTestId("text-size-value")).toHaveText("64");
     await expect.poll(async () => (await drawnObjects(page))[0]!.height).toBeGreaterThan(before * 1.5);
   });
 });
@@ -309,12 +312,11 @@ test.describe("graphs", () => {
     // Line width and number size are in Details now (the graph edit panel has the functions and sliders only).
     await expect(page.getByTestId("graph-edit")).toBeVisible();
     await openDetails(page);
-    const numbers = page.locator("#details-region").getByRole("combobox", { name: "Numbers" });
-    await expect(numbers.locator("option:checked")).toHaveText("Large");
-    await numbers.selectOption({ label: "Largest" });
+    await expect(page.locator("#details-region").getByTestId("text-size-value")).toHaveText("Large");
+    await page.locator("#details-region").getByRole("button", { name: "Larger numbers" }).click();
     await expect.poll(() => lastAnnouncement(page)).toBe("Set the numbers on Graph 1 to Largest");
     await expect(page.locator(".mc-embed [data-axis-number]").first()).toHaveCSS("font-size", "30px");
-    await page.locator("#details-region").getByRole("combobox", { name: "Lines" }).selectOption({ label: "Thickest" });
+    await chooseOption(page.locator("#details-region"), "Lines", "Thickest");
     await expect(page.locator('.mc-graph path[stroke="#1971c2"]').first()).toHaveAttribute("stroke-width", "8px");
   });
 
@@ -679,6 +681,7 @@ test.describe("editing math on the board", () => {
 
     // Tracks grow with the graph: twice as wide, each track gains the extra width.
     await outlineItems(page).first().click();
+    await openDetailsSection(page, "Position");
     const graphWidth = page.getByRole("spinbutton", { name: "Width" });
     await openDetails(page);
     await graphWidth.fill("720");
@@ -752,6 +755,7 @@ test.describe("editing math on the board", () => {
     await openApp(page);
     // Tall enough that the editor can't go above or below it without the board moving.
     await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 60, y: 120 });
+    await openDetailsSection(page, "Position");
     const height = page.getByRole("spinbutton", { name: "Height" });
     await openDetails(page);
     await height.fill("520");
@@ -822,6 +826,7 @@ test.describe("editing math on the board", () => {
   }) => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Graph", latex: "x^2+y^2=25", x: 100, y: 200 });
+    await openDetailsSection(page, "Position");
     const width = page.getByRole("spinbutton", { name: "Width" });
     const height = page.getByRole("spinbutton", { name: "Height" });
     await openDetails(page);
@@ -978,6 +983,7 @@ test.describe("editing math on the board", () => {
     await openApp(page);
     // Room above it for the editor with one function, and below it for a few.
     await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 300, y: 400 });
+    await openDetailsSection(page, "Position");
     const height = page.getByRole("spinbutton", { name: "Height" });
     await openDetails(page);
     await height.fill("150");

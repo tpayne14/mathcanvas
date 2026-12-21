@@ -4,15 +4,27 @@ import type { WorkspaceActions } from "../../doc/actions";
 import { geometryTextSize } from "../../doc/factories";
 import type { GeoBackground, Geometry } from "../../doc/types";
 import { describeFigure, describeVertex, removedLabel } from "../../math/geoDescribe";
-import { textSizeOptions, UNIT_OPTIONS } from "../geometry/units";
+import { UNIT_OPTIONS } from "../geometry/units";
+import { GEOMETRY_TEXT_SIZES } from "../../doc/factories";
+import { TextSizeControl } from "./TextSizeControl";
 import { isGuide, removeFigures } from "../../math/geoEdits";
 import { figureName, figurePoints, pointsById } from "../../math/geoMeasure";
 import { Button } from "../base";
-import { NumberField, SelectField } from "../fields";
+import { NumberField } from "../fields";
+import { ChoiceField } from "./ChoiceField";
 import { Switch } from "../base/Switch";
 import { rememberTextSize } from "../../settings/settings";
 
 const ICON = 20;
+
+/** The sizes of a geometry's letters, with the current size too if it's none of them (set in a file). */
+function textSizeChoices(current: number) {
+  const choices: { value: number; label?: string }[] = GEOMETRY_TEXT_SIZES.map((c) => ({
+    value: c.value,
+    label: c.label,
+  }));
+  return choices.some((c) => c.value === current) ? choices : [...choices, { value: current }];
+}
 
 const BACKGROUNDS: { value: GeoBackground; label: string }[] = [
   { value: "grid", label: "Unit grid" },
@@ -20,8 +32,52 @@ const BACKGROUNDS: { value: GeoBackground; label: string }[] = [
   { value: "blank", label: "Blank" },
 ];
 
+/** A geometry's look, in Details' Look section: its background, axes, units and the size of its letters. */
+export function GeometryLook({ geometry, actions }: { geometry: Geometry; actions: WorkspaceActions }) {
+  return (
+    <>
+      <ChoiceField
+        label="Background"
+        hint="In Geometry mode, and on the board when it's shown there."
+        value={geometry.background}
+        options={BACKGROUNDS}
+        onChange={(background) => actions.setGeometryBackground(geometry.id, background)}
+      />
+      <Switch
+        label="Show it on the board"
+        description="Off, the shapes are drawn on their own on the board. On a blank background, this turns on a grid."
+        checked={Boolean(geometry.backgroundOnBoard)}
+        onCheckedChange={(on) => actions.setBackgroundOnBoard(geometry.id, on)}
+        data-testid="geometry-background-on-board"
+      />
+      <Switch
+        label="Bold axes"
+        description="Draw the x and y axes dark and thick, where they're in view."
+        checked={Boolean(geometry.axesBold)}
+        onCheckedChange={(on) => actions.setAxesBold(geometry.id, on)}
+        data-testid="geometry-axes-bold"
+      />
+      <ChoiceField
+        label="Units"
+        value={geometry.lengthUnit ?? ""}
+        options={UNIT_OPTIONS}
+        onChange={(unit) => actions.setLengthUnit(geometry.id, unit === "" ? null : unit)}
+      />
+      <TextSizeControl
+        label="Text size"
+        value={geometryTextSize(geometry)}
+        options={textSizeChoices(geometryTextSize(geometry))}
+        onChange={(size) => {
+          rememberTextSize("geometry", size);
+          actions.setGeometryTextSize(geometry.id, size);
+        }}
+      />
+    </>
+  );
+}
+
 /**
- * A geometry's details: Geometry mode, its background, units and text size, and each shape with its
+ * A geometry's details: Geometry mode, and each shape with its
  * corners' coordinates to type (y going up), so every shape can be placed and
  * reshaped without dragging. Each typed value is one undo step.
  */
@@ -48,46 +104,9 @@ export function GeometryDetails({
           className="self-start"
           ref={registerFirstField}
         >
-          Geometry mode
+          Open geometry
         </Button>
       ) : null}
-      <SelectField
-        label="Background"
-        hint="In Geometry mode, and on the board when it's shown there."
-        value={geometry.background}
-        options={BACKGROUNDS}
-        onChange={(background) => actions.setGeometryBackground(geometry.id, background)}
-      />
-      <Switch
-        label="Show it on the board"
-        description="Off, the shapes are drawn on their own on the board. On a blank background, this turns on a grid."
-        checked={Boolean(geometry.backgroundOnBoard)}
-        onCheckedChange={(on) => actions.setBackgroundOnBoard(geometry.id, on)}
-        data-testid="geometry-background-on-board"
-      />
-      <Switch
-        label="Bold axes"
-        description="Draw the x and y axes dark and thick, where they're in view."
-        checked={Boolean(geometry.axesBold)}
-        onCheckedChange={(on) => actions.setAxesBold(geometry.id, on)}
-        data-testid="geometry-axes-bold"
-      />
-      <SelectField
-        label="Units"
-        value={geometry.lengthUnit ?? ""}
-        options={UNIT_OPTIONS}
-        onChange={(unit) => actions.setLengthUnit(geometry.id, unit === "" ? null : unit)}
-      />
-      <SelectField
-        label="Text size"
-        hint="Its letters and measurements."
-        value={String(geometryTextSize(geometry))}
-        options={textSizeOptions(geometryTextSize(geometry))}
-        onChange={(size) => {
-          rememberTextSize("geometry", Number(size));
-          actions.setGeometryTextSize(geometry.id, Number(size));
-        }}
-      />
       {geometry.figures.length ? null : (
         <p className="text-muted">No shapes yet. Open Geometry mode to add triangles, quadrilaterals and polygons.</p>
       )}

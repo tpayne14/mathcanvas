@@ -1580,15 +1580,20 @@ test.describe("the SVG board", () => {
     await expect.poll(async () => (await cells())?.length).toBe(6);
     await page.keyboard.press("Escape");
 
-    // Its details: rows and columns, and every cell.
+    // Its details: rows and columns, and Edit table.
     await table.focus();
     const details = page.getByTestId("table-details");
     await openDetails(page);
     await details.getByRole("spinbutton", { name: "Rows" }).fill("3");
     await details.getByRole("spinbutton", { name: "Rows" }).press("Enter");
     await expect.poll(async () => (await cells())?.length).toBe(3);
-    await details.getByRole("textbox", { name: "x, row 2" }).fill("0");
-    await details.getByRole("textbox", { name: "x, row 2" }).press("Enter");
+    // The cells are edited on the board: Edit table opens the editor there (the details no longer copy them).
+    await expect(details.getByRole("textbox")).toHaveCount(0);
+    await details.getByRole("button", { name: "Edit table" }).click();
+    await expect(editor.getByRole("textbox", { name: "x, row 2" })).toBeVisible();
+    await editor.getByRole("textbox", { name: "x, row 2" }).fill("0");
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Escape");
     await expect.poll(async () => (await cells())?.[2]?.[0]).toBe("0");
     await expectAccessible(page, testInfo, "table");
   });

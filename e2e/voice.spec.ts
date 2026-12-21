@@ -16,6 +16,7 @@ import {
   watchMicrophone,
   openSettings,
   openDetails,
+  openDetailsSection,
 } from "./helpers";
 
 const mic = (page: Page) => page.getByTestId("mic");
@@ -392,6 +393,7 @@ test.describe("voice commands", () => {
     await talk(page, "play the graph");
     await expect(strip(page)).toContainText("Playing Graph 1: y equals x squared");
     await openDetails(page);
+    await openDetailsSection(page, "Listen and read", { optional: true });
     await expect(page.getByRole("button", { name: "Stop function 1" })).toBeVisible();
     await talk(page, "stop");
     await expect(strip(page)).toContainText("Stopped the graph's sound");

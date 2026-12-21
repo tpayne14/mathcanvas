@@ -16,6 +16,8 @@ import {
   chooseShape,
   openDetails,
   openList,
+  chooseOption,
+  openDetailsSection,
 } from "./helpers";
 
 /**
@@ -288,8 +290,9 @@ test.describe("frames", () => {
     await openList(page);
     await outlineItems(page).nth(1).click();
     await openDetails(page);
-    await expect(page.getByRole("combobox", { name: "Frame" })).toHaveValue(frame!.id);
-    await page.getByRole("combobox", { name: "Frame" }).selectOption({ label: "Not in a frame" });
+    await openDetailsSection(page, "Position");
+    await expect(page.getByRole("button", { name: /^Frame: / })).toBeVisible();
+    await chooseOption(page, "Frame", "Not in a frame");
     await expect.poll(async () => (await frameScene(page)).find((e) => e.type === "embeddable")!.frameId).toBeNull();
     await page.keyboard.press("ControlOrMeta+Z");
     await expect

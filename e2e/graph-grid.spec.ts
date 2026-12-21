@@ -108,7 +108,7 @@ test.describe("graph gridlines", () => {
     await expect.poll(async () => (await grid(graph)).lines).toBeGreaterThan(15);
     const onBoard = await grid(graph);
     await openDetails(page);
-    await page.locator("#details-region").getByRole("button", { name: "Interactive graphing" }).click();
+    await page.locator("#details-region").getByRole("button", { name: "Move points" }).click();
     const plot = page.getByTestId("graphing-plot");
     await expect(plot).toBeVisible();
     // Enlarged to fill the screen: the same gridlines, at every whole number.

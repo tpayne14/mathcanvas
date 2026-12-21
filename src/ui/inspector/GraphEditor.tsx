@@ -27,7 +27,9 @@ import { describeFunction, functionProblem } from "../../math/graph";
 import { showsNumberLine } from "../../math/numberLine";
 import { numberLineRows } from "../../math/numberLineSound";
 import { Button } from "../base";
-import { NumberField, SelectField, TextField } from "../fields";
+import { NumberField, TextField } from "../fields";
+import { ChoiceField } from "./ChoiceField";
+import { TextSizeControl } from "./TextSizeControl";
 import { MathField } from "../math/MathField";
 import { isSquareGraph, makeGraphSquare } from "../math/squareGraph";
 import { GraphSound, NumberLineSound } from "./GraphSound";
@@ -110,14 +112,11 @@ function sizeOptions(choices: readonly { value: number; label: string }[], curre
 export function GraphEditor({
   graph,
   actions,
-  linked = "",
   registerFirstField,
   onInteractive,
 }: {
   graph: Graph;
   actions: WorkspaceActions;
-  /** What equations and tables linked to this graph add to it, in words (empty when none). */
-  linked?: string;
   registerFirstField(el: HTMLElement | null): void;
   /** Opens it in Interactive graphing. */
   onInteractive?(): void;
@@ -129,18 +128,10 @@ export function GraphEditor({
   return (
     <div className="flex flex-col gap-4">
       {onInteractive ? (
-        <Button icon={<Hand size={ICON} />} onClick={onInteractive} className="self-start">
-          Interactive graphing
+        <Button variant="primary" icon={<Hand size={ICON} />} onClick={onInteractive} className="self-start">
+          Move points
         </Button>
       ) : null}
-      <Section title="Linked to this graph" hidden={!linked}>
-        <p className="m-0" data-testid="graph-linked">
-          {linked}.
-        </p>
-        <p className="m-0 text-sm text-muted">
-          To change them, select the equation or table; “Unlink from graph” takes one away.
-        </p>
-      </Section>
       <Section title="Functions">
         {graph.functions.length === 0 ? <p className="text-muted">No functions yet.</p> : null}
         {graph.functions.map((fn, i) => {
@@ -156,7 +147,7 @@ export function GraphEditor({
               />
               <div className="flex flex-wrap items-end gap-2">
                 <div className="min-w-40 flex-1">
-                  <SelectField
+                  <ChoiceField
                     label={`Color of function ${i + 1}`}
                     value={fn.color}
                     options={
@@ -194,15 +185,6 @@ export function GraphEditor({
           ))}
         </Section>
       ) : null}
-
-      <Section
-        title="Listen"
-        hidden={
-          numberLine ? numberLineRows(graph).length === 0 : graph.functions.length === 0 && !graph.plotLines?.length
-        }
-      >
-        {numberLine ? <NumberLineSound graph={graph} /> : <GraphSound graph={graph} />}
-      </Section>
 
       <Section title="Points" hidden={numberLine}>
         {graph.plotPoints.length === 0 ? <p className="text-muted">No points yet.</p> : null}
@@ -334,24 +316,57 @@ export function GraphEditor({
           )}
         </div>
       </Section>
-
-      <Section title="Lines and numbers">
-        <SelectField
-          label="Lines"
-          value={String(graphLineWidth(graph))}
-          options={sizeOptions(GRAPH_LINE_WIDTHS, graphLineWidth(graph))}
-          onChange={(value) => actions.setGraphLook(graph.id, { lineWidth: Number(value) })}
-        />
-        <SelectField
-          label="Numbers"
-          value={String(graphTextSize(graph))}
-          options={sizeOptions(GRAPH_TEXT_SIZES, graphTextSize(graph))}
-          onChange={(value) => {
-            rememberTextSize("graph", Number(value));
-            actions.setGraphLook(graph.id, { textSize: Number(value) });
-          }}
-        />
-      </Section>
     </div>
+  );
+}
+
+/** What equations and tables linked to this graph add to it, in words: Details' Links section. */
+export function GraphLinked({ linked }: { linked: string }) {
+  return (
+    <>
+      <p className="m-0" data-testid="graph-linked">
+        {linked}.
+      </p>
+      <p className="m-0 text-sm text-muted">
+        To change them, select the equation or table; “Unlink from graph” takes one away.
+      </p>
+    </>
+  );
+}
+
+/** What a graph's sound offers: Details' Listen and read section. */
+export function graphHasSound(graph: Graph): boolean {
+  const numberLine = showsNumberLine(graph.display, graph.functions);
+  return numberLine ? numberLineRows(graph).length > 0 : graph.functions.length > 0 || Boolean(graph.plotLines?.length);
+}
+
+export function GraphListen({ graph }: { graph: Graph }) {
+  return showsNumberLine(graph.display, graph.functions) ? (
+    <NumberLineSound graph={graph} />
+  ) : (
+    <GraphSound graph={graph} />
+  );
+}
+
+/** How thick a graph's lines are and how big its numbers: Details' Look section. */
+export function GraphLook({ graph, actions }: { graph: Graph; actions: WorkspaceActions }) {
+  return (
+    <>
+      <ChoiceField
+        label="Lines"
+        value={String(graphLineWidth(graph))}
+        options={sizeOptions(GRAPH_LINE_WIDTHS, graphLineWidth(graph))}
+        onChange={(value) => actions.setGraphLook(graph.id, { lineWidth: Number(value) })}
+      />
+      <TextSizeControl
+        label="Numbers"
+        value={graphTextSize(graph)}
+        options={[...GRAPH_TEXT_SIZES]}
+        onChange={(size) => {
+          rememberTextSize("graph", size);
+          actions.setGraphLook(graph.id, { textSize: size });
+        }}
+      />
+    </>
   );
 }

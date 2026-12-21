@@ -8,6 +8,7 @@ import {
   openApp,
   openSettings,
   openDetails,
+  openDetailsSection,
 } from "./helpers";
 
 /**
@@ -81,6 +82,7 @@ test.describe("Track L with only the keyboard", () => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Graph", latex: "y=x^2-4x+3" });
     await openDetails(page);
+    await openDetailsSection(page, "Listen and read", { optional: true });
     await explorer(page).focus();
     await page.keyboard.press("]");
     await page.keyboard.press("]");
@@ -143,6 +145,7 @@ test.describe("Track L with two switches only", () => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Graph", latex: "y=x^2-4x+3" });
     await openDetails(page);
+    await openDetailsSection(page, "Listen and read", { optional: true });
     await expect(explorer(page)).toBeVisible();
     // Switch scanning on in Settings, keeping the graph selected.
     const settings = await openSettings(page, "Switch scanning");
@@ -192,6 +195,7 @@ test.describe("Track L accessibility", () => {
       await openApp(page);
       await addWithKeyboard(page, { kind: "Graph", latex: "y=x^2-4x+3" });
       await openDetails(page);
+      await openDetailsSection(page, "Listen and read", { optional: true });
       await listen(page).getByTestId("special-next").click();
       await expectAccessible(page, testInfo, `special-points-${theme}`);
       await addWithKeyboard(page, { kind: "Number line", latex: "x>3" });

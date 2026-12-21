@@ -12,6 +12,7 @@ import {
   say,
   selectedIds,
   openDetails,
+  openDetailsSection,
 } from "./helpers";
 
 /** Algebra tiles (roadmap 2.10, Track B step B1): a set of tiles added, changed and read with taps, keys, voice and switches. */
@@ -235,6 +236,7 @@ test.describe("algebra tiles", () => {
     expect((await sets(page))[0]!.pieces).toEqual(before.pieces);
     // Typed coordinates in the details panel, as for every object.
     await openDetails(page);
+    await openDetailsSection(page, "Position");
     const x = page.getByRole("spinbutton", { name: "X", exact: true });
     await x.focus();
     await page.keyboard.press("ControlOrMeta+A");
