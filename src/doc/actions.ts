@@ -203,7 +203,8 @@ export interface WorkspaceActions extends MathActions, FrameActions, GeometryAct
   swapTable(id: ObjectId): boolean;
   setText(id: ObjectId, text: string): boolean;
   rename(id: ObjectId, label: string): boolean;
-  moveTo(id: ObjectId, position: Point): boolean;
+  /** Moves to the position; a coordinate left out stays as the object has it now (so X then Y typed in quick succession both land). */
+  moveTo(id: ObjectId, position: Partial<Point>): boolean;
   moveBy(ids: readonly ObjectId[], dx: number, dy: number): boolean;
   resize(id: ObjectId, size: Size): boolean;
   rotate(id: ObjectId, degrees: number): boolean;
@@ -530,9 +531,10 @@ export function createActions(
       return execute({ type: "update", id, patch: { label: clean } }, said);
     },
 
-    moveTo(id, position) {
+    moveTo(id, at) {
       const obj = get(id);
       if (!obj) return false;
+      let position: Point = { x: at.x ?? obj.position.x, y: at.y ?? obj.position.y };
       // A frame takes what's in it along, as it does on the canvas.
       if (obj.type === "frame") return actions.moveBy([id], position.x - obj.position.x, position.y - obj.position.y);
       // A grid math block lands on its box grid, clear of the other blocks.

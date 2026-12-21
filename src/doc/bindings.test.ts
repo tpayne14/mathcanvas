@@ -42,6 +42,15 @@ describe("edge points", () => {
   });
 });
 
+describe("moving to a typed position", () => {
+  it("keeps the coordinate left out as it is now, so X then Y typed in quick succession both land", () => {
+    const { actions, store } = joined();
+    actions.moveTo("b", { x: 100 });
+    actions.moveTo("b", { y: 200 });
+    expect(store.getState().doc.objects.b!.position).toEqual({ x: 100, y: 200 });
+  });
+});
+
 describe("joined arrows", () => {
   it("follow a shape that moves, in the same undo step", () => {
     const { store, actions, arrow } = joined();

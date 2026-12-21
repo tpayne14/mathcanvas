@@ -339,16 +339,8 @@ export function Inspector({
           <legend className="sr-only">
             {isLine || startsAtPoint(obj) ? "Start point" : "Position (top-left corner)"}
           </legend>
-          <NumberField
-            label="X"
-            value={obj.position.x}
-            onCommit={(x) => actions.moveTo(id, { x, y: obj.position.y })}
-          />
-          <NumberField
-            label="Y"
-            value={obj.position.y}
-            onCommit={(y) => actions.moveTo(id, { x: obj.position.x, y })}
-          />
+          <NumberField label="X" value={obj.position.x} onCommit={(x) => actions.moveTo(id, { x })} />
+          <NumberField label="Y" value={obj.position.y} onCommit={(y) => actions.moveTo(id, { y })} />
         </fieldset>
         {hasSize ? (
           <fieldset className={pointGroup}>

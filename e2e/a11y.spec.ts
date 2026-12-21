@@ -242,6 +242,9 @@ test.describe("axe: the Phase 1 shell", () => {
       await openDetails(page);
       await page.locator("#details-region").getByRole("button", { name: "Start step by step", exact: true }).click();
       await expect(page.getByTestId("solve-steps")).toBeVisible();
+      // The board's handles and ports are hidden while the steps are open (they'd cross the step boxes as the view pans).
+      await expect(page.locator("#canvas-region")).toHaveAttribute("data-object-mode", "");
+      await expect(page.locator("#canvas-region button[data-port]:visible")).toHaveCount(0);
       await expectAccessible(page, testInfo, `solving-in-place-${theme}`);
     });
   }

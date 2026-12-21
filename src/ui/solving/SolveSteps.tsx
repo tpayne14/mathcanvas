@@ -113,6 +113,14 @@ export function SolveSteps({ equation, actions, onClose, canvas, read }: SolveSt
   const hintsOn = useSettings((s) => s.solveHints);
   const zoom = useCanvasZoom((s) => s.zoom);
   const name = displayName(equation);
+  // The board's handles and attachment ports are hidden while the steps are open over the equation, as in the
+  // Geometry and Algebra tiles editors: they would sit on the step boxes (and, while the view pans to show the
+  // steps, cross their buttons).
+  useEffect(() => {
+    const region = document.getElementById("canvas-region");
+    region?.setAttribute("data-object-mode", "");
+    return () => region?.removeAttribute("data-object-mode");
+  }, []);
   const variables = useMemo(() => solvingVariables(latex0), [latex0]);
   const problem = cannotSolve(latex0);
   const [chosen, setChosen] = useState(equation.solving?.variable ?? variables[0] ?? "x");

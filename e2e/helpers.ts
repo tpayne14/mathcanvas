@@ -417,6 +417,34 @@ export async function setPositionWithKeyboard(page: Page, at: { x?: number; y?: 
 }
 
 /**
+ * Puts the board's view back where it was. On a touch screen the math keyboard comes up with a new graph or equation's
+ * field and the app pans the board to keep the field in sight (the view settles within a moment, and how soon the
+ * keyboard arrives depends on how busy the machine is); the typed X and Y are board coordinates, so a test that then
+ * aims at the object's screen position needs the view as it was. The wheel pans it, one pixel per pixel.
+ */
+async function restoreView(page: Page, before: { scrollX: number; scrollY: number }) {
+  const board = (await page.locator("#canvas-region .mc-board").boundingBox())!;
+  // The empty middle of the board's right half, clear of the zoom bar, the dock and the drawer.
+  await page.mouse.move(board.x + board.width * 0.6, board.y + board.height * 0.7);
+  let last = "";
+  await expect
+    .poll(
+      async () => {
+        const now = await boardView(page);
+        const [dx, dy] = [before.scrollX - now.scrollX, before.scrollY - now.scrollY];
+        if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return true;
+        // Only wheel once a pan in progress has stopped, or the two would add up.
+        const here = `${now.scrollX},${now.scrollY}`;
+        if (here === last) await page.mouse.wheel(-dx * now.zoom, -dy * now.zoom);
+        last = here;
+        return false;
+      },
+      { message: "the board's view goes back to where it was" },
+    )
+    .toBe(true);
+}
+
+/**
  * Adds an object through the Add menu using only the keyboard (Track Q, Q10): + opens it, the kind's name is typed
  * in its search box, Enter adds it, `text` or `latex` is typed into what opens, and `x` and `y` are typed into
  * Details, Position.
@@ -426,6 +454,7 @@ export async function addWithKeyboard(
   options: { kind: string; text?: string; latex?: string; x?: number; y?: number },
 ) {
   const kind = ADD_NAMES[options.kind] ?? options.kind;
+  const view = await boardView(page);
   await chooseAdd(page, kind);
   const math = kind === "Equation" || kind === "Graph" || kind === "Number line";
   if (math) {
@@ -451,16 +480,28 @@ export async function addWithKeyboard(
     await page.keyboard.press("Escape");
     await expect(cells).toBeHidden();
   } else if (options.text !== undefined) {
-    // A shape's words: Enter on the selected shape opens them.
+    // A shape's words: Enter on the selected shape opens them. The app hands focus to the new object's row in the List
+    // a few frames after the menu closes (`addFromMenu`); take the board's focus after that, not before, or Enter
+    // lands on the row and opens its Details instead.
+    await page.evaluate(
+      () =>
+        new Promise<void>((done) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+        ),
+    );
     await boardElement(page).focus();
     await page.keyboard.press("Enter");
     await typeIntoBoardText(page, options.text);
   }
-  if (options.x !== undefined || options.y !== undefined) await setPositionWithKeyboard(page, options);
+  if (options.x !== undefined || options.y !== undefined) {
+    await setPositionWithKeyboard(page, options);
+    await restoreView(page, view);
+  }
 }
 
 /** Adds a system of two equations from the Add menu: its two functions are typed where it goes. */
 export async function addSystem(page: Page, first: string, second: string, at?: { x: number; y: number }) {
+  const view = await boardView(page);
   await chooseAdd(page, "System of equations");
   const rows = page.getByTestId("inline-system-row");
   await expect(rows.first()).toBeVisible();
@@ -469,7 +510,10 @@ export async function addSystem(page: Page, first: string, second: string, at?: 
   await typeMath(page, rows.nth(1), second);
   await page.keyboard.press("Enter");
   await expect(rows.first()).toBeHidden();
-  if (at) await setPositionWithKeyboard(page, at);
+  if (at) {
+    await setPositionWithKeyboard(page, at);
+    await restoreView(page, view);
+  }
 }
 
 /**
