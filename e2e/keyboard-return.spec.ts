@@ -38,7 +38,7 @@ test("Return on the math keyboard finishes a new graph's function and closes the
   ).toBeAttached();
 });
 
-test("opening Interactive graphing from a graph being edited puts the math keyboard away", async ({ page }) => {
+test("opening Move points from a graph being edited puts the math keyboard away", async ({ page }) => {
   await openApp(page);
   await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 100, y: 100 });
   const graph = (await mathOnBoard(page).boundingBox())!;
@@ -55,7 +55,7 @@ test("opening Interactive graphing from a graph being edited puts the math keybo
   );
   await expect.poll(visible).toBe(true);
   // A button tapped on an iPhone doesn't take the focus, so the field is still focused as the editor goes.
-  await panel.getByRole("button", { name: "Interactive graphing" }).dispatchEvent("click");
+  await panel.getByRole("button", { name: "Move points" }).dispatchEvent("click");
   await expect(page.getByTestId("interactive-graphing")).toBeVisible();
   await expect.poll(visible, { timeout: 4000 }).toBe(false);
 });

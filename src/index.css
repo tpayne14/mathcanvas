@@ -286,6 +286,12 @@ html[data-motion="reduce"] .mc-dwell-fill {
   display: none;
 }
 
+/* A function row's math field (the floating Functions panel, Details): its placeholder ("Type a function") in the muted text color. */
+.mc-inline-math::part(placeholder) {
+  color: var(--mc-muted);
+  opacity: 1;
+}
+
 /* The slider look (every <input type="range">): a track in `surface-2` with a `border` edge, an `accent` thumb
    with a `bg` ring, in a box at least --mc-size-target tall so the whole row is the target. Tokens only. */
 input[type="range"].mc-range {

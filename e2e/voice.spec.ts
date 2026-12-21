@@ -71,8 +71,10 @@ test.describe("voice input", () => {
     const graph = (await mathOnBoard(page).boundingBox())!;
     await page.mouse.dblclick(graph.x + graph.width * 0.25, graph.y + graph.height * 0.25);
     const panel = page.getByRole("group", { name: "Edit Graph 1" });
-    await panel.getByRole("button", { name: "Add a function" }).click();
+    await expect(panel.getByTestId("graph-function").first()).toBeFocused();
+    // The empty row at the end of the list adds a function when typed into.
     const second = panel.getByTestId("graph-function").nth(1);
+    await second.click();
     await expect(second).toBeFocused();
 
     // Pressing the mic doesn't take focus from the field; the recognizer's
@@ -325,7 +327,8 @@ test.describe("voice commands", () => {
     await talk(page, "plot y equals 2x plus 1");
     const panel = page.getByRole("group", { name: "Edit Graph 1" });
     const rows = panel.getByTestId("graph-function");
-    await expect(rows).toHaveCount(2);
+    // The new function, and the empty row after it.
+    await expect(rows).toHaveCount(3);
     await expect(rows.nth(1)).toBeFocused();
     await expect(rows.nth(1)).toHaveJSProperty("value", "y=2x+1");
 
@@ -337,10 +340,10 @@ test.describe("voice commands", () => {
     await expect(rows.nth(1)).toHaveJSProperty("value", "");
     // "plot" in the editor fills an empty row, and adds a row after a full one.
     await talk(page, "plot y equals 2x plus 1");
-    await expect(rows).toHaveCount(2);
+    await expect(rows).toHaveCount(3);
     await expect(rows.nth(1)).toHaveJSProperty("value", "y=2x+1");
     await talk(page, "plot y equals 5");
-    await expect(rows).toHaveCount(3);
+    await expect(rows).toHaveCount(4);
     await expect(rows.nth(2)).toBeFocused();
     await expect(rows.nth(2)).toHaveJSProperty("value", "y=5");
     await talk(page, "scratch that");

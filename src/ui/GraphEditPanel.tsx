@@ -1,7 +1,7 @@
 import type { MathfieldElement } from "mathlive";
 import { consumePointer } from "./floatingUi";
-import { AudioLines, Minus, MousePointer2, Plus, Square, X } from "lucide-react";
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { AudioLines, Hand, Square } from "lucide-react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { CanvasController } from "../canvas";
 import { createGraphFunction } from "../doc/factories";
 import { displayName } from "../doc/naming";
@@ -9,14 +9,11 @@ import type { Graph, GraphFunction, GraphParameter } from "../doc/types";
 import { playGraph, stopSound, useGraphSound } from "../audio/graphSound";
 import { functionProblem, parametersFor } from "../math/graph";
 import { showsNumberLine } from "../math/numberLine";
-import { plainLetters } from "../math/mathlive-setup";
 import { ADD_FUNCTION_EVENT } from "../voice/voice";
 import { Button, CloseButton } from "./base";
 import { startEditing, stopEditing } from "./canvasEditing";
-import { focusField } from "./focusField";
 import { GAP, makeRoom, placePanel, type Box, type Side } from "./panelPlacement";
-import { manageKeyboard } from "./math/keyboardPolicy";
-import { onVirtualReturn } from "./math/virtualReturn";
+import { FunctionRow } from "./math/FunctionRow";
 import { SliderRow } from "./math/SliderRow";
 
 export interface GraphEditPanelProps {
@@ -55,7 +52,7 @@ function editingArea(): Box {
 }
 
 /**
- * Pressing Add function, a row's remove button or View keeps focus where it is
+ * Pressing a row's buttons or Move points keeps focus where it is
  * until the click lands. Otherwise focus left the math field on the press (its
  * focus ring vanishing) and reached the new row only on release, a flicker.
  */
@@ -68,10 +65,10 @@ const keepFocus = (e: { preventDefault(): void }) => e.preventDefault();
  * clicking away finishes; the change is one undo step.
  */
 export function GraphEditPanel({ graph, canvas, onDone, addFunction, onInteractive }: GraphEditPanelProps) {
+  // The list always ends with one empty row ("Type a function"), which becomes a function once it's typed into.
   const [rows, setRows] = useState<GraphFunction[]>(() => {
     const typed = graph.functions.filter((fn) => fn.latex.trim());
-    if (addFunction) return [...typed, createGraphFunction(addFunction, typed.length)];
-    return graph.functions.length ? [...graph.functions] : [createGraphFunction("", 0)];
+    return withEmptyRow(addFunction ? [...typed, createGraphFunction(addFunction, typed.length)] : typed);
   });
   // The row to focus once it's drawn: the first at the start (or the one added by
   // voice), a new one after "Add function".
@@ -79,7 +76,7 @@ export function GraphEditPanel({ graph, canvas, onDone, addFunction, onInteracti
   // and someone there may only want the other settings (the owner's request). It opens when they touch the field.
   const [focusId, setFocusId] = useState<string | null>(
     () =>
-      (addFunction ? rows.at(-1) : window.matchMedia("(pointer: coarse)").matches ? undefined : rows[0])?.id ?? null,
+      (addFunction ? rows.at(-2) : window.matchMedia("(pointer: coarse)").matches ? undefined : rows[0])?.id ?? null,
   );
   // Sliders moved or typed in the panel, by letter: kept until the edit finishes, like the functions.
   const [moved, setMoved] = useState<Record<string, GraphParameter>>({});
@@ -220,7 +217,14 @@ export function GraphEditPanel({ graph, canvas, onDone, addFunction, onInteracti
     const onAdd = (e: Event) => {
       const latex = (e as CustomEvent<string>).detail;
       const fn = createGraphFunction(latex, latest.current.rows.length);
-      setRows((all) => [...all, fn]);
+      // Empty rows go, except the one being typed or pasted into: what it's given arrives just after this.
+      const active = document.activeElement;
+      setRows((all) =>
+        withEmptyRow([
+          ...all.filter((r) => r.latex.trim() || (active && fields.current.get(r.id)?.contains(active))),
+          fn,
+        ]),
+      );
       setFocusId(fn.id);
     };
     el?.addEventListener(ADD_FUNCTION_EVENT, onAdd);
@@ -244,6 +248,8 @@ export function GraphEditPanel({ graph, canvas, onDone, addFunction, onInteracti
     };
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
+      // Escape in one of a row's menus closes the menu first.
+      if (e.target instanceof Element && e.target.closest("[role=menu]")) return;
       e.preventDefault();
       e.stopPropagation();
       finishRef.current(true);
@@ -300,53 +306,52 @@ export function GraphEditPanel({ graph, canvas, onDone, addFunction, onInteracti
       data-graph-edit=""
       data-floating-bar=""
       {...consumePointer}
-      className="fixed top-0 left-0 z-[7] flex w-[min(23.75rem,calc(100vw-1rem))] flex-col gap-3 rounded-[14px] border border-line bg-bg p-4 text-fg shadow-(--mc-shadow)"
+      className="fixed top-0 left-0 z-[7] flex w-[min(26rem,calc(100vw-1rem))] flex-col gap-3 rounded-[14px] border border-line bg-bg p-4 text-fg shadow-(--mc-shadow)"
       style={{ visibility: "hidden" }}
     >
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-(length:--mc-text-base) font-bold">Functions</h3>
+        <h3 className="text-(length:--mc-text-base) font-bold">{name}</h3>
         <CloseButton shortcut="Esc" data-graph-done="" onMouseDown={keepFocus} onClick={() => finish(true)} />
       </div>
       <div className="flex flex-col gap-2">
-        {rows.map((fn, i) => (
-          <FunctionRow
-            key={fn.id}
-            fn={fn}
-            index={i}
-            summary={summaryOf(fn, draftGraph)}
-            error={Boolean(fn.latex.trim()) && functionProblem(fn.latex, draftGraph) !== ""}
-            placeholder={numberLine ? "x>" : "y="}
-            focusNow={fn.id === focusId}
-            onFocused={() => setFocusId(null)}
-            register={(el) => (el ? fields.current.set(fn.id, el) : fields.current.delete(fn.id))}
-            onInput={(latex) => setRows((all) => all.map((r) => (r.id === fn.id ? { ...r, latex } : r)))}
-            onDash={(dash) => setRows((all) => all.map((r) => (r.id === fn.id ? { ...r, dash } : r)))}
-            onEnter={() => finish(true)}
-            onRemove={() => {
-              const next = rows.filter((r) => r.id !== fn.id);
-              setRows(next);
-              // Keep focus in the panel: on the row that took this one's place, or Add a function.
-              setFocusId(next[Math.min(i, next.length - 1)]?.id ?? null);
-              if (!next.length)
-                requestAnimationFrame(() => panel.current?.querySelector<HTMLElement>("[data-add]")?.focus());
-            }}
-          />
-        ))}
+        {rows.map((fn, i) => {
+          const isNew = i === rows.length - 1 && !fn.latex.trim();
+          const update = (change: Partial<GraphFunction>) =>
+            setRows((all) => withEmptyRow(all.map((r) => (r.id === fn.id ? { ...r, ...change } : r))));
+          return (
+            <FunctionRow
+              key={fn.id}
+              index={i}
+              latex={fn.latex}
+              color={fn.color}
+              dash={fn.dash}
+              isNew={isNew}
+              keepFocus
+              summary={summaryOf(fn, draftGraph)}
+              error={Boolean(fn.latex.trim()) && functionProblem(fn.latex, draftGraph) !== ""}
+              placeholder={isNew ? "Type a function" : numberLine ? "x>" : "y="}
+              focusNow={fn.id === focusId}
+              onFocused={() => setFocusId(null)}
+              register={(el) => (el ? fields.current.set(fn.id, el) : fields.current.delete(fn.id))}
+              onInput={(latex) => update({ latex })}
+              onColor={(color) => update({ color })}
+              onDash={(dash) => update({ dash })}
+              onEnter={() => finish(true)}
+              // The only function can't be deleted, and the empty row has nothing to delete.
+              onDelete={
+                isNew || rows.filter((r) => r.latex.trim()).length < 2
+                  ? undefined
+                  : () => {
+                      const next = withEmptyRow(rows.filter((r) => r.id !== fn.id));
+                      setRows(next);
+                      // Keep focus in the panel: on the row that took this one's place.
+                      setFocusId(next[Math.min(i, next.length - 1)]?.id ?? null);
+                    }
+              }
+            />
+          );
+        })}
       </div>
-      <Button
-        data-add=""
-        variant="quiet"
-        onMouseDown={keepFocus}
-        icon={<Plus size={20} />}
-        className="self-start"
-        onClick={() => {
-          const fn = createGraphFunction("", rows.length);
-          setRows([...rows, fn]);
-          setFocusId(fn.id);
-        }}
-      >
-        Add a function
-      </Button>
       {parameters.length ? (
         <div className="flex flex-col gap-2">
           <div data-testid="graph-sliders" className="flex flex-col gap-1.5 rounded-(--mc-radius-lg) bg-surface p-2">
@@ -376,9 +381,8 @@ export function GraphEditPanel({ graph, canvas, onDone, addFunction, onInteracti
         {onInteractive ? (
           <Button
             onMouseDown={keepFocus}
-            icon={<MousePointer2 size={20} />}
-            aria-label="Interactive graphing"
-            title="Interactive graphing: place points, lines and shading by dragging them onto a bigger graph"
+            icon={<Hand size={20} />}
+            title="Move points: place points, lines and shading by dragging them onto a bigger graph"
             data-graph-interactive=""
             onClick={() => {
               if (finished.current) return;
@@ -386,7 +390,7 @@ export function GraphEditPanel({ graph, canvas, onDone, addFunction, onInteracti
               onInteractive(typedRows(), latest.current.parameters);
             }}
           >
-            Interactive
+            Move points
           </Button>
         ) : null}
       </div>
@@ -394,128 +398,19 @@ export function GraphEditPanel({ graph, canvas, onDone, addFunction, onInteracti
   );
 }
 
+/**
+ * The list as the panel shows it: always ending with one empty row, which becomes a function when typed into (and
+ * never more than one empty row at the end, nor an empty list).
+ */
+function withEmptyRow(list: readonly GraphFunction[]): GraphFunction[] {
+  const rows = [...list];
+  if (!rows.length || rows.at(-1)!.latex.trim()) rows.push(createGraphFunction("", rows.length));
+  while (rows.length > 1 && !rows.at(-1)!.latex.trim() && !rows.at(-2)!.latex.trim()) rows.pop();
+  return rows;
+}
+
 /** What's wrong with a function, if anything. Its description is in the details drawer, not here (the owner's request). */
 function summaryOf(fn: GraphFunction, graph: Graph): string {
   if (!fn.latex.trim()) return "";
   return functionProblem(fn.latex, graph);
-}
-
-function FunctionRow(props: {
-  fn: GraphFunction;
-  index: number;
-  summary: string;
-  /** The summary says what's wrong. */
-  error: boolean;
-  /** Shown in the field while it's empty. */
-  placeholder: string;
-  focusNow: boolean;
-  onFocused(): void;
-  register(el: MathfieldElement | null): void;
-  onInput(latex: string): void;
-  onDash(dash: boolean): void;
-  onEnter(): void;
-  onRemove(): void;
-}) {
-  const { fn, index, summary, focusNow } = props;
-  const field = useRef<MathfieldElement | null>(null);
-  const summaryId = useId();
-  const handlers = useRef(props);
-  useEffect(() => {
-    handlers.current = props;
-  });
-
-  useEffect(() => {
-    const el = field.current;
-    if (!el) return;
-    el.value = fn.latex;
-    handlers.current.register(el);
-    el.placeholder = handlers.current.placeholder;
-    plainLetters(el);
-    const stopKeyboard = manageKeyboard(el);
-    const onInput = () => handlers.current.onInput(el.value);
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Enter" && !e.shiftKey) {
-        e.preventDefault();
-        e.stopPropagation();
-        // A frame later, once the math field has taken in every key typed before Enter.
-        requestAnimationFrame(() => handlers.current.onEnter());
-      }
-    };
-    el.addEventListener("input", onInput);
-    el.addEventListener("keydown", onKeyDown, true);
-    const stopReturn = onVirtualReturn(el, () => handlers.current.onEnter());
-    return () => {
-      stopReturn();
-      stopKeyboard();
-      el.removeEventListener("input", onInput);
-      el.removeEventListener("keydown", onKeyDown, true);
-      handlers.current.register(null);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the field owns its value while editing
-  }, []);
-
-  useEffect(() => {
-    const el = field.current;
-    if (!focusNow || !el) return;
-    // Keeps asking until it has focus (not cancelled here: it stops itself, or when the row goes).
-    focusField(el, () => !el.isConnected);
-    handlers.current.onFocused();
-  }, [focusNow]);
-
-  const { error } = props;
-  return (
-    <div className="flex flex-col gap-1">
-      <div className="flex items-center gap-2">
-        <span aria-hidden="true" className="size-3.5 shrink-0 rounded-full" style={{ background: fn.color }} />
-        <math-field
-          ref={field}
-          aria-label={`Function ${index + 1}`}
-          aria-describedby={summary ? summaryId : undefined}
-          data-testid="graph-function"
-          className="mc-inline-math min-h-(--mc-size-target) min-w-0 flex-1 rounded-(--mc-radius) border border-border bg-bg px-2 text-[1.0625rem] text-fg focus-within:border-accent focus-within:outline-2 focus-within:outline-accent"
-        />
-        <Button
-          variant="quiet"
-          iconOnly
-          icon={fn.dash ? <DashedLine /> : <Minus size={20} />}
-          aria-label={`Function ${index + 1}: ${fn.dash ? "dashed" : "solid"} line`}
-          tooltip={fn.dash ? "Dashed line: press for solid" : "Solid line: press for dashed"}
-          onMouseDown={keepFocus}
-          onClick={() => props.onDash(!fn.dash)}
-          data-dash={fn.dash ? "dashed" : "solid"}
-        />
-        <Button
-          variant="quiet"
-          iconOnly
-          icon={<X size={20} />}
-          aria-label={`Remove function ${index + 1}`}
-          onMouseDown={keepFocus}
-          onClick={props.onRemove}
-          className="text-danger"
-        />
-      </div>
-      {summary ? (
-        <p id={summaryId} className={`ps-5.5 text-(length:--mc-text-sm) ${error ? "text-danger" : "text-muted"}`}>
-          {summary}
-        </p>
-      ) : null}
-    </div>
-  );
-}
-
-/** Three dashes: the dashed line style's icon. */
-function DashedLine() {
-  return (
-    <svg
-      viewBox="0 0 20 20"
-      width="20"
-      height="20"
-      aria-hidden="true"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-    >
-      <path d="M1 10h4M8 10h4M15 10h4" strokeLinecap="round" />
-    </svg>
-  );
 }

@@ -115,7 +115,9 @@ test.describe("not equal to", () => {
     await page.mouse.dblclick(graph.x + graph.width * 0.25, graph.y + graph.height * 0.25);
     const panel = page.getByTestId("graph-edit");
     const rows = panel.getByTestId("graph-function");
-    await panel.getByRole("button", { name: "Add a function" }).click();
+    await expect(panel.getByTestId("graph-function").first()).toBeFocused();
+    // The empty row at the end of the list adds a function when typed into.
+    await rows.nth(1).click();
     await expect(rows.nth(1)).toBeFocused();
     await page.keyboard.type("x\\ne 3");
     await expect(panel).not.toContainText("Shaded to the left and right of the boundary");
@@ -273,7 +275,8 @@ test.describe("piecewise functions", () => {
     await page.keyboard.type("plot y = -x if x < 0 and 3 otherwise");
     await page.keyboard.press("Enter");
     const rows = page.getByRole("group", { name: "Edit Graph 1" }).getByTestId("graph-function");
-    await expect(rows).toHaveCount(2);
+    // Two functions and the empty row after them.
+    await expect(rows).toHaveCount(3);
     await expect(page.getByRole("group", { name: "Edit Graph 1" })).not.toContainText("everywhere else");
   });
 });
@@ -305,7 +308,8 @@ test.describe("saying and typing them", () => {
     await talk(page, "graph y is not equal to 2 x plus 1");
     const panel = page.getByRole("group", { name: "Edit Graph 1" });
     const rows = panel.getByTestId("graph-function");
-    await expect(rows).toHaveCount(2);
+    // Two functions and the empty row after them.
+    await expect(rows).toHaveCount(3);
     await expect(rows.nth(1)).toHaveJSProperty("value", "y\\ne 2x+1");
     await expect(panel).not.toContainText("Shaded above and below the boundary");
   });

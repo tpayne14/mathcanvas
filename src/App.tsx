@@ -921,7 +921,8 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
         (fn, i) =>
           fn.id !== graph.functions[i]?.id ||
           fn.latex !== graph.functions[i]?.latex ||
-          Boolean(fn.dash) !== Boolean(graph.functions[i]?.dash),
+          Boolean(fn.dash) !== Boolean(graph.functions[i]?.dash) ||
+          fn.color !== graph.functions[i]?.color,
       );
     if (changed) actions.setGraphFunctions(id, typed);
     // Sliders moved in the editor: each its own change, widening the track when a typed value is past its end.

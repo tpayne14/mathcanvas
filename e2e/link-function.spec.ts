@@ -7,6 +7,8 @@ import {
   fakeRecognition,
   focusBoard,
   openApp,
+  openDetails,
+  openDetailsSection,
   say,
   typeMath,
 } from "./helpers";
@@ -122,6 +124,9 @@ test.describe("Link function to graph", () => {
     await expect(linkedCurves(page)).toHaveCount(1);
     await page.mouse.click(5, 5);
     await page.locator(`[data-object-id="${graph}"]`).first().click();
+    // What is linked is in Details' Links section, which starts closed.
+    await openDetails(page);
+    await openDetailsSection(page, "Links");
     await expect(page.getByTestId("graph-linked")).toContainText(/Shows .*2/);
   });
 
