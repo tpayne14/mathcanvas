@@ -58,7 +58,8 @@ test.describe("floating panels and menus are drawn at their place first (item 15
     await seed(page);
     await openApp(page);
     await watch(page, '[data-testid="context-bar"]');
-    await addWithKeyboard(page, { kind: "Rectangle", x: 300, y: 300 });
+    // Where the Add menu puts it, not moved after: the bar's first paint is the one being watched.
+    await addWithKeyboard(page, { kind: "Rectangle" });
     const bar = page.getByRole("toolbar", { name: "Rectangle tools" });
     await expect(bar).toBeVisible();
     await expectFirstPaintFinal(page, '[data-testid="context-bar"]');

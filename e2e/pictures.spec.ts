@@ -157,8 +157,9 @@ test.describe("pictures", () => {
     await openDetails(page);
     await page.getByRole("textbox", { name: "Description (alt text)" }).fill("An orange rectangle");
     await page.getByRole("textbox", { name: "Description (alt text)" }).press("Tab");
-    await expect(outlineItems(page).first()).toHaveAccessibleName(outlineName("Picture 1, Picture"));
     await expect(details(page)).toContainText("Picture 200 wide by 120 tall");
+    await openList(page);
+    await expect(outlineItems(page).first()).toHaveAccessibleName(outlineName("Picture 1, Picture"));
     await expect(details(page)).toContainText("showing “An orange rectangle”");
     await expect.poll(() => pictureFiles(page)).toEqual(["data:image/png"]);
   });

@@ -380,13 +380,21 @@ async function typeIntoBoardText(page: Page, text: string) {
  */
 export async function setPositionWithKeyboard(page: Page, at: { x?: number; y?: number }) {
   const button = boardPanelButton(page);
-  const wasOpen = (await button.getAttribute("aria-expanded")) === "true";
+  // On a portrait phone the Board panel's button is in the Settings panel, and the panel covers the board.
+  const phone = (await button.count()) === 0 || !(await button.isVisible());
+  const wasOpen = !phone && (await button.getAttribute("aria-expanded")) === "true";
   const wasTab = wasOpen
     ? (await boardPanel(page).getByRole("tab", { selected: true }).textContent())?.startsWith("Details")
       ? "Details"
       : "List"
     : null;
-  await openDetails(page);
+  if (phone) {
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    await page.getByRole("group", { name: "Panels" }).getByRole("button", { name: "Board panel", exact: true }).click();
+    const tab = boardPanel(page).getByRole("tab", { name: /^Details/ });
+    await tab.focus();
+    await page.keyboard.press("Enter");
+  } else await openDetails(page);
   await openDetailsSection(page, "Position");
   for (const [name, value] of [
     ["X", at.x],
@@ -400,7 +408,8 @@ export async function setPositionWithKeyboard(page: Page, at: { x?: number; y?: 
     await page.keyboard.press("Enter");
     await expect(field).toHaveValue(String(value));
   }
-  if (!wasOpen) {
+  if (phone) await boardPanel(page).getByRole("button", { name: "Close" }).click();
+  else if (!wasOpen) {
     await button.focus();
     await page.keyboard.press("Enter");
   } else if (wasTab === "List") await openList(page);
@@ -448,7 +457,6 @@ export async function addWithKeyboard(
     await typeIntoBoardText(page, options.text);
   }
   if (options.x !== undefined || options.y !== undefined) await setPositionWithKeyboard(page, options);
-  else await boardElement(page).focus();
 }
 
 /** Adds a system of two equations from the Add menu: its two functions are typed where it goes. */
@@ -462,7 +470,6 @@ export async function addSystem(page: Page, first: string, second: string, at?: 
   await page.keyboard.press("Enter");
   await expect(rows.first()).toBeHidden();
   if (at) await setPositionWithKeyboard(page, at);
-  else await boardElement(page).focus();
 }
 
 /**

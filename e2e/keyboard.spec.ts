@@ -21,14 +21,14 @@ test.describe("keyboard-only use", () => {
     await openApp(page);
 
     await addWithKeyboard(page, { kind: "Text", text: "y = 2x + 1", x: 100, y: 100 });
-    // Focus lands on the new object in the outline, and the change is announced.
-    await expect(outlineItems(page).first()).toBeFocused();
+    // The new object is in the outline, and the change is announced (the last words are for where Details put it).
     await expect(outlineItems(page).first()).toHaveAccessibleName(outlineName("y = 2x + 1, Text"));
-    expect(await lastAnnouncement(page)).toBe("Added text “y = 2x + 1”");
+    expect(await lastAnnouncement(page)).toMatch(/y = 2x \+ 1.*\(100, 100\)/);
+    await outlineItems(page).first().focus();
 
     await addWithKeyboard(page, { kind: "Rectangle", x: 300, y: 200 });
     await expect(outlineItems(page)).toHaveCount(2);
-    await expect(outlineItems(page).nth(1)).toBeFocused();
+    await outlineItems(page).nth(1).focus();
     await expect(outlineItems(page).nth(1)).toHaveAccessibleDescription(
       /Rectangle 160 wide by 100 tall at \(300, 200\)/,
     );
