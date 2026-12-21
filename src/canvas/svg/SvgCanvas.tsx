@@ -3011,6 +3011,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
         );
       },
       edit: (id) => startTextEdit.current(id) !== false,
+      newText: (at) => startTextEdit.current(null, at) !== false,
       moveTerm: (id) => gridMovesRef.current?.startMove(id, undefined, false) ?? false,
     };
   }, []);

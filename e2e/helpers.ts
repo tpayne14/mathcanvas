@@ -436,7 +436,11 @@ export async function addWithKeyboard(
     await typeIntoBoardText(page, options.text ?? "");
   } else if (kind === "Table") {
     // Its cells open for typing: leave them as they are.
+    const cells = page.getByRole("group", { name: /^Editing the table/ });
+    await expect(cells).toBeVisible();
+    await expect(cells.locator("input:focus")).toHaveCount(1);
     await page.keyboard.press("Escape");
+    await expect(cells).toBeHidden();
   } else if (options.text !== undefined) {
     // A shape's words: Enter on the selected shape opens them.
     await boardElement(page).focus();

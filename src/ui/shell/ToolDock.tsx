@@ -124,6 +124,7 @@ export function ToolDock({ tool, onTool, onAdd, canvasReady, inert }: ToolDockPr
           pressed={null}
           onSelect={() => setAddOpen((was) => !was)}
           ref={addButton}
+          disabled={!canvasReady}
           aria-haspopup="listbox"
           aria-expanded={addOpen}
           aria-controls={addOpen ? addMenuId : undefined}

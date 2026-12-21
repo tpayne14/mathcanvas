@@ -185,6 +185,8 @@ export interface CanvasController {
   setDrawingStyle(style: Partial<ObjectStyle>): void;
   /** Starts editing an object's text or a table's cells in place (what Enter or a double-click does). False if it has none. */
   edit(id: ObjectId): boolean;
+  /** Starts a new text block at this board point, to be typed in place: it is added (one undo step) once something is typed. */
+  newText(at: Point): boolean;
   /** Starts moving a term of a block of grid math: choose a term, then where it goes (Track P). False if nothing is written. */
   moveTerm(id: ObjectId): boolean;
   /**

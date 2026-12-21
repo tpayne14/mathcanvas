@@ -1428,26 +1428,29 @@ export function App({ workspace = defaultWorkspace, db = null }: AppProps) {
       afterwards(() => placeOnBoard(placed));
       return;
     }
+    if (kind === "text") {
+      // Typed where it goes; it is added, in one undo step, once something is typed.
+      afterwards(() => canvas.current?.newText(position));
+      return;
+    }
     const obj =
-      kind === "text"
-        ? actions.addText({ text: "", position, fontSize: rememberedTextSize("text", DEFAULT_FONT_SIZE) })
-        : kind === "calculator"
-          ? actions.addObjects([createCalculator({ position })], "Added a calculator")[0]!
-          : kind === "gridMath"
-            ? actions.addObjects(
-                [createGridMath({ position, fontSize: rememberedTextSize("equation", DEFAULT_GRID_MATH_FONT_SIZE) })],
-                "Added grid math",
-              )[0]!
-            : kind === "tiles"
-              ? actions.addObjects([createTiles({ position })], "Added algebra tiles")[0]!
-              : kind === "table"
-                ? actions.addObjects([
-                    createTable({ position, fontSize: rememberedTextSize("table", DEFAULT_TABLE_FONT_SIZE) }),
-                  ])[0]!
-                : kind === "frame"
-                  ? actions.addObjects([createFrame({ position, size, label: "" })])[0]!
-                  : actions.addShape({ kind, position, size, text: "" });
-    show(obj, kind === "text" || kind === "table" || kind === "gridMath");
+      kind === "calculator"
+        ? actions.addObjects([createCalculator({ position })], "Added a calculator")[0]!
+        : kind === "gridMath"
+          ? actions.addObjects(
+              [createGridMath({ position, fontSize: rememberedTextSize("equation", DEFAULT_GRID_MATH_FONT_SIZE) })],
+              "Added grid math",
+            )[0]!
+          : kind === "tiles"
+            ? actions.addObjects([createTiles({ position })], "Added algebra tiles")[0]!
+            : kind === "table"
+              ? actions.addObjects([
+                  createTable({ position, fontSize: rememberedTextSize("table", DEFAULT_TABLE_FONT_SIZE) }),
+                ])[0]!
+              : kind === "frame"
+                ? actions.addObjects([createFrame({ position, size, label: "" })])[0]!
+                : actions.addShape({ kind, position, size, text: "" });
+    show(obj, kind === "table" || kind === "gridMath");
   };
 
   const onImport = async (event: ChangeEvent<HTMLInputElement>) => {

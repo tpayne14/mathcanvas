@@ -2,7 +2,6 @@ import { expect, test } from "./test";
 import {
   addWithKeyboard,
   boardPanelButton,
-  chooseAdd,
   chooseFromMenu,
   expectAccessible,
   mathOnBoard,
@@ -121,10 +120,11 @@ test.describe("axe: no serious or critical violations", () => {
     });
   }
 
-  test("math keyboard open under a new formula from the Add menu", async ({ page }, testInfo) => {
+  test("math keyboard open under a formula's field in Details", async ({ page }, testInfo) => {
     await openApp(page);
-    await chooseAdd(page, "Equation");
-    await page.getByRole("button", { name: "Math keyboard", exact: true }).click();
+    await addWithKeyboard(page, { kind: "Formula", latex: "x+1" });
+    await openDetails(page);
+    await page.getByRole("button", { name: "Math keyboard for Equation" }).click();
     await expect(page.locator(".ML__keyboard .MLK__plate")).toBeVisible();
     await expectAccessible(page, testInfo, "math-keyboard");
   });
