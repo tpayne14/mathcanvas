@@ -27,11 +27,14 @@ const texts = async (page: Page) =>
     .map((o) => ({ text: o.text, page: o.page }));
 
 /** An item of the page bar's menu, opening the menu first. */
+/** The + button of the page bar: a new page after the one being looked at. */
+const newPage = (page: Page) => pageBar(page).getByRole("button", { name: "New page" });
+
 async function fromMenu(page: Page, name: string) {
   await pageMenu(page).click();
   await page.getByRole("menuitem", { name, exact: true }).click();
   // Deleting a page asks first (owner list item 50).
-  if (name === "Delete this page")
+  if (name === "Delete this page…")
     await page.getByRole("dialog", { name: "Delete this page?" }).getByRole("button", { name: "Delete page" }).click();
 }
 
@@ -45,13 +48,15 @@ async function seed(page: Page, state: Record<string, unknown>) {
 }
 
 test.describe("pages", () => {
-  test("a board with one page has the page bar, with Add a page in its menu and nowhere to go", async ({ page }) => {
+  test("a board with one page has the page bar, with New page, no Previous or Next, and nowhere to go", async ({
+    page,
+  }) => {
     await openApp(page);
     await expect(pageBar(page)).toBeVisible();
     await expect(pageMenu(page)).toHaveAccessibleName("Pages, Page 1 of 1");
     await expect(pageMenu(page)).toHaveAttribute("aria-expanded", "false");
-    await expect(pageBar(page).getByRole("button", { name: "Next page" })).toBeDisabled();
-    await expect(pageBar(page).getByRole("button", { name: "Previous page" })).toBeDisabled();
+    await expect(pageBar(page).getByRole("button", { name: "Next page" })).toHaveCount(0);
+    await expect(pageBar(page).getByRole("button", { name: "Previous page" })).toHaveCount(0);
     await addWithKeyboard(page, { kind: "Text", text: "first" });
     // Nothing is written on an object of the one default page: the board is saved as it always was.
     expect((await texts(page))[0]!.page).toBeUndefined();
@@ -65,7 +70,7 @@ test.describe("pages", () => {
     await expect(outlineItems(page)).toHaveCount(1);
 
     // A second page from the menu: empty, the page bar appears, and the arrival is said.
-    await fromMenu(page, "Add a page");
+    await newPage(page).click();
     await expect(pageMenu(page)).toHaveAccessibleName("Pages, Page 2 of 2");
     await expect(pageBar(page)).toBeVisible();
     await expect(outlineItems(page)).toHaveCount(0);
@@ -113,10 +118,10 @@ test.describe("pages", () => {
     await expect(outlineItems(page).first()).toContainText("page two work");
 
     // Delete page two with its work, then take it back.
-    await fromMenu(page, "Delete this page");
+    await fromMenu(page, "Delete this page…");
     await expect(pageMenu(page)).toHaveAccessibleName("Pages, Warm-up, page 1 of 1");
     expect(await texts(page)).toHaveLength(1);
-    await expect(pageBar(page).getByRole("button", { name: "Next page" })).toBeDisabled();
+    await expect(pageBar(page).getByRole("button", { name: "Next page" })).toHaveCount(0);
     await page.keyboard.press("ControlOrMeta+Z");
     await expect.poll(async () => (await texts(page)).length).toBe(2);
     await expect(pageMenu(page)).toHaveAccessibleName("Pages, Warm-up, page 1 of 2");
@@ -141,8 +146,8 @@ test.describe("pages", () => {
     page,
   }) => {
     await openApp(page);
-    await fromMenu(page, "Add a page");
-    await fromMenu(page, "Add a page");
+    await newPage(page).click();
+    await newPage(page).click();
     // No pointer: Tab to Previous page in the bar and press Enter, as a switch does.
     const previous = pageBar(page).getByRole("button", { name: "Previous page" });
     await previous.focus();
@@ -184,14 +189,14 @@ test.describe("pages at the largest buttons, in every theme", () => {
       await expectAccessible(page, testInfo, `pages-${theme}`);
       // The bar's menu, then the naming dialog.
       await pageMenu(page).click();
-      await expect(page.getByRole("menuitem", { name: "Add a page" })).toBeVisible();
+      await expect(page.getByRole("menuitem", { name: "Rename this page…" })).toBeVisible();
       await expectAccessible(page, testInfo, `pages-menu-${theme}`);
-      await page.getByRole("menuitem", { name: "Name this page" }).click();
+      await page.getByRole("menuitem", { name: "Rename this page…" }).click();
       await expect(page.getByRole("dialog", { name: "Name this page" })).toBeVisible();
       await expectAccessible(page, testInfo, `pages-dialog-${theme}`);
       await page.keyboard.press("Escape");
       await pageMenu(page).click();
-      await page.getByRole("menuitem", { name: "Delete this page", exact: true }).click();
+      await page.getByRole("menuitem", { name: "Delete this page…", exact: true }).click();
       await expect(page.getByRole("dialog", { name: "Delete this page?" })).toBeVisible();
       await expectAccessible(page, testInfo, `pages-delete-${theme}`);
     });
@@ -199,11 +204,11 @@ test.describe("pages at the largest buttons, in every theme", () => {
 });
 
 test.describe("naming and deleting pages (owner list items 47, 48, 50)", () => {
-  test("Add a page is in the page menu, and Delete isn't offered with one page", async ({ page }) => {
+  test("New page is in the bar, and Delete isn't offered with one page", async ({ page }) => {
     await openApp(page);
     await pageMenu(page).click();
-    await expect(page.getByRole("menuitem", { name: "Add a page", exact: true })).toBeVisible();
-    await expect(page.getByRole("menuitem", { name: "Delete this page", exact: true })).toHaveCount(0);
+    await expect(newPage(page)).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: "Delete this page…", exact: true })).toHaveCount(0);
   });
 
   test("a page is renamed from the list, by the command box, by number, and the name survives a reload", async ({
@@ -227,7 +232,7 @@ test.describe("naming and deleting pages (owner list items 47, 48, 50)", () => {
     await expect(pageMenu(page)).toHaveAccessibleName("Pages, Exit ticket, page 3 of 3");
     // From the page menu.
     await pageMenu(page).click();
-    await page.getByRole("menuitem", { name: "Name this page", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Rename this page…", exact: true }).click();
     await page.getByRole("textbox", { name: "Name of the page" }).fill("Practice");
     await page.keyboard.press("Enter");
     await expect(pageMenu(page)).toHaveAccessibleName("Pages, Practice, page 3 of 3");
@@ -249,7 +254,7 @@ test.describe("naming and deleting pages (owner list items 47, 48, 50)", () => {
     await ask(page, "add a page");
     await addWithKeyboard(page, { kind: "Text", text: "page two work" });
     await pageMenu(page).click();
-    const del = page.getByRole("menuitem", { name: "Delete this page", exact: true });
+    const del = page.getByRole("menuitem", { name: "Delete this page…", exact: true });
     await expect(del).toHaveCSS("color", "rgb(180, 35, 24)");
     await del.click();
     const dialog = page.getByRole("dialog", { name: "Delete this page?" });

@@ -34,8 +34,7 @@ const prints = (page: Page) => page.evaluate(() => (window as unknown as { __pri
 async function twoPages(page: Page) {
   await openApp(page);
   await addWithKeyboard(page, { kind: "Text", text: "first page words", x: 100, y: 100 });
-  await pageMenu(page).click();
-  await page.getByRole("menuitem", { name: "Add a page", exact: true }).click();
+  await page.getByTestId("page-bar").getByRole("button", { name: "New page" }).click();
   await expect(pageMenu(page)).toHaveAccessibleName("Pages, Page 2 of 2");
   await addWithKeyboard(page, { kind: "Text", text: "second page words", x: 100, y: 100 });
 }
@@ -133,8 +132,7 @@ test.describe("print as a worksheet", () => {
     await addWithKeyboard(page, { kind: "Text", text: "student answer", x: 100, y: 100 });
     await choose(page, "Teacher");
     await addWithKeyboard(page, { kind: "Text", text: "teacher question one", x: 100, y: 300 });
-    await pageMenu(page).click();
-    await page.getByRole("menuitem", { name: "Add a page", exact: true }).click();
+    await page.getByTestId("page-bar").getByRole("button", { name: "New page" }).click();
     await addWithKeyboard(page, { kind: "Text", text: "teacher question two", x: 100, y: 100 });
 
     await chooseFromMenu(page, "Print or save as PDF");

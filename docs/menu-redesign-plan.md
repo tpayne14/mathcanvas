@@ -217,6 +217,8 @@ Steps Q4 to Q10 are planned below. Order: Q4, Q5, Q8 and Q10 can run side by sid
    - **Writing and shapes:** Text, Sticky note, Rectangle, Oval, Diamond, Line, Arrow.
    - **Pictures and more:** Picture, Frame, Glossary card.
 
+   - **Teacher only:** Template (today's Template choice in Add object, which puts a template on the locked background; keep `templates.spec.ts` passing).
+
    Each item has its icon. Search matches the name and common other words ("formula", "function", "note", "image", "tiles", "x-box" pointing to Algebra tiles, "shape").
 
 3. **Choosing an item** places that object in the middle of the visible board (the same spot the dialog's X / Y defaulted to), selects it, and opens it for typing when it has typing (equation, system, text, note, table, grid math, graph's first function), as the dock tools do. Picture opens the file picker, as the dialog did. Glossary card opens the glossary card picker (`GlossaryCardPicker.tsx`). It's one undo step and is said aloud ("Added Graph 1").

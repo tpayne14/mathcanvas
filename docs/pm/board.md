@@ -40,7 +40,7 @@ Decisions and blockers only the owner can clear. Each says what it holds up.
   - Q2. Compact Print dialog. **Done** 20 December 2026 (2201b12, merged bdca184).
   - Q3. Geometry panels: Snap and labels, More shapes in tabs, Constructions icons. **Done** 20 December 2026 (7b84d2a, b9412e7, ed631eb; e2e/geometry-panels-a11y.spec.ts, to re-run after Q4 lands).
   - Q11. The Glossary's word list as a plain list. **Done** 20 December 2026 (0ea1561, merged 56dbfdb).
-  - Q4 (shape bar): **Done** 20 December 2026 (24b35f4, 17bbcb6, dea8f85; e2e/geometry-shape-bar.spec.ts). Q8 (shared ··· and right-click menu): **Done** 21 December 2026 (24ba407, 53b0a47, cd10461; e2e/object-menu.spec.ts). Q5 (Board panel): **Done** 21 December 2026 (a611e76 to 258bbe8; e2e/board-panel.spec.ts). Q6 (Details sections) and Q7 (page bar): Sonnet, started 21 December 2026. Q10 waits for Q6, Q9 for Q6.
+  - Q4 (shape bar): **Done** 20 December 2026 (24b35f4, 17bbcb6, dea8f85; e2e/geometry-shape-bar.spec.ts). Q8 (shared ··· and right-click menu): **Done** 21 December 2026 (24ba407, 53b0a47, cd10461; e2e/object-menu.spec.ts). Q5 (Board panel): **Done** 21 December 2026 (a611e76 to 258bbe8; e2e/board-panel.spec.ts). Q7 (page bar): **Done** 21 December 2026 (b33a9e3); a follow-up keeps the Board panel above the bottom-right island at every size. Q6 (Details sections): Sonnet, started 21 December 2026. Q10 waits for Q6, Q9 for Q6.
   - Q4 to Q8 (planned by Opus, built by Sonnet): the geometry shape bar, the Board panel (List and Details tabs, Details sections, page bar), the shared ··· and right-click menu, the function row, and the Add menu. Claimed 20 December 2026.
 
 ---
