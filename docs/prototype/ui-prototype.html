@@ -549,8 +549,18 @@
     font-size: 14px;
     fill: var(--muted);
   }
+  .obj-graph.no-fn .g-line,
+  .obj-graph.no-fn .g-rise,
+  .obj-graph.no-fn .rise-label,
+  .obj-graph.no-fn .g-handles,
+  .obj-graph.no-fn .g-hint,
+  .obj-graph.fixed .g-handles,
+  .obj-graph.fixed .g-rise,
+  .obj-graph.fixed .g-hint {
+    display: none;
+  }
   .g-line {
-    stroke: var(--accent);
+    stroke: var(--fn-c, var(--accent));
     stroke-width: 4;
     stroke-linecap: round;
   }
@@ -604,8 +614,8 @@
   }
 
   .geo-poly {
-    fill: color-mix(in srgb, var(--accent) 14%, transparent);
-    stroke: var(--accent);
+    fill: color-mix(in srgb, var(--geo-c, var(--accent)) 14%, transparent);
+    stroke: var(--geo-c, var(--accent));
     stroke-width: 3;
     stroke-linejoin: round;
   }
@@ -638,6 +648,16 @@
     stroke-width: 1.5;
   }
   .obj-geo:not(.focused) .handle {
+    display: none;
+  }
+  .obj-geo[data-line="thin"] .geo-poly {
+    stroke-width: 1.5;
+  }
+  .obj-geo[data-line="thick"] .geo-poly {
+    stroke-width: 6;
+  }
+  .obj-geo.no-sides .geo-side,
+  .obj-geo.no-letters .geo-label {
     display: none;
   }
   .obj-geo.no-angles .geo-angle {
@@ -694,10 +714,9 @@
   /* Zoom: also pinch with two fingers, or Ctrl + scroll */
   .pagebar {
     position: absolute;
-    left: 50%;
+    right: 12px;
     bottom: 12px;
-    transform: translateX(-50%);
-    z-index: 14;
+    z-index: 16;
     display: flex;
     align-items: center;
     gap: 4px;
@@ -726,6 +745,16 @@
   .pagebar .page-name {
     padding: 0 0.6em;
     font-weight: 600;
+    white-space: nowrap;
+  }
+  .pagebar .page-new {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35em;
+    padding: 0 0.8em;
+    border-left: 1px solid var(--line);
+    font-weight: 600;
+    white-space: nowrap;
   }
   /* A template behind a page: drawn under the work, never selected. Squares and a heavier line every fifth, not color alone. */
   .page-bg {
@@ -932,6 +961,60 @@
     box-shadow: var(--shadow);
     display: flex;
     flex-direction: column;
+    max-height: calc(100% - 16px);
+    overflow-y: auto;
+    box-sizing: border-box;
+  }
+  .menu .tiles {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: var(--gap);
+    padding: 0.2em;
+  }
+  .menu .tile {
+    flex-direction: column;
+    justify-content: center;
+    text-align: center;
+    gap: 0.15em;
+    min-width: calc(3.6em * var(--tgt));
+    min-height: calc(3.6em * var(--tgt));
+    padding: 0.3em;
+    font-size: 0.875rem;
+    border: 1px solid var(--line);
+  }
+  .menu [role="group"] {
+    display: flex;
+    flex-direction: column;
+    border-top: 1px solid var(--line);
+    margin-top: 0.3em;
+    padding-top: 0.2em;
+  }
+  .menu .tiles[role="group"] {
+    display: grid;
+    border-top: 0;
+    margin-top: 0;
+    padding-top: 0.2em;
+  }
+  .menu .grp-label {
+    color: var(--muted);
+    font-weight: 700;
+    font-size: 0.875rem;
+    padding: 0.3em 0.75em 0.1em;
+  }
+  .menu .tick {
+    margin-left: auto;
+    font-weight: 700;
+  }
+  .menu button.danger {
+    color: var(--danger);
+  }
+  .sw {
+    display: inline-block;
+    width: 1.2em;
+    height: 1.2em;
+    border-radius: 50%;
+    border: 1px solid var(--border);
+    flex: none;
   }
   .menu button {
     display: flex;
@@ -1182,6 +1265,201 @@
     background: var(--accent-fg);
   }
 
+  /* ---------- The Board panel: List and Details in one floating panel (Track Q) ---------- */
+  .board-panel {
+    position: absolute;
+    right: 8px;
+    top: 8px;
+    width: min(22em, calc(100% - 16px));
+    max-height: calc(100% - 44px - 2.75em * var(--tgt));
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    background: var(--bg);
+    border: 1.5px solid var(--border);
+    border-radius: 0.9em;
+    box-shadow: var(--shadow);
+    z-index: 21;
+    overflow: hidden;
+  }
+  .board-panel[hidden] {
+    display: none;
+  }
+  .bp-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.2em 0.3em 0 0.9em;
+  }
+  .bp-head h2 {
+    font-size: 1.1em;
+    margin: 0;
+  }
+  .bp-tabs {
+    display: flex;
+    gap: var(--gap);
+    padding: 0 0.6em;
+    border-bottom: 1px solid var(--line);
+  }
+  .bp-tabs button {
+    min-height: calc(2.75em * var(--tgt));
+    padding: 0 0.9em;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    border-radius: 0.5em 0.5em 0 0;
+    background: transparent;
+    color: var(--fg);
+  }
+  .bp-tabs button[aria-selected="true"] {
+    font-weight: 700;
+    background: var(--accent-soft);
+    border-bottom-color: var(--accent);
+  }
+  .bp-body {
+    overflow: auto;
+    min-height: 0;
+    padding: 0.6em 0.9em 1em;
+  }
+  .bp-body[hidden] {
+    display: none;
+  }
+  .bp-empty {
+    color: var(--muted);
+    line-height: 1.45;
+    margin: 0.3em 0;
+  }
+  .bp-name {
+    font: inherit;
+    font-size: 1.15em;
+    font-weight: 700;
+    width: 100%;
+    box-sizing: border-box;
+    border: 1.5px solid transparent;
+    border-radius: 0.5em;
+    background: transparent;
+    color: var(--fg);
+    padding: 0 0.4em;
+    min-height: calc(2.75em * var(--tgt));
+  }
+  .bp-name:hover,
+  .bp-name:focus {
+    border-color: var(--border);
+    background: var(--bg);
+  }
+  .bp-sec {
+    border-top: 1px solid var(--line);
+    margin-top: 0.5em;
+  }
+  .bp-sec h3 {
+    margin: 0;
+  }
+  .bp-sec-h {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    justify-content: space-between;
+    min-height: calc(2.75em * var(--tgt));
+    border: 0;
+    background: transparent;
+    font: inherit;
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--fg);
+    padding: 0 0.2em;
+    text-align: left;
+  }
+  .bp-sec-b {
+    padding: 0 0.2em 0.6em;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5em;
+  }
+  .bp-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2em;
+    color: var(--muted);
+    font-size: 0.875rem;
+  }
+  .bp-field input,
+  .bp-field textarea,
+  .fn-row input {
+    font: inherit;
+    font-size: 1rem;
+    color: var(--fg);
+    background: var(--bg);
+    border: 1.5px solid var(--border);
+    border-radius: 0.5em;
+    padding: 0.3em 0.5em;
+    min-height: calc(2.75em * var(--tgt));
+    box-sizing: border-box;
+    width: 100%;
+  }
+  .bp-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1em;
+    min-height: calc(2.75em * var(--tgt));
+  }
+  .bp-field {
+    min-width: 0;
+  }
+  .bp-pos {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--gap);
+  }
+  .bp-btns {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--gap);
+  }
+  .bp-btns .btn,
+  .bp-sec-b .btn {
+    min-height: calc(2.75em * var(--tgt));
+    color: var(--fg);
+  }
+  .bp-corners {
+    margin: 0;
+    padding-left: 1.2em;
+    line-height: 1.6;
+  }
+  .fn-row {
+    display: flex;
+    align-items: center;
+    gap: var(--gap);
+  }
+  .fn-row input {
+    flex: 1;
+    min-width: 0;
+    font-family: var(--math);
+  }
+  .fn-sw {
+    flex: none;
+    width: calc(2.75em * var(--tgt));
+    height: calc(2.75em * var(--tgt));
+    border: 1.5px solid var(--border);
+    border-radius: 0.6em;
+    background: var(--bg);
+    display: grid;
+    place-items: center;
+  }
+  .fn-sw.ghost {
+    border-style: dashed;
+  }
+  .fn-desc {
+    margin: 0;
+    font-size: 0.875rem;
+    color: var(--muted);
+  }
+  .fn-desc.err {
+    color: var(--warn);
+  }
+  .fn-desc:empty {
+    display: none;
+  }
+
   /* ---------- Drawers, toast, things to try, palette ---------- */
   .drawer {
     position: absolute;
@@ -1350,7 +1628,7 @@
   .try {
     position: absolute;
     right: 12px;
-    bottom: 12px;
+    bottom: calc(24px + 2.75em * var(--tgt));
     z-index: 15;
     width: min(22em, calc(100% - 24px));
     background: var(--bg);
@@ -1599,6 +1877,17 @@
       bottom: auto;
       top: 12px;
     }
+    .try {
+      bottom: auto;
+    }
+    .pagebar {
+      right: 8px;
+      bottom: 68px;
+    }
+    .board-panel {
+      left: 8px;
+      width: auto;
+    }
   }
 
   /* Short screens (a phone held sideways): one slim row on top, tools as a column of icons. */
@@ -1810,8 +2099,10 @@
   }
   .tbl-bar {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 4px;
+    max-width: 34em;
     width: max-content;
     margin-top: 8px;
     padding: 6px;
@@ -1980,11 +2271,17 @@
           <path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5" />
         </svg>
       </button>
-      <button class="tb-btn" id="list-btn" aria-expanded="false" title="Board as a list">
+      <button
+        class="tb-btn"
+        id="list-btn"
+        aria-expanded="false"
+        aria-controls="board-panel"
+        title="Board panel: the list and details"
+      >
         <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" />
         </svg>
-        <span class="tb-label">List</span>
+        <span class="tb-label">Board</span>
       </button>
       <button class="tb-btn teacher-only" id="class-btn" aria-expanded="false">
         <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
@@ -2030,12 +2327,15 @@
         <button id="zoom-fit" title="Reset zoom to 100%"><span id="zoom-pct">100</span></button>
         <button id="zoom-out" aria-label="Zoom out">−</button>
       </div>
-      <div class="pagebar" id="pagebar" role="group" aria-label="Pages" hidden>
-        <button id="page-prev" aria-label="Previous page">‹</button>
-        <span class="page-name" id="page-name"></span>
-        <button id="page-next" aria-label="Next page">›</button>
-        <button id="page-add" aria-label="Add a page">+</button>
+      <div class="pagebar" id="pagebar" role="group" aria-label="Pages">
+        <button id="page-prev" aria-label="Previous page" disabled>‹</button>
+        <span class="page-name" id="page-name">Page 1 of 1</span>
+        <button id="page-next" aria-label="Next page" disabled>›</button>
+        <button class="page-new" id="page-add">
+          <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg><span>New page</span>
+        </button>
       </div>
+      <aside class="board-panel" id="board-panel" hidden aria-label="Board panel"></aside>
       <div class="ctxbar" id="ctxbar" role="toolbar" tabindex="-1" hidden></div>
       <div class="menu" id="menu" hidden></div>
       <section class="try" id="try" aria-labelledby="try-title">
@@ -2118,6 +2418,22 @@
     const bar = $("#ctxbar");
     const menu = $("#menu");
     const drawer = $("#drawer");
+    const bpEl = $("#board-panel");
+    const cap = (t) => t[0].toUpperCase() + t.slice(1);
+    let boardTab = "list";
+    let bpOpener = null;
+    // Open or closed is remembered by the section's name (as in the app).
+    const secOpen = {
+      Text: true,
+      Equation: true,
+      Function: true,
+      Shape: true,
+      Look: true,
+      Words: false,
+      "Listen and read": false,
+      Links: false,
+      Position: false,
+    };
     const toastEl = $("#toast");
     const live = $("#live");
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -2182,6 +2498,10 @@
       smaller: '<path d="M4 18l5-12 5 12M5.7 14h6.6M15 11h6"/>',
       lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>',
       close: '<path d="M6 6l12 12M18 6L6 18"/>',
+      picture:
+        '<rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l5-4 3 2.5 3-3 5 4"/>',
+      arrange:
+        '<rect x="3.5" y="3.5" width="11" height="11" rx="1.5"/><rect x="9.5" y="9.5" width="11" height="11" rx="1.5"/>',
       hint: '<path d="M9 18h6M10 21h4M12 3a6 6 0 00-3.5 10.9c.5.4.8 1 .9 1.6L9.5 16h5l.1-.5c.1-.6.4-1.2.9-1.6A6 6 0 0012 3z"/>',
       plus: '<path d="M12 5v14M5 12h14"/>',
       class:
@@ -2613,7 +2933,7 @@
     }
     function renderObj(o) {
       const d = o.el;
-      d.setAttribute("aria-label", describe(o));
+      d.setAttribute("aria-label", (o.words || describe(o)) + (o.locked ? " Locked." : ""));
       d.classList.toggle("selected", state.sel === o.id);
       if (o.type === "text") {
         d.style.width = o.w + "px";
@@ -2666,13 +2986,16 @@
       const d = o.el;
       const Y = (y) => oy - y * u;
       const line = d.querySelector(".g-line");
+      d.classList.toggle("no-fn", !!o.noFn);
+      d.classList.toggle("fixed", !!o.fixed);
+      line.style.strokeDasharray = o.dashed ? "10 8" : "";
       line.setAttribute("x1", 0);
       line.setAttribute("y1", Y(o.m * (-ox / u) + o.b));
       line.setAttribute("x2", W);
       line.setAttribute("y2", Y(o.m * ((W - ox) / u) + o.b));
       const fnEl = d.querySelector(".g-fn");
       if (fnEl && !fnEl.querySelector("input"))
-        fnEl.innerHTML = `<i>y</i> = ${esc(linearText(o.m, o.b)).replace(/x/g, "<i>x</i>")}`;
+        fnEl.innerHTML = o.noFn ? "" : `<i>y</i> = ${esc(linearText(o.m, o.b)).replace(/x/g, "<i>x</i>")}`;
       const hb = d.querySelector('[data-h="b"]');
       const hm = d.querySelector('[data-h="m"]');
       hb.setAttribute("transform", `translate(${ox} ${Y(o.b)})`);
@@ -2698,6 +3021,7 @@
       d.setAttribute("aria-label", graphDescription(o));
     }
     function graphDescription(o) {
+      if (o.noFn) return "Graph with no function yet. Add one in Details.";
       const eq = `y = ${linearText(o.m, o.b)}`;
       if (close(o.m, 0)) return `Graph of ${eq}: a flat line through (0, ${fmt(o.b)}).`;
       return `Graph of ${eq}: a line with slope ${fmt(o.m)}. It goes ${o.m > 0 ? "up" : "down"} ${fmt(Math.abs(o.m))} for every 1 to the right, and crosses the y-axis at (0, ${fmt(o.b)}) and the x-axis at (${fmt(-o.b / o.m)}, 0).`;
@@ -2988,6 +3312,7 @@
       if (state.focus) exitFocus(true);
       closeMenu();
       prevView = { ...view };
+      o.pts0 = o.pts0 || o.pts.map((p) => [...p]);
       state.focus = id;
       setTryOpen(false);
       select(id, false);
@@ -3531,6 +3856,7 @@
       const o = obj(id);
       const c = JSON.parse(JSON.stringify({ ...o, el: undefined }));
       c.id = "o" + nextId++;
+      c.locked = false;
       c.x += 28;
       c.y += 28;
       state.objects.push(c);
@@ -3588,6 +3914,7 @@
         let moved = false;
         objEl.setPointerCapture(e.pointerId);
         const move = (ev) => {
+          if (o.locked) return;
           const dx = (ev.clientX - sx) / view.s;
           const dy = (ev.clientY - sy) / view.s;
           if (!moved && Math.hypot(dx, dy) < 4) return;
@@ -3613,6 +3940,15 @@
       // Empty board: deselect, then pan with one finger or pinch with two.
       deselect();
       startGesture(e);
+    });
+    // Right-click opens the same menu as the bar's ··· button.
+    stage.addEventListener("contextmenu", (e) => {
+      const objEl = e.target.closest(".obj");
+      if (!objEl || state.focus || e.target.closest("input, textarea, .ctxbar, .menu")) return;
+      e.preventDefault();
+      const o = obj(objEl.dataset.id);
+      select(o.id);
+      openMore(o, { x: e.clientX, y: e.clientY });
     });
     const gesture = { pts: new Map(), mode: null };
     function startGesture(e) {
@@ -3836,35 +4172,88 @@
     // ---------- The one contextual bar ----------
     function actionsFor(o) {
       const colorOn = app.classList.contains("color-terms");
-      if (state.focus === o.id)
+      if (state.focus === o.id) {
+        const cn = o.colorName || "blue";
+        const hexOf = (n) => COLOR_SLOTS.find((c) => c[0] === n)[1];
+        const chk = (label, on, run) => ({ label, check: on, keepOpen: true, run });
         return [
           {
-            label: "Snap to grid",
-            icon: "grid",
-            pressed: state.snap,
-            run: () => (
-              (state.snap = !state.snap),
-              showBar(),
-              say(state.snap ? "Corners snap to the grid." : "Corners move freely.")
-            ),
+            label: "Color",
+            name: `Color: ${cn}`,
+            swatch: hexOf(cn),
+            pop: () =>
+              colorItems(
+                () => o.colorName || "blue",
+                (n, hex) => {
+                  o.colorName = n;
+                  o.el.style.setProperty("--geo-c", hex);
+                  showBar();
+                  say(`Color: ${n}.`);
+                },
+              ),
           },
           {
-            label: "Angles",
-            icon: "angle",
-            pressed: state.angles,
-            run: () => ((state.angles = !state.angles), updateGeo(o), showBar()),
+            label: "Show",
+            pop: () => [
+              chk("Angles", state.angles, () => ((state.angles = !state.angles), updateGeo(o))),
+              chk(
+                "Side lengths",
+                !o.hideSides,
+                () => ((o.hideSides = !o.hideSides), o.el.classList.toggle("no-sides", !!o.hideSides)),
+              ),
+              chk(
+                "Corner letters",
+                !o.hideLetters,
+                () => ((o.hideLetters = !o.hideLetters), o.el.classList.toggle("no-letters", !!o.hideLetters)),
+              ),
+            ],
           },
           {
-            label: "Flip",
-            icon: "flip",
-            run: () => (
-              (o.pts = o.pts.map(([x, y]) => [GEO.W / GEO.u - x, y])),
-              updateGeo(o),
-              say("Flipped left to right.")
-            ),
+            label: "Style",
+            pop: () => [
+              { group: "Line" },
+              ...["thin", "medium", "thick"].map((v) => ({
+                label: cap(v),
+                check: (o.line || "medium") === v,
+                radio: true,
+                keepOpen: true,
+                run: () => ((o.line = v), (o.el.dataset.line = v)),
+              })),
+              { group: "Grid" },
+              chk(
+                "Snap to grid",
+                state.snap,
+                () => (
+                  (state.snap = !state.snap),
+                  say(state.snap ? "Corners snap to the grid." : "Corners move freely.")
+                ),
+              ),
+            ],
           },
-          { label: "Describe", icon: "describe", run: () => readOut(geoDescription(o)) },
+          {
+            label: "Reset",
+            pop: () => [
+              {
+                label: "Flip left to right",
+                icon: "flip",
+                run: () => (
+                  (o.pts = o.pts.map(([x, y]) => [GEO.W / GEO.u - x, y])),
+                  updateGeo(o),
+                  say("Flipped left to right.")
+                ),
+              },
+              {
+                label: "Reset the shape",
+                icon: "focus",
+                run: () => ((o.pts = o.pts0.map((p) => [...p])), updateGeo(o), say("The triangle is back as it was.")),
+              },
+            ],
+          },
+          { label: "Exact\u2026", icon: "details", run: () => openBoard("details") },
+          { label: "Duplicate", icon: "copy", run: () => (exitFocus(true), duplicate(o.id)) },
+          { label: "Delete", icon: "trash", run: () => (exitFocus(true), removeObj(o.id)) },
         ];
+      }
       if (o.type === "eq")
         return [
           { label: "Edit", icon: "edit", run: () => edit(o.id) },
@@ -3923,13 +4312,18 @@
           continue;
         }
         const b = document.createElement("button");
-        b.innerHTML = `${a.icon ? icon(a.icon) : ""}<span>${esc(a.label)}</span>`;
+        const lead = a.swatch ? `<span class="sw" style="background:${a.swatch}"></span>` : a.icon ? icon(a.icon) : "";
+        b.innerHTML = `${lead}<span>${esc(a.label)}</span>${a.pop ? '<span aria-hidden="true">\u25BE</span>' : ""}`;
         if (a.name) b.setAttribute("aria-label", a.name);
         if (a.primary) b.className = "primary";
         // The bar is one Tab stop, right after its object; arrow keys move along it (see "Tab order").
         b.tabIndex = -1;
         if (a.pressed !== undefined) b.setAttribute("aria-pressed", String(a.pressed));
-        if (a.more) {
+        if (a.pop) {
+          b.setAttribute("aria-haspopup", "menu");
+          b.setAttribute("aria-expanded", "false");
+          b.addEventListener("click", () => popMenu(a.pop, b, { label: a.label }));
+        } else if (a.more) {
           b.setAttribute("aria-haspopup", "true");
           b.setAttribute("aria-expanded", "false");
           b.addEventListener("click", () =>
@@ -3986,54 +4380,202 @@
       }
     });
 
-    function openMore(o, btn) {
-      if (!menu.hidden) return closeMenu();
+    // One menu for the bar's ··· button and for right-click: a tile row, then labeled groups of what is special to the object.
+    function openMore(o, anchor) {
+      const opts = {
+        label: `${cap(TYPE_NAME[o.type])} menu`,
+        alignRight: !!anchor.getBoundingClientRect,
+        restore: anchor.getBoundingClientRect ? null : () => o.el.focus(),
+      };
+      popMenu(() => objectMenu(o, anchor, opts), anchor, opts);
+    }
+    function toggleLock(o) {
+      o.locked = !o.locked;
+      o.el.classList.toggle("locked", o.locked);
+      renderObj(o);
+      say(
+        o.locked
+          ? `The ${TYPE_NAME[o.type]} is locked: it stays where it is.`
+          : `The ${TYPE_NAME[o.type]} is unlocked.`,
+      );
+    }
+    function objectMenu(o, anchor, opts) {
+      const name = TYPE_NAME[o.type];
+      const front = (toFront) => {
+        const i = state.objects.indexOf(o);
+        state.objects.splice(i, 1);
+        if (toFront) (state.objects.push(o), world.appendChild(o.el));
+        else {
+          state.objects.unshift(o);
+          const bg = world.querySelector(".page-bg");
+          world.insertBefore(o.el, bg ? bg.nextSibling : world.firstChild);
+        }
+        say(toFront ? `The ${name} is in front.` : `The ${name} is at the back.`);
+      };
       const items = [
-        { label: "Exact values", icon: "details", run: () => openList(o.id) },
-        { label: "Duplicate", icon: "copy", run: () => duplicate(o.id) },
-        { label: "Delete", icon: "trash", run: () => removeObj(o.id) },
+        {
+          tiles: [
+            { label: "Duplicate", icon: "copy", run: () => duplicate(o.id) },
+            { label: o.locked ? "Unlock" : "Lock", icon: "lock", run: () => toggleLock(o) },
+            {
+              label: "Copy as picture",
+              icon: "picture",
+              run: () => say(`Copied the ${name} as a picture. Paste it into any other app.`),
+            },
+            {
+              label: "Arrange",
+              icon: "arrange",
+              sub: true,
+              run: () =>
+                popMenu(
+                  () => [
+                    { label: "Bring to front", run: () => front(true) },
+                    { label: "Send to back", run: () => front(false) },
+                  ],
+                  anchor,
+                  { ...opts, label: "Arrange", force: true },
+                ),
+            },
+          ],
+        },
       ];
       if (o.type === "graph")
-        items.unshift({
-          label: "Make square",
-          icon: "grid",
-          run: () => say("Make square evens out the graph's x and y so circles look round."),
-        });
-      menu.innerHTML = "";
-      menu.setAttribute("role", "menu");
-      menu.removeAttribute("aria-label");
-      for (const it of items) {
-        const b = document.createElement("button");
-        b.setAttribute("role", "menuitem");
-        b.innerHTML = `${icon(it.icon)}<span>${esc(it.label)}</span>`;
-        b.addEventListener("click", () => {
-          closeMenu();
-          it.run();
-        });
-        menu.appendChild(b);
-      }
+        items.push(
+          { group: "Graph" },
+          {
+            label: "Make square",
+            icon: "grid",
+            run: () => say("Make square evens out the graph's x and y so circles look round."),
+          },
+        );
+      if (o.type === "eq")
+        items.push(
+          { group: "Equation" },
+          ...(state.steps[o.id] ? [] : [{ label: "Step by step", icon: "solve", run: () => startSteps(o.id) }]),
+          { label: "Read aloud", icon: "read", run: () => readObj(o) },
+        );
+      if (o.type === "text")
+        items.push(
+          { group: "Text" },
+          { label: "Bigger text", icon: "bigger", run: () => resizeText(o, 2) },
+          { label: "Smaller text", icon: "smaller", run: () => resizeText(o, -2) },
+        );
+      if (o.type === "geo")
+        items.push({ group: "Shape" }, { label: "Edit shape", icon: "focus", run: () => enterFocus(o.id) });
+      items.push(
+        { group: "Board" },
+        { label: "Exact values", icon: "details", run: () => openBoard("details") },
+        { label: "Delete", icon: "trash", danger: true, run: () => removeObj(o.id) },
+      );
+      return items;
+    }
+    // A worded menu. Items: { label, icon | swatch, run, check (checkable; radio: one of), keepOpen, sub, danger },
+    // { group: "Label" } starts a labeled group, { tiles: [...] } is the tile row. getItems is called again after
+    // a keepOpen choice, so the checks follow the state. anchor is a button, or {x, y} for right-click.
+    function popMenu(getItems, anchor, opts = {}) {
+      const same = !menu.hidden && menu._anchor === anchor;
+      closeMenu();
+      if (same && !opts.force) return;
+      menu._anchor = anchor;
+      if (anchor.setAttribute) anchor.setAttribute("aria-expanded", "true");
+      fillMenu(getItems, opts, 0);
       menu.hidden = false;
-      btn.setAttribute("aria-expanded", "true");
       const sr = stage.getBoundingClientRect();
-      const br = btn.getBoundingClientRect();
-      menu.style.left = clamp(br.right - sr.left - menu.offsetWidth, 8, sr.width - menu.offsetWidth - 8) + "px";
-      const below = br.bottom - sr.top + 6;
-      menu.style.top = (below + menu.offsetHeight > sr.height ? br.top - sr.top - menu.offsetHeight - 6 : below) + "px";
-      menu.querySelector("button").focus();
+      const mw = menu.offsetWidth;
+      const mh = menu.offsetHeight;
+      let left;
+      let top;
+      if (anchor.getBoundingClientRect) {
+        const br = anchor.getBoundingClientRect();
+        left = (opts.alignRight ? br.right - mw : br.left) - sr.left;
+        const below = br.bottom - sr.top + 6;
+        top = below + mh > sr.height - 8 ? br.top - sr.top - mh - 6 : below;
+      } else {
+        left = anchor.x - sr.left;
+        top = anchor.y - sr.top;
+      }
+      menu.style.left = clamp(left, 8, Math.max(8, sr.width - mw - 8)) + "px";
+      menu.style.top = clamp(top, 8, Math.max(8, sr.height - mh - 8)) + "px";
+      menu.querySelector("button")?.focus();
       menu.onkeydown = (e) => {
         const bs = [...menu.querySelectorAll("button")];
         const i = bs.indexOf(document.activeElement);
+        const tiles = document.activeElement.closest?.(".tiles");
         if (e.key === "ArrowDown" || e.key === "ArrowUp") {
           e.preventDefault();
           bs[(i + (e.key === "ArrowDown" ? 1 : -1) + bs.length) % bs.length].focus();
-        }
-        if (e.key === "Escape") {
+        } else if ((e.key === "ArrowRight" || e.key === "ArrowLeft") && tiles) {
+          e.preventDefault();
+          const ts = [...tiles.querySelectorAll("button")];
+          ts[(ts.indexOf(document.activeElement) + (e.key === "ArrowRight" ? 1 : -1) + ts.length) % ts.length].focus();
+        } else if (e.key === "Escape") {
           e.stopPropagation();
+          const a = menu._anchor;
           closeMenu();
-          btn.focus();
+          if (opts.restore) opts.restore();
+          else if (a && a.focus) a.focus();
         }
       };
     }
+    function fillMenu(getItems, opts, focusIdx) {
+      menu.innerHTML = "";
+      menu.setAttribute("role", "menu");
+      menu.setAttribute("aria-label", opts.label || "Menu");
+      menu.removeAttribute("aria-orientation");
+      let host = menu;
+      let gid = 0;
+      const mk = (it, tile) => {
+        const b = document.createElement("button");
+        const checkable = it.check !== undefined;
+        b.setAttribute("role", checkable ? (it.radio ? "menuitemradio" : "menuitemcheckbox") : "menuitem");
+        if (checkable) b.setAttribute("aria-checked", String(!!it.check));
+        if (tile) b.className = "tile";
+        if (it.danger) b.classList.add("danger");
+        if (it.sub) b.setAttribute("aria-haspopup", "menu");
+        const lead = it.swatch
+          ? `<span class="sw" style="background:${it.swatch}"></span>`
+          : it.icon
+            ? icon(it.icon)
+            : "";
+        b.innerHTML = `${lead}<span>${esc(it.label)}</span>${checkable ? `<span class="tick" aria-hidden="true">${it.check ? "\u2713" : ""}</span>` : ""}`;
+        b.addEventListener("click", () => {
+          if (it.keepOpen) {
+            it.run();
+            fillMenu(getItems, opts, [...menu.querySelectorAll("button")].indexOf(b));
+            return;
+          }
+          closeMenu();
+          it.run();
+        });
+        return b;
+      };
+      for (const it of getItems()) {
+        if (it.group) {
+          host = document.createElement("div");
+          host.setAttribute("role", "group");
+          host.setAttribute("aria-labelledby", `mg${++gid}`);
+          host.innerHTML = `<div class="grp-label" id="mg${gid}">${esc(it.group)}</div>`;
+          menu.appendChild(host);
+        } else if (it.tiles) {
+          const t = document.createElement("div");
+          t.className = "tiles";
+          t.setAttribute("role", "group");
+          t.setAttribute("aria-label", "Quick actions");
+          for (const x of it.tiles) t.appendChild(mk(x, true));
+          menu.appendChild(t);
+          host = menu;
+        } else host.appendChild(mk(it, false));
+      }
+      if (focusIdx) menu.querySelectorAll("button")[focusIdx]?.focus();
+    }
+    const colorItems = (current, set) =>
+      COLOR_SLOTS.map(([n, hex]) => ({
+        label: cap(n),
+        swatch: hex,
+        check: current() === n,
+        radio: true,
+        run: () => set(n, hex),
+      }));
     // Move and resize (Phase 2.2): steps for anyone who cannot drag. The menu stays open, so a run of taps is one
     // adjustment; in the app a run of taps is one undo step.
     function openMoveMenu(o, btn) {
@@ -4143,6 +4685,8 @@
     function closeMenu() {
       if (menu.hidden) return;
       menu.hidden = true;
+      if (menu._anchor && menu._anchor.setAttribute) menu._anchor.setAttribute("aria-expanded", "false");
+      menu._anchor = null;
       bar.querySelectorAll('[aria-expanded="true"]').forEach((b) => b.setAttribute("aria-expanded", "false"));
     }
 
@@ -4221,7 +4765,6 @@
         if (bg) bgEl.setAttribute("aria-label", `Background: ${bg}`);
       }
       const total = state.pages.length;
-      $("#pagebar").hidden = total < 2;
       $("#page-name").textContent = `Page ${n + 1} of ${total}`;
       $("#page-prev").disabled = n === 0;
       $("#page-next").disabled = n === total - 1;
@@ -4342,8 +4885,6 @@
       const cols = cells[0].length;
       const label = (r, c) =>
         r === 0 ? `Heading of column ${c + 1}` : `${cells[0][c] || "Column " + (c + 1)}, row ${r}`;
-      const bar = (name, ic, act, danger, off) =>
-        `<button class="icon-btn${danger ? " danger" : ""}" data-tact="${act}" aria-label="${name}" title="${name}"${off ? ' aria-disabled="true"' : ""}>${icon(ic)}</button>`;
       tbl.el.innerHTML =
         `<div class="tbl-cells" style="grid-template-columns:repeat(${cols},80px)">` +
         cells
@@ -4358,12 +4899,11 @@
           .join("") +
         `</div>` +
         `<div class="tbl-bar" role="group" aria-label="Table actions">` +
-        bar("Insert row below", "rowAdd", "addRow") +
-        bar("Insert column right", "colAdd", "addCol") +
+        `<button class="btn" data-tmenu="row" aria-haspopup="menu" aria-expanded="false">Row <span aria-hidden="true">\u25BE</span></button>` +
+        `<button class="btn" data-tmenu="col" aria-haspopup="menu" aria-expanded="false">Column <span aria-hidden="true">\u25BE</span></button>` +
         `<span class="sep" aria-hidden="true"></span>` +
-        bar("Delete row", "rowDel", "delRow", true, cur.r === 0 || rows <= 1) +
-        bar("Delete column", "colDel", "delCol", true, cols <= 1) +
-        `<span class="sep" aria-hidden="true"></span>` +
+        `<button class="btn" data-tact="read">${icon("read")}Read aloud</button>` +
+        `<button class="btn" data-tmenu="more" aria-haspopup="menu" aria-expanded="false">${icon("more")}More</button>` +
         `<button class="btn primary" data-tact="done">${icon("done")}Done</button></div>`;
       tbl.el.querySelector(`input[data-r="${fr}"][data-c="${fc}"]`)?.focus();
     }
@@ -4391,6 +4931,13 @@
       const { cells, cur } = tbl;
       const copy = () => cells.map((r) => [...r]);
       if (act === "done") return closeTable();
+      if (act === "read")
+        return readOut(
+          `Table with ${cells.length - 1} rows and ${cells[0].length} columns. ` +
+            cells
+              .map((r, i) => (i === 0 ? "Headings: " : `Row ${i}: `) + r.map((v) => v || "empty").join(", "))
+              .join(". "),
+        );
       if (act === "addRow") {
         const n = copy();
         n.splice(
@@ -4415,7 +4962,40 @@
     world.addEventListener("mousedown", (e) => {
       if (tbl && e.target.closest(".tbl-bar")) e.preventDefault();
     });
+    function tableMenu(kind, btn) {
+      const { cells, cur } = tbl;
+      const go = (act) => () => tableAct(act);
+      const items = {
+        row: () => [
+          { label: "Insert row below", icon: "rowAdd", run: go("addRow") },
+          ...(cur.r > 0 && cells.length > 1
+            ? [{ label: "Delete row", icon: "rowDel", danger: true, run: go("delRow") }]
+            : []),
+        ],
+        col: () => [
+          { label: "Insert column right", icon: "colAdd", run: go("addCol") },
+          ...(cells[0].length > 1 ? [{ label: "Delete column", icon: "colDel", danger: true, run: go("delCol") }] : []),
+        ],
+        more: () => [
+          { label: "Copy as picture", icon: "picture", run: () => say("Copied the table as a picture.") },
+          {
+            label: "Delete table",
+            icon: "trash",
+            danger: true,
+            run: () => {
+              tbl.el.remove();
+              tbl = null;
+              updateHint();
+              say("Table deleted.");
+            },
+          },
+        ],
+      }[kind];
+      popMenu(items, btn, { label: { row: "Row", col: "Column", more: "More" }[kind] });
+    }
     world.addEventListener("click", (e) => {
+      const tm = e.target.closest("[data-tmenu]");
+      if (tbl && tm) return tableMenu(tm.dataset.tmenu, tm);
       const b = e.target.closest("[data-tact]");
       if (tbl && b && b.getAttribute("aria-disabled") !== "true") tableAct(b.dataset.tact);
     });
@@ -4550,42 +5130,311 @@
       drawerKind = kind;
       drawerOpener = opener;
       drawer.hidden = false;
-      $("#list-btn").setAttribute("aria-expanded", String(kind === "list"));
+      if (!bpEl.hidden) closeBoard(true);
       $("#class-btn").setAttribute("aria-expanded", String(kind === "class"));
-      if (kind === "list") renderList();
-      else renderClass();
+      renderClass();
       drawer.querySelector("h2").focus();
     }
-    function closeDrawer() {
+    function closeDrawer(silent) {
       drawer.hidden = true;
       drawerKind = null;
-      $("#list-btn").setAttribute("aria-expanded", "false");
       $("#class-btn").setAttribute("aria-expanded", "false");
-      if (drawerOpener) drawerOpener.focus();
+      if (drawerOpener && !silent) drawerOpener.focus();
     }
-    function openList(id) {
-      openDrawer("list", $("#list-btn"));
-      if (id) {
-        const b = drawer.querySelector(`[data-pick="${id}"]`);
-        if (b) b.focus();
+    // ---------- The Board panel: List and Details tabs in one floating panel (Track Q) ----------
+    const objName = (o) => o.name || cap(TYPE_NAME[o.type]);
+    function openBoard(tab, opener) {
+      if (drawerKind) closeDrawer(true);
+      if (tab) boardTab = tab;
+      if (opener) bpOpener = opener;
+      if (!bpEl.firstChild) {
+        bpEl.innerHTML = `
+          <div class="bp-head"><h2 id="bp-title">Board</h2>
+            <button class="icon-btn" data-close aria-label="Close">${icon("close")}</button></div>
+          <div class="bp-tabs" role="tablist" aria-label="Board panel">
+            <button role="tab" id="bp-tab-list" aria-controls="bp-list" data-tab="list"></button>
+            <button role="tab" id="bp-tab-details" aria-controls="bp-details" data-tab="details">Details</button>
+          </div>
+          <div class="bp-body" id="bp-list" role="tabpanel" aria-labelledby="bp-tab-list"></div>
+          <div class="bp-body" id="bp-details" role="tabpanel" aria-labelledby="bp-tab-details"></div>`;
+      }
+      bpEl.hidden = false;
+      $("#list-btn").setAttribute("aria-expanded", "true");
+      setTryOpen(false);
+      syncList();
+      applyBoardTab();
+      bpEl.querySelector('[role="tab"][aria-selected="true"]').focus();
+    }
+    function closeBoard(silent) {
+      bpEl.hidden = true;
+      $("#list-btn").setAttribute("aria-expanded", "false");
+      if (!silent && bpOpener) bpOpener.focus();
+    }
+    function applyBoardTab() {
+      for (const t of bpEl.querySelectorAll('[role="tab"]')) {
+        const on = t.dataset.tab === boardTab;
+        t.setAttribute("aria-selected", String(on));
+        t.tabIndex = on ? 0 : -1;
+        $("#" + t.getAttribute("aria-controls")).hidden = !on;
       }
     }
-    function renderList() {
-      drawer.innerHTML = `
-        <div class="drawer-head"><h2 id="drawer-title" tabindex="-1">Board as a list</h2>
-          <button class="icon-btn" data-close aria-label="Close">${icon("close")}</button></div>
-        <p>The same board, as a list. Screen readers, switch users and anyone who wants exact values can do everything from here.</p>
-        ${state.pages[state.page].bg ? `<p><b>Background:</b> ${esc(state.pages[state.page].bg)}</p>` : ""}
-        <ul class="list-items">${onPage()
+    function renderBoardList() {
+      const items = onPage();
+      $("#bp-tab-list").textContent = `List \u00B7 ${items.length}`;
+      $("#bp-list").innerHTML = `
+        ${state.pages[state.page].bg ? `<p class="bp-empty"><b>Background:</b> ${esc(state.pages[state.page].bg)}</p>` : ""}
+        <ul class="list-items">${items
           .map(
             (o) =>
-              `<li><button data-pick="${o.id}" aria-current="${state.sel === o.id}"><b>${esc(TYPE_NAME[o.type][0].toUpperCase() + TYPE_NAME[o.type].slice(1))}</b>${esc(describe(o))}</button></li>`,
+              `<li><button data-pick="${o.id}" aria-current="${state.sel === o.id}"><b>${esc(objName(o))}</b>${esc(describe(o))}</button></li>`,
           )
           .join("")}</ul>`;
     }
-    function syncList() {
-      if (drawerKind === "list") renderList();
+    function fnDesc(o) {
+      return close(o.m, 0)
+        ? `A flat line through (0, ${fmt(o.b)}).`
+        : `Slope ${fmt(o.m)}. Crosses the y-axis at (0, ${fmt(o.b)}).`;
     }
+    function renderBoardDetails() {
+      const o = obj(state.sel);
+      const p = $("#bp-details");
+      if (!o || o.page !== state.page) {
+        p.innerHTML = `<p class="bp-empty">Select something on the board to see its details.</p>`;
+        return;
+      }
+      const sec = (title, body) => {
+        const open = secOpen[title];
+        const id = "bp-s-" + title.replace(/\W/g, "").toLowerCase();
+        return `<section class="bp-sec"><h3><button class="bp-sec-h" data-sec="${title}" aria-expanded="${open}" aria-controls="${id}"><span>${title}</span><span aria-hidden="true">${open ? "\u25BE" : "\u25B8"}</span></button></h3>${open ? `<div class="bp-sec-b" id="${id}">${body}</div>` : ""}</section>`;
+      };
+      const sw = (label, key, on) =>
+        `<label class="bp-row"><span>${label}</span><input type="checkbox" class="switch" data-sw="${key}" ${on ? "checked" : ""}></label>`;
+      const seg = (label, key, choices, cur) =>
+        `<div class="bp-field"><span>${label}</span><div class="seg" role="group" aria-label="${label}">${choices
+          .map(([v, t]) => `<button data-seg="${key}" data-v="${v}" aria-pressed="${cur === v}">${t}</button>`)
+          .join("")}</div></div>`;
+      const colorName = (o.type === "graph" ? o.fnColor : o.colorName) || (o.type === "graph" ? "blue" : "black");
+      const swatch = (hex) => `<span class="sw" style="background:${hex}"></span>`;
+      const hexOf = (n) => COLOR_SLOTS.find((c) => c[0] === n)[1];
+      let title = "Content";
+      let content = "";
+      let look = "";
+      if (o.type === "text") {
+        title = "Text";
+        content = `<label class="bp-field">Text<textarea rows="3" data-f="text">${esc(o.text)}</textarea></label>`;
+        look = `<div class="bp-btns"><button class="btn" data-act="color" aria-haspopup="menu" aria-expanded="false">${swatch(hexOf(colorName))}Color: ${colorName} \u25BE</button>
+          <button class="btn" data-act="bigger" aria-label="Bigger text">${icon("bigger")}A+</button>
+          <button class="btn" data-act="smaller" aria-label="Smaller text">${icon("smaller")}A\u2212</button></div>`;
+      } else if (o.type === "eq") {
+        title = "Equation";
+        content = `<label class="bp-field">Equation<input data-f="src" class="math-input" value="${esc(o.src)}" autocomplete="off" spellcheck="false"></label>`;
+        look = sw("Color-coded terms", "terms", app.classList.contains("color-terms"));
+      } else if (o.type === "graph") {
+        title = "Function";
+        const rows = [];
+        if (!o.noFn)
+          rows.push(`<div class="fn-row"><button class="fn-sw" data-act="fn-color" aria-haspopup="menu" aria-expanded="false" aria-label="Color of function 1: ${colorName}">${swatch(hexOf(colorName))}</button>
+            <input data-fn aria-label="Function 1" value="y = ${esc(linearText(o.m, o.b))}" autocomplete="off" spellcheck="false">
+            <button class="icon-btn" data-act="fn-del" aria-label="Delete function 1">${icon("trash")}</button></div>
+            <p class="fn-desc" data-desc>${esc(fnDesc(o))}</p>`);
+        rows.push(`<div class="fn-row"><span class="fn-sw ghost" aria-hidden="true"></span>
+          <input data-fn-new aria-label="New function" placeholder="Type a function" autocomplete="off" spellcheck="false"></div>
+          <p class="fn-desc" data-desc></p>`);
+        content = rows.join("");
+        look =
+          sw("Move points", "move", !o.fixed) +
+          seg(
+            "Line",
+            "dash",
+            [
+              ["solid", "Solid"],
+              ["dashed", "Dashed"],
+            ],
+            o.dashed ? "dashed" : "solid",
+          );
+      } else {
+        title = "Shape";
+        const names = "ABC";
+        content = `<ul class="bp-corners">${o.pts.map((pt, i) => `<li>Corner ${names[i]}: (${pt[0]}, ${13 - pt[1]})</li>`).join("")}</ul>
+          <p class="bp-empty">Drag a corner on the board, or use Edit shape for arrow keys.</p>
+          <button class="btn" data-act="edit-shape">${icon("focus")}Edit shape</button>`;
+        look =
+          sw("Angles", "angles", state.angles) +
+          sw("Snap to grid", "snap", state.snap) +
+          seg(
+            "Line",
+            "line",
+            [
+              ["thin", "Thin"],
+              ["medium", "Medium"],
+              ["thick", "Thick"],
+            ],
+            o.line || "medium",
+          );
+      }
+      const listen =
+        `<div class="bp-btns"><button class="btn" data-act="read">${icon("read")}Read aloud</button>` +
+        (o.type === "graph"
+          ? `<button class="btn" data-act="listen">${icon("listen")}Listen to the line</button>`
+          : "") +
+        `</div>`;
+      p.innerHTML =
+        `<label class="sr" for="bp-name">Name</label><input id="bp-name" class="bp-name" value="${esc(objName(o))}" maxlength="40" spellcheck="false">` +
+        sec(title, content) +
+        sec("Look", look) +
+        sec(
+          "Words",
+          `<label class="bp-field">Words for screen readers<textarea rows="3" data-f="words">${esc(o.words || describe(o))}</textarea></label>`,
+        ) +
+        sec("Listen and read", listen) +
+        sec(
+          "Links",
+          `<p class="bp-empty">Not linked to anything yet.</p><div class="bp-btns"><button class="btn" data-act="link">Link to\u2026</button></div>`,
+        ) +
+        sec(
+          "Position",
+          `<div class="bp-pos"><label class="bp-field">Left<input type="number" data-f="x" value="${Math.round(o.x)}" min="0" max="1200"></label><label class="bp-field">Top<input type="number" data-f="y" value="${Math.round(o.y)}" min="0" max="700"></label></div>`,
+        );
+    }
+    function syncList() {
+      if (bpEl.hidden) return;
+      renderBoardList();
+      renderBoardDetails();
+    }
+    // Re-draw Details after a change that alters what it shows, and put focus back on the same control.
+    function redoDetails(focusSel) {
+      renderBoardDetails();
+      if (focusSel) $("#bp-details").querySelector(focusSel)?.focus();
+    }
+    function applyFn(o, input) {
+      const desc = input.closest(".fn-row").nextElementSibling;
+      if (!input.value.trim()) return;
+      try {
+        const v = parseExpr(input.value.replace(/^\s*y\s*=/i, ""));
+        o.m = v.a;
+        o.b = v.b;
+        o.noFn = false;
+        updateGraph(o);
+        say(`y = ${linearText(o.m, o.b)}`);
+        redoDetails(input.hasAttribute("data-fn-new") ? "[data-fn-new]" : "[data-fn]");
+      } catch (err) {
+        desc.textContent = "This prototype draws lines only, like y = 3x \u2212 2. The real app graphs any equation.";
+        desc.classList.add("err");
+      }
+    }
+    bpEl.addEventListener("click", (e) => {
+      if (e.target.closest("[data-close]")) return closeBoard();
+      const tab = e.target.closest("[data-tab]");
+      if (tab) {
+        boardTab = tab.dataset.tab;
+        applyBoardTab();
+        return;
+      }
+      const pick = e.target.closest("[data-pick]");
+      if (pick) {
+        const o = obj(pick.dataset.pick);
+        select(o.id);
+        o.el.focus();
+        return;
+      }
+      const o = obj(state.sel);
+      const sec = e.target.closest("[data-sec]");
+      if (sec) {
+        secOpen[sec.dataset.sec] = !secOpen[sec.dataset.sec];
+        return redoDetails(`[data-sec="${sec.dataset.sec}"]`);
+      }
+      if (!o) return;
+      const seg = e.target.closest("[data-seg]");
+      if (seg) {
+        const v = seg.dataset.v;
+        if (seg.dataset.seg === "dash") ((o.dashed = v === "dashed"), updateGraph(o));
+        else ((o.line = v), (o.el.dataset.line = v));
+        return redoDetails(`[data-seg="${seg.dataset.seg}"][data-v="${v}"]`);
+      }
+      const b = e.target.closest("[data-act]");
+      if (!b) return;
+      const act = b.dataset.act;
+      if (act === "read") readObj(o);
+      else if (act === "listen") listen(o);
+      else if (act === "bigger" || act === "smaller")
+        (resizeText(o, act === "bigger" ? 2 : -2), redoDetails(`[data-act="${act}"]`));
+      else if (act === "link") say("Choose another thing on the board to link to. Linked things update together.");
+      else if (act === "edit-shape") enterFocus(o.id);
+      else if (act === "fn-del") {
+        o.noFn = true;
+        updateGraph(o);
+        say("Function 1 deleted.");
+        redoDetails("[data-fn-new]");
+      } else if (act === "color" || act === "fn-color") {
+        const fn = act === "fn-color";
+        popMenu(
+          () =>
+            colorItems(
+              () => (fn ? o.fnColor : o.colorName) || (fn ? "blue" : "black"),
+              (n, hex) => {
+                if (fn) ((o.fnColor = n), o.el.style.setProperty("--fn-c", hex));
+                else ((o.colorName = n), (o.el.style.color = hex));
+                say(`Color: ${n}.`);
+                redoDetails(`[data-act="${act}"]`);
+              },
+            ),
+          b,
+          { label: "Color" },
+        );
+      }
+    });
+    bpEl.addEventListener("change", (e) => {
+      const o = obj(state.sel);
+      const t = e.target;
+      if (t.id === "bp-name" && o) {
+        o.name = t.value.trim() || undefined;
+        renderBoardList();
+        return;
+      }
+      if (!o) return;
+      if (t.dataset.f) {
+        const f = t.dataset.f;
+        if (f === "x" || f === "y") {
+          o[f] = clamp(Number(t.value) || 0, 0, f === "x" ? 1200 : 700);
+          place(o);
+          positionBar();
+        } else {
+          o[f] = t.value;
+          renderObj(o);
+          place(o);
+        }
+        renderBoardList();
+      } else if (t.dataset.sw) {
+        const k = t.dataset.sw;
+        if (k === "angles") ((state.angles = t.checked), updateGeo(o));
+        else if (k === "snap") state.snap = t.checked;
+        else if (k === "terms") toggleColor();
+        else if (k === "move")
+          ((o.fixed = !t.checked), updateGraph(o), say(t.checked ? "Points can be moved." : "Points are fixed."));
+      } else if (t.matches("[data-fn], [data-fn-new]")) applyFn(o, t);
+    });
+    bpEl.addEventListener("keydown", (e) => {
+      const t = e.target;
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        if (!menu.hidden) return;
+        return closeBoard();
+      }
+      if (e.key === "Enter" && t.matches("[data-fn], [data-fn-new]")) {
+        e.preventDefault();
+        const o = obj(state.sel);
+        if (o) applyFn(o, t);
+      }
+      if (t.matches('[role="tab"]') && ["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) {
+        e.preventDefault();
+        const tabs = ["list", "details"];
+        let i = tabs.indexOf(boardTab);
+        i = e.key === "Home" ? 0 : e.key === "End" ? 1 : (i + 1) % 2;
+        boardTab = tabs[i];
+        applyBoardTab();
+        $("#bp-tab-" + boardTab).focus();
+      }
+    });
     const CLASS = [
       { n: "Ava", s: "Working", w: "2x = 8" },
       { n: "Ben", s: "Stuck", w: "2x + 5 = 13" },
@@ -4632,9 +5481,7 @@
         closeDrawer();
       }
     });
-    $("#list-btn").addEventListener("click", (e) =>
-      drawerKind === "list" ? closeDrawer() : openDrawer("list", e.currentTarget),
-    );
+    $("#list-btn").addEventListener("click", (e) => (bpEl.hidden ? openBoard(null, e.currentTarget) : closeBoard()));
     $("#class-btn").addEventListener("click", (e) =>
       drawerKind === "class" ? closeDrawer() : openDrawer("class", e.currentTarget),
     );
@@ -4886,9 +5733,9 @@
           kind: "Pages",
           run: () =>
             say(
-              "Print: this page or all " +
+              "Print: one dialog. Pages: This page or All " +
                 state.pages.length +
-                " pages, one to a printed page. The words stay as text.",
+                " pages. A Blank worksheet switch leaves students' work out. Cancel or Print. The words stay as text.",
             ),
         },
         {
@@ -4939,7 +5786,8 @@
               "Next special point: the sound explorer jumps to the next intercept or turning point of the selected graph, plays it and says it, such as “minimum at (2, -1)”. On a number line it jumps to the next dot or circle. Previous special point goes back.",
             ),
         },
-        { label: "Show the board as a list", kind: "View", run: () => openList() },
+        { label: "Open the Board panel", kind: "View", run: () => openBoard("list") },
+        { label: "Show details of the selected thing", kind: "View", run: () => openBoard("details") },
         { label: "Color-code terms", kind: "Look", run: toggleColor },
         {
           label: "Make the text bigger",
