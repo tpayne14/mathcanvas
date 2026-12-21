@@ -193,9 +193,10 @@ function isTextEntry(target: EventTarget | null): boolean {
 /** A drawer on a phone starts under the top row (menu, search, Aa), which stays on screen over it. */
 /**
  * Where the floating Board panel sits (Track Q, Q5): under the top row, 8 px in from the right edge, as tall as its
- * content up to the room above the bottom row (the dock and the undo corner), so it never covers them.
+ * content up to the room above the bottom-right island (page bar, undo and redo; measured, `--mc-island-top`), so it never covers it. Its body scrolls inside.
  */
-const PANEL_PLACE = "top-[calc(var(--mc-size-target)+2.25rem)] max-h-[calc(100%-var(--mc-size-target)*2-6.25rem)]";
+const PANEL_PLACE =
+  "top-[calc(var(--mc-size-target)+2.25rem)] max-h-[calc(var(--mc-island-top,calc(100%-var(--mc-size-target)-4rem))-var(--mc-size-target)-2.25rem-var(--mc-size-gap))]";
 const PHONE_DRAWER = "pt-[calc(var(--mc-size-target)+2rem)]";
 const DOUBLE_TAP_MS = 400;
 const DOUBLE_TAP_SLOP = 30;
