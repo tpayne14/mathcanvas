@@ -34,15 +34,6 @@ Decisions and blockers only the owner can clear. Each says what it holds up.
 
 ## In progress
 
-- **Track Q, menu redesign (2.28), the owner's picks of 20 December 2026** ([plan](../menu-redesign-plan.md)). Run by the session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ with Sonnet subagents, each pushing to `redesign`:
-  - Q0. The six audit bugs. **Done** 20 December 2026 (f46d9d4, merged 2408dc0; new e2e/q0-bugs.spec.ts).
-  - Q1. Table edit bar: Row ▾ and Column ▾ menus. **Done** 20 December 2026 (b49292b, merged a407e50; CI check green).
-  - Q2. Compact Print dialog. **Done** 20 December 2026 (2201b12, merged bdca184).
-  - Q3. Geometry panels: Snap and labels, More shapes in tabs, Constructions icons. **Done** 20 December 2026 (7b84d2a, b9412e7, ed631eb; e2e/geometry-panels-a11y.spec.ts, to re-run after Q4 lands).
-  - Q11. The Glossary's word list as a plain list. **Done** 20 December 2026 (0ea1561, merged 56dbfdb).
-  - Q4 (shape bar): **Done** 20 December 2026 (24b35f4, 17bbcb6, dea8f85; e2e/geometry-shape-bar.spec.ts). Q8 (shared ··· and right-click menu): **Done** 21 December 2026 (24ba407, 53b0a47, cd10461; e2e/object-menu.spec.ts). Q5 (Board panel): **Done** 21 December 2026 (a611e76 to 258bbe8; e2e/board-panel.spec.ts). Q7 (page bar): **Done** 21 December 2026 (b33a9e3); the Board panel stays above the bottom-right island at every size (1b68b09). Q6 (Details sections): **Done** 21 December 2026 (da35a42 to 384a31f; e2e/details-sections.spec.ts). Q9 (function row): **Done** 21 December 2026 (b75f520; e2e/function-row.spec.ts; systems of equations keep their own rows). Q10 (Add menu): Sonnet, started 21 December 2026.
-  - Q4 to Q8 (planned by Opus, built by Sonnet): the geometry shape bar, the Board panel (List and Details tabs, Details sections, page bar), the shared ··· and right-click menu, the function row, and the Add menu. Claimed 20 December 2026.
-
 ---
 
 ## Up next
@@ -58,6 +49,8 @@ After Track N, Phase 3 stays on hold until the owner finishes testing; the worke
 ---
 
 ## Done
+
+- **Track Q, the menu redesign (2.28), done 21 December 2026** to the owner's picks of 20 December, [plan](../menu-redesign-plan.md): Q0 the six audit bugs, Q1 table bar, Q2 Print, Q3 geometry panels, Q4 geometry shape bar, Q5 Board panel, Q6 Details sections, Q7 page bar, Q8 one ··· and right-click menu, Q9 function row, Q10 Add menu, Q11 Glossary list. Built by Sonnet agents from the Opus plan. Roadmap, teacher page and prototype updated and republished. Unit tests 3926/3926; one CI e2e failure (touch double-tap on a graph just added) being fixed. The owner's test list: [test-list-2026-12-21.md](test-list-2026-12-21.md). Session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ
 
 - **Schedules stopped (owner, 19 December 2026):** the hourly Sonnet worker wake-up and the daily Opus planner check-in are switched off (disabled, not deleted). The owner starts sessions by hand from now on; nothing runs on its own. Session https://claude.ai/code/session_013MW9u6RLwJVvdSk93YrtAL
 
