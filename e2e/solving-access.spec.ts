@@ -239,6 +239,7 @@ test.describe("the solving board is read aloud", () => {
     await expect(solved(page)).toContainText("In the first equation");
     await expect(solved(page)).toContainText("In the second equation");
     await page.keyboard.press("Escape");
+    await openList(page);
     const options = page.locator("#outline-region").getByRole("option");
     await expect(options.last()).toHaveAccessibleDescription(
       /Solving the system in \d steps\. Step 1: system of 2 equations\. First equation: .*Solved: x equals 2 comma y equals 5/,

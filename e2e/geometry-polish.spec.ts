@@ -15,6 +15,7 @@ import {
   openSnapPanel,
   zoomSettled,
   chooseBarColor,
+  openDetails,
 } from "./helpers";
 
 const mode = (page: Page) => page.getByTestId("geometry-mode");
@@ -104,6 +105,7 @@ test.describe("Geometry: on the board, sizes, lines, marks and text", () => {
     // Plain corners: no dot on any of them, but still their letters and measurements.
     await expect(onBoard(page).locator("circle")).toHaveCount(0);
     await expect(onBoard(page).locator("text", { hasText: /^[ABC]$/ })).toHaveCount(3);
+    await openDetails(page);
     await expect(onBoard(page).getByTestId("side-length")).toHaveCount(3);
 
     // Emptied in Geometry mode and left, it's removed, as an undo step of its own.
@@ -273,6 +275,7 @@ test.describe("Geometry: on the board, sizes, lines, marks and text", () => {
     // On the board, and in its details.
     await page.getByRole("button", { name: "Done" }).click();
     await expect(onBoard(page).locator("text", { hasText: /^A$/ })).toHaveAttribute("font-size", "24");
+    await openDetails(page);
     const details = page.getByRole("combobox", { name: "Text size" });
     await expect(details).toHaveValue("24");
     await details.selectOption({ label: "Small" });

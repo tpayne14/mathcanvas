@@ -10,6 +10,7 @@ import {
   lastAnnouncement,
   openApp,
   say,
+  openDetails,
 } from "./helpers";
 
 /**
@@ -72,6 +73,7 @@ test.describe("Track F, one input method at a time", () => {
     await page.keyboard.press("Enter");
     await expect.poll(() => results(page)).toEqual(["98"]);
     // Keys by keyboard: Tab to a key and Enter, here sin 30 and equals.
+    await openDetails(page);
     await field.focus();
     await page.keyboard.type("sin 30");
     await page.keyboard.press("Enter");
@@ -116,6 +118,7 @@ test.describe("Track F at the largest buttons, in every theme", () => {
       await openApp(page);
       await expect(page.locator("html")).toHaveAttribute("data-targets", "largest");
       await addWithKeyboard(page, { kind: "Calculator", x: 200, y: 200 });
+      await openDetails(page);
       for (const name of ["3", "times", "4", "equals"]) await key(page, name).click();
       await expect.poll(() => results(page)).toEqual(["12"]);
       await expectAccessible(page, testInfo, `track-f-calculator-${theme}`);
@@ -147,7 +150,7 @@ async function choose(page: Page, ...names: (RegExp | string)[]) {
 test.describe("Track F with two switches only", () => {
   test("a sum is worked out on the keys with no pointer press", async ({ page }) => {
     test.setTimeout(300_000);
-    await seed(page, { scanning: "two" });
+    await seed(page, { scanning: "two", boardPanel: { open: true, tab: "details" } });
     await countPointerPresses(page);
     await openApp(page);
     await focusBoard(page);
@@ -161,7 +164,8 @@ test.describe("Track F with two switches only", () => {
     // The first Enter starts the ring; from here on only Space and Enter are pressed.
     await page.keyboard.press("Enter");
     const pressKey = async (group: RegExp, name: string) => {
-      if (!/^Details/.test(await labelText(page)) && !group.test(await labelText(page))) await choose(page, "Details");
+      if (!/^Board panel/.test(await labelText(page)) && !group.test(await labelText(page)))
+        await choose(page, "Board panel");
       await choose(page, group, name);
     };
     await pressKey(/^Numbers/, "3");
@@ -176,7 +180,7 @@ test.describe("Track F with two switches only", () => {
 test.describe("Track F with dwell only", () => {
   test("a calculator is added and a sum is worked out on the keys with no pointer press", async ({ page }) => {
     test.setTimeout(120_000);
-    await seed(page, { dwell: true, dwellMs: 500, scanning: "off" });
+    await seed(page, { dwell: true, dwellMs: 500, scanning: "off", boardPanel: { open: true, tab: "details" } });
     await countPointerPresses(page);
     await openApp(page);
     const rest = async (el: Locator) => {

@@ -68,7 +68,7 @@ test.describe("Track H with two switches only", () => {
     await page.evaluate(() => {
       const k = "mathcanvas-settings";
       const saved = JSON.parse(localStorage.getItem(k) ?? '{"state":{},"version":16}');
-      saved.state = { ...saved.state, scanning: "two" };
+      saved.state = { ...saved.state, scanning: "two", boardPanel: { open: true, tab: "details" } };
       localStorage.setItem(k, JSON.stringify(saved));
     });
     await page.reload();
@@ -78,10 +78,10 @@ test.describe("Track H with two switches only", () => {
     await page.keyboard.press("ControlOrMeta+A");
     await expect.poll(async () => (await selectedIds(page)).length).toBe(1);
     await page.keyboard.press("Enter");
-    if (!/^Details/.test(await labelText(page))) await choose(page, "Details");
+    if (!/^Board panel/.test(await labelText(page))) await choose(page, "Board panel");
     // Details is read in parts; Show braille is in one of them, so each is tried, going Back out of the wrong ones.
-    for (const part of [1, 2, 3]) {
-      await choose(page, `Details, part ${part}`);
+    for (const part of [1, 2, 3, 4, 5, 6]) {
+      await choose(page, `Board panel, part ${part}`);
       try {
         await scanTo(page, /^Show braille/, 14);
         await page.keyboard.press("Enter");
@@ -98,7 +98,7 @@ test.describe("Track H with two switches only", () => {
 test.describe("Track H with dwell only", () => {
   test("braille is shown by resting on Show braille, with no pointer press", async ({ page }) => {
     test.setTimeout(120_000);
-    await seed(page, { dwell: true, dwellMs: 500, scanning: "off" });
+    await seed(page, { dwell: true, dwellMs: 500, scanning: "off", boardPanel: { open: true, tab: "details" } });
     await countPointerPresses(page);
     await openApp(page);
     await addWithKeyboard(page, { kind: "Formula", latex: "x^2", x: 100, y: 100 });

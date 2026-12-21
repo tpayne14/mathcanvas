@@ -245,7 +245,12 @@ test.describe("Track B with two switches only", () => {
   test("tiles, 2x + 3 = 7 solved on a mat, and x² + 5x + 6 factored in an X-box", async ({ page }) => {
     // About fifty choices, each a walk of the ring; the X-box's boxes are filled by +1 presses.
     test.setTimeout(240_000);
-    await seed(page, { scanning: "two", mathKeyboard: "big", typingKeys: "scan" });
+    await seed(page, {
+      scanning: "two",
+      mathKeyboard: "big",
+      typingKeys: "scan",
+      boardPanel: { open: true, tab: "details" },
+    });
     await countPointerPresses(page);
     await openApp(page);
     await focusBoard(page);
@@ -333,7 +338,7 @@ test.describe("Track B with two switches only", () => {
     await expect(page.getByTestId("xbox-details")).toBeVisible();
     for (let i = 0; i < 3; i++) {
       await toTop(page);
-      await choose(page, "Details");
+      await choose(page, "Board panel");
       await chooseInParts(page, "+1 to the right box");
     }
     await expect.poll(async () => (await boxes(page))[0]!.entries).toEqual({ top: 6, bottom: 5, left: 2, right: 3 });
@@ -350,7 +355,13 @@ test.describe("Track B with two switches only", () => {
 test.describe("Track B with dwell only", () => {
   test("tiles, 2x + 3 = 7 solved on a mat, and x² + 5x + 6 factored in an X-box", async ({ page }) => {
     test.setTimeout(240_000);
-    await seed(page, { dwell: true, dwellMs: 500, mathKeyboard: "big", scanning: "off" });
+    await seed(page, {
+      dwell: true,
+      dwellMs: 500,
+      mathKeyboard: "big",
+      scanning: "off",
+      boardPanel: { open: true, tab: "details" },
+    });
     await countPointerPresses(page);
     await openApp(page);
     const slow = { timeout: 15_000 };

@@ -166,6 +166,12 @@ async function choose(page: Page, ...names: (RegExp | string)[]) {
   }
 }
 
+/** Chooses an item of the menu that has just been opened (the page bar's): the menu is a level of its own. */
+async function chooseInMenu(page: Page, name: string) {
+  await page.waitForTimeout(600);
+  await choose(page, "Menu", name);
+}
+
 test.describe("Track E with two switches only", () => {
   test("a worksheet is brought in and printed with no pointer press", async ({ page }) => {
     test.setTimeout(240_000);
@@ -175,7 +181,8 @@ test.describe("Track E with two switches only", () => {
     await focusBoard(page);
     await page.keyboard.press("Enter");
     const chooser = page.waitForEvent("filechooser");
-    await choose(page, "List", "Go between pages, part 2", "New pages from a worksheet");
+    await choose(page, "Bottom corners", /^Pages, part \d+$/, /^Pages, Page /);
+    await chooseInMenu(page, "New pages from a worksheet…");
     await (await chooser).setFiles(FIXTURE);
     await expectImported(page);
     // The ring goes into the top corners to the menu button; once the menu is open it lists the menu's items.

@@ -287,6 +287,7 @@ test.describe("frames", () => {
     // An object's details choose its frame.
     await openList(page);
     await outlineItems(page).nth(1).click();
+    await openDetails(page);
     await expect(page.getByRole("combobox", { name: "Frame" })).toHaveValue(frame!.id);
     await page.getByRole("combobox", { name: "Frame" }).selectOption({ label: "Not in a frame" });
     await expect.poll(async () => (await frameScene(page)).find((e) => e.type === "embeddable")!.frameId).toBeNull();

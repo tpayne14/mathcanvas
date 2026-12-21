@@ -45,12 +45,12 @@ test.describe("equations", () => {
     await expect(mathOnBoard(page).locator(".ML__latex")).toBeVisible();
 
     // LaTeX and MathJSON are shown on request.
+    await openDetails(page);
     await page.getByText("Show LaTeX and MathJSON").click();
     await expect(page.getByTestId("latex-source")).toHaveText("x^2+3x=10");
     await expect(page.getByTestId("mathjson-source")).toContainText('"Power","x",2');
 
     // Edit in the details panel; Enter applies it as one undoable step.
-    await openDetails(page);
     await typeMath(page, page.locator("#details-region math-field"), "x=2");
     await page.keyboard.press("Enter");
     await expect(embed).toHaveAccessibleName("x equals 2");

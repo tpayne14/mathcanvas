@@ -1,5 +1,13 @@
 import { expect, test } from "./test";
-import { addWithKeyboard, boardObjects, expectAccessible, focusBoard, lastAnnouncement, openApp } from "./helpers";
+import {
+  addWithKeyboard,
+  boardObjects,
+  expectAccessible,
+  focusBoard,
+  lastAnnouncement,
+  openApp,
+  openDetails,
+} from "./helpers";
 
 /** The bar that floats over the selected object (Phase 1, step 4). */
 
@@ -200,6 +208,7 @@ test.describe("the contextual bar", () => {
     await expect(graph.getByRole("button", { name: "Listen" })).toBeVisible();
     // Make square is offered only when the plane isn't square already: y = x is, until it is stretched.
     await expect(graph.getByRole("button", { name: "Make square" })).toHaveCount(0);
+    await openDetails(page);
     const width = page.getByRole("spinbutton", { name: "Width" });
     await width.fill("500");
     await width.press("Enter");

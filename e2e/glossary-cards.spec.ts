@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
 import type { GlossaryCard } from "../src/doc/types";
-import { boardObjects, expectAccessible, fakeRecognition, focusBoard, openApp, say } from "./helpers";
+import { boardObjects, expectAccessible, fakeRecognition, focusBoard, openApp, say, openDetails } from "./helpers";
 
 /** Glossary cards (the owner's list of 16 December 2026, item 58; Phase 2, P14). */
 
@@ -113,6 +113,7 @@ test.describe("a glossary card", () => {
     await dialog.getByRole("combobox", { name: "Find a word" }).fill("parabola");
     await dialog.getByRole("option").first().click();
     await expect(page.locator(`.mc-objects [data-part="picture"]`)).toHaveCount(1);
+    await openDetails(page);
     await expect(page.getByText("Change word in the bar picks another word")).toBeVisible();
   });
 });

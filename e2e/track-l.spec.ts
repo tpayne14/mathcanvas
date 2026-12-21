@@ -1,6 +1,14 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./test";
-import { addWithKeyboard, expectAccessible, fakeSpeech, focusBoard, openApp, openSettings } from "./helpers";
+import {
+  addWithKeyboard,
+  expectAccessible,
+  fakeSpeech,
+  focusBoard,
+  openApp,
+  openSettings,
+  openDetails,
+} from "./helpers";
 
 /**
  * Track L, the check (roadmap 2.21, Step L5): the sound explorer's jumps to special points and the number line sound with only the keyboard, only two
@@ -72,6 +80,7 @@ test.describe("Track L with only the keyboard", () => {
     await fakeSpeech(page);
     await openApp(page);
     await addWithKeyboard(page, { kind: "Graph", latex: "y=x^2-4x+3" });
+    await openDetails(page);
     await explorer(page).focus();
     await page.keyboard.press("]");
     await page.keyboard.press("]");
@@ -105,7 +114,7 @@ test.describe("Track L with only the keyboard", () => {
 test.describe("Track L with dwell only", () => {
   test("the jump buttons and Play are pressed by resting on them, with no pointer press", async ({ page }) => {
     test.setTimeout(120_000);
-    await seed(page, { dwell: true, dwellMs: 500, scanning: "off" });
+    await seed(page, { dwell: true, dwellMs: 500, scanning: "off", boardPanel: { open: true, tab: "details" } });
     await countPointerPresses(page);
     await fakeSpeech(page);
     await openApp(page);
@@ -133,6 +142,7 @@ test.describe("Track L with two switches only", () => {
     await fakeSpeech(page);
     await openApp(page);
     await addWithKeyboard(page, { kind: "Graph", latex: "y=x^2-4x+3" });
+    await openDetails(page);
     await expect(explorer(page)).toBeVisible();
     // Switch scanning on in Settings, keeping the graph selected.
     const settings = await openSettings(page, "Switch scanning");
@@ -146,13 +156,13 @@ test.describe("Track L with two switches only", () => {
     // The ring: Board, the graph (which selects it), then Details and the jump button.
     await choose(page, "Board", "Graph 1");
     // Choosing the graph may leave the ring in its action bar (Edit, Listen, … Back): Back steps out of it.
-    await scanTo(page, /^(Details|Back)$/);
+    await scanTo(page, /^(Board panel|Back)$/);
     if ((await labelText(page)) === "Back") await choose(page, "Back");
-    await choose(page, "Details");
+    await choose(page, "Board panel");
     // Choosing Details opens the panel and, if it was not open yet, the ring comes back to the top: choose it again
     // so the ring reads it in parts, each tried until the jump button.
-    await expect.poll(() => labelText(page)).not.toBe("Details");
-    if (!/, part \d+$/.test(await labelText(page))) await choose(page, "Details");
+    await expect.poll(() => labelText(page)).not.toBe("Board panel");
+    if (!/, part \d+$/.test(await labelText(page))) await choose(page, "Board panel");
     const jump = async () => {
       for (let part = 1; part <= 12; part++) {
         await scanTo(page, new RegExp(`^.*, part ${part}$`));
@@ -181,6 +191,7 @@ test.describe("Track L accessibility", () => {
       await seed(page, { theme, buttonSize: "largest", motion: "reduce" });
       await openApp(page);
       await addWithKeyboard(page, { kind: "Graph", latex: "y=x^2-4x+3" });
+      await openDetails(page);
       await listen(page).getByTestId("special-next").click();
       await expectAccessible(page, testInfo, `special-points-${theme}`);
       await addWithKeyboard(page, { kind: "Number line", latex: "x>3" });

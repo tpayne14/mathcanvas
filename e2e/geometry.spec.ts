@@ -12,6 +12,7 @@ import {
   openSnapPanel,
   zoomSettled,
   openDetails,
+  openList,
 } from "./helpers";
 
 const mode = (page: Page) => page.getByTestId("geometry-mode");
@@ -384,6 +385,7 @@ test.describe("Geometry mode", () => {
     // It's saved: after a reload it's still there.
     await expect(page.getByTestId("save-status")).toHaveAttribute("data-status", "saved");
     await page.reload();
+    await openList(page);
     await expect(outlineItems(page)).toHaveCount(1);
     await expect(outlineItems(page).first()).toContainText("Triangle ABC");
   });
