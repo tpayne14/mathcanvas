@@ -166,7 +166,6 @@ export type BoardAction =
   | "copy"
   | "paste"
   | "png"
-  | "svg"
   | "copyStyles"
   | "pasteStyles"
   | "link"

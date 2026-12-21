@@ -7,7 +7,7 @@ import { boundsOfObjects, localBox, rotationCenter } from "./drawing";
 import { BOX_LINE_COLOR, fontSizeOf, layoutOf } from "../../doc/gridMath";
 
 /**
- * "Copy to clipboard as PNG" and "as SVG" on MathCanvas's own board (the board-only part of 1.8, the owner's
+ * "Copy to clipboard as PNG" on MathCanvas's own board (the board-only part of 1.8, the owner's
  * decision of 28 November 2026). The board is already SVG, so a picture is mostly a copy of it: each object's
  * drawing as the board draws it, without its hit area, focus or handles. Equations and graphs are HTML on the
  * board (MathLayer), so they're drawn again off screen as pictures of themselves (contentPicture, as the
@@ -210,25 +210,18 @@ async function mathImage(
   );
 }
 
-export type PictureKind = "png" | "svg";
-
 /**
- * Puts the picture on the clipboard, as a PNG or as SVG code (text). It's handed over straight away, while
- * the click or key press still counts as the student's (Safari insists), and filled in once the picture is
- * ready; browsers that want the content itself get it once it is.
+ * Puts the picture on the clipboard as a PNG. It's handed over straight away, while the click or key press still
+ * counts as the student's (Safari insists), and filled in once the picture is ready; browsers that want the content
+ * itself get it once it is.
  */
-export async function copyToClipboard(kind: PictureKind, picture: Promise<BoardPicture>, scale: number) {
-  const type = kind === "png" ? "image/png" : "text/plain";
-  const content =
-    kind === "png"
-      ? picture.then((p) => pictureAsPng(p, scale))
-      : picture.then((p) => new Blob([p.svg], { type: "text/plain" }));
+export async function copyToClipboard(picture: Promise<BoardPicture>, scale: number) {
+  const content = picture.then((p) => pictureAsPng(p, scale));
   try {
-    await navigator.clipboard.write([new ClipboardItem({ [type]: content })]);
+    await navigator.clipboard.write([new ClipboardItem({ "image/png": content })]);
   } catch (error) {
     const blob = await content;
-    if (kind === "svg") await navigator.clipboard.writeText(await blob.text());
-    else await navigator.clipboard.write([new ClipboardItem({ [type]: blob })]);
+    await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
     console.warn(error);
   }
 }

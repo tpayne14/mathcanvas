@@ -4,7 +4,7 @@ import { ObjectContextMenu } from "../../ui/shell/ObjectMenu";
 import { objectMenu } from "../../ui/objectMenu";
 import { openConnectDialog, useConnectMode } from "../../ui/connectMode";
 import { setCopiedStyle, useCopiedStyle } from "./copiedStyle";
-import { boardPicture, copyToClipboard, type PictureKind } from "./boardPicture";
+import { boardPicture, copyToClipboard } from "./boardPicture";
 import { clipboardText, copiedObjects, pasteCopies, readClipboard } from "../../doc/clipboard";
 import { createPicture, createShape } from "../../doc/factories";
 import { boardSize, readPicture } from "../../ui/pictures";
@@ -430,8 +430,8 @@ export default function SvgCanvas(props: CanvasViewProps) {
     const timer = setTimeout(() => setNotice(null), NOTICE_MS);
     return () => clearTimeout(timer);
   }, [notice]);
-  /** Copies the selection (or, with nothing selected, the whole board) as a PNG picture or SVG code. */
-  const copyPicture = useRef((kind: PictureKind) => {
+  /** Copies the selection (or, with nothing selected, the whole board) as a PNG picture. */
+  const copyPicture = useRef(() => {
     const el = board.current;
     const svg = el?.querySelector<SVGSVGElement>(".mc-board-svg");
     if (!el || !svg) return;
@@ -447,8 +447,8 @@ export default function SvgCanvas(props: CanvasViewProps) {
       setNotice(text);
       announce(text);
     };
-    copyToClipboard(kind, picture, window.devicePixelRatio || 1).then(
-      () => done(`Copied ${what} to clipboard as ${kind.toUpperCase()}`),
+    copyToClipboard(picture, window.devicePixelRatio || 1).then(
+      () => done(`Copied ${what} to clipboard as PNG`),
       (error: unknown) => {
         console.error(error);
         done("Couldn't copy to clipboard.");
@@ -526,8 +526,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
         return;
       }
       case "png":
-      case "svg":
-        copyPicture.current(action);
+        copyPicture.current();
         return;
       case "copyStyles": {
         const first = chosen.length ? objectOf(doc, chosen[0]!) : undefined;
@@ -2454,7 +2453,7 @@ export default function SvgCanvas(props: CanvasViewProps) {
       // focus is (1.8's board-only part).
       if (onBoard && e.code === "KeyC" && e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey) {
         e.preventDefault();
-        copyPicture.current("png");
+        copyPicture.current();
         return;
       }
       // Excalidraw's shortcuts for the right-click menu's actions (the owner's request, 30 November 2026).

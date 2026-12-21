@@ -1,6 +1,6 @@
 /**
  * Draws an equation or a graph as a picture of exactly what its box shows on
- * the board: a standalone SVG, for "Copy to clipboard as PNG" (and as SVG).
+ * the board: a standalone SVG, for "Copy to clipboard as PNG".
  *
  * On the board they're live DOM (MathLive markup; a JSXGraph board with its
  * shading on a canvas under it, the placed points, lines and shading over it and

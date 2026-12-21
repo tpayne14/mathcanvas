@@ -1,5 +1,5 @@
 /**
- * The way into "bring a worksheet in" from anywhere but the Add object dialog (Track E step E1): the List drawer's
+ * The way into "bring a worksheet in" from anywhere but the Add menu (Track E step E1): the List drawer's
  * pages panel, the page bar's menu, the command box and voice. The app registers one handler; asking opens the
  * browser's own file chooser, and the file chosen goes to it. A chooser can only be opened from a press or a key,
  * so a voice command that comes without one says to press the button instead.
