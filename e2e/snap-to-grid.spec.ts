@@ -87,12 +87,12 @@ test.describe("snap to grid", () => {
     await openApp(page);
     const board = (await page.locator(".mc-board").boundingBox())!;
     await page.mouse.click(board.x + board.width * 0.5, board.y + 24, { button: "right" });
-    await page.getByRole("menuitem", { name: "Snap to grid", exact: true }).click();
+    await page.getByRole("menuitemcheckbox", { name: "Snap to grid", exact: true }).click();
     await expect
       .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("mathcanvas-settings")!).state.snapToGrid))
       .toBe(true);
     await page.mouse.click(board.x + board.width * 0.5, board.y + 24, { button: "right" });
-    await expect(page.getByRole("menuitem", { name: "Don't snap to grid", exact: true })).toBeVisible();
+    await expect(page.getByRole("menuitemcheckbox", { name: "Snap to grid", exact: true })).toBeChecked();
     await page.keyboard.press("Escape");
     // The command box.
     const box = page.getByRole("combobox", { name: "What would you like to do?" });

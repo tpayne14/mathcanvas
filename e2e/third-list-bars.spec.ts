@@ -95,7 +95,7 @@ test.describe("T-A: context bars and layers", () => {
     const object = page.locator(".mc-objects > [data-object-id]:not([data-object-type=frame])").first();
     const at = (await object.boundingBox())!;
     await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2, { button: "right" });
-    await page.getByRole("menuitem", { name: "Wrap selection in frame" }).click();
+    await page.getByRole("menuitem", { name: "Put in a new frame" }).click();
     const frameBar = bar(page, "Frame tools");
     const drop = frameBar.getByRole("button", { name: "Drop objects from frame", exact: true });
     await expect(drop).toBeVisible();

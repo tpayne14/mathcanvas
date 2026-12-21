@@ -2,7 +2,16 @@ import type { Ref } from "react";
 import type { ObjectChange } from "../doc/actions";
 import type { BoardAction } from "./svg/boardActions";
 import type { Bounds } from "../doc/geometry";
-import type { GraphLabelPlace, Link, ObjectId, ObjectStyle, Point, Port, WorkspaceDocument } from "../doc/types";
+import type {
+  DocObject,
+  GraphLabelPlace,
+  Link,
+  ObjectId,
+  ObjectStyle,
+  Point,
+  Port,
+  WorkspaceDocument,
+} from "../doc/types";
 
 /**
  * The canvas adapter boundary. The rest of the app only talks to the canvas
@@ -82,6 +91,17 @@ export interface CanvasViewProps {
   onTypeParameter?(id: ObjectId, name: string, value: number): void;
   /** "Wrap selection in frame" on the board's right-click menu: a new frame around these objects. */
   onWrapInFrame?(ids: readonly ObjectId[]): void;
+  onWrapInFrame?(ids: readonly ObjectId[]): void;
+  /** What the right-click object menu needs from the app, beyond the board's own actions (as the context bar's ··· has). */
+  objectMenuHost?: {
+    /** Runs a typed or spoken command ("make an x box"). */
+    command(text: string): void;
+    /** Opens the Details view for the selection. */
+    details(): void;
+    /** The tables and equations linked to this graph. */
+    linkedHere(graph: DocObject | undefined): readonly { id: string; name: string }[];
+    unlink(id: ObjectId): void;
+  };
   /** "Remove all elements from frame" on the board's right-click menu: what's in it taken out. */
   onEmptyFrame?(frameId: ObjectId): void;
   /** "Add link" or "Edit link" on the right-click menu, or Ctrl + K: the selected object's link field. */

@@ -83,7 +83,7 @@ async function xboxFromEquation(page: Page, latex: string) {
   await expect.poll(async () => (await equations(page)).length).toBe(1);
   const equationBar = page.getByRole("toolbar", { name: "Equation tools" });
   await expect(equationBar).toBeVisible();
-  await chooseFromMenu(page, equationBar, "More", "Factor in an X-box");
+  await chooseFromMenu(page, equationBar, "More", "An X-box");
   await expect.poll(async () => (await boxes(page)).length).toBe(1);
   await expect(bar(page)).toBeVisible();
 }

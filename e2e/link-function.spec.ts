@@ -32,10 +32,10 @@ async function linkThem(page: Page) {
   await page.keyboard.press("ControlOrMeta+A");
   await expect(page.getByRole("toolbar", { name: "2 objects tools" })).toBeVisible();
   await page.keyboard.press("Shift+F10");
-  await page.getByRole("menuitem", { name: "Link Function to Graph" }).click();
+  await page.getByRole("menuitem", { name: "Link function to graph" }).click();
 }
 
-test.describe("Link Function to Graph", () => {
+test.describe("Link function to graph", () => {
   test("a system linked to a graph draws both lines and marks where they cross", async ({ page }) => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 500, y: 0 });

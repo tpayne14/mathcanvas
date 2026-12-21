@@ -208,7 +208,7 @@ test.describe("copy to clipboard as a picture", () => {
     await expect.poll(() => selectedIds(page)).toEqual(["g"]);
 
     const box = (await mathOnBoard(page).boundingBox())!;
-    await fromContextMenu(page, { x: box.x + box.width / 2, y: box.y + box.height / 3 }, "Copy to clipboard as PNG");
+    await fromContextMenu(page, { x: box.x + box.width / 2, y: box.y + box.height / 3 }, "Copy as picture");
     await expect(copyNotice(page)).toContainText("Copied selection to clipboard as PNG");
 
     // The picture is the graph, with Excalidraw's room around it, drawn in its
@@ -223,9 +223,7 @@ test.describe("copy to clipboard as a picture", () => {
     expect(grey).toBeLessThan(0.2);
   });
 
-  test("the whole board copies with its equation, number line and a graph out of view, as PNG and SVG", async ({
-    page,
-  }) => {
+  test("the whole board copies with its equation, number line and a graph out of view, as PNG", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await openBoard(page, [
       equation("e", 40, 40),
@@ -255,7 +253,7 @@ test.describe("copy to clipboard as a picture", () => {
     // Nothing selected (after a click on an empty spot): the whole board.
     await page.mouse.click(900, 700);
     await expect.poll(() => selectedIds(page)).toEqual([]);
-    await fromContextMenu(page, { x: 900, y: 700 }, "Copy to clipboard as PNG");
+    await fromContextMenu(page, { x: 900, y: 700 }, "Copy the board as a picture");
     await expect(copyNotice(page)).toContainText("Copied canvas to clipboard as PNG");
     const picture = await clipboardPng(
       page,
@@ -269,17 +267,6 @@ test.describe("copy to clipboard as a picture", () => {
     expect(lineShares![0]).toBeGreaterThan(0.01);
     expect(farShares![0]).toBeGreaterThan(0.01);
     for (const shares of [eqShares!, lineShares!, farShares!]) expect(shares[1]).toBeLessThan(0.2);
-
-    // As SVG: the same pictures inside it, and no placeholders.
-    await fromContextMenu(page, { x: 900, y: 700 }, "Copy to clipboard as SVG");
-    await expect(copyNotice(page)).toContainText("Copied canvas to clipboard as SVG");
-    const svg = await page.evaluate(() => navigator.clipboard.readText());
-    expect(svg).toMatch(/^<svg/);
-    expect(svg).not.toContain("mathcanvas:");
-    expect(svg.match(/href="data:image\/svg\+xml/g)).toHaveLength(3);
-    // Its fonts are inside it too. On Excalidraw, shrinking them to the letters used needs eval, which the policy blocks
-    // (e2e/test.ts), so Excalidraw embeds each whole font file instead.
-    expect(svg).toMatch(/@font-face\s*\{[^}]*src:\s*url\(data:font\/woff2;base64,/);
   });
 
   test("a geometry copied as PNG shows its shapes, not a grey box", async ({ page }) => {

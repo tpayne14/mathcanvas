@@ -188,27 +188,32 @@ test.describe("the SVG board", () => {
     await page.keyboard.press("Shift+F10");
     const menu = page.getByRole("menu", { name: "Board" });
     await expect(menu).toBeVisible();
-    await expect(page.getByRole("menuitem", { name: "Cut" })).toBeFocused();
-    for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowDown");
-    await expect(page.getByRole("menuitem", { name: "Copy to clipboard as PNG" })).toBeFocused();
+    // The tile row first (Left and Right move along it), then Down goes to the list.
+    await expect(page.getByRole("menuitem", { name: "Duplicate", exact: true })).toBeFocused();
+    await page.keyboard.press("ArrowRight");
+    await expect(page.getByRole("menuitem", { name: "Lock", exact: true })).toBeFocused();
+    await page.keyboard.press("ArrowRight");
+    await expect(page.getByRole("menuitem", { name: "Copy as picture", exact: true })).toBeFocused();
     await page.keyboard.press("ArrowDown");
-    await expect(page.getByRole("menuitem", { name: "Copy to clipboard as SVG" })).toBeFocused();
+    await expect(page.getByRole("menuitem", { name: "Cut", exact: true })).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(page.getByRole("menuitem", { name: "Copy", exact: true })).toBeFocused();
+    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("ArrowUp");
+    await expect(page.getByRole("menuitem", { name: "Duplicate", exact: true })).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(menu).toBeHidden();
     await expect(rect).toBeFocused();
-    // Chosen with Enter: the selection is copied as SVG code, said aloud and shown for a moment.
+    // Chosen with Enter: the selection is copied as a picture, said aloud and shown for a moment.
     await page.keyboard.press("Shift+F10");
-    for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowDown");
+    for (let i = 0; i < 2; i++) await page.keyboard.press("ArrowRight");
     await page.keyboard.press("Enter");
     await expect(rect).toBeFocused();
     if (!clipboard) return;
-    await expect(page.getByTestId("board-notice")).toHaveText("Copied selection to clipboard as SVG");
-    await expect(page.getByTestId("announcer-polite")).toHaveText(/Copied selection to clipboard as SVG/);
-    const svg = await page.evaluate(() => navigator.clipboard.readText());
-    expect(svg).toMatch(/^<svg xmlns="http:\/\/www.w3.org\/2000\/svg"/);
-    // The rectangle as drawn, without the board's hit area, names or test marks.
-    expect(svg).toContain("<rect");
-    expect(svg).not.toMatch(/data-part|aria-|tabindex/);
+    await expect(page.getByTestId("board-notice")).toHaveText("Copied selection to clipboard as PNG");
+    await expect(page.getByTestId("announcer-polite")).toHaveText(/Copied selection to clipboard as PNG/);
+    const types = await page.evaluate(async () => (await navigator.clipboard.read()).flatMap((item) => item.types));
+    expect(types).toContain("image/png");
   });
 
   test("Ctrl + C and Ctrl + V copy and paste the selection, a little way off; Ctrl + X cuts it", async ({
@@ -267,7 +272,7 @@ test.describe("the SVG board", () => {
     await page.keyboard.up("Shift");
     await expect(page.locator("#canvas-region .mc-selection-outline")).toHaveCount(2);
     await page.mouse.click(box.x + 260, box.y + 240, { button: "right" });
-    await page.getByRole("menuitem", { name: "Wrap selection in frame" }).click();
+    await page.getByRole("menuitem", { name: "Put in a new frame" }).click();
     await expect(page.getByTestId("announcer-polite")).toHaveText(/^Put 2 objects in a new frame, Frame 1/);
     const frame = page.locator('.mc-objects > [data-object-type="frame"]');
     await expect(frame).toHaveCount(1);
@@ -275,7 +280,7 @@ test.describe("the SVG board", () => {
     // The new frame is what's selected: its menu takes both out again, and one undo puts them back.
     await frame.focus();
     await page.keyboard.press("Shift+F10");
-    await page.getByRole("menuitem", { name: "Remove all elements from frame" }).click();
+    await page.getByRole("menuitem", { name: "Take everything out of the frame" }).click();
     await expect(page.getByTestId("announcer-polite")).toHaveText(/^Took 2 objects out of Frame 1/);
     await expect(frame).toHaveAccessibleDescription(/Nothing in it yet/);
   });
@@ -524,11 +529,10 @@ test.describe("the SVG board", () => {
       await context.grantPermissions(["clipboard-read", "clipboard-write"]);
       await page.locator(".mc-objects > [data-object-type=text]").focus();
       await page.keyboard.press("Shift+F10");
-      await page.getByRole("menuitem", { name: "Copy to clipboard as SVG" }).click();
-      await expect(page.getByTestId("board-notice")).toHaveText(/Copied selection to clipboard as SVG/);
-      const svg = await page.evaluate(() => navigator.clipboard.readText());
-      expect(svg).toContain(">Area is </text>");
-      expect(svg).toMatch(/<image [^>]*href="data:image\/svg\+xml/);
+      await page.getByRole("menuitem", { name: "Copy as picture" }).click();
+      await expect(page.getByTestId("board-notice")).toHaveText(/Copied selection to clipboard as PNG/);
+      const types = await page.evaluate(async () => (await navigator.clipboard.read()).flatMap((item) => item.types));
+      expect(types).toContain("image/png");
     }
   });
 
@@ -1383,24 +1387,30 @@ test.describe("the SVG board", () => {
       "Cut",
       "Copy",
       "Paste",
-      "Copy to clipboard as PNG",
-      "Copy to clipboard as SVG",
-      "Copy styles",
-      "Paste styles",
-      "Add link",
-      "Wrap selection in frame",
-      "Send backward",
-      "Bring forward",
-      "Send to back",
-      "Bring to front",
+      "Copy as picture",
+      "Copy style",
+      "Paste style",
+      "Add link…",
+      "Put in a new frame",
+      "Arrange",
       "Flip horizontal",
       "Flip vertical",
       "Duplicate",
       "Lock",
+      "Details",
       "Delete",
     ])
       await expect(page.getByRole("menuitem", { name, exact: true })).toHaveCount(1);
+    await expect(page.getByRole("menuitem", { name: "Copy to clipboard as SVG" })).toHaveCount(0);
     await expect(page.getByRole("menuitem", { name: "Duplicate" })).toHaveAttribute("aria-keyshortcuts", "Control+D");
+    // Arrange opens a submenu with the order's four moves, with their keys.
+    await page.getByRole("menuitem", { name: "Arrange", exact: true }).click();
+    for (const name of ["Bring to front", "Bring forward", "Send backward", "Send to back"])
+      await expect(page.getByRole("menuitem", { name, exact: true })).toHaveCount(1);
+    await expect(page.getByRole("menuitem", { name: "Bring to front" })).toHaveAttribute(
+      "aria-keyshortcuts",
+      "Control+Shift+]",
+    );
     await page.getByRole("menuitem", { name: "Bring to front" }).click();
     await expect.poll(async () => (await state()).doc.order.at(-1)).toBe("a");
     await menuOn("a");
@@ -1428,7 +1438,11 @@ test.describe("the SVG board", () => {
     expect((await state()).selection).not.toContain("a");
     // Its menu offers Unlock, which unlocks it.
     await menuOn("a");
-    await expect(page.getByRole("menuitem", { name: "Delete" })).toHaveAttribute("aria-disabled", "true");
+    // A locked object's menu leaves out everything that would change it: no Delete, Arrange or Flip.
+    for (const name of ["Delete", "Arrange", "Flip horizontal", "Duplicate", "Cut"])
+      await expect(page.getByRole("menuitem", { name, exact: true })).toHaveCount(0);
+    for (const name of ["Copy", "Copy as picture", "Details"])
+      await expect(page.getByRole("menuitem", { name, exact: true })).toHaveCount(1);
     await page.getByRole("menuitem", { name: "Unlock" }).click();
     await expect.poll(async () => (await state()).doc.objects.a!.locked).toBeUndefined();
 
@@ -1446,7 +1460,7 @@ test.describe("the SVG board", () => {
     await page.mouse.click(m.x + 400, m.y + 400);
     await expect.poll(async () => (await state()).selection).toEqual([]);
     await page.mouse.click(m.x + 400, m.y + 400, { button: "right" });
-    for (const name of ["Paste", "Copy to clipboard as PNG", "Select all", "Unlock all"])
+    for (const name of ["Paste", "Copy the board as a picture", "Select all", "Unlock all"])
       await expect(page.getByRole("menuitem", { name, exact: true })).toHaveCount(1);
     await page.getByRole("menuitem", { name: "Unlock all" }).click();
     await expect.poll(async () => (await state()).doc.objects.a!.locked).toBeUndefined();
@@ -1481,7 +1495,7 @@ test.describe("the SVG board", () => {
     await page.locator(".mc-board").focus();
     await page.keyboard.press("ControlOrMeta+a");
     await menuOn("geo");
-    await page.getByRole("menuitem", { name: "Wrap selection in frame" }).click();
+    await page.getByRole("menuitem", { name: "Put in a new frame" }).click();
     await expect.poll(async () => (await state()).doc.objects.geo!.frameId).toBeTruthy();
     const frameId = (await state()).doc.objects.geo!.frameId!;
     const frame = (await state()).doc.objects[frameId]!;

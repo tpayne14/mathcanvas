@@ -235,7 +235,7 @@ test.describe("only the keyboard: the links", () => {
       await page.getByRole("menuitem", { name: item }).focus();
       await page.keyboard.press("Enter");
     };
-    await pick("Equation tools", "Put in grid boxes");
+    await pick("Equation tools", "Grid boxes");
     await expect.poll(() => allRows(page)).toEqual([[["y", "=", "2x", "+", "1"]]]);
     await pick("Grid math tools", "Connect to…");
     await page
@@ -245,7 +245,7 @@ test.describe("only the keyboard: the links", () => {
       .focus();
     await page.keyboard.press("Enter");
     await expect(curves(page)).toHaveCount(1);
-    await pick("Grid math tools", "Make an equation");
+    await pick("Grid math tools", "An equation");
     await expect.poll(async () => (await equations(page)).map((e) => e.latex)).toEqual(["y=2x+1", "y=2x+1"]);
     expect(await presses(page)).toBe(0);
   });
@@ -293,7 +293,7 @@ test.describe("only two switches: the links", () => {
     await expect.poll(() => labelText(page)).toMatch(/, part 1$/);
     await chooseInParts(page, "More");
     await expect.poll(() => labelText(page)).toBe("Menu");
-    await choose(page, "Menu", "Connect to…");
+    await choose(page, "Menu", /^Links/, "Connect to…");
     await expect(page.getByRole("dialog", { name: "Connect to…" })).toBeVisible();
     await choose(page, /Connect to…/, /^Graph/);
     await expect(curves(page)).toHaveCount(1);
@@ -302,7 +302,7 @@ test.describe("only two switches: the links", () => {
     await choose(page, "Grid math tools");
     await chooseInParts(page, "More");
     await expect.poll(() => labelText(page)).toBe("Menu");
-    await choose(page, "Menu", "Make an equation");
+    await choose(page, "Menu", /^Show as/, "An equation");
     await expect.poll(async () => (await equations(page)).map((e) => e.latex)).toEqual(["y=2x+1"]);
     expect(await presses(page)).toBe(0);
   });
@@ -337,7 +337,7 @@ test.describe("only dwell: the links", () => {
     );
     await expect(curves(page)).toHaveCount(1, slow);
     await rest(bar.getByRole("button", { name: "More", exact: true }));
-    await rest(page.getByRole("menuitem", { name: "Make an equation" }));
+    await rest(page.getByRole("menuitem", { name: "An equation" }));
     await expect.poll(async () => (await equations(page)).map((e) => e.latex), slow).toEqual(["y=2x+1"]);
     expect(await presses(page)).toBe(0);
   });
