@@ -77,6 +77,21 @@ test.describe("the Board panel", () => {
     await expect(rows.first()).toHaveAttribute("aria-selected", "true");
   });
 
+  test("Escape in a field being edited leaves the field for the tab; Escape again closes the panel and returns focus", async ({
+    page,
+  }) => {
+    await openApp(page);
+    await addWithKeyboard(page, { kind: "Rectangle", x: 300, y: 250 });
+    const find = boardPanel(page).getByRole("textbox", { name: "Find on the board" });
+    await find.focus();
+    await page.keyboard.press("Escape");
+    await expect(boardPanel(page)).toBeVisible();
+    await expect(page.getByRole("tab", { name: /^List/ })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(boardPanel(page)).toHaveCount(0);
+    await expect(boardPanelButton(page)).toBeFocused();
+  });
+
   test("Details with nothing selected says what to do", async ({ page }) => {
     await openShell(page);
     await boardPanelButton(page).click();

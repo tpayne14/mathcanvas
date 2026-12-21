@@ -14,6 +14,8 @@ import {
   outlineItems,
   outlineName,
   chooseShape,
+  openDetails,
+  openList,
 } from "./helpers";
 
 /**
@@ -269,6 +271,7 @@ test.describe("frames", () => {
     await outlineItems(page)
       .nth(2)
       .click({ modifiers: ["Shift"] });
+    await openDetails(page);
     await page.getByRole("button", { name: "Put in a new frame" }).click();
     await expect.poll(async () => (await frames(page)).length).toBe(1);
     const [frame] = await frames(page);
@@ -282,6 +285,7 @@ test.describe("frames", () => {
     await expect(page.getByRole("button", { name: /^Take out Rectangle 1$/ })).toBeVisible();
 
     // An object's details choose its frame.
+    await openList(page);
     await outlineItems(page).nth(1).click();
     await expect(page.getByRole("combobox", { name: "Frame" })).toHaveValue(frame!.id);
     await page.getByRole("combobox", { name: "Frame" }).selectOption({ label: "Not in a frame" });

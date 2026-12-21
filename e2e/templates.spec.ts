@@ -11,6 +11,7 @@ import {
   outlineItems,
   putSelectionBehind,
   say,
+  openDetails,
 } from "./helpers";
 
 /** Templates (roadmap 2.13, Track D step D3): graph paper, a coordinate plane, a number line, a Frayer model and Cornell notes. */
@@ -98,13 +99,16 @@ test.describe("templates", () => {
     await page.keyboard.press("ControlOrMeta+Z");
   });
 
-  test("New page from template, from the List drawer and by the command box, gives a page of its own to write on", async ({
+  test("New page from template, from the page menu and by the command box, gives a page of its own to write on", async ({
     page,
   }) => {
     await seed(page, { mode: "teacher" });
     await openApp(page);
-    const panel = page.getByTestId("pages-panel");
-    await panel.getByRole("button", { name: "New page from template" }).click();
+    await page
+      .getByTestId("page-bar")
+      .getByRole("button", { name: /^Pages, / })
+      .click();
+    await page.getByRole("menuitem", { name: "New page from template…" }).click();
     const dialog = page.getByRole("dialog", { name: "New page from template" });
     await dialog.getByRole("button", { name: /^Graph paper/ }).click();
     await expect(page.getByRole("button", { name: /^Pages, / }).first()).toHaveAccessibleName("Pages, Page 2 of 2");
@@ -195,7 +199,11 @@ test.describe("templates at the largest buttons, in every theme", () => {
       await add.getByRole("radio", { name: "Template", exact: true }).check();
       await expectAccessible(page, testInfo, `template-add-${theme}`);
       await add.getByRole("button", { name: "Cancel" }).click();
-      await page.getByTestId("pages-panel").getByRole("button", { name: "New page from template" }).click();
+      await page
+        .getByTestId("page-bar")
+        .getByRole("button", { name: /^Pages, / })
+        .click();
+      await page.getByRole("menuitem", { name: "New page from template…" }).click();
       await expect(page.getByRole("dialog", { name: "New page from template" })).toBeVisible();
       await expectAccessible(page, testInfo, `template-page-${theme}`);
     });

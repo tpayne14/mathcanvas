@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
-import { addWithKeyboard, openApp } from "./helpers";
+import { addWithKeyboard, openApp, openDetails } from "./helpers";
 
 /** Step by step on an expression, going back, and keeping the whole card in view (owner list 17 December 2026: T9, T11, T12). */
 const card = (page: Page) => page.getByTestId("solve-steps");
@@ -11,6 +11,7 @@ const details = (page: Page) => page.locator("#details-region");
 
 async function start(page: Page, latex: string, y?: number) {
   await addWithKeyboard(page, { kind: "Formula", latex, ...(y ? { y } : {}) });
+  await openDetails(page);
   await details(page).getByRole("button", { name: "Start step by step", exact: true }).click();
   await expect(card(page)).toBeVisible();
 }

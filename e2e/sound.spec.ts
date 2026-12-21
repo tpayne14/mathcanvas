@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
-import { addWithKeyboard, expectAccessible, fakeSpeech, openApp, openSettings } from "./helpers";
+import { addWithKeyboard, expectAccessible, fakeSpeech, openApp, openSettings, openDetails } from "./helpers";
 
 const listen = (page: Page) => page.getByTestId("graph-sound");
 const spoken = (page: Page) => page.evaluate(() => (window as unknown as { __spoken?: string[] }).__spoken ?? []);
@@ -15,6 +15,7 @@ test.describe("graph sounds", () => {
   }, testInfo) => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Graph", latex: "y=x^2-4" });
+    await openDetails(page);
     await expect(listen(page)).toBeVisible();
     // Nothing plays until it's asked for.
     await expect(page.getByTestId("graph-cursor")).toHaveCount(0);
@@ -38,6 +39,7 @@ test.describe("graph sounds", () => {
     await page.getByRole("button", { name: "Close settings" }).click();
     await addWithKeyboard(page, { kind: "Graph", latex: "y=x" });
     const started = Date.now();
+    await openDetails(page);
     await listen(page).getByRole("button", { name: "Play function 1" }).click();
     await expect(listen(page).getByRole("button", { name: "Stop function 1" })).toBeVisible();
     await expect(listen(page).getByRole("button", { name: "Play function 1" })).toBeVisible({ timeout: 6000 });
@@ -48,6 +50,7 @@ test.describe("graph sounds", () => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Graph", latex: "y=x^2-4" });
     const explore = listen(page).getByRole("slider", { name: "Explore function 1" });
+    await openDetails(page);
     await explore.focus();
     await expect(explore).toHaveAttribute("aria-valuetext", "x is 0, y is -4");
     await expect(page.getByTestId("graph-cursor-point")).toBeVisible();
@@ -69,6 +72,7 @@ test.describe("graph sounds", () => {
       .getByRole("checkbox", { name: /Say each point aloud/ })
       .uncheck();
     const before = (await spoken(page)).length;
+    await openDetails(page);
     await explore.focus();
     await page.keyboard.press("Home");
     await expect(explore).toHaveAttribute("aria-valuetext", "x is -10, y is 96, above the view");
@@ -83,6 +87,7 @@ test.describe("graph sounds", () => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Graph", latex: "x^2+y^2=25" });
     const explore = listen(page).getByRole("slider", { name: "Explore function 1" });
+    await openDetails(page);
     await explore.focus();
     for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowRight");
     await expect(explore).toHaveAttribute("aria-valuetext", "x is 3, y is -4 or 4");
@@ -101,6 +106,7 @@ test.describe("graph sounds", () => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Number line", latex: "x>3" });
     await expect(page.locator("#details-region")).toContainText("Number line");
+    await openDetails(page);
     await expect(listen(page)).toBeVisible();
     await expect(listen(page).getByTestId("number-line-words")).toContainText("Open circle at 3");
     await listen(page).getByRole("button", { name: "Play function 1" }).click();

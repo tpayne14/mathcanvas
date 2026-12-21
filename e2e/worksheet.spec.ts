@@ -5,7 +5,7 @@ import { boardObjects, lastAnnouncement, openApp, outlineItems } from "./helpers
 /** Bringing a worksheet in (roadmap 2.14, Track E step E1): a PDF as a page per sheet, each on its locked background. */
 
 const FIXTURE = "e2e/fixtures/worksheet.pdf";
-const pageMenu = (page: Page) => page.getByTestId("pages-panel").getByRole("button", { name: /^Pages, / });
+const pageMenu = (page: Page) => page.getByTestId("page-bar").getByRole("button", { name: /^Pages, / });
 const backgroundList = (page: Page) => page.getByTestId("background-list");
 type Obj = { type: string; alt?: string; onBackground?: true; page?: string; label: string };
 const objects = async (page: Page) => (await boardObjects(page)) as unknown as Obj[];
@@ -66,13 +66,14 @@ test.describe("a worksheet brought in as pages", () => {
     await expect(pageMenu(page)).toHaveAccessibleName("Pages, Page 1 of 1");
   });
 
-  test("the pages panel and the command box open the chooser, and a file that is not a worksheet is refused in words", async ({
+  test("the page menu and the command box open the chooser, and a file that is not a worksheet is refused in words", async ({
     page,
   }) => {
     await seed(page, { mode: "teacher" });
     await openApp(page);
     const chooser = page.waitForEvent("filechooser");
-    await page.getByTestId("pages-panel").getByRole("button", { name: "New pages from a worksheet" }).click();
+    await pageMenu(page).click();
+    await page.getByRole("menuitem", { name: "New pages from a worksheet…" }).click();
     await (await chooser).setFiles(FIXTURE);
     await expect(pageMenu(page)).toHaveAccessibleName("Pages, Worksheet p. 1, page 2 of 3", { timeout: 20_000 });
 

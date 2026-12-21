@@ -8,6 +8,7 @@ import {
   focusBoard,
   openApp,
   openSettings,
+  openDetails,
 } from "./helpers";
 import { chooseKeyByName } from "./bigKeyboardKeys";
 
@@ -126,6 +127,7 @@ test.describe("the big-key math keyboard", () => {
     // Done: Enter places it. Then solve it with the keys: 2, Multiply both sides, Check the line.
     await page.keyboard.press("Enter");
     await expect(equationsOnBoard(page)).toHaveCount(1);
+    await openDetails(page);
     await page.locator("#details-region").getByRole("button", { name: "Start step by step", exact: true }).click();
     const left = page.getByTestId("solve-left");
     await expect(left).toBeFocused();

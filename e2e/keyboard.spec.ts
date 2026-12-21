@@ -11,6 +11,8 @@ import {
   outlineItems,
   outlineName,
   openSettings,
+  openDetails,
+  openList,
 } from "./helpers";
 
 test.describe("keyboard-only use", () => {
@@ -42,10 +44,12 @@ test.describe("keyboard-only use", () => {
     await page.keyboard.press("ControlOrMeta+A");
     await page.keyboard.type("y = 3x - 2");
     await page.keyboard.press("ControlOrMeta+Enter");
+    await openList(page);
     await expect(outlineItems(page).first()).toHaveAccessibleName(outlineName("y = 3x - 2, Text"));
     await expect.poll(async () => (await drawnObjects(page)).find((e) => e.type === "text")?.text).toBe("y = 3x - 2");
 
     // Typed coordinates are the non-drag way to move things.
+    await openDetails(page);
     const x = page.getByRole("spinbutton", { name: "X", exact: true });
     await x.focus();
     await page.keyboard.press("ControlOrMeta+A");
@@ -54,6 +58,7 @@ test.describe("keyboard-only use", () => {
     await expect.poll(async () => (await drawnObjects(page)).find((e) => e.type === "text")?.x).toBe(150);
 
     // Alt+arrow nudges from the outline.
+    await openList(page);
     await outlineItems(page).nth(1).focus();
     await page.keyboard.press("Space"); // add the rectangle to the selection…
     await page.keyboard.press("Escape"); // …then clear it
@@ -85,7 +90,9 @@ test.describe("keyboard-only use", () => {
     await page.keyboard.press("ControlOrMeta+A");
     await page.keyboard.type("Sun");
     await page.keyboard.press("Enter");
+    await openList(page);
     await expect(outlineItems(page).first()).toHaveAccessibleName(outlineName("Sun, Oval"));
+    await openDetails(page);
     await expect(page.getByRole("heading", { name: "Details: Sun" })).toBeVisible();
   });
 
@@ -104,15 +111,22 @@ test.describe("keyboard-only use", () => {
     await expect(page.getByRole("button", { name: "Menu", exact: true })).toBeFocused();
     await page.keyboard.press("F6");
     await expect(outlineItems(page).first()).toBeFocused();
+    // Only the tab the panel is showing is a region: from the List, F6 goes on to the board.
     await page.keyboard.press("F6");
+    await expect(boardElement(page)).toBeFocused();
+    await page.keyboard.press("Shift+F6");
+    await expect(outlineItems(page).first()).toBeFocused();
+
+    // With the Details tab showing, it is the region after the top bar, in place of the list.
+    await openDetails(page);
     await expect(page.locator("#details-region")).toContainText("Diamond 1");
+    await focusBoard(page);
+    for (let i = 0; i < 4; i++) await page.keyboard.press("F6");
     await expect(page.locator("#details-region :focus")).toHaveCount(1);
     await page.keyboard.press("F6");
     await expect(boardElement(page)).toBeFocused();
     await page.keyboard.press("Shift+F6");
     await expect(page.locator("#details-region :focus")).toHaveCount(1);
-    await page.keyboard.press("Shift+F6");
-    await expect(outlineItems(page).first()).toBeFocused();
   });
 
   test("skip links are the first things on the page", async ({ page }) => {

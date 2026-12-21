@@ -11,6 +11,7 @@ import {
   openApp,
   outlineItems,
   say,
+  openDetails,
 } from "./helpers";
 
 /** The scientific calculator on the board (roadmap 2.15, Track F step F2): added, named, read aloud and drawn. */
@@ -66,6 +67,7 @@ test.describe("calculating", () => {
   test("the text field: type a sum, Enter works it out, and the board and read-aloud show it", async ({ page }) => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Calculator", x: 200, y: 200 });
+    await openDetails(page);
     await page.getByRole("textbox", { name: "Sum to work out" }).fill("2π(3+4)");
     await page.keyboard.press("Enter");
     await expect.poll(async () => (await calcObject(page)).lines).toEqual([{ expr: "2π(3+4)", result: "43.98229715" }]);
@@ -82,6 +84,7 @@ test.describe("calculating", () => {
     await seedSettings(page, { mathKeyboard: "big" });
     await openApp(page);
     await addWithKeyboard(page, { kind: "Calculator", x: 200, y: 200 });
+    await openDetails(page);
     for (const name of ["3", "times", "4", "equals"]) await key(page, name).click();
     await expect.poll(async () => (await calcObject(page)).lines).toEqual([{ expr: "3×4", result: "12" }]);
     await expect.poll(() => lastAnnouncement(page)).toBe("3 times 4 equals 12");

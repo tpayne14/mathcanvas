@@ -21,6 +21,8 @@ import {
   typeMath,
   chooseShape,
   openSettings,
+  openDetails,
+  openList,
 } from "./helpers";
 
 function details(page: Page) {
@@ -48,11 +50,13 @@ test.describe("equations", () => {
     await expect(page.getByTestId("mathjson-source")).toContainText('"Power","x",2');
 
     // Edit in the details panel; Enter applies it as one undoable step.
+    await openDetails(page);
     await typeMath(page, page.locator("#details-region math-field"), "x=2");
     await page.keyboard.press("Enter");
     await expect(embed).toHaveAccessibleName("x equals 2");
     await expect(details(page)).toContainText("Equation at");
     await page.keyboard.press("Escape");
+    await openList(page);
     await page.locator("#outline-region").getByRole("option").first().focus();
     await page.keyboard.press("ControlOrMeta+Z");
     await expect(embed).toHaveAccessibleName("x squared plus 3 x equals 10");
@@ -64,6 +68,7 @@ test.describe("equations", () => {
     await addWithKeyboard(page, { kind: "Formula", latex: "a+b" });
     await expect.poll(async () => (await drawnObjects(page)).length).toBe(1);
     const before = (await drawnObjects(page))[0]!.height;
+    await openDetails(page);
     await page.getByRole("combobox", { name: "Equation size" }).selectOption("64");
     await expect.poll(async () => (await drawnObjects(page))[0]!.height).toBeGreaterThan(before * 1.5);
   });
@@ -87,6 +92,7 @@ test.describe("graphs", () => {
   }) => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Graph", latex: "y=mx+b" });
+    await openDetails(page);
     const slider = page.getByRole("slider", { name: /^m =/ });
     await expect(slider).toHaveAttribute("aria-valuetext", "m equals 1");
     await expect(page.getByRole("slider", { name: /^b =/ })).toBeVisible();
@@ -97,8 +103,10 @@ test.describe("graphs", () => {
     await expect(details(page)).toContainText("Line, slope 2, y-intercept 1");
     expect(await lastAnnouncement(page)).toBe("Set m to 2 on Graph 1");
 
+    await openList(page);
     await outlineItems(page).first().focus();
     await page.keyboard.press("ControlOrMeta+Z");
+    await openDetails(page);
     await expect(details(page)).toContainText("Line, slope 1, y-intercept 1");
   });
 
@@ -106,6 +114,7 @@ test.describe("graphs", () => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Graph", latex: "y=2x+1" });
 
+    await openDetails(page);
     await page.getByRole("button", { name: "Add function" }).click();
     await typeMath(page, page.locator("#details-region math-field").nth(1), "y=x^2-4");
     await page.keyboard.press("Enter");
@@ -129,6 +138,7 @@ test.describe("graphs", () => {
 
     // Saved in the document and survives a reload.
     await page.reload();
+    await openList(page);
     await outlineItems(page).first().click();
     await expect(details(page)).toContainText("Point A at (1, 3)");
   });
@@ -138,6 +148,7 @@ test.describe("graphs", () => {
   }) => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 100, y: 100 });
+    await openDetails(page);
     await page.getByRole("button", { name: "Add point" }).click();
     await expect(details(page)).toContainText("Point A at (0, 0)");
     await expect(page.getByTestId("graph-edit")).toHaveCount(0);
@@ -170,6 +181,7 @@ test.describe("graphs", () => {
   test("a point can be dragged on the canvas graph while the graph is being edited", async ({ page }) => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 100, y: 100 });
+    await openDetails(page);
     await page.getByRole("button", { name: "Add point" }).click();
     await expect(details(page)).toContainText("Point A at (0, 0)");
 
@@ -296,6 +308,7 @@ test.describe("graphs", () => {
     await page.mouse.dblclick(box.x + box.width * 0.25, box.y + box.height * 0.25);
     // Line width and number size are in Details now (the graph edit panel has the functions and sliders only).
     await expect(page.getByTestId("graph-edit")).toBeVisible();
+    await openDetails(page);
     const numbers = page.locator("#details-region").getByRole("combobox", { name: "Numbers" });
     await expect(numbers.locator("option:checked")).toHaveText("Large");
     await numbers.selectOption({ label: "Largest" });
@@ -365,6 +378,7 @@ test.describe("graphs", () => {
     await page.mouse.down();
     await page.mouse.move(cx - box.width / 4, cy + 30, { steps: 5 });
     await page.mouse.up();
+    await openDetails(page);
     await expect(
       page.locator("#details-region").getByRole("spinbutton", { name: "From", exact: true }),
     ).not.toHaveValue("-6");
@@ -589,6 +603,7 @@ test.describe("scrolling the board over math", () => {
     const before = await scrollY(page);
     // Forward zooms in, around the pointer.
     await page.mouse.wheel(0, -200);
+    await openDetails(page);
     const xFrom = page.locator("#details-region").getByRole("spinbutton", { name: "x from" });
     await expect.poll(async () => Number(await xFrom.inputValue())).toBeGreaterThan(-9);
     expect(await scrollY(page)).toBe(before);
@@ -665,6 +680,7 @@ test.describe("editing math on the board", () => {
     // Tracks grow with the graph: twice as wide, each track gains the extra width.
     await outlineItems(page).first().click();
     const graphWidth = page.getByRole("spinbutton", { name: "Width" });
+    await openDetails(page);
     await graphWidth.fill("720");
     await graphWidth.press("Enter");
     await expect.poll(() => width("m")).toBeGreaterThan(before + 350);
@@ -737,6 +753,7 @@ test.describe("editing math on the board", () => {
     // Tall enough that the editor can't go above or below it without the board moving.
     await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 60, y: 120 });
     const height = page.getByRole("spinbutton", { name: "Height" });
+    await openDetails(page);
     await height.fill("520");
     await height.press("Enter");
     const container = mathOnBoard(page);
@@ -807,6 +824,7 @@ test.describe("editing math on the board", () => {
     await addWithKeyboard(page, { kind: "Graph", latex: "x^2+y^2=25", x: 100, y: 200 });
     const width = page.getByRole("spinbutton", { name: "Width" });
     const height = page.getByRole("spinbutton", { name: "Height" });
+    await openDetails(page);
     await width.fill("500");
     await width.press("Enter");
     await height.fill("245");
@@ -961,6 +979,7 @@ test.describe("editing math on the board", () => {
     // Room above it for the editor with one function, and below it for a few.
     await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 300, y: 400 });
     const height = page.getByRole("spinbutton", { name: "Height" });
+    await openDetails(page);
     await height.fill("150");
     await height.press("Enter");
     const container = mathOnBoard(page);
@@ -1001,6 +1020,7 @@ test.describe("editing math on the board", () => {
     await expect(panel.getByRole("button", { name: "View", exact: true })).toHaveCount(0);
     const region = page.locator("#details-region");
     const xFrom = region.getByRole("spinbutton", { name: "x from" });
+    await openDetails(page);
     await xFrom.fill("-5");
     await xFrom.press("Enter");
     await expect(xFrom).toHaveValue("-5");
@@ -1466,6 +1486,7 @@ test.describe("touch screens", () => {
     for (let half = 45; half <= 120; half += 5) await spread("touchMove", half);
     await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
 
+    await openDetails(page);
     const xFrom = page.locator("#details-region").getByRole("spinbutton", { name: "x from" });
     await expect.poll(async () => Number(await xFrom.inputValue())).toBeGreaterThan(-6);
     expect(await zoom()).toBe(boardZoom);

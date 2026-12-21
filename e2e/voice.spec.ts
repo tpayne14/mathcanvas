@@ -15,6 +15,7 @@ import {
   say,
   watchMicrophone,
   openSettings,
+  openDetails,
 } from "./helpers";
 
 const mic = (page: Page) => page.getByTestId("mic");
@@ -107,6 +108,7 @@ test.describe("voice input", () => {
 
     // In a text field (the details panel's Name), at the cursor.
     const name = page.getByRole("textbox", { name: "Name" });
+    await openDetails(page);
     await name.fill("");
     await name.focus();
     await holdShiftSpace(page, () => say(page, "my notes"));
@@ -146,6 +148,7 @@ test.describe("voice input", () => {
     await openApp(page);
     const name = page.getByRole("textbox", { name: "Name" });
     await addWithKeyboard(page, { kind: "Text", text: "hi", x: 100, y: 100 });
+    await openDetails(page);
     await name.fill("ab");
     await name.press("Shift+Space");
     await expect(name).toHaveValue("ab");
@@ -388,6 +391,7 @@ test.describe("voice commands", () => {
     await addWithKeyboard(page, { kind: "Graph", latex: "y=x^2", x: 100, y: 100 });
     await talk(page, "play the graph");
     await expect(strip(page)).toContainText("Playing Graph 1: y equals x squared");
+    await openDetails(page);
     await expect(page.getByRole("button", { name: "Stop function 1" })).toBeVisible();
     await talk(page, "stop");
     await expect(strip(page)).toContainText("Stopped the graph's sound");
@@ -410,6 +414,7 @@ test.describe("voice commands", () => {
 
     // In a text box, "scratch that" takes back the words just said.
     const name = page.getByRole("textbox", { name: "Name" });
+    await openDetails(page);
     await name.fill("Notes");
     await name.focus();
     await name.press("End");
@@ -547,6 +552,7 @@ test.describe("voice commands", () => {
 
     // In a one-line text field, at the cursor.
     const name = page.getByRole("textbox", { name: "Name" });
+    await openDetails(page);
     await name.fill("Notes");
     await name.focus();
     await name.press("End");

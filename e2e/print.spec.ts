@@ -13,7 +13,7 @@ import {
 
 /** Print and save as PDF (roadmap 2.14, Track E step E2): each page is one printed page, drawn from the board. */
 
-const pageMenu = (page: Page) => page.getByTestId("pages-panel").getByRole("button", { name: /^Pages, / });
+const pageMenu = (page: Page) => page.getByTestId("page-bar").getByRole("button", { name: /^Pages, / });
 const root = (page: Page) => page.getByTestId("print-root");
 
 /** Stands in for the browser's print window: counts how often it opens, and leaves the print view where it is. */
@@ -34,7 +34,8 @@ const prints = (page: Page) => page.evaluate(() => (window as unknown as { __pri
 async function twoPages(page: Page) {
   await openApp(page);
   await addWithKeyboard(page, { kind: "Text", text: "first page words", x: 100, y: 100 });
-  await page.getByTestId("pages-panel").getByRole("button", { name: "Add a page", exact: true }).click();
+  await pageMenu(page).click();
+  await page.getByRole("menuitem", { name: "Add a page", exact: true }).click();
   await expect(pageMenu(page)).toHaveAccessibleName("Pages, Page 2 of 2");
   await addWithKeyboard(page, { kind: "Text", text: "second page words", x: 100, y: 100 });
 }
@@ -131,7 +132,8 @@ test.describe("print as a worksheet", () => {
     await addWithKeyboard(page, { kind: "Text", text: "student answer", x: 100, y: 100 });
     await choose(page, "Teacher");
     await addWithKeyboard(page, { kind: "Text", text: "teacher question one", x: 100, y: 300 });
-    await page.getByTestId("pages-panel").getByRole("button", { name: "Add a page", exact: true }).click();
+    await pageMenu(page).click();
+    await page.getByRole("menuitem", { name: "Add a page", exact: true }).click();
     await addWithKeyboard(page, { kind: "Text", text: "teacher question two", x: 100, y: 100 });
 
     await chooseFromMenu(page, "Print as a worksheet");
@@ -200,8 +202,8 @@ test.describe("what each printed page holds (owner list item 51)", () => {
     await dragOnCanvas(page, [700, 250], [850, 330]);
     await page.keyboard.press("Escape");
     await addWithKeyboard(page, { kind: "Graph", x: 300, y: 600 });
-    const panel = page.getByTestId("pages-panel");
-    await panel.getByRole("button", { name: "New page from template" }).click();
+    await pageMenu(page).click();
+    await page.getByRole("menuitem", { name: "New page from template…" }).click();
     await page
       .getByRole("dialog", { name: "New page from template" })
       .getByRole("button", { name: /^Graph paper/ })

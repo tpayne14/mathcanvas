@@ -84,6 +84,7 @@ test.describe("pictures", () => {
       await expect(details(page)).toContainText("not described yet");
 
       const description = page.getByRole("textbox", { name: "Description (alt text)" });
+      await openDetails(page);
       await description.fill("An orange rectangle");
       await description.press("Tab");
       await expect(details(page)).toContainText("showing “An orange rectangle”");
@@ -91,6 +92,7 @@ test.describe("pictures", () => {
       // After a reload it's still there, drawn from the saved board.
       await page.waitForTimeout(800);
       await openApp(page);
+      await openList(page);
       await expect(outlineItems(page).first()).toHaveAccessibleName(outlineName("Picture 1, Picture"));
       await expect.poll(() => pictureFiles(page)).toEqual(["data:image/png"]);
     });

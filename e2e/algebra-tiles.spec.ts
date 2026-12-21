@@ -111,6 +111,7 @@ test.describe("algebra tiles", () => {
     expect(await sets(page)).toHaveLength(1);
     expect(await countsOf(page)).toEqual({ one: 0, negOne: 0, x: 0, negX: 0, xx: 0, negXx: 0 });
     // The key hint says how to use them, and no tile controls are on the bar outside the mode.
+    await focusBoard(page);
     await expect(page.getByTestId("key-hint")).toContainText("move the tiles by hand");
     for (const name of ["Add tile", "Take away tile", "Remove zero pairs"])
       await expect(bar(page).getByRole("button", { name, exact: true })).toHaveCount(0);

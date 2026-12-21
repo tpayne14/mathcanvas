@@ -24,7 +24,7 @@ const THEMES = ["light", "dark", "high-contrast"] as const;
 type Obj = { id: string; type: string; text?: string; onBackground?: true; page?: string };
 const objects = async (page: Page) => (await boardObjects(page)) as unknown as Obj[];
 const backgroundList = (page: Page) => page.getByTestId("background-list");
-const pageMenu = (page: Page) => page.getByTestId("pages-panel").getByRole("button", { name: /^Pages, / });
+const pageMenu = (page: Page) => page.getByTestId("page-bar").getByRole("button", { name: /^Pages, / });
 
 /** Counts every mouse, pen and touch press, so a test can say it used none. */
 async function countPointerPresses(page: Page) {
@@ -154,7 +154,8 @@ test.describe("Track D at the largest buttons, in every theme", () => {
       await expect(pageMenu(page)).toHaveAccessibleName("Pages, Page 2 of 2");
       await addWithKeyboard(page, { kind: "Text", text: "word", x: 300, y: 300 });
       await expect(page.getByTestId("save-status")).toHaveAttribute("data-status", "saved");
-      await page.getByTestId("pages-panel").getByRole("button", { name: "Add a page", exact: true }).click();
+      await pageMenu(page).click();
+      await page.getByRole("menuitem", { name: "Add a page", exact: true }).click();
       await expect(pageMenu(page)).toHaveAccessibleName("Pages, Page 3 of 3");
       await addWithKeyboard(page, { kind: "Rectangle", x: 100, y: 100 });
       await putSelectionBehind(page);
@@ -168,7 +169,7 @@ test.describe("Track D at the largest buttons, in every theme", () => {
       await expect(backgroundList(page)).toContainText("Frayer model");
       await expectAccessible(page, testInfo, `track-d-template-${theme}`);
       await pageMenu(page).click();
-      await expect(page.getByTestId("pages-panel").getByRole("button", { name: "Next page" })).toBeVisible();
+      await expect(page.getByRole("menuitemradio", { name: "2. Page 2", exact: true })).toBeVisible();
       await expectAccessible(page, testInfo, `track-d-list-${theme}`);
     });
   }
@@ -188,6 +189,14 @@ async function scanTo(page: Page, name: RegExp | string, max = 80) {
   }
   throw new Error(`The ring never reached ${String(name)}; it went over ${seen.join(" | ")}`);
 }
+/**
+ * Chooses an item of the menu that has just been opened (the page bar's): the ring is on the menu as a level of its
+ * own, which is chosen to reach its items, and the item is then scanned to like any other.
+ */
+async function chooseInMenu(page: Page, name: string) {
+  await page.waitForTimeout(600);
+  await choose(page, "Menu", name);
+}
 async function choose(page: Page, ...names: (RegExp | string)[]) {
   for (const name of names) {
     await scanTo(page, name);
@@ -205,9 +214,12 @@ test.describe("Track D with two switches only", () => {
     // The first Enter starts the ring; from here on only Space and Enter are pressed.
     await page.keyboard.press("Enter");
 
-    await choose(page, "List", "Go between pages, part 2", "Add a page");
+    // The menu opens as a level of its own: once it is placed, choose it, then the item.
+    await choose(page, "Bottom corners", /^Pages, part \d+$/, /^Pages, Page /);
+    await chooseInMenu(page, "Add a page");
     await expect(pageMenu(page)).toHaveAccessibleName("Pages, Page 2 of 2");
-    await choose(page, "List", "Go between pages, part 2", "New page from template");
+    await choose(page, "Bottom corners", /^Pages, part \d+$/, /^Pages, Page /);
+    await chooseInMenu(page, "New page from template…");
     await choose(page, "New page from template", /^Graph paper/);
     await expect(pageMenu(page)).toHaveAccessibleName("Pages, Page 3 of 3");
     await expect(backgroundList(page)).toContainText("Graph paper");
@@ -229,14 +241,14 @@ test.describe("Track D with dwell only", () => {
       const box = (await el.boundingBox())!;
       await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     };
-    const panel = page.getByTestId("pages-panel");
-
-    await rest(panel.getByRole("button", { name: "New page from template" }));
+    await rest(pageMenu(page));
+    await rest(page.getByRole("menuitem", { name: "New page from template…" }));
     const dialog = page.getByRole("dialog", { name: "New page from template" });
     await rest(dialog.getByRole("button", { name: /^Graph paper/ }));
     await expect(pageMenu(page)).toHaveAccessibleName("Pages, Page 2 of 2", slow);
     await expect(backgroundList(page)).toContainText("Graph paper");
-    await rest(panel.getByRole("button", { name: "Add a page", exact: true }));
+    await rest(pageMenu(page));
+    await rest(page.getByRole("menuitem", { name: "Add a page", exact: true }));
     await expect(pageMenu(page)).toHaveAccessibleName("Pages, Page 3 of 3", slow);
     await rest(page.getByTestId("page-bar").getByRole("button", { name: "Previous page" }));
     await expect(pageMenu(page)).toHaveAccessibleName("Pages, Page 2 of 3", slow);

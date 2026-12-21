@@ -1,6 +1,14 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
-import { expectAccessible, focusBoard, lastAnnouncement, openDrawers, selectedIds, chooseShape } from "./helpers";
+import {
+  expectAccessible,
+  focusBoard,
+  lastAnnouncement,
+  openDrawers,
+  selectedIds,
+  chooseShape,
+  openDetails,
+} from "./helpers";
 
 /**
  * MathCanvas's own board (docs/canvas-plan.md), opened with ?canvas=svg. Step 1: the empty board, pan and
@@ -1560,6 +1568,7 @@ test.describe("the SVG board", () => {
     // Its details: rows and columns, and every cell.
     await table.focus();
     const details = page.getByTestId("table-details");
+    await openDetails(page);
     await details.getByRole("spinbutton", { name: "Rows" }).fill("3");
     await details.getByRole("spinbutton", { name: "Rows" }).press("Enter");
     await expect.poll(async () => (await cells())?.length).toBe(3);

@@ -12,6 +12,8 @@ import {
   outlineItems,
   say,
   typeMath,
+  openDetails,
+  openList,
 } from "./helpers";
 
 /** Solving step by step on the board (docs/modes-plan.md, Step 2): no dialog, the equation grows downward. */
@@ -39,6 +41,7 @@ async function tryLine(page: Page, l: string, r: string) {
 
 async function startSolving(page: Page, latex: string, y?: number) {
   await addWithKeyboard(page, { kind: "Formula", latex, ...(y ? { y } : {}) });
+  await openDetails(page);
   await details(page).getByRole("button", { name: "Start step by step", exact: true }).click();
   await expect(card(page)).toBeVisible();
 }
@@ -126,6 +129,7 @@ test.describe("solving step by step, on the board", () => {
     // Escape stops; the lines stay on the equation, on the board and in its description.
     await page.keyboard.press("Escape");
     await expect(card(page)).toHaveCount(0);
+    await openList(page);
     await expect(outlineItems(page).first()).toHaveAccessibleDescription(/Solving for x in 3 steps/);
     await expect(equationsOnBoard(page)).not.toContainText("subtract");
 
@@ -184,6 +188,7 @@ test.describe("solving step by step, on the board", () => {
 
     await focusBoard(page);
     await page.keyboard.press("Enter");
+    await openDetails(page);
     await details(page).getByRole("button", { name: "Start step by step", exact: true }).click();
     await expect(card(page)).toBeVisible();
     await expect(page.locator("[data-solve-hint]")).toHaveCount(0);
@@ -220,6 +225,7 @@ test.describe("solving step by step, on the board", () => {
     // Empty board, left of the lines.
     await page.mouse.click(250, 250);
     await expect(card(page)).toHaveCount(0);
+    await openList(page);
     await expect(outlineItems(page).first()).toHaveAccessibleDescription(/Solving for x in 1 step/);
   });
 
@@ -273,6 +279,7 @@ test.describe("solving step by step, on the board", () => {
 
     // The moves are in the equation's description, for read-aloud.
     await page.keyboard.press("Escape");
+    await openList(page);
     await expect(outlineItems(page).first()).toHaveAccessibleDescription(/factor the left side/);
     await expect(outlineItems(page).first()).toHaveAccessibleDescription(/set each factor equal to 0/);
     await expect(outlineItems(page).first()).toHaveAccessibleDescription(
@@ -322,6 +329,7 @@ test.describe("solving step by step, on the board", () => {
     await openApp(page);
     // Add object has a System entry with a box for each equation.
     await addSystem(page, "y=2x+1", "x+y=7");
+    await openDetails(page);
     await details(page).getByRole("button", { name: "Start step by step", exact: true }).click();
     await expect(card(page)).toBeVisible();
     // The start line holds both equations; read aloud it is the first and the second equation.
@@ -362,6 +370,7 @@ test.describe("solving step by step, on the board", () => {
     await fakeRecognition(page);
     await openApp(page);
     await addSystem(page, "x+y=7", "2x-y=2");
+    await openDetails(page);
     await details(page).getByRole("button", { name: "Start step by step", exact: true }).click();
     await expect(card(page)).toBeVisible();
     await page.locator("[data-solve-hint]").focus();
@@ -417,6 +426,7 @@ test.describe("solving step by step, on the board", () => {
   }) => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Formula", latex: "3=5" });
+    await openDetails(page);
     const button = details(page).getByRole("button", { name: "Start step by step", exact: true });
     await expect(button).toBeDisabled();
     await expect(button).toHaveAccessibleDescription(/no letter to solve for/);

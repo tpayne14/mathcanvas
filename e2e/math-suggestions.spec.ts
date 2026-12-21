@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./test";
-import { equationsOnBoard, expectAccessible, fakeRecognition, focusBoard, openApp, say } from "./helpers";
+import { equationsOnBoard, expectAccessible, fakeRecognition, focusBoard, openApp, say, openDetails } from "./helpers";
 
 /**
  * Math prediction (roadmap 2.7, Step M8): a row of suggestions above the big-key keyboard, worked out by rules from the
@@ -139,6 +139,7 @@ test.describe("math suggestions", () => {
     await expect.poll(() => value(field)).toBe("2x+3=9");
     await page.keyboard.press("Enter");
     await expect(equationsOnBoard(page)).toHaveCount(1);
+    await openDetails(page);
     await page.locator("#details-region").getByRole("button", { name: "Start step by step", exact: true }).click();
     const left = page.getByTestId("solve-left");
     await expect(left).toBeFocused();

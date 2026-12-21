@@ -18,7 +18,7 @@ import {
 
 const FIXTURE = "e2e/fixtures/worksheet.pdf";
 const THEMES = ["light", "dark", "high-contrast"] as const;
-const pageMenu = (page: Page) => page.getByTestId("pages-panel").getByRole("button", { name: /^Pages, / });
+const pageMenu = (page: Page) => page.getByTestId("page-bar").getByRole("button", { name: /^Pages, / });
 const root = (page: Page) => page.getByTestId("print-root");
 const prints = (page: Page) => page.evaluate(() => (window as unknown as { __prints: number }).__prints);
 
@@ -201,7 +201,8 @@ test.describe("Track E with dwell only", () => {
       await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     };
     const chooser = page.waitForEvent("filechooser");
-    await rest(page.getByTestId("pages-panel").getByRole("button", { name: "New pages from a worksheet" }));
+    await rest(pageMenu(page));
+    await rest(page.getByRole("menuitem", { name: "New pages from a worksheet…" }));
     await (await chooser).setFiles(FIXTURE);
     await expect(pageMenu(page)).toHaveAccessibleName("Pages, Worksheet p. 1, page 2 of 3", slow);
     await rest(page.getByRole("button", { name: "Menu", exact: true }));

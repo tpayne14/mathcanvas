@@ -10,6 +10,7 @@ import {
   pickShape,
   openSnapPanel,
   zoomSettled,
+  openDetails,
 } from "./helpers";
 
 const mode = (page: Page) => page.getByTestId("geometry-mode");
@@ -342,6 +343,7 @@ test.describe("Geometry mode", () => {
     await expect(mode(page)).toHaveCount(0);
 
     // The details panel lists each shape with its corners to type.
+    await openDetails(page);
     const figure = details(page).getByTestId("geometry-figure");
     await expect(figure).toHaveCount(1);
     await expect(figure).toContainText("Triangle ABC");

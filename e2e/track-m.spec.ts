@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./test";
-import { expectAccessible, fakeRecognition, focusBoard, openApp, say, selectedIds } from "./helpers";
+import { expectAccessible, fakeRecognition, focusBoard, openApp, say, selectedIds, openDetails } from "./helpers";
 import { chooseKeyByName } from "./bigKeyboardKeys";
 
 /**
@@ -50,7 +50,14 @@ const SETUP = { mathKeyboard: "big", mathSuggestions: true };
 
 test.describe("Track M: 2x + 3 = 11 with one kind of input", () => {
   test("dwell only: the pointer rests, nothing is clicked and no key is pressed", async ({ page }) => {
-    await seed(page, { ...SETUP, dwell: true, dwellMs: 300, buttonSize: "largest" });
+    // The Board panel starts on its Details tab, where the equation's Start step by step is: a dwell test presses nothing else.
+    await seed(page, {
+      ...SETUP,
+      dwell: true,
+      dwellMs: 300,
+      buttonSize: "largest",
+      boardPanel: { open: true, tab: "details" },
+    });
     await countInput(page);
     await openApp(page);
     let at = 0;
@@ -276,6 +283,7 @@ test.describe("Track M passes axe at the Largest size, in every theme", () => {
 
       for (const name of ["3", "Equals", "1", "1"]) await key(page, name).click();
       await page.keyboard.press("Enter");
+      await openDetails(page);
       await page.locator("#details-region").getByRole("button", { name: "Start step by step", exact: true }).click();
       await expect(page.getByTestId("solve-left")).toBeFocused();
       await expect(keyboard(page).getByRole("button", { name: /^Suggestion \d: Next step/ })).toBeVisible();

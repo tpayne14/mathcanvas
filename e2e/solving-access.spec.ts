@@ -1,6 +1,16 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
-import { addSystem, addWithKeyboard, expectAccessible, fakeRecognition, focusBoard, openApp, say } from "./helpers";
+import {
+  addSystem,
+  addWithKeyboard,
+  expectAccessible,
+  fakeRecognition,
+  focusBoard,
+  openApp,
+  say,
+  openDetails,
+  openList,
+} from "./helpers";
 
 /**
  * Track A's check (Phase 2, Step A5): a quadratic and a system solved with no mouse at all (keyboard only, by
@@ -37,6 +47,7 @@ const presses = (page: Page) => page.evaluate(() => (window as unknown as { __pr
 /** Opens solving on the selected equation from the keyboard: the details panel's Start step by step button, with Enter. */
 async function solveFromKeyboard(page: Page) {
   const solve = details(page).getByRole("button", { name: "Start step by step", exact: true });
+  await openDetails(page);
   await solve.focus();
   await page.keyboard.press("Enter");
   await expect(card(page)).toBeVisible();
@@ -74,6 +85,7 @@ test.describe("Track A with no mouse", () => {
     await solveFromKeyboard(page);
     await keepGoingUntilSolved(page, true);
     await expect(solved(page)).toContainText("x=2, y=5");
+    await openDetails(page);
     expect(await presses(page)).toBe(0);
   });
 
@@ -213,6 +225,7 @@ test.describe("the solving board is read aloud", () => {
     await expect(lines(page).nth(1)).toHaveAccessibleName(/^Step 1: /);
     await page.keyboard.press("Escape");
     // The board's copy of the equation says the whole solution.
+    await openList(page);
     const outline = page.locator("#outline-region").getByRole("option").first();
     await expect(outline).toHaveAccessibleDescription(/Solving for x in \d steps\. Step 1: .*Solved: /);
 

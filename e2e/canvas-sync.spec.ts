@@ -12,6 +12,7 @@ import {
   outlineItems,
   outlineName,
   chooseShape,
+  openDetails,
 } from "./helpers";
 
 test.describe("canvas and outline stay in sync", () => {
@@ -85,6 +86,7 @@ test.describe("canvas and outline stay in sync", () => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Rectangle" });
     const width = page.getByRole("spinbutton", { name: "Width" });
+    await openDetails(page);
     await width.fill("320");
     await width.press("Enter");
     await expect.poll(async () => (await drawnObjects(page))[0]!.width).toBe(320);

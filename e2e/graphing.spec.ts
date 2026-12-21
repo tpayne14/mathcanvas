@@ -12,6 +12,7 @@ import {
   say,
   typeMath,
   boardPanelButton,
+  openDetails,
 } from "./helpers";
 
 const mode = (page: Page) => page.getByTestId("interactive-graphing");
@@ -315,6 +316,7 @@ test.describe("Interactive graphing", () => {
   }) => {
     await openApp(page);
     await newGraph(page, "y=x");
+    await openDetails(page);
     await details(page).getByRole("button", { name: "Interactive graphing" }).click();
     await expect(mode(page)).toBeVisible();
     await expect(tool(page, "select")).toBeFocused();
@@ -415,6 +417,7 @@ test.describe("Interactive graphing", () => {
     await expect(details(page)).toContainText("Segment 1, solid blue, from (0, 0), open, to (2, 2), closed, length");
     await expect(page.locator('[data-testid=graph-pieces] [data-line-point][data-end="open"]')).toHaveCount(1);
     await expect(details(page).getByRole("combobox", { name: "Line 1: first point" })).toHaveCount(0);
+    await openDetails(page);
     await details(page).getByRole("combobox", { name: "Segment 1: second point" }).selectOption("open");
     await expect(details(page)).toContainText("from (0, 0), open, to (2, 2), open, length");
     await expect(page.locator('[data-testid=graph-pieces] [data-line-point][data-end="open"]')).toHaveCount(2);
@@ -430,6 +433,7 @@ test.describe("Interactive graphing", () => {
     await drag(page, from, { x: from.x - 100, y: from.y });
     await page.getByRole("button", { name: "Done" }).click();
     await expect(details(page)).toContainText("Graph showing x from -10 to 10");
+    await openDetails(page);
     await details(page).getByRole("button", { name: "Interactive graphing" }).click();
     await tool(page, "pan").click();
     await drag(page, await at(page, 0, 0), await at(page, -5, 0));
@@ -443,6 +447,7 @@ test.describe("Interactive graphing", () => {
     await openApp(page);
     await newGraph(page, "x>3", undefined, "Number line");
     const before = (await mathOnBoard(page).boundingBox())!.height;
+    await openDetails(page);
     await details(page).getByRole("button", { name: "Interactive graphing" }).click();
     await expect(page.getByRole("heading", { name: "Interactive graphing: Number line 1" })).toBeVisible();
     await expect(tool(page, "shade")).toHaveCount(0);
@@ -485,6 +490,7 @@ test.describe("Interactive graphing", () => {
   test("everything can be typed in the details panel instead", async ({ page }) => {
     await openApp(page);
     await newGraph(page, "y=x");
+    await openDetails(page);
     await details(page).getByRole("button", { name: "Add line" }).click();
     const x = details(page).getByRole("spinbutton", { name: "Line 1: second point x" });
     await x.fill("4");
@@ -685,6 +691,7 @@ test.describe("Interactive graphing", () => {
       ["y to", "2"],
     ] as const) {
       const field = details(page).getByRole("spinbutton", { name, exact: true });
+      await openDetails(page);
       await field.fill(value);
       await field.press("Enter");
     }

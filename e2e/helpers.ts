@@ -240,12 +240,21 @@ export async function boardSelection(page: Page): Promise<string[]> {
 export const boardPanelButton = (page: Page) => page.getByRole("button", { name: "Board panel", exact: true });
 export const boardPanel = (page: Page) => page.locator("#board-panel");
 
-/** Opens the Board panel if it is shut, and shows one of its tabs (Track Q, Q5). */
+/**
+ * Opens the Board panel if it is shut, and shows one of its tabs (Track Q, Q5). Pressed with the keyboard, not the
+ * pointer, so the tests that count every pointer press (Track A, M and D, "no mouse") can use it too.
+ */
 export async function openBoardPanel(page: Page, tab: "List" | "Details") {
   const button = boardPanelButton(page);
-  if ((await button.getAttribute("aria-expanded")) !== "true") await button.click();
+  if ((await button.getAttribute("aria-expanded")) !== "true") {
+    await button.focus();
+    await page.keyboard.press("Enter");
+  }
   const wanted = boardPanel(page).getByRole("tab", { name: new RegExp(`^${tab}`) });
-  if ((await wanted.getAttribute("aria-selected")) !== "true") await wanted.click();
+  if ((await wanted.getAttribute("aria-selected")) !== "true") {
+    await wanted.focus();
+    await page.keyboard.press("Enter");
+  }
 }
 
 /** Opens the Board panel on its List tab (it stays open if it is). */

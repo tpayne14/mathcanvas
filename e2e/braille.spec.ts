@@ -8,6 +8,7 @@ import {
   lastAnnouncement,
   openApp,
   say,
+  openDetails,
 } from "./helpers";
 
 /**
@@ -26,6 +27,7 @@ test.describe("braille for a formula", () => {
   test("the Details drawer shows Nemeth cells for 3/4, says they are unchecked, and Copy works", async ({ page }) => {
     await openApp(page);
     await formula(page, "\\frac{3}{4}");
+    await openDetails(page);
     await section(page).getByRole("button", { name: "Show braille" }).focus();
     await page.keyboard.press("Enter");
     await expect(section(page).getByTestId("braille-cells")).toHaveText(FRACTION);
@@ -39,6 +41,7 @@ test.describe("braille for a formula", () => {
   test("a formula with no braille yet is said in words, and the cells follow the equation", async ({ page }) => {
     await openApp(page);
     await formula(page, "x+1");
+    await openDetails(page);
     await section(page).getByRole("button", { name: "Show braille" }).click();
     await expect(section(page).getByTestId("braille-cells")).toHaveText("⠭⠬⠂");
   });
@@ -84,6 +87,7 @@ test.describe("braille for a formula", () => {
       );
       await openApp(page);
       await formula(page, "2x+3=7");
+      await openDetails(page);
       await section(page).getByRole("button", { name: "Show braille" }).click();
       await expect(section(page).getByTestId("braille-cells")).toBeVisible();
       await expectAccessible(page, testInfo, `braille-${theme}`);

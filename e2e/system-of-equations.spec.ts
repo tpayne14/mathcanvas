@@ -10,6 +10,7 @@ import {
   openDrawers,
   openSettings,
   selectedIds,
+  openDetails,
 } from "./helpers";
 
 /**
@@ -101,6 +102,7 @@ test.describe("a board saved with an old system", () => {
     await expect(page.locator('[data-math="system"]')).toContainText("2x+1");
     // Solving carries on where it was: the steps and the hint count are there.
     await page.locator('[data-object-id="old"]').first().click();
+    await openDetails(page);
     await details(page).getByRole("button", { name: "Go on with the steps" }).click();
     await expect(card(page)).toBeVisible();
     await expect(card(page).getByText("Hints used: 2")).toBeVisible();
@@ -128,6 +130,7 @@ test.describe("one System of Equations object", () => {
   test("its details give Solve, the words in it, and a way back to one equation", async ({ page }) => {
     await openApp(page);
     await addSystem(page, "3x+2x=10", "y=x", { x: 30, y: 300 });
+    await openDetails(page);
     await expect(details(page).getByRole("button", { name: "Start step by step", exact: true })).toBeVisible();
     const words = page.getByTestId("equation-words");
     await expect(words.getByRole("button", { name: "like terms" })).toBeVisible();
@@ -143,6 +146,7 @@ test.describe("one System of Equations object", () => {
   }) => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Formula", latex: "2x+3=7", x: 30, y: 300 });
+    await openDetails(page);
     await details(page).getByRole("button", { name: "Add a second equation" }).click();
     await expect.poll(async () => (await systems(page)).length).toBe(1);
     expect((await systems(page))[0]!.rows.map((r) => r.latex)).toEqual(["2x+3=7", ""]);
