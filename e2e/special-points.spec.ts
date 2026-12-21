@@ -126,10 +126,10 @@ test.describe("special points in the sound explorer", () => {
     await fakeSpeech(page);
     await openApp(page);
     await addWithKeyboard(page, { kind: "Number line", latex: "x>3" });
+    await openDetails(page);
     const slider = listen(page).getByTestId("number-line-explore");
     await slider.focus();
     await slider.press("]");
-    await openDetails(page);
     await expect(listen(page).getByTestId("number-line-explore-point")).toHaveText(/open circle at 3/i);
     await expect(slider).toHaveAttribute("aria-valuetext", /open circle at 3/i);
     await slider.press("ArrowRight");

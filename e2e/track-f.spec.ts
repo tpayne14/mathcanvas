@@ -68,6 +68,7 @@ test.describe("Track F, one input method at a time", () => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Calculator", x: 200, y: 200 });
     const field = page.getByRole("textbox", { name: "Sum to work out" });
+    await openDetails(page);
     await field.focus();
     await page.keyboard.type("2(3+4)^2");
     await page.keyboard.press("Enter");

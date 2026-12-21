@@ -297,6 +297,7 @@ test.describe("frames", () => {
       .toBe(frame!.id);
 
     // Copy and paste the frame on the canvas: a second frame, with copies of what's in it.
+    await openList(page);
     await outlineItems(page).first().click();
     // Copy only once the board has the frame selected too (the outline's selection reaches it a moment later).
     await expect.poll(() => boardSelection(page)).toContain(frame!.id);

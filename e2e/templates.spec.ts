@@ -11,7 +11,6 @@ import {
   outlineItems,
   putSelectionBehind,
   say,
-  openDetails,
 } from "./helpers";
 
 /** Templates (roadmap 2.13, Track D step D3): graph paper, a coordinate plane, a number line, a Frayer model and Cornell notes. */
