@@ -455,7 +455,9 @@ export function ObjectMenuButton(props: ObjectMenuButtonProps) {
     })();
     // Hardly any room beside the bar (a short screen at a large text size): it takes the whole screen height
     // instead, over the bar, and scrolls inside.
-    if (room(up) < MIN_ROOM_PX) {
+    // The tile row never scrolls, so the room must hold it and some of the list.
+    const tilesHeight = el.querySelector<HTMLElement>("[role=group]")?.getBoundingClientRect().height ?? 0;
+    if (room(up) < tilesHeight + MIN_ROOM_PX) {
       setPlace({ left, top: edge, maxHeight: Math.max(0, window.innerHeight - 2 * edge) });
       return;
     }
