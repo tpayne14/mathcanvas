@@ -223,7 +223,7 @@ export function PageBar(props: PageControlsProps) {
       ? []
       : pages.map((p, i) => ({
           label: listName(pages, i),
-          checked: p.id === props.current,
+          check: { on: p.id === props.current, kind: "radio" as const },
           data: { "data-page-item": String(i + 1) } as Record<`data-${string}`, string>,
           onSelect: () => void actions.goToPage(p.id),
         }))),

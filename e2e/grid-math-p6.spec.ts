@@ -116,10 +116,7 @@ test.describe("grid math, step P6: print", () => {
     await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");
     await chooseFromMenu(page, "Print or save as PDF");
-    await page
-      .getByRole("dialog", { name: "Print or save as PDF" })
-      .getByRole("button", { name: /^This page/ })
-      .click();
+    await page.getByRole("dialog", { name: "Print" }).getByRole("button", { name: "Print", exact: true }).click();
     await expect.poll(() => page.evaluate(() => (window as unknown as { __prints: number }).__prints)).toBe(1);
     await page.emulateMedia({ media: "print" });
     await page.screenshot({ path: `${shots}/p6-print.png` });

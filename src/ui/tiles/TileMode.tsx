@@ -251,7 +251,11 @@ export function TileMode({ mat, link, actions, dark, onClose, canvas, read, hist
   useEffect(() => {
     const region = document.getElementById("canvas-region");
     region?.setAttribute("data-tile-mode", "");
-    return () => region?.removeAttribute("data-tile-mode");
+    region?.setAttribute("data-object-mode", "");
+    return () => {
+      region?.removeAttribute("data-tile-mode");
+      region?.removeAttribute("data-object-mode");
+    };
   }, []);
 
   // The board zooms to this mat so it lies under its card, and goes back when this closes.
@@ -901,13 +905,16 @@ export function TileMode({ mat, link, actions, dark, onClose, canvas, read, hist
         phone={phone}
         hint={
           <div className="flex flex-col items-center gap-0.5">
-            <p
-              data-testid="tile-sum"
-              className="text-(length:--mc-text-base) font-bold text-fg"
-              aria-label={`The tiles say ${sum}`}
-            >
-              {sum}
-            </p>
+            {/* An empty mat says nothing: a lone "0" over the hint reads as a stray number. */}
+            {frame || Object.keys(mat.pieces).length > 0 ? (
+              <p
+                data-testid="tile-sum"
+                className="m-0 text-(length:--mc-text-base) font-bold text-fg"
+                aria-label={`The tiles say ${sum}`}
+              >
+                {sum === "0" ? "Total: 0" : sum}
+              </p>
+            ) : null}
             {status ? (
               <p
                 data-testid="tile-status"

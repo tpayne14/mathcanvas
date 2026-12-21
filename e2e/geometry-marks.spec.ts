@@ -8,7 +8,7 @@ import {
   openApp,
   say,
   pickShape,
-  openMoreOptions,
+  chooseShapeItem,
   openSnapPanel,
   zoomSettled,
 } from "./helpers";
@@ -235,11 +235,10 @@ test.describe("Geometry: whole numbers and marks", () => {
     await handle(page, /^Triangle ABC, the whole shape/).focus();
     await page.keyboard.press("Enter");
     const menu = page.getByTestId("figure-menu");
-    await openMoreOptions(menu);
-    await menu.getByRole("group", { name: "Lengths" }).getByRole("button", { name: "None" }).click();
+    await chooseShapeItem(menu, "Show", "Side lengths");
     await expect.poll(() => lastAnnouncement(page)).toBe("Hid the side lengths of Triangle ABC");
     await expect.poll(() => written(page, "side-length")).toEqual([]);
-    await menu.getByRole("group", { name: "Letters" }).getByRole("button", { name: "Off" }).click();
+    await chooseShapeItem(menu, "Show", "Letters");
     await expect(plot.locator("text", { hasText: /^A$/ })).toHaveCount(0);
   });
 

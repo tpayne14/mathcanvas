@@ -7,7 +7,7 @@ import {
   focusBoard,
   lastAnnouncement,
   openApp,
-  openMoreOptions,
+  openShapeMenu,
 } from "./helpers";
 
 /** The context bars (owner list S4): menus, layout, nudging, text options and panels that appear in place. */
@@ -28,7 +28,7 @@ const positionOf = async (page: Page) =>
   ((await boardObjects(page))[0] as unknown as { position: { x: number; y: number } }).position;
 
 test.describe("the context bars", () => {
-  test("opening More on a geometry shape's bar doesn't move the bar, and it opens beside the bar (item 5)", async ({
+  test("opening Show on a geometry shape's bar doesn't move the bar, and it opens beside the bar, away from the shape (item 5)", async ({
     page,
   }) => {
     await openApp(page);
@@ -46,9 +46,8 @@ test.describe("the context bars", () => {
     const actions = menu.getByRole("toolbar", { name: "Shape actions" });
     await expect(page.locator("[data-layout-stale]")).toHaveCount(0);
     const before = (await actions.boundingBox())!;
-    await openMoreOptions(menu);
-    const more = page.getByTestId("figure-more");
-    await expect(more).toBeVisible();
+    const list = await openShapeMenu(menu, "Show");
+    await expect(list).toBeVisible();
     // Let the bar's own placement settle (it is measured again when its size changes), then compare.
     await page.waitForTimeout(400);
     const after = (await actions.boundingBox())!;
@@ -56,16 +55,18 @@ test.describe("the context bars", () => {
     expect(after.y).toBeCloseTo(before.y, 0);
     expect(after.width).toBeCloseTo(before.width, 0);
     expect(after.height).toBeCloseTo(before.height, 0);
-    // The panel is next to the bar, not over it.
-    const panel = (await more.boundingBox())!;
+    // The menu is next to the bar, not over it.
+    const panel = (await list.boundingBox())!;
     expect(panel.y >= after.y + after.height - 1 || panel.y + panel.height <= after.y + 1).toBe(true);
-    // A press on the bar's own empty edge, right beside the panel, closes the panel (item 8) and nothing else.
+    // A press on the bar's own empty edge closes the menu (item 8) and nothing else.
     await page.mouse.click(after.x + 2, after.y + 2);
-    await expect(more).toHaveCount(0);
+    await expect(list).toHaveCount(0);
     await expect(actions).toBeVisible();
   });
 
-  test("a toggled button in a shape's bar takes no more room than when it is off (item 7)", async ({ page }) => {
+  test("a checked item in a shape's Show menu takes no more room in the bar than when it is off (item 7)", async ({
+    page,
+  }) => {
     await openApp(page);
     await focusBoard(page);
     await page.keyboard.press("y");
@@ -75,21 +76,22 @@ test.describe("the context bars", () => {
     await tool(page, "triangle").focus();
     await page.keyboard.press("Enter");
     await page.keyboard.press("Enter");
-    const actions = page.getByTestId("figure-menu").getByRole("toolbar", { name: "Shape actions" });
+    const menu = page.getByTestId("figure-menu");
+    const actions = menu.getByRole("toolbar", { name: "Shape actions" });
     await expect(actions).toBeVisible();
-    for (const name of ["Letters", "Lengths", "Angles", "Equal marks"]) {
-      const button = actions.getByRole("button", { name, exact: true });
-      const was = (await button.getAttribute("aria-pressed")) === "true";
-      const first = (await button.boundingBox())!;
+    const list = await openShapeMenu(menu, "Show");
+    for (const name of ["Letters", "Side lengths", "Angles", "Equal marks"]) {
+      const item = list.getByRole("menuitemcheckbox", { name, exact: true });
+      const was = (await item.getAttribute("aria-checked")) === "true";
       const bar = (await actions.boundingBox())!;
-      await button.click();
-      await expect(button).toHaveAttribute("aria-pressed", String(!was));
-      expect((await button.boundingBox())!.width).toBeCloseTo(first.width, 1);
+      await item.click();
+      await expect(item).toHaveAttribute("aria-checked", String(!was));
       expect((await actions.boundingBox())!.width).toBeCloseTo(bar.width, 1);
-      await button.click();
-      await expect(button).toHaveAttribute("aria-pressed", String(was));
-      expect((await button.boundingBox())!.width).toBeCloseTo(first.width, 1);
+      await item.click();
+      await expect(item).toHaveAttribute("aria-checked", String(was));
     }
+    // The menu stayed open through all of it.
+    await expect(list).toBeVisible();
   });
 
   test("a press anywhere outside the More menu closes it, on the selected object right beside it too (item 8)", async ({

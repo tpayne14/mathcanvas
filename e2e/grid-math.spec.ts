@@ -256,10 +256,7 @@ test.describe("grid math, step P3", () => {
     });
     await twoRows(page);
     await chooseFromMenu(page, "Print or save as PDF");
-    await page
-      .getByRole("dialog", { name: "Print or save as PDF" })
-      .getByRole("button", { name: /^This page/ })
-      .click();
+    await page.getByRole("dialog", { name: "Print" }).getByRole("button", { name: "Print", exact: true }).click();
     await expect.poll(() => page.evaluate(() => (window as unknown as { __prints: number }).__prints)).toBe(1);
     const [src] = await page.evaluate(() => (window as unknown as { __atPrint: string[] }).__atPrint);
     const svg = decodeURIComponent(src!.slice(src!.indexOf(",") + 1));

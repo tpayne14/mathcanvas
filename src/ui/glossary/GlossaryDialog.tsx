@@ -1,5 +1,5 @@
 import { Search, Volume2 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useReadAloud } from "../../audio/useReadAloud";
 import { GLOSSARY, glossaryEntry } from "../../math/glossary";
 import { Button, Dialog } from "../base";
@@ -15,6 +15,7 @@ export function GlossaryDialog() {
   const { open, word, asked, closeGlossary } = useGlossary();
   const read = useReadAloud();
   const start = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState("");
   // A fresh look each time it is asked for (set while rendering, as React advises, not in an effect).
@@ -22,14 +23,56 @@ export function GlossaryDialog() {
   if (open && asked !== seen) {
     setSeen(asked);
     setQuery("");
-    setPicked(glossaryEntry(word)?.word ?? "");
+    setPicked(glossaryEntry(word)?.word ?? GLOSSARY[0]?.word ?? "");
   }
 
   const q = query.trim().toLowerCase();
-  const list = GLOSSARY.filter(
-    (e) => !q || e.word.includes(q) || e.also.some((a) => a.includes(q)) || e.definition.toLowerCase().includes(q),
-  );
-  const entry = glossaryEntry(picked);
+  const matches = (text: string) =>
+    GLOSSARY.filter(
+      (e) =>
+        !text ||
+        e.word.includes(text) ||
+        e.also.some((a) => a.includes(text)) ||
+        e.definition.toLowerCase().includes(text),
+    );
+  const list = matches(q);
+  // The chosen word is always one of the listed ones: the first, if the chosen one was narrowed away.
+  const entry = list.find((e) => e.word === picked) ?? list[0];
+  const chosen = entry?.word ?? "";
+
+  // Keep the chosen word in view in the list (when opened on a word far down, or moved to with the keys).
+  useEffect(() => {
+    if (!open) return;
+    listRef.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
+  }, [open, chosen]);
+
+  /** Moves to a word: chosen, shown on the right, and focused (arrow keys, Home, End, a typed letter). */
+  const go = (word: string | undefined) => {
+    if (!word) return;
+    setPicked(word);
+    listRef.current?.querySelector<HTMLElement>(`[data-glossary-entry="${word}"]`)?.focus();
+  };
+  const onListKey = (e: KeyboardEvent<HTMLButtonElement>) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const at = list.findIndex((w) => w.word === chosen);
+    let next: string | undefined;
+    if (e.key === "ArrowDown") next = list[Math.min(list.length - 1, at + 1)]?.word;
+    else if (e.key === "ArrowUp") next = list[Math.max(0, at - 1)]?.word;
+    else if (e.key === "Home") next = list[0]?.word;
+    else if (e.key === "End") next = list[list.length - 1]?.word;
+    else if (e.key.length === 1 && /\p{L}/u.test(e.key)) {
+      const c = e.key.toLowerCase();
+      const after = [...list.slice(at + 1), ...list.slice(0, at + 1)];
+      next = after.find((w) => w.word.startsWith(c))?.word;
+      e.stopPropagation();
+      e.preventDefault();
+      go(next);
+      return;
+    } else return;
+    e.preventDefault();
+    e.stopPropagation();
+    go(next);
+  };
   return (
     <Dialog
       open={open}
@@ -47,7 +90,12 @@ export function GlossaryDialog() {
             aria-label="Find a word"
             placeholder="Find a word"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              // Narrowing the list chooses its first match.
+              const first = matches(e.target.value.trim().toLowerCase())[0];
+              if (first) setPicked(first.word);
+            }}
           />
         </label>
       }
@@ -61,25 +109,32 @@ export function GlossaryDialog() {
         // column scrolls by itself.
         className="grid h-full min-h-0 grid-cols-[minmax(0,2fr)_minmax(0,3fr)] grid-rows-[minmax(0,1fr)] outline-none md:grid-cols-[minmax(0,16rem)_minmax(0,1fr)]"
       >
-        <ul
-          className="m-0 flex min-h-0 list-none flex-col gap-2 overflow-y-auto overscroll-contain border-0 border-e border-solid border-line p-2 md:p-4"
+        <div
+          ref={listRef}
+          role="listbox"
+          aria-label="Words"
+          className="m-0 flex min-h-0 flex-col overflow-y-auto overscroll-contain border-0 border-e border-solid border-line p-2 md:p-4"
           data-testid="glossary-list"
         >
-          {list.map((e) => (
-            <li key={e.word}>
-              <Button
-                variant={e.word === picked ? "primary" : "default"}
-                aria-pressed={e.word === picked}
-                className="w-full justify-start"
+          {list.map((e) => {
+            const on = e.word === chosen;
+            return (
+              <button
+                key={e.word}
+                type="button"
+                role="option"
+                aria-selected={on}
+                tabIndex={on ? 0 : -1}
                 data-glossary-entry={e.word}
                 onClick={() => setPicked(e.word)}
+                onKeyDown={onListKey}
+                className="flex min-h-(--mc-size-target) w-full shrink-0 cursor-pointer items-center border-0 border-s-[3px] border-solid border-transparent bg-transparent px-3 py-1.5 text-start text-(length:--mc-text-base) text-fg hover:bg-surface-2 aria-selected:border-accent aria-selected:bg-selected aria-selected:font-bold focus-visible:outline-(length:--mc-focus-width) focus-visible:-outline-offset-(--mc-focus-width) focus-visible:outline-focus"
               >
                 {e.word}
-              </Button>
-            </li>
-          ))}
-          {list.length === 0 ? <li className="text-muted">No word matches “{query}”.</li> : null}
-        </ul>
+              </button>
+            );
+          })}
+        </div>
         <section
           aria-live="polite"
           className="flex min-h-0 flex-col gap-4 overflow-y-auto overscroll-contain p-4 md:p-6"
@@ -113,7 +168,7 @@ export function GlossaryDialog() {
               ) : null}
             </>
           ) : (
-            <p className="m-0 text-muted">Choose a word from the list to see what it means.</p>
+            <p className="m-0 text-muted">No word matches “{query.trim()}”. Try another spelling.</p>
           )}
         </section>
       </div>

@@ -1,6 +1,14 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
-import { expectAccessible, lastAnnouncement, openApp, openMoreShapes, openMoreOptions, openSnapPanel } from "./helpers";
+import {
+  expectAccessible,
+  lastAnnouncement,
+  openApp,
+  openMoreShapes,
+  openExact,
+  openShapeMenu,
+  openSnapPanel,
+} from "./helpers";
 
 const mode = (page: Page) => page.getByTestId("geometry-mode");
 const handle = (page: Page, label: RegExp) =>
@@ -54,9 +62,7 @@ test.describe("Geometry mode: circles, triangle centers, dilations and comparing
     // Typed in its options, with an arc measured.
     await body.focus();
     await page.keyboard.press("Enter");
-    await openMoreOptions(menu(page));
-    const measures = menu(page).getByTestId("measures-section");
-    await measures.locator("summary").click();
+    const measures = (await openExact(menu(page))).getByTestId("measures-section");
     await measures.getByLabel("Radius").fill("2");
     await measures.getByLabel("Radius").press("Enter");
     await expect(body).toHaveAccessibleName(/radius 2; circumference 12\.57, area 12\.57/);
@@ -141,44 +147,46 @@ test.describe("Geometry mode: circles, triangle centers, dilations and comparing
     const body = handle(page, /^Circle A, the whole shape/);
     await body.focus();
     await page.keyboard.press("Enter");
-    await openMoreOptions(menu(page));
-    const options = menu(page);
-    const show = options.getByRole("group", { name: "Show" });
-    await expect(show.getByRole("button", { name: "None" })).toHaveAttribute("aria-pressed", "true");
+    const show = await openShapeMenu(menu(page), "Show");
+    const item = (name: string) => show.getByRole("menuitemcheckbox", { name, exact: true });
+    await expect(item("Radius")).toHaveAttribute("aria-checked", "false");
+    await expect(item("Center")).toHaveAttribute("aria-checked", "true");
 
-    await show.getByRole("button", { name: "Radius" }).click();
+    await item("Radius").click();
     await expect.poll(() => lastAnnouncement(page)).toBe("Showed the radius of Circle A");
-    await show.getByRole("button", { name: "Circumference" }).click();
+    await item("Circumference").click();
     await expect.poll(() => lastAnnouncement(page)).toBe("Showed the circumference of Circle A");
     const plotted = page.getByTestId("geometry-plot");
     await expect(plotted.getByTestId("circle-radius")).toHaveCount(1);
     await expect(plotted.getByTestId("circle-radius-label")).toHaveText("3");
     await expect(plotted.getByTestId("circle-circumference")).toHaveText("Circumference = 18.85");
     await expect(plotted.getByTestId("circle-diameter")).toHaveCount(0);
-    await expect(show.getByRole("button", { name: "Radius" })).toHaveAttribute("aria-pressed", "true");
+    await expect(item("Radius")).toHaveAttribute("aria-checked", "true");
     await expect(body).toHaveAccessibleName(/its radius and its circumference written on it$/);
 
-    await show.getByRole("button", { name: "Diameter" }).click();
-    await show.getByRole("button", { name: "Area" }).click();
+    await item("Diameter").click();
+    await item("Area").click();
     await expect(plotted.getByTestId("circle-diameter-label")).toHaveText("6");
     await expect(plotted.getByTestId("circle-area")).toHaveText("Area = 28.27");
-    await show.getByRole("button", { name: "Radius" }).click();
+    await item("Radius").click();
     await expect.poll(() => lastAnnouncement(page)).toBe("Hid the radius of Circle A");
     await expect(plotted.getByTestId("circle-radius")).toHaveCount(0);
 
     // Its center: a hollow dot here, to grab it by; its letter, gone.
     const letterA = plotted.locator("text", { hasText: /^A$/ });
     await expect(letterA).toHaveCount(1);
-    await options.getByRole("group", { name: "Center" }).getByRole("button", { name: "Hidden" }).click();
+    await item("Center").click();
     await expect.poll(() => lastAnnouncement(page)).toBe("Hid the center of Circle A");
     await expect(plotted.locator("[data-hollow]")).toHaveCount(1);
-    await options.getByRole("group", { name: "Letter" }).getByRole("button", { name: "Off" }).click();
+    await item("Letter").click();
     await expect.poll(() => lastAnnouncement(page)).toBe("Hid the letter of Circle A");
     await expect(letterA).toHaveCount(0);
     await expectAccessible(page, testInfo, "circle display options");
 
-    // None takes every measure off at once.
-    await show.getByRole("button", { name: "None" }).click();
+    // Each measure unchecked takes it off.
+    await item("Circumference").click();
+    await item("Diameter").click();
+    await item("Area").click();
     await expect.poll(() => lastAnnouncement(page)).toBe("Took the measures off Circle A");
     await expect(plotted.getByTestId("circle-area")).toHaveCount(0);
     await expect(plotted.getByTestId("circle-diameter")).toHaveCount(0);
@@ -189,19 +197,20 @@ test.describe("Geometry mode: circles, triangle centers, dilations and comparing
     await addTriangle(page);
     await handle(page, /^Triangle ABC, the whole shape/).focus();
     await page.keyboard.press("Enter");
-    await openMoreOptions(menu(page));
-    const section = menu(page).getByTestId("triangle-section");
-    await section.locator("summary").click();
-    await section.getByRole("button", { name: "Circumcenter" }).click();
+    const section = await openShapeMenu(menu(page), "Show");
+    await section.getByRole("menuitemcheckbox", { name: "Circumcenter" }).click();
     await expect
       .poll(() => lastAnnouncement(page))
       .toBe(
         "Added the circumcenter of Triangle ABC: point D at (0, 0.5), where the sides' perpendicular bisectors meet",
       );
-    await expect(section.getByRole("button", { name: "Circumcenter" })).toHaveAttribute("aria-pressed", "true");
-    await section.getByRole("button", { name: "Medians" }).click();
+    await expect(section.getByRole("menuitemcheckbox", { name: "Circumcenter" })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+    await section.getByRole("menuitemcheckbox", { name: "Medians" }).click();
     await expect(handle(page, /^Median from A, the whole line/)).toHaveCount(1);
-    await section.getByRole("button", { name: "Squares on the sides" }).click();
+    await section.getByRole("menuitemcheckbox", { name: "Squares on the sides" }).click();
     await expect
       .poll(() => lastAnnouncement(page))
       .toBe(
@@ -210,7 +219,7 @@ test.describe("Geometry mode: circles, triangle centers, dilations and comparing
     await expect(page.getByTestId("geometry-plot").getByTestId("area-label")).toHaveText(["16", "25", "9"]);
     await expectAccessible(page, testInfo, "triangle extras");
     // Pressed again: taken off.
-    await section.getByRole("button", { name: "Medians" }).click();
+    await section.getByRole("menuitemcheckbox", { name: "Medians" }).click();
     await expect.poll(() => lastAnnouncement(page)).toBe("Took the medians off Triangle ABC");
     await expect(handle(page, /^Median from A/)).toHaveCount(0);
     // The circumcenter follows the triangle.
@@ -225,9 +234,7 @@ test.describe("Geometry mode: circles, triangle centers, dilations and comparing
     await addTriangle(page);
     await handle(page, /^Triangle ABC, the whole shape/).focus();
     await page.keyboard.press("Enter");
-    await openMoreOptions(menu(page));
-    const transform = menu(page).getByTestId("transform-section");
-    await transform.locator("summary").click();
+    const transform = (await openExact(menu(page))).getByTestId("transform-section");
     await transform.getByLabel("Dilate by").fill("1/2");
     await transform.getByLabel("from").selectOption({ label: "Point A" });
     await transform.getByRole("button", { name: "Dilate" }).click();
@@ -240,8 +247,7 @@ test.describe("Geometry mode: circles, triangle centers, dilations and comparing
     await handle(page, /^Triangle ABC, the whole shape/).focus();
     await page.keyboard.press("Control+a");
     await expect(menu(page)).toBeVisible();
-    const compare = menu(page).getByTestId("compare-section");
-    await compare.locator("summary").click();
+    const compare = (await openExact(menu(page))).getByTestId("compare-section");
     await expect(compare.getByTestId("comparison")).toHaveText(
       /^Triangle ABC and Triangle A′B′C′ are similar, ratio 1:2: each side of Triangle A′B′C′ is 0\.5 times as long/,
     );

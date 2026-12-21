@@ -9,11 +9,11 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
-import { Check } from "lucide-react";
 import { Button, type ButtonProps, type ButtonVariant } from "./Button";
 import { isUnavailable, setRef, stepIndex, type Labelled } from "./behaviour";
 import { ICON } from "./styles";
-import { dangerous, MENU_ITEM, MENU_KEY, MENU_PANEL, MENU_SEPARATOR } from "./menuStyles";
+import { Check } from "lucide-react";
+import { dangerous, MENU_ITEM, MENU_KEY, MENU_PANEL, MENU_SEPARATOR, MENU_TITLE } from "./menuStyles";
 
 export type MenuItem = {
   /** The words on the item, and its name ("Delete the graph"). Always given: never an icon alone. */
@@ -26,10 +26,14 @@ export type MenuItem = {
   disabled?: boolean;
   /** Its keyboard shortcut, shown at the end in words ("Ctrl + D") and given as aria-keyshortcuts. */
   shortcut?: { label: string; keys: string };
-  /** One choice of several (a sort order): the chosen one is checked. Makes the item a `menuitemradio`. */
-  checked?: boolean;
   /** Starts a new group: a line above it (ContextMenu only). */
   groupStart?: boolean;
+  /** A group label above this item (muted, bold). */
+  heading?: string;
+  /** Makes it a checkable item (`menuitemcheckbox`) or a one-of choice (`menuitemradio`), with a check mark when on. */
+  check?: { on: boolean; kind?: "checkbox" | "radio" };
+  /** Choosing it applies it and leaves the menu open, so several can be changed in a row. */
+  keepOpen?: boolean;
   /** `data-*` attributes for the item (a hook for specs, such as `data-solve-take-back`). */
   data?: Record<`data-${string}`, string>;
 };
@@ -47,6 +51,15 @@ export type MenuProps = Omit<
     tooltip?: string;
     /** Which edge of the trigger the menu lines up with: its start (default) or its end, as the More menu. */
     align?: "start" | "end";
+    /** Opens above the trigger when there's room, not below it (a bar under a shape opens away from the shape). */
+    preferAbove?: boolean;
+    /**
+     * Never covers its trigger (a bar that stays in view while its menu is used): when the menu is taller than the room
+     * on either side, it takes the larger side and scrolls inside it.
+     */
+    beside?: boolean;
+    /** With `beside`: a band of the screen the menu never covers (the shape the bar acts on), top and bottom in pixels. */
+    avoid?: { top: number; bottom: number };
     // The menu sets these itself. Hyphenated props escape the excess-property check, so refused by name.
     "aria-haspopup"?: never;
     "aria-expanded"?: never;
@@ -60,7 +73,7 @@ type Opening = "first" | "last";
  * A list of actions that opens from a button (docs/design-system.md, section 9), following the WAI-ARIA
  * menu button pattern. The trigger is a Button with aria-haspopup="menu", aria-expanded and, while open,
  * aria-controls; the popup is `role="menu"`, named by the trigger, holding `role="menuitem"` buttons (or
- * `menuitemradio`, checked, for one choice of several such as a sort order: set `checked` on every item).
+ * `menuitemradio`, with `check`, for one choice of several such as a sort order).
  *
  * Mostly `menuitem`: section 9 calls a menu a list of actions. Settings that are on or off or one of several
  * (the prototype's Aa menu: switches and button sizes) aren't actions, and a `role="menu"` can't hold a
@@ -81,6 +94,9 @@ export function Menu(props: MenuProps) {
   const {
     items,
     align = "start",
+    preferAbove = false,
+    beside = false,
+    avoid,
     variant,
     id: givenId,
     ref,
@@ -90,12 +106,14 @@ export function Menu(props: MenuProps) {
     "aria-disabled": ariaDisabled,
     ...rest
   } = props;
+  const avoidTop = avoid?.top;
+  const avoidBottom = avoid?.bottom;
   const generatedId = useId();
   const triggerId = givenId ?? generatedId;
   const menuId = `${triggerId}-menu`;
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
-  const [placement, setPlacement] = useState<{ left: number; top: number } | null>(null);
+  const [placement, setPlacement] = useState<{ left: number; top: number; maxHeight?: number } | null>(null);
   const wrapper = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement | null>(null);
   const menu = useRef<HTMLDivElement>(null);
@@ -174,12 +192,37 @@ export function Menu(props: MenuProps) {
     let left = align === "end" ? from.right - box.width : from.left;
     left = Math.min(left, window.innerWidth - edge - box.width);
     left = Math.max(left, edge);
-    let top = from.bottom + 4;
-    if (top + box.height > window.innerHeight - edge && from.top - box.height - 4 >= 0) top = from.top - box.height - 4;
-    // Kept on screen whole; a menu taller than the screen is as tall as it (MENU_PANEL's max-height) and scrolls.
-    top = Math.max(edge, Math.min(top, window.innerHeight - edge - box.height));
-    setPlacement({ left, top });
-  }, [open, align]);
+    // A trigger in a bar (`beside`): clear of the bar's own edge, not only of the button.
+    const gap = beside ? 10 : 4;
+    let top = from.bottom + gap;
+    const above = from.top - box.height - gap;
+    let maxHeight: number | undefined;
+    if (beside) {
+      const roomBelow = window.innerHeight - edge - top;
+      const roomAbove = from.top - gap - edge;
+      const sides = (preferAbove ? ["above", "below"] : ["below", "above"]) as ("above" | "below")[];
+      const room = (side: "above" | "below") => (side === "above" ? roomAbove : roomBelow);
+      // The menu's span on a side, once it is as tall as the room lets it be.
+      const clear = (side: "above" | "below") => {
+        if (avoidTop === undefined || avoidBottom === undefined) return true;
+        const h = Math.min(box.height, room(side));
+        const [a, z] = side === "above" ? [from.top - gap - h, from.top - gap] : [top, top + h];
+        return z <= avoidTop || a >= avoidBottom;
+      };
+      const side =
+        sides.find((x) => room(x) >= box.height && clear(x)) ??
+        sides.filter(clear).sort((x, y) => room(y) - room(x))[0] ??
+        (roomAbove > roomBelow ? "above" : "below");
+      if (room(side) < box.height) maxHeight = Math.max(room(side), 2 * edge);
+      const height = Math.min(box.height, room(side));
+      top = side === "above" ? from.top - gap - height : top;
+    } else {
+      if (preferAbove ? above >= edge : top + box.height > window.innerHeight - edge && above >= 0) top = above;
+      // Kept on screen whole; a menu taller than the screen is as tall as it (MENU_PANEL's max-height) and scrolls.
+      top = Math.max(edge, Math.min(top, window.innerHeight - edge - box.height));
+    }
+    setPlacement({ left, top, maxHeight });
+  }, [open, align, preferAbove, beside, avoidTop, avoidBottom]);
 
   const handleTriggerKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
     onKeyDown?.(event);
@@ -218,7 +261,7 @@ export function Menu(props: MenuProps) {
   const choose = (index: number) => {
     const item = items[index];
     if (!item || item.disabled) return;
-    close(true);
+    if (!item.keepOpen) close(true);
     item.onSelect();
   };
 
@@ -253,19 +296,28 @@ export function Menu(props: MenuProps) {
           aria-labelledby={triggerId}
           tabIndex={-1}
           onKeyDown={handleMenuKeyDown}
-          style={placement ? { left: placement.left, top: placement.top } : { left: 0, top: 0, visibility: "hidden" }}
+          style={
+            placement
+              ? { left: placement.left, top: placement.top, maxHeight: placement.maxHeight }
+              : { left: 0, top: 0, visibility: "hidden" }
+          }
           className={`fixed inset-auto z-(--mc-z-drawer) m-0 text-fg ${MENU_PANEL}`}
         >
           {items.map((item, index) => (
             <Fragment key={index}>
               {item.groupStart && index > 0 ? <div role="separator" className={MENU_SEPARATOR} /> : null}
+              {item.heading ? (
+                <div role="presentation" className={`${MENU_TITLE} font-bold`}>
+                  {item.heading}
+                </div>
+              ) : null}
               <button
                 ref={(el) => {
                   itemEls.current[index] = el;
                 }}
                 type="button"
-                role={item.checked === undefined ? "menuitem" : "menuitemradio"}
-                aria-checked={item.checked}
+                role={item.check ? (item.check.kind === "radio" ? "menuitemradio" : "menuitemcheckbox") : "menuitem"}
+                aria-checked={item.check ? item.check.on : undefined}
                 tabIndex={-1}
                 aria-disabled={item.disabled || undefined}
                 aria-keyshortcuts={item.shortcut?.keys}
@@ -273,13 +325,17 @@ export function Menu(props: MenuProps) {
                 onClick={() => choose(index)}
                 className={`${MENU_ITEM} ${dangerous(item.label) ? "text-danger!" : ""}`}
               >
+                {item.check ? (
+                  <span aria-hidden="true" className={`${ICON} size-5`}>
+                    {item.check.on ? <Check size={18} strokeWidth={3} /> : null}
+                  </span>
+                ) : null}
                 {item.icon ? (
                   <span aria-hidden="true" className={ICON}>
                     {item.icon}
                   </span>
                 ) : null}
                 {item.label}
-                {item.checked ? <Check size={18} aria-hidden="true" className="ms-auto" /> : null}
                 {item.shortcut ? (
                   <span aria-hidden="true" className={MENU_KEY}>
                     {item.shortcut.label}

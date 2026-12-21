@@ -336,6 +336,33 @@ describe("Menu", () => {
     expect(theMenu()).toBeNull();
   });
 
+  it("has checkable and one-of items that stay open when asked, with a group label", async () => {
+    const user = userEvent.setup();
+    const a = vi.fn();
+    const b = vi.fn();
+    render(
+      <More
+        items={[
+          { label: "Letters", heading: "On the shape", check: { on: true }, keepOpen: true, onSelect: a },
+          { label: "Solid", check: { on: false, kind: "radio" }, onSelect: b },
+        ]}
+      />,
+    );
+    await user.click(trigger());
+    expect(screen.getByText("On the shape")).toBeInTheDocument();
+    const letters = screen.getByRole("menuitemcheckbox", { name: "Letters" });
+    expect(letters).toHaveAttribute("aria-checked", "true");
+    const solid = screen.getByRole("menuitemradio", { name: "Solid" });
+    expect(solid).toHaveAttribute("aria-checked", "false");
+    await user.click(letters);
+    expect(a).toHaveBeenCalledTimes(1);
+    // It kept the menu open, so another can be chosen; a plain item closes it.
+    expect(theMenu()).toBeInTheDocument();
+    await user.click(solid);
+    expect(b).toHaveBeenCalledTimes(1);
+    expect(theMenu()).not.toBeInTheDocument();
+  });
+
   it("has no axe violations, closed or open", async () => {
     const user = userEvent.setup();
     const { container } = render(
@@ -359,8 +386,8 @@ describe("Menu: one choice of several", () => {
         icon={<span />}
         aria-label="Sort"
         items={[
-          { label: "Board order", checked: true, onSelect: () => {} },
-          { label: "A to Z", checked: false, onSelect: () => {} },
+          { label: "Board order", check: { on: true, kind: "radio" }, onSelect: () => {} },
+          { label: "A to Z", check: { on: false, kind: "radio" }, onSelect: () => {} },
         ]}
       />,
     );

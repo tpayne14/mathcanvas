@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
-import { addWithKeyboard, focusBoard, openApp, openMoreOptions } from "./helpers";
+import { addWithKeyboard, focusBoard, openApp, openExact } from "./helpers";
 
 /**
  * Floating panels and menus appear at their place the first time (owner list item 15): with reduced motion, the
@@ -124,8 +124,8 @@ test.describe("floating panels and menus are drawn at their place first (item 15
     const menu = page.getByTestId("figure-menu");
     await expect(menu).toBeVisible();
     await page.waitForTimeout(500);
-    await watch(page, '[data-testid="figure-more"]');
-    await openMoreOptions(menu);
-    await expectFirstPaintFinal(page, '[data-testid="figure-more"]');
+    await watch(page, '[data-testid="figure-exact-panel"]');
+    await openExact(menu);
+    await expectFirstPaintFinal(page, '[data-testid="figure-exact-panel"]');
   });
 });

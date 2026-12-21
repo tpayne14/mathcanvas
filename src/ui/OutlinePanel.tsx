@@ -279,8 +279,16 @@ export function OutlinePanel({
               tooltip={sort === "az" ? "Sort: A to Z" : "Sort: board order"}
               align="end"
               items={[
-                { label: "Board order", checked: sort === "board", onSelect: () => setSort("board") },
-                { label: "A to Z", checked: sort === "az", onSelect: () => setSort("az") },
+                {
+                  label: "Board order",
+                  check: { on: sort === "board", kind: "radio" as const },
+                  onSelect: () => setSort("board"),
+                },
+                {
+                  label: "A to Z",
+                  check: { on: sort === "az", kind: "radio" as const },
+                  onSelect: () => setSort("az"),
+                },
               ]}
             />
           </div>

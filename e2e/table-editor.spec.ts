@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
-import { boardObjects, expectAccessible, openApp } from "./helpers";
+import { boardObjects, chooseTableBarItem, expectAccessible, openApp } from "./helpers";
 
 /** Editing a table in place (the redesign of 8 December 2026): the bar, the grips and the keys. */
 
@@ -23,16 +23,16 @@ test.describe("the table editor", () => {
     await editor.getByRole("textbox", { name: "x, row 3" }).click();
     await page.keyboard.type("3");
     await editor.getByRole("textbox", { name: "x, row 1" }).click();
-    await editor.getByRole("button", { name: "Insert row below" }).click();
+    await chooseTableBarItem(editor, "Row", "Add a row below");
     await expect.poll(async () => (await cells(page))?.map((r) => r[0])).toEqual(["x", "1", "", "", "3", ""]);
     // The caret is in the new row, so typing carries on there.
     await expect(editor.getByRole("textbox", { name: "x, row 2" })).toBeFocused();
-    await editor.getByRole("button", { name: "Insert column right" }).click();
+    await chooseTableBarItem(editor, "Column", "Add a column to the right");
     // Right of the caret's column, so in the middle, and the caret is in it.
     await expect.poll(async () => (await cells(page))?.[0]).toEqual(["x", "", "y"]);
-    await editor.getByRole("button", { name: "Delete column" }).click();
+    await chooseTableBarItem(editor, "Column", "Delete this column");
     await expect.poll(async () => (await cells(page))?.[0]).toEqual(["x", "y"]);
-    await editor.getByRole("button", { name: "Delete row" }).click();
+    await chooseTableBarItem(editor, "Row", "Delete this row");
     await expect.poll(async () => (await cells(page))?.map((r) => r[0])).toEqual(["x", "1", "", "3", ""]);
     // Ctrl + Z takes each back, in turn, while still editing.
     await page.keyboard.press("ControlOrMeta+z");
@@ -47,7 +47,12 @@ test.describe("the table editor", () => {
   test("the first row is always the headings: it can't be deleted, and nothing goes above it", async ({ page }) => {
     const editor = await openTable(page);
     await editor.getByRole("textbox", { name: "Heading of column 1" }).click();
-    await expect(editor.getByRole("button", { name: "Delete row" })).toHaveAttribute("aria-disabled", "true");
+    const bar = editor.getByRole("group", { name: "Table actions" });
+    await bar.getByRole("button", { name: "Row", exact: true }).click();
+    await expect(page.getByRole("menuitem", { name: "Delete this row" })).toHaveAttribute("aria-disabled", "true");
+    await expect(page.getByRole("menuitem", { name: "Add a row above" })).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(bar.getByRole("button", { name: "Row", exact: true })).toBeFocused();
     await editor.getByRole("button", { name: "Headings row options" }).click();
     const menu = page.getByRole("menu", { name: "Headings row" });
     await expect(menu.getByRole("menuitem")).toHaveText(["Insert row below", "Clear row"]);
@@ -109,8 +114,8 @@ test.describe("the table editor", () => {
     const bar = (await editor.getByRole("group", { name: "Table actions" }).boundingBox())!;
     expect(bar.y).toBeGreaterThanOrEqual(grid.y + grid.height);
     await expect(editor).not.toContainText(/Table\s*·|\+ Row|\+ Column/);
-    // Compact: icon buttons at least 40 px; the key hint says it at the top of the screen.
-    for (const name of ["Insert row below", "Delete column", "More", "Done"]) {
+    // Compact: buttons at least 40 px; the key hint says it at the top of the screen.
+    for (const name of ["Row", "Column", "More", "Done"]) {
       const box = (await editor.getByRole("button", { name, exact: true }).boundingBox())!;
       expect(box.width).toBeGreaterThanOrEqual(39.5);
       expect(box.height).toBeGreaterThanOrEqual(39.5);
@@ -140,4 +145,29 @@ test.describe("the table editor", () => {
     expect(text).not.toBe(fill);
     await expectAccessible(page, testInfo, "table-editor-dark");
   });
+
+  for (const theme of ["light", "dark", "high-contrast"] as const) {
+    for (const size of ["standard", "largest"] as const) {
+      test(`the bar and its Row menu are accessible, ${theme} theme, ${size} buttons`, async ({ page }, testInfo) => {
+        await page.addInitScript(
+          ([t, b]) => {
+            localStorage.setItem(
+              "mathcanvas-settings",
+              JSON.stringify({
+                state: { theme: t, buttonSize: b, listOpen: true, detailsOpen: true, e2eBothDrawers: true },
+                version: 9,
+              }),
+            );
+          },
+          [theme, size],
+        );
+        const editor = await openTable(page);
+        const bar = editor.getByRole("group", { name: "Table actions" });
+        await expectAccessible(page, testInfo, `table-bar-${theme}-${size}`);
+        await bar.getByRole("button", { name: "Row", exact: true }).click();
+        await expect(page.getByRole("menuitem", { name: "Delete this row" })).toBeVisible();
+        await expectAccessible(page, testInfo, `table-bar-row-menu-${theme}-${size}`);
+      });
+    }
+  }
 });

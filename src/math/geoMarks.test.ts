@@ -28,7 +28,7 @@ const square = [
 describe("measureLabel", () => {
   it("shows values only when all are shown, text in their place unless none are, and hidden ones as hidden", () => {
     expect(measureLabel("all", undefined, "5")).toEqual({ kind: "value", text: "5" });
-    expect(measureLabel("unknown", undefined, "5")).toBeNull();
+    expect(measureLabel("unknown", undefined, "5")).toEqual({ kind: "unknown", text: "?" });
     expect(measureLabel("none", undefined, "5")).toBeNull();
     expect(measureLabel("unknown", { text: "x" }, "5")).toEqual({ kind: "custom", text: "x" });
     expect(measureLabel("none", { text: "x" }, "5")).toBeNull();
