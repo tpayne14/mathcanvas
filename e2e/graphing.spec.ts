@@ -13,6 +13,7 @@ import {
   typeMath,
   boardPanelButton,
   openDetails,
+  chooseOption,
 } from "./helpers";
 
 const mode = (page: Page) => page.getByTestId("interactive-graphing");
@@ -82,7 +83,7 @@ async function newGraphInMode(page: Page, latex = "") {
   const field = page.getByTestId("inline-math");
   await expect(field).toBeFocused();
   if (latex) await page.keyboard.type(latex);
-  await page.getByRole("button", { name: "Move points" }).click();
+  await page.getByRole("button", { name: "Interactive graphing" }).click();
   await expect(mode(page)).toBeVisible();
 }
 
@@ -416,9 +417,9 @@ test.describe("Interactive graphing", () => {
     await page.getByRole("button", { name: "Done" }).click();
     await expect(details(page)).toContainText("Segment 1, solid blue, from (0, 0), open, to (2, 2), closed, length");
     await expect(page.locator('[data-testid=graph-pieces] [data-line-point][data-end="open"]')).toHaveCount(1);
-    await expect(details(page).getByRole("combobox", { name: "Line 1: first point" })).toHaveCount(0);
+    await expect(details(page).getByRole("button", { name: /^Line 1: first point/ })).toHaveCount(0);
     await openDetails(page);
-    await details(page).getByRole("combobox", { name: "Segment 1: second point" }).selectOption("open");
+    await chooseOption(details(page), "Segment 1: second point", /^Open/);
     await expect(details(page)).toContainText("from (0, 0), open, to (2, 2), open, length");
     await expect(page.locator('[data-testid=graph-pieces] [data-line-point][data-end="open"]')).toHaveCount(2);
     await page.getByRole("button", { name: "Undo" }).click();
@@ -496,7 +497,7 @@ test.describe("Interactive graphing", () => {
     await x.fill("4");
     await x.press("Enter");
     await expect(details(page)).toContainText("Line 1, solid red, through (0, 0) and (4, 2): slope ");
-    await details(page).getByRole("combobox", { name: "Line 1: drawn" }).selectOption("dashed");
+    await chooseOption(details(page), "Line 1: drawn", "Dashed");
     await expect(details(page)).toContainText("Line 1, dashed red");
     // Lines play like functions.
     await expect(details(page).getByRole("button", { name: "Play line 1" })).toBeVisible();

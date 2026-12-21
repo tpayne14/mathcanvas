@@ -274,7 +274,11 @@ export async function openDetails(page: Page) {
 export async function openDetailsSection(page: Page, name: string, options: { optional?: boolean } = {}) {
   const header = page.locator("#details-region").getByRole("button", { name, exact: true });
   if (options.optional && (await header.count()) === 0) return header;
-  if ((await header.getAttribute("aria-expanded")) === "false") await header.click();
+  if ((await header.getAttribute("aria-expanded")) === "false") {
+    // With the keyboard, not the pointer, so the tests that count every pointer press can use it too.
+    await header.focus();
+    await page.keyboard.press("Enter");
+  }
   return header;
 }
 

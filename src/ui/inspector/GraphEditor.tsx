@@ -353,7 +353,7 @@ export function GraphLook({ graph, actions }: { graph: Graph; actions: Workspace
   return (
     <>
       <ChoiceField
-        label="Lines"
+        label="Line width"
         value={String(graphLineWidth(graph))}
         options={sizeOptions(GRAPH_LINE_WIDTHS, graphLineWidth(graph))}
         onChange={(value) => actions.setGraphLook(graph.id, { lineWidth: Number(value) })}

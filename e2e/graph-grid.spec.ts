@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./test";
-import { addWithKeyboard, mathOnBoard, openApp, openDetails } from "./helpers";
+import { addWithKeyboard, mathOnBoard, openApp, openDetails, openDetailsSection } from "./helpers";
 
 /**
  * The gaps between neighboring vertical gridlines in a graph, in pixels on
@@ -137,6 +137,7 @@ test.describe("graph gridlines", () => {
       for (const name of ["Width", "Height"]) {
         const field = details.getByRole("spinbutton", { name, exact: true });
         await openDetails(page);
+        await openDetailsSection(page, "Position");
         await field.fill(side);
         await field.press("Enter");
       }

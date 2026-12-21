@@ -116,7 +116,13 @@ test.describe("Track L with only the keyboard", () => {
 test.describe("Track L with dwell only", () => {
   test("the jump buttons and Play are pressed by resting on them, with no pointer press", async ({ page }) => {
     test.setTimeout(120_000);
-    await seed(page, { dwell: true, dwellMs: 500, scanning: "off", boardPanel: { open: true, tab: "details" } });
+    await seed(page, {
+      dwell: true,
+      dwellMs: 500,
+      scanning: "off",
+      boardPanel: { open: true, tab: "details" },
+      detailsSections: { listen: true },
+    });
     await countPointerPresses(page);
     await fakeSpeech(page);
     await openApp(page);

@@ -288,6 +288,8 @@ test.describe("graphs", () => {
     await openApp(page);
     // An and needs inequalities on both sides (0 < y < x, once refused, is graphed now: see graphing-gaps.spec.ts).
     await addWithKeyboard(page, { kind: "Graph", latex: "y>1\\land y=2" });
+    await openDetails(page);
+    await openDetailsSection(page, "Listen and read");
     await expect(page.locator("#details-region")).toContainText("Each part of an and must be an inequality");
   });
 
@@ -316,7 +318,7 @@ test.describe("graphs", () => {
     await page.locator("#details-region").getByRole("button", { name: "Larger numbers" }).click();
     await expect.poll(() => lastAnnouncement(page)).toBe("Set the numbers on Graph 1 to Largest");
     await expect(page.locator(".mc-embed [data-axis-number]").first()).toHaveCSS("font-size", "30px");
-    await chooseOption(page.locator("#details-region"), "Lines", "Thickest");
+    await chooseOption(page.locator("#details-region"), "Line width", "Thickest");
     await expect(page.locator('.mc-graph path[stroke="#1971c2"]').first()).toHaveAttribute("stroke-width", "8px");
   });
 
@@ -681,9 +683,9 @@ test.describe("editing math on the board", () => {
 
     // Tracks grow with the graph: twice as wide, each track gains the extra width.
     await outlineItems(page).first().click();
-    await openDetailsSection(page, "Position");
     const graphWidth = page.getByRole("spinbutton", { name: "Width" });
     await openDetails(page);
+    await openDetailsSection(page, "Position");
     await graphWidth.fill("720");
     await graphWidth.press("Enter");
     await expect.poll(() => width("m")).toBeGreaterThan(before + 350);
@@ -755,9 +757,9 @@ test.describe("editing math on the board", () => {
     await openApp(page);
     // Tall enough that the editor can't go above or below it without the board moving.
     await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 60, y: 120 });
-    await openDetailsSection(page, "Position");
     const height = page.getByRole("spinbutton", { name: "Height" });
     await openDetails(page);
+    await openDetailsSection(page, "Position");
     await height.fill("520");
     await height.press("Enter");
     const container = mathOnBoard(page);
@@ -826,10 +828,10 @@ test.describe("editing math on the board", () => {
   }) => {
     await openApp(page);
     await addWithKeyboard(page, { kind: "Graph", latex: "x^2+y^2=25", x: 100, y: 200 });
-    await openDetailsSection(page, "Position");
     const width = page.getByRole("spinbutton", { name: "Width" });
     const height = page.getByRole("spinbutton", { name: "Height" });
     await openDetails(page);
+    await openDetailsSection(page, "Position");
     await width.fill("500");
     await width.press("Enter");
     await height.fill("245");
@@ -983,9 +985,9 @@ test.describe("editing math on the board", () => {
     await openApp(page);
     // Room above it for the editor with one function, and below it for a few.
     await addWithKeyboard(page, { kind: "Graph", latex: "y=x", x: 300, y: 400 });
-    await openDetailsSection(page, "Position");
     const height = page.getByRole("spinbutton", { name: "Height" });
     await openDetails(page);
+    await openDetailsSection(page, "Position");
     await height.fill("150");
     await height.press("Enter");
     const container = mathOnBoard(page);

@@ -97,11 +97,6 @@ export function EquationWords({ latex }: { latex: string }) {
   );
 }
 
-/** Whether an equation has glossary words. */
-export function equationHasWords(latex: string): boolean {
-  return glossaryWordsOf(latex).length > 0;
-}
-
 /** The braille, and the LaTeX and MathJSON as plain rows with a Copy button each: Details' Listen and read section. */
 export function EquationListen({ latex }: { latex: string }) {
   const copy = (text: string, what: string) => {

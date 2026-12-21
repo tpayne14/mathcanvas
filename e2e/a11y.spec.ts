@@ -231,7 +231,7 @@ test.describe("axe: the Phase 1 shell", () => {
       await page.mouse.click(300, 260);
       await expect(page.getByTestId("inline-math")).toBeFocused();
       await page.keyboard.type("y=x");
-      await page.getByRole("button", { name: "Move points" }).click();
+      await page.getByRole("button", { name: "Interactive graphing" }).click();
       await expect(page.getByRole("heading", { name: /^Interactive graphing/ })).toBeVisible();
       await expectAccessible(page, testInfo, `graphing-in-place-${theme}`);
       await page.getByRole("button", { name: "Done", exact: true }).click();
