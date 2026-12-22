@@ -10,7 +10,8 @@ export async function authorize(
   actor: Actor | null,
   request: AccessRequest,
   now = Date.now(),
+  owners: readonly string[] = [],
 ): Promise<Decision> {
   if (!actor) return { allowed: false };
-  return decide(actor, request, await loadFacts(db, actor, request, now));
+  return decide(actor, request, await loadFacts(db, actor, request, now, owners));
 }

@@ -2,7 +2,7 @@
  * What every request goes through: the Origin check, the body's size and type, one error shape, the security headers,
  * and a log line that holds no names, codes, cookies or content.
  */
-import { API_HEADERS, errorBody, type ApiErrorCode } from "../../shared/api";
+import { API_HEADERS, ApiFormatError, errorBody, type ApiErrorCode } from "../../shared/api";
 import type { Env } from "./env";
 import { findSession, sessionToken, type Session } from "./sessions";
 
@@ -15,6 +15,7 @@ const STATUS: Record<ApiErrorCode, number> = {
   not_found: 404,
   too_large: 413,
   unsupported_type: 415,
+  rate_limited: 429,
   internal: 500,
 };
 
@@ -30,6 +31,9 @@ export interface RouteContext {
   request: Request;
   env: Env;
   now: number;
+  url: URL;
+  /** The `:name` parts of the route's path. */
+  params: Record<string, string>;
   /** The parsed JSON of a changing request, not yet checked: the handler checks it. */
   body: unknown;
   /** The session of the request's cookie, or a 401. */
@@ -38,7 +42,7 @@ export interface RouteContext {
 
 export interface Route {
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
-  /** The whole path, matched exactly. */
+  /** The whole path. A `:name` segment matches one id and is given to the handler in `params`. */
   path: string;
   maxBodyBytes?: number;
   handler(context: RouteContext): Response | Promise<Response>;
@@ -63,6 +67,19 @@ export function json(body: unknown, status = 200, headers: Record<string, string
 
 export function errorResponse(code: ApiErrorCode): Response {
   return json(errorBody(code), STATUS[code]);
+}
+
+/** The route's parameters if the path is one of its paths, else null. */
+function match(pattern: string, pathname: string): Record<string, string> | null {
+  const wanted = pattern.split("/");
+  const given = pathname.split("/");
+  if (wanted.length !== given.length) return null;
+  const params: Record<string, string> = {};
+  for (const [i, part] of wanted.entries()) {
+    if (part.startsWith(":") && /^[A-Za-z0-9_-]{1,64}$/.test(given[i]!)) params[part.slice(1)] = given[i]!;
+    else if (part !== given[i]) return null;
+  }
+  return params;
 }
 
 const METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
@@ -104,10 +121,16 @@ function parseJson(bytes: Uint8Array): unknown {
 export function createApp(routes: readonly Route[], log: (line: LogLine) => void = (line) => console.log(line)) {
   return async (request: Request, env: Env): Promise<Response> => {
     const started = Date.now();
-    const { pathname, origin } = new URL(request.url);
+    const url = new URL(request.url);
+    const { pathname, origin } = url;
     // HEAD is answered as GET, without the body.
     const method = request.method === "HEAD" ? "GET" : request.method;
-    const route = routes.find((r) => r.method === method && r.path === pathname);
+    let params: Record<string, string> = {};
+    const route = routes.find((r) => {
+      const found = r.method === method ? match(r.path, pathname) : null;
+      if (found) params = found;
+      return found !== null;
+    });
     let response: Response;
     let error: string | undefined;
     try {
@@ -125,6 +148,8 @@ export function createApp(routes: readonly Route[], log: (line: LogLine) => void
         request,
         env,
         now: started,
+        url,
+        params,
         body,
         async requireSession() {
           const token = sessionToken(request);
@@ -135,6 +160,8 @@ export function createApp(routes: readonly Route[], log: (line: LogLine) => void
       });
     } catch (caught) {
       if (caught instanceof ApiError) response = errorResponse(caught.code);
+      // The hand-written checks of shared/.
+      else if (caught instanceof ApiFormatError) response = errorResponse("bad_request");
       else {
         error = caught instanceof Error ? caught.constructor.name : typeof caught;
         response = errorResponse("internal");

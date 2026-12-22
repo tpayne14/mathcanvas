@@ -12,6 +12,7 @@ export const API_ERROR_CODES = [
   "not_found",
   "too_large",
   "unsupported_type",
+  "rate_limited",
   "internal",
 ] as const;
 
@@ -41,7 +42,7 @@ export class ApiFormatError extends Error {
   override name = "ApiFormatError";
 }
 
-function record(value: unknown): Record<string, unknown> {
+export function record(value: unknown): Record<string, unknown> {
   if (typeof value !== "object" || value === null || Array.isArray(value))
     throw new ApiFormatError("should be an object.");
   return value as Record<string, unknown>;
@@ -61,4 +62,11 @@ export function parseErrorBody(value: unknown): ApiErrorBody {
 export function parseHealthBody(value: unknown): HealthBody {
   if (record(value).status !== "ok") throw new ApiFormatError('status should be "ok".');
   return { status: "ok" };
+}
+
+/** A field that must be text, trimmed, not empty and no longer than `max`. */
+export function textField(body: Record<string, unknown>, name: string, max: number): string {
+  const value = typeof body[name] === "string" ? (body[name] as string).trim() : "";
+  if (!value || value.length > max) throw new ApiFormatError(`${name} should be text of up to ${max} characters.`);
+  return value;
 }

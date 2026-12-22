@@ -1,17 +1,44 @@
 # The MathCanvas server
 
-The API Worker `mathcanvas-api` for classes ([`docs/phase3-plan.md`](../docs/phase3-plan.md), section 2). Nothing is deployed yet, and there is no way to sign in (step B2).
+The API Worker `mathcanvas-api` for classes ([`docs/phase3-plan.md`](../docs/phase3-plan.md), section 2). Nothing is deployed yet. Teachers sign in with Google, by invitation only.
 
-| Where               | What                                                                         |
-| ------------------- | ---------------------------------------------------------------------------- |
-| `src/index.ts`      | The deployed entry                                                           |
-| `src/app.ts`        | What every request goes through: Origin, size, type, errors, headers, logs   |
-| `src/sessions.ts`   | Sessions                                                                     |
-| `src/access/`       | Who may do what: `rules.ts` decides, `load.ts` loads its facts from D1       |
-| `migrations/`       | The database. Statements end with `;` at a line's end, with none inside one  |
-| `test/`             | Tests. `test/entry.ts` has made-up sign-in routes and is never deployed      |
-| `../shared/`        | What crosses the network, used by the app and the server                     |
-| `../functions/api/` | The Pages Function that passes `/api/*` to the Worker over the `API` binding |
+| Where               | What                                                                                  |
+| ------------------- | ------------------------------------------------------------------------------------- |
+| `src/index.ts`      | The deployed entry                                                                    |
+| `src/app.ts`        | What every request goes through: Origin, size, type, errors, headers, logs            |
+| `src/routes/`       | The endpoints                                                                         |
+| `src/auth/`         | Sign-in: the providers (as data), OpenID Connect through `oauth4webapi`, accounts     |
+| `src/sessions.ts`   | Sessions                                                                              |
+| `src/access/`       | Who may do what: `rules.ts` decides, `load.ts` loads its facts from D1                |
+| `migrations/`       | The database. Statements end with `;` at a line's end, with none inside one           |
+| `test/`             | Tests. `test/provider.ts` is the made-up provider: it answers from outside the Worker |
+| `../shared/`        | What crosses the network, used by the app and the server                              |
+| `../functions/api/` | The Pages Function that passes `/api/*` to the Worker over the `API` binding          |
+
+## Signing in
+
+The app sends the browser to `/api/auth/start?provider=google&return=/class` with a link or `location.assign`, never a form or `fetch`. It comes back to that page signed in, or with `?sign-in=not-invited`, `unverified-email`, `denied` or `failed`. The redirect address to register with Google is `https://<the site>/api/auth/callback/google`, one for each address the site is used at.
+
+The Worker needs `GOOGLE_CLIENT_ID` and `OWNER_EMAILS` (variables) and `GOOGLE_CLIENT_SECRET` (a secret: `wrangler secret put GOOGLE_CLIENT_SECRET`). Locally, put all three in `server/.dev.vars`, which git ignores. Google allows `http://localhost:8788/api/auth/callback/google` as a redirect address for testing.
+
+## Inviting the first person
+
+Only invited addresses can make an account. There is no endpoint for the first invitation: whoever holds the Cloudflare account adds it to the database. It lasts 14 days, and gives the person a space of their own.
+
+```sh
+npx wrangler d1 execute DB --config server/wrangler.jsonc --env="" --remote --command \
+  "INSERT INTO invitations (id, email, created_at, expires_at) VALUES (hex(randomblob(11)), lower('you@school.org'), unixepoch() * 1000, (unixepoch() + 14 * 86400) * 1000)"
+```
+
+For the preview use `--env=preview`, and on your computer `--local` in place of `--remote`. An address listed in `OWNER_EMAILS` can then invite others (`POST /api/invitations`), as a school's admin can into their school.
+
+A school is added the same way, then its admin is invited into it:
+
+```sh
+npx wrangler d1 execute DB --config server/wrangler.jsonc --env="" --remote --command \
+  "INSERT INTO organizations (id, kind, name, created_at) VALUES (hex(randomblob(11)), 'school', 'Hill High', unixepoch() * 1000);
+   INSERT INTO invitations (id, email, organization_id, is_admin, created_at, expires_at) SELECT hex(randomblob(11)), lower('admin@school.org'), id, 1, unixepoch() * 1000, (unixepoch() + 14 * 86400) * 1000 FROM organizations WHERE name = 'Hill High'"
+```
 
 ## Run it on your computer
 

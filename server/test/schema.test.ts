@@ -22,6 +22,7 @@ const world: World = {
   ],
   enrollments: [{ classId: klass!, org: a!, student: student!, removed: false }],
   links: [{ org: a!, user: teacher!, student: student! }],
+  owners: [],
 };
 
 beforeAll(async () => {
