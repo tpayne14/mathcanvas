@@ -35,6 +35,7 @@ Nothing at the moment. The Phase 3 questions are all answered ([`phase3-plan.md`
 
 ## In progress
 
+- **Phase 3, B2** (sign-in) **and the server side of B3** (classes and people, no screens): claimed 22 December 2026, session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ.
 - **Phase 3, recording the owner's answers:** claimed 22 December 2026, session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ.
 
 ---
