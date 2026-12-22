@@ -45,14 +45,15 @@ npx wrangler d1 execute DB --config server/wrangler.jsonc --env="" --remote --co
 
 Changing requests send JSON and the site's `Origin`. Errors are `{"error":{"code":…}}` with the codes in `shared/api.ts`; anything someone may not do is `404 not_found`. Edits send the `version` they were made from, and get `409 conflict` if it moved on. Lists are capped (200 students in a class, 30 staff, 20 case managers a student).
 
-| Path under `/api`                                                                                                 | What                                 |
-| ----------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
-| `auth/providers`, `auth/start`, `auth/callback/:provider`, `auth/me`, `auth/sign-out`, `auth/sign-out-everywhere` | Signing in and out                   |
-| `invitations`, `invitations/:id/withdraw`                                                                         | Invitations                          |
-| `classes`, `classes/:id`, `classes/:id/end`, `classes/:id/export`                                                 | Classes (GET, POST, PATCH, DELETE)   |
-| `organizations/:id/approval`                                                                                      | An individual teacher's confirmation |
-| `classes/:id/students`, `…/students/matches`, `…/students/:studentId`, `students/:id`                             | Students                             |
-| `classes/:id/staff`, `…/staff/:userId`, `students/:id/case-managers`, `…/:userId`                                 | People                               |
+| Path under `/api`                                                                                                 | What                                                             |
+| ----------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `auth/providers`, `auth/start`, `auth/callback/:provider`, `auth/me`, `auth/sign-out`, `auth/sign-out-everywhere` | Signing in and out                                               |
+| `invitations`, `invitations/:id/withdraw`                                                                         | Invitations                                                      |
+| `classes`, `classes/:id`, `classes/:id/end`, `classes/:id/export`                                                 | Classes (GET, POST, PATCH, DELETE)                               |
+| `organizations/:id/approval`                                                                                      | An individual teacher's confirmation                             |
+| `classes/:id/students`, `…/students/matches`, `…/students/:studentId`, `students/:id`                             | Students                                                         |
+| `classes/:id/staff`, `…/staff/:userId`, `students/:id/case-managers`, `…/:userId`                                 | People                                                           |
+| `organizations/:id/members`, `…/members/:userId`                                                                  | Who belongs to an organization, and removing someone (its admin) |
 
 ## Run it on your computer
 

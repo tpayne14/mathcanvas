@@ -4,6 +4,7 @@ import { json, type Route } from "./app";
 import { authRoutes } from "./routes/auth";
 import { classRoutes } from "./routes/classes";
 import { invitationRoutes } from "./routes/invitations";
+import { memberRoutes } from "./routes/members";
 import { peopleRoutes } from "./routes/people";
 import { studentRoutes } from "./routes/students";
 
@@ -14,4 +15,5 @@ export const routes: readonly Route[] = [
   ...classRoutes,
   ...studentRoutes,
   ...peopleRoutes,
+  ...memberRoutes,
 ];

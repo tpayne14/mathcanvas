@@ -20,6 +20,8 @@ export const API_ERROR_CODES = [
   // It would leave a student in no class (delete them instead) or a class without a teacher.
   "last_class",
   "last_teacher",
+  // An organization always keeps an admin.
+  "last_admin",
   "limit",
   "internal",
 ] as const;

@@ -125,6 +125,7 @@ Everyone belongs to an **organization**: a school, or one individual teacher's o
   - **Delete a student entirely:** only someone who teaches every class the student is in. Nobody is taken out of their only class; they are deleted instead.
   - **Add a student to a second class, or suggest them as a match:** only someone who already teaches them.
   - **Invite:** the app's owner (any organization, or a new space), or an organization's admin.
+  - **Remove someone from an organization:** its admin (the table's "add and remove teachers"). Their class roles and case links there end with it, and being invited back doesn't bring them back. Refused if it would leave no admin, or a class not yet deleted with no teacher or co-teacher.
 - **Property tests** (fast-check) build random organizations, classes and people, then try every action as everyone, and compare against a second, simple statement of this table. No request may cross an organization, and no student may reach another student.
 - A goal belongs to the student, not to one class: it goes when the student's last class is deleted.
 - Deleting a student deletes everything about them, goals and reports included.
@@ -231,3 +232,4 @@ Someone opening it lands on the teacher's class page, with a plain way to switch
 - 22 December 2026: **B2 built**: Google sign-in (code flow with PKCE, the ID token's signature checked), invitations, sign-out everywhere, rate limits, tested on the deployed bundle against a made-up provider. Microsoft is left for later: its tokens don't say an address is verified, and its issuer differs per school ([`providers.ts`](../server/src/auth/providers.ts)). Nothing deployed, no screens.
 - 22 December 2026: **B3, server side, built**: classes (make, rename, end, delete), students (added singly or from a list, renamed, taken out, deleted), co-teachers, aides and case managers, the approval confirmation, class list CSV (reading and writing, [`roster.ts`](../shared/roster.ts)), deletion that leaves nothing behind, and every endpoint tried by everyone in property tests. Nothing deployed; the screens wait for A2.
 - 22 December 2026: B2 and the server side of B3 reviewed by the planning session: sign-in, invitations, access rules, lists and deletion read line by line, no hole found. Two follow-ups: removing someone from an organization (built with B4, before real use), and the address check in B9.
+- 22 December 2026: **Removing someone from an organization built** (server side), B2's follow-up.

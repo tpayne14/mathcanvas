@@ -197,6 +197,17 @@ function calls(world: World): Call[] {
       needs: [{ action: "invitations.manage", organizationId }],
     });
   }
+  for (const organizationId of [...world.orgs, id("noorg")]) {
+    const needs: AccessRequest[] = [{ action: "teachers.manage", organizationId }];
+    add("GET /api/organizations/:organizationId/members", { organizationId }, { needs });
+    for (const user of world.users) {
+      add(
+        "DELETE /api/organizations/:organizationId/members/:userId",
+        { organizationId, userId: user },
+        { needs, body: {}, absent: !member(organizationId, user) },
+      );
+    }
+  }
   for (const organizationId of [...world.orgs, null]) {
     const needs: AccessRequest[] = [{ action: "invitations.manage", organizationId }];
     add("POST /api/invitations", {}, { needs, body: { email: "new@example.test", organizationId } });
