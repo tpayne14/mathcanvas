@@ -1,0 +1,7 @@
+// The server's tests run in Node and drive workerd through miniflare.
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "types": ["node", "@cloudflare/workers-types"] },
+  "include": ["test", "src", "../shared", "../functions"],
+  "exclude": []
+}

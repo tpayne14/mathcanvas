@@ -1,0 +1,47 @@
+// The MathCanvas API Worker (docs/phase3-plan.md, section 2). Nothing is deployed yet: B9 does that, with the owner.
+//
+// Data location: the D1 databases, the Durable Objects and the R2 buckets are all created with the `us`
+// jurisdiction, and a jurisdiction can't be changed or added later. When the owner creates them:
+//   wrangler d1 create mathcanvas --jurisdiction us
+//   wrangler d1 create mathcanvas-preview --jurisdiction us
+//   wrangler r2 bucket create <name> --jurisdiction us      (B5 and later)
+// Durable Objects (B5) get it in code: env.ROOMS.jurisdiction("us").
+// The database_id values below are placeholders; the real ids are filled in at deploy time (B9). No account ids or
+// secrets belong in this file.
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "mathcanvas-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "send_metrics": false,
+  // Reached only through the Pages service binding: no public address of its own.
+  "workers_dev": false,
+  "preview_urls": false,
+  // Our own log lines hold no names, codes, cookies or content (src/app.ts). Cloudflare's per-request logs would
+  // hold addresses and headers, so they are off.
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "mathcanvas",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations",
+    },
+  ],
+  "env": {
+    // For Pages preview deployments, with storage of its own.
+    "preview": {
+      "name": "mathcanvas-api-preview",
+      "workers_dev": false,
+      "preview_urls": false,
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "mathcanvas-preview",
+          "database_id": "00000000-0000-0000-0000-000000000000",
+          "migrations_dir": "migrations",
+        },
+      ],
+    },
+  },
+}
