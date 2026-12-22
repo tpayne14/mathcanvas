@@ -21,29 +21,36 @@ The owner can't pay for the cryptographer's review in section 11, and Phase 3 sh
 
 **What stays the same:**
 
-- A display name is the only thing stored about a student. There are no student emails, passwords, birthdays, photos, voices or locations, and no analytics or third-party scripts.
-- Retention, deletion in one click, family downloads, 72-hour breach notice, and the strict Content-Security-Policy and Trusted Types (section 8).
-- Hosting is in the US on Cloudflare, with no other company handling student data. Sign-in uses passkeys or the school's Google or Microsoft account, with no sign-in vendor.
+- A display name is the only personal detail stored about a student. There are no student emails, passwords, birthdays, photos, voices or locations, and no analytics or third-party scripts.
+- Deletion in one click, 72-hour breach notice, and the strict Content-Security-Policy and Trusted Types (section 8). Families get what the teacher prints or downloads.
+- Hosting is in the US on Cloudflare, with no other company handling student data. Sign-in uses no sign-in vendor beyond the teacher's own Google or Microsoft account (and later passkeys).
+
+**What's stored** (the plan for building it is [`phase3-plan.md`](phase3-plan.md), from the owner's answers of 22 December 2026):
+
+- For a teacher: the sign-in provider's subject id, email and name.
+- For a class and its students: organizations, classes, memberships and case manager links; display names; boards, submissions and feedback; assigned supports; marks; goals and their data; reports; sessions (only a hash of each); and a log of who opened a student's work, exported or deleted, and when, which the teacher can read.
+- Never a diagnosis or the words "has an IEP". The switch that makes a report an IEP report isn't saved.
+
+**Where it's stored:** all with Cloudflare's `us` jurisdiction. Accounts, classes, people, assignments, marks and goals are in D1; each board's live content and changes are in its own SQLite Durable Object; pictures, finished replays and boards idle for 30 days are in a private R2 bucket, read only through the server. The app reaches the server at its own address, and server logs hold no names, codes, cookies or content.
 
 **What's different:**
 
-- **The server can read class content.** Boards, submissions, display names and assigned accommodation settings are stored as they are, protected by TLS 1.3 and HSTS in transit, by Cloudflare's encryption at rest, and by access rules the server enforces on every request:
-  - a student reaches only their own work and their class's lessons;
-  - a teacher reaches only their own classes;
-  - an admin reaches the school's teachers and licenses, never students' work.
-    These rules are tested as hard as the data model is, with property tests that no request crosses them.
+- **The server can read class content.** Everything above is stored as it is, protected by TLS 1.3 and HSTS in transit, by Cloudflare's encryption at rest, and by access rules the server enforces on every request. Who may do what is the table in [section 3 of the plan](phase3-plan.md#3-who-may-do-what): nothing crosses an organization, no student reaches another student, and an admin never reaches students' work. These rules are tested as hard as the data model is, with property tests that no request crosses them.
 - **MathCanvas staff can technically read stored content.** They don't, except to fix a problem a school reports, and every such access is logged and told to the school. This is what most school software does, and FERPA allows it with "school official" terms (3.0). The teacher page says so plainly while this design is in use.
 - **Sign-in:**
-  - Teachers use passkeys, verified with a maintained WebAuthn library (for example SimpleWebAuthn), or the school's Google or Microsoft account through standard OpenID Connect.
-  - Students join with the class code or QR card. The card holds a random join secret, used once, that starts a session.
-  - Sessions are `HttpOnly`, `Secure`, `SameSite=Strict` cookies with random identifiers, made with the platform's random number generator and checked on the server.
+  - Teachers sign in with Google first, then Microsoft, through standard OpenID Connect with a maintained library (`oauth4webapi`), asking only for `openid email profile`. Passkeys, verified with a maintained WebAuthn library, come once the final web address is settled. During the pilot only invited people can make an account.
+  - Students join with a personal QR card, a short personal code or a class code. A class code only asks to join; a teacher lets the student in. A card holds a random secret, kept after the `#` in its link so it reaches no log. On shared devices the card is reusable, and the teacher can cancel it. Guessing codes is rate limited.
+  - Sessions are `__Host-` cookies (`HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/`) holding 32 random bytes from the platform's random number generator; only their SHA-256 is stored. The short-lived sign-in state cookie is `SameSite=Lax`. Teachers stay signed in for 30 days, students on their own device until the class ends, and a shared device for 8 hours, wiped on sign-out. Requests that change something also need a matching `Origin` header.
   - None of this is cryptography of our own.
-- **Local copies:** class work cached on a device is cleared when the student or teacher signs out, as in section 8.
+- **Camera:** the page is allowed to use it (`camera=(self)`) to scan QR cards. Frames never leave the device and aren't kept.
+- **Answer keys:** practice answers are on the student's device. Anything checked after handing in keeps its answers off the device; a student can never fetch a kept-back key.
+- **Local copies:** class work cached on a device is cleared when the student or teacher signs out, as in section 8. Work done with no internet is kept on the device until it can be sent.
+- **Keeping and deleting:** a class is deleted on 31 July, with warnings 30 and 7 days before, unless the teacher archives it (how long an archive is kept is an open question). Goals and reports are kept for three years. When a license ends, classes are read-only and downloadable until the next school year starts (31 August by default). Deleted data can stay recoverable by us in the database's backups for up to 30 days (on the paid hosting plan, used before real students), and the privacy documents must say so.
 
 **Built so end-to-end encryption can replace it:**
 
-- Each student's work and each class's lessons are stored as separate blobs in the "spaces" of section 5 (one per student, one per class, one for staff), with the server's rules keyed to those spaces.
-- Moving to the end-to-end design then means the clients encrypt each blob and replace it, and the server stops being able to read them. Nothing in the data model has to change shape.
+- Each student's work and each class's lessons are stored separately, board by board, matching the "spaces" of section 5 (one per student, one per class, one for staff), with the server's rules keyed to them.
+- Moving to the end-to-end design then means the clients encrypt each stored item and replace it, and the server stops being able to read them. Nothing in the data model has to change shape.
 
 **Assurance for this design:**
 

@@ -2,7 +2,7 @@
 
 Kept by the project manager, as [its playbook](playbook.md) says. Any session that takes on work claims it under "In progress" first, so two sessions don't do the same thing.
 
-**Last updated:** 22 December 2026 (Phase 3 started, its design questions asked; before that: Track Q CI failures fixed; before that: Track Q, the menu redesign, started; before that: the removable-hole loose end; before that: the table-fill loose end closed by Track N; before that: a Needs a plan line, Phase 2 has no planned step left; before that: Phase 2 step N4, voice and the check of Track N, 2.22 done; before that: Phase 2 step N3, wires, Connect to… and drag; before that: Phase 2 step N2, attachment points and tap to connect; before that: Phase 2 step N1, the link model; before that: Phase 2 steps L4 and L5, the number line explorer and the Track L check; before that: step L3, number-line sound; before that: Phase 2 step L2, the explorer jumps; before that: Phase 2 step L1, special points of a curve; before that: Track L planned for 2.21; before that: Phase 2 step K4, Track K checked, 2.20 Done; before that: Phase 2 step K3, the glossary dialog and the words in hints; before that: Phase 2 step K2, the glossary data and pictures; before that: Phase 2 step K1, the hint count; before that: Phase 2 step J3, Track J checked, 2.19 Done; before that: Phase 2 steps J1 and J2, color-coded terms; before that: Phase 2 step I3, Track I checked, 2.18 Done; before that: Phase 2 step I2, focus mode; before that: Phase 2 step I1, read in parts; before that: Phase 2 step H3, Track H checked, 2.17 Done for Nemeth; before that: Phase 2 steps H1 and H2, Nemeth braille for a formula; before that: Phase 2 steps G2 and G3, Track G checked, 2.16 Done; before that: Phase 2 step F4, Track F checked, 2.15 Done; before that: Phase 2 step E4, Track E checked, 2.14 Done; before that: Phase 2 step E3, a print-friendly worksheet; before that: Phase 2 step E2, print and save as PDF; before that: Phase 2 step E1, a worksheet brought in as pages; before that: Phase 2 step D4, Track D checked, 2.12 Done; before that: Phase 2 step C4, Track C checked, 2.11 Done; before that: Phase 2 step D3, templates, done; [`phase2-plan.md`](../phase2-plan.md)).
+**Last updated:** 22 December 2026 (Phase 3 questions answered and planned; five questions left; before that: Phase 3 started, its design questions asked; before that: Track Q CI failures fixed; before that: Track Q, the menu redesign, started; before that: the removable-hole loose end; before that: the table-fill loose end closed by Track N; before that: a Needs a plan line, Phase 2 has no planned step left; before that: Phase 2 step N4, voice and the check of Track N, 2.22 done; before that: Phase 2 step N3, wires, Connect to… and drag; before that: Phase 2 step N2, attachment points and tap to connect; before that: Phase 2 step N1, the link model; before that: Phase 2 steps L4 and L5, the number line explorer and the Track L check; before that: step L3, number-line sound; before that: Phase 2 step L2, the explorer jumps; before that: Phase 2 step L1, special points of a curve; before that: Track L planned for 2.21; before that: Phase 2 step K4, Track K checked, 2.20 Done; before that: Phase 2 step K3, the glossary dialog and the words in hints; before that: Phase 2 step K2, the glossary data and pictures; before that: Phase 2 step K1, the hint count; before that: Phase 2 step J3, Track J checked, 2.19 Done; before that: Phase 2 steps J1 and J2, color-coded terms; before that: Phase 2 step I3, Track I checked, 2.18 Done; before that: Phase 2 step I2, focus mode; before that: Phase 2 step I1, read in parts; before that: Phase 2 step H3, Track H checked, 2.17 Done for Nemeth; before that: Phase 2 steps H1 and H2, Nemeth braille for a formula; before that: Phase 2 steps G2 and G3, Track G checked, 2.16 Done; before that: Phase 2 step F4, Track F checked, 2.15 Done; before that: Phase 2 step E4, Track E checked, 2.14 Done; before that: Phase 2 step E3, a print-friendly worksheet; before that: Phase 2 step E2, print and save as PDF; before that: Phase 2 step E1, a worksheet brought in as pages; before that: Phase 2 step D4, Track D checked, 2.12 Done; before that: Phase 2 step C4, Track C checked, 2.11 Done; before that: Phase 2 step D3, templates, done; [`phase2-plan.md`](../phase2-plan.md)).
 
 ---
 
@@ -12,53 +12,28 @@ Decisions and blockers only the owner can clear. Each says what it holds up.
 
 ### Needs a decision
 
-- **The Phase 3 questions (asked 22 December 2026):** 74 design questions are on the page https://claude.ai/artifact/FiY16GrCJv3G6urospDU6F and in [`phase3-questions.md`](../phase3-questions.md). The first nine, "Answer these first", hold up the Phase 3 plan and everything after it; nothing is answered yet. The nine:
+The 74 Phase 3 design questions were answered on 22 December 2026 ([`phase3-plan.md`](../phase3-plan.md), section 1). Five questions are left. None holds up A1 or B1; the prototype builds the recommended answer.
 
-  1. **Should the paid features' code be public like the rest?** Your repository is public under the AGPL. Anyone can read it and run their own copy, paid parts included. This is hard to undo once the first server code is pushed.
-     - Public, same repository **(R)**: Schools pay for hosting, support and the signed privacy agreement. They can also check what the code does.
-     - Server code in a private repository: Harder to copy, but it goes against your “schools can check what it does” promise and needs a lawyer to look at how it fits the AGPL.
-
-  2. **Where exactly is the line between free and paid?** You said everything in the app today is free. Phase 5 also adds new math objects for other courses, which work without a class. A paywall on tools that run in the browser is easy to get around when the code is public.
-     - Classroom features are paid, math and access tools stay free **(R)**: Paid: classes, assignments, reports, teacher-managed screens, cloud saving. New math objects and accessibility tools are free.
-     - Everything added from now on is paid: New math objects too. Fixes to today's features stay free.
-     - Classroom features and new courses are paid, access tools are free: Accessibility is never behind a payment.
-
-  3. **Who can buy the paid version?** The decision of 23 November was school and district licenses only, with free individual teachers. If classes are paid, a teacher whose school doesn't buy has no way in. This replaces that decision.
-     - Schools and districts only: Fewer sales, simpler agreements.
-     - Schools, districts and individual teachers **(R)**: A teacher confirms their school allows it before adding students.
-
-  4. **How should IEP goals be stored?** Your rule says MathCanvas never stores “has an IEP” or a disability. A progress report needs goals and data tied to a student, and in the first version the server can technically read what it stores.
-     - As plain “goals” any student can have **(R)**: No IEP label, no disability, no case numbers. The word IEP and formal details are typed when you print, and aren't saved.
-     - Goals stay on the teacher's device only: Most private. A lost device loses the goals, and co-teachers can't see them.
-     - Full IEP goals, labelled as such: Most complete. Changes your rule and raises what every district will ask of you.
-
-  5. **What should be built first after accounts, classes and joining?** Everything else depends on accounts and classes, so those come first either way. Live screens were planned for Phase 4.
-     - Assignments, then live screens, then reports **(R)**: Reports need assignment data to be useful.
-     - Assignments, then reports, then live screens: Best if IEP reports are what will win a school over.
-     - Live screens, then assignments, then reports: Best if you want something for teaching in the room soonest.
-
-  6. **Do you want to see the new screens before they're built?** You chose the current design from pictures and a clickable prototype. The server work can start at the same time.
-     - Yes, a clickable prototype first **(R)**: Class page, building an assignment, the student's view, live screens and a report.
-     - Only the screens that are hard to change later: The class page and building an assignment.
-     - No, build and I'll react to the real thing
-
-  7. **Which web address will accounts live on?** A passkey works only on the address it was made on. If teachers make passkeys on the pages.dev test link and you move to your own name later, those passkeys stop working.
-     - Buy a domain now, using the working name: Passkeys from day one.
-     - Start with Google or Microsoft sign-in, add passkeys once the name is settled **(R)**: Nothing breaks when the address changes, as long as I update the sign-in settings.
-     - I already have a domain: Write it in the notes.
-
-  8. **Which sign-in should teachers get first?** Passkeys, Google and Microsoft are all decided. This is only which one is built first, so choose what your own school uses.
-     - Google **(R)**
-     - Microsoft
-     - Both together: A little more setup for you: an app registration with each.
-
-  9. **How does a student get into a class the first time?** Many of your students find typing hard, and classmates must not see the class list.
-     - A class code, then they type their name and the teacher lets them in: Nothing to print.
-     - A personal QR card or short personal code: No name to type, no waiting. The teacher prints or shows cards.
-     - Both: cards by default, class code as the backup **(R)**
+- **What must be finished before the spring pilot? (22 December 2026)** The roadmap's 3.0 asks for the LLC, insurance and a paid security test first, and the LLC isn't formed.
+  - Recommended: for the owner's own classes only, the school's written approval, the privacy documents and our own security checks. The rest before any money or any other school.
+  - Holds up: real students.
+- **How long is an archived class kept? (22 December 2026)** "Indefinitely" clashes with guiding rule 2, and the children's privacy rule (16 CFR 312.10) bars keeping under-13 data indefinitely.
+  - Recommended: kept while the teacher confirms once a year, and downloadable at any time.
+  - Holds up: B8.
+- **Can students still change their own comfort settings? (22 December 2026)** "Only the teacher" controls supports.
+  - Recommended: the teacher alone sets extra time, fewer questions, hints and calculator; theme, text size, button size, read aloud, voice, switch and dwell can always be changed by the student too.
+  - Holds up: B7.
+- **Which boards can a teacher see? (22 December 2026)**
+  - Recommended: class work only. A student's own boards stay on their device, as today, and students are told once, when they join, that teachers can see class work at any time.
+  - Holds up: B5, D1.
+- **Who checks assignments shared with every teacher? (22 December 2026)**
+  - Recommended: start with a link that gives another teacher a copy; open the public library after the pilot, with a Report button and the owner able to take things down.
+  - Holds up: C11.
 
 ### Not holding anything up yet
 
+- **Form the LLC (22 December 2026):** needed before taking any money and before other schools.
+- **Ask your school what it needs to approve a pilot (22 December 2026).**
 - **Braille (2.17):** Nemeth braille is built with the Speech Rule Engine (Apache-2.0), not MathCAT (no usable package; a WebAssembly build would need the Content-Security-Policy loosened). Two owner items, neither holding anything up: have a braille transcriber check the output and say what is wrong, and say whether UEB technical braille is needed (it would need MathCAT, or tables a transcriber writes and checks).
 
 - **The NLnet grant application (0.1):** a draft asking NLnet's NGI Zero fund for a free review of the end-to-end design is in [`grants/nlnet-application.md`](../grants/nlnet-application.md). Fill in the marked blanks, check the next deadline on nlnet.nl and send it when you choose. Phase 3 doesn't wait on it: it starts with the simpler design (section 0 of the security design, the owner's decision of 13 December 2026).
@@ -83,7 +58,12 @@ Decisions and blockers only the owner can clear. Each says what it holds up.
 
 From 22 December 2026 (the owner's decision) an Opus session plans and Sonnet subagents build: simple tasks go straight to a subagent; for complex ones Opus writes a full plan and hands it over.
 
-Next step: write `docs/phase3-plan.md` once the first nine questions are answered. Phase 3 is no longer on hold.
+The order in [`phase3-plan.md`](../phase3-plan.md), section 5:
+
+1. A1 (the clickable prototype) and B1 (the server's base) together.
+2. B2 to B5 (sign-in, classes, joining, boards online) while the owner reviews A1 (A2).
+3. G1 (the administrator's review document) as soon as the question about the pilot is answered.
+4. B6 onward in order: the rest of stage B, then assignments (C), live screens (D), goals and reports (E) and money (F). Stage G (papers and safety) runs alongside.
 
 **Low priority, whenever it turns up:** **Sync: a shape left out after a rare merge.** The random three-store sync test (`sync.test.ts`) finds, about once in 25,000 runs, a shape that merges into one with no `size`. Its client ids come from the seed, so a failure replays from the seed fast-check prints: replay it, find the commands, and keep that object whole as `shapeContent` does for kind and points.
 
