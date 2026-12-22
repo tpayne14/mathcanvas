@@ -1,5 +1,7 @@
 # Phase 3: the design questions
 
+**Answered on 22 December 2026.** The result is in [`phase3-plan.md`](phase3-plan.md), section 1. The questions are kept below as they were asked.
+
 Asked 22 December 2026. The owner answers on the page (https://claude.ai/artifact/FiY16GrCJv3G6urospDU6F; the same questions are here, and the board says what is waiting). **(R)** marks the recommendation. Decisions go to the roadmap once answered.
 
 ## Answer these first
