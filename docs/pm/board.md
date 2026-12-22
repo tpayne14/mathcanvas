@@ -75,6 +75,8 @@ Decisions and blockers only the owner can clear. Each says what it holds up.
 
 ## In progress
 
+- **Phase 3, A1** (the clickable prototype of classes), **B1** (the server's base) and recording the owner's answers: claimed 22 December 2026, session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ, built by Sonnet subagents from [`phase3-plan.md`](../phase3-plan.md).
+
 ---
 
 ## Up next

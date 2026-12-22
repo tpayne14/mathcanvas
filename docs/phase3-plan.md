@@ -1,0 +1,223 @@
+# Phase 3 plan: classes, assignments, live screens and progress reports
+
+**Written:** 22 December 2026, from the owner's answers to [`phase3-questions.md`](phase3-questions.md) (section 1 lists them). An Opus session plans and reviews; Sonnet subagents build, one step each, following the per-step checks in [`pm/sonnet-handoff.md`](pm/sonnet-handoff.md) (sections 1 and 2).
+
+**Read first:** `CLAUDE.md`, this file, section 0 of [`security-design.md`](security-design.md) and [`design-system.md`](design-system.md).
+
+## 1. What was decided (22 December 2026)
+
+**Free and paid**
+
+- Everything in the app on 22 December 2026 is free, and so are later math and access tools. Classroom features are paid. All the code stays public, in this repository, under the AGPL.
+- Schools, districts and individual teachers can buy. Per teacher per year (about $50 to $120), plus a flat school price. Card checkout from the start, and invoices and contracts for schools and districts.
+- An individual teacher must confirm their school or district has approved MathCanvas before using classes with students. The app gives them a printable document with everything an administrator needs to review it.
+- A demo class with made-up students is free for everyone. There is no trial with real students.
+- Without a license, the Class button opens a short page that explains the paid version. Nothing else on the board changes.
+- When a license ends, classes are read-only and downloadable until the next school year starts (31 August by default).
+- A paid teacher's boards are all saved online automatically, up to a limit (section 4).
+
+**People**
+
+- Teachers sign in with Google first, then Microsoft. Passkeys come once the final web address is settled. During the pilot, only people the owner invites can make an account.
+- A student joins with a personal QR card, a short personal code, or a class code. These are equal choices; none is presented as the backup. QR cards are scanned inside MathCanvas. A student stays signed in on their own device; on a shared device (decided 23 November) the reusable card is used each time.
+- Names: anything the teacher types, with a suggestion to use a first name and last initial. Class lists are typed, pasted, uploaded as CSV (the dialog shows a small example of the layout) or imported from Google Classroom (built last: it needs Google's review).
+- Roles: co-teacher (everything), aide (sees work and helps, can't change the class), case manager (sees only the students linked to them).
+- A student is one person across classes, shared by that student's teachers in the same school.
+- Families get what the teacher prints or downloads.
+
+**The class page**
+
+- A full page, and a small quiet panel over the board. Both only for signed-in teacher accounts. The page opens on a grid of students and assignments.
+- Marks are done or not yet, with points if the teacher wants them. CSV download now; Google Classroom, Canvas and Aeries in Phase 6.
+- Teachers mostly use a computer. It must still work on a tablet and phone.
+
+**Assignments**
+
+- An assignment is a board with question boxes on it. A switch, for the student or the teacher, shows one question at a time.
+- All eight question types: number or equation, multiple choice, graph or points, step by step, table, match or sort, geometry, open answer (write, draw or dictate).
+- Questions are added on the board from the + menu, and also in a form that makes the board.
+- The teacher picks when answers are checked (starting at right away) and the number of tries (starting at unlimited).
+- Practice answers are on the student's device. Anything checked after handing in keeps its answers off the device.
+- Partial credit is a teacher's switch: right lines of a step-by-step, right cells of a table, right points of a graph.
+- An assignment can be made a **test**: shuffled choices, different numbers in generated questions, a time limit, locked once handed in.
+- Per student: fewer questions and different supports. Extra time and every other support live on the student's profile and apply to every assignment by themselves.
+- A due date marks work late; the teacher chooses whether it also locks. The teacher chooses whether handed-in work can be changed (never for a test).
+- With no internet, work carries on and is kept on the device for as long as it takes, days included, then sent.
+- Students open MathCanvas on their assignments, with a button to their own boards.
+- Teachers can share assignments with every MathCanvas teacher. A small Algebra 1 set comes drafted for the owner to correct; more lessons near the end of the planned development.
+
+**Live screens**
+
+- See every board live, pause all, show the teacher's board, open and help on one board, choose tools, "I'm stuck", show work without a name, quick question.
+- Tools a teacher can switch off are math tools (calculator, hints). Access supports always stay.
+- Everything the teacher placed is locked unless they unlock it. A paused screen is the student's own board, dimmed, with a message; read aloud and access settings still work.
+- Students aren't shown a sign when a teacher is looking at their board. A teacher's marks are kept apart from the student's work. An aide can write for a student, with a record of who wrote what.
+- A quiet sidebar shows which students aren't on MathCanvas right now.
+
+**Goals and reports**
+
+- "Goals" for any student. No screen or report says IEP. One switch when making a report formats and words it as an IEP report; the switch isn't saved.
+- Data comes from questions linked to a goal and from what the teacher types in. Measures: percent correct, so many out of so many, help needed, rubric points, time taken.
+- A report can hold: start, now and target; a graph with the goal line; supports used; comments; samples of work; every data point; common mistakes. Sentences are filled in from the numbers with fixed wording (no AI) and edited by the teacher.
+- Output: PDF or print, text to paste, Word, CSV. Any dates, with buttons for this quarter and this year. Every teacher and aide in the class sees the goals, and a linked case manager.
+
+**Feedback, data and the pilot**
+
+- Pinned comments, pen marks and stickers first. Replay holds every change made in an assignment. A student answers by fixing the work. No email; notices are in the app.
+- A class is deleted on 31 July, with warnings 30 and 7 days before. A teacher can archive a class instead. Goals and reports are kept for three years.
+- The pilot is the owner's own classes this spring, once the school approves, with students 13 and over. Until then: made-up students only, on the `redesign` preview.
+
+### Waiting on the owner
+
+None of these holds up A1 or B1. Build the recommended one in the prototype, marked as such in the plan's Progress line, never on the screen.
+
+1. **What must be finished before the spring pilot?** The roadmap's 3.0 asks for the LLC, insurance and a paid security test first, and the LLC isn't formed. Recommended: for the owner's own classes only, the school's written approval, the privacy documents and our own security checks. The rest before any money or any other school. (Holds up: real students.)
+2. **How long is an archived class kept?** "Indefinitely" clashes with guiding rule 2, and the children's privacy rule (16 CFR 312.10) bars keeping under-13 data indefinitely. Recommended: kept while the teacher confirms once a year, and downloadable at any time. (Holds up: B8.)
+3. **Can students still change their own comfort settings?** "Only the teacher" controls supports. Recommended: the teacher alone sets extra time, fewer questions, hints and calculator; theme, text size, button size, read aloud, voice, switch and dwell can always be changed by the student too. (Holds up: B7.)
+4. **Which boards can a teacher see?** Recommended: class work only. A student's own boards stay on their device, as today, and students are told once, when they join, that teachers can see class work at any time. (Holds up: B5, D1.)
+5. **Who checks assignments shared with every teacher?** Recommended: start with a link that gives another teacher a copy; open the public library after the pilot, with a Report button and the owner able to take things down. (Holds up: C11.)
+
+## 2. How it's built
+
+**One address.** The app stays on Cloudflare Pages. A small Pages Function passes `/api/*` to a separate Worker, `mathcanvas-api`, over a service binding, so the page still talks only to its own address and `connect-src 'self'` stays. The Pages preview uses `mathcanvas-api-preview` with its own storage. Production has no binding until the owner says so, and the app then shows the free version only.
+
+**Storage, all created with the `us` jurisdiction** (it can't be changed later):
+
+| What                                                 | Where                                            |
+| ---------------------------------------------------- | ------------------------------------------------ |
+| Accounts, classes, people, assignments, marks, goals | D1                                               |
+| A board's live content and its changes (Yjs updates) | One SQLite Durable Object per board, `BoardRoom` |
+| Pictures, finished replays, boards idle for 30 days  | R2, private, only ever read through the Worker   |
+| Clean-ups (deletions, warnings, moving idle boards)  | A daily scheduled run of the Worker              |
+
+**Why a room per board from the start:** offline work, replay and live screens all need the same thing, a list of Yjs updates in order. HTTP carries them in stages B and C; WebSockets, with hibernation, carry them in stage D. Nothing is stored twice.
+
+**Code layout**
+
+- `server/`: the Worker. Its own `tsconfig` and `wrangler.jsonc`, inside this npm package, so lint, format, typecheck and tests cover it. No imports from `src/ui`.
+- `server/src/access/`: the access rules (section 3), the only place that decides who may do what.
+- `shared/`: types and checks for what crosses the network, used by both sides. Every request and response body is checked on arrival, by hand-written checks like `src/doc/validate.ts`.
+- `src/class/`: everything classes add to the app. Loaded on demand, so the free app downloads none of it.
+
+**Rules for all of it**
+
+- **The free app never needs the server.** With no account it sends no request to `/api`. An e2e test holds this.
+- **Signing in:** OpenID Connect with a maintained library (`oauth4webapi`, MIT), code flow with PKCE, state and nonce. Scopes `openid email profile` only. Store the provider's subject id, email and name.
+- **Sessions:** 32 random bytes from `crypto.getRandomValues` in a `__Host-` cookie: `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/`. Only the SHA-256 of it is stored. The short-lived sign-in state cookie is `SameSite=Lax`, because it must survive the return from Google. Teachers: 30 days. Students on their own device: until the class ends. Shared device: 8 hours, and wiped on sign-out.
+- **Changing requests** need a matching `Origin` header as well as the cookie.
+- **Limits on guessing:** personal and class codes are rate limited by address and by class. Codes use letters and digits that can't be confused. A class code only asks to join; a teacher lets the student in. QR links keep the secret after the `#`, so it reaches no log.
+- **Logs** hold no names, codes, cookies or content.
+- **No test shortcut can ship.** The made-up sign-in used by tests lives in its own entry file, which the deployed Worker never imports; a test checks the built bundle.
+- **New packages** are pinned, with a license that fits the AGPL. Anything large, or that handles security beyond those named here, goes to the owner.
+
+## 3. Who may do what
+
+Everyone belongs to an **organization**: a school, or one individual teacher's own space. Students, classes and goals never cross organizations.
+
+| Can                                  | Teacher, co-teacher | Aide          | Case manager         | Student        | School admin |
+| ------------------------------------ | ------------------- | ------------- | -------------------- | -------------- | ------------ |
+| See the class list                   | Yes                 | Yes           | Linked students only | Only themself  | No           |
+| Change the class, people or profiles | Yes                 | No            | No                   | No             | No           |
+| Make, give and mark assignments      | Yes                 | No            | No                   | No             | No           |
+| See a student's class work           | Yes                 | Yes           | Linked students      | Their own      | No           |
+| Write marks or help on a board       | Yes                 | Yes, recorded | No                   | Their own work | No           |
+| Get an answer key kept back          | Yes                 | Yes           | No                   | Never          | No           |
+| See goals and reports                | Yes                 | Yes           | Linked students      | No             | No           |
+| Add data to a goal                   | Yes                 | Yes           | Linked students      | No             | No           |
+| Add and remove teachers, the license | No                  | No            | No                   | No             | Yes          |
+
+- No row matching means no. Refusals look the same as "not found", so an id can't be tested for.
+- **Property tests** (fast-check) build random organizations, classes and people, then try every action as everyone, and compare against a second, simple statement of this table. No request may cross an organization, and no student may reach another student.
+- Opening a student's work, exporting and deleting are written to an access log (who, what, when) the teacher can read.
+
+## 4. Limits and cost
+
+- **1 GB of boards per teacher, 20 MB per board.** A warning at 80%. When full, boards still open and still save on the device; they stop being saved online until something is removed. Never lose work.
+- **Why:** stored as idle boards in R2 at $0.015 per GB a month ([Cloudflare, December 2026](https://developers.cloudflare.com/r2/pricing/), rising to $0.0185 in 2027), a full teacher costs about 2 cents a month. If every byte sat in live rooms, at $0.20 per GB, it is 20 cents. Both are small beside $50 a year.
+- **Workers Paid is $5 a month** ([pricing](https://developers.cloudflare.com/workers/platform/pricing/)). The free plan is enough to build and test on. Move to paid before real students: it keeps 30 days of database history rather than 7. Deleted data therefore stays recoverable by us for up to 30 days, and the privacy documents must say so.
+
+## 5. The steps
+
+Each step leaves `redesign` working, is hidden without the server, and passes every check in the handoff. Every new screen is tested with keyboard only, axe in every theme, and the overlap check (section 6).
+
+### Stage A: see it first
+
+- **A1. The clickable prototype** of classes: `docs/prototype/classes-prototype.html`. Brief in section 7.
+- **A2. The owner's review,** and the changes from it. Screens in stages B to E are built after this; server work doesn't wait.
+
+### Stage B: accounts, classes, joining (3.1, 3.2 in part, 3.8)
+
+- **B1. The server's base.** `server/`, `shared/`, D1 migrations for organizations, people, classes, memberships, students, case links, sessions and the access log; the access rules and their property tests; `/api/health`; error shapes; Origin check; CI. Nothing deployed, no sign-in.
+- **B2. Google sign-in** (then Microsoft, same code), sessions, invitations, sign-out everywhere, and a made-up provider for tests.
+- **B3. Classes and people:** make a class, type, paste or CSV list with its example, co-teachers, aides, case managers. The school-approval confirmation, recorded with its date.
+- **B4. Students join:** card, personal code, class code with letting in; the scanner (`camera=(self)`, frames never leave the device or get kept); printing cards; shared devices; the once-only notice of what teachers can see.
+- **B5. Boards online:** many boards rather than one, a My boards page, `BoardRoom`, saving over HTTP, offline queue, the limits. The board already on the device stays, and is added after the teacher is told once.
+- **B6. The class page and the panel,** the page for people without a license, and the demo class (made in the browser, never sent).
+- **B7. Student profiles:** supports that apply everywhere by themselves, extra time included.
+- **B8. Keeping and deleting:** 31 July, warnings, archive, one-click delete, exports, the access log's page, read-only after a license ends.
+- **B9. On the preview:** the owner's Cloudflare and Google setup, written step by step in `docs/hosting.md`; deploy; try it with made-up students.
+
+### Stage C: assignments (3.4 to 3.7, 3.10)
+
+- **C1. The question object** on the board and in the + menu: number or equation, multiple choice. Locks a student can't undo (3.10).
+- **C2. Checking:** right away or later, tries, points, partial credit, keys kept off the device.
+- **C3. Graph or points, table, step by step.** **C4. Match or sort, geometry, open answer.**
+- **C5. Giving an assignment:** to a class or some students, fewer questions, due dates, late and locking. A copy for each student.
+- **C6. Doing it:** the student's home, one question at a time, handing in, days offline.
+- **C7. The grid, marking and CSV.** **C8. Feedback:** comments, pen, stickers; fix and hand in again.
+- **C9. Tests:** time limit with extra time from the profile, shuffled choices, generated numbers, lock.
+- **C10. Replay.** **C11. Sharing and the Algebra 1 set.** **C12. The form** that makes a board. **C13. Check of the stage.**
+
+A time limit is judged by the server's clock when online. Offline, the device's own elapsed time is used and the work is marked "finished offline" for the teacher to judge.
+
+### Stage D: live screens (moved up from Phase 4)
+
+- **D1. Live boards** over WebSockets, and the wall of boards. **D2. Pause, show mine, tools.** **D3. Help on one board,** aide writing recorded. **D4. I'm stuck, who is away** (live only, never stored). **D5. Quick question, showing work without a name.** **D6. Check of the stage,** with 35 made-up students.
+
+### Stage E: goals and reports (moved up from 6.4)
+
+- **E1. Goals and data.** **E2. The report,** its wording and the graph. **E3. Print, paste, Word, CSV,** and the IEP switch. **E4. Check of the stage.**
+
+### Stage F: money (3.3)
+
+- **F1. Licenses,** switched on by hand (the pilot uses this). **F2. School admins.** **F3. Card checkout** on the payment company's own page, so no third-party script loads here and no student data is involved. **F4. Invoices and contracts.** F3 needs the LLC and a payment account.
+
+### Stage G: papers and safety (3.0), alongside the rest
+
+- **G1. The administrator's review document:** what it does, what is stored and for how long, who can read it (plainly: the server can), where, who the vendors are, security, accessibility, contact. Printable from the app.
+- **G2. Drafts for a lawyer:** privacy policy, terms, the data-privacy agreement, retention policy, incident plan. Marked as drafts until reviewed.
+- **G3. Security check** against OWASP ASVS level 2.
+
+**Order:** A1 and B1 together, then B2 to B5 while the owner reviews A1, G1 as soon as question 1 is answered, then B6 onward in order.
+
+## 6. The overlap check
+
+The owner's instruction: nothing may ever be blocked or overlapping, at any text size. Every new screen, and the prototype, gets a test that opens each state at:
+
+- widths 360, 768, 1024 and 1366 px, and 1366 by 600 (a Chromebook with the browser's bars);
+- text at 100%, 150% and 200%; Compact, Accessible and Largest buttons;
+- and fails if any two visible controls or pieces of text overlap, any text is cut off, anything is off the screen without a way to scroll to it, the page scrolls sideways, or a control's middle is covered by something else (`elementFromPoint`).
+
+Panels meant to float (the class panel, menus) may cover the board, never another control. The names in tests are long ones: "Maximiliano-Alexander V.", and an assignment title of 60 characters.
+
+## 7. Brief for the prototype (A1)
+
+One self-contained HTML fragment, in the style and with the tokens of `docs/prototype/ui-prototype.html` (its colors, sizes, type, Aa menu settings and icons), so both look like one product. It imitates; it saves nothing and contacts nothing. Everything works by keyboard. Made-up names only.
+
+Someone opening it lands on the teacher's class page, with a plain way to switch between "Teacher" and "Student" and to jump to any screen.
+
+1. **Class page:** the grid of students and assignments (12 students, 5 assignments), with filter and marks in words and shapes as well as color; tabs for Work, Students, Live and Goals; class switcher.
+2. **Students:** list, adding by typing, pasting or CSV with its example, cards and codes with equal weight, a student's profile of supports.
+3. **Make an assignment:** a board with question boxes, the + menu's Questions group, a question's settings; assignment settings, with the Test switch and what it adds; giving it out; and the form version.
+4. **Review a student's work:** the board, marks, points, comments, stickers, replay.
+5. **Live:** the wall of boards, pause, show mine, tools, one board opened, who is stuck, the quiet list of who is away, a quick question.
+6. **Goals and a report:** a goal, its data, the report builder and the page it prints, with the IEP switch off to start.
+7. **The class panel over a board:** small and quiet.
+8. **Student:** joining (scan, personal code, class code), home, doing an assignment, one question at a time, a test with time left, paused, returned work, no internet.
+9. **Without a license:** the page the Class button opens, the demo class, the school-approval step with the document to print, and My boards with the storage limit.
+
+**Quiet first:** each screen has one main action. What's rarely used sits in a menu. No dashboards of numbers nobody asked for.
+
+## 8. Progress
+
+- 22 December 2026: plan written.
