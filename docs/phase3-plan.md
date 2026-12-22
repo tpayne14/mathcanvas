@@ -218,3 +218,4 @@ Someone opening it lands on the teacher's class page, with a plain way to switch
 
 - 22 December 2026: plan written.
 - 22 December 2026: the owner answered the last five questions; they are in section 1.
+- 22 December 2026: A1 built, [`classes-prototype.html`](prototype/classes-prototype.html), with the answers of section 1 and not yet published or reviewed (A2). `node scripts/check-classes-prototype.mjs` runs section 6's overlap check ([`check-overlap.mjs`](../scripts/check-overlap.mjs), for later screens too), axe and a keyboard pass over every screen.

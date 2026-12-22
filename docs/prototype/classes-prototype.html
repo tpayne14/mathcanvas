@@ -2283,7 +2283,7 @@
       ],
       [
         "How long",
-        "A class, with its goals and reports, is deleted on August 31, with warnings on August 1 and August 24. A teacher who needs to keep something downloads it first. Deleted data can stay recoverable for up to 30 days.",
+        "A class is deleted on August 31, with warnings on August 1 and August 24. A student's goals and reports are deleted with their last class. A teacher who needs to keep something downloads it first. Deleted data can stay recoverable for up to 30 days.",
       ],
       [
         "Who can read it",
@@ -2296,7 +2296,7 @@
       ],
       [
         "Security",
-        "Encrypted in transit and at rest, with access rules enforced by the server. An outside security test hasn't happened yet.",
+        "Encrypted in transit and at rest, with access rules enforced by the server. We check it ourselves; an outside security test is done when a school or district asks for one.",
       ],
       ["Accessibility", "Keyboard, screen reader, switch, eye gaze and voice support, text to 200% and large buttons."],
       ["Contact", "To be filled in."],
@@ -2556,7 +2556,7 @@
     const codeFor = (i) => ["K7M4 PX", "R3HD 8W", "T9QN 4C"][i % 3].slice(0, 6) + "ABCDEFGHJKMN"[i % 12];
     DIALOGS["show-cards"] = () => ({
       title: "Cards to print",
-      body: `<div class="cards">${state.students.map((s) => `<div class="card">${qr}<b>${esc(s.name)}</b></div>`).join("")}</div>${btn("out", "Print the cards", { arg: "print", cls: "primary" })}`,
+      body: `<p>A card for a student's own device works once. A card for a shared computer works each time.</p><div class="cards">${state.students.map((s) => `<div class="card">${qr}<b>${esc(s.name)}</b></div>`).join("")}</div>${btn("out", "Print the cards", { arg: "print", cls: "primary" })}`,
     });
     DIALOGS["show-codes"] = () => ({
       title: "Personal codes",
