@@ -13,7 +13,7 @@
 - An individual teacher must confirm their school or district has approved MathCanvas before using classes with students. The app gives them a printable document with everything an administrator needs to review it.
 - A demo class with made-up students is free for everyone. There is no trial with real students.
 - Without a license, the Class button opens a short page that explains the paid version. Nothing else on the board changes.
-- When a license ends, classes are read-only and downloadable until the next school year starts (31 August by default).
+- When a license ends, classes are read-only and downloadable until the next school year starts (31 August by default). For those classes, that date replaces 31 July.
 - A paid teacher's boards are all saved online automatically, up to a limit (section 4).
 
 **People**
@@ -103,9 +103,9 @@ None of these holds up A1 or B1. Build the recommended one in the prototype, mar
 
 - **The free app never needs the server.** With no account it sends no request to `/api`. An e2e test holds this.
 - **Signing in:** OpenID Connect with a maintained library (`oauth4webapi`, MIT), code flow with PKCE, state and nonce. Scopes `openid email profile` only. Store the provider's subject id, email and name.
-- **Sessions:** 32 random bytes from `crypto.getRandomValues` in a `__Host-` cookie: `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/`. Only the SHA-256 of it is stored. The short-lived sign-in state cookie is `SameSite=Lax`, because it must survive the return from Google. Teachers: 30 days. Students on their own device: until the class ends. Shared device: 8 hours, and wiped on sign-out.
+- **Sessions:** 32 random bytes from `crypto.getRandomValues` in a `__Host-` cookie: `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/`. Only the SHA-256 of it is stored. The short-lived sign-in state cookie is `SameSite=Lax`, because it must survive the return from Google. Teachers: 30 days. Students on their own device: until the class ends. Shared device: 8 hours, and wiped on sign-out. Work not sent yet is the one exception: it stays on the device, opened only by that student's card, until it has been sent.
 - **Changing requests** need a matching `Origin` header as well as the cookie.
-- **Limits on guessing:** personal and class codes are rate limited by address and by class. Codes use letters and digits that can't be confused. A class code only asks to join; a teacher lets the student in. QR links keep the secret after the `#`, so it reaches no log.
+- **Limits on guessing:** personal and class codes are rate limited by address and by class. Codes use letters and digits that can't be confused. A class code only asks to join; a teacher lets the student in. QR links keep the secret after the `#`, so it reaches no log. A card for a student's own device works once, and the teacher makes a new one in one click; only a shared-device card is reusable (23 November).
 - **Logs** hold no names, codes, cookies or content.
 - **No test shortcut can ship.** The made-up sign-in used by tests lives in its own entry file, which the deployed Worker never imports; a test checks the built bundle.
 - **New packages** are pinned, with a license that fits the AGPL. Anything large, or that handles security beyond those named here, goes to the owner.
@@ -128,6 +128,8 @@ Everyone belongs to an **organization**: a school, or one individual teacher's o
 
 - No row matching means no. Refusals look the same as "not found", so an id can't be tested for.
 - **Property tests** (fast-check) build random organizations, classes and people, then try every action as everyone, and compare against a second, simple statement of this table. No request may cross an organization, and no student may reach another student.
+- Deleting a student deletes everything about them, goals and reports included. The three years apply only when nobody asks for deletion.
+- Goals, marks and names are kept in their own tables with the readable part in one field, so end-to-end encryption can later replace that field.
 - Opening a student's work, exporting and deleting are written to an access log (who, what, when) the teacher can read.
 
 ## 4. Limits and cost
