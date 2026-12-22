@@ -35,7 +35,6 @@ Nothing at the moment. The Phase 3 questions are all answered ([`phase3-plan.md`
 
 ## In progress
 
-- **Phase 3, B2** (sign-in) **and the server side of B3** (classes and people, no screens): claimed 22 December 2026, session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ.
 - **Phase 3, recording the owner's answers:** claimed 22 December 2026, session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ.
 
 ---
@@ -56,6 +55,8 @@ The order in [`phase3-plan.md`](../phase3-plan.md), section 5:
 ---
 
 ## Done
+
+- **Phase 3, B2 (sign-in and invitations) and the server side of B3 (classes and people), done 22 December 2026:** [`server/`](../../server/README.md). Nothing deployed, no screens. Session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ
 
 - **Phase 3, recording the owner's answers:** claimed 22 December 2026, session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ.
 - **Phase 3 started, 22 December 2026** (docs only): the owner's free and paid split and the Opus-plans, Sonnet-builds rule logged in the roadmap Decisions; Phase 3 set to In progress; 74 design questions asked ([page](https://claude.ai/artifact/FiY16GrCJv3G6urospDU6F), [doc](../phase3-questions.md)); CLAUDE.md, playbook, handoff and teacher page updated. No Phase 3 code. Session https://claude.ai/code/session_013MW9u524CJwTrqR6phEqjQ

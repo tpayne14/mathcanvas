@@ -13,6 +13,14 @@ export const API_ERROR_CODES = [
   "too_large",
   "unsupported_type",
   "rate_limited",
+  // Someone else changed it first: load it again.
+  "conflict",
+  // An individual teacher hasn't confirmed their school's approval.
+  "approval_needed",
+  // It would leave a student in no class (delete them instead) or a class without a teacher.
+  "last_class",
+  "last_teacher",
+  "limit",
   "internal",
 ] as const;
 

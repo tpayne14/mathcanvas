@@ -57,13 +57,13 @@ describe("the database", () => {
 
   it("keeps nothing that identifies a student but a display name", async () => {
     const { results } = await db.prepare("SELECT name FROM pragma_table_info('students')").all<{ name: string }>();
-    expect(results.map((column) => column.name)).toEqual(["id", "organization_id", "display_name"]);
+    expect(results.map((column) => column.name)).toEqual(["id", "organization_id", "display_name", "version"]);
   });
 
   it("takes only random-looking ids, real dates and known words", async () => {
     const refused = [
-      run("INSERT INTO students VALUES ('1', ?1, 'A')", a),
-      run("INSERT INTO students VALUES (?1, ?2, '   ')", newId(), a),
+      run("INSERT INTO students VALUES ('1', ?1, 'A', 1)", a),
+      run("INSERT INTO students VALUES (?1, ?2, '   ', 1)", newId(), a),
       run("UPDATE classes SET ends_on = '2027-02-30'"),
       run("UPDATE classes SET starts_on = '2027-05-01', ends_on = '2027-04-01'"),
       run("UPDATE classes SET status = 'open'"),

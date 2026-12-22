@@ -30,6 +30,24 @@ export type AccessRequest =
   | { action: "goals.see"; studentId: string }
   /** Add data to a student's goal. */
   | { action: "goals.add"; studentId: string }
+  /** See the class itself (its name and dates). */
+  | { action: "class.see"; classId: string }
+  /** Delete the class and everything in it, ended or not. */
+  | { action: "class.delete"; classId: string }
+  /** Download the class list. */
+  | { action: "class.export"; classId: string }
+  /** See and take away the class's staff, ended or not. */
+  | { action: "people.manage"; classId: string }
+  /** Delete a student and everything about them. */
+  | { action: "student.delete"; studentId: string }
+  /** Add a student one already has to another class. */
+  | { action: "student.enroll"; studentId: string }
+  /** See and take away a student's case managers. */
+  | { action: "caselinks.manage"; studentId: string }
+  /** Make a class. */
+  | { action: "class.create"; organizationId: string }
+  /** Confirm one's school has approved MathCanvas (an individual teacher). */
+  | { action: "approval.confirm"; organizationId: string }
   /** Invite someone to an organization, or (null) to a space of their own; withdraw and list invitations. */
   | { action: "invitations.manage"; organizationId: string | null }
   /** Add and remove teachers. */
@@ -51,6 +69,8 @@ export interface ClassFacts {
   staffRole: StaffRole | null;
   /** The request's student is in this class now. */
   studentEnrolled: boolean;
+  /** Some student in this class now is linked to the actor. */
+  caseLinked: boolean;
 }
 
 export interface Facts {
@@ -58,6 +78,9 @@ export interface Facts {
   today: string;
   /** The organization of what is asked about. Null only for an invitation to a space of one's own. */
   organizationId: string | null;
+  organizationKind: "school" | "individual" | null;
+  /** The actor has confirmed the current approval wording for this organization. */
+  approved: boolean;
   /** The actor is the app's owner (env.OWNER_EMAILS). Loaded only where it can matter. */
   owner: boolean;
   /** The actor's current membership of that organization (users only). */
@@ -71,13 +94,16 @@ export interface Facts {
 }
 
 export type Decision =
-  | { allowed: false }
+  /** `needsApproval`: it would be allowed once they confirm their school's approval. */
+  | { allowed: false; needsApproval?: true }
   /** `recorded`: who wrote what must be kept (an aide writing on a student's board). */
   | { allowed: true; recorded: boolean };
 
 const DENY: Decision = Object.freeze({ allowed: false });
 const ALLOW: Decision = Object.freeze({ allowed: true, recorded: false });
 const ALLOW_RECORDED: Decision = Object.freeze({ allowed: true, recorded: true });
+
+const NEEDS_APPROVAL: Decision = Object.freeze({ allowed: false, needsApproval: true });
 
 const when = (allowed: boolean): Decision => (allowed ? ALLOW : DENY);
 
@@ -104,6 +130,20 @@ export function decide(actor: Actor | null, request: AccessRequest, facts: Facts
     );
   }
   if (org === null) return DENY;
+
+  if (request.action === "class.create" || request.action === "approval.confirm") {
+    const member =
+      actor.kind === "user" && request.organizationId === org && facts.membership?.organizationId === org
+        ? facts.membership
+        : null;
+    if (!member) return DENY;
+    const own = facts.organizationKind === "individual";
+    if (request.action === "approval.confirm") return when(own && member.admin);
+    if (facts.organizationKind === "school") return ALLOW;
+    // A space of one's own: its teacher, once they have confirmed their school's approval.
+    if (!own || !member.admin) return DENY;
+    return facts.approved ? ALLOW : NEEDS_APPROVAL;
+  }
 
   if (request.action === "teachers.manage" || request.action === "license.manage") {
     // Only the organization's admin. Nothing here reaches a class or a student.
@@ -154,6 +194,18 @@ export function decide(actor: Actor | null, request: AccessRequest, facts: Facts
       return when(classes.some((c) => c.studentEnrolled && open(c, today) && leads(role(c))));
     case "goals.see":
       return when(caseManager || classes.some((c) => c.studentEnrolled && works(role(c))));
+    case "class.see":
+      return when(!!cls && (works(role(cls)) || (staff && cls.caseLinked)));
+    case "class.delete":
+    case "class.export":
+    case "people.manage":
+      return when(!!cls && leads(role(cls)));
+    case "student.delete":
+      // It takes them out of every class at once, so it needs to be all one's own.
+      return when(classes.length > 0 && classes.every((c) => c.studentEnrolled && leads(role(c))));
+    case "student.enroll":
+    case "caselinks.manage":
+      return when(classes.some((c) => c.studentEnrolled && leads(role(c))));
     case "goals.add":
       return when(caseManager || classes.some((c) => c.studentEnrolled && open(c, today) && works(role(c))));
     default:

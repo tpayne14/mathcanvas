@@ -16,6 +16,11 @@ const STATUS: Record<ApiErrorCode, number> = {
   too_large: 413,
   unsupported_type: 415,
   rate_limited: 429,
+  conflict: 409,
+  approval_needed: 409,
+  last_class: 409,
+  last_teacher: 409,
+  limit: 409,
   internal: 500,
 };
 

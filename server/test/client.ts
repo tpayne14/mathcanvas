@@ -1,4 +1,5 @@
 /** A browser stand-in for the tests: keeps cookies, follows the sign-in flow, sends the Origin as a browser does. */
+import { createHash, randomBytes } from "node:crypto";
 import type { Miniflare } from "miniflare";
 import { CLIENT_ID, CLIENT_SECRET, ISSUER, type FakeProvider, type Person, type Tweaks } from "./provider";
 
@@ -80,4 +81,30 @@ export class Browser {
   get signedIn() {
     return this.cookies.has("__Host-mathcanvas-session");
   }
+}
+
+/** Signs a browser in as someone already in the database, by writing the session the server would have made. */
+export async function sessionFor(
+  mf: Miniflare,
+  db: D1Database,
+  who: { userId: string } | { studentId: string },
+): Promise<Browser> {
+  const token = randomBytes(32).toString("base64url");
+  const user = "userId" in who ? who.userId : null;
+  await db
+    .prepare(
+      `INSERT INTO sessions (token_hash, kind, user_id, student_id, shared_device, created_at, expires_at)
+       VALUES (?1, ?2, ?3, ?4, 0, 0, ?5)`,
+    )
+    .bind(
+      createHash("sha256").update(token).digest("hex"),
+      user ? "staff" : "student",
+      user,
+      "studentId" in who ? who.studentId : null,
+      Date.now() + 86_400_000,
+    )
+    .run();
+  const browser = new Browser(mf);
+  browser.cookies.set("__Host-mathcanvas-session", token);
+  return browser;
 }

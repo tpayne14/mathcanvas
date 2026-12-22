@@ -1,8 +1,9 @@
 /** Loads from D1 the facts `decide` needs for one request. Every query takes its values as parameters. */
+import { APPROVAL_VERSION } from "../../../shared/classes";
 import { todayFor } from "./dates";
 import type { AccessRequest, Actor, ClassFacts, ClassStatus, Facts, StaffRole } from "./rules";
 
-interface ClassRow {
+export interface ClassRow {
   id: string;
   organization_id: string;
   status: ClassStatus;
@@ -10,13 +11,17 @@ interface ClassRow {
   delete_on: string;
   role: StaffRole | null;
   enrolled: number;
+  linked: number;
 }
 
-const CLASS_COLUMNS = "c.id, c.organization_id, c.status, c.ends_on, c.delete_on, cs.role AS role";
+export const CLASS_COLUMNS = `c.id, c.organization_id, c.status, c.ends_on, c.delete_on, cs.role AS role,
+  EXISTS (SELECT 1 FROM case_links l JOIN enrollments le ON le.student_id = l.student_id
+    WHERE l.user_id = ?1 AND le.class_id = c.id AND le.removed_at IS NULL) AS linked`;
 /** The actor's current role in class c; ?1 is the actor's user id (null for a student, which matches nothing). */
-const STAFF_JOIN = "LEFT JOIN class_staff cs ON cs.class_id = c.id AND cs.user_id = ?1 AND cs.removed_at IS NULL";
+export const STAFF_JOIN =
+  "LEFT JOIN class_staff cs ON cs.class_id = c.id AND cs.user_id = ?1 AND cs.removed_at IS NULL";
 
-function classFacts(row: ClassRow): ClassFacts {
+export function classFacts(row: ClassRow): ClassFacts {
   return {
     classId: row.id,
     organizationId: row.organization_id,
@@ -25,6 +30,7 @@ function classFacts(row: ClassRow): ClassFacts {
     deleteOn: row.delete_on,
     staffRole: row.role,
     studentEnrolled: row.enrolled === 1,
+    caseLinked: row.linked === 1,
   };
 }
 
@@ -39,6 +45,8 @@ export async function loadFacts(
   const userId = actor.kind === "user" ? actor.userId : null;
   const studentId = "studentId" in request ? request.studentId : null;
   let organizationId: string | null = null;
+  let organizationKind: Facts["organizationKind"] = null;
+  let approved = false;
   let classes: ClassFacts[] = [];
 
   if ("classId" in request) {
@@ -55,11 +63,16 @@ export async function loadFacts(
     classes = [classFacts(row)];
   } else if ("organizationId" in request && request.organizationId !== null) {
     const row = await db
-      .prepare("SELECT id FROM organizations WHERE id = ?1")
-      .bind(request.organizationId)
-      .first<{ id: string }>();
+      .prepare(
+        `SELECT id, kind, EXISTS (SELECT 1 FROM approvals WHERE organization_id = o.id AND user_id = ?2
+           AND version = ?3) AS approved FROM organizations o WHERE id = ?1`,
+      )
+      .bind(request.organizationId, userId, APPROVAL_VERSION)
+      .first<{ id: string; kind: "school" | "individual"; approved: number }>();
     if (!row) return null;
     organizationId = row.id;
+    organizationKind = row.kind;
+    approved = row.approved === 1;
   }
 
   let student: Facts["student"] = null;
@@ -117,5 +130,15 @@ export async function loadFacts(
     if (row) self = { studentId: actor.studentId, organizationId: row.organization_id };
   }
 
-  return { today: todayFor(now), organizationId, owner, membership, self, student, classes };
+  return {
+    today: todayFor(now),
+    organizationId,
+    organizationKind,
+    approved,
+    owner,
+    membership,
+    self,
+    student,
+    classes,
+  };
 }

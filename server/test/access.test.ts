@@ -17,14 +17,23 @@ const EVERY_GRANT = [
   "student work.see",
   "student work.write",
   "user answerkey.get",
+  "user approval.confirm",
   "user assignments.manage",
+  "user caselinks.manage",
   "user class.change",
+  "user class.create",
+  "user class.delete",
+  "user class.export",
+  "user class.see",
   "user goals.add",
   "user goals.see",
   "user invitations.manage",
   "user license.manage",
+  "user people.manage",
   "user profile.change",
   "user roster.see",
+  "user student.delete",
+  "user student.enroll",
   "user teachers.manage",
   "user work.see",
   "user work.write",
@@ -52,7 +61,7 @@ describe("access rules", () => {
           const got = decisionFor(world, actor, request);
           const want = expected(world, actor, request);
           if (got.allowed) granted.add(`${actor!.kind} ${request.action}${got.recorded ? " recorded" : ""}`);
-          if (got.allowed !== want.allowed || (got.allowed && want.allowed && got.recorded !== want.recorded))
+          if (JSON.stringify(got) !== JSON.stringify(want))
             throw new Error(`${describeFailure(actor, request)}: ${JSON.stringify(got)}`);
         });
       }),
@@ -105,6 +114,8 @@ describe("access rules", () => {
     const facts: Facts = {
       today: TODAY,
       organizationId: "o",
+      organizationKind: null,
+      approved: false,
       owner: false,
       membership: { organizationId: "o", admin: true },
       self: null,
@@ -118,6 +129,7 @@ describe("access rules", () => {
           deleteOn: "2027-08-31",
           staffRole: "teacher",
           studentEnrolled: true,
+          caseLinked: false,
         },
       ],
     };

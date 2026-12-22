@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Decision } from "../src/access/rules";
 import { bundleWorker } from "./build";
 import { startWorker } from "./d1";
-import { actors, expected, NOW, ownerList, requests, seed, worlds } from "./world";
+import { actors, expected, NOW, ownerList, requests, seed, TABLE, worlds } from "./world";
 
 let mf: Miniflare;
 let db: D1Database;
@@ -40,6 +40,6 @@ describe("access rules over D1", () => {
       { numRuns: 15, endOnFailure: true },
     );
     // Every action was let through somewhere, so the comparison saw both answers.
-    expect(granted.size).toBe(12);
+    expect([...granted].sort()).toEqual(Object.keys(TABLE).sort());
   });
 });
