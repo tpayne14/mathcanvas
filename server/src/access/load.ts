@@ -34,6 +34,7 @@ export async function loadFacts(
   actor: Actor,
   request: AccessRequest,
   now: number,
+  owners: readonly string[] = [],
 ): Promise<Facts | null> {
   const userId = actor.kind === "user" ? actor.userId : null;
   const studentId = "studentId" in request ? request.studentId : null;
@@ -52,7 +53,7 @@ export async function loadFacts(
     if (!row) return null;
     organizationId = row.organization_id;
     classes = [classFacts(row)];
-  } else if ("organizationId" in request) {
+  } else if ("organizationId" in request && request.organizationId !== null) {
     const row = await db
       .prepare("SELECT id FROM organizations WHERE id = ?1")
       .bind(request.organizationId)
@@ -74,7 +75,7 @@ export async function loadFacts(
     if (!row) return null;
     if (organizationId !== null && row.organization_id !== organizationId) return null;
     organizationId = row.organization_id;
-    student = { studentId, organizationId, caseLinked: row.linked === 1 };
+    student = { studentId, organizationId: row.organization_id, caseLinked: row.linked === 1 };
 
     if (!("classId" in request)) {
       const { results } = await db
@@ -87,7 +88,15 @@ export async function loadFacts(
       classes = results.map(classFacts);
     }
   }
-  if (organizationId === null) return null;
+  // Only an invitation to a space of one's own has no organization.
+  if (organizationId === null && !("organizationId" in request && request.organizationId === null)) return null;
+
+  let owner = false;
+  if (request.action === "invitations.manage" && actor.kind === "user" && owners.length > 0) {
+    const row = await db.prepare("SELECT email FROM users WHERE id = ?1").bind(actor.userId).first<{ email: string }>();
+    // The address was vouched for by the provider when it was stored (auth/accounts.ts).
+    owner = !!row && owners.includes(row.email.toLowerCase());
+  }
 
   let membership: Facts["membership"] = null;
   let self: Facts["self"] = null;
@@ -99,7 +108,7 @@ export async function loadFacts(
       )
       .bind(organizationId, actor.userId)
       .first<{ is_admin: number }>();
-    if (row) membership = { organizationId, admin: row.is_admin === 1 };
+    if (row && organizationId !== null) membership = { organizationId, admin: row.is_admin === 1 };
   } else {
     const row = await db
       .prepare("SELECT organization_id FROM students WHERE id = ?1")
@@ -108,5 +117,5 @@ export async function loadFacts(
     if (row) self = { studentId: actor.studentId, organizationId: row.organization_id };
   }
 
-  return { today: todayFor(now), organizationId, membership, self, student, classes };
+  return { today: todayFor(now), organizationId, owner, membership, self, student, classes };
 }

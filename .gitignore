@@ -10,3 +10,4 @@ coverage/
 .vite/
 *.tsbuildinfo
 .wrangler/
+.dev.vars*

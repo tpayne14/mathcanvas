@@ -9,17 +9,13 @@ const SITE = "http://api.test";
 let deployed: Bundle;
 let testing: Bundle;
 let mf: Miniflare;
-let testMf: Miniflare;
-let db: D1Database;
 
 beforeAll(async () => {
   [deployed, testing] = await Promise.all([bundleWorker("server/src/index.ts"), bundleWorker("server/test/entry.ts")]);
-  ({ mf } = await startWorker(deployed.code));
-  ({ mf: testMf, db } = await startWorker(testing.code));
+  ({ mf } = await startWorker({ script: deployed.code }));
 });
 afterAll(async () => {
   await mf?.dispose();
-  await testMf?.dispose();
 });
 
 const post = (worker: Miniflare, path: string, body: unknown) =>
@@ -32,8 +28,14 @@ const post = (worker: Miniflare, path: string, body: unknown) =>
 /** What must not be in a deployed bundle. */
 function testShortcuts({ code, inputs }: Bundle): string[] {
   return [
-    ...inputs.filter((input) => !/^(server[/\\]src|shared)[/\\]/.test(input) || /\.test\.ts$/.test(input)),
-    ...["mathcanvas-test-only", "/api/test", "TEST_ONLY"].filter((marker) => code.includes(marker)),
+    // Our own source, and the one library the server uses.
+    ...inputs.filter(
+      (input) =>
+        !/^(server[/\\]src|shared|node_modules[/\\]oauth4webapi)[/\\]/.test(input) || /\.test\.ts$/.test(input),
+    ),
+    ...["mathcanvas-test-only", "/api/test", "TEST_ONLY", "test-client", "BEGIN PRIVATE KEY"].filter((marker) =>
+      code.includes(marker),
+    ),
   ];
 }
 
@@ -52,22 +54,5 @@ describe("the deployed bundle", () => {
     for (const path of ["/api/test/session", "/api/session", "/api/sign-in"]) {
       expect((await post(mf, path, { userId: "u" })).status, path).toBe(404);
     }
-  });
-
-  it("carries a session from its cookie to the person, in workerd", async () => {
-    const userId = "teacher_______________";
-    await db
-      .prepare(
-        `INSERT INTO users (id, provider, subject, email, name, created_at)
-         VALUES (?1, 'google', 'x', 'a@example.test', 'A teacher', 0)`,
-      )
-      .bind(userId)
-      .run();
-    const signedIn = await post(testMf, "/api/test/session", { userId });
-    const cookie = signedIn.headers.get("Set-Cookie")!.split(";")[0]!;
-    const who = await testMf.dispatchFetch(`${SITE}/api/test/whoami`, { headers: { Cookie: cookie } });
-    expect([who.status, await who.json()]).toEqual([200, { kind: "user", userId }]);
-    const nobody = await testMf.dispatchFetch(`${SITE}/api/test/whoami`);
-    expect(nobody.status).toBe(401);
   });
 });

@@ -14,12 +14,18 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
   "send_metrics": false,
+  // Variables set in the dashboard are kept when the Worker is deployed.
+  "keep_vars": true,
   // Reached only through the Pages service binding: no public address of its own.
   "workers_dev": false,
   "preview_urls": false,
   // Our own log lines hold no names, codes, cookies or content (src/app.ts). Cloudflare's per-request logs would
   // hold addresses and headers, so they are off.
   "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } },
+  // Sign-in needs, set when deploying (B9) and never written here: the vars GOOGLE_CLIENT_ID and OWNER_EMAILS, and the
+  // secret GOOGLE_CLIENT_SECRET (`wrangler secret put GOOGLE_CLIENT_SECRET`). Without the Google pair nobody can sign in.
+  // Sign-in starts and callbacks: 30 a minute from one address. namespace_id is any number unused in the account.
+  "ratelimits": [{ "name": "SIGN_IN_LIMIT", "namespace_id": "4301", "simple": { "limit": 30, "period": 60 } }],
   "d1_databases": [
     {
       "binding": "DB",
@@ -34,6 +40,7 @@
       "name": "mathcanvas-api-preview",
       "workers_dev": false,
       "preview_urls": false,
+      "ratelimits": [{ "name": "SIGN_IN_LIMIT", "namespace_id": "4302", "simple": { "limit": 30, "period": 60 } }],
       "d1_databases": [
         {
           "binding": "DB",

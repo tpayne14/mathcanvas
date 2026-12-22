@@ -30,6 +30,8 @@ export type AccessRequest =
   | { action: "goals.see"; studentId: string }
   /** Add data to a student's goal. */
   | { action: "goals.add"; studentId: string }
+  /** Invite someone to an organization, or (null) to a space of their own; withdraw and list invitations. */
+  | { action: "invitations.manage"; organizationId: string | null }
   /** Add and remove teachers. */
   | { action: "teachers.manage"; organizationId: string }
   /** The license. */
@@ -54,8 +56,10 @@ export interface ClassFacts {
 export interface Facts {
   /** 'YYYY-MM-DD', see dates.ts. */
   today: string;
-  /** The organization of what is asked about. */
-  organizationId: string;
+  /** The organization of what is asked about. Null only for an invitation to a space of one's own. */
+  organizationId: string | null;
+  /** The actor is the app's owner (env.OWNER_EMAILS). Loaded only where it can matter. */
+  owner: boolean;
   /** The actor's current membership of that organization (users only). */
   membership: { organizationId: string; admin: boolean } | null;
   /** The actor, when a student. */
@@ -90,6 +94,16 @@ export function decide(actor: Actor | null, request: AccessRequest, facts: Facts
   if (!actor || !facts) return DENY;
   const org = facts.organizationId;
   const { today } = facts;
+
+  if (request.action === "invitations.manage") {
+    // The app's owner, or the organization's admin.
+    return when(
+      actor.kind === "user" &&
+        request.organizationId === org &&
+        (facts.owner || (org !== null && facts.membership?.organizationId === org && facts.membership.admin)),
+    );
+  }
+  if (org === null) return DENY;
 
   if (request.action === "teachers.manage" || request.action === "license.manage") {
     // Only the organization's admin. Nothing here reaches a class or a student.

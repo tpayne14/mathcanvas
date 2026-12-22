@@ -21,6 +21,7 @@ const EVERY_GRANT = [
   "user class.change",
   "user goals.add",
   "user goals.see",
+  "user invitations.manage",
   "user license.manage",
   "user profile.change",
   "user roster.see",
@@ -70,10 +71,19 @@ describe("access rules", () => {
             throw new Error(`${what}: ${describeFailure(actor, request)}`);
           };
           if (!actor) return fail("nobody was let in");
+          // Inviting is the one thing the app's owner can do anywhere.
+          if (request.action === "invitations.manage") {
+            const owner = actor.kind === "user" && world.owners.includes(actor.userId);
+            const admin = world.members.some(
+              (m) => actor.kind === "user" && m.user === actor.userId && m.org === request.organizationId && m.admin,
+            );
+            if (!owner && !admin) fail("invited without being the owner or an admin");
+            return;
+          }
           const touched = [
             ...("classId" in request ? [world.classes.find((c) => c.id === request.classId)!.org] : []),
             ...("studentId" in request ? [world.students.find((s) => s.id === request.studentId)!.org] : []),
-            ...("organizationId" in request ? [request.organizationId] : []),
+            ...("organizationId" in request ? [request.organizationId!] : []),
           ];
           if (new Set(touched).size !== 1 || !homes(world, actor).includes(touched[0]!)) fail("crossed organizations");
           if (actor.kind === "student" && !("studentId" in request && request.studentId === actor.studentId))
@@ -95,6 +105,7 @@ describe("access rules", () => {
     const facts: Facts = {
       today: TODAY,
       organizationId: "o",
+      owner: false,
       membership: { organizationId: "o", admin: true },
       self: null,
       student: { studentId: "s", organizationId: "o", caseLinked: true },
@@ -159,6 +170,7 @@ describe("access rules", () => {
         { classId: "done", org: org!, student: one!, removed: false },
       ],
       links: [{ org: org!, user: manager!, student: two! }],
+      owners: [],
     };
     const as = (userId: string, request: AccessRequest) =>
       decisionFor(world, { kind: "user", userId }, request).allowed;

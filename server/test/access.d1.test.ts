@@ -6,13 +6,13 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Decision } from "../src/access/rules";
 import { bundleWorker } from "./build";
 import { startWorker } from "./d1";
-import { actors, expected, NOW, requests, seed, worlds } from "./world";
+import { actors, expected, NOW, ownerList, requests, seed, worlds } from "./world";
 
 let mf: Miniflare;
 let db: D1Database;
 
 beforeAll(async () => {
-  ({ mf, db } = await startWorker((await bundleWorker("server/test/entry.ts")).code));
+  ({ mf, db } = await startWorker({ script: (await bundleWorker("server/test/entry.ts")).code }));
 });
 afterAll(() => mf?.dispose());
 
@@ -26,10 +26,10 @@ describe("access rules over D1", () => {
         const response = await mf.dispatchFetch("http://api.test/api/test/authorize", {
           method: "POST",
           headers: { Origin: "http://api.test", "Content-Type": "application/json" },
-          body: JSON.stringify({ now: NOW, checks }),
+          body: JSON.stringify({ now: NOW, owners: ownerList(world), checks }),
         });
         expect(response.status).toBe(200);
-        const decisions = (await response.json()) as Decision[];
+        const { decisions } = (await response.json()) as { decisions: Decision[] };
         const wrong = checks.flatMap(([actor, request], i) => {
           const want = expected(world, actor, request);
           return JSON.stringify(decisions[i]) === JSON.stringify(want) ? [] : [{ actor, request, got: decisions[i] }];
@@ -40,6 +40,6 @@ describe("access rules over D1", () => {
       { numRuns: 15, endOnFailure: true },
     );
     // Every action was let through somewhere, so the comparison saw both answers.
-    expect(granted.size).toBe(11);
+    expect(granted.size).toBe(12);
   });
 });

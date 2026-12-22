@@ -1,7 +1,7 @@
 /** A Worker in workerd (through miniflare) with a local D1 that has the real migrations applied. */
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
-import { convertV4MiniflareOptions, Miniflare } from "miniflare";
+import { convertV4MiniflareOptions, Miniflare, type V4MiniflareOptions } from "miniflare";
 
 const migrations = path.resolve(import.meta.dirname, "../migrations");
 
@@ -17,12 +17,34 @@ export async function migrationStatements(): Promise<string[]> {
     .filter(Boolean);
 }
 
-export async function startWorker(script = "export default { fetch: () => new Response(null, { status: 404 }) };") {
+export interface WorkerSetup {
+  script?: string;
+  /** Variables and secrets. */
+  bindings?: Record<string, string>;
+  /** Answers every request the Worker makes to the outside. Without it they fail: tests are offline. */
+  outbound?: (request: Request) => Promise<Response> | Response;
+}
+
+export async function startWorker({ script, bindings, outbound }: WorkerSetup = {}) {
+  /** Everything the Worker printed. */
+  const logs: string[] = [];
   const mf = new Miniflare(
-    convertV4MiniflareOptions({ modules: true, script, d1Databases: ["DB"], compatibilityDate: "2026-12-01" }),
+    convertV4MiniflareOptions({
+      modules: true,
+      script: script ?? "export default { fetch: () => new Response(null, { status: 404 }) };",
+      d1Databases: ["DB"],
+      compatibilityDate: "2026-12-01",
+      bindings,
+      ratelimits: { SIGN_IN_LIMIT: { namespace_id: "4301", simple: { limit: 30, period: 60 } } },
+      outboundService: (outbound ?? (() => new Response(null, { status: 502 }))) as V4OutboundService,
+      // What the Worker writes with console, and what workerd itself complains about.
+      handleStructuredLogs: (log: { message: string }) => void logs.push(log.message),
+    }),
   );
   // Miniflare's types for D1 are its own copy of @cloudflare/workers-types.
   const db = (await mf.getD1Database("DB")) as unknown as D1Database;
   await db.batch((await migrationStatements()).map((statement) => db.prepare(statement)));
-  return { mf, db };
+  return { mf, db, logs };
 }
+
+type V4OutboundService = Extract<V4MiniflareOptions, { outboundService?: unknown }>["outboundService"];

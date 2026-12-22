@@ -17,7 +17,12 @@ export interface World {
   students: { id: string; org: string }[];
   enrollments: { classId: string; org: string; student: string; removed: boolean }[];
   links: { org: string; user: string; student: string }[];
+  /** Users who are the app's owner. */
+  owners: string[];
 }
+
+export const emailOf = (user: string) => `${user.replaceAll("_", "")}@example.test`;
+export const ownerList = (world: World) => world.owners.map(emailOf);
 
 /** An id of the form the database accepts, readable in a failure. */
 export const id = (name: string) => name.padEnd(22, "_");
@@ -55,6 +60,7 @@ export function worlds(size: Size): fc.Arbitrary<World> {
         size.classes,
       ),
       students: list(fc.record({ org, linked: list(mostly(3), size.users) }), size.students),
+      owners: list(mostly(3), size.users),
     })
     .map((raw) => {
       const orgs = Array.from({ length: size.orgs }, (_, o) => id(`org${o}`));
@@ -64,7 +70,18 @@ export function worlds(size: Size): fc.Arbitrary<World> {
         row.flatMap((m, o) => (m ? [{ org: orgs[o]!, user: users[u]!, ...m }] : [])),
       );
       const isMember = (o: string, u: string) => members.some((m) => m.org === o && m.user === u);
-      const world: World = { orgs, users, members, students, classes: [], staff: [], enrollments: [], links: [] };
+      const owners = users.filter((_, u) => raw.owners[u]);
+      const world: World = {
+        orgs,
+        users,
+        members,
+        students,
+        classes: [],
+        staff: [],
+        enrollments: [],
+        links: [],
+        owners,
+      };
       raw.classes.forEach((c, i) => {
         const classId = id(`class${i}`);
         const at = orgs[c.org]!;
@@ -121,6 +138,7 @@ export function requests(world: World): AccessRequest[] {
       { action: "goals.see", studentId } as const,
       { action: "goals.add", studentId } as const,
     ]),
+    ...[...orgIds, null].map((organizationId) => ({ action: "invitations.manage", organizationId }) as const),
     ...orgIds.flatMap((organizationId) => [
       { action: "teachers.manage", organizationId } as const,
       { action: "license.manage", organizationId } as const,
@@ -134,11 +152,12 @@ export function factsFromWorld(world: World, actor: Actor, request: AccessReques
   const student = "studentId" in request ? world.students.find((s) => s.id === request.studentId) : undefined;
   if (("classId" in request && !cls) || ("studentId" in request && !student)) return null;
   if (cls && student && cls.org !== student.org) return null;
+  const personal = "organizationId" in request && request.organizationId === null;
   const organizationId =
     "organizationId" in request
-      ? world.orgs.find((o) => o === request.organizationId)
-      : (cls?.org ?? student?.org ?? undefined);
-  if (!organizationId) return null;
+      ? (world.orgs.find((o) => o === request.organizationId) ?? null)
+      : (cls?.org ?? student?.org ?? null);
+  if (organizationId === null && !personal) return null;
 
   const userId = actor.kind === "user" ? actor.userId : null;
   const enrolled = (classId: string) =>
@@ -150,7 +169,8 @@ export function factsFromWorld(world: World, actor: Actor, request: AccessReques
   return {
     today: TODAY,
     organizationId,
-    membership: member ? { organizationId, admin: member.admin } : null,
+    owner: request.action === "invitations.manage" && userId !== null && world.owners.includes(userId),
+    membership: member && organizationId ? { organizationId, admin: member.admin } : null,
     self: self ? { studentId: self.id, organizationId: self.org } : null,
     student: student
       ? {
@@ -173,7 +193,7 @@ export function factsFromWorld(world: World, actor: Actor, request: AccessReques
 
 // The second statement of the table. A "hat" is what someone is towards the very thing asked about.
 
-type Hat = StaffRole | "caseManager" | "themself" | "admin";
+type Hat = StaffRole | "caseManager" | "themself" | "admin" | "owner";
 
 const TABLE: Record<Action, Partial<Record<Hat, "yes" | "recorded">>> = {
   "roster.see": { teacher: "yes", "co-teacher": "yes", aide: "yes", caseManager: "yes", themself: "yes" },
@@ -185,6 +205,7 @@ const TABLE: Record<Action, Partial<Record<Hat, "yes" | "recorded">>> = {
   "answerkey.get": { teacher: "yes", "co-teacher": "yes", aide: "yes" },
   "goals.see": { teacher: "yes", "co-teacher": "yes", aide: "yes", caseManager: "yes" },
   "goals.add": { teacher: "yes", "co-teacher": "yes", aide: "yes", caseManager: "yes" },
+  "invitations.manage": { admin: "yes", owner: "yes" },
   "teachers.manage": { admin: "yes" },
   "license.manage": { admin: "yes" },
 };
@@ -197,6 +218,11 @@ export function expected(world: World, actor: Actor | null, request: AccessReque
   if (!actor) return no;
   const classId = "classId" in request ? request.classId : null;
   const studentId = "studentId" in request ? request.studentId : null;
+
+  // An invitation to a space of one's own is in no organization: the owner's alone.
+  if (request.action === "invitations.manage" && request.organizationId === null) {
+    return actor.kind === "user" && world.owners.includes(actor.userId) ? { allowed: true, recorded: false } : no;
+  }
 
   // Everything named must exist and be in one organization.
   const named = [
@@ -216,6 +242,11 @@ export function expected(world: World, actor: Actor | null, request: AccessReque
     return !CHANGES.has(request.action) || (c.status === "active" && (c.endsOn ?? TODAY) >= TODAY);
   });
   if (classId && usable.length === 0) return no;
+
+  // The owner may invite into any organization, a member of it or not.
+  if (actor.kind === "user" && request.action === "invitations.manage" && world.owners.includes(actor.userId)) {
+    return { allowed: true, recorded: false };
+  }
 
   if (actor.kind === "user") {
     const member = world.members.find((m) => m.org === org && m.user === actor.userId && !m.removed);
@@ -247,8 +278,9 @@ export function statements(world: World): [string, ...unknown[]][] {
     ]),
     ...world.users.map((u): [string, ...unknown[]] => [
       `INSERT INTO users (id, provider, subject, email, name, created_at)
-       VALUES (?1, 'google', ?1, 'a@example.test', 'A teacher', 0)`,
+       VALUES (?1, 'google', ?1, ?2, 'A teacher', 0)`,
       u,
+      emailOf(u),
     ]),
     ...world.members.map((m): [string, ...unknown[]] => [
       "INSERT INTO organization_members VALUES (?1, ?2, ?3, 0, ?4)",
