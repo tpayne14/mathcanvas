@@ -2,16 +2,16 @@
 
 The API Worker `mathcanvas-api` for classes ([`docs/phase3-plan.md`](../docs/phase3-plan.md), section 2). Nothing is deployed yet, and there is no way to sign in (step B2).
 
-| Where                    | What                                                                           |
-| ------------------------ | ------------------------------------------------------------------------------ |
-| `src/index.ts`           | The deployed entry                                                             |
-| `src/app.ts`             | What every request goes through: Origin, size, type, errors, headers, logs     |
-| `src/sessions.ts`        | Sessions                                                                       |
-| `src/access/`            | Who may do what: `rules.ts` decides, `load.ts` loads its facts from D1         |
-| `migrations/`            | The database. Statements end with `;` at a line's end, with none inside one    |
-| `test/`                  | Tests. `test/entry.ts` has made-up sign-in routes and is never deployed        |
-| `../shared/`             | What crosses the network, used by the app and the server                       |
-| `../functions/api/`      | The Pages Function that passes `/api/*` to the Worker over the `API` binding   |
+| Where               | What                                                                         |
+| ------------------- | ---------------------------------------------------------------------------- |
+| `src/index.ts`      | The deployed entry                                                           |
+| `src/app.ts`        | What every request goes through: Origin, size, type, errors, headers, logs   |
+| `src/sessions.ts`   | Sessions                                                                     |
+| `src/access/`       | Who may do what: `rules.ts` decides, `load.ts` loads its facts from D1       |
+| `migrations/`       | The database. Statements end with `;` at a line's end, with none inside one  |
+| `test/`             | Tests. `test/entry.ts` has made-up sign-in routes and is never deployed      |
+| `../shared/`        | What crosses the network, used by the app and the server                     |
+| `../functions/api/` | The Pages Function that passes `/api/*` to the Worker over the `API` binding |
 
 ## Run it on your computer
 

@@ -53,7 +53,7 @@ describe("the database", () => {
     for (const attempt of refused) await expect(attempt).rejects.toThrow(/FOREIGN KEY/);
   });
 
-  it("stores nothing about a student beyond a display name", async () => {
+  it("keeps nothing that identifies a student but a display name", async () => {
     const { results } = await db.prepare("SELECT name FROM pragma_table_info('students')").all<{ name: string }>();
     expect(results.map((column) => column.name)).toEqual(["id", "organization_id", "display_name"]);
   });

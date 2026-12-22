@@ -4,7 +4,7 @@
 --   * ids are random (22 characters of base64url, 128 bits), never counted up;
 --   * a class, its staff, its students and case links are always in one organization: the composite
 --     foreign keys below make anything else impossible to insert or to change into;
---   * nothing about a student is stored beyond a display name;
+--   * a display name is the only thing that identifies a student;
 --   * no IEP, disability or goal fields.
 -- Times are milliseconds since 1970 (UTC). Dates are 'YYYY-MM-DD'.
 -- Each statement ends with a semicolon at the end of a line, and there is none inside a statement
@@ -93,7 +93,7 @@ CREATE TABLE class_staff (
 
 CREATE INDEX class_staff_member ON class_staff (organization_id, user_id);
 
--- A display name is the only thing stored about a student.
+-- A display name is the only thing that identifies a student.
 CREATE TABLE students (
   id TEXT PRIMARY KEY CHECK (length(id) = 22 AND id NOT GLOB '*[^A-Za-z0-9_-]*'),
   organization_id TEXT NOT NULL REFERENCES organizations (id) ON DELETE CASCADE,

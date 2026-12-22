@@ -149,7 +149,7 @@ Each step leaves `redesign` working, is hidden without the server, and passes ev
 - **B6. The class page and the panel,** the page for people without a license, and the demo class (made in the browser, never sent).
 - **B7. Student profiles:** supports that apply everywhere by themselves, extra time included. Only the teacher sets extra time, hints and calculator (and fewer questions, in C5); the student can always change theme, text size, button size, read aloud, voice, switch and dwell.
 - **B8. Keeping and deleting:** deletion on 31 August, goals and reports included, warnings that say to download what must be kept and link to the downloads, one-click delete, exports, the access log's page, read-only after a license ends.
-- **B9. On the preview:** the owner's Cloudflare and Google setup, written step by step in `docs/hosting.md`; deploy; try it with made-up students.
+- **B9. On the preview:** the owner's Cloudflare and Google setup, written step by step in `docs/hosting.md`; deploy; try it with made-up students. The Pages Function (`functions/api/`) already ships with the site: checked with `wrangler pages dev` (4.152.0, as CI uses), it takes only `/api/*`, so `public/_headers` still applies to everything else. B9 adds the `API` service binding in the Pages project's settings (Preview only), creates the storage with `--jurisdiction us`, fills in the database ids and deploys the Worker with the repository's own wrangler (the one CI uses for Pages is older than the Worker's compatibility date).
 
 ### Stage C: assignments (3.4 to 3.7, 3.10)
 
@@ -218,3 +218,4 @@ Someone opening it lands on the teacher's class page, with a plain way to switch
 
 - 22 December 2026: plan written.
 - 22 December 2026: the owner answered the last five questions; they are in section 1.
+- 22 December 2026: **B1 built** ([`server/README.md`](../server/README.md)): the Worker, shared types, migrations, access rules with property tests (pure and over a local D1), sessions, request checks, the Pages Function and the e2e check that the free app sends nothing to `/api`. Nothing deployed, no sign-in.
