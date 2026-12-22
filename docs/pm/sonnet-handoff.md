@@ -1,5 +1,7 @@
 # Handoff: Phase 2 to one Sonnet session
 
+> **Note, 22 December 2026:** the "one session, no subagents" rule below was replaced: an Opus session now plans and Sonnet subagents build. The per-step checks still apply.
+
 **Written:** 12 December 2026, by the project manager, at the owner's request ("provide me a plan to hand off to a single Sonnet session").
 
 **Who does the work:** one Claude Code session on the Sonnet model, working by itself. It uses no subagents and doesn't orchestrate other sessions. It does one step at a time, from start to push, and then moves to the next.
